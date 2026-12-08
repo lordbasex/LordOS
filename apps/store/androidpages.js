@@ -44,11 +44,12 @@ const useJob = (pkg) => useStore(A.state, (s) => s.jobs[pkg] || null);
 
 // An app's icon: the catalog's picture (verified by lord-server, lord.android.store.asset) on LordOS's plate with the
 // badge; an installed app without one keeps the launcher's re-encoded icon; else the initial.
-export function StoreIcon({ app, pkg = app ? app.id : '', name = app ? app.name : pkg, size = 56 }) {
+// page: an app's page (its icon goes before the cards'); the request is dropped when the icon leaves the screen
+export function StoreIcon({ app, pkg = app ? app.id : '', name = app ? app.name : pkg, size = 56, page = false }) {
   const key = app && app.icon ? A.assetKey(app.repo, pkg, 'icon', 0) : null;
   const file = useStore(A.assets, (m) => (key ? m[key] || null : null));
   const exported = useStore(A.state, (s) => s.launcher.some((e) => e.pkg === pkg));
-  useEffect(() => { if (key) A.requestAsset(app.repo, pkg, 'icon', 0); }, [key]);
+  useEffect(() => (key ? A.requestAsset(app.repo, pkg, 'icon', 0, { page }) : undefined), [key, page]);
   if (!file) return h(AndroidAppIcon, { size, pkg: exported ? pkg : '', name });
   const inner = Math.round(size * 0.76);
   return h(View, { style: { width: size, height: size } },
@@ -258,7 +259,7 @@ function Shot({ app, n }) {
   const th = useTheme();
   const key = A.assetKey(app.repo, app.id, 'shot', n);
   const file = useStore(A.assets, (m) => m[key]);
-  useEffect(() => { A.requestAsset(app.repo, app.id, 'shot', n); }, [key]);
+  useEffect(() => A.requestAsset(app.repo, app.id, 'shot', n, { page: true }), [key]);
   if (file === '') return null;
   return h(View, { style: { width: 150, height: 300, borderRadius: 10, overflow: 'hidden', backgroundColor: th.control, alignItems: 'center', justifyContent: 'center' } },
     file ? h(Image, { src: `thumb:600:${file}`, style: { width: 150, height: 300, objectFit: 'contain' } }) : null);
@@ -325,7 +326,7 @@ export function AndroidDetail({ id }) {
   const canRemove = M.removable(id, record ? { [id]: record } : null);
   return h(View, { style: { gap: spacing.xl } },
     h(View, { style: { flexDirection: 'row', gap: spacing.l, alignItems: 'center' } },
-      h(StoreIcon, { app, pkg: id, name, size: 96 }),
+      h(StoreIcon, { app, pkg: id, name, size: 96, page: true }),
       h(View, { style: { flex: 1, minWidth: 0, gap: 4 } },
         h(Text, { style: { fontSize: typeScale.largeTitle, fontWeight: 600, color: th.text, textAlign: 'start' } }, name),
         app && app.summary ? h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, app.summary) : null,

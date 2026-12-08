@@ -341,4 +341,25 @@ t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
   assert.equal(many.length, 64);
 });
 
+t('the pictures queue: an open page first, cards that left dropped (ws235 slow pages)', () => {
+  let q = [];
+  for (const k of ['c1', 'c2', 'c3']) q = M.assetEnqueue(q, k);
+  assert.deepEqual(q.map((x) => x.key), ['c1', 'c2', 'c3']);
+  assert.equal(M.assetEnqueue(q, 'c2'), q);                                          // asked twice: once
+  q = M.assetEnqueue(q, 'icon', true);
+  q = M.assetEnqueue(q, 'shot0', true);
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c1', 'c2', 'c3']);        // the page's, in order, before the cards'
+  q = M.assetEnqueue(q, 'c3', true);                                                // a card's key the page wants too
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c3', 'c1', 'c2']);
+  assert.equal(M.assetEnqueue(q, 'c3'), q);                                          // never moved back
+  q = M.assetDequeue(q, 'c1');
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c3', 'c2']);
+  assert.equal(M.assetDequeue(q, 'nope'), q);
+  // the cards' share is 3 at a time; a page's picture still starts with 3 (up to 6) running
+  assert.ok(M.assetMayStart(q, M.ASSET_RUN) && !M.assetMayStart(q, M.ASSET_RUN_PAGE));
+  const cards = M.assetEnqueue([], 'c9');
+  assert.ok(M.assetMayStart(cards, M.ASSET_RUN - 1) && !M.assetMayStart(cards, M.ASSET_RUN));
+  assert.ok(!M.assetMayStart([], 0));
+});
+
 console.log(`android-model-test: ${n} groups ok`);

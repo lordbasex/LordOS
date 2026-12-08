@@ -479,6 +479,26 @@ export function unconfirmedSettled(msg, hadEntry, launcherPkgs) {
   return now.includes(msg.pkg) ? { pkg: msg.pkg, ok: true, key: 'android.done.installed' } : null;
 }
 
+// ---- the catalog's pictures, asked of lord.android.store.asset() (sdk/androidstore.js) ----
+// A queue of keys waiting, [{ key, page }]: an open app page's pictures (page: true) go before every card's icon, and may
+// run even when the cards' share is taken, so a page never waits behind hundreds of icons a search asked for (ws235
+// e2e: ~1.2 s each, one at a time). A card that leaves the screen takes its key out (assetDequeue).
+export const ASSET_RUN = 3;            // the cards' icons at a time
+export const ASSET_RUN_PAGE = 6;       // with an open page's pictures (lord-server fetches 4 at a time: asjobs.c)
+export function assetEnqueue(queue, key, page = false) {
+  const q = Array.isArray(queue) ? queue : [];
+  const at = q.findIndex((x) => x.key === key);
+  if (at >= 0 && (!page || q[at].page)) return q;
+  const rest = at >= 0 ? [...q.slice(0, at), ...q.slice(at + 1)] : q;
+  if (!page) return [...rest, { key, page: false }];
+  const firstCard = rest.findIndex((x) => !x.page);
+  const k = firstCard < 0 ? rest.length : firstCard;
+  return [...rest.slice(0, k), { key, page: true }, ...rest.slice(k)];
+}
+export const assetDequeue = (queue, key) => ((queue || []).some((x) => x.key === key) ? queue.filter((x) => x.key !== key) : queue || []);
+// whether the queue's first key may start with `running` assets under way
+export const assetMayStart = (queue, running) => !!(queue && queue.length) && running < (queue[0].page ? ASSET_RUN_PAGE : ASSET_RUN);
+
 // Removed, but its launcher entry may still be listed (ws235 e2e: lord-droid-wm takes the entry away only on its next
 // pass over Android's apps, which can be minutes later when Android is paused): the Store hides those rows at once.
 // gone: [{ pkg, at }]. Each stays until the launcher no longer lists it (then it isn't needed) or GONE_MS passed (an

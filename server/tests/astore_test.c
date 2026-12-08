@@ -53,10 +53,17 @@ static int count_dir(const char *p) {
 /* ---- lord-fetch, faked ---- */
 static const char *jar = FX "testrepo/entry.jar", *idx = FX "testrepo/index-v2.json";
 static int fetched[4], corrupt, fail_net;
+static int slow_ms, in_flight, most_in_flight;              /* the parallel pictures' test: each fetch takes slow_ms */
 static int fake_fetch(int repo, int what, const char *path, uint64_t max, int wfd) {
     (void)repo;
-    if (what >= 1 && what <= 3) fetched[what]++;
+    if (what >= 1 && what <= 3) __atomic_add_fetch(&fetched[what], 1, __ATOMIC_RELAXED);
     if (fail_net) return -1;
+    if (slow_ms) {
+        int now = __atomic_add_fetch(&in_flight, 1, __ATOMIC_RELAXED);
+        for (int m = __atomic_load_n(&most_in_flight, __ATOMIC_RELAXED); now > m && !__atomic_compare_exchange_n(&most_in_flight, &m, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);) {}
+        usleep((useconds_t)slow_ms * 1000);
+        __atomic_sub_fetch(&in_flight, 1, __ATOMIC_RELAXED);
+    }
     char p[600];
     if (what == FDG_ENTRY) snprintf(p, sizeof p, "%s", jar);
     else if (what == FDG_INDEX) snprintf(p, sizeof p, "%s", idx);
@@ -267,6 +274,24 @@ int main(void) {
     job = asj_asset(0, "org.example.hello", 1, 0, err);
     CHECK(job > 0 && !strcmp(err_of(job), "android.hash"), "a changed screenshot refused: %s", err_of(job));
     corrupt = 0;
+    /* ws235: an app page's pictures don't wait behind the cards' icons: ASJ_ASSET_WORKERS fetches at a time, each one
+     * checked by size and SHA-256 as before (the cache emptied first, so every one is fetched) */
+    {
+        CHECK(system("rm -f " T "/home/.local/share/lordos/android/store/assets/*") == 0, "assets emptied");
+        slow_ms = 300;
+        int jobs[3] = { asj_asset(0, "org.example.hello", 0, 0, err), asj_asset(0, "org.example.hello", 1, 0, err), asj_asset(0, "org.example.hello", 1, 1, err) };
+        int good = 0;
+        for (int i = 0; i < 3; i++) { const AsjEvent *x = jobs[i] > 0 ? end_of(jobs[i]) : NULL; good += x && x->state > 0 && x->file[0]; }
+        CHECK(good == 3, "three pictures at once: %d fetched and checked", good);
+        CHECK(most_in_flight >= 2 && most_in_flight <= ASJ_ASSET_WORKERS, "fetched in parallel: %d at most", most_in_flight);
+        corrupt = 1 << FDG_FILE;
+        CHECK(system("rm -f " T "/home/.local/share/lordos/android/store/assets/*") == 0, "assets emptied again");
+        int bad1 = asj_asset(0, "org.example.hello", 0, 0, err), bad2 = asj_asset(0, "org.example.hello", 1, 1, err);
+        CHECK(!strcmp(err_of(bad1), "android.hash") && !strcmp(err_of(bad2), "android.hash"), "in parallel, a changed picture is still refused");
+        corrupt = 0;
+        slow_ms = 0;
+        CHECK(count_dir(T "/home/.local/share/lordos/android/store/tmp") == 0, "no .part left");
+    }
 
     /* ---- install: the gates ---- */
     CHECK(asj_install(0, "org.example.armgame", 7, err) == 0 && !strcmp(err, "android.incompatible"), "ARM: %s", err);

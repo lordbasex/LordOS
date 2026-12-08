@@ -13,7 +13,8 @@
 //                               dispatch of a real person's input (and under an agent). Android is started right after.
 //   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
 //   setRepo(id, on)             a repository on or off (person-only)
-//   requestAsset(repo, pkg, kind, n)   an icon or a screenshot, verified by lord-server, into `assets`
+//   requestAsset(repo, pkg, kind, n, { page })   an icon or a screenshot, verified by lord-server, into `assets`; answers
+//                               its release (an effect's cleanup: a card no longer shown leaves the queue)
 //
 // One pump reads lord.android.store.take() while anything runs (installs, removals, the refresh, assets) and dispatches
 // every event, also of jobs started before the Store was opened.
@@ -172,25 +173,47 @@ export function screenshots(repo, pkg) {
   return Math.max(0, Math.min(8, Number(call(n.screenshots, repo, pkg)) || 0));
 }
 
-// ---- assets: at most ASSET_RUN at a time, the rest queued; each asked once a session ----
-const ASSET_RUN = 4;
+// ---- assets: the cards' icons ASSET_RUN at a time, an open page's pictures first (androidmodel.js assetEnqueue); each
+// asked once a session. requestAsset answers a release function (a component's effect cleanup): a key nobody shows any
+// more leaves the queue, so the icons of a search's earlier keystrokes don't hold up the page opened after them.
 const assetJobs = new Map();       // job id → key
-const assetQueue = [];
+const assetRunning = new Set();    // keys asked of lord-server
+const assetRefs = new Map();       // key → how many components show it
+let assetQueue = [];
 export const assetKey = (repo, pkg, kind, n = 0) => `${repo}|${pkg}|${kind}|${n}`;
 function assetStart(key) {
   const n = api();
   const [repo, pkg, kind, idx] = key.split('|');
   const id = n ? Number(call(n.asset, repo, pkg, kind, Number(idx))) || 0 : 0;
-  if (id > 0) { assetJobs.set(id, key); pumpOn(); } else assets.set((m) => ({ ...m, [key]: '' }));
+  if (id > 0) { assetJobs.set(id, key); assetRunning.add(key); pumpOn(); } else assets.set((m) => ({ ...m, [key]: '' }));
 }
-export function requestAsset(repo, pkg, kind, n = 0) {
-  if (!M.repoOk(repo) || !M.packageOk(pkg) || (kind !== 'icon' && kind !== 'shot')) return;
+function assetsNext() {
+  while (M.assetMayStart(assetQueue, assetJobs.size)) {
+    const { key } = assetQueue[0];
+    assetQueue = assetQueue.slice(1);
+    assetStart(key);
+  }
+}
+function releaseAsset(key) {
+  const c = (assetRefs.get(key) || 0) - 1;
+  if (c > 0) { assetRefs.set(key, c); return; }
+  assetRefs.delete(key);
+  assetQueue = M.assetDequeue(assetQueue, key);       // asked again if it is shown again
+}
+const NOOP = () => {};
+// { page: true }: an app's page (its icon and screenshots)
+export function requestAsset(repo, pkg, kind, n = 0, { page = false } = {}) {
+  if (!M.repoOk(repo) || !M.packageOk(pkg) || (kind !== 'icon' && kind !== 'shot')) return NOOP;
   const key = assetKey(repo, pkg, kind, n);
+  assetRefs.set(key, (assetRefs.get(key) || 0) + 1);
+  let released = false;
+  const release = () => { if (!released) { released = true; releaseAsset(key); } };
   const m = assets.get();
-  if (key in m) return;
+  if (key in m || assetRunning.has(key)) return release;        // there (or failed), or on its way
   if (Object.keys(m).length > 3000) assets.set(() => ({}));
-  assets.set((x) => ({ ...x, [key]: null }));
-  if (assetJobs.size < ASSET_RUN) assetStart(key); else assetQueue.push(key);
+  assetQueue = M.assetEnqueue(assetQueue, key, page);
+  assetsNext();
+  return release;
 }
 
 // ---- the pump ----
@@ -240,8 +263,9 @@ function pump() {
       const key = assetJobs.get(e.job);
       if (!key) continue;
       assetJobs.delete(e.job);
+      assetRunning.delete(key);
       assets.set((m) => ({ ...m, [key]: e.ok ? e.file : '' }));
-      while (assetQueue.length && assetJobs.size < ASSET_RUN) assetStart(assetQueue.shift());
+      assetsNext();
     } else if (e.kind === 'refresh') {
       next = { ...next, refreshing: 0, msg: e.ok ? null : { pkg: '', ok: false, key: M.errorKey(e.error), code: e.error } };
       setPrefs({ refreshedAt: Date.now() });
