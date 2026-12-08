@@ -87,7 +87,7 @@ export function refresh() {
   if (state.get().refreshing) return true;
   const id = Number(call(n.refresh)) || 0;
   if (!(id > 0)) {
-    // 0 with no error: one already runs (its events come through the pump like any other)
+    // 0: it can't start (lastError says why; a refresh that already runs answers its own id instead)
     const code = call(n.lastError) || '';
     if (code) patch({ msg: { pkg: '', ok: false, key: M.errorKey(code), code } });
     return !code;

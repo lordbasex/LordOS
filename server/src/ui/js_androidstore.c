@@ -8,8 +8,9 @@
  *   available()                  → x86-64, and lord-fdroid is installed next to lord-server
  *   device()                     → { arch: 'x86_64', sdk: 36 }
  *   repos()                      → [{ id, name, on, updated, apps, error }]
- *   setRepo(id, on)              → true when done (person-only: hands_native_guard)
- *   refresh()                    → a job id (the one running, if any), 0 when it can't start
+ *   setRepo(id, on)              → true when done, false with lastError(): only during a real person's key or click
+ *                                  (android.notPerson; hands_native_guard too)
+ *   refresh()                    → a job id (the one running, if any), 0 with lastError() when it can't start
  *   catalog()                    → [{ repo, id, name, summary, icon, categories, license, author, added, updated, source,
  *                                    web, versions: [{ code, name, minSdk, targetSdk, abis, size, added, anti, beta,
  *                                    permissions }] }] in the session's language
@@ -163,14 +164,22 @@ static JSValue f_repos(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
 
 static JSValue f_set_repo(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    /* (ii): a repository switch is the person's own click, as install and remove are (refused outside the dispatch of
+     * a real person's input, and under an agent) */
+    if (!js_androidstore_person_now()) { snprintf(last_error, sizeof last_error, "android.notPerson"); return JS_FALSE; }
     int r = repo_arg(c, argc, argv, 0);
-    if (r < 0 || argc < 2 || !ensure_init() || hands_agent_owns_input()) return JS_FALSE;
-    return JS_NewBool(c, asj_set_repo(r, JS_ToBool(c, argv[1]) > 0) == 0);
+    if (r < 0 || argc < 2) { snprintf(last_error, sizeof last_error, "android.badArgs"); return JS_FALSE; }
+    if (!ensure_init()) { snprintf(last_error, sizeof last_error, "android.incompatible"); return JS_FALSE; }
+    if (asj_set_repo(r, JS_ToBool(c, argv[1]) > 0)) { snprintf(last_error, sizeof last_error, "android.noSpace"); return JS_FALSE; }
+    return JS_TRUE;
 }
 
 static JSValue f_refresh(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    return JS_NewInt32(c, ensure_init() ? asj_refresh() : 0);
+    /* 0 always says why (the Store reads lastError() after a 0; an older refusal's code must not show here) */
+    if (!ensure_init()) return refuse(c, "android.incompatible");
+    int id = asj_refresh();
+    return id ? JS_NewInt32(c, id) : refuse(c, "android.busy");
 }
 
 static JSValue f_catalog(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
