@@ -30,19 +30,19 @@ eq('on needs images', M.microgPlan({ installed: true, images: false }, true, S),
 eq('on needs the store', M.microgPlan(st, true), { refused: 'android.microgUnavailable' });
 eq('M3: refused with Google Play', M.microgPlan({ ...st, gapps: true }, true, S), { refused: 'android.microgGapps' });
 eq('M3: turning off still works with Google Play', !!M.microgPlan({ ...st, gapps: true }, false, S).steps, true);
-eq('on, stopped: installs first, then the choice', M.microgPlan(st, true, S).steps,
-  [{ step: 'install', pkg: 'com.google.android.gms' }, { step: 'install', pkg: 'com.android.vending' }, { step: 'save', on: true }]);
+eq('on, stopped: installs first, then the choice, then a restart if the installs started Android', M.microgPlan(st, true, S).steps,
+  [{ step: 'install', pkg: 'com.google.android.gms' }, { step: 'install', pkg: 'com.android.vending' }, { step: 'save', on: true }, { step: 'restart' }]);
 eq('on, running: restart last', M.microgPlan({ ...st, running: true }, true, { ...S, installed: ['com.google.android.gms'] }).steps,
   [{ step: 'install', pkg: 'com.android.vending' }, { step: 'save', on: true }, { step: 'restart' }]);
 eq('off: the choice first, restart, then removals', M.microgPlan({ ...st, running: true }, false, { ...S, installed: ['com.google.android.gms', 'com.android.vending', 'org.other'] }).steps,
   [{ step: 'save', on: false }, { step: 'restart' }, { step: 'remove', pkg: 'com.android.vending' }, { step: 'remove', pkg: 'com.google.android.gms' }]);
 eq('off without the store: the choice only', M.microgPlan({ ...st, running: true }, false, { installed: ['com.google.android.gms'] }).steps,
   [{ step: 'save', on: false }, { step: 'restart' }]);
-eq('off without Android installed still clears', M.microgPlan({ installed: false, images: false }, false).steps, [{ step: 'save', on: false }]);
-eq('off with nothing installed: only the choice', M.microgPlan(st, false, S).steps, [{ step: 'save', on: false }]);
+eq('off without Android installed still clears', M.microgPlan({ installed: false, images: false }, false).steps, [{ step: 'save', on: false }, { step: 'restart' }]);
+eq('off with nothing installed: only the choice', M.microgPlan(st, false, S).steps, [{ step: 'save', on: false }, { step: 'restart' }]);
 eq('off never removes another package', M.microgPlan(st, false, { ...S, installed: ['com.google.android.gsf', 'org.fdroid.fdroid'] }).steps,
-  [{ step: 'save', on: false }]);
-eq('garbage installed list', M.microgPlan(st, true, { ...S, installed: 'com.google.android.gms' }).steps.length, 3);
+  [{ step: 'save', on: false }, { step: 'restart' }]);
+eq('garbage installed list', M.microgPlan(st, true, { ...S, installed: 'com.google.android.gms' }).steps.length, 4);
 
 // M5
 eq('no reason', M.keepsAndroidRunning({ background: [], microgPush: false }, true), false);

@@ -13,7 +13,9 @@ import { androidSys, refreshAndroidSys, setAndroidMicrog, restartAndroid } from 
 import { microgPlan, MICROG_SOURCE, MICROG_PACKAGES } from './microgmodel.js';
 import { codeError } from './errors.js';
 
-// The Android store's install and removal for the microG source. It answers null while this LordOS has no such path.
+// The Android store's install and removal for the microG source. It answers null while this LordOS has no such path:
+// the store (feat/android-store-core/-ui) exposes install(app) and remove(pkg); wiring microG adds an install from the
+// microG source (X10+, M2) and adapts this to it, then the card shows by itself.
 function storeApi() {
   const s = typeof lord !== 'undefined' && lord.android && lord.android.store ? lord.android.store : null;
   if (!s || typeof s.installFrom !== 'function' || typeof s.remove !== 'function' || typeof s.installed !== 'function') return null;
@@ -39,7 +41,7 @@ export async function setMicrog(on, onStep = () => {}) {
       if (s.step === 'save') await setAndroidMicrog(s.on);
       else if (s.step === 'install') await api.installFrom(MICROG_SOURCE, s.pkg);
       else if (s.step === 'remove') await api.remove(s.pkg);
-      else if (s.step === 'restart') await restartAndroid();
+      else if (s.step === 'restart') { if (refreshAndroidSys().running) await restartAndroid(); }
     }
   } finally { onStep(null); }
   return refreshAndroidSys();

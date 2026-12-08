@@ -91,7 +91,8 @@ In development (the latest release is 0.8.10.1-beta).
     (`mtalk.google.com`, `android.clients.google.com`) for push, that a Google account is optional and the person's
     risk, and that microG is a third party; turning it on asks first, installs both apps, then saves the choice
     and restarts Android; turning it off clears the choice first and restarts Android, then removes the apps, and works
-    even without the Android store. "Keep Android running for notifications" (off by default, with the
+    even without the Android store. Android is restarted whenever it runs at that point (installing may have started it with
+    the choice still off). "Keep Android running for notifications" (off by default, with the
     memory it costs) keeps Android running while microG is on. The card stays hidden until the Android store can
     install from microG's source, so it is never a switch that installs nothing. microG is refused while Google Play
     is installed in Android (the two claim the same package names). The page is person-only.
