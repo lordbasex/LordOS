@@ -10,6 +10,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tests: `webcalls-check` on a GPU without 3D** (`server/tests/webcalls_check.c`, `webcalls_check.py`; in
+  development). With WPE WebKit `+4.4` the CI runner (PROXMOX2's VM 131, QEMU's 2D virtio-gpu) failed the loopback call:
+  1 video frame sent of about 70. Not a `+4.4` regression and not a problem for web-app calls: WebKit's headless display
+  takes the first render node, and there Mesa's GBM is `kms_swrast`, which can't allocate on a render node
+  (`DRM_IOCTL_MODE_CREATE_DUMB`: permission denied), so the page drew its first frame and no other
+  (`requestAnimationFrame` ran twice in 5 s; the same on `+2`, whose build has no WebRTC, so the loopback was skipped
+  there and the check looked green). lord-web never takes that path: on a 2D virtio-gpu its EGL on lord-server's display
+  fails and it uses shared memory with `LIBGL_ALWAYS_SOFTWARE=1` (VM 152's log, 0.8.10.1 test build with `+4.4`:
+  "platform backend (WPE WebKit 2.54.3), shared memory"). `webcalls-check` now decides as lord-web does
+  (`headless_gpu`): each render node is asked for a 64×64 GBM buffer (libgbm opened at run time, no new link); none can →
+  `LIBGL_ALWAYS_SOFTWARE=1` (WebKit then uses no DRM device); only a later one can → `WPE_DRM_DEVICE`; a working GPU, no
+  `/dev/dri` (the WebKit build's chroot) or a given variable → unchanged. It prints the choice (`gpu: ...`). Checked on
+  VM 131 with `+4.4`: VP8 77, VP9 73, H.264 69 frames sent and 63 to 70 shown by `<video>` (before: 1 and 0); with
+  `--webrtc --dip --bare-engine` too; on the development machine both render nodes (iris, radeonsi) allocate, so nothing
+  changes there.
+
 ## [0.8.10.1-beta] - 2026-12-07
 
 The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by
