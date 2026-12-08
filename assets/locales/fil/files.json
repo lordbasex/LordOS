@@ -408,5 +408,10 @@
   "androidShare.why.off": "Naka-off ang Android. Magbukas muna ng Android app, saka subukan ulit.",
   "androidShare.why.cant": "Hindi matatanggap ng {app} ang mga file na ito.",
   "androidShare.why.busy": "May isa pang pagbabahagi na kinokopya pa. Subukan ulit maya-maya.",
-  "androidShare.why.failed": "Hindi naibahagi ang mga file na ito."
+  "androidShare.why.failed": "Hindi naibahagi ang mga file na ito.",
+  "androidShare.received.title": "Mula sa Android",
+  "androidShare.received.one": "Nasa Android → Received ang {name}.",
+  "androidShare.received.many": "Mga natanggap na file: {count}, nasa Android → Received.",
+  "androidShare.received.show": "Ipakita sa Mga File",
+  "fromAndroidNoRun": "Nasa Android folder ang “{name}”, kung saan nakakasulat ang mga Android app. Hindi nagbubukas ang Files ng mga program o installer mula roon: gamitin ang Buksan Gamit kung pinagkakatiwalaan mo ito."
 }

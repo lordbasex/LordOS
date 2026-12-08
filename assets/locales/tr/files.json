@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android kapalı. Önce bir Android uygulaması açın, sonra yeniden deneyin.",
   "androidShare.why.cant": "{app} bu dosyaları alamıyor.",
   "androidShare.why.busy": "Başka bir paylaşım hâlâ kopyalanıyor. Birazdan yeniden deneyin.",
-  "androidShare.why.failed": "Bu dosyalar paylaşılamadı."
+  "androidShare.why.failed": "Bu dosyalar paylaşılamadı.",
+  "androidShare.received.title": "Android'den",
+  "androidShare.received.one": "{name}, Android → Received klasöründe.",
+  "androidShare.received.many": "Alınan dosyalar: {count}, Android → Received klasöründe.",
+  "androidShare.received.show": "Dosyalar’da Göster",
+  "fromAndroidNoRun": "“{name}”, Android uygulamalarının yazabildiği Android klasöründe. Dosyalar oradan program veya yükleyici açmaz: güveniyorsanız Birlikte Aç'ı kullanın."
 }

@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android ist aus. Öffne zuerst eine Android-App und versuche es erneut.",
   "androidShare.why.cant": "{app} kann diese Dateien nicht empfangen.",
   "androidShare.why.busy": "Eine andere Freigabe wird noch kopiert. Versuche es gleich noch einmal.",
-  "androidShare.why.failed": "Diese Dateien konnten nicht geteilt werden."
+  "androidShare.why.failed": "Diese Dateien konnten nicht geteilt werden.",
+  "androidShare.received.title": "Von Android",
+  "androidShare.received.one": "{name} liegt in Android → Received.",
+  "androidShare.received.many": "Empfangene Dateien: {count}, in Android → Received.",
+  "androidShare.received.show": "In Dateien zeigen",
+  "fromAndroidNoRun": "„{name}“ liegt im Ordner Android, in den Android-Apps schreiben können. Dateien öffnet von dort keine Programme oder Installer: Nutze „Öffnen mit“, wenn du ihm vertraust."
 }

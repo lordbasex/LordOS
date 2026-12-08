@@ -400,5 +400,10 @@
   "androidShare.why.off": "Android가 꺼져 있습니다. 먼저 Android 앱을 연 뒤 다시 시도하세요.",
   "androidShare.why.cant": "{app}에서 이 파일을 받을 수 없습니다.",
   "androidShare.why.busy": "다른 공유를 아직 복사하는 중입니다. 잠시 후 다시 시도하세요.",
-  "androidShare.why.failed": "이 파일을 공유할 수 없습니다."
+  "androidShare.why.failed": "이 파일을 공유할 수 없습니다.",
+  "androidShare.received.title": "Android에서",
+  "androidShare.received.one": "{name} 파일이 Android → Received에 있습니다.",
+  "androidShare.received.many": "받은 파일: {count}개, Android → Received에 있습니다.",
+  "androidShare.received.show": "파일에서 보기",
+  "fromAndroidNoRun": "“{name}” 파일은 Android 앱이 쓸 수 있는 Android 폴더에 있습니다. 파일 앱은 그곳의 프로그램이나 설치 파일을 열지 않습니다. 신뢰한다면 '다음으로 열기'를 사용하세요."
 }

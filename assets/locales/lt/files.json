@@ -416,5 +416,10 @@
   "androidShare.why.off": "Android išjungtas. Pirmiausia atidarykite Android programą ir bandykite dar kartą.",
   "androidShare.why.cant": "{app} negali gauti šių failų.",
   "androidShare.why.busy": "Kitas bendrinimas dar kopijuojamas. Bandykite po akimirkos.",
-  "androidShare.why.failed": "Šių failų nepavyko bendrinti."
+  "androidShare.why.failed": "Šių failų nepavyko bendrinti.",
+  "androidShare.received.title": "Iš Android",
+  "androidShare.received.one": "{name} yra aplanke Android → Received.",
+  "androidShare.received.many": "Gauti failai: {count}, aplanke Android → Received.",
+  "androidShare.received.show": "Rodyti programoje „Failai“",
+  "fromAndroidNoRun": "„{name}“ yra aplanke Android, į kurį gali rašyti Android programos. Failai iš ten neatidaro programų ar diegimo failų: naudokite Atidaryti su, jei juo pasitikite."
 }

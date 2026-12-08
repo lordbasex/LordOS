@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android on pois päältä. Avaa ensin Android-sovellus ja yritä sitten uudelleen.",
   "androidShare.why.cant": "{app} ei voi vastaanottaa näitä tiedostoja.",
   "androidShare.why.busy": "Toista jakoa kopioidaan vielä. Yritä hetken päästä uudelleen.",
-  "androidShare.why.failed": "Tiedostoja ei voitu jakaa."
+  "androidShare.why.failed": "Tiedostoja ei voitu jakaa.",
+  "androidShare.received.title": "Androidista",
+  "androidShare.received.one": "{name} on kansiossa Android → Received.",
+  "androidShare.received.many": "Vastaanotetut tiedostot: {count}, kansiossa Android → Received.",
+  "androidShare.received.show": "Näytä Tiedostoissa",
+  "fromAndroidNoRun": "”{name}” on Android-kansiossa, johon Android-sovellukset voivat kirjoittaa. Tiedostot ei avaa sieltä ohjelmia tai asennusohjelmia: käytä Avaa sovelluksella, jos luotat siihen."
 }

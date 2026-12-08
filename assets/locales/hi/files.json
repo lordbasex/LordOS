@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android बंद है। पहले कोई Android ऐप खोलें, फिर से कोशिश करें।",
   "androidShare.why.cant": "{app} ये फ़ाइलें नहीं ले सकता।",
   "androidShare.why.busy": "एक और साझाकरण अभी कॉपी हो रहा है। थोड़ी देर में फिर कोशिश करें।",
-  "androidShare.why.failed": "ये फ़ाइलें साझा नहीं की जा सकीं।"
+  "androidShare.why.failed": "ये फ़ाइलें साझा नहीं की जा सकीं।",
+  "androidShare.received.title": "Android से",
+  "androidShare.received.one": "{name} Android → Received में है।",
+  "androidShare.received.many": "मिली फ़ाइलें: {count}, Android → Received में।",
+  "androidShare.received.show": "फ़ाइलें में दिखाएँ",
+  "fromAndroidNoRun": "“{name}” Android फ़ोल्डर में है, जहाँ Android ऐप्स लिख सकते हैं। फ़ाइलें वहाँ से प्रोग्राम या इंस्टॉलर नहीं खोलता: भरोसा हो तो \"इससे खोलें\" इस्तेमाल करें।"
 }

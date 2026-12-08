@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android е изключен. Първо отворете приложение за Android и опитайте отново.",
   "androidShare.why.cant": "{app} не може да получи тези файлове.",
   "androidShare.why.busy": "Друго споделяне все още се копира. Опитайте отново след малко.",
-  "androidShare.why.failed": "Тези файлове не можаха да бъдат споделени."
+  "androidShare.why.failed": "Тези файлове не можаха да бъдат споделени.",
+  "androidShare.received.title": "От Android",
+  "androidShare.received.one": "{name} е в Android → Received.",
+  "androidShare.received.many": "Получени файлове: {count}, в Android → Received.",
+  "androidShare.received.show": "Покажи във Файлове",
+  "fromAndroidNoRun": "„{name}“ е в папката Android, в която приложенията за Android могат да пишат. Файлове не отваря програми и инсталатори от там: използвайте Отваряне с, ако му имате доверие."
 }

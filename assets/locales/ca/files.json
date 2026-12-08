@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android està apagat. Obre primer una app d’Android i torna-ho a provar.",
   "androidShare.why.cant": "{app} no pot rebre aquests fitxers.",
   "androidShare.why.busy": "Encara s’està copiant una altra compartició. Torna-ho a provar d’aquí a un moment.",
-  "androidShare.why.failed": "No s’han pogut compartir aquests fitxers."
+  "androidShare.why.failed": "No s’han pogut compartir aquests fitxers.",
+  "androidShare.received.title": "Des d’Android",
+  "androidShare.received.one": "{name} és a Android → Received.",
+  "androidShare.received.many": "Fitxers rebuts: {count}, a Android → Received.",
+  "androidShare.received.show": "Mostra a Fitxers",
+  "fromAndroidNoRun": "«{name}» és a la carpeta Android, on les apps d’Android poden escriure. Fitxers no obre programes ni instal·ladors d’allà: fes servir Obre amb si te’n refies."
 }

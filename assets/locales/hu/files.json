@@ -408,5 +408,10 @@
   "androidShare.why.off": "Az Android ki van kapcsolva. Előbb nyiss meg egy Android-alkalmazást, majd próbáld újra.",
   "androidShare.why.cant": "A(z) {app} nem tudja fogadni ezeket a fájlokat.",
   "androidShare.why.busy": "Egy másik megosztás másolása még tart. Próbáld újra egy pillanat múlva.",
-  "androidShare.why.failed": "A fájlokat nem sikerült megosztani."
+  "androidShare.why.failed": "A fájlokat nem sikerült megosztani.",
+  "androidShare.received.title": "Androidról",
+  "androidShare.received.one": "{name} az Android → Received mappában van.",
+  "androidShare.received.many": "Fogadott fájlok: {count}, az Android → Received mappában.",
+  "androidShare.received.show": "Megjelenítés a Fájlokban",
+  "fromAndroidNoRun": "A(z) „{name}” az Android mappában van, ahová Android-alkalmazások írhatnak. A Fájlok innen nem nyit meg programokat és telepítőket: használd a Megnyitás ezzel lehetőséget, ha megbízol benne."
 }

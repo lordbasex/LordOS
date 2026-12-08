@@ -90,6 +90,7 @@ export * as flatpakFoldersModel from './flatpakfoldersmodel.js';
 export { canShareWithAndroid, AndroidShareSheet } from './androidsharepick.jsx';
 export { shareWith as shareWithAndroid, shareTargets as androidShareTargets } from './androidshare.js';
 export * as androidShareModel from './androidsharemodel.js';
+import { startAndroidReceived } from './androidreceived.js';
 export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
@@ -531,6 +532,7 @@ export function startShell(element) {
   startAlarms();                        // Clock alarms and timer, with the app closed
   startMail();                          // new-mail notifications and passwords on demand (docs/MAIL.md)
   startReminders();                     // calendar and reminder alarms, with the apps closed
+  startAndroidReceived();               // files Android apps shared with LordOS: "Show in Files" (androidreceived.js)
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)

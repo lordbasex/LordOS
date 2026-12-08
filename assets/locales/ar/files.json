@@ -440,5 +440,10 @@
   "androidShare.why.off": "Android متوقف. افتح تطبيق Android أولًا ثم حاول مرة أخرى.",
   "androidShare.why.cant": "لا يمكن لـ {app} تلقي هذه الملفات.",
   "androidShare.why.busy": "ما زالت مشاركة أخرى قيد النسخ. حاول بعد لحظة.",
-  "androidShare.why.failed": "تعذّرت مشاركة هذه الملفات."
+  "androidShare.why.failed": "تعذّرت مشاركة هذه الملفات.",
+  "androidShare.received.title": "من Android",
+  "androidShare.received.one": "{name} في Android → Received.",
+  "androidShare.received.many": "الملفات المستلمة: {count}، في Android → Received.",
+  "androidShare.received.show": "الإظهار في الملفات",
+  "fromAndroidNoRun": "«{name}» موجود في مجلد Android حيث يمكن لتطبيقات Android الكتابة. لا تفتح الملفات البرامج أو برامج التثبيت من هناك: استخدم «فتح باستخدام» إن كنت تثق به."
 }

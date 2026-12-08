@@ -400,5 +400,10 @@
   "androidShare.why.off": "Android 已关闭。请先打开一个 Android 应用，然后重试。",
   "androidShare.why.cant": "{app} 无法接收这些文件。",
   "androidShare.why.busy": "另一个共享仍在复制中。请稍后重试。",
-  "androidShare.why.failed": "无法共享这些文件。"
+  "androidShare.why.failed": "无法共享这些文件。",
+  "androidShare.received.title": "来自 Android",
+  "androidShare.received.one": "{name} 在 Android → Received 中。",
+  "androidShare.received.many": "已接收文件：{count} 个，在 Android → Received 中。",
+  "androidShare.received.show": "在“文件”中显示",
+  "fromAndroidNoRun": "“{name}”位于 Android 文件夹中，Android 应用可以写入该文件夹。“文件”不会从那里打开程序或安装程序：如果你信任它，请使用“打开方式”。"
 }

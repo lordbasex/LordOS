@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android staat uit. Open eerst een Android-app en probeer het opnieuw.",
   "androidShare.why.cant": "{app} kan deze bestanden niet ontvangen.",
   "androidShare.why.busy": "Een andere deling wordt nog gekopieerd. Probeer het zo opnieuw.",
-  "androidShare.why.failed": "Deze bestanden konden niet worden gedeeld."
+  "androidShare.why.failed": "Deze bestanden konden niet worden gedeeld.",
+  "androidShare.received.title": "Van Android",
+  "androidShare.received.one": "{name} staat in Android → Received.",
+  "androidShare.received.many": "Ontvangen bestanden: {count}, in Android → Received.",
+  "androidShare.received.show": "Toon in Bestanden",
+  "fromAndroidNoRun": "‘{name}’ staat in de map Android, waar Android-apps kunnen schrijven. Bestanden opent daar geen programma’s of installers: gebruik Openen met als je het vertrouwt."
 }

@@ -63,3 +63,30 @@ export function shareNotice(answer, appName) {
   if (answer.req && !answer.why) return null;            // still copying: the worker answers later
   return { key: whyKey(answer.why), vars: { app: String(appName || answer.pkg || '') } };
 }
+
+// ---- from Android: files an Android app shared with "LordOS" land in ~/Android/Received (lord-droid writes them as the
+// person, never overwriting); the shell tells the person once per batch, with "Show in Files" ----
+export const RECEIVED_DIR = 'Android/Received';
+const plainName = (n) => typeof n === 'string' && n !== '' && n[0] !== '.' && !n.includes('/');
+
+// The names seen in a listing (files only; hidden names are lord-droid's half-written temporaries)
+export function receivedNames(entries) {
+  const out = new Set();
+  for (const e of Array.isArray(entries) ? entries : []) if (e && !e.dir && plainName(e.name)) out.add(e.name);
+  return out;
+}
+
+// The names in now that weren't in before, in now's order (at most max)
+export function receivedNew(before, now, max = 50) {
+  const out = [];
+  for (const n of now) { if (!before.has(n)) out.push(n); if (out.length >= max) break; }
+  return out;
+}
+
+// The notice for a batch: one file by its name, more by their count; null for none
+export function receivedNotice(names) {
+  if (!Array.isArray(names) || !names.length) return null;
+  return names.length === 1
+    ? { key: 'files.androidShare.received.one', vars: { name: names[0] }, select: names[0] }
+    : { key: 'files.androidShare.received.many', vars: { count: names.length }, select: names[names.length - 1] };
+}

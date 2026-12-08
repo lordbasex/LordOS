@@ -408,5 +408,10 @@
   "androidShare.why.off": "Android è spento. Apri prima un’app Android, poi riprova.",
   "androidShare.why.cant": "{app} non può ricevere questi file.",
   "androidShare.why.busy": "Un’altra condivisione è ancora in copia. Riprova tra un momento.",
-  "androidShare.why.failed": "Impossibile condividere questi file."
+  "androidShare.why.failed": "Impossibile condividere questi file.",
+  "androidShare.received.title": "Da Android",
+  "androidShare.received.one": "{name} è in Android → Received.",
+  "androidShare.received.many": "File ricevuti: {count}, in Android → Received.",
+  "androidShare.received.show": "Mostra in File",
+  "fromAndroidNoRun": "“{name}” è nella cartella Android, dove le app Android possono scrivere. File non apre programmi o installer da lì: usa Apri con se ti fidi."
 }

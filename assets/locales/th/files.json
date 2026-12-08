@@ -400,5 +400,10 @@
   "androidShare.why.off": "Android ปิดอยู่ เปิดแอป Android ก่อน แล้วลองอีกครั้ง",
   "androidShare.why.cant": "{app} รับไฟล์เหล่านี้ไม่ได้",
   "androidShare.why.busy": "การแชร์อื่นยังคัดลอกอยู่ โปรดลองอีกครั้งในอีกสักครู่",
-  "androidShare.why.failed": "แชร์ไฟล์เหล่านี้ไม่ได้"
+  "androidShare.why.failed": "แชร์ไฟล์เหล่านี้ไม่ได้",
+  "androidShare.received.title": "จาก Android",
+  "androidShare.received.one": "{name} อยู่ใน Android → Received",
+  "androidShare.received.many": "ไฟล์ที่ได้รับ: {count} ใน Android → Received",
+  "androidShare.received.show": "แสดงในไฟล์",
+  "fromAndroidNoRun": "“{name}” อยู่ในโฟลเดอร์ Android ซึ่งแอป Android เขียนได้ Files จะไม่เปิดโปรแกรมหรือตัวติดตั้งจากที่นั่น: ใช้ เปิดด้วย หากคุณเชื่อถือไฟล์นี้"
 }

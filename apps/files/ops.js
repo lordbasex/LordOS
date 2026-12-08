@@ -6,7 +6,7 @@ import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, na
   fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, cancelFileJob as cancelJob, transferFiles as transfer,
   transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
-import { quarantineBlocks } from './quarantine.js';
+import { quarantineBlocks, androidBlocks } from './quarantine.js';
 import { toggledTags, withComment, movedKey } from './tags.js';
 
 // The file clipboard, the copy and move jobs (asking on a taken name, #263), free names and the change counter are the
@@ -104,6 +104,9 @@ export function openEntry(e, ctx) {
     let st = null;
     try { st = fs.stat(from); } catch (err) { st = null; }
     if (quarantineBlocks(e, st)) { if (ctx.say) ctx.say(ctx.t('files.fromMachineNoRun', { name: e.name, machine: st.fromMachine || '?' })); return; }
+    let home = '';
+    try { home = fs.home(); } catch (err) { home = ''; }
+    if (androidBlocks({ ...e, path: from }, home)) { if (ctx.say) ctx.say(ctx.t('files.fromAndroidNoRun', { name: e.name })); return; }
   }
   // archives (M9): browsed like a folder; what is inside is extracted to the cache when opened
   if (e.arc) { if (e.dir) ctx.navigate({ type: 'archive', path: e.arc.file, inner: e.arc.inner }); else ctx.openArc(e); return; }

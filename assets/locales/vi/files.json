@@ -400,5 +400,10 @@
   "androidShare.why.off": "Android đang tắt. Hãy mở một ứng dụng Android trước rồi thử lại.",
   "androidShare.why.cant": "{app} không thể nhận các tệp này.",
   "androidShare.why.busy": "Một lượt chia sẻ khác vẫn đang được sao chép. Hãy thử lại sau giây lát.",
-  "androidShare.why.failed": "Không thể chia sẻ các tệp này."
+  "androidShare.why.failed": "Không thể chia sẻ các tệp này.",
+  "androidShare.received.title": "Từ Android",
+  "androidShare.received.one": "{name} nằm trong Android → Received.",
+  "androidShare.received.many": "Tệp đã nhận: {count}, trong Android → Received.",
+  "androidShare.received.show": "Hiện trong Tệp",
+  "fromAndroidNoRun": "“{name}” nằm trong thư mục Android, nơi các ứng dụng Android có thể ghi. Tệp không mở chương trình hay trình cài đặt từ đó: hãy dùng Mở bằng nếu bạn tin nó."
 }

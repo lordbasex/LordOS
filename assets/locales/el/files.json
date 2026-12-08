@@ -408,5 +408,10 @@
   "androidShare.why.off": "Το Android είναι απενεργοποιημένο. Ανοίξτε πρώτα μια εφαρμογή Android και δοκιμάστε ξανά.",
   "androidShare.why.cant": "Η εφαρμογή {app} δεν μπορεί να λάβει αυτά τα αρχεία.",
   "androidShare.why.busy": "Μια άλλη κοινή χρήση αντιγράφεται ακόμη. Δοκιμάστε ξανά σε λίγο.",
-  "androidShare.why.failed": "Δεν ήταν δυνατή η κοινή χρήση των αρχείων."
+  "androidShare.why.failed": "Δεν ήταν δυνατή η κοινή χρήση των αρχείων.",
+  "androidShare.received.title": "Από Android",
+  "androidShare.received.one": "Το {name} βρίσκεται στο Android → Received.",
+  "androidShare.received.many": "Αρχεία που λήφθηκαν: {count}, στο Android → Received.",
+  "androidShare.received.show": "Εμφάνιση στα Αρχεία",
+  "fromAndroidNoRun": "Το «{name}» βρίσκεται στον φάκελο Android, όπου μπορούν να γράφουν εφαρμογές Android. Τα Αρχεία δεν ανοίγουν από εκεί προγράμματα ή προγράμματα εγκατάστασης: χρησιμοποιήστε το Άνοιγμα με αν το εμπιστεύεστε."
 }

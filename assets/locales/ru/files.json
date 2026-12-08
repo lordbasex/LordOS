@@ -416,5 +416,10 @@
   "androidShare.why.off": "Android выключен. Сначала откройте приложение Android, затем попробуйте ещё раз.",
   "androidShare.why.cant": "{app} не может принять эти файлы.",
   "androidShare.why.busy": "Другая передача ещё копируется. Попробуйте чуть позже.",
-  "androidShare.why.failed": "Не удалось поделиться этими файлами."
+  "androidShare.why.failed": "Не удалось поделиться этими файлами.",
+  "androidShare.received.title": "Из Android",
+  "androidShare.received.one": "{name} — в папке Android → Received.",
+  "androidShare.received.many": "Получено файлов: {count}, в папке Android → Received.",
+  "androidShare.received.show": "Показать в Файлах",
+  "fromAndroidNoRun": "«{name}» находится в папке Android, куда могут записывать приложения Android. Файлы не открывают оттуда программы и установщики: используйте «Открыть с помощью», если доверяете ему."
 }
