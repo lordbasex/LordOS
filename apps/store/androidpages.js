@@ -11,7 +11,7 @@
 // of those controls, and the repository switches, is handsDeny 'never' (the whole Store is person-only already).
 import { createElement as h, memo, useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, Button, Toggle, GroupBox, useTheme, useStore, androidModel as M, androidState, androidStore as A, androidSys,
-  AndroidAppIcon, AndroidBadge, AndroidPlate, formatBytes, formatDate, compareNames, openUrl, typeScale, spacing, t, direction } from '@lordos/sdk';
+  AndroidAppIcon, AndroidBadge, AndroidPlate, formatBytes, formatDate, compareNames, openUrl, typeScale, spacing, t, locale, direction } from '@lordos/sdk';
 import { CardGrid, Facts, Shelf, tint } from './ui.js';
 import { ConfirmRemove } from './confirmremove.js';
 import { MoreButton, usePaged } from './endless.js';
@@ -173,11 +173,15 @@ function OffNotice() {
 }
 
 // The section's data, read once per change: the cards (one per package), the categories in the order of their names.
+// names: each category's name in the person's language (androidmodel.js categoryName: the index's, else LordOS's own)
+const ownText = (k) => { const s = t(k); return s && s !== k ? s : ''; };
 export function useAndroidData() {
   const list = useStore(A.state, (s) => s.list);
-  const names = useStore(A.state, (s) => s.names);
+  const raw = useStore(A.state, (s) => s.names);
+  const lang = useStore(locale, (l) => l.lang);
   const loaded = useStore(A.state, (s) => s.loaded);
   const counts = useMemo(() => M.categoryCounts(list), [list]);
+  const names = useMemo(() => M.categoryNames(raw, Object.keys(counts), lang, ownText), [raw, counts, lang]);
   const cats = useMemo(() => M.categoryOrder(counts, names, compareNames), [counts, names]);
   return { list, names, loaded, counts, cats };
 }

@@ -2,6 +2,7 @@
 // which entries and windows are Android's, the launcher's section, the icon's geometry and mirrored badge, window
 // names that never say "Waydroid", the loading window's states and the Store's cards. Plain node.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as M from '../../sdk/androidmodel.js';
 
 let n = 0;
@@ -369,6 +370,27 @@ t('lord-droid-wm\'s English Comment= said by LordOS instead (ws235)', () => {
   assert.equal(M.androidCommentKey('Android app (org.other.app)', { pkg: 'me.hackerchick.catima' }), null);        // not its own line
   assert.deepEqual(M.androidCommentKey('Android apps on LordOS', { main: true }), { key: 'android.app.mainComment', vars: {} });
   assert.equal(M.androidCommentKey('Android app (x.y)', null), null);
+});
+
+t('category names: the index\'s translation, else LordOS\'s for a known id, else the index\'s English (ws235)', () => {
+  const own = (k) => ({ 'android.cat.games': 'Juegos', 'android.cat.office': 'Oficina', 'android.cat.push': 'Notificaciones push' }[k] || '');
+  const names = { Games: 'Games', Office: 'office', Connectivity: 'Conectividad', 'Action Game': 'Juegos de acción', Push: 'Push', Weird: 'Weird' };
+  assert.equal(M.categoryName('Games', names, 'es', own), 'Juegos');                     // IzzyOnDroid: English only
+  assert.equal(M.categoryName('Office', names, 'es', own), 'Oficina');                   // the same word, other case
+  assert.equal(M.categoryName('Push', names, 'es', own), 'Notificaciones push');
+  assert.equal(M.categoryName('Connectivity', names, 'es', own), 'Conectividad');        // the index's own translation wins
+  assert.equal(M.categoryName('Action Game', names, 'es', own), 'Juegos de acción');
+  assert.equal(M.categoryName('Weird', names, 'es', own), 'Weird');                      // unknown id: the index's English
+  assert.equal(M.categoryName('Food', names, 'es', own), 'Food');                        // no LordOS text: the id
+  assert.equal(M.categoryName('Games', names, 'en', own), 'Games');                      // English: the index's
+  assert.equal(M.categoryName('constructor', {}, 'es', own), 'constructor');             // never Object's own members
+  const all = M.categoryNames(names, ['Games', 'Money'], 'es', own);
+  assert.equal(all.Games, 'Juegos');
+  assert.equal(all.Money, 'Money');
+  assert.ok(Object.values(M.CATEGORY_KEYS).every((k) => /^[a-z][A-Za-z]+$/.test(k)) && Object.keys(M.CATEGORY_KEYS).length === 27);
+  // every key has its English text (i18n-check makes every other language have it too)
+  const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.values(M.CATEGORY_KEYS).filter((k) => !en[`cat.${k}`]), []);
 });
 
 console.log(`android-model-test: ${n} groups ok`);

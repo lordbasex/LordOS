@@ -67,6 +67,9 @@
     step('home: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
     const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint'];
     step('home: the cards', names.every((nm) => shownText(nm)), names.filter((nm) => !shownText(nm)).join(', '));
+    // ws235: the index gives these in English only (pre.js): LordOS's own names in the person's language
+    step('categories: named in the person\'s language', ['games', 'writing', 'navigation'].every((k) => shownText(sdk.t(`android.cat.${k}`))),
+      ['games', 'writing', 'navigation'].filter((k) => !shownText(sdk.t(`android.cat.${k}`))).join(', '));
     const list = A.state.get().list;
     step('one card per package, F-Droid first, also in IzzyOnDroid', list.filter((a) => a.id === 'org.example.melody').length === 1
       && list.find((a) => a.id === 'org.example.melody').repo === 'fdroid' && list.find((a) => a.id === 'org.example.melody').alsoIn.join() === 'izzyondroid');

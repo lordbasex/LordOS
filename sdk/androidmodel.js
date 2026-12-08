@@ -339,6 +339,34 @@ export function categoryCounts(list) {
   for (const a of Array.isArray(list) ? list : []) for (const c of a.categories || []) out[c] = (out[c] || 0) + 1;
   return out;
 }
+// F-Droid's classic category ids (IzzyOnDroid's whole list, which its index gives in English only, and two of F-Droid's
+// newer ones it may give untranslated) → LordOS's own name, android.cat.<key> in every language. Ids, never shown.
+export const CATEGORY_KEYS = Object.freeze({ Automation: 'automation', Connectivity: 'connectivity', Development: 'development', Food: 'food',
+  Games: 'games', Graphics: 'graphics', Internet: 'internet', Messaging: 'messaging', Money: 'money', Multimedia: 'multimedia',
+  Navigation: 'navigation', Office: 'office', 'Phone & SMS': 'phoneSms', Reading: 'reading', Religion: 'religion',
+  'Science & Education': 'scienceEducation', Security: 'security', 'Social Network': 'socialNetwork', 'Sports & Health': 'sportsHealth',
+  System: 'system', Theming: 'theming', Time: 'time', Weather: 'weather', Writing: 'writing', Xposed: 'xposed', Push: 'push',
+  'Digital Wellbeing': 'digitalWellbeing' });
+// A category's name: the index's own in the person's language; when the index has none for it (its name is the id
+// itself, ws235 e2e: Automation, Food, Games, Money, Push, Office in Spanish), LordOS's for a known id; else the index's
+// English (or the id). own(key) → LordOS's text or '' (t() without a fallback).
+export function categoryName(id, names, lang, own) {
+  const given = names && typeof names[id] === 'string' && names[id] ? names[id] : '';
+  const k = Object.prototype.hasOwnProperty.call(CATEGORY_KEYS, id) ? CATEGORY_KEYS[id] : '';
+  const notEnglish = !String(lang || 'en').toLowerCase().startsWith('en');
+  if (k && notEnglish && (!given || given.toLowerCase() === String(id).toLowerCase())) {
+    const s = typeof own === 'function' ? own(`android.cat.${k}`) : '';
+    if (s) return s;
+  }
+  return given || String(id);
+}
+// Every category's name (the index's ids and the ones the apps use), resolved once for the whole section
+export function categoryNames(names, ids, lang, own) {
+  const out = {};
+  for (const id of new Set([...Object.keys(names && typeof names === 'object' ? names : {}), ...(ids || [])])) out[id] = categoryName(id, names, lang, own);
+  return out;
+}
+
 export function categoryOrder(counts, names = {}, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) {
   const nm = (c) => (names && typeof names[c] === 'string' && names[c]) || c;
   return Object.keys(counts || {}).filter((c) => counts[c] > 0).sort((x, y) => collate(nm(x), nm(y)));
