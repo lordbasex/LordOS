@@ -102,6 +102,10 @@ In development (the latest release is 0.8.10.1-beta).
     checks its SHA-256, re-checks the APK in the sandbox (as the person, not as root) and hands that same sealed copy to
     `lord-droid app install`, which installs it inside Android with no shell and counts it only when Android reports
     that version. **`android-app-remove`** removes an app; Android's own apps can never be removed.
+  - **The signer:** `lord-fdroid --apk` reports the certificate Android 16 itself checks (an APK Signature Scheme v3.1
+    signer for newer Android, else v3, v2 or v1) and the older certificates of its proof-of-rotation lineage whose links
+    it could verify; the index's signer must be one of them. An APK whose signers (any v3/v3.1 SDK range, v2, v1) are
+    not all that certificate or one of its lineage is refused.
   - **Person-only:** install, update, remove and the source switches need a real click of the person in the Store;
     an AI agent, Hands or Alma is refused, in the Store and in lord-server.
   - **Tests:** the reader's fixtures and fuzz cases offline, `lord-fdroid --apk` on real F-Droid and IzzyOnDroid APKs,
