@@ -55,10 +55,12 @@ static int count_dir(const char *p) {
 static const char *jar = FX "testrepo/entry.jar", *idx = FX "testrepo/index-v2.json";
 static int fetched[4], corrupt, fail_net;
 static int slow_ms, in_flight, most_in_flight;              /* the parallel pictures' test: each fetch takes slow_ms */
+static int timeouts;          /* the next fetches whose connection times out */
 static int fake_fetch(int repo, int what, const char *path, uint64_t max, int wfd) {
     (void)repo;
-    if (what >= 1 && what <= 3) __atomic_add_fetch(&fetched[what], 1, __ATOMIC_RELAXED);
+    if (what >= 0 && what <= 3) __atomic_add_fetch(&fetched[what], 1, __ATOMIC_RELAXED);
     if (fail_net) return -1;
+    if (timeouts > 0) { __atomic_sub_fetch(&timeouts, 1, __ATOMIC_RELAXED); return ETIMEDOUT; }
     if (slow_ms) {
         int now = __atomic_add_fetch(&in_flight, 1, __ATOMIC_RELAXED);
         for (int m = __atomic_load_n(&most_in_flight, __ATOMIC_RELAXED); now > m && !__atomic_compare_exchange_n(&most_in_flight, &m, now, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);) {}
@@ -246,6 +248,22 @@ int main(void) {
     int idx_before = fetched[FDG_INDEX];
     job = asj_refresh();
     CHECK(!strcmp(err_of(job), "") && fetched[FDG_INDEX] == idx_before, "the same entry: the index isn't fetched again");
+    /* ws237 e2e: a refresh's connection that timed out is tried once more (and only once) */
+    {
+        int ent = fetched[FDG_ENTRY];
+        timeouts = 1;
+        job = asj_refresh();
+        CHECK(!strcmp(err_of(job), "") && fetched[FDG_ENTRY] == ent + 2, "a timed-out connection tried once more: '%s', %d fetches",
+              err_of(job), fetched[FDG_ENTRY] - ent);
+        ent = fetched[FDG_ENTRY];
+        timeouts = 2;
+        job = asj_refresh();
+        CHECK(!strcmp(err_of(job), "android.net") && fetched[FDG_ENTRY] == ent + 2, "timed out twice: android.net, no third try (%d)",
+              fetched[FDG_ENTRY] - ent);
+        timeouts = 0;
+        job = asj_refresh();
+        CHECK(!strcmp(err_of(job), ""), "then it works again: %s", err_of(job));
+    }
 
     /* the language: another line cache from the same pair */
     snprintf(lang, sizeof lang, "es");

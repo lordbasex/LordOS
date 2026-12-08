@@ -114,6 +114,15 @@ In development (the latest release is 0.8.10.1-beta).
     Installed) for an app that has no row there, under its name. Tests: `tests/astore_test.c` (stopped while waiting:
     `android.notRunning` within seconds and nothing sent to the admin helper; never started; frozen then ready goes
     on); scene `tests/android_store_scene` (Offline, whose install fails that way).
+  - **A failed refresh says why in lord-server's log, and a timed-out connection is tried once more**
+    (`server/src/fetch/fetchspawn.c` `fetch_connect_why`, `server/src/droidstore/asjobs.c`). The session's first
+    F-Droid refresh failed after ~28 s (two addresses at 15 s each) and left no line anywhere: only lord-fetch's own
+    errors were written, never a failed connection. Every way a download can fail now writes a line to
+    `compositor.log` ("android store: <host>/entry.jar: couldn't connect: <address>: no answer in 15 s (2 addresses
+    tried)", lord-fetch not starting, no answer, a refresh's final code per repository), and a refresh's
+    fetch (the signed entry and the index, not pictures or APKs) is tried once more when every address timed out.
+    The person still sees `android.net`. Tests: `tests/astore_test.c` (one timeout: tried again and works; two: no
+    third try).
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and

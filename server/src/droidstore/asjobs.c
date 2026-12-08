@@ -188,8 +188,9 @@ static void rm_contents(int dir) {
 
 /* ---- lord-fetch: one FQ_FDROID download into dir/name (created O_EXCL); → an O_RDONLY descriptor of it, or -1 with err.
  * The body is checked by the caller through that descriptor, after lord-fetch has exited (no other writer left). ---- */
-static int download(Job *j, int repo, int what, const char *path, uint64_t max, int dir, const char *name, uint64_t expect,
-                    char err[ASJ_ERR_MAX]) {
+static int download_once(Job *j, int repo, int what, const char *path, uint64_t max, int dir, const char *name, uint64_t expect,
+                         char err[ASJ_ERR_MAX], int *timedout) {
+    *timedout = 0;
     snprintf(err, ASJ_ERR_MAX, "android.net");
     if (!fdg_request_ok(repo, what, path, max)) return -1;
     unlinkat(dir, name, 0);
@@ -208,12 +209,22 @@ static int download(Job *j, int repo, int what, const char *path, uint64_t max, 
         int r = test_fetch(repo, what, path, max, wfd);
         close(wfd);
         ok = r == 0;
+        if (r == ETIMEDOUT) *timedout = 1;
     } else {
         FetchHelper h = { -1, 0 };
         int sock = -1;
-        if (fetch_helper_start(fetch_bin, &h)) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); close(wfd); }
-        else if ((sock = fetch_connect(NC_ANDROID_STORE, fdg_host(repo))) < 0) close(wfd);
-        else {
+        char why[200];
+        /* every way it can fail says so in lord-server's log (compositor.log; ws237 e2e: a failed first refresh left no
+         * line, as only lord-fetch's own errors were written) */
+        if (fetch_helper_start(fetch_bin, &h)) {
+            fprintf(stderr, "android store: lord-fetch couldn't start (%s)\n", fetch_bin[0] ? fetch_bin : "not installed");
+            snprintf(err, ASJ_ERR_MAX, "android.helperMissing");
+            close(wfd);
+        } else if ((sock = fetch_connect_why(NC_ANDROID_STORE, fdg_host(repo), why, sizeof why)) < 0) {
+            fprintf(stderr, "android store: %s%s: couldn't connect: %s\n", fdg_host(repo), path, why);
+            if (sock == FETCH_CONNECT_TIMEOUT) *timedout = 1;
+            close(wfd);
+        } else {
             JBuf jb;
             jb_init(&jb);
             jb_printf(&jb, "{\"repo\":%d,\"what\":", repo);
@@ -230,11 +241,12 @@ static int download(Job *j, int repo, int what, const char *path, uint64_t max, 
             close(wfd);
             double end = mono() + 3 * 3600 + 60;
             int last = -1;
+            if (!sent) fprintf(stderr, "android store: %s%s: the request couldn't be sent to lord-fetch\n", fdg_host(repo), path);
             while (sent) {
                 struct pollfd p = { h.fd, POLLIN, 0 };
                 int r = poll(&p, 1, 500);
                 if (r < 0 && errno == EINTR) continue;
-                if (r < 0 || mono() > end) break;
+                if (r < 0 || mono() > end) { fprintf(stderr, "android store: %s%s: no answer from lord-fetch\n", fdg_host(repo), path); break; }
                 if (r == 0) {
                     if (j && expect) {
                         struct stat s;
@@ -245,7 +257,7 @@ static int download(Job *j, int repo, int what, const char *path, uint64_t max, 
                     continue;
                 }
                 DocMsg m;
-                if (doc_recv(h.fd, &m)) break;
+                if (doc_recv(h.fd, &m)) { fprintf(stderr, "android store: %s%s: lord-fetch ended without an answer\n", fdg_host(repo), path); break; }
                 if (m.h.id == id && m.h.op == FR_FDROID && !m.nfds && m.json) ok = 1;
                 else if (m.h.op == FR_ERR && m.json) {
                     JDoc d;
@@ -264,6 +276,19 @@ static int download(Job *j, int repo, int what, const char *path, uint64_t max, 
     }
     if (!ok) { close(rfd); unlinkat(dir, name, 0); return -1; }
     return rfd;
+}
+
+/* one download; a refresh's (the entry and the index) is tried once more when the connection timed out: ws237 e2e, the
+ * session's first F-Droid refresh failed after ~28 s (two addresses at 15 s each), the next one worked */
+static int download(Job *j, int repo, int what, const char *path, uint64_t max, int dir, const char *name, uint64_t expect,
+                    char err[ASJ_ERR_MAX]) {
+    int timedout = 0;
+    int fd = download_once(j, repo, what, path, max, dir, name, expect, err, &timedout);
+    if (fd < 0 && timedout && (what == FDG_ENTRY || what == FDG_INDEX)) {
+        fprintf(stderr, "android store: %s%s: timed out; trying once more\n", fdg_host(repo), path);
+        fd = download_once(j, repo, what, path, max, dir, name, expect, err, &timedout);
+    }
+    return fd;
 }
 
 /* ---- lord-fdroid ---- */
@@ -467,6 +492,7 @@ static void do_refresh(Job *j) {
         ev(j, 0, fdg_id(r), -1, NULL, NULL);
         char err[ASJ_ERR_MAX];
         int bad = refresh_repo(store, r, err);
+        if (bad) fprintf(stderr, "android store: %s: the refresh failed: %s\n", fdg_id(r), err);
         pthread_mutex_lock(&mu);
         snprintf(repo_err[r], ASJ_ERR_MAX, "%s", bad ? err : "");
         if (bad && first < 0) first = r;
