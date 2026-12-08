@@ -150,7 +150,8 @@ def lineage(nodes, version=1, flags=0x17, break_at=None, mismatch_at=None):
         sd = lp(der[k]) + struct.pack("<I", salg)
         sig = b""
         if prev:
-            sig = sign(prev[0], sd, HASH[prev[1]])
+            # an algorithm without a hash here (an ID Android doesn't define): filler, refused before it is checked
+            sig = sign(prev[0], sd, HASH[prev[1]]) if prev[1] in HASH else b"\x33" * 64
             if break_at == i:
                 sig = sig[:-1] + bytes([sig[-1] ^ 1])
         out += lp(lp(sd) + struct.pack("<II", flags, alg) + lp(sig))
@@ -257,6 +258,12 @@ write("v31-verity-link.apk", apk(m_rot, rotated(lineage([("a", 0x0421), ("b", 0)
 write("v31-ec-link.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("a", 0x0103), ("b", 0)]))),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
 # v3.1 for SDK 37+ only: Android 16 takes v3's a, with v2 a too
+# WhatsApp's shape: the original key (here EC c, WhatsApp's is DSA) signs v2 / v3 and its link to b isn't verified
+# here; Android verifies it at install. c passes the every-signer check (it is in b's proof-of-rotation) but isn't in
+# the lineage field, so an index naming c doesn't match
+write("v31-unverified-old.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]), old="c")), ok("org.example.rotated", 10, sha["b"], 23))
+# the older signers (a) before an unverified link (a → c by RSA, c → b by ECDSA): in the proof-of-rotation, not listed
+write("v31-gap.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("c", 0x0201), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23))
 write("v31-only-37.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
                                            (V3, v_value([v3_signer([der["a"]], 24)]))])),
       ok("org.example.rotated", 10, sha["a"], 23))
@@ -314,12 +321,13 @@ write("v31-excludes-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]
                                                (V31, v_value([v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
 # v3.1 without a lineage beside v2 / v3 by a: two unrelated keys
 write("v31-no-lineage.apk", apk(m_rot, rotated(None)), RS)
-# the older signers (a) are out of the verified part: before an unverified link (a → c by RSA, c → b by ECDSA), or not
-# in the lineage at all
-write("v31-gap.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("c", 0x0201), ("b", 0)]))), RS)
+# the older signers (a) not in the lineage at all (c → b by ECDSA)
 write("v31-unverified.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]))), RS)
-# WhatsApp's shape: the original key (here EC c, WhatsApp's is DSA) signs v2 / v3 and its link to b can't be verified
-write("v31-unverified-old.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]), old="c")), RS)
+# a link algorithm Android doesn't define, and links whose algorithm the parent's key can't make (RSA a with ECDSA,
+# EC c with RSA): Android refuses them at install, so the reader does too
+write("v31-link-alg-unknown.apk", apk(m_rot, rotated(lineage([("a", 0x0999), ("b", 0)]))), R)
+write("v31-link-rsa-as-ec.apk", apk(m_rot, rotated(lineage([("a", 0x0201), ("b", 0)]))), R)
+write("v31-link-ec-as-rsa.apk", apk(m_rot, rotated(lineage([("c", 0x0103), ("b", 0)]), old="c")), R)
 write("v31-broken-link.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)], break_at=1))), R)
 write("v31-broken-sha512.apk", apk(m_rot, rotated(lineage([("e", 0x0103), ("a", 0x0104), ("b", 0)], break_at=2))), R)
 write("v31-not-signer.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("d", 0)]))), R)

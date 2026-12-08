@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, 86c6961; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, cb80a14; keep the two in step.) */
 /* apk.h — an APK's identity: its package name, versionCode, minSdkVersion and the SHA-256 of its signer's certificate.
  * Untrusted input, read only inside the sandboxed helper (lordos-bridge-fdroid --apk; LordOS lord-fdroid --apk), so
  * the caller can compare the three against the verified index's V line before the APK goes anywhere near Android.
@@ -19,7 +19,8 @@
  *  - the chosen v3 / v3.1 signer's proof-of-rotation attribute (0x3ba06f8c), if any (apk_lineage): the certificates
  *    the app was signed with before, oldest first. Each link (node i signed by node i-1's key) is verified when it uses
  *    RSA PKCS#1 v1.5 with SHA-256 or SHA-512 (Android IDs 0x0103, 0x0104, 0x0421); a link with another algorithm
- *    (DSA, ECDSA, RSA-PSS) stays unverified, a wrong signature or a mismatched algorithm is refused, and so are a
+ *    Android defines (DSA, ECDSA, RSA-PSS) stays unverified, a wrong signature, a mismatched algorithm, an algorithm
+ *    ID Android doesn't define or one the parent's key kind can't make is refused, and so are a
  *    certificate twice, over APK_LINEAGE_MAX older certificates, and a last certificate that isn't the signer's.
  *    id->lineage: the older certificates from which every link up to the signer verified (F-Droid's index may name
  *    an app's original certificate, fdroidserver taking the v3 certificate first, then v2, then v1).
@@ -28,8 +29,15 @@
  *    form); the certificate with that issuer and serial (at most APK_CERTS_MAX scanned) is hashed.
  *  - every signer agrees: every v3.1 / v3 / v2 entry present is read, whichever gives the signer, and every signer's
  *    certificate (each v3.1 and v3 signer of any SDK range, the v2 signer, the v1 signer) must be the chosen signer's
- *    or in its verified lineage (id->lineage); else refused. An APK can't name one key for SDK APK_SDK and an
- *    unrelated one for other SDK ranges or schemes.
+ *    or one of the older certificates in its proof-of-rotation (id->chain); else refused. An APK can't name one key
+ *    for SDK APK_SDK and an unrelated one for other SDK ranges or schemes. id->chain also holds the certificates
+ *    before a link not verified here (WhatsApp's DSA original): Android verifies every link, DSA / ECDSA / PSS
+ *    included, when it installs the APK (ApkSigningBlockUtils.verifyProofOfRotationStruct) and refuses the APK if one
+ *    fails, and apksig compares the v1 / v2 signer with the lineage's certificates by their bytes
+ *    (V3_SIG_PAST_SIGNERS_MISMATCH). So an older signer reached through such a link is one Android itself vouches for
+ *    before it installs; it only passes this check and is never a match for the index (that is id->lineage alone).
+ *    A link algorithm that Android doesn't define, or one whose key kind isn't the parent certificate's (RSA, EC, DSA),
+ *    is refused, as Android refuses it.
  *  - AndroidManifest.xml (binary XML, at most APK_MANIFEST_MAX inflated): the string pool (UTF-8 or UTF-16), the
  *    resource map, the first start element (must be <manifest> without a namespace), its `package` attribute (no
  *    namespace, a string), android:versionCode (0x0101021b) and android:versionCodeMajor (0x01010576) as typed
@@ -70,8 +78,11 @@ typedef struct {
     int min_sdk;                         /* -1 when <uses-sdk> or its minSdkVersion is missing */
     char signer[65];                     /* the certificate's SHA-256, lowercase hex */
     int scheme;                          /* 31 (v3.1), 3, 2 or 1: where the signer came from */
-    int nlineage;                        /* verified older certificates in lineage */
+    int nlineage;                        /* verified older certificates in lineage (the P line's field 6) */
     char lineage[APK_LINEAGE_MAX][65];   /* their SHA-256s, oldest first */
+    int nchain;                          /* every older certificate of the proof-of-rotation, verified link or not */
+    char chain[APK_LINEAGE_MAX][65];     /* their SHA-256s, oldest first: only for the every-signer check, never printed
+                                          * nor matched against the index (lineage is a tail of chain) */
 } ApkId;
 
 /* → 0 with *id filled, or -1 with why */
@@ -84,7 +95,7 @@ int apk_identity_fd(int fd, ApkId *id, char *why, size_t why_n);
 int apk_manifest(const uint8_t *x, size_t n, ApkId *id, char *why, size_t why_n);
 
 /* a proof-of-rotation attribute's value (after its 4-byte ID) for the signer certificate (DER) → 0 with
- * id->lineage / id->nlineage, or -1 with why (exposed for tests and fuzz) */
+ * id->lineage / id->nlineage and id->chain / id->nchain, or -1 with why (exposed for tests and fuzz) */
 int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t cert_n, ApkId *id, char *why, size_t why_n);
 
 /* "P\t<package>\t<versionCode>\t<signer>\t<minSdk or -1>\t<lineage: older verified sha256s, comma-separated, oldest

@@ -1,4 +1,4 @@
-/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, 86c6961: the same cases on the same fixtures, copied to
+/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, cb80a14: the same cases on the same fixtures, copied to
  * tests/fixtures/fdroid; run from server/.) */
 /* fdroid_test.c — the F-Droid reader on recorded fixtures, no network (store/tests/fixtures; built with
  * -fsanitize=address,undefined): the real F-Droid and IzzyOnDroid entry.jar files against their pinned keys, the
@@ -478,35 +478,58 @@ static void test_apk(void) {
     }
     CHECK("apk: truncations refused, mutations never make a bad line", accepted_bad == 0);
 
-    /* apk_lineage alone: stand-in certificates (any DER SEQUENCE) with algorithm 0 links, never verified */
+    /* apk_lineage alone: stand-in certificates (an EC key, no signature) linked with ECDSA SHA-256 (0x0201), a link
+     * that isn't verified here: listed in chain, never in lineage */
     {
         uint8_t v[1024];
         ApkId li;
         char lw[256];
+        enum { CERT = 32, NODE = 4 + 4 + 4 + CERT + 4 + 4 + 4 + 4 };
         for (int nodes = 1; nodes <= 10; nodes++) {
             size_t o = 0;
             v[o++] = 1; v[o++] = 0; v[o++] = 0; v[o++] = 0;
             for (int i = 0; i < nodes; i++) {
-                static const uint8_t node_t[] = { 29, 0, 0, 0,                     /* node */
-                                                  13, 0, 0, 0,                     /* signed data */
-                                                  5, 0, 0, 0, 0x30, 0x03, 0x02, 0x01, 0, /* certificate */
-                                                  0, 0, 0, 0,                      /* signed algorithm */
-                                                  0x17, 0, 0, 0, 0, 0, 0, 0,       /* flags, algorithm */
-                                                  0, 0, 0, 0 };                    /* signature */
+                static const uint8_t node_t[NODE] = {
+                    NODE - 4, 0, 0, 0,                                         /* node */
+                    4 + CERT + 4, 0, 0, 0,                                     /* signed data */
+                    CERT, 0, 0, 0,                                             /* certificate: */
+                    0x30, 0x1e, 0x30, 0x1c, 0x02, 0x01, 0,                     /*  tbs, serial (i) */
+                    0x30, 0, 0x30, 0, 0x30, 0, 0x30, 0,                        /*  algorithm, issuer, validity, subject */
+                    0x30, 0x0f, 0x30, 0x09, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x03, 0x02, 0, 0,
+                    0x01, 0x02, 0, 0,                                          /* signed algorithm (the parent's) */
+                    0x17, 0, 0, 0, 0x01, 0x02, 0, 0,                           /* flags, algorithm */
+                    0, 0, 0, 0 };                                              /* signature */
                 memcpy(v + o, node_t, sizeof node_t);
-                v[o + 16] = (uint8_t)i;
+                v[o + 18] = (uint8_t)i;
                 o += sizeof node_t;
             }
-            const uint8_t *last = v + o - 21;                                       /* the last certificate */
-            int r = apk_lineage(v, o, last, 5, &li, lw, sizeof lw);
-            if (nodes <= 9) CHECK("lineage: up to 8 older certificates, unverified links list none", !r && li.nlineage == 0);
-            else CHECK("lineage: over 8 older certificates refused", r == -1 && lw[0]);
+            const uint8_t *last = v + o - NODE + 12;                                /* the last certificate */
+            int r = apk_lineage(v, o, last, CERT, &li, lw, sizeof lw);
+            if (nodes <= 9) CHECK("lineage: up to 8 older certificates, unverified links: in chain, not in lineage",
+                                  !r && li.nlineage == 0 && li.nchain == nodes - 1);
+            else CHECK("lineage: over 8 older certificates refused", r == -1 && lw[0] && li.nchain == 0);
             if (nodes == 3) {
-                uint8_t other[5] = { 0x30, 0x03, 0x02, 0x01, 7 };
-                CHECK("lineage: last certificate isn't the signer", apk_lineage(v, o, other, 5, &li, lw, sizeof lw) == -1);
-                v[o - 21 + 4] = 0;                                                  /* the last one equals the first */
-                CHECK("lineage: a certificate twice", apk_lineage(v, o, last, 5, &li, lw, sizeof lw) == -1);
-                CHECK("lineage: a truncated value", apk_lineage(v, o - 1, last, 5, &li, lw, sizeof lw) == -1);
+                uint8_t other[CERT];
+                memcpy(other, last, CERT);
+                other[6] = 7;
+                CHECK("lineage: last certificate isn't the signer", apk_lineage(v, o, other, CERT, &li, lw, sizeof lw) == -1);
+                v[4 + 2 * NODE + 18] = 9;                                           /* the last one gets a new serial */
+                /* node 2's link algorithm (offset 52) and node 3's signed copy of it (offset 44), little-endian */
+#define LINK_ALG(lo, hi) (v[4 + NODE + 52] = (lo), v[4 + NODE + 53] = (hi), v[4 + 2 * NODE + 44] = (lo), v[4 + 2 * NODE + 45] = (hi))
+                LINK_ALG(0x99, 0x02);
+                CHECK("lineage: an algorithm ID Android doesn't define",
+                      apk_lineage(v, o, last, CERT, &li, lw, sizeof lw) == -1 && strstr(lw, "Android defines"));
+                LINK_ALG(0x03, 0x01);                                               /* RSA PKCS#1 with an EC key */
+                CHECK("lineage: an algorithm the parent's key can't make",
+                      apk_lineage(v, o, last, CERT, &li, lw, sizeof lw) == -1 && strstr(lw, "Android defines"));
+                LINK_ALG(0x01, 0x03);                                               /* DSA with an EC key */
+                CHECK("lineage: DSA with an EC key", apk_lineage(v, o, last, CERT, &li, lw, sizeof lw) == -1);
+                LINK_ALG(0x02, 0x02);                                               /* ECDSA SHA-512: fine */
+                CHECK("lineage: back to ECDSA", !apk_lineage(v, o, last, CERT, &li, lw, sizeof lw) && li.nchain == 2 && !li.nlineage);
+#undef LINK_ALG
+                v[4 + 2 * NODE + 18] = 0;                                           /* the last one equals the first */
+                CHECK("lineage: a certificate twice", apk_lineage(v, o, last, CERT, &li, lw, sizeof lw) == -1);
+                CHECK("lineage: a truncated value", apk_lineage(v, o - 1, last, CERT, &li, lw, sizeof lw) == -1);
             }
         }
         CHECK("lineage: empty", apk_lineage(v, 4, v, 0, &li, lw, sizeof lw) == -1);

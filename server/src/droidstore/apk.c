@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, 86c6961; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, cb80a14; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -259,11 +259,13 @@ fail:
     return -1;
 }
 
-/* an X.509 certificate's RSA public key (rsaEncryption, 1024 to 8192 bits) → 0, or -1 (another kind of key) */
 static const uint8_t OID_RSA[] = { 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01 };
-static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, size_t *elen) {
-    Der d = { c.p, c.p + c.n }, td, sd, ad, kd, kk;
-    Tlv ct, tbs, t, spki, alg, oid, bits, key, tn, te;
+static const uint8_t OID_EC[] = { 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01 };
+static const uint8_t OID_DSA[] = { 0x2a, 0x86, 0x48, 0xce, 0x38, 0x04, 0x01 };
+/* an X.509 certificate's subjectPublicKeyInfo → 0 with its algorithm OID and key bit string, or -1 */
+static int cert_spki(Sl c, Tlv *oid, Tlv *bits) {
+    Der d = { c.p, c.p + c.n }, td, sd, ad;
+    Tlv ct, tbs, t, spki, alg;
     if (der_next(&d, &ct) || ct.tag != 0x30) return -1;
     d = der_in(&ct);
     if (der_next(&d, &tbs) || tbs.tag != 0x30) return -1;
@@ -277,8 +279,36 @@ static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, si
     sd = der_in(&spki);
     if (der_next(&sd, &alg) || alg.tag != 0x30) return -1;
     ad = der_in(&alg);
-    if (der_next(&ad, &oid) || oid.tag != 0x06 || oid.len != sizeof OID_RSA || memcmp(oid.val, OID_RSA, sizeof OID_RSA)) return -1;
-    if (der_next(&sd, &bits) || bits.tag != 0x03 || bits.len < 2 || bits.val[0] != 0) return -1;
+    if (der_next(&ad, oid) || oid->tag != 0x06) return -1;
+    if (der_next(&sd, bits) || bits->tag != 0x03 || bits->len < 2 || bits->val[0] != 0) return -1;
+    return 0;
+}
+static int oid_is(const Tlv *oid, const uint8_t *want, size_t n) { return oid->len == n && !memcmp(oid->val, want, n); }
+/* 1 RSA, 2 EC, 3 DSA, 0 another or unreadable key */
+static int cert_key_kind(Sl c) {
+    Tlv oid, bits;
+    if (cert_spki(c, &oid, &bits)) return 0;
+    if (oid_is(&oid, OID_RSA, sizeof OID_RSA)) return 1;
+    if (oid_is(&oid, OID_EC, sizeof OID_EC)) return 2;
+    if (oid_is(&oid, OID_DSA, sizeof OID_DSA)) return 3;
+    return 0;
+}
+/* the key kind an Android signature algorithm ID needs (ApkSigningBlockUtils): 1 RSA (PSS SHA-256/512, PKCS#1 v1.5
+ * SHA-256/512, verity PKCS#1 SHA-256), 2 ECDSA (SHA-256/512, verity SHA-256), 3 DSA (SHA-256, verity SHA-256), 0 an ID
+ * Android doesn't define */
+static int alg_key_kind(uint32_t alg) {
+    switch (alg) {
+    case 0x0101: case 0x0102: case 0x0103: case 0x0104: case 0x0421: return 1;
+    case 0x0201: case 0x0202: case 0x0423: return 2;
+    case 0x0301: case 0x0425: return 3;
+    default: return 0;
+    }
+}
+/* an X.509 certificate's RSA public key (rsaEncryption, 1024 to 8192 bits) → 0, or -1 (another kind of key) */
+static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, size_t *elen) {
+    Der kd, kk;
+    Tlv oid, bits, key, tn, te;
+    if (cert_spki(c, &oid, &bits) || !oid_is(&oid, OID_RSA, sizeof OID_RSA)) return -1;
     kd.p = bits.val + 1;
     kd.end = bits.val + bits.len;
     if (der_next(&kd, &key) || key.tag != 0x30 || kd.p != kd.end) return -1;
@@ -295,9 +325,12 @@ static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, si
 }
 
 /* one proof-of-rotation link: sig over msg by cert's key with Android's signature algorithm alg → 1 verified, 0 an
- * algorithm or key not checked here (DSA, ECDSA, RSA-PSS: the link stays unverified), -1 the signature is wrong */
+ * algorithm or key not checked here (DSA, ECDSA, RSA-PSS, an RSA key outside 1024-8192 bits: the link stays
+ * unverified), -1 refused: the signature is wrong, alg isn't an ID Android defines, or cert's key isn't of the kind
+ * alg needs (Android would refuse such a link at install) */
 static int link_verify(Sl cert, uint32_t alg, Sl sig, Sl msg) {
-    int h;
+    int h, kind = alg_key_kind(alg);
+    if (!kind || cert_key_kind(cert) != kind) return -1;
     if (alg == 0x0103 || alg == 0x0421) h = HASH_SHA256;        /* RSA PKCS#1 v1.5 with SHA-256 (also its verity form) */
     else if (alg == 0x0104) h = HASH_SHA512;
     else return 0;
@@ -328,6 +361,7 @@ int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t
     int ok[APK_LINEAGE_MAX + 1] = { 0 }, k = 0;
     uint32_t ver, lastalg = 0;
     id->nlineage = 0;
+    id->nchain = 0;
     if (u32_get(&v, &ver)) WHY("a lineage without a version");
     if (ver != 1) WHY("a lineage of version %u", ver);
     while (v.n) {
@@ -342,6 +376,8 @@ int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t
         for (int j = 0; j < k; j++) if (sl_eq(certs[j], cert)) WHY("a certificate twice in the lineage");
         if (k) {
             if (salg != lastalg) WHY("lineage node %d's algorithm isn't the one its parent signed with", k + 1);
+            if (!alg_key_kind(lastalg) || alg_key_kind(lastalg) != cert_key_kind(certs[k - 1]))
+                WHY("lineage node %d's algorithm 0x%04x isn't one Android defines for its parent's key", k + 1, lastalg);
             int r = link_verify(certs[k - 1], lastalg, sig, sd);
             if (r < 0) WHY("lineage node %d's signature doesn't verify", k + 1);
             ok[k] = r;
@@ -353,14 +389,16 @@ int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t
     if (!sl_eq(certs[k - 1], signer)) WHY("the lineage's last certificate isn't the signer's");
     int first = k - 1;
     while (first > 0 && ok[first]) first--;
-    for (int i = first; i < k - 1; i++) {
+    for (int i = 0; i < k - 1; i++) {
         uint8_t h[32];
         sha256(certs[i].p, certs[i].n, h);
-        hex_encode(h, 32, id->lineage[id->nlineage++]);
+        hex_encode(h, 32, id->chain[id->nchain++]);
+        if (i >= first) memcpy(id->lineage[id->nlineage++], id->chain[i], 65);
     }
     return 0;
 fail:
     id->nlineage = 0;
+    id->nchain = 0;
     return -1;
 }
 
@@ -518,15 +556,17 @@ static int is_v1_sig(const uint8_t *nm, size_t n) {
     return 0;
 }
 
-/* every certificate in *seen must be the chosen signer's (id->signer) or one of its verified lineage (id->lineage):
- * an APK whose schemes or SDK ranges name another key is refused, whatever Android APK_SDK would verify → 0, or -1 */
+/* every certificate in *seen must be the chosen signer's (id->signer) or one of the older certificates its
+ * proof-of-rotation names (id->chain: the verified lineage, id->lineage, and any certificate before a link not checked
+ * here, which Android itself verifies at install): an APK whose schemes or SDK ranges name another key is refused,
+ * whatever Android APK_SDK would verify → 0, or -1 */
 static int signers_agree(const Seen *seen, const ApkId *id, char *why, size_t why_n) {
     for (int i = 0; i < seen->n; i++) {
         char h[65];
         hex_encode(seen->h[i], 32, h);
         int ok = !strcmp(h, id->signer);
-        for (int j = 0; !ok && j < id->nlineage; j++) ok = !strcmp(h, id->lineage[j]);
-        if (!ok) WHY("a signer certificate (%.16s...) that is neither the signer's nor in its verified lineage", h);
+        for (int j = 0; !ok && j < id->nchain; j++) ok = !strcmp(h, id->chain[j]);
+        if (!ok) WHY("a signer certificate (%.16s...) that is neither the signer's nor in its lineage", h);
     }
     return 0;
 fail:
