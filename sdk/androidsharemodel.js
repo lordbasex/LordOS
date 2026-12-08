@@ -1,4 +1,4 @@
-// androidsharemodel.js — the plain rules of sharing files with Android apps (LordOS-bridge docs/proto/android-share-dnd.md,
+// androidsharemodel.js — the plain rules of sharing files with Android apps (LordBridge's docs/proto/android-share-dnd.md,
 // S1 and S6, approved by the maintainer on 2026-12-07). No `lord`, no React: node tests in
 // server/tests/android_share_model_test.mjs. lord-server checks everything again (droid/droidshare.h): these rules only
 // decide what Files offers and what the person is told.

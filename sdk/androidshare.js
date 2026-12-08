@@ -1,4 +1,4 @@
-// androidshare.js — files from LordOS to Android apps (LordOS-bridge docs/proto/android-share-dnd.md; the rules in
+// androidshare.js — files from LordOS to Android apps (LordBridge's docs/proto/android-share-dnd.md; the rules in
 // androidsharemodel.js). lord-server copies the files into ~/Android/From LordOS/<drop-id>/ and asks Android to open the
 // app's own share screen (lord.android, server/src/droid/droidshare.h); no path of the person's reaches Android.
 //

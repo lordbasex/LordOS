@@ -1,4 +1,4 @@
-// androidsharepick.jsx — Files' "Share with an Android app" (S6 of LordOS-bridge docs/proto/android-share-dnd.md): the
+// androidsharepick.jsx — Files' "Share with an Android app" (S6 of LordBridge's docs/proto/android-share-dnd.md): the
 // installed Android apps whose SEND handlers take the selected files (Android's own answer, through lord-server and
 // LordOSShare; LordOS's content sniff decides the types), then lord-server copies the files and the app's share screen
 // opens. The sheet is the person's only (handsDeny 'never', S7): an AI agent's click or key never picks an app, and

@@ -1,4 +1,4 @@
-/* js_android.c — lord.android: Files' "Share with an Android app" (S4 and S6 of LordOS-bridge
+/* js_android.c — lord.android: Files' "Share with an Android app" (S4 and S6 of LordBridge's
  * docs/proto/android-share-dnd.md, approved by the maintainer on 2026-12-07; droid/droidshare.h). Theme realm only: the
  * broker has no lord.android, a community theme's realm refuses it (jst_policy), and hands_native_guard refuses both
  * calls while an AI agent's input is the last input (S7: agents never share with Android apps).

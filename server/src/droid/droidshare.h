@@ -1,4 +1,4 @@
-/* droidshare.h — files from LordOS to an Android app (S1, S2, S4 and S6 of LordOS-bridge docs/proto/android-share-dnd.md,
+/* droidshare.h — files from LordOS to an Android app (S1, S2, S4 and S6 of LordBridge's docs/proto/android-share-dnd.md,
  * approved by the maintainer on 2026-12-07; AGENTS.md "Files between LordOS and Android apps").
  *
  * A drop on an Android window (wl.c: its client came in through the security context whose engine is

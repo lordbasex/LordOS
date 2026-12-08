@@ -15,7 +15,7 @@ In development (the latest release is 0.8.10.1-beta).
 ### Added
 
 - **Files between LordOS and Android apps, LordOS's side (in development; approved by the maintainer on 2026-12-07, hooks
-  S1, S2, S4, S6 and S7 of LordOS-bridge `docs/proto/android-share-dnd.md`).** Drop files from Files, the desktop or a Linux
+  S1, S2, S4, S6 and S7 of LordBridge's `docs/proto/android-share-dnd.md`).** Drop files from Files, the desktop or a Linux
   app onto an Android app's window, or pick Files → **Share with an Android App**, and the app opens its own "send to"
   screen with them. lord-server never hands Android a path or a file descriptor:
   - **The drop (S1):** a window is Android's only when its client came in through the security context whose engine is
