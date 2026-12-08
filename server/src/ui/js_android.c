@@ -88,8 +88,10 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("shareTargets", 1, f_share_targets),
 };
 
+/* lord.android may already hold other members (js_droidsys.c): they are kept, whichever registers first */
 void js_android_register(JSContext *c, JSValue lord) {
-    JSValue o = JS_NewObject(c);
+    JSValue o = JS_GetPropertyStr(c, lord, "android");
+    if (!JS_IsObject(o)) { JS_FreeValue(c, o); o = JS_NewObject(c); JS_SetPropertyStr(c, lord, "android", JS_DupValue(c, o)); }
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
-    JS_SetPropertyStr(c, lord, "android", o);
+    JS_FreeValue(c, o);
 }
