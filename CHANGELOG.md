@@ -10,6 +10,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Changed
+
+- Roadmap: the Android row now matches the approved direction (Android apps through LordBridge's own unprivileged container and its own Android image, in development, every hook approved on 2026-12-07) instead of the old "no Android container in LordOS".
+
 ## [0.8.10.1-beta] - 2026-12-07
 
 The release after 0.8.10-beta, with new images: web apps give memory back while out of sight and zram is on by
