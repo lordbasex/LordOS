@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ptrace.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -120,7 +121,17 @@ static int helper_mode(void) {
     const char *ro[] = { "/usr/share/fonts", NULL };
     SandboxHelperCfg cfg = { .name = "lordos-helper-test", .ro_paths = ro, .extra_syscalls = extra,
                              .allow_ioctl_classes = 0, .mem_max_mb = 256, .ro_dir_fds = NULL, .rw_dir_fds = rw };
-    printf("mask=0x%x\n", sandbox_apply_helper(&cfg));
+    int hmask = sandbox_apply_helper(&cfg);
+    printf("mask=0x%x\n", hmask);
+    /* no cgroup (this test, outside a session's scope): mem_max_mb holds as RLIMIT_DATA, with its slack */
+    if (!(hmask & SB_CGROUP)) {
+        struct rlimit rl;
+        OK(!getrlimit(RLIMIT_DATA, &rl) && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur <= ((rlim_t)(256 + 256) << 20),
+           "no cgroup: RLIMIT_DATA caps the helper (%llu)", (unsigned long long)rl.rlim_cur);
+        void *big = malloc((size_t)1 << 30);
+        OK(big == NULL, "no cgroup: a 1 GiB allocation fails");
+        free(big);
+    }
 
     /* sockets */
     OK(socket(AF_UNIX, SOCK_STREAM, 0) < 0, "new socket fails (%s)", strerror(errno));
