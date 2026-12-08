@@ -479,6 +479,25 @@ export function unconfirmedSettled(msg, hadEntry, launcherPkgs) {
   return now.includes(msg.pkg) ? { pkg: msg.pkg, ok: true, key: 'android.done.installed' } : null;
 }
 
+// Removed, but its launcher entry may still be listed (ws235 e2e: lord-droid-wm takes the entry away only on its next
+// pass over Android's apps, which can be minutes later when Android is paused): the Store hides those rows at once.
+// gone: [{ pkg, at }]. Each stays until the launcher no longer lists it (then it isn't needed) or GONE_MS passed (an
+// entry still there after that is shown again: Android may have kept the app after all).
+export const GONE_MS = 10 * 60000;
+export function goneAdd(gone, pkg, now) {
+  if (!packageOk(pkg)) return gone || [];
+  return [...(gone || []).filter((g) => g.pkg !== pkg), { pkg, at: num(now) }].slice(-64);
+}
+export const goneDrop = (gone, pkg) => ((gone || []).some((g) => g.pkg === pkg) ? gone.filter((g) => g.pkg !== pkg) : gone || []);
+// gone after the launcher was read again (launcherPkgs: the packages it lists now); the same array when nothing changed
+export function goneAfter(gone, launcherPkgs, now) {
+  const list = gone || [];
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  const keep = list.filter((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_MS);
+  return keep.length === list.length ? list : keep;
+}
+export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
+
 // The running install and removal jobs ({ pkg: { job, kind, phase, pct } }) after a batch of events, and what ended:
 // { jobs, ended: [{ job, kind, pkg, repo, ok, error, file }] }. Refresh and asset events only end (their owners keep
 // them); an install or removal event for a package with no job yet (started before the Store opened) adds it.

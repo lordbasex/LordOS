@@ -26,7 +26,7 @@ import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubR
 import { flathub } from '@lordos/sdk';
 import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, AndroidListOutcome, AndroidRowOutcome, RemoveAsk, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
   useAndroid, useAndroidData, useAndroidMine, useAndroidRefreshing, useAndroidUpdateCount } from './androidpages.js';
-import { androidStore } from '@lordos/sdk';
+import { androidStore, androidModel } from '@lordos/sdk';
 
 // The user's Downloads folder relative to home ("Downloads/"), from xdg-user-dirs; without it, the
 // first of the usual names that exists, or the home folder itself.
@@ -307,7 +307,10 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   const launcherAll = useLauncherApps({ all: true });
   const nat = useNative();
   const natKey = [...nat.installed].join();
-  const apps = useMemo(() => [...launcherAll, ...nativeRows(nat.items, nat.installed)], [launcherAll, natKey]);
+  // an Android app the Store just removed is left out at once, while its launcher entry may still be listed (ws235)
+  const adGone = useStore(androidStore.state, (st) => st.gone);
+  const apps = useMemo(() => [...(adGone.length ? launcherAll.filter((a) => !(a.android && androidModel.isGone(adGone, a.android.pkg))) : launcherAll),
+    ...nativeRows(nat.items, nat.installed)], [launcherAll, natKey, adGone]);
   const [filter, setFilter] = useState(() => filterOk(initial));
   const [removing, setRemoving] = useState(null);
   const [msg, setMsg] = useState(null);

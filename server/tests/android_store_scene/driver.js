@@ -181,6 +181,12 @@
     for (let i = 0; i < 30 && A.state.get().jobs['org.example.parley']; i++) await sleep(250);
     await sleep(600);
     step('Remove: gone from the record', !A.state.get().record['org.example.parley']);
+    // ws235 ghost row: its launcher entry is still there (nothing takes it away in this scene), but the rows go at once
+    step('Remove: its row leaves the section\'s Installed', !shownText('Parley') && A.state.get().gone.some((g) => g.pkg === 'org.example.parley'));
+    await openStore({ page: 'installed', filter: 'android' });
+    step('Remove: and Store → Installed, with the done line above the list', !shownText('Parley') && !!shownText('Stuck')
+      && !!shownText(sdk.t('android.done.removed', { name: 'Parley', code: '' })));
+    await shot('after-remove');
 
     // the section's Settings: the two repositories, each with its switch
     await openStore({ page: 'src:android', sub: 'settings' });

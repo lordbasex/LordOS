@@ -322,4 +322,23 @@ t('the catalog is fetched again after a day', () => {
   assert.equal(M.refreshDue(null, 0, 5), false);
 });
 
+t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
+  let g = M.goneAdd([], 'org.example.app', 1000);
+  assert.deepEqual(g, [{ pkg: 'org.example.app', at: 1000 }]);
+  assert.ok(M.isGone(g, 'org.example.app') && !M.isGone(g, 'org.example.other'));
+  assert.deepEqual(M.goneAdd(g, 'bad name', 5), g);                                   // junk never added
+  assert.equal(M.goneAdd(g, 'org.example.app', 2000).length, 1);                      // once per package
+  // still listed: kept (the same array); the entry went: dropped; too old: dropped (shown again)
+  assert.equal(M.goneAfter(g, ['org.example.app'], 5000), g);
+  assert.deepEqual(M.goneAfter(g, [], 5000), []);
+  assert.deepEqual(M.goneAfter(g, ['org.example.app'], 1000 + M.GONE_MS), []);
+  // installed again: no longer gone
+  assert.deepEqual(M.goneDrop(g, 'org.example.app'), []);
+  assert.equal(M.goneDrop(g, 'org.example.other'), g);
+  assert.equal(M.goneAdd(null, 'org.example.app', 1).length, 1);
+  let many = [];
+  for (let i = 0; i < 80; i++) many = M.goneAdd(many, `org.example.a${i}`, i);
+  assert.equal(many.length, 64);
+});
+
 console.log(`android-model-test: ${n} groups ok`);
