@@ -64,7 +64,11 @@ const busy = (b, error = null) => androidSys.set((s) => ({ ...s, busy: b, error 
 
 let life = initial();
 let jobsBusy = false;
-export function setAndroidJobsBusy(on) { jobsBusy = !!on; }
+export function setAndroidJobsBusy(on) {
+  jobsBusy = !!on;
+  // seen now, even if no tick sees it (a removal that ends within a second): the settle time counts from here
+  if (jobsBusy) life = step(life, { type: 'busy', now: Date.now() }).state;
+}
 function apply(ev) {
   const r = step(life, ev);
   life = r.state;
