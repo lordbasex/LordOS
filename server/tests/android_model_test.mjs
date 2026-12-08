@@ -334,6 +334,13 @@ t('an empty catalog while lord-server reads its cache (ws237: nothing after logi
   assert.equal(M.catalogPending([{ id: 'fdroid', on: true, updated: 0 }]), false);          // never fetched: empty is the answer
   assert.equal(M.catalogPending([{ id: 'fdroid', on: false, updated: 5 }]), false);         // off: nothing to read
   assert.equal(M.catalogPending(null), false);
+  // the Store waits for the load only until one ended: an empty cache shows the empty catalog, not "Loading…" for ever
+  const on = [{ id: 'fdroid', on: true, updated: 5 }];
+  assert.equal(M.awaitLoad(0, on, false, false), true);                                   // nothing yet: wait for it
+  assert.equal(M.awaitLoad(0, on, true, false), false);                                   // already waiting
+  assert.equal(M.awaitLoad(0, on, false, true), false);                                   // a load ended with no rows
+  assert.equal(M.awaitLoad(12, on, false, false), false);                                 // rows came
+  assert.equal(M.awaitLoad(0, [{ id: 'fdroid', on: true, updated: 0 }], false, false), false);
   // its end reaches the Store: a "load" event ends like any job (applyEvents), with no package
   const r = M.applyEvents({}, [{ job: 9, kind: 'load', state: 'done' }]);
   assert.deepEqual(r.jobs, {});

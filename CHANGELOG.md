@@ -79,10 +79,12 @@ In development (the latest release is 0.8.10.1-beta).
     (`take()` skipped it) and ignored in JavaScript. `take()` now passes `load` events on, and the Store waits for one
     (its pump runs meanwhile, 60 s at most) whenever the catalog comes back empty though a repository that is on was
     fetched before; it shows "Loading…" until then, and an empty catalog only when there is nothing to read or the load
-    ended. The same event brings a new language's names, summaries and categories: a language switch now asks for the
-    catalog again (ws237 showed Spanish category names in an Arabic Store). Scene: `tests/android_store_scene` (the
-    made-up `catalog()` answers `[]` until its load event, slower than the day's refresh; the old code showed no card);
-    test: `tests/android_model_test.mjs`.
+    ended (a load that ended with no rows shows the empty catalog, not "Loading…" for ever; switching a repository asks
+    for the catalog anew, so an already fetched one's apps come back). The same event brings a new language's names,
+    summaries and categories: a language switch now asks for the catalog again (ws237 showed Spanish category names in
+    an Arabic Store). Scene: `tests/android_store_scene` (the made-up `catalog()` answers `[]` until its load event,
+    slower than the day's refresh, and again in a new language after `lord.text.setLanguage`; the old code showed no
+    card); test: `tests/android_model_test.mjs` (`catalogPending`, `awaitLoad`).
   - **Opening an Android app while Android is stopped opens it** (`sdk/android.js` `launchAndroidEntry`,
     `sdk/androidsys.js` `whenAndroidReady`, `sdk/androidsysmodel.js` `launchWait`/`relaunchStep`, `sdk/apps.js`,
     `apps/androidstart`). The launcher ran the app's entry as soon as `android-start` answered (the unit started), 23 s

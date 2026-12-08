@@ -40,6 +40,7 @@ let raw = [];        // the last catalog() rows (re-read after a refresh or a lo
 // it has: [] at the session's start, the old language's rows after a switch); its "load" event (or the refresh's it
 // waits for) says the rows are there. ws237 e2e: the Store showed no Android apps after login until a manual refresh.
 let loadAt = 0;      // when a load was expected (0: none); the pump runs until its event, or LOAD_WAIT_MS
+let loadEnded = false;   // a load ended (or its wait ran out) since the catalog was last asked for anew
 const LOAD_WAIT_MS = 60000;
 
 // ---- reading ----
@@ -82,11 +83,13 @@ function readCatalog() {
   const repos = readRepos();
   // no rows yet, though a repository that is on was fetched before: lord-server is reading its cache (its load event
   // re-reads it here); with nothing to read, or once that load ended, an empty catalog is the answer
-  if (!raw.length && M.catalogPending(repos) && !loadAt) expectLoad();
+  if (M.awaitLoad(raw.length, repos, !!loadAt, loadEnded)) expectLoad();
   const loaded = raw.length > 0 || !loadAt;
   patch({ device, repos, names: names && typeof names === 'object' && !Array.isArray(names) ? names : {}, loaded, ...adapt(device, repos) });
 }
 function expectLoad() { loadAt = Date.now(); pumpOn(); }
+// the catalog asked for anew (another language, a repository switched): lord-server reads its cache again
+function reloadCatalog() { loadEnded = false; expectLoad(); readCatalog(); }
 
 const prefs = () => (settings.get().androidStore && typeof settings.get().androidStore === 'object' ? settings.get().androidStore : {});
 const setPrefs = (p) => settings.set((s) => ({ ...s, androidStore: { ...(s.androidStore && typeof s.androidStore === 'object' ? s.androidStore : {}), ...p } }));
@@ -155,6 +158,8 @@ export function setRepo(id, on) {
   if (!ok) patch({ msg: lastErrorMsg('') });
   const repos = readRepos();
   patch({ repos, ...adapt(state.get().device, repos) });
+  // lord-server reads its cache again (asj_set_repo): an already fetched repository's apps come with that load
+  if (ok) { loadEnded = false; expectLoad(); }
   // a repository turned on that has nothing yet: its catalog now
   if (ok && on && repos.some((r) => r.id === id && !(r.updated > 0))) refresh();
   return ok;
@@ -280,6 +285,7 @@ function pump() {
     } else if (e.kind === 'load') {
       // the catalog read from the cache (the session's first, or in a new language)
       loadAt = 0;
+      loadEnded = true;
       catalog = true;
     } else if (e.kind === 'refresh') {
       loadAt = 0;
@@ -299,7 +305,7 @@ function pump() {
   }
   if (next) patch(next);
   // a load that never said so (lord-server answered nothing): what it has is shown, and the pump may stop
-  if (loadAt && Date.now() - loadAt > LOAD_WAIT_MS) { loadAt = 0; catalog = true; }
+  if (loadAt && Date.now() - loadAt > LOAD_WAIT_MS) { loadAt = 0; loadEnded = true; catalog = true; }
   if (catalog) readCatalog();
   if (reread) {
     readRecord();
@@ -342,6 +348,6 @@ export function startAndroidStore() {
     if (now === lang) return;
     lang = now;
     // after this change reached lord-server (lord.text.setLanguage, i18n.js's own subscriber)
-    if (state.get().loaded || raw.length) setTimeout(() => { expectLoad(); readCatalog(); }, 0);
+    if (state.get().loaded || raw.length) setTimeout(reloadCatalog, 0);
   });
 }

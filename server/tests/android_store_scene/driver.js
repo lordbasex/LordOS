@@ -221,6 +221,12 @@
     step('a repository off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'izzyondroid' && a.id === 'org.example.adsy'));
     A.setRepo('izzyondroid', true);
 
+    // ws237: another language brings the catalog's texts in it (the categories stayed Spanish in an Arabic Store)
+    const other = rtl ? 'en' : 'es';
+    sdk.setLanguage(other);
+    for (let i = 0; i < 24 && A.state.get().names.Multimedia !== `Multimedia (${other})`; i++) await sleep(250);
+    step('another language: the catalog read again in it', A.state.get().names.Multimedia === `Multimedia (${other})`, A.state.get().names.Multimedia);
+
     log('done');
   })();
 })();

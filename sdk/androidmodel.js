@@ -595,6 +595,13 @@ export function catalogPending(repos) {
   return Array.isArray(repos) && repos.some((r) => r && r.on && num(r.updated) > 0);
 }
 
+// Whether the Store waits for lord-server's load event: no rows yet, one is pending (catalogPending), none is awaited
+// already, and none ended since the catalog was last asked for anew (a load that ends with no rows, an unreadable cache,
+// shows the empty catalog instead of "Loading…" for ever; a language switch or a repository switch asks anew).
+export function awaitLoad(rows, repos, awaiting, ended) {
+  return !(Number(rows) > 0) && catalogPending(repos) && !awaiting && !ended;
+}
+
 // The catalog is fetched again when the last fetch is a day old (or never was), and only with a repository on.
 export function refreshDue(repos, lastAt, now) {
   if (!Array.isArray(repos) || !repos.some((r) => r && r.on)) return false;
