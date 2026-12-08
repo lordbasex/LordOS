@@ -1,0 +1,29 @@
+# The Store's Android section (decided by the maintainer on 2026-12-08; LordOS-bridge docs/proto/store-lordos-needs.md §4,
+# docs/proto/store-install-design.md option A with hardenings (i) and (ii); hooks X7, X10, X11, X12):
+#  - lord-fdroid (src/droidstore/fdmain.c): the sandboxed reader of an F-Droid-format repository and of an APK's identity,
+#    a copy of LordOS-bridge store/fdroid (jar, inflate, json, fdindex; RSA through LordOS's own pkg/crypto.c); only the
+#    C library. Installed at /usr/lib/lordos/bin/lord-fdroid.
+#  - lord-server's side: the trusted line check (src/droidstore/fdline.c), the store's state, refresh, assets, installs
+#    and removals (src/droidstore/astore.c, src/ui/js_androidstore.c: lord.android.store.*), FQ_FDROID requests through
+#    lord-fetch (src/fetch/fdget.c, mk/fetch.mk) on the connector lordos-net-android-store.scope.
+#  - the admin helper's android-app-install / android-app-remove (src/droid/droid_admin.c, mk/android.mk).
+# lord-fdroid's --apk mode reads the APK with LordOS-bridge store/fdroid/apk.c when it is there (copied as src/droidstore/apk.c)
+FDROID_APK := $(wildcard src/droidstore/apk.c)
+FDROID_SRC := src/droidstore/fdmain.c src/droidstore/fdindex.c src/droidstore/fdline.c src/droidstore/fdjson.c src/droidstore/jar.c \
+              src/droidstore/inflate.c src/pkg/crypto.c src/sec/sandbox.c src/sec/cgroup.c $(FDROID_APK)
+FDROID_DEF := $(if $(FDROID_APK),-DLORD_FDROID_APK)
+build/lord-fdroid: $(FDROID_SRC) $(wildcard src/droidstore/*.h) src/pkg/crypto.h src/sec/sandbox.h src/sec/cgroup.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE $(FDROID_DEF) -o $@ $(FDROID_SRC) -lpthread
+	chmod g-w $@
+all: build/lord-fdroid
+
+# the reader on the bridge's recorded fixtures (tests/fixtures/fdroid; ASan + UBSan): the real F-Droid and IzzyOnDroid
+# entry.jar files against their pinned keys, the refused jars, every byte flipped and every length cut, JSON edge
+# cases, the index to lines, the trusted line check, a deterministic mutation run. No network.
+FDROID_LIB := src/droidstore/fdindex.c src/droidstore/fdline.c src/droidstore/fdjson.c src/droidstore/jar.c src/droidstore/inflate.c src/pkg/crypto.c
+test: build/fdroid-test
+build/fdroid-test: tests/fdroid_test.c $(FDROID_LIB) $(wildcard src/droidstore/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fdroid_test.c $(FDROID_LIB)
+	./$@ || (rm -f $@; exit 1)
