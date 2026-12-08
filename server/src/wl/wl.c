@@ -157,6 +157,7 @@ struct Surf {
     int title_pending;              /* a new title not told to JS yet (titles_flush: at most one event a frame) */
     unsigned title_ms;              /* when its last title event went */
     int maximized, fullscreen, activated, csd;
+    int max_req;                    /* set_maximized before the window mapped: in its configures until then (xdg-shell) */
     int tiled;                      /* snapped by the theme: the edges against its work area (1 left, 2 right, 4 top, 8 bottom) */
     int min_w, min_h, max_w, max_h;             /* xdg_toplevel: its size limits */
     /* the window it belongs to: xdg_toplevel.set_parent, or xdg-foreign's set_parent_of (owner_by =
@@ -728,7 +729,10 @@ static void send_toplevel_configure(Surf *s) {
     struct wl_array states;
     wl_array_init(&states);
     uint32_t *p;
-    if (s->maximized && (p = wl_array_add(&states, sizeof *p))) *p = XDG_TOPLEVEL_STATE_MAXIMIZED;
+    /* before it maps the theme has no frame for it yet: a set_maximized asked for then is answered here, at the work
+     * area's size (premap_size); from the map on, the theme's maximize decides (wl_set_state) */
+    int maximized = s->maximized || (s->max_req && !s->mapped && !s->fullscreen);
+    if (maximized && (p = wl_array_add(&states, sizeof *p))) *p = XDG_TOPLEVEL_STATE_MAXIMIZED;
     if (s->fullscreen && (p = wl_array_add(&states, sizeof *p))) *p = XDG_TOPLEVEL_STATE_FULLSCREEN;
     if (s->activated && (p = wl_array_add(&states, sizeof *p))) *p = XDG_TOPLEVEL_STATE_ACTIVATED;
     /* minimized, on a hidden desktop or covered: the app may stop drawing (framegate.h) */
@@ -736,7 +740,7 @@ static void send_toplevel_configure(Surf *s) {
     if (s->sent_suspended && (p = wl_array_add(&states, sizeof *p))) *p = XDG_TOPLEVEL_STATE_SUSPENDED;
     /* maximized: every edge against the work area's; snapped (wl_set_tiled): the edges the theme says. Tiled from
      * xdg-shell 2, and from 7 also constrained (the app should not offer a resize from that edge) */
-    int ver = wl_resource_get_version(s->top), edges = s->maximized ? 15 : s->tiled;
+    int ver = wl_resource_get_version(s->top), edges = maximized ? 15 : s->tiled;
     if (edges && ver >= 2) {
         static const uint32_t tiled[] = { XDG_TOPLEVEL_STATE_TILED_LEFT, XDG_TOPLEVEL_STATE_TILED_RIGHT,
                                           XDG_TOPLEVEL_STATE_TILED_TOP, XDG_TOPLEVEL_STATE_TILED_BOTTOM };
@@ -3978,15 +3982,39 @@ static void top_min_size(struct wl_client *c, struct wl_resource *r, int32_t w, 
 /* A refused request still gets its answer: a configure with the state as it is (xdg-shell asks for one after
  * set_maximized and unset_maximized; an app that waits for it, Google Chrome, stops responding without it). */
 static void refuse_state(Surf *s) { if (s && s->xdg && s->sent_configure) send_toplevel_configure(s); }
+/* A window not mapped yet has no frame in the theme, so nothing would ever paint it to a size: a maximize asked for
+ * before the map gets the work area of its display (work_bounds) in the configure itself, as xdg-shell asks. Waydroid's
+ * hardware composer maximizes before its first commit and waits for that size: it got it only from the theme's first
+ * paint, and on a boot where that paint did not come, Android never started (lord-droid, 2026-12-07). */
+static void premap_size(Surf *s) {
+    if (s->mapped || s->fullscreen) return;
+    if (s->max_req) {
+        int w, h;
+        work_bounds(s, &w, &h);
+        if (w > 0 && h > 0) { s->conf_w = w; s->conf_h = h; }
+    } else s->conf_w = s->conf_h = 0;              /* back to "the client chooses" */
+}
 static void top_maximize(struct wl_client *c, struct wl_resource *r) {
     (void)c; Surf *s = wl_resource_get_user_data(r);
     if (s && s->fixed) { refuse_state(s); return; }
-    if (s && s->mapped) emit(s, "maximize", "{}");
+    if (s && !s->mapped) {
+        s->max_req = 1;
+        /* before the initial commit it rides on the initial configure; after it, answered now */
+        if (s->xdg && s->sent_configure) { premap_size(s); send_toplevel_configure(s); }
+        return;
+    }
+    if (s) emit(s, "maximize", "{}");
 }
 static void top_unmaximize(struct wl_client *c, struct wl_resource *r) {
     (void)c; Surf *s = wl_resource_get_user_data(r);
     if (s && s->fixed) { refuse_state(s); return; }
-    if (s && s->mapped) emit(s, "unmaximize", "{}");
+    if (s && !s->mapped) {
+        int was = s->max_req;
+        s->max_req = 0;
+        if (s->xdg && s->sent_configure) { if (was) premap_size(s); send_toplevel_configure(s); }
+        return;
+    }
+    if (s) emit(s, "unmaximize", "{}");
 }
 /* Fullscreen: presented by the compositor on top of everything (and straight to the card if possible). */
 static void leave_fullscreen(Surf *s);
@@ -4585,7 +4613,11 @@ static void surface_commit_role(Surf *s) {
         }
     }
     if (s->role == R_TOPLEVEL) {
-        if (!s->sent_configure) { send_toplevel_configure(s); return; }     /* first commit: no buffer */
+        if (!s->sent_configure) {                   /* first commit: no buffer */
+            if (s->max_req) premap_size(s);         /* a maximize asked for before it: with its size */
+            send_toplevel_configure(s);
+            return;
+        }
         if (!s->has_geom) { s->gx = s->gy = 0; }
         int w, h;
         geometry(s, &w, &h);
@@ -4596,6 +4628,10 @@ static void surface_commit_role(Surf *s) {
                 emit_map(s, w, h);
                 s->conf_w = w;
                 s->conf_h = h;
+                /* maximized before the map: the theme is asked to frame it so, and its state (wl_set_state) sends
+                 * the maximized configure. One configure without the state can come first (focus); presetting
+                 * maximized here made it two (the theme's first sync sent "not maximized" back) */
+                if (s->max_req) { s->max_req = 0; emit(s, "maximize", "{}"); }
             }
         } else if (!s->content && s->mapped) {
             s->mapped = 0;
