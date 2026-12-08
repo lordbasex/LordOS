@@ -38,7 +38,15 @@ export default function AndroidStart() {
   }, [state.status]);
   const failed = state.status === 'failed';
   const p = androidModel.progressAt(state.startedAt, now);
-  const retry = () => { const n = Date.now(); send({ type: 'retry', now: n }); setNow(n); if (!relaunchAndroidApp(a.desktopId)) send({ type: 'launch-failed' }); };
+  // Try Again: Android started or thawed again, the app once its launcher is up (an answer that comes later: a promise)
+  const retry = () => {
+    const n = Date.now();
+    send({ type: 'retry', now: n });
+    setNow(n);
+    const r = relaunchAndroidApp(a.desktopId);
+    if (r && typeof r.then === 'function') r.then((ok) => { if (!ok) send({ type: 'launch-failed' }); }, () => send({ type: 'launch-failed' }));
+    else if (!r) send({ type: 'launch-failed' });
+  };
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 22, padding: 32, background: `linear-gradient(180deg, ${t.windowBg}, #0e0e12)` }}>
       <Image src="asset:icons/lordos-crown-512.png" style={{ width: 132, height: 132, objectFit: 'contain' }} />

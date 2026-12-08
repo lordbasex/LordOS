@@ -10,6 +10,9 @@
 //               fresh start (the app's own window not mapped yet) isn't frozen half-way; a launcher never seen up
 //               counts as up BOOT_LIMIT_MS (10 min) after the start, so Android is never kept running for ever; a launcher seen up
 //               and then down is a new start
+//   launching   an app being opened keeps Android awake until its window maps or the launch gives up ('launch-end'),
+//               LAUNCH_HOLD_MS at most: a thawed Android whose app took more than FREEZE_GRACE_MS to show its window was
+//               frozen again under it, and Android's `am start` hung in the frozen cgroup (ws237 e2e, twice)
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -23,7 +26,9 @@
 //   state  … readySince: when the launcher was first seen up in this run (0: not yet)
 //   events { type: 'sync', running, frozen, ready, now }   what lord.android.state() says now
 //          { type: 'windows', count, now }           Android windows on screen
-//          { type: 'open', now }                     an Android app is being opened
+//          { type: 'open', now }                     an Android app is being opened (Android started or thawed)
+//          { type: 'launch', now }                   an app's launch is pending (also when Android was awake)
+//          { type: 'launch-end', now }               that launch gave up (Android stopped, the launch was refused)
 //          { type: 'busy', now }                     the Store's job started or runs (between two ticks: a short
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
@@ -32,11 +37,17 @@ export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
 export const BOOT_LIMIT_MS = 600000;  
 export const BUSY_LIMIT_MS = 15 * 60000;   // busy for longer than this (a stuck install, a stale busy=): no longer keeps Android from idling     // a launcher never seen up (an older image): treated as up this long after the start
-export const BUSY_SETTLE_MS = 60000;     // after the last (counted) busy tick, before Android may be frozen or stopped again
+export const BUSY_SETTLE_MS = 60000;
+// a pending launch keeps Android awake at most this long: the launcher's wait for Android's own launcher
+// (LAUNCH_READY_MS) and its tries after it (LAUNCH_RETRY_MS each, LAUNCH_TRIES in all), with room to spare
+export const LAUNCH_READY_MS = 180000;
+export const LAUNCH_RETRY_MS = 15000;
+export const LAUNCH_TRIES = 3;
+export const LAUNCH_HOLD_MS = LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS + 30000;     // after the last (counted) busy tick, before Android may be frozen or stopped again
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
-export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0, busyAt: 0 });
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0, busyAt: 0, launchAt: 0 });
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -82,6 +93,15 @@ export function step(state, ev) {
     }
     return { state: s, action: null };
   }
+  if (ev.type === 'launch') {
+    s.launchAt = Number(ev.now) || 0;
+    s.idleSince = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'launch-end') {
+    s.launchAt = 0;
+    return { state: s, action: null };
+  }
   if (ev.type === 'open') {
     s.idleSince = 0;
     if (s.phase === 'stopped') { s.readySince = 0; s.runningSince = Number(ev.now) || 0; }
@@ -92,6 +112,8 @@ export function step(state, ev) {
   if (ev.type === 'windows') {
     const n = Math.max(0, Number(ev.count) || 0);
     if (n > 0) {
+      // a new window mapped: the launch that waited for it is done
+      if (n > (Number(s.windows) || 0)) s.launchAt = 0;
       s.idleSince = 0;
       s.windows = n;
       if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }   // a window came back (Android woke it)
@@ -117,7 +139,10 @@ export function step(state, ev) {
     // and until BUSY_SETTLE_MS after it was last counted busy (a stale busy past the limit doesn't renew it)
     if (busy) s.busyAt = now;
     const settling = !!s.busyAt && now - s.busyAt < BUSY_SETTLE_MS;
-    if (s.windows > 0 || ev.background || busy || settling || s.phase === 'stopped') return { state: s, action: null };
+    // an app being opened (its window not mapped yet), for LAUNCH_HOLD_MS at most
+    const launching = !!s.launchAt && now - s.launchAt < LAUNCH_HOLD_MS;
+    if (s.launchAt && !launching) s.launchAt = 0;
+    if (s.windows > 0 || ev.background || busy || settling || launching || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
       // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);
@@ -133,6 +158,43 @@ export function step(state, ev) {
     }
   }
   return { state: s, action: null };
+}
+
+// ---- opening an app while Android starts (sdk/android.js launchAndroidEntry) ----
+// Its entry runs only once Android runs, not frozen, with its launcher up (lord.android.state().ready): lord-droid-wm
+// exits at once ("Android is not running (or paused)") when it runs earlier, and nothing tried again (ws237 e2e: the
+// launch ran when android-start answered, 23 s before Android's launcher was up; the loading window ended in "couldn't
+// start"). The wait ends:
+//   'ready'    Android can take the launch
+//   'stopped'  it was seen running and then not for LAUNCH_GONE_MS (the person stopped it), or never seen running
+//              LAUNCH_START_MS after the wait began: the launch gives up at once
+//   'timeout'  LAUNCH_READY_MS passed without a launcher (an older image that never says so): tried anyway
+//   'wait'     look again
+export const LAUNCH_GONE_MS = 3000;
+export const LAUNCH_START_MS = 60000;
+export const launchWaitStart = (now) => ({ since: Number(now) || 0, seen: false, goneAt: 0 });
+export function launchWait(w, st, now, limitMs = LAUNCH_READY_MS) {
+  const s = { ...(w || launchWaitStart(now)) };
+  const t = Number(now) || 0;
+  const a = st || {};
+  if (a.running && !a.frozen && a.ready) return { w: s, verdict: 'ready' };
+  if (a.running) { s.seen = true; s.goneAt = 0; }
+  else if (s.seen) {
+    if (!s.goneAt) s.goneAt = t;
+    else if (t - s.goneAt >= LAUNCH_GONE_MS) return { w: s, verdict: 'stopped' };
+  } else if (t - s.since >= LAUNCH_START_MS) return { w: s, verdict: 'stopped' };
+  if (t - s.since >= limitMs) return { w: s, verdict: 'timeout' };
+  return { w: s, verdict: 'wait' };
+}
+// LAUNCH_RETRY_MS after each launch: its window is on screen ('done'), or the entry runs again while Android can take it
+// ('again'; the launch that came too early, or was lost in a restart of Android's framework), or the try is counted
+// without one ('wait'); after LAUNCH_TRIES launches, or with Android stopped, it gives up ('give-up').
+// tries: the launches made so far (1 after the first)
+export function relaunchStep({ shown, tries, st }) {
+  if (shown) return 'done';
+  const a = st || {};
+  if (!a.running || (Number(tries) || 0) >= LAUNCH_TRIES) return 'give-up';
+  return !a.frozen && a.ready ? 'again' : 'wait';
 }
 
 // The menu bar's item: shown while Android runs or is paused; its first line

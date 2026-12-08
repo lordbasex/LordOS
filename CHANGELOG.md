@@ -83,6 +83,26 @@ In development (the latest release is 0.8.10.1-beta).
     catalog again (ws237 showed Spanish category names in an Arabic Store). Scene: `tests/android_store_scene` (the
     made-up `catalog()` answers `[]` until its load event, slower than the day's refresh; the old code showed no card);
     test: `tests/android_model_test.mjs`.
+  - **Opening an Android app while Android is stopped opens it** (`sdk/android.js` `launchAndroidEntry`,
+    `sdk/androidsys.js` `whenAndroidReady`, `sdk/androidsysmodel.js` `launchWait`/`relaunchStep`, `sdk/apps.js`,
+    `apps/androidstart`). The launcher ran the app's entry as soon as `android-start` answered (the unit started), 23 s
+    before Android's launcher was up; `lord-droid-wm` exited at once ("Android is not running (or paused)"), nothing
+    tried again, and the loading window ended in "couldn't start". The entry now runs only once
+    `lord.android.state()` says Android runs, isn't frozen and has its launcher up (180 s at most; an image that never
+    says so is tried anyway when that time is up), and gives up at once when Android stops meanwhile (3 s without it
+    after it was seen running, or a minute without it ever starting). `lord.apps.launch` only says that `lord-droid-wm`
+    started, so the entry runs again 15 s after each launch whose window hasn't mapped while Android is up, three
+    launches at most. The same path serves the launcher, the Dock, Search, the Store's Open and the loading window's Try
+    Again (which used to swallow a failure); the loading window waits as long (225 s) before it says it couldn't start.
+    Tests: `tests/android_sys_model_test.mjs` (the wait with the NOTES' timings, a stop, a blink, never started, the
+    timeout, the tries).
+  - **Android is not frozen under an app being opened** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`). Twice in the
+    run, a thawed Android was frozen again 6 to 8 s later because the app's window took longer than the 5 s grace (its
+    framework was restarting), and Android's `am start` hung in the frozen cgroup. A launch now marks itself pending
+    (`launch` event, also when Android was already awake) and Android is neither frozen nor stopped until the app's
+    window maps, the launch gives up (`launch-end`), or `LAUNCH_HOLD_MS` (the whole wait and its tries, with room)
+    passes, so a window that never maps can't keep Android awake for ever. Tests: `tests/android_sys_model_test.mjs`
+    (a thaw and ticks at +5 s and +10 s with no window, its window, a failure, the cap, a warm launch).
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and

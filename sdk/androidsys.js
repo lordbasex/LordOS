@@ -11,6 +11,9 @@
 //   androidSettingsNow()        what Android gets of LordOS's settings now
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
+//   noteAndroidLaunch() / endAndroidLaunch()   an app's launch is pending (Android isn't frozen under it) / gave up
+//   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
+//                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
 //   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
 //                               the whole switch: the apps, the choice, the restart)
@@ -26,7 +29,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -129,6 +132,26 @@ export function ensureAndroid() {
   const st = refreshAndroidSys();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   return apply({ type: 'open', now: Date.now() });
+}
+
+// an app's launch is pending until its window maps (the windows event), it gives up, or LAUNCH_HOLD_MS: the lifecycle
+// doesn't freeze Android under it (ws237 e2e: frozen 5 s after a thaw, the app's window not mapped yet)
+export function noteAndroidLaunch() { life = step(life, { type: 'launch', now: Date.now() }).state; }
+export function endAndroidLaunch() { life = step(life, { type: 'launch-end', now: Date.now() }).state; }
+
+// Resolves when an app may be launched: 'ready' (running, not frozen, its launcher up), 'stopped' (it stopped, or never
+// started) or 'timeout' (no launcher after LAUNCH_READY_MS); lord.android.state() read every half second meanwhile.
+export function whenAndroidReady(everyMs = 500) {
+  return new Promise((resolve) => {
+    let w = launchWaitStart(Date.now());
+    const look = () => {
+      const r = launchWait(w, refreshAndroidSys(), Date.now());
+      w = r.w;
+      if (r.verdict === 'wait') setTimeout(look, everyMs);
+      else resolve(r.verdict);
+    };
+    look();
+  });
 }
 
 export function stopAndroid() {

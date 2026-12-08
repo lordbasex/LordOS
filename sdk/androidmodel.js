@@ -13,6 +13,7 @@
 //   - the loading window shown while Android starts (needsLoading, loadingStep, progressAt),
 //   - the Store's "Android apps" cards (packageOk, parseAnswer, compatOf, actionOf, dedupe, storeCards; ported from
 //     LordOS-bridge store/js/androidstoremodel.js, whose answers have the same shapes).
+import { LAUNCH_READY_MS, LAUNCH_TRIES, LAUNCH_RETRY_MS } from './androidsysmodel.js';
 
 // ---- identity ----
 
@@ -137,8 +138,9 @@ export function androidWindowLabel({ appId = '', title = '', entryName = '', fal
 
 // ---- the loading window (mockup 1) ----
 
-// How long Android usually takes to start (the bar's pace) and the most the window waits before saying it didn't.
-export const BOOT = Object.freeze({ expectMs: 20000, timeoutMs: 120000 });
+// How long Android usually takes to start (the bar's pace) and the most the window waits before saying it didn't: as long
+// as the launch itself waits for Android's launcher and tries again (androidsysmodel.js; ws237: 120 s here, 180 s there)
+export const BOOT = Object.freeze({ expectMs: 20000, timeoutMs: LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS });
 const PHASES = new Set(['off', 'starting', 'running', 'failed']);
 // What the bridge says about the container, checked: off, starting, running, failed or unknown (no source, or junk).
 export const bootPhase = (p) => (PHASES.has(p) ? p : 'unknown');
