@@ -114,9 +114,9 @@ def lp(b):
 def seq(items):
     return lp(b"".join(lp(i) for i in items))
 
-def v2_signer(certs):
+def v2_signer(certs, pad=b""):
     digests = seq([struct.pack("<I", 0x0103) + lp(b"\x11" * 32)])
-    sd = digests + seq(certs) + lp(b"")
+    sd = digests + seq(certs) + lp(b"") + pad
     sigs = seq([struct.pack("<I", 0x0103) + lp(b"\x22" * 256)])
     return lp(sd) + sigs + lp(b"\x30\x03\x02\x01\x00")
 
@@ -194,6 +194,9 @@ write("by-name.apk", apk(manifest("org.example.named", 6, 23, mapped=False), blo
 write("hex-code.apk", apk(axml([("start", "manifest", [("android", "versionCode", "hex", 0x40), (None, "package", "str", "org.example.hex")]),
                                 ("end", "manifest")]), block([(V2, v_value([v2_signer([der["a"]])]))])),
       ok("org.example.hex", 0x40, sha["a"], -1))
+# apksigner's v2 signed data ends with 4 zero bytes after the attributes (seen on real F-Droid / IzzyOnDroid APKs)
+write("v2-padded.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]], pad=b"\0\0\0\0")]))])),
+      ok("org.example.hello", 3, sha["a"], 21))
 write("sdk-string.apk", apk(manifest("org.example.sdkstr", 8, "19", sdk_kind="str"), block([(V2, v_value([v2_signer([der["a"]])]))])),
       ok("org.example.sdkstr", 8, sha["a"], 19))
 

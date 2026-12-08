@@ -1,4 +1,4 @@
-/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, 2073988: the same cases on the same fixtures, copied to
+/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, f2a943e: the same cases on the same fixtures, copied to
  * tests/fixtures/fdroid; run from server/.) */
 /* fdroid_test.c — the F-Droid reader on recorded fixtures, no network (store/tests/fixtures; built with
  * -fsanitize=address,undefined): the real F-Droid and IzzyOnDroid entry.jar files against their pinned keys, the

@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, 2073988; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, f2a943e; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -185,11 +185,14 @@ static int u32_take(Sl *s) {
     return 0;
 }
 
-/* the value of the v2 (v3 = 0) or v3 (v3 = 1) scheme's ID → the first certificate's SHA-256 */
+/* the value of the v2 (v3 = 0) or v3 (v3 = 1) scheme's ID → the first certificate's SHA-256. Bytes after the
+ * fields are ignored, as Android's own verifier (ApkSignatureSchemeV2/V3Verifier) ignores them: apksigner writes 4
+ * zero bytes after a v2 signed data's additional attributes, and the identity read here must be the one Android
+ * reads. Every signer in the list is counted, as Android walks them all. */
 static int v23_signer(const uint8_t *val, size_t n, int v3, uint8_t sha[32], char *why, size_t why_n) {
     const char *sch = v3 ? "v3" : "v2";
     Sl v = { val, n }, signers, signer, sd, digests, certs, attrs, sigs, key, first;
-    if (lp(&v, &signers) || v.n) WHY("the %s block isn't one list of signers", sch);
+    if (lp(&v, &signers)) WHY("the %s block isn't a list of signers", sch);
     int count = 0;
     Sl it = signers;
     while (it.n) {
@@ -200,11 +203,11 @@ static int v23_signer(const uint8_t *val, size_t n, int v3, uint8_t sha[32], cha
     Sl s = first;
     if (lp(&s, &sd)) WHY("a %s signer without signed data", sch);
     if (v3 && (u32_take(&s) || u32_take(&s))) WHY("a v3 signer without its SDK range");
-    if (lp(&s, &sigs) || lp(&s, &key) || s.n) WHY("a %s signer that isn't signed data, signatures and a key", sch);
+    if (lp(&s, &sigs) || lp(&s, &key)) WHY("a %s signer that isn't signed data, signatures and a key", sch);
     if (!sigs.n || !key.n) WHY("a %s signer without signatures or key", sch);
     if (lp(&sd, &digests) || lp(&sd, &certs)) WHY("%s signed data without digests or certificates", sch);
     if (v3 && (u32_take(&sd) || u32_take(&sd))) WHY("v3 signed data without its SDK range");
-    if (lp(&sd, &attrs) || sd.n) WHY("%s signed data with a bad tail", sch);
+    if (lp(&sd, &attrs)) WHY("%s signed data without its attributes", sch);
     if (!digests.n) WHY("%s signed data without digests", sch);
     int k = 0;
     while (certs.n) {

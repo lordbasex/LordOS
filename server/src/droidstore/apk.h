@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, 2073988; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, f2a943e; keep the two in step.) */
 /* apk.h — an APK's identity: its package name, versionCode, minSdkVersion and the SHA-256 of its signer's certificate.
  * Untrusted input, read only inside the sandboxed helper (lordos-bridge-fdroid --apk; LordOS lord-fdroid --apk), so
  * the caller can compare the three against the verified index's V line before the APK goes anywhere near Android.
