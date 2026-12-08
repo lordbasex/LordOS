@@ -468,6 +468,17 @@ export function errorKey(code) {
   return ERR.includes(tail) ? `android.err.${tail}` : 'android.err.other';
 }
 
+// An install Android didn't confirm (android.installUnconfirmed: lord-droid stopped or out of time once Android's package
+// manager had the APK, which it may still commit) is checked again a moment later against Android's own launcher
+// entries: an app that wasn't there before and now is got installed (its message becomes the success one); anything
+// else keeps the message. Only for a first install: an update's entry was there already, so it can't say which version
+// Android has (the Store's record, installed.tsv, is only ever written for a confirmed install). The new message or null.
+export function unconfirmedSettled(msg, hadEntry, launcherPkgs) {
+  if (!msg || msg.ok || msg.code !== 'android.installUnconfirmed' || !packageOk(msg.pkg) || hadEntry) return null;
+  const now = Array.isArray(launcherPkgs) ? launcherPkgs : [];
+  return now.includes(msg.pkg) ? { pkg: msg.pkg, ok: true, key: 'android.done.installed' } : null;
+}
+
 // The running install and removal jobs ({ pkg: { job, kind, phase, pct } }) after a batch of events, and what ended:
 // { jobs, ended: [{ job, kind, pkg, repo, ok, error, file }] }. Refresh and asset events only end (their owners keep
 // them); an install or removal event for a package with no job yet (started before the Store opened) adds it.

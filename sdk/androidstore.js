@@ -188,6 +188,20 @@ export function requestAsset(repo, pkg, kind, n = 0) {
 let timer = 0;
 function pumpOn() { if (!timer) timer = setInterval(pump, 250); }
 const relaunch = [];
+const unconfirmed = new Map();     // pkg → whether its launcher entry was there when Android didn't confirm the install
+// the launcher's entries again (lord-droid-wm writes one a moment after Android installed an app), and an unconfirmed
+// install that now has one reads as installed
+function recheck() {
+  syncLauncher();
+  if (!unconfirmed.size) return;
+  const s = state.get();
+  const pkgs = s.launcher.map((e) => e.pkg);
+  for (const [pkg, had] of [...unconfirmed]) {
+    const m = s.msg && s.msg.pkg === pkg ? M.unconfirmedSettled(s.msg, had, pkgs) : null;
+    if (m) { patch({ msg: m }); unconfirmed.delete(pkg); }
+    else if (pkgs.includes(pkg) && had) unconfirmed.delete(pkg);
+  }
+}
 function pump() {
   const n = api();
   const events = n ? call(n.take) : null;
@@ -208,6 +222,8 @@ function pump() {
       catalog = true;
     } else if (e.kind === 'install' || e.kind === 'remove') {
       reread = true;
+      // not confirmed: checked again against the launcher's entries below (unconfirmedSettled)
+      if (e.kind === 'install' && !e.ok && e.error === 'android.installUnconfirmed') unconfirmed.set(e.pkg, s.launcher.some((x) => x.pkg === e.pkg));
       next = { ...next, msg: e.ok ? { pkg: e.pkg, ok: true, key: e.kind === 'install' ? 'android.done.installed' : 'android.done.removed' }
         : { pkg: e.pkg, ok: false, key: M.errorKey(e.error), code: e.error } };
     }
@@ -218,7 +234,7 @@ function pump() {
     readRecord();
     syncLauncher();
     // lord-droid-wm writes (or removes) the app's launcher entry a moment after Android installed it
-    relaunch.push(setTimeout(syncLauncher, 3000), setTimeout(syncLauncher, 10000));
+    relaunch.push(setTimeout(recheck, 3000), setTimeout(recheck, 10000), setTimeout(recheck, 30000));
     while (relaunch.length > 8) clearTimeout(relaunch.shift());
   }
   const st = state.get();

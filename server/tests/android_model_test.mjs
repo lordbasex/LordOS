@@ -300,6 +300,17 @@ t('job events: progress, phases, the end', () => {
   assert.deepEqual(M.applyEvents(undefined, 'junk'), { jobs: {}, ended: [] });
 });
 
+t('an unconfirmed install checked again', () => {
+  const msg = { pkg: 'org.example.app', ok: false, key: 'android.err.installUnconfirmed', code: 'android.installUnconfirmed' };
+  assert.deepEqual(M.unconfirmedSettled(msg, false, ['org.example.app']), { pkg: 'org.example.app', ok: true, key: 'android.done.installed' });
+  assert.equal(M.unconfirmedSettled(msg, false, []), null);                          // not there yet: the message stays
+  assert.equal(M.unconfirmedSettled(msg, true, ['org.example.app']), null);          // an update: its entry was there already
+  assert.equal(M.unconfirmedSettled({ ...msg, code: 'android.installFailed' }, false, ['org.example.app']), null);
+  assert.equal(M.unconfirmedSettled({ ...msg, ok: true }, false, ['org.example.app']), null);
+  assert.equal(M.unconfirmedSettled(null, false, ['org.example.app']), null);
+  assert.equal(M.unconfirmedSettled({ ...msg, pkg: 'bad' }, false, ['bad']), null);
+});
+
 t('the catalog is fetched again after a day', () => {
   const repos = [{ id: 'fdroid', on: true, updated: 5 }, { id: 'izzyondroid', on: false, updated: 0 }];
   const day = M.REFRESH_EVERY;
