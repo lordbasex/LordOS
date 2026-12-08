@@ -1,0 +1,929 @@
+/* asjobs.c — the Store's Android section's jobs (see asjobs.h). */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "asjobs.h"
+#include "../fetch/fdget.h"
+#include "../fetch/fetchproto.h"
+#include "../fetch/fetchspawn.h"
+#include "../doc/wire.h"
+#include "../pkg/crypto.h"
+#include "../sec/json.h"
+#include "../sec/netconn.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <poll.h>
+#include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/eventfd.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define QMAX 32
+#define EVMAX 256
+#define LINES_MAX (256u << 20)
+#define ADMIN_WAIT_S 900
+
+typedef struct {
+    int id, kind, repo, akind, n;
+    char pkg[AS_PKG_MAX + 1];
+    long long code, size;
+    char path[FD_PATH_MAX + 1], sha[65], signer[65];
+    /* the admin step: set by the worker, sent by asj_poll, answered by asj_admin_reply */
+    int want_admin, admin_id, admin_done, admin_ok;
+    char admin_code[ASJ_ERR_MAX];
+} Job;
+
+typedef struct { Job q[QMAX]; int n; Job *running; Job cur; pthread_cond_t cv; int started; } Queue;
+
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t admin_cv = PTHREAD_COND_INITIALIZER, idle_cv = PTHREAD_COND_INITIALIZER;
+static Queue mainq = { .cv = PTHREAD_COND_INITIALIZER }, assetq = { .cv = PTHREAD_COND_INITIALIZER };
+static int inited, next_id = 1, wake_fd = -1;
+static char home[PATH_MAX], store_path[PATH_MAX + 64], fetch_bin[PATH_MAX], fdroid_bin[PATH_MAX];
+static const char *(*lang_fn)(void);
+static int (*ready_fn)(void);
+static int (*admin_fn)(const char *, const char *, size_t);
+static AsjFetchFn test_fetch;
+static AsCatalog cat;                                   /* under mu */
+static char cat_lang[16];
+static int cat_loaded;
+static char repo_err[AS_REPOS][ASJ_ERR_MAX];
+static AsjEvent evs[EVMAX];
+static int nev;
+
+void asj_lock(void) { pthread_mutex_lock(&mu); }
+void asj_unlock(void) { pthread_mutex_unlock(&mu); }
+const AsCatalog *asj_catalog(void) { return &cat; }
+int asj_inited(void) { return inited; }
+void asj_set_fetch(AsjFetchFn fn) { test_fetch = fn; }
+int asj_wake_fd(void) { return wake_fd; }
+
+static long long now_ms(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec / 1e9; }
+
+static const char *cur_lang(char out[16]) {
+    const char *l = lang_fn ? lang_fn() : NULL;
+    int ok = l && l[0] && strlen(l) < 16;
+    for (const char *p = l; ok && *p; p++) ok = (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || *p == '-' || *p == '_';
+    snprintf(out, 16, "%s", ok ? l : "en");
+    return out;
+}
+
+/* ---- events (under mu) ---- */
+
+static void push_ev(const Job *j, int state, const char *phase, int pct, const char *file, const char *error) {
+    if (nev == EVMAX) {                         /* full: the oldest progress goes, never an end */
+        int drop = -1;
+        for (int i = 0; i < nev && drop < 0; i++) if (!evs[i].state) drop = i;
+        if (drop < 0) drop = 0;
+        memmove(&evs[drop], &evs[drop + 1], (size_t)(nev - drop - 1) * sizeof evs[0]);
+        nev--;
+    }
+    AsjEvent *e = &evs[nev++];
+    memset(e, 0, sizeof *e);
+    e->job = j->id;
+    e->kind = j->kind;
+    e->repo = j->repo;
+    e->state = state;
+    e->pct = pct;
+    snprintf(e->pkg, sizeof e->pkg, "%s", j->pkg);
+    snprintf(e->phase, sizeof e->phase, "%s", phase ? phase : "");
+    snprintf(e->file, sizeof e->file, "%s", file ? file : "");
+    snprintf(e->error, sizeof e->error, "%s", error ? error : "");
+}
+static void ev(const Job *j, int state, const char *phase, int pct, const char *file, const char *error) {
+    pthread_mutex_lock(&mu);
+    push_ev(j, state, phase, pct, file, error);
+    pthread_mutex_unlock(&mu);
+}
+
+int asj_take(AsjEvent *out, int max) {
+    pthread_mutex_lock(&mu);
+    int n = nev < max ? nev : max;
+    memcpy(out, evs, (size_t)n * sizeof *out);
+    memmove(evs, evs + n, (size_t)(nev - n) * sizeof *evs);
+    nev -= n;
+    pthread_mutex_unlock(&mu);
+    return n;
+}
+
+/* ---- files ---- */
+
+static int open_store(void) { return as_open_dir(home); }
+
+static int hash_fd(int fd, uint64_t *size, char hex[65]) {
+    Sha256 h;
+    sha256_init(&h);
+    static __thread char buf[1 << 16];
+    uint64_t n = 0;
+    off_t off = 0;
+    for (;;) {
+        ssize_t r = pread(fd, buf, sizeof buf, off);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) return -1;
+        if (r == 0) break;
+        sha256_update(&h, buf, (size_t)r);
+        n += (uint64_t)r;
+        off += r;
+    }
+    uint8_t d[32];
+    sha256_final(&h, d);
+    hex_encode(d, 32, hex);
+    *size = n;
+    return 0;
+}
+
+/* the file at dir/name has exactly size bytes and that SHA-256 (a regular file of ours, no link) */
+static int file_matches(int dir, const char *name, long long size, const char *sha) {
+    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct stat st;
+    uint64_t got = 0;
+    char hex[65];
+    int ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == getuid() && st.st_size == size && !hash_fd(fd, &got, hex) &&
+             got == (uint64_t)size && !strcmp(hex, sha);
+    close(fd);
+    return ok;
+}
+
+static void rm_contents(int dir) {
+    int d = dup(dir);
+    DIR *dp = d >= 0 ? fdopendir(d) : NULL;
+    if (!dp) { if (d >= 0) close(d); return; }
+    for (struct dirent *e; (e = readdir(dp));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        unlinkat(dir, e->d_name, 0);
+    }
+    closedir(dp);
+}
+
+/* ---- lord-fetch: one FQ_FDROID download into dir/name (created O_EXCL); → an O_RDONLY descriptor of it, or -1 with err.
+ * The body is checked by the caller through that descriptor, after lord-fetch has exited (no other writer left). ---- */
+static int download(Job *j, int repo, int what, const char *path, uint64_t max, int dir, const char *name, uint64_t expect,
+                    char err[ASJ_ERR_MAX]) {
+    snprintf(err, ASJ_ERR_MAX, "android.net");
+    if (!fdg_request_ok(repo, what, path, max)) return -1;
+    unlinkat(dir, name, 0);
+    int wfd = openat(dir, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (wfd < 0) { if (errno == ENOSPC) snprintf(err, ASJ_ERR_MAX, "android.noSpace"); return -1; }
+    int rfd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat a, b;
+    if (rfd < 0 || fstat(wfd, &a) || fstat(rfd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) {
+        if (rfd >= 0) close(rfd);
+        close(wfd);
+        unlinkat(dir, name, 0);
+        return -1;
+    }
+    int ok = 0;
+    if (test_fetch) {
+        int r = test_fetch(repo, what, path, max, wfd);
+        close(wfd);
+        ok = r == 0;
+    } else {
+        FetchHelper h = { -1, 0 };
+        int sock = -1;
+        if (fetch_helper_start(fetch_bin, &h)) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); close(wfd); }
+        else if ((sock = fetch_connect(NC_ANDROID_STORE, fdg_host(repo))) < 0) close(wfd);
+        else {
+            JBuf jb;
+            jb_init(&jb);
+            jb_printf(&jb, "{\"repo\":%d,\"what\":", repo);
+            jb_str(&jb, fdg_what_name(what));
+            jb_raw(&jb, ",\"path\":");
+            jb_str(&jb, path);
+            jb_printf(&jb, ",\"max\":%llu}", (unsigned long long)max);
+            int fds[2] = { sock, wfd };
+            static uint32_t serial;
+            uint32_t id = __atomic_add_fetch(&serial, 1, __ATOMIC_RELAXED);
+            int sent = !jb.oom && jb.p && doc_send(h.fd, FQ_FDROID, id, jb.p, jb.n, fds, 2) == 0;
+            jb_free(&jb);
+            close(sock);
+            close(wfd);
+            double end = mono() + 3 * 3600 + 60;
+            int last = -1;
+            while (sent) {
+                struct pollfd p = { h.fd, POLLIN, 0 };
+                int r = poll(&p, 1, 500);
+                if (r < 0 && errno == EINTR) continue;
+                if (r < 0 || mono() > end) break;
+                if (r == 0) {
+                    if (j && expect) {
+                        struct stat s;
+                        int pct = !fstat(rfd, &s) ? (int)((uint64_t)s.st_size * 100 / expect) : 0;
+                        if (pct > 99) pct = 99;
+                        if (pct != last) { last = pct; ev(j, 0, "download", pct, NULL, NULL); }
+                    }
+                    continue;
+                }
+                DocMsg m;
+                if (doc_recv(h.fd, &m)) break;
+                if (m.h.id == id && m.h.op == FR_FDROID && !m.nfds && m.json) ok = 1;
+                else if (m.h.op == FR_ERR && m.json) {
+                    JDoc d;
+                    if (!json_parse(m.json, m.len, &d, NULL, 0)) {
+                        const char *e = json_str(d.root, "error"), *dt = json_str(d.root, "detail");
+                        fprintf(stderr, "android store: %s%s: %s %s\n", fdg_host(repo), path, e ? e : "?", dt ? dt : "");
+                        if (e && !strcmp(e, "write")) snprintf(err, ASJ_ERR_MAX, "android.noSpace");
+                        json_free(&d);
+                    }
+                }
+                doc_msg_free(&m);
+                break;
+            }
+        }
+        fetch_helper_stop(&h);                 /* it has exited (or was killed): nobody else holds the file */
+    }
+    if (!ok) { close(rfd); unlinkat(dir, name, 0); return -1; }
+    return rfd;
+}
+
+/* ---- lord-fdroid ---- */
+
+/* runs lord-fdroid with argv, stdin in_fd, fd 3 fd3 (or none), its output in a memfd → 0 with *out (malloc'd) / *n; -1
+ * with err (android.helperMissing when it can't start, else bad_code) */
+static int run_fdroid(char *const argv[], int in_fd, int fd3, char **out, size_t *n, const char *bad_code, char err[ASJ_ERR_MAX]) {
+    *out = NULL;
+    *n = 0;
+    struct stat st;
+    if (stat(fdroid_bin, &st) || !S_ISREG(st.st_mode) || (st.st_uid != 0 && st.st_uid != geteuid()) || (st.st_mode & 022)) {
+        snprintf(err, ASJ_ERR_MAX, "android.helperMissing");
+        return -1;
+    }
+    int mem = memfd_create("lordos-fdroid-out", MFD_CLOEXEC);
+    if (mem < 0) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return -1; }
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_adddup2(&fa, in_fd, 0);
+    posix_spawn_file_actions_adddup2(&fa, mem, 1);
+    if (fd3 >= 0) posix_spawn_file_actions_adddup2(&fa, fd3, 3);
+    posix_spawn_file_actions_addclosefrom_np(&fa, fd3 >= 0 ? 4 : 3);
+    posix_spawnattr_t at;
+    posix_spawnattr_init(&at);
+    sigset_t none, all;
+    sigemptyset(&none);
+    sigfillset(&all);
+    posix_spawnattr_setsigmask(&at, &none);
+    posix_spawnattr_setsigdefault(&at, &all);
+    posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+    char *envp[] = { NULL };
+    pid_t pid;
+    int e = posix_spawn(&pid, fdroid_bin, &fa, &at, argv, envp);
+    posix_spawn_file_actions_destroy(&fa);
+    posix_spawnattr_destroy(&at);
+    if (e) { close(mem); snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return -1; }
+    int status = 0;
+    double end = mono() + 150;
+    for (;;) {
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) break;
+        if (w < 0 && errno != EINTR) { status = -1; break; }
+        if (mono() > end) { kill(pid, SIGKILL); waitpid(pid, &status, 0); status = -1; break; }
+        struct timespec ts = { 0, 20 * 1000 * 1000 };
+        nanosleep(&ts, NULL);
+    }
+    int code = status >= 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    off_t size = lseek(mem, 0, SEEK_END);
+    if (code || size <= 0 || (uint64_t)size > LINES_MAX) {
+        close(mem);
+        if (code) fprintf(stderr, "android store: lord-fdroid %s ended with %d\n", argv[1] ? argv[1] : "", code);
+        snprintf(err, ASJ_ERR_MAX, "%s", code == 127 ? "android.helperMissing" : bad_code);
+        return -1;
+    }
+    char *b = malloc((size_t)size + 1);
+    size_t have = 0;
+    while (b && have < (size_t)size) {
+        ssize_t r = pread(mem, b + have, (size_t)size - have, (off_t)have);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        have += (size_t)r;
+    }
+    close(mem);
+    if (!b || have != (size_t)size) { free(b); snprintf(err, ASJ_ERR_MAX, "%s", bad_code); return -1; }
+    b[have] = 0;
+    *out = b;
+    *n = have;
+    return 0;
+}
+
+/* ---- refresh and load ---- */
+
+/* the line index of repository r's cached pair in lang (built with lord-fdroid when it isn't there or doesn't match the
+ * state) into c; 0 ok, -1 with err */
+static int load_repo(int store, int r, const char *lang, AsCatalog *c, char err[ASJ_ERR_MAX]) {
+    const char *id = fdg_id(r), *fp = fdg_fingerprint(r);
+    int rd = as_subdir(store, id);
+    if (rd < 0) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); return -1; }
+    long long sts = 0, ets = 0;
+    char ssha[65], esha[65], why[200], name[40];
+    snprintf(name, sizeof name, "lines-%s", lang);
+    if (as_state_load(rd, &sts, ssha)) { close(rd); err[0] = 0; return 1; }          /* never fetched: nothing to show */
+    size_t n = 0;
+    char *lines = as_read_small(rd, name, LINES_MAX, &n);
+    int ok = 0;
+    if (lines) {
+        AsCatalog t = { 0 };
+        ok = !as_catalog_add(&t, r, lines, n, fp, &ets, esha, why, sizeof why) && ets == sts && !strcmp(esha, ssha);
+        as_catalog_free(&t);
+        if (!ok) { free(lines); lines = NULL; }
+    }
+    if (!lines) {
+        /* this language's lines from the cached pair: lord-fdroid checks the signature and the index's hash again */
+        int jf = openat(rd, "entry.jar", O_RDONLY | O_NOFOLLOW | O_CLOEXEC), xf = openat(rd, "index-v2.json", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        char *argv[] = { "lord-fdroid", (char *)fp, (char *)lang, NULL };
+        int rc = jf >= 0 && xf >= 0 ? run_fdroid(argv, jf, xf, &lines, &n, "android.signature", err) : (snprintf(err, ASJ_ERR_MAX, "android.signature"), -1);
+        if (jf >= 0) close(jf);
+        if (xf >= 0) close(xf);
+        if (rc) { close(rd); return -1; }
+        AsCatalog t = { 0 };
+        ok = !as_catalog_add(&t, r, lines, n, fp, &ets, esha, why, sizeof why) && ets == sts && !strcmp(esha, ssha);
+        as_catalog_free(&t);
+        if (!ok) { fprintf(stderr, "android store: %s: %s\n", id, why); free(lines); close(rd); snprintf(err, ASJ_ERR_MAX, "android.signature"); return -1; }
+        if (as_write_file(rd, name, lines, n)) fprintf(stderr, "android store: %s: the line index couldn't be kept\n", id);
+    }
+    close(rd);
+    int bad = as_catalog_add(c, r, lines, n, fp, &ets, esha, why, sizeof why);
+    free(lines);
+    if (bad) { snprintf(err, ASJ_ERR_MAX, "android.signature"); return -1; }
+    err[0] = 0;
+    return 0;
+}
+
+static void load_all(int store) {
+    char lang[16];
+    cur_lang(lang);
+    AsCatalog c = { 0 };
+    char errs[AS_REPOS][ASJ_ERR_MAX];
+    for (int r = 0; r < AS_REPOS; r++) {
+        errs[r][0] = 0;
+        if (as_repo_on(store, r)) load_repo(store, r, lang, &c, errs[r]);
+    }
+    pthread_mutex_lock(&mu);
+    as_catalog_free(&cat);
+    cat = c;
+    snprintf(cat_lang, sizeof cat_lang, "%s", lang);
+    cat_loaded = 1;
+    for (int r = 0; r < AS_REPOS; r++) if (errs[r][0] && !repo_err[r][0]) snprintf(repo_err[r], ASJ_ERR_MAX, "%s", errs[r]);
+    pthread_mutex_unlock(&mu);
+}
+
+static int refresh_repo(int store, int r, char err[ASJ_ERR_MAX]) {
+    const char *id = fdg_id(r), *fp = fdg_fingerprint(r);
+    int rd = as_subdir(store, id), td = as_subdir(store, "tmp");
+    char tjar[48], tidx[48];
+    snprintf(tjar, sizeof tjar, "%s.entry.jar", id);
+    snprintf(tidx, sizeof tidx, "%s.index-v2.json", id);
+    int rc = -1, jf = -1, xf = -1;
+    char *out = NULL;
+    size_t n = 0;
+    if (rd < 0 || td < 0) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+    jf = download(NULL, r, FDG_ENTRY, "/entry.jar", FDG_ENTRY_MAX, td, tjar, 0, err);
+    if (jf < 0) goto end;
+    char *argv_e[] = { "lord-fdroid", "--entry", (char *)fp, NULL };
+    if (run_fdroid(argv_e, jf, -1, &out, &n, "android.signature", err)) goto end;
+    FdLine *l = malloc(sizeof *l);
+    int good = l && n >= 2 && out[n - 1] == '\n' && !fdline_parse(out, n - 1, l) && l->type == 'N' && !strcmp(l->f[0], fp);
+    long long ts = good ? strtoll(l->f[1], NULL, 10) : 0, isize = good ? strtoll(l->f[4], NULL, 10) : 0;
+    char isha[65] = "";
+    if (good) memcpy(isha, l->f[3], 65);
+    free(l);
+    free(out);
+    out = NULL;
+    if (!good || isize <= 0 || (uint64_t)isize > FDG_INDEX_MAX) { snprintf(err, ASJ_ERR_MAX, "android.signature"); goto end; }
+    long long sts = 0;
+    char ssha[65];
+    as_state_load(rd, &sts, ssha);
+    if (as_replay_check(ts, as_floor_load(store, id, fp), sts)) {
+        fprintf(stderr, "android store: %s: the signed entry (%lld) is older than the one already read: refused (replay?)\n", id, ts);
+        snprintf(err, ASJ_ERR_MAX, "android.replay");
+        goto end;
+    }
+    if (as_floor_raise(store, id, fp, ts)) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+    if (!file_matches(rd, "index-v2.json", isize, isha)) {
+        xf = download(NULL, r, FDG_INDEX, "/index-v2.json", (uint64_t)isize, td, tidx, 0, err);
+        if (xf < 0) goto end;
+        uint64_t got = 0;
+        char hex[65];
+        if (hash_fd(xf, &got, hex) || got != (uint64_t)isize || strcmp(hex, isha)) {
+            fprintf(stderr, "android store: %s: index-v2.json isn't the one the signed entry names\n", id);
+            snprintf(err, ASJ_ERR_MAX, "android.hash");
+            unlinkat(td, tidx, 0);
+            goto end;
+        }
+        if (renameat(td, tidx, rd, "index-v2.json")) { unlinkat(td, tidx, 0); snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+        close(xf);
+        xf = -1;
+    }
+    if (renameat(td, tjar, rd, "entry.jar")) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+    close(jf);
+    jf = -1;
+    if (as_state_save(rd, ts, isha)) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+    /* the line index in the session's language is built and checked by load_repo (its E line must name this entry) */
+    err[0] = 0;
+    rc = 0;
+end:
+    free(out);
+    if (jf >= 0) close(jf);
+    if (xf >= 0) close(xf);
+    if (td >= 0) { unlinkat(td, tjar, 0); unlinkat(td, tidx, 0); close(td); }
+    if (rd >= 0) close(rd);
+    return rc;
+}
+
+static void do_refresh(Job *j) {
+    int store = open_store();
+    if (store < 0) { ev(j, -1, NULL, -1, NULL, "android.noSpace"); return; }
+    int first = -1;
+    for (int r = 0; r < AS_REPOS; r++) {
+        if (!as_repo_on(store, r)) continue;
+        ev(j, 0, fdg_id(r), -1, NULL, NULL);
+        char err[ASJ_ERR_MAX];
+        int bad = refresh_repo(store, r, err);
+        pthread_mutex_lock(&mu);
+        snprintf(repo_err[r], ASJ_ERR_MAX, "%s", bad ? err : "");
+        if (bad && first < 0) first = r;
+        pthread_mutex_unlock(&mu);
+    }
+    load_all(store);
+    close(store);
+    char e[ASJ_ERR_MAX] = "";
+    pthread_mutex_lock(&mu);
+    if (first >= 0) memcpy(e, repo_err[first], sizeof e);
+    pthread_mutex_unlock(&mu);
+    if (e[0]) ev(j, -1, NULL, -1, NULL, e);
+    else ev(j, 1, NULL, -1, NULL, NULL);
+}
+
+/* ---- assets ---- */
+
+static void prune_assets(int ad) {
+    for (int round = 0; round < 64; round++) {
+        int d = dup(ad);
+        DIR *dp = d >= 0 ? fdopendir(d) : NULL;
+        if (!dp) { if (d >= 0) close(d); return; }
+        long long total = 0, oldest_t = LLONG_MAX;
+        char oldest[300] = "";
+        for (struct dirent *e; (e = readdir(dp));) {
+            struct stat st;
+            if (e->d_name[0] == '.' || fstatat(ad, e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode)) continue;
+            total += st.st_size;
+            if (st.st_mtime < oldest_t) { oldest_t = st.st_mtime; snprintf(oldest, sizeof oldest, "%s", e->d_name); }
+        }
+        closedir(dp);
+        if (total <= AS_ASSETS_MAX || !oldest[0]) return;
+        unlinkat(ad, oldest, 0);
+    }
+}
+
+static void do_asset(Job *j) {
+    int store = open_store(), ad = store >= 0 ? as_subdir(store, "assets") : -1, td = store >= 0 ? as_subdir(store, "tmp") : -1;
+    char name[100], part[120], file[sizeof store_path + 128], err[ASJ_ERR_MAX] = "android.noSpace";
+    int ok = ad >= 0 && td >= 0 && !as_asset_name(j->sha, j->path, name, sizeof name);
+    if (ok && file_matches(ad, name, j->size, j->sha)) {
+        utimensat(ad, name, NULL, AT_SYMLINK_NOFOLLOW);              /* used now: the last to go */
+    } else if (ok) {
+        snprintf(part, sizeof part, "asset-%d.part", j->id);
+        int fd = download(NULL, j->repo, FDG_FILE, j->path, (uint64_t)j->size, td, part, 0, err);
+        uint64_t got = 0;
+        char hex[65];
+        ok = fd >= 0 && !hash_fd(fd, &got, hex) && got == (uint64_t)j->size && !strcmp(hex, j->sha);
+        if (fd >= 0 && !ok) snprintf(err, sizeof err, "android.hash");
+        if (fd >= 0) close(fd);
+        if (ok && renameat(td, part, ad, name)) { ok = 0; snprintf(err, sizeof err, "android.noSpace"); }
+        unlinkat(td, part, 0);
+        if (ok) prune_assets(ad);
+    }
+    snprintf(file, sizeof file, "%s/assets/%s", store_path, name);
+    if (ok) ev(j, 1, NULL, -1, file, NULL);
+    else ev(j, -1, NULL, -1, NULL, err);
+    if (ad >= 0) close(ad);
+    if (td >= 0) close(td);
+    if (store >= 0) close(store);
+}
+
+/* ---- install and remove ---- */
+
+static int wait_android(Job *j) {
+    if (ready_fn && ready_fn()) return 0;
+    ev(j, 0, "waiting", -1, NULL, NULL);
+    double end = mono() + ASJ_WAIT_ANDROID_S;
+    while (mono() < end) {
+        struct timespec ts = { 1, 0 };
+        nanosleep(&ts, NULL);
+        if (ready_fn && ready_fn()) return 0;
+    }
+    return -1;
+}
+
+/* hands the admin request to the main thread and waits for its answer; 1 OK with ok_code, 0 ERR (code in out), -1 none */
+static int admin_step(Job *j, const char *ok_code, char out[ASJ_ERR_MAX]) {
+    pthread_mutex_lock(&mu);
+    j->want_admin = 1;
+    j->admin_id = 0;
+    j->admin_done = 0;
+    pthread_mutex_unlock(&mu);
+    if (wake_fd >= 0) { uint64_t one = 1; if (write(wake_fd, &one, sizeof one) < 0) { /* already set */ } }
+    struct timespec dl;
+    clock_gettime(CLOCK_REALTIME, &dl);
+    dl.tv_sec += ADMIN_WAIT_S;
+    pthread_mutex_lock(&mu);
+    while (!j->admin_done) if (pthread_cond_timedwait(&admin_cv, &mu, &dl) == ETIMEDOUT) break;
+    int done = j->admin_done, ok = j->admin_ok;
+    snprintf(out, ASJ_ERR_MAX, "%s", j->admin_code);
+    j->want_admin = 0;
+    j->admin_id = -1;                            /* a late answer is dropped */
+    pthread_mutex_unlock(&mu);
+    if (!done) return -1;
+    return ok && !strcmp(out, ok_code) ? 1 : 0;
+}
+
+/* an admin error code as the Store shows it: one of the closed list, else the fallback */
+static void admin_code_of(const char *got, const char *fallback, char out[ASJ_ERR_MAX]) {
+    static const char *const known[] = { "android.apkMismatch", "android.notRunning", "android.installRefused",
+                                         "android.installUnconfirmed", "android.installFailed", "android.removeRefused",
+                                         "android.removeFailed", "android.busy", "android.badArgs", "android.noSpace",
+                                         "android.helperMissing", NULL };
+    for (int i = 0; known[i]; i++) if (!strcmp(got, known[i])) { snprintf(out, ASJ_ERR_MAX, "%s", got); return; }
+    snprintf(out, ASJ_ERR_MAX, "%s", fallback);
+}
+
+static void do_install(Job *j) {
+    int store = open_store(), ad = store >= 0 ? as_subdir(store, "apk") : -1;
+    char part[AS_PKG_MAX + 64], final[AS_PKG_MAX + 40], err[ASJ_ERR_MAX] = "android.noSpace", got[ASJ_ERR_MAX];
+    int fd = -1, hf = -1, ok = 0, staged = 0;
+    char *out = NULL;
+    size_t n = 0;
+    if (ad < 0 || as_apk_name(j->pkg, j->code, final, sizeof final)) goto end;
+    snprintf(part, sizeof part, ".%s.part", final);
+    ev(j, 0, "download", 0, NULL, NULL);
+    fd = download(j, j->repo, FDG_FILE, j->path, (uint64_t)j->size, ad, part, (uint64_t)j->size, err);
+    if (fd < 0) goto end;
+    ev(j, 0, "verify", -1, NULL, NULL);
+    uint64_t size = 0;
+    char hex[65];
+    if (hash_fd(fd, &size, hex) || size != (uint64_t)j->size || strcmp(hex, j->sha)) { snprintf(err, sizeof err, "android.hash"); goto end; }
+    /* the APK's own identity, read by the sandboxed lord-fdroid from a descriptor of its own (no shared offset) */
+    hf = openat(ad, part, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat a, b;
+    if (hf < 0 || fstat(hf, &a) || fstat(fd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) { snprintf(err, sizeof err, "android.apkMismatch"); goto end; }
+    char *argv[] = { "lord-fdroid", "--apk", NULL };
+    if (run_fdroid(argv, hf, -1, &out, &n, "android.apkMismatch", err)) goto end;
+    char ppkg[AS_PKG_MAX + 1], psig[65];
+    long long pcode = 0;
+    int pmin = -1;
+    if (as_parse_p(out, n, ppkg, &pcode, psig, &pmin) || strcmp(ppkg, j->pkg) || pcode != j->code || !j->signer[0] || strcmp(psig, j->signer)) {
+        fprintf(stderr, "android store: %s %lld: the APK isn't the one the signed index names (package, versionCode or signer)\n", j->pkg, j->code);
+        snprintf(err, sizeof err, "android.apkMismatch");
+        goto end;
+    }
+    if (pmin > AS_SDK) { snprintf(err, sizeof err, "android.incompatible"); goto end; }
+    unlinkat(ad, final, 0);
+    if (renameat2(ad, part, ad, final, RENAME_NOREPLACE)) { snprintf(err, sizeof err, "android.noSpace"); goto end; }
+    staged = 1;
+    if (wait_android(j)) { snprintf(err, sizeof err, "android.notRunning"); goto end; }
+    ev(j, 0, "install", -1, NULL, NULL);
+    int r = admin_step(j, "android.installed", got);
+    if (r == 1) {
+        if (as_installed_set(store, j->pkg, j->code, fdg_id(j->repo), now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
+        ok = 1;
+    } else if (r == 0) admin_code_of(got, "android.installFailed", err);
+    else snprintf(err, sizeof err, "android.installUnconfirmed");
+end:
+    free(out);
+    if (fd >= 0) close(fd);
+    if (hf >= 0) close(hf);
+    if (ad >= 0) { unlinkat(ad, part, 0); if (staged || ok) unlinkat(ad, final, 0); close(ad); }
+    if (store >= 0) close(store);
+    if (ok) ev(j, 1, NULL, -1, NULL, NULL);
+    else ev(j, -1, NULL, -1, NULL, err);
+}
+
+static void do_remove(Job *j) {
+    char err[ASJ_ERR_MAX] = "android.notRunning", got[ASJ_ERR_MAX];
+    int ok = 0;
+    if (!wait_android(j)) {
+        ev(j, 0, "remove", -1, NULL, NULL);
+        int r = admin_step(j, "android.removed", got);
+        if (r == 1) {
+            int store = open_store();
+            if (store < 0 || as_installed_set(store, j->pkg, 0, NULL, 0)) fprintf(stderr, "android store: %s: removed, but the record couldn't be updated\n", j->pkg);
+            if (store >= 0) close(store);
+            ok = 1;
+        } else if (r == 0) admin_code_of(got, "android.removeFailed", err);
+        else snprintf(err, sizeof err, "android.installUnconfirmed");
+    }
+    if (ok) ev(j, 1, NULL, -1, NULL, NULL);
+    else ev(j, -1, NULL, -1, NULL, err);
+}
+
+static void do_load(Job *j) {
+    int store = open_store();
+    if (store >= 0) { load_all(store); close(store); }
+    ev(j, store >= 0 ? 1 : -1, NULL, -1, NULL, store >= 0 ? NULL : "android.noSpace");
+}
+
+/* ---- the workers ---- */
+
+static void *worker(void *arg) {
+    Queue *q = arg;
+    for (;;) {
+        pthread_mutex_lock(&mu);
+        while (!q->n) pthread_cond_wait(&q->cv, &mu);
+        q->cur = q->q[0];
+        memmove(&q->q[0], &q->q[1], (size_t)(q->n - 1) * sizeof q->q[0]);
+        q->n--;
+        q->running = &q->cur;
+        pthread_mutex_unlock(&mu);
+        Job *j = &q->cur;
+        switch (j->kind) {
+        case ASJ_REFRESH: do_refresh(j); break;
+        case ASJ_ASSET: do_asset(j); break;
+        case ASJ_INSTALL: do_install(j); break;
+        case ASJ_REMOVE: do_remove(j); break;
+        case ASJ_LOAD: do_load(j); break;
+        }
+        pthread_mutex_lock(&mu);
+        q->running = NULL;
+        pthread_cond_broadcast(&idle_cv);
+        pthread_mutex_unlock(&mu);
+    }
+    return NULL;
+}
+
+/* under mu: queues j (its id set here); 0 when full */
+static int enqueue(Queue *q, Job *j) {
+    if (q->n >= QMAX) return 0;
+    if (!q->started) {
+        pthread_t th;
+        pthread_attr_t a;
+        pthread_attr_init(&a);
+        pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+        q->started = pthread_create(&th, &a, worker, q) == 0;
+        pthread_attr_destroy(&a);
+        if (!q->started) return 0;
+    }
+    j->id = next_id++;
+    if (next_id > 1 << 30) next_id = 1;
+    q->q[q->n++] = *j;
+    pthread_cond_signal(&q->cv);
+    return j->id;
+}
+
+/* under mu: a queued or running job of this kind in the main queue */
+static Job *find_kind(int kind) {
+    if (mainq.running && mainq.running->kind == kind) return mainq.running;
+    for (int i = 0; i < mainq.n; i++) if (mainq.q[i].kind == kind) return &mainq.q[i];
+    return NULL;
+}
+
+int asj_init(const AsjCfg *cfg) {
+    if (inited) return 0;
+    if (!cfg || !cfg->home || cfg->home[0] != '/' || snprintf(home, sizeof home, "%s", cfg->home) >= (int)sizeof home) return -1;
+    snprintf(store_path, sizeof store_path, "%s/%s", home, AS_DIR);
+    snprintf(fetch_bin, sizeof fetch_bin, "%s", cfg->fetch_bin ? cfg->fetch_bin : "");
+    snprintf(fdroid_bin, sizeof fdroid_bin, "%s", cfg->fdroid_bin ? cfg->fdroid_bin : "");
+    lang_fn = cfg->lang;
+    ready_fn = cfg->android_ready;
+    admin_fn = cfg->admin_send;
+    if (wake_fd < 0) wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    int store = open_store();
+    if (store >= 0) {
+        /* what an earlier session left: unverified downloads and APKs between their check and the admin helper's copy */
+        static const char *const sweep[] = { "tmp", "apk" };
+        for (int i = 0; i < 2; i++) { int d = as_subdir(store, sweep[i]); if (d >= 0) { rm_contents(d); close(d); } }
+        close(store);
+    }
+    inited = 1;
+    return 0;
+}
+
+int asj_ensure_loaded(void) {
+    if (!inited) return 0;
+    char lang[16];
+    cur_lang(lang);
+    pthread_mutex_lock(&mu);
+    int id = 0;
+    if (!cat_loaded || strcmp(lang, cat_lang)) {
+        Job *k = find_kind(ASJ_LOAD);
+        if (!k) k = find_kind(ASJ_REFRESH);
+        if (k) id = k->id;
+        else {
+            Job j = { .kind = ASJ_LOAD, .repo = -1 };
+            id = enqueue(&mainq, &j);
+            cat_loaded = 1;                     /* one load per language change */
+            snprintf(cat_lang, sizeof cat_lang, "%s", lang);
+        }
+    }
+    pthread_mutex_unlock(&mu);
+    return id;
+}
+
+int asj_refresh(void) {
+    if (!inited) return 0;
+    pthread_mutex_lock(&mu);
+    Job *k = find_kind(ASJ_REFRESH);
+    int id = k ? k->id : 0;
+    if (!id) { Job j = { .kind = ASJ_REFRESH, .repo = -1 }; id = enqueue(&mainq, &j); }
+    pthread_mutex_unlock(&mu);
+    return id;
+}
+
+int asj_set_repo(int repo, int on) {
+    if (!inited || repo < 0 || repo >= AS_REPOS) return -1;
+    int store = open_store();
+    int r = store >= 0 ? as_repo_set(store, repo, on) : -1;
+    if (store >= 0) close(store);
+    if (r) return -1;
+    pthread_mutex_lock(&mu);
+    if (!on) repo_err[repo][0] = 0;
+    cat_loaded = 0;
+    pthread_mutex_unlock(&mu);
+    asj_ensure_loaded();
+    return 0;
+}
+
+int asj_asset(int repo, const char *pkg, int kind, int n, char err[ASJ_ERR_MAX]) {
+    snprintf(err, ASJ_ERR_MAX, "android.unknownApp");
+    if (!inited || !as_pkg_ok(pkg)) return 0;
+    Job j = { .kind = ASJ_ASSET, .repo = repo, .akind = kind, .n = n };
+    snprintf(j.pkg, sizeof j.pkg, "%s", pkg);
+    pthread_mutex_lock(&mu);
+    const AsApp *a = as_find(&cat, repo, pkg);
+    const AsFile *f = !a ? NULL : kind == 0 ? (a->icon.path[0] ? &a->icon : NULL) : n >= 0 && n < a->nshots ? &a->shot[n] : NULL;
+    int id = 0;
+    if (f) {
+        snprintf(j.path, sizeof j.path, "%s", f->path);
+        snprintf(j.sha, sizeof j.sha, "%s", f->sha);
+        j.size = strtoll(f->size, NULL, 10);
+        if (j.size <= 0 || (uint64_t)j.size > FDG_ASSET_MAX) snprintf(err, ASJ_ERR_MAX, "android.tooBig");
+        else if (!(id = enqueue(&assetq, &j))) snprintf(err, ASJ_ERR_MAX, "android.busy");
+    }
+    pthread_mutex_unlock(&mu);
+    if (id) err[0] = 0;
+    return id;
+}
+
+static int busy_locked(void) { return find_kind(ASJ_INSTALL) || find_kind(ASJ_REMOVE); }
+
+int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]) {
+    snprintf(err, ASJ_ERR_MAX, "android.unknownApp");
+    if (!inited || !as_pkg_ok(pkg) || code <= 0) return 0;
+    struct stat st;
+    if (stat(fdroid_bin, &st) || !S_ISREG(st.st_mode)) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return 0; }
+    Job j = { .kind = ASJ_INSTALL, .repo = repo, .code = code };
+    snprintf(j.pkg, sizeof j.pkg, "%s", pkg);
+    int id = 0;
+    pthread_mutex_lock(&mu);
+    const AsApp *a = as_find(&cat, repo, pkg);
+    const AsVer *v = a ? as_find_version(a, code) : NULL;
+    int c = v ? as_compat(v, AS_SDK) : -1;
+    if (!v) {}
+    else if (c == AS_TOO_BIG) snprintf(err, ASJ_ERR_MAX, "android.tooBig");
+    else if (c != AS_OK) snprintf(err, ASJ_ERR_MAX, "android.incompatible");
+    else if (!v->signer[0]) snprintf(err, ASJ_ERR_MAX, "android.apkMismatch");     /* no signer to compare: never installed */
+    else if (busy_locked()) snprintf(err, ASJ_ERR_MAX, "android.busy");
+    else {
+        snprintf(j.path, sizeof j.path, "%s", v->path);
+        snprintf(j.sha, sizeof j.sha, "%s", v->sha);
+        snprintf(j.signer, sizeof j.signer, "%s", v->signer);
+        j.size = strtoll(v->size, NULL, 10);
+        if (!(id = enqueue(&mainq, &j))) snprintf(err, ASJ_ERR_MAX, "android.busy");
+    }
+    pthread_mutex_unlock(&mu);
+    if (id) err[0] = 0;
+    return id;
+}
+
+/* Android's own and LordOS's packages: never removed from the Store (lord-droid refuses them too) */
+static int system_pkg(const char *p) {
+    return !strncmp(p, "com.android.", 12) || !strncmp(p, "org.lineageos.", 14) || !strncmp(p, "org.lordos.", 11) ||
+           !strcmp(p, "android") || !strncmp(p, "android.", 8);
+}
+
+int asj_remove(const char *pkg, int launcher_has, char err[ASJ_ERR_MAX]) {
+    snprintf(err, ASJ_ERR_MAX, "android.notInstalled");
+    if (!inited || !as_pkg_ok(pkg)) return 0;
+    if (system_pkg(pkg)) { snprintf(err, ASJ_ERR_MAX, "android.removeRefused"); return 0; }
+    int known = launcher_has;
+    if (!known) {
+        AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
+        int k = all ? asj_installed(all, AS_INSTALLED_MAX) : 0;
+        for (int i = 0; i < k; i++) if (!strcmp(all[i].pkg, pkg)) known = 1;
+        free(all);
+    }
+    if (!known) return 0;
+    Job j = { .kind = ASJ_REMOVE, .repo = -1 };
+    snprintf(j.pkg, sizeof j.pkg, "%s", pkg);
+    int id = 0;
+    pthread_mutex_lock(&mu);
+    if (busy_locked()) snprintf(err, ASJ_ERR_MAX, "android.busy");
+    else if (!(id = enqueue(&mainq, &j))) snprintf(err, ASJ_ERR_MAX, "android.busy");
+    pthread_mutex_unlock(&mu);
+    if (id) err[0] = 0;
+    return id;
+}
+
+int asj_installed(AsInst *out, int max) {
+    if (!inited) return 0;
+    int store = open_store();
+    int k = store >= 0 ? as_installed_load(store, out, max) : 0;
+    if (store >= 0) close(store);
+    return k;
+}
+
+void asj_repo(int repo, AsjRepo *o) {
+    memset(o, 0, sizeof *o);
+    if (!inited || repo < 0 || repo >= AS_REPOS) return;
+    int store = open_store();
+    o->on = store >= 0 ? as_repo_on(store, repo) : 1;
+    if (store >= 0) {
+        int rd = as_subdir(store, fdg_id(repo));
+        char sha[65];
+        if (rd >= 0) { as_state_load(rd, &o->updated, sha); close(rd); }
+        close(store);
+    }
+    pthread_mutex_lock(&mu);
+    o->apps = o->on ? cat.apps_of[repo] : 0;
+    snprintf(o->error, sizeof o->error, "%s", repo_err[repo]);
+    pthread_mutex_unlock(&mu);
+}
+
+/* ---- the main thread ---- */
+
+void asj_poll(void) {
+    if (wake_fd >= 0) { uint64_t v; if (read(wake_fd, &v, sizeof v) < 0) { /* nothing to read */ } }
+    if (!inited) return;
+    pthread_mutex_lock(&mu);
+    Job *j = mainq.running;
+    if (j && j->want_admin && !j->admin_id) {
+        char arg[AS_PKG_MAX + 128];
+        const char *action = j->kind == ASJ_INSTALL ? "android-app-install" : "android-app-remove";
+        int n = j->kind == ASJ_INSTALL ? snprintf(arg, sizeof arg, "%s %lld %lld %s", j->pkg, j->code, j->size, j->sha)
+                                        : snprintf(arg, sizeof arg, "%s", j->pkg);
+        int id = admin_fn && n > 0 && (size_t)n < sizeof arg ? admin_fn(action, arg, (size_t)n) : -1;
+        if (id > 0) j->admin_id = id;
+        else {
+            j->admin_id = -1;
+            j->admin_done = 1;
+            j->admin_ok = 0;
+            snprintf(j->admin_code, sizeof j->admin_code, "%s", j->kind == ASJ_INSTALL ? "android.installFailed" : "android.removeFailed");
+            pthread_cond_broadcast(&admin_cv);
+        }
+    }
+    pthread_mutex_unlock(&mu);
+}
+
+int asj_admin_reply(int id, const char *kind, const char *text) {
+    if (id <= 0 || !inited) return 0;
+    pthread_mutex_lock(&mu);
+    Job *j = mainq.running;
+    int ours = j && j->admin_id == id;
+    if (ours && kind && (!strcmp(kind, "OK") || !strcmp(kind, "ERR"))) {
+        size_t k = text ? strcspn(text, " \n") : 0;
+        if (k >= sizeof j->admin_code) k = sizeof j->admin_code - 1;
+        memcpy(j->admin_code, text ? text : "", k);
+        j->admin_code[k] = 0;
+        j->admin_ok = !strcmp(kind, "OK");
+        j->admin_done = 1;
+        pthread_cond_broadcast(&admin_cv);
+    }
+    pthread_mutex_unlock(&mu);
+    return ours;
+}
+
+/* ---- tests ---- */
+
+int asj_wait_idle(int ms) {
+    struct timespec dl;
+    clock_gettime(CLOCK_REALTIME, &dl);
+    dl.tv_sec += ms / 1000;
+    dl.tv_nsec += (long)(ms % 1000) * 1000000L;
+    if (dl.tv_nsec >= 1000000000L) { dl.tv_sec++; dl.tv_nsec -= 1000000000L; }
+    pthread_mutex_lock(&mu);
+    int r = 0;
+    while (mainq.n || mainq.running || assetq.n || assetq.running)
+        if (pthread_cond_timedwait(&idle_cv, &mu, &dl) == ETIMEDOUT) { r = -1; break; }
+    pthread_mutex_unlock(&mu);
+    return r;
+}
+
+void asj_reset(void) {
+    pthread_mutex_lock(&mu);
+    as_catalog_free(&cat);
+    cat_loaded = 0;
+    cat_lang[0] = 0;
+    memset(repo_err, 0, sizeof repo_err);
+    nev = 0;
+    inited = 0;
+    pthread_mutex_unlock(&mu);
+}

@@ -27,3 +27,11 @@ build/fdroid-test: tests/fdroid_test.c $(FDROID_LIB) $(wildcard src/droidstore/*
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fdroid_test.c $(FDROID_LIB)
 	./$@ || (rm -f $@; exit 1)
+
+# lord-server's side: the trusted line check, the store's folder, the jobs and lord.android.store
+ASTORE_SRV_SRC := src/droidstore/fdline.c src/droidstore/astore.c src/droidstore/asjobs.c src/fetch/fdget.c src/ui/js_androidstore.c
+ASTORE_SRV_OBJ := $(ASTORE_SRV_SRC:src/%.c=build/obj/%.o)
+$(ASTORE_SRV_OBJ): $(wildcard src/droidstore/*.h) src/fetch/fdget.h src/fetch/fetchproto.h src/fetch/fetchspawn.h src/ui/js_androidstore.h src/droid/droid_admin.h
+build/lord-server: $(ASTORE_SRV_OBJ)
+build/obj/ui/js.o: src/ui/js_androidstore.h
+build/obj/main.o: src/ui/js_androidstore.h
