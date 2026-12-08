@@ -129,6 +129,7 @@ has "probe: Hands reaches it read-only (injecting only, false, frozen)" "CT hand
 has "probe: launchFlatpak takes only an installed app's id the shell lists" "CT launchFlatpak false false false false false false$"
 for c in lord.apps.launchFlatpak lord.hands.injecting; do has "probe: its own $c refused (its lord has neither)" "CT $c refused"; done
 has "probe: launchApp of a Flatpak id ran" "CT launchApp flatpak done"
+has "probe: no share with Android apps in its SDK or its lord" "CT android share undefined undefined undefined"
 hasnt "probe: lord.apps.launchFlatpak and lord.hands.injecting are under its policy, never refused" "community theme: lord\.apps\.launchFlatpak refused\|community theme: lord\.hands\.injecting refused"
 has "probe: wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard" "CT wm.setArgs undefined wm.setProtected undefined wm.setMenus undefined wm.setPip undefined wm.scriptMove undefined wm.setCloseGuard undefined"
 

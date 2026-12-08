@@ -3,7 +3,7 @@
 // ("lord.setStyle refused (node N …)") shows each one was refused. Lines "CT …" go to the shell's log.
 import { startShell, View, configureWindows, ThemeProvider, settings, wm, useStore, createStore, Button, formatDate, refreshTrash,
   TextInput, takeTextFocus, textFocusOwner, focusToken, restoreFocus, desktopList, activeDesktop, statusItems, widgetPicker,
-  guestAppsMode, openWidgetPicker, flowDesktopKeys, lordosWallpapers, hands, launchFlatpak, launchApp } from '@lordos/sdk';
+  guestAppsMode, openWidgetPicker, flowDesktopKeys, lordosWallpapers, hands, launchFlatpak, launchApp, shareWithAndroid, androidShareTargets } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, createContext, forwardRef } from 'react';
 
@@ -18,6 +18,9 @@ out(`launchFlatpak ${launchFlatpak('org.example.NotInstalled')} ${launchFlatpak(
   + `${launchFlatpak({ toString: () => 'org.example.App' })} ${launchFlatpak(42)} ${launchFlatpak()}`);
 tryIt('lord.apps.launchFlatpak', () => lord.apps.launchFlatpak('org.example.App'));
 tryIt('lord.hands.injecting', () => lord.hands.injecting());
+// (android share) the theme's SDK has neither share nor its query; its own lord has no android (and lord.android.* has
+// no rule in jst_policy: refused)
+out(`android share ${typeof shareWithAndroid} ${typeof androidShareTargets} ${typeof lord.android}`);
 try { launchApp('flatpak:org.example.NotInstalled'); } catch (e) { /* its error code is LordOS's */ }
 out('launchApp flatpak done');
 // a forged app registry: LordOS keeps its own apps (only the ids listed are used)

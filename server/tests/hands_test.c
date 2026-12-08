@@ -1069,7 +1069,9 @@ static void native_guard(void) {
                               "webapps.setPermission", "webapps.setUserAgent",             /* F1 of the 0.8.9.6.3 scan */
                               "vm.setTransferWrite",                                       /* #292: a machine writing into its transfer folder */
                               /* (2026-12-04) the camera and the microphone are the person's at every level */
-                              "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer" };
+                              "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer",
+                              /* (S7, 2026-12-07) files never go to an Android app on an agent's input */
+                              "android.share", "android.shareTargets" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",

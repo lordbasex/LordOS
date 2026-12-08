@@ -1980,7 +1980,11 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* el movimiento solo se junta: se manda una vez por cuadro (pointer_flush, al terminar el
          * page flip); los botones y la rueda, enseguida (con el movimiento que haya hasta acá) */
         if (s->nbuttons || s->wheel) {
+            /* this computer's own pointer: a drop on an Android window may be taken (wl.c droid_drop); the remote
+             * desktop's and Hands' input (remote_settle) never are */
+            wl_pointer_person(1);
             dispatch_pointer(s);
+            wl_pointer_person(0);
             if (gpu_active()) update_cursor(s);     /* la app pudo pedir otro cursor (u ocultarlo) */
         } else if (s->moved) s->motion_pending = 1;
         if (d->tp) tp_latency(d->tp, ev);       /* touchpad: latencia por gesto en el registro */

@@ -1,0 +1,65 @@
+// androidsharemodel.js — the plain rules of sharing files with Android apps (LordBridge's docs/proto/android-share-dnd.md,
+// S1 and S6, approved by the maintainer on 2026-12-07). No `lord`, no React: node tests in
+// server/tests/android_share_model_test.mjs. lord-server checks everything again (droid/droidshare.h): these rules only
+// decide what Files offers and what the person is told.
+//
+//   shareable(list)                   Files' selection may be offered to an Android app: 1..20 plain files
+//   androidApps(apps)                 the installed Android apps among the launcher's entries: [{ pkg, name, entry }]
+//   targetRows(packages, apps, cmp)   Android's answer (packages whose SEND handlers take the files) joined with them,
+//                                     sorted by name; a package that isn't installed is left out
+//   whyKey(why)                       the message key of lord-server's refusal word
+//   shareNotice(answer, appName)      what to tell after a share or a drop: null (the app's share screen opened), or
+//                                     { key, vars }
+
+export const MAX_FILES = 20;              // as lord-server's DSH_MAX_FILES
+const PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
+export const packageOk = (s) => typeof s === 'string' && s.length <= 200 && PKG_RE.test(s);
+const PREFIX = 'waydroid.';
+
+// a Files entry that is a plain file of this computer's (not a folder, an app, a place, a file in the Trash or an archive)
+const plainFile = (e) => !!e && typeof e.path === 'string' && e.path.startsWith('/') && !e.dir && !e.app && !e.arc &&
+  !e.trash && !e.netWay && !e.netPlace && !e.netHost;
+export function shareable(list) {
+  const l = Array.isArray(list) ? list : [];
+  return l.length >= 1 && l.length <= MAX_FILES && l.every(plainFile);
+}
+
+// a launcher entry's package: the one apps.js marks (`android.pkg`) or the desktop id "waydroid.<package>"
+export function packageOfEntry(a) {
+  if (!a) return null;
+  if (a.android && packageOk(a.android.pkg)) return a.android.pkg;
+  const id = String(a.desktopId || '');
+  return id.startsWith(PREFIX) && packageOk(id.slice(PREFIX.length)) ? id.slice(PREFIX.length) : null;
+}
+export function androidApps(apps) {
+  const out = [], seen = new Set();
+  for (const a of Array.isArray(apps) ? apps : []) {
+    const pkg = packageOfEntry(a);
+    if (!pkg || seen.has(pkg)) continue;
+    seen.add(pkg);
+    out.push({ pkg, name: String(a.name || pkg), entry: a });
+  }
+  return out;
+}
+
+export function targetRows(packages, apps, cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)) {
+  const byPkg = new Map(androidApps(apps).map((r) => [r.pkg, r]));
+  const rows = [], seen = new Set();
+  for (const p of Array.isArray(packages) ? packages : []) {
+    const r = packageOk(p) && !seen.has(p) ? byPkg.get(p) : null;
+    if (!r) continue;
+    seen.add(p);
+    rows.push(r);
+  }
+  return rows.sort((a, b) => cmp(a.name, b.name) || (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0));
+}
+
+export const WHY = ['agent', 'source', 'none', 'count', 'folder', 'place', 'size', 'space', 'changed', 'app', 'off', 'cant', 'busy', 'failed'];
+export const whyKey = (why) => `files.androidShare.why.${WHY.includes(why) ? why : 'failed'}`;
+
+// answer: lord-server's ({ ok, why, pkg } from the worker, or { why, pkg } at once)
+export function shareNotice(answer, appName) {
+  if (!answer || answer.ok === true) return null;
+  if (answer.req && !answer.why) return null;            // still copying: the worker answers later
+  return { key: whyKey(answer.why), vars: { app: String(appName || answer.pkg || '') } };
+}
