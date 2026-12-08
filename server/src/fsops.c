@@ -126,6 +126,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
                                            "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
                                            "/Android/From LordOS",          /* (S2, 2026-12-07) the copies of files shared with Android apps: only lord-server writes them (droid/droidshare.h) */
+                                           "/.local/share/lordos/android",  /* (X12, 2026-12-07) Android: the Store's pinned repository keys and verified caches, the app icons LordOS shows: only lord-server and LordOS's Android helpers (AGENTS.md "Android") */
                                            NULL };
 
 void fsops_protect_file(int slot, const char *real) {

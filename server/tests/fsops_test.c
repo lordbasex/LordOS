@@ -289,6 +289,20 @@ int main(void) {
     CHECK(fsops_protected(a));
     path(a, "Documentos/x.txt");
     CHECK(!fsops_protected(a));
+    /* Android (X12, AGENTS.md "Android"): the Store's pinned keys and caches are LordOS's; the shared folder ~/Android and
+     * the images the person downloaded (checked against the signed list as root, droid/droid_admin.h) are the person's */
+    path(a, ".local/share/lordos/android/store/fdroid.key");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/lordos/android");
+    CHECK(fsops_protected(a));
+    path(a, ".local/share/applications/waydroid.org.fdroid.fdroid.desktop");
+    CHECK(fsops_protected(a));
+    path(a, "Android/Download/x.pdf");
+    CHECK(!fsops_protected(a));
+    path(a, ".cache/lordos/android/images/lordos-android-system.img");
+    CHECK(!fsops_protected(a));
+    path(a, ".local/share/lordos/android-other/x");
+    CHECK(!fsops_protected(a));
     path(a, ".config/lordos/global-shortcuts.json");     /* the global shortcuts portal's decisions */
     CHECK(fsops_protected(a));
     path(a, ".config/lordos/global-shortcuts.json.tmp");
