@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Android-in məlumatları silinə bilmədi",
   "android.notInstalled": "Android dəstəyi quraşdırılmayıb",
   "android.badPerson": "Android yalnız şəxslərin hesabları üçündür",
-  "android.noSpace": "Android-i endirmək üçün kifayət qədər boş yer yoxdur ({need} GB lazımdır)"
+  "android.noSpace": "Android-i endirmək üçün kifayət qədər boş yer yoxdur ({need} GB lazımdır)",
+  "android.microgFailed": "microG ayarı dəyişdirilə bilmədi",
+  "android.microgUnavailable": "microG hələ bu LordOS-a quraşdırıla bilməz",
+  "android.microgGapps": "Android-də Google Play quraşdırılı olduğu müddətdə microG istifadə edilə bilməz"
 }

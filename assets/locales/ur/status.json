@@ -205,5 +205,7 @@
   "android.thawed": "Android دوبارہ چل پڑا",
   "android.micOn": "Android مائیکروفون استعمال کر سکتا ہے",
   "android.micOff": "Android مائیکروفون استعمال نہیں کر سکتا",
-  "android.removed": "Android ہٹا دیا گیا"
+  "android.removed": "Android ہٹا دیا گیا",
+  "android.microgOn": "microG آن ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے",
+  "android.microgOff": "microG آف ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے"
 }

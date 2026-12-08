@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Android's data couldn't be removed",
   "android.notInstalled": "Android support isn't installed",
   "android.badPerson": "Android is only for people's accounts",
-  "android.noSpace": "There isn't enough free space to download Android ({need} GB needed)"
+  "android.noSpace": "There isn't enough free space to download Android ({need} GB needed)",
+  "android.microgFailed": "The microG setting couldn't be changed",
+  "android.microgUnavailable": "microG can't be installed on this LordOS yet",
+  "android.microgGapps": "microG can't be used while Google Play is installed in Android"
 }

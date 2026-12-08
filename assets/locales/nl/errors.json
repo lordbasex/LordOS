@@ -1089,5 +1089,8 @@
   "android.removeFailed": "De gegevens van Android konden niet worden verwijderd",
   "android.notInstalled": "De Android-ondersteuning is niet geïnstalleerd",
   "android.badPerson": "Android is alleen voor persoonlijke accounts",
-  "android.noSpace": "Er is niet genoeg vrije ruimte om Android te downloaden ({need} GB nodig)"
+  "android.noSpace": "Er is niet genoeg vrije ruimte om Android te downloaden ({need} GB nodig)",
+  "android.microgFailed": "De microG-instelling kon niet worden gewijzigd",
+  "android.microgUnavailable": "microG kan nog niet op deze LordOS worden geïnstalleerd",
+  "android.microgGapps": "microG kan niet worden gebruikt zolang Google Play in Android is geïnstalleerd"
 }

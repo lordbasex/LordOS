@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Androids data kunde inte tas bort",
   "android.notInstalled": "Stöd för Android är inte installerat",
   "android.badPerson": "Android är bara för personers konton",
-  "android.noSpace": "Det finns inte tillräckligt med ledigt utrymme för att hämta Android ({need} GB behövs)"
+  "android.noSpace": "Det finns inte tillräckligt med ledigt utrymme för att hämta Android ({need} GB behövs)",
+  "android.microgFailed": "Inställningen för microG kunde inte ändras",
+  "android.microgUnavailable": "microG kan inte installeras på det här LordOS ännu",
+  "android.microgGapps": "microG kan inte användas medan Google Play är installerat i Android"
 }

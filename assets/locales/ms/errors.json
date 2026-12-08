@@ -1088,5 +1088,8 @@
   "android.removeFailed": "Data Android tidak dapat dibuang",
   "android.notInstalled": "Sokongan Android belum dipasang",
   "android.badPerson": "Android hanya untuk akaun orang",
-  "android.noSpace": "Ruang kosong tidak mencukupi untuk memuat turun Android (perlu {need} GB)"
+  "android.noSpace": "Ruang kosong tidak mencukupi untuk memuat turun Android (perlu {need} GB)",
+  "android.microgFailed": "Tetapan microG tidak dapat diubah",
+  "android.microgUnavailable": "microG belum boleh dipasang pada LordOS ini",
+  "android.microgGapps": "microG tidak boleh digunakan semasa Google Play dipasang dalam Android"
 }

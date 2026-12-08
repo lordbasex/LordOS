@@ -1089,5 +1089,8 @@
   "android.removeFailed": "Data ya Android haikuweza kuondolewa",
   "android.notInstalled": "Usaidizi wa Android haujasakinishwa",
   "android.badPerson": "Android ni kwa akaunti za watu pekee",
-  "android.noSpace": "Hakuna nafasi ya kutosha kupakua Android (inahitajika GB {need})"
+  "android.noSpace": "Hakuna nafasi ya kutosha kupakua Android (inahitajika GB {need})",
+  "android.microgFailed": "Mpangilio wa microG haukuweza kubadilishwa",
+  "android.microgUnavailable": "microG bado haiwezi kusakinishwa kwenye LordOS hii",
+  "android.microgGapps": "microG haiwezi kutumika wakati Google Play imesakinishwa kwenye Android"
 }

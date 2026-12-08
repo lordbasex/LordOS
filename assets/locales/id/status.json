@@ -196,5 +196,7 @@
   "android.thawed": "Android dilanjutkan",
   "android.micOn": "Android boleh memakai mikrofon",
   "android.micOff": "Android tidak boleh memakai mikrofon",
-  "android.removed": "Android sudah dihapus"
+  "android.removed": "Android sudah dihapus",
+  "android.microgOn": "microG menyala; berlaku saat Android dimulai",
+  "android.microgOff": "microG mati; berlaku saat Android dimulai"
 }

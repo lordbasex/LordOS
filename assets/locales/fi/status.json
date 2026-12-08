@@ -205,5 +205,7 @@
   "android.thawed": "Android jatkuu",
   "android.micOn": "Android saa käyttää mikrofonia",
   "android.micOff": "Android ei saa käyttää mikrofonia",
-  "android.removed": "Android poistettiin"
+  "android.removed": "Android poistettiin",
+  "android.microgOn": "microG on käytössä; muutos tulee voimaan, kun Android käynnistyy",
+  "android.microgOff": "microG ei ole käytössä; muutos tulee voimaan, kun Android käynnistyy"
 }

@@ -1090,5 +1090,8 @@
   "android.removeFailed": "Nepavyko pašalinti Android duomenų",
   "android.notInstalled": "Android palaikymas neįdiegtas",
   "android.badPerson": "Android skirtas tik žmonių paskyroms",
-  "android.noSpace": "Nepakanka laisvos vietos Android atsisiųsti (reikia {need} GB)"
+  "android.noSpace": "Nepakanka laisvos vietos Android atsisiųsti (reikia {need} GB)",
+  "android.microgFailed": "Nepavyko pakeisti microG nustatymo",
+  "android.microgUnavailable": "microG dar negalima įdiegti šioje LordOS",
+  "android.microgGapps": "microG negalima naudoti, kol Android įdiegta Google Play"
 }

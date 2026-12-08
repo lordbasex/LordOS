@@ -196,5 +196,7 @@
   "android.thawed": "Android 已恢复",
   "android.micOn": "Android 可以使用麦克风",
   "android.micOff": "Android 不能使用麦克风",
-  "android.removed": "已移除 Android"
+  "android.removed": "已移除 Android",
+  "android.microgOn": "microG 已开启；将在 Android 启动时生效",
+  "android.microgOff": "microG 已关闭；将在 Android 启动时生效"
 }

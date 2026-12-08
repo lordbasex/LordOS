@@ -541,12 +541,75 @@ int main(void) {
     droid_act_mic(&me, "on", 2);
     CHECK(said_is("ERR android.notRunning") && !ran[0], "mic while stopped: %s", said);
 
+    /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
+    char mgn[32];
+    CHECK(droida_microg_name(1000, mgn, sizeof mgn) == 0 && !strcmp(mgn, ".1000.microg"), "microg name");
+    CHECK(droida_microg_name(0, mgn, sizeof mgn) < 0 && droida_microg_name(999, mgn, sizeof mgn) < 0, "microg name uid range");
+    CHECK(droida_microg(1000) == 0, "microG off by default");
+    static const char *const no_microg[] = { "", "1", "On", "on 1000", "on ", " on", "off\n", "/var/lib", "uid=0", NULL };
+    for (int i = 0; no_microg[i]; i++) {
+        clear();
+        droid_act_microg(&me, no_microg[i], strlen(no_microg[i]));
+        CHECK(said_is("ERR admin.invalidArgument") && !ran[0] && !exists(D "/var/android/.1000.microg"), "microg '%s' refused, nothing written", no_microg[i]);
+    }
+    clear();
+    droid_act_microg(&me, "on\0x", 4);
+    CHECK(said_is("ERR admin.invalidArgument") && !exists(D "/var/android/.1000.microg"), "microg: a NUL inside refused");
+    clear();
+    droid_act_microg(&nobody, "on", 2);
+    CHECK(said_is("ERR android.badPerson") && !ran[0] && !exists(D "/var/android/.0.microg"), "microg uid range");
+    clear();
+    droid_act_microg(&me, "on", 2);
+    CHECK(said_is("OK android.microgOn") && !ran[0] && droida_microg(1000) == 1, "microg on: saved, nothing run: %s", said);
+    {
+        struct stat mst;
+        CHECK(!lstat(D "/var/android/.1000.microg", &mst) && S_ISREG(mst.st_mode) && (mst.st_mode & 07777) == 0640 &&
+              mst.st_uid == getuid() && mst.st_gid == me.gid, "microg file is root's 0640, the person's group");
+    }
+    CHECK(droida_microg(1001) == 0, "one person's choice is not another's");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --microg 1000\n"), "start reads the choice: %s", ran);
+    droid_act_stop(&me, "", 0);
+    clear();
+    droid_act_start(&me, "microg=on", 9);
+    CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "microG is never an argument of android-start");
+    /* a choice not written by root's helper, or not exactly "1\n", counts as off */
+    put(D "/var/android/.1000.microg", "1\n", 2, 0664);
+    CHECK(droida_microg(1000) == -1, "group-writable choice refused");
+    put(D "/var/android/.1000.microg", "yes", 3, 0644);
+    CHECK(droida_microg(1000) == -1, "content other than 1 refused");
+    unlink(D "/var/android/.1000.microg");
+    put(D "/outside/mg", "1\n", 2, 0644);
+    snprintf(p, sizeof p, "%s/" D "/outside/mg", cwd);
+    symlink(p, D "/var/android/.1000.microg");
+    CHECK(droida_microg(1000) == -1, "a link is never followed");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin 1000\n"), "a bad choice starts without microG: %s", ran);
+    droid_act_stop(&me, "", 0);
+    clear();
+    droid_act_microg(&me, "on", 2);
+    CHECK(said_is("OK android.microgOn") && droida_microg(1000) == 1 && exists(D "/outside/mg"), "on replaces a link, never writes through it");
+    clear();
+    droid_act_microg(&me, "off", 3);
+    CHECK(said_is("OK android.microgOff") && !exists(D "/var/android/.1000.microg") && droida_microg(1000) == 0, "microg off");
+    clear();
+    droid_act_microg(&me, "off", 3);
+    CHECK(said_is("OK android.microgOff"), "off twice");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin 1000\n"), "off: no --microg: %s", ran);
+    droid_act_stop(&me, "", 0);
+
     /* ---- X5: remove ---- */
     reset();
     sh("mkdir -p " D "/var/android/1000/data/app " D "/var/android/1001/data " D "/var/android/images");
     put(D "/var/android/1000/data/app/a.apk", "x", 1, 0644);
     put(D "/var/android/images/system.img", "s", 1, 0644);
     put(D "/outside/keep", "k", 1, 0644);
+    droid_act_microg(&me, "on", 2);         /* android-remove must clear it */
+    CHECK(droida_microg(1000) == 1, "microg on before remove");
     snprintf(p, sizeof p, "%s/" D "/outside", cwd);
     symlink(p, D "/var/android/1000/data/link");
     clear();
@@ -569,10 +632,22 @@ int main(void) {
           exists(D "/var/android/images/system.img"), "data: only this person's: %s", said);
     CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "remove stops Android first: %s", ran);
     CHECK(exists(D "/outside/keep"), "a link inside is removed, never followed");
+    CHECK(!exists(D "/var/android/.1000.microg") && droida_microg(1000) == 0, "remove data clears the microG choice");
     sh("rm -rf " D "/cgroup/lordos-android-1001.service");
     clear();
     droid_act_remove(&me, "all", 3);
     CHECK(said_is("OK android.removed") && !exists(D "/var/android/images") && exists(D "/var/android/1001/data"), "all: images too, not others' data: %s", said);
+
+    /* M7: the choice is cleared even when the stop fails (it goes first) */
+    sh("mkdir -p " D "/var/android/1000/data");
+    droid_act_microg(&me, "on", 2);
+    mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+    clear();
+    fail_prog = 1;
+    droid_act_remove(&me, "data", 4);
+    fail_prog = 0;
+    CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0, "a failed stop still clears microG: %s", said);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service");
 
     /* the logout sweep: nothing to do when it isn't running */
     clear();
