@@ -94,12 +94,12 @@ function Outcome({ pkg, name }) {
 }
 
 // Store → Installed (every app, apps/store/index.jsx): an Android row's own outcome under it (a removal that failed says
-// why there: ws235's first Remove ended with an error nobody saw), and above the list the outcome of an app whose row
-// isn't there (any more): "<name> was removed" after its row went away.
+// why there: ws235's first Remove ended with an error nobody saw), and above the list "<name> was removed" once its
+// row went away (only that: any other outcome has its row, or belongs to the section's own pages).
 export const AndroidRowOutcome = ({ pkg, name }) => h(Outcome, { pkg, name });
 export function AndroidListOutcome({ shown }) {
   const th = useTheme();
-  const msg = useStore(A.state, (s) => (s.msg && s.msg.pkg && !shown.includes(s.msg.pkg) ? s.msg : null));
+  const msg = useStore(A.state, (s) => (s.msg && s.msg.ok && s.msg.key === 'android.done.removed' && s.msg.pkg && !shown.includes(s.msg.pkg) ? s.msg : null));
   if (!msg) return null;
   const app = A.state.get().byId.get(msg.pkg);
   return h(View, { style: { marginBottom: spacing.m } },

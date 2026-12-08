@@ -63,7 +63,7 @@ In development (the latest release is 0.8.10.1-beta).
     still refused, no `.part` left).
   - **Android apps' lines in the person's language** (`sdk/apps.js`, `sdk/androidmodel.js` `androidCommentKey`).
     lord-droid-wm's English "Android app (<package>)" showed under every Android row; LordOS now says it in the
-    person's language (Spotlight, About and the launchers' search too), an app's own comment stays, and Store →
+    person's language (the system search, About and the launchers' search too), an app's own comment stays, and Store →
     Installed shows the catalog's summary when it knows the app (all 35 languages).
   - **Android categories in the person's language** (`sdk/androidmodel.js` `categoryName`). IzzyOnDroid's index names
     its categories in English only, so Automation, Food, Games, Money, Push and Office stayed English in Spanish. When
