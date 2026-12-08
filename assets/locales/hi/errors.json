@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android ने इस ऐप को अस्वीकार कर दिया (पुराना संस्करण, किसी दूसरे डेवलपर का हस्ताक्षर, या जगह की कमी)।",
   "android.installUnconfirmed": "Android ने बदलाव की पुष्टि नहीं की। ऐप को लॉन्चर में देखें।",
   "android.removeRefused": "यह ऐप Android का हिस्सा है और हटाया नहीं जा सकता।",
-  "android.busy": "कोई दूसरा Android ऐप इंस्टॉल या हटाया जा रहा है। उसके खत्म होने पर फिर कोशिश करें।"
+  "android.busy": "कोई दूसरा Android ऐप इंस्टॉल या हटाया जा रहा है। उसके खत्म होने पर फिर कोशिश करें।",
+  "android.microgFailed": "microG की सेटिंग बदली नहीं जा सकी",
+  "android.microgUnavailable": "microG अभी इस LordOS पर इंस्टॉल नहीं हो सकता",
+  "android.microgGapps": "जब तक Android में Google Play इंस्टॉल है, microG इस्तेमाल नहीं हो सकता"
 }

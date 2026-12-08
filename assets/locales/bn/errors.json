@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android এই অ্যাপ নেয়নি (পুরোনো সংস্করণ, অন্য ডেভেলপারের স্বাক্ষর, বা জায়গার অভাব)।",
   "android.installUnconfirmed": "Android পরিবর্তনটি নিশ্চিত করেনি। অ্যাপটি লঞ্চারে খুঁজুন।",
   "android.removeRefused": "এই অ্যাপ Android-এর অংশ এবং সরানো যায় না।",
-  "android.busy": "আরেকটি Android অ্যাপ ইনস্টল বা সরানো হচ্ছে। শেষ হলে আবার চেষ্টা করুন।"
+  "android.busy": "আরেকটি Android অ্যাপ ইনস্টল বা সরানো হচ্ছে। শেষ হলে আবার চেষ্টা করুন।",
+  "android.microgFailed": "microG সেটিং পরিবর্তন করা যায়নি",
+  "android.microgUnavailable": "এই LordOS-এ এখনও microG ইনস্টল করা যায় না",
+  "android.microgGapps": "Android-এ Google Play ইনস্টল থাকা অবস্থায় microG ব্যবহার করা যায় না"
 }

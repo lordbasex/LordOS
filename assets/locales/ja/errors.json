@@ -1096,5 +1096,8 @@
   "android.installRefused": "Android がこのアプリを拒否しました（古いバージョン、別の開発者の署名、または空き容量不足）。",
   "android.installUnconfirmed": "Android が変更を確認しませんでした。ランチャーでアプリを探してください。",
   "android.removeRefused": "このアプリは Android の一部のため、削除できません。",
-  "android.busy": "別の Android アプリをインストールまたは削除中です。終了してからもう一度お試しください。"
+  "android.busy": "別の Android アプリをインストールまたは削除中です。終了してからもう一度お試しください。",
+  "android.microgFailed": "microG の設定を変更できませんでした",
+  "android.microgUnavailable": "この LordOS にはまだ microG をインストールできません",
+  "android.microgGapps": "Android に Google Play がインストールされている間は microG を使えません"
 }

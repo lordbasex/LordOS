@@ -196,5 +196,7 @@
   "android.thawed": "Android đã tiếp tục",
   "android.micOn": "Android được dùng micrô",
   "android.micOff": "Android không được dùng micrô",
-  "android.removed": "Đã gỡ Android"
+  "android.removed": "Đã gỡ Android",
+  "android.microgOn": "microG đang bật; có hiệu lực khi Android khởi động",
+  "android.microgOff": "microG đang tắt; có hiệu lực khi Android khởi động"
 }

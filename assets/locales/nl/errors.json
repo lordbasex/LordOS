@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android heeft deze app geweigerd (een oudere versie, de handtekening van een andere ontwikkelaar of te weinig ruimte).",
   "android.installUnconfirmed": "Android heeft de wijziging niet bevestigd. Zoek de app in de starter.",
   "android.removeRefused": "Deze app is onderdeel van Android en kan niet worden verwijderd.",
-  "android.busy": "Er wordt al een andere Android-app geïnstalleerd of verwijderd. Probeer het opnieuw als dat klaar is."
+  "android.busy": "Er wordt al een andere Android-app geïnstalleerd of verwijderd. Probeer het opnieuw als dat klaar is.",
+  "android.microgFailed": "De microG-instelling kon niet worden gewijzigd",
+  "android.microgUnavailable": "microG kan nog niet op deze LordOS worden geïnstalleerd",
+  "android.microgGapps": "microG kan niet worden gebruikt zolang Google Play in Android is geïnstalleerd"
 }

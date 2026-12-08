@@ -1096,5 +1096,8 @@
   "android.installRefused": "Android đã từ chối ứng dụng này (phiên bản cũ hơn, chữ ký của nhà phát triển khác, hoặc không đủ dung lượng).",
   "android.installUnconfirmed": "Android không xác nhận thay đổi. Hãy tìm ứng dụng trong trình khởi chạy.",
   "android.removeRefused": "Ứng dụng này là một phần của Android và không thể gỡ.",
-  "android.busy": "Một ứng dụng Android khác đang được cài đặt hoặc gỡ. Hãy thử lại khi xong."
+  "android.busy": "Một ứng dụng Android khác đang được cài đặt hoặc gỡ. Hãy thử lại khi xong.",
+  "android.microgFailed": "Không thể thay đổi cài đặt microG",
+  "android.microgUnavailable": "Chưa thể cài microG trên LordOS này",
+  "android.microgGapps": "Không thể dùng microG khi Google Play đang được cài trong Android"
 }

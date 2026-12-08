@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android imekataa programu hii (toleo la zamani, saini ya msanidi mwingine, au nafasi haitoshi).",
   "android.installUnconfirmed": "Android haikuthibitisha mabadiliko. Tafuta programu kwenye kizindua.",
   "android.removeRefused": "Programu hii ni sehemu ya Android na haiwezi kuondolewa.",
-  "android.busy": "Programu nyingine ya Android inasakinishwa au inaondolewa. Jaribu tena itakapomaliza."
+  "android.busy": "Programu nyingine ya Android inasakinishwa au inaondolewa. Jaribu tena itakapomaliza.",
+  "android.microgFailed": "Mpangilio wa microG haukuweza kubadilishwa",
+  "android.microgUnavailable": "microG bado haiwezi kusakinishwa kwenye LordOS hii",
+  "android.microgGapps": "microG haiwezi kutumika wakati Google Play imesakinishwa kwenye Android"
 }

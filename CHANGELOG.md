@@ -111,6 +111,32 @@ In development (the latest release is 0.8.10.1-beta).
   - **Tests:** the reader's fixtures and fuzz cases offline, `lord-fdroid --apk` on real F-Droid and IzzyOnDroid APKs,
     admin refusal tests (bad arguments, links, another owner, a wrong size or hash, a file rewritten after the read),
     `FQ_FDROID`'s request rules, the model tests and a headless Store scene in left-to-right and right-to-left.
+- **microG for Android apps, opt-in and off by default (in development; approved by the maintainer on 2026-12-08;
+  LordOS-bridge `docs/proto/microg-eval.md`, exceptions M1–M7).** microG (microg.org, a third-party, free replacement
+  for Google Play services) gives apps that need them push notifications, maps and the location API. It is never
+  shipped by LordOS: the person installs its two apps from microG's own repository. Banking, Google Wallet, protected
+  video and anti-cheat games still don't work.
+  - **Admin helper, `android-microg on|off` (M7; person-only, the uid from the session):** saves the choice as root's
+    `/var/lib/lordos/android/.<uid>.microg` (`"1"`, 0640 with the person's group, written through a temporary name,
+    links never followed, the folder synced); `off` removes it. `android-start` reads it itself and passes `--microg` to `lord-droid`, which writes
+    `ro.lordos.microg=1`; `microg=on` as an argument of `android-start` is refused. A file not written by the helper
+    (group-writable, another content, a link) counts as off. `android-remove data|all` clears the choice first, even when stopping Android then fails. The choice
+    applies at the next start of Android.
+  - **`lord.android.state().microg`**: whether the saved choice is on (read only).
+  - **Settings → Android → microG** (`apps/settings/Android.jsx`, `sdk/microg.js`, `sdk/microgmodel.js`): the card
+    says what works and what doesn't, that microG registers this Android with Google and talks to Google's servers
+    (`mtalk.google.com`, `android.clients.google.com`) for push, that a Google account is optional and the person's
+    risk, and that microG is a third party; turning it on asks first, installs both apps, then saves the choice
+    and restarts Android; turning it off clears the choice first and restarts Android, then removes the apps, and works
+    even without the Android store. Android is restarted whenever it runs at that point (installing may have started it with
+    the choice still off). "Keep Android running for notifications" (off by default, with the
+    memory it costs) keeps Android running while microG is on. The card stays hidden until the Android store can
+    install from microG's source, so it is never a switch that installs nothing. microG is refused while Google Play
+    is installed in Android (the two claim the same package names). The page is person-only.
+  - **Tests:** `build/droid-admin-test` (every refused word, uid range, file mode, a link or a loose file counts as off,
+    start's argv, remove clears it; it also sets `umask 022` now, so its folders look like root's under any umask) and
+    `tests/android_microg_model_test.mjs` (the plan, Google Play exclusion, the background reason, the hosts).
+  - Strings in all 35 languages.
 
 - **Android apps, stage A1 (in development; approved by the maintainer on 2026-12-07; LordOS-bridge `docs/ANDROID.md`
   §2, §6, §7 and `docs/PHASES.md` A1, hooks X1–X3, X5, X7 state, X11, X12, X28).** The LordOS side of "Turn on

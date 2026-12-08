@@ -1098,5 +1098,8 @@
   "android.installRefused": "Android odrzucił tę aplikację (starsza wersja, podpis innego twórcy albo za mało miejsca).",
   "android.installUnconfirmed": "Android nie potwierdził zmiany. Poszukaj aplikacji w launcherze.",
   "android.removeRefused": "Ta aplikacja jest częścią Androida i nie można jej usunąć.",
-  "android.busy": "Inna aplikacja Android jest właśnie instalowana lub usuwana. Spróbuj ponownie, gdy się skończy."
+  "android.busy": "Inna aplikacja Android jest właśnie instalowana lub usuwana. Spróbuj ponownie, gdy się skończy.",
+  "android.microgFailed": "Nie udało się zmienić ustawienia microG",
+  "android.microgUnavailable": "Na tym LordOS nie można jeszcze zainstalować microG",
+  "android.microgGapps": "Nie można używać microG, gdy w Androidzie jest zainstalowane Google Play"
 }

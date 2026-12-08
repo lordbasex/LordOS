@@ -205,5 +205,7 @@
   "android.thawed": "Android s'ha reprès",
   "android.micOn": "Android pot fer servir el micròfon",
   "android.micOff": "Android no pot fer servir el micròfon",
-  "android.removed": "S'ha tret Android"
+  "android.removed": "S'ha tret Android",
+  "android.microgOn": "microG està activat; s'aplica quan Android s'inicia",
+  "android.microgOff": "microG està desactivat; s'aplica quan Android s'inicia"
 }

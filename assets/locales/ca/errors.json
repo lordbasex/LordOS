@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android ha rebutjat aquesta aplicació (una versió més antiga, la signatura d’un altre desenvolupador o poc espai).",
   "android.installUnconfirmed": "Android no ha confirmat el canvi. Cerca l’aplicació al llançador.",
   "android.removeRefused": "Aquesta aplicació forma part d’Android i no es pot suprimir.",
-  "android.busy": "S’està instal·lant o suprimint una altra aplicació d’Android. Torna-ho a provar quan acabi."
+  "android.busy": "S’està instal·lant o suprimint una altra aplicació d’Android. Torna-ho a provar quan acabi.",
+  "android.microgFailed": "No s'ha pogut canviar la configuració de microG",
+  "android.microgUnavailable": "microG encara no es pot instal·lar en aquest LordOS",
+  "android.microgGapps": "microG no es pot fer servir mentre Google Play estigui instal·lat a Android"
 }

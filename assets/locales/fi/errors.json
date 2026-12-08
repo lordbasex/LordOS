@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android hylkäsi tämän sovelluksen (vanhempi versio, toisen kehittäjän allekirjoitus tai liian vähän tilaa).",
   "android.installUnconfirmed": "Android ei vahvistanut muutosta. Etsi sovellusta käynnistimestä.",
   "android.removeRefused": "Tämä sovellus kuuluu Androidiin, eikä sitä voi poistaa.",
-  "android.busy": "Toista Android-sovellusta asennetaan tai poistetaan parhaillaan. Yritä uudelleen, kun se on valmis."
+  "android.busy": "Toista Android-sovellusta asennetaan tai poistetaan parhaillaan. Yritä uudelleen, kun se on valmis.",
+  "android.microgFailed": "microG-asetusta ei voitu muuttaa",
+  "android.microgUnavailable": "microG:tä ei voi vielä asentaa tähän LordOSiin",
+  "android.microgGapps": "microG:tä ei voi käyttää, kun Google Play on asennettu Androidiin"
 }

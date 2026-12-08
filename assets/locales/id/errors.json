@@ -1096,5 +1096,8 @@
   "android.installRefused": "Android menolak aplikasi ini (versi lebih lama, tanda tangan pengembang lain, atau ruang tidak cukup).",
   "android.installUnconfirmed": "Android tidak mengonfirmasi perubahan. Cari aplikasinya di peluncur.",
   "android.removeRefused": "Aplikasi ini bagian dari Android dan tidak dapat dihapus.",
-  "android.busy": "Aplikasi Android lain sedang diinstal atau dihapus. Coba lagi setelah selesai."
+  "android.busy": "Aplikasi Android lain sedang diinstal atau dihapus. Coba lagi setelah selesai.",
+  "android.microgFailed": "Pengaturan microG tidak dapat diubah",
+  "android.microgUnavailable": "microG belum bisa dipasang di LordOS ini",
+  "android.microgGapps": "microG tidak bisa digunakan selama Google Play terpasang di Android"
 }

@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android a refusé cette app (version plus ancienne, signature d’un autre développeur ou manque d’espace).",
   "android.installUnconfirmed": "Android n’a pas confirmé la modification. Cherchez l’app dans le lanceur.",
   "android.removeRefused": "Cette app fait partie d’Android et ne peut pas être supprimée.",
-  "android.busy": "Une autre app Android est en cours d’installation ou de suppression. Réessayez quand ce sera terminé."
+  "android.busy": "Une autre app Android est en cours d’installation ou de suppression. Réessayez quand ce sera terminé.",
+  "android.microgFailed": "Le réglage de microG n’a pas pu être modifié",
+  "android.microgUnavailable": "microG ne peut pas encore être installé sur ce LordOS",
+  "android.microgGapps": "microG ne peut pas être utilisé tant que Google Play est installé dans Android"
 }

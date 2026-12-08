@@ -663,6 +663,19 @@
           }
         },
         {
+          "id": "android-microg",
+          "q": {
+            "en": "Will Android apps that need Google Play services get notifications?",
+            "es": "¿Las apps de Android que necesitan los servicios de Google Play van a recibir notificaciones?",
+            "pt": "Os apps Android que precisam dos serviços do Google Play vão receber notificações?"
+          },
+          "a": {
+            "en": "In development, not in a release yet (the latest release is 0.8.10.1-beta). Settings → Android will have an option, off by default, to use microG, a free third-party replacement for Google Play services made by the microG project (microg.org), not by Google or LordOS. You install its two apps from microG's own repository, and then apps that need Google Play services get push notifications, maps and the location API. For push, microG registers your Android with Google and talks to Google's servers while Android runs; signing in a Google account is optional. Banking apps, Google Wallet, protected video and games with anti-cheat still won't work.",
+            "es": "En desarrollo, todavía no está en una versión publicada (la última es la 0.8.10.1-beta). Ajustes → Android va a tener una opción, apagada de forma predeterminada, para usar microG, un reemplazo libre de terceros para los servicios de Google Play hecho por el proyecto microG (microg.org), no por Google ni por LordOS. Instalás sus dos apps desde el repositorio propio de microG, y entonces las apps que necesitan los servicios de Google Play reciben notificaciones push, mapas y la API de ubicación. Para las notificaciones push, microG registra tu Android en Google y se comunica con los servidores de Google mientras Android está en marcha; iniciar sesión con una cuenta de Google es opcional. Las apps de bancos, Google Wallet, el video protegido y los juegos con antitrampas siguen sin funcionar.",
+            "pt": "Em desenvolvimento, ainda não está numa versão publicada (a mais recente é a 0.8.10.1-beta). Ajustes → Android vai ter uma opção, desligada por padrão, para usar o microG, um substituto livre de terceiros para os serviços do Google Play feito pelo projeto microG (microg.org), não pelo Google nem pelo LordOS. Você instala os dois apps dele a partir do repositório do próprio microG, e então os apps que precisam dos serviços do Google Play recebem notificações push, mapas e a API de localização. Para as notificações push, o microG registra o seu Android no Google e se comunica com os servidores do Google enquanto o Android está em execução; entrar com uma conta do Google é opcional. Apps de bancos, Google Wallet, vídeo protegido e jogos com antitrapaça continuam sem funcionar."
+          }
+        },
+        {
           "id": "disk-formats",
           "q": {
             "en": "Can LordOS open disks formatted on other systems?",

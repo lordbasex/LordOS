@@ -1098,5 +1098,8 @@
   "android.installRefused": "Android отклонил это приложение (более старая версия, подпись другого разработчика или не хватает места).",
   "android.installUnconfirmed": "Android не подтвердил изменение. Поищите приложение в лаунчере.",
   "android.removeRefused": "Это приложение — часть Android, его нельзя удалить.",
-  "android.busy": "Другое приложение Android сейчас устанавливается или удаляется. Повторите, когда оно закончит."
+  "android.busy": "Другое приложение Android сейчас устанавливается или удаляется. Повторите, когда оно закончит.",
+  "android.microgFailed": "Не удалось изменить настройку microG",
+  "android.microgUnavailable": "microG пока нельзя установить на этот LordOS",
+  "android.microgGapps": "microG нельзя использовать, пока в Android установлен Google Play"
 }

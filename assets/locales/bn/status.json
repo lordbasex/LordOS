@@ -205,5 +205,7 @@
   "android.thawed": "Android আবার চালু হয়েছে",
   "android.micOn": "Android মাইক্রোফোন ব্যবহার করতে পারে",
   "android.micOff": "Android মাইক্রোফোন ব্যবহার করতে পারে না",
-  "android.removed": "Android সরানো হয়েছে"
+  "android.removed": "Android সরানো হয়েছে",
+  "android.microgOn": "microG চালু আছে; Android শুরু হলে এটি প্রযোজ্য হয়",
+  "android.microgOff": "microG বন্ধ আছে; Android শুরু হলে এটি প্রযোজ্য হয়"
 }

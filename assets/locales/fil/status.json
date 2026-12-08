@@ -205,5 +205,7 @@
   "android.thawed": "Itinuloy ang Android",
   "android.micOn": "Puwedeng gamitin ng Android ang mikropono",
   "android.micOff": "Hindi puwedeng gamitin ng Android ang mikropono",
-  "android.removed": "Naalis na ang Android"
+  "android.removed": "Naalis na ang Android",
+  "android.microgOn": "Naka-on ang microG; ilalapat ito kapag nagsimula ang Android",
+  "android.microgOff": "Naka-off ang microG; ilalapat ito kapag nagsimula ang Android"
 }

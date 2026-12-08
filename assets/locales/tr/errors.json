@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android bu uygulamayı reddetti (daha eski bir sürüm, başka bir geliştiricinin imzası veya yetersiz alan).",
   "android.installUnconfirmed": "Android değişikliği onaylamadı. Uygulamayı başlatıcıda arayın.",
   "android.removeRefused": "Bu uygulama Android'in parçasıdır ve kaldırılamaz.",
-  "android.busy": "Başka bir Android uygulaması yükleniyor veya kaldırılıyor. Bitince tekrar deneyin."
+  "android.busy": "Başka bir Android uygulaması yükleniyor veya kaldırılıyor. Bitince tekrar deneyin.",
+  "android.microgFailed": "microG ayarı değiştirilemedi",
+  "android.microgUnavailable": "microG bu LordOS'a henüz kurulamıyor",
+  "android.microgGapps": "Android'de Google Play kuruluyken microG kullanılamaz"
 }

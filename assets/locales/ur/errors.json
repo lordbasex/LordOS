@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android نے اس ایپ کو قبول نہیں کیا (پرانا ورژن، کسی اور ڈیولپر کا دستخط، یا جگہ کی کمی)۔",
   "android.installUnconfirmed": "Android نے تبدیلی کی تصدیق نہیں کی۔ ایپ کو لانچر میں دیکھیں۔",
   "android.removeRefused": "یہ ایپ Android کا حصہ ہے اور ہٹائی نہیں جا سکتی۔",
-  "android.busy": "کوئی اور Android ایپ انسٹال یا ہٹائی جا رہی ہے۔ ختم ہونے پر دوبارہ کوشش کریں۔"
+  "android.busy": "کوئی اور Android ایپ انسٹال یا ہٹائی جا رہی ہے۔ ختم ہونے پر دوبارہ کوشش کریں۔",
+  "android.microgFailed": "microG کی ترتیب تبدیل نہیں ہو سکی",
+  "android.microgUnavailable": "microG ابھی اس LordOS پر انسٹال نہیں ہو سکتا",
+  "android.microgGapps": "جب تک Android میں Google Play انسٹال ہے microG استعمال نہیں ہو سکتا"
 }

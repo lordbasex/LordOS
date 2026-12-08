@@ -1097,5 +1097,8 @@
   "android.installRefused": "Tinanggihan ng Android ang app na ito (mas lumang bersyon, lagda ng ibang developer, o kulang ang espasyo).",
   "android.installUnconfirmed": "Hindi kinumpirma ng Android ang pagbabago. Hanapin ang app sa launcher.",
   "android.removeRefused": "Bahagi ng Android ang app na ito at hindi ito maaaring alisin.",
-  "android.busy": "May ibang Android app na ini-install o inaalis. Subukan ulit kapag tapos na ito."
+  "android.busy": "May ibang Android app na ini-install o inaalis. Subukan ulit kapag tapos na ito.",
+  "android.microgFailed": "Hindi mabago ang setting ng microG",
+  "android.microgUnavailable": "Hindi pa mai-install ang microG sa LordOS na ito",
+  "android.microgGapps": "Hindi magagamit ang microG habang naka-install ang Google Play sa Android"
 }

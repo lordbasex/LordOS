@@ -1098,5 +1098,8 @@
   "android.installRefused": "Android atmetė šią programą (senesnė versija, kito kūrėjo parašas arba trūksta vietos).",
   "android.installUnconfirmed": "Android nepatvirtino pakeitimo. Ieškokite programos paleidimo programoje.",
   "android.removeRefused": "Ši programa yra Android dalis ir negali būti pašalinta.",
-  "android.busy": "Kita Android programa šiuo metu diegiama arba šalinama. Pabandykite vėl, kai baigsis."
+  "android.busy": "Kita Android programa šiuo metu diegiama arba šalinama. Pabandykite vėl, kai baigsis.",
+  "android.microgFailed": "Nepavyko pakeisti microG nustatymo",
+  "android.microgUnavailable": "microG dar negalima įdiegti šioje LordOS",
+  "android.microgGapps": "microG negalima naudoti, kol Android įdiegta Google Play"
 }

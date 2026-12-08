@@ -1096,5 +1096,8 @@
   "android.installRefused": "Android가 이 앱을 거부했습니다(이전 버전, 다른 개발자의 서명 또는 공간 부족).",
   "android.installUnconfirmed": "Android가 변경을 확인하지 않았습니다. 런처에서 앱을 찾아보세요.",
   "android.removeRefused": "이 앱은 Android의 일부이므로 제거할 수 없습니다.",
-  "android.busy": "다른 Android 앱을 설치하거나 제거하는 중입니다. 끝난 후 다시 시도하세요."
+  "android.busy": "다른 Android 앱을 설치하거나 제거하는 중입니다. 끝난 후 다시 시도하세요.",
+  "android.microgFailed": "microG 설정을 변경할 수 없습니다",
+  "android.microgUnavailable": "이 LordOS에는 아직 microG를 설치할 수 없습니다",
+  "android.microgGapps": "Android에 Google Play가 설치되어 있는 동안에는 microG를 사용할 수 없습니다"
 }

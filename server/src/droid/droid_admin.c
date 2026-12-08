@@ -294,10 +294,10 @@ static int systemctl(const char *verb, uid_t uid) {
     return admin_run(argv);
 }
 
-static int lord_droid(const char *verb, uid_t uid, const char *render, int mic) {
+static int lord_droid(const char *verb, uid_t uid, const char *render, int mic, int microg) {
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)uid);
-    const char *argv[10];
+    const char *argv[12];
     int k = 0;
     argv[k++] = DROIDA_PROG;
     argv[k++] = verb;
@@ -305,6 +305,7 @@ static int lord_droid(const char *verb, uid_t uid, const char *render, int mic) 
         argv[k++] = "--multiwin";
         if (render && render[0]) { argv[k++] = "--gpu"; argv[k++] = render; }
         if (mic) argv[k++] = "--mic";
+        if (microg) argv[k++] = "--microg";
     }
     argv[k++] = u;
     argv[k] = NULL;
@@ -696,7 +697,8 @@ static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     if (!images_ready()) { admin_err("android.noImages", NULL); return; }
     int b = binder_load();
     if (b) { admin_err(b == -1 ? "android.binderFailed" : "android.binderMissing", NULL); return; }
-    if (lord_droid("start", r->uid, render, mic)) { admin_err("android.startFailed", NULL); return; }
+    /* M7: microG only from the choice root saved (android-microg), never from the argument */
+    if (lord_droid("start", r->uid, render, mic, droida_microg(r->uid) == 1)) { admin_err("android.startFailed", NULL); return; }
     admin_ok("android.started", NULL);
 }
 void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
@@ -720,7 +722,7 @@ static int stop_uid(uid_t uid) {
     if (!droida_running(uid, &frozen)) return 0;
     if (frozen) systemctl("thaw", uid);
     /* the launcher's own stop; without it (the package went away under a running Android) the unit itself */
-    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0) : systemctl("stop", uid);
+    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0, 0) : systemctl("stop", uid);
     return rc ? -1 : 0;
 }
 
@@ -754,8 +756,79 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     if (!droida_running(r->uid, NULL)) { admin_err("android.notRunning", NULL); return; }
     if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
-    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0)) { admin_err("android.micFailed", NULL); return; }
+    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0, 0)) { admin_err("android.micFailed", NULL); return; }
     admin_ok(on ? "android.micOn" : "android.micOff", NULL);
+}
+
+/* ---- M7: microG (LordOS-bridge docs/proto/microg-eval.md §5) ---- */
+
+int droida_microg_name(uid_t uid, char *out, size_t n) {
+    if (!droida_uid_ok(uid)) return -1;
+    int w = snprintf(out, n, ".%u.microg", (unsigned)uid);
+    return w < 0 || (size_t)w >= n ? -1 : 0;
+}
+
+/* 1: the person's saved choice is on (DROIDA_VAR/.<uid>.microg is root's regular file, nobody else may write it, and
+ * it says exactly "1\n"); 0: off (no such file); -1: something else is there (treated as off by every caller) */
+int droida_microg(uid_t uid) {
+    char n[32];
+    if (droida_microg_name(uid, n, sizeof n)) return -1;
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) return errno == ENOENT ? 0 : -1;
+    struct stat st;
+    int r = -1;
+    if (!fstat(vfd, &st) && DROIDA_ROOT_OK(st)) {
+        int fd = openat(vfd, n, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) r = errno == ENOENT ? 0 : -1;
+        else {
+            char b[4];
+            if (!fstat(fd, &st) && S_ISREG(st.st_mode) && DROIDA_ROOT_OK(st) && st.st_size == 2 &&
+                pread(fd, b, sizeof b, 0) == 2 && b[0] == '1' && b[1] == '\n') r = 1;
+            close(fd);
+        }
+    }
+    close(vfd);
+    return r;
+}
+
+/* on: the choice written as root's file, group the person's (0640: lord.android.state() reads it as the person, other
+ * people can't see who turned microG on), through a temporary name and a rename; off: removed; the folder is synced
+ * so an "off" survives a crash. Android isn't touched: ro.lordos.microg is read at boot, so the
+ * choice applies at the next android-start (Settings restarts Android after asking). */
+static void microg_locked(const AdminReq *r, const char *arg, size_t len) {
+    int on = droida_onoff(arg, len);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    char n[32], tmp[40];
+    if (droida_microg_name(r->uid, n, sizeof n)) { admin_err("android.badPerson", NULL); return; }
+    snprintf(tmp, sizeof tmp, "%s.new", n);
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (vfd < 0 || fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) {
+        if (vfd >= 0) close(vfd);
+        admin_err("android.microgFailed", NULL);
+        return;
+    }
+    int bad = 0;
+    unlinkat(vfd, tmp, 0);
+    if (on) {
+        int fd = openat(vfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        bad = fd < 0 || fchown(fd, (uid_t)-1, r->gid) || fchmod(fd, 0640) || write(fd, "1\n", 2) != 2 || fsync(fd);
+        if (fd >= 0) close(fd);
+        if (bad || renameat(vfd, tmp, vfd, n)) { unlinkat(vfd, tmp, 0); bad = 1; }
+    } else if (unlinkat(vfd, n, 0) && errno != ENOENT) bad = 1;
+    if (fsync(vfd)) bad = 1;
+    close(vfd);
+    if (bad) { admin_err("android.microgFailed", NULL); return; }
+    admin_ok(on ? "android.microgOn" : "android.microgOff", NULL);
+}
+void droid_act_microg(const AdminReq *r, const char *arg, size_t len) {
+    if (droida_onoff(arg, len) < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!droida_uid_ok(r->uid)) { admin_err("android.badPerson", NULL); return; }
+    int lk = uid_lock(r->uid);
+    if (lk < 0) { admin_err("android.microgFailed", NULL); return; }
+    microg_locked(r, arg, len);
+    close(lk);
 }
 
 /* ---- X5: remove ---- */
@@ -766,11 +839,20 @@ static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     if (all && !r->admin) { admin_err("admin.notAdmin", "user", r->user ? r->user : "", NULL); return; }
     if (all && droida_others_running(r->uid)) { admin_err("android.othersRunning", NULL); return; }
-    if (stop_uid(r->uid)) { admin_err("android.stopFailed", NULL); return; }
     int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (vfd < 0) { if (errno == ENOENT) admin_ok("android.removed", NULL); else admin_err("android.removeFailed", NULL); return; }
+    if (vfd < 0) {
+        if (errno != ENOENT) { admin_err("android.removeFailed", NULL); return; }
+        if (stop_uid(r->uid)) { admin_err("android.stopFailed", NULL); return; }
+        admin_ok("android.removed", NULL);
+        return;
+    }
     struct stat st;
     int bad = fstat(vfd, &st) || !DROIDA_ROOT_OK(st);
+    /* M7: the microG choice goes first, whatever happens to the stop and the data after it */
+    char mg[32];
+    if (!bad && droida_microg_name(r->uid, mg, sizeof mg) == 0 && unlinkat(vfd, mg, 0) && errno != ENOENT) bad = 1;
+    if (!bad && fsync(vfd)) bad = 1;
+    if (stop_uid(r->uid)) { close(vfd); admin_err("android.stopFailed", NULL); return; }
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)r->uid);
     uint64_t mnt = bad ? 0 : droida_mnt_of(vfd, "");

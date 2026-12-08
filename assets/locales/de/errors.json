@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android hat diese App abgelehnt (ältere Version, Signatur eines anderen Entwicklers oder zu wenig Speicherplatz).",
   "android.installUnconfirmed": "Android hat die Änderung nicht bestätigt. Suche die App im Starter.",
   "android.removeRefused": "Diese App gehört zu Android und kann nicht entfernt werden.",
-  "android.busy": "Eine andere Android-App wird gerade installiert oder entfernt. Versuche es nach dem Ende erneut."
+  "android.busy": "Eine andere Android-App wird gerade installiert oder entfernt. Versuche es nach dem Ende erneut.",
+  "android.microgFailed": "Die microG-Einstellung konnte nicht geändert werden",
+  "android.microgUnavailable": "microG kann auf diesem LordOS noch nicht installiert werden",
+  "android.microgGapps": "microG kann nicht verwendet werden, solange Google Play in Android installiert ist"
 }

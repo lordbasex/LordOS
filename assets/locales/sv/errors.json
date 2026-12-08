@@ -1097,5 +1097,8 @@
   "android.installRefused": "Android avvisade den här appen (en äldre version, en annan utvecklares signatur eller för lite utrymme).",
   "android.installUnconfirmed": "Android bekräftade inte ändringen. Leta efter appen i programstartaren.",
   "android.removeRefused": "Den här appen är en del av Android och kan inte tas bort.",
-  "android.busy": "En annan Android-app installeras eller tas bort. Försök igen när det är klart."
+  "android.busy": "En annan Android-app installeras eller tas bort. Försök igen när det är klart.",
+  "android.microgFailed": "Inställningen för microG kunde inte ändras",
+  "android.microgUnavailable": "microG kan inte installeras på det här LordOS ännu",
+  "android.microgGapps": "microG kan inte användas medan Google Play är installerat i Android"
 }

@@ -1098,5 +1098,8 @@
   "android.installRefused": "Android відхилив цей застосунок (старіша версія, підпис іншого розробника або бракує місця).",
   "android.installUnconfirmed": "Android не підтвердив зміну. Пошукайте застосунок у лаунчері.",
   "android.removeRefused": "Цей застосунок є частиною Android, його не можна вилучити.",
-  "android.busy": "Інший застосунок Android зараз встановлюється або вилучається. Спробуйте, коли він закінчить."
+  "android.busy": "Інший застосунок Android зараз встановлюється або вилучається. Спробуйте, коли він закінчить.",
+  "android.microgFailed": "Не вдалося змінити налаштування microG",
+  "android.microgUnavailable": "microG поки не можна встановити на цей LordOS",
+  "android.microgGapps": "microG не можна використовувати, поки в Android встановлено Google Play"
 }

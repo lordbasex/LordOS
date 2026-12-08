@@ -1096,5 +1096,8 @@
   "android.installRefused": "Android 拒絕了此 App（版本較舊、開發者簽署不同，或空間不足）。",
   "android.installUnconfirmed": "Android 未確認此變更。請在啟動器中尋找該 App。",
   "android.removeRefused": "此 App 是 Android 的一部分，無法移除。",
-  "android.busy": "正在安裝或移除另一個 Android App。請在完成後再試一次。"
+  "android.busy": "正在安裝或移除另一個 Android App。請在完成後再試一次。",
+  "android.microgFailed": "無法變更 microG 設定",
+  "android.microgUnavailable": "這台 LordOS 目前還無法安裝 microG",
+  "android.microgGapps": "Android 中已安裝 Google Play 時無法使用 microG"
 }

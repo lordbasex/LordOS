@@ -223,5 +223,7 @@
   "android.thawed": "Android возобновлён",
   "android.micOn": "Android может пользоваться микрофоном",
   "android.micOff": "Android не может пользоваться микрофоном",
-  "android.removed": "Android удалён"
+  "android.removed": "Android удалён",
+  "android.microgOn": "microG включён; применится при запуске Android",
+  "android.microgOff": "microG выключен; применится при запуске Android"
 }
