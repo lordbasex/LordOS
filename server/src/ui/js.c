@@ -427,6 +427,12 @@ int js_stall_count(void) { return stall.count; }
 
 const char *js_init_error(void) { return last_error; }
 
+/* >0 while promise jobs run (drain_jobs, js_wm.c): a job queued before a person's click, or an await after it, is not that
+ * click's own run (js_androidstore.c js_androidstore_person_now) */
+static int jobs_depth;
+int js_in_jobs(void) { return jobs_depth > 0; }
+void js_jobs_mark(int on) { jobs_depth += on ? 1 : (jobs_depth > 0 ? -1 : 0); }
+
 static void drain_jobs(void) {
     JSContext *c;
     int r;
@@ -434,8 +440,10 @@ static void drain_jobs(void) {
     int cont = stall.depth == 0 && run.open;          /* the jobs of the call that just returned: the same run */
     if (cont) stall.depth++;
     else js_run_begin();
+    jobs_depth++;
     while ((r = JS_ExecutePendingJob(rt, &c)) != 0)
         if (r < 0) dump_exception(c);
+    jobs_depth--;
     if (cont) { stall.depth--; run.t_end = now_ms(); js_run_finish(); }
     else js_run_end("jobs", NULL);
 }

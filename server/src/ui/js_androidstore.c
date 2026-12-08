@@ -50,7 +50,8 @@ static int person_depth;
 
 void js_androidstore_person(int on) { person_depth += on ? 1 : (person_depth > 0 ? -1 : 0); }
 int js_androidstore_person_now(void) {
-    return person_depth > 0 && js_run_origin() == HANDS_ORIGIN_SHELL && !hands_delivering() && !hands_agent_owns_input();
+    /* not inside promise jobs: a job queued before the click (or an await after it) runs in the same window */
+    return person_depth > 0 && !js_in_jobs() && js_run_origin() == HANDS_ORIGIN_SHELL && !hands_delivering() && !hands_agent_owns_input();
 }
 
 static int x86_64(void) {
