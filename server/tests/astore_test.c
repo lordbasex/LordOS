@@ -1,0 +1,309 @@
+/* astore_test.c — the Store's Android section in lord-server (src/droidstore/astore.c, asjobs.c) on the recorded test
+ * repository (tests/fixtures/fdroid/testrepo, its own key instead of the pinned one), no network: lord-fetch is faked,
+ * build/lord-fdroid is the real one. The folder's names and records, the refresh (signature, replay, the index's hash,
+ * another key), the line cache per language, icons and screenshots checked by hash, the install gates and the download's
+ * checks (hash, the APK's identity), the removal through a faked admin helper. Run from server/. */
+#include "../src/droidstore/asjobs.h"
+#include "../src/droidstore/astore.h"
+#include "../src/fetch/fdget.h"
+
+#include "../src/sec/netconn.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int bad, good;
+#define CHECK(c, ...) do { if (c) good++; else { bad++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define FX "tests/fixtures/fdroid/"
+#define T "build/astore-t"
+
+/* never reached (lord-fetch is faked): fetch_connect's socket */
+int netconn_socket(NcComponent comp, int fam, int type, const struct sockaddr *to, socklen_t tolen) {
+    (void)comp; (void)fam; (void)type; (void)to; (void)tolen;
+    errno = EPERM;
+    return -1;
+}
+
+static void sh(const char *cmd) { if (system(cmd)) printf("(%s failed)\n", cmd); }
+static char *slurp(const char *p, size_t *n) {
+    FILE *f = fopen(p, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long k = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *b = malloc((size_t)k + 1);
+    if (b && fread(b, 1, (size_t)k, f) != (size_t)k) { free(b); b = NULL; }
+    fclose(f);
+    if (b) { b[k] = 0; if (n) *n = (size_t)k; }
+    return b;
+}
+static int exists(const char *p) { struct stat st; return lstat(p, &st) == 0; }
+static int count_dir(const char *p) {
+    char c[600];
+    snprintf(c, sizeof c, "test $(ls -A %s 2>/dev/null | wc -l) -eq 0", p);
+    return system(c) == 0 ? 0 : 1;
+}
+
+/* ---- lord-fetch, faked ---- */
+static const char *jar = FX "testrepo/entry.jar", *idx = FX "testrepo/index-v2.json";
+static int fetched[4], corrupt, fail_net;
+static int fake_fetch(int repo, int what, const char *path, uint64_t max, int wfd) {
+    (void)repo;
+    if (what >= 1 && what <= 3) fetched[what]++;
+    if (fail_net) return -1;
+    char p[600];
+    if (what == FDG_ENTRY) snprintf(p, sizeof p, "%s", jar);
+    else if (what == FDG_INDEX) snprintf(p, sizeof p, "%s", idx);
+    else snprintf(p, sizeof p, FX "testrepo%s", path);
+    size_t n = 0;
+    char *b = slurp(p, &n);
+    if (!b) return -1;
+    if (n > max) { free(b); return -1; }
+    if ((corrupt & (1 << what)) && n) b[n / 2] ^= 1;
+    int ok = write(wfd, b, n) == (ssize_t)n;
+    free(b);
+    return ok ? 0 : -1;
+}
+
+/* ---- the rest of lord-server, faked ---- */
+static char lang[16] = "en";
+static const char *get_lang(void) { return lang; }
+static int ready;
+static int android_ready(void) { return ready; }
+static char sent_action[64], sent_arg[400];
+static int sent;
+static int admin_send(const char *action, const char *arg, size_t len) {
+    snprintf(sent_action, sizeof sent_action, "%s", action);
+    snprintf(sent_arg, sizeof sent_arg, "%.*s", (int)len, arg);
+    sent++;
+    return 77;
+}
+
+/* the job's last event (its end), after waiting for the workers */
+static AsjEvent ends[64];
+static int nends;
+static void drain(void) {
+    AsjEvent e[64];
+    for (int k; (k = asj_take(e, 64)) > 0;)
+        for (int i = 0; i < k; i++) if (e[i].state && nends < 64) ends[nends++] = e[i];
+}
+static const AsjEvent *end_of(int job) {
+    for (int t = 0; t < 400; t++) {
+        drain();
+        for (int i = nends - 1; i >= 0; i--) if (ends[i].job == job) return &ends[i];
+        usleep(25000);
+    }
+    return NULL;
+}
+static const char *err_of(int job) { const AsjEvent *e = end_of(job); return !e ? "(no end)" : e->state > 0 ? "" : e->error; }
+
+static void pure(void) {
+    CHECK(as_pkg_ok("org.example.hello") && !as_pkg_ok("hello") && !as_pkg_ok("a..b") && !as_pkg_ok("../x.y") && !as_pkg_ok(""), "packages");
+    char p[300];
+    memset(p, 'a', sizeof p);
+    p[1] = '.';
+    p[200] = 0;
+    CHECK(as_pkg_ok(p), "200 bytes");
+    p[200] = 'a';
+    p[201] = 0;
+    CHECK(!as_pkg_ok(p), "201 bytes refused");
+    CHECK(as_code("1") == 1 && as_code("9223372036854775807") == 9223372036854775807LL && as_code("0") < 0 &&
+          as_code("9223372036854775808") < 0 && as_code("01") < 0 && as_code("-1") < 0 && as_code("1a") < 0, "versionCodes");
+    CHECK(as_replay_check(100, 0, 0) == 0 && as_replay_check(100, 100, 100) == 0 && as_replay_check(99, 100, 0) != 0 &&
+          as_replay_check(99, 0, 100) != 0, "the replay rule");
+    char n[300];
+    const char *H = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    CHECK(!as_asset_name(H, "/a/icon.png", n, sizeof n) && !strncmp(n, H, 64) && !strcmp(n + 64, ".png"), "asset name");
+    CHECK(!as_asset_name(H, "/a/icon.svg", n, sizeof n) && !strcmp(n, H), "only png/jpg/webp keep an extension (never .svg)");
+    CHECK(as_asset_name("0123", "/a/icon.png", n, sizeof n) != 0, "a short hash refused");
+    CHECK(!as_apk_name("org.example.hello", 3, n, sizeof n) && !strcmp(n, "org.example.hello_3.apk"), "apk name");
+    char pk[AS_PKG_MAX + 1], sg[65], line[300];
+    long long code = 0;
+    int ms = 0;
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\n", H);
+    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms) && !strcmp(pk, "org.example.hello") && code == 3 && !strcmp(sg, H) && ms == 21, "P line");
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t-1\n", H);
+    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms) && ms == -1, "P line, no minSdk");
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\nP\tx.y\t1\t%s\t1\n", H, H);
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms) != 0, "two P lines refused");
+    snprintf(line, sizeof line, "V\torg.example.hello\t3\t%s\t21\n", H);
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms) != 0, "not a P line");
+    AsInst in[8];
+    const char *tsv = "org.example.a\t3\tfdroid\t1700000000000\n../x\t1\tfdroid\t1\norg.example.b\t0\tfdroid\t1\norg.example.c\t5\tizzyondroid\t2\njunk\n";
+    int k = as_installed_parse(tsv, strlen(tsv), in, 8);
+    CHECK(k == 2 && !strcmp(in[0].pkg, "org.example.a") && in[0].code == 3 && !strcmp(in[1].repo, "izzyondroid"), "installed.tsv: %d good lines", k);
+    CHECK(as_repo_index("fdroid") == 0 && as_repo_index("izzyondroid") == 1 && as_repo_index("x") < 0, "repository ids");
+}
+
+int main(void) {
+    char cwd[400], home[600], fdroid[600], fp[80], other[80], path[900];
+    if (!getcwd(cwd, sizeof cwd)) return 1;
+    pure();
+
+    size_t n = 0;
+    char *f = slurp(FX "fingerprint.txt", &n);
+    snprintf(fp, sizeof fp, "%.64s", f ? f : "");
+    free(f);
+    f = slurp(FX "other-fingerprint.txt", &n);
+    snprintf(other, sizeof other, "%.64s", f ? f : "");
+    free(f);
+    sh("rm -rf " T " && mkdir -p " T "/home");
+    snprintf(home, sizeof home, "%s/" T "/home", cwd);
+    snprintf(fdroid, sizeof fdroid, "%s/build/lord-fdroid", cwd);
+    if (!exists(fdroid)) { printf("astore-test: skipped: needs build/lord-fdroid\n"); return 0; }
+    /* leftovers of an earlier session are swept at the start */
+    sh("mkdir -p " T "/home/.local/share/lordos/android/store/apk && chmod -R 700 " T "/home/.local");
+    sh("echo x > " T "/home/.local/share/lordos/android/store/apk/old.apk");
+    asj_set_fetch(fake_fetch);
+    asj_set_fingerprint(0, fp);
+    AsjCfg cfg = { .home = home, .fetch_bin = "", .fdroid_bin = fdroid, .lang = get_lang, .android_ready = android_ready, .admin_send = admin_send };
+    CHECK(asj_init(&cfg) == 0, "init");
+    CHECK(!exists(T "/home/.local/share/lordos/android/store/apk/old.apk"), "apk/ swept at the start");
+    CHECK(asj_set_repo(1, 0) == 0, "IzzyOnDroid off");
+    asj_wait_idle(10000);
+    AsjRepo rs;
+    asj_repo(1, &rs);
+    CHECK(!rs.on, "its switch kept");
+    asj_repo(0, &rs);
+    CHECK(rs.on && rs.updated == 0 && rs.apps == 0, "F-Droid on, never fetched");
+
+    /* ---- the refresh ---- */
+    int job = asj_refresh();
+    CHECK(job > 0, "refresh job");
+    CHECK(!strcmp(err_of(job), ""), "refresh ok: %s", err_of(job));
+    asj_repo(0, &rs);
+    CHECK(rs.updated > 0 && rs.apps >= 5 && !rs.error[0], "F-Droid: %lld, %d apps, '%s'", rs.updated, rs.apps, rs.error);
+    asj_lock();
+    const AsCatalog *c = asj_catalog();
+    const AsApp *a = as_find(c, 0, "org.example.hello");
+    CHECK(a && !strcmp(a->name, "Hello") && a->nv == 2, "hello in the catalog");
+    CHECK(a && as_find_version(a, 3) && !as_find_version(a, 4), "its versions");
+    CHECK(!as_find(c, 0, "bad..name") && !as_find(c, 1, "org.example.hello"), "a bad package isn't there; IzzyOnDroid is off");
+    a = as_find(c, 0, "org.example.armgame");
+    CHECK(a && a->nv == 1 && as_compat(&a->v[0], AS_SDK) == AS_INCOMPATIBLE, "ARM only: incompatible");
+    a = as_find(c, 0, "org.example.huge");
+    CHECK(a && a->nv == 1 && as_compat(&a->v[0], AS_SDK) == AS_TOO_BIG, "3 GiB: too big");
+    a = as_find(c, 0, "org.example.x86app");
+    CHECK(a && a->nv == 1 && as_compat(&a->v[0], AS_SDK) == AS_OK, "x86_64: compatible");
+    asj_unlock();
+    CHECK(exists(T "/home/.local/share/lordos/android/store/fdroid/index-v2.json") &&
+          exists(T "/home/.local/share/lordos/android/store/fdroid/lines-en"), "the pair and the line cache kept");
+    CHECK(count_dir(T "/home/.local/share/lordos/android/store/tmp") == 0, "tmp/ empty");
+    int idx_before = fetched[FDG_INDEX];
+    job = asj_refresh();
+    CHECK(!strcmp(err_of(job), "") && fetched[FDG_INDEX] == idx_before, "the same entry: the index isn't fetched again");
+
+    /* the language: another line cache from the same pair */
+    snprintf(lang, sizeof lang, "es");
+    job = asj_ensure_loaded();
+    CHECK(job > 0 && !strcmp(err_of(job), ""), "load in es");
+    asj_lock();
+    a = as_find(asj_catalog(), 0, "org.example.hello");
+    CHECK(a && !strcmp(a->name, "Hola"), "Spanish names: %s", a ? a->name : "-");
+    asj_unlock();
+    CHECK(exists(T "/home/.local/share/lordos/android/store/fdroid/lines-es"), "lines-es kept");
+
+    /* ---- icons and screenshots ---- */
+    char err[ASJ_ERR_MAX];
+    job = asj_asset(0, "org.example.hello", 0, 0, err);
+    const AsjEvent *e = end_of(job);
+    CHECK(job > 0 && e && e->state > 0 && strstr(e->file, "/assets/a5854739"), "icon: %s", e ? e->file : "-");
+    if (e && e->state > 0) {
+        char *got = slurp(e->file, &n), *want = slurp(FX "testrepo/org.example.hello/en-US/icon.png", NULL);
+        CHECK(got && want && n == 123 && !memcmp(got, want, n), "the icon's bytes");
+        free(got);
+        free(want);
+    }
+    job = asj_asset(0, "org.example.hello", 1, 1, err);
+    CHECK(job > 0 && !strcmp(err_of(job), ""), "the second Spanish screenshot");
+    CHECK(asj_asset(0, "org.example.hello", 1, 5, err) == 0 && !strcmp(err, "android.unknownApp"), "no such screenshot");
+    CHECK(asj_asset(0, "org.example.nothere", 0, 0, err) == 0, "no such app");
+    corrupt = 1 << FDG_FILE;
+    job = asj_asset(0, "org.example.hello", 1, 0, err);
+    CHECK(job > 0 && !strcmp(err_of(job), "android.hash"), "a changed screenshot refused: %s", err_of(job));
+    corrupt = 0;
+
+    /* ---- install: the gates ---- */
+    CHECK(asj_install(0, "org.example.armgame", 7, err) == 0 && !strcmp(err, "android.incompatible"), "ARM: %s", err);
+    CHECK(asj_install(0, "org.example.huge", 1, err) == 0 && !strcmp(err, "android.tooBig"), "huge: %s", err);
+    CHECK(asj_install(0, "org.example.hello", 4, err) == 0 && !strcmp(err, "android.unknownApp"), "no such version: %s", err);
+    CHECK(asj_install(0, "org.example.nothere", 1, err) == 0 && !strcmp(err, "android.unknownApp"), "no such app: %s", err);
+    CHECK(asj_install(1, "org.example.hello", 3, err) == 0 && !strcmp(err, "android.unknownApp"), "IzzyOnDroid is off: %s", err);
+    CHECK(asj_install(0, "../x.y", 1, err) == 0, "a bad package");
+    /* the server's APK isn't the index's: refused by its hash, nothing kept */
+    job = asj_install(0, "org.example.x86app", 1, err);
+    CHECK(job > 0 && !strcmp(err_of(job), "android.hash"), "tampered APK: %s", err_of(job));
+    CHECK(count_dir(T "/home/.local/share/lordos/android/store/apk") == 0, "apk/ empty after a refusal");
+    /* hello 3's file has the index's hash but isn't an APK (the fixture is padding): lord-fdroid --apk refuses it */
+    job = asj_install(0, "org.example.hello", 3, err);
+    CHECK(job > 0 && !strcmp(err_of(job), "android.apkMismatch"), "not the APK the index names: %s", err_of(job));
+    CHECK(count_dir(T "/home/.local/share/lordos/android/store/apk") == 0, "apk/ empty");
+    CHECK(sent == 0, "no admin request for a refused APK");
+    fail_net = 1;
+    job = asj_install(0, "org.example.hello", 3, err);
+    CHECK(job > 0 && !strcmp(err_of(job), "android.net"), "no network: %s", err_of(job));
+    fail_net = 0;
+
+    /* ---- remove ---- */
+    CHECK(asj_remove("com.android.settings", 1, err) == 0 && !strcmp(err, "android.removeRefused"), "a system app");
+    CHECK(asj_remove("org.lordos.thing", 1, err) == 0 && !strcmp(err, "android.removeRefused"), "LordOS's own");
+    CHECK(asj_remove("org.example.hello", 0, err) == 0 && !strcmp(err, "android.notInstalled"), "not installed");
+    int store = as_open_dir(home);
+    CHECK(store >= 0 && as_installed_set(store, "org.example.hello", 3, "fdroid", 1) == 0, "a record");
+    ready = 1;
+    job = asj_remove("org.example.hello", 0, err);
+    CHECK(job > 0, "remove job: %s", err);
+    for (int t = 0; t < 200 && !sent; t++) { asj_poll(); usleep(10000); }
+    CHECK(sent == 1 && !strcmp(sent_action, "android-app-remove") && !strcmp(sent_arg, "org.example.hello"), "the admin request: %s %s", sent_action, sent_arg);
+    CHECK(asj_admin_reply(76, "OK", "android.removed") == 0, "another id isn't ours");
+    CHECK(asj_admin_reply(77, "OK", "android.removed") == 1, "ours");
+    CHECK(!strcmp(err_of(job), ""), "removed");
+    AsInst in[4];
+    CHECK(as_installed_load(store, in, 4) == 0, "the record is gone");
+    CHECK(as_installed_set(store, "org.example.hello", 3, "fdroid", 1) == 0, "a record again");
+    job = asj_remove("org.example.hello", 0, err);
+    for (int t = 0; t < 200 && sent < 2; t++) { asj_poll(); usleep(10000); }
+    asj_admin_reply(77, "ERR", "android.busy");
+    CHECK(!strcmp(err_of(job), "android.busy") && as_installed_load(store, in, 4) == 1, "busy: %s", err_of(job));
+    job = asj_remove("org.example.hello", 0, err);
+    for (int t = 0; t < 200 && sent < 3; t++) { asj_poll(); usleep(10000); }
+    asj_admin_reply(77, "ERR", "fs.something else");
+    CHECK(!strcmp(err_of(job), "android.removeFailed"), "an unknown code: %s", err_of(job));
+    close(store);
+
+    /* ---- the refresh's refusals ---- */
+    jar = FX "jars/older.jar";
+    job = asj_refresh();
+    CHECK(!strcmp(err_of(job), "android.replay"), "an older signed entry: %s", err_of(job));
+    asj_repo(0, &rs);
+    CHECK(!strcmp(rs.error, "android.replay") && rs.apps >= 5, "the error shown, the cached catalog kept");
+    jar = FX "testrepo/entry.jar";
+    asj_set_fingerprint(0, other);
+    job = asj_refresh();
+    CHECK(!strcmp(err_of(job), "android.signature"), "another key: %s", err_of(job));
+    asj_set_fingerprint(0, fp);
+    /* the index changed on the server (a fresh folder: nothing cached) */
+    asj_wait_idle(10000);
+    asj_reset();
+    sh("rm -rf " T "/home/.local");
+    CHECK(asj_init(&cfg) == 0, "init again");
+    asj_set_repo(1, 0);
+    corrupt = 1 << FDG_INDEX;
+    job = asj_refresh();
+    CHECK(!strcmp(err_of(job), "android.hash"), "a changed index: %s", err_of(job));
+    corrupt = 0;
+    snprintf(path, sizeof path, T "/home/.local/share/lordos/android/store/fdroid/index-v2.json");
+    CHECK(!exists(path), "no index kept");
+    job = asj_refresh();
+    CHECK(!strcmp(err_of(job), ""), "then a good one: %s", err_of(job));
+
+    asj_wait_idle(10000);
+    sh("rm -rf " T);
+    printf("astore-test: %d ok, %d failed\n", good, bad);
+    return bad ? 1 : 0;
+}

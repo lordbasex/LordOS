@@ -1,11 +1,13 @@
 /* fetch.c — lord-fetch: downloads the subscribed blocklists over HTTPS for lord-server, sandboxed
  * (see fetchproto.h), since 0.8.8.10 the weather widget's forecast from one fixed host
  * (weather.h), and (E10, approved 2026-11-22) the Store's rankings from flathub.org (flathub.h, E10), and (0.8.9.6.3,
- * approved 2026-11-28) the desktop styles catalog and a community style's files (themesget.h). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
+ * approved 2026-11-28) the desktop styles catalog and a community style's files (themesget.h), and (2026-12-08) the
+ * files of the two F-Droid-format repositories the Store's Android section reads (fdget.h). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
 #include "fetchproto.h"
 #include "weather.h"
 #include "fhget.h"
 #include "themesget.h"
+#include "fdget.h"
 #include "../doc/wire.h"
 #include "../fw/fwlists.h"
 #include "../mail/http.h"
@@ -266,6 +268,49 @@ static void themes(uint32_t id, const char *json, size_t len, int fd) {
     close(mfd);
 }
 
+/* The Store's Android section (2026-12-08, fdget.h): {"repo":R,"what":W,"path":P,"max":N}, exactly those four keys, checked
+ * here again with fdg_request_ok; the body streamed into the file lord-server gave (never held here), no redirect. */
+static void fdroid(uint32_t id, const char *json, size_t len, int sock, int file) {
+    JDoc d;
+    int parsed = !json_parse(json, len, &d, NULL, 0), ok = parsed;
+    const JVal *r = ok ? json_get(d.root, "repo") : NULL, *mx = ok ? json_get(d.root, "max") : NULL;
+    const char *w = ok ? json_str(d.root, "what") : NULL, *path = ok ? json_str(d.root, "path") : NULL;
+    int repo = r && r->type == J_NUM && r->num == (int)r->num ? (int)r->num : -1, what = fdg_what(w);
+    uint64_t max = mx && mx->type == J_NUM && mx->num >= 1 && mx->num <= (double)FDG_APK_MAX && mx->num == (double)(uint64_t)mx->num ? (uint64_t)mx->num : 0;
+    char p[FDG_PATH_MAX + 1] = "";
+    ok = ok && d.root && d.root->type == J_OBJ && d.root->len == 4 && path && strlen(path) <= FDG_PATH_MAX && fdg_request_ok(repo, what, path, max);
+    if (ok) snprintf(p, sizeof p, "%s", path);
+    if (parsed) json_free(&d);
+    if (!ok) { close(sock); close(file); fail(id, "bad-request", ""); return; }
+    Conn *c = conn_new(sock, fdg_host(repo), 30000);
+    if (!c) { close(sock); close(file); fail(id, "oom", ""); return; }
+    TlsInfo info;
+    memset(&info, 0, sizeof info);
+    if (conn_tls(c, NULL, &info)) {
+        fail(id, info.code ? "cert" : "tls", info.code ? info.reason : conn_error(c));
+        conn_close(c);
+        close(file);
+        return;
+    }
+    uint64_t bytes = 0;
+    int status = 0;
+    char err[24] = "";
+    int rc = fdg_exchange(c, repo, what, p, max, file, &bytes, &status, err, sizeof err);
+    conn_close(c);
+    close(file);
+    if (rc) {
+        char s[16] = "";
+        if (!strcmp(err, "status")) snprintf(s, sizeof s, "%d", status);
+        fail(id, err, s);
+        return;
+    }
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"bytes\":%llu}", (unsigned long long)bytes);
+    reply(FR_FDROID, id, &b, -1);
+    jb_free(&b);
+}
+
 int main(void) {
     prctl(PR_SET_PDEATHSIG, SIGKILL);
     prctl(PR_SET_DUMPABLE, 0);
@@ -311,6 +356,11 @@ int main(void) {
             m.fds[0] = -1;
             m.nfds = 0;
             themes(m.h.id, m.json, m.len, fd);
+        } else if (m.h.op == FQ_FDROID && m.nfds == 2 && m.json) {
+            int sock = m.fds[0], file = m.fds[1];
+            m.fds[0] = m.fds[1] = -1;
+            m.nfds = 0;
+            fdroid(m.h.id, m.json, m.len, sock, file);
         } else fail(m.h.id, "bad-request", "");
         doc_msg_free(&m);
     }

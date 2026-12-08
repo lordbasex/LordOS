@@ -1071,10 +1071,12 @@ static void native_guard(void) {
                               /* (2026-12-04) the camera and the microphone are the person's at every level */
                               "media.camera", "media.photo", "media.audioRecord", "studio.preview", "webapps.answer",
                               /* (S7, 2026-12-07) files never go to an Android app on an agent's input */
-                              "android.share", "android.shareTargets" };
+                              "android.share", "android.shareTargets",
+                              /* (2026-12-08) the Store's Android section: install, update, remove, a repository's switch */
+                              "android.store.install", "android.store.remove", "android.store.setRepo" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
-    const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
+    const char *free_[] = { "android.store.catalog", "android.store.refresh", "android.store.take", "android.store.installx", "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
                             "media.saveImage", "media.copyImage", "media.crop", "media.screenshotx",
                             "mail.config", "mail.request", "mail.saveConfigx", "cloud.status", "cloud.list", "cloud.links", "cloud.unlink",
                             "cloud.cancelSignIn", "cloud.rename", "cloud.pause", "cloud.keep", "cloud.free", "cloud.setOptions",

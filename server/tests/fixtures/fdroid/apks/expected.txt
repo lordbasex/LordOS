@@ -1,0 +1,32 @@
+good-v2.apk ok org.example.hello 3 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 21
+good-v3.apk ok org.example.three 7 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 24
+v1-only.apk ok org.example.old 1 cade5a4cac2f6425aa4980b4dd0251e2dc3c519bf4022196daf5f6095e8486b1 9
+v1-stored.apk ok org.example.old 2 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 9
+v2-over-v1.apk ok org.example.hello 3 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 21
+ec-v2.apk ok org.example.hello 3 7a9a2dd7e8d1f5a40a8215502e508ed5c7ad1efdf9d9c06d5a11a8a5d47e18cb 21
+major.apk ok org.example.big 4294967301 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 21
+utf16.apk ok org.example.wide 12 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 26
+stored-manifest.apk ok org.example.hello 3 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 21
+no-uses-sdk.apk ok org.example.nosdk 4 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c -1
+by-name.apk ok org.example.named 6 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 23
+hex-code.apk ok org.example.hex 64 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c -1
+v2-padded.apk ok org.example.hello 3 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 21
+sdk-string.apk ok org.example.sdkstr 8 66f96aae6d6eeaf3a3b4b380dd6fee49a2f4702480e96e1b94604760fea6c97c 19
+two-signers-v2.apk refuse
+two-signers-v3.apk refuse
+two-v1.apk refuse
+unsigned.apk refuse
+block-sizes-differ.apk refuse
+block-truncated.apk refuse
+lying-cert-length.apk refuse
+lying-pair-length.apk refuse
+two-v2-entries.apk refuse
+no-manifest.apk refuse
+two-manifests.apk refuse
+dup-versioncode.apk refuse
+id-name-disagree.apk refuse
+root-not-manifest.apk refuse
+sdk-preview.apk refuse
+code-is-string.apk refuse
+bad-package.apk refuse
+bad-crc.apk refuse
