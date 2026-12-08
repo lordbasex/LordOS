@@ -71,6 +71,45 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
+  - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
+    The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and
+    the lifecycle froze Android 3 s later. Being busy now settles for a minute after it was last seen
+    (`BUSY_SETTLE_MS`), and a Store job that starts and ends between two ticks counts too (a `busy` event); a busy past
+    `BUSY_LIMIT_MS` (below) no longer renews it. Tests:
+    `tests/android_sys_model_test.mjs`.
+  - **A failed Android install or removal says why on Store → Installed** (`apps/store/index.jsx`,
+    `apps/store/androidpages.js`). That page never showed the Android jobs' outcome; each Android row now has it
+    under it (`android.err.*` in red, or the done line), and the outcome of an app whose row isn't listed any more
+    ("Catima was removed") shows above the list. Scene: `tests/android_store_scene` (Stuck, whose removal Android
+    refuses).
+  - **No ghost row after a removal** (`sdk/androidstore.js`, `sdk/androidmodel.js` `goneAdd`/`goneAfter`,
+    `apps/store/index.jsx`). Android's launcher entry goes only on lord-droid-wm's next pass, so Store → Installed kept
+    the removed app with a generic icon and Open. A removal Android confirmed now hides the app's rows at once (in the
+    section and in Store → Installed) until its entry is gone or 10 minutes pass, the launcher's entries are read again
+    every 5 s meanwhile, and `lord.android.sync()` (PR #389's control socket) is asked after every confirmed install or
+    removal. lord-server already drops the
+    Store's own record (`installed.tsv`) on a confirmed removal. Tests: `tests/android_model_test.mjs`, the scene.
+  - **An app's page shows its pictures at once** (`sdk/androidstore.js`, `sdk/androidmodel.js` `assetEnqueue`,
+    `apps/store/androidpages.js`, `server/src/droidstore/asjobs.c`). Each search keystroke queued card icons that were
+    never taken back, and lord-server fetched them one at a time (about 1.2 s each), so an opened page waited behind
+    hundreds of them. A card that leaves the screen now takes its icon out of the queue, a page's icon and screenshots
+    go first (and may start while three card icons are under way), and lord-server fetches up to four pictures at a
+    time (`ASJ_ASSET_WORKERS`), each still its own lord-fetch, only paths from the checked catalog, size and SHA-256
+    checked as before. Tests: `tests/android_model_test.mjs`, `tests/astore_test.c` (three in parallel, a changed one
+    still refused, no `.part` left).
+  - **Android apps' lines in the person's language** (`sdk/apps.js`, `sdk/androidmodel.js` `androidCommentKey`).
+    lord-droid-wm's English "Android app (<package>)" showed under every Android row; LordOS now says it in the
+    person's language (the system search, About and the launchers' search too), an app's own comment stays, and Store →
+    Installed shows the catalog's summary when it knows the app (all 35 languages).
+  - **Android categories in the person's language** (`sdk/androidmodel.js` `categoryName`). IzzyOnDroid's index names
+    its categories in English only, so Automation, Food, Games, Money, Push and Office stayed English in Spanish. When
+    the index has no translation, LordOS's own name is used for F-Droid's classic category ids (27, all 35 languages);
+    an index's own translation still comes first, and an unknown id keeps the index's English.
+  - **`android-app-install` and `android-app-remove` leave a trace** (`server/src/droid/droid_admin.c`).
+    `/var/log/lordos/admin.log` gets one line per request (once its arguments passed) and one per answer: the
+    package, the versionCode and the answer's code, never a hash, a path or a raw argument. Test:
+    `tests/droid_admin_test.c`.
 - **Android lifecycle, from the review of PR #384** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`, `sdk/android.js`,
   `server/src/droid/droid_admin.c`; in development). Busy (an install) no longer keeps Android from idling for more than
   15 minutes in a row (`BUSY_LIMIT_MS`), whatever says it (lord-droid's `busy=` line or a Store job); the Store's jobs

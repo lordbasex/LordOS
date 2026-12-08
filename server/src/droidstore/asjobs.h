@@ -26,6 +26,7 @@
 
 #define ASJ_WAIT_ANDROID_S 180
 #define ASJ_ERR_MAX 40
+#define ASJ_ASSET_WORKERS 4                 /* icons and screenshots fetched at a time (each its own lord-fetch) */
 
 typedef struct {
     const char *home;                       /* the person's home folder */

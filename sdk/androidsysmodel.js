@@ -13,7 +13,10 @@
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
-//               Store's): an install must not be frozen half-way
+//               Store's): an install must not be frozen half-way; and not for BUSY_SETTLE_MS after it ends either, so
+//               Android finishes what the install or removal set off (its launcher entry written or taken away, a
+//               system service it restarts after a crash) and a removal tried again finds it awake (ws235 e2e: frozen
+//               3 s after a Store removal ended, while Android restarted its services)
 //
 // step(state, event) → { state, action }   action: null | 'start' | 'thaw' | 'freeze' | 'stop'
 //   state  { phase: 'stopped' | 'running' | 'frozen', windows, idleSince }
@@ -21,16 +24,19 @@
 //   events { type: 'sync', running, frozen, ready, now }   what lord.android.state() says now
 //          { type: 'windows', count, now }           Android windows on screen
 //          { type: 'open', now }                     an Android app is being opened
+//          { type: 'busy', now }                     the Store's job started or runs (between two ticks: a short
+//                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
 //                                                          busy: Android is installing something
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
 export const BOOT_LIMIT_MS = 600000;  
 export const BUSY_LIMIT_MS = 15 * 60000;   // busy for longer than this (a stuck install, a stale busy=): no longer keeps Android from idling     // a launcher never seen up (an older image): treated as up this long after the start
+export const BUSY_SETTLE_MS = 60000;     // after the last (counted) busy tick, before Android may be frozen or stopped again
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
-export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0 });
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0, busyAt: 0 });
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -95,13 +101,23 @@ export function step(state, ev) {
     s.windows = 0;
     return { state: s, action: null };
   }
+  if (ev.type === 'busy') {
+    // the same limit as a busy tick: busy for BUSY_LIMIT_MS in a row no longer renews the settle time
+    const now = Number(ev.now) || 0;
+    if (!s.busySince) s.busySince = now;
+    if (now - s.busySince < BUSY_LIMIT_MS) s.busyAt = Math.max(Number(s.busyAt) || 0, now);
+    return { state: s, action: null };
+  }
   if (ev.type === 'tick') {
     const now = Number(ev.now) || 0;
     // busy (an install): kept from idling, but only for BUSY_LIMIT_MS in a row
     if (!ev.busy) s.busySince = 0;
     else if (!s.busySince) s.busySince = now;
     const busy = !!ev.busy && now - s.busySince < BUSY_LIMIT_MS;
-    if (s.windows > 0 || ev.background || busy || s.phase === 'stopped') return { state: s, action: null };
+    // and until BUSY_SETTLE_MS after it was last counted busy (a stale busy past the limit doesn't renew it)
+    if (busy) s.busyAt = now;
+    const settling = !!s.busyAt && now - s.busyAt < BUSY_SETTLE_MS;
+    if (s.windows > 0 || ev.background || busy || settling || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
       // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);

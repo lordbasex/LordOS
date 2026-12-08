@@ -67,6 +67,9 @@
     step('home: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
     const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint'];
     step('home: the cards', names.every((nm) => shownText(nm)), names.filter((nm) => !shownText(nm)).join(', '));
+    // ws235: the index gives these in English only (pre.js): LordOS's own names in the person's language
+    step('categories: named in the person\'s language', ['games', 'writing', 'navigation'].every((k) => shownText(sdk.t(`android.cat.${k}`))),
+      ['games', 'writing', 'navigation'].filter((k) => !shownText(sdk.t(`android.cat.${k}`))).join(', '));
     const list = A.state.get().list;
     step('one card per package, F-Droid first, also in IzzyOnDroid', list.filter((a) => a.id === 'org.example.melody').length === 1
       && list.find((a) => a.id === 'org.example.melody').repo === 'fdroid' && list.find((a) => a.id === 'org.example.melody').alsoIn.join() === 'izzyondroid');
@@ -149,8 +152,25 @@
     const onRow = (label) => outer(allText(label).map(box).filter((b) => Math.abs(b[1] + b[3] / 2 - py) < 24)).length;
     step('Store → Installed: Update and one Remove on Parley\'s row', py > 0 && onRow(sdk.t('android.action.update')) === 1 && onRow(sdk.t('store.remove')) === 1,
       `update ${onRow(sdk.t('android.action.update'))} remove ${onRow(sdk.t('store.remove'))}`);
+    // ws235: lord-droid-wm's English Comment= isn't shown: the catalog's summary, else LordOS's own line
+    step('Store → Installed: the summary, or the entry\'s line in the person\'s language', !!shownText('Parley, a made-up app')
+      && !!shownText(sdk.t('android.app.comment', { pkg: 'org.example.stuck' })) && (sdk.locale.get().lang === 'en' || !shownText('Android app (org.example.stuck)')));
     step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
     await shot('all-installed');
+    // ws235: a removal that fails says why under its row (it used to end with nothing on screen)
+    {
+      const sy = (() => { const p = allText('Stuck').map(box).find(Boolean); return p ? p[1] + p[3] / 2 : -1; })();
+      const rmS = allText(sdk.t('store.remove')).find((id) => { const b = box(id); return Math.abs(b[1] + b[3] / 2 - sy) < 24; });
+      if (rmS) await press(rmS);
+      const yesS = allText(sdk.t('store.remove')).find((id) => { const b = box(id); return b[1] > sy + 12; });
+      if (yesS) await press(yesS);
+      for (let i = 0; i < 30 && A.state.get().jobs['org.example.stuck']; i++) await sleep(250);
+      await sleep(800);
+      step('Store → Installed: a failed removal says why under its row', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.stuck' && c[2] === true)
+        && !!shownText(sdk.t('android.err.removeFailed', { name: 'Stuck', code: 'android.removeFailed' })));
+      await shot('remove-failed');
+      A.clearMsg();
+    }
 
     // the section's Installed: Parley's update and Remove (asked first)
     await openStore({ page: 'src:android', sub: 'installed' });
@@ -160,13 +180,19 @@
     const pb = allText('Parley').map(box).find(Boolean);
     const rm = pb && allText(sdk.t('store.remove')).find((id) => { const b = box(id); return Math.abs(b[1] + b[3] / 2 - (pb[1] + pb[3] / 2)) < 24; });
     if (rm) await press(rm);
-    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove'), `pb ${pb} rm ${rm && box(rm)} all ${allText(sdk.t('store.remove')).map((i) => box(i).map(Math.round)).join(' / ')}`);
+    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley'), `pb ${pb} rm ${rm && box(rm)} all ${allText(sdk.t('store.remove')).map((i) => box(i).map(Math.round)).join(' / ')}`);
     const yes = allText(sdk.t('store.remove')).pop();
     if (yes) await press(yes);
     step('Remove: the native call ran inside the click', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley' && c[2] === true));
     for (let i = 0; i < 30 && A.state.get().jobs['org.example.parley']; i++) await sleep(250);
     await sleep(600);
     step('Remove: gone from the record', !A.state.get().record['org.example.parley']);
+    // ws235 ghost row: its launcher entry is still there (nothing takes it away in this scene), but the rows go at once
+    step('Remove: its row leaves the section\'s Installed', !shownText('Parley') && A.state.get().gone.some((g) => g.pkg === 'org.example.parley'));
+    await openStore({ page: 'installed', filter: 'android' });
+    step('Remove: and Store → Installed, with the done line above the list', !shownText('Parley') && !!shownText('Stuck')
+      && !!shownText(sdk.t('android.done.removed', { name: 'Parley', code: '' })));
+    await shot('after-remove');
 
     // the section's Settings: the two repositories, each with its switch
     await openStore({ page: 'src:android', sub: 'settings' });

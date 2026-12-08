@@ -1200,35 +1200,40 @@ static int app_reopen_ro(int mfd) {
     return ro;
 }
 
-static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
-    char pkg[DROIDA_APP_PKG_MAX + 1], sha[65], name[DROIDA_APP_PKG_MAX + 32], code_s[24], size_s[24], u[16];
-    long long code = 0, size = 0;
-    if (droida_app_install_arg(arg, len, pkg, &code, &size, sha)) { admin_err("android.badArgs", NULL); return; }
-    if (!person_ok(r)) return;
+/* admin.log (lord-admin's stderr, lordlog.h): one line per request once its arguments passed, one per answer; the
+ * package, the versionCode and the answer's code only (never a path, a hash or a raw argument) */
+static void app_log(const AdminReq *r, const char *verb, const char *pkg, long long code, const char *answer) {
+    char c[24] = "";
+    if (code > 0) snprintf(c, sizeof c, " %lld", code);
+    if (answer) fprintf(stderr, "admin: %s android-app-%s %s%s: %s\n", r->user ? r->user : "?", verb, pkg, c, answer);
+    else fprintf(stderr, "admin: %s asks android-app-%s %s%s\n", r->user ? r->user : "?", verb, pkg, c);
+}
+
+/* → the answer's code; *ok when it is the success one */
+static const char *app_install_locked(const AdminReq *r, const char *pkg, long long code, long long size, const char *sha, int *ok) {
+    char name[DROIDA_APP_PKG_MAX + 32], code_s[24], size_s[24], u[16];
+    *ok = 0;
+    if (!droida_uid_ok(r->uid)) return "android.badPerson";
     int frozen = 0;
-    if (!droida_running(r->uid, &frozen) || frozen) { admin_err("android.notRunning", NULL); return; }
+    if (!droida_running(r->uid, &frozen) || frozen) return "android.notRunning";
     struct stat fst;
-    if (!prog_ok() || lstat(DROIDA_FDROID, &fst) || !S_ISREG(fst.st_mode) || !DROIDA_ROOT_OK(fst) || !(fst.st_mode & S_IXOTH)) {
-        admin_err("android.helperMissing", NULL);
-        return;
-    }
+    if (!prog_ok() || lstat(DROIDA_FDROID, &fst) || !S_ISREG(fst.st_mode) || !DROIDA_ROOT_OK(fst) || !(fst.st_mode & S_IXOTH))
+        return "android.helperMissing";
     snprintf(name, sizeof name, "%s_%lld.apk", pkg, code);
     int in = open_person_apk(r, name);
     struct stat st;
     if (in < 0 || fstat(in, &st) || !droida_apk_stat_ok(&st, DROIDA_PERSON_UID(r), size)) {
         if (in >= 0) close(in);
-        admin_err("android.apkMismatch", NULL);
-        return;
+        return "android.apkMismatch";
     }
     int mfd = app_copy(in, size, sha);
     close(in);                                              /* never read again */
-    if (mfd < 0) { admin_err("android.apkMismatch", NULL); return; }
+    if (mfd < 0) return "android.apkMismatch";
 #ifdef DROIDA_TEST
     if (droida_test_after_copy) droida_test_after_copy();
 #endif
     /* (i): the copy's own package and versionCode, read by lord-fdroid as the person in its sandbox */
     const char *code_ans = NULL;
-    int ok = 0;
     int ro = app_reopen_ro(mfd);
     char out[DROIDA_P_LINE_MAX + 1];
     size_t n = 0;
@@ -1244,39 +1249,54 @@ static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
         snprintf(size_s, sizeof size_s, "%lld", size);
         const char *const dargv[] = { DROIDA_PROG, "app", u, "install", pkg, code_s, size_s, sha, NULL };
         rc = app_run(dargv, mfd, r, 0, 300, NULL, 0, NULL);
-        code_ans = droida_app_answer(rc, 1, &ok);
+        code_ans = droida_app_answer(rc, 1, ok);
     }
     close(mfd);
-    if (ok) admin_ok(code_ans, NULL);
-    else admin_err(code_ans, NULL);
+    return code_ans;
 }
 void droid_act_app_install(const AdminReq *r, const char *arg, size_t len) {
-    int lk = uid_lock(r->uid);
-    if (lk < 0) { admin_err("android.installFailed", NULL); return; }
-    app_install_locked(r, arg, len);
-    close(lk);
+    char pkg[DROIDA_APP_PKG_MAX + 1], sha[65];
+    long long code = 0, size = 0;
+    if (droida_app_install_arg(arg, len, pkg, &code, &size, sha)) {
+        fprintf(stderr, "admin: %s android-app-install: android.badArgs\n", r->user ? r->user : "?");
+        admin_err("android.badArgs", NULL);
+        return;
+    }
+    app_log(r, "install", pkg, code, NULL);
+    int ok = 0, lk = uid_lock(r->uid);
+    const char *ans = lk < 0 ? "android.installFailed" : app_install_locked(r, pkg, code, size, sha, &ok);
+    if (lk >= 0) close(lk);
+    app_log(r, "install", pkg, code, ans);
+    if (ok) admin_ok(ans, NULL);
+    else admin_err(ans, NULL);
 }
 
-static void app_remove_locked(const AdminReq *r, const char *arg, size_t len) {
-    char pkg[DROIDA_APP_PKG_MAX + 1], u[16];
-    if (droida_app_remove_arg(arg, len, pkg)) { admin_err("android.badArgs", NULL); return; }
-    if (!person_ok(r)) return;
+static const char *app_remove_locked(const AdminReq *r, const char *pkg, int *ok) {
+    char u[16];
+    *ok = 0;
+    if (!droida_uid_ok(r->uid)) return "android.badPerson";
     int frozen = 0;
-    if (!droida_running(r->uid, &frozen) || frozen) { admin_err("android.notRunning", NULL); return; }
-    if (!prog_ok()) { admin_err("android.helperMissing", NULL); return; }
+    if (!droida_running(r->uid, &frozen) || frozen) return "android.notRunning";
+    if (!prog_ok()) return "android.helperMissing";
     int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
     snprintf(u, sizeof u, "%u", (unsigned)r->uid);
     const char *const dargv[] = { DROIDA_PROG, "app", u, "remove", pkg, NULL };
     int rc = null >= 0 ? app_run(dargv, null, r, 0, 300, NULL, 0, NULL) : -1;
     if (null >= 0) close(null);
-    int ok = 0;
-    const char *c = droida_app_answer(rc, 0, &ok);
-    if (ok) admin_ok(c, NULL);
-    else admin_err(c, NULL);
+    return droida_app_answer(rc, 0, ok);
 }
 void droid_act_app_remove(const AdminReq *r, const char *arg, size_t len) {
-    int lk = uid_lock(r->uid);
-    if (lk < 0) { admin_err("android.removeFailed", NULL); return; }
-    app_remove_locked(r, arg, len);
-    close(lk);
+    char pkg[DROIDA_APP_PKG_MAX + 1];
+    if (droida_app_remove_arg(arg, len, pkg)) {
+        fprintf(stderr, "admin: %s android-app-remove: android.badArgs\n", r->user ? r->user : "?");
+        admin_err("android.badArgs", NULL);
+        return;
+    }
+    app_log(r, "remove", pkg, 0, NULL);
+    int ok = 0, lk = uid_lock(r->uid);
+    const char *ans = lk < 0 ? "android.removeFailed" : app_remove_locked(r, pkg, &ok);
+    if (lk >= 0) close(lk);
+    app_log(r, "remove", pkg, 0, ans);
+    if (ok) admin_ok(ans, NULL);
+    else admin_err(ans, NULL);
 }

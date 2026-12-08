@@ -70,7 +70,11 @@ const busy = (b, error = null) => androidSys.set((s) => ({ ...s, busy: b, error 
 let life = initial();
 let jobsBusy = false;
 let jobsProbe = null;
-export function setAndroidJobsBusy(on) { jobsBusy = !!on; }
+export function setAndroidJobsBusy(on) {
+  jobsBusy = !!on;
+  // seen now, even if no tick sees it (a removal that ends within a second): the settle time counts from here
+  if (jobsBusy) life = step(life, { type: 'busy', now: Date.now() }).state;
+}
 // android.js gives a probe that reads the Store's jobs again: the tick asks it, so a busy flag never goes stale
 export function setAndroidJobsProbe(fn) { jobsProbe = typeof fn === 'function' ? fn : null; }
 const jobsBusyNow = () => { if (jobsProbe) { try { jobsBusy = !!jobsProbe(); } catch (e) { jobsBusy = false; } } return jobsBusy; };

@@ -58,6 +58,17 @@ export function androidOfEntry(a) {
   return null;
 }
 
+// lord-droid-wm's own English Comment= lines (an app's "Android app (<package>)", the whole UI's): LordOS says them in the
+// person's language instead (ws235 e2e: Store → Installed showed the English line). Any other comment is the app's
+// own and stays. → { key, vars } for t(), or null.
+export function androidCommentKey(comment, android) {
+  if (!android) return null;
+  const c = String(comment || '').trim();
+  if (android.pkg) return !c || c === `Android app (${android.pkg})` ? { key: 'android.app.comment', vars: { pkg: android.pkg } } : null;
+  if (android.main) return !c || /^Android apps on \S+$/.test(c) ? { key: 'android.app.mainComment', vars: {} } : null;
+  return null;
+}
+
 // ---- the launcher ----
 
 // The launcher's list split in two, each in the order it came: { apps, android } (the "Android apps" section after the
@@ -328,6 +339,34 @@ export function categoryCounts(list) {
   for (const a of Array.isArray(list) ? list : []) for (const c of a.categories || []) out[c] = (out[c] || 0) + 1;
   return out;
 }
+// F-Droid's classic category ids (IzzyOnDroid's whole list, which its index gives in English only, and two of F-Droid's
+// newer ones it may give untranslated) → LordOS's own name, android.cat.<key> in every language. Ids, never shown.
+export const CATEGORY_KEYS = Object.freeze({ Automation: 'automation', Connectivity: 'connectivity', Development: 'development', Food: 'food',
+  Games: 'games', Graphics: 'graphics', Internet: 'internet', Messaging: 'messaging', Money: 'money', Multimedia: 'multimedia',
+  Navigation: 'navigation', Office: 'office', 'Phone & SMS': 'phoneSms', Reading: 'reading', Religion: 'religion',
+  'Science & Education': 'scienceEducation', Security: 'security', 'Social Network': 'socialNetwork', 'Sports & Health': 'sportsHealth',
+  System: 'system', Theming: 'theming', Time: 'time', Weather: 'weather', Writing: 'writing', Xposed: 'xposed', Push: 'push',
+  'Digital Wellbeing': 'digitalWellbeing' });
+// A category's name: the index's own in the person's language; when the index has none for it (its name is the id
+// itself, ws235 e2e: Automation, Food, Games, Money, Push, Office in Spanish), LordOS's for a known id; else the index's
+// English (or the id). own(key) → LordOS's text or '' (t() without a fallback).
+export function categoryName(id, names, lang, own) {
+  const given = names && typeof names[id] === 'string' && names[id] ? names[id] : '';
+  const k = Object.prototype.hasOwnProperty.call(CATEGORY_KEYS, id) ? CATEGORY_KEYS[id] : '';
+  const notEnglish = !String(lang || 'en').toLowerCase().startsWith('en');
+  if (k && notEnglish && (!given || given.toLowerCase() === String(id).toLowerCase())) {
+    const s = typeof own === 'function' ? own(`android.cat.${k}`) : '';
+    if (s) return s;
+  }
+  return given || String(id);
+}
+// Every category's name (the index's ids and the ones the apps use), resolved once for the whole section
+export function categoryNames(names, ids, lang, own) {
+  const out = {};
+  for (const id of new Set([...Object.keys(names && typeof names === 'object' ? names : {}), ...(ids || [])])) out[id] = categoryName(id, names, lang, own);
+  return out;
+}
+
 export function categoryOrder(counts, names = {}, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) {
   const nm = (c) => (names && typeof names[c] === 'string' && names[c]) || c;
   return Object.keys(counts || {}).filter((c) => counts[c] > 0).sort((x, y) => collate(nm(x), nm(y)));
@@ -478,6 +517,45 @@ export function unconfirmedSettled(msg, hadEntry, launcherPkgs) {
   const now = Array.isArray(launcherPkgs) ? launcherPkgs : [];
   return now.includes(msg.pkg) ? { pkg: msg.pkg, ok: true, key: 'android.done.installed' } : null;
 }
+
+// ---- the catalog's pictures, asked of lord.android.store.asset() (sdk/androidstore.js) ----
+// A queue of keys waiting, [{ key, page }]: an open app page's pictures (page: true) go before every card's icon, and may
+// run even when the cards' share is taken, so a page never waits behind hundreds of icons a search asked for (ws235
+// e2e: ~1.2 s each, one at a time). A card that leaves the screen takes its key out (assetDequeue).
+export const ASSET_RUN = 3;            // the cards' icons at a time
+export const ASSET_RUN_PAGE = 6;       // with an open page's pictures (lord-server fetches 4 at a time: asjobs.c)
+export function assetEnqueue(queue, key, page = false) {
+  const q = Array.isArray(queue) ? queue : [];
+  const at = q.findIndex((x) => x.key === key);
+  if (at >= 0 && (!page || q[at].page)) return q;
+  const rest = at >= 0 ? [...q.slice(0, at), ...q.slice(at + 1)] : q;
+  if (!page) return [...rest, { key, page: false }];
+  const firstCard = rest.findIndex((x) => !x.page);
+  const k = firstCard < 0 ? rest.length : firstCard;
+  return [...rest.slice(0, k), { key, page: true }, ...rest.slice(k)];
+}
+export const assetDequeue = (queue, key) => ((queue || []).some((x) => x.key === key) ? queue.filter((x) => x.key !== key) : queue || []);
+// whether the queue's first key may start with `running` assets under way
+export const assetMayStart = (queue, running) => !!(queue && queue.length) && running < (queue[0].page ? ASSET_RUN_PAGE : ASSET_RUN);
+
+// Removed, but its launcher entry may still be listed (ws235 e2e: lord-droid-wm takes the entry away only on its next
+// pass over Android's apps, which can be minutes later when Android is paused): the Store hides those rows at once.
+// gone: [{ pkg, at }]. Each stays until the launcher no longer lists it (then it isn't needed) or GONE_MS passed (an
+// entry still there after that is shown again: Android may have kept the app after all).
+export const GONE_MS = 10 * 60000;
+export function goneAdd(gone, pkg, now) {
+  if (!packageOk(pkg)) return gone || [];
+  return [...(gone || []).filter((g) => g.pkg !== pkg), { pkg, at: num(now) }].slice(-64);
+}
+export const goneDrop = (gone, pkg) => ((gone || []).some((g) => g.pkg === pkg) ? gone.filter((g) => g.pkg !== pkg) : gone || []);
+// gone after the launcher was read again (launcherPkgs: the packages it lists now); the same array when nothing changed
+export function goneAfter(gone, launcherPkgs, now) {
+  const list = gone || [];
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  const keep = list.filter((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_MS);
+  return keep.length === list.length ? list : keep;
+}
+export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
 
 // The running install and removal jobs ({ pkg: { job, kind, phase, pct } }) after a batch of events, and what ended:
 // { jobs, ended: [{ job, kind, pkg, repo, ok, error, file }] }. Refresh and asset events only end (their owners keep

@@ -87,14 +87,38 @@ eq('stopped: readySince cleared', M.step({ phase: 'running', windows: 0, idleSin
 
 // busy (an install): never frozen or stopped meanwhile; afterwards the usual rules
 r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true },
-  { type: 'tick', now: 1e9 + 1, idleMinutes: 5 }]);
-eq('busy: not frozen', r.acts, [null, 'freeze']);
+  { type: 'tick', now: 1e9 + 1, idleMinutes: 5 }, { type: 'tick', now: 1e9 + M.BUSY_SETTLE_MS - 1, idleMinutes: 5 },
+  { type: 'tick', now: 1e9 + M.BUSY_SETTLE_MS, idleMinutes: 5 }]);
+eq('busy: not frozen, nor right after (the settle time)', r.acts, [null, null, null, 'freeze']);
+// ws235 e2e: a Store removal thawed Android, its job ended (Android was restarting a crashed service) and Android was
+// frozen 3 s later; now it stays awake for the settle time after the job, whatever the idle clock says
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 5e8, idleMinutes: 5, busy: true },
+  { type: 'tick', now: 5e8 + 3000, idleMinutes: 5 }, { type: 'tick', now: 5e8 + 8000, idleMinutes: 5 }]);
+eq('a Store job just ended: not frozen 3 s or 8 s later', r.acts, [null, null, null]);
+r = run({ phase: 'frozen', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true },
+  { type: 'tick', now: 1e9 + 1000, idleMinutes: 5 }, { type: 'tick', now: 1e9 + M.BUSY_SETTLE_MS, idleMinutes: 5 }]);
+eq('busy then settled: frozen Android stopped only after the settle time', r.acts, [null, null, 'stop']);
+eq('a busy tick is remembered', M.step(M.initial(), { type: 'tick', now: 42, busy: true }).state.busyAt, 42);
+eq('initial: not busy', M.initial().busyAt, 0);
+// a job that started and ended between two ticks: its 'busy' event alone keeps Android awake for the settle time
+r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'busy', now: 7e8 }, { type: 'tick', now: 7e8 + 4000, idleMinutes: 5 },
+  { type: 'tick', now: 7e8 + M.BUSY_SETTLE_MS, idleMinutes: 5 }]);
+eq('a busy event between ticks: settle time, then frozen', r.acts, [null, null, 'freeze']);
+// with #389's BUSY_LIMIT_MS: a busy stuck past the limit no longer renews the settle time (ticks or busy events)
+{
+  const b0 = 2e9;
+  r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: b0, idleMinutes: 5, busy: true },
+    { type: 'busy', now: b0 + M.BUSY_LIMIT_MS + 1000 }, { type: 'tick', now: b0 + M.BUSY_LIMIT_MS + M.BUSY_SETTLE_MS, idleMinutes: 5, busy: true }]);
+  eq('busy past the limit: frozen once the last counted busy settled', r.acts, [null, null, 'freeze']);
+}
 r = run({ phase: 'frozen', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, idleMinutes: 5, busy: true }]);
 eq('busy: not stopped', r.acts, [null]);
 // busy for longer than BUSY_LIMIT_MS in a row (a stuck job, a stale busy=install): no longer keeps it from idling
 r = run({ phase: 'running', windows: 0, idleSince: 1, readySince: 1 }, [{ type: 'tick', now: 1e9, busy: true },
-  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1, busy: true }, { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS, busy: true }]);
-eq('busy is capped by time', r.acts, [null, null, 'freeze']);
+  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1, busy: true }, { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS, busy: true },
+  { type: 'tick', now: 1e9 + M.BUSY_LIMIT_MS - 1 + M.BUSY_SETTLE_MS, busy: true }]);
+// (then the settle time after the last busy tick that counted)
+eq('busy is capped by time', r.acts, [null, null, null, 'freeze']);
 eq('busySince cleared when not busy', M.step({ phase: 'running', windows: 1, idleSince: 0, readySince: 1, busySince: 5 }, { type: 'tick', now: 9 }).state.busySince, 0);
 
 // what Android follows of LordOS: only values the root side's grammar takes

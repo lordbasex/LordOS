@@ -2,6 +2,7 @@
 // which entries and windows are Android's, the launcher's section, the icon's geometry and mirrored badge, window
 // names that never say "Waydroid", the loading window's states and the Store's cards. Plain node.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as M from '../../sdk/androidmodel.js';
 
 let n = 0;
@@ -320,6 +321,76 @@ t('the catalog is fetched again after a day', () => {
   assert.equal(M.refreshDue([{ id: 'fdroid', on: true, updated: 0 }], 1000, 1001), true);  // a repository on with nothing accepted
   assert.equal(M.refreshDue([{ id: 'fdroid', on: false, updated: 0 }], 0, 5), false);     // every repository off: nothing
   assert.equal(M.refreshDue(null, 0, 5), false);
+});
+
+t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
+  let g = M.goneAdd([], 'org.example.app', 1000);
+  assert.deepEqual(g, [{ pkg: 'org.example.app', at: 1000 }]);
+  assert.ok(M.isGone(g, 'org.example.app') && !M.isGone(g, 'org.example.other'));
+  assert.deepEqual(M.goneAdd(g, 'bad name', 5), g);                                   // junk never added
+  assert.equal(M.goneAdd(g, 'org.example.app', 2000).length, 1);                      // once per package
+  // still listed: kept (the same array); the entry went: dropped; too old: dropped (shown again)
+  assert.equal(M.goneAfter(g, ['org.example.app'], 5000), g);
+  assert.deepEqual(M.goneAfter(g, [], 5000), []);
+  assert.deepEqual(M.goneAfter(g, ['org.example.app'], 1000 + M.GONE_MS), []);
+  // installed again: no longer gone
+  assert.deepEqual(M.goneDrop(g, 'org.example.app'), []);
+  assert.equal(M.goneDrop(g, 'org.example.other'), g);
+  assert.equal(M.goneAdd(null, 'org.example.app', 1).length, 1);
+  let many = [];
+  for (let i = 0; i < 80; i++) many = M.goneAdd(many, `org.example.a${i}`, i);
+  assert.equal(many.length, 64);
+});
+
+t('the pictures queue: an open page first, cards that left dropped (ws235 slow pages)', () => {
+  let q = [];
+  for (const k of ['c1', 'c2', 'c3']) q = M.assetEnqueue(q, k);
+  assert.deepEqual(q.map((x) => x.key), ['c1', 'c2', 'c3']);
+  assert.equal(M.assetEnqueue(q, 'c2'), q);                                          // asked twice: once
+  q = M.assetEnqueue(q, 'icon', true);
+  q = M.assetEnqueue(q, 'shot0', true);
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c1', 'c2', 'c3']);        // the page's, in order, before the cards'
+  q = M.assetEnqueue(q, 'c3', true);                                                // a card's key the page wants too
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c3', 'c1', 'c2']);
+  assert.equal(M.assetEnqueue(q, 'c3'), q);                                          // never moved back
+  q = M.assetDequeue(q, 'c1');
+  assert.deepEqual(q.map((x) => x.key), ['icon', 'shot0', 'c3', 'c2']);
+  assert.equal(M.assetDequeue(q, 'nope'), q);
+  // the cards' share is 3 at a time; a page's picture still starts with 3 (up to 6) running
+  assert.ok(M.assetMayStart(q, M.ASSET_RUN) && !M.assetMayStart(q, M.ASSET_RUN_PAGE));
+  const cards = M.assetEnqueue([], 'c9');
+  assert.ok(M.assetMayStart(cards, M.ASSET_RUN - 1) && !M.assetMayStart(cards, M.ASSET_RUN));
+  assert.ok(!M.assetMayStart([], 0));
+});
+
+t('lord-droid-wm\'s English Comment= said by LordOS instead (ws235)', () => {
+  assert.deepEqual(M.androidCommentKey('Android app (me.hackerchick.catima)', { pkg: 'me.hackerchick.catima' }), { key: 'android.app.comment', vars: { pkg: 'me.hackerchick.catima' } });
+  assert.deepEqual(M.androidCommentKey('', { pkg: 'org.example.app' }), { key: 'android.app.comment', vars: { pkg: 'org.example.app' } });
+  assert.equal(M.androidCommentKey('A loyalty card wallet', { pkg: 'me.hackerchick.catima' }), null);              // the app's own stays
+  assert.equal(M.androidCommentKey('Android app (org.other.app)', { pkg: 'me.hackerchick.catima' }), null);        // not its own line
+  assert.deepEqual(M.androidCommentKey('Android apps on LordOS', { main: true }), { key: 'android.app.mainComment', vars: {} });
+  assert.equal(M.androidCommentKey('Android app (x.y)', null), null);
+});
+
+t('category names: the index\'s translation, else LordOS\'s for a known id, else the index\'s English (ws235)', () => {
+  const own = (k) => ({ 'android.cat.games': 'Juegos', 'android.cat.office': 'Oficina', 'android.cat.push': 'Notificaciones push' }[k] || '');
+  const names = { Games: 'Games', Office: 'office', Connectivity: 'Conectividad', 'Action Game': 'Juegos de acción', Push: 'Push', Weird: 'Weird' };
+  assert.equal(M.categoryName('Games', names, 'es', own), 'Juegos');                     // IzzyOnDroid: English only
+  assert.equal(M.categoryName('Office', names, 'es', own), 'Oficina');                   // the same word, other case
+  assert.equal(M.categoryName('Push', names, 'es', own), 'Notificaciones push');
+  assert.equal(M.categoryName('Connectivity', names, 'es', own), 'Conectividad');        // the index's own translation wins
+  assert.equal(M.categoryName('Action Game', names, 'es', own), 'Juegos de acción');
+  assert.equal(M.categoryName('Weird', names, 'es', own), 'Weird');                      // unknown id: the index's English
+  assert.equal(M.categoryName('Food', names, 'es', own), 'Food');                        // no LordOS text: the id
+  assert.equal(M.categoryName('Games', names, 'en', own), 'Games');                      // English: the index's
+  assert.equal(M.categoryName('constructor', {}, 'es', own), 'constructor');             // never Object's own members
+  const all = M.categoryNames(names, ['Games', 'Money'], 'es', own);
+  assert.equal(all.Games, 'Juegos');
+  assert.equal(all.Money, 'Money');
+  assert.ok(Object.values(M.CATEGORY_KEYS).every((k) => /^[a-z][A-Za-z]+$/.test(k)) && Object.keys(M.CATEGORY_KEYS).length === 27);
+  // every key has its English text (i18n-check makes every other language have it too)
+  const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.values(M.CATEGORY_KEYS).filter((k) => !en[`cat.${k}`]), []);
 });
 
 console.log(`android-model-test: ${n} groups ok`);

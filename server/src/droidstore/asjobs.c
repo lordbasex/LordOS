@@ -44,11 +44,17 @@ typedef struct {
     char admin_code[ASJ_ERR_MAX];
 } Job;
 
-typedef struct { Job q[QMAX]; int n; Job *running; Job cur; pthread_cond_t cv; int started; } Queue;
+/* A queue and its workers: the main one has one (refresh, load, install, remove: one at a time, and the admin step reads
+ * running[0]); the pictures' has ASJ_ASSET_WORKERS, so an app page's icon and screenshots don't wait behind a run of
+ * card icons fetched one at a time (ws235 e2e: ~1.2 s each). Each download is its own lord-fetch and its own .part. */
+#define WORKERS_MAX 4
+typedef struct { Job q[QMAX]; int n; int workers; Job *running[WORKERS_MAX]; Job cur[WORKERS_MAX]; pthread_cond_t cv; int started; } Queue;
+typedef struct { Queue *q; int slot; } Worker;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t admin_cv = PTHREAD_COND_INITIALIZER, idle_cv = PTHREAD_COND_INITIALIZER;
-static Queue mainq = { .cv = PTHREAD_COND_INITIALIZER }, assetq = { .cv = PTHREAD_COND_INITIALIZER };
+static Queue mainq = { .workers = 1, .cv = PTHREAD_COND_INITIALIZER }, assetq = { .workers = ASJ_ASSET_WORKERS, .cv = PTHREAD_COND_INITIALIZER };
+_Static_assert(ASJ_ASSET_WORKERS >= 1 && ASJ_ASSET_WORKERS <= WORKERS_MAX, "asset workers");
 static int inited, next_id = 1, wake_fd = -1;
 static char home[PATH_MAX], store_path[PATH_MAX + 64], fetch_bin[PATH_MAX], fdroid_bin[PATH_MAX];
 static const char *(*lang_fn)(void);
@@ -647,16 +653,17 @@ static void do_load(Job *j) {
 /* ---- the workers ---- */
 
 static void *worker(void *arg) {
-    Queue *q = arg;
+    Queue *q = ((Worker *)arg)->q;
+    int w = ((Worker *)arg)->slot;
     for (;;) {
         pthread_mutex_lock(&mu);
         while (!q->n) pthread_cond_wait(&q->cv, &mu);
-        q->cur = q->q[0];
+        q->cur[w] = q->q[0];
         memmove(&q->q[0], &q->q[1], (size_t)(q->n - 1) * sizeof q->q[0]);
         q->n--;
-        q->running = &q->cur;
+        q->running[w] = &q->cur[w];
         pthread_mutex_unlock(&mu);
-        Job *j = &q->cur;
+        Job *j = &q->cur[w];
         switch (j->kind) {
         case ASJ_REFRESH: do_refresh(j); break;
         case ASJ_ASSET: do_asset(j); break;
@@ -665,35 +672,47 @@ static void *worker(void *arg) {
         case ASJ_LOAD: do_load(j); break;
         }
         pthread_mutex_lock(&mu);
-        q->running = NULL;
+        q->running[w] = NULL;
         pthread_cond_broadcast(&idle_cv);
         pthread_mutex_unlock(&mu);
     }
     return NULL;
 }
 
-/* under mu: queues j (its id set here); 0 when full */
+/* under mu: queues j (its id set here); 0 when full. A screenshot goes before the card icons waiting (only an app's page
+ * asks for screenshots); everything else in order. */
 static int enqueue(Queue *q, Job *j) {
     if (q->n >= QMAX) return 0;
-    if (!q->started) {
-        pthread_t th;
+    if (q->started < q->workers) {
+        static Worker slots[2][WORKERS_MAX];
+        Worker *wk = &slots[q == &assetq][0];
         pthread_attr_t a;
         pthread_attr_init(&a);
         pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-        q->started = pthread_create(&th, &a, worker, q) == 0;
+        for (int i = q->started; i < q->workers; i++) {
+            pthread_t th;
+            wk[i] = (Worker){ q, i };
+            if (pthread_create(&th, &a, worker, &wk[i])) break;
+            q->started = i + 1;
+        }
         pthread_attr_destroy(&a);
         if (!q->started) return 0;
     }
     j->id = next_id++;
     if (next_id > 1 << 30) next_id = 1;
-    q->q[q->n++] = *j;
+    int at = q->n;
+    if (j->kind == ASJ_ASSET && j->akind == 1)
+        for (int i = 0; i < q->n; i++) if (q->q[i].kind == ASJ_ASSET && q->q[i].akind == 0) { at = i; break; }
+    memmove(&q->q[at + 1], &q->q[at], (size_t)(q->n - at) * sizeof q->q[0]);
+    q->q[at] = *j;
+    q->n++;
     pthread_cond_signal(&q->cv);
     return j->id;
 }
 
 /* under mu: a queued or running job of this kind in the main queue */
 static Job *find_kind(int kind) {
-    if (mainq.running && mainq.running->kind == kind) return mainq.running;
+    if (mainq.running[0] && mainq.running[0]->kind == kind) return mainq.running[0];
     for (int i = 0; i < mainq.n; i++) if (mainq.q[i].kind == kind) return &mainq.q[i];
     return NULL;
 }
@@ -876,7 +895,7 @@ void asj_poll(void) {
     if (wake_fd >= 0) { uint64_t v; if (read(wake_fd, &v, sizeof v) < 0) { /* nothing to read */ } }
     if (!inited) return;
     pthread_mutex_lock(&mu);
-    Job *j = mainq.running;
+    Job *j = mainq.running[0];
     if (j && j->want_admin && !j->admin_id) {
         char arg[AS_PKG_MAX + 128];
         const char *action = j->kind == ASJ_INSTALL ? "android-app-install" : "android-app-remove";
@@ -898,7 +917,7 @@ void asj_poll(void) {
 int asj_admin_reply(int id, const char *kind, const char *text) {
     if (id <= 0 || !inited) return 0;
     pthread_mutex_lock(&mu);
-    Job *j = mainq.running;
+    Job *j = mainq.running[0];
     int ours = j && j->admin_id == id;
     if (ours && kind && (!strcmp(kind, "OK") || !strcmp(kind, "ERR"))) {
         size_t k = text ? strcspn(text, " \n") : 0;
@@ -923,8 +942,12 @@ int asj_wait_idle(int ms) {
     if (dl.tv_nsec >= 1000000000L) { dl.tv_sec++; dl.tv_nsec -= 1000000000L; }
     pthread_mutex_lock(&mu);
     int r = 0;
-    while (mainq.n || mainq.running || assetq.n || assetq.running)
+    for (;;) {
+        int busy = mainq.n || assetq.n || mainq.running[0];
+        for (int i = 0; i < ASJ_ASSET_WORKERS; i++) busy |= assetq.running[i] != NULL;
+        if (!busy) break;
         if (pthread_cond_timedwait(&idle_cv, &mu, &dl) == ETIMEDOUT) { r = -1; break; }
+    }
     pthread_mutex_unlock(&mu);
     return r;
 }

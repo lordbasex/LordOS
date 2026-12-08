@@ -2,8 +2,9 @@
 // 2026-12-08: F-Droid and IzzyOnDroid, each catalog verified by its signature in lord-server; every APK checked against
 // it before the admin helper's android-app-install). The rules are androidmodel.js's; the pages apps/store/androidpages.js.
 //
-//   state                       store: { available, loaded, device, repos, list, byId, names, record, launcher, jobs,
-//                               refreshing, msg }
+//   state                       store: { available, loaded, device, repos, list, byId, names, record, launcher, gone,
+//                               jobs, refreshing, msg }   gone: removed apps whose launcher entry may still be listed
+//                               (androidmodel.js goneAdd): their rows are hidden at once, here and in Store → Installed
 //   assets                      store: { "repo|pkg|kind|n": file ('' failed, null asked) }
 //   startAndroidStore()         at session start: sets the source of sdk/android.js when lord.android.store is available
 //   load({ fetch })             reads the catalog (fetching it first when a day old or asked)
@@ -12,7 +13,8 @@
 //                               dispatch of a real person's input (and under an agent). Android is started right after.
 //   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
 //   setRepo(id, on)             a repository on or off (person-only)
-//   requestAsset(repo, pkg, kind, n)   an icon or a screenshot, verified by lord-server, into `assets`
+//   requestAsset(repo, pkg, kind, n, { page })   an icon or a screenshot, verified by lord-server, into `assets`; answers
+//                               its release (an effect's cleanup: a card no longer shown leaves the queue)
 //
 // One pump reads lord.android.store.take() while anything runs (installs, removals, the refresh, assets) and dispatches
 // every event, also of jobs started before the Store was opened.
@@ -28,7 +30,7 @@ const api = () => (typeof lord !== 'undefined' && lord.android && lord.android.s
 const call = (fn, ...a) => { try { return fn(...a); } catch (e) { return undefined; } };
 export function available() { const n = api(); return !!n && call(n.available) === true; }
 
-const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], jobs: {}, refreshing: 0, msg: null };
+const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], gone: [], jobs: {}, refreshing: 0, msg: null };
 export const state = createStore({ ...EMPTY });
 export const assets = createStore({});
 const patch = (p) => state.set((s) => ({ ...s, ...p }));
@@ -46,12 +48,19 @@ function adapt(device, repos) {
   const list = M.storeList(raw, device, repos);
   return { list, byId: new Map(list.map((a) => [a.id, a])) };
 }
-// the Android apps the launcher lists (sdk/apps.js marks them `android`), read again from their .desktop files
+// the Android apps the launcher lists (sdk/apps.js marks them `android`), read again from their .desktop files (this also
+// re-reads sdk/apps.js's list, so Store → Installed follows); a removed app's entry still there is left out (gone)
 function syncLauncher() {
-  let l = [];
-  try { l = launcherAppsNow().filter((a) => a.android && a.android.pkg).map((a) => ({ pkg: a.android.pkg, name: a.name, desktopId: a.desktopId })); } catch (e) { l = []; }
-  const cur = state.get().launcher;
-  if (l.length !== cur.length || l.some((e, i) => e.pkg !== cur[i].pkg || e.name !== cur[i].name)) patch({ launcher: l });
+  let all = [];
+  try { all = launcherAppsNow().filter((a) => a.android && a.android.pkg).map((a) => ({ pkg: a.android.pkg, name: a.name, desktopId: a.desktopId })); } catch (e) { all = []; }
+  const s = state.get();
+  const gone = M.goneAfter(s.gone, all.map((e) => e.pkg), Date.now());
+  const l = gone.length ? all.filter((e) => !M.isGone(gone, e.pkg)) : all;
+  const cur = s.launcher;
+  const p = {};
+  if (gone !== s.gone) p.gone = gone;
+  if (l.length !== cur.length || l.some((e, i) => e.pkg !== cur[i].pkg || e.name !== cur[i].name)) p.launcher = l;
+  if (Object.keys(p).length) patch(p);
 }
 function readRecord() {
   const n = api();
@@ -110,7 +119,8 @@ export function install(app) {
   if (!n || !app || !M.packageOk(app.id)) return false;
   const id = Number(call(n.install, app.repo, app.id, app.versionCode)) || 0;
   if (!(id > 0)) { patch({ msg: lastErrorMsg(app.id) }); return false; }
-  state.set((s) => ({ ...s, msg: null, jobs: { ...s.jobs, [app.id]: { job: id, kind: 'install', phase: 'download', pct: 0 } } }));
+  // installed again: its launcher entry counts once more
+  state.set((s) => ({ ...s, msg: null, gone: M.goneDrop(s.gone, app.id), jobs: { ...s.jobs, [app.id]: { job: id, kind: 'install', phase: 'download', pct: 0 } } }));
   pumpOn();
   startAndroid();
   return true;
@@ -163,31 +173,70 @@ export function screenshots(repo, pkg) {
   return Math.max(0, Math.min(8, Number(call(n.screenshots, repo, pkg)) || 0));
 }
 
-// ---- assets: at most ASSET_RUN at a time, the rest queued; each asked once a session ----
-const ASSET_RUN = 4;
+// ---- assets: the cards' icons ASSET_RUN at a time, an open page's pictures first (androidmodel.js assetEnqueue); each
+// asked once a session. requestAsset answers a release function (a component's effect cleanup): a key nobody shows any
+// more leaves the queue, so the icons of a search's earlier keystrokes don't hold up the page opened after them.
 const assetJobs = new Map();       // job id → key
-const assetQueue = [];
+const assetRunning = new Set();    // keys asked of lord-server
+const assetRefs = new Map();       // key → how many components show it
+let assetQueue = [];
 export const assetKey = (repo, pkg, kind, n = 0) => `${repo}|${pkg}|${kind}|${n}`;
 function assetStart(key) {
   const n = api();
   const [repo, pkg, kind, idx] = key.split('|');
   const id = n ? Number(call(n.asset, repo, pkg, kind, Number(idx))) || 0 : 0;
-  if (id > 0) { assetJobs.set(id, key); pumpOn(); } else assets.set((m) => ({ ...m, [key]: '' }));
+  if (id > 0) { assetJobs.set(id, key); assetRunning.add(key); pumpOn(); } else assets.set((m) => ({ ...m, [key]: '' }));
 }
-export function requestAsset(repo, pkg, kind, n = 0) {
-  if (!M.repoOk(repo) || !M.packageOk(pkg) || (kind !== 'icon' && kind !== 'shot')) return;
+function assetsNext() {
+  while (M.assetMayStart(assetQueue, assetJobs.size)) {
+    const { key } = assetQueue[0];
+    assetQueue = assetQueue.slice(1);
+    assetStart(key);
+  }
+}
+function releaseAsset(key) {
+  const c = (assetRefs.get(key) || 0) - 1;
+  if (c > 0) { assetRefs.set(key, c); return; }
+  assetRefs.delete(key);
+  assetQueue = M.assetDequeue(assetQueue, key);       // asked again if it is shown again
+}
+const NOOP = () => {};
+// { page: true }: an app's page (its icon and screenshots)
+export function requestAsset(repo, pkg, kind, n = 0, { page = false } = {}) {
+  if (!M.repoOk(repo) || !M.packageOk(pkg) || (kind !== 'icon' && kind !== 'shot')) return NOOP;
   const key = assetKey(repo, pkg, kind, n);
+  assetRefs.set(key, (assetRefs.get(key) || 0) + 1);
+  let released = false;
+  const release = () => { if (!released) { released = true; releaseAsset(key); } };
   const m = assets.get();
-  if (key in m) return;
+  if (key in m || assetRunning.has(key)) return release;        // there (or failed), or on its way
   if (Object.keys(m).length > 3000) assets.set(() => ({}));
-  assets.set((x) => ({ ...x, [key]: null }));
-  if (assetJobs.size < ASSET_RUN) assetStart(key); else assetQueue.push(key);
+  assetQueue = M.assetEnqueue(assetQueue, key, page);
+  assetsNext();
+  return release;
 }
 
 // ---- the pump ----
 let timer = 0;
 function pumpOn() { if (!timer) timer = setInterval(pump, 250); }
 const relaunch = [];
+let goneTimer = 0;
+// while a removed app's launcher entry is still listed: read the entries again every 5 s (sdk/apps.js re-reads the
+// .desktop files only when their folder changed: cheap), until it goes or GONE_MS passes
+function watchGone() {
+  if (goneTimer) return;
+  const again = () => {
+    goneTimer = 0;
+    syncLauncher();
+    if (state.get().gone.length) goneTimer = setTimeout(again, 5000);
+  };
+  goneTimer = setTimeout(again, 5000);
+}
+// Android's launcher entries brought up to date now (lord.android.sync: lord-droid-wm sync over the person's control
+// socket, PR #389; asynchronous: watchGone and recheck read the entries again), as well as by androidsys.js's 20 s pass
+function askSync() {
+  try { if (typeof lord !== 'undefined' && lord.android && typeof lord.android.sync === 'function') lord.android.sync(); } catch (e) { /* its next pass */ }
+}
 const unconfirmed = new Map();     // pkg → whether its launcher entry was there when Android didn't confirm the install
 // the launcher's entries again (lord-droid-wm writes one a moment after Android installed an app), and an unconfirmed
 // install that now has one reads as installed
@@ -214,8 +263,9 @@ function pump() {
       const key = assetJobs.get(e.job);
       if (!key) continue;
       assetJobs.delete(e.job);
+      assetRunning.delete(key);
       assets.set((m) => ({ ...m, [key]: e.ok ? e.file : '' }));
-      while (assetQueue.length && assetJobs.size < ASSET_RUN) assetStart(assetQueue.shift());
+      assetsNext();
     } else if (e.kind === 'refresh') {
       next = { ...next, refreshing: 0, msg: e.ok ? null : { pkg: '', ok: false, key: M.errorKey(e.error), code: e.error } };
       setPrefs({ refreshedAt: Date.now() });
@@ -226,6 +276,9 @@ function pump() {
       if (e.kind === 'install' && !e.ok && e.error === 'android.installUnconfirmed') unconfirmed.set(e.pkg, s.launcher.some((x) => x.pkg === e.pkg));
       next = { ...next, msg: e.ok ? { pkg: e.pkg, ok: true, key: e.kind === 'install' ? 'android.done.installed' : 'android.done.removed' }
         : { pkg: e.pkg, ok: false, key: M.errorKey(e.error), code: e.error } };
+      // removed (Android confirmed it; lord-server dropped its record): its rows go now, not when the entry does
+      if (e.ok && e.kind === 'remove' && M.packageOk(e.pkg)) next.gone = M.goneAdd(next.gone || s.gone, e.pkg, Date.now());
+      if (e.ok) askSync();
     }
   }
   if (next) patch(next);
@@ -236,6 +289,7 @@ function pump() {
     // lord-droid-wm writes (or removes) the app's launcher entry a moment after Android installed it
     relaunch.push(setTimeout(recheck, 3000), setTimeout(recheck, 10000), setTimeout(recheck, 30000));
     while (relaunch.length > 8) clearTimeout(relaunch.shift());
+    if (state.get().gone.length) watchGone();
   }
   const st = state.get();
   if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size) { clearInterval(timer); timer = 0; }

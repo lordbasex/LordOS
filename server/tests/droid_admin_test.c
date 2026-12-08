@@ -953,12 +953,33 @@ int main(void) {
         CHECK(said_is("ERR android.helperMissing"), "a writable lord-fdroid: %s", said);
         chmod(D "/bin/lord-fdroid", 0755);
 
-        /* remove */
+        /* remove; admin.log (stderr) gets one line for the request and one for the answer, install's too (ws235: they left
+         * no trace): the package, the versionCode and the code, never the hash or a path */
+        fflush(stderr);
+        int keep_err = dup(2), logfd = open(D "/admin.log", O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        dup2(logfd, 2);
         clear();
         unlink(D "/droid.argv");
         droid_act_app_remove(&me, "org.example.app", 15);
         got = slurp(D "/droid.argv", NULL);
         CHECK(said_is("OK android.removed") && got && !strcmp(got, "app 1000 remove org.example.app\n"), "removed: %s / %s", said, got ? got : "");
+        RUN_INSTALL("org.example.app 42 1000 x");
+        RUN_INSTALL(arg);
+        CHECK(said_is("OK android.installed"), "installed again: %s", said);
+        droid_act_app_remove(&me, "org.example.app;x", 17);
+        fflush(stderr);
+        dup2(keep_err, 2);
+        close(keep_err);
+        close(logfd);
+        {
+            char *lg = slurp(D "/admin.log", NULL);
+            snprintf(a, sizeof a, "admin: %s asks android-app-remove org.example.app\nadmin: %s android-app-remove org.example.app: android.removed\n"
+                     "admin: %s android-app-install: android.badArgs\nadmin: %s asks android-app-install org.example.app 42\n"
+                     "admin: %s android-app-install org.example.app 42: android.installed\nadmin: %s android-app-remove: android.badArgs\n",
+                     me.user, me.user, me.user, me.user, me.user, me.user);
+            CHECK(lg && !strcmp(lg, a), "admin.log lines: [%s]", lg ? lg : "(none)");
+            CHECK(lg && !strstr(lg, ah) && !strstr(lg, ";x"), "admin.log: no hash, no raw argument");
+        }
         droid_rc("3\n");
         clear();
         droid_act_app_remove(&me, "org.example.app", 15);
