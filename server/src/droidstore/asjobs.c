@@ -130,18 +130,23 @@ static int open_store(void) { return as_open_dir(home); }
 static int hash_fd(int fd, uint64_t *size, char hex[65]) {
     Sha256 h;
     sha256_init(&h);
-    static __thread char buf[1 << 16];
+    /* on the heap: a __thread buffer this size went into every thread's static TLS, and the watchdog's 64 KiB-stack
+     * thread (wdog.c) could no longer be created (pthread_create EINVAL) */
+    enum { BUF = 1 << 16 };
+    char *buf = malloc(BUF);
+    if (!buf) return -1;
     uint64_t n = 0;
     off_t off = 0;
     for (;;) {
-        ssize_t r = pread(fd, buf, sizeof buf, off);
+        ssize_t r = pread(fd, buf, BUF, off);
         if (r < 0 && errno == EINTR) continue;
-        if (r < 0) return -1;
+        if (r < 0) { free(buf); return -1; }
         if (r == 0) break;
         sha256_update(&h, buf, (size_t)r);
         n += (uint64_t)r;
         off += r;
     }
+    free(buf);
     uint8_t d[32];
     sha256_final(&h, d);
     hex_encode(d, 32, hex);
