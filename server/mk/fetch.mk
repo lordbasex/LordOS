@@ -83,3 +83,13 @@ build/themes-fetch-test: tests/themes_fetch_test.c src/fetch/themesxchg.c src/fe
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/themes_fetch_test.c src/fetch/themesxchg.c src/fetch/themesget.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c $(shell pkg-config --libs openssl) -lm -lpthread
 	./$@ build/lord-fetch || (rm -f $@; exit 1)
 endif
+
+# the Store's Android section (FQ_FDROID): the request rules, the exchange over a stand-in server (path and Host from the
+# table, the body into the file, the caps, no redirect followed) and lord-fetch's refusals; no network
+ifeq ($(MAILNET),1)
+test: build/fdroid-fetch-test
+build/fdroid-fetch-test: tests/fdroid_fetch_test.c src/fetch/fdxchg.c src/fetch/fdget.c src/fetch/fdget.h src/droidstore/fdline.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c build/lord-fetch
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/fdroid_fetch_test.c src/fetch/fdxchg.c src/fetch/fdget.c src/droidstore/fdline.c src/mail/http.c src/mail/net.c src/doc/wire.c src/sec/json.c $(shell pkg-config --libs openssl) -lm -lpthread
+	./$@ build/lord-fetch || (rm -f $@; exit 1)
+endif
