@@ -159,7 +159,10 @@ int  droida_app_remove_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_
 struct stat;
 /* the person's APK as root takes it: a regular file of owner's with one link and exactly size bytes */
 int  droida_apk_stat_ok(const struct stat *st, uid_t owner, long long size);
-/* lord-fdroid --apk's whole output is one P line naming pkg and code */
+/* lord-fdroid --apk's whole output is one P line naming pkg and code, its signer, minSdk and lineage (fdindex.h) well
+ * formed: at most DROIDA_P_LINE_MAX bytes with up to DROIDA_LINEAGE_MAX older certificates */
+#define DROIDA_LINEAGE_MAX 8                                /* fdindex.h FD_LINEAGE_MAX */
+#define DROIDA_P_LINE_MAX  1024
 int  droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code);
 /* lord-droid app's exit status (-2: out of time) → the answer's code; *ok 1 for the OK one */
 const char *droida_app_answer(int status, int install, int *ok);

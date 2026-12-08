@@ -1,6 +1,7 @@
 /* fdline.c — the shape checks and fdline_parse of the F-Droid line index: the trusted side, linked into lord-server and
  * the admin helper without the parser. Split out of LordOS-bridge store/fdroid/fdindex.c (d37c4d9) unchanged but for
- * the shared helpers being exported (fd_url_ok, fd_dec_ok, fd_abi_known, fd_category_ok); keep the two in step. */
+ * the shared helpers being exported (fd_url_ok, fd_dec_ok, fd_abi_known, fd_category_ok, fd_lineage_ok); keep the two in
+ * step. */
 #include "fdindex.h"
 
 #include <stdio.h>
@@ -116,6 +117,21 @@ static int perms_ok(const char *s) {
     for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '.' || *s == '_' || *s == ',')) return 0;
     return 1;
 }
+/* a P line's lineage: empty, or 1 to FD_LINEAGE_MAX sha256s (64 lowercase hex) joined by ',', none twice and none the
+ * signer's */
+int fd_lineage_ok(const char *s, const char *signer) {
+    size_t n = strlen(s);
+    if (!n) return 1;
+    if (n % 65 != 64 || n > FD_LINEAGE_MAX * 65 - 1) return 0;
+    for (size_t i = 0; i < n; i += 65) {
+        char h[65];
+        memcpy(h, s + i, 64);
+        h[64] = 0;
+        if (!fd_hex64_ok(h) || (i + 64 < n && s[i + 64] != ',') || !strncmp(s + i, signer, 64)) return 0;
+        for (size_t j = 0; j < i; j += 65) if (!strncmp(s + i, s + j, 64)) return 0;
+    }
+    return 1;
+}
 static int opt_path(const char *s) { return !*s || fd_path_ok(s); }
 static int opt_hex(const char *s) { return !*s || fd_hex64_ok(s); }
 
@@ -168,10 +184,10 @@ int fdline_parse(const char *line, size_t n, FdLine *l) {
     }
     case 'S':
         return l->n == 5 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 2) && fd_path_ok(f[2]) && fd_hex64_ok(f[3]) && fd_dec_ok(f[4], 11) ? 0 : -1;
-    case 'P':                            /* --apk: package, versionCode (up to 2^63-1), signer, minSdk or -1 */
-        return l->n == 4 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 19) &&
+    case 'P':                            /* --apk: package, versionCode (up to 2^63-1), signer, minSdk or -1, lineage */
+        return l->n == 5 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 19) &&
                (strlen(f[1]) < 19 || strcmp(f[1], "9223372036854775807") <= 0) && fd_hex64_ok(f[2]) &&
-               (!strcmp(f[3], "-1") || fd_dec_ok(f[3], 3)) ? 0 : -1;
+               (!strcmp(f[3], "-1") || fd_dec_ok(f[3], 3)) && fd_lineage_ok(f[4], f[2]) ? 0 : -1;
     case 'V':
         return l->n == 14 && fd_package_ok(f[0]) && fd_dec_ok(f[1], 10) && text_field(f[2], 64) && fd_dec_ok(f[3], 3) && fd_dec_ok(f[4], 3) &&
                list_ok(f[5], 1) && fd_path_ok(f[6]) && fd_hex64_ok(f[7]) && fd_dec_ok(f[8], 11) && fd_dec_ok(f[9], 15) &&

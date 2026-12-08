@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, f2a943e; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, fafdfc5; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -164,7 +164,7 @@ fail:
     return -1;
 }
 
-/* ---- the v2 / v3 signing block ---- */
+/* ---- the v2 / v3 / v3.1 signing block ---- */
 
 typedef struct { const uint8_t *p; size_t n; } Sl;
 /* a uint32-length-prefixed slice off the front of s */
@@ -178,58 +178,218 @@ static int lp(Sl *s, Sl *out) {
     s->n -= 4 + (size_t)l;
     return 0;
 }
-static int u32_take(Sl *s) {
+static int u32_get(Sl *s, uint32_t *v) {
     if (s->n < 4) return -1;
+    *v = le32(s->p);
     s->p += 4;
     s->n -= 4;
     return 0;
 }
+static int sl_eq(Sl a, Sl b) { return a.n == b.n && !memcmp(a.p, b.p, a.n); }
 
-/* the value of the v2 (v3 = 0) or v3 (v3 = 1) scheme's ID → the first certificate's SHA-256. Bytes after the
- * fields are ignored, as Android's own verifier (ApkSignatureSchemeV2/V3Verifier) ignores them: apksigner writes 4
- * zero bytes after a v2 signed data's additional attributes, and the identity read here must be the one Android
- * reads. Every signer in the list is counted, as Android walks them all. */
-static int v23_signer(const uint8_t *val, size_t n, int v3, uint8_t sha[32], char *why, size_t why_n) {
-    const char *sch = v3 ? "v3" : "v2";
-    Sl v = { val, n }, signers, signer, sd, digests, certs, attrs, sigs, key, first;
-    if (lp(&v, &signers)) WHY("the %s block isn't a list of signers", sch);
-    int count = 0;
-    Sl it = signers;
-    while (it.n) {
-        if (lp(&it, &signer)) WHY("a %s signer runs past its list", sch);
-        if (!count++) first = signer;
-    }
-    if (count != 1) WHY("%d %s signers (exactly one allowed)", count, sch);
-    Sl s = first;
+typedef struct { uint32_t lo, hi; Sl cert, attrs; } Signer;
+
+/* one signer of a v2 (v3 = 0) or v3 / v3.1 (v3 = 1) list → its first certificate, SDK range (v2: all) and the signed
+ * data's attributes. Bytes after the fields are ignored, as Android's own verifier (ApkSignatureSchemeV2/V3Verifier)
+ * ignores them: apksigner writes 4 zero bytes after a v2 signed data's additional attributes, and the identity read
+ * here must be the one Android reads. */
+static int signer_parse(Sl s, int v3, const char *sch, Signer *o, char *why, size_t why_n) {
+    Sl sd, digests, certs, sigs, key;
+    uint32_t lo = 0, hi = 0xffffffffu, slo, shi;
     if (lp(&s, &sd)) WHY("a %s signer without signed data", sch);
-    if (v3 && (u32_take(&s) || u32_take(&s))) WHY("a v3 signer without its SDK range");
+    if (v3 && (u32_get(&s, &lo) || u32_get(&s, &hi))) WHY("a %s signer without its SDK range", sch);
     if (lp(&s, &sigs) || lp(&s, &key)) WHY("a %s signer that isn't signed data, signatures and a key", sch);
     if (!sigs.n || !key.n) WHY("a %s signer without signatures or key", sch);
     if (lp(&sd, &digests) || lp(&sd, &certs)) WHY("%s signed data without digests or certificates", sch);
-    if (v3 && (u32_take(&sd) || u32_take(&sd))) WHY("v3 signed data without its SDK range");
-    if (lp(&sd, &attrs)) WHY("%s signed data without its attributes", sch);
+    if (v3) {
+        if (u32_get(&sd, &slo) || u32_get(&sd, &shi)) WHY("%s signed data without its SDK range", sch);
+        if (slo != lo || shi != hi) WHY("a %s signer whose signed and unsigned SDK ranges differ", sch);
+        if (lo > hi) WHY("a %s signer whose SDK range is empty", sch);
+    }
+    if (lp(&sd, &o->attrs)) WHY("%s signed data without its attributes", sch);
     if (!digests.n) WHY("%s signed data without digests", sch);
     int k = 0;
     while (certs.n) {
         Sl c;
         if (++k > APK_CERTS_MAX) WHY("over %d %s certificates", APK_CERTS_MAX, sch);
         if (lp(&certs, &c) || !c.n || der_whole_seq(c.p, c.n)) WHY("a %s certificate that isn't DER", sch);
-        if (k == 1) sha256(c.p, c.n, sha);
+        if (k == 1) o->cert = c;
     }
     if (!k) WHY("a %s signer without certificates", sch);
+    o->lo = lo;
+    o->hi = hi;
     return 0;
 fail:
     return -1;
 }
 
-#define SIG_V2 0x7109871au
-#define SIG_V3 0xf05368c0u
+/* the value of a scheme's ID → 1 with *o the signer Android APK_SDK uses, 0 none of a v3 / v3.1 list covers APK_SDK,
+ * -1 refused. v2: exactly one signer. v3 / v3.1: one signer per SDK range (Android picks the one covering its own
+ * SDK); every signer is checked, at most APK_SIGNERS_MAX, and two covering APK_SDK are refused. */
+static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, Signer *o, char *why, size_t why_n) {
+    Sl v = { val, n }, signers, signer;
+    if (lp(&v, &signers)) WHY("the %s block isn't a list of signers", sch);
+    int count = 0, hits = 0;
+    while (signers.n) {
+        Signer s;
+        if (lp(&signers, &signer)) WHY("a %s signer runs past its list", sch);
+        if (++count > (v3 ? APK_SIGNERS_MAX : 1)) break;
+        if (signer_parse(signer, v3, sch, &s, why, why_n)) goto fail;
+        if (s.lo <= APK_SDK && APK_SDK <= s.hi) {
+            if (hits++) WHY("two %s signers for SDK %d", sch, APK_SDK);
+            *o = s;
+        }
+    }
+    if (!v3 && count != 1) WHY("%d %s signers (exactly one allowed)", count, sch);
+    if (!count || count > APK_SIGNERS_MAX) WHY("%d %s signers (1 to %d allowed)", count, sch, APK_SIGNERS_MAX);
+    return hits ? 1 : 0;
+fail:
+    return -1;
+}
+
+/* an X.509 certificate's RSA public key (rsaEncryption, 1024 to 8192 bits) → 0, or -1 (another kind of key) */
+static const uint8_t OID_RSA[] = { 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01 };
+static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, size_t *elen) {
+    Der d = { c.p, c.p + c.n }, td, sd, ad, kd, kk;
+    Tlv ct, tbs, t, spki, alg, oid, bits, key, tn, te;
+    if (der_next(&d, &ct) || ct.tag != 0x30) return -1;
+    d = der_in(&ct);
+    if (der_next(&d, &tbs) || tbs.tag != 0x30) return -1;
+    td = der_in(&tbs);
+    if (der_next(&td, &t)) return -1;
+    if (t.tag == 0xa0 && der_next(&td, &t)) return -1;          /* version */
+    if (t.tag != 0x02) return -1;                               /* serial */
+    for (int i = 0; i < 4; i++)                                 /* signature algorithm, issuer, validity, subject */
+        if (der_next(&td, &t) || t.tag != 0x30) return -1;
+    if (der_next(&td, &spki) || spki.tag != 0x30) return -1;
+    sd = der_in(&spki);
+    if (der_next(&sd, &alg) || alg.tag != 0x30) return -1;
+    ad = der_in(&alg);
+    if (der_next(&ad, &oid) || oid.tag != 0x06 || oid.len != sizeof OID_RSA || memcmp(oid.val, OID_RSA, sizeof OID_RSA)) return -1;
+    if (der_next(&sd, &bits) || bits.tag != 0x03 || bits.len < 2 || bits.val[0] != 0) return -1;
+    kd.p = bits.val + 1;
+    kd.end = bits.val + bits.len;
+    if (der_next(&kd, &key) || key.tag != 0x30 || kd.p != kd.end) return -1;
+    kk = der_in(&key);
+    if (der_next(&kk, &tn) || tn.tag != 0x02 || der_next(&kk, &te) || te.tag != 0x02 || kk.p != kk.end) return -1;
+    *n = tn.val;
+    *nlen = tn.len;
+    while (*nlen > 1 && !**n) { (*n)++; (*nlen)--; }
+    *e = te.val;
+    *elen = te.len;
+    while (*elen > 1 && !**e) { (*e)++; (*elen)--; }
+    if (*nlen < 128 || *nlen > 1024 || *elen < 1 || *elen > 8) return -1;
+    return 0;
+}
+
+/* one proof-of-rotation link: sig over msg by cert's key with Android's signature algorithm alg → 1 verified, 0 an
+ * algorithm or key not checked here (DSA, ECDSA, RSA-PSS: the link stays unverified), -1 the signature is wrong */
+static int link_verify(Sl cert, uint32_t alg, Sl sig, Sl msg) {
+    int h;
+    if (alg == 0x0103 || alg == 0x0421) h = HASH_SHA256;        /* RSA PKCS#1 v1.5 with SHA-256 (also its verity form) */
+    else if (alg == 0x0104) h = HASH_SHA512;
+    else return 0;
+    const uint8_t *n, *e;
+    size_t nlen, elen;
+    if (cert_rsa(cert, &n, &nlen, &e, &elen)) return 0;
+    uint8_t md[64];
+    if (h == HASH_SHA256) {
+        sha256(msg.p, msg.n, md);
+    } else {
+        Sha512 s;
+        sha512_init(&s);
+        sha512_update(&s, msg.p, msg.n);
+        sha512_final(&s, md);
+    }
+    return rsa_verify(n, nlen, e, elen, sig.p, sig.n, h, md) == 1 ? 1 : -1;
+}
+
+/* the proof-of-rotation attribute's value (after its ID) of the chosen v3 / v3.1 signer, as Android's
+ * SigningCertificateLineage reads it: version 1, then nodes oldest first, each
+ *   lp(signed data = lp(certificate) u32 signed algorithm) u32 flags u32 algorithm lp(signature)
+ * where node i's signature is node i-1's key over node i's signed data, with node i-1's algorithm (which node i's
+ * signed algorithm must repeat). The last certificate must be the signer's. → 0 with id->lineage the certificates
+ * older than the signer that every link from them to the signer verifies (oldest first), or -1 refused: a wrong
+ * signature, a mismatched algorithm, a certificate twice, over APK_LINEAGE_MAX older certificates. */
+int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t cert_n, ApkId *id, char *why, size_t why_n) {
+    Sl v = { val, n }, certs[APK_LINEAGE_MAX + 1], signer = { signer_cert, cert_n };
+    int ok[APK_LINEAGE_MAX + 1] = { 0 }, k = 0;
+    uint32_t ver, lastalg = 0;
+    id->nlineage = 0;
+    if (u32_get(&v, &ver)) WHY("a lineage without a version");
+    if (ver != 1) WHY("a lineage of version %u", ver);
+    while (v.n) {
+        Sl node, sd, sdc, sig, cert;
+        uint32_t flags, alg, salg;
+        if (k > APK_LINEAGE_MAX) WHY("over %d certificates before the signer's in the lineage", APK_LINEAGE_MAX);
+        if (lp(&v, &node) || lp(&node, &sd) || u32_get(&node, &flags) || u32_get(&node, &alg) || lp(&node, &sig))
+            WHY("a lineage node that isn't signed data, flags, algorithm and signature");
+        sdc = sd;
+        if (lp(&sdc, &cert) || !cert.n || der_whole_seq(cert.p, cert.n) || u32_get(&sdc, &salg))
+            WHY("a lineage node whose signed data isn't a certificate and an algorithm");
+        for (int j = 0; j < k; j++) if (sl_eq(certs[j], cert)) WHY("a certificate twice in the lineage");
+        if (k) {
+            if (salg != lastalg) WHY("lineage node %d's algorithm isn't the one its parent signed with", k + 1);
+            int r = link_verify(certs[k - 1], lastalg, sig, sd);
+            if (r < 0) WHY("lineage node %d's signature doesn't verify", k + 1);
+            ok[k] = r;
+        }
+        certs[k++] = cert;
+        lastalg = alg;
+    }
+    if (!k) WHY("an empty lineage");
+    if (!sl_eq(certs[k - 1], signer)) WHY("the lineage's last certificate isn't the signer's");
+    int first = k - 1;
+    while (first > 0 && ok[first]) first--;
+    for (int i = first; i < k - 1; i++) {
+        uint8_t h[32];
+        sha256(certs[i].p, certs[i].n, h);
+        hex_encode(h, 32, id->lineage[id->nlineage++]);
+    }
+    return 0;
+fail:
+    id->nlineage = 0;
+    return -1;
+}
+
+/* the chosen v3 / v3.1 signer's attributes: at most one proof-of-rotation, read by apk_lineage */
+static int signer_lineage(const Signer *s, ApkId *id, char *why, size_t why_n) {
+    Sl a = s->attrs, at;
+    int seen = 0;
+    while (a.n) {
+        if (lp(&a, &at) || at.n < 4) WHY("a signer attribute that isn't an ID and a value");
+        if (le32(at.p) != APK_ATTR_LINEAGE) continue;
+        if (seen++) WHY("two proof-of-rotation attributes");
+        if (apk_lineage(at.p + 4, at.n - 4, s->cert.p, s->cert.n, id, why, why_n)) goto fail;
+    }
+    return 0;
+fail:
+    return -1;
+}
+
+/* 1 if the n bytes at a and at b are the same, 0 if not, -1 unreadable */
+static int same_bytes(const ApkSrc *src, uint64_t a, uint64_t b, uint64_t n) {
+    uint8_t x[4096], y[4096];
+    while (n) {
+        size_t k = n < sizeof x ? (size_t)n : sizeof x;
+        if (rd(src, a, x, k) || rd(src, b, y, k)) return -1;
+        if (memcmp(x, y, k)) return 0;
+        a += k;
+        b += k;
+        n -= k;
+    }
+    return 1;
+}
+
+#define SIG_V2  0x7109871au
+#define SIG_V3  0xf05368c0u
+#define SIG_V31 0x1b93ad61u
 static const char SIG_MAGIC[16] = { 'A', 'P', 'K', ' ', 'S', 'i', 'g', ' ', 'B', 'l', 'o', 'c', 'k', ' ', '4', '2' };
 
-/* → 1 signer found (sha, *scheme), 0 no block or no v2/v3 in it, -1 refused. *start: where the block begins (cdoff
- * when there is none). */
-static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, uint8_t sha[32], int *scheme,
-                     char *why, size_t why_n) {
+/* → 1 signer found (id->signer, id->scheme, id->lineage), 0 no block or no usable v2/v3/v3.1 signer in it, -1
+ * refused. *start: where the block begins (cdoff when there is none). The signer is the one Android APK_SDK verifies:
+ * v3.1's covering APK_SDK, else v3's, else v2's. */
+static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *id, char *why, size_t why_n) {
     uint8_t tail[24], *val = NULL;
     *start = cdoff;
     if (cdoff < 32) return 0;
@@ -240,8 +400,12 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, uint8_t
     uint64_t b = cdoff - size - 8;
     uint8_t h[8];
     if (rd(src, b, h, 8) || le64(h) != size) WHY("the signing block's two sizes differ");
-    uint64_t p = b + 8, end = cdoff - 24, v2off = 0, v3off = 0, v2len = 0, v3len = 0;
-    int pairs = 0, has2 = 0, has3 = 0;
+    /* [0] v3.1, [1] v3, [2] v2: the order they are tried in */
+    static const uint32_t IDS[3] = { SIG_V31, SIG_V3, SIG_V2 };
+    static const char *const NAMES[3] = { "v3.1", "v3", "v2" };
+    static const int SCHEME[3] = { 31, 3, 2 };
+    uint64_t off[3] = { 0 }, vlen[3] = { 0 }, p = b + 8, end = cdoff - 24;
+    int has[3] = { 0 }, pairs = 0;
     while (p < end) {
         uint8_t ph[12];
         if (++pairs > APK_SIGPAIRS_MAX) WHY("over %d entries in the signing block", APK_SIGPAIRS_MAX);
@@ -249,22 +413,44 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, uint8_t
         uint64_t len = le64(ph);
         uint32_t idv = le32(ph + 8);
         if (len < 4 || len > end - p - 8) WHY("a signing block entry's length runs past the block");
-        if (idv == SIG_V2) { if (has2++) WHY("two v2 entries"); v2off = p + 12; v2len = len - 4; }
-        if (idv == SIG_V3) { if (has3++) WHY("two v3 entries"); v3off = p + 12; v3len = len - 4; }
+        for (int i = 0; i < 3; i++)
+            if (idv == IDS[i]) {
+                /* Android reads the first entry of an ID; a repeat is taken only when it is the same bytes (WhatsApp
+                 * 2.26 ships its v3.1 entry twice), so the two readers can't disagree */
+                if (has[i]++) {
+                    if (len - 4 != vlen[i] || same_bytes(src, off[i], p + 12, vlen[i]) != 1)
+                        WHY("two different %s entries", NAMES[i]);
+                    if (has[i] > 2) WHY("a %s entry over twice", NAMES[i]);
+                    continue;
+                }
+                off[i] = p + 12;
+                vlen[i] = len - 4;
+            }
         p += 8 + len;
     }
     *start = b;
-    if (!has2 && !has3) return 0;
-    int v3 = has3;
-    uint64_t off = v3 ? v3off : v2off, len = v3 ? v3len : v2len;
-    if (len > APK_SIGVAL_MAX) WHY("a %s entry over %u bytes", v3 ? "v3" : "v2", APK_SIGVAL_MAX);
-    val = malloc(len ? (size_t)len : 1);
-    if (!val) WHY("out of memory");
-    if (rd(src, off, val, (size_t)len)) WHY("can't read the signing block");
-    if (v23_signer(val, (size_t)len, v3, sha, why, why_n)) goto fail;
-    free(val);
-    *scheme = v3 ? 3 : 2;
-    return 1;
+    for (int i = 0; i < 3; i++) {
+        if (!has[i]) continue;
+        if (vlen[i] > APK_SIGVAL_MAX) WHY("a %s entry over %u bytes", NAMES[i], APK_SIGVAL_MAX);
+        val = malloc(vlen[i] ? (size_t)vlen[i] : 1);
+        if (!val) WHY("out of memory");
+        if (rd(src, off[i], val, (size_t)vlen[i])) WHY("can't read the signing block");
+        Signer s;
+        int r = signers_pick(val, (size_t)vlen[i], i < 2, NAMES[i], &s, why, why_n);
+        if (r < 0) goto fail;
+        if (r) {
+            if (i < 2 && signer_lineage(&s, id, why, why_n)) goto fail;
+            uint8_t sha[32];
+            sha256(s.cert.p, s.cert.n, sha);
+            hex_encode(sha, 32, id->signer);
+            id->scheme = SCHEME[i];
+            free(val);
+            return 1;
+        }
+        free(val);
+        val = NULL;
+    }
+    return 0;
 fail:
     free(val);
     return -1;
@@ -351,10 +537,8 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
     tail = NULL;
 
     /* the signing block first: it bounds where entries may lie */
-    uint8_t sha[32];
-    int scheme = 0;
     uint64_t data_end;
-    int sb = sig_block(src, cdoff, &data_end, sha, &scheme, why, why_n);
+    int sb = sig_block(src, cdoff, &data_end, id, why, why_n);
     if (sb < 0) goto fail;
 
     CEnt man = { 0 }, v1 = { 0 };
@@ -396,11 +580,11 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
         size_t pn = 0;
         p7 = read_entry(src, &v1, nm, data_end, APK_V1SIG_MAX, &pn, why, why_n);
         if (!p7) goto fail;
+        uint8_t sha[32];
         if (v1_signer(p7, pn, sha, why, why_n)) goto fail;
-        scheme = 1;
+        hex_encode(sha, 32, id->signer);
+        id->scheme = 1;
     }
-    hex_encode(sha, 32, id->signer);
-    id->scheme = scheme;
     free(cd);
     free(mf);
     free(p7);
@@ -642,6 +826,15 @@ fail:
 }
 
 int apk_line(const ApkId *id, char *out, size_t cap) {
-    int n = snprintf(out, cap, "P\t%s\t%lld\t%s\t%d\n", id->package, id->version_code, id->signer, id->min_sdk);
+    char lin[APK_LINEAGE_MAX * 65 + 1];
+    size_t o = 0;
+    if (id->nlineage < 0 || id->nlineage > APK_LINEAGE_MAX) return -1;
+    for (int i = 0; i < id->nlineage; i++) {
+        if (i) lin[o++] = ',';
+        memcpy(lin + o, id->lineage[i], 64);
+        o += 64;
+    }
+    lin[o] = 0;
+    int n = snprintf(out, cap, "P\t%s\t%lld\t%s\t%d\t%s\n", id->package, id->version_code, id->signer, id->min_sdk, lin);
     return n > 0 && (size_t)n < cap ? n : -1;
 }

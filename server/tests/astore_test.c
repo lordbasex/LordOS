@@ -127,17 +127,52 @@ static void pure(void) {
     CHECK(!as_asset_name(H, "/a/icon.svg", n, sizeof n) && !strcmp(n, H), "only png/jpg/webp keep an extension (never .svg)");
     CHECK(as_asset_name("0123", "/a/icon.png", n, sizeof n) != 0, "a short hash refused");
     CHECK(!as_apk_name("org.example.hello", 3, n, sizeof n) && !strcmp(n, "org.example.hello_3.apk"), "apk name");
-    char pk[AS_PKG_MAX + 1], sg[65], line[300];
+    char pk[AS_PKG_MAX + 1], sg[65], line[1200], lin[FD_LINEAGE_MAX][65];
     long long code = 0;
-    int ms = 0;
+    int ms = 0, nl = -1;
+    const char *O1 = "1111111111111111111111111111111111111111111111111111111111111111";
+    const char *O2 = "2222222222222222222222222222222222222222222222222222222222222222";
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\t\n", H);
+    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) && !strcmp(pk, "org.example.hello") && code == 3 &&
+          !strcmp(sg, H) && ms == 21 && nl == 0, "P line");
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t-1\t\n", H);
+    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) && ms == -1, "P line, no minSdk");
     snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\n", H);
-    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms) && !strcmp(pk, "org.example.hello") && code == 3 && !strcmp(sg, H) && ms == 21, "P line");
-    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t-1\n", H);
-    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms) && ms == -1, "P line, no minSdk");
-    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\nP\tx.y\t1\t%s\t1\n", H, H);
-    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms) != 0, "two P lines refused");
-    snprintf(line, sizeof line, "V\torg.example.hello\t3\t%s\t21\n", H);
-    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms) != 0, "not a P line");
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "the old five-field P line refused");
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\t\nP\tx.y\t1\t%s\t1\t\n", H, H);
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "two P lines refused");
+    snprintf(line, sizeof line, "V\torg.example.hello\t3\t%s\t21\t\n", H);
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "not a P line");
+    /* the lineage: older certificates whose rotation to the signer verified, oldest first */
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\t%s,%s\n", H, O1, O2);
+    CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) && nl == 2 && !strcmp(lin[0], O1) && !strcmp(lin[1], O2) &&
+          !strcmp(sg, H), "P line with a lineage");
+    CHECK(as_p_signer_ok(H, sg, (const char (*)[65])lin, nl) && as_p_signer_ok(O1, sg, (const char (*)[65])lin, nl) &&
+          as_p_signer_ok(O2, sg, (const char (*)[65])lin, nl), "the index's signer matches the signer or a lineage certificate");
+    const char *O3 = "3333333333333333333333333333333333333333333333333333333333333333";
+    CHECK(!as_p_signer_ok(O3, sg, (const char (*)[65])lin, nl) && !as_p_signer_ok("", sg, (const char (*)[65])lin, nl) &&
+          !as_p_signer_ok(O1, sg, (const char (*)[65])lin, 0), "a signer in neither refused (and the lineage only when it came)");
+    {
+        char big[FD_LINEAGE_MAX * 65 + 70];
+        size_t o = 0;
+        for (int i = 0; i < FD_LINEAGE_MAX; i++) o += (size_t)snprintf(big + o, sizeof big - o, "%s%064x", i ? "," : "", i + 1);
+        snprintf(line, sizeof line, "P\torg.example.hello\t9223372036854775807\t%s\t36\t%s\n", H, big);
+        CHECK(!as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) && nl == FD_LINEAGE_MAX, "a full lineage (%zu bytes)", strlen(line));
+        snprintf(big + o, sizeof big - o, ",%064x", 99);
+        snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t36\t%s\n", H, big);
+        CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "over FD_LINEAGE_MAX refused");
+    }
+    const char *badlin[] = { "1111", "1111111111111111111111111111111111111111111111111111111111111111,",
+        ",1111111111111111111111111111111111111111111111111111111111111111",
+        "1111111111111111111111111111111111111111111111111111111111111111;2222222222222222222222222222222222222222222222222222222222222222",
+        "1111111111111111111111111111111111111111111111111111111111111111,1111111111111111111111111111111111111111111111111111111111111111",
+        "ABCDEF1111111111111111111111111111111111111111111111111111111111", NULL };
+    for (int i = 0; badlin[i]; i++) {
+        snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\t%s\n", H, badlin[i]);
+        CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "malformed lineage %d refused", i);
+    }
+    snprintf(line, sizeof line, "P\torg.example.hello\t3\t%s\t21\t%s,%s\n", H, O1, H);
+    CHECK(as_parse_p(line, strlen(line), pk, &code, sg, &ms, lin, &nl) != 0, "the signer in its own lineage refused");
     AsInst in[8];
     const char *tsv = "org.example.a\t3\tfdroid\t1700000000000\n../x\t1\tfdroid\t1\norg.example.b\t0\tfdroid\t1\norg.example.c\t5\tizzyondroid\t2\njunk\n";
     int k = as_installed_parse(tsv, strlen(tsv), in, 8);

@@ -1,13 +1,14 @@
 # make-apks.py <out dir> <work dir> — small APKs for the --apk reader's tests (store/fdroid/apk.c), written by hand:
 # a binary AndroidManifest.xml (AXML: string pool in UTF-8 or UTF-16, resource map, namespace and element chunks), a
 # ZIP, and an APK Signing Block with v2 / v3 entries whose structure is right but whose digests and signatures are
-# filler (the reader compares identities; Android verifies signatures). <work> holds a.der, b.der, c.der (certificates)
-# and a.p7, b.p7 (v1 PKCS#7 blocks). Writes <out>/*.apk and <out>/expected.txt:
-#   <file> ok <package> <versionCode> <signer sha256> <minSdk or -1>     or     <file> refuse
-import hashlib, os, struct, sys, zlib
+# filler (the reader compares identities; Android verifies signatures), except the proof-of-rotation links, which are
+# signed for real with openssl (the reader verifies them). <work> holds a..e.der (certificates: a, b, d RSA-2048, c EC
+# P-256, e RSA-1024), their keys a..e.key, and a.p7, b.p7 (v1 PKCS#7 blocks). Writes <out>/*.apk and <out>/expected.txt:
+#   <file> ok <package> <versionCode> <signer sha256> <minSdk or -1> <lineage sha256s, or ->     or     <file> refuse
+import hashlib, os, struct, subprocess, sys, zlib
 
 out, work = sys.argv[1], sys.argv[2]
-der = {k: open(os.path.join(work, k + ".der"), "rb").read() for k in "abc"}
+der = {k: open(os.path.join(work, k + ".der"), "rb").read() for k in "abcde"}
 p7 = {k: open(os.path.join(work, k + ".p7"), "rb").read() for k in "ab"}
 sha = {k: hashlib.sha256(v).hexdigest() for k, v in der.items()}
 
@@ -120,11 +121,43 @@ def v2_signer(certs, pad=b""):
     sigs = seq([struct.pack("<I", 0x0103) + lp(b"\x22" * 256)])
     return lp(sd) + sigs + lp(b"\x30\x03\x02\x01\x00")
 
-def v3_signer(certs, lo=28, hi=0x7fffffff):
+def v3_signer(certs, lo=28, hi=0x7fffffff, attrs=(), slo=None, shi=None):
+    """attrs: (id, value) pairs of the signed data; slo / shi: a signed SDK range other than the unsigned one"""
     digests = seq([struct.pack("<I", 0x0103) + lp(b"\x11" * 32)])
-    sd = digests + seq(certs) + struct.pack("<II", lo, hi) + lp(b"")
+    sd = digests + seq(certs) + struct.pack("<II", lo if slo is None else slo, hi if shi is None else shi) + \
+        seq([struct.pack("<I", i) + v for i, v in attrs])
     sigs = seq([struct.pack("<I", 0x0103) + lp(b"\x22" * 256)])
     return lp(sd) + struct.pack("<II", lo, hi) + sigs + lp(b"\x30\x03\x02\x01\x00")
+
+# ---- proof-of-rotation (SigningCertificateLineage, Android's V3SigningCertificateLineage) ----
+
+HASH = {0x0103: "sha256", 0x0104: "sha512", 0x0421: "sha256", 0x0201: "sha256", 0x0202: "sha512"}
+
+def sign(key, data, h):
+    return subprocess.run(["openssl", "dgst", "-" + h, "-sign", os.path.join(work, key + ".key")], input=data,
+                          capture_output=True, check=True).stdout
+
+def lineage(nodes, version=1, flags=0x17, break_at=None, mismatch_at=None):
+    """nodes: (certificate, algorithm this node signs the next one with), oldest first. Node i's signed data
+    (its certificate, the algorithm it is signed with) is signed by node i-1's key. break_at: node whose signature is
+    damaged; mismatch_at: node whose signed algorithm isn't its parent's (signed consistently, so only that differs)."""
+    out, prev = b"", None
+    for i, (k, alg) in enumerate(nodes):
+        salg = prev[1] if prev else 0
+        if mismatch_at == i:
+            salg = 0x0104 if salg == 0x0103 else 0x0103
+        sd = lp(der[k]) + struct.pack("<I", salg)
+        sig = b""
+        if prev:
+            sig = sign(prev[0], sd, HASH[prev[1]])
+            if break_at == i:
+                sig = sig[:-1] + bytes([sig[-1] ^ 1])
+        out += lp(lp(sd) + struct.pack("<II", flags, alg) + lp(sig))
+        prev = (k, alg)
+    return struct.pack("<I", version) + out
+
+LINEAGE = 0x3ba06f8c
+ROTMIN = 0x559f8b02                     # v3's "rotation min SDK" attribute (here only to be skipped)
 
 def v_value(signers):
     return seq(signers)
@@ -134,7 +167,7 @@ def block(pairs, size_lie=0, tail_lie=0):
     size = len(body) + 8 + 16
     return struct.pack("<Q", size + size_lie) + body + struct.pack("<Q", size + tail_lie) + b"APK Sig Block 42"
 
-V2, V3 = 0x7109871a, 0xf05368c0
+V2, V3, V31 = 0x7109871a, 0xf05368c0, 0x1b93ad61
 PAD = (0x42726577, b"\0" * 64)
 
 # ---- ZIP ----
@@ -161,8 +194,8 @@ def write(name, data, expect):
     open(os.path.join(out, name), "wb").write(data)
     expected.append(name + " " + expect)
 
-def ok(pkg, vc, signer, minsdk):
-    return "ok %s %d %s %d" % (pkg, vc, signer, minsdk)
+def ok(pkg, vc, signer, minsdk, older=()):
+    return "ok %s %d %s %d %s" % (pkg, vc, signer, minsdk, ",".join(sha[k] for k in older) or "-")
 
 def apk(man, sig=b"", extra=(), man_method=8):
     return zipfile_bytes([("AndroidManifest.xml", man, man_method), ("classes.dex", DEX, 8)] + list(extra), sig)
@@ -200,10 +233,68 @@ write("v2-padded.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]], p
 write("sdk-string.apk", apk(manifest("org.example.sdkstr", 8, "19", sdk_kind="str"), block([(V2, v_value([v2_signer([der["a"]])]))])),
       ok("org.example.sdkstr", 8, sha["a"], 19))
 
+# ---- v3 signer per SDK range, v3.1, proof-of-rotation ----
+# v3 lists hold one signer per SDK range: Android 16 (36) takes b
+write("two-signers-v3.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32), v3_signer([der["b"]], 33)]))])),
+      ok("org.example.hello", 3, sha["b"], 21))
+m_rot = manifest("org.example.rotated", 10, 23)
+def rotated(lin, signer="b", v31_lo=33, extra_attrs=()):
+    """the shape Signal / AnyDesk ship: v2 and v3 (SDK 24-32) by the original key a, v3.1 (33+) by signer"""
+    return block([(V2, v_value([v2_signer([der["a"]])])),
+                  (V3, v_value([v3_signer([der["a"]], 24, 32, attrs=[(ROTMIN, struct.pack("<I", v31_lo))])])),
+                  (V31, v_value([v3_signer([der[signer]], v31_lo, attrs=list(extra_attrs) + ([(LINEAGE, lin)] if lin else []))])),
+                  PAD])
+write("v31-rotated.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23, "a"))
+# three certificates: e (RSA-1024, like Signal's original) → a with SHA-256 → b with SHA-512
+write("v31-three.apk", apk(m_rot, rotated(lineage([("e", 0x0103), ("a", 0x0104), ("b", 0)]))),
+      ok("org.example.rotated", 10, sha["b"], 23, "ea"))
+# the verity form of RSA PKCS#1 SHA-256 (0x0421) signs a link the same way
+write("v31-verity-link.apk", apk(m_rot, rotated(lineage([("a", 0x0421), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23, "a"))
+# an ECDSA link (not checked here, like WhatsApp's DSA original): c stays out, the verified a → b link still counts
+write("v31-ec-link.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("a", 0x0103), ("b", 0)]))),
+      ok("org.example.rotated", 10, sha["b"], 23, "a"))
+write("v31-unverified.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23))
+# a verified link before an unverified one doesn't reach the signer: nothing listed
+write("v31-gap.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("c", 0x0201), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23))
+# v3.1 without a lineage: the new certificate alone
+write("v31-no-lineage.apk", apk(m_rot, rotated(None)), ok("org.example.rotated", 10, sha["b"], 23))
+# v3.1 for SDK 37+ only: Android 16 takes v3's
+write("v31-excludes-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                               (V3, v_value([v3_signer([der["a"]], 24)])),
+                                               (V31, v_value([v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+      ok("org.example.rotated", 10, sha["a"], 23))
+# rotation on plain v3 (SDK 28+)
+write("v3-rotated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                          (V3, v_value([v3_signer([der["b"]], 28, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+      ok("org.example.rotated", 10, sha["b"], 23, "a"))
+# v3 for SDK 24-32 only and no v3.1: v2's signer
+write("v3-not-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["d"]])])), (V3, v_value([v3_signer([der["a"]], 24, 32)]))])),
+      ok("org.example.rotated", 10, sha["d"], 23))
+
+# the same v3.1 entry twice, as WhatsApp 2.26 ships it: Android reads the first, and both are the same bytes
+w31 = (V31, v_value([v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))
+write("v31-twice-same.apk", apk(m_rot, block([w31, (V2, v_value([v2_signer([der["a"]])])), w31, (V3, v_value([v3_signer([der["a"]], 24, 32)]))])),
+      ok("org.example.rotated", 10, sha["b"], 23, "a"))
+
 R = "refuse"
+write("v31-broken-link.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)], break_at=1))), R)
+write("v31-broken-sha512.apk", apk(m_rot, rotated(lineage([("e", 0x0103), ("a", 0x0104), ("b", 0)], break_at=2))), R)
+write("v31-not-signer.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("d", 0)]))), R)
+write("v31-alg-mismatch.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)], mismatch_at=1))), R)
+write("v31-dup-cert.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("a", 0x0103), ("b", 0)]))), R)
+write("v31-version2.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)], version=2))), R)
+write("v31-two-lineages.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)]),
+                                                 extra_attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])), R)
+# another key's lineage pasted in front of the signer: d never signed b
+assert len(der["a"]) == len(der["d"])
+write("v31-forged-link.apk", apk(m_rot, rotated(lineage([("d", 0x0103), ("b", 0)]).replace(der["d"], der["a"]))), R)
+write("v3-overlap.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28), v3_signer([der["b"]], 33)]))])), R)
+write("v3-ranges-differ.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, slo=24)]))])), R)
+write("v3-empty-range.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 40, 30)]))])), R)
+write("two-v31-entries.apk", apk(m_rot, block([(V31, v_value([v3_signer([der["b"]], 33)])), (V31, v_value([v3_signer([der["a"]], 33)]))])), R)
+write("three-v31-entries.apk", apk(m_rot, block([(V31, v_value([v3_signer([der["b"]], 33)]))] * 3)), R)
 good_v2 = block([(V2, v_value([v2_signer([der["a"]])]))])
 write("two-signers-v2.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]]), v2_signer([der["b"]])]))])), R)
-write("two-signers-v3.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32), v3_signer([der["b"]], 33)]))])), R)
 write("two-v1.apk", apk(m_hello, extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8), ("META-INF/OTHER.RSA", p7["b"], 8)]), R)
 write("unsigned.apk", apk(m_hello), R)
 write("block-sizes-differ.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]])]))], tail_lie=8)), R)

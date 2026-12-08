@@ -450,15 +450,16 @@ int as_apk_name(const char *pkg, long long code, char *out, size_t n) {
     return snprintf(out, n, "%s_%lld.apk", pkg, code) < (int)n ? 0 : -1;
 }
 
-int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *code, char signer[65], int *minsdk) {
-    char line[512];
+int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *code, char signer[65], int *minsdk,
+               char lineage[FD_LINEAGE_MAX][65], int *nlineage) {
+    char line[1024];
     if (!s || n < 2 || n >= sizeof line || s[n - 1] != '\n' || memchr(s, 0, n) || memchr(s, '\n', n - 1)) return -1;
     memcpy(line, s, n - 1);
     line[n - 1] = 0;
-    char *f[5], *p = line;
+    char *f[6], *p = line;
     int nf = 0;
-    for (; nf < 5 && p; nf++) { f[nf] = p; p = strchr(p, '\t'); if (p) *p++ = 0; }
-    if (nf != 5 || p || strcmp(f[0], "P") || !as_pkg_ok(f[1]) || !fd_hex64_ok(f[3])) return -1;
+    for (; nf < 6 && p; nf++) { f[nf] = p; p = strchr(p, '\t'); if (p) *p++ = 0; }
+    if (nf != 6 || p || strcmp(f[0], "P") || !as_pkg_ok(f[1]) || !fd_hex64_ok(f[3]) || !fd_lineage_ok(f[5], f[3])) return -1;
     long long c = as_code(f[2]);
     if (c <= 0) return -1;
     int ms = -1;
@@ -470,5 +471,18 @@ int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *cod
     *code = c;
     memcpy(signer, f[3], 65);
     *minsdk = ms;
+    int nl = 0;
+    for (const char *q = f[5]; *q && nl < FD_LINEAGE_MAX; q += q[64] ? 65 : 64, nl++) {
+        memcpy(lineage[nl], q, 64);
+        lineage[nl][64] = 0;
+    }
+    *nlineage = nl;
+    return 0;
+}
+
+int as_p_signer_ok(const char *want, const char *signer, const char lineage[][65], int nlineage) {
+    if (!want || !fd_hex64_ok(want)) return 0;
+    if (!strcmp(want, signer)) return 1;
+    for (int i = 0; i < nlineage && i < FD_LINEAGE_MAX; i++) if (!strcmp(want, lineage[i])) return 1;
     return 0;
 }

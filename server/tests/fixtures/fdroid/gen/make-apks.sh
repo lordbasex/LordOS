@@ -23,6 +23,8 @@ cert() {   # $1 name, $2 key spec (rsa:2048 or ec)
 cert a rsa:2048
 cert b rsa:2048
 cert c ec
+cert d rsa:2048
+cert e rsa:1024
 # v1 signature blocks: a detached PKCS#7 over a stand-in .SF (the reader only takes the signer's certificate)
 printf 'Signature-Version: 1.0\r\nCreated-By: LordOS Bridge tests\r\n\r\n' > "$work/CERT.SF"
 for k in a b; do

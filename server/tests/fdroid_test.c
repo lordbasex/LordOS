@@ -1,4 +1,4 @@
-/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, f2a943e: the same cases on the same fixtures, copied to
+/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, fafdfc5: the same cases on the same fixtures, copied to
  * tests/fixtures/fdroid; run from server/.) */
 /* fdroid_test.c — the F-Droid reader on recorded fixtures, no network (store/tests/fixtures; built with
  * -fsanitize=address,undefined): the real F-Droid and IzzyOnDroid entry.jar files against their pinned keys, the
@@ -331,7 +331,7 @@ static void test_mutations(uint8_t fp[32]) {
 /* ---- the --apk reader (apk.c) on store/tests/fixtures/apks (gen/make-apks.sh) ---- */
 
 static int apk_case(const char *file, const char *expect) {
-    char p[256], why[256], ln[512];
+    char p[256], why[256], ln[1024];
     snprintf(p, sizeof p, FX "apks/%s", file);
     size_t n;
     uint8_t *b = slurp(p, &n);
@@ -342,13 +342,15 @@ static int apk_case(const char *file, const char *expect) {
         ok = r == -1 && why[0];
         if (!ok) fprintf(stderr, "  %s: accepted, should be refused\n", file);
     } else {
-        char want[512];
-        snprintf(want, sizeof want, "%s", expect + 3);          /* "ok <pkg> <vc> <sha> <minSdk>" */
+        char want[1024];
+        snprintf(want, sizeof want, "%s", expect + 3);          /* "ok <pkg> <vc> <sha> <minSdk> <lineage or ->" */
+        size_t wl = strlen(want);
+        if (wl >= 2 && !strcmp(want + wl - 2, " -")) want[wl - 1] = 0;   /* no lineage: an empty last field */
         for (char *q = want; *q; q++) if (*q == ' ') *q = '\t';
         int ln_n = r ? -1 : apk_line(&id, ln, sizeof ln);
         ok = !r && ln_n > 0 && !strncmp(ln, "P\t", 2) && !strncmp(ln + 2, want, strlen(want)) && ln[2 + strlen(want)] == '\n';
         static FdLine l;
-        if (ok) ok = !fdline_parse(ln, (size_t)ln_n - 1, &l) && l.type == 'P' && l.n == 4;
+        if (ok) ok = !fdline_parse(ln, (size_t)ln_n - 1, &l) && l.type == 'P' && l.n == 5;
         if (!ok) fprintf(stderr, "  %s: %s\n", file, r ? why : ln);
         /* the same through a file descriptor (lseek + read, as the helper reads it) */
         int fd = open(p, O_RDONLY | O_CLOEXEC);
@@ -372,39 +374,78 @@ static void test_apk(void) {
         CHECK(line, apk_case(line, sp + 1));
     }
     free(ex);
-    CHECK("apk: every fixture named", cases >= 30 && goods >= 13);
+    CHECK("apk: every fixture named", cases >= 56 && goods >= 26);
 
     /* the trusted side's P line */
     static FdLine l;
     const char *sig = "8adf385261d9c83ca0182e17135d1e0e6df103d11e102cffd70b25835b73205c";
-    char b[512];
-    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775807\t%s\t-1", sig);
+    char b[1024];
+    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775807\t%s\t-1\t", sig);
     CHECK("P max versionCode", !fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775808\t%s\t21", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t9223372036854775808\t%s\t21\t", sig);
     CHECK("P versionCode past 2^63-1", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t-3\t%s\t21", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t-3\t%s\t21\t", sig);
     CHECK("P negative versionCode", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t-2", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t-2\t", sig);
     CHECK("P minSdk -2", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t1000", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t1000\t", sig);
     CHECK("P minSdk 1000", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t03\t%s\t21", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t03\t%s\t21\t", sig);
     CHECK("P leading zero", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t3\t%.63s\t21", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%.63s\t21\t", sig);
     CHECK("P short signer", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\t1org.a\t3\t%s\t21", sig);
+    snprintf(b, sizeof b, "P\t1org.a\t3\t%s\t21\t", sig);
     CHECK("P bad package", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\textra", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t\textra", sig);
     CHECK("P extra field", fdline_parse(b, strlen(b), &l));
-    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t36", sig);
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21", sig);
+    CHECK("P without the lineage field", fdline_parse(b, strlen(b), &l));
+    /* the lineage: empty or 1 to 8 distinct 64-hex certificates, comma-separated, never the signer */
+    {
+        static const char *const hx[9] = {
+            "0000000000000000000000000000000000000000000000000000000000000001", "0000000000000000000000000000000000000000000000000000000000000002",
+            "0000000000000000000000000000000000000000000000000000000000000003", "0000000000000000000000000000000000000000000000000000000000000004",
+            "0000000000000000000000000000000000000000000000000000000000000005", "0000000000000000000000000000000000000000000000000000000000000006",
+            "0000000000000000000000000000000000000000000000000000000000000007", "0000000000000000000000000000000000000000000000000000000000000008",
+            "0000000000000000000000000000000000000000000000000000000000000009" };
+        char lin[700];
+        size_t o = 0;
+        for (int i = 0; i < 9; i++) {
+            if (i == 8) {
+                snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s", sig, lin);
+                CHECK("P lineage of 8", !fdline_parse(b, strlen(b), &l) && strlen(l.f[4]) == 8 * 65 - 1);
+            }
+            o += (size_t)snprintf(lin + o, sizeof lin - o, "%s%s", i ? "," : "", hx[i]);
+        }
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s", sig, lin);
+        CHECK("P lineage of 9", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s,%s", sig, hx[0], hx[1]);
+        CHECK("P lineage of 2", !fdline_parse(b, strlen(b), &l) && !strcmp(l.f[4] + 65, hx[1]));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s,", sig, hx[0]);
+        CHECK("P lineage trailing comma", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t,%s", sig, hx[0]);
+        CHECK("P lineage leading comma", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s;%s", sig, hx[0], hx[1]);
+        CHECK("P lineage other separator", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s,%s", sig, hx[1], hx[1]);
+        CHECK("P lineage twice", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%s", sig, sig);
+        CHECK("P lineage is the signer", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%.63sA", sig, hx[0]);
+        CHECK("P lineage uppercase", fdline_parse(b, strlen(b), &l));
+        snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t21\t%.63s", sig, hx[0]);
+        CHECK("P lineage short", fdline_parse(b, strlen(b), &l));
+    }
+    snprintf(b, sizeof b, "P\torg.a.b\t3\t%s\t36\t", sig);
     CHECK("P ok", !fdline_parse(b, strlen(b), &l) && !strcmp(l.f[1], "3") && !strcmp(l.f[3], "36"));
 
     /* every truncation, every single byte flipped and random damage of the good APKs: no crash, and whatever is
      * accepted still makes a line the trusted side takes */
-    static const char *const goodf[] = { "good-v2.apk", "good-v3.apk", "v1-only.apk", "utf16.apk", "major.apk" };
+    static const char *const goodf[] = { "good-v2.apk", "good-v3.apk", "v1-only.apk", "utf16.apk", "major.apk", "v31-three.apk",
+                                         "v31-ec-link.apk" };
     int accepted_bad = 0;
     for (size_t f = 0; f < sizeof goodf / sizeof *goodf; f++) {
-        char p[256], why[256], ln[512];
+        char p[256], why[256], ln[1024];
         snprintf(p, sizeof p, FX "apks/%s", goodf[f]);
         uint8_t *g = slurp(p, &n);
         uint8_t *m = malloc(n);
@@ -431,6 +472,41 @@ static void test_apk(void) {
         free(g);
     }
     CHECK("apk: truncations refused, mutations never make a bad line", accepted_bad == 0);
+
+    /* apk_lineage alone: stand-in certificates (any DER SEQUENCE) with algorithm 0 links, never verified */
+    {
+        uint8_t v[1024];
+        ApkId li;
+        char lw[256];
+        for (int nodes = 1; nodes <= 10; nodes++) {
+            size_t o = 0;
+            v[o++] = 1; v[o++] = 0; v[o++] = 0; v[o++] = 0;
+            for (int i = 0; i < nodes; i++) {
+                static const uint8_t node_t[] = { 29, 0, 0, 0,                     /* node */
+                                                  13, 0, 0, 0,                     /* signed data */
+                                                  5, 0, 0, 0, 0x30, 0x03, 0x02, 0x01, 0, /* certificate */
+                                                  0, 0, 0, 0,                      /* signed algorithm */
+                                                  0x17, 0, 0, 0, 0, 0, 0, 0,       /* flags, algorithm */
+                                                  0, 0, 0, 0 };                    /* signature */
+                memcpy(v + o, node_t, sizeof node_t);
+                v[o + 16] = (uint8_t)i;
+                o += sizeof node_t;
+            }
+            const uint8_t *last = v + o - 21;                                       /* the last certificate */
+            int r = apk_lineage(v, o, last, 5, &li, lw, sizeof lw);
+            if (nodes <= 9) CHECK("lineage: up to 8 older certificates, unverified links list none", !r && li.nlineage == 0);
+            else CHECK("lineage: over 8 older certificates refused", r == -1 && lw[0]);
+            if (nodes == 3) {
+                uint8_t other[5] = { 0x30, 0x03, 0x02, 0x01, 7 };
+                CHECK("lineage: last certificate isn't the signer", apk_lineage(v, o, other, 5, &li, lw, sizeof lw) == -1);
+                v[o - 21 + 4] = 0;                                                  /* the last one equals the first */
+                CHECK("lineage: a certificate twice", apk_lineage(v, o, last, 5, &li, lw, sizeof lw) == -1);
+                CHECK("lineage: a truncated value", apk_lineage(v, o - 1, last, 5, &li, lw, sizeof lw) == -1);
+            }
+        }
+        CHECK("lineage: empty", apk_lineage(v, 4, v, 0, &li, lw, sizeof lw) == -1);
+        CHECK("lineage: no version", apk_lineage(v, 3, v, 0, &li, lw, sizeof lw) == -1);
+    }
 
     /* the manifest reader alone, on hostile buffers */
     ApkId id;
