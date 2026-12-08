@@ -143,14 +143,19 @@ int main(void) {
     static const char *const no_slot[] = { "", "System", "system ", "system-gapps", "translator-general", "../system", "/var/x", "system\n", NULL };
     for (int i = 0; no_slot[i]; i++) CHECK(droida_slot(no_slot[i], strlen(no_slot[i])) < 0, "slot %s refused", no_slot[i]);
     CHECK(droida_slot("systemX", 6) == 0, "the length given is the argument's");
-    CHECK(droida_start_arg("", 0, r) == 0 && !r[0], "no gpu");
-    CHECK(droida_start_arg("gpu=renderD128", 14, r) == 0 && !strcmp(r, "renderD128"), "gpu 128");
-    CHECK(droida_start_arg("gpu=renderD255", 14, r) == 0 && !strcmp(r, "renderD255"), "gpu 255");
+    int mic = 0;
+    CHECK(droida_start_arg("", 0, r, &mic) == 0 && !r[0] && !mic, "no gpu");
+    CHECK(droida_start_arg("gpu=renderD128", 14, r, &mic) == 0 && !strcmp(r, "renderD128") && !mic, "gpu 128");
+    CHECK(droida_start_arg("gpu=renderD255", 14, r, &mic) == 0 && !strcmp(r, "renderD255"), "gpu 255");
+    CHECK(droida_start_arg("mic=on", 6, r, &mic) == 0 && !r[0] && mic, "mic");
+    CHECK(droida_start_arg("gpu=renderD129 mic=on", 21, r, &mic) == 0 && !strcmp(r, "renderD129") && mic, "gpu and mic");
+    CHECK(droida_start_arg("mic=on gpu=renderD129", 21, r, &mic) == 0 && !strcmp(r, "renderD129") && mic, "either order");
     static const char *const no_start[] = { "gpu=renderD127", "gpu=renderD256", "gpu=renderD0128", "gpu=card0", "gpu=renderD12x",
         "gpu=/dev/dri/renderD128", "gpu=renderD128 ", " gpu=renderD128", "gpu=renderD128 --mic", "1000", "--uid 0", "uid=0",
-        "mic=1", "gpu=", "--display /tmp/x", NULL };
-    for (int i = 0; no_start[i]; i++) CHECK(droida_start_arg(no_start[i], strlen(no_start[i]), r) < 0, "start arg '%s' refused", no_start[i]);
-    CHECK(droida_start_arg("gpu=renderD128\0x", 16, r) < 0, "a NUL inside refused");
+        "mic=1", "gpu=", "--display /tmp/x", "mic=on mic=on", "gpu=renderD128 gpu=renderD129", "mic=on  gpu=renderD128",
+        "mic=on ", " mic=on", "mic=off", "mic=on --display /x", "mic=on 1000", NULL };
+    for (int i = 0; no_start[i]; i++) CHECK(droida_start_arg(no_start[i], strlen(no_start[i]), r, &mic) < 0, "start arg '%s' refused", no_start[i]);
+    CHECK(droida_start_arg("gpu=renderD128\0x", 16, r, &mic) < 0, "a NUL inside refused");
     CHECK(droida_onoff("on", 2) == 1 && droida_onoff("off", 3) == 0 && droida_onoff("On", 2) < 0 && droida_onoff("", 0) < 0, "on/off");
     CHECK(droida_remove_arg("data", 4) == 0 && droida_remove_arg("all", 3) == 1 && droida_remove_arg("all ", 4) < 0 &&
           droida_remove_arg("/var/lib", 8) < 0, "remove words");
@@ -350,6 +355,30 @@ int main(void) {
     droid_act_start(&me, "gpu=renderD129", 14);
     CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --gpu renderD129 1000\n"), "gpu argv: %s", ran);
     droid_act_stop(&me, "", 0);
+    clear();
+    droid_act_start(&me, "mic=on", 6);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --mic 1000\n"), "mic argv: %s", ran);
+
+    /* ---- X28: the microphone ---- */
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("OK android.micOff") && !strcmp(ran, DROIDA_PROG " mic-off 1000\n"), "mic off: %s", ran);
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && !strcmp(ran, DROIDA_PROG " mic-on 1000\n"), "mic on: %s", ran);
+    static const char *const no_mic[] = { "", "1", "On", "on 1000", "/run/x", NULL };
+    for (int i = 0; no_mic[i]; i++) {
+        clear();
+        droid_act_mic(&me, no_mic[i], strlen(no_mic[i]));
+        CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "mic '%s' runs nothing", no_mic[i]);
+    }
+    clear();
+    droid_act_mic(&nobody, "on", 2);
+    CHECK(said_is("ERR android.badPerson") && !ran[0], "mic uid range");
+    droid_act_stop(&me, "", 0);
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("ERR android.notRunning") && !ran[0], "mic while stopped: %s", said);
 
     /* ---- X5: remove ---- */
     reset();

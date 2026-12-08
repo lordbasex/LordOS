@@ -13,9 +13,12 @@
  *                                     copied into a root-owned temporary file, at most the size fstat gave and the slot's
  *                                     cap, renamed to /var/lib/lordos/android/images/<slot>.img only if the hash matches
  *                                                                                                         admin, fork
- *   android-start [gpu=renderD<n>]  X3  loads X1's modules if needed, then /usr/lib/lordos/bin/lord-droid start
- *                                     --multiwin [--gpu renderD<n>] <the session's uid>; a running but frozen Android is
- *                                     thawed instead                                                      anyone, fork
+ *   android-start [gpu=renderD<n>] [mic=on]  X3, X28  loads X1's modules if needed, then
+ *                                     /usr/lib/lordos/bin/lord-droid start --multiwin [--gpu renderD<n>] [--mic] <the
+ *                                     session's uid>; the microphone is off unless the person's saved choice says on;
+ *                                     a running but frozen Android is thawed instead                      anyone, fork
+ *   android-mic on|off           X28  lord-droid mic-on|mic-off <uid>: the person's microphone switch for Android
+ *                                     (person-only: lord.admin.request is refused to an AI agent's input)  anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
  *   android-freeze on|off        lifecycle: systemctl freeze|thaw lordos-android-<uid>.service           anyone, fork
  *   android-remove data|all      X5   stops the person's Android, deletes /var/lib/lordos/android/<uid> (links never
@@ -79,8 +82,9 @@ const char *droida_slot_target(int slot);        /* "system.img" — the name lo
 uint64_t droida_slot_max(int slot);
 /* renderD128..renderD255, exactly three digits */
 int  droida_render_ok(const char *s);
-/* android-start's argument: "" or "gpu=renderD<n>"; render gets the node or "". 0, or -1 (refused) */
-int  droida_start_arg(const char *arg, size_t len, char render[16]);
+/* android-start's argument: "", or the words "gpu=renderD<n>" and "mic=on", each at most once, one space between;
+ * render gets the node or "", mic 1 for "mic=on". 0, or -1 (refused) */
+int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
 /* "on" → 1, "off" → 0, else -1 */
 int  droida_onoff(const char *arg, size_t len);
 /* "data" → 0, "all" → 1, else -1 */
@@ -102,6 +106,7 @@ void droid_act_start(const AdminReq *r, const char *arg, size_t len);
 void droid_act_stop(const AdminReq *r, const char *arg, size_t len);
 void droid_act_freeze(const AdminReq *r, const char *arg, size_t len);
 void droid_act_remove(const AdminReq *r, const char *arg, size_t len);
+void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
@@ -112,6 +117,7 @@ void droid_session_sweep(uid_t uid);
     { "android-start", droid_act_start, A_FORK | A_ANYONE }, \
     { "android-stop", droid_act_stop, A_FORK | A_ANYONE }, \
     { "android-freeze", droid_act_freeze, A_FORK | A_ANYONE }, \
-    { "android-remove", droid_act_remove, A_FORK | A_ANYONE },
+    { "android-remove", droid_act_remove, A_FORK | A_ANYONE }, \
+    { "android-mic", droid_act_mic, A_FORK | A_ANYONE },
 
 #endif

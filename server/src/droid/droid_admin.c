@@ -77,15 +77,31 @@ int droida_render_ok(const char *s) {
     return v >= 128 && v <= 255;
 }
 
-int droida_start_arg(const char *arg, size_t len, char render[16]) {
+int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
     render[0] = 0;
-    if (!arg || len == 0) return arg ? 0 : -1;
-    if (len != 14 || memcmp(arg, "gpu=", 4) || memchr(arg, 0, len)) return -1;
-    char r[16];
-    memcpy(r, arg + 4, 10);
-    r[10] = 0;
-    if (!droida_render_ok(r)) return -1;
-    memcpy(render, r, 11);
+    *mic = 0;
+    if (!arg || memchr(arg, 0, len)) return -1;
+    /* at most two words, one space between them, each once: gpu=renderD<n>, mic=on */
+    int seen_gpu = 0, seen_mic = 0;
+    for (size_t i = 0; i < len;) {
+        size_t e = i;
+        while (e < len && arg[e] != ' ') e++;
+        size_t n = e - i;
+        if (!n) return -1;                                  /* a leading, doubled or trailing space */
+        if (n == 14 && !memcmp(arg + i, "gpu=", 4) && !seen_gpu) {
+            char r[16];
+            memcpy(r, arg + i + 4, 10);
+            r[10] = 0;
+            if (!droida_render_ok(r)) return -1;
+            memcpy(render, r, 11);
+            seen_gpu = 1;
+        } else if (n == 6 && !memcmp(arg + i, "mic=on", 6) && !seen_mic) {
+            *mic = 1;
+            seen_mic = 1;
+        } else return -1;
+        if (e < len && e + 1 == len) return -1;
+        i = e < len ? e + 1 : e;
+    }
     return 0;
 }
 
@@ -171,16 +187,17 @@ static int systemctl(const char *verb, uid_t uid) {
     return admin_run(argv);
 }
 
-static int lord_droid(const char *verb, uid_t uid, const char *render) {
+static int lord_droid(const char *verb, uid_t uid, const char *render, int mic) {
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)uid);
-    const char *argv[8];
+    const char *argv[10];
     int k = 0;
     argv[k++] = DROIDA_PROG;
     argv[k++] = verb;
     if (!strcmp(verb, "start")) {
         argv[k++] = "--multiwin";
         if (render && render[0]) { argv[k++] = "--gpu"; argv[k++] = render; }
+        if (mic) argv[k++] = "--mic";
     }
     argv[k++] = u;
     argv[k] = NULL;
@@ -390,7 +407,8 @@ static int person_ok(const AdminReq *r) {
 
 void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
     char render[16];
-    if (droida_start_arg(arg, len, render)) { admin_err("admin.invalidArgument", NULL); return; }
+    int mic = 0;
+    if (droida_start_arg(arg, len, render, &mic)) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
     if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
     int frozen = 0;
@@ -402,7 +420,7 @@ void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
     if (!images_ready()) { admin_err("android.noImages", NULL); return; }
     int b = binder_load();
     if (b) { admin_err(b == -1 ? "android.binderFailed" : "android.binderMissing", NULL); return; }
-    if (lord_droid("start", r->uid, render)) { admin_err("android.startFailed", NULL); return; }
+    if (lord_droid("start", r->uid, render, mic)) { admin_err("android.startFailed", NULL); return; }
     admin_ok("android.started", NULL);
 }
 
@@ -412,7 +430,7 @@ static int stop_uid(uid_t uid) {
     if (!droida_running(uid, &frozen)) return 0;
     if (frozen) systemctl("thaw", uid);
     /* the launcher's own stop; without it (the package went away under a running Android) the unit itself */
-    int rc = prog_ok() ? lord_droid("stop", uid, NULL) : systemctl("stop", uid);
+    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0) : systemctl("stop", uid);
     return rc ? -1 : 0;
 }
 
@@ -432,6 +450,18 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     if (!droida_running(r->uid, &frozen)) { admin_err("android.notRunning", NULL); return; }
     if (frozen != on && systemctl(on ? "freeze" : "thaw", r->uid)) { admin_err("android.freezeFailed", NULL); return; }
     admin_ok(on ? "android.frozen" : "android.thawed", NULL);
+}
+
+/* ---- X28: the microphone ---- */
+
+void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
+    int on = droida_onoff(arg, len);
+    if (on < 0) { admin_err("admin.invalidArgument", NULL); return; }
+    if (!person_ok(r)) return;
+    if (!droida_running(r->uid, NULL)) { admin_err("android.notRunning", NULL); return; }
+    if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
+    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0)) { admin_err("android.micFailed", NULL); return; }
+    admin_ok(on ? "android.micOn" : "android.micOff", NULL);
 }
 
 /* ---- X5: remove ---- */
