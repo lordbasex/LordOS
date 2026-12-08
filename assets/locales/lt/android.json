@@ -109,6 +109,8 @@
   "anti.NoSourceSince": "Jos šaltinio kodas nebepasiekiamas",
   "anti.TetheredNet": "Priklauso nuo vienos konkrečios tinklo paslaugos",
   "anti.ApplicationDebuggable": "Sukurta derinimui",
+  "anti.NonFreeComp": "Turi nelaisvų komponentų",
+  "anti.SourceArchived": "Jo šaltinio kodas archyvuotas: atnaujinimų nebebus",
   "anti.other": "Turi įspėjimą iš savo saugyklos",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofonas",

@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "ソースコードが入手できなくなりました",
   "anti.TetheredNet": "特定のネットワークサービスに依存します",
   "anti.ApplicationDebuggable": "デバッグ用にビルドされています",
+  "anti.NonFreeComp": "非フリーのコンポーネントを含みます",
+  "anti.SourceArchived": "ソースコードがアーカイブされました。今後更新はありません",
   "anti.other": "リポジトリからの警告があります",
   "perm.camera": "カメラ",
   "perm.microphone": "マイク",

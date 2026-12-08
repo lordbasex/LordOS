@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "De broncode is niet meer beschikbaar",
   "anti.TetheredNet": "Hangt af van één bepaalde netwerkdienst",
   "anti.ApplicationDebuggable": "Gebouwd voor foutopsporing",
+  "anti.NonFreeComp": "Bevat niet-vrije onderdelen",
+  "anti.SourceArchived": "De broncode is gearchiveerd: er komen geen updates meer",
   "anti.other": "Heeft een waarschuwing van de repository",
   "perm.camera": "Camera",
   "perm.microphone": "Microfoon",

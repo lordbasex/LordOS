@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Kaynak kodu artık mevcut değil",
   "anti.TetheredNet": "Belirli bir ağ hizmetine bağımlı",
   "anti.ApplicationDebuggable": "Hata ayıklama için derlenmiş",
+  "anti.NonFreeComp": "Özgür olmayan bileşenler içerir",
+  "anti.SourceArchived": "Kaynak kodu arşivlendi: artık güncelleme gelmeyecek",
   "anti.other": "Deposundan bir uyarısı var",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofon",

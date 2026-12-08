@@ -378,10 +378,11 @@ export const byName = (list, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) =
 // the home's "Recently updated" shelf: newest first, only apps that run here
 export const recentlyUpdated = (list, n = 8) => [...(list || [])].filter((a) => a.compat === 'native').sort((x, y) => y.updated - x.updated).slice(0, n);
 
-// F-Droid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and asks again
-// before installing.
-const ANTI = ['Ads', 'Tracking', 'NonFreeNet', 'NonFreeAdd', 'NonFreeDep', 'NonFreeAssets', 'NSFW', 'UpstreamNonFree',
-  'KnownVuln', 'DisabledAlgorithm', 'NoSourceSince', 'TetheredNet', 'ApplicationDebuggable'];
+// F-Droid's and IzzyOnDroid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and
+// asks again before installing. Every id the two indexes define (their repo.antiFeatures, checked 2026-12-08:
+// IzzyOnDroid adds NonFreeComp and SourceArchived; ws237 showed Tubular's SourceArchived as the generic line).
+export const ANTI = ['Ads', 'Tracking', 'NonFreeNet', 'NonFreeAdd', 'NonFreeDep', 'NonFreeAssets', 'NonFreeComp', 'NSFW',
+  'UpstreamNonFree', 'KnownVuln', 'DisabledAlgorithm', 'NoSourceSince', 'SourceArchived', 'TetheredNet', 'ApplicationDebuggable'];
 export function antiFeatureRows(list) {
   const seen = new Set();
   const rows = [];

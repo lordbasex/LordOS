@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "El seu codi font ja no està disponible",
   "anti.TetheredNet": "Depèn d’un servei de xarxa concret",
   "anti.ApplicationDebuggable": "Compilada per a depuració",
+  "anti.NonFreeComp": "Conté components no lliures",
+  "anti.SourceArchived": "El seu codi font s’ha arxivat: no tindrà més actualitzacions",
   "anti.other": "Té un avís del seu repositori",
   "perm.camera": "Càmera",
   "perm.microphone": "Micròfon",

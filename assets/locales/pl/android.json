@@ -109,6 +109,8 @@
   "anti.NoSourceSince": "Jej kod źródłowy nie jest już dostępny",
   "anti.TetheredNet": "Zależy od jednej konkretnej usługi sieciowej",
   "anti.ApplicationDebuggable": "Zbudowana do debugowania",
+  "anti.NonFreeComp": "Zawiera niewolne składniki",
+  "anti.SourceArchived": "Jej kod źródłowy zarchiwizowano: nie będzie więcej aktualizacji",
   "anti.other": "Ma ostrzeżenie od swojego repozytorium",
   "perm.camera": "Aparat",
   "perm.microphone": "Mikrofon",

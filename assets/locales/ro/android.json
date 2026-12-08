@@ -109,6 +109,8 @@
   "anti.NoSourceSince": "Codul său sursă nu mai este disponibil",
   "anti.TetheredNet": "Depinde de un anumit serviciu de rețea",
   "anti.ApplicationDebuggable": "Construită pentru depanare",
+  "anti.NonFreeComp": "Conține componente care nu sunt libere",
+  "anti.SourceArchived": "Codul său sursă a fost arhivat: nu vor mai exista actualizări",
   "anti.other": "Are un avertisment din partea depozitului său",
   "perm.camera": "Cameră",
   "perm.microphone": "Microfon",

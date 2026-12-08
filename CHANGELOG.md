@@ -123,6 +123,11 @@ In development (the latest release is 0.8.10.1-beta).
     fetch (the signed entry and the index, not pictures or APKs) is tried once more when every address timed out.
     The person still sees `android.net`. Tests: `tests/astore_test.c` (one timeout: tried again and works; two: no
     third try).
+  - **Every anti-feature has its own words** (`sdk/androidmodel.js` `ANTI`, `assets/locales/*/android.json`). Tubular
+    showed the generic "Has a warning from its repository": IzzyOnDroid's index has two ids F-Droid's doesn't,
+    `NonFreeComp` ("Contains non-free components") and `SourceArchived` ("Its source code was archived: no more
+    updates"), now said plainly in all 35 languages (both indexes' `repo.antiFeatures` were checked on 2026-12-08).
+    Test: `tests/android_model_test.mjs`.
 - **Store → Android apps: the findings of the end-to-end run on a real VM (ws235)** (in development).
   - **Android is not frozen right after a Store install or removal** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`).
     The first Remove ended silently and the app stayed: the job ended while Android restarted a crashed service, and

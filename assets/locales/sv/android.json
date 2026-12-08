@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Dess källkod finns inte längre tillgänglig",
   "anti.TetheredNet": "Beror på en viss nätverkstjänst",
   "anti.ApplicationDebuggable": "Byggd för felsökning",
+  "anti.NonFreeComp": "Innehåller ofria komponenter",
+  "anti.SourceArchived": "Källkoden har arkiverats: inga fler uppdateringar",
   "anti.other": "Har en varning från sitt förråd",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofon",

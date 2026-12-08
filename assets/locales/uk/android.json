@@ -109,6 +109,8 @@
   "anti.NoSourceSince": "Його вихідний код більше недоступний",
   "anti.TetheredNet": "Залежить від однієї конкретної мережевої служби",
   "anti.ApplicationDebuggable": "Зібрано для налагодження",
+  "anti.NonFreeComp": "Містить невільні компоненти",
+  "anti.SourceArchived": "Його вихідний код заархівовано: оновлень більше не буде",
   "anti.other": "Є попередження від репозиторію",
   "perm.camera": "Камера",
   "perm.microphone": "Мікрофон",

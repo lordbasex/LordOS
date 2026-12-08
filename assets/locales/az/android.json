@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Mənbə kodu artıq mövcud deyil",
   "anti.TetheredNet": "Konkret bir şəbəkə xidmətindən asılıdır",
   "anti.ApplicationDebuggable": "Sazlama üçün hazırlanıb",
+  "anti.NonFreeComp": "Azad olmayan komponentlər ehtiva edir",
+  "anti.SourceArchived": "Mənbə kodu arxivləşdirilib: daha yeniləmə olmayacaq",
   "anti.other": "Deposundan xəbərdarlığı var",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofon",

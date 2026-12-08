@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "Kode sumbernya tidak tersedia lagi",
   "anti.TetheredNet": "Bergantung pada satu layanan jaringan tertentu",
   "anti.ApplicationDebuggable": "Dibuat untuk debugging",
+  "anti.NonFreeComp": "Berisi komponen tidak bebas",
+  "anti.SourceArchived": "Kode sumbernya telah diarsipkan: tidak ada pembaruan lagi",
   "anti.other": "Ada peringatan dari repositorinya",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofon",

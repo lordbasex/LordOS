@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Sen lähdekoodi ei ole enää saatavilla",
   "anti.TetheredNet": "Riippuu yhdestä tietystä verkkopalvelusta",
   "anti.ApplicationDebuggable": "Rakennettu virheenkorjausta varten",
+  "anti.NonFreeComp": "Sisältää epävapaita komponentteja",
+  "anti.SourceArchived": "Sen lähdekoodi on arkistoitu: päivityksiä ei enää tule",
   "anti.other": "Sillä on varoitus tietovarastosta",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofoni",

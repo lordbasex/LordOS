@@ -230,6 +230,12 @@ t('search, categories, order', () => {
 t('anti-features and permissions', () => {
   assert.deepEqual(M.antiFeatureRows(['Ads', 'Ads', 'KnownVuln', 'SomethingNew', 7]).map((r) => [r.key, r.danger]),
     [['android.anti.Ads', false], ['android.anti.KnownVuln', true], ['android.anti.other', false]]);
+  // every id F-Droid's and IzzyOnDroid's indexes define has its own words (ws237: Tubular's SourceArchived was generic)
+  const idx = ['Ads', 'ApplicationDebuggable', 'DisabledAlgorithm', 'KnownVuln', 'NSFW', 'NoSourceSince', 'NonFreeAdd', 'NonFreeAssets',
+    'NonFreeComp', 'NonFreeDep', 'NonFreeNet', 'SourceArchived', 'TetheredNet', 'Tracking', 'UpstreamNonFree'];
+  assert.deepEqual(M.antiFeatureRows(idx).filter((r) => r.key === 'android.anti.other').map((r) => r.id), []);
+  const enA = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  assert.deepEqual(M.ANTI.filter((a) => !enA[`anti.${a}`]), []);
   assert.ok(M.needsConfirm({ anti: ['KnownVuln'] }));
   assert.ok(!M.needsConfirm({ anti: ['Tracking'] }));
   assert.ok(!M.needsConfirm(null));

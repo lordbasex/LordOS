@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "Mã nguồn của nó không còn khả dụng",
   "anti.TetheredNet": "Phụ thuộc vào một dịch vụ mạng cụ thể",
   "anti.ApplicationDebuggable": "Được xây dựng để gỡ lỗi",
+  "anti.NonFreeComp": "Chứa thành phần không tự do",
+  "anti.SourceArchived": "Mã nguồn đã được lưu trữ: sẽ không còn cập nhật",
   "anti.other": "Có cảnh báo từ kho của nó",
   "perm.camera": "Máy ảnh",
   "perm.microphone": "Micrô",

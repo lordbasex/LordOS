@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "ซอร์สโค้ดไม่มีให้ใช้อีกต่อไป",
   "anti.TetheredNet": "ขึ้นอยู่กับบริการเครือข่ายเฉพาะรายใดรายหนึ่ง",
   "anti.ApplicationDebuggable": "สร้างขึ้นสำหรับการดีบัก",
+  "anti.NonFreeComp": "มีส่วนประกอบที่ไม่เสรี",
+  "anti.SourceArchived": "ซอร์สโค้ดถูกเก็บถาวรแล้ว: จะไม่มีการอัปเดตอีก",
   "anti.other": "มีคำเตือนจากที่เก็บ",
   "perm.camera": "กล้อง",
   "perm.microphone": "ไมโครโฟน",

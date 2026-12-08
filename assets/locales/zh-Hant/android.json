@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "其原始碼已無法取得",
   "anti.TetheredNet": "依賴某個特定的網路服務",
   "anti.ApplicationDebuggable": "為除錯而建置",
+  "anti.NonFreeComp": "包含非自由元件",
+  "anti.SourceArchived": "其原始碼已封存：不會再有更新",
   "anti.other": "軟體庫有一則警告",
   "perm.camera": "相機",
   "perm.microphone": "麥克風",

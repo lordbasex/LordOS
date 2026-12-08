@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Wala nang available na source code nito",
   "anti.TetheredNet": "Nakadepende sa isang partikular na serbisyo sa network",
   "anti.ApplicationDebuggable": "Ginawa para sa debugging",
+  "anti.NonFreeComp": "May mga bahaging hindi malaya",
+  "anti.SourceArchived": "Na-archive na ang source code nito: wala nang mga update",
   "anti.other": "May babala mula sa repository nito",
   "perm.camera": "Camera",
   "perm.microphone": "Mikropono",

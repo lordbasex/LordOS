@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Ihr Quellcode ist nicht mehr verfügbar",
   "anti.TetheredNet": "Hängt von einem bestimmten Netzwerkdienst ab",
   "anti.ApplicationDebuggable": "Zum Debuggen gebaut",
+  "anti.NonFreeComp": "Enthält nicht freie Komponenten",
+  "anti.SourceArchived": "Ihr Quellcode wurde archiviert: keine Updates mehr",
   "anti.other": "Hat eine Warnung von ihrem Repository",
   "perm.camera": "Kamera",
   "perm.microphone": "Mikrofon",

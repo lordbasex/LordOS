@@ -107,6 +107,8 @@
   "anti.NoSourceSince": "소스 코드를 더 이상 구할 수 없음",
   "anti.TetheredNet": "특정 네트워크 서비스에 의존함",
   "anti.ApplicationDebuggable": "디버깅용으로 빌드됨",
+  "anti.NonFreeComp": "자유 소프트웨어가 아닌 구성 요소가 포함되어 있습니다",
+  "anti.SourceArchived": "소스 코드가 보관 처리되었습니다. 더 이상 업데이트되지 않습니다",
   "anti.other": "저장소의 경고가 있음",
   "perm.camera": "카메라",
   "perm.microphone": "마이크",

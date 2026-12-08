@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Msimbo wake chanzo haupatikani tena",
   "anti.TetheredNet": "Inategemea huduma moja mahususi ya mtandao",
   "anti.ApplicationDebuggable": "Imejengwa kwa ajili ya kutatua hitilafu",
+  "anti.NonFreeComp": "Ina vijenzi visivyo huru",
+  "anti.SourceArchived": "Msimbo wake wa chanzo umewekwa kwenye kumbukumbu: hakutakuwa na masasisho zaidi",
   "anti.other": "Ina onyo kutoka kwa hazina yake",
   "perm.camera": "Kamera",
   "perm.microphone": "Maikrofoni",

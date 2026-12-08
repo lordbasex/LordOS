@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "Il suo codice sorgente non è più disponibile",
   "anti.TetheredNet": "Dipende da un particolare servizio di rete",
   "anti.ApplicationDebuggable": "Compilata per il debug",
+  "anti.NonFreeComp": "Contiene componenti non liberi",
+  "anti.SourceArchived": "Il suo codice sorgente è stato archiviato: niente più aggiornamenti",
   "anti.other": "Ha un avviso dal suo repository",
   "perm.camera": "Fotocamera",
   "perm.microphone": "Microfono",

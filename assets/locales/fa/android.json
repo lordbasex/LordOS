@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "کد منبع آن دیگر در دسترس نیست",
   "anti.TetheredNet": "به یک سرویس شبکهٔ مشخص وابسته است",
   "anti.ApplicationDebuggable": "برای اشکال‌زدایی ساخته شده است",
+  "anti.NonFreeComp": "شامل اجزای غیرآزاد است",
+  "anti.SourceArchived": "کد منبع آن بایگانی شده است: دیگر به‌روزرسانی نمی‌شود",
   "anti.other": "مخزنش دربارهٔ آن هشدار داده است",
   "perm.camera": "دوربین",
   "perm.microphone": "میکروفون",

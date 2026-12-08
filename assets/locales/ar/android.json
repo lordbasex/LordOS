@@ -112,6 +112,8 @@
   "anti.NoSourceSince": "شيفرته المصدرية لم تعد متاحة",
   "anti.TetheredNet": "يعتمد على خدمة شبكية بعينها",
   "anti.ApplicationDebuggable": "مبني لأغراض تصحيح الأخطاء",
+  "anti.NonFreeComp": "يحتوي على مكوّنات غير حرة",
+  "anti.SourceArchived": "أُرشفت شيفرته المصدرية: لن تصله تحديثات بعد الآن",
   "anti.other": "لديه تحذير من مستودعه",
   "perm.camera": "الكاميرا",
   "perm.microphone": "الميكروفون",

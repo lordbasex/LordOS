@@ -108,6 +108,8 @@
   "anti.NoSourceSince": "इसका सोर्स कोड अब उपलब्ध नहीं है",
   "anti.TetheredNet": "किसी एक खास नेटवर्क सेवा पर निर्भर है",
   "anti.ApplicationDebuggable": "डीबगिंग के लिए बना है",
+  "anti.NonFreeComp": "इसमें गैर-मुक्त घटक हैं",
+  "anti.SourceArchived": "इसका सोर्स कोड संग्रहीत कर दिया गया है: अब कोई अपडेट नहीं आएगा",
   "anti.other": "इसकी रिपॉज़िटरी की ओर से चेतावनी है",
   "perm.camera": "कैमरा",
   "perm.microphone": "माइक्रोफ़ोन",
