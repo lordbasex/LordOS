@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, fafdfc5; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, 86c6961; keep the two in step.) */
 /* apk.h — an APK's identity: its package name, versionCode, minSdkVersion and the SHA-256 of its signer's certificate.
  * Untrusted input, read only inside the sandboxed helper (lordos-bridge-fdroid --apk; LordOS lord-fdroid --apk), so
  * the caller can compare the three against the verified index's V line before the APK goes anywhere near Android.
@@ -23,8 +23,13 @@
  *    certificate twice, over APK_LINEAGE_MAX older certificates, and a last certificate that isn't the signer's.
  *    id->lineage: the older certificates from which every link up to the signer verified (F-Droid's index may name
  *    an app's original certificate, fdroidserver taking the v3 certificate first, then v2, then v1).
- *  - without v2/v3: exactly one META-INF/<name>.RSA|.DSA|.EC, a DER PKCS#7 SignedData with exactly one SignerInfo
- *    (issuer and serial form); the certificate with that issuer and serial (at most APK_CERTS_MAX scanned) is hashed.
+ *  - the v1 signature, when there is one (the signer without v2/v3; beside a signing block, one more signer to check):
+ *    exactly one META-INF/<name>.RSA|.DSA|.EC, a DER PKCS#7 SignedData with exactly one SignerInfo (issuer and serial
+ *    form); the certificate with that issuer and serial (at most APK_CERTS_MAX scanned) is hashed.
+ *  - every signer agrees: every v3.1 / v3 / v2 entry present is read, whichever gives the signer, and every signer's
+ *    certificate (each v3.1 and v3 signer of any SDK range, the v2 signer, the v1 signer) must be the chosen signer's
+ *    or in its verified lineage (id->lineage); else refused. An APK can't name one key for SDK APK_SDK and an
+ *    unrelated one for other SDK ranges or schemes.
  *  - AndroidManifest.xml (binary XML, at most APK_MANIFEST_MAX inflated): the string pool (UTF-8 or UTF-16), the
  *    resource map, the first start element (must be <manifest> without a namespace), its `package` attribute (no
  *    namespace, a string), android:versionCode (0x0101021b) and android:versionCodeMajor (0x01010576) as typed

@@ -1,4 +1,4 @@
-/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, fafdfc5: the same cases on the same fixtures, copied to
+/* (LordOS port of LordOS-bridge store/tests/fdroid_test.c, 86c6961: the same cases on the same fixtures, copied to
  * tests/fixtures/fdroid; run from server/.) */
 /* fdroid_test.c — the F-Droid reader on recorded fixtures, no network (store/tests/fixtures; built with
  * -fsanitize=address,undefined): the real F-Droid and IzzyOnDroid entry.jar files against their pinned keys, the
@@ -338,9 +338,14 @@ static int apk_case(const char *file, const char *expect) {
     ApkId id, id2;
     int r = apk_identity_mem(b, n, &id, why, sizeof why);
     int ok;
-    if (!strcmp(expect, "refuse")) {
+    if (!strcmp(expect, "refuse") || !strcmp(expect, "refuse-signers")) {
         ok = r == -1 && why[0];
         if (!ok) fprintf(stderr, "  %s: accepted, should be refused\n", file);
+        /* refused by the every-signer check, not by something else on the way */
+        if (ok && expect[6] && !strstr(why, "a signer certificate (")) {
+            fprintf(stderr, "  %s: refused for another reason: %s\n", file, why);
+            ok = 0;
+        }
     } else {
         char want[1024];
         snprintf(want, sizeof want, "%s", expect + 3);          /* "ok <pkg> <vc> <sha> <minSdk> <lineage or ->" */
@@ -374,7 +379,7 @@ static void test_apk(void) {
         CHECK(line, apk_case(line, sp + 1));
     }
     free(ex);
-    CHECK("apk: every fixture named", cases >= 56 && goods >= 26);
+    CHECK("apk: every fixture named", cases >= 69 && goods >= 25);
 
     /* the trusted side's P line */
     static FdLine l;
@@ -442,7 +447,7 @@ static void test_apk(void) {
     /* every truncation, every single byte flipped and random damage of the good APKs: no crash, and whatever is
      * accepted still makes a line the trusted side takes */
     static const char *const goodf[] = { "good-v2.apk", "good-v3.apk", "v1-only.apk", "utf16.apk", "major.apk", "v31-three.apk",
-                                         "v31-ec-link.apk" };
+                                         "v31-ec-link.apk", "v31-rotated-v1.apk" };
     int accepted_bad = 0;
     for (size_t f = 0; f < sizeof goodf / sizeof *goodf; f++) {
         char p[256], why[256], ln[1024];

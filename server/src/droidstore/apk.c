@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, fafdfc5; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, 86c6961; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -223,10 +223,21 @@ fail:
     return -1;
 }
 
+/* every signer certificate the APK names (each v3.1 and v3 signer of any SDK range, the v2 signer, the v1 signer):
+ * their SHA-256s, checked against the chosen signer and its lineage by signers_agree */
+#define APK_SEEN_MAX (2 * APK_SIGNERS_MAX + 2)
+typedef struct { int n; uint8_t h[APK_SEEN_MAX][32]; } Seen;
+static int seen_add(Seen *seen, const uint8_t *cert, size_t n) {
+    if (seen->n >= APK_SEEN_MAX) return -1;
+    sha256(cert, n, seen->h[seen->n++]);
+    return 0;
+}
+
 /* the value of a scheme's ID → 1 with *o the signer Android APK_SDK uses, 0 none of a v3 / v3.1 list covers APK_SDK,
  * -1 refused. v2: exactly one signer. v3 / v3.1: one signer per SDK range (Android picks the one covering its own
- * SDK); every signer is checked, at most APK_SIGNERS_MAX, and two covering APK_SDK are refused. */
-static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, Signer *o, char *why, size_t why_n) {
+ * SDK); every signer is checked, at most APK_SIGNERS_MAX, and two covering APK_SDK are refused. Every signer's
+ * certificate goes into *seen. */
+static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, Signer *o, Seen *seen, char *why, size_t why_n) {
     Sl v = { val, n }, signers, signer;
     if (lp(&v, &signers)) WHY("the %s block isn't a list of signers", sch);
     int count = 0, hits = 0;
@@ -235,6 +246,7 @@ static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, S
         if (lp(&signers, &signer)) WHY("a %s signer runs past its list", sch);
         if (++count > (v3 ? APK_SIGNERS_MAX : 1)) break;
         if (signer_parse(signer, v3, sch, &s, why, why_n)) goto fail;
+        if (seen_add(seen, s.cert.p, s.cert.n)) WHY("over %d signer certificates", APK_SEEN_MAX);
         if (s.lo <= APK_SDK && APK_SDK <= s.hi) {
             if (hits++) WHY("two %s signers for SDK %d", sch, APK_SDK);
             *o = s;
@@ -388,8 +400,9 @@ static const char SIG_MAGIC[16] = { 'A', 'P', 'K', ' ', 'S', 'i', 'g', ' ', 'B',
 
 /* → 1 signer found (id->signer, id->scheme, id->lineage), 0 no block or no usable v2/v3/v3.1 signer in it, -1
  * refused. *start: where the block begins (cdoff when there is none). The signer is the one Android APK_SDK verifies:
- * v3.1's covering APK_SDK, else v3's, else v2's. */
-static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *id, char *why, size_t why_n) {
+ * v3.1's covering APK_SDK, else v3's, else v2's. Every v3.1 / v3 / v2 entry present is read and checked, whichever
+ * gives the signer, and all their signers' certificates go into *seen. */
+static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *id, Seen *seen, char *why, size_t why_n) {
     uint8_t tail[24], *val = NULL;
     *start = cdoff;
     if (cdoff < 32) return 0;
@@ -429,6 +442,7 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *
         p += 8 + len;
     }
     *start = b;
+    int found = 0;
     for (int i = 0; i < 3; i++) {
         if (!has[i]) continue;
         if (vlen[i] > APK_SIGVAL_MAX) WHY("a %s entry over %u bytes", NAMES[i], APK_SIGVAL_MAX);
@@ -436,21 +450,20 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *
         if (!val) WHY("out of memory");
         if (rd(src, off[i], val, (size_t)vlen[i])) WHY("can't read the signing block");
         Signer s;
-        int r = signers_pick(val, (size_t)vlen[i], i < 2, NAMES[i], &s, why, why_n);
+        int r = signers_pick(val, (size_t)vlen[i], i < 2, NAMES[i], &s, seen, why, why_n);
         if (r < 0) goto fail;
-        if (r) {
+        if (r && !found) {
             if (i < 2 && signer_lineage(&s, id, why, why_n)) goto fail;
             uint8_t sha[32];
             sha256(s.cert.p, s.cert.n, sha);
             hex_encode(sha, 32, id->signer);
             id->scheme = SCHEME[i];
-            free(val);
-            return 1;
+            found = 1;
         }
         free(val);
         val = NULL;
     }
-    return 0;
+    return found;
 fail:
     free(val);
     return -1;
@@ -505,6 +518,21 @@ static int is_v1_sig(const uint8_t *nm, size_t n) {
     return 0;
 }
 
+/* every certificate in *seen must be the chosen signer's (id->signer) or one of its verified lineage (id->lineage):
+ * an APK whose schemes or SDK ranges name another key is refused, whatever Android APK_SDK would verify → 0, or -1 */
+static int signers_agree(const Seen *seen, const ApkId *id, char *why, size_t why_n) {
+    for (int i = 0; i < seen->n; i++) {
+        char h[65];
+        hex_encode(seen->h[i], 32, h);
+        int ok = !strcmp(h, id->signer);
+        for (int j = 0; !ok && j < id->nlineage; j++) ok = !strcmp(h, id->lineage[j]);
+        if (!ok) WHY("a signer certificate (%.16s...) that is neither the signer's nor in its verified lineage", h);
+    }
+    return 0;
+fail:
+    return -1;
+}
+
 int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
     uint8_t *tail = NULL, *cd = NULL, *mf = NULL, *p7 = NULL;
     memset(id, 0, sizeof *id);
@@ -538,7 +566,8 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
 
     /* the signing block first: it bounds where entries may lie */
     uint64_t data_end;
-    int sb = sig_block(src, cdoff, &data_end, id, why, why_n);
+    Seen seen = { 0 };
+    int sb = sig_block(src, cdoff, &data_end, id, &seen, why, why_n);
     if (sb < 0) goto fail;
 
     CEnt man = { 0 }, v1 = { 0 };
@@ -570,8 +599,9 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
     if (!mf) goto fail;
     if (apk_manifest(mf, mn, id, why, why_n)) goto fail;
 
-    if (!sb) {
-        if (!nv1) WHY("not signed (no v2/v3 block, no v1 signature)");
+    if (!sb && !nv1) WHY("not signed (no v2/v3 block, no v1 signature)");
+    if (nv1) {
+        /* also beside a v2 / v3 block: Android 16 doesn't read v1 then, but its signer must still be the same key */
         if (nv1 > 1) WHY("%d v1 signature files (exactly one allowed)", nv1);
         char nm[256];
         if (v1.nlen >= sizeof nm) WHY("a v1 signature name over 255 bytes");
@@ -582,9 +612,15 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
         if (!p7) goto fail;
         uint8_t sha[32];
         if (v1_signer(p7, pn, sha, why, why_n)) goto fail;
-        hex_encode(sha, 32, id->signer);
-        id->scheme = 1;
+        if (sb) {
+            if (seen.n >= APK_SEEN_MAX) WHY("over %d signer certificates", APK_SEEN_MAX);
+            memcpy(seen.h[seen.n++], sha, 32);
+        } else {
+            hex_encode(sha, 32, id->signer);
+            id->scheme = 1;
+        }
     }
+    if (signers_agree(&seen, id, why, why_n)) goto fail;
     free(cd);
     free(mf);
     free(p7);

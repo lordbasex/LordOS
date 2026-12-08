@@ -3,13 +3,14 @@
 # ZIP, and an APK Signing Block with v2 / v3 entries whose structure is right but whose digests and signatures are
 # filler (the reader compares identities; Android verifies signatures), except the proof-of-rotation links, which are
 # signed for real with openssl (the reader verifies them). <work> holds a..e.der (certificates: a, b, d RSA-2048, c EC
-# P-256, e RSA-1024), their keys a..e.key, and a.p7, b.p7 (v1 PKCS#7 blocks). Writes <out>/*.apk and <out>/expected.txt:
+# P-256, e RSA-1024), their keys a..e.key, and a.p7, b.p7, d.p7 (v1 PKCS#7 blocks). Writes <out>/*.apk and <out>/expected.txt:
 #   <file> ok <package> <versionCode> <signer sha256> <minSdk or -1> <lineage sha256s, or ->     or     <file> refuse
+#   or <file> refuse-signers (refused because a signer's certificate is neither the chosen signer's nor in its lineage)
 import hashlib, os, struct, subprocess, sys, zlib
 
 out, work = sys.argv[1], sys.argv[2]
 der = {k: open(os.path.join(work, k + ".der"), "rb").read() for k in "abcde"}
-p7 = {k: open(os.path.join(work, k + ".p7"), "rb").read() for k in "ab"}
+p7 = {k: open(os.path.join(work, k + ".p7"), "rb").read() for k in "abd"}
 sha = {k: hashlib.sha256(v).hexdigest() for k, v in der.items()}
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
@@ -203,7 +204,7 @@ def apk(man, sig=b"", extra=(), man_method=8):
 m_hello = manifest("org.example.hello", 3, 21)
 write("good-v2.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]])])), PAD])), ok("org.example.hello", 3, sha["a"], 21))
 write("good-v3.apk", apk(manifest("org.example.three", 7, 24),
-                         block([(V2, v_value([v2_signer([der["b"]])])), (V3, v_value([v3_signer([der["a"]])])), PAD])),
+                         block([(V2, v_value([v2_signer([der["a"]])])), (V3, v_value([v3_signer([der["a"]])])), PAD])),
       ok("org.example.three", 7, sha["a"], 24))
 v1files = [("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\n\r\n", 8), ("META-INF/CERT.SF", b"Signature-Version: 1.0\r\n\r\n", 8)]
 write("v1-only.apk", apk(manifest("org.example.old", 1, 9), extra=v1files + [("META-INF/CERT.RSA", p7["b"], 8)]),
@@ -211,7 +212,7 @@ write("v1-only.apk", apk(manifest("org.example.old", 1, 9), extra=v1files + [("M
 write("v1-stored.apk", apk(manifest("org.example.old", 2, 9), extra=v1files + [("META-INF/CERT.RSA", p7["a"], 0)]),
       ok("org.example.old", 2, sha["a"], 9))
 write("v2-over-v1.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]])]))]),
-                            extra=v1files + [("META-INF/CERT.RSA", p7["b"], 8)]),
+                            extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8)]),
       ok("org.example.hello", 3, sha["a"], 21))
 write("ec-v2.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["c"], der["a"]])]))])), ok("org.example.hello", 3, sha["c"], 21))
 write("major.apk", apk(manifest("org.example.big", 5, 21, major=1), block([(V2, v_value([v2_signer([der["a"]])]))])),
@@ -234,14 +235,15 @@ write("sdk-string.apk", apk(manifest("org.example.sdkstr", 8, "19", sdk_kind="st
       ok("org.example.sdkstr", 8, sha["a"], 19))
 
 # ---- v3 signer per SDK range, v3.1, proof-of-rotation ----
-# v3 lists hold one signer per SDK range: Android 16 (36) takes b
-write("two-signers-v3.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32), v3_signer([der["b"]], 33)]))])),
-      ok("org.example.hello", 3, sha["b"], 21))
+# v3 lists hold one signer per SDK range: Android 16 (36) takes b, whose lineage holds a (the 28-32 signer)
+write("two-signers-v3.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32),
+                                                              v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+      ok("org.example.hello", 3, sha["b"], 21, "a"))
 m_rot = manifest("org.example.rotated", 10, 23)
-def rotated(lin, signer="b", v31_lo=33, extra_attrs=()):
-    """the shape Signal / AnyDesk ship: v2 and v3 (SDK 24-32) by the original key a, v3.1 (33+) by signer"""
-    return block([(V2, v_value([v2_signer([der["a"]])])),
-                  (V3, v_value([v3_signer([der["a"]], 24, 32, attrs=[(ROTMIN, struct.pack("<I", v31_lo))])])),
+def rotated(lin, signer="b", v31_lo=33, extra_attrs=(), old="a"):
+    """the shape Signal / AnyDesk ship: v2 and v3 (SDK 24-32) by the original key old, v3.1 (33+) by signer"""
+    return block([(V2, v_value([v2_signer([der[old]])])),
+                  (V3, v_value([v3_signer([der[old]], 24, 32, attrs=[(ROTMIN, struct.pack("<I", v31_lo))])])),
                   (V31, v_value([v3_signer([der[signer]], v31_lo, attrs=list(extra_attrs) + ([(LINEAGE, lin)] if lin else []))])),
                   PAD])
 write("v31-rotated.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23, "a"))
@@ -250,26 +252,29 @@ write("v31-three.apk", apk(m_rot, rotated(lineage([("e", 0x0103), ("a", 0x0104),
       ok("org.example.rotated", 10, sha["b"], 23, "ea"))
 # the verity form of RSA PKCS#1 SHA-256 (0x0421) signs a link the same way
 write("v31-verity-link.apk", apk(m_rot, rotated(lineage([("a", 0x0421), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23, "a"))
-# an ECDSA link (not checked here, like WhatsApp's DSA original): c stays out, the verified a → b link still counts
+# an ECDSA link (not checked here, like WhatsApp's DSA original): c stays out, the verified a → b link still counts,
+# and the older signers (v2, v3) are a, in the verified part
 write("v31-ec-link.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("a", 0x0103), ("b", 0)]))),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
-write("v31-unverified.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23))
-# a verified link before an unverified one doesn't reach the signer: nothing listed
-write("v31-gap.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("c", 0x0201), ("b", 0)]))), ok("org.example.rotated", 10, sha["b"], 23))
-# v3.1 without a lineage: the new certificate alone
-write("v31-no-lineage.apk", apk(m_rot, rotated(None)), ok("org.example.rotated", 10, sha["b"], 23))
-# v3.1 for SDK 37+ only: Android 16 takes v3's
-write("v31-excludes-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
-                                               (V3, v_value([v3_signer([der["a"]], 24)])),
-                                               (V31, v_value([v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+# v3.1 for SDK 37+ only: Android 16 takes v3's a, with v2 a too
+write("v31-only-37.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                           (V3, v_value([v3_signer([der["a"]], 24)]))])),
       ok("org.example.rotated", 10, sha["a"], 23))
 # rotation on plain v3 (SDK 28+)
 write("v3-rotated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
                                           (V3, v_value([v3_signer([der["b"]], 28, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
-# v3 for SDK 24-32 only and no v3.1: v2's signer
-write("v3-not-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["d"]])])), (V3, v_value([v3_signer([der["a"]], 24, 32)]))])),
-      ok("org.example.rotated", 10, sha["d"], 23))
+# v3 for SDK 24-32 only and no v3.1: v2's signer, the same key
+write("v3-not-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])), (V3, v_value([v3_signer([der["a"]], 24, 32)]))])),
+      ok("org.example.rotated", 10, sha["a"], 23))
+# the original key a also signs v1 (Signal, AnyDesk): in the lineage
+write("v31-rotated-v1.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)])), extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8)]),
+      ok("org.example.rotated", 10, sha["b"], 23, "a"))
+# another v3.1 range (33-35) signed by the lineage's a, b for 36+
+write("v31-ranges-lineage.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                                  (V31, v_value([v3_signer([der["a"]], 33, 35),
+                                                                 v3_signer([der["b"]], 36, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+      ok("org.example.rotated", 10, sha["b"], 23, "a"))
 
 # the same v3.1 entry twice, as WhatsApp 2.26 ships it: Android reads the first, and both are the same bytes
 w31 = (V31, v_value([v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))
@@ -277,6 +282,44 @@ write("v31-twice-same.apk", apk(m_rot, block([w31, (V2, v_value([v2_signer([der[
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
 
 R = "refuse"
+RS = "refuse-signers"                   # refused because another signer's key isn't the signer's or in its lineage
+good_v2 = block([(V2, v_value([v2_signer([der["a"]])]))])
+# ---- every signer must be the chosen one's key or in its verified lineage ----
+# v2 and v3 by unrelated keys (Android 16 would take a, older Androids b)
+write("v2-unrelated-v3.apk", apk(manifest("org.example.three", 7, 24),
+                                 block([(V2, v_value([v2_signer([der["b"]])])), (V3, v_value([v3_signer([der["a"]])]))])), RS)
+# v3 ranges by unrelated keys, no lineage
+write("v3-ranges-unrelated.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32), v3_signer([der["b"]], 33)]))])), RS)
+# a v1 signature by another key beside a v2 block
+write("v1-unrelated.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]])]))]),
+                              extra=v1files + [("META-INF/CERT.RSA", p7["b"], 8)]), RS)
+write("v31-v1-unrelated.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)])), extra=v1files + [("META-INF/CERT.RSA", p7["d"], 8)]), RS)
+# beside a block, v1 is still read: two files or a broken one are refused
+write("two-v1-with-block.apk", apk(m_hello, good_v2,
+                                   extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8), ("META-INF/OTHER.RSA", p7["a"], 8)]), R)
+write("v1-broken-with-block.apk", apk(m_hello, good_v2, extra=v1files + [("META-INF/CERT.RSA", b"\x30\x03\x02\x01\x00", 8)]), R)
+# v2 chosen (no v3 range covers 36), a v3 signer of 24-32 by another key
+write("v2-chosen-v3-unrelated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["d"]])])), (V3, v_value([v3_signer([der["a"]], 24, 32)]))])), RS)
+# another v3.1 range (33-35) by a key outside the lineage
+write("v31-range-unrelated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                                   (V31, v_value([v3_signer([der["d"]], 33, 35),
+                                                                  v3_signer([der["b"]], 36, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+# a v3 signer whose own lineage reaches a doesn't count: only the chosen signer's lineage does
+write("v3-own-lineage.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                              (V3, v_value([v3_signer([der["d"]], 24, 32, attrs=[(LINEAGE, lineage([("a", 0x0103), ("d", 0)]))])])),
+                                              (V31, v_value([v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+# a descendant of the chosen signer: v3.1 for 37+ by b (a → b), Android 16 takes v3's a, whose lineage is empty
+write("v31-excludes-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                               (V3, v_value([v3_signer([der["a"]], 24)])),
+                                               (V31, v_value([v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+# v3.1 without a lineage beside v2 / v3 by a: two unrelated keys
+write("v31-no-lineage.apk", apk(m_rot, rotated(None)), RS)
+# the older signers (a) are out of the verified part: before an unverified link (a → c by RSA, c → b by ECDSA), or not
+# in the lineage at all
+write("v31-gap.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("c", 0x0201), ("b", 0)]))), RS)
+write("v31-unverified.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]))), RS)
+# WhatsApp's shape: the original key (here EC c, WhatsApp's is DSA) signs v2 / v3 and its link to b can't be verified
+write("v31-unverified-old.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("b", 0)]), old="c")), RS)
 write("v31-broken-link.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)], break_at=1))), R)
 write("v31-broken-sha512.apk", apk(m_rot, rotated(lineage([("e", 0x0103), ("a", 0x0104), ("b", 0)], break_at=2))), R)
 write("v31-not-signer.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("d", 0)]))), R)
@@ -293,7 +336,6 @@ write("v3-ranges-differ.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["
 write("v3-empty-range.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 40, 30)]))])), R)
 write("two-v31-entries.apk", apk(m_rot, block([(V31, v_value([v3_signer([der["b"]], 33)])), (V31, v_value([v3_signer([der["a"]], 33)]))])), R)
 write("three-v31-entries.apk", apk(m_rot, block([(V31, v_value([v3_signer([der["b"]], 33)]))] * 3)), R)
-good_v2 = block([(V2, v_value([v2_signer([der["a"]])]))])
 write("two-signers-v2.apk", apk(m_hello, block([(V2, v_value([v2_signer([der["a"]]), v2_signer([der["b"]])]))])), R)
 write("two-v1.apk", apk(m_hello, extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8), ("META-INF/OTHER.RSA", p7["b"], 8)]), R)
 write("unsigned.apk", apk(m_hello), R)

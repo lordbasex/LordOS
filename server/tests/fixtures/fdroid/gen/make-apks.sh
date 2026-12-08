@@ -27,7 +27,7 @@ cert d rsa:2048
 cert e rsa:1024
 # v1 signature blocks: a detached PKCS#7 over a stand-in .SF (the reader only takes the signer's certificate)
 printf 'Signature-Version: 1.0\r\nCreated-By: LordOS Bridge tests\r\n\r\n' > "$work/CERT.SF"
-for k in a b; do
+for k in a b d; do
     openssl cms -sign -binary -noattr -nosmimecap -outform DER -md sha256 -in "$work/CERT.SF" \
         -signer "$work/$k.pem" -inkey "$work/$k.key" -out "$work/$k.p7"
 done
