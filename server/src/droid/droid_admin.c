@@ -799,11 +799,12 @@ void droid_session_sweep(uid_t uid) {
 /* ---- the Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)) ----
  * android-app-install <pkg> <versionCode> <size> <sha256> and android-app-remove <pkg>. lord-server downloaded and checked
  * the APK (the signed index's size, SHA-256 and signer) into the person's store/apk/; root takes it from there as the
- * person, copies it where the person can't change it while hashing, has lord-fdroid read its package and versionCode
- * again (as the person, sandboxed), and hands it to lord-droid on stdin. Android itself checks the APK's signature. */
+ * person, reads it once into a sealed memfd while hashing, has lord-fdroid read that copy's package and versionCode
+ * (as the person, sandboxed), and hands the same sealed memfd to lord-droid on stdin. Android itself checks the APK's signature. */
 #include "../media/droidiconchk.h"
 #include <grp.h>
 #include <poll.h>
+#include <sys/mman.h>
 
 #ifdef DROIDA_TEST
 #define DROIDA_FDROID     "build/droida/bin/lord-fdroid"
@@ -813,7 +814,6 @@ void droid_session_sweep(uid_t uid) {
 #define DROIDA_PERSON_UID(r) ((r)->uid)
 #endif
 #define DROIDA_APK_DIR    ".local/share/lordos/android/store/apk"
-#define DROIDA_APK_STAGE  ".apk-staging"
 #define DROIDA_APK_MAX    2147483648LL
 
 static int app_pkg_ok(const char *p) { return droidicon_pkg_ok(p) && strlen(p) <= DROIDA_APP_PKG_MAX; }
@@ -898,6 +898,7 @@ const char *droida_app_answer(int status, int install, int *ok) {
     case 5: return "android.notRunning";
     case 6: return "android.busy";
     case 2: return install ? "android.badArgs" : "android.removeFailed";
+    case 7: return install ? "android.apkMismatch" : "android.removeFailed";   /* lord-droid's own hash of stdin */
     case -2: return "android.installUnconfirmed";            /* out of time: Android may have it or not */
     default: return install ? "android.installFailed" : "android.removeFailed";
     }
@@ -993,22 +994,15 @@ static int open_person_apk(const AdminReq *r, const char *name) {
     return f;
 }
 
-/* DROIDA_VAR/<uid>: root's, nobody else may write (lord-droid's own folder for the person) */
-static int app_var_dir(uid_t uid) {
-    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    struct stat st;
-    if (vfd < 0 || fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { if (vfd >= 0) close(vfd); return -1; }
-    char u[16];
-    snprintf(u, sizeof u, "%u", (unsigned)uid);
-    int ufd = root_dir_at(vfd, u);
-    close(vfd);
-    return ufd;
-}
+#ifdef DROIDA_TEST
+void (*droida_test_after_copy)(void);                       /* the tests change the person's file here */
+#endif
 
-/* the person's file into a new root-only staging file, hashed on the way; 0 when its SHA-256 is sha */
-static int app_stage(int in, int udir, long long size, const char *sha) {
-    unlinkat(udir, DROIDA_APK_STAGE, 0);                    /* one left by a helper that died */
-    int out = openat(udir, DROIDA_APK_STAGE, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+/* The person's file read exactly once, at its given size, into a private memfd while hashing; the memfd sealed against
+ * any change (write, shrink, grow, more seals). → the memfd, -1 on a short or longer file, a failure, or another SHA-256.
+ * Everything after (lord-fdroid, lord-droid) reads this memfd only, never the person's file again. */
+static int app_copy(int in, long long size, const char *sha) {
+    int out = memfd_create("lordos-apk", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (out < 0) return -1;
     Sha256 h;
     sha256_init(&h);
@@ -1031,13 +1025,27 @@ static int app_stage(int in, int udir, long long size, const char *sha) {
     }
     char extra;
     if (!bad && pread(in, &extra, 1, done) != 0) bad = 1; /* it grew under us */
-    if (fsync(out)) bad = 1;
-    close(out);
     uint8_t d[32];
     char hex[65];
     sha256_final(&h, d);
     hex_encode(d, 32, hex);
-    return bad || strcmp(hex, sha) ? -1 : 0;
+    struct stat st;
+    if (bad || strcmp(hex, sha) || fcntl(out, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) ||
+        fstat(out, &st) || st.st_size != size || lseek(out, 0, SEEK_SET) != 0) {
+        close(out);
+        return -1;
+    }
+    return out;
+}
+
+/* a read-only descriptor of the sealed memfd with its own offset (a new open of it, not a dup) */
+static int app_reopen_ro(int mfd) {
+    char p[40];
+    snprintf(p, sizeof p, "/proc/self/fd/%d", mfd);
+    int ro = open(p, O_RDONLY | O_CLOEXEC);
+    struct stat a, b;
+    if (ro >= 0 && (fstat(ro, &a) || fstat(mfd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev)) { close(ro); ro = -1; }
+    return ro;
 }
 
 static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
@@ -1060,35 +1068,33 @@ static void app_install_locked(const AdminReq *r, const char *arg, size_t len) {
         admin_err("android.apkMismatch", NULL);
         return;
     }
-    int udir = app_var_dir(r->uid);
-    if (udir < 0) { close(in); admin_err("android.installFailed", NULL); return; }
-    int staged = app_stage(in, udir, size, sha);
-    close(in);
+    int mfd = app_copy(in, size, sha);
+    close(in);                                              /* never read again */
+    if (mfd < 0) { admin_err("android.apkMismatch", NULL); return; }
+#ifdef DROIDA_TEST
+    if (droida_test_after_copy) droida_test_after_copy();
+#endif
+    /* (i): the copy's own package and versionCode, read by lord-fdroid as the person in its sandbox */
     const char *code_ans = NULL;
     int ok = 0;
-    if (staged) code_ans = "android.apkMismatch";
-    else {
-        /* (i): the copy's own package and versionCode, read by lord-fdroid as the person in its sandbox */
-        int ro = openat(udir, DROIDA_APK_STAGE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-        char out[600];
-        size_t n = 0;
-        const char *const fargv[] = { DROIDA_FDROID, "--apk", NULL };
-        int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;
-        if (ro >= 0) close(ro);
-        if (rc != 0 || !droida_p_line_ok(out, n, pkg, code)) code_ans = "android.apkMismatch";
-    }
+    int ro = app_reopen_ro(mfd);
+    char out[600];
+    size_t n = 0;
+    const char *const fargv[] = { DROIDA_FDROID, "--apk", NULL };
+    int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;
+    if (ro >= 0) close(ro);
+    if (rc != 0 || !droida_p_line_ok(out, n, pkg, code)) code_ans = "android.apkMismatch";
+    /* the same sealed memfd as lord-droid's stdin (it re-hashes it against the argument) */
+    if (!code_ans && lseek(mfd, 0, SEEK_SET) != 0) code_ans = "android.installFailed";
     if (!code_ans) {
-        int ro = openat(udir, DROIDA_APK_STAGE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
         snprintf(u, sizeof u, "%u", (unsigned)r->uid);
         snprintf(code_s, sizeof code_s, "%lld", code);
         snprintf(size_s, sizeof size_s, "%lld", size);
-        const char *const dargv[] = { DROIDA_PROG, "app", u, "install", pkg, code_s, size_s, NULL };
-        int rc = ro >= 0 ? app_run(dargv, ro, r, 0, 300, NULL, 0, NULL) : -1;
-        if (ro >= 0) close(ro);
+        const char *const dargv[] = { DROIDA_PROG, "app", u, "install", pkg, code_s, size_s, sha, NULL };
+        rc = app_run(dargv, mfd, r, 0, 300, NULL, 0, NULL);
         code_ans = droida_app_answer(rc, 1, &ok);
     }
-    unlinkat(udir, DROIDA_APK_STAGE, 0);                    /* in every case */
-    close(udir);
+    close(mfd);
     if (ok) admin_ok(code_ans, NULL);
     else admin_err(code_ans, NULL);
 }

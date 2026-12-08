@@ -180,6 +180,13 @@ static char *slurp(const char *p, size_t *n) {
     return b;
 }
 
+extern void (*droida_test_after_copy)(void);
+static const char *tamper_path;
+static void tamper(void) {
+    int fd = open(tamper_path, O_WRONLY);
+    if (fd >= 0) { if (pwrite(fd, "X", 1, 0) != 1) printf("(tamper failed)\n"); close(fd); }
+}
+
 static void reset(void) {
     sh("rm -rf " D);
     sh("mkdir -p " D "/bin " D "/var " D "/cgroup " D "/dev " D "/outside");
@@ -681,6 +688,7 @@ int main(void) {
         CHECK(!strcmp(droida_app_answer(2, 1, &ok), "android.badArgs"), "2 bad args");
         CHECK(!strcmp(droida_app_answer(1, 1, &ok), "android.installFailed") && !strcmp(droida_app_answer(-1, 1, &ok), "android.installFailed"), "else failed");
         CHECK(!strcmp(droida_app_answer(-2, 1, &ok), "android.installUnconfirmed"), "out of time: unconfirmed");
+        CHECK(!strcmp(droida_app_answer(7, 1, &ok), "android.apkMismatch") && !ok, "7: lord-droid's own hash");
         CHECK(!strcmp(droida_app_answer(0, 0, &ok), "android.removed") && ok, "0 removed");
         CHECK(!strcmp(droida_app_answer(3, 0, &ok), "android.removeRefused") && !ok, "3 remove refused");
         CHECK(!strcmp(droida_app_answer(2, 0, &ok), "android.removeFailed") && !strcmp(droida_app_answer(9, 0, &ok), "android.removeFailed"), "remove else failed");
@@ -716,19 +724,19 @@ int main(void) {
         size_t n = 0;
         char *got = slurp(D "/droid.argv", NULL);
         CHECK(said_is("OK android.installed"), "installed: %s", said);
-        snprintf(a, sizeof a, "app 1000 install org.example.app 42 %zu\n", sizeof APK - 1);
+        snprintf(a, sizeof a, "app 1000 install org.example.app 42 %zu %s\n", sizeof APK - 1, ah);
         CHECK(got && !strcmp(got, a), "lord-droid's argv: %s", got ? got : "(none)");
         got = slurp(D "/droid.stdin", &n);
         CHECK(got && n == sizeof APK - 1 && !memcmp(got, APK, n), "lord-droid's stdin is the APK");
-        CHECK(!exists(D "/var/android/1000/.apk-staging"), "the staging copy is removed");
+        CHECK(!exists(D "/var/android/1000"), "nothing written under root's folder (a sealed memfd, no file)");
         CHECK(exists(ap), "the person's file is left to lord-server");
 
         static const struct { const char *rc, *ans; } codes[] = { { "3\n", "ERR android.installRefused" }, { "4\n", "ERR android.installUnconfirmed" },
-            { "5\n", "ERR android.notRunning" }, { "6\n", "ERR android.busy" }, { "2\n", "ERR android.badArgs" }, { "9\n", "ERR android.installFailed" } };
+            { "5\n", "ERR android.notRunning" }, { "6\n", "ERR android.busy" }, { "2\n", "ERR android.badArgs" }, { "9\n", "ERR android.installFailed" }, { "7\n", "ERR android.apkMismatch" } };
         for (size_t i = 0; i < sizeof codes / sizeof codes[0]; i++) {
             droid_rc(codes[i].rc);
             RUN_INSTALL(arg);
-            CHECK(said_is(codes[i].ans) && !exists(D "/var/android/1000/.apk-staging"), "lord-droid exit %s → %s (%s)", codes[i].rc, codes[i].ans, said);
+            CHECK(said_is(codes[i].ans), "lord-droid exit %s → %s (%s)", codes[i].rc, codes[i].ans, said);
         }
         droid_rc("0\n");
 
@@ -736,7 +744,7 @@ int main(void) {
         snprintf(pl, sizeof pl, "P\torg.example.other\t42\t%s\t21\n", H);
         fdroid_says(pl, "0\n");
         RUN_INSTALL(arg);
-        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv") && !exists(D "/var/android/1000/.apk-staging"), "P line: another package: %s", said);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "P line: another package: %s", said);
         snprintf(pl, sizeof pl, "P\torg.example.app\t41\t%s\t21\n", H);
         fdroid_says(pl, "0\n");
         RUN_INSTALL(arg);
@@ -751,7 +759,7 @@ int main(void) {
         char bad_arg[400];
         snprintf(bad_arg, sizeof bad_arg, "org.example.app 42 %zu %s", sizeof APK - 1, H);
         RUN_INSTALL(bad_arg);
-        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv") && !exists(D "/var/android/1000/.apk-staging"), "hash mismatch: %s", said);
+        CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "hash mismatch: %s", said);
         snprintf(bad_arg, sizeof bad_arg, "org.example.app 42 %zu %s", sizeof APK, ah);
         RUN_INSTALL(bad_arg);
         CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "wrong size: %s", said);
@@ -777,11 +785,17 @@ int main(void) {
         snprintf(a2, sizeof a2, "rm -f %s && mkdir -p %s", apkdir, apkdir);
         sh(a2);
         put(ap, APK, sizeof APK - 1, 0600);
-        /* a stale staging file (a helper that died) is replaced, never followed */
-        mkdir(D "/var/android/1000", 0755);
-        CHECK(symlink(D "/outside/keep2", D "/var/android/1000/.apk-staging") == 0, "stale link");
+        /* TOCTOU: the person's file rewritten (same size) after root's read: what lord-fdroid and lord-droid get is the
+         * sealed copy of what was hashed, never the new bytes */
+        tamper_path = ap;
+        droida_test_after_copy = tamper;
         RUN_INSTALL(arg);
-        CHECK(said_is("OK android.installed") && !exists(D "/outside/keep2"), "a stale staging link is removed, not followed: %s", said);
+        droida_test_after_copy = NULL;
+        got = slurp(D "/droid.stdin", &n);
+        CHECK(said_is("OK android.installed") && got && n == sizeof APK - 1 && !memcmp(got, APK, n), "the rewrite after the read changes nothing: %s", said);
+        char *now = slurp(ap, NULL);                        /* (one static buffer: after the check above) */
+        CHECK(now && now[0] == 'X', "the hook did rewrite the person's file");
+        put(ap, APK, sizeof APK - 1, 0600);
         unlink(D "/bin/lord-fdroid");
         RUN_INSTALL(arg);
         CHECK(said_is("ERR android.helperMissing") && !exists(D "/droid.argv"), "no lord-fdroid: %s", said);

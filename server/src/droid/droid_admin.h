@@ -142,11 +142,12 @@ void droid_act_image_get(const AdminReq *r, const char *arg, size_t len);
 void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
 /* The Store's Android apps (2026-12-08; LordOS-bridge docs/proto/store-install-design.md option A, hardening (i)):
  * android-app-install <pkg> <versionCode> <size> <sha256>: ~/.local/share/lordos/android/store/apk/<pkg>_<versionCode>.apk
- *   opened as the person (no link, no FUSE, regular, theirs, one link, exactly size bytes) → copied into root's
- *   DROIDA_VAR/<uid>/.apk-staging (0600, O_EXCL) while hashing (≠ sha256: android.apkMismatch) → lord-fdroid --apk on the
- *   copy as the person (no_new_privs, its own sandbox, 30 s): its P line's package and versionCode must be the
- *   arguments (android.apkMismatch) → lord-droid app <uid> install <pkg> <versionCode> <size> with the copy on stdin
- *   (clean environment, 300 s) → its exit status answered by droida_app_answer; the copy removed in every case.
+ *   opened as the person (no link, no FUSE, regular, theirs, one link, exactly size bytes) → read exactly once into a
+ *   private memfd while hashing, then sealed (write, shrink, grow, seal); ≠ sha256: android.apkMismatch. The person's
+ *   file is never read again → lord-fdroid --apk on a read-only reopen of that memfd as the person (no_new_privs, its
+ *   own sandbox, 30 s): its P line's package and versionCode must be the arguments (android.apkMismatch) → lord-droid
+ *   app <uid> install <pkg> <versionCode> <size> <sha256> with the same sealed memfd on stdin (it hashes it again; clean
+ *   environment, 300 s) → its exit status answered by droida_app_answer (7, its hash: android.apkMismatch).
  * android-app-remove <pkg>: lord-droid app <uid> remove <pkg>. Both need the person's Android running and not frozen
  * (android.notRunning) and hold the per-person lock (android-start's). Anyone may ask, for their own Android only. */
 #define DROIDA_APP_PKG_MAX 200
