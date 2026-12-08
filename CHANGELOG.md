@@ -95,9 +95,12 @@ In development (the latest release is 0.8.10.1-beta).
     after it was seen running, or a minute without it ever starting). `lord.apps.launch` only says that `lord-droid-wm`
     started, so the entry runs again 15 s after each launch whose window hasn't mapped while Android is up, three
     launches at most. The same path serves the launcher, the Dock, Search, the Store's Open and the loading window's Try
-    Again (which used to swallow a failure); the loading window waits as long (225 s) before it says it couldn't start.
+    Again (which used to swallow a failure); the loading window waits as long (225 s) before it says it couldn't start,
+    and says so at once when the last try brought no window. A window that mapped at any time since the launch counts
+    (closed before the check, the app isn't launched again), and each app has one watcher however often it is clicked.
     Tests: `tests/android_sys_model_test.mjs` (the wait with the NOTES' timings, a stop, a blink, never started, the
-    timeout, the tries).
+    timeout, the tries); scene `tests/android_ux_scene` (no entry runs while Android's launcher is down, one once it is
+    up, none again after its window mapped and closed).
   - **Android is not frozen under an app being opened** (`sdk/androidsysmodel.js`, `sdk/androidsys.js`). Twice in the
     run, a thawed Android was frozen again 6 to 8 s later because the app's window took longer than the 5 s grace (its
     framework was restarting), and Android's `am start` hung in the frozen cgroup. A launch now marks itself pending
@@ -118,8 +121,8 @@ In development (the latest release is 0.8.10.1-beta).
     on); scene `tests/android_store_scene` (Offline, whose install fails that way).
   - **A failed refresh says why in lord-server's log, and a timed-out connection is tried once more**
     (`server/src/fetch/fetchspawn.c` `fetch_connect_why`, `server/src/droidstore/asjobs.c`). The session's first
-    F-Droid refresh failed after ~28 s (two addresses at 15 s each) and left no line anywhere: only lord-fetch's own
-    errors were written, never a failed connection. Every way a download can fail now writes a line to
+    F-Droid refresh failed after ~28 s (cause unknown; consistent with two addresses timing out at 15 s each) and left
+    no line anywhere: only lord-fetch's own errors were written, never a failed connection. Every way a download can fail now writes a line to
     `compositor.log` ("android store: <host>/entry.jar: couldn't connect: <address>: no answer in 15 s (2 addresses
     tried)", lord-fetch not starting, no answer, a refresh's final code per repository), and a refresh's
     fetch (the signed entry and the index, not pictures or APKs) is tried once more when every address timed out.

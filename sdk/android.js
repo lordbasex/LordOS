@@ -102,18 +102,31 @@ export function launchAndroidEntry(desktopId, launch) {
   }, (e) => { endAndroidLaunch(); throw e; });
 }
 const windowOf = (pkg) => windows.get().some((w) => (w.args?.appId || w.appId) === `waydroid.${pkg}`);
+const watching = new Map();       // pkg → its watcher's stop(): one per app, however many times it is clicked
 function launched(pkg, launch, ok, tries) {
   if (ok !== true) { endAndroidLaunch(); return ok; }
   if (!pkg) { endAndroidLaunch(); return true; }
+  if (watching.has(pkg)) return true;
+  // its window mapped at any time since the launch counts (closed again before the check: never launched again)
+  let seen = windowOf(pkg);
+  const unsub = windows.subscribe(() => { if (!seen && windowOf(pkg)) seen = true; });
+  const stop = () => { unsub(); watching.delete(pkg); endAndroidLaunch(); };
+  watching.set(pkg, stop);
   const check = (n) => setTimeout(() => {
-    const step = relaunchStep({ shown: windowOf(pkg), tries: n, st: refreshAndroidSys() });
-    if (step === 'done' || step === 'give-up') { endAndroidLaunch(); return; }
+    const step = relaunchStep({ shown: seen || windowOf(pkg), tries: n, st: refreshAndroidSys() });
+    if (step === 'done') { stop(); return; }
+    // no window after every try (an app whose first screen is Android's own dialog): the loading window says so now,
+    // not when its own wait runs out (a window that maps later still closes it)
+    if (step === 'give-up') { stop(); loadingFailed(pkg); return; }
     let again = true;
     if (step === 'again') { try { again = launch() === true; } catch (e) { again = false; } }
-    if (again) check(n + 1); else endAndroidLaunch();
+    if (again) check(n + 1); else { stop(); loadingFailed(pkg); }
   }, LAUNCH_RETRY_MS);
   check(tries);
   return true;
+}
+function loadingFailed(pkg) {
+  for (const w of windows.get()) if (w.app === LOADING_APP && w.args?.pkg === pkg) wm.setArgs(w.id, { launchFailed: true });
 }
 
 export function relaunchAndroidApp(desktopId) {

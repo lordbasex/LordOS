@@ -279,7 +279,8 @@ static int download_once(Job *j, int repo, int what, const char *path, uint64_t 
 }
 
 /* one download; a refresh's (the entry and the index) is tried once more when the connection timed out: ws237 e2e, the
- * session's first F-Droid refresh failed after ~28 s (two addresses at 15 s each), the next one worked */
+ * session's first F-Droid refresh failed after ~28 s (its cause unknown; consistent with two addresses at 15 s each),
+ * the next one worked */
 static int download(Job *j, int repo, int what, const char *path, uint64_t max, int dir, const char *name, uint64_t expect,
                     char err[ASJ_ERR_MAX]) {
     int timedout = 0;
