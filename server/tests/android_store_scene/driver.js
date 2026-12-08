@@ -13,8 +13,16 @@
   const box = (id) => { try { const l = lord.getLayout(id); return l && l[2] > 0 && l[3] > 0 ? l : null; } catch (e) { return null; } };
   const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
   // every node on screen showing exactly `label` (its text node's parent, the Text)
-  const allText = (label) => { const out = []; for (const [raw, s] of P.texts) if (s === label) { const id = P.parent.get(raw); if (id && box(id)) out.push(id); } return out; };
+  // a node still in the tree: its ancestors reach the same top as the Store's sidebar (a removed subtree keeps its own
+  // nodes in pre.js's maps: only its root is destroyed)
+  const top = (id) => { let x = id; for (let i = 0; i < 200 && P.parent.has(x); i++) x = P.parent.get(x); return x; };
+  let liveTop = null;
+  const live = (id) => { if (liveTop == null) return true; return top(id) === liveTop; };
+  const allText = (label) => { const out = []; for (const [raw, s] of P.texts) if (s === label) { const id = P.parent.get(raw); if (id && box(id) && live(id)) out.push(id); } return out; };
   const shownText = (label) => allText(label)[0] || null;
+  // boxes not inside another one of the list (a button's label and the button itself are one control)
+  const within = (a, b) => a !== b && a[0] >= b[0] - 0.5 && a[1] >= b[1] - 0.5 && a[0] + a[2] <= b[0] + b[2] + 0.5 && a[1] + a[3] <= b[1] + b[3] + 0.5;
+  const outer = (boxes) => boxes.filter((a) => !boxes.some((b) => within(a, b)));
   const shownStart = (prefix) => { for (const [raw, s] of P.texts) if (s.startsWith(prefix)) { const id = P.parent.get(raw); if (id && box(id)) return id; } return null; };
   const up = (id, n) => { let x = id; for (let i = 0; i < n && x; i++) x = P.parent.get(x); return x; };
   const inside = (id, anc) => { for (let x = id; x; x = P.parent.get(x)) if (x === anc) return true; return false; };
@@ -50,6 +58,7 @@
     step('source: the section is on when lord.android.store is available', sdk.androidState.get().available === true);
     await openStore({ page: 'src:android' });
     for (let i = 0; i < 20 && !A.state.get().loaded; i++) await sleep(250);
+    { const d = shownText(sdk.t('store.page.discover')); if (d) liveTop = top(d); }
     // "Soon" stays only on Wine's row: Android's row is live
     step('sidebar: Android apps is live, not "Soon"', !!shownText(sdk.t('store.src.android')) && allText(sdk.t('store.soon')).length === 1);
     step('home: the heading', allText(sdk.t('store.src.android')).length >= 2);
@@ -65,6 +74,7 @@
     step('installed with an update: Update', !!inCard('Parley', sdk.t('android.action.update')));
     step('a job started before the Store opened shows its phase', !!shownText(sdk.t('android.phase.download', { pct: 42 })));
     step('icons: the catalog pictures came through asset()', Object.values(sdk.androidStore.assets.get()).filter((f) => typeof f === 'string' && f.endsWith('.png')).length >= 4);
+    step('home: no error line (a second refresh while one runs is not a failure)', !shownStart(sdk.t('android.err.other', { code: '' }).slice(0, 8)) && !A.state.get().msg);
     step('Updates badge counts Android', !!shownText(sdk.t('store.page.updates')) && sdk.androidModel.updatesOf(A.state.get().list, A.state.get().record).length === 1);
     await shot('home');
 
@@ -127,14 +137,30 @@
     step('Updates: the Android apps with an update', !!shownText(sdk.t('android.store.updatesTitle')) && !!shownText('Parley'));
     await shot('updates');
 
+    // Store → Installed: the Android chip, Parley's row with its version, Update and one Remove (the Store's, not Debian's)
+    await openStore({ page: 'installed' });
+    step('Store → Installed: the Android apps chip', allText(sdk.t('store.src.android')).length >= 2);
+    step('Store → Installed: Parley\'s version', !!shownText(sdk.t('store.kindVersion', { kind: sdk.t('store.kind.android'), v: '1.10' })));
+    // its Android filter (the page's `filter` argument, as Settings and Search open it)
+    await openStore({ page: 'installed', filter: 'android' });
+    // the buttons on Parley's line (by where they are: the row is the filter's only one)
+    const py = (() => { const p = allText('Parley').map(box).find(Boolean); return p ? p[1] + p[3] / 2 : -1; })();
+    // distinct places (a text can be reached twice through the node maps)
+    const onRow = (label) => outer(allText(label).map(box).filter((b) => Math.abs(b[1] + b[3] / 2 - py) < 24)).length;
+    step('Store → Installed: Update and one Remove on Parley\'s row', py > 0 && onRow(sdk.t('android.action.update')) === 1 && onRow(sdk.t('store.remove')) === 1,
+      `update ${onRow(sdk.t('android.action.update'))} remove ${onRow(sdk.t('store.remove'))}`);
+    step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
+    await shot('all-installed');
+
     // the section's Installed: Parley's update and Remove (asked first)
     await openStore({ page: 'src:android', sub: 'installed' });
     step('Installed: the rows', !!shownText('Parley') && !!shownText('Jotter'));
-    step('Installed: the update is named', !!shownText(sdk.t('android.store.updateAvailable', { name: '1.11' })));
+    step('Installed: its version and the update', !!shownText(`${sdk.t('store.version', { version: '1.10' })} · ${sdk.t('android.store.updateAvailable', { name: '1.11' })}`));
     await shot('installed');
-    const rm = allText(sdk.t('store.remove')).find((id) => inside(id, up(shownText('Parley'), 3)));
+    const pb = allText('Parley').map(box).find(Boolean);
+    const rm = pb && allText(sdk.t('store.remove')).find((id) => { const b = box(id); return Math.abs(b[1] + b[3] / 2 - (pb[1] + pb[3] / 2)) < 24; });
     if (rm) await press(rm);
-    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove'));
+    step('Remove asks first', !!shownText(sdk.t('store.removeAsk', { name: 'Parley' })) && !calls.some((c) => c[0] === 'remove'), `pb ${pb} rm ${rm && box(rm)} all ${allText(sdk.t('store.remove')).map((i) => box(i).map(Math.round)).join(' / ')}`);
     const yes = allText(sdk.t('store.remove')).pop();
     if (yes) await press(yes);
     step('Remove: the native call ran inside the click', calls.some((c) => c[0] === 'remove' && c[1] === 'org.example.parley' && c[2] === true));
@@ -151,11 +177,6 @@
     step('a repository off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'izzyondroid' && a.id === 'org.example.adsy'));
     A.setRepo('izzyondroid', true);
 
-    // Store → Installed: the Android chip
-    await openStore({ page: 'installed' });
-    step('Store → Installed: the Android apps chip', allText(sdk.t('store.src.android')).length >= 2);
-    step('the firewall row is named', sdk.t('monitor.comp.androidStore') !== 'monitor.comp.androidStore');
-    await shot('all-installed');
     log('done');
   })();
 })();

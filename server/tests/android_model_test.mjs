@@ -183,6 +183,10 @@ t('the offered version: newest compatible non-beta', () => {
   assert.equal(a.versionCode, 3);
   assert.equal(a.versionName, '1.3');
   assert.deepEqual(a.anti, ['Ads']);                                // the offered version's anti-features
+  assert.equal(M.versionLabel(a, 2), '1.2');                         // an older installed version keeps its name
+  assert.equal(M.versionLabel(a, 99), '99');
+  assert.equal(M.versionLabel(null, 7), '7');
+  assert.equal(M.versionLabel(a, null), '');
   assert.equal(a.category, 'Multimedia');
   // ARM only: shown, said why, never installable
   const arm = M.adaptRow(ROW('org.ex.arm', 'fdroid', [V(2, { abis: ['arm64-v8a'] }), V(1, { abis: ['armeabi-v7a'] })]), DEV);

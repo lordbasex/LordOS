@@ -18,7 +18,10 @@ import { MoreButton, usePaged } from './endless.js';
 import { SettingsPage, About as AboutText, Group, Row } from './sectionsettings.js';
 
 // the sidebar's switch: the section is listed when lord.android.store is there (sdk/android.js's source is set)
-export const useAndroid = () => useStore(androidState);
+// (only whether it is there: a job's progress doesn't redraw the whole Store)
+export const useAndroid = () => ({ available: useStore(androidState, (s) => s.available) });
+// Remove asks first; its Yes is the click that removes, so it is out of an agent's reach at every level
+export const RemoveAsk = (props) => h(View, { handsDeny: 'never' }, h(ConfirmRemove, props));
 
 const RED = '#ff453a', ORANGE = '#ff9f0a', GREEN = '#30d158';
 const TONE = { ok: GREEN, warn: ORANGE, bad: RED };
@@ -74,7 +77,7 @@ export function JobBar({ job, compact }) {
   if (!job) return null;
   const pct = job.phase === 'download' ? job.pct : null;
   const hgt = compact ? 4 : 6;
-  return h(View, { style: { gap: 4, minWidth: compact ? 96 : 0, maxWidth: compact ? 150 : undefined, flexShrink: compact ? 0 : 1 } },
+  return h(View, { style: { gap: 4, width: compact ? 112 : undefined, flexShrink: compact ? 0 : 1 } },
     h(Text, { style: { fontSize: compact ? 11 : typeScale.callout, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } },
       t(M.phaseKey(job.phase), { pct: pct == null ? 0 : pct })),
     h(View, { style: { height: hgt, borderRadius: 3, backgroundColor: th.control, flexDirection: 'row', overflow: 'hidden' } },
@@ -320,7 +323,7 @@ export function AndroidDetail({ id }) {
         app ? h(Action, { app, onAsk: () => setAsking('vuln') })
           : exported ? h(Solid, { label: t('android.action.open'), onClick: () => A.open(id) }) : null)),
     // Remove asks first; its Yes is the person's click, and the removal starts inside it
-    asking === 'remove' && canRemove && !busy ? h(ConfirmRemove, { name, onNo: () => setAsking(null), onYes: () => { setAsking(null); A.remove(id); } }) : null,
+    asking === 'remove' && canRemove && !busy ? h(RemoveAsk, { name, onNo: () => setAsking(null), onYes: () => { setAsking(null); A.remove(id); } }) : null,
     asking === 'vuln' && app && !busy ? h(View, { handsDeny: 'never', style: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingVertical: spacing.xs } },
       h(Text, { style: { flex: 1, minWidth: 0, fontSize: typeScale.callout, fontWeight: 600, color: RED, textAlign: 'start' } }, t('android.store.knownVulnAsk')),
       h(Button, { small: true, label: t('store.cancel'), onClick: () => setAsking(null) }),
@@ -349,11 +352,10 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
   const job = useJob(row.pkg);
   const [asking, setAsking] = useState(false);
   const busy = !!job;
-  if (asking && row.removable && !busy) return h(ConfirmRemove, { name: row.name, onNo: () => setAsking(false), onYes: () => { setAsking(false); A.remove(row.pkg); } });
+  if (asking && row.removable && !busy) return h(RemoveAsk, { name: row.name, onNo: () => setAsking(false), onYes: () => { setAsking(false); A.remove(row.pkg); } });
+  const version = row.store ? M.versionLabel(row.app, row.versionCode) : '';
   const detail = !row.store ? t('android.store.notFromStore')
-    : row.update && row.app ? t('android.store.updateAvailable', { name: row.app.versionName })
-      : row.app && row.app.versionCode === row.versionCode && row.app.versionName ? t('store.version', { version: row.app.versionName })
-        : row.repo ? t(`android.store.from.${row.repo}`) : '';
+    : [version ? t('store.version', { version }) : '', row.update && row.app ? t('android.store.updateAvailable', { name: row.app.versionName }) : ''].filter(Boolean).join(' · ');
   return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.s + 2 } },
     h(StoreIcon, { app: row.app, pkg: row.pkg, name: row.name, size }),
     h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },

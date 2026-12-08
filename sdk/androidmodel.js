@@ -290,6 +290,8 @@ export function adaptRow(row, device = DEVICE) {
     added: num(row.added), updated: num(row.updated), source: str(row.source, 2048), web: str(row.web, 2048),
     compat: best ? 'native' : shown ? versionCompat(shown, device) : 'wont-run',
     versionCode: shown ? num(shown.code) : 0, versionName: shown ? str(shown.name, 80) : '', size: shown ? num(shown.size) : 0,
+    // every version's name by its code (the installed one's name in Installed, when it isn't the one offered)
+    names: Object.fromEntries(vs.slice(0, 64).map((v) => [num(v.code), str(v.name, 80)])),
     minSdk: shown ? num(shown.minSdk) : 0, anti: shown ? strList(shown.anti, 32) : [], permissions: shown ? strList(shown.permissions, 400) : [],
   };
 }
@@ -439,6 +441,13 @@ export function installedRows(record, launcher, byId, collate) {
       removable: removable(row.pkg, record) });
   }
   return byName(out, collate);
+}
+
+// The installed version's name: the catalog's name for its code, else the code itself ('' when nothing is known).
+export function versionLabel(app, versionCode) {
+  const c = num(versionCode);
+  if (!(c > 0)) return '';
+  return (app && app.names && app.names[c]) || String(c);
 }
 
 // ---- jobs: lord.android.store.take()'s events ----

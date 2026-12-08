@@ -24,7 +24,7 @@ import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSet
 import { WebAppDetail } from './webdetail.js';
 import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubResults, FlathubUpdates, removeInstalled, useFlathub, useFlathubCounts, useFlathubTotal } from './flathubpages.js';
 import { flathub } from '@lordos/sdk';
-import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
+import { AndroidDetail, AndroidInstalled, AndroidInstalledActions, RemoveAsk, AndroidPage, AndroidResults, AndroidSettings, AndroidUpdates, androidHits, loadAndroid, refreshAndroidCatalog,
   useAndroid, useAndroidData, useAndroidMine, useAndroidRefreshing, useAndroidUpdateCount } from './androidpages.js';
 import { androidStore } from '@lordos/sdk';
 
@@ -319,7 +319,10 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   // hundreds of apps with Debian's and Flathub's: a page of rows at a time as the list is scrolled (endless.js)
   const { limit, more } = usePaged(shown.length, `${only}|${filter}|${query}`);
   // the kind, and a LordOS app's or package's own version (manifest "version")
-  const kind = (a) => (a.android ? tr('store.kind.android') : a.version && a.kind !== 'linux' ? tr('store.kindVersion', { kind: tr(`store.kind.${a.kind}`), v: a.version }) : tr(`store.kind.${a.kind}`));
+  // an Android app the Store installed: its version too (the catalog's name for it)
+  const adRecord = useStore(androidStore.state, (st) => st.record);
+  const adVersion = (a) => { const r = a.android && adRecord[a.android.pkg]; return r ? androidStore.versionLabel(a.android.pkg, r.versionCode) : ''; };
+  const kind = (a) => (a.android ? (adVersion(a) ? tr('store.kindVersion', { kind: tr('store.kind.android'), v: adVersion(a) }) : tr('store.kind.android')) : a.version && a.kind !== 'linux' ? tr('store.kindVersion', { kind: tr(`store.kind.${a.kind}`), v: a.version }) : tr(`store.kind.${a.kind}`));
   const builtin = (a) => a.kind === 'lordos' && isSystemApp(a.id);
   const deactivate = (a) => {
     const r = deactivateApp(a.id);
@@ -335,7 +338,7 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
         {shown.slice(0, limit).map((a) => (
           <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={a.comment || a.genericName || ''}
             extra={a.off ? `${kind(a)} · ${tr('store.off.badge')}` : kind(a)}
-            below={removing === a.id ? (a.android ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
+            below={removing === a.id ? (a.android ? <RemoveAsk name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
               : a.kind === 'flatpak'
               ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); if (!fhJob) removeInstalled(a).then((ok) => setMsg(ok ? { ok: true, text: tr('flathub.msg.uninstallDone', { name: a.name }) } : flathub.state.get().msg)); }} />
               : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />) : null}>

@@ -84,8 +84,14 @@ export function load({ fetch = false } = {}) {
 export function refresh() {
   const n = api();
   if (!n) return false;
+  if (state.get().refreshing) return true;
   const id = Number(call(n.refresh)) || 0;
-  if (!(id > 0)) { patch({ msg: { pkg: '', ok: false, key: M.errorKey(call(n.lastError)), code: call(n.lastError) || '' } }); return false; }
+  if (!(id > 0)) {
+    // 0 with no error: one already runs (its events come through the pump like any other)
+    const code = call(n.lastError) || '';
+    if (code) patch({ msg: { pkg: '', ok: false, key: M.errorKey(code), code } });
+    return !code;
+  }
   patch({ refreshing: id, msg: null });
   pumpOn();
   return true;
@@ -142,6 +148,8 @@ export function open(pkg) {
 // Android isn't turned on yet: Settings → Android, where its switch is
 export const openSettings = () => wm.open('settings', { args: { section: 'android', nonce: Date.now() } });
 export const clearMsg = () => patch({ msg: null });
+// an installed version's name, from the catalog (androidmodel.js versionLabel)
+export const versionLabel = (pkg, code) => M.versionLabel(state.get().byId.get(pkg), code);
 
 export function description(repo, pkg) {
   const n = api();

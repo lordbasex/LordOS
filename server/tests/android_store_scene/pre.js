@@ -9,13 +9,21 @@
 //     around its own pointer events, as lord-server allows them only during a real person's input dispatch;
 //   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache.
 (function () {
-  const texts = new Map(), parent = new Map();
+  // lord-server gives a destroyed node's id to the next node made, and lord.destroy takes a subtree whose nodes never
+  // say so: each id has a generation (bumped when it is made again), and a parent link counts only while both ends are
+  // still the generation it was made with (driver.js: P.parentOf)
+  const texts = new Map(), parent = new Map(), gen = new Map();
+  const g = (id) => gen.get(id) || 0;
   const wrap = (name, fn) => { const real = lord[name]; lord[name] = (...a) => { fn(...a); return real(...a); }; };
+  const realCreate = lord.createNode;
+  lord.createNode = (...a) => { const id = realCreate(...a); gen.set(id, g(id) + 1); texts.delete(id); parent.delete(id); return id; };
   wrap('setText', (id, s) => texts.set(id, String(s)));
-  wrap('appendChild', (p, c) => parent.set(c, p));
-  wrap('insertBefore', (p, c) => parent.set(c, p));
+  wrap('appendChild', (p, c) => parent.set(c, [p, g(p), g(c)]));
+  wrap('insertBefore', (p, c) => parent.set(c, [p, g(p), g(c)]));
+  wrap('removeChild', (p, c) => parent.delete(c));
   wrap('destroy', (id) => { texts.delete(id); parent.delete(id); });
-  globalThis.__appScene = { texts, parent };
+  const parentOf = (c) => { const e = parent.get(c); return e && e[1] === g(e[0]) && e[2] === g(c) ? e[0] : undefined; };
+  globalThis.__appScene = { texts, parent: { get: parentOf, has: (c) => parentOf(c) !== undefined, entries: () => [...parent.keys()].map((c) => [c, parentOf(c)]).filter((x) => x[1] !== undefined) } };
   const home = lord.fs.home();
   const cache = `${home}/.local/share/lordos/android/store/cache`;
   const pic = { 'org.example.melody': 'org.example.melody', 'org.example.parley': 'org.example.parley', 'org.example.jotter': 'org.example.jotter',
@@ -38,7 +46,7 @@
   const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
     { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' }];
-  let next = 100, last = '';
+  let next = 100, last = '', refreshing = 0;
   const out = [{ job: 99, kind: 'install', pkg: 'org.example.waypoint', repo: 'fdroid', state: 'progress', phase: 'download', pct: 42 }];
   const later = [];       // [takes left, event]
   const queue = (n, ev) => later.push([n, ev]);
@@ -51,7 +59,15 @@
       device: () => ({ arch: 'x86_64', sdk: 36 }),
       repos: () => repos.map((r) => ({ ...r })),
       setRepo: (id, on) => { calls.push(['setRepo', id, on]); const r = repos.find((x) => x.id === id); if (!r) return false; r.on = !!on; return true; },
-      refresh: () => { const job = ++next; calls.push(['refresh']); queue(2, { job, kind: 'refresh', state: 'done' }); return job; },
+      // the contract: 0 (and no error) while a refresh already runs
+      refresh: () => {
+        calls.push(['refresh']);
+        if (refreshing) { last = ''; return 0; }
+        const job = refreshing = ++next;
+        queue(4, { job, kind: 'refresh', state: 'done' });
+        later.push([4, { apply: () => { refreshing = 0; } }]);
+        return job;
+      },
       catalog: () => catalog.map((r) => JSON.parse(JSON.stringify(r))),
       categories: () => ({ Multimedia: 'Multimedia', Games: 'Games', Connectivity: 'Connectivity', Writing: 'Writing', Navigation: 'Navigation' }),
       description: (repo, pkg) => (pkg === 'org.example.adsy' ? 'Adsy shows what is near you.\n\n• Maps of the street\n• A camera view\n\nIt is made up for a test.' : ''),
