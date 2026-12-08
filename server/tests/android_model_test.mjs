@@ -155,4 +155,156 @@ t('icon state: only ok === true shows the re-encoded icon, anything else is the 
   assert.equal(m[`org.example.p${M.ICON_STATE_MAX + 9}`], true);
 });
 
+
+// ---- the Store over lord.android.store (the contract of 2026-12-08) ----
+const V = (code, o = {}) => ({ code, name: `1.${code}`, minSdk: 24, targetSdk: 34, abis: [], size: 5e6, added: code, anti: [], beta: false, permissions: [], ...o });
+const ROW = (id, repo, versions, o = {}) => ({ repo, id, name: id.split('.').pop(), summary: '', icon: true, categories: ['Multimedia'], license: 'GPL-3.0-only',
+  author: 'Someone', added: 1, updated: 2, source: 'https://example.org/src', web: '', versions, ...o });
+const DEV = { arch: 'x86_64', sdk: 36 };
+
+t('compat per version: x86-64 or no native code, minSdk, 2 GiB', () => {
+  assert.equal(M.versionCompat(V(1), DEV), 'native');
+  assert.equal(M.versionCompat(V(1, { abis: ['x86_64', 'arm64-v8a'] }), DEV), 'native');
+  assert.equal(M.versionCompat(V(1, { abis: ['arm64-v8a', 'armeabi-v7a'] }), DEV), 'wont-run');
+  assert.equal(M.versionCompat(V(1, { abis: ['x86'] }), DEV), 'wont-run');          // 32-bit x86 only: not offered
+  assert.equal(M.versionCompat(V(1, { minSdk: 37 }), DEV), 'too-new');
+  assert.equal(M.versionCompat(V(1, { size: M.APK_MAX + 1 }), DEV), 'too-big');
+  assert.equal(M.versionCompat(V(1, { size: M.APK_MAX }), DEV), 'native');
+  assert.equal(M.versionCompat(null, DEV), 'wont-run');
+  assert.deepEqual(M.deviceOf(null), { arch: 'x86_64', sdk: 36 });
+  assert.deepEqual(M.deviceOf({ arch: 'aarch64', sdk: 'x' }), { arch: 'aarch64', sdk: 36 });
+});
+
+t('the offered version: newest compatible non-beta', () => {
+  const r = ROW('org.ex.a', 'fdroid', [V(5, { beta: true }), V(4, { abis: ['arm64-v8a'] }), V(3, { anti: ['Ads'], permissions: ['android.permission.CAMERA'] }), V(2)]);
+  assert.equal(M.bestVersion(r, DEV).code, 3);
+  const a = M.adaptRow(r, DEV);
+  assert.equal(a.compat, 'native');
+  assert.equal(a.versionCode, 3);
+  assert.equal(a.versionName, '1.3');
+  assert.deepEqual(a.anti, ['Ads']);                                // the offered version's anti-features
+  assert.equal(a.category, 'Multimedia');
+  // ARM only: shown, said why, never installable
+  const arm = M.adaptRow(ROW('org.ex.arm', 'fdroid', [V(2, { abis: ['arm64-v8a'] }), V(1, { abis: ['armeabi-v7a'] })]), DEV);
+  assert.equal(arm.compat, 'wont-run');
+  assert.equal(M.actionOf(arm, null, null, true).id, 'unavailable');
+  assert.equal(M.actionOf(arm, null, null, true).key, 'android.compat.wontRun');
+  assert.equal(M.adaptRow(ROW('org.ex.new', 'fdroid', [V(1, { minSdk: 40 })]), DEV).compat, 'too-new');
+  assert.equal(M.adaptRow(ROW('org.ex.big', 'fdroid', [V(1, { size: 3 * 2 ** 30 })]), DEV).compat, 'too-big');
+  assert.equal(M.adaptRow(ROW('org.ex.none', 'fdroid', []), DEV).compat, 'wont-run');
+  // junk rows: never a card
+  assert.equal(M.adaptRow(ROW('bad name', 'fdroid', [V(1)]), DEV), null);
+  assert.equal(M.adaptRow(ROW('org.ex.a', 'play', [V(1)]), DEV), null);           // only the two shipped repositories
+  assert.equal(M.adaptRow(null, DEV), null);
+});
+
+t('one card per package, F-Droid first, only repositories that are on', () => {
+  const cat = [ROW('org.ex.v', 'izzyondroid', [V(9)]), ROW('org.ex.v', 'fdroid', [V(8)]), ROW('org.ex.z', 'izzyondroid', [V(1)])];
+  const l = M.storeList(cat, DEV);
+  assert.deepEqual(l.map((a) => [a.id, a.repo, a.alsoIn]), [['org.ex.v', 'fdroid', ['izzyondroid']], ['org.ex.z', 'izzyondroid', []]]);
+  const off = M.storeList(cat, DEV, [{ id: 'fdroid', on: true }, { id: 'izzyondroid', on: false }]);
+  assert.deepEqual(off.map((a) => a.id), ['org.ex.v']);
+  assert.deepEqual(M.storeList(null, DEV), []);
+});
+
+t('search, categories, order', () => {
+  const l = [{ id: 'org.ex.music', name: 'Melody', summary: 'Plays music', author: 'Ana', categories: ['Multimedia'], compat: 'native', updated: 5 },
+    { id: 'org.ex.notes', name: 'jotter', summary: 'Notes', author: 'Bo', categories: ['Writing', 'Multimedia'], compat: 'native', updated: 9 },
+    { id: 'org.ex.arm', name: 'Arm', summary: '', author: '', categories: ['Writing'], compat: 'wont-run', updated: 99 }];
+  assert.deepEqual(M.searchApps(l, 'PLAYS mus').map((a) => a.id), ['org.ex.music']);
+  assert.deepEqual(M.searchApps(l, 'bo').map((a) => a.id), ['org.ex.notes']);         // the author
+  assert.deepEqual(M.searchApps(l, 'org.ex.arm').map((a) => a.id), ['org.ex.arm']);
+  assert.equal(M.searchApps(l, '  ').length, 3);
+  assert.deepEqual(M.categoryCounts(l), { Multimedia: 2, Writing: 2 });
+  assert.deepEqual(M.inCategory(l, 'Writing').map((a) => a.id), ['org.ex.notes', 'org.ex.arm']);
+  assert.deepEqual(M.categoryOrder({ Writing: 2, Multimedia: 2, Empty: 0 }, { Writing: 'Escritura', Multimedia: 'Multimedia' }), ['Writing', 'Multimedia']);
+  assert.deepEqual(M.byName(l).map((a) => a.name), ['Arm', 'jotter', 'Melody']);
+  assert.deepEqual(M.recentlyUpdated(l, 5).map((a) => a.id), ['org.ex.notes', 'org.ex.music']);   // only what runs here
+});
+
+t('anti-features and permissions', () => {
+  assert.deepEqual(M.antiFeatureRows(['Ads', 'Ads', 'KnownVuln', 'SomethingNew', 7]).map((r) => [r.key, r.danger]),
+    [['android.anti.Ads', false], ['android.anti.KnownVuln', true], ['android.anti.other', false]]);
+  assert.ok(M.needsConfirm({ anti: ['KnownVuln'] }));
+  assert.ok(!M.needsConfirm({ anti: ['Tracking'] }));
+  assert.ok(!M.needsConfirm(null));
+  const p = M.permissionGroups(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION',
+    'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.WAKE_LOCK', 'android.permission.VIBRATE', 'android.permission.READ_MEDIA_IMAGES']);
+  assert.deepEqual(p.groups.map((g) => g.id), ['camera', 'location', 'storage', 'network']);
+  assert.equal(p.other, 2);
+  assert.deepEqual(M.permissionGroups(null), { groups: [], other: 0 });
+});
+
+t('description blocks and the source link (https only)', () => {
+  assert.deepEqual(M.descriptionBlocks('One\ntwo\n\n• a\n• b\n\n\n'), [{ kind: 'text', text: 'One\ntwo' }, { kind: 'list', items: ['a', 'b'] }]);
+  assert.equal(M.sourceLink('https://codeberg.org/x/y'), 'https://codeberg.org/x/y');
+  for (const bad of ['http://example.org', 'javascript:alert(1)', 'https://', 'https://exa mple.org', 'file:///etc/passwd', 'https://a.org/\u0007', ' https://a.org', null, 'https://a.org/' + 'x'.repeat(2050)]) {
+    assert.equal(M.sourceLink(bad), null, String(bad));
+  }
+});
+
+t('installed: the record, the launcher, updates, removable', () => {
+  const rec = M.installedRecord({ 'org.ex.a': { versionCode: 3, repo: 'fdroid', at: 1 }, 'bad pkg': { versionCode: 1 }, 'org.ex.b': null, 'org.ex.c': { versionCode: 'x', repo: 'evil' } });
+  assert.deepEqual(rec, { 'org.ex.a': { versionCode: 3, repo: 'fdroid', at: 1 }, 'org.ex.c': { versionCode: 0, repo: '', at: 0 } });
+  assert.deepEqual(M.installedRecord('junk'), {});
+  const j = M.installedJoin(rec, ['org.ex.l', 'org.ex.a']);
+  assert.equal(j['org.ex.l'].versionCode, null);
+  assert.equal(j['org.ex.a'].store, true);
+  const app = { id: 'org.ex.l', compat: 'native', versionCode: 9 };
+  assert.equal(M.actionOf(app, j['org.ex.l'], null, true).id, 'open');     // launcher-only: its version isn't known, never Update
+  const list = [{ id: 'org.ex.a', name: 'A', compat: 'native', versionCode: 4 }, { id: 'org.ex.c', name: 'C', compat: 'native', versionCode: 2 },
+    { id: 'org.ex.l', name: 'L', compat: 'native', versionCode: 9 }, { id: 'org.ex.arm', name: 'Arm', compat: 'wont-run', versionCode: 9 }];
+  assert.deepEqual(M.updatesOf(list, { ...rec, 'org.ex.arm': { versionCode: 1 } }).map((a) => a.id), ['org.ex.a']);
+  assert.ok(M.removable('org.ex.a', rec));
+  assert.ok(!M.removable('org.ex.l', rec));                                 // not the Store's: no Remove
+  for (const sys of ['com.android.settings', 'org.lineageos.jelly', 'org.lordos.launcher', 'android']) assert.ok(!M.removable(sys, { [sys]: { versionCode: 1 } }), sys);
+  const byId = new Map(list.map((a) => [a.id, a]));
+  const rows = M.installedRows(rec, [{ pkg: 'org.ex.l', name: 'Launcher only', desktopId: 'waydroid.org.ex.l' }, { pkg: 'org.ex.a', name: 'Alpha', desktopId: 'waydroid.org.ex.a' }], byId);
+  assert.deepEqual(rows.map((r) => [r.pkg, r.name, r.store, r.update, r.removable]),
+    [['org.ex.a', 'Alpha', true, true, true], ['org.ex.c', 'C', true, false, true], ['org.ex.l', 'Launcher only', false, false, false]]);
+});
+
+t('error codes → keys, phases', () => {
+  assert.equal(M.ERROR_CODES.length, 20);
+  for (const c of M.ERROR_CODES) assert.equal(M.errorKey(c), `android.err.${c.slice(8)}`);
+  assert.equal(M.errorKey('android.whatever'), 'android.err.other');
+  assert.equal(M.errorKey('fetch.net'), 'android.err.other');
+  assert.equal(M.errorKey(''), 'android.err.other');
+  assert.equal(M.errorKey(undefined), 'android.err.other');
+  assert.equal(M.phaseKey('download'), 'android.phase.download');
+  assert.equal(M.phaseKey('nope'), 'android.phase.waiting');
+});
+
+t('job events: progress, phases, the end', () => {
+  let r = M.applyEvents({}, [{ job: 7, kind: 'install', pkg: 'org.ex.a', state: 'progress', phase: 'download', pct: 12.6 }]);
+  assert.deepEqual(r.jobs, { 'org.ex.a': { job: 7, kind: 'install', phase: 'download', pct: 13 } });
+  assert.deepEqual(r.ended, []);
+  const before = r.jobs;
+  r = M.applyEvents(before, [{ job: 7, kind: 'install', pkg: 'org.ex.a', state: 'progress', phase: 'download', pct: 13 }]);
+  assert.equal(r.jobs, before, 'nothing changed: the same object');
+  r = M.applyEvents(before, [{ job: 7, kind: 'install', pkg: 'org.ex.a', state: 'progress', phase: 'verify' }]);
+  assert.equal(r.jobs['org.ex.a'].phase, 'verify');
+  assert.equal(r.jobs['org.ex.a'].pct, 0);
+  assert.equal(before['org.ex.a'].phase, 'download', 'the old object is untouched');
+  r = M.applyEvents(r.jobs, [{ job: 7, kind: 'install', pkg: 'org.ex.a', state: 'failed', error: 'android.apkMismatch' }, { job: 9, kind: 'asset', state: 'done', file: '/x/y.png' },
+    { job: 10, kind: 'refresh', state: 'progress' }, null, { job: 11, kind: 'install', pkg: '../x', state: 'progress' }]);
+  assert.deepEqual(r.jobs, {});
+  assert.deepEqual(r.ended.map((e) => [e.job, e.kind, e.ok, e.error, e.file]), [[7, 'install', false, 'android.apkMismatch', ''], [9, 'asset', true, '', '/x/y.png']]);
+  // a removal started before the Store opened: it shows when its events come
+  r = M.applyEvents({}, [{ job: 3, kind: 'remove', pkg: 'org.ex.b', state: 'progress', pct: 500 }]);
+  assert.deepEqual(r.jobs['org.ex.b'], { job: 3, kind: 'remove', phase: 'waiting', pct: 100 });
+  assert.deepEqual(M.applyEvents(undefined, 'junk'), { jobs: {}, ended: [] });
+});
+
+t('the catalog is fetched again after a day', () => {
+  const repos = [{ id: 'fdroid', on: true, updated: 5 }, { id: 'izzyondroid', on: false, updated: 0 }];
+  const day = M.REFRESH_EVERY;
+  assert.equal(M.refreshDue(repos, 1000, 1000 + day - 1), false);
+  assert.equal(M.refreshDue(repos, 1000, 1000 + day), true);
+  assert.equal(M.refreshDue(repos, 0, 5), true);                                       // never fetched in this home
+  assert.equal(M.refreshDue([{ id: 'fdroid', on: true, updated: 0 }], 1000, 1001), true);  // a repository on with nothing accepted
+  assert.equal(M.refreshDue([{ id: 'fdroid', on: false, updated: 0 }], 0, 5), false);     // every repository off: nothing
+  assert.equal(M.refreshDue(null, 0, 5), false);
+});
+
 console.log(`android-model-test: ${n} groups ok`);

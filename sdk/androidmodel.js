@@ -230,3 +230,266 @@ export function storeCards(state, query = '') {
     action: actionOf(a, (s.installed || {})[a.id] || null, (s.jobs || {})[a.id] || null, !!s.on),
   }));
 }
+
+// ---- the Store over lord.android.store (the shared contract of 2026-12-08; sdk/androidstore.js is the source) ----
+//
+// lord.android.store.catalog() gives one row per app and repository, every field checked in lord-server:
+//   { repo, id, name, summary, icon: bool, categories: [ids], license, author, added, updated, source, web,
+//     versions: [{ code, name, minSdk, targetSdk, abis: [], size, added, anti: [], beta, permissions: [] }] }  (newest first)
+// The rules below turn that into the shape the cards and actionOf use ({ compat, versionCode, … }).
+
+// The two repositories LordOS ships, in the order a package's card prefers them (F-Droid first; the other is named in
+// alsoIn). No other source exists (maintainer, 2026-12-08).
+export const REPOS = Object.freeze(['fdroid', 'izzyondroid']);
+export const repoOk = (r) => REPOS.includes(r);
+// what LordOS's Android image is when lord-server doesn't say (Android 16 on x86-64)
+export const DEVICE = Object.freeze({ arch: 'x86_64', sdk: 36 });
+// the largest APK lord-fetch downloads (lord-server refuses a bigger one as android.tooBig)
+export const APK_MAX = 2 * 1024 * 1024 * 1024;
+// the catalog is fetched again when the last fetch is a day old
+export const REFRESH_EVERY = 24 * 3600 * 1000;
+
+const str = (v, max = 4000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const strList = (v, max = 200) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, max) : []);
+
+export function deviceOf(d) {
+  const o = d && typeof d === 'object' ? d : {};
+  return { arch: typeof o.arch === 'string' && o.arch ? o.arch : DEVICE.arch, sdk: num(o.sdk) > 0 ? num(o.sdk) : DEVICE.sdk };
+}
+
+// One version on this device: 'native' (no native code, or code for this computer's processor), 'wont-run' (only code
+// for another processor; translation isn't offered yet), 'too-new' (needs a newer Android), 'too-big' (over 2 GiB).
+export function versionCompat(v, device = DEVICE) {
+  const d = deviceOf(device);
+  if (!v || typeof v !== 'object') return 'wont-run';
+  if (num(v.size) > APK_MAX) return 'too-big';
+  const abis = strList(v.abis, 16);
+  if (abis.length && !abis.includes(d.arch)) return 'wont-run';
+  if (num(v.minSdk) > d.sdk) return 'too-new';
+  return 'native';
+}
+
+// The version the Store offers: the newest that isn't a beta and runs here; null when none does.
+export function bestVersion(row, device = DEVICE) {
+  const vs = Array.isArray(row && row.versions) ? row.versions : [];
+  return vs.find((v) => v && !v.beta && num(v.code) > 0 && versionCompat(v, device) === 'native') || null;
+}
+
+// A catalog row in the cards' shape: the offered version's code, name, size, anti-features and permissions, and the
+// app's compat (with no version that runs here: why the newest one doesn't). null for a row that can't be shown.
+export function adaptRow(row, device = DEVICE) {
+  if (!row || typeof row !== 'object' || !packageOk(row.id) || !repoOk(row.repo)) return null;
+  const vs = (Array.isArray(row.versions) ? row.versions : []).filter((v) => v && typeof v === 'object' && num(v.code) > 0);
+  const best = bestVersion({ versions: vs }, device);
+  const shown = best || vs.find((v) => !v.beta) || vs[0] || null;
+  const cats = strList(row.categories, 20);
+  return {
+    repo: row.repo, id: row.id, name: str(row.name, 200) || row.id, summary: str(row.summary, 400), icon: row.icon === true,
+    categories: cats, category: cats[0] || '', license: str(row.license, 120), author: str(row.author, 200),
+    added: num(row.added), updated: num(row.updated), source: str(row.source, 2048), web: str(row.web, 2048),
+    compat: best ? 'native' : shown ? versionCompat(shown, device) : 'wont-run',
+    versionCode: shown ? num(shown.code) : 0, versionName: shown ? str(shown.name, 80) : '', size: shown ? num(shown.size) : 0,
+    minSdk: shown ? num(shown.minSdk) : 0, anti: shown ? strList(shown.anti, 32) : [], permissions: shown ? strList(shown.permissions, 400) : [],
+  };
+}
+
+// The whole catalog in the cards' shape, one card per package (F-Droid first, "also in IzzyOnDroid"), only from the
+// repositories that are on (repos: lord.android.store.repos(); missing: all of them).
+export function storeList(catalog, device = DEVICE, repos = null) {
+  const on = Array.isArray(repos) ? new Set(repos.filter((r) => r && r.on).map((r) => r.id)) : null;
+  const rows = [];
+  for (const r of Array.isArray(catalog) ? catalog : []) {
+    const a = adaptRow(r, device);
+    if (a && (!on || on.has(a.repo))) rows.push(a);
+  }
+  return dedupe(rows, REPOS);
+}
+
+// The search box: every word in the name, the summary, the package or the author (any case).
+export function searchApps(list, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const all = Array.isArray(list) ? list : [];
+  if (!words.length) return all;
+  return all.filter((a) => {
+    const hay = `${a.name} ${a.summary} ${a.id} ${a.author}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+export const inCategory = (list, cat) => (cat ? (Array.isArray(list) ? list : []).filter((a) => Array.isArray(a.categories) && a.categories.includes(cat)) : list || []);
+
+// How many apps each category has ({ id: count }) and the categories in the order of their names (names: the
+// translated names lord-server gives, { id: name }; a category with no name sorts by its id).
+export function categoryCounts(list) {
+  const out = {};
+  for (const a of Array.isArray(list) ? list : []) for (const c of a.categories || []) out[c] = (out[c] || 0) + 1;
+  return out;
+}
+export function categoryOrder(counts, names = {}, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) {
+  const nm = (c) => (names && typeof names[c] === 'string' && names[c]) || c;
+  return Object.keys(counts || {}).filter((c) => counts[c] > 0).sort((x, y) => collate(nm(x), nm(y)));
+}
+
+export const byName = (list, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) => [...(list || [])].sort((x, y) => collate(x.name.toLowerCase(), y.name.toLowerCase()));
+// the home's "Recently updated" shelf: newest first, only apps that run here
+export const recentlyUpdated = (list, n = 8) => [...(list || [])].filter((a) => a.compat === 'native').sort((x, y) => y.updated - x.updated).slice(0, n);
+
+// F-Droid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and asks again
+// before installing.
+const ANTI = ['Ads', 'Tracking', 'NonFreeNet', 'NonFreeAdd', 'NonFreeDep', 'NonFreeAssets', 'NSFW', 'UpstreamNonFree',
+  'KnownVuln', 'DisabledAlgorithm', 'NoSourceSince', 'TetheredNet', 'ApplicationDebuggable'];
+export function antiFeatureRows(list) {
+  const seen = new Set();
+  const rows = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    if (typeof a !== 'string' || seen.has(a)) continue;
+    seen.add(a);
+    rows.push({ id: a, key: ANTI.includes(a) ? `android.anti.${a}` : 'android.anti.other', danger: a === 'KnownVuln' });
+  }
+  return rows;
+}
+export const needsConfirm = (app) => antiFeatureRows(app && app.anti).some((r) => r.danger);
+
+// Android's permissions → the few groups a person understands; the rest is counted.
+const PERM_GROUPS = [
+  ['camera', /\.CAMERA$/], ['microphone', /\.RECORD_AUDIO$/], ['location', /LOCATION/], ['contacts', /CONTACTS/],
+  ['storage', /(EXTERNAL_STORAGE|READ_MEDIA_|MANAGE_EXTERNAL)/], ['network', /\.INTERNET$/], ['phone', /(CALL_PHONE|READ_PHONE|SMS)/],
+  ['bluetooth', /BLUETOOTH/], ['install', /REQUEST_INSTALL_PACKAGES/],
+];
+export function permissionGroups(perms) {
+  const got = new Set();
+  let other = 0;
+  for (const p of new Set(strList(perms, 400))) {
+    const g = PERM_GROUPS.find(([, re]) => re.test(p));
+    if (g) got.add(g[0]); else other++;
+  }
+  return { groups: PERM_GROUPS.map(([id]) => id).filter((id) => got.has(id)).map((id) => ({ id, key: `android.perm.${id}` })), other };
+}
+
+// A description (plain text from lord-server: paragraphs apart by an empty line, list items after "• ") → blocks.
+export function descriptionBlocks(text) {
+  const out = [];
+  for (const para of String(text || '').split(/\n{2,}/)) {
+    const lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    if (lines.every((l) => l.startsWith('• '))) out.push({ kind: 'list', items: lines.map((l) => l.slice(2)) });
+    else out.push({ kind: 'text', text: lines.join('\n') });
+  }
+  return out;
+}
+
+// The app's source code link: only an https:// address with a host, no spaces or control characters, opened in the
+// person's browser; anything else is not offered.
+export function sourceLink(url) {
+  const s = typeof url === 'string' ? url : '';
+  if (s.length > 2048 || !/^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[^\s]*)?$/.test(s) || /[\u0000-\u001f\u007f]/.test(s)) return null;
+  return s;
+}
+
+// What Android itself refuses to remove (lord-droid app remove: its system packages and these prefixes); the Store
+// offers Remove only for the apps it installed.
+const SYSTEM_PREFIXES = ['com.android.', 'org.lineageos.', 'org.lordos.', 'android.'];
+export const removable = (pkg, record) => packageOk(pkg) && pkg !== 'android' && !SYSTEM_PREFIXES.some((p) => pkg.startsWith(p)) && !!(record && record[pkg]);
+
+// The Store's record of what it installed (lord.android.store.installed(): { pkg: { versionCode, repo, at } }), checked.
+export function installedRecord(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [pkg, r] of Object.entries(raw)) {
+    if (!packageOk(pkg) || !r || typeof r !== 'object') continue;
+    out[pkg] = { versionCode: num(r.versionCode), repo: repoOk(r.repo) ? r.repo : '', at: num(r.at) };
+  }
+  return out;
+}
+
+// What the cards' actionOf sees as installed: the Store's record, plus the Android apps the launcher lists that the
+// Store didn't install (their version isn't known: Open, never Update). launcherPkgs: packages of the launcher's entries.
+export function installedJoin(record, launcherPkgs = []) {
+  const out = {};
+  for (const pkg of launcherPkgs || []) if (packageOk(pkg)) out[pkg] = { versionCode: null, repo: '', at: 0, store: false };
+  for (const [pkg, r] of Object.entries(record || {})) out[pkg] = { ...r, store: true };
+  return out;
+}
+
+// The apps with an update: the Store installed them and the catalog's offered version (the newest that runs here and
+// isn't a beta) is newer than the one installed.
+export function updatesOf(list, record) {
+  const rec = record || {};
+  return (Array.isArray(list) ? list : []).filter((a) => a.compat === 'native' && rec[a.id] && rec[a.id].versionCode > 0 && a.versionCode > rec[a.id].versionCode);
+}
+
+// The Installed list: one row per installed Android app, the Store's own and the launcher's, by name.
+//   launcher: [{ pkg, name, desktopId }], byId: Map of the catalog's cards
+export function installedRows(record, launcher, byId, collate) {
+  const rows = new Map();
+  for (const e of Array.isArray(launcher) ? launcher : []) {
+    if (!e || !packageOk(e.pkg)) continue;
+    rows.set(e.pkg, { pkg: e.pkg, name: e.name || e.pkg, desktopId: e.desktopId || '', store: false, versionCode: null, repo: '' });
+  }
+  for (const [pkg, r] of Object.entries(record || {})) {
+    const cur = rows.get(pkg);
+    rows.set(pkg, { ...(cur || { pkg, name: '', desktopId: '' }), store: true, versionCode: r.versionCode, repo: r.repo });
+  }
+  const out = [];
+  for (const row of rows.values()) {
+    const app = byId && byId.get ? byId.get(row.pkg) || null : null;
+    const name = row.name || (app && app.name) || row.pkg;
+    out.push({ ...row, name, app, update: !!(app && row.store && app.compat === 'native' && row.versionCode > 0 && app.versionCode > row.versionCode),
+      removable: removable(row.pkg, record) });
+  }
+  return byName(out, collate);
+}
+
+// ---- jobs: lord.android.store.take()'s events ----
+
+// The job phases, in order, and their texts
+const PHASES_JOB = { download: 'android.phase.download', verify: 'android.phase.verify', waiting: 'android.phase.waiting', install: 'android.phase.install', remove: 'android.phase.remove' };
+export const phaseKey = (p) => PHASES_JOB[p] || 'android.phase.waiting';
+
+// An error code (lord.android.store.lastError() or a failed event's `error`) → its t() key: the contract's codes have
+// their own text (android.err.*); anything else is the general one, with the code shown.
+const ERR = ['net', 'signature', 'replay', 'hash', 'apkMismatch', 'tooBig', 'incompatible', 'unknownApp', 'notPerson', 'busy',
+  'notRunning', 'installRefused', 'installUnconfirmed', 'installFailed', 'removeRefused', 'removeFailed', 'notInstalled',
+  'badArgs', 'noSpace', 'helperMissing'];
+export const ERROR_CODES = Object.freeze(ERR.map((c) => `android.${c}`));
+export function errorKey(code) {
+  const c = typeof code === 'string' ? code : '';
+  const tail = c.startsWith('android.') ? c.slice(8) : '';
+  return ERR.includes(tail) ? `android.err.${tail}` : 'android.err.other';
+}
+
+// The running install and removal jobs ({ pkg: { job, kind, phase, pct } }) after a batch of events, and what ended:
+// { jobs, ended: [{ job, kind, pkg, repo, ok, error, file }] }. Refresh and asset events only end (their owners keep
+// them); an install or removal event for a package with no job yet (started before the Store opened) adds it.
+export function applyEvents(jobs, events) {
+  const base = jobs && typeof jobs === 'object' ? jobs : {};
+  let next = base;
+  const ended = [];
+  const own = () => { if (next === base) next = { ...base }; };
+  for (const ev of Array.isArray(events) ? events : []) {
+    if (!ev || typeof ev !== 'object') continue;
+    const kind = ev.kind;
+    const pumpEnd = ev.state === 'done' || ev.state === 'failed';
+    if ((kind === 'install' || kind === 'remove') && packageOk(ev.pkg)) {
+      if (pumpEnd) {
+        if (next[ev.pkg]) { own(); delete next[ev.pkg]; }
+      } else {
+        const cur = next[ev.pkg] || { job: ev.job, kind, phase: kind === 'remove' ? 'waiting' : 'download', pct: 0 };
+        const phase = typeof ev.phase === 'string' && PHASES_JOB[ev.phase] ? ev.phase : cur.phase;
+        const pct = typeof ev.pct === 'number' && Number.isFinite(ev.pct) ? Math.max(0, Math.min(100, Math.round(ev.pct))) : phase === cur.phase ? cur.pct : 0;
+        if (cur.phase !== phase || cur.pct !== pct || cur.job !== ev.job || !next[ev.pkg]) { own(); next[ev.pkg] = { job: ev.job, kind, phase, pct }; }
+      }
+    }
+    if (pumpEnd) ended.push({ job: ev.job, kind, pkg: typeof ev.pkg === 'string' ? ev.pkg : '', repo: typeof ev.repo === 'string' ? ev.repo : '',
+      ok: ev.state === 'done', error: typeof ev.error === 'string' ? ev.error : '', file: typeof ev.file === 'string' ? ev.file : '' });
+  }
+  return { jobs: next, ended };
+}
+
+// The catalog is fetched again when the last fetch is a day old (or never was), and only with a repository on.
+export function refreshDue(repos, lastAt, now) {
+  if (!Array.isArray(repos) || !repos.some((r) => r && r.on)) return false;
+  const neverFetched = repos.some((r) => r && r.on && !(num(r.updated) > 0));
+  return neverFetched || !(num(lastAt) > 0) || num(now) - num(lastAt) >= REFRESH_EVERY;
+}
