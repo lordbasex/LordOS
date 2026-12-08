@@ -835,7 +835,8 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
     per display;
   - ~~**Weather widget**~~: done in 0.8.8.10 (approved 2026-11-16; docs/WORKSPACES.md, "Weather").
   - **LordBridge** (separate project, 2026-11-16; docs/LORDBRIDGE.md): Windows programs (Wine), games (Proton), Android
-    (Waydroid), engine versions side by side like nvm. Phase 0 done outside this tree; phase 1 needs a `lord.bridge` exception.
+    apps, engine versions side by side like nvm. Phase 0 done outside this tree; Android comes first (row "Android"
+    below); the Windows stages need a `lord.bridge` exception.
   - **Voice assistant** (stage 4, maintainer's decision 2026-11-16, "más adelante"): speak, LordOS turns it into text
     (whisper.cpp, local), an AI answers and LordOS reads it aloud (lord-say). Decisions first: which AI answers (local or
     a cloud service, and with which account) and the microphone permission (the broker's device grant).
@@ -1702,8 +1703,17 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   - another architecture (arm64 on a PC, amd64 on the Pi) through TCG emulation: it works, but 5–20×
     slower;
   - later, a lightweight engine of our own only for Linux guests (like crosvm/Firecracker).
-- [ ] **Android:** no Android container in LordOS: Android apps in the Store are for the separate LordBridge project
-  (`LORDBRIDGE.md`).
+- [ ] **Android apps** (in development, LordBridge's stage A1; stages in LordBridge's `docs/PHASES.md`). Direction
+  approved 2026-12-06: Android in an unprivileged user-namespace container started by LordBridge's own `lord-droid`
+  launcher (not Waydroid's privileged container, not a Machines VM); it replaces the 2026-11-22 "Android only as a
+  Machines VM" decision. On 2026-12-07 the maintainer approved every LordOS hook for it (X1–X30, N2–N12, files
+  between LordOS and Android S1–S7) and its lifecycle (started on demand, frozen when idle, stopped after 10 minutes,
+  a per-app background exception, shown in the menu bar and Monitor, stopped on logout); each is recorded in
+  `AGENTS.md` when it is written. Android runs from our own image, `lordos-android` (LineageOS 23.2, Android 16),
+  built as TEST images: apps open as their own LordOS windows with LordOS frames, copy and paste work both ways.
+  Google Play only on the person's decision, never hosted by us. Done on the LordOS side, not yet released: Android
+  apps in the launcher and the Store, their icons through lord-media, the loading window. Left: the hooks in
+  lord-server and admin.c, Settings → Android, the image's release signing and package.
 - [ ] **Firewall, ask mode** (an alert on the first connection attempt, like a per-app network monitor).
 - [ ] **Accessibility:** screen reader, zoom, high contrast.
 - [ ] Full **demo video** (installation + tour, English voice-over with Spanish
