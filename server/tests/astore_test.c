@@ -121,7 +121,11 @@ static void pure(void) {
           !as_pkg_allowed(AS_REPO_MICROG, "com.google.android.gsf") && !as_pkg_allowed(AS_REPO_MICROG, "org.example.hello"),
           "microG's repository gives its two packages only");
     CHECK(!as_pkg_allowed(0, "com.google.android.gms") && !as_pkg_allowed(1, "com.android.vending") && as_pkg_allowed(0, "org.example.hello") &&
-          !as_pkg_allowed(-1, "org.example.hello") && !as_pkg_allowed(AS_REPOS, "org.example.hello"), "and nobody else gives them");
+          !as_pkg_allowed(-1, "org.example.hello") && !as_pkg_allowed(AS_ORIGINS, "org.example.hello"), "and nobody else gives them");
+    /* the "Comerciales" origin (AS_REPO_COMM, never an FQ_FDROID repository): anything but microG's two names */
+    CHECK(as_pkg_allowed(AS_REPO_COMM, "org.example.hello") && !as_pkg_allowed(AS_REPO_COMM, "com.google.android.gms") &&
+          !as_pkg_allowed(AS_REPO_COMM, "com.android.vending") && !strcmp(as_origin_id(AS_REPO_COMM), "commercial") &&
+          as_repo_index("commercial") == AS_REPO_COMM && !fdg_host(AS_REPO_COMM), "the commercial origin");
     CHECK(as_signer_pin(AS_REPO_MICROG, "com.google.android.gms") && !strcmp(as_signer_pin(AS_REPO_MICROG, "com.android.vending"), AS_MICROG_CERT) &&
           !as_signer_pin(0, "com.google.android.gms") && !as_signer_pin(AS_REPO_MICROG, "org.example.hello"), "the signer pin");
     CHECK(!strcmp(fdg_host(AS_REPO_MICROG), "microg.org") && !strcmp(fdg_fingerprint(AS_REPO_MICROG), AS_MICROG_CERT) &&
