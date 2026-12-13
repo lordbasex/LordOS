@@ -247,7 +247,8 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
   const refreshing = useAndroidRefreshing();
   const [origin, setOrigin] = useState(null);
   useEffect(() => { A.load(); }, []);
-  const list = useMemo(() => M.inOrigin(all, origin), [all, origin]);
+  // under a chip each card is that origin's own row (an app in two origins installs from the one chosen)
+  const list = useMemo(() => (origin ? M.inOrigin(all, origin).map((a) => { const o = M.forOrigin(a, origin); return o && o !== a ? { ...o, alsoIn: [], alt: [] } : a; }) : all), [all, origin]);
   const q = String(query || '').trim();
   const mode = q ? 'search' : cat ? 'cat' : 'home';
   const shown = useMemo(() => M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), [list, q, cat, mode]);

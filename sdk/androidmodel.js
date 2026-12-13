@@ -686,6 +686,8 @@ export function awaitLoad(rows, repos, awaiting, ended) {
 // The catalog is fetched again when the last fetch is a day old (or never was), and only with a repository on.
 export function refreshDue(repos, lastAt, now) {
   if (!Array.isArray(repos) || !repos.some((r) => r && r.on)) return false;
-  const neverFetched = repos.some((r) => r && r.on && !(num(r.updated) > 0));
+  // the commercial list never counts as "never fetched": while none is published for this machine it has no date, and
+  // every page would start a refresh again
+  const neverFetched = repos.some((r) => r && r.on && r.id !== COMMERCIAL && !(num(r.updated) > 0));
   return neverFetched || !(num(lastAt) > 0) || num(now) - num(lastAt) >= REFRESH_EVERY;
 }

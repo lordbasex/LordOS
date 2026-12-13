@@ -494,6 +494,10 @@ t('commercial in the home and the errors', () => {
   for (const c of ['noUpdateInfo', 'revoked', 'tooOld']) assert.equal(M.errorKey(`android.${c}`), `android.err.${c}`);
   assert.equal(M.phaseKey('fetch'), 'android.phase.fetch');
   assert.equal(M.phaseKey('check'), 'android.phase.check');
+  // no commercial list published yet (no date): never a refresh on every page
+  const reps = [{ id: 'fdroid', on: true, updated: 5 }, { id: 'commercial', on: true, updated: 0 }];
+  assert.equal(M.refreshDue(reps, 1000, 2000), false);
+  assert.equal(M.refreshDue([{ id: 'fdroid', on: true, updated: 0 }], 1000, 2000), true);
   const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
   for (const k of ['origin.commercial', 'store.from.commercial', 'store.repoHint.commercial', 'comm.vendor', 'comm.host', 'comm.trademark',
     'comm.gmsPush', 'comm.gmsRequired', 'comm.gmsMicrog', 'comm.latest', 'comm.afterDownload', 'comm.noInfo', 'comm.installedSha',

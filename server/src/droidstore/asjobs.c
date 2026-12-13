@@ -69,7 +69,6 @@ static uint8_t rel_key[32];
 static int have_key;
 /* "Comerciales": the verified list in use and the records (under mu; only the main worker replaces them) */
 static AcList *clist;
-static long long clist_checked;
 static AsMeta *cmeta, *clatest;
 static int ncmeta, nclatest;
 static void comm_reload(int store);
@@ -517,10 +516,12 @@ static void do_refresh(Job *j) {
         ev(j, 0, "commercial", -1, NULL, NULL);
         char err[ASJ_ERR_MAX];
         int bad = comm_refresh(store, err);
-        if (bad) fprintf(stderr, "android store: commercial: the refresh failed: %s\n", err);
+        /* no list published for this machine yet: quiet, the cached list (if any) stays in use */
+        if (bad && !strcmp(err, "android.noList")) { bad = 0; fprintf(stderr, "android store: commercial: no list published for %s\n", ac_arch()); }
+        else if (bad) fprintf(stderr, "android store: commercial: the refresh failed: %s\n", err);
         pthread_mutex_lock(&mu);
         snprintf(repo_err[AS_REPO_COMM], ASJ_ERR_MAX, "%s", bad ? err : "");
-        if (bad && first < 0) first = AS_REPO_COMM;
+        /* its failure shows on its own row in Settings; it never fails the repositories' refresh */
         pthread_mutex_unlock(&mu);
     }
     load_all(store);
@@ -883,6 +884,8 @@ static int acomm_request(Job *j, const AcgReq *rq, int wfd, int rfd, uint64_t ex
                 const char *e = json_str(d.root, "error"), *dt = json_str(d.root, "detail");
                 fprintf(stderr, "android store: commercial: %s: %s %s\n", r.host, e ? e : "?", dt ? dt : "");
                 if (e && !strcmp(e, "nomatch")) snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo");
+                else if (e && !strcmp(e, "status") && dt && !strcmp(dt, "404") && (r.what == ACG_LIST || r.what == ACG_SIG))
+                    snprintf(err, ASJ_ERR_MAX, "android.noList");   /* nothing published (yet) for this machine: not a failure */
                 else if (e && !strcmp(e, "write")) snprintf(err, ASJ_ERR_MAX, "android.noSpace");
                 else if (e && !strcmp(e, "big")) snprintf(err, ASJ_ERR_MAX, "android.tooBig");
             }
@@ -971,7 +974,7 @@ static void comm_reload(int store) {
     pthread_mutex_lock(&mu);
     comm_free(clist);
     clist = l;
-    clist_checked = checked;
+    (void)checked;
     pthread_mutex_unlock(&mu);
     comm_metas_reload(store);
 }
@@ -1079,15 +1082,15 @@ static void comm_check_one(int cd, const AcEntry *e) {
         snprintf(r.host, sizeof r.host, "%s", e->host);
         snprintf(r.path, sizeof r.path, "%s", e->path);
         AcgResult res;
-        if (!acomm_request(NULL, &r, -1, -1, 0, &res, err)) {
-            m.length = res.length;
-            snprintf(m.modified, sizeof m.modified, "%s", res.modified);
-            snprintf(m.etag, sizeof m.etag, "%s", res.etag);
-        }
+        if (acomm_request(NULL, &r, -1, -1, 0, &res, err)) return;      /* a failed check keeps the last answer */
+        m.length = res.length;
+        snprintf(m.modified, sizeof m.modified, "%s", res.modified);
+        snprintf(m.etag, sizeof m.etag, "%s", res.etag);
     } else {
         char caps[2][AC_CAPTURE_MAX + 1] = { "", "" };
         int n = 0;
-        if (!comm_rule(NULL, e, caps, &n, err)) caps_join(caps, n, m.caps, sizeof m.caps);
+        if (comm_rule(NULL, e, caps, &n, err)) return;
+        caps_join(caps, n, m.caps, sizeof m.caps);
     }
     if (as_meta_set(cd, "latest.tsv", &m, NULL)) fprintf(stderr, "android store: commercial: %s: the check couldn't be kept\n", e->pkg);
 }

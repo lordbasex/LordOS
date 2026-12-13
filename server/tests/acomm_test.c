@@ -538,7 +538,11 @@ static int requests[5], fail_list;
 static int fake_acomm(const AcgReq *r, int wfd, AcgResult *res, char err[ASJ_ERR_MAX]) {
     requests[r->what]++;
     const char *body = NULL;
-    if (r->what == ACG_LIST) { if (fail_list) return -1; body = list_text; }
+    if (r->what == ACG_LIST) {
+        if (fail_list == 1) { snprintf(err, ASJ_ERR_MAX, "android.noList"); return -1; }    /* a 404: nothing published */
+        if (fail_list == 2) { snprintf(err, ASJ_ERR_MAX, "android.net"); return -1; }
+        body = list_text;
+    }
     else if (r->what == ACG_SIG) body = list_sig;
     else if (r->what == ACG_HEAD) { res->length = head_len; snprintf(res->modified, sizeof res->modified, "Mon, 07 Dec 2026"); return 0; }
     else if (r->what == ACG_PAGE) {
@@ -643,7 +647,9 @@ static void test_jobs(void) {
     make_list(list_text, sizeof list_text, "amd64", 2, "2027-03-08T00:00:00Z", E_FIXED, "");
     sign(list_text, list_sig);
     job = asj_refresh();
-    CHECK(!strcmp(err_of(job), "android.replay"), "replay refused: %s", err_of(job));
+    err_of(job);
+    asj_repo(AS_REPO_COMM, &rp);
+    CHECK(!strcmp(rp.error, "android.replay"), "replay refused (on its own row): %s", rp.error);
     asj_lock();
     CHECK(asj_comm_list() && asj_comm_list()->sequence == 3, "the accepted list stays");
     asj_unlock();
@@ -652,12 +658,16 @@ static void test_jobs(void) {
     memcpy(list_sig, keepsig, sizeof keepsig);
     list_sig[5] = list_sig[5] == 'A' ? 'B' : 'A';
     job = asj_refresh();
-    CHECK(!strcmp(err_of(job), "android.signature"), "a bad signature refused: %s", err_of(job));
+    err_of(job);
+    asj_repo(AS_REPO_COMM, &rp);
+    CHECK(!strcmp(rp.error, "android.signature"), "a bad signature refused (on its own row): %s", rp.error);
     /* another arch */
     make_list(list_text, sizeof list_text, "arm64", 9, "2027-03-08T00:00:00Z", E_FIXED, "");
     sign(list_text, list_sig);
     job = asj_refresh();
-    CHECK(!strcmp(err_of(job), "android.signature"), "another arch's list refused: %s", err_of(job));
+    err_of(job);
+    asj_repo(AS_REPO_COMM, &rp);
+    CHECK(!strcmp(rp.error, "android.signature"), "another arch's list refused (on its own row): %s", rp.error);
     /* expired: still used, marked */
     make_list(list_text, sizeof list_text, "amd64", 4, "2026-12-09T00:00:00Z", ALL, "");
     sign(list_text, list_sig);
@@ -694,6 +704,20 @@ static void test_jobs(void) {
         job = asj_refresh();
         CHECK(!err_of(job)[0], "fetched again: %s", err_of(job));
     }
+    /* no list published (a 404) or the network down: the refresh still ends done, the cached list stays in use */
+    fail_list = 1;
+    job = asj_refresh();
+    CHECK(!err_of(job)[0], "no list published: the refresh is done: %s", err_of(job));
+    asj_repo(AS_REPO_COMM, &rp);
+    CHECK(!rp.error[0] && rp.apps == 3, "no list published: quiet, the cache stays (%s)", rp.error);
+    fail_list = 2;
+    job = asj_refresh();
+    CHECK(!err_of(job)[0], "the list unreachable: the repositories' refresh isn't failed: %s", err_of(job));
+    asj_repo(AS_REPO_COMM, &rp);
+    CHECK(!strcmp(rp.error, "android.net") && rp.apps == 3, "unreachable: said on its own row, the cache stays (%s)", rp.error);
+    fail_list = 0;
+    job = asj_refresh();
+    err_of(job);
     /* installs */
     CHECK(asj_install(AS_REPO_COMM, "org.example.signal", 5, err) == 0, "a code other than 0 refused");
     CHECK(asj_install(AS_REPO_COMM, "org.example.nothere", 0, err) == 0 && !strcmp(err, "android.unknownApp"), "not in the list");
