@@ -55,6 +55,7 @@
   "action.install": "Installieren",
   "action.update": "Aktualisieren",
   "action.open": "Öffnen",
+  "action.opening": "Wird geöffnet …",
   "action.installing": "Wird installiert …",
   "action.removing": "Wird entfernt …",
   "action.installedFrom": "Installiert aus {origin}",

@@ -55,6 +55,7 @@
   "action.install": "Asenna",
   "action.update": "Päivitä",
   "action.open": "Avaa",
+  "action.opening": "Avataan…",
   "action.installing": "Asennetaan…",
   "action.removing": "Poistetaan…",
   "action.installedFrom": "Asennettu lähteestä {origin}",

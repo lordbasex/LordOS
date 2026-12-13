@@ -7,10 +7,10 @@ import { watch, listAsync, statAsync, home } from './fs.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
 import { revealPath } from './sysopen.js';
-import { RECEIVED_DIR, receivedNames, receivedNew, receivedNotice } from './androidsharemodel.js';
+import { RECEIVED_DIR, receivedNames, receivedNew, receivedNotice, receivedBaseline } from './androidsharemodel.js';
 
 const SETTLE_MS = 1500;      // one notice for a batch that lands over a moment
-const LOOK_MS = 60000;       // the folder appears when Android first receives something: looked for this often
+const LOOK_MS = 5000;        // the folder appears when Android first receives something: looked for this often (one stat)
 
 let started = false, stop = null, seen = null, settle = 0, look = 0;
 
@@ -33,7 +33,8 @@ function announce(d) {
   }).catch(() => { /* listed again on the next change */ });
 }
 
-function begin(d) {
+// later: the folder appeared after the shell started (its files are the new ones: receivedBaseline)
+function begin(d, later) {
   try {
     stop = watch(d, (ev) => {
       if (ev && ev.gone) { if (stop) stop(); stop = null; seen = null; schedule(); return; }
@@ -41,7 +42,8 @@ function begin(d) {
       settle = setTimeout(() => announce(d), SETTLE_MS);
     });
   } catch (e) { stop = null; schedule(); return; }
-  listAsync(d).then((entries) => { if (!seen) seen = receivedNames(entries); }).catch(() => { seen = new Set(); });
+  if (later) { seen = receivedBaseline([], true); announce(d); return; }
+  listAsync(d).then((entries) => { if (!seen) seen = receivedBaseline(entries, false); }).catch(() => { seen = new Set(); });
 }
 
 function schedule() {
@@ -49,10 +51,13 @@ function schedule() {
   look = setTimeout(lookFor, LOOK_MS);
 }
 
+let first = true;     // the look at the shell's start: what is there then is old
 function lookFor() {
   const d = dir();
   if (!d || stop) return;
-  statAsync(d).then((s) => { if (s && s.dir) begin(d); else schedule(); }).catch(() => schedule());
+  const later = !first;
+  first = false;
+  statAsync(d).then((s) => { if (s && s.dir) begin(d, later); else schedule(); }).catch(() => schedule());
 }
 
 export function startAndroidReceived() {

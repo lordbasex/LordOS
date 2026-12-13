@@ -109,6 +109,19 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: two findings of QA round 2 (2026-12-13, main 54733ec10).**
+  - **Open right after an install no longer does nothing (N-1):** pressed within about 20 s of an install, before
+    Android's launcher entry for the app was written, the Store's Open did nothing and said nothing (4 of 7 first
+    clicks). It now waits for the entry (starting Android if needed) and opens the app through it; meanwhile the button
+    says "Opening…" and can't be pressed again. If the entry never comes, the card says so instead of staying silent.
+    New string `android.action.opening` in all 35 languages.
+  - **A file shared from Android to LordOS is announced:** the first file Android ever shared created
+    `~/Android/Received`, and the shell, which looked for that folder once a minute, took the files it found there as
+    old and said nothing. A folder that appears after the shell started now has only new files, announced as before
+    ("Show in Files", through the existing notification path), and the folder is looked for every 5 seconds.
+  - Tests: `android_share_model_test.mjs` (the first file in a new folder is told) and the scene `android_store_scene`
+    (Open before the entry says it is opening).
+
 - **Store → Android apps: the five small findings of the ws240 real-click run on VM 154.**
   - **"Android isn't running" no longer stays:** after an install failed because Android was stopped, the message stayed
     at the top of the Android pages (Installed too) after Android was started again, until the Store was restarted. It
@@ -119,12 +132,16 @@ In development (the latest release is 0.8.10.1-beta).
     (The lifecycle stops Android only after it has been paused, so it has nothing to wait for.) A Store install whose
     entry is still awaited shows Open in Installed and on its page anyway: Open starts Android, waits for the entry and
     opens the app through it, as the launcher does. An app with no launcher screen (a keyboard, a plugin) stops being
-    awaited after a minute.
+    awaited after a minute. Checked again on VM 154 with ws242: the Stop waits up to eight seconds and asks for the
+    entries every second (one ask right after the install found nothing yet); an app installed again right after the
+    Store removed it no longer takes the old entry, still listed for a moment, for its new one; and Open on the card or
+    the page of a Store install with no entry yet waits for the entry before opening the app (with ws242 it started
+    Android but the app didn't open).
   - **An app installed again outside the Store shows in Installed at once:** after the Store removed an app, its row
     stayed hidden for 10 minutes while a launcher entry with its package was listed, even when the entry was a new
     install's. The row is now hidden only until Android's launcher entries have been brought up to date twice since the
     removal (every 20 s while Android runs); an entry still listed after that is Android's own and is shown. While
-    Android is paused or stopped nothing changes.
+    Android is paused or stopped nothing changes. Its "was removed" message goes with it.
   - **One name per app:** the Store's messages, cards, the app's page and the Updates row used the catalog's name
     ("Bubble") while Installed and the launcher used Android's own label ("Nivel"). The Store now uses the installed
     app's own label (its launcher entry's, remembered for the session so "Nivel was removed" still says Nivel) and the

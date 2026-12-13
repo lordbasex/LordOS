@@ -54,6 +54,7 @@
   "action.install": "安裝",
   "action.update": "更新",
   "action.open": "開啟",
+  "action.opening": "正在開啟…",
   "action.installing": "正在安裝…",
   "action.removing": "正在移除…",
   "action.installedFrom": "已從 {origin} 安裝",

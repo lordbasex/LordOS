@@ -55,6 +55,7 @@
   "action.install": "ইনস্টল করুন",
   "action.update": "আপডেট করুন",
   "action.open": "খুলুন",
+  "action.opening": "খোলা হচ্ছে…",
   "action.installing": "ইনস্টল হচ্ছে…",
   "action.removing": "সরানো হচ্ছে…",
   "action.installedFrom": "{origin} থেকে ইনস্টল করা",

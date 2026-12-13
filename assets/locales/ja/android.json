@@ -54,6 +54,7 @@
   "action.install": "インストール",
   "action.update": "アップデート",
   "action.open": "開く",
+  "action.opening": "開いています…",
   "action.installing": "インストールしています…",
   "action.removing": "削除中…",
   "action.installedFrom": "{origin} からインストール済み",
