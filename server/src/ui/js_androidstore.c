@@ -382,15 +382,23 @@ static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 }
 
 /* microg(on): microG's switch (LordOS-bridge docs/proto/microg-eval.md, X10+/M2): one job installs microG Services and
- * microG Companion from microG's own repository (on) or removes the ones the Store installed from it (off). Nothing from
+ * microG Companion from microG's own repository (on), only what is older than its newest ("update"), or removes the ones the
+ * Store installed from it (off). Nothing from
  * JS but the word: no repository, package, version or path. Person-only, as install and remove. */
 static JSValue f_microg(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (!js_androidstore_person_now()) return refuse(c, "android.notPerson");
     if (!ensure_init()) return refuse(c, "android.incompatible");
-    if (argc < 1 || !JS_IsBool(argv[0])) return refuse(c, "android.badArgs");
+    int mode = -1;
+    if (argc >= 1 && JS_IsBool(argv[0])) mode = JS_ToBool(c, argv[0]) > 0;
+    else if (argc >= 1 && JS_IsString(argv[0])) {
+        const char *w = JS_ToCString(c, argv[0]);
+        if (w && !strcmp(w, "update")) mode = 2;
+        if (w) JS_FreeCString(c, w);
+    }
+    if (mode < 0) return refuse(c, "android.badArgs");
     char err[ASJ_ERR_MAX] = "android.busy";
-    int id = asj_microg(JS_ToBool(c, argv[0]) > 0, err);
+    int id = asj_microg(mode, err);
     return id ? JS_NewInt32(c, id) : refuse(c, err);
 }
 

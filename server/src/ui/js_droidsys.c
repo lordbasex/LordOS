@@ -9,7 +9,7 @@
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
  *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", or "" (stopped, or not told)
- *     microgSupported  the installed lord-droid knows --microg (its usage text names it)
+ *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
  *                 by the admin helper's android-microg, M7; read here, never written)
  *
@@ -42,9 +42,9 @@ static long long read_num(const char *dir, const char *file) {
     return strtoll(v, NULL, 10);
 }
 
-/* Whether the installed lord-droid knows --microg (lordos-bridge-android from 2026-12-08 on): android-start passes it when
- * the person's microG choice is on, and an older lord-droid refuses an option it doesn't know, so the microG card stays
- * hidden until then. Its usage text names the option; the answer is kept until the program changes. */
+/* Whether the installed lord-droid can do microG's whole switch: --microg (android-start passes it when the choice is on;
+ * an older lord-droid refuses an option it doesn't know) and removing microG Companion. The microG card stays hidden until
+ * then. Its usage text carries a capabilities line; the answer is kept until the program changes. */
 static int microg_supported(void) {
     static struct stat seen;
     static int known = -1;
@@ -56,7 +56,10 @@ static int microg_supported(void) {
     char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (m == MAP_FAILED) return 0;
-    known = memmem(m, (size_t)st.st_size, "[--microg]", 10) != NULL;
+    /* its capabilities line (LordOS-bridge main.c): --microg and removing microG Companion, both needed by the card
+     * (QA M-3: a lord-droid that refused com.android.vending left microG installed after "off") */
+    static const char caps[] = "lord-droid-caps: microg microg-vending-remove";
+    known = memmem(m, (size_t)st.st_size, caps, sizeof caps - 1) != NULL;
     munmap(m, (size_t)st.st_size);
     seen = st;
     return known;

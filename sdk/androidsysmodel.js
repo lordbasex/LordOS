@@ -260,3 +260,11 @@ export function androidSettingsOf({ lang, region, zone, dark, accent }) {
   if (/^[0-9a-f]{6}$/.test(String(accent || ''))) out.accent = accent;
   return out;
 }
+
+// The Android source's store (sdk/androidstore.js): Android counts as busy while a Store install or removal runs, or
+// microG's job (busy: true; its downloads take minutes with no Android window open, QA ws239 M-1)
+export function storeJobsRunning(st) {
+  const s = st && typeof st === 'object' ? st : {};
+  const jobs = s.jobs && typeof s.jobs === 'object' && !Array.isArray(s.jobs) ? s.jobs : {};
+  return Object.keys(jobs).length > 0 || s.busy === true;
+}

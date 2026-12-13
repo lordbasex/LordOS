@@ -240,4 +240,16 @@ eq('arm64 refused', [M.androidArchOk('aarch64'), M.androidArchOk('arm64'), M.and
 eq('unknown refused', [M.androidArchOk(''), M.androidArchOk(undefined), M.androidArchOk('i686')], [false, false, false]);
 
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
+// QA ws239 M-1: microG's job holds Android busy like a Store job
+eq('busy: a Store job', M.storeJobsRunning({ jobs: { 'org.x.y': {} } }), true);
+eq('busy: microG\'s job', M.storeJobsRunning({ jobs: {}, busy: true }), true);
+eq('busy: nothing', M.storeJobsRunning({ jobs: {}, busy: false }), false);
+eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' }), M.storeJobsRunning({ jobs: [] })], [false, false, false]);
+{
+  // with it busy, a running Android with no window is never frozen (the download phase of "Use microG")
+  let st = { phase: 'running', windows: 0, idleSince: 0, readySince: 1, runningSince: 1 };
+  let acts = [];
+  for (let t = 60000; t <= 600000; t += 5000) { const r = M.step(st, { type: 'tick', now: t, idleMinutes: 10, busy: M.storeJobsRunning({ jobs: {}, busy: true }) }); st = r.state; acts.push(r.action); }
+  eq('busy microG job: never frozen in 9 minutes', acts.filter(Boolean), []);
+}
 console.log(`android-sys-model-test: ${n}/${n} passed`);

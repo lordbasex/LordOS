@@ -89,6 +89,9 @@
 # shapes, the real sdk/androidstore.js on it: home, cards, an ARM-only app, an install by a click and one refused outside
 # a click, an app's page, Installed with Update and Remove, Settings' repositories, Updates, Installed's chip; the progress
 # bar's side in right to left; run it in en and ar).
+# settings_microg_scene (QA ws239 M-3: Settings → Android's microG card with microG off and its two apps still installed:
+# they are listed with Remove, Remove sends the store's microG job, and a failed removal is said in the card with what is
+# still there; over a made-up lord.android.store).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

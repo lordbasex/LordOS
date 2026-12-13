@@ -4,63 +4,95 @@
 // Store's job outside a real person's click), and the card is marked never for Hands.
 //
 //   microgAvailable()          the card is offered: Android is on, the Android store has microG's job, and the installed
-//                              lord-droid knows --microg (lord.android.state().microgSupported)
-//   setMicrog(on, onStep)      CALL IT FROM THE CONFIRMATION'S CLICK, SYNCHRONOUSLY: its first store step is issued before
-//                              anything is awaited (lord-server takes the Store's jobs only in a person's click). On: the
-//                              job installs microG Services and Companion from microG's own repository, then the choice
-//                              (android-microg on), then Android restarts; off: the choice off, the job removes them,
-//                              Android restarts. onStep(name) names the step for the card. While microG is on, on again
-//                              is its update: the job installs the newest compatible versions from microG's repository
+//                              lord-droid can run the whole switch (lord.android.state().microgSupported: --microg and
+//                              removing microG Companion)
+//   microgLeftoversNow()       microG's apps the Store installed and still has (the card lists them after "off")
+//   setMicrog(mode, onStep)    CALL IT FROM THE CLICK, SYNCHRONOUSLY: its store job is issued before anything is awaited
+//                              (lord-server takes the Store's jobs only in a person's click). mode:
+//                                'on'      the job installs both apps, then the choice (android-microg on), then Android
+//                                          restarts
+//                                'off'     the choice off and the job removing both go out together; Android restarts
+//                                          whatever the removal gave; anything left is said and listed (QA M-3)
+//                                'update'  only what is older than microG's newest ("up to date" when nothing is)
+//                                'remove'  the removal again (the leftovers' Retry)
+//                              → microgOutcome(...) ({ ok, key, code, leftovers }); a step that failed doesn't throw:
+//                              the outcome says what is true now. onStep(name) names the step for the card.
 import { androidSys, refreshAndroidSys, setAndroidMicrog, restartAndroid } from './androidsys.js';
-import { microgPlan } from './microgmodel.js';
+import { microgPlan, microgLeftovers, microgOutcome } from './microgmodel.js';
 import { microg as storeMicrog, microgAvailableNative, state as storeState } from './androidstore.js';
-import { codeError } from './errors.js';
 
 export function microgAvailable() {
   const st = androidSys.get();
   return !!(st.installed && st.images && st.microgSupported && microgAvailableNative());
 }
 
-// the store job's end (sdk/androidstore.js's pump follows lord.android.store.take())
+export function microgLeftoversNow() {
+  try { return microgLeftovers(lord.android.store.installed()); } catch (e) { return []; }
+}
+
+// the store job's end (sdk/androidstore.js's pump follows lord.android.store.take()) → { error, phase }
 function jobEnd(id) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
+    let off = null;
     const check = () => {
       const m = storeState.get().microg;
       if (!m || m.job !== id || m.state === 'progress') return false;
-      off();
-      if (m.state === 'done') resolve(); else reject(codeError(m.error || 'android.installFailed'));
+      if (off) off();
+      resolve({ error: m.state === 'done' ? '' : (m.error || 'android.installFailed'), phase: m.phase || '' });
       return true;
     };
-    const off = storeState.subscribe(check);
+    off = storeState.subscribe(check);
     check();
   });
 }
 
-function startJob(on) {
-  const id = storeMicrog(on);
-  if (!id) throw codeError((storeState.get().microg && storeState.get().microg.error) || 'android.busy');
-  return id;
+function startJob(what) {
+  const id = storeMicrog(what);
+  if (!id) return { id: 0, error: (storeState.get().microg && storeState.get().microg.error) || 'android.busy' };
+  return { id, error: '' };
 }
 
-export async function setMicrog(on, onStep = () => {}) {
-  const plan = microgPlan(refreshAndroidSys(), !!on, { store: microgAvailableNative() });
-  if (plan.refused) throw codeError(plan.refused);
-  // the store's job goes out in this dispatch: on, it is the first step; off, right after the choice's request is sent
-  let job = 0, saved = null, jobErr = null;
-  if (plan.steps[0].step === 'install') job = startJob(true);
-  else {
-    saved = setAndroidMicrog(false);
-    // the choice goes off whatever happens here; a removal that can't start is said once the rest is done
-    if (plan.steps[1] && plan.steps[1].step === 'remove') { try { job = startJob(false); } catch (e) { jobErr = e; } }
-  }
+const codeOf = (e) => (e && (e.code || e.message)) || 'android.microgFailed';
+const restartIfRunning = async () => { try { if (refreshAndroidSys().running) await restartAndroid(); return ''; } catch (e) { return codeOf(e); } };
+
+export async function setMicrog(mode, onStep = () => {}) {
+  const store = microgAvailableNative();
   try {
-    for (const s of plan.steps) {
-      onStep(s.step);
-      if (s.step === 'install' || s.step === 'remove') { if (job) await jobEnd(job); }
-      else if (s.step === 'save') await (saved || setAndroidMicrog(s.on));
-      else if (s.step === 'restart') { if (refreshAndroidSys().running) await restartAndroid(); }
+    if (mode === 'update' || mode === 'remove') {
+      const j = startJob(mode === 'update' ? 'update' : false);            // in the click: nothing before it
+      if (j.error) return microgOutcome({ mode: mode === 'update' ? 'update' : 'off', error: j.error, leftovers: microgLeftoversNow() });
+      onStep(mode === 'update' ? 'install' : 'remove');
+      const r = await jobEnd(j.id);
+      if (mode === 'update') return microgOutcome({ mode, error: r.error, phase: r.phase });
+      onStep('restart');
+      const re = await restartIfRunning();
+      return microgOutcome({ mode: 'off', error: r.error || re, leftovers: microgLeftoversNow() });
     }
-  } finally { onStep(null); }
-  if (jobErr) throw jobErr;
-  return refreshAndroidSys();
+    const plan = microgPlan(refreshAndroidSys(), mode === 'on', { store });
+    if (plan.refused) return microgOutcome({ mode, error: plan.refused, leftovers: microgLeftoversNow() });
+    if (mode === 'on') {
+      const j = startJob(true);                                           // in the click: nothing before it
+      if (j.error) return microgOutcome({ mode, error: j.error });
+      onStep('install');
+      const r = await jobEnd(j.id);
+      if (r.error) return microgOutcome({ mode, error: r.error });       // nothing saved: microG stays off
+      onStep('save');
+      try { await setAndroidMicrog(true); } catch (e) { return microgOutcome({ mode, error: codeOf(e) }); }
+      onStep('restart');
+      const re = await restartIfRunning();
+      return microgOutcome({ mode, error: re });
+    }
+    // off: the choice's request and the removal job leave in this same click; the restart comes whatever they gave
+    const saved = setAndroidMicrog(false).then(() => '', (e) => codeOf(e));
+    const j = store ? startJob(false) : { id: 0, error: '' };
+    onStep('remove');
+    const saveErr = await saved;
+    const r = j.id ? await jobEnd(j.id) : { error: j.error, phase: '' };
+    onStep('restart');
+    const re = await restartIfRunning();
+    return microgOutcome({ mode: 'off', error: saveErr || r.error || re, leftovers: microgLeftoversNow() });
+  } finally {
+    onStep(null);
+    refreshAndroidSys();
+  }
 }

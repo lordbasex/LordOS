@@ -19,6 +19,7 @@
 import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
+import { storeJobsRunning } from './androidsysmodel.js';
 import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
 import { androidPackageOfDesktop, relaunchStep, LAUNCH_RETRY_MS } from './androidsysmodel.js';
 
@@ -32,13 +33,14 @@ const call = (fn, ...a) => { try { return typeof fn === 'function' ? fn(...a) : 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 // the lifecycle's tick reads the jobs again through this (androidsys.js): a job that ended is never left "busy"
-setAndroidJobsProbe(() => { if (!source) return false; const st = obj(call(source.store)); return Object.keys(obj(st.jobs)).length > 0; });
+const jobsRunning = storeJobsRunning;   // a Store job, or microG's (QA M-1)
+setAndroidJobsProbe(() => { if (!source) return false; return jobsRunning(obj(call(source.store))); });
 
 export function refreshAndroid() {
   if (!source) { androidState.set({ ...EMPTY }); setAndroidJobsBusy(false); return; }
   const st = obj(call(source.store));
   // an install or removal running: the lifecycle doesn't freeze or stop Android under it (androidsysmodel.js, busy)
-  setAndroidJobsBusy(Object.keys(obj(st.jobs)).length > 0);
+  setAndroidJobsBusy(jobsRunning(st));
   androidState.set({
     phase: bootPhase(call(source.phase)),
     available: true,

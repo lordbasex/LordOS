@@ -96,6 +96,11 @@ const char *as_origin_id(int r) { return r >= 0 && r < AS_REPOS ? REPO_IDS[r] : 
 int as_microg_pkg(const char *pkg) {
     return pkg && (!strcmp(pkg, "com.google.android.gms") || !strcmp(pkg, "com.android.vending"));
 }
+int as_microg_current(const AsInst *all, int n, const char *pkg, long long code) {
+    for (int i = 0; all && i < n; i++)
+        if (!strcmp(all[i].pkg, pkg) && !strcmp(all[i].repo, "microg") && all[i].code >= code) return 1;
+    return 0;
+}
 int as_pkg_allowed(int repo, const char *pkg) {
     if (repo == AS_REPO_COMM) return pkg && !as_microg_pkg(pkg);
     if (repo < 0 || repo >= AS_REPOS || !pkg) return 0;

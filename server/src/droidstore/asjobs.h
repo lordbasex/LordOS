@@ -78,7 +78,7 @@ int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]
 int asj_remove(const char *pkg, int launcher_has, char err[ASJ_ERR_MAX]);
 /* microG's switch (LordOS-bridge docs/proto/microg-eval.md, X10+/M2): on → microG's repository fetched and its two packages
  * installed; off → those the Store installed from it removed. The job's id, or 0 (err: android.busy, ...) */
-int asj_microg(int on, char err[ASJ_ERR_MAX]);
+int asj_microg(int on, char err[ASJ_ERR_MAX]);         /* on: 1, off: 0, update: 2 (only what is older; "uptodate") */
 
 /* ---- the main thread ---- */
 int  asj_wake_fd(void);                     /* readable when asj_poll has something to do */

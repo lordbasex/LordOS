@@ -15,7 +15,7 @@
 //                               dispatch of a real person's input (and under an agent). Android is started right after.
 //   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
 //   setRepo(id, on)             a repository on or off (person-only)
-//   microg(on)                  microG's switch, its one job (lord.android.store.microg: microG's own repository, its two
+//   microg(on)                  microG's switch (true, false or 'update'), its one job (lord.android.store.microg: microG's own repository, its two
 //                               packages; person-only, from the click handler like install); state.microg follows it:
 //                               { job, state: 'progress'|'done'|'failed', phase, pkg, error } (sdk/microg.js waits on it)
 //   requestAsset(repo, pkg, kind, n, { page })   an icon or a screenshot, verified by lord-server, into `assets`; answers
@@ -171,7 +171,7 @@ export function remove(pkg) {
 export function microg(on) {
   const n = api();
   if (!n || typeof n.microg !== 'function') return 0;
-  const id = Number(call(n.microg, !!on)) || 0;
+  const id = Number(call(n.microg, on === 'update' ? 'update' : !!on)) || 0;
   if (!(id > 0)) { patch({ microg: { job: 0, state: 'failed', phase: '', pkg: '', error: (call(n.lastError) || 'android.busy') } }); return 0; }
   patch({ microg: { job: id, state: 'progress', phase: 'waiting', pkg: '', error: '' } });
   pumpOn();
@@ -304,6 +304,8 @@ function pump() {
     if (!e || e.kind !== 'microg') continue;
     const cur = state.get().microg;
     if (cur && cur.job && cur.job !== e.job) continue;
+    // its end changes what the Store installed (installed.tsv): read again, so the card lists only what is still there
+    if (e.state === 'done' || e.state === 'failed') readRecord();
     patch({ microg: { job: e.job, state: e.state === 'done' || e.state === 'failed' ? e.state : 'progress',
       phase: typeof e.phase === 'string' ? e.phase : (cur && cur.phase) || '', pkg: typeof e.pkg === 'string' ? e.pkg : '',
       error: typeof e.error === 'string' ? e.error : '' } });
@@ -363,7 +365,9 @@ function pump() {
 const source = {
   store: () => {
     const s = state.get();
-    return { on: !!androidSys.get().installed, catalog: s.list, installed: M.installedJoin(s.record, s.launcher.map((e) => e.pkg)), jobs: s.jobs, repoOrder: M.REPOS };
+    // busy: microG's job runs (the lifecycle never freezes or stops Android under it, its downloads included: QA M-1)
+    return { on: !!androidSys.get().installed, catalog: s.list, installed: M.installedJoin(s.record, s.launcher.map((e) => e.pkg)), jobs: s.jobs, repoOrder: M.REPOS,
+      busy: !!(s.microg && s.microg.state === 'progress') };
   },
   install: (repo, pkg) => { const a = state.get().byId.get(pkg); return a && a.repo === repo ? install(a) : false; },
   launch: (pkg) => open(pkg),

@@ -130,6 +130,15 @@ static void pure(void) {
           !as_signer_pin(0, "com.google.android.gms") && !as_signer_pin(AS_REPO_MICROG, "org.example.hello"), "the signer pin");
     CHECK(!strcmp(fdg_host(AS_REPO_MICROG), "microg.org") && !strcmp(fdg_fingerprint(AS_REPO_MICROG), AS_MICROG_CERT) &&
           fdg_request_ok(AS_REPO_MICROG, FDG_ENTRY, "/entry.jar", 1024), "X11+: microg.org, its key");
+    {
+        AsInst in2[3] = { { "com.google.android.gms", "microg", 252432036, 1 }, { "com.android.vending", "fdroid", 90000000, 1 },
+                          { "com.android.vending", "microg", 84022636, 1 } };
+        CHECK(as_microg_current(in2, 3, "com.google.android.gms", 252432036) && as_microg_current(in2, 3, "com.google.android.gms", 1) &&
+              !as_microg_current(in2, 3, "com.google.android.gms", 252432037), "update: gms current, or older");
+        CHECK(as_microg_current(in2, 3, "com.android.vending", 84022636) && !as_microg_current(in2, 3, "com.android.vending", 84022637) &&
+              !as_microg_current(in2, 2, "com.android.vending", 1), "update: only microG's own record counts");
+        CHECK(!as_microg_current(NULL, 0, "com.android.vending", 1), "update: nothing installed");
+    }
     /* lord.admin.request (js_sys.c) never sends the Store's actions nor user-verify for JavaScript */
     CHECK(admin_js_refused("android-app-install") && admin_js_refused("android-app-remove") && admin_js_refused("user-verify") &&
           !admin_js_refused("android-start") && !admin_js_refused("android-app-install2") && !admin_js_refused("android-app") &&
@@ -443,7 +452,33 @@ int main(void) {
         asj_admin_reply(77, "OK", "android.removed");
         CHECK(sent == before + 1 && !strcmp(err_of(job), ""), "running, then ready: removed (%s)", err_of(job));
     }
+    /* QA ws239 M-3: microG off tries both removals, whatever the first gave; the job fails with the first error and
+     * installed.tsv keeps what is still there */
+    {
+        ready = 1;
+        running = 1;
+        CHECK(as_installed_set(store, "com.google.android.gms", 252432036, "microg", 1) == 0 &&
+              as_installed_set(store, "com.android.vending", 84022636, "microg", 1) == 0, "microG's two recorded");
+        int before = sent;
+        int mj = asj_microg(0, err);
+        CHECK(mj > 0, "microG off job: %s", err);
+        for (int t = 0; t < 300 && sent == before; t++) { asj_poll(); usleep(10000); }
+        CHECK(sent == before + 1 && !strcmp(sent_arg, "com.android.vending"), "Companion first: %s", sent_arg);
+        asj_admin_reply(77, "ERR", "android.removeRefused");
+        for (int t = 0; t < 300 && sent == before + 1; t++) { asj_poll(); usleep(10000); }
+        CHECK(sent == before + 2 && !strcmp(sent_action, "android-app-remove") && !strcmp(sent_arg, "com.google.android.gms"),
+              "Services tried too after Companion was refused: %s", sent_arg);
+        asj_admin_reply(77, "OK", "android.removed");
+        CHECK(!strcmp(err_of(mj), "android.removeRefused"), "the job says the refusal: %s", err_of(mj));
+        AsInst left[8];
+        int k = as_installed_load(store, left, 8), hasv = 0, hasg = 0;
+        for (int i = 0; i < k; i++) { hasv |= !strcmp(left[i].pkg, "com.android.vending"); hasg |= !strcmp(left[i].pkg, "com.google.android.gms"); }
+        CHECK(hasv && !hasg, "installed.tsv keeps Companion only");
+        as_installed_set(store, "com.android.vending", 0, NULL, 0);
+    }
     close(store);
+
+    /* ---- the refresh's refusals ---- */    close(store);
 
     /* ---- the refresh's refusals ---- */
     jar = FX "jars/older.jar";
