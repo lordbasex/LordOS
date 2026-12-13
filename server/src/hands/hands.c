@@ -768,7 +768,7 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "approval"))
         snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))
-        snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt). Call handoff and tell the person what to do there.");
+        snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt; in the Store, installing, updating and removing an app, Android apps included, is only the person's to press). Nothing was done. Call handoff and tell the person which app and which button (Install, Update or Remove) are theirs to press, or what to do there.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "stale-ref"))
         snprintf(buf, n, "Refused (stale-ref): that control is gone or changed since you read the window. Nothing was pressed. Read the window again for fresh refs.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "obscured"))

@@ -5,14 +5,14 @@ import { screen, displayFor, mainDisplay } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { windows, workAreaOf, getApp, setWindowMemory, assignedDisplayOf, isLiveSystem, onPersonMove } from './windows.js';
 import { dockIdOfWindow } from './dock.js';
-import { placeOf, putPlace, restoreFrame, personPlacesOnly, personPlaced, personFrame } from './placemodel.js';
+import { placeOf, putPlace, restoreFrame, personPlacesOnly, personMove, personMoveCounts } from './placemodel.js';
 import { placeKeyOf, remembersPlace } from './shellxmodel.js';
 
 const SAVE_MS = 800;
 let timer = 0;
 const last = new Map();                 // window id → the JSON of the place saved for it
 const own = new Map();                  // window id → the frame it was given when it opened, or last took by itself
-const moved = new Map();                // window id → its frame right after the person's last move or resize (personFrame)
+const moved = new Map();                // window id → the person's last move or resize: its frame then and the one before (personMove)
 
 // A Linux window's frame that wasn't the person's doing: where LordOS put it when it mapped, or the size the app took by
 // itself (sdk/wayland.js). An Android app's place is saved only once its window is somewhere else (placemodel.js).
@@ -36,8 +36,8 @@ function save() {
     let p;
     if (personPlacesOnly(keyOf(w))) {               // an Android app: only where the person put it, never a tiler's frame
       const pf = moved.get(w.id);
-      if (!personPlaced(pf, own.get(w.id))) continue;
-      p = placeOf({ ...pf, snapped: null, restore: null, oskFrame: null }, displayFor(pf));
+      if (!personMoveCounts(pf)) continue;                // decided at the move, not now: Android's answer to it is no undo
+      p = placeOf({ x: pf.x, y: pf.y, w: pf.w, h: pf.h, maximized: pf.maximized }, displayFor(pf));
       if (p) p.person = true;
     } else p = placeOf(w, displayFor(w.snapped && w.restore ? w.restore : w));
     if (!p) continue;
@@ -68,6 +68,7 @@ export function startWindowMemory() {
     const a = getApp(appId);
     return a && !a.builtin ? rememberedFrame(keyOf({ id: appId, app: appId }), { fixed: a.fixed === true, size: a.size }) : null;
   });
-  onPersonMove((id) => { const f = personFrame(windows.get().find((x) => x.id === id)); if (f) moved.set(id, f); });
+  // (an AI agent's drag or Super+arrow is never one: windows.js personMoved)
+  onPersonMove((id) => { const m = personMove(windows.get().find((x) => x.id === id), own.get(id)); if (m) moved.set(id, m); });
   windows.subscribe(() => { if (!timer) timer = setTimeout(save, SAVE_MS); });
 }

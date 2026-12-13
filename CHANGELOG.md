@@ -205,6 +205,34 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android apps: four minor findings of the third end-to-end run on a real VM (ws239)** (in development).
+  - **A card's error was cut.** On the Store's search, home and category cards, the reason a failed install gives
+    ("Android is not running. Start it in Settings and try again.") sat in the name's narrow column between the icon and
+    the button: five lines on a narrow card, the last one cut. It now goes under the card's whole row, at the card's
+    full width, wrapped and never cut; the category stays under the name (`apps/store/androidpages.js` `CardFailure`,
+    `textAlign: 'start'`, mirrored in right to left). Test: `tests/android_store_scene` checks that the reason lies under
+    the row, at the card's full width and whole inside the card (en, ar and es).
+  - **Hands' refusal on Install and Remove said nothing of them.** An agent's click on the Store's Install, Update or
+    Remove (Android apps included) got the generic "this place is the person's own (Passwords, Settings > AI >
+    Hands, a permission or password prompt)", so the agent couldn't tell the person which step was theirs. The
+    `person-only` sentence now names the Store's install, update and removal as only the person's to press, says that
+    nothing was done, and asks the agent to hand off naming the app and the button (`hands.c` `hands_error_text`; the
+    agent-facing sentences are LordOS's own English, as every refusal; no person-facing text changed). Test:
+    `hands-test`.
+  - **F4 didn't open the launcher over an Android window.** The key went to Android, while the Dock's icon worked. In
+    Flow and the Cube (whose launcher is F4) F4 alone is now LordOS's while an Android app's window has the keyboard:
+    the window is known by its client's security context (engine `lordos.android`), never by its app id, and the take
+    is a fixed entry in `keygrab.c` (`keygrab_match_android`), so its release goes to the shell too. Every other Linux
+    app still gets F4, Android still gets it with Alt, Ctrl or Shift, and Workspaces and Classic (where F4 alone is
+    nothing) change nothing. Test: `keygrab-test`.
+  - **A resized Android window's size wasn't kept.** Android answers the person's resize (hook N2) with a buffer of the
+    new size a moment later; window memory noted that as the app's own frame and, at its save 800 ms on, compared the
+    person's frame with it, found them equal and saved nothing. Whether a move or resize was the person's is now decided
+    when it ends, against the frame the window had right before it (`sdk/placemodel.js` `personMove`,
+    `personMoveCounts`), and the saved size reaches Android through the same N2 resize when the app opens again. An AI
+    agent's drag, resize or Super+arrow never counts as the person's (`sdk/windows.js` `personMoved`,
+    `lord.hands.injecting`). Test: `tests/place_model_test.mjs`.
+
 - **Store → Android apps: the findings of the second end-to-end run on a real VM (ws237)** (in development).
   - **The catalog shows after login without a refresh** (`sdk/androidstore.js`, `sdk/androidmodel.js` `catalogPending`,
     `server/src/ui/js_androidstore.c`). After a login the Android section showed only its banner although Settings

@@ -133,6 +133,23 @@ int main(void) {
     CHECK(keygrab_match(KEY_F2, 0, KG_CTRL) == KG_PASS);
     CHECK(!keygrab_set("workspacesx"));
 
+    /* ws239 e2e: F4 alone, Flow's and the Cube's launcher, over an Android app's window (wl.c asks only for one); every
+     * other app keeps F4, and Android keeps it with a modifier and in the themes where F4 is nothing */
+    CHECK(keygrab_set("flow"));
+    CHECK(keygrab_match(KEY_F4, 0, 0) == KG_PASS);                       /* an ordinary Linux app still gets F4 */
+    CHECK(keygrab_match_android(KEY_F4, 0, 0) == KG_TAKE);
+    CHECK(keygrab_match_android(KEY_F4, 0, KG_ALT) == KG_PASS);
+    CHECK(keygrab_match_android(KEY_F4, 0, KG_CTRL) == KG_PASS);
+    CHECK(keygrab_match_android(KEY_F4, 0, KG_SHIFT) == KG_PASS);
+    CHECK(keygrab_match_android(KEY_F3, 0, 0) == KG_PASS);
+    CHECK(keygrab_match_android(KEY_A, 'a', 0) == KG_PASS);
+    CHECK(keygrab_match_android(KEY_ENTER, 0, 0) == KG_PASS);
+    CHECK(keygrab_set("flow-desktops+tab-meta") && keygrab_match_android(KEY_F4, 0, 0) == KG_TAKE);
+    CHECK(keygrab_set("workspaces") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
+    CHECK(keygrab_set("workspaces-desktops") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
+    CHECK(keygrab_set("classic") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
+    CHECK(keygrab_set("") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
+
     CHECK(keygrab_set(""));
     CHECK(keygrab_match(KEY_TAB, 0, KG_ALT) == KG_PASS);
     printf(fails ? "keygrab: %d failed\n" : "keygrab: ok\n", fails);

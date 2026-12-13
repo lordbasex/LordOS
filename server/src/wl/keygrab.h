@@ -18,6 +18,10 @@ char keygrab_letter(int code, const char *base);
  * until the modifier that started it is released: the app switcher). */
 int keygrab_match(int code, char letter, unsigned mods);
 
+/* The same for a key while an Android app's window has the keyboard, asked only when keygrab_match passed: F4 alone, the
+ * launcher of Flow's tables (not Workspaces' or Classic's). KG_PASS or KG_TAKE. */
+int keygrab_match_android(int code, char letter, unsigned mods);
+
 /* Does this ❖ + letter reach Linux apps as Ctrl (Flow's table)? */
 int keygrab_is_remap(char letter, unsigned mods);
 

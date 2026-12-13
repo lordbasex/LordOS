@@ -150,6 +150,22 @@ int keygrab_match(int code, char letter, unsigned mods) {
     return KG_PASS;
 }
 
+/* Over an Android app's window (wl.c: a client of the security context whose engine is "lordos.android", never an app id),
+ * F4 alone opens the launcher in the themes whose launcher it is (Flow and the Cube: `flow`, `flow-desktops`; ws239 e2e: it
+ * went to Android, while the Dock's icon worked). An Android app is driven by touch and its own keys; F4 there is no app's
+ * shortcut. Every other Linux app keeps F4 (a file manager's terminal, an editor's), and so does Android with a modifier. */
+static const Grab android_flow[] = {
+    { 0, 0, KEY_F4, KG_TAKE },
+};
+int keygrab_match_android(int code, char letter, unsigned mods) {
+    if (extra || (table != flow && table != flow_desktops)) return KG_PASS;     /* Workspaces, Classic, none: no F4 */
+    for (size_t i = 0; i < sizeof android_flow / sizeof android_flow[0]; i++) {
+        const Grab *g = &android_flow[i];
+        if (g->mods == mods && !letter && g->code == code) return g->how;
+    }
+    return KG_PASS;
+}
+
 int keygrab_is_remap(char letter, unsigned mods) {
     return remaps && mods == KG_META && letter && strchr("cvxazftwnlrps", letter) != NULL;
 }

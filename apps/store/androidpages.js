@@ -118,15 +118,14 @@ export function AndroidListOutcome({ shown }) {
 }
 
 // A card's own failure (ws237 e2e: an install that failed because Android was stopped went back to Install without a
-// word on the home and the search; only the app's page said why): one line under its name, instead of its category
-function CardFailure({ app, cat }) {
-  const th = useTheme();
+// word on the home and the search; only the app's page said why). Its category stays under the name; the reason goes
+// under the whole row, at the card's full width and wrapped, never cut (ws239 e2e: in the name's column, between the
+// icon and the button, it took five lines and its last one was cut on a narrow card).
+function CardFailure({ app }) {
   const msg = useStore(A.state, (s) => (s.msg && !s.msg.ok && s.msg.pkg === app.id ? s.msg : null));
-  const line = { fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' };
-  // wrapped, never cut: the reason is the point
-  if (msg) return h(Text, { accessibilityLabel: t(msg.key, { name: app.name, code: msg.code || '' }),
-    style: { ...line, whiteSpace: 'normal', lineHeight: 1.3, color: RED } }, t(msg.key, { name: app.name, code: msg.code || '' }));
-  return cat ? h(Text, { style: { ...line, color: th.textDim } }, cat) : null;
+  if (!msg) return null;
+  const text = t(msg.key, { name: app.name, code: msg.code || '' });
+  return h(Text, { accessibilityLabel: text, style: { fontSize: 12, lineHeight: 1.3, color: RED, textAlign: 'start', whiteSpace: 'normal' } }, text);
 }
 
 // The card's or the page's main control. onAsk: an app with a known vulnerability asks first (on its page; a card
@@ -159,14 +158,16 @@ export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
   return h(View, {
     onClick: () => onOpen(app.id), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
     style: { flexGrow: 1, flexBasis: 250, minWidth: 220, flexShrink: 0, minHeight: 80, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
-      flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: hover ? th.hover : th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.025)',
+      justifyContent: 'center', gap: 8, backgroundColor: hover ? th.hover : th.mode === 'dark' ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.025)',
       border: `1px solid ${th.separator}` },
   },
-  h(StoreIcon, { app, size: 52 }),
-  h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
-    h(Text, { style: { fontSize: 14, fontWeight: 650, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, app.name),
-    h(CardFailure, { app, cat })),
-  h(Action, { app, onOpen }));
+  h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
+    h(StoreIcon, { app, size: 52 }),
+    h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
+      h(Text, { style: { fontSize: 14, fontWeight: 650, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, app.name),
+      cat ? h(Text, { style: { fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, cat) : null),
+    h(Action, { app, onOpen })),
+  h(CardFailure, { app }));
 });
 
 function Banner() {
