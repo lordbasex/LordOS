@@ -41,8 +41,11 @@ In development (the latest release is 0.8.10.1-beta).
     the signer Android 16 binds (RSA PKCS#1 v1.5 SHA-256/512, content digest, key = certificate), the proof-of-rotation
     links, the native ABIs, as P/L/A/E lines that lord-server reads with its own strict parser.
   - **The install decision** (`ac_decide`): the package is the entry's; the SDK-36 signer is a pinned current
-    certificate, or a pinned one (the original or a current one) hands over to it through links that all verified (an
-    unverified DSA link never does); versionCode ≥ the list's floor and ≥ the installed one; minSdk ≤ 36; no native code
+    certificate, or (a rotation newer than the list) the APK's proof-of-rotation starts with the list's whole lineage and
+    every link from its last certificate, a current one, up to the signer verified (with no lineage in the list: from a
+    current certificate). A rotation never forks from the retired original (found in the security review: with current
+    B, original A and lineage A, B, a new key X with a verified link A→X was accepted), and an unverified DSA link never
+    hands over; versionCode ≥ the list's floor and ≥ the installed one; minSdk ≤ 36; no native code
     or x86_64; size ≤ `max_size`; not revoked. The file's size and times must be unchanged between its hash and the
     verification; then the unchanged `android-app-install` (sealed memfd, re-hash) does the rest. Errors
     `android.noUpdateInfo`, `android.revoked`, `android.tooOld` are new.

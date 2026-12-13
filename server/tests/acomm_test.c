@@ -7,8 +7,8 @@
  *   - the rule dialect and matcher: every rule shape of the draft on synthetic pages, refusals, the step budget against
  *     catastrophic patterns, NUL bytes, {{1}} as a literal (a '+' or '(' in the capture), the capture's charset and ".."
  *   - paths built from captures, hosts, the github redirect policy, header values
- *   - --apk-verify's answer and the install decision: pinned, a verified rotation from the original, an unverified (DSA)
- *     link, an unrelated signer, floor, downgrade, minSdk, ABI, size, revoked
+ *   - --apk-verify's answer and the install decision: pinned, a verified rotation extending the list's lineage from its
+ *     current certificate, a fork from the retired original refused, an unverified (DSA) link, an unrelated signer, floor, downgrade, minSdk, ABI, size, revoked
  *   - the jobs: refresh (good, bad signature, replay, wrong arch, expired), install by the rule (one and two steps, the
  *     github hop allowed and refused), a refused APK, update checks (rule and fixed headers), the icon. Run from server/. */
 #include "../src/droidstore/asjobs.h"
@@ -406,9 +406,31 @@ static void test_decide(void) {
     CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t23\t" SA "\nL\t0\t" SA "\t1\nA\tarm64-v8a,x86_64\nE\tverified\t31\t0103\n", &v), "a rotated signer's answer");
     CHECK(v.nlin == 1 && v.linked[0] && v.code == 200 && v.scheme == 31 && v.alg == 0x0103, "parsed");
     CHECK(ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "pinned current signer accepted");
-    /* a rotation newer than the list: signer D, verified from the pinned original A */
+    /* a rotation newer than the list: signer D, its lineage A, B (the list's) and verified from B, the current one */
     CHECK(!verify_of("P\torg.example.signal\t200\t" SD "\t23\t" SA "," SB "\nL\t0\t" SA "\t1\nL\t1\t" SB "\t1\nA\tx86_64\nE\tverified\t31\t0104\n", &v), "a newer rotation");
-    CHECK(ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "a verified lineage from the pinned original accepted");
+    CHECK(ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "a verified rotation extending the list's lineage from its current certificate accepted");
+    /* the same with the original's link unverified (WhatsApp's DSA original): the prefix is compared by identity, only the
+     * links from the current certificate on must verify */
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SD "\t23\t" SB "\nL\t0\t" SA "\t0\nL\t1\t" SB "\t1\nA\tx86_64\nE\tverified\t31\t0104\n", &v), "a newer rotation behind a DSA original");
+    CHECK(ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "a rotation from the current certificate behind an unverified original accepted");
+    /* a fork from the retired original: list current B, original A, lineage A, B; the APK signed by X with a verified
+     * link A -> X (the security review's M1) */
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SX "\t23\t" SA "\nL\t0\t" SA "\t1\nA\tx86_64\nE\tverified\t31\t0103\n", &v), "a fork from the original");
+    CHECK(!strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.apkMismatch"), "a rotation forking from the retired original refused");
+    /* a fork through B's position by another certificate (A, D -> X) and a lineage that skips the original (B -> X) */
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SX "\t23\t" SA "," SD "\nL\t0\t" SA "\t1\nL\t1\t" SD "\t1\nA\tx86_64\nE\tverified\t31\t0103\n", &v) &&
+          !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.apkMismatch"), "a lineage that leaves the list's refused");
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SX "\t23\t" SB "\nL\t0\t" SB "\t1\nA\tx86_64\nE\tverified\t31\t0103\n", &v) &&
+          !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.apkMismatch"), "a lineage without the list's original refused");
+    /* the list's lineage present but the link from the current certificate unverified */
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SX "\t23\t\nL\t0\t" SA "\t0\nL\t1\t" SB "\t0\nA\tx86_64\nE\tverified\t31\t0103\n", &v) &&
+          !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.apkMismatch"), "an unverified link from the current certificate refused");
+    /* a never-rotated app (lineage null, original = current A): its first rotation A -> D accepted; the signer unchanged too */
+    const AcEntry *fx = ac_find(&l, "org.example.fixed");
+    CHECK(!verify_of("P\torg.example.fixed\t200\t" SD "\t-1\t" SA "\nL\t0\t" SA "\t1\nA\t\nE\tverified\t31\t0103\n", &v) &&
+          ac_decide(&l, fx, &v, 1000, SC, 0) == NULL, "the first rotation of a never-rotated app accepted");
+    CHECK(!verify_of("P\torg.example.fixed\t200\t" SA "\t-1\t\nA\t\nE\tverified\t2\t0103\n", &v) &&
+          ac_decide(&l, fx, &v, 1000, SC, 0) == NULL, "an unchanged signer accepted");
     /* the link from A isn't verified (DSA): refused, as the list doesn't pin D */
     CHECK(!verify_of("P\torg.example.signal\t200\t" SD "\t23\t\nL\t0\t" SA "\t0\nA\tx86_64\nE\tverified\t31\t0103\n", &v), "an unverified link");
     CHECK(!strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.apkMismatch"), "an unverified link never hands over");
@@ -475,7 +497,8 @@ static void test_meta(void) {
 
 /* ---- the real lord-fdroid --apk-verify on LordOS-bridge's synthetic fixtures (tests/fixtures/fdroid/vapks, test keys
  * only, no vendor APK): its answer matches expected.txt, ac_parse_verify takes every "ok" answer, and the decision accepts
- * a rotation verified from a pinned original and refuses one behind an unverified link ---- */
+ * a rotation verified from a current certificate, refuses one behind an unverified link and a fork from a retired
+ * original ---- */
 static void test_vapks(void) {
     FILE *ex = fopen("tests/fixtures/fdroid/vapks/expected.txt", "r");
     if (access("build/lord-fdroid", X_OK) || !ex) { printf("acomm-test: --apk-verify fixtures skipped: needs build/lord-fdroid\n"); if (ex) fclose(ex); return; }
@@ -484,12 +507,21 @@ static void test_vapks(void) {
     static AcList l;
     char why[200];
     CHECK(!ac_parse(list_text, strlen(list_text), "amd64", &l, why, sizeof why), "list: %s", why);
-    AcEntry e = *ac_find(&l, "org.example.signal");
+    /* a never-rotated app whose current certificate is the fixtures' 9f02… (the list doesn't know the rotated certificate
+     * yet), and the same app in a list that already rotated it away to C (9f02… retired: the fixtures' rotation forks) */
+    AcEntry e = *ac_find(&l, "org.example.signal"), fork;
     e.pkg = "org.example.verified";
     snprintf(e.orig, sizeof e.orig, "9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75");
-    snprintf(e.cur[0], sizeof e.cur[0], "%s", SC);       /* the list doesn't know the rotated certificate yet */
+    snprintf(e.cur[0], sizeof e.cur[0], "%s", e.orig);
     e.ncur = 1;
+    e.nlin = 0;
     e.floor = 1;
+    fork = e;
+    snprintf(fork.cur[0], sizeof fork.cur[0], "%s", SC);
+    fork.nlin = 2;
+    snprintf(fork.lin[0], sizeof fork.lin[0], "%s", e.orig);
+    snprintf(fork.lin[1], sizeof fork.lin[1], "%s", SC);
+    int nrot = 0;
     while (fgets(line, sizeof line, ex)) {
         char *nl = strchr(line, '\n');
         if (nl) *nl = 0;
@@ -514,14 +546,18 @@ static void test_vapks(void) {
             AcVerify v;
             CHECK(!ac_parse_verify(out, k, &v), "%s: ac_parse_verify takes it", name);
             if (!strcmp(name, "v31-rotated.apk") || !strcmp(name, "v31-three.apk") || !strcmp(name, "v3-rotated.apk"))
-                CHECK(ac_decide(&l, &e, &v, 1000, SX, 0) == NULL, "%s: a rotation verified from the pinned original accepted", name);
+            {
+                CHECK(ac_decide(&l, &e, &v, 1000, SX, 0) == NULL, "%s: a rotation verified from the current certificate accepted", name);
+                CHECK(ac_decide(&l, &fork, &v, 1000, SX, 0) != NULL, "%s: a rotation forking from a retired original refused", name);
+                nrot++;
+            }
             if (!strcmp(name, "v31-unverified-link.apk"))
                 CHECK(ac_decide(&l, &e, &v, 1000, SX, 0) != NULL, "%s: an unverified link refused", name);
         } else CHECK(rc != 0 && k == 0, "%s: refused with nothing on stdout", name);
         n++;
     }
     fclose(ex);
-    CHECK(n >= 30, "fixtures read: %d", n);
+    CHECK(n >= 30 && nrot == 3, "fixtures read: %d, rotations %d", n, nrot);
     ac_free(&l);
 }
 

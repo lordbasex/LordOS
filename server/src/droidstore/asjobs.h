@@ -57,8 +57,8 @@ enum { ASJ_REFRESH = 1, ASJ_ASSET = 2, ASJ_INSTALL = 3, ASJ_REMOVE = 4, ASJ_LOAD
  * (the rule's steps, or a fixed URL's headers). Install with code 0 (the latest): the rule's steps → the download URL built
  * from the entry → the APK (≤ max_size; one github.com redirect to the release asset hosts for a "github" entry) → its
  * SHA-256 through lord-server's own descriptor → lord-fdroid --apk-verify → ac_decide (package, signer pinned or a
- * verified lineage from a pinned certificate, floor, no downgrade, minSdk, ABI, revoked) with the file's size and times
- * unchanged since the hash → apk/<pkg>_<code>.apk → the unchanged android-app-install. */
+ * verified rotation extending the list's lineage from a current certificate, floor, no downgrade, minSdk, ABI, revoked)
+ * with the file's size and times unchanged since the hash → apk/<pkg>_<code>.apk → the unchanged android-app-install. */
 
 /* the catalog is loaded from the cached line index (no network) if it isn't yet or the language changed: a job id, 0 none */
 int asj_ensure_loaded(void);

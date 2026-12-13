@@ -32,9 +32,11 @@
  *
  * The install decision (ac_decide, decision (a)): the APK verified by lord-fdroid --apk-verify (its P, L, A and E lines,
  * ac_parse_verify) is accepted only when its package is the entry's; its SDK-36 signer is one of signer.current, or else
- * every link from a pinned certificate (signer.original or a current one) up to that signer verified (never an unrelated
- * certificate); versionCode ≥ version_code_floor and ≥ the installed one; minSdk ≤ 36; no native code or x86_64 among
- * its ABIs; its size ≤ max_size; its SHA-256 not revoked for that package. */
+ * (a rotation newer than the list) its proof-of-rotation starts with the list's whole lineage and every link from that
+ * lineage's last certificate (a current one) up to the signer verified, or, with lineage null, every link from a current
+ * certificate (the original is one then) up to the signer verified: a new rotation extends from a current certificate,
+ * never from a retired original or an unrelated certificate; versionCode ≥ version_code_floor and ≥ the installed one;
+ * minSdk ≤ 36; no native code or x86_64 among its ABIs; its size ≤ max_size; its SHA-256 not revoked for that package. */
 #ifndef LORD_DROIDSTORE_ACOMM_H
 #define LORD_DROIDSTORE_ACOMM_H
 

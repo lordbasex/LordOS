@@ -573,12 +573,6 @@ int ac_parse_verify(const char *s, size_t n, AcVerify *v) {
     return stage == 3 && ones == nplin ? 0 : -1;
 }
 
-static int pinned(const AcEntry *e, const char *sha) {
-    if (!strcmp(e->orig, sha)) return 1;
-    for (int i = 0; i < e->ncur; i++) if (!strcmp(e->cur[i], sha)) return 1;
-    return 0;
-}
-
 static int abis_ok(const char *abis) {
     if (!abis || !*abis) return 1;
     char probe[300];
@@ -590,9 +584,20 @@ const char *ac_decide(const AcList *l, const AcEntry *e, const AcVerify *v, long
     if (!e || !v || strcmp(v->pkg, e->pkg)) return "android.apkMismatch";
     int ok = 0;
     for (int i = 0; i < e->ncur; i++) if (!strcmp(v->signer, e->cur[i])) ok = 1;
-    /* a rotation newer than the list: a pinned certificate (the original, or a current one) from which every link up to
-     * the signer verified hands the app over to the signer; an unverified link (WhatsApp's DSA original) never does */
-    for (int i = 0; !ok && i < v->nlin; i++) if (v->linked[i] && pinned(e, v->lin[i])) ok = 1;
+    /* a rotation newer than the list: the APK's proof-of-rotation starts with the list's whole lineage and every link from
+     * its last certificate (a current one) up to the signer verified; with lineage null, every link from a current
+     * certificate (the original is one) up to the signer verified. A rotation never forks from an older certificate of
+     * the lineage (the retired original): its holder can't hand the app over. An unverified link (WhatsApp's DSA
+     * original) before the lineage's last certificate is compared by identity only; after it, it never hands over. */
+    if (!ok && e->nlin) {
+        if (v->nlin >= e->nlin && v->linked[e->nlin - 1]) {
+            ok = 1;
+            for (int i = 0; ok && i < e->nlin; i++) if (strcmp(v->lin[i], e->lin[i])) ok = 0;
+        }
+    } else if (!ok) {
+        for (int i = 0; !ok && i < v->nlin; i++)
+            for (int c = 0; v->linked[i] && c < e->ncur; c++) if (!strcmp(v->lin[i], e->cur[c])) ok = 1;
+    }
     if (!ok) return "android.apkMismatch";
     if (size <= 0 || size > e->max_size) return "android.tooBig";
     if (l && sha && ac_revoked(l, e->pkg, sha)) return "android.revoked";
