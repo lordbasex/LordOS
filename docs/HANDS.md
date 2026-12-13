@@ -1277,6 +1277,19 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   draws in the scope, and no file but `sdk/layers.js` may call `createPortal` (`tests/hands_deny_test.mjs`).
   `WindowSheet` and `Layer` have no anchor: they follow the context alone, so a person-only container in an app is a
   `DenyView` (same test).
+  Open pop-ups in the desktop's own process (QA 2026-12-13, H-1): a list, a menu or a popover the person opened with
+  the pointer takes the keys as a listener, with no node holding the keyboard focus, so the focused node says nothing
+  of it. Before any agent key or text lord-server walks what is drawn in its `overlay` and `popover` layers
+  (`hands/handsmark.c` `hands_popup_why`, asked by `hands_keys_place`) with the rule of a click on it
+  (`hands_node_why`: `protected`, `handsDeny`, the lent window's roots, level `full`), and refuses while anything there
+  is the person's: `hidden-from-agent` for a person-only one, `person-only` for a never one, `password` for a protected
+  one, whatever has the focus, an app's window included. A box that takes no click itself (Layer's and Overlay's scope
+  boxes) is no pop-up; what it holds is. Not asked: the modal layer (a dialog that owns the keyboard is refused by its
+  root, `protected-dialog`), tooltips, drag images and notifications, which take no key. Limits: a list an app draws in
+  place inside a person-only page, with a listener of its own and no layer, is not seen (the SDK's lists, menus and
+  popovers all go through `Overlay` or `Layer`); at `full` the keys into an open person-only list go in and do not
+  raise the call's risk as a focused person-only node does (`build/hands-test` `popups`, `tests/hands_e2e.py`
+  `popup_keys`).
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
   own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no

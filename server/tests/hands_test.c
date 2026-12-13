@@ -175,7 +175,14 @@ static int plocked(void) { return 0; }
 static int place(double x, double y, int *node) { (void)x; open_seen |= hands_open_now(); *node = y < 30 ? 99 : 7; return y < 30 ? HANDS_WHY_SYSTEM : place_why; }
 static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
-static int keys_place(void) { return keys_why; }
+/* the desktop's own tree, when a test builds one: the real rule for the open pop-ups (handsmark.c), as main.c asks it */
+static const Node *pop_root;
+static int keys_place(void) {
+    if (keys_why) return keys_why;
+    int w = hands_popup_why(pop_root, hands_open_now());
+    return w == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : w;
+}
+static Node *popup_scene(int list_open, int deny);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
 static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
@@ -492,6 +499,28 @@ static void policy(void) {
     keys_why = HANDS_WHY_PROMPT;
     CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PROMPT, "an authentication prompt takes no agent keys");
     keys_why = 0;
+
+    /* QA 2026-12-13, H-1: Settings → Android (a person-only page), its "Stop when idle" list opened by the person's
+     * pointer. No node has the keyboard focus (the shell's "focus" answer names none), the list takes the keys as a
+     * listener: lord-server finds it in the popover layer and refuses every key and text; the answer is the refusal */
+    {
+        static const char *const names[] = { "Down", "Up", "Return", "space", "KP_Enter", "Escape", "Tab", "a" };
+        pop_root = popup_scene(0, 1);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "a person-only page with no list open: keys and text go to what has the focus (the sidebar's field)");
+        pop_root = popup_scene(1, 1);
+        for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+            HandsReq k = { .call = HANDS_C_KEY, .text = (char *)names[i], .text_len = strlen(names[i]) };
+            int n0 = keys, rc = call(":1.1", &k, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "a person-only page's list is open: key %s refused, nothing sent (rc %d, why %d)", names[i], rc, why);
+        }
+        int n0 = typed, rc = call(":1.1", &ty, &why);
+        CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        pop_root = popup_scene(1, 0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "a free page's list: the agent's keys go in");
+        pop_root = popup_scene(1, 3);
+        CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a never page's list: refused as never");
+        pop_root = NULL;
+    }
 
     /* an allowlisted screenshot */
     const char *allow[] = { "notes" };
@@ -1024,6 +1053,72 @@ static void marks(void) {
  * The session sees only the window; what the app's person-only place holds outside its own box (a list that hangs
  * below its anchor in Mail's settings) must be refused to an agent's click by coordinates too. */
 static void box(Node *n, float x, float y, float w, float h) { n->ax = x; n->ay = y; n->w = w; n->h = h; }
+/* the desktop's own tree: the theme (a Settings window: a free sidebar, a page that is deny), the Dock's layer, the popover
+ * layer with the page's list in Overlay's box (the anchor's rect, the page's handsDeny on it), a tooltip layer */
+static Node pnodes[24];
+static Node *popup_scene(int list_open, int deny) {
+    for (int i = 0; i < 24; i++) { memset(&pnodes[i], 0, sizeof pnodes[i]); pnodes[i].id = 2000 + i; }
+    Node *root = &pnodes[0], *theme = &pnodes[1], *dock = &pnodes[2], *pop = &pnodes[3], *tip = &pnodes[4];
+    Node *side = &pnodes[5], *page = &pnodes[6], *btn = &pnodes[7];
+    box(root, 0, 0, 1920, 1080);
+    add(root, theme); box(theme, 0, 0, 1920, 1080);
+    add(root, dock);  box(dock, 0, 0, 1920, 1080); dock->s.z_index = 10;
+    add(root, pop);   box(pop, 0, 0, 1920, 1080);  pop->s.z_index = 50;
+    add(root, tip);   box(tip, 0, 0, 1920, 1080);  tip->s.z_index = 80;
+    add(theme, side); box(side, 300, 200, 200, 600);
+    add(theme, page); box(page, 500, 200, 700, 600); page->hands_deny = (uint8_t)deny;
+    add(page, btn);   box(btn, 900, 400, 190, 24);
+    if (list_open) {
+        Node *ov = &pnodes[8], *list = &pnodes[9], *row = &pnodes[10];
+        add(pop, ov);   box(ov, 900, 400, 190, 24); ov->hands_deny = (uint8_t)deny; ov->s.pointer_none = POINTER_BOX_NONE;
+        add(ov, list);  box(list, 900, 428, 190, 132);
+        add(list, row); box(row, 905, 433, 180, 24);
+    }
+    return root;
+}
+static void popups(void) {
+    Node *root = popup_scene(0, 1);
+    CHECK(hands_popup_why(root, 0) == 0 && hands_popup_why(NULL, 0) == 0, "pop-ups: a person-only page alone, or no tree: nothing open");
+    root = popup_scene(1, 1);
+    CHECK(hands_popup_why(root, 0) == HANDS_WHY_DENIED_NODE, "pop-ups: a person-only page's list: the person's");
+    CHECK(hands_popup_why(root, 1) == 0, "pop-ups: level full opens it, as it opens a click on it");
+    pnodes[8].hands_deny = 2;
+    CHECK(hands_popup_why(root, 0) == HANDS_WHY_DENIED_NODE, "pop-ups: a lendable page's list, not lent: the person's");
+    pnodes[8].hands_grant = 1;
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: the lent window's own list: lent with it");
+    pnodes[10].hands_deny = 3;
+    CHECK(hands_popup_why(root, 0) == HANDS_WHY_NEVER && hands_popup_why(root, 1) == HANDS_WHY_NEVER, "pop-ups: a never row inside a lent list: never, at every level");
+    root = popup_scene(1, 0);
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: a free page's list: the agent's");
+    pnodes[9].protect = 1;
+    CHECK(hands_popup_why(root, 1) == HANDS_WHY_PROTECTED, "pop-ups: a protected list: at every level");
+    pnodes[9].protect = 0;
+    /* only the scope's mark, nothing open in it (Layer's box of a person-only surface that shows no menu now) */
+    Node *empty = &pnodes[11];
+    add(&pnodes[3], empty); box(empty, 0, 0, 1920, 1080); empty->hands_deny = 1; empty->s.pointer_none = POINTER_BOX_NONE;
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: a scope box that holds nothing is no pop-up");
+    Node *menu = &pnodes[12];
+    add(empty, menu); box(menu, 100, 100, 200, 300);
+    CHECK(hands_popup_why(root, 0) == HANDS_WHY_DENIED_NODE, "pop-ups: a menu in it is");
+    menu->s.display_none = 1;
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: not while it is display none");
+    /* the other layers: a tooltip of a person-only control takes no key; the theme's own tree is the focus's matter */
+    root = popup_scene(0, 1);
+    Node *tt = &pnodes[13];
+    add(&pnodes[4], tt); box(tt, 900, 380, 80, 22); tt->hands_deny = 1;
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: a person-only control's tooltip is not one");
+    pnodes[4].s.z_index = 40;
+    CHECK(hands_popup_why(root, 0) == HANDS_WHY_DENIED_NODE, "pop-ups: the overlay layer counts as the popover layer does");
+    pnodes[4].s.z_index = 60;
+    CHECK(hands_popup_why(root, 0) == 0, "pop-ups: the modal layer is the dialog check's (its own word)");
+    /* too deep to ask: never */
+    root = popup_scene(1, 0);
+    static Node deep[4200];
+    Node *at = &pnodes[10];
+    for (int i = 0; i < 4200; i++) { memset(&deep[i], 0, sizeof deep[i]); deep[i].id = 9000 + i; add(at, &deep[i]); at = &deep[i]; }
+    CHECK(hands_popup_why(root, 1) == HANDS_WHY_NEVER, "pop-ups: a tree too deep to ask: never (fail closed)");
+    CHECK(hands_node_why(&pnodes[7], popup_scene(0, 2), 0) == HANDS_WHY_DENIED_NODE && hands_node_why(&pnodes[5], &pnodes[0], 0) == 0, "a node's place: the page's button the person's, the sidebar the agent's");
+}
 static int boxes_said(const Node *root, int cw, int ch, BrokerHandsWin *wins) {
     int16_t b[BH_BOXES][4];
     uint8_t k[BH_BOXES];
@@ -4720,6 +4815,7 @@ int main(void) {
     pidfds();
     marks();
     boxes();
+    popups();
     app_tree_tests();
     mcp();
     native_guard();

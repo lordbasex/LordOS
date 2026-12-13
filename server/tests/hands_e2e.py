@@ -1409,6 +1409,68 @@ def isolated_deny():
             os.unlink(link)
 
 
+def popup_keys():
+    print('14b. a person-only page\'s list, opened by the person, takes no key and no text from the agent (QA 2026-12-13, H-1)')
+    # where the page's pop-up button is: read by an agent at level full on a desktop of its own (the page says nothing
+    # to the agent below); every QA desktop lays Settings out the same
+    def session_page(a):
+        a.text('computer', action='scroll', coordinate=[250, 500], scroll_direction='down', scroll_amount=30)
+        time.sleep(0.6)
+        r = ref(a.text('read_window', window_id='settings', filter='interactive'), r'row "[^"]*Session"')
+        if r:
+            a.text('computer', action='left_click', ref=r)
+            time.sleep(1.0)
+        return r is not None
+    spot = None
+    a = Agent('settings', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        if session_page(a):
+            m = re.search(r'clickable "Always[^"\n]*" \[ref_\d+\] \{person-only\} @(\d+),(\d+) (\d+)x(\d+)', a.text('read_window', window_id='settings'))
+            if m:
+                spot = (int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)
+    finally:
+        a.close()
+    check(spot is not None, f'Settings → Session: the "Reopen windows" pop-up button, read at level full ({spot})')
+    if not spot:
+        return
+    a = Agent('settings')
+    try:
+        check(session_page(a), 'the agent opens Settings → Session from the sidebar (the page itself is the person\'s)')
+        t = a.text('read_window', window_id='settings')
+        check('Reopen windows' not in t and 'Always' not in t, 'and reads nothing of it')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'no list open: a key goes to what has the focus ({k[:60]})')
+        # the person opens the list with their own pointer: no node gets the keyboard focus, the list listens for the keys
+        for cmd in (f'ptr {spot[0]} {spot[1]}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        time.sleep(0.8)
+        for key in ('Down', 'Down', 'Return', 'space', 'KP_Enter', 'Up'):
+            k = a.text('computer', action='key', text=key)
+            check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'the list is open: key {key} is refused, not "done" ({k[:80]})')
+        t = a.text('computer', action='type', text='a')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'and text is refused ({t[:80]})')
+        c = a.text('computer', action='left_click', coordinate=[spot[0], spot[1] + 28 + 24 + 12])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'a click on a row of the list: refused, as before ({c[:80]})')
+        rr = a.records(call='key', result='refused')
+        check(len(rr) >= 6 and len(a.records(call='type', result='refused')) >= 1 and not a.records(call='key', result='ok', action='Return'),
+              f'the trail has them as refused ({len(rr)}: {rr[-1:]!r})')
+        # the person's own Return chooses the row the list has lit: still the one it opened on (the agent's Down moved
+        # nothing), so the setting is as it was
+        time.sleep(4.2)                                  # past the pause the agent's input asks for
+        a.hook('key 28 1')
+        a.hook('key 28 0')
+        time.sleep(0.8)
+        try:
+            st = json.loads(open(os.path.join(a.dir, 'home', '.config', 'lordos', 'settings.json')).read())
+        except (OSError, ValueError):
+            st = {}
+        check(st.get('sessionRestore') in (None, 'always'), f'the person\'s Return then chooses the row it opened on: nothing was moved ({st.get("sessionRestore")!r})')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'the list closed: the agent\'s keys go again ({k[:60]})')
+    finally:
+        a.close()
+
+
 def isolated_tree():
     print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
     link = os.path.join(SERVER, 'assets')
@@ -2808,7 +2870,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

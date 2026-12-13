@@ -1065,16 +1065,7 @@ static int hands_node_place(const Node *n) {
     /* (step 2 of the Hands plan) the connection whose call runs now is at `full`: a person-only surface (handsDeny true or
      * 'person') is its to reach without a lent window. handsDeny 'never' (3: Settings → AI → Hands, the Passwords app, the
      * permission sheets), a protected node and the system band are out at every level. */
-    int soft = 0, open = hands_open_now();
-    for (const Node *a = n; a; a = a->parent) {
-        if (a->protect) return HANDS_WHY_PROTECTED;
-        if (a->hands_deny == 3) return HANDS_WHY_NEVER;
-        if (a->hands_deny == 2) soft = 1;
-        else if (a->hands_deny && !open) return HANDS_WHY_DENIED_NODE;
-        if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
-        if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
-    }
-    return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
+    return hands_node_why(n, ui.root, hands_open_now());      /* handsmark.c: one rule for a node and for the open pop-ups */
 }
 /* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
  * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
@@ -1146,6 +1137,11 @@ static int hands_prompt_up(void) {
 static int hands_keys_place(void) {
     if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;
     if (hands_prompt_up()) return HANDS_WHY_SYSTEM;
+    /* a list, menu or popover open in the desktop's own process takes the keys as a listener, whatever has the focus
+     * (an app's window too): one that is the person's refuses them (QA 2026-12-13, H-1; handsmark.h hands_popup_why).
+     * A protected one answers as a password field does. */
+    int pop = hands_popup_why(ui.root, hands_open_now());
+    if (pop) return pop == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : pop;
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;

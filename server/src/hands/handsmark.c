@@ -1,6 +1,7 @@
 /* handsmark.c — the nodes an agent's screenshot paints black (see handsmark.h) */
 #include <math.h>
 #include "handsmark.h"
+#include "hands.h"
 
 static int mark(Node *n, int *marked, int max, int *k) {
     if (n->hands_black) return 0;                   /* already marked: nothing to undo twice */
@@ -137,4 +138,36 @@ int hands_boxes(const Node *root, float cw, float ch, int16_t b[][4], uint8_t *k
         if (!seen) boxes_add(&m, m.hidden, 0, 0, 1, 1);
     }
     return m.over ? -1 : m.n;
+}
+
+/* ---- a node's place and the open pop-ups (handsmark.h) ---- */
+int hands_node_why(const Node *n, const Node *root, int open) {
+    int soft = 0;
+    for (const Node *a = n; a; a = a->parent) {
+        if (a->protect) return HANDS_WHY_PROTECTED;
+        if (a->hands_deny == 3) return HANDS_WHY_NEVER;
+        if (a->hands_deny == 2) soft = 1;
+        else if (a->hands_deny && !open) return HANDS_WHY_DENIED_NODE;
+        if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
+        if (root && a->parent == root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
+    }
+    return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
+}
+static int popup_walk(const Node *n, const Node *root, int depth, int open) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return HANDS_WHY_NEVER;
+    /* a box that takes no click itself (box-none: the layer's and Overlay's scope boxes) is no pop-up, what it holds is;
+     * anything else is asked as a click on it would be */
+    if (n->s.pointer_none != POINTER_BOX_NONE) { int w = hands_node_why(n, root, open); if (w) return w; }
+    for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1, open); if (w) return w; }
+    return 0;
+}
+int hands_popup_why(const Node *root, int open) {
+    for (const Node *l = root ? root->first : NULL; l; l = l->next) {
+        int z = (int)l->s.z_index;
+        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        /* the layer's own container is not a pop-up: what it holds is */
+        for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0, open); if (w) return w; }
+    }
+    return 0;
 }

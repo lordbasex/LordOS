@@ -14,6 +14,22 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Hands: an open list on a person-only page took an agent's keys (QA 2026-12-13, H-1; not in any release).** With
+  the "Stop when idle" list open on Settings → Android, an agent's `key Down` was accepted and moved the highlighted
+  row, and Return, space and `type` answered "done" (they chose nothing, but the person's own Return then chose the
+  row the agent had moved to). A list the person opens with the pointer takes the keys as a listener, with no node
+  holding the keyboard focus, and the key gate asked only about the focused node and a dialog that owns the keyboard.
+  lord-server now walks its own `overlay` and `popover` layers before every agent key and text
+  (`hands/handsmark.c` `hands_popup_why`, from `hands_keys_place`) with the same rule as a click on what is there
+  (`hands_node_why`, the one copy of the rule `main.c` had), and refuses while a list, menu or popover of a person-only,
+  never or protected surface is open, whatever has the focus: the answer is `hidden-from-agent` (or `person-only`,
+  `password`), never "done", and nothing is sent. A lent window's own lists stay usable, level `full` opens a
+  person-only one as it opens a click on it, tooltips and scope boxes with nothing in them don't count. Isolated apps
+  already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
+  `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17
+  checks that fail without the walk), `tests/hands_e2e.py` `popup_keys` on a private desktop (Settings → Session's
+  list opened by the person's click: 9 checks fail on the old gate, where the person's Return then chose "Ask").
+
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
