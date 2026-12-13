@@ -120,7 +120,8 @@ In development (the latest release is 0.8.10.1-beta).
     mapped yet runs nothing more (its watcher tries again itself); once its window was seen, a click opens it as before.
     Tests: `tests/android_sys_model_test.mjs` (two apps, A ends and B still holds, both end, B's own expiry, per-app
     expiry, an unknown `launch-end`, a new window with two pending); scene `tests/android_ux_scene` (three clicks while
-    Android's launcher is down: one launch; the old code launched three times).
+    Android's launcher is down: one launch, and a click with Android up before the app's window maps: none more; the old
+    code launched three times, then once more).
   - **An install or removal waiting for Android fails at once when Android is stopped, and says so where the person
     looks** (`server/src/droidstore/asjobs.c` `wait_android`, `server/src/ui/js_androidstore.c`,
     `apps/store/androidpages.js`). With Android stopped from the menu bar during an install, the card stayed "Waiting

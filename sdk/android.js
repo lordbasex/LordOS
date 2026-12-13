@@ -94,23 +94,25 @@ const pending = new Map();        // pkg → the promise of its launch while it 
 export function launchAndroidEntry(desktopId, launch) {
   const pkg = androidPackageOfDesktop(desktopId);
   if (pkg && pending.has(pkg)) return pending.get(pkg);
-  if (pkg && watching.has(pkg) && !watching.get(pkg).seen()) return true;
   noteAndroidLaunch(pkg);
   const st = refreshAndroidSys();
-  if (st.running && !st.frozen && st.ready) return launched(pkg, launch, launch(), 1);
+  if (st.running && !st.frozen && st.ready) return waiting(pkg) ? true : launched(pkg, launch, launch(), 1);
   const first = st.running && !st.frozen ? Promise.resolve() : ensureAndroid();
   const p = first.then(() => whenAndroidReady()).then((verdict) => {
     if (pkg) pending.delete(pkg);
     // stopped meanwhile (the person did, or it failed): the loading window says it couldn't start
     if (verdict === 'stopped') { endAndroidLaunch(pkg); return false; }
     // 'ready', or 'timeout' (an image that never says its launcher is up): the entry runs
-    return launched(pkg, launch, launch(), 1);
+    return waiting(pkg) ? true : launched(pkg, launch, launch(), 1);
   }, (e) => { if (pkg) pending.delete(pkg); endAndroidLaunch(pkg); throw e; });
   if (pkg) pending.set(pkg, p);
   return p;
 }
 const windowOf = (pkg) => windows.get().some((w) => (w.args?.appId || w.appId) === `waydroid.${pkg}`);
 const watching = new Map();       // pkg → its watcher { stop(), seen() }: one per app, however many times it is clicked
+// launched already and its window not seen yet: its watcher tries again itself (checked once Android can take a launch,
+// so a click after Android stopped still starts it)
+const waiting = (pkg) => !!pkg && watching.has(pkg) && !watching.get(pkg).seen();
 function launched(pkg, launch, ok, tries) {
   if (ok !== true) { endAndroidLaunch(pkg); return ok; }
   if (!pkg) { endAndroidLaunch(pkg); return true; }

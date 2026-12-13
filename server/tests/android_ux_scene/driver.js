@@ -100,6 +100,10 @@
     step('the app\'s entry runs once Android\'s launcher is up', L.length === 1 && L[0] === 'waydroid.org.example.melody', L.join(' '));
     await sleep(1500);
     step('three clicks while it booted: launched once', L.length === 1, L.join(' '));
+    // clicked again with Android up and its window not mapped yet: its watcher tries again itself, no second launch now
+    sdk.launchApp('desktop:waydroid.org.example.melody');
+    await sleep(500);
+    step('a click before its window maps: no second launch', L.length === 1, L.join(' '));
     const lw = sdk.windows.get().find((w) => w.app === sdk.ANDROID_LOADING_APP);
     step('loading window opens', !!lw);
     step('loading window: the app\'s name', !!lw && sdk.windowAppName(lw) === 'Melody');
