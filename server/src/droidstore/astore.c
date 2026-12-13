@@ -89,13 +89,15 @@ int as_write_file(int dir, const char *name, const void *data, size_t n) {
 
 int as_repo_index(const char *id) {
     for (int i = 0; id && i < AS_REPOS; i++) if (!strcmp(id, REPO_IDS[i])) return i;
-    return -1;
+    return id && !strcmp(id, "commercial") ? AS_REPO_COMM : -1;
 }
+const char *as_origin_id(int r) { return r >= 0 && r < AS_REPOS ? REPO_IDS[r] : r == AS_REPO_COMM ? "commercial" : NULL; }
 
 int as_microg_pkg(const char *pkg) {
     return pkg && (!strcmp(pkg, "com.google.android.gms") || !strcmp(pkg, "com.android.vending"));
 }
 int as_pkg_allowed(int repo, const char *pkg) {
+    if (repo == AS_REPO_COMM) return pkg && !as_microg_pkg(pkg);
     if (repo < 0 || repo >= AS_REPOS || !pkg) return 0;
     return repo == AS_REPO_MICROG ? as_microg_pkg(pkg) : !as_microg_pkg(pkg);
 }
@@ -105,7 +107,7 @@ const char *as_signer_pin(int repo, const char *pkg) {
 
 int as_repo_on(int store, int repo) {
     /* microG's repository is never one of the person's switches: the microG job alone fetches and reads it */
-    if (repo < 0 || repo >= AS_REPOS_PUBLIC) return 0;
+    if ((repo < 0 || repo >= AS_REPOS_PUBLIC) && repo != AS_REPO_COMM) return 0;
     size_t n = 0;
     char *s = as_read_small(store, "repos", 4096, &n);
     int on = 1;
@@ -122,11 +124,12 @@ int as_repo_on(int store, int repo) {
 }
 
 int as_repo_set(int store, int repo, int on) {
-    if (repo < 0 || repo >= AS_REPOS_PUBLIC) return -1;
-    char buf[128];
+    if ((repo < 0 || repo >= AS_REPOS_PUBLIC) && repo != AS_REPO_COMM) return -1;
+    char buf[160];
     size_t o = 0;
     for (int i = 0; i < AS_REPOS_PUBLIC; i++)
         o += (size_t)snprintf(buf + o, sizeof buf - o, "%s %d\n", REPO_IDS[i], i == repo ? !!on : as_repo_on(store, i));
+    o += (size_t)snprintf(buf + o, sizeof buf - o, "commercial %d\n", repo == AS_REPO_COMM ? !!on : as_repo_on(store, AS_REPO_COMM));
     return as_write_file(store, "repos", buf, o);
 }
 
@@ -497,5 +500,97 @@ int as_p_signer_ok(const char *want, const char *signer, const char lineage[][65
     if (!want || !fd_hex64_ok(want)) return 0;
     if (!strcmp(want, signer)) return 1;
     for (int i = 0; i < nlineage && i < FD_LINEAGE_MAX; i++) if (!strcmp(want, lineage[i])) return 1;
+    return 0;
+}
+
+/* ---- the "Comerciales" origin's records ---- */
+
+static int printable_field(const char *s, int allow_empty) {
+    if (!*s) return allow_empty;
+    for (; *s; s++) if ((unsigned char)*s < 0x20 || (unsigned char)*s >= 0x7f) return 0;
+    return 1;
+}
+
+int as_meta_parse(const char *txt, size_t n, AsMeta *out, int max) {
+    int k = 0;
+    for (size_t i = 0; txt && i < n && k < max;) {
+        const char *e = memchr(txt + i, '\n', n - i);
+        size_t len = e ? (size_t)(e - (txt + i)) : n - i;
+        char line[1024];
+        if (len < sizeof line) {
+            memcpy(line, txt + i, len);
+            line[len] = 0;
+            char *f[7], *p = line;
+            int nf = 0;
+            for (; nf < 7 && p; nf++) { f[nf] = p; p = strchr(p, '\t'); if (p) *p++ = 0; }
+            AsMeta m;
+            memset(&m, 0, sizeof m);
+            char *end = NULL;
+            long long L = nf == 7 && !p ? strtoll(f[2], &end, 10) : -2;
+            int ok = nf == 7 && !p && as_pkg_ok(f[0]) && end && !*end && L >= -1 && strlen(f[1]) < sizeof m.caps &&
+                     strlen(f[3]) < sizeof m.modified && strlen(f[4]) < sizeof m.etag && strlen(f[5]) < sizeof m.sha &&
+                     strlen(f[6]) < sizeof m.host && printable_field(f[1], 1) && printable_field(f[3], 1) && printable_field(f[4], 1) &&
+                     (!f[5][0] || fd_hex64_ok(f[5])) && printable_field(f[6], 1);
+            for (int j = 0; ok && j < k; j++) if (!strcmp(out[j].pkg, f[0])) ok = 0;
+            if (ok) {
+                snprintf(m.pkg, sizeof m.pkg, "%s", f[0]);
+                snprintf(m.caps, sizeof m.caps, "%s", f[1]);
+                m.length = L;
+                snprintf(m.modified, sizeof m.modified, "%s", f[3]);
+                snprintf(m.etag, sizeof m.etag, "%s", f[4]);
+                snprintf(m.sha, sizeof m.sha, "%s", f[5]);
+                snprintf(m.host, sizeof m.host, "%s", f[6]);
+                out[k++] = m;
+            }
+        }
+        i += len + 1;
+    }
+    return k;
+}
+
+int as_meta_load(int dir, const char *file, AsMeta *out, int max) {
+    size_t n = 0;
+    char *s = as_read_small(dir, file, (size_t)max * 1024 + 1024, &n);
+    int k = s ? as_meta_parse(s, n, out, max) : 0;
+    free(s);
+    return k;
+}
+
+int as_meta_set(int dir, const char *file, const AsMeta *m, const char *pkg) {
+    if (m) pkg = m->pkg;
+    if (!as_pkg_ok(pkg)) return -1;
+    AsMeta *all = calloc(AS_META_MAX + 1, sizeof *all);
+    if (!all) return -1;
+    int k = as_meta_load(dir, file, all, AS_META_MAX), w = 0;
+    for (int i = 0; i < k; i++) if (strcmp(all[i].pkg, pkg)) all[w++] = all[i];
+    if (m) {
+        if (w >= AS_META_MAX) { free(all); return -1; }
+        all[w++] = *m;
+    }
+    size_t cap = (size_t)w * 1024 + 1, o = 0;
+    char *buf = malloc(cap);
+    if (!buf) { free(all); return -1; }
+    buf[0] = 0;
+    for (int i = 0; i < w; i++)
+        o += (size_t)snprintf(buf + o, cap - o, "%s\t%s\t%lld\t%s\t%s\t%s\t%s\n", all[i].pkg, all[i].caps, all[i].length, all[i].modified,
+                              all[i].etag, all[i].sha, all[i].host);
+    int r = as_write_file(dir, file, buf, o);
+    free(buf);
+    free(all);
+    return r;
+}
+
+const AsMeta *as_meta_find(const AsMeta *all, int n, const char *pkg) {
+    for (int i = 0; all && pkg && i < n; i++) if (!strcmp(all[i].pkg, pkg)) return &all[i];
+    return NULL;
+}
+
+int as_meta_update(int fixed, const AsMeta *in, const AsMeta *la) {
+    if (!in || !la) return 0;
+    if (!fixed) return la->caps[0] && in->caps[0] && strcmp(la->caps, in->caps) != 0;
+    if (la->length < 0 && !la->modified[0] && !la->etag[0]) return 0;           /* the check said nothing */
+    if (la->length >= 0 && in->length >= 0 && la->length != in->length) return 1;
+    if (la->modified[0] && in->modified[0] && strcmp(la->modified, in->modified)) return 1;
+    if (la->etag[0] && in->etag[0] && strcmp(la->etag, in->etag)) return 1;
     return 0;
 }

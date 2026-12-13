@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, cb80a14; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, bfcd64c; keep the two in step.) */
 /* apk.h — an APK's identity: its package name, versionCode, minSdkVersion and the SHA-256 of its signer's certificate.
  * Untrusted input, read only inside the sandboxed helper (lordos-bridge-fdroid --apk; LordOS lord-fdroid --apk), so
  * the caller can compare the three against the verified index's V line before the APK goes anywhere near Android.
@@ -43,8 +43,8 @@
  *    namespace, a string), android:versionCode (0x0101021b) and android:versionCodeMajor (0x01010576) as typed
  *    integers, and the <uses-sdk> child's android:minSdkVersion (0x0101020c). Android attributes are recognised by
  *    their resource id and by their name in the android namespace; if the two disagree, or one appears twice, refused.
- * The APK's own signatures are not verified (Android does that at install); only identities are compared, and the
- * proof-of-rotation links, which say that an older certificate's holder handed the app over to the signer.
+ * apk_identity doesn't verify the APK's own signatures (Android does that at install; apk_verify, below, does for the
+ * Store's commercial origin); only identities are compared, and the proof-of-rotation links, which say that an older certificate's holder handed the app over to the signer.
  * Self-contained: the C library, crypto.h (SHA-256, SHA-512, RSA), inflate.h (raw DEFLATE) and jar.h (CRC-32). */
 #ifndef LB_APK_H
 #define LB_APK_H
@@ -101,5 +101,56 @@ int apk_lineage(const uint8_t *val, size_t n, const uint8_t *signer_cert, size_t
 /* "P\t<package>\t<versionCode>\t<signer>\t<minSdk or -1>\t<lineage: older verified sha256s, comma-separated, oldest
  * first; empty when none>\n" → its length, or -1 if it doesn't fit */
 int apk_line(const ApkId *id, char *out, size_t cap);
+
+/* ---- --apk-verify (LordOS-bridge docs/proto/store-commercial-design.md 4.2: the Store's "Comerciales" origin, where no
+ * index hash pins the bytes, so the APK's own signature is what is trusted) ----
+ * Everything apk_identity reads and refuses, and on top of it, for the signer Android APK_SDK verifies (v3.1, else v3,
+ * else v2; a v1-only APK or a block without a signer for APK_SDK is refused):
+ *  - its signature algorithm: the best-ranked one Android supports (ApkSigningBlockUtils.compareSignatureAlgorithm:
+ *    chunked SHA-512 > verity SHA-256 > chunked SHA-256, the first of a rank) must be RSA PKCS#1 v1.5 with SHA-256
+ *    (0x0103) or SHA-512 (0x0104); anything else (RSA-PSS, ECDSA, DSA, a verity algorithm) is refused, never a
+ *    weaker record verified in its place. An algorithm twice, or digest records that don't name the same algorithms in
+ *    the same order as the signature records, are refused (Android refuses them too);
+ *  - its public key field is its first certificate's subjectPublicKeyInfo byte for byte, an RSA key of 1024 to 8192
+ *    bits, and the signature verifies over the signed data;
+ *  - the content digest it signed: SHA-256 or SHA-512 (the algorithm's) over 1 MiB chunks of the three sections (the
+ *    bytes before the signing block, the central directory, the end record with its central directory offset replaced
+ *    by the signing block's offset): each chunk hashed as 0xa5 || le32 length || bytes, then 0x5a || le32 count ||
+ *    the chunk digests;
+ *  - a v3 signer carrying the rotation-min-SDK attribute (0x559f8b02) without a v3.1 block: refused (stripped);
+ *  - the proof-of-rotation as apk_identity reads it (links RSA PKCS#1 v1.5 verified, others unverified);
+ *  - the native ABIs: central directory names lib/<abi>/<name>.so with abi one of APK_ABIS (others ignored, as
+ *    Android ignores them). */
+#define APK_ABIS_N 8                     /* arm64-v8a armeabi-v7a armeabi x86_64 x86 riscv64 mips mips64 */
+typedef struct {
+    ApkId id;
+    uint32_t alg;                        /* 0x0103 or 0x0104: what the signer's signature and content digest used */
+    unsigned abis;                       /* bit i: APK_ABIS[i] (apk.c) has native code */
+} ApkVerified;
+
+int apk_verify(const ApkSrc *src, ApkVerified *v, char *why, size_t why_n);
+int apk_verify_mem(const uint8_t *buf, size_t len, ApkVerified *v, char *why, size_t why_n);
+int apk_verify_fd(int fd, ApkVerified *v, char *why, size_t why_n);
+
+/* the content digest alone (tests): sections [0, sb_start), [cdoff, eocd), [eocd, size) with the end record's offset
+ * field replaced by sb_start; sha512: 0 chunked SHA-256 (32 bytes out), 1 chunked SHA-512 (64) → 0, or -1 */
+int apk_content_digest(const ApkSrc *src, uint64_t sb_start, uint64_t cdoff, uint64_t eocd, int sha512, uint8_t out[64]);
+
+/* The helper's output for --apk-verify, written by apk_vlines and read back on the trusted side by apk_vparse (which
+ * takes nothing else: every line '\n'-ended, fields tab-separated, in this order, nothing after E):
+ *   P <package> <versionCode> <signer sha256> <minSdk or -1> <lineage,>     exactly apk_line's P line
+ *   L <i> <sha256> <0|1>       one per certificate older than the signer in its proof-of-rotation (id.chain), oldest
+ *                              first, i = 0, 1, …; 1 when every link from it up to the signer verified (it is then in
+ *                              P's lineage field, which is the tail of the L lines whose flag is 1), 0 when a link on
+ *                              the way isn't verified here (DSA, ECDSA, RSA-PSS: Android verifies those at install)
+ *   A <abi,…>                  the native ABIs in APK_ABIS order, comma-separated; empty when there is no native code
+ *   E verified <scheme> <alg>  scheme 31, 3 or 2 (where the signer came from), alg 0103 or 0104 (hex) */
+int apk_vlines(const ApkVerified *v, char *out, size_t cap);
+/* the whole output (n bytes, at most APK_VOUT_MAX) → 0 with *v filled (id.package, version_code, signer, min_sdk,
+ * scheme, lineage, chain, alg, abis), or -1 */
+#define APK_VOUT_MAX 4096
+int apk_vparse(const char *out, size_t n, ApkVerified *v);
+/* the ABI's name for bit i (0 <= i < APK_ABIS_N) */
+const char *apk_abi_name(int i);
 
 #endif

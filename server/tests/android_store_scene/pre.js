@@ -8,7 +8,12 @@
 //   - Stuck is installed (a launcher entry and the Store's record) but its removal fails (android.removeFailed);
 //   - install() and remove() refuse (0, android.notPerson) unless globalThis.__sceneClick is set: the driver sets it only
 //     around its own pointer events, as lord-server allows them only during a real person's input dispatch;
-//   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache.
+//   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache;
+//   - "Comerciales" (C8): a made-up signed list's rows: Courier (a vendor, a trademark owner, push needs Google services, a
+//     rule's latest version) and Tidewater (a fixed URL, no trademark owner); its repository row is on;
+//   - an app in F-Droid and in the commercial list, installed from one, shows "Installed from <the other>" and Open under
+//     the other's chip: Ferry came from the commercial list (F-Droid has a newer code), Harbor from F-Droid (the commercial
+//     row says there is an update).
 (function () {
   // lord-server gives a destroyed node's id to the next node made, and lord.destroy takes a subtree whose nodes never
   // say so: each id has a generation (bumped when it is made again), and a parent link counts only while both ends are
@@ -28,7 +33,8 @@
   const home = lord.fs.home();
   const cache = `${home}/.local/share/lordos/android/store/cache`;
   const pic = { 'org.example.melody': 'org.example.melody', 'org.example.parley': 'org.example.parley', 'org.example.jotter': 'org.example.jotter',
-    'org.example.waypoint': 'org.example.waypoint', 'org.example.adsy': 'org.example.clipper', 'org.example.vulnr': 'org.example.catalog' };
+    'org.example.waypoint': 'org.example.waypoint', 'org.example.adsy': 'org.example.clipper', 'org.example.vulnr': 'org.example.catalog',
+    'org.example.courier': 'org.example.melody' };
   const V = (code, o = {}) => ({ code, name: `1.${code}`, minSdk: 24, targetSdk: 35, abis: [], size: 4200000 + code * 1000, added: 1765000000000, anti: [], beta: false,
     permissions: ['android.permission.INTERNET'], ...o });
   const row = (repo, id, name, cats, versions, o = {}) => ({ repo, id, name, summary: `${name}, a made-up app`, icon: true, categories: cats, license: 'GPL-3.0-or-later',
@@ -45,11 +51,28 @@
     // Offline: its install waits for Android, which the person stopped (ws237): android.notRunning
     row('fdroid', 'org.example.offline', 'Offline', ['Writing'], [V(6)]),
     row('fdroid', 'org.example.waypoint', 'Waypoint', ['Navigation'], [V(9)]),
+    { repo: 'commercial', id: 'org.example.courier', name: 'Courier', summary: 'Courier, a made-up messenger', icon: true, categories: [], license: '',
+      author: 'Courier Labs, Inc.', added: 0, updated: 1765100000000, source: '', web: '', versions: [],
+      commercial: { vendor: 'Courier Labs, Inc.', trademark: 'Courier Foundation', host: 'updates.courier.example', gms: 'push', gmsReason: 'push',
+        fixed: false, latest: '8.37.3', update: false, installedSha: '', installedHost: '' } },
+    { repo: 'commercial', id: 'org.example.tidewater', name: 'Tidewater', summary: 'Tidewater, a made-up remote desktop', icon: false, categories: [], license: '',
+      author: 'Tidewater GmbH', added: 0, updated: 1765100000000, source: '', web: '', versions: [],
+      commercial: { vendor: 'Tidewater GmbH', trademark: '', host: 'dl.tidewater.example', gms: 'none', gmsReason: '',
+        fixed: true, latest: '', update: false, installedSha: '', installedHost: '' } },
   ];
+  const comm = (id, name, update) => ({ repo: 'commercial', id, name, summary: `${name}, a made-up vendor app`, icon: false, categories: [], license: '',
+    author: `${name} Ltd`, added: 0, updated: 1765100000000, source: '', web: '', versions: [],
+    commercial: { vendor: `${name} Ltd`, trademark: '', host: `dl.${name.toLowerCase()}.example`, gms: 'none', gmsReason: '',
+      fixed: false, latest: '2.0', update, installedSha: '', installedHost: '' } });
+  catalog.push(row('fdroid', 'org.example.ferry', 'Ferry', ['Navigation'], [V(30)]), comm('org.example.ferry', 'Ferry', false),
+    row('fdroid', 'org.example.harbor', 'Harbor', ['Navigation'], [V(8)]), comm('org.example.harbor', 'Harbor', true));
   const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 },
+    'org.example.ferry': { versionCode: 20, repo: 'commercial', at: 1765000000000 },
+    'org.example.harbor': { versionCode: 8, repo: 'fdroid', at: 1765000000000 },
     'org.example.stuck': { versionCode: 3, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
-    { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' }];
+    { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' },
+    { id: 'commercial', name: 'Vendor apps', on: true, updated: 1765100000000, apps: 2, error: '', expired: false }];
   let next = 100, last = '', refreshing = 0, cacheRead = false, loadQueued = false;
   // the session's language as lord-server knows it (lord.text.setLanguage), and the one the catalog was read in
   let uiLang = '', catLang = '', firstLang = '', langQueued = false;
@@ -70,8 +93,8 @@
       repos: () => repos.map((r) => ({ ...r })),
       setRepo: (id, on) => { calls.push(['setRepo', id, on]); const r = repos.find((x) => x.id === id); if (!r) return false; r.on = !!on; return true; },
       // the contract: 0 (and no error) while a refresh already runs
-      refresh: () => {
-        calls.push(['refresh']);
+      refresh: (updates) => {
+        calls.push(['refresh', !!updates]);
         if (refreshing) { last = ''; return 0; }
         const job = refreshing = ++next;
         queue(4, { job, kind: 'refresh', state: 'done' });
@@ -94,7 +117,8 @@
           if (!loadQueued) { loadQueued = true; const job = ++next; queue(8, { job, kind: 'load', state: 'done' }); later.push([8, { apply: () => { cacheRead = true; } }]); }
           return [];
         }
-        return catalog.map((r) => JSON.parse(JSON.stringify(r)));
+        const on = new Set(repos.filter((r) => r.on).map((r) => r.id));
+        return catalog.filter((r) => on.has(r.repo)).map((r) => JSON.parse(JSON.stringify(r)));
       },
       categories: () => (cacheRead ? { Multimedia: catLang === firstLang ? 'Multimedia' : `Multimedia (${catLang})`, Games: 'Games', Connectivity: 'Connectivity', Writing: 'Writing', Navigation: 'Navigation' } : {}),
       description: (repo, pkg) => (pkg === 'org.example.adsy' ? 'Adsy shows what is near you.\n\n• Maps of the street\n• A camera view\n\nIt is made up for a test.' : ''),

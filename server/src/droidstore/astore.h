@@ -28,6 +28,10 @@
 #define AS_REPOS 3
 #define AS_REPOS_PUBLIC 2                         /* F-Droid and IzzyOnDroid: listed, switched, browsed */
 #define AS_REPO_MICROG 2                          /* microG's repository: only gms and vending, only for the microG switch */
+/* the "Comerciales" origin (official vendor APKs from a release-signed list, approved 2026-12-08; acomm.h): an origin of
+ * its own, never an FQ_FDROID repository; its switch is in "repos" ("commercial 0|1", on until the person turns it off) */
+#define AS_REPO_COMM 3
+#define AS_ORIGINS 4
 #define AS_MICROG_CERT "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165"
 #define AS_SDK 36                                /* the image is Android 16 */
 #define AS_APK_MAX (2LL << 30)
@@ -49,8 +53,10 @@ int as_write_file(int dir, const char *name, const void *data, size_t n);
 /* the person's switch from "repos": 1 on (the default), 0 off */
 int as_repo_on(int store, int repo);
 int as_repo_set(int store, int repo, int on);
-/* "fdroid" → 0, "izzyondroid" → 1, "microg" → 2, else -1 */
+/* "fdroid" → 0, "izzyondroid" → 1, "microg" → 2, "commercial" → AS_REPO_COMM, else -1 */
 int as_repo_index(const char *id);
+/* and back; NULL for another number */
+const char *as_origin_id(int repo);
 /* M2 (LordOS-bridge docs/proto/microg-eval.md): com.google.android.gms and com.android.vending come only from microG's
  * repository, and microG's repository gives nothing else → 1 when repo may offer pkg */
 int as_pkg_allowed(int repo, const char *pkg);
@@ -136,5 +142,24 @@ int as_parse_p(const char *s, size_t n, char pkg[AS_PKG_MAX + 1], long long *cod
                char lineage[FD_LINEAGE_MAX][65], int *nlineage);
 /* the index's V-line signer want matches the APK when it is the P line's signer or one of its lineage's → 1, else 0 */
 int as_p_signer_ok(const char *want, const char *signer, const char lineage[][65], int nlineage);
+
+/* ---- the "Comerciales" origin's records (in commercial/, acomm.h) ----
+ * meta.tsv    per app the Store installed from the list, written when Android confirmed it:
+ *             "<package>\t<captures>\t<Content-Length or -1>\t<Last-Modified>\t<ETag>\t<sha256>\t<host>"
+ *             (captures: the rule's, '|'-joined; empty for a fixed entry; empty Last-Modified/ETag when none came)
+ * latest.tsv  the same fields from the last update check (sha256 and host empty) */
+typedef struct {
+    char pkg[AS_PKG_MAX + 1], caps[2 * 80 + 2], modified[64], etag[200], sha[65], host[254];
+    long long length;
+} AsMeta;
+#define AS_META_MAX 256
+int as_meta_parse(const char *txt, size_t n, AsMeta *out, int max);
+int as_meta_load(int dir, const char *file, AsMeta *out, int max);
+/* sets m (replacing its package's line), or deletes pkg's line when m is NULL; 0 ok */
+int as_meta_set(int dir, const char *file, const AsMeta *m, const char *pkg);
+const AsMeta *as_meta_find(const AsMeta *all, int n, const char *pkg);
+/* whether an update is there for an installed app: fixed (by headers: Content-Length, Last-Modified, ETag where both
+ * sides have one) or by the rule's captures; 0 when the last check said nothing */
+int as_meta_update(int fixed, const AsMeta *installed, const AsMeta *latest);
 
 #endif

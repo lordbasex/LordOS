@@ -2,12 +2,14 @@
  * (see fetchproto.h), since 0.8.8.10 the weather widget's forecast from one fixed host
  * (weather.h), and (E10, approved 2026-11-22) the Store's rankings from flathub.org (flathub.h, E10), and (0.8.9.6.3,
  * approved 2026-11-28) the desktop styles catalog and a community style's files (themesget.h), and (2026-12-08) the
- * files of the two F-Droid-format repositories the Store's Android section reads (fdget.h). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
+ * files of the two F-Droid-format repositories the Store's Android section reads (fdget.h), and the official vendor
+ * APKs of its "Comerciales" origin, from the hosts of a release-signed list (acget.h). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
 #include "fetchproto.h"
 #include "weather.h"
 #include "fhget.h"
 #include "themesget.h"
 #include "fdget.h"
+#include "acget.h"
 #include "../doc/wire.h"
 #include "../fw/fwlists.h"
 #include "../mail/http.h"
@@ -311,6 +313,61 @@ static void fdroid(uint32_t id, const char *json, size_t len, int sock, int file
     jb_free(&b);
 }
 
+/* The Store's "Comerciales" origin (approved 2026-12-08, C1–C6; acget.h): the request checked here again (acg_request_parse:
+ * exactly the keys of its kind, the host grammar, the path, the caps, the rule's dialect); a rule step answers only its
+ * capture, never the page; a github.com release download's 302 goes back as FR_REDIRECT for lord-server to check. */
+static void acomm(uint32_t id, const char *json, size_t len, int sock, int file) {
+    static AcgReq r;
+    if (acg_request_parse(json, len, &r) || ((r.what == ACG_LIST || r.what == ACG_SIG || r.what == ACG_APK) != (file >= 0))) {
+        close(sock);
+        if (file >= 0) close(file);
+        fail(id, "bad-request", "");
+        return;
+    }
+    Conn *c = conn_new(sock, r.host, ACG_TIMEOUT_MS);
+    if (!c) { close(sock); if (file >= 0) close(file); fail(id, "oom", ""); return; }
+    TlsInfo info;
+    memset(&info, 0, sizeof info);
+    if (conn_tls(c, NULL, &info)) {
+        fail(id, info.code ? "cert" : "tls", info.code ? info.reason : conn_error(c));
+        conn_close(c);
+        if (file >= 0) close(file);
+        return;
+    }
+    static AcgResult res;
+    char err[24] = "";
+    int rc = acg_exchange(c, &r, file, &res, err, sizeof err);
+    conn_close(c);
+    if (file >= 0) close(file);
+    JBuf b;
+    jb_init(&b);
+    if (rc < 0) {
+        char s[16] = "";
+        if (!strcmp(err, "status")) snprintf(s, sizeof s, "%d", res.status);
+        fail(id, err, s);
+    } else if (rc == 1) {
+        jb_raw(&b, "{\"location\":");
+        jb_str(&b, res.location);
+        jb_raw(&b, "}");
+        reply(FR_REDIRECT, id, &b, -1);
+    } else if (r.what == ACG_PAGE) {
+        jb_raw(&b, "{\"capture\":");
+        jb_str(&b, res.capture);
+        jb_raw(&b, "}");
+        reply(FR_ACOMM, id, &b, -1);
+    } else {
+        if (r.what == ACG_HEAD) jb_raw(&b, "{");
+        else jb_printf(&b, "{\"bytes\":%llu,", (unsigned long long)res.bytes);
+        jb_printf(&b, "\"length\":%lld,\"modified\":", res.length);
+        jb_str(&b, res.modified);
+        jb_raw(&b, ",\"etag\":");
+        jb_str(&b, res.etag);
+        jb_raw(&b, "}");
+        reply(FR_ACOMM, id, &b, -1);
+    }
+    jb_free(&b);
+}
+
 int main(void) {
     prctl(PR_SET_PDEATHSIG, SIGKILL);
     prctl(PR_SET_DUMPABLE, 0);
@@ -361,6 +418,12 @@ int main(void) {
             m.fds[0] = m.fds[1] = -1;
             m.nfds = 0;
             fdroid(m.h.id, m.json, m.len, sock, file);
+        } else if (m.h.op == FQ_ACOMM && (m.nfds == 1 || m.nfds == 2) && m.json) {
+            int sock = m.fds[0], file = m.nfds == 2 ? m.fds[1] : -1;
+            m.fds[0] = -1;
+            if (m.nfds == 2) m.fds[1] = -1;
+            m.nfds = 0;
+            acomm(m.h.id, m.json, m.len, sock, file);
         } else fail(m.h.id, "bad-request", "");
         doc_msg_free(&m);
     }

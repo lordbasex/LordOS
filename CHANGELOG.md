@@ -24,6 +24,76 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
+- **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
+  2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
+  section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the
+  Store's existing "Commercial" collection in every language whose word for it was the same; the id stays
+  `commercial`), for apps whose vendors publish the APK on their own servers. LordOS never hosts an APK.
+  - **The signed list** (`https://lordos.org/android/commercial-<arch>.json` + `.json.sig`, `<arch>` `amd64` now): base64
+    Ed25519 over the exact bytes with the release key, checked in C before a byte is parsed (`droidstore/acomm.c`); then
+    `format` 1, `kind` `lordos-android-commercial`, `arch` this machine's, `sdk` 36, every field's grammar (hosts
+    without ports or addresses, their last label letters only so no numeric form such as `0x7f.1` passes; paths without
+    `.`/`..` segments or encoded dots and slashes; texts without control, bidi or invisible characters (line and
+    paragraph separators, zero-width and word joiners, BOM, tags, Hangul fillers); summaries in en/es/pt at least, only
+    ever read in a language LordOS knows (`zh-Hans` falls back to English, never to an unchecked `zh` key); icons
+    ≤ 16 KiB PNG; microG's two packages refused), github entries tied to their own repository; the sequence must grow
+    (a replay is refused, `android.replay`; with the state file gone or corrupt the floor is the cached list's own
+    sequence when it still verifies, and a compiled minimum, `AC_SEQUENCE_MIN`, always holds) and an expired list is
+    still used but marked out of date. Kept in `~/.local/share/lordos/android/store/commercial/` and checked again in
+    full whenever it is read. Fields LordOS doesn't know (the list tool's citations) are ignored; unknown values of known
+    fields are refused.
+  - **`FQ_ACOMM` in `lord-fetch`** (C1–C6, `fetch/acget.c`, `acxchg.c`) on the existing Android store connector: the list
+    and its signature from the fixed address; a rule step whose regex (the closed dialect of `droidstore/acrule.c`: a
+    bounded backtracking matcher with a step budget, `{{1}}` compiled as a literal, one capture of
+    `[A-Za-z0-9._()+-]{1,80}` without `..`) runs inside the sandbox on the body (≤ 1 MiB) or on a 3xx's Location and
+    answers only the capture; a headers-only check for fixed URLs (Content-Length, Last-Modified, ETag); the APK
+    streamed into lord-server's file (≤ the entry's `max_size` ≤ 2 GiB). The only redirect is one 302 from a github.com
+    release download of the entry's repository to `release-assets`/`objects.githubusercontent.com`, checked by
+    lord-server. Every request is rebuilt by lord-server from the verified list; JavaScript never gives a host, path,
+    URL or regex. A fixed, generic browser-like User-Agent (some vendors answer 400 to a bare one), no cookie, no
+    identifier.
+  - **`lord-fdroid --apk-verify`** (C7, LordOS-bridge `store/fdroid/apk.c` bfcd64c): full v2/v3/v3.1 verification of
+    the signer Android 16 binds (RSA PKCS#1 v1.5 SHA-256/512, content digest, key = certificate), the proof-of-rotation
+    links, the native ABIs, as P/L/A/E lines that lord-server reads with its own strict parser.
+  - **The install decision** (`ac_decide`): the package is the entry's; the SDK-36 signer is a pinned current
+    certificate, or (a rotation newer than the list) the APK's proof-of-rotation starts with the list's whole lineage and
+    every link from its last certificate, a current one, up to the signer verified (with no lineage in the list: from a
+    current certificate). A rotation never forks from the retired original (found in the security review: with current
+    B, original A and lineage A, B, a new key X with a verified link A→X was accepted), and an unverified DSA link never
+    hands over; versionCode ≥ the list's floor and ≥ the installed one; minSdk ≤ 36; no native code
+    or this machine's ABI among its ABIs; size ≤ `max_size`; not revoked. The file's size and times must be unchanged between its hash and the
+    verification; then the unchanged `android-app-install` (sealed memfd, re-hash) does the rest. Errors
+    `android.noUpdateInfo`, `android.revoked`, `android.tooOld` and `android.otherOrigin` are new.
+  - **C8 `lord.android.store`:** `repos()` has a `commercial` row (with `expired`), `catalog()` its rows (vendor,
+    trademark owner, the download host as text, Google services, latest version, update, the installed file's SHA-256),
+    `install('commercial', pkg, 0)` installs the latest, `refresh(updates)`; vendors are asked about updates only on the
+    person's Refresh or when Store → Updates opens (at most every 6 hours), never by the daily refresh or at login.
+  - **The Store:** origin chips (All · F-Droid · IzzyOnDroid · Vendor apps) on the section's home; each commercial page
+    says "Official app by {vendor}", where the file comes from ("the vendor's own server; LordOS doesn't host or change
+    it"), the owner line only when the list names an owner ("{name} belongs to {owner}. LordOS is not affiliated with
+    {owner}.", never a trademark claim: for seven vendors the list's owner is the legal entity on their own legal page,
+    as they publish no trademark statement; the sources line keeps "other names are trademarks of their owners"), and "Notifications need Google services" / "Needs
+    Google services" (microG noted); the switch in the section's Settings is person-only and `handsDeny: 'never'`, as
+    install, update and remove. An app is updated only from the origin it was installed from, and lord-server
+    enforces it, not only the Store's page: the commercial job refuses an app F-Droid, IzzyOnDroid or microG's
+    repository installed, and the F-Droid/IzzyOnDroid job one the commercial origin installed (`android.otherOrigin`,
+    before anything is fetched; remove it first); a stale commercial record of an app installed elsewhere is dropped.
+    So the Store never offers that refused Install or Update: under an origin's chip each card is that origin's row
+    alone, and an app installed from another origin (from F-Droid or IzzyOnDroid under Vendor apps, or from Vendor apps
+    under F-Droid) says "Installed from {origin}" under its name, on its page too, with Open as its only button
+    (`androidmodel.js` `otherOrigin`, `originRows`; the line in all 35 languages, at the start side in right to left).
+    Every Store language has the new strings, and three that were no longer true (the subtitle "Free and verified", the sources line, the
+    settings text) were rewritten.
+  - **Tests:** `build/acomm-test` (the list: signatures, kinds, arch, sequence, expiry, every field, a fuzz; the matcher
+    against every rule shape of the draft, refusals, a catastrophic pattern on 1 MiB, NUL bytes; paths and hosts; the
+    redirect policy; `--apk-verify`'s answer and the decision; the real `lord-fdroid --apk-verify` on the bridge's
+    synthetic fixtures; the jobs over a stand-in `lord-fetch`: refresh, replay, wrong arch, a tampered cache, installs by
+    rule and over the GitHub hop, a hop elsewhere refused, downgrade, unrelated signer, update checks, the icon),
+    `build/acomm-fetch-test` (the exchange over a plain socket and `lord-fetch`'s refusals), `android_model_test`, and
+    the Store's headless scene with a made-up commercial list (en and ar; Ferry and Harbor, each installed from one
+    origin and seen under the other's chip; with F-Droid off, Harbor's card and page). The 28-entry list itself is built and signed
+    outside this change; not yet tried end to end.
+
 - **microG through the Android store (in development; X10+, X11+ and M2 of LordOS-bridge `docs/proto/microg-eval.md`,
   approved 2026-12-08; the three follow-ups the maintainer approved on 2026-12-08).** The microG card in Settings →
   Android now appears once the Android store and a lord-droid that knows `--microg` are installed, and its switch works

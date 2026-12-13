@@ -21,6 +21,8 @@
 #define LORD_DROIDSTORE_ASJOBS_H
 
 #include "astore.h"
+#include "acomm.h"
+#include "../fetch/acget.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -42,6 +44,7 @@ typedef struct {
     int (*android_running)(void);           /* 1 while it runs (frozen too) or NULL: then only android_ready counts */
     /* main thread only: sends an admin action (admin.h admin_send) → its id, or -1 */
     int (*admin_send)(const char *action, const char *arg, size_t len);
+    const uint8_t *release_key;             /* the "Comerciales" list's key (32 bytes: codesig_release_key); NULL: no list */
 } AsjCfg;
 
 /* 0 ok. Leftovers of an earlier session (tmp/, apk/) are removed. Safe to call once. */
@@ -49,11 +52,21 @@ int asj_init(const AsjCfg *cfg);
 int asj_inited(void);
 
 enum { ASJ_REFRESH = 1, ASJ_ASSET = 2, ASJ_INSTALL = 3, ASJ_REMOVE = 4, ASJ_LOAD = 5, ASJ_MICROG = 6 };
+/* "Comerciales" (acomm.h): the refresh also fetches the signed list (lord-fetch FQ_ACOMM, lordos.org) and checks it (the
+ * release key, the format, the sequence); asj_refresh_ex(1) then asks each installed app's vendor for its latest version
+ * (the rule's steps, or a fixed URL's headers). Install with code 0 (the latest): the rule's steps → the download URL built
+ * from the entry → the APK (≤ max_size; one github.com redirect to the release asset hosts for a "github" entry) → its
+ * SHA-256 through lord-server's own descriptor → lord-fdroid --apk-verify → ac_decide (package, signer pinned or a
+ * verified rotation extending the list's lineage from a current certificate, floor, no downgrade, minSdk, ABI, revoked)
+ * with the file's size and times unchanged since the hash → apk/<pkg>_<code>.apk → the unchanged android-app-install. */
 
 /* the catalog is loaded from the cached line index (no network) if it isn't yet or the language changed: a job id, 0 none */
 int asj_ensure_loaded(void);
 /* job id > 0 (the one already queued or running, if any) or 0 */
 int asj_refresh(void);
+/* the same; updates: also ask the vendors whether the apps installed from the "Comerciales" list have a newer version (only
+ * on the person's Refresh or when Store → Updates opens, never in the background: one request per app) */
+int asj_refresh_ex(int updates);
 /* the person's switch; 0 ok. The catalog is read again from the cache. */
 int asj_set_repo(int repo, int on);
 /* kind 0 icon, 1 phone screenshot n; job id or 0 with err */
@@ -77,9 +90,15 @@ int  asj_admin_reply(int id, const char *kind, const char *text);
 void asj_lock(void);
 void asj_unlock(void);
 const AsCatalog *asj_catalog(void);
-typedef struct { int on; long long updated; int apps; char error[ASJ_ERR_MAX]; } AsjRepo;
+typedef struct { int on; long long updated; int apps; int expired; char error[ASJ_ERR_MAX]; } AsjRepo;
 void asj_repo(int repo, AsjRepo *out);
 int asj_installed(AsInst *out, int max);
+/* the verified "Comerciales" list in use (NULL: none, or the origin is off) */
+const AcList *asj_comm_list(void);
+/* what the Store knows about one of its entries: an update is there (an installed app), the last check's version (the
+ * rule's first capture, '' unknown or a fixed entry), and the installed file's SHA-256 and host ('' when not installed
+ * from the list) */
+void asj_comm_info(const char *pkg, int *update, char latest[AC_CAPTURE_MAX + 1], char sha[65], char host[254]);
 
 typedef struct {
     int job, kind, repo, state;             /* state 0 progress, 1 done, -1 failed */
@@ -92,6 +111,10 @@ int asj_take(AsjEvent *out, int max);
 /* instead of lord-fetch: the body of (repo, what, path) into wfd, at most max bytes; 0 ok, else an error code */
 typedef int (*AsjFetchFn)(int repo, int what, const char *path, uint64_t max, int wfd);
 void asj_set_fetch(AsjFetchFn fn);
+/* instead of lord-fetch for FQ_ACOMM: answers r (the body into wfd for list, sig and apk) → 0 with res, 1 a redirect
+ * (res->location), -1 with err (an android.* code) */
+typedef int (*AsjAcommFn)(const AcgReq *r, int wfd, AcgResult *res, char err[ASJ_ERR_MAX]);
+void asj_set_acomm(AsjAcommFn fn);
 /* another repository key instead of the pinned one (the fixtures' own) */
 void asj_set_fingerprint(int repo, const char *fp);
 /* ASJ_START_GRACE_S instead (seconds, 0 the default), so a test needn't wait a minute */

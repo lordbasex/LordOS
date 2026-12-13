@@ -27,9 +27,10 @@ build/fdroid-test: tests/fdroid_test.c $(FDROID_LIB) $(wildcard src/droidstore/*
 	./$@ || (rm -f $@; exit 1)
 
 # lord-server's side: the trusted line check, the store's folder, the jobs and lord.android.store
-ASTORE_SRV_SRC := src/droidstore/fdline.c src/droidstore/astore.c src/droidstore/asjobs.c src/fetch/fdget.c src/ui/js_androidstore.c
+ASTORE_SRV_SRC := src/droidstore/fdline.c src/droidstore/astore.c src/droidstore/asjobs.c src/droidstore/acomm.c src/droidstore/acrule.c \
+                  src/fetch/fdget.c src/fetch/acget.c src/ui/js_androidstore.c
 ASTORE_SRV_OBJ := $(ASTORE_SRV_SRC:src/%.c=build/obj/%.o)
-$(ASTORE_SRV_OBJ): $(wildcard src/droidstore/*.h) src/fetch/fdget.h src/fetch/fetchproto.h src/fetch/fetchspawn.h src/ui/js_androidstore.h src/droid/droid_admin.h
+$(ASTORE_SRV_OBJ): $(wildcard src/droidstore/*.h) src/fetch/fdget.h src/fetch/acget.h src/fetch/fetchproto.h src/fetch/fetchspawn.h src/ui/js_androidstore.h src/droid/droid_admin.h
 build/lord-server: $(ASTORE_SRV_OBJ)
 build/obj/ui/js.o: src/ui/js_androidstore.h
 build/obj/main.o: src/ui/js_androidstore.h
@@ -38,9 +39,19 @@ build/obj/main.o: src/ui/js_androidstore.h
 # the folder, the refresh and its refusals (replay, another key, a changed index), the line cache per language, assets
 # by hash, the install gates and the download's checks, the removal through a faked admin helper (ASan + UBSan)
 ASTORE_TEST_SRC := src/droidstore/asjobs.c src/droidstore/astore.c src/droidstore/fdline.c src/fetch/fdget.c src/fetch/fetchspawn.c \
+                   src/droidstore/acomm.c src/droidstore/acrule.c src/fetch/acget.c \
                    src/doc/wire.c src/sec/json.c src/pkg/crypto.c
 test: build/astore-test
 build/astore-test: tests/astore_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/fdget.h src/adminjs.h build/lord-fdroid
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/astore_test.c $(ASTORE_TEST_SRC) -lpthread
+	./$@ || (rm -f $@; exit 1)
+
+# the "Comerciales" origin (official vendor APKs, approved 2026-12-08, C1–C8): the signed list's checks and fuzz, the rule
+# dialect and matcher (budget, NUL bytes, {{1}}), paths, hosts, the github redirect policy, --apk-verify's answer and the
+# install decision, and the jobs over a stand-in lord-fetch and a scripted lord-fdroid (ASan + UBSan)
+test: build/acomm-test
+build/acomm-test: tests/acomm_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/acget.h build/lord-fdroid
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/acomm_test.c $(ASTORE_TEST_SRC) -lpthread
 	./$@ || (rm -f $@; exit 1)

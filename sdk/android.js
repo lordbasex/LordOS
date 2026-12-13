@@ -24,7 +24,7 @@ import { androidPackageOfDesktop, relaunchStep, LAUNCH_RETRY_MS } from './androi
 
 export const LOADING_APP = 'androidstart';
 
-const EMPTY = { phase: 'unknown', available: false, on: false, catalog: [], installed: {}, jobs: {}, repoOrder: ['fdroid', 'izzyondroid'] };
+const EMPTY = { phase: 'unknown', available: false, on: false, catalog: [], installed: {}, jobs: {}, repoOrder: ['fdroid', 'izzyondroid', 'commercial'] };
 export const androidState = createStore({ ...EMPTY });
 let source = null;
 

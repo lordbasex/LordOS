@@ -8,7 +8,9 @@
 //   assets                      store: { "repo|pkg|kind|n": file ('' failed, null asked) }
 //   startAndroidStore()         at session start: sets the source of sdk/android.js when lord.android.store is available
 //   load({ fetch })             reads the catalog (fetching it first when a day old or asked)
-//   refresh()                   fetches every repository that is on
+//   refresh({ updates })        fetches every repository that is on (and the signed "Comerciales" list); updates: also asks
+//                               the vendors of the apps installed from that list for their latest version (the person's
+//                               Refresh; checkUpdates() when Store → Updates opens, at most every UPDATES_EVERY)
 //   install(app) / remove(pkg)  ONLY from a person's click handler, synchronously: lord-server refuses them outside the
 //                               dispatch of a real person's input (and under an agent). Android is started right after.
 //   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
@@ -107,11 +109,12 @@ export function load({ fetch = false } = {}) {
   if (fetch || M.refreshDue(state.get().repos, prefs().refreshedAt, Date.now())) refresh();
 }
 
-export function refresh() {
+export function refresh({ updates = false } = {}) {
   const n = api();
   if (!n) return false;
-  if (state.get().refreshing) return true;
-  const id = Number(call(n.refresh)) || 0;
+  if (state.get().refreshing && !updates) return true;
+  const id = Number(call(n.refresh, !!updates)) || 0;
+  if (updates && id > 0) setPrefs({ updatesAt: Date.now() });
   if (!(id > 0)) {
     // 0: it can't start (lastError says why; a refresh that already runs answers its own id instead)
     const code = call(n.lastError) || '';
@@ -121,6 +124,17 @@ export function refresh() {
   patch({ refreshing: id, msg: null });
   pumpOn();
   return true;
+}
+
+// Store → Updates opened: the vendors of the commercial apps the Store installed are asked again, at most every
+// UPDATES_EVERY (their pages are vendors' servers: never in the background, never at login)
+export const UPDATES_EVERY = 6 * 3600 * 1000;
+export function checkUpdates() {
+  const s = state.get();
+  const comm = s.repos.find((r) => r.id === M.COMMERCIAL && r.on);
+  const any = Object.values(s.record).some((r) => r && r.repo === M.COMMERCIAL);
+  if (!comm || !any || Date.now() - (Number(prefs().updatesAt) || 0) < UPDATES_EVERY) return false;
+  return refresh({ updates: true });
 }
 
 // ---- the person's actions (call them in the click handler itself: nothing may come before the native call) ----

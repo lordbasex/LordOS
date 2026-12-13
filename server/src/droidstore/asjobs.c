@@ -63,6 +63,18 @@ static int start_grace = ASJ_START_GRACE_S;
 void asj_set_start_grace(int s) { start_grace = s > 0 ? s : ASJ_START_GRACE_S; }
 static int (*admin_fn)(const char *, const char *, size_t);
 static AsjFetchFn test_fetch;
+static AsjAcommFn test_acomm;
+void asj_set_acomm(AsjAcommFn fn) { test_acomm = fn; }
+static uint8_t rel_key[32];
+static int have_key;
+/* "Comerciales": the verified list in use and the records (under mu; only the main worker replaces them) */
+static AcList *clist;
+static AsMeta *cmeta, *clatest;
+static int ncmeta, nclatest;
+static void comm_reload(int store);
+static void comm_metas_reload(int store);
+static int comm_refresh(int store, char err[ASJ_ERR_MAX]);
+static void comm_check_updates(int store);
 static char test_fp[AS_REPOS][65];
 static const char *repo_fp(int r) { return test_fp[r][0] ? test_fp[r] : fdg_fingerprint(r); }
 void asj_set_fingerprint(int repo, const char *fp) {
@@ -71,7 +83,7 @@ void asj_set_fingerprint(int repo, const char *fp) {
 static AsCatalog cat;                                   /* under mu */
 static char cat_lang[16];
 static int cat_loaded;
-static char repo_err[AS_REPOS][ASJ_ERR_MAX];
+static char repo_err[AS_ORIGINS][ASJ_ERR_MAX];
 static AsjEvent evs[EVMAX];
 static int nev;
 
@@ -404,6 +416,7 @@ static int load_repo(int store, int r, const char *lang, AsCatalog *c, char err[
 }
 
 static void load_all(int store) {
+    comm_reload(store);
     char lang[16];
     cur_lang(lang);
     AsCatalog c = { 0 };
@@ -499,7 +512,21 @@ static void do_refresh(Job *j) {
         if (bad && first < 0) first = r;
         pthread_mutex_unlock(&mu);
     }
+    if (as_repo_on(store, AS_REPO_COMM) && have_key && ac_arch()) {
+        ev(j, 0, "commercial", -1, NULL, NULL);
+        char err[ASJ_ERR_MAX];
+        int bad = comm_refresh(store, err);
+        /* no list published for this machine yet: quiet, the cached list (if any) stays in use */
+        if (bad && !strcmp(err, "android.noList")) { bad = 0; fprintf(stderr, "android store: commercial: no list published for %s\n", ac_arch()); }
+        else if (bad) fprintf(stderr, "android store: commercial: the refresh failed: %s\n", err);
+        pthread_mutex_lock(&mu);
+        snprintf(repo_err[AS_REPO_COMM], ASJ_ERR_MAX, "%s", bad ? err : "");
+        /* its failure shows on its own row in Settings; it never fails the repositories' refresh */
+        pthread_mutex_unlock(&mu);
+    }
     load_all(store);
+    /* the vendors asked only when the person asked (Refresh, Store → Updates): never with the daily refresh */
+    if (j->n && clist) { ev(j, 0, "updates", -1, NULL, NULL); comm_check_updates(store); }
     close(store);
     char e[ASJ_ERR_MAX] = "";
     pthread_mutex_lock(&mu);
@@ -615,6 +642,25 @@ static void admin_code_of(const char *got, const char *fallback, char out[ASJ_ER
     snprintf(out, ASJ_ERR_MAX, "%s", fallback);
 }
 
+/* the origin pkg's installed.tsv record names (its repo id), or "" when there is none */
+static void installed_origin(int store, const char *pkg, char repo[16]) {
+    repo[0] = 0;
+    AsInst *all = store >= 0 ? calloc(AS_INSTALLED_MAX, sizeof *all) : NULL;
+    int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : 0;
+    for (int i = 0; i < k; i++) if (!strcmp(all[i].pkg, pkg)) snprintf(repo, 16, "%s", all[i].repo);
+    free(all);
+}
+
+/* pkg's commercial records (meta.tsv, latest.tsv) dropped: the app isn't (or no longer) the commercial origin's */
+static void comm_meta_drop(int store, const char *pkg) {
+    int cd = store >= 0 ? as_subdir(store, "commercial") : -1;
+    if (cd < 0) return;
+    as_meta_set(cd, "meta.tsv", NULL, pkg);
+    as_meta_set(cd, "latest.tsv", NULL, pkg);
+    close(cd);
+    comm_metas_reload(store);
+}
+
 /* One version (j: repo, pkg, code, size, path, sha, signer): download, checks, the admin step. 1 installed, else 0 with
  * err. Progress events go out; the end's is the caller's. */
 static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
@@ -626,6 +672,15 @@ static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
     size_t n = 0;
     if (ad < 0 || as_apk_name(j->pkg, j->code, final, sizeof final)) goto end;
     snprintf(part, sizeof part, ".%s.part", final);
+    /* an app updates only from the origin it was installed from: one the commercial origin installed never takes an
+     * F-Droid or IzzyOnDroid version (it is removed first), before anything is fetched */
+    char was[16];
+    installed_origin(store, j->pkg, was);
+    if (!strcmp(was, "commercial")) {
+        fprintf(stderr, "android store: %s: installed from the commercial origin; refused from %s\n", j->pkg, as_origin_id(j->repo));
+        snprintf(err, ASJ_ERR_MAX, "android.otherOrigin");
+        goto end;
+    }
     ev(j, 0, "download", 0, NULL, NULL);
     fd = download(j, j->repo, FDG_FILE, j->path, (uint64_t)j->size, ad, part, (uint64_t)j->size, err);
     if (fd < 0) goto end;
@@ -660,7 +715,8 @@ static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
     ev(j, 0, "install", -1, NULL, NULL);
     int r = admin_step(j, "android.installed", got);
     if (r == 1) {
-        if (as_installed_set(store, j->pkg, j->code, fdg_id(j->repo), now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
+        if (as_installed_set(store, j->pkg, j->code, as_origin_id(j->repo), now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
+        comm_meta_drop(store, j->pkg);        /* a stale commercial record (an app once installed there) says nothing now */
         ok = 1;
     } else if (r == 0) admin_code_of(got, "android.installFailed", err);
     else snprintf(err, ASJ_ERR_MAX, "android.installUnconfirmed");
@@ -673,9 +729,10 @@ end:
     return ok;
 }
 
+static int install_comm(Job *j, char err[ASJ_ERR_MAX]);
 static void do_install(Job *j) {
     char err[ASJ_ERR_MAX];
-    if (install_one(j, err)) ev(j, 1, NULL, -1, NULL, NULL);
+    if (j->repo == AS_REPO_COMM ? install_comm(j, err) : install_one(j, err)) ev(j, 1, NULL, -1, NULL, NULL);
     else ev(j, -1, NULL, -1, NULL, err);
 }
 
@@ -690,6 +747,8 @@ static int remove_one(Job *j, char err[ASJ_ERR_MAX]) {
         if (r == 1) {
             int store = open_store();
             if (store < 0 || as_installed_set(store, j->pkg, 0, NULL, 0)) fprintf(stderr, "android store: %s: removed, but the record couldn't be updated\n", j->pkg);
+            int cd = store >= 0 ? as_subdir(store, "commercial") : -1;
+            if (cd >= 0) { as_meta_set(cd, "meta.tsv", NULL, j->pkg); as_meta_set(cd, "latest.tsv", NULL, j->pkg); close(cd); comm_metas_reload(store); }
             if (store >= 0) close(store);
             ok = 1;
         } else if (r == 0) admin_code_of(got, "android.removeFailed", err);
@@ -782,6 +841,485 @@ static void do_load(Job *j) {
     ev(j, store >= 0 ? 1 : -1, NULL, -1, NULL, store >= 0 ? NULL : "android.noSpace");
 }
 
+/* ---- "Comerciales": official vendor APKs from the release-signed list (acomm.h; approved 2026-12-08, C1–C8) ---- */
+
+/* one FQ_ACOMM request through lord-fetch (or the test's stand-in): 0 done (res), 1 a redirect (res->location: only an apk
+ * asked of github.com), -1 failed with err. wfd: the file the body goes into (list, sig, apk; the caller closes it); rfd:
+ * a reader of it for the progress (or -1) */
+static int acomm_request(Job *j, const AcgReq *rq, int wfd, int rfd, uint64_t expect, AcgResult *res, char err[ASJ_ERR_MAX]) {
+    memset(res, 0, sizeof *res);
+    res->length = -1;
+    snprintf(err, ASJ_ERR_MAX, "android.net");
+    AcgReq r = *rq;
+    int want_file = r.what == ACG_LIST || r.what == ACG_SIG || r.what == ACG_APK;
+    if (!acg_request_ok(&r) || want_file != (wfd >= 0)) { snprintf(err, ASJ_ERR_MAX, "android.badArgs"); return -1; }
+    int rc = -1;
+    if (test_acomm) rc = test_acomm(&r, wfd, res, err);
+    else {
+        FetchHelper h = { -1, 0 };
+        char why[200];
+        int sock = -1;
+        if (fetch_helper_start(fetch_bin, &h)) {
+            fprintf(stderr, "android store: lord-fetch couldn't start (%s)\n", fetch_bin[0] ? fetch_bin : "not installed");
+            snprintf(err, ASJ_ERR_MAX, "android.helperMissing");
+            return -1;
+        }
+        if ((sock = fetch_connect_why(NC_ANDROID_STORE, r.host, why, sizeof why)) < 0) {
+            fprintf(stderr, "android store: commercial: %s: couldn't connect: %s\n", r.host, why);
+            fetch_helper_stop(&h);
+            return -1;
+        }
+        char *json = malloc(16384);
+        int jn = json ? acg_request_json(&r, json, 16384) : -1;
+        int fds[2] = { sock, wfd };
+        static uint32_t serial;
+        uint32_t id = __atomic_add_fetch(&serial, 1, __ATOMIC_RELAXED);
+        int sent = jn > 0 && doc_send(h.fd, FQ_ACOMM, id, json, (size_t)jn, fds, want_file ? 2 : 1) == 0;
+        free(json);
+        close(sock);
+        double end = mono() + 3 * 3600 + 60;
+        int last = -1;
+        while (sent) {
+            struct pollfd p = { h.fd, POLLIN, 0 };
+            int pr = poll(&p, 1, 500);
+            if (pr < 0 && errno == EINTR) continue;
+            if (pr < 0 || mono() > end) { fprintf(stderr, "android store: commercial: %s: no answer from lord-fetch\n", r.host); break; }
+            if (pr == 0) {
+                if (j && rfd >= 0) {
+                    struct stat s;
+                    int pct = expect && !fstat(rfd, &s) ? (int)((uint64_t)s.st_size * 100 / expect) : -1;
+                    if (pct > 99) pct = 99;
+                    if (pct != last && pct >= 0) { last = pct; ev(j, 0, "download", pct, NULL, NULL); }
+                }
+                continue;
+            }
+            DocMsg m;
+            if (doc_recv(h.fd, &m)) { fprintf(stderr, "android store: commercial: %s: lord-fetch ended without an answer\n", r.host); break; }
+            JDoc d;
+            int parsed = m.json && m.h.id == id && !json_parse(m.json, m.len, &d, NULL, 0);
+            if (parsed && m.h.op == FR_ACOMM && !m.nfds) {
+                const char *cap = json_str(d.root, "capture"), *mod = json_str(d.root, "modified"), *et = json_str(d.root, "etag");
+                const JVal *b = json_get(d.root, "bytes"), *l = json_get(d.root, "length");
+                if (cap && strlen(cap) <= AC_CAPTURE_MAX) snprintf(res->capture, sizeof res->capture, "%s", cap);
+                if (b && b->type == J_NUM && b->num >= 0) res->bytes = (uint64_t)b->num;
+                if (l && l->type == J_NUM && l->num >= -1 && l->num < 9e18) res->length = (long long)l->num;
+                acg_clean_header(mod, res->modified, sizeof res->modified);
+                acg_clean_header(et, res->etag, sizeof res->etag);
+                rc = 0;
+            } else if (parsed && m.h.op == FR_REDIRECT && !m.nfds) {
+                const char *loc = json_str(d.root, "location");
+                if (loc && strlen(loc) < sizeof res->location) { snprintf(res->location, sizeof res->location, "%s", loc); rc = 1; }
+            } else if (parsed && m.h.op == FR_ERR) {
+                const char *e = json_str(d.root, "error"), *dt = json_str(d.root, "detail");
+                fprintf(stderr, "android store: commercial: %s: %s %s\n", r.host, e ? e : "?", dt ? dt : "");
+                if (e && !strcmp(e, "nomatch")) snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo");
+                else if (e && !strcmp(e, "status") && dt && !strcmp(dt, "404") && (r.what == ACG_LIST || r.what == ACG_SIG))
+                    snprintf(err, ASJ_ERR_MAX, "android.noList");   /* nothing published (yet) for this machine: not a failure */
+                else if (e && !strcmp(e, "write")) snprintf(err, ASJ_ERR_MAX, "android.noSpace");
+                else if (e && !strcmp(e, "big")) snprintf(err, ASJ_ERR_MAX, "android.tooBig");
+            }
+            if (parsed) json_free(&d);
+            doc_msg_free(&m);
+            break;
+        }
+        fetch_helper_stop(&h);                     /* it has exited: nobody else holds the file */
+    }
+    if (rc == 0 && r.what == ACG_PAGE && !ac_capture_ok(res->capture, strlen(res->capture))) {
+        snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo");
+        rc = -1;
+    }
+    if (rc == 1 && (r.what != ACG_APK || strcmp(r.host, "github.com"))) rc = -1;   /* a redirect only where it may be one */
+    return rc;
+}
+
+/* a file for lord-fetch to write into: dir/name created O_EXCL (any leftover removed first); the writer, and *rfd a reader
+ * of the same file; -1 */
+static int new_part(int dir, const char *name, int *rfd) {
+    unlinkat(dir, name, 0);
+    int wfd = openat(dir, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (wfd < 0) return -1;
+    *rfd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat a, b;
+    if (*rfd < 0 || fstat(wfd, &a) || fstat(*rfd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) {
+        if (*rfd >= 0) close(*rfd);
+        close(wfd);
+        unlinkat(dir, name, 0);
+        return -1;
+    }
+    return wfd;
+}
+
+/* the list (verified with the release key, then parsed for this machine) from bytes; NULL with why */
+static AcList *comm_check(const char *text, size_t n, const char *sig, size_t sn, char *why, size_t wn) {
+    if (!have_key || ac_sig_verify((const uint8_t *)text, n, sig, sn, rel_key)) { snprintf(why, wn, "signature"); return NULL; }
+    AcList *l = malloc(sizeof *l);
+    if (!l) { snprintf(why, wn, "memory"); return NULL; }
+    if (ac_parse(text, n, ac_arch(), l, why, wn)) { free(l); return NULL; }
+    return l;
+}
+static void comm_free(AcList *l) { if (l) { ac_free(l); free(l); } }
+
+/* the cached list, checked again in full (signature, format, the state's sequence and SHA-256): NULL when none */
+static AcList *comm_load(int store, long long *checked) {
+    int cd = as_subdir(store, "commercial");
+    if (cd < 0) return NULL;
+    size_t n = 0, sn = 0, tn = 0;
+    char *text = as_read_small(cd, "list.json", AC_LIST_MAX, &n), *sig = as_read_small(cd, "list.json.sig", AC_SIG_MAX, &sn);
+    char *st = as_read_small(cd, "state", 256, &tn);
+    close(cd);
+    AcList *l = NULL;
+    uint32_t seq = 0;
+    char sha[65], why[160];
+    if (text && sig && st && !ac_state_parse(st, tn, &seq, sha, checked)) {
+        l = comm_check(text, n, sig, sn, why, sizeof why);
+        if (l && (l->sequence != seq || strcmp(l->sha256, sha))) { comm_free(l); l = NULL; }
+        else if (!l) fprintf(stderr, "android store: commercial: the cached list fails its check (%s)\n", why);
+    }
+    free(text);
+    free(sig);
+    free(st);
+    return l;
+}
+
+static void comm_metas_reload(int store) {
+    int cd = as_subdir(store, "commercial");
+    AsMeta *m = calloc(AS_META_MAX, sizeof *m), *la = calloc(AS_META_MAX, sizeof *la);
+    int nm = cd >= 0 && m ? as_meta_load(cd, "meta.tsv", m, AS_META_MAX) : 0, nl = cd >= 0 && la ? as_meta_load(cd, "latest.tsv", la, AS_META_MAX) : 0;
+    if (cd >= 0) close(cd);
+    pthread_mutex_lock(&mu);
+    free(cmeta);
+    free(clatest);
+    cmeta = m;
+    ncmeta = nm;
+    clatest = la;
+    nclatest = nl;
+    pthread_mutex_unlock(&mu);
+}
+
+/* the list and the records read again (load_all) */
+static void comm_reload(int store) {
+    long long checked = 0;
+    AcList *l = as_repo_on(store, AS_REPO_COMM) ? comm_load(store, &checked) : NULL;
+    pthread_mutex_lock(&mu);
+    comm_free(clist);
+    clist = l;
+    (void)checked;
+    pthread_mutex_unlock(&mu);
+    comm_metas_reload(store);
+}
+
+/* the cached list.json + .sig alone (no state): when they verify, its sequence and SHA-256 (else *seq untouched) */
+static void comm_cached_floor(int cd, uint32_t *seq, char sha[65]) {
+    size_t n = 0, sn = 0;
+    char *text = as_read_small(cd, "list.json", AC_LIST_MAX, &n), *sig = as_read_small(cd, "list.json.sig", AC_SIG_MAX, &sn), why[160];
+    AcList *l = text && sig ? comm_check(text, n, sig, sn, why, sizeof why) : NULL;
+    if (l) {
+        *seq = l->sequence;
+        memcpy(sha, l->sha256, 65);
+        comm_free(l);
+    }
+    free(text);
+    free(sig);
+}
+
+/* the list and its signature from lordos.org, checked, kept: 0, or -1 with err (android.net, android.signature,
+ * android.replay, android.noSpace) */
+static int comm_refresh(int store, char err[ASJ_ERR_MAX]) {
+    const char *arch = ac_arch();
+    int td = as_subdir(store, "tmp"), cd = as_subdir(store, "commercial"), rc = -1;
+    char *text = NULL, *sig = NULL;
+    snprintf(err, ASJ_ERR_MAX, "android.noSpace");
+    if (td < 0 || cd < 0) goto end;
+    snprintf(err, ASJ_ERR_MAX, "android.incompatible");
+    if (!arch) goto end;
+    static const char *const names[2] = { "commercial.json", "commercial.json.sig" };
+    size_t n = 0, sn = 0;
+    for (int k = 0; k < 2; k++) {
+        AcgReq r = { .what = k ? ACG_SIG : ACG_LIST };
+        snprintf(r.arch, sizeof r.arch, "%s", arch);
+        int rfd = -1, wfd = new_part(td, names[k], &rfd);
+        if (wfd < 0) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+        AcgResult res;
+        int got = acomm_request(NULL, &r, wfd, -1, 0, &res, err);
+        close(wfd);
+        close(rfd);
+        if (got != 0) { if (got > 0) snprintf(err, ASJ_ERR_MAX, "android.net"); goto end; }
+        char *b = as_read_small(td, names[k], k ? AC_SIG_MAX : AC_LIST_MAX, k ? &sn : &n);
+        unlinkat(td, names[k], 0);
+        if (!b) { snprintf(err, ASJ_ERR_MAX, "android.signature"); goto end; }
+        if (k) sig = b; else text = b;
+    }
+    char why[160];
+    AcList *l = comm_check(text, n, sig, sn, why, sizeof why);
+    if (!l) { fprintf(stderr, "android store: commercial: the list was refused (%s)\n", why); snprintf(err, ASJ_ERR_MAX, "android.signature"); goto end; }
+    size_t tn = 0;
+    char *st = as_read_small(cd, "state", 256, &tn), psha[65] = "";
+    uint32_t pseq = 0;
+    long long pchk = 0;
+    if (!st || ac_state_parse(st, tn, &pseq, psha, &pchk)) {
+        /* no state (deleted, corrupt): the floor is the cached list's own sequence when it still verifies, never 0 */
+        pseq = 0;
+        psha[0] = 0;
+        comm_cached_floor(cd, &pseq, psha);
+        if (pseq) fprintf(stderr, "android store: commercial: no valid state; the cached list's sequence %u is the floor\n", pseq);
+    }
+    free(st);
+    int acc = ac_accept(l->sequence, l->sha256, pseq, psha);
+    if (acc) {
+        fprintf(stderr, "android store: commercial: the list (sequence %u) is older than the one accepted (%u): refused (replay?)\n", l->sequence, pseq);
+        snprintf(err, ASJ_ERR_MAX, "android.replay");
+        comm_free(l);
+        goto end;
+    }
+    char state[160];
+    int sl = snprintf(state, sizeof state, "%u %s %lld\n", l->sequence, l->sha256, (long long)time(NULL));
+    snprintf(err, ASJ_ERR_MAX, "android.noSpace");
+    /* the state last: a crash between the files leaves a state that names the old list, which then fails its check */
+    if (as_write_file(cd, "list.json", text, n) || as_write_file(cd, "list.json.sig", sig, sn) || as_write_file(cd, "state", state, (size_t)sl)) {
+        comm_free(l);
+        goto end;
+    }
+    comm_free(l);
+    err[0] = 0;
+    rc = 0;
+end:
+    free(text);
+    free(sig);
+    if (td >= 0) { unlinkat(td, "commercial.json", 0); unlinkat(td, "commercial.json.sig", 0); close(td); }
+    if (cd >= 0) close(cd);
+    return rc;
+}
+
+/* The rule's steps of e, in order (each step's request rebuilt here from the verified entry): 0 with the captures, -1 with
+ * err (android.noUpdateInfo when a step found nothing) */
+static int comm_rule(Job *j, const AcEntry *e, char caps[2][AC_CAPTURE_MAX + 1], int *ncaps, char err[ASJ_ERR_MAX]) {
+    *ncaps = 0;
+    for (int i = 0; i < e->nsteps; i++) {
+        const AcStep *s = &e->steps[i];
+        AcgReq r = { .what = ACG_PAGE, .source = s->source, .max = s->max };
+        const char *cp[1] = { caps[0] };
+        if (strlen(s->host) >= sizeof r.host || strlen(s->regex) >= sizeof r.regex ||
+            ac_build_path(s->path, cp, i, r.path, sizeof r.path)) { snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo"); return -1; }
+        snprintf(r.host, sizeof r.host, "%s", s->host);
+        snprintf(r.regex, sizeof r.regex, "%s", s->regex);
+        if (i) snprintf(r.cap1, sizeof r.cap1, "%s", caps[0]);
+        if (j) ev(j, 0, "check", -1, NULL, NULL);
+        AcgResult res;
+        if (acomm_request(j, &r, -1, -1, 0, &res, err) != 0) {
+            if (!strcmp(err, "android.badArgs")) snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo");
+            return -1;
+        }
+        snprintf(caps[i], AC_CAPTURE_MAX + 1, "%s", res.capture);
+        (*ncaps)++;
+    }
+    return 0;
+}
+
+static void caps_join(char caps[2][AC_CAPTURE_MAX + 1], int n, char *out, size_t cap) {
+    snprintf(out, cap, "%s%s%s", n > 0 ? caps[0] : "", n > 1 ? "|" : "", n > 1 ? caps[1] : "");
+}
+
+/* the latest version of one installed app (its rule, or its fixed URL's headers) → latest.tsv */
+static void comm_check_one(int cd, const AcEntry *e) {
+    AsMeta m;
+    memset(&m, 0, sizeof m);
+    snprintf(m.pkg, sizeof m.pkg, "%s", e->pkg);
+    m.length = -1;
+    char err[ASJ_ERR_MAX];
+    if (e->fixed) {
+        AcgReq r = { .what = ACG_HEAD };
+        snprintf(r.host, sizeof r.host, "%s", e->host);
+        snprintf(r.path, sizeof r.path, "%s", e->path);
+        AcgResult res;
+        if (acomm_request(NULL, &r, -1, -1, 0, &res, err)) return;      /* a failed check keeps the last answer */
+        m.length = res.length;
+        snprintf(m.modified, sizeof m.modified, "%s", res.modified);
+        snprintf(m.etag, sizeof m.etag, "%s", res.etag);
+    } else {
+        char caps[2][AC_CAPTURE_MAX + 1] = { "", "" };
+        int n = 0;
+        if (comm_rule(NULL, e, caps, &n, err)) return;
+        caps_join(caps, n, m.caps, sizeof m.caps);
+    }
+    if (as_meta_set(cd, "latest.tsv", &m, NULL)) fprintf(stderr, "android store: commercial: %s: the check couldn't be kept\n", e->pkg);
+}
+
+/* asks the vendor of every app the Store installed from the list (one request, or the rule's steps, per app) */
+static void comm_check_updates(int store) {
+    int cd = as_subdir(store, "commercial");
+    AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
+    int k = all && cd >= 0 ? as_installed_load(store, all, AS_INSTALLED_MAX) : 0;
+    for (int i = 0; i < k; i++) {
+        if (strcmp(all[i].repo, "commercial")) continue;
+        const AcEntry *e = clist ? ac_find(clist, all[i].pkg) : NULL;    /* the main worker is the only writer of clist */
+        if (e) comm_check_one(cd, e);
+    }
+    free(all);
+    if (cd >= 0) close(cd);
+    comm_metas_reload(store);
+}
+
+/* the APK of e at (host, path) into ad/part: one 302 from github.com to a release asset host followed for a "github"
+ * entry; → a reader of the file, or -1 with err. res: the final answer's headers, host: where it came from */
+static int comm_download(Job *j, const AcEntry *e, const char *path, int ad, const char *part, uint64_t expect, AcgResult *res,
+                         char host[254], char err[ASJ_ERR_MAX]) {
+    AcgReq r = { .what = ACG_APK, .max = (uint64_t)e->max_size };
+    snprintf(r.host, sizeof r.host, "%s", e->host);
+    snprintf(r.path, sizeof r.path, "%s", path);
+    for (int hop = 0; hop < 2; hop++) {
+        int rfd = -1, wfd = new_part(ad, part, &rfd);
+        if (wfd < 0) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); return -1; }
+        int got = acomm_request(j, &r, wfd, rfd, expect, res, err);
+        close(wfd);
+        if (got == 0) { size_t hl = strnlen(r.host, 253); memcpy(host, r.host, hl); host[hl] = 0; return rfd; }
+        close(rfd);
+        unlinkat(ad, part, 0);
+        char h[256], p[ACG_REDIRECT_PATH_MAX + 1];
+        if (got != 1 || hop || !acg_redirect_ok(e->github, r.host, res->location, h, sizeof h, p, sizeof p)) {
+            if (got == 1) { fprintf(stderr, "android store: commercial: %s: a redirect that isn't allowed: refused\n", e->pkg); snprintf(err, ASJ_ERR_MAX, "android.net"); }
+            return -1;
+        }
+        snprintf(r.host, sizeof r.host, "%s", h);
+        snprintf(r.path, sizeof r.path, "%s", p);
+    }
+    return -1;
+}
+
+static int same_file(const struct stat *a, const struct stat *b) {
+    return a->st_ino == b->st_ino && a->st_dev == b->st_dev && a->st_size == b->st_size && a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec && a->st_ctim.tv_sec == b->st_ctim.tv_sec && a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+
+/* One commercial install (j: pkg, repo AS_REPO_COMM, code 0 = the latest): 1 installed, else 0 with err */
+static int install_comm(Job *j, char err[ASJ_ERR_MAX]) {
+    int store = open_store(), ad = store >= 0 ? as_subdir(store, "apk") : -1, cd = store >= 0 ? as_subdir(store, "commercial") : -1;
+    char part[AS_PKG_MAX + 32], final[AS_PKG_MAX + 40], got[ASJ_ERR_MAX], path[AC_PATH_MAX + 1], host[254] = "", sha[65] = "";
+    char caps[2][AC_CAPTURE_MAX + 1] = { "", "" };
+    snprintf(err, ASJ_ERR_MAX, "android.noSpace");
+    snprintf(part, sizeof part, ".comm-%s.part", j->pkg);
+    final[0] = 0;
+    int fd = -1, hf = -1, ok = 0, staged = 0, ncaps = 0;
+    char *out = NULL;
+    size_t n = 0;
+    if (ad < 0 || cd < 0) goto end;
+    const AcEntry *e = clist ? ac_find(clist, j->pkg) : NULL;
+    if (!e) { snprintf(err, ASJ_ERR_MAX, "android.unknownApp"); goto end; }
+    /* an app updates only from the origin it was installed from: one F-Droid, IzzyOnDroid or microG's repository
+     * installed is refused here (removed first), before any vendor is asked; its stale commercial records go */
+    char origin[16];
+    installed_origin(store, j->pkg, origin);
+    if (origin[0] && strcmp(origin, "commercial")) {
+        fprintf(stderr, "android store: commercial: %s: installed from %s; refused\n", j->pkg, origin);
+        comm_meta_drop(store, j->pkg);
+        snprintf(err, ASJ_ERR_MAX, "android.otherOrigin");
+        goto end;
+    }
+    if (!e->fixed && comm_rule(j, e, caps, &ncaps, err)) goto end;
+    const char *cp[2] = { caps[0], caps[1] };
+    if (ac_build_path(e->path, cp, ncaps, path, sizeof path)) { snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo"); goto end; }
+    /* the progress against the size seen at the last install or check, when one is known */
+    long long expect = 0;
+    pthread_mutex_lock(&mu);
+    const AsMeta *was = as_meta_find(clatest, nclatest, j->pkg);
+    if (!was) was = as_meta_find(cmeta, ncmeta, j->pkg);
+    if (was && was->length > 0) expect = was->length;
+    pthread_mutex_unlock(&mu);
+    ev(j, 0, expect ? "download" : "fetch", expect ? 0 : -1, NULL, NULL);
+    AcgResult res;
+    fd = comm_download(j, e, path, ad, part, (uint64_t)expect, &res, host, err);
+    if (fd < 0) goto end;
+    ev(j, 0, "verify", -1, NULL, NULL);
+    struct stat before, after, hst;
+    uint64_t size = 0;
+    if (fstat(fd, &before) || hash_fd(fd, &size, sha) || (long long)size != (long long)before.st_size) { snprintf(err, ASJ_ERR_MAX, "android.hash"); goto end; }
+    hf = openat(ad, part, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (hf < 0 || fstat(hf, &hst) || hst.st_ino != before.st_ino || hst.st_dev != before.st_dev) { snprintf(err, ASJ_ERR_MAX, "android.apkMismatch"); goto end; }
+    char *argv[] = { "lord-fdroid", "--apk-verify", NULL };
+    if (run_fdroid(argv, hf, -1, &out, &n, "android.apkMismatch", err)) goto end;
+    /* the bytes lord-fdroid verified are the ones hashed: nothing wrote the file in between */
+    if (fstat(fd, &after) || !same_file(&before, &after)) { snprintf(err, ASJ_ERR_MAX, "android.hash"); goto end; }
+    AcVerify v;
+    if (ac_parse_verify(out, n, &v)) { fprintf(stderr, "android store: commercial: %s: lord-fdroid's answer refused\n", j->pkg); snprintf(err, ASJ_ERR_MAX, "android.apkMismatch"); goto end; }
+    long long inst = 0;
+    AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
+    int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : 0;
+    for (int i = 0; i < k; i++) if (!strcmp(all[i].pkg, j->pkg)) inst = all[i].code;
+    free(all);
+    const char *why = ac_decide(clist, e, &v, (long long)size, sha, inst);
+    if (why) {
+        fprintf(stderr, "android store: commercial: %s %lld from %s: refused (%s)\n", j->pkg, v.code, host, why);
+        snprintf(err, ASJ_ERR_MAX, "%s", why);
+        goto end;
+    }
+    if (as_apk_name(j->pkg, v.code, final, sizeof final)) goto end;
+    unlinkat(ad, final, 0);
+    if (renameat2(ad, part, ad, final, RENAME_NOREPLACE)) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
+    staged = 1;
+    pthread_mutex_lock(&mu);                  /* asj_poll builds the admin request from these */
+    j->code = v.code;
+    j->size = (long long)size;
+    memcpy(j->sha, sha, sizeof j->sha);
+    pthread_mutex_unlock(&mu);
+    if (wait_android(j)) { snprintf(err, ASJ_ERR_MAX, "android.notRunning"); goto end; }
+    ev(j, 0, "install", -1, NULL, NULL);
+    int r = admin_step(j, "android.installed", got);
+    if (r == 1) {
+        if (as_installed_set(store, j->pkg, v.code, "commercial", now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
+        AsMeta m;
+        memset(&m, 0, sizeof m);
+        snprintf(m.pkg, sizeof m.pkg, "%s", j->pkg);
+        caps_join(caps, ncaps, m.caps, sizeof m.caps);
+        m.length = e->fixed ? res.length : -1;
+        if (e->fixed) {
+            snprintf(m.modified, sizeof m.modified, "%s", res.modified);
+            snprintf(m.etag, sizeof m.etag, "%s", res.etag);
+        }
+        AsMeta la = m;
+        snprintf(m.sha, sizeof m.sha, "%s", sha);
+        snprintf(m.host, sizeof m.host, "%s", host);
+        if (as_meta_set(cd, "meta.tsv", &m, NULL) || as_meta_set(cd, "latest.tsv", &la, NULL)) fprintf(stderr, "android store: %s: installed, but its details couldn't be written\n", j->pkg);
+        comm_metas_reload(store);
+        fprintf(stderr, "android store: commercial: %s %lld installed from %s (sha256 %s)\n", j->pkg, v.code, host, sha);
+        ok = 1;
+    } else if (r == 0) admin_code_of(got, "android.installFailed", err);
+    else snprintf(err, ASJ_ERR_MAX, "android.installUnconfirmed");
+end:
+    free(out);
+    if (fd >= 0) close(fd);
+    if (hf >= 0) close(hf);
+    if (ad >= 0) { unlinkat(ad, part, 0); if ((staged || ok) && final[0]) unlinkat(ad, final, 0); close(ad); }
+    if (cd >= 0) close(cd);
+    if (store >= 0) close(store);
+    return ok;
+}
+
+/* an entry's icon, from the verified list, into assets/<sha256>.png */
+static void do_asset_comm(Job *j) {
+    uint8_t *png = malloc(AC_ICON_MAX);
+    long len = -1;
+    pthread_mutex_lock(&mu);
+    const AcEntry *e = clist ? ac_find(clist, j->pkg) : NULL;
+    if (e && png) len = ac_icon(e, png, AC_ICON_MAX);
+    pthread_mutex_unlock(&mu);
+    int store = open_store(), ad = store >= 0 ? as_subdir(store, "assets") : -1;
+    char name[80], file[sizeof store_path + 128], hex[65];
+    int ok = 0;
+    if (png && len > 0 && ad >= 0) {
+        uint8_t d[32];
+        sha256(png, (size_t)len, d);
+        hex_encode(d, 32, hex);
+        snprintf(name, sizeof name, "%s.png", hex);
+        ok = file_matches(ad, name, len, hex) || !as_write_file(ad, name, png, (size_t)len);
+    }
+    if (ok) {
+        snprintf(file, sizeof file, "%s/assets/%s", store_path, name);
+        ev(j, 1, NULL, -1, file, NULL);
+    } else ev(j, -1, NULL, -1, NULL, len > 0 ? "android.noSpace" : "android.unknownApp");
+    free(png);
+    if (ad >= 0) close(ad);
+    if (store >= 0) close(store);
+}
+
 /* ---- the workers ---- */
 
 static void *worker(void *arg) {
@@ -798,7 +1336,7 @@ static void *worker(void *arg) {
         Job *j = &q->cur[w];
         switch (j->kind) {
         case ASJ_REFRESH: do_refresh(j); break;
-        case ASJ_ASSET: do_asset(j); break;
+        case ASJ_ASSET: if (j->repo == AS_REPO_COMM) do_asset_comm(j); else do_asset(j); break;
         case ASJ_INSTALL: do_install(j); break;
         case ASJ_REMOVE: do_remove(j); break;
         case ASJ_LOAD: do_load(j); break;
@@ -860,6 +1398,8 @@ int asj_init(const AsjCfg *cfg) {
     ready_fn = cfg->android_ready;
     running_fn = cfg->android_running;
     admin_fn = cfg->admin_send;
+    have_key = cfg->release_key != NULL;
+    if (have_key) memcpy(rel_key, cfg->release_key, 32);
     if (wake_fd < 0) wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     int store = open_store();
     if (store >= 0) {
@@ -893,18 +1433,24 @@ int asj_ensure_loaded(void) {
     return id;
 }
 
-int asj_refresh(void) {
+int asj_refresh_ex(int updates) {
     if (!inited) return 0;
     pthread_mutex_lock(&mu);
     Job *k = find_kind(ASJ_REFRESH);
     int id = k ? k->id : 0;
-    if (!id) { Job j = { .kind = ASJ_REFRESH, .repo = -1 }; id = enqueue(&mainq, &j); }
+    /* a queued one takes the vendors' check too (a running one has read its flag already: a new one is queued) */
+    if (k && updates && !k->n) {
+        if (k != mainq.running[0]) k->n = 1;
+        else { Job j = { .kind = ASJ_REFRESH, .repo = -1, .n = 1 }; id = enqueue(&mainq, &j); }
+    }
+    if (!id) { Job j = { .kind = ASJ_REFRESH, .repo = -1, .n = !!updates }; id = enqueue(&mainq, &j); }
     pthread_mutex_unlock(&mu);
     return id;
 }
+int asj_refresh(void) { return asj_refresh_ex(0); }
 
 int asj_set_repo(int repo, int on) {
-    if (!inited || repo < 0 || repo >= AS_REPOS) return -1;
+    if (!inited || ((repo < 0 || repo >= AS_REPOS_PUBLIC) && repo != AS_REPO_COMM)) return -1;
     int store = open_store();
     int r = store >= 0 ? as_repo_set(store, repo, on) : -1;
     if (store >= 0) close(store);
@@ -922,6 +1468,16 @@ int asj_asset(int repo, const char *pkg, int kind, int n, char err[ASJ_ERR_MAX])
     if (!inited || !as_pkg_ok(pkg)) return 0;
     Job j = { .kind = ASJ_ASSET, .repo = repo, .akind = kind, .n = n };
     snprintf(j.pkg, sizeof j.pkg, "%s", pkg);
+    if (repo == AS_REPO_COMM) {
+        /* the icon from the verified list (no network); "Comerciales" has no screenshots */
+        int id = 0;
+        pthread_mutex_lock(&mu);
+        const AcEntry *e = clist ? ac_find(clist, pkg) : NULL;
+        if (e && kind == 0 && e->icon_b64 && !(id = enqueue(&assetq, &j))) snprintf(err, ASJ_ERR_MAX, "android.busy");
+        pthread_mutex_unlock(&mu);
+        if (id) err[0] = 0;
+        return id;
+    }
     pthread_mutex_lock(&mu);
     const AsApp *a = as_find(&cat, repo, pkg);
     const AsFile *f = !a ? NULL : kind == 0 ? (a->icon.path[0] ? &a->icon : NULL) : n >= 0 && n < a->nshots ? &a->shot[n] : NULL;
@@ -957,7 +1513,24 @@ int asj_microg(int on, char err[ASJ_ERR_MAX]) {
 
 int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]) {
     snprintf(err, ASJ_ERR_MAX, "android.unknownApp");
-    if (!inited || !as_pkg_ok(pkg) || code <= 0) return 0;
+    if (!inited || !as_pkg_ok(pkg) || code < 0) return 0;
+    if (repo == AS_REPO_COMM) {
+        /* "Comerciales": always the latest (code 0); everything else is decided once the APK is verified */
+        if (code != 0 || !as_pkg_allowed(repo, pkg)) return 0;
+        struct stat cst;
+        if (stat(fdroid_bin, &cst) || !S_ISREG(cst.st_mode)) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return 0; }
+        Job j = { .kind = ASJ_INSTALL, .repo = repo };
+        snprintf(j.pkg, sizeof j.pkg, "%s", pkg);
+        int id = 0;
+        pthread_mutex_lock(&mu);
+        if (!clist || !ac_find(clist, pkg)) {}
+        else if (busy_locked()) snprintf(err, ASJ_ERR_MAX, "android.busy");
+        else if (!(id = enqueue(&mainq, &j))) snprintf(err, ASJ_ERR_MAX, "android.busy");
+        pthread_mutex_unlock(&mu);
+        if (id) err[0] = 0;
+        return id;
+    }
+    if (code == 0) return 0;
     /* M2: microG's repository only through the microG switch (asj_microg), its two names from nowhere else */
     if (repo < 0 || repo >= AS_REPOS_PUBLIC || !as_pkg_allowed(repo, pkg)) return 0;
     struct stat st;
@@ -1023,8 +1596,38 @@ int asj_installed(AsInst *out, int max) {
     return k;
 }
 
+const AcList *asj_comm_list(void) { return clist; }
+
+void asj_comm_info(const char *pkg, int *update, char latest[AC_CAPTURE_MAX + 1], char sha[65], char host[254]) {
+    *update = 0;
+    latest[0] = sha[0] = host[0] = 0;
+    const AcEntry *e = clist ? ac_find(clist, pkg) : NULL;
+    const AsMeta *in = as_meta_find(cmeta, ncmeta, pkg), *la = as_meta_find(clatest, nclatest, pkg);
+    if (!e) return;
+    if (la && la->caps[0]) { size_t k = strcspn(la->caps, "|"); if (k > AC_CAPTURE_MAX) k = AC_CAPTURE_MAX; memcpy(latest, la->caps, k); latest[k] = 0; }
+    if (in) {
+        *update = as_meta_update(e->fixed, in, la);
+        snprintf(sha, 65, "%s", in->sha);
+        snprintf(host, 254, "%s", in->host);
+    }
+}
+
 void asj_repo(int repo, AsjRepo *o) {
     memset(o, 0, sizeof *o);
+    if (repo == AS_REPO_COMM && inited) {
+        int store = open_store();
+        o->on = store >= 0 ? as_repo_on(store, repo) : 1;
+        if (store >= 0) close(store);
+        pthread_mutex_lock(&mu);
+        if (clist && o->on) {
+            o->updated = clist->updated * 1000;
+            o->apps = clist->nentries;
+            o->expired = ac_expired(clist, (long long)time(NULL));
+        }
+        snprintf(o->error, sizeof o->error, "%s", repo_err[repo]);
+        pthread_mutex_unlock(&mu);
+        return;
+    }
     if (!inited || repo < 0 || repo >= AS_REPOS) return;
     int store = open_store();
     o->on = store >= 0 ? as_repo_on(store, repo) : 1;
@@ -1110,6 +1713,12 @@ void asj_reset(void) {
     cat_loaded = 0;
     cat_lang[0] = 0;
     memset(repo_err, 0, sizeof repo_err);
+    comm_free(clist);
+    clist = NULL;
+    free(cmeta);
+    free(clatest);
+    cmeta = clatest = NULL;
+    ncmeta = nclatest = 0;
     nev = 0;
     inited = 0;
     pthread_mutex_unlock(&mu);
