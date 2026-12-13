@@ -120,7 +120,8 @@ int ac_expired(const AcList *l, long long now);
 
 const AcEntry *ac_find(const AcList *l, const char *pkg);
 int ac_revoked(const AcList *l, const char *pkg, const char *sha);
-/* the entry's summary in lang (its base language, then en) */
+/* the entry's summary in lang (its base language, then en), only ever from a key the format check read (a language
+ * LordOS knows: "zh-Hans" never falls back to an unchecked "zh", "xx" never reads "xx") */
 const char *ac_summary(const AcEntry *e, const char *lang);
 /* the icon decoded into out (≤ cap) → its length, or -1 (none, not base64, not a PNG) */
 long ac_icon(const AcEntry *e, uint8_t *out, size_t cap);

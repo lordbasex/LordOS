@@ -428,14 +428,15 @@ int ac_revoked(const AcList *l, const char *pkg, const char *sha) {
     return 0;
 }
 
+/* only a key entry_parse checked (a language LordOS knows) is ever read: the others were skipped unchecked */
 const char *ac_summary(const AcEntry *e, const char *lang) {
     if (!e || !e->summary) return "";
-    const char *s = lang ? str_of(e->summary, lang) : NULL;
+    const char *s = lang && lang_ok(lang) ? str_of(e->summary, lang) : NULL;
     if (!s && lang) {
         char base[16];
         snprintf(base, sizeof base, "%s", lang);
         char *dash = strchr(base, '-');
-        if (dash) { *dash = 0; s = str_of(e->summary, base); }
+        if (dash) { *dash = 0; if (lang_ok(base)) s = str_of(e->summary, base); }
     }
     if (!s) s = str_of(e->summary, "en");
     return s ? s : "";

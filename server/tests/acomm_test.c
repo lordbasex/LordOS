@@ -145,6 +145,24 @@ static void test_list(void) {
     CHECK(f && f->fixed && f->nlin == 0, "fixed entry");
     CHECK(g && g->github && g->nsteps == 2 && g->steps[0].source == AC_SRC_LOCATION, "github entry");
     CHECK(s && !strcmp(ac_summary(s, "es"), "Un mensajero") && !strcmp(ac_summary(s, "pt-BR"), "Um mensageiro") && !strcmp(ac_summary(s, "ja"), "A messenger"), "summaries");
+    /* only keys the format check read (security review L3): "xx" is in the list but unknown, so never read; a "zh" key
+     * (unknown: the languages are zh-Hans and zh-Hant) never answers for zh-Hans, even with a bidi override in it */
+    CHECK(s && !strcmp(ac_summary(s, "xx"), "A messenger") && !strcmp(ac_summary(s, "xx-YY"), "A messenger"), "an unchecked key never read");
+    {
+        char e[16384], k[32768];
+        snprintf(e, sizeof e, "%s", E_SIGNAL);
+        char *at = strstr(e, "\"xx\":\"ignored\"");
+        char tail[16384];
+        snprintf(tail, sizeof tail, "%s", at + strlen("\"xx\":\"ignored\""));
+        snprintf(at, sizeof e - (size_t)(at - e), "\"zh\":\"evil\xe2\x80\xaetxt\",\"zh-Hant\":\"\xe5\x82\xb3\"%s", tail);
+        make_list(k, sizeof k, "amd64", 1, "2027-03-08T00:00:00Z", e, "");
+        AcList zl;
+        CHECK(!ac_parse(k, strlen(k), "amd64", &zl, why, sizeof why), "a list with an unknown zh key: %s", why);
+        const AcEntry *z = ac_find(&zl, "org.example.signal");
+        CHECK(z && !strcmp(ac_summary(z, "zh-Hans"), "A messenger") && !strcmp(ac_summary(z, "zh"), "A messenger") &&
+              !strcmp(ac_summary(z, "zh-Hant"), "\xe5\x82\xb3"), "zh-Hans falls back to en, never to an unchecked zh");
+        ac_free(&zl);
+    }
     uint8_t png[AC_ICON_MAX];
     CHECK(s && ac_icon(s, png, sizeof png) == 70 && png[1] == 'P', "the icon decodes");
     CHECK(ac_revoked(&l, "org.example.fixed", SX) && !ac_revoked(&l, "org.example.signal", SX), "revoked");
