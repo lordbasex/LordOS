@@ -48,10 +48,11 @@ In development (the latest release is 0.8.10.1-beta).
     leaves the boxes already said (`server/src/hands/handsmark.c` `hands_boxes`, used by `app/appclient.c`). The
     message, its limit of 32 boxes and the session's checks are the same, and what lies inside a said box that closes
     as much says none, so a long list is one box. Fail closed, each to the whole window at every Hands level: more
-    than 32 boxes, a walk too deep, and a marked node drawn through a scale or rotation (its box is not where it
-    shows). A marked place that is laid out but wholly scrolled out of sight says one box of a pixel at the window's
-    corner, so an agent's keys stay refused while a field in it may hold the keyboard. A strip under a pixel wide has
-    a box. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
+    than 32 boxes, or a walk too deep. A marked node drawn through a scale or rotation says the bounding box of where
+    it shows (the hit test goes through the transform; its layout box was said before). A strip under a pixel wide
+    has a box. Not changed, and written down as a limit: a person-only place scrolled wholly out of sight has no box,
+    so the session takes an agent's keys then; a field of that place still holding the keyboard is not covered by the
+    boxes. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
     level `full` opens; `sec/brokersrv.c`).
   - *Every pop-up asks its opener twice.* `Overlay` takes the stronger of React's context and the nodes above the
     control it was opened from, so a list under a `handsDeny` node that made no scope is still that node's; this
@@ -81,10 +82,10 @@ In development (the latest release is 0.8.10.1-beta).
     `tz=<Area/City>` (the grammar of the control socket's `apply-settings`: only what LordOS's settings produce, checked
     again by root and by `lord-droid`), and passes them as `--locale` / `--tz` only to a `lord-droid` whose usage text
     names the options, so Android's first boot comes up in the person's language and time zone (on the VM: Android's
-    own dialog in the first session after a first boot was in Spanish). A root helper older than the
-    bundle (a session started before an update, a bundle loaded after it) refuses the new words as an invalid
-    argument: `android-start` is then asked once more without them, so Android starts as it did before instead of
-    not starting until the next login (`startRetryArg`, in `android_sys_model_test`).
+    own dialog in the first session after a first boot was in Spanish). Defensive, not seen happen: should a root
+    helper older than the bundle (a session started before an update, a bundle loaded after it) refuse the new words
+    as an invalid argument, `android-start` is asked once more without them, so Android would start as it did before
+    instead of not starting until the next login (`startRetryArg`, in `android_sys_model_test`).
   - *Hands and Android apps (B5, B6, B11).* `open_app` of an Android app whose window is open brings that window forward
     and answers with it (it launched again and waited 10 s for a window that never came). With Android stopped or paused
     it answers a new refusal, `android-off` (kind `person-only`), with the hint to hand the step to the person: starting or waking Android

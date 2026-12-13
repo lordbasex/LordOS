@@ -1282,10 +1282,11 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no
   size holds, everything under a `'never'` node), unless it lies inside a box already said that closes as much; what
   an overflow-hidden parent clips away has none. So an agent's click or scroll by coordinates there is refused, its
-  screenshot paints it black, and keys and text are refused while any such box shows; a marked place laid out but
-  wholly out of sight keeps one box of a pixel at the window's corner for that. The whole window is closed to every
-  level (fail closed) with more than 32 boxes, a walk too deep, a marked node drawn through a scale or rotation, or a
-  message the session couldn't read. The boxes are geometry, so something of the agent's that lies under a
+  screenshot paints it black, and keys and text are refused while any such box shows. A marked node drawn through a scale
+  or rotation says the bounding box of where it shows. The whole window is closed to every level (fail closed) with
+  more than 32 boxes, a walk too deep, or a message the session couldn't read. Limit: a person-only place scrolled
+  wholly out of sight has no box, so the session takes an agent's keys then; a field of that place that still held
+  the keyboard is not covered by the boxes (it needs the app to say where its focus is). The boxes are geometry, so something of the agent's that lies under a
   person-only list is refused while the list is open (`build/hands-test`, `boxes`).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android

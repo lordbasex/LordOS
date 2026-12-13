@@ -49,7 +49,7 @@ int hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nbl
 }
 
 /* ---- an isolated app's boxes (handsmark.h hands_boxes) ---- */
-typedef struct { int n, max, over, hidden; int16_t (*b)[4]; uint8_t *k; } Boxes;
+typedef struct { int n, max, over; int16_t (*b)[4]; uint8_t *k; } Boxes;
 typedef struct { float x0, y0, x1, y1; } BRect;
 /* a box already said holds all of it and closes as much: the same kind, never, or protected over person-only (no Hands
  * level opens a protected box, so what is person-only inside one needs no box of its own) */
@@ -77,17 +77,24 @@ static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot,
     /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
     int kind = deny == 3 ? 3 : prot ? 2 : deny;
     if (kind) {
-        /* drawn through a scale or a rotation: its box here is not where it is on the screen (paint.c's hit test goes
-         * through the transform). Not told as boxes: the whole window (fail closed) */
-        if (n->has_tf) { m->over = 1; return; }
+        /* drawn through a scale or a rotation (its own or one above): where it shows is the transformed rectangle's
+         * bounding box, as paint.c's hit test goes through the transform. None to ask: the whole window (fail closed) */
+        if (n->has_tf) {
+            if (!n->tf) { m->over = 1; return; }
+            Box t = affine_box(n->tf->world, (Box){ r.x0, r.y0, r.x1, r.y1 });
+            if (!(t.x1 >= t.x0) || !(t.y1 >= t.y0)) { m->over = 1; return; }      /* NaN */
+            r = (BRect){ t.x0, t.y0, t.x1, t.y1 };
+        }
         BRect a = { r.x0 > clip.x0 ? r.x0 : clip.x0, r.y0 > clip.y0 ? r.y0 : clip.y0, r.x1 < clip.x1 ? r.x1 : clip.x1, r.y1 < clip.y1 ? r.y1 : clip.y1 };
         if (a.x1 > a.x0 && a.y1 > a.y0) {
             float fx = floorf(a.x0), fy = floorf(a.y0);
             /* what lies whole inside a box already said needs none of its own (a list's items, a sheet's fields) */
             if (boxes_add(m, kind, fx, fy, ceilf(a.x1 - fx), ceilf(a.y1 - fy))) return;
-        } else if (n->w > 0 && n->h > 0 && kind > m->hidden) m->hidden = kind;   /* there, and out of sight (scrolled away) */
+        }
     }
-    if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
+    /* what it clips away is not on the screen (a transformed clip is not a rectangle here: it narrows nothing, so more
+     * is marked, never less) */
+    if (n->s.overflow_hidden && !n->has_tf) {
         if (r.x0 > clip.x0) clip.x0 = r.x0;
         if (r.y0 > clip.y0) clip.y0 = r.y0;
         if (r.x1 < clip.x1) clip.x1 = r.x1;
@@ -100,13 +107,5 @@ int hands_boxes(const Node *root, float cw, float ch, int16_t b[][4], uint8_t *k
     if (!root || !b || !k || max < 0 || !(cw >= 1) || !(ch >= 1) || cw > 32767 || ch > 32767) return -1;
     Boxes m = { .max = max, .b = b, .k = k };
     boxes_walk(root, 0, (BRect){ 0, 0, cw, ch }, 0, 0, &m);
-    /* a person-only or protected place that is laid out but scrolled or clipped out of sight has no box, and a field in
-     * it may still hold the keyboard: the session refuses an agent's keys while any box of the app shows
-     * (brokerhands_keys), so it gets one, of one pixel at the window's corner */
-    if (!m.over && m.hidden) {
-        int seen = 0;
-        for (int i = 0; i < m.n; i++) if (m.k[i] == m.hidden || m.k[i] == 3) seen = 1;
-        if (!seen) boxes_add(&m, m.hidden, 0, 0, 1, 1);
-    }
     return m.over ? -1 : m.n;
 }

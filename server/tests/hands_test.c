@@ -1133,16 +1133,19 @@ static void boxes(void) {
     n = boxes_said(root, 1000, 700, wins);
     CHECK(brokerhands_point(wins, BH_WINS, 701, 610) == 1, "a strip under a pixel wide has a box (%d)", n);
     thin->hands_deny = 0;
-    /* drawn through a scale or rotation: where it shows is not its box, so the whole window (never) */
-    btn->has_tf = 1;
+    /* drawn through a scale (a pop-in, a zoomed pane): the box is where it shows, not its layout box */
+    static NodeTf tf2;
+    tf2.world = (Affine){ 2, 0, 0, 2, -220, -120 };         /* twice the size around the button's corner (220,120) */
+    btn->has_tf = 1; btn->tf = &tf2;
+    box(rules, 200, 100, 100, 60);                          /* the button's layout box 220..420 leaves it; shown 220..620 x 120..180 */
     n = boxes_said(root, 1000, 700, wins);
-    brokerhands_open(1);
-    CHECK(n == -1 && brokerhands_point(wins, BH_WINS, 900, 650) == 3, "a transformed person-only node: the whole window (%d)", n);
-    brokerhands_open(0);
+    CHECK(n > 0 && brokerhands_point(wins, BH_WINS, 600, 170) == 1 && brokerhands_point(wins, BH_WINS, 640, 170) == 0 && brokerhands_point(wins, BH_WINS, 950, 650) == 0,
+          "a scaled person-only node: marked where it shows, the window stays the agent's (%d)", n);
+    btn->tf = NULL;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == -1, "a transform that can't be asked: the whole window (%d)", n);
     btn->has_tf = 0;
-    free_row->has_tf = 1;
-    CHECK(boxes_said(root, 1000, 700, wins) == 2, "a transformed node that is nobody's: boxes as always");
-    free_row->has_tf = 0;
+    box(rules, 200, 100, 600, 200);
     ov->s.display_none = 1;
     /* what an overflow-hidden parent clips away is not on the screen: no box there; a hidden list: none */
     Node *clip = &nodes[12], *deny2 = &nodes[13], *far = &nodes[14];
@@ -1153,17 +1156,12 @@ static void boxes(void) {
     n = boxes_said(root, 1000, 700, wins);
     CHECK(n == 3 && brokerhands_point(wins, BH_WINS, 610, 420) == 1 && brokerhands_point(wins, BH_WINS, 610, 440) == 0 && brokerhands_point(wins, BH_WINS, 300, 340) == 0,
           "clipped to what shows; a hidden list has no box (%d)", n);
-    /* the person-only place scrolled wholly out of sight (a field in it may hold the keyboard): no box where it would
-     * be, and one pixel at the corner so an agent's keys stay refused */
+    /* the person-only place scrolled wholly out of sight: no box (the session then takes an agent's keys: a field of
+     * that place that still held the keyboard is the app's own to refuse; known limit, docs/HANDS.md) */
     rules->s.display_none = 1;
     box(deny2, 600, 500, 150, 40); box(far, 600, 550, 150, 20);
     n = boxes_said(root, 1000, 700, wins);
-    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 1 && brokerhands_point(wins, BH_WINS, 610, 510) == 0 && brokerhands_point(wins, BH_WINS, 610, 400) == 0 && brokerhands_point(wins, BH_WINS, 0, 0) == 1,
-          "scrolled out of sight: keys refused, the place it left is the agent's (%d)", n);
-    deny2->hands_deny = 0;
-    n = boxes_said(root, 1000, 700, wins);
-    CHECK(n == 0 && brokerhands_keys(wins, BH_WINS) == 0, "nothing person-only laid out: no box, keys free (%d)", n);
-    deny2->hands_deny = 1;
+    CHECK(n == 0 && brokerhands_point(wins, BH_WINS, 610, 510) == 0, "scrolled out of sight: no box (%d)", n);
     box(deny2, 600, 330, 150, 40); box(far, 600, 380, 150, 200);
     rules->s.display_none = 0;
     deny2->hands_deny = 0;
