@@ -225,7 +225,7 @@
   "store.originAll": "Tümü",
   "comm.vendor": "{vendor} resmî uygulaması",
   "comm.host": "Üreticinin kendi sunucusu olan {host} adresinden indirilir. LordOS onu barındırmaz ve değiştirmez.",
-  "comm.trademark": "{name}, {owner} şirketinin ticari markasıdır. LordOS'un {owner} ile bağlantısı yoktur.",
+  "comm.trademark": "{name}, {owner} şirketine aittir. LordOS'un {owner} ile bağlantısı yoktur.",
   "comm.gmsPush": "Bildirimler Google hizmetlerine ihtiyaç duyar",
   "comm.gmsRequired": "Google hizmetleri gerekir",
   "comm.gmsMicrog": "Google hizmetleri gerekir · microG bunları sağlayabilir",

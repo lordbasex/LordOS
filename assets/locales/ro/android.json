@@ -226,7 +226,7 @@
   "store.originAll": "Toate",
   "comm.vendor": "Aplicație oficială de la {vendor}",
   "comm.host": "Descărcată de pe {host}, serverul propriu al producătorului. LordOS nu o găzduiește și nu o modifică.",
-  "comm.trademark": "{name} este o marcă a {owner}. LordOS nu este afiliat cu {owner}.",
+  "comm.trademark": "{name} aparține {owner}. LordOS nu este afiliat cu {owner}.",
   "comm.gmsPush": "Notificările au nevoie de serviciile Google",
   "comm.gmsRequired": "Are nevoie de serviciile Google",
   "comm.gmsMicrog": "Are nevoie de serviciile Google · microG le poate oferi",

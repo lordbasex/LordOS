@@ -224,7 +224,7 @@
   "store.originAll": "Semua",
   "comm.vendor": "Aplikasi resmi dari {vendor}",
   "comm.host": "Diunduh dari {host}, server milik pembuatnya sendiri. LordOS tidak menyimpan atau mengubahnya.",
-  "comm.trademark": "{name} adalah merek dagang {owner}. LordOS tidak berafiliasi dengan {owner}.",
+  "comm.trademark": "{name} milik {owner}. LordOS tidak berafiliasi dengan {owner}.",
   "comm.gmsPush": "Notifikasi memerlukan layanan Google",
   "comm.gmsRequired": "Memerlukan layanan Google",
   "comm.gmsMicrog": "Memerlukan layanan Google · microG mungkin menyediakannya",

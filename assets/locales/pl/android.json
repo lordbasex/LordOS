@@ -226,7 +226,7 @@
   "store.originAll": "Wszystkie",
   "comm.vendor": "Oficjalna aplikacja od {vendor}",
   "comm.host": "Pobierana z {host}, własnego serwera producenta. LordOS jej nie przechowuje ani nie zmienia.",
-  "comm.trademark": "{name} jest znakiem towarowym {owner}. LordOS nie jest powiązany z {owner}.",
+  "comm.trademark": "{name} należy do {owner}. LordOS nie jest powiązany z {owner}.",
   "comm.gmsPush": "Powiadomienia wymagają usług Google",
   "comm.gmsRequired": "Wymaga usług Google",
   "comm.gmsMicrog": "Wymaga usług Google · microG może je zapewnić",

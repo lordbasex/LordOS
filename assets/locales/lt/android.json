@@ -226,7 +226,7 @@
   "store.originAll": "Visos",
   "comm.vendor": "Oficiali {vendor} programėlė",
   "comm.host": "Atsisiunčiama iš {host}, paties gamintojo serverio. LordOS jos nelaiko ir nekeičia.",
-  "comm.trademark": "{name} yra {owner} prekių ženklas. LordOS nėra susijusi su {owner}.",
+  "comm.trademark": "{name} priklauso {owner}. LordOS nėra susijusi su {owner}.",
   "comm.gmsPush": "Pranešimams reikia Google paslaugų",
   "comm.gmsRequired": "Reikia Google paslaugų",
   "comm.gmsMicrog": "Reikia Google paslaugų · microG gali jas suteikti",

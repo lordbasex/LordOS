@@ -225,7 +225,7 @@
   "store.originAll": "सभी",
   "comm.vendor": "{vendor} का आधिकारिक ऐप",
   "comm.host": "{host} से डाउनलोड होता है, जो निर्माता का अपना सर्वर है। LordOS इसे होस्ट नहीं करता और न बदलता है।",
-  "comm.trademark": "{name}, {owner} का ट्रेडमार्क है। LordOS का {owner} से कोई संबंध नहीं है।",
+  "comm.trademark": "{name}, {owner} का है। LordOS का {owner} से कोई संबंध नहीं है।",
   "comm.gmsPush": "सूचनाओं के लिए Google सेवाएँ चाहिए",
   "comm.gmsRequired": "Google सेवाएँ चाहिए",
   "comm.gmsMicrog": "Google सेवाएँ चाहिए · microG इन्हें दे सकता है",

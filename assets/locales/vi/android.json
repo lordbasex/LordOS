@@ -224,7 +224,7 @@
   "store.originAll": "Tất cả",
   "comm.vendor": "Ứng dụng chính thức của {vendor}",
   "comm.host": "Tải về từ {host}, máy chủ riêng của nhà phát triển. LordOS không lưu trữ hay thay đổi nó.",
-  "comm.trademark": "{name} là nhãn hiệu của {owner}. LordOS không liên kết với {owner}.",
+  "comm.trademark": "{name} thuộc về {owner}. LordOS không liên kết với {owner}.",
   "comm.gmsPush": "Thông báo cần dịch vụ Google",
   "comm.gmsRequired": "Cần dịch vụ Google",
   "comm.gmsMicrog": "Cần dịch vụ Google · microG có thể cung cấp",

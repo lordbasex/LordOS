@@ -225,7 +225,7 @@
   "store.originAll": "Alle",
   "comm.vendor": "Officiële app van {vendor}",
   "comm.host": "Gedownload van {host}, de eigen server van de maker. LordOS host of wijzigt hem niet.",
-  "comm.trademark": "{name} is een handelsmerk van {owner}. LordOS is niet verbonden aan {owner}.",
+  "comm.trademark": "{name} is van {owner}. LordOS is niet verbonden aan {owner}.",
   "comm.gmsPush": "Meldingen hebben Google-diensten nodig",
   "comm.gmsRequired": "Heeft Google-diensten nodig",
   "comm.gmsMicrog": "Heeft Google-diensten nodig · microG kan ze mogelijk leveren",

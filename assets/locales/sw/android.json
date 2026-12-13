@@ -225,7 +225,7 @@
   "store.originAll": "Zote",
   "comm.vendor": "Programu rasmi ya {vendor}",
   "comm.host": "Inapakuliwa kutoka {host}, seva ya mtengenezaji mwenyewe. LordOS haiihifadhi wala kuibadilisha.",
-  "comm.trademark": "{name} ni chapa ya biashara ya {owner}. LordOS haihusiani na {owner}.",
+  "comm.trademark": "{name} ni mali ya {owner}. LordOS haihusiani na {owner}.",
   "comm.gmsPush": "Arifa zinahitaji huduma za Google",
   "comm.gmsRequired": "Inahitaji huduma za Google",
   "comm.gmsMicrog": "Inahitaji huduma za Google · microG inaweza kuzitoa",

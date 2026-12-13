@@ -225,7 +225,7 @@
   "store.originAll": "Mind",
   "comm.vendor": "{vendor} hivatalos alkalmazása",
   "comm.host": "Letöltés innen: {host}, a gyártó saját szervere. A LordOS nem tárolja és nem módosítja.",
-  "comm.trademark": "A(z) {name} a(z) {owner} védjegye. A LordOS nem áll kapcsolatban a(z) {owner} céggel.",
+  "comm.trademark": "A(z) {name} a(z) {owner} tulajdona. A LordOS nem áll kapcsolatban a(z) {owner} céggel.",
   "comm.gmsPush": "Az értesítésekhez Google-szolgáltatások kellenek",
   "comm.gmsRequired": "Google-szolgáltatások kellenek",
   "comm.gmsMicrog": "Google-szolgáltatások kellenek · a microG biztosíthatja őket",

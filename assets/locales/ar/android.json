@@ -229,7 +229,7 @@
   "store.originAll": "الكل",
   "comm.vendor": "تطبيق رسمي من {vendor}",
   "comm.host": "يُنزَّل من {host}، خادم المطوّر نفسه. لا يستضيفه LordOS ولا يغيّره.",
-  "comm.trademark": "{name} علامة تجارية لـ {owner}. لا ينتمي LordOS إلى {owner}.",
+  "comm.trademark": "{name} يعود إلى {owner}. لا ينتمي LordOS إلى {owner}.",
   "comm.gmsPush": "تحتاج الإشعارات إلى خدمات Google",
   "comm.gmsRequired": "يحتاج إلى خدمات Google",
   "comm.gmsMicrog": "يحتاج إلى خدمات Google · قد يوفّرها microG",

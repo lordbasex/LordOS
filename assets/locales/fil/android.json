@@ -225,7 +225,7 @@
   "store.originAll": "Lahat",
   "comm.vendor": "Opisyal na app ng {vendor}",
   "comm.host": "Dina-download mula sa {host}, ang sariling server ng gumawa. Hindi ito iniimbak o binabago ng LordOS.",
-  "comm.trademark": "Ang {name} ay trademark ng {owner}. Walang kaugnayan ang LordOS sa {owner}.",
+  "comm.trademark": "Ang {name} ay pag-aari ng {owner}. Walang kaugnayan ang LordOS sa {owner}.",
   "comm.gmsPush": "Kailangan ng mga serbisyo ng Google para sa mga notification",
   "comm.gmsRequired": "Kailangan ng mga serbisyo ng Google",
   "comm.gmsMicrog": "Kailangan ng mga serbisyo ng Google · maaaring ibigay ito ng microG",

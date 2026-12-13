@@ -224,7 +224,7 @@
   "store.originAll": "全部",
   "comm.vendor": "{vendor} 的官方应用",
   "comm.host": "从开发者自己的服务器 {host} 下载。LordOS 不托管也不修改它。",
-  "comm.trademark": "{name} 是 {owner} 的商标。LordOS 与 {owner} 无关联。",
+  "comm.trademark": "{name} 属于 {owner}。LordOS 与 {owner} 无关联。",
   "comm.gmsPush": "通知需要 Google 服务",
   "comm.gmsRequired": "需要 Google 服务",
   "comm.gmsMicrog": "需要 Google 服务 · microG 也许能提供",

@@ -225,7 +225,7 @@
   "store.originAll": "Όλες",
   "comm.vendor": "Επίσημη εφαρμογή από {vendor}",
   "comm.host": "Λαμβάνεται από {host}, τον διακομιστή του ίδιου του κατασκευαστή. Το LordOS δεν τη φιλοξενεί ούτε την αλλάζει.",
-  "comm.trademark": "Το {name} είναι εμπορικό σήμα της {owner}. Το LordOS δεν συνδέεται με την {owner}.",
+  "comm.trademark": "Το {name} ανήκει στην {owner}. Το LordOS δεν συνδέεται με την {owner}.",
   "comm.gmsPush": "Οι ειδοποιήσεις χρειάζονται τις υπηρεσίες Google",
   "comm.gmsRequired": "Χρειάζεται τις υπηρεσίες Google",
   "comm.gmsMicrog": "Χρειάζεται τις υπηρεσίες Google · το microG ίσως τις παρέχει",

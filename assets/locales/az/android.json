@@ -225,7 +225,7 @@
   "store.originAll": "Hamısı",
   "comm.vendor": "{vendor} rəsmi tətbiqi",
   "comm.host": "İstehsalçının öz serveri olan {host} ünvanından endirilir. LordOS onu nə saxlayır, nə də dəyişir.",
-  "comm.trademark": "{name} {owner} şirkətinin əmtəə nişanıdır. LordOS-un {owner} ilə əlaqəsi yoxdur.",
+  "comm.trademark": "{name} {owner} şirkətinə məxsusdur. LordOS-un {owner} ilə əlaqəsi yoxdur.",
   "comm.gmsPush": "Bildirişlərə Google xidmətləri lazımdır",
   "comm.gmsRequired": "Google xidmətləri lazımdır",
   "comm.gmsMicrog": "Google xidmətləri lazımdır · microG onları təmin edə bilər",

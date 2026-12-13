@@ -225,7 +225,7 @@
   "store.originAll": "سب",
   "comm.vendor": "{vendor} کی سرکاری ایپ",
   "comm.host": "{host} سے ڈاؤن لوڈ ہوتی ہے، جو بنانے والے کا اپنا سرور ہے۔ LordOS اسے نہ ہوسٹ کرتا ہے نہ بدلتا ہے۔",
-  "comm.trademark": "{name}، {owner} کا ٹریڈ مارک ہے۔ LordOS کا {owner} سے کوئی تعلق نہیں۔",
+  "comm.trademark": "{name}، {owner} کا ہے۔ LordOS کا {owner} سے کوئی تعلق نہیں۔",
   "comm.gmsPush": "اطلاعات کے لیے Google خدمات درکار ہیں",
   "comm.gmsRequired": "Google خدمات درکار ہیں",
   "comm.gmsMicrog": "Google خدمات درکار ہیں · microG شاید انہیں فراہم کرے",

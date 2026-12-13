@@ -225,7 +225,7 @@
   "store.originAll": "Alla",
   "comm.vendor": "Officiell app från {vendor}",
   "comm.host": "Hämtas från {host}, tillverkarens egen server. LordOS varken lagrar eller ändrar den.",
-  "comm.trademark": "{name} är ett varumärke som tillhör {owner}. LordOS är inte knutet till {owner}.",
+  "comm.trademark": "{name} tillhör {owner}. LordOS är inte knutet till {owner}.",
   "comm.gmsPush": "Aviseringar kräver Googles tjänster",
   "comm.gmsRequired": "Kräver Googles tjänster",
   "comm.gmsMicrog": "Kräver Googles tjänster · microG kan tillhandahålla dem",

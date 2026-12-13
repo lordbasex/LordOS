@@ -224,7 +224,7 @@
   "store.originAll": "ทั้งหมด",
   "comm.vendor": "แอปทางการจาก {vendor}",
   "comm.host": "ดาวน์โหลดจาก {host} ซึ่งเป็นเซิร์ฟเวอร์ของผู้พัฒนาเอง LordOS ไม่ได้โฮสต์หรือแก้ไขไฟล์นี้",
-  "comm.trademark": "{name} เป็นเครื่องหมายการค้าของ {owner} LordOS ไม่มีส่วนเกี่ยวข้องกับ {owner}",
+  "comm.trademark": "{name} เป็นของ {owner} LordOS ไม่มีส่วนเกี่ยวข้องกับ {owner}",
   "comm.gmsPush": "การแจ้งเตือนต้องใช้บริการของ Google",
   "comm.gmsRequired": "ต้องใช้บริการของ Google",
   "comm.gmsMicrog": "ต้องใช้บริการของ Google · microG อาจให้บริการเหล่านี้ได้",

@@ -225,7 +225,7 @@
   "store.originAll": "Всички",
   "comm.vendor": "Официално приложение от {vendor}",
   "comm.host": "Изтегля се от {host}, собствения сървър на производителя. LordOS не го хоства и не го променя.",
-  "comm.trademark": "{name} е търговска марка на {owner}. LordOS не е свързана с {owner}.",
+  "comm.trademark": "{name} принадлежи на {owner}. LordOS не е свързана с {owner}.",
   "comm.gmsPush": "Известията изискват услугите на Google",
   "comm.gmsRequired": "Изисква услугите на Google",
   "comm.gmsMicrog": "Изисква услугите на Google · microG може да ги осигури",

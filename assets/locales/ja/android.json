@@ -224,7 +224,7 @@
   "store.originAll": "すべて",
   "comm.vendor": "{vendor} の公式アプリ",
   "comm.host": "開発元自身のサーバー {host} からダウンロードします。LordOS はホストも変更もしません。",
-  "comm.trademark": "{name} は {owner} の商標です。LordOS は {owner} と提携していません。",
+  "comm.trademark": "{name} は {owner} のものです。LordOS は {owner} と提携していません。",
   "comm.gmsPush": "通知には Google サービスが必要です",
   "comm.gmsRequired": "Google サービスが必要です",
   "comm.gmsMicrog": "Google サービスが必要です · microG が提供できる場合があります",

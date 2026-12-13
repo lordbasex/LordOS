@@ -60,7 +60,9 @@ In development (the latest release is 0.8.10.1-beta).
     person's Refresh or when Store → Updates opens (at most every 6 hours), never by the daily refresh or at login.
   - **The Store:** origin chips (All · F-Droid · IzzyOnDroid · Vendor apps) on the section's home; each commercial page
     says "Official app by {vendor}", where the file comes from ("the vendor's own server; LordOS doesn't host or change
-    it"), the trademark line only when the list names an owner, and "Notifications need Google services" / "Needs
+    it"), the owner line only when the list names an owner ("{name} belongs to {owner}. LordOS is not affiliated with
+    {owner}.", never a trademark claim: for seven vendors the list's owner is the legal entity on their own legal page,
+    as they publish no trademark statement; the sources line keeps "other names are trademarks of their owners"), and "Notifications need Google services" / "Needs
     Google services" (microG noted); the switch in the section's Settings is person-only and `handsDeny: 'never'`, as
     install, update and remove. An app is updated only from the origin it was installed from, and lord-server
     enforces it, not only the Store's page: the commercial job refuses an app F-Droid, IzzyOnDroid or microG's

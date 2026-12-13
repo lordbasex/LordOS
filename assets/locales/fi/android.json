@@ -225,7 +225,7 @@
   "store.originAll": "Kaikki",
   "comm.vendor": "Virallinen sovellus: {vendor}",
   "comm.host": "Ladataan osoitteesta {host}, valmistajan omalta palvelimelta. LordOS ei säilytä eikä muuta sitä.",
-  "comm.trademark": "{name} on yhtiön {owner} tavaramerkki. LordOS ei ole sidoksissa yhtiöön {owner}.",
+  "comm.trademark": "{name} kuuluu yhtiölle {owner}. LordOS ei ole sidoksissa yhtiöön {owner}.",
   "comm.gmsPush": "Ilmoitukset tarvitsevat Googlen palveluita",
   "comm.gmsRequired": "Tarvitsee Googlen palveluita",
   "comm.gmsMicrog": "Tarvitsee Googlen palveluita · microG voi tarjota ne",

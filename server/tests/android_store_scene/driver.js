@@ -143,14 +143,14 @@
     step('page: the screenshots asked for', Object.keys(A.assets.get()).some((k) => k.includes('org.example.adsy|shot|1')));
     await shot('app-page');
 
-    // "Comerciales": Courier's page names its vendor, where the file comes from, the trademark line and Google services
+    // "Comerciales": Courier's page names its vendor, where the file comes from, the owner line and Google services
     await openStore({ page: 'src:android' });
     const cou = shownText('Courier');
     if (cou) await press(cou);
     await sleep(1500);
     step('commercial page: the vendor', !!shownText(sdk.t('android.comm.vendor', { vendor: 'Courier Labs, Inc.' })));
     step('commercial page: the host, as text', !!shownText(sdk.t('android.comm.host', { host: 'updates.courier.example' })));
-    step('commercial page: the trademark line', !!shownText(sdk.t('android.comm.trademark', { name: 'Courier', owner: 'Courier Foundation' })));
+    step('commercial page: the owner line (whom the name belongs to)', !!shownText(sdk.t('android.comm.trademark', { name: 'Courier', owner: 'Courier Foundation' })));
     step('commercial page: notifications need Google services', !!shownText(sdk.t('android.comm.gmsPush')));
     step('commercial page: the latest version', !!shownText(sdk.t('android.comm.latest', { version: '8.37.3' })));
     step('commercial page: no permissions or licence rows', !shownText(sdk.t('android.store.permissions')) && !shownText(sdk.t('android.store.license')));

@@ -6,7 +6,7 @@
 // repositories), its rows in Store → Installed and Store → Updates, and the line naming the sources and Google's
 // trademark. "Comerciales" (C8, approved 2026-12-08): official vendor APKs from the list LordOS signs, an origin next to
 // the two repositories (its chip on the home, its switch in Settings, on by default); its page names the vendor, the host
-// the file comes from (as text, never a link), the trademark line, and whether it needs Google services. State and jobs:
+// the file comes from (as text, never a link), the owner line (whom the name belongs to, never a trademark claim), and whether it needs Google services. State and jobs:
 // sdk/androidstore.js over lord.android.store; rules: sdk/androidmodel.js.
 //
 // Install, Update and Remove call lord.android.store synchronously inside the person's click (lord-server refuses them
@@ -354,7 +354,7 @@ function Permissions({ app }) {
       : h(View, { style: { paddingVertical: spacing.s + 2 } }, h(Line, { th, color: th.text }, t('android.perm.none')))));
 }
 
-// A commercial app's own lines: the vendor, where the file comes from (the host as text, never a link), the trademark line
+// A commercial app's own lines: the vendor, where the file comes from (the host as text, never a link), the owner line
 function CommercialAbout({ app }) {
   const th = useTheme();
   const lines = M.commercialLines(app);

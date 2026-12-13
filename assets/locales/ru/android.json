@@ -226,7 +226,7 @@
   "store.originAll": "Все",
   "comm.vendor": "Официальное приложение от {vendor}",
   "comm.host": "Загружается с {host}, собственного сервера разработчика. LordOS не размещает и не изменяет его.",
-  "comm.trademark": "{name} — товарный знак {owner}. LordOS не связана с {owner}.",
+  "comm.trademark": "{name} принадлежит {owner}. LordOS не связана с {owner}.",
   "comm.gmsPush": "Для уведомлений нужны сервисы Google",
   "comm.gmsRequired": "Нужны сервисы Google",
   "comm.gmsMicrog": "Нужны сервисы Google · microG может их предоставить",

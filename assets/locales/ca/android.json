@@ -225,7 +225,7 @@
   "store.originAll": "Totes",
   "comm.vendor": "App oficial de {vendor}",
   "comm.host": "Es baixa de {host}, el servidor del mateix fabricant. LordOS no l'allotja ni la modifica.",
-  "comm.trademark": "{name} és una marca de {owner}. LordOS no està afiliat a {owner}.",
+  "comm.trademark": "{name} és de {owner}. LordOS no està afiliat a {owner}.",
   "comm.gmsPush": "Les notificacions necessiten els serveis de Google",
   "comm.gmsRequired": "Necessita els serveis de Google",
   "comm.gmsMicrog": "Necessita els serveis de Google · microG els pot oferir",

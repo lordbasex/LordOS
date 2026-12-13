@@ -225,7 +225,7 @@
   "store.originAll": "همه",
   "comm.vendor": "برنامهٔ رسمی {vendor}",
   "comm.host": "از {host}، سرور خود سازنده، بارگیری می‌شود. LordOS آن را میزبانی یا تغییر نمی‌دهد.",
-  "comm.trademark": "{name} نشان تجاری {owner} است. LordOS وابسته به {owner} نیست.",
+  "comm.trademark": "{name} متعلق به {owner} است. LordOS وابسته به {owner} نیست.",
   "comm.gmsPush": "اعلان‌ها به سرویس‌های Google نیاز دارند",
   "comm.gmsRequired": "به سرویس‌های Google نیاز دارد",
   "comm.gmsMicrog": "به سرویس‌های Google نیاز دارد · شاید microG آن‌ها را فراهم کند",

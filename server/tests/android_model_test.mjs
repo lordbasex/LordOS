@@ -520,6 +520,9 @@ t('a row of another origin than the one the app came from: "Installed from", Ope
   assert.equal(M.actionOf(M.originRows(fi, 'fdroid')[0], recI, null, true).from, 'izzyondroid');
   assert.equal(M.actionOf(fi[0], recI, null, true).id, 'update');
   assert.equal(M.updateTarget(fi[0], recI).repo, 'izzyondroid');
+  // the owner line claims no trademark (seven vendors publish none; the list's owner may be only a legal entity)
+  const enA = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  assert.ok(!/trademark/i.test(enA['comm.trademark']) && enA['comm.trademark'].includes('{owner}'));
   // its text in every language, with the origin's name
   for (const l of readdirSync(new URL('../../assets/locales/', import.meta.url))) {
     const s = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/android.json`, import.meta.url), 'utf8'))['action.installedFrom'];

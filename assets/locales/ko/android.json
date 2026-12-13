@@ -224,7 +224,7 @@
   "store.originAll": "전체",
   "comm.vendor": "{vendor}의 공식 앱",
   "comm.host": "개발사 자체 서버인 {host}에서 다운로드합니다. LordOS는 이를 호스팅하거나 변경하지 않습니다.",
-  "comm.trademark": "{name}은(는) {owner}의 상표입니다. LordOS는 {owner}와(과) 제휴 관계가 아닙니다.",
+  "comm.trademark": "{name}은(는) {owner}의 소유입니다. LordOS는 {owner}와(과) 제휴 관계가 아닙니다.",
   "comm.gmsPush": "알림에 Google 서비스가 필요합니다",
   "comm.gmsRequired": "Google 서비스가 필요합니다",
   "comm.gmsMicrog": "Google 서비스가 필요합니다 · microG가 제공할 수도 있습니다",
