@@ -83,8 +83,8 @@ In development (the latest release is 0.8.10.1-beta).
     it said; an older LordOS ignores the two new words. 35 languages.
   - *Android's first session in English (B12).* `android-start` takes two more closed words, `locale=<tag>` and
     `tz=<Area/City>` (the grammar of the control socket's `apply-settings`: only what LordOS's settings produce, checked
-    again by root and by `lord-droid`), and passes them as `--locale` / `--tz` only to a `lord-droid` whose usage text
-    names the options, so Android's first boot comes up in the person's language and time zone (on the VM: Android's
+    again by root and by `lord-droid`), and passes them as `--locale` / `--tz` only to a `lord-droid` whose
+    capabilities line says `locale-tz` (or, a build before that word, whose usage text names the options), so Android's first boot comes up in the person's language and time zone (on the VM: Android's
     own dialog in the first session after a first boot was in Spanish). Defensive, not seen happen: should a root
     helper older than the bundle (a session started before an update, a bundle loaded after it) refuse the new words
     as an invalid argument, `android-start` is asked once more without them, so Android would start as it did before

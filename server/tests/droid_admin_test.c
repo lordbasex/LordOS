@@ -278,6 +278,21 @@ int main(void) {
         CHECK(droida_prog_knows(D "/cap/new", DROIDA_LOCALE_CAP), "a lord-droid that names the option");
         CHECK(!droida_prog_knows(D "/cap/empty", DROIDA_LOCALE_CAP) && !droida_prog_knows(D "/cap/link", DROIDA_LOCALE_CAP) &&
               !droida_prog_knows(D "/cap/none", DROIDA_LOCALE_CAP) && !droida_prog_knows(D "/cap/new", ""), "empty, a link, missing, no needle: no");
+        /* the capabilities line is asked first (lord-droid's "locale-tz"); the usage text stays for a build before the word */
+        sh("printf 'usage: lord-droid <uid>\\nlord-droid-caps: microg microg-vending-remove locale-tz\\n' > " D "/cap/caps && "
+           "printf 'usage: lord-droid <uid>\\nlord-droid-caps: microg microg-vending-remove\\n' > " D "/cap/capsold && "
+           "printf 'lord-droid-caps: microg xlocale-tz locale-tzx locale-t\\nlocale-tz\\n' > " D "/cap/capsnear && "
+           "printf 'lord-droid-caps: locale-tz' > " D "/cap/capsend && ln -sf caps " D "/cap/capslink");
+        CHECK(droida_prog_cap(D "/cap/caps", DROIDA_LOCALE_WORD) && droida_prog_cap(D "/cap/caps", "microg") && droida_prog_cap(D "/cap/capsend", DROIDA_LOCALE_WORD),
+              "the caps line names the word (in the middle, at the file's end)");
+        CHECK(!droida_prog_cap(D "/cap/capsold", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/capsnear", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/new", DROIDA_LOCALE_WORD),
+              "no word, a longer or shorter word, the word on another line, no caps line: no");
+        CHECK(!droida_prog_cap(D "/cap/capslink", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/none", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/empty", DROIDA_LOCALE_WORD) &&
+              !droida_prog_cap(D "/cap/caps", "") && !droida_prog_cap(D "/cap/caps", "microg locale-tz") && !droida_prog_cap(D "/cap/caps", NULL), "a link, missing, empty, no word, two words: no");
+        CHECK(droida_prog_locale(D "/cap/caps"), "locale and tz: by the caps word");
+        CHECK(droida_prog_locale(D "/cap/new"), "locale and tz: by the usage text (a build before the word)");
+        CHECK(!droida_prog_locale(D "/cap/old") && !droida_prog_locale(D "/cap/capsold") && !droida_prog_locale(D "/cap/capsnear") && !droida_prog_locale(D "/cap/none"),
+              "locale and tz: neither says so, not passed");
     }
     CHECK(droida_onoff("on", 2) == 1 && droida_onoff("off", 3) == 0 && droida_onoff("On", 2) < 0 && droida_onoff("", 0) < 0, "on/off");
     CHECK(droida_remove_arg("data", 4) == 0 && droida_remove_arg("all", 3) == 1 && droida_remove_arg("all ", 4) < 0 &&
