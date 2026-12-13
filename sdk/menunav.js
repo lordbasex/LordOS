@@ -140,3 +140,11 @@ export function menuWidth(items, { min = 0, max = MENU_MAX_W, area = 0, row } = 
   const cap = Math.max(0, area > 0 ? Math.min(max, area - 16) : max);
   return Math.ceil(Math.min(Math.max(w, Math.min(min, cap)), cap));
 }
+
+// A submenu, at any depth, holds a row only the person chooses (never, final). The row that opens it then carries a
+// mark of no size (handsDeny never), so lord-server refuses an agent's keys while the parent menu is open: the key that
+// would open the submenu is asked before the submenu is on the screen (docs/HANDS.md, handsPopup). A submenu that is
+// not a list yet (made when opened) counts as holding one.
+export const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
+  : items.some((it) => !!it && typeof it === 'object' && (it.handsDeny === 'never' || it.handsDeny === true || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+export const SUBMENU_MARK_STYLE = Object.freeze({ position: 'absolute', left: 0, top: 0, width: 0, height: 0 });

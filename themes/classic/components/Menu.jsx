@@ -19,7 +19,7 @@
 // The menu stays inside the display of the point it opens at (a jump list near the edge of one taskbar must not
 // spill onto the next display).
 import { View, Text, Layer, ScrollView, addListener, takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner, direction, displayAt, holdKeyboard,
-  selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, SUB_DELAY, menuWidth } from '@lordos/sdk';
+  selectable, stepIndex, edgeIndex, menuAction, holdsPersonRow, SUBMENU_MARK_STYLE, typeAhead, matchIndex, subPlace, SUB_DELAY, menuWidth } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
 const SEP = 9, HEAD = 22;
@@ -143,6 +143,7 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
         <Text style={{ flex: 1, fontSize: 13, color: on || (it.destructive || it.danger ? t.closeHover : t.text), whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.label}</Text>
         {it.hint ? <Text style={{ fontSize: 11, color: on || t.textDim, whiteSpace: 'nowrap' }}>{it.hint}</Text> : null}
         {nested && it.submenu ? <Text style={{ fontSize: 13, color: on || t.textDim }}>{arrow}</Text> : null}
+        {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
       </View>
     );
   });

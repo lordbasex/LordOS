@@ -30,7 +30,8 @@ In development (the latest release is 0.8.10.1-beta).
   open on a file, an agent's Down moved the highlight onto "Share with an Android app" (a never row) and the person's
   own Return then opened it (QA, on the first test build). A menu now says it takes the keys with a new node prop,
   `handsPopup` (`ui.h` `hands_popup`; it only ever takes an agent's input away; the SDK's context menu, the three
-  themes' menus, `MenuButton`'s and `Dropdown`'s lists; the themes' menu rows now carry a never mark too), and lord-server asks what such a menu holds wherever it shows in its own tree: one with a never,
+  themes' menus, `MenuButton`'s and `Dropdown`'s lists; the themes' menu rows now carry a never mark too; a row whose submenu
+  holds a never or final row is marked as well, so the key that would open that submenu is refused), and lord-server asks what such a menu holds wherever it shows in its own tree: one with a never,
   final (`final-action`: Delete Immediately, Empty Trash, Stop Android), person-only or protected row refuses every
   agent key and text while it is open, Escape included. A sheet's final button does not close its fields. Settings →
   Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps

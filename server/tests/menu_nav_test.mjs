@@ -1,6 +1,6 @@
 // How a menu answers the keyboard and the pointer (sdk/menunav.js): the highlight's moves, the keys, type-ahead,
 // the submenu's side and the safe triangle. node server/tests/menu_nav_test.mjs
-import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS, MENU_MAX_W, menuWidth } from '../../sdk/menunav.js';
+import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS, MENU_MAX_W, menuWidth, holdsPersonRow } from '../../sdk/menunav.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -130,6 +130,17 @@ eq('hover: no title', barHover('logo', null), null);
   eq('width: separators and headers only', menuWidth(['-', { header: 'x' }], { min: 180, row }), 180);
   eq('width: a row that measures nothing', menuWidth([{ label: 'a' }], { min: 180, row: () => NaN }), 180);
   eq('width: whole pixels', Number.isInteger(menuWidth([{ label: 'ab' }], { min: 0, row: () => 201.3 })), true);
+}
+
+// a submenu that holds a row only the person chooses: its parent row is marked (docs/HANDS.md, handsPopup)
+{
+  eq('holds: free rows', holdsPersonRow([{ label: 'a' }, '-', { label: 'b', danger: true }]), false);
+  eq('holds: a never row', holdsPersonRow([{ label: 'a' }, { label: 'share', handsDeny: 'never' }]), true);
+  eq('holds: a final row', holdsPersonRow([{ label: 'delete', final: true }]), true);
+  eq('holds: final false is not', holdsPersonRow([{ label: 'x', final: false, destructive: true }]), false);
+  eq('holds: two levels down', holdsPersonRow([{ label: 'more', submenu: [{ label: 'again', submenu: [{ label: 'stop', final: true }] }] }]), true);
+  eq('holds: nothing', [holdsPersonRow([]), holdsPersonRow(undefined), holdsPersonRow(null)], [false, false, false]);
+  eq('holds: a submenu made when opened counts', holdsPersonRow(() => []), true);
 }
 
 console.log(`menu-nav: ${ok} ok`);

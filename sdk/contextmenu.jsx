@@ -14,7 +14,7 @@ import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 import { direction } from './i18n.js';
 import { takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from './components.jsx';
-import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
+import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
 
 const inside = (inst, ref) => { for (let n = inst; n; n = n.parent) if (n === ref?.current) return true; return false; };
 const ITEM_H = 24;
@@ -71,6 +71,7 @@ function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnt
             <Text style={{ flex: 1, fontSize: 13, color: on ? '#fff' : it.disabled ? t.textDim : it.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</Text>
             {it.hint ? <Text style={{ fontSize: 11, color: on ? '#fff' : t.textDim, marginHorizontal: 4 }}>{it.hint}</Text> : null}
             {it.submenu ? <Text style={{ fontSize: 12, color: on ? '#fff' : t.textDim }}>›</Text> : null}
+            {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
           </View>
         );
       })}

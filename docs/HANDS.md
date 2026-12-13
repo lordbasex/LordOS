@@ -1300,10 +1300,13 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   agent's text, its press is asked for itself. The context menu is drawn in place, in no layer: lord-server finds it
   by that mark wherever it shows in the desktop's own tree and asks what it holds the same way, so a menu with a
   never, final, person-only or protected row refuses every agent key and text while it is open, Escape included (the
-  agent clicks a free row, or elsewhere to close it). Known limits: the tree is asked before the key, so a key that itself opens a
-  submenu is not asked about that submenu's rows (no submenu holds a never or final row today); and in an isolated
-  app the rule is the app's marks (`BOP_HANDS_MARKS`), which carry a never row but not a final one (their menus have
-  no final row today). (QA
+  agent clicks a free row, or elsewhere to close it). The tree is asked before the key, and a key may open a submenu: a row whose
+  submenu holds a never or final row at any depth carries a never mark of no size (`sdk/menunav.js`
+  `holdsPersonRow`), so the keys are refused while its parent menu is open. Known limit: in an isolated app the rule
+  is the app's marks (`BOP_HANDS_MARKS`), which carry never and person-only places but not final rows. It becomes
+  real the day an isolated app (Mail, Calendar, Contacts, Reminders, Passwords) gains a menu with a `final: true`
+  row: an agent's Down would move the highlight and the person's Return would choose it. No such row exists today
+  and `tests/hands_deny_test.mjs` fails when one appears; a final kind of mark must be built (and approved) first. (QA
   2026-12-13: Files' menu with "Share with an Android app" took an agent's Down, and the person's own Return then
   chose the row the agent had moved to; `tests/hands_e2e.py` `menu_keys` is that sequence on the Trash's menu.)
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's

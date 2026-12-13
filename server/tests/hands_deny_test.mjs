@@ -379,6 +379,18 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const c = src('sdk/controls.jsx');
   yes('MenuButton\'s list is marked handsPopup', /<View ref=\{menu\} handsPopup /.test(c));
   yes('Dropdown\'s list is marked handsPopup', /<View ref=\{list\} handsPopup /.test(c));
+  // a submenu's person rows are asked before the key that opens it: the row that opens it carries the mark
+  for (const f of ['sdk/contextmenu.jsx', 'themes/default/components/Menu.jsx', 'themes/cube/components/Menu.jsx', 'themes/classic/components/Menu.jsx']) {
+    yes(`${f}: a row whose submenu holds a person's row is marked`, /submenu && holdsPersonRow\((it|item)\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(src(f)));
+  }
+  // Known limit (docs/HANDS.md): in an isolated app the session knows the app's never and person-only places
+  // (BOP_HANDS_MARKS), not its final rows, so a menu there with a final row would take an agent's Down and the
+  // person's Return would choose it. None has one today; this fails when one appears, so the mark kind is built first.
+  const isolated = readdirSync(`${root}apps`).filter((id) => { try { return JSON.parse(src(`apps/${id}/manifest.json`)).process === 'isolated'; } catch (e) { return false; } });
+  yes(`the isolated apps are found (${isolated})`, isolated.includes('mail') && isolated.includes('passwords') && isolated.length >= 5);
+  const walk = (dir) => readdirSync(`${root}${dir}`, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(jsx|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+  const finalRows = isolated.flatMap((id) => walk(`apps/${id}`).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /\{[^{}]*\blabel:[^{}]*\bfinal: true|\{[^{}]*\bfinal: true[^{}]*\blabel:/.test(l)).map(([f2, n]) => `${f2}:${n}`)));
+  yes(`no isolated app's menu has a final row (${finalRows})`, finalRows.length === 0);
   // a theme with a menu of its own must mark it too: every theme's Menu.jsx is one of the three above or imports one
   const own = readdirSync(`${root}themes`).filter((t) => existsSync(`${root}themes/${t}/components/Menu.jsx`));
   yes(`no fourth menu component without the mark (${own})`, own.every((t) => / handsPopup /.test(src(`themes/${t}/components/Menu.jsx`)) || !/takeTextFocus\(/.test(src(`themes/${t}/components/Menu.jsx`))));

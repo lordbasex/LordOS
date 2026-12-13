@@ -6,7 +6,7 @@
 // on its way to it (the safe triangle); it opens on the side with room, the reading direction's first. A menu
 // taller than the screen scrolls (wheel or touchpad), and the keyboard keeps the highlighted item in view.
 import { View, Text, addListener, useTheme, screen, direction, ScrollView, takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner, Layer, displayAt, insideDisplay, holdKeyboard,
-  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, menuWidth, useBarHold } from '@lordos/sdk';
+  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, holdsPersonRow, SUBMENU_MARK_STYLE, typeAhead, matchIndex, subPlace, aiming, menuWidth, useBarHold } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
 const ROW = 24, SEP_H = 9, HEAD_H = 22;
@@ -42,6 +42,7 @@ function Item({ item, onPick, active, onEnter }) {
       <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : off ? t.textDim : item.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{item.label}</Text>
       {item.hint ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>{item.hint}</Text> : null}
       {item.submenu ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>›</Text> : null}
+      {item.submenu && holdsPersonRow(item.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
     </View>
   );
 }

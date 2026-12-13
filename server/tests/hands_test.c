@@ -1149,6 +1149,10 @@ static void popups(void) {
     CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row of a menu in a layer (a theme's menu with Empty Trash)");
     pnodes[10].hands_final = 2;
     CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
+    /* a row that opens a submenu holding a person's row carries a never mark of no size (sdk/menunav.js holdsPersonRow) */
+    add(&pnodes[10], &pnodes[16]); box(&pnodes[16], 0, 0, 0, 0); pnodes[16].hands_deny = 3; pnodes[9].hands_popup = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a menu row marked for its submenu's person row: the keys are refused before the submenu opens");
+    pnodes[16].hands_deny = 0; pnodes[9].hands_popup = 0;
     pnodes[5].hands_grant = 1; add(&pnodes[5], &pnodes[14]); pnodes[14].hands_popup = 1; box(&pnodes[14], 320, 240, 220, 60);
     add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24); pnodes[15].hands_final = 2;
     CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: an 'auto' final row of a menu in the window the person lent is final, as its click is");
