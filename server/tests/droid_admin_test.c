@@ -289,6 +289,13 @@ int main(void) {
               "no word, a longer or shorter word, the word on another line, no caps line: no");
         CHECK(!droida_prog_cap(D "/cap/capslink", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/none", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/empty", DROIDA_LOCALE_WORD) &&
               !droida_prog_cap(D "/cap/caps", "") && !droida_prog_cap(D "/cap/caps", "microg locale-tz") && !droida_prog_cap(D "/cap/caps", NULL), "a link, missing, empty, no word, two words: no");
+        /* as in the real program (a string of its read-only data): the words end at a NUL; a bare tag; two lines; a tab */
+        sh("printf 'lord-droid-caps: a locale-tz\\0junk' > " D "/cap/nul1 && printf 'lord-droid-caps: a\\0locale-tz' > " D "/cap/nul2 && "
+           "printf 'lord-droid-caps:' > " D "/cap/bare && printf 'lord-droid-caps:   ' > " D "/cap/barespace && "
+           "printf 'lord-droid-caps: a\\nlord-droid-caps: locale-tz\\n' > " D "/cap/two && printf 'lord-droid-caps: a\\tlocale-tz\\n' > " D "/cap/tab");
+        CHECK(droida_prog_cap(D "/cap/nul1", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/nul2", DROIDA_LOCALE_WORD), "the words end at a NUL");
+        CHECK(!droida_prog_cap(D "/cap/bare", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/barespace", DROIDA_LOCALE_WORD), "a bare tag at the file's end: no");
+        CHECK(droida_prog_cap(D "/cap/two", DROIDA_LOCALE_WORD) && !droida_prog_cap(D "/cap/tab", DROIDA_LOCALE_WORD), "a second caps line counts; a tab is no separator");
         CHECK(droida_prog_locale(D "/cap/caps"), "locale and tz: by the caps word");
         CHECK(droida_prog_locale(D "/cap/new"), "locale and tz: by the usage text (a build before the word)");
         CHECK(!droida_prog_locale(D "/cap/old") && !droida_prog_locale(D "/cap/capsold") && !droida_prog_locale(D "/cap/capsnear") && !droida_prog_locale(D "/cap/none"),

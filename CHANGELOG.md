@@ -66,7 +66,7 @@ In development (the latest release is 0.8.10.1-beta).
     other source check).
   - Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, never and
     protected nodes inside a person-only one, a protected node's children, forty children, clipping, out of sight (person-only, protected, never, a collapsed pane: key and text refused),
-    a transform, the window's edge, too many; 19 of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
+    a transform, the window's edge, too many; about twenty of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed

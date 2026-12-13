@@ -167,7 +167,8 @@ int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
     return 0;
 }
 
-/* the program's file, read-only in memory (a regular file of root's, never a link; at most 32 MiB), or NULL */
+/* the program's file, read-only in memory (a regular file, never a link, at most 32 MiB; that it is root's own is
+ * prog_ok's check, before lord-droid is run), or NULL */
 static char *prog_map(const char *path, size_t *n) {
     struct stat st;
     int fd = path ? open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
@@ -409,7 +410,7 @@ static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int mi
         if (mic) argv[k++] = "--mic";
         if (microg) argv[k++] = "--microg";
         /* the person's language and time zone for Android's boot properties (its very first boot comes up in them, QA
-         * 2026-12-13 B12): only to a lord-droid that knows the options (its usage text names them; an older one refuses an
+         * 2026-12-13 B12): only to a lord-droid that knows the options (droida_prog_locale: its caps line or its usage text; an older one refuses an
          * option it doesn't know and nothing would start) */
         if (st && (st->locale[0] || st->tz[0]) && droida_prog_locale(DROIDA_PROG)) {
             if (st->locale[0]) { argv[k++] = "--locale"; argv[k++] = st->locale; }

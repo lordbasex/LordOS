@@ -1146,6 +1146,29 @@ static void boxes(void) {
     CHECK(n == -1, "a transform that can't be asked: the whole window (%d)", n);
     btn->has_tf = 0;
     box(rules, 200, 100, 600, 200);
+    /* a scaled pane that clips (nobody's itself) with a person-only child: the clip is where the pane shows, so the
+     * child's part inside it is marked and the part it cuts away isn't; with no transform to ask: the whole window */
+    {
+        static NodeTf ptf, ctf;
+        Node *pane = &nodes[30], *kid = &nodes[31];
+        add(free_row, pane); box(pane, 300, 520, 100, 50); pane->s.overflow_hidden = 1;
+        add(pane, kid);      box(kid, 300, 520, 100, 100); kid->hands_deny = 1;
+        ptf.world = (Affine){ 2, 0, 0, 2, -300, -520 };       /* the pane shows at 300..500 x 520..620 */
+        ctf.world = ptf.world;                                /* the child under it: 300..500 x 520..720 */
+        pane->has_tf = 1; pane->tf = &ptf; kid->has_tf = 1; kid->tf = &ctf;
+        n = boxes_said(root, 1000, 700, wins);
+        CHECK(n > 0 && brokerhands_point(wins, BH_WINS, 490, 610) == 1 && brokerhands_point(wins, BH_WINS, 490, 640) == 0 && brokerhands_point(wins, BH_WINS, 510, 600) == 0,
+              "a scaled clipping pane: its person-only child marked where the pane shows, not past it (%d)", n);
+        pane->hands_deny = 1;                                 /* marked itself: transformed once, the same place */
+        n = boxes_said(root, 1000, 700, wins);
+        CHECK(n > 0 && brokerhands_point(wins, BH_WINS, 490, 610) == 1 && brokerhands_point(wins, BH_WINS, 510, 600) == 0 && brokerhands_point(wins, BH_WINS, 490, 640) == 0,
+              "a scaled person-only pane that clips: one transform, the same place (%d)", n);
+        pane->hands_deny = 0;
+        pane->tf = NULL;
+        CHECK(boxes_said(root, 1000, 700, wins) == -1, "a scaled clipping pane with no transform to ask: the whole window");
+        pane->has_tf = 0; kid->has_tf = 0; kid->tf = NULL; kid->hands_deny = 0; pane->s.overflow_hidden = 0;
+        free_row->last = pane->prev; pane->prev->next = NULL;
+    }
     ov->s.display_none = 1;
     /* what an overflow-hidden parent clips away is not on the screen: no box there; a hidden list: none */
     Node *clip = &nodes[12], *deny2 = &nodes[13], *far = &nodes[14];
