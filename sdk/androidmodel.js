@@ -173,6 +173,14 @@ export function loadingStep(state, ev, { timeoutMs = BOOT.timeoutMs } = {}) {
   return s;
 }
 
+// The loading window's failure texts: Android running (lord.android.state()'s running, or the bridge's phase), its window
+// never came (QA ws243), says the app didn't open; otherwise Android apps couldn't start. → { title, hint } shell.json keys.
+export function failedKeys(running, phase) {
+  return running === true || bootPhase(phase) === 'running'
+    ? { title: 'shell.android.appNotOpened', hint: 'shell.android.appNotOpenedHint' }
+    : { title: 'shell.android.loadingFailed', hint: 'shell.android.loadingFailedHint' };
+}
+
 // The bar's fill (0…0.95): fast at first, slower as it nears the end, never full until the window comes.
 export function progressAt(startedAt, now, expectMs = BOOT.expectMs) {
   const t = Math.max(0, (Number(now) || 0) - (Number(startedAt) || 0));
@@ -427,6 +435,21 @@ export function searchApps(list, query) {
   });
 }
 
+// The search's results in the order to show them (QA ws243: "org.schabi.newpipe" listed LocalTube before NewPipe): an
+// exact package id or name first, then names that start with the query, then the rest in the order given (stable).
+export function rankSearch(list, query) {
+  const q = String(query || '').trim().toLowerCase();
+  const all = Array.isArray(list) ? list : [];
+  if (!q) return all;
+  const tier = (a) => {
+    const id = String(a.id || '').toLowerCase(), name = String(a.name || '').toLowerCase();
+    if (id === q || name === q) return 0;
+    if (name.startsWith(q) || id.startsWith(q)) return 1;
+    return 2;
+  };
+  return all.map((a, i) => [tier(a), i, a]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[2]);
+}
+
 export const inCategory = (list, cat) => (cat ? (Array.isArray(list) ? list : []).filter((a) => Array.isArray(a.categories) && a.categories.includes(cat)) : list || []);
 
 // How many apps each category has ({ id: count }) and the categories in the order of their names (names: the
@@ -530,7 +553,9 @@ export function sourceLink(url) {
 // What Android itself refuses to remove (lord-droid app remove: its system packages and these prefixes); the Store
 // offers Remove only for the apps it installed.
 const SYSTEM_PREFIXES = ['com.android.', 'org.lineageos.', 'org.lordos.', 'android.'];
-export const removable = (pkg, record) => packageOk(pkg) && pkg !== 'android' && !SYSTEM_PREFIXES.some((p) => pkg.startsWith(p)) && !!(record && record[pkg]);
+// Part of Android itself (its Settings, Files, browser…), never an app the person installed
+export const systemPkg = (pkg) => pkg === 'android' || SYSTEM_PREFIXES.some((p) => String(pkg || '').startsWith(p));
+export const removable = (pkg, record) => packageOk(pkg) && !systemPkg(pkg) && !!(record && record[pkg]);
 
 // The Store's record of what it installed (lord.android.store.installed(): { pkg: { versionCode, repo, at } }), checked.
 export function installedRecord(raw) {
@@ -559,12 +584,13 @@ export function updatesOf(list, record) {
   return (Array.isArray(list) ? list : []).filter((a) => rec[a.id] && hasUpdate(a, rec[a.id]));
 }
 
-// The Installed list: one row per installed Android app, the Store's own and the launcher's, by name.
+// The Installed list: one row per installed Android app, the Store's own and the launcher's, by name. Android's own
+// apps the launcher lists (its Settings: QA ws243 counted "Android settings" as an installed app) are left out.
 //   launcher: [{ pkg, name, desktopId }], byId: Map of the catalog's cards
 export function installedRows(record, launcher, byId, collate, labels = null) {
   const rows = new Map();
   for (const e of Array.isArray(launcher) ? launcher : []) {
-    if (!e || !packageOk(e.pkg)) continue;
+    if (!e || !packageOk(e.pkg) || systemPkg(e.pkg)) continue;
     rows.set(e.pkg, { pkg: e.pkg, name: e.name || e.pkg, desktopId: e.desktopId || '', store: false, versionCode: null, repo: '' });
   }
   for (const [pkg, r] of Object.entries(record || {})) {

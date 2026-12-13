@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Alleen de eerste keer na het aanzetten · een paar seconden",
   "android.loadingFailed": "Android-apps konden niet starten",
   "android.loadingFailedHint": "Probeer het zo opnieuw of herstart de computer.",
+  "android.appNotOpened": "De app is niet geopend",
+  "android.appNotOpenedHint": "Android draait, maar het venster van de app verscheen niet. Probeer het zo meteen opnieuw.",
   "android.retry": "Probeer opnieuw",
   "android.close": "Sluit",
   "category.Android": "Android-apps"

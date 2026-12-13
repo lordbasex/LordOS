@@ -267,7 +267,7 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
   const list = useMemo(() => M.originRows(all, origin), [all, origin]);
   const q = String(query || '').trim();
   const mode = q ? 'search' : cat ? 'cat' : 'home';
-  const shown = useMemo(() => M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), [list, q, cat, mode]);
+  const shown = useMemo(() => M.rankSearch(M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), q), [list, q, cat, mode]);
   const recent = useMemo(() => (mode === 'home' ? M.recentlyUpdated(list, 6) : []), [list, mode]);
   const { limit, more } = usePaged(shown.length, `android|${q}|${cat}`);
   return h(View, { style: { gap: spacing.xl } },
@@ -298,7 +298,7 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
 // Discover's search: the Android apps that match, as their own shelf (once the catalog was read).
 export function AndroidResults({ query, onOpen, onMore }) {
   const { list, names, loaded } = useAndroidData();
-  const hits = useMemo(() => (loaded ? M.searchApps(list, query) : []), [list, query, loaded]);
+  const hits = useMemo(() => (loaded ? M.rankSearch(M.searchApps(list, query), query) : []), [list, query, loaded]);
   if (!hits.length) return null;
   return h(Shelf, { title: t('store.src.android'), more: t('store.seeAll', { count: hits.length }), onMore },
     h(CardGrid, null, ...hits.slice(0, 6).map((a) => h(AndroidCard, { key: a.id, app: a, names, onOpen }))));
