@@ -44,6 +44,11 @@ In development (the latest release is 0.8.10.1-beta).
   - Vending's check refuses a hard link, a file over 128 MB and more than 4096 entries under `data/app`, stays on the
     data's own mount, and `android.store.microg` is on Hands' person-only list.
   - Store → Android apps → Settings names microG and opens its card. New strings in all 35 languages.
+  - **Checked on a TEST image with every microG piece built in** (LordOS-bridge round 15b, `boot-check.sh`): the gate
+    labelled `lordos_microg_prop`; gate 0 → gms and vending reported with microG's own certificate, gate 1 → with
+    Google's, GsfProxy never, Companion re-signed with another key never (either gate), gms installed at gate 0 then
+    trusted after a restart at gate 1; root and app uids can't change the gate; microG checked in with Google and logged
+    in to Google's push servers (no message delivered: no FCM sender in the test).
   - Tests: `astore-test` (the source binding, the pin, the internal repository, a repository without microG's
     packages), `fdroid-fetch-test` (microg.org), `droid-admin-test` (signer checks on install, vending's removal: none,
     another key, two copies, a link; an account removed), `tests/android_microg_model_test.mjs`.
