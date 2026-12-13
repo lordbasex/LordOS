@@ -251,7 +251,8 @@ export function launchGate({ agent, st, freezing, stopping } = {}) {
 // a pause ordered at `since` (ms; 0 none) still counts at `now`: until the order is answered, and no longer than
 // FREEZE_ORDER_MS (an answer that never came must not keep an agent's launches refused for the whole session)
 export const FREEZE_ORDER_MS = 20000;
-export const freezeOrdered = (since, now) => Number(since) > 0 && Number(now) - Number(since) >= 0 && Number(now) - Number(since) < FREEZE_ORDER_MS;
+// (a clock set back meanwhile counts as ordered: closed, not open)
+export const freezeOrdered = (since, now) => Number(since) > 0 && Number(now) - Number(since) < FREEZE_ORDER_MS;
 
 // android-start's argument when the first try was refused as an invalid argument: the same without the language and
 // the time zone, once. A root helper older than this bundle (the session's lord-server started before an update, a

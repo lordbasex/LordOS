@@ -750,7 +750,8 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     }
     case BOP_HANDS_MARKS: {
         /* the app's own handsDeny and protected boxes: they only take an agent's input away from its window. One that
-         * doesn't parse, or doesn't fit, makes the whole window the person's (fail closed) */
+         * doesn't parse, or doesn't fit, closes the whole app to agents at every Hands level until it exits (fail closed:
+         * what couldn't be told may be a never or a protected place) */
         BrokerHandsWin w;
         int slot = (int)(a - apps);
         uint32_t seq = 0;

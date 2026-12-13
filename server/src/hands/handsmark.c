@@ -68,7 +68,8 @@ static int boxes_add(Boxes *m, int kind, float fx, float fy, float fw, float fh)
 }
 /* the strongest kind among what n holds (itself too), for a subtree an overflow-hidden parent cuts away whole */
 static int boxes_kind_under(const Node *n, int depth, int deny, int prot) {
-    if (!n || n->s.display_none || depth > 4096) return 0;
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return 3;                     /* too deep to ask: as if never were there */
     int own = n->hands_deny == 3 ? 3 : n->hands_deny ? 1 : 0;
     if (own > deny) deny = own;
     if (n->protect) prot = 1;
@@ -102,9 +103,15 @@ static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot,
             if (boxes_add(m, kind, fx, fy, ceilf(a.x1 - fx), ceilf(a.y1 - fy))) return;
         } else if (n->w > 0 && n->h > 0 && kind > m->hidden) m->hidden = kind;   /* laid out, and out of sight (scrolled away) */
     }
-    /* what it clips away is not on the screen (a transformed clip is not a rectangle here: it narrows nothing, so more
-     * is marked, never less) */
-    if (n->s.overflow_hidden && !n->has_tf) {
+    /* what it clips away is not on the screen. A transformed clip narrows by the bounding box of where it shows (r,
+     * above for a marked node; asked here for the others): more may stay marked, never less */
+    if (n->s.overflow_hidden) {
+        if (n->has_tf && !kind) {
+            if (!n->tf) { m->over = 1; return; }
+            Box t = affine_box(n->tf->world, (Box){ r.x0, r.y0, r.x1, r.y1 });
+            if (!(t.x1 >= t.x0) || !(t.y1 >= t.y0)) { m->over = 1; return; }
+            r = (BRect){ t.x0, t.y0, t.x1, t.y1 };
+        }
         if (r.x0 > clip.x0) clip.x0 = r.x0;
         if (r.y0 > clip.y0) clip.y0 = r.y0;
         if (r.x1 < clip.x1) clip.x1 = r.x1;

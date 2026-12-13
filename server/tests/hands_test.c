@@ -1484,7 +1484,7 @@ static void native_guard(void) {
         memset(full, 0, sizeof full);
         for (int i = 0; i < BH_WINS; i++) { BrokerHandsWin x = { .used = 1, .key = i + 1, .w = 10, .h = 10, .n = 1, .k = { 2 }, .b = { { 0, 0, 1, 1 } } }; brokerhands_store(full, BH_WINS, &x); }
         BrokerHandsWin x = { .used = 1, .key = 99, .w = 10, .h = 10, .n = 1, .k = { 1 }, .b = { { 0, 0, 1, 1 } } };
-        CHECK(brokerhands_store(full, BH_WINS, &x) == -1, "no room for a 17th window: said (brokersrv makes the app the person's)");
+        CHECK(brokerhands_store(full, BH_WINS, &x) == -1, "no room for a 17th window: said (brokersrv closes the whole app to agents)");
         /* (brokersrv.c's mark: never, so level full doesn't open what couldn't be told) */
         BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 3 } };
         full[BH_WINS - 1] = all;

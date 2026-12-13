@@ -1282,12 +1282,16 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no
   size holds, everything under a `'never'` node), unless it lies inside a box already said that closes as much; what
   an overflow-hidden parent clips away has none. So an agent's click or scroll by coordinates there is refused, its
-  screenshot paints it black, and keys and text are refused while any such box shows. A marked node drawn through a scale
-  or rotation says the bounding box of where it shows. The whole window is closed to every level (fail closed) with
-  more than 32 boxes, a walk too deep, or a message the session couldn't read. A marked place laid out but scrolled or
+  screenshot paints it black, and keys and text are refused while any such box shows (at `full`, while a protected or
+  never one does). A marked node drawn through a scale or rotation says the bounding box of where it shows. Fail
+  closed, at every level: the whole window with more than 32 boxes, a walk too deep or a transform that can't be
+  asked; the whole app, until it exits, when the session couldn't read or keep a message (more than 16 windows with
+  marks). A marked place laid out but scrolled or
   clipped wholly out of sight has no box where it would be, and keeps one of a pixel at the window's corner, of its
   kind: a field in it may still hold the keyboard, and it is the session, never the app, that refuses an agent's keys
-  and text (so an agent below `full` types nothing into an app while such a place is in its windows). Limit: a
+  and text (so an agent types nothing into an app while such a place is in its windows: below `full` for a person-only
+  one, at every level for a protected or never one; in Mail that is most of the time a newsletter is open or a
+  composer shows Dictate). Limit: a
   subtree that is `display: none` says nothing; the app's engine doesn't tell the session where its focus is. The boxes are geometry, so something of the agent's that lies under a
   person-only list is refused while the list is open (`build/hands-test`, `boxes`).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;

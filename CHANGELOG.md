@@ -54,8 +54,9 @@ In development (the latest release is 0.8.10.1-beta).
     hold the keyboard) has no box where it would be and keeps one of a pixel at the window's corner, of its kind, so
     the session goes on refusing an agent's keys and text (protected: at every level); before, they were taken once
     the place left the view. The price: while such a place is anywhere in the app's windows, in sight or not, an
-    agent below `full` types nothing into that app. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
-    level `full` opens; `sec/brokersrv.c`).
+    agent types nothing into that app (below `full` for a person-only place, at every level for a protected or never
+    one). The session's own mark for a message it couldn't read or keep is now `never` (it was person-only, which
+    level `full` opens; `sec/brokersrv.c`): the whole app, until it exits.
   - *Every pop-up asks its opener twice.* `Overlay` takes the stronger of React's context and the nodes above the
     control it was opened from, so a list under a `handsDeny` node that made no scope is still that node's; this
     includes a person-only app's window (its frame says `handsDeny`): its lists and menus now carry the app's word and
@@ -65,7 +66,7 @@ In development (the latest release is 0.8.10.1-beta).
     other source check).
   - Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, never and
     protected nodes inside a person-only one, a protected node's children, forty children, clipping, out of sight (person-only, protected, never, a collapsed pane: key and text refused),
-    a transform, the window's edge, too many; 14 of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
+    a transform, the window's edge, too many; 19 of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
