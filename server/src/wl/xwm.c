@@ -2245,10 +2245,15 @@ void xwm_place(XWin *w, int x, int y) {
     flush();
 }
 
-void xwm_resize(XWin *w, int width, int height) {
+void xwm_resize(XWin *w, int width, int height, int limits) {
     width = xws_to_x(width, wlx_scale());
     height = xws_to_x(height, wlx_scale());
     if (!X.ready || !w->managed || width < 1 || height < 1 || width > 32767 || height > 32767) return;
+    /* A frame's size is the theme's, and may be one the window cannot have: a window that asked for more than its
+     * maximum before its new WM_NORMAL_HINTS were read is clamped twice, by the hints (prop_changed) and by the work
+     * area (sdk/desktopmodel.js ownSizeFrame), and the second came last and undid the first (wl-conformance,
+     * icccm.wm_normal_hints max_size: 900x647 for a maximum of 500x400). */
+    if (limits) x11_size_clamp(&w->hints, &width, &height);
     if (width == w->pw && height == w->ph && width == w->w && height == w->h) return;
     int32_t v[2] = { width, height };
     configure(w->id, XCF_W | XCF_H, v, 2);

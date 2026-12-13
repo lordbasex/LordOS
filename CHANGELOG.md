@@ -94,6 +94,15 @@ In development (the latest release is 0.8.10.1-beta).
   Wayland handler (4 of 9 checks fail on the old handler, with QA's very 1922x1013), and case 7 of
   `tests/droidplace_headless.sh` against a headless lord-server with a client that keeps its size (frame inside the
   work area, at most a few configures, none after 2 s; painted and not).
+  Second round (QA with real Android, and the Wayland conformance run): the frame now ends above the Dock (verified by
+  QA with VLC on Android 16); Android did not shrink that task.
+  `make wl-conformance` showed one item dropped by this change, `icccm.wm_normal_hints` `max_size`: an X window that
+  asked for 900x900 before its new maximum (500x400) was read got clamped by its hints and then asked by the theme's
+  frame for the work area's 900x647, which came last. The theme's size for an X window is now kept within its
+  `WM_NORMAL_HINTS` (`xwm_resize`, not for a maximized or fullscreen window); the run is back to main's table (48
+  protocols 100 %, X11 100 %). `tests/droidplace_headless.sh` case 8: ordinary Linux apps that keep a size of their
+  own against a remembered 800x500, a dialog of a fixed size (400x300) and a terminal with size increments (9x17
+  cells: 792x493): asked once, the frame follows the size they keep, 2 configures, none after 2 s.
 
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the

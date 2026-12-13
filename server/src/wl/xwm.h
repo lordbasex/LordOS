@@ -33,7 +33,9 @@ int  xwm_layer(const XWin *w);                 /* 1 always on top (_NET_WM_STATE
 void xwm_set_layer(XWin *w, int layer);       /* the person set it in LordOS (the window menu's Always on Top) */
 void xwm_surface_serial(int sid, uint64_t serial);   /* xwayland-shell-v1: surface sid committed this serial (xwshell.c) */
 void xwm_place(XWin *w, int x, int y);         /* where its content is on screen (logical, from wl_paint) */
-void xwm_resize(XWin *w, int width, int height);   /* the theme's frame gave it this size */
+/* the theme's frame gave it this size. limits: kept within its WM_NORMAL_HINTS minimum and maximum (not for a maximized
+ * or fullscreen window): the window then answers with the size it can have, and the frame follows that */
+void xwm_resize(XWin *w, int width, int height, int limits);
 void xwm_set_state(XWin *w, int maximized, int fullscreen, int minimized);
 void xwm_focus(XWin *w);                       /* NULL: a LordOS or Wayland window has the keyboard */
 void xwm_close(XWin *w);

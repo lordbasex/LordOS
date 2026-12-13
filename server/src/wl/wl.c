@@ -704,7 +704,7 @@ static void x_configure(Surf *s) {
         fs_rect(&fx, &fy, &fw, &fh);
         xwm_place(s->xw, (int)fx, (int)fy);
     }
-    if (s->conf_w > 0 && s->conf_h > 0) xwm_resize(s->xw, s->conf_w, s->conf_h);
+    if (s->conf_w > 0 && s->conf_h > 0) xwm_resize(s->xw, s->conf_w, s->conf_h, !s->maximized && !s->fullscreen);
     xwm_set_state(s->xw, s->maximized, s->fullscreen, s->xmin);
     s->sent_configure = 1;
 }

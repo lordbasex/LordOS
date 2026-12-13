@@ -15,6 +15,8 @@
 #   7. an app that keeps a surface the size of the whole work area whatever it is asked (QA 2026-12-13, N-2: an Android
 #      app at the size of Android's display), with the theme's frame: the window stays inside the work area, and the
 #      size that fits is asked for a few times, not at every frame for ever.
+#   8. ordinary Linux apps that keep a size of their own against a remembered 800x500: a dialog of a fixed size and a
+#      terminal with size increments: asked once, the frame follows the size they keep, no configure after 2 s.
 # Run from server/. Exit 77 when something it needs is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server-test ] && [ -x build/droidplace-client ] || { echo "skipped: needs build/lord-server-test and build/droidplace-client"; exit 77; }
@@ -31,7 +33,9 @@ cat >"$D/home/.config/lordos/settings.json" <<'JSON'
  "windowPlaces": {
   "linux:waydroid.org.example.auto": {"d": "LordOS|LORD-1", "x": 0, "y": 28, "w": 1280, "h": 610, "max": false},
   "linux:waydroid.org.example.moved": {"d": "LordOS|LORD-1", "x": 100, "y": 100, "w": 700, "h": 450, "max": false, "person": true},
-  "linux:org.example.plain": {"d": "LordOS|LORD-1", "x": 60, "y": 80, "w": 800, "h": 500, "max": false}
+  "linux:org.example.plain": {"d": "LordOS|LORD-1", "x": 60, "y": 80, "w": 800, "h": 500, "max": false},
+  "linux:org.example.fixed": {"d": "LordOS|LORD-1", "x": 60, "y": 80, "w": 800, "h": 500, "max": false, "person": true},
+  "linux:org.example.cells": {"d": "LordOS|LORD-1", "x": 60, "y": 80, "w": 800, "h": 500, "max": false, "person": true}
  }}
 JSON
 python3 - "$D" "$(id -un)" <<'PY'
@@ -158,6 +162,27 @@ for mode in ('drawn7', 'unseen7'):
         if not (ax <= x and ay <= y and x + w <= ax + aw and y + h <= ay + ah): fail(f'7 ({mode}) {app}: its frame {rects[-1]} passes the work area {(ax, ay, aw, ah)}')
         elif len(confs) > 12 or late: fail(f'7 ({mode}) {app}: asked again and again for a size it refused: {len(confs)} configures, {len(late)} after 2 s: {confs[:6]} ... {confs[-3:]}')
         else: print(f'ok: 7. ({mode}) {app}: a surface the size of the work area stays inside it, frame {rects[-1]}, {len(confs)} configures, none after 2 s')
+    if servers[-1].poll() is not None: fail('lord-server died')
+    stop()
+
+# 8. ordinary Linux apps that keep a size of their own against a remembered place of 800x500: a dialog of a fixed size
+#    (400x300 whatever it is asked) and a terminal with size increments (whole 9x17 cells: 792x493)
+for mode in ('drawn8', 'unseen8'):
+    start(mode, mode == 'drawn8')
+    if not ready(): fail(f'8 ({mode}): the scene never got ready'); stop(); continue
+    env = socket_env()
+    for app, extra, want, what in (('org.example.fixed', ['stubborn'], (400, 300), 'a dialog of a fixed size'),
+                                   ('org.example.cells', ['cells'], (792, 493), 'a terminal with size increments')):
+        r = subprocess.run(['./build/droidplace-client', app, '400', '300', '3500'] + extra, env=env, capture_output=True, text=True, timeout=30)
+        confs = [tuple(map(int, l.split()[1:])) for l in r.stdout.splitlines() if l.startswith('configure ')]
+        time.sleep(0.3)
+        rects = [tuple(map(int, x)) for x in re.findall(r'SCENE win \S+ app=%s t=\d+ rect=(-?\d+),(-?\d+),(\d+),(\d+)' % re.escape(app), logs())]
+        late = [c for c in confs if c[0] > 2000]
+        if not rects: fail(f'8 ({mode}) {app}: no window'); continue
+        if not any((c[1], c[2]) == (800, 500) for c in confs): fail(f'8 ({mode}) {app}: never asked for its remembered 800x500: {confs}')
+        elif rects[-1][2:] != want: fail(f'8 ({mode}) {app}: {what}: its frame must follow the size it keeps, {want}: {rects[-3:]} (configures {confs})')
+        elif len(confs) > 12 or late: fail(f'8 ({mode}) {app}: asked again and again: {len(confs)} configures, {len(late)} after 2 s: {confs[:6]} ... {confs[-3:]}')
+        else: print(f'ok: 8. ({mode}) {what}: asked for 800x500, keeps {want[0]}x{want[1]}, the frame follows it ({rects[-1]}), {len(confs)} configures, none after 2 s')
     if servers[-1].poll() is not None: fail('lord-server died')
     stop()
 sys.exit(1 if bad else 0)
