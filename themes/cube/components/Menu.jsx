@@ -194,7 +194,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   ));
   const body = (
     <>
-    <View ref={ref} onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
+    <View ref={ref} handsPopup onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
       position: 'absolute', left: x, top: y, width, height: scrolls ? height : undefined, paddingVertical: scrolls ? 0 : 5, borderRadius: 9,
       backgroundColor: t.panelBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}`,
       boxShadow: '0 12px 32px rgba(0,0,0,0.35)', overflow: 'hidden',

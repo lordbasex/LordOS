@@ -49,8 +49,9 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * and Overlay's scope box, there even with nothing open in it) is no pop-up; what it holds is. Not asked: the modal
  * layer (a dialog that owns the keyboard is refused by its root, hands.c GATE_KEYS, with its own word), tooltips, drag
  * images and notifications (they take no key), the system band (hands_prompt_up). Too deep to ask: NEVER (fail closed).
- * A final row (handsFinal true) counts as well: FINAL. And a menu or list drawn in place, in no layer, says so with
- * handsPopup (ui.h hands_popup; the SDK's context menu): wherever one shows in the tree, what it holds is asked the
+ * A menu says it takes the keys with handsPopup (ui.h hands_popup; the SDK's context menu, the themes' menus): in one,
+ * a final row (handsFinal true) counts as well: FINAL (not in a sheet, whose fields the agent may fill). And a menu
+ * drawn in place, in no layer, is found by that mark wherever it shows in the tree, and what it holds is asked the
  * same way (QA 2026-12-13: Files' menu with "Share with an Android app", a never row, took an agent's Down, and the
  * person's Return then chose the row the agent had moved to). */
 #define HANDS_POPUP_Z0 40

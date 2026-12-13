@@ -11,7 +11,7 @@ import { compareNames } from './collate.js';
 import { launcherAppsNow } from './apps.js';
 import { shareTargets, shareWith, androidShareAvailable } from './androidshare.js';
 import { shareable, targetRows, androidApps, whyKey } from './androidsharemodel.js';
-import { androidSys } from './androidsys.js';
+import { refreshAndroidSys } from './androidsys.js';
 
 // Whether Files offers the item for this selection: plain files, and at least one Android app installed
 export function canShareWithAndroid(list, apps) {
@@ -20,12 +20,13 @@ export function canShareWithAndroid(list, apps) {
 
 // paths: the selection's; onClose(): the sheet is done (picked, cancelled or nothing to pick)
 export function AndroidShareSheet({ paths, onClose }) {
-  const [st, setSt] = useState({ busy: true, rows: [], why: '' });
+  const [st, setSt] = useState({ busy: true, rows: [], why: '', paused: false });
   useEffect(() => {
     let live = true;
     shareTargets(paths).then((r) => {
       if (!live) return;
-      if (r.why) { setSt({ busy: false, rows: [], why: r.why }); return; }
+      // "off" is lord-server's word for stopped and for paused: Android's state is read now to say which
+      if (r.why) { setSt({ busy: false, rows: [], why: r.why, paused: r.why === 'off' && !!(refreshAndroidSys() || {}).frozen }); return; }
       const rows = targetRows(r.packages, launcherAppsNow(), compareNames);
       setSt({ busy: false, rows, why: rows.length ? '' : 'none-apps' });
     });
@@ -33,7 +34,7 @@ export function AndroidShareSheet({ paths, onClose }) {
   }, [paths.join('\n')]);
   const detail = st.busy ? t('files.androidShare.asking')
     : st.why === 'none-apps' ? t('files.androidShare.noApps')
-      : st.why ? t(whyKey(st.why, !!androidSys.get().frozen), { app: '' })
+      : st.why ? t(whyKey(st.why, st.paused), { app: '' })
         : t('files.androidShare.pickDetail');
   return (
     <WindowSheet>{(area) => (

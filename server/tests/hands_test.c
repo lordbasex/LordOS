@@ -1140,12 +1140,16 @@ static void popups(void) {
     Node *at = &pnodes[10];
     for (int i = 0; i < 4200; i++) { memset(&deep[i], 0, sizeof deep[i]); deep[i].id = 9000 + i; add(at, &deep[i]); at = &deep[i]; }
     CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a tree too deep to ask: never (fail closed)");
-    /* a final row in a list (handsFinal true): the keys could choose it */
+    /* a final control in a layer: a sheet's button does not close the agent's text (its press is asked for itself); a
+     * row of a menu that says it takes the keys (handsPopup) does */
     root = popup_scene(1, 0);
     pnodes[10].hands_final = 1;
-    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row: the keys are the person's");
+    CHECK(hands_popup_why(root) == 0, "pop-ups: a final control in a layer that is no menu: the agent's keys go in");
+    pnodes[9].hands_popup = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row of a menu in a layer (a theme's menu with Empty Trash)");
     pnodes[10].hands_final = 2;
     CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
+    pnodes[9].hands_popup = 0;
     /* a menu drawn in place (handsPopup), in a free window of the theme's own tree: Files' context menu */
     root = popup_scene(0, 0);
     Node *cm = &pnodes[14], *r1 = &pnodes[15], *r2 = &pnodes[16], *r3 = &pnodes[17];
