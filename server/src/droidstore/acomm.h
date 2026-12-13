@@ -13,7 +13,7 @@
  * Top level: format, kind, arch, sdk, sequence (≥ 1), updated, expires (> updated), entries (1..AC_ENTRIES_MAX),
  * revoked (optional, [{package, sha256}] ≤ AC_REVOKED_MAX). Per entry:
  *   id               [a-z][a-z0-9]{0,23}, unique
- *   name, vendor     one line ≤ 80 code points, no control or bidi-override character
+ *   name, vendor     one line ≤ 80 code points, no control, bidi or invisible character (text_ok)
  *   trademark_owner  the same, or null (no trademark line)
  *   summary          {lang: text ≤ 160} with at least en, es and pt (a language LordOS doesn't know is ignored)
  *   package          Android's package grammar (≤ 200 bytes), unique; never microG's two packages (M2)

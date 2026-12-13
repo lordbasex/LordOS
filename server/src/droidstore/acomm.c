@@ -82,7 +82,14 @@ static int id_ok(const char *s) {
     return 1;
 }
 
-/* UTF-8 of 1..max code points, no control (C0, DEL, C1) or bidi-override / isolate character */
+/* an invisible or line-breaking character a one-line text never needs: line and paragraph separators, zero-width space /
+ * joiners, word joiner and invisible operators, BOM, interlinear annotation, tag characters, the Hangul fillers */
+static int invisible(uint32_t cp) {
+    return cp == 0x2028 || cp == 0x2029 || (cp >= 0x200b && cp <= 0x200d) || (cp >= 0x2060 && cp <= 0x2064) || cp == 0xfeff ||
+           (cp >= 0xfff9 && cp <= 0xfffb) || (cp >= 0xe0000 && cp <= 0xe007f) || cp == 0x115f || cp == 0x3164;
+}
+
+/* UTF-8 of 1..max code points, no control (C0, DEL, C1), bidi-override / isolate / mark or invisible character */
 static int text_ok(const char *s, size_t max) {
     if (!s || !*s) return 0;
     size_t cps = 0;
@@ -103,6 +110,7 @@ static int text_ok(const char *s, size_t max) {
         if (cp >= 0xd800 && cp <= 0xdfff) return 0;
         if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f)) return 0;
         if ((cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069) || cp == 0x200e || cp == 0x200f || cp == 0x061c) return 0;
+        if (invisible(cp)) return 0;
         p += len;
         if (++cps > max) return 0;
     }

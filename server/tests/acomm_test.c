@@ -195,6 +195,30 @@ static void test_list(void) {
     CHECK(entry_variant_ok("\"max_size\":1048576", "\"max_size\":4294967296") == 0, "an APK cap over 2 GiB refused");
     CHECK(entry_variant_ok("\"trademark_owner\":\"Vendor Foundation\"", "\"trademark_owner\":null") == 1, "no trademark line");
     CHECK(entry_variant_ok("\"name\":\"signal app\"", "\"name\":\"evil\\u202eapp\"") == 0, "a bidi override in a name refused");
+    /* invisible and line-breaking characters (security review L4), raw UTF-8: U+2028, U+2029, U+200B..200D, U+2060..2064,
+     * U+FEFF, U+FFF9..FFFB, U+E0000..E007F, U+115F, U+3164; in a name, a vendor and a summary */
+    {
+        static const char *const inv[] = { "\xe2\x80\xa8", "\xe2\x80\xa9", "\xe2\x80\x8b", "\xe2\x80\x8c", "\xe2\x80\x8d",
+            "\xe2\x81\xa0", "\xe2\x81\xa2", "\xe2\x81\xa4", "\xef\xbb\xbf", "\xef\xbf\xb9", "\xef\xbf\xbb", "\xf3\xa0\x80\x80",
+            "\xf3\xa0\x80\x81", "\xf3\xa0\x81\xbf", "\xe1\x85\x9f", "\xe3\x85\xa4", NULL };
+        for (int i = 0; inv[i]; i++) {
+            char to[64];
+            snprintf(to, sizeof to, "\"name\":\"sig%snal\"", inv[i]);
+            CHECK(entry_variant_ok("\"name\":\"signal app\"", to) == 0, "invisible character %d in a name refused", i);
+            snprintf(to, sizeof to, "\"vendor\":\"Vendor%s, Inc.\"", inv[i]);
+            CHECK(entry_variant_ok("\"vendor\":\"Vendor, Inc.\"", to) == 0, "invisible character %d in a vendor refused", i);
+            snprintf(to, sizeof to, "\"pt\":\"Um%smensageiro\"", inv[i]);
+            CHECK(entry_variant_ok("\"pt\":\"Um mensageiro\"", to) == 0, "invisible character %d in a summary refused", i);
+        }
+        /* their neighbours stay usable: U+2027, U+202F, U+200A, U+2065 is unassigned so U+2070, U+FFFC, U+E0080, U+3165 */
+        static const char *const fine[] = { "\xe2\x80\xa7", "\xe2\x80\xaf", "\xe2\x80\x8a", "\xe2\x81\xb0", "\xef\xbf\xbc",
+            "\xf3\xa0\x82\x80", "\xe3\x85\xa5", "\xc3\xb1", NULL };
+        for (int i = 0; fine[i]; i++) {
+            char to[64];
+            snprintf(to, sizeof to, "\"name\":\"sig%snal\"", fine[i]);
+            CHECK(entry_variant_ok("\"name\":\"signal app\"", to) == 1, "neighbour character %d in a name accepted", i);
+        }
+    }
     CHECK(entry_variant_ok("\"es\":\"Un mensajero\",", "") == 0, "a summary without es refused");
     CHECK(entry_variant_ok("\"icon\":\"" PNG "\"", "\"icon\":\"AAAA\"") == 0, "an icon that isn't a PNG refused");
     CHECK(entry_variant_ok("\"icon\":\"" PNG "\"", "\"icon\":null") == 1, "no icon");
