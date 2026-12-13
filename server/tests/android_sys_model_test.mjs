@@ -171,16 +171,16 @@ eq('x86_64 ok', M.androidArchOk('x86_64'), true);
   // its window maps: done; closed again: the usual grace
   const w = run(r.s, [{ type: 'windows', count: 1, now: T + 61000 }, { type: 'windows', count: 0, now: T + 90000 },
     { type: 'tick', now: T + 90000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
-  eq('launch: its window ends it', [w.acts, w.s.launchAt], [[null, null, 'freeze'], 0]);
+  eq('launch: its window ends it', [w.acts, w.s.launches], [[null, null, 'freeze'], {}]);
   // the launch gave up (Android stopped, refused): the hold ends
   const f = run(r.s, [{ type: 'launch-end', now: T + 61000 }, { type: 'tick', now: T + 62000, idleMinutes: 10 }, { type: 'tick', now: T + 62000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
   eq('launch-end: idles again', f.acts, [null, null, 'freeze']);
   // a window that never maps (an app whose first screen is Android's own dialog): at most LAUNCH_HOLD_MS
   const c = run(r.s, [{ type: 'tick', now: T + M.LAUNCH_HOLD_MS - 1, idleMinutes: 10 }, { type: 'tick', now: T + M.LAUNCH_HOLD_MS, idleMinutes: 10 },
     { type: 'tick', now: T + M.LAUNCH_HOLD_MS + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
-  eq('launch hold capped', [c.acts.slice(0, 1), c.acts.includes('freeze'), c.s.launchAt], [[null], true, 0]);
+  eq('launch hold capped', [c.acts.slice(0, 1), c.acts.includes('freeze'), c.s.launches], [[null], true, {}]);
   // a launch pending keeps a frozen Android from being stopped as well
-  eq('launch: never stopped', run({ phase: 'frozen', windows: 0, idleSince: 1, launchAt: 5 }, [{ type: 'tick', now: 5 + 60000, idleMinutes: 1 }]).acts, [null]);
+  eq('launch: never stopped', run({ phase: 'frozen', windows: 0, idleSince: 1, launches: { 'p:a': 5 } }, [{ type: 'tick', now: 5 + 60000, idleMinutes: 1 }]).acts, [null]);
   // the hold outlasts the launcher's whole wait and its tries
   eq('hold covers the wait and the tries', M.LAUNCH_HOLD_MS >= M.LAUNCH_READY_MS + M.LAUNCH_TRIES * M.LAUNCH_RETRY_MS, true);
   // a warm launch (Android awake, no thaw): the same hold
@@ -188,7 +188,32 @@ eq('x86_64 ok', M.androidArchOk('x86_64'), true);
     [{ type: 'launch', now: T }, { type: 'tick', now: T + 5000 }, { type: 'tick', now: T + 10000 }]);
   eq('warm launch: not frozen under it', r.acts, [null, null, null]);
   // a second window while another Android app is on screen: the count going up ends it
-  eq('another window mapped ends it', M.step({ phase: 'running', windows: 1, launchAt: 5 }, { type: 'windows', count: 2, now: 9 }).state.launchAt, 0);
+  eq('another window mapped ends it', M.step({ phase: 'running', windows: 1, launches: { 'p:a': 5 } }, { type: 'windows', count: 2, now: 9 }).state.launches, {});
+  // two apps opened at once (security review L1): each launch is held on its own; one ending (its window mapped, its
+  // watcher stopped) never ends the other's hold, which would let Android freeze under B's unmapped window
+  const two = run(awake, [{ type: 'open', now: T }, { type: 'launch', pkg: 'org.a', now: T }, { type: 'launch', pkg: 'org.b', now: T + 2000 },
+    { type: 'launch-end', pkg: 'org.a', now: T + 20000 }, { type: 'tick', now: T + 21000, idleMinutes: 10 },
+    { type: 'tick', now: T + 21000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }, { type: 'tick', now: T + 120000, idleMinutes: 10 }]);
+  eq('two launches: A ends, B still holds', [two.acts, Object.keys(two.s.launches)], [['thaw', null, null, null, null, null, null], ['p:org.b']]);
+  // B ends too: idles again
+  const both = run(two.s, [{ type: 'launch-end', pkg: 'org.b', now: T + 121000 }, { type: 'tick', now: T + 122000, idleMinutes: 10 },
+    { type: 'tick', now: T + 122000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('two launches: both ended, frozen', both.acts, [null, null, 'freeze']);
+  // B never ends: its own LAUNCH_HOLD_MS caps it (counted from B's launch, not A's)
+  const exp = run(two.s, [{ type: 'tick', now: T + 2000 + M.LAUNCH_HOLD_MS - 1, idleMinutes: 10 }, { type: 'tick', now: T + 2000 + M.LAUNCH_HOLD_MS, idleMinutes: 10 },
+    { type: 'tick', now: T + 2000 + M.LAUNCH_HOLD_MS + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('two launches: B expires on its own clock', [exp.acts.slice(0, 1), exp.acts.includes('freeze'), exp.s.launches], [[null], true, {}]);
+  // A expired while B is younger: only A is dropped
+  const mix = M.step({ phase: 'running', windows: 0, idleSince: 1, readySince: 1, runningSince: 1, launches: { 'p:org.a': 0, 'p:org.b': M.LAUNCH_HOLD_MS - 10 } },
+    { type: 'tick', now: M.LAUNCH_HOLD_MS, idleMinutes: 10 });
+  eq('expiry per app', [mix.action, Object.keys(mix.state.launches)], [null, ['p:org.b']]);
+  // a launch-end for an app with nothing pending changes nothing
+  eq('unknown launch-end', M.step({ phase: 'running', launches: { 'p:org.b': 5 } }, { type: 'launch-end', pkg: 'org.a', now: 9 }).state.launches, { 'p:org.b': 5 });
+  // two pending and a new window maps: whose it is isn't known, so both stay until their own launch-end
+  eq('new window with two pending: both kept', Object.keys(M.step({ phase: 'running', windows: 0, launches: { 'p:org.a': 5, 'p:org.b': 6 } },
+    { type: 'windows', count: 1, now: 9 }).state.launches), ['p:org.a', 'p:org.b']);
+  // a package named like an object key is only a key
+  eq('__proto__ is a plain key', Object.keys(M.step(M.initial(), { type: 'launch', pkg: '__proto__', now: 1 }).state.launches), ['p:__proto__']);
 }
 
 // opening an app while Android starts (ws237 e2e: launched when android-start answered, 23 s before Android's launcher

@@ -12,7 +12,8 @@
 //               and then down is a new start
 //   launching   an app being opened keeps Android awake until its window maps or the launch gives up ('launch-end'),
 //               LAUNCH_HOLD_MS at most: a thawed Android whose app took more than FREEZE_GRACE_MS to show its window was
-//               frozen again under it, and Android's `am start` hung in the frozen cgroup (ws237 e2e, twice)
+//               frozen again under it, and Android's `am start` hung in the frozen cgroup (ws237 e2e, twice). Each app's
+//               launch is held on its own (launches: package → when): one app's launch ending never ends another's
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -27,8 +28,8 @@
 //   events { type: 'sync', running, frozen, ready, now }   what lord.android.state() says now
 //          { type: 'windows', count, now }           Android windows on screen
 //          { type: 'open', now }                     an Android app is being opened (Android started or thawed)
-//          { type: 'launch', now }                   an app's launch is pending (also when Android was awake)
-//          { type: 'launch-end', now }               that launch gave up (Android stopped, the launch was refused)
+//          { type: 'launch', pkg, now }              an app's launch is pending (also when Android was awake)
+//          { type: 'launch-end', pkg, now }          that app's launch ended (its window mapped, it gave up)
 //          { type: 'busy', now }                     the Store's job started or runs (between two ticks: a short
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
@@ -47,7 +48,10 @@ export const LAUNCH_HOLD_MS = LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS +
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
-export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0, busyAt: 0, launchAt: 0 });
+export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, readySince: 0, runningSince: 0, busySince: 0, busyAt: 0, launches: {} });
+// a launch's key in launches (a launch without a package has one of its own)
+const launchKey = (pkg) => `p:${typeof pkg === 'string' ? pkg : ''}`;
+const launchesOf = (s) => (s.launches && typeof s.launches === 'object' ? s.launches : {});
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -94,12 +98,15 @@ export function step(state, ev) {
     return { state: s, action: null };
   }
   if (ev.type === 'launch') {
-    s.launchAt = Number(ev.now) || 0;
+    s.launches = { ...launchesOf(s), [launchKey(ev.pkg)]: Number(ev.now) || 0 };
     s.idleSince = 0;
     return { state: s, action: null };
   }
   if (ev.type === 'launch-end') {
-    s.launchAt = 0;
+    // only that app's: another app's launch still pending keeps its hold
+    const l = { ...launchesOf(s) };
+    delete l[launchKey(ev.pkg)];
+    s.launches = l;
     return { state: s, action: null };
   }
   if (ev.type === 'open') {
@@ -112,8 +119,9 @@ export function step(state, ev) {
   if (ev.type === 'windows') {
     const n = Math.max(0, Number(ev.count) || 0);
     if (n > 0) {
-      // a new window mapped: the launch that waited for it is done
-      if (n > (Number(s.windows) || 0)) s.launchAt = 0;
+      // a new window mapped: the launch that waited for it is done when only one was pending (the event doesn't say
+      // whose window it is; with more, each app's own launch-end ends its own)
+      if (n > (Number(s.windows) || 0) && Object.keys(launchesOf(s)).length === 1) s.launches = {};
       s.idleSince = 0;
       s.windows = n;
       if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }   // a window came back (Android woke it)
@@ -140,8 +148,11 @@ export function step(state, ev) {
     if (busy) s.busyAt = now;
     const settling = !!s.busyAt && now - s.busyAt < BUSY_SETTLE_MS;
     // an app being opened (its window not mapped yet), for LAUNCH_HOLD_MS at most
-    const launching = !!s.launchAt && now - s.launchAt < LAUNCH_HOLD_MS;
-    if (s.launchAt && !launching) s.launchAt = 0;
+    // any app's: each launch younger than LAUNCH_HOLD_MS holds; older ones are dropped
+    const l = {};
+    for (const [k, at] of Object.entries(launchesOf(s))) if (now - (Number(at) || 0) < LAUNCH_HOLD_MS) l[k] = at;
+    s.launches = l;
+    const launching = Object.keys(l).length > 0;
     if (s.windows > 0 || ev.background || busy || settling || launching || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
