@@ -50,9 +50,11 @@ In development (the latest release is 0.8.10.1-beta).
     as much says none, so a long list is one box. Fail closed, each to the whole window at every Hands level: more
     than 32 boxes, or a walk too deep. A marked node drawn through a scale or rotation says the bounding box of where
     it shows (the hit test goes through the transform; its layout box was said before). A strip under a pixel wide
-    has a box. Not changed, and written down as a limit: a person-only place scrolled wholly out of sight has no box,
-    so the session takes an agent's keys then; a field of that place still holding the keyboard is not covered by the
-    boxes. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
+    has a box. A marked place that is laid out but scrolled or clipped wholly out of sight (a field in it may still
+    hold the keyboard) has no box where it would be and keeps one of a pixel at the window's corner, of its kind, so
+    the session goes on refusing an agent's keys and text (protected: at every level); before, they were taken once
+    the place left the view. The price: while such a place is anywhere in the app's windows, in sight or not, an
+    agent below `full` types nothing into that app. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
     level `full` opens; `sec/brokersrv.c`).
   - *Every pop-up asks its opener twice.* `Overlay` takes the stronger of React's context and the nodes above the
     control it was opened from, so a list under a `handsDeny` node that made no scope is still that node's; this
@@ -62,7 +64,7 @@ In development (the latest release is 0.8.10.1-beta).
     anchor and follow the context alone, which is why a person-only container in an app must be a `DenyView` (the
     other source check).
   - Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, never and
-    protected nodes inside a person-only one, a protected node's children, forty children, clipping, out of sight,
+    protected nodes inside a person-only one, a protected node's children, forty children, clipping, out of sight (person-only, protected, never, a collapsed pane: key and text refused),
     a transform, the window's edge, too many; 14 of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
     (26 checks), `tests/hands_deny_test.mjs`.
 

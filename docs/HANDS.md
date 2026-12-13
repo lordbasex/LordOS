@@ -1284,9 +1284,11 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   an overflow-hidden parent clips away has none. So an agent's click or scroll by coordinates there is refused, its
   screenshot paints it black, and keys and text are refused while any such box shows. A marked node drawn through a scale
   or rotation says the bounding box of where it shows. The whole window is closed to every level (fail closed) with
-  more than 32 boxes, a walk too deep, or a message the session couldn't read. Limit: a person-only place scrolled
-  wholly out of sight has no box, so the session takes an agent's keys then; a field of that place that still held
-  the keyboard is not covered by the boxes (it needs the app to say where its focus is). The boxes are geometry, so something of the agent's that lies under a
+  more than 32 boxes, a walk too deep, or a message the session couldn't read. A marked place laid out but scrolled or
+  clipped wholly out of sight has no box where it would be, and keeps one of a pixel at the window's corner, of its
+  kind: a field in it may still hold the keyboard, and it is the session, never the app, that refuses an agent's keys
+  and text (so an agent below `full` types nothing into an app while such a place is in its windows). Limit: a
+  subtree that is `display: none` says nothing; the app's engine doesn't tell the session where its focus is. The boxes are geometry, so something of the agent's that lies under a
   person-only list is refused while the list is open (`build/hands-test`, `boxes`).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android

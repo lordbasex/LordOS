@@ -1156,12 +1156,41 @@ static void boxes(void) {
     n = boxes_said(root, 1000, 700, wins);
     CHECK(n == 3 && brokerhands_point(wins, BH_WINS, 610, 420) == 1 && brokerhands_point(wins, BH_WINS, 610, 440) == 0 && brokerhands_point(wins, BH_WINS, 300, 340) == 0,
           "clipped to what shows; a hidden list has no box (%d)", n);
-    /* the person-only place scrolled wholly out of sight: no box (the session then takes an agent's keys: a field of
-     * that place that still held the keyboard is the app's own to refuse; known limit, docs/HANDS.md) */
+    /* The person-only place scrolled wholly out of sight (a field in it may still hold the keyboard): no box where it
+     * would be, and one pixel at the window's corner, so the session goes on refusing an agent's key and text
+     * (hands_keys_place asks brokerhands_keys for both; the app is never the one that refuses). */
     rules->s.display_none = 1;
     box(deny2, 600, 500, 150, 40); box(far, 600, 550, 150, 20);
     n = boxes_said(root, 1000, 700, wins);
-    CHECK(n == 0 && brokerhands_point(wins, BH_WINS, 610, 510) == 0, "scrolled out of sight: no box (%d)", n);
+    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 1 && brokerhands_point(wins, BH_WINS, 610, 510) == 0 && brokerhands_point(wins, BH_WINS, 610, 400) == 0,
+          "person-only, scrolled out of sight: an agent's key and text refused, the place it left is the agent's (%d)", n);
+    brokerhands_open(1);
+    CHECK(brokerhands_keys(wins, BH_WINS) == 0, "level full: a person-only place's keys are open, in sight or not");
+    brokerhands_open(0);
+    /* a protected node (a password field) scrolled away: an agent's key and text refused at every level */
+    deny2->hands_deny = 0; deny2->protect = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 2, "protected, scrolled out of sight: key and text refused (%d)", n);
+    brokerhands_open(1);
+    CHECK(brokerhands_keys(wins, BH_WINS) == 2, "protected, out of sight, at full: still refused");
+    brokerhands_open(0);
+    /* the same when the clip that hides it has no size at all (a collapsed pane): what it holds is asked */
+    box(deny2, 600, 330, 150, 40); box(far, 600, 380, 150, 20);
+    box(clip, 600, 330, 150, 0);
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 2, "protected inside a collapsed pane: key and text refused (%d)", n);
+    box(clip, 600, 330, 150, 100);
+    /* never out of sight: closed at full too; nothing marked laid out: no box, keys free */
+    deny2->protect = 0; deny2->hands_deny = 3;
+    box(deny2, 600, 500, 150, 40);
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 3, "never, out of sight, at full: refused (%d)", n);
+    brokerhands_open(0);
+    deny2->hands_deny = 0;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 0 && brokerhands_keys(wins, BH_WINS) == 0, "nothing marked laid out: no box, keys free (%d)", n);
+    deny2->hands_deny = 1;
     box(deny2, 600, 330, 150, 40); box(far, 600, 380, 150, 200);
     rules->s.display_none = 0;
     deny2->hands_deny = 0;

@@ -49,7 +49,7 @@ int hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nbl
 }
 
 /* ---- an isolated app's boxes (handsmark.h hands_boxes) ---- */
-typedef struct { int n, max, over; int16_t (*b)[4]; uint8_t *k; } Boxes;
+typedef struct { int n, max, over, hidden; int16_t (*b)[4]; uint8_t *k; } Boxes;
 typedef struct { float x0, y0, x1, y1; } BRect;
 /* a box already said holds all of it and closes as much: the same kind, never, or protected over person-only (no Hands
  * level opens a protected box, so what is person-only inside one needs no box of its own) */
@@ -65,6 +65,16 @@ static int boxes_add(Boxes *m, int kind, float fx, float fy, float fw, float fh)
     m->b[m->n][0] = (int16_t)fx; m->b[m->n][1] = (int16_t)fy; m->b[m->n][2] = (int16_t)fw; m->b[m->n][3] = (int16_t)fh;
     m->n++;
     return 0;
+}
+/* the strongest kind among what n holds (itself too), for a subtree an overflow-hidden parent cuts away whole */
+static int boxes_kind_under(const Node *n, int depth, int deny, int prot) {
+    if (!n || n->s.display_none || depth > 4096) return 0;
+    int own = n->hands_deny == 3 ? 3 : n->hands_deny ? 1 : 0;
+    if (own > deny) deny = own;
+    if (n->protect) prot = 1;
+    int kind = n->w > 0 && n->h > 0 ? (deny == 3 ? 3 : prot ? 2 : deny) : 0;
+    for (const Node *c = n->first; c && kind < 3; c = c->next) { int k = boxes_kind_under(c, depth + 1, deny, prot); if (k > kind) kind = k; }
+    return kind;
 }
 /* deny: the handsDeny kind that comes from above (0 none, 1 person-only, 3 never); prot: a protected node is above */
 static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot, Boxes *m) {
@@ -90,7 +100,7 @@ static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot,
             float fx = floorf(a.x0), fy = floorf(a.y0);
             /* what lies whole inside a box already said needs none of its own (a list's items, a sheet's fields) */
             if (boxes_add(m, kind, fx, fy, ceilf(a.x1 - fx), ceilf(a.y1 - fy))) return;
-        }
+        } else if (n->w > 0 && n->h > 0 && kind > m->hidden) m->hidden = kind;   /* laid out, and out of sight (scrolled away) */
     }
     /* what it clips away is not on the screen (a transformed clip is not a rectangle here: it narrows nothing, so more
      * is marked, never less) */
@@ -99,7 +109,10 @@ static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot,
         if (r.y0 > clip.y0) clip.y0 = r.y0;
         if (r.x1 < clip.x1) clip.x1 = r.x1;
         if (r.y1 < clip.y1) clip.y1 = r.y1;
-        if (clip.x1 <= clip.x0 || clip.y1 <= clip.y0) return;
+        if (clip.x1 <= clip.x0 || clip.y1 <= clip.y0) {          /* all it holds is cut away: no box, but it is there */
+            for (const Node *c = n->first; c; c = c->next) { int k = boxes_kind_under(c, depth + 1, deny, prot); if (k > m->hidden) m->hidden = k; }
+            return;
+        }
     }
     for (const Node *c = n->first; c; c = c->next) boxes_walk(c, depth + 1, clip, deny, prot, m);
 }
@@ -107,5 +120,14 @@ int hands_boxes(const Node *root, float cw, float ch, int16_t b[][4], uint8_t *k
     if (!root || !b || !k || max < 0 || !(cw >= 1) || !(ch >= 1) || cw > 32767 || ch > 32767) return -1;
     Boxes m = { .max = max, .b = b, .k = k };
     boxes_walk(root, 0, (BRect){ 0, 0, cw, ch }, 0, 0, &m);
+    /* A person-only or protected place that is laid out but scrolled or clipped wholly out of sight has no box, and a
+     * field in it may still hold the keyboard. The session refuses an agent's keys and text while a box of the app
+     * shows (brokerhands_keys), so the place keeps one: a pixel at the window's corner, of its kind (protected over
+     * person-only: a password field's keys are no level's). It is the session that refuses, never the app. */
+    if (!m.over && m.hidden) {
+        int seen = 0;
+        for (int i = 0; i < m.n; i++) if (m.k[i] == m.hidden || m.k[i] == 3 || (m.hidden == 1 && m.k[i] == 2)) seen = 1;
+        if (!seen) boxes_add(&m, m.hidden, 0, 0, 1, 1);
+    }
     return m.over ? -1 : m.n;
 }
