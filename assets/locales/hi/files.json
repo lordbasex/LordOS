@@ -406,6 +406,7 @@
   "androidShare.why.changed": "कॉपी होते समय एक फ़ाइल बदल गई। फिर से कोशिश करें।",
   "androidShare.why.app": "वह Android ऐप इंस्टॉल नहीं है।",
   "androidShare.why.off": "Android बंद है। पहले कोई Android ऐप खोलें, फिर से कोशिश करें।",
+  "androidShare.why.paused": "Android रुका हुआ है। पहले कोई Android ऐप खोलें, फिर से कोशिश करें।",
   "androidShare.why.cant": "{app} ये फ़ाइलें नहीं ले सकता।",
   "androidShare.why.busy": "एक और साझाकरण अभी कॉपी हो रहा है। थोड़ी देर में फिर कोशिश करें।",
   "androidShare.why.failed": "ये फ़ाइलें साझा नहीं की जा सकीं।",

@@ -43,7 +43,7 @@ export const boxAt = (items, x, y, width, bounds) => ({
 function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnter, onDown, boxRef }) {
   const t = useTheme();
   return (
-    <View ref={boxRef} onMouseDown={onDown} onMouseMove={onMove} onMouseEnter={onEnter} style={{ position: 'absolute', left, top, width, paddingVertical: 5, borderRadius: 8, backgroundColor: t.mode === 'dark' ? '#2c2c31' : '#ffffff',
+    <View ref={boxRef} handsPopup onMouseDown={onDown} onMouseMove={onMove} onMouseEnter={onEnter} style={{ position: 'absolute', left, top, width, paddingVertical: 5, borderRadius: 8, backgroundColor: t.mode === 'dark' ? '#2c2c31' : '#ffffff',
       border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
       {items.map((it, i) => {
         if (it === '-') return <View key={i} style={{ height: 1, marginVertical: 4, marginHorizontal: 8, backgroundColor: t.separator }} />;

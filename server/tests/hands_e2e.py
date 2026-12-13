@@ -1471,6 +1471,66 @@ def popup_keys():
         a.close()
 
 
+def menu_keys():
+    print('14c. a context menu the person opened, with a final row, takes no key and no text from the agent (QA 2026-12-13)')
+    # Files → Trash, one file in it: the person's right click on it opens the menu "Put Back", "Delete Immediately"
+    # (final). The menu is drawn in place (no layer) and takes the keys with no node focused. QA's sequence: the agent's
+    # Down x3 and Return, then the person's own keys must act on the row the PERSON went to, not where the agent's Down
+    # would have left the highlight.
+    a = Agent('files')
+    try:
+        home = os.path.join(a.dir, 'home')
+        tr = os.path.join(home, '.local', 'share', 'Trash')
+        os.makedirs(os.path.join(tr, 'files'), exist_ok=True)
+        os.makedirs(os.path.join(tr, 'info'), exist_ok=True)
+        with open(os.path.join(tr, 'files', 'qa-menu.txt'), 'w') as f:
+            f.write('kept')
+        with open(os.path.join(tr, 'info', 'qa-menu.txt.trashinfo'), 'w') as f:
+            f.write(f'[Trash Info]\nPath={home}/qa-menu.txt\nDeletionDate=2026-12-13T10:00:00\n')
+        t = a.text('read_window', window_id='files', filter='interactive')
+        r = ref(t, r'row "[^"]*Trash')
+        check(r is not None, 'Files: Trash in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.5)
+        t = a.text('read_window', window_id='files')
+        m = re.search(r'row "[^"\n]*qa-menu\.txt" \[ref_\d+\][^\n]*? @(\d+),(\d+) (\d+)x(\d+)', t)
+        check(m is not None, 'the file in the Trash')
+        if not m:
+            return
+        cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+        for cmd in (f'ptr {cx} {cy}', 'btn 2 1', 'btn 2 0'):       # the person's right click
+            a.hook(cmd)
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='files')
+        check(re.search(r'menuitem "[^"\n]*" \[ref_\d+\] \{[^}\n]*final', t) is not None and t.count('menuitem "') >= 2, f'the menu is open, one of its rows final ({re.findall(chr(109) + "enuitem [^@]*", t)})')
+        for key in ('Down', 'Down', 'Down', 'Return', 'Up', 'space'):
+            k = a.text('computer', action='key', text=key)
+            check(k.startswith('ERROR') and 'final-action' in k, f'the menu is open: key {key} is refused, not "done" ({k[:80]})')
+        k = a.text('computer', action='type', text='zz')
+        check(k.startswith('ERROR') and 'final-action' in k, f'and text is refused ({k[:80]})')
+        rr = a.records(call='key', result='refused')
+        check(len(rr) >= 6 and not a.records(call='key', result='ok'), f'the trail has every key as refused ({len(rr)})')
+        check(os.path.exists(os.path.join(tr, 'files', 'qa-menu.txt')) and not os.path.exists(os.path.join(home, 'qa-menu.txt')), 'nothing happened to the file')
+        # the person: Down once (the first row, Put Back), Return. Had the agent's three Downs moved the highlight, this
+        # Down would land on "Delete Immediately"
+        time.sleep(4.2)                                  # past the pause the agent's input asks for
+        for code in (108, 28):
+            a.hook(f'key {code} 1')
+            a.hook(f'key {code} 0')
+            time.sleep(0.4)
+        ok = False
+        for _ in range(20):
+            if os.path.exists(os.path.join(home, 'qa-menu.txt')):
+                ok = True
+                break
+            time.sleep(0.25)
+        check(ok and not os.path.exists(os.path.join(tr, 'files', 'qa-menu.txt')), 'the person\'s Down and Return act on the row the person went to: the file is put back')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'the menu closed: the agent\'s keys go again ({k[:60]})')
+    finally:
+        a.close()
+
+
 def isolated_tree():
     print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
     link = os.path.join(SERVER, 'assets')
@@ -2870,7 +2930,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

@@ -398,6 +398,7 @@
   "androidShare.why.changed": "拷貝時有檔案發生變更。請再試一次。",
   "androidShare.why.app": "該 Android App 尚未安裝。",
   "androidShare.why.off": "Android 已關閉。請先打開一個 Android App，然後再試一次。",
+  "androidShare.why.paused": "Android 已暫停。請先打開一個 Android App，然後再試一次。",
   "androidShare.why.cant": "{app} 無法接收這些檔案。",
   "androidShare.why.busy": "另一項分享仍在拷貝中。請稍後再試。",
   "androidShare.why.failed": "無法分享這些檔案。",

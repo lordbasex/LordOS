@@ -183,6 +183,7 @@ static int keys_place(void) {
     return w == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : w;
 }
 static Node *popup_scene(int list_open, int deny);
+static Node *menu_scene(int row_deny);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
 static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
@@ -519,6 +520,20 @@ static void policy(void) {
         CHECK(call(":1.1", &enter, &why) == HANDS_OK, "a free page's list: the agent's keys go in");
         pop_root = popup_scene(1, 3);
         CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a never page's list: refused as never");
+        /* QA's sequence on Files' context menu, opened by the person, with a never row: Down x3, Return, then text */
+        pop_root = menu_scene(3);
+        {
+            static const char *const seq[] = { "Down", "Down", "Down", "Return", "Up", "space", "F2" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && keys == n0, "a menu drawn in place with a never row is open: key %s refused, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+            int n0 = typed, rc = call(":1.1", &ty, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        }
+        pop_root = menu_scene(0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same menu with only free rows: the agent's keys go in");
         pop_root = NULL;
     }
 
@@ -1076,6 +1091,14 @@ static Node *popup_scene(int list_open, int deny) {
     }
     return root;
 }
+/* Files' window (free) with its context menu drawn in place (handsPopup), its second row's handsDeny as given */
+static Node *menu_scene(int row_deny) {
+    Node *root = popup_scene(0, 0);
+    add(&pnodes[5], &pnodes[14]); box(&pnodes[14], 320, 240, 220, 120); pnodes[14].hands_popup = 1;
+    add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24);
+    add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
+    return root;
+}
 static void popups(void) {
     Node *root = popup_scene(0, 1);
     CHECK(hands_popup_why(root) == 0 && hands_popup_why(NULL) == 0, "pop-ups: a person-only page alone, or no tree: nothing open");
@@ -1117,6 +1140,35 @@ static void popups(void) {
     Node *at = &pnodes[10];
     for (int i = 0; i < 4200; i++) { memset(&deep[i], 0, sizeof deep[i]); deep[i].id = 9000 + i; add(at, &deep[i]); at = &deep[i]; }
     CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a tree too deep to ask: never (fail closed)");
+    /* a final row in a list (handsFinal true): the keys could choose it */
+    root = popup_scene(1, 0);
+    pnodes[10].hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row: the keys are the person's");
+    pnodes[10].hands_final = 2;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
+    /* a menu drawn in place (handsPopup), in a free window of the theme's own tree: Files' context menu */
+    root = popup_scene(0, 0);
+    Node *cm = &pnodes[14], *r1 = &pnodes[15], *r2 = &pnodes[16], *r3 = &pnodes[17];
+    add(&pnodes[5], cm); box(cm, 320, 240, 220, 120); cm->hands_popup = 1;
+    add(cm, r1); box(r1, 325, 245, 210, 24);
+    add(cm, r2); box(r2, 325, 269, 210, 24);
+    add(cm, r3); box(r3, 325, 293, 210, 24);
+    CHECK(hands_popup_why(root) == 0, "in place: a menu of free rows: the agent's keys go in");
+    r3->hands_deny = 3;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "in place: a menu with a never row (Share with an Android app): every key refused");
+    r3->hands_deny = 0; r2->hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: a menu with a final row (Delete Immediately)");
+    r2->hands_final = 0; r1->hands_deny = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "in place: a menu with a person-only row");
+    r1->hands_deny = 0; r1->protect = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_PROTECTED, "in place: a protected row");
+    r1->protect = 0; r3->hands_deny = 3; cm->s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "in place: not while the menu is display none");
+    cm->s.display_none = 0; cm->hands_popup = 0;
+    CHECK(hands_popup_why(root) == 0, "in place: a never row that is no menu's (a button of the page) is the focus's matter, as before");
+    cm->hands_popup = 1; pnodes[1].s.z_index = HANDS_SYSTEM_Z;
+    CHECK(hands_popup_why(root) == 0, "in place: the system band is not asked here (its own check refuses)");
+    pnodes[1].s.z_index = 0;
     CHECK(hands_node_why(&pnodes[7], popup_scene(0, 2), 0) == HANDS_WHY_DENIED_NODE && hands_node_why(&pnodes[5], &pnodes[0], 0) == 0, "a node's place: the page's button the person's, the sidebar the agent's");
 }
 static int boxes_said(const Node *root, int cw, int ch, BrokerHandsWin *wins) {

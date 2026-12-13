@@ -26,13 +26,20 @@ In development (the latest release is 0.8.10.1-beta).
   `password`), never "done", and nothing is sent. This holds at every level and in a lent window too: the keys into
   a list have no node, so what a click on a row is checked for (final, the lent window's keys, the action's risk)
   could not be asked, and an agent that may reach the list clicks its rows. Tooltips and scope boxes with nothing in
-  them don't count. Two listeners found by the review are closed in the SDK and Settings: the context menu (drawn in
-  place, not in a layer) no longer chooses a never or final row on an agent's key (Files' "Share with Android"), and
-  Settings → Cloud's radio keys ignore an agent's. Isolated apps
+  them don't count. A final row (`handsFinal` true) counts as well (`final-action`). The context menu is drawn in
+  place, in no layer, so the walk did not see it: with Files' menu open on a file, an agent's Down moved the
+  highlight onto "Share with an Android app" (a never row) and the person's own Return then opened it (QA, on the
+  first test build). It now says what it is with a new node prop, `handsPopup` (`ui.h` `hands_popup`; it only ever
+  takes an agent's input away), and lord-server asks what such a menu holds wherever it shows in its own tree: one
+  with a never, final, person-only or protected row refuses every agent key and text while it is open. Settings →
+  Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps
   already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
   `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17
   checks that fail without the walk), `tests/hands_e2e.py` `popup_keys` on a private desktop (Settings → Session's
-  list opened by the person's click: 9 checks fail on the old gate, where the person's Return then chose "Ask").
+  list opened by the person's click: 9 checks fail on the old gate, where the person's Return then chose "Ask") and
+  `menu_keys` (QA's sequence on the Trash's menu, which has a final row: the agent's Down x3, Return, Up, space and
+  text refused, then the person's Down and Return put the file back; 9 checks fail without the rule, where the
+  person's keys landed two rows further).
 
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
@@ -90,6 +97,11 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+
+- **Files → Share with an Android app said "Android is off" while Android was only paused (QA 2026-12-13).**
+  lord-server answers one word, "off", for stopped and for paused; the sheet and the drop's notice now say "Android is
+  paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),
+  in every language.
 
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the

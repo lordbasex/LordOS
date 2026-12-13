@@ -398,6 +398,7 @@
   "androidShare.why.changed": "Satu fail berubah semasa disalin. Cuba lagi.",
   "androidShare.why.app": "Aplikasi Android itu tidak dipasang.",
   "androidShare.why.off": "Android dimatikan. Buka aplikasi Android dahulu, kemudian cuba lagi.",
+  "androidShare.why.paused": "Android dijeda. Buka aplikasi Android dahulu, kemudian cuba lagi.",
   "androidShare.why.cant": "{app} tidak boleh menerima fail ini.",
   "androidShare.why.busy": "Perkongsian lain masih disalin. Cuba lagi sebentar nanti.",
   "androidShare.why.failed": "Fail ini tidak dapat dikongsi.",

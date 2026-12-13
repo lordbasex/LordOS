@@ -166,14 +166,26 @@ static int popup_walk(const Node *n, const Node *root, int depth) {
         int w = hands_node_why(n, root, 0);
         if (w) return w;
         if (popup_persons(n)) return HANDS_WHY_DENIED_NODE;
+        /* a final row (Delete Immediately, Empty Trash): the keys could choose it, and a key has no row to be asked for
+         * ('auto', 2, is final inside a person-only surface only, which is refused above) */
+        if (n->hands_final == 1) return HANDS_WHY_FINAL;
     }
     for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1); if (w) return w; }
+    return 0;
+}
+/* the menus and lists drawn in place (handsPopup) under n, which is not one of the pop-up layers */
+static int inplace_walk(const Node *n, const Node *root, int depth) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return HANDS_WHY_NEVER;
+    if (n->hands_popup) return popup_walk(n, root, depth);
+    for (const Node *c = n->first; c; c = c->next) { int w = inplace_walk(c, root, depth + 1); if (w) return w; }
     return 0;
 }
 int hands_popup_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
         int z = (int)l->s.z_index;
-        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        if (z >= HANDS_SYSTEM_Z) continue;                  /* the system band: hands_prompt_up, and never an agent's */
+        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) { int w = inplace_walk(l, root, 0); if (w) return w; continue; }
         /* the layer's own container is not a pop-up: what it holds is */
         for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0); if (w) return w; }
     }

@@ -61,6 +61,11 @@ eq('own compare', targetRows(['org.k9mail', 'com.whatsapp'], apps, (a, b) => b.l
 
 // ---- what the person is told ----
 eq('why off', whyKey('off'), 'files.androidShare.why.off');
+// Android frozen (paused), not stopped: lord-server says "off" for both, the message says which (QA 2026-12-13)
+eq('why off while paused', whyKey('off', true), 'files.androidShare.why.paused');
+eq('paused changes no other word', [whyKey('app', true), whyKey('<script>', true)], ['files.androidShare.why.app', 'files.androidShare.why.failed']);
+eq('the notice while paused', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', true), { key: 'files.androidShare.why.paused', vars: { app: 'B' } });
+eq('the notice while stopped', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', false).key, 'files.androidShare.why.off');
 eq('why unknown', whyKey('<script>'), 'files.androidShare.why.failed');
 eq('every word', WHY.map(whyKey).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
 eq('ok: nothing to tell', shareNotice({ ok: true, pkg: 'com.whatsapp' }, 'WhatsApp'), null);

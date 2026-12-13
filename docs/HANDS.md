@@ -1288,11 +1288,17 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   boxes) is no pop-up; what it holds is. Not asked: the modal layer (a dialog that owns the keyboard is refused by its
   root, `protected-dialog`), tooltips, drag images and notifications, which take no key. Limits: a list an app draws in
   place inside a person-only page, with a listener of its own and no layer, is not seen (the SDK's lists, menus and
-  popovers all go through `Overlay` or `Layer`; the context menu, drawn in place, swallows an agent's key on a never
-  or final row itself, and Settings → Cloud's radio keys ignore an agent's); a key with no list open and no node
+  popovers go through `Overlay` or `Layer`; the context menu, drawn in place, says so with `handsPopup`, see below;
+  Settings → Cloud's radio keys ignore an agent's); a key with no list open and no node
   focused still reaches a person-only page's own listeners, if it has any; a menu with one never row refuses every
   agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
   `tests/hands_e2e.py` `popup_keys`).
+  A final row counts too (`handsFinal` true: Delete Immediately, Empty Trash; `final-action`). And a menu drawn in
+  place, in no layer, is marked `handsPopup` (a node prop that only ever takes an agent's input away; the SDK's
+  context menu sets it): wherever one shows in the desktop's own tree, lord-server asks what it holds the same way, so
+  a menu with a never, final, person-only or protected row refuses every agent key and text while it is open. (QA
+  2026-12-13: Files' menu with "Share with an Android app" took an agent's Down, and the person's own Return then
+  chose the row the agent had moved to; `tests/hands_e2e.py` `menu_keys` is that sequence on the Trash's menu.)
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
   own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no

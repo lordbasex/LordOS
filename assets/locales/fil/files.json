@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Nagbago ang isang file habang kinokopya. Subukan ulit.",
   "androidShare.why.app": "Hindi naka-install ang Android app na iyon.",
   "androidShare.why.off": "Naka-off ang Android. Magbukas muna ng Android app, saka subukan ulit.",
+  "androidShare.why.paused": "Naka-pause ang Android. Magbukas muna ng Android app, saka subukan ulit.",
   "androidShare.why.cant": "Hindi matatanggap ng {app} ang mga file na ito.",
   "androidShare.why.busy": "May isa pang pagbabahagi na kinokopya pa. Subukan ulit maya-maya.",
   "androidShare.why.failed": "Hindi naibahagi ang mga file na ito.",

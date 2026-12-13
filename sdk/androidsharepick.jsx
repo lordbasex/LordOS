@@ -11,6 +11,7 @@ import { compareNames } from './collate.js';
 import { launcherAppsNow } from './apps.js';
 import { shareTargets, shareWith, androidShareAvailable } from './androidshare.js';
 import { shareable, targetRows, androidApps, whyKey } from './androidsharemodel.js';
+import { androidSys } from './androidsys.js';
 
 // Whether Files offers the item for this selection: plain files, and at least one Android app installed
 export function canShareWithAndroid(list, apps) {
@@ -32,7 +33,7 @@ export function AndroidShareSheet({ paths, onClose }) {
   }, [paths.join('\n')]);
   const detail = st.busy ? t('files.androidShare.asking')
     : st.why === 'none-apps' ? t('files.androidShare.noApps')
-      : st.why ? t(whyKey(st.why), { app: '' })
+      : st.why ? t(whyKey(st.why, !!androidSys.get().frozen), { app: '' })
         : t('files.androidShare.pickDetail');
   return (
     <WindowSheet>{(area) => (

@@ -48,7 +48,11 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * the agent that may reach the list clicks its rows. A box that takes no click itself (pointerEvents box-none: Layer's
  * and Overlay's scope box, there even with nothing open in it) is no pop-up; what it holds is. Not asked: the modal
  * layer (a dialog that owns the keyboard is refused by its root, hands.c GATE_KEYS, with its own word), tooltips, drag
- * images and notifications (they take no key), the system band (hands_prompt_up). Too deep to ask: NEVER (fail closed). */
+ * images and notifications (they take no key), the system band (hands_prompt_up). Too deep to ask: NEVER (fail closed).
+ * A final row (handsFinal true) counts as well: FINAL. And a menu or list drawn in place, in no layer, says so with
+ * handsPopup (ui.h hands_popup; the SDK's context menu): wherever one shows in the tree, what it holds is asked the
+ * same way (QA 2026-12-13: Files' menu with "Share with an Android app", a never row, took an agent's Down, and the
+ * person's Return then chose the row the agent had moved to). */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
 int  hands_popup_why(const Node *root);
