@@ -738,6 +738,20 @@ static void size_refusal(Surf *s, int w, int h) {
     if (s->ref_n > 0 && s->ref_w == w && s->ref_h == h) { if (s->ref_n < SIZE_REFUSED_MAX) s->ref_n++; }
     else { s->ref_w = w; s->ref_h = h; s->ref_n = 1; }
 }
+/* The frame asked an X11 window for a size its WM_NORMAL_HINTS do not allow (xwm_resize keeps it within them): the
+ * window may already be at its limit and answer nothing, so the size it has is told to the theme here, as an app's own
+ * size is at its commit, and the frame follows it (a frame dragged past the maximum, a remembered place larger than
+ * it). Counted as a refusal: a frame that does not follow is not asked again and again. Only where the frame's size
+ * is asked (wl_paint, wl_sync_sizes), not at a change of state, whose size is still the old one. */
+static void x_limits_note(Surf *s) {
+    if (!s->xw || !s->mapped || s->maximized || s->fullscreen) return;
+    int w = s->conf_w, h = s->conf_h;
+    if (!xwm_limits(s->xw, &w, &h) || (w == s->conf_w && h == s->conf_h)) return;
+    size_refusal(s, s->conf_w, s->conf_h);
+    s->conf_w = w;
+    s->conf_h = h;
+    emit(s, "geometry", "{\"width\":%d,\"height\":%d}", w, h);
+}
 static void send_toplevel_configure(Surf *s) {
     if (s->conf_w != s->ref_w || s->conf_h != s->ref_h) s->ref_n = 0;       /* another size is asked for: a new count */
     if (s->xw) { x_configure(s); return; }
@@ -4985,6 +4999,7 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
         s->conf_h = ih;
         send_toplevel_configure(s);
         droid_resize_note(s);
+        x_limits_note(s);
     }
     if (!preview && s->xw && s->mapped && s != fs_surf && !paint_capture_mode) xwm_place(s->xw, (int)lroundf(x), (int)lroundf(y));   /* X routes the pointer by it */
     if (s == fs_surf) return;                   /* presented by the compositor, on top of everything */
@@ -5035,6 +5050,7 @@ void wl_sync_sizes(Node *root) {
             s->conf_h = ih;
             send_toplevel_configure(s);
             droid_resize_note(s);
+            x_limits_note(s);
         }
     }
 }

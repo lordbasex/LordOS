@@ -15,7 +15,7 @@
 #   7. an app that keeps a surface the size of the whole work area whatever it is asked (QA 2026-12-13, N-2: an Android
 #      app at the size of Android's display), with the theme's frame: the window stays inside the work area, and the
 #      size that fits is asked for a few times, not at every frame for ever.
-#   8. ordinary Linux apps that keep a size of their own against a remembered 800x500: a dialog of a fixed size and a
+#   8. ordinary Linux apps that keep a size of their own against a remembered 800x500: a dialog that keeps its size and a
 #      terminal with size increments: asked once, the frame follows the size they keep, no configure after 2 s.
 # Run from server/. Exit 77 when something it needs is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
@@ -165,13 +165,13 @@ for mode in ('drawn7', 'unseen7'):
     if servers[-1].poll() is not None: fail('lord-server died')
     stop()
 
-# 8. ordinary Linux apps that keep a size of their own against a remembered place of 800x500: a dialog of a fixed size
+# 8. ordinary Linux apps that keep a size of their own against a remembered place of 800x500: a dialog that keeps its size
 #    (400x300 whatever it is asked) and a terminal with size increments (whole 9x17 cells: 792x493)
 for mode in ('drawn8', 'unseen8'):
     start(mode, mode == 'drawn8')
     if not ready(): fail(f'8 ({mode}): the scene never got ready'); stop(); continue
     env = socket_env()
-    for app, extra, want, what in (('org.example.fixed', ['stubborn'], (400, 300), 'a dialog of a fixed size'),
+    for app, extra, want, what in (('org.example.fixed', ['stubborn'], (400, 300), 'a dialog that keeps its size'),
                                    ('org.example.cells', ['cells'], (792, 493), 'a terminal with size increments')):
         r = subprocess.run(['./build/droidplace-client', app, '400', '300', '3500'] + extra, env=env, capture_output=True, text=True, timeout=30)
         confs = [tuple(map(int, l.split()[1:])) for l in r.stdout.splitlines() if l.startswith('configure ')]
@@ -181,7 +181,7 @@ for mode in ('drawn8', 'unseen8'):
         if not rects: fail(f'8 ({mode}) {app}: no window'); continue
         if not any((c[1], c[2]) == (800, 500) for c in confs): fail(f'8 ({mode}) {app}: never asked for its remembered 800x500: {confs}')
         elif rects[-1][2:] != want: fail(f'8 ({mode}) {app}: {what}: its frame must follow the size it keeps, {want}: {rects[-3:]} (configures {confs})')
-        elif len(confs) > 12 or late: fail(f'8 ({mode}) {app}: asked again and again: {len(confs)} configures, {len(late)} after 2 s: {confs[:6]} ... {confs[-3:]}')
+        elif len(confs) > 4 or late: fail(f'8 ({mode}) {app}: asked again and again: {len(confs)} configures, {len(late)} after 2 s: {confs[:6]} ... {confs[-3:]}')
         else: print(f'ok: 8. ({mode}) {what}: asked for 800x500, keeps {want[0]}x{want[1]}, the frame follows it ({rects[-1]}), {len(confs)} configures, none after 2 s')
     if servers[-1].poll() is not None: fail('lord-server died')
     stop()

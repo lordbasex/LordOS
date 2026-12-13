@@ -101,8 +101,11 @@ In development (the latest release is 0.8.10.1-beta).
   frame for the work area's 900x647, which came last. The theme's size for an X window is now kept within its
   `WM_NORMAL_HINTS` (`xwm_resize`, not for a maximized or fullscreen window); the run is back to main's table (48
   protocols 100 %, X11 100 %). `tests/droidplace_headless.sh` case 8: ordinary Linux apps that keep a size of their
-  own against a remembered 800x500, a dialog of a fixed size (400x300) and a terminal with size increments (9x17
-  cells: 792x493): asked once, the frame follows the size they keep, 2 configures, none after 2 s.
+  own against a remembered 800x500, a dialog that keeps its 400x300 and a terminal with size increments (9x17
+  cells: 792x493): the frame follows the size they keep, 2 configures (at most 4 allowed), none after 2 s. An X
+  window already at its limit answers nothing to a size past it, so that size is told to the theme where it is asked
+  (`x_limits_note`) and the frame follows it (review). The X side is covered by the conformance run only, which is
+  not part of `make test`.
 
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the

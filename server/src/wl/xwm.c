@@ -2245,6 +2245,15 @@ void xwm_place(XWin *w, int x, int y) {
     flush();
 }
 
+int xwm_limits(const XWin *w, int *width, int *height) {
+    int pct = wlx_scale(), xw = xws_to_x(*width, pct), xh = xws_to_x(*height, pct), cw = xw, ch = xh;
+    x11_size_clamp(&w->hints, &cw, &ch);
+    if (cw == xw && ch == xh) return 0;
+    *width = xws_from_x(cw, pct);
+    *height = xws_from_x(ch, pct);
+    return 1;
+}
+
 void xwm_resize(XWin *w, int width, int height, int limits) {
     width = xws_to_x(width, wlx_scale());
     height = xws_to_x(height, wlx_scale());

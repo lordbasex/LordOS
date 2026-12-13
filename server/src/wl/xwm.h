@@ -36,6 +36,8 @@ void xwm_place(XWin *w, int x, int y);         /* where its content is on screen
 /* the theme's frame gave it this size. limits: kept within its WM_NORMAL_HINTS minimum and maximum (not for a maximized
  * or fullscreen window): the window then answers with the size it can have, and the frame follows that */
 void xwm_resize(XWin *w, int width, int height, int limits);
+/* The size xwm_resize gives it for this one with limits (the session's pixels, in and out). → 1 when it is another. */
+int  xwm_limits(const XWin *w, int *width, int *height);
 void xwm_set_state(XWin *w, int maximized, int fullscreen, int minimized);
 void xwm_focus(XWin *w);                       /* NULL: a LordOS or Wayland window has the keyboard */
 void xwm_close(XWin *w);
