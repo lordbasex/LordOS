@@ -13,6 +13,7 @@ import { webWindowTitles, profileHex } from './webappsmodel.js';
 import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed, ARRANGE_ZONES } from './snap.js';
 import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js';
 import { settings } from './settings.js';
+import { agentInputNow } from './placemodel.js';
 import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
 import { packAppIcon } from './appskins.jsx';
 import { hiddenBars, withBarStrip, fullscreenBars } from './menubarmodel.js';
@@ -558,7 +559,10 @@ function beginGrab(id, edges) {
 const personListeners = new Set();
 export function onPersonMove(fn) { personListeners.add(fn); return () => personListeners.delete(fn); }
 // (also a JS drag the person made with the pointer, where the C one wasn't possible: sdk/wayland.js)
+// An AI agent's drag, resize or Super+arrow (lord.hands.injecting: the input being handled is Hands') is never the
+// person's: an Android app's size is kept only from the person's own hands (ws239 e2e).
 export function personMoved(id) {
+  if (agentInputNow(typeof lord !== 'undefined' ? lord : null)) return;
   for (const fn of personListeners) { try { fn(id); } catch (e) { console.warn('person move:', e); } }
 }
 globalThis.__lordWm = (type, d) => {

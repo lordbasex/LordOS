@@ -1,6 +1,6 @@
 // place_model_test.mjs — a window comes back on the display it was on, or somewhere visible when that one is gone.
 import assert from 'node:assert';
-import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES, personPlacesOnly, personPlaced, normalFrame, personFrame } from '../../sdk/placemodel.js';
+import { displayKey, findDisplay, placeOf, cleanPlace, restoreFrame, putPlace, MAX_PLACES, personPlacesOnly, personPlaced, normalFrame, personFrame, personMove, personMoveCounts, agentInputNow } from '../../sdk/placemodel.js';
 
 const A = { id: 1, name: 'Dell U2415', connector: 'HDMI-A-1', x: 0, y: 0, w: 1920, h: 1080, main: true };
 const B = { id: 2, name: 'LG 27', connector: 'DP-1', x: 1920, y: 0, w: 2560, h: 1440 };
@@ -74,6 +74,28 @@ assert.deepEqual(personFrame({ ...tiled, snapped: 'right', restore: { ...dragged
 assert.equal(personFrame({ ...opened, maximized: true }).maximized, true);
 assert.equal(personFrame({ x: NaN, y: 0, w: 1, h: 1 }), null);
 assert.equal(personFrame(null), null);
+// ws239 e2e: Android answers the person's resize (hook N2) with a buffer of that size a moment later, noted as the app's
+// own frame before the save: the person's move is decided at the move, against the frame the window had right before it
+{
+  const resized = { ...opened, w: 700, h: 450 };
+  const m = personMove(resized, opened);
+  assert.deepEqual(m, { x: 180, y: 36, w: 700, h: 450, maximized: false, auto: opened });
+  assert.equal(personMoveCounts(m), true, 'resized by the person');
+  assert.equal(personPlaced(m, resized), false, 'compared at the save with Android\'s echo it looked like LordOS\'s (the bug)');
+  assert.equal(personMoveCounts(personMove({ ...opened }, opened)), false, 'a grab that changed nothing');
+  assert.equal(personMoveCounts(personMove(resized, null)), false, 'nothing noted before it: never taken for the person');
+  assert.equal(personMoveCounts(personMove(resized, { x: NaN, y: 0, w: 1, h: 1 })), false);
+  assert.equal(personMove(null, opened), null);
+  assert.equal(personMoveCounts(null), false);
+  assert.equal(personMove({ ...resized, snapped: 'left', restore: { ...resized } }, opened).w, 700, 'its normal frame');
+}
+// an AI agent's drag is never the person's (windows.js personMoved)
+assert.equal(agentInputNow({ hands: { injecting: () => true } }), true);
+assert.equal(agentInputNow({ hands: { injecting: () => false } }), false);
+assert.equal(agentInputNow({ hands: { injecting: () => 1 } }), false, 'only true');
+assert.equal(agentInputNow({ hands: { injecting: () => { throw new Error('refused'); } } }), false);
+assert.equal(agentInputNow({}), false, 'no Hands');
+assert.equal(agentInputNow(null), false);
 // the mark survives a settings round trip; anything but true is no mark
 assert.equal(cleanPlace({ ...p, person: true }).person, true);
 assert.equal('person' in cleanPlace({ ...p, person: 'yes' }), false);

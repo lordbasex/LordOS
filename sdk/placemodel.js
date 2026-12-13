@@ -50,6 +50,24 @@ export function personFrame(w) {
   return [f.x, f.y, f.w, f.h].every(Number.isFinite) ? { x: f.x, y: f.y, w: f.w, h: f.h, maximized: !!(w.oskFrame ? w.oskFrame.maximized : w.maximized) } : null;
 }
 
+// A person's move as window memory keeps it (windowmemory.js): its frame (personFrame) with the frame LordOS or the app had
+// given the window right before it (auto), decided then. Android answers a resize with a buffer of the new size a moment
+// later (hook N2, wl.c droid_resize_note), and that size, noted as the app's own (noteOwnFrame), made the person's frame
+// look like LordOS's at the save 800 ms on, so a resized Android window's size was never kept (ws239 e2e).
+export function personMove(w, auto) {
+  const f = personFrame(w);
+  if (!f) return null;
+  const a = auto && [auto.x, auto.y, auto.w, auto.h].every(Number.isFinite) ? { x: auto.x, y: auto.y, w: auto.w, h: auto.h } : null;
+  return { ...f, auto: a };
+}
+// The input being handled now is an AI agent's (l: the lord object; lord.hands.injecting): its drag, resize or Super+arrow
+// is never the person's move (windows.js personMoved). No Hands, or a call that throws: the person's.
+export function agentInputNow(l) {
+  try { return !!l && typeof l.hands?.injecting === 'function' && l.hands.injecting() === true; } catch (e) { return false; }
+}
+// Whether a kept person's move (personMove) put the window somewhere else than the frame it had before it.
+export const personMoveCounts = (m) => !!m && personPlaced(m, m.auto);
+
 // Whether the person moved or resized a window: its normal frame (normalFrame, screen coordinates) differs from the one
 // it was given when it opened, or last took by itself (auto: { x, y, w, h }); a pixel of rounding is no move. Without an
 // auto frame (a window that opened before this was noted) nothing says the person did it.
