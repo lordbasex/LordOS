@@ -113,7 +113,7 @@ yes('an ordinary page and app: no handsDeny', settingsPageDeny('appearance') ===
 // (security scan 0.8.9.6.2, F4) the whole content column of a person-only page, its header included, and Cloud's sheets
 yes('a person-only page: the whole content column is handsDeny (header too)', /<View handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
 yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery kit)', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
-  /<View handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
+  /<DenyView handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
 {
   const cloudSrc = readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8');
   const fn = (name) => cloudSrc.slice(cloudSrc.indexOf(`function ${name}(`), cloudSrc.indexOf('\n}\n', cloudSrc.indexOf(`function ${name}(`)));
@@ -134,10 +134,21 @@ yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery 
     /\{ id: 'accounts', Comp: Accounts, handsDeny: 'never'[,} ]/.test(src) && /\{ id: 'microsoft', Comp: MsSettings, handsDeny: 'never'[,} ]/.test(src) &&
     /\{ id: 'security', Comp: Security, handsDeny: 'never'[,} ]/.test(src) && /<Button small primary handsDeny="never" final disabled=\{busy\} label=\{busy \? t\('mail\.crypto\.creating'\)/.test(src));
   yes('Mail Settings → Privacy & security is handsDeny', /\{ id: 'privacy', Comp: Privacy, handsDeny: true[,} ]/.test(src));
-  yes('Mail Settings applies a section\'s handsDeny', /<View handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
+  yes('Mail Settings applies a section\'s handsDeny', /<DenyView handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
 }
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
-yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
+{
+  // (2026-12-13) the value: the dialog's own handsDeny, else the stronger of the person-only surface it was opened in
+  // (sdk/handsscope.js) and its being destructive; on the dialog's root, and what its key listener goes by
+  const cs = readFileSync(`${root}sdk/controls.jsx`, 'utf8');
+  yes('every destructive confirmation is handsDeny', /const deny = handsDeny \?\? strongerDeny\(scope\?\.deny, !!destructive\) \?\? false;/.test(cs)
+    && /<View ref=\{root\} handsDeny=\{deny\} /.test(cs) && /const personal = !!deny;/.test(cs));
+  const sc = readFileSync(`${root}sdk/handsscope.js`, 'utf8'), ly = readFileSync(`${root}sdk/layers.js`, 'utf8');
+  yes('a person-only surface hands its handsDeny to what it draws elsewhere (sheets, layers, overlays)',
+    (ly.match(/\.\.\.scopeProps\(scope\)/g) || []).length >= 4 && /export function DenyView\(/.test(sc)
+    && /<HandsDenyScope deny=\{denied\}/.test(readFileSync(`${root}apps/settings/index.jsx`, 'utf8'))
+    && /<HandsDenyScope deny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
+}
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
 {
@@ -145,7 +156,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   // drawn under one of two roots, the column's and the pages', both handsDeny never; nothing of Hands is drawn elsewhere
   const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8'), ai = readFileSync(`${root}apps/settings/AI.jsx`, 'utf8');
   const fn = (name) => { const at = hp.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : hp.slice(at, hp.indexOf('\n}\n', at)); };
-  const root1 = (name) => /\n  return \(\n    <View handsDeny="never" style=/.test(fn(name));
+  const root1 = (name) => /\n  return \(\n    <(?:Deny)?View handsDeny="never" style=/.test(fn(name));
   yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
   yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
   const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];

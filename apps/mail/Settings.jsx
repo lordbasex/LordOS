@@ -11,6 +11,7 @@ import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
   MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, requestPermission, Dropdown, SidebarItem, SearchField,
+  DenyView,
 } from '@lordos/sdk';
 import { saveCfg, updateAccount, saveNotice, clearSaveNotice } from './saving.js';
 import { SheetHostContext } from './Setup.jsx';
@@ -655,7 +656,7 @@ export function MailSettings({ initial }) {
           </View>
         </ScrollView>
       </View>
-      <View handsDeny={sec.handsDeny || undefined} handsSurface={sec.handsDeny ? `mail:settings:${sec.id}` : undefined} style={{ flex: 1, minWidth: 0 }}>
+      <DenyView handsDeny={sec.handsDeny || undefined} handsSurface={sec.handsDeny ? `mail:settings:${sec.id}` : undefined} style={{ flex: 1, minWidth: 0 }}>
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
           <Hairline edge="bottom" />
           <SectionTile icon={sec.icon} size={24} />
@@ -670,7 +671,7 @@ export function MailSettings({ initial }) {
         </ScrollView>
         <View ref={setSheetHost} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }} />
         <SaveNotice />
-      </View>
+      </DenyView>
     </View>
   );
 }

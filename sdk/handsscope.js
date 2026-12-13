@@ -1,0 +1,48 @@
+// handsscope.js — a person-only surface's sheets, dialogs, menus and pop-ups are person-only too (docs/HANDS.md).
+//
+// handsDeny is a prop of the node that draws a person-only surface (a Settings page, sdk/handsdeny.js); lord-server and
+// the shell's reader refuse an AI agent whatever is at or under that node. A sheet, a confirmation, a menu or a pop-up
+// opened from that surface is drawn elsewhere (the window's overlay host, a shell layer: sdk/layers.js), so it is not
+// under that node, and until 2026-12-13 each one had to say handsDeny itself. One that forgot was an agent's to answer:
+// the person opened Settings → Android's "Use microG?" and an agent's Return pressed its default button (QA
+// 2026-12-13; lord-server's own guard on the action refused it, so nothing changed).
+//
+// Now the surface says it once, in React's context, and everything drawn out of place inherits it:
+//
+//   <HandsDenyScope deny={denied} surface="settings:android">…the page…</HandsDenyScope>
+//
+// WindowSheet, Layer and Overlay (sdk/layers.js) put the scope's handsDeny and handsSurface on the node they draw into
+// the other place; ConfirmDialog and ChoiceDialog (sdk/controls.jsx) count as the person's own answer inside a scope.
+// The value is the surface's own ('person': lent with the page when the person lends it, as the page's content is;
+// true or 'never': never), and the stronger of nested scopes holds.
+import { createElement as h, createContext, useContext } from 'react';
+
+export const HandsDenyContext = createContext(null);
+
+const RANK = (v) => (v === 'never' ? 3 : v === 'person' ? 1 : v ? 2 : 0);
+// the stronger of two handsDeny values ('never' over true over 'person' over none)
+export const strongerDeny = (a, b) => (RANK(b) > RANK(a) ? b : a) || undefined;
+
+// The scope to hand down: the outer one when this surface isn't person-only, else this surface's (the outer's value when
+// it is stronger). Pure (tests).
+export function scopeOf(outer, deny, surface) {
+  if (!RANK(deny)) return outer || null;
+  if (outer && RANK(outer.deny) > RANK(deny)) return outer;
+  return { deny, surface: typeof surface === 'string' && surface ? surface : outer?.surface };
+}
+
+export function HandsDenyScope({ deny, surface, children }) {
+  const outer = useContext(HandsDenyContext);
+  return h(HandsDenyContext.Provider, { value: scopeOf(outer, deny, surface) }, children);
+}
+
+export const useHandsDenyScope = () => useContext(HandsDenyContext);
+
+// the props a node drawn out of place gets from the scope it was opened in ({} outside one)
+export const scopeProps = (scope) => (scope && RANK(scope.deny) ? { handsDeny: scope.deny, handsSurface: scope.surface || undefined } : {});
+
+// A person-only surface in one piece: the View that says handsDeny (and handsSurface), and the scope for what it draws
+// out of place. Same props as a View.
+export function DenyView({ handsDeny, handsSurface, children, ...rest }) {
+  return h('view', { handsDeny, handsSurface, ...rest }, h(HandsDenyScope, { deny: handsDeny, surface: handsSurface }, children));
+}

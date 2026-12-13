@@ -8,6 +8,7 @@ import {
   formatBytes, formatDate, formatTime, tOptional, spacing, typeScale, wm, useAppWindow, FilePicker, openUrl, clipboard, toast, addListener, direction, errorText,
   AccountBadge, UsageRing, SpaceBar, CloudGlyph, useSettings, hasTextFocus, cloudState, askKeyringUnlock, systemInfo, lordosVersion, AutofillButton, fs,
   ConfirmDialog, PasswordField, usePassword, samePasswords,
+  DenyView,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, Note, Actions, PopUp, tint } from './ui.jsx';
@@ -2151,7 +2152,7 @@ export function CloudSheets({ handsDeny = false }) {
   const a = sh.id ? (st.accounts || []).find((x) => x.id === sh.id) : null;
   // 'never': adding an account is a sign-in and the recovery kit is a secret, which no Hands level opens
   return (
-    <View handsDeny={handsDeny ? 'never' : undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
+    <DenyView handsDeny={handsDeny ? 'never' : undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
       {sh.kind === 'add' ? <AddSheet st={st} /> : null}
       {sh.kind === 'cred' ? <CredSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'remove' ? <RemoveSheet st={st} sheet={sh} /> : null}
@@ -2167,6 +2168,6 @@ export function CloudSheets({ handsDeny = false }) {
         <FilePicker mode="folder" start={a.mount} title={tr('cloud.addFolderTitle', { name: a.name })} onClose={() => setView({ sheet: null })}
           onPick={(p2) => { setView({ sheet: null }); const path = [].concat(p2)[0]; if (path && M.accountOf(path, [a])) cloud.keep([path]); }} />
       ) : null}
-    </View>
+    </DenyView>
   );
 }

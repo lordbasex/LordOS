@@ -15,6 +15,7 @@ import { wrapRows, rowOf, posAt, areaEdit } from './textareamodel.js';
 import { primaryStep, pasteAt } from './primarymodel.js';
 import { revealAfter, eyeShown, maskedText, eyeLabel, capsAfter, capsHint, capsFits } from './passwordfieldmodel.js';
 import { Layer, Overlay, shellLayers } from './layers.js';
+import { HandsDenyScope } from './handsscope.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { dialogStack } from './dialogkeys.js';
 import { appDeny } from './handsdeny.js';
@@ -1538,7 +1539,8 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
       <AppFocusContext.Provider value={!!focused}>
         {/* handsDeny: an app whose every answer is the person's own (sdk/handsdeny.js, docs/HANDS.md) */}
         <View ref={area} protected={prot} handsDeny={appDeny(app.id)} handsSurface={appDeny(app.id) ? `app:${String(app.id).split('#')[0]}` : undefined} style={{ flex: 1, alignSelf: 'stretch' }}>
-          {body}
+          {/* its menus, lists and sheets drawn in a shell layer are the person's too (sdk/handsscope.js) */}
+          <HandsDenyScope deny={appDeny(app.id)} surface={appDeny(app.id) ? `app:${String(app.id).split('#')[0]}` : undefined}>{body}</HandsDenyScope>
           <View ref={setOverlayHost} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }} />
         </View>
       </AppFocusContext.Provider>

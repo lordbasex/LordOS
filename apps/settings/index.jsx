@@ -10,6 +10,7 @@ import {
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
+  HandsDenyScope,
 } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
 import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
@@ -718,6 +719,8 @@ export default function Settings() {
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
+      // (2026-12-13) HandsDenyScope: what the page draws out of place (a sheet, a confirmation, a list, a menu) inherits it
+      <HandsDenyScope deny={denied} surface={denied ? `settings:${section}` : undefined}>
       <View handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ flex: 1, minWidth: 0 }}>
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: pad }}>
           <Hairline edge="bottom" />
@@ -738,7 +741,8 @@ export default function Settings() {
         </ScrollView>
         {/* Appearance: the picked style and its Apply stay in view under the page, however far down it is scrolled */}
         {section === 'appearance' ? <AppearanceBar /> : null}
-      </View>)}
+      </View>
+      </HandsDenyScope>)}
       {side.narrow && side.shown ? <SidebarOverlay width={220} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {/* Cloud's sheets: inside this window, over its content, never in the shell's modal layer (docs/CLOUD.md 18.2) */}
       {section === 'cloud' ? <CloudSheets handsDeny={denied} /> : null}

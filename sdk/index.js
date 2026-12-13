@@ -665,3 +665,4 @@ export { DesktopStyleThumb, SketchThumb, knownStyleTheme } from './stylethumb.js
 export { registerStylePack, registerAppSkins, useStylePack, useStyleParts, stylePack, PackIcon, usePackHas, useSkin, useSkinned, SkinRegion, SkinHeader, useThemeFont, applyPack } from './appskins.jsx';
 export { APP_REGIONS, STYLE_PARTS, SOUND_EVENTS, TOOLBAR_ICONS, partOn, partPatch, packParts, commandBar, pickCommand, listPane, pickItem } from './appskinmodel.js';
 export const setPointerAccent = (color) => { try { return !!lord.input?.pointerAccent?.(color || null); } catch (e) { return false; } };
+export { HandsDenyScope, HandsDenyContext, useHandsDenyScope, scopeOf, strongerDeny, scopeProps, DenyView } from './handsscope.js';
