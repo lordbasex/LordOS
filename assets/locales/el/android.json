@@ -202,6 +202,7 @@
   "microg.pushHint": "Οι ειδοποιήσεις φτάνουν μόνο όσο εκτελείται το Android. Η διατήρησή του σε λειτουργία χρησιμοποιεί περίπου {mb} MB μνήμης και λίγη μπαταρία.",
   "microg.pushHintIdle": "Οι ειδοποιήσεις φτάνουν μόνο όσο εκτελείται το Android. Η διατήρησή του σε λειτουργία χρησιμοποιεί μνήμη και λίγη μπαταρία.",
   "microg.restart": "Επανεκκίνηση του Android",
+  "microg.update": "Ενημέρωση του microG",
   "microg.onTitle": "Χρήση του microG;",
   "microg.onDetail": "Οι δύο εφαρμογές του microG εγκαθίστανται από το microg.org, ελέγχονται με το κλειδί υπογραφής του microG, και το Android τους επιτρέπει να παρουσιάζονται στις εφαρμογές ως υπηρεσίες Google Play. Για τις ειδοποιήσεις push, το microG καταχωρίζει αυτό το Android στη Google και διατηρεί σύνδεση με τους διακομιστές της Google (mtalk.google.com, android.clients.google.com) όσο εκτελείται το Android. Οι τραπεζικές και άλλες εφαρμογές που ελέγχουν τη συσκευή εξακολουθούν να μη λειτουργούν. Το Android επανεκκινείται.",
   "microg.onOk": "Χρήση του microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Αποθήκευση της επιλογής σας…",
   "microg.step.install": "Εγκατάσταση του microG…",
   "microg.step.remove": "Αφαίρεση του microG…",
-  "microg.step.restart": "Επανεκκίνηση του Android…"
+  "microg.step.restart": "Επανεκκίνηση του Android…",
+  "microg.storeRow": "microG, για εφαρμογές που χρειάζονται τις υπηρεσίες Google Play",
+  "microg.storeOpen": "Άνοιγμα στις Ρυθμίσεις…"
 }

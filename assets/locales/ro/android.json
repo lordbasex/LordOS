@@ -203,6 +203,7 @@
   "microg.pushHint": "Notificările sosesc doar cât timp Android rulează. Ținerea lui pornit folosește circa {mb} MB de memorie și puțină baterie.",
   "microg.pushHintIdle": "Notificările sosesc doar cât timp Android rulează. Ținerea lui pornit folosește memorie și puțină baterie.",
   "microg.restart": "Repornește Android",
+  "microg.update": "Actualizează microG",
   "microg.onTitle": "Folosești microG?",
   "microg.onDetail": "Cele două aplicații microG sunt instalate de pe microg.org, verificate cu cheia de semnare a microG, iar Android le permite să se prezinte aplicațiilor ca servicii Google Play. Pentru notificările push, microG înregistrează acest Android la Google și păstrează o conexiune cu serverele Google (mtalk.google.com, android.clients.google.com) cât timp Android rulează. Aplicațiile bancare și alte aplicații care verifică dispozitivul tot nu vor funcționa. Android repornește.",
   "microg.onOk": "Folosește microG",
@@ -214,5 +215,7 @@
   "microg.step.save": "Se salvează alegerea ta…",
   "microg.step.install": "Se instalează microG…",
   "microg.step.remove": "Se elimină microG…",
-  "microg.step.restart": "Se repornește Android…"
+  "microg.step.restart": "Se repornește Android…",
+  "microg.storeRow": "microG, pentru aplicațiile care au nevoie de serviciile Google Play",
+  "microg.storeOpen": "Deschide în Setări…"
 }

@@ -11,7 +11,7 @@
 // of those controls, and the repository switches, is handsDeny 'never' (the whole Store is person-only already).
 import { createElement as h, memo, useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, Button, Toggle, GroupBox, useTheme, useStore, androidModel as M, androidState, androidStore as A, androidSys,
-  AndroidAppIcon, AndroidBadge, AndroidPlate, formatBytes, formatDate, compareNames, openUrl, typeScale, spacing, t, locale, direction } from '@lordos/sdk';
+  AndroidAppIcon, AndroidBadge, AndroidPlate, formatBytes, formatDate, compareNames, openUrl, typeScale, spacing, t, locale, direction, microgAvailable, wm } from '@lordos/sdk';
 import { CardGrid, Facts, Shelf, tint } from './ui.js';
 import { ConfirmRemove } from './confirmremove.js';
 import { MoreButton, usePaged } from './endless.js';
@@ -464,6 +464,11 @@ export function AndroidSettings() {
     }))),
     h(Group, null,
       h(Row, { label: t('android.store.refreshLabel'), control: h(Button, { small: true, label: t('android.store.refreshNow'), busy: refreshing, onClick: () => A.refresh() }) })),
+    // microG (M4): its card, notice and switch live in Settings → Android (person-only); the Store names it and opens it
+    microgAvailable() || androidSys.get().microg ? h(Group, { title: t('android.microg.title') },
+      h(Row, { label: t('android.microg.storeRow'), hint: t('android.microg.what'),
+        control: h(Button, { small: true, handsDeny: 'never', label: t('android.microg.storeOpen'),
+          onClick: () => wm.open('settings', { args: { section: 'android', nonce: Date.now() } }) }) })) : null,
     h(Line, { th }, t('store.android.sources')));
 }
 

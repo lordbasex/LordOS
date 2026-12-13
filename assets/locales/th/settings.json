@@ -474,6 +474,7 @@
   "users.current": "รหัสผ่านปัจจุบัน",
   "users.delete": "ลบผู้ใช้",
   "users.deleteConfirm": "ลบบัญชีของ {name} หรือไม่ เซสชันของผู้ใช้นี้จะถูกปิด",
+  "users.deleteAndroid": "หากผู้ใช้เคยใช้แอป Android ข้อมูล Android ของผู้ใช้จะถูกลบด้วย แม้จะเก็บโฟลเดอร์หลักไว้",
   "users.deleted": "ลบผู้ใช้แล้ว",
   "users.fullName": "ชื่อเต็ม",
   "users.keepHome": "เก็บโฟลเดอร์หลักของผู้ใช้ไว้",

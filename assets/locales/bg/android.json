@@ -202,6 +202,7 @@
   "microg.pushHint": "Известията пристигат само докато Android работи. Ако остава работещ, използва около {mb} МБ памет и малко батерия.",
   "microg.pushHintIdle": "Известията пристигат само докато Android работи. Ако остава работещ, използва памет и малко батерия.",
   "microg.restart": "Рестартиране на Android",
+  "microg.update": "Обновяване на microG",
   "microg.onTitle": "Да се използва ли microG?",
   "microg.onDetail": "Двете приложения на microG се инсталират от microg.org, проверяват се с ключа за подписване на microG и Android им позволява да се представят пред приложенията като услуги на Google Play. За push известията microG регистрира този Android в Google и поддържа връзка със сървърите на Google (mtalk.google.com, android.clients.google.com), докато Android работи. Банковите и другите приложения, които проверяват устройството, пак няма да работят. Android се рестартира.",
   "microg.onOk": "Използване на microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Запазване на избора ви…",
   "microg.step.install": "Инсталиране на microG…",
   "microg.step.remove": "Премахване на microG…",
-  "microg.step.restart": "Рестартиране на Android…"
+  "microg.step.restart": "Рестартиране на Android…",
+  "microg.storeRow": "microG за приложения, които се нуждаят от услугите на Google Play",
+  "microg.storeOpen": "Отваряне в Настройки…"
 }

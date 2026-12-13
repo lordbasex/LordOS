@@ -144,6 +144,7 @@
   "users.avatarSaved": "Imagine salvată",
   "users.created": "Utilizatorul {name} a fost creat",
   "users.deleted": "Utilizatorul {name} a fost șters",
+  "users.androidLeftovers": "Contul {name} a fost creat; nu s-au putut elimina toate datele Android lăsate de un cont anterior cu același număr",
   "users.homedirsWarning": "Atenție: nu s-au putut crea toate dosarele",
   "users.noLongerAdmin": "{name} nu mai este administrator",
   "users.nowAdmin": "{name} este acum administrator",

@@ -202,6 +202,7 @@
   "microg.pushHint": "اطلاعات صرف اس وقت آتی ہیں جب Android چل رہا ہو۔ اسے چلتا رکھنے میں تقریباً {mb} MB میموری اور کچھ بیٹری لگتی ہے۔",
   "microg.pushHintIdle": "اطلاعات صرف اس وقت آتی ہیں جب Android چل رہا ہو۔ اسے چلتا رکھنے میں میموری اور کچھ بیٹری لگتی ہے۔",
   "microg.restart": "Android دوبارہ شروع کریں",
+  "microg.update": "microG اپ ڈیٹ کریں",
   "microg.onTitle": "microG استعمال کریں؟",
   "microg.onDetail": "microG کی دو ایپس microg.org سے انسٹال کی جاتی ہیں، microG کی سائننگ کلید سے جانچی جاتی ہیں، اور Android انہیں ایپس کے سامنے خود کو Google Play سروسز کے طور پر پیش کرنے دیتا ہے۔ پُش اطلاعات کے لیے microG اس Android کو Google کے ساتھ رجسٹر کرتا ہے اور جب تک Android چلتا ہے Google کے سرورز (mtalk.google.com، android.clients.google.com) سے کنکشن برقرار رکھتا ہے۔ بینکنگ ایپس اور ڈیوائس کو جانچنے والی دوسری ایپس پھر بھی کام نہیں کریں گی۔ Android دوبارہ شروع ہوتا ہے۔",
   "microg.onOk": "microG استعمال کریں",
@@ -213,5 +214,7 @@
   "microg.step.save": "آپ کا انتخاب محفوظ ہو رہا ہے…",
   "microg.step.install": "microG انسٹال ہو رہا ہے…",
   "microg.step.remove": "microG ہٹایا جا رہا ہے…",
-  "microg.step.restart": "Android دوبارہ شروع ہو رہا ہے…"
+  "microg.step.restart": "Android دوبارہ شروع ہو رہا ہے…",
+  "microg.storeRow": "microG، ان ایپس کے لیے جنہیں Google Play سروسز کی ضرورت ہے",
+  "microg.storeOpen": "ترتیبات میں کھولیں…"
 }

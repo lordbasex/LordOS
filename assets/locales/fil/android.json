@@ -202,6 +202,7 @@
   "microg.pushHint": "Dumarating lang ang mga notification habang tumatakbo ang Android. Ang pagpapanatili nitong tumatakbo ay gumagamit ng mga {mb} MB na memory at kaunting baterya.",
   "microg.pushHintIdle": "Dumarating lang ang mga notification habang tumatakbo ang Android. Ang pagpapanatili nitong tumatakbo ay gumagamit ng memory at kaunting baterya.",
   "microg.restart": "I-restart ang Android",
+  "microg.update": "I-update ang microG",
   "microg.onTitle": "Gamitin ang microG?",
   "microg.onDetail": "Ang dalawang app ng microG ay ini-install mula sa microg.org, sinusuri gamit ang signing key ng microG, at pinapayagan ng Android na ipakilala nila ang kanilang sarili sa mga app bilang mga serbisyo ng Google Play. Para sa mga push notification, inirerehistro ng microG ang Android na ito sa Google at pinapanatili ang koneksyon sa mga server ng Google (mtalk.google.com, android.clients.google.com) habang tumatakbo ang Android. Hindi pa rin gagana ang mga banking app at iba pang app na sumusuri sa device. Magre-restart ang Android.",
   "microg.onOk": "Gamitin ang microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Sine-save ang pinili mo…",
   "microg.step.install": "Ini-install ang microG…",
   "microg.step.remove": "Inaalis ang microG…",
-  "microg.step.restart": "Nire-restart ang Android…"
+  "microg.step.restart": "Nire-restart ang Android…",
+  "microg.storeRow": "microG, para sa mga app na nangangailangan ng mga serbisyo ng Google Play",
+  "microg.storeOpen": "Buksan sa Settings…"
 }

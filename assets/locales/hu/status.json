@@ -136,6 +136,7 @@
   "users.avatarSaved": "Kép mentve",
   "users.created": "{name} felhasználó létrehozva",
   "users.deleted": "{name} felhasználó törölve",
+  "users.androidLeftovers": "A(z) {name} fiók létrejött; egy korábbi, azonos számú fiók által hagyott Android-adatokat nem sikerült teljesen eltávolítani",
   "users.homedirsWarning": "Figyelem: nem sikerült minden mappát létrehozni",
   "users.noLongerAdmin": "{name} már nem rendszergazda",
   "users.nowAdmin": "{name} mostantól rendszergazda",

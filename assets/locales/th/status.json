@@ -128,6 +128,7 @@
   "users.avatarSaved": "บันทึกรูปภาพแล้ว",
   "users.created": "สร้างผู้ใช้ {name} แล้ว",
   "users.deleted": "ลบผู้ใช้ {name} แล้ว",
+  "users.androidLeftovers": "สร้างบัญชี {name} แล้ว แต่ลบข้อมูล Android ที่บัญชีก่อนหน้าซึ่งใช้หมายเลขเดียวกันทิ้งไว้ได้ไม่หมด",
   "users.homedirsWarning": "คำเตือน: ไม่สามารถสร้างโฟลเดอร์ได้ครบทั้งหมด",
   "users.noLongerAdmin": "{name} ไม่ได้เป็นผู้ดูแลระบบอีกต่อไป",
   "users.nowAdmin": "ตอนนี้ {name} เป็นผู้ดูแลระบบ",

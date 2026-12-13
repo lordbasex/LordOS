@@ -202,6 +202,7 @@
   "microg.pushHint": "Aviseringar kommer bara fram medan Android körs. Att hålla det igång använder ungefär {mb} MB minne och lite batteri.",
   "microg.pushHintIdle": "Aviseringar kommer bara fram medan Android körs. Att hålla det igång använder minne och lite batteri.",
   "microg.restart": "Starta om Android",
+  "microg.update": "Uppdatera microG",
   "microg.onTitle": "Använda microG?",
   "microg.onDetail": "microGs två appar installeras från microg.org, kontrolleras mot microGs signeringsnyckel, och Android låter dem presentera sig för appar som Google Play-tjänster. För push-aviseringar registrerar microG den här Android-installationen hos Google och håller en anslutning till Googles servrar (mtalk.google.com, android.clients.google.com) medan Android körs. Bankappar och andra appar som kontrollerar enheten fungerar fortfarande inte. Android startas om.",
   "microg.onOk": "Använd microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Sparar ditt val…",
   "microg.step.install": "Installerar microG…",
   "microg.step.remove": "Tar bort microG…",
-  "microg.step.restart": "Startar om Android…"
+  "microg.step.restart": "Startar om Android…",
+  "microg.storeRow": "microG, för appar som behöver Google Play-tjänster",
+  "microg.storeOpen": "Öppna i Inställningar…"
 }

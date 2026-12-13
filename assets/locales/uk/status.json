@@ -152,6 +152,7 @@
   "users.avatarSaved": "Зображення збережено",
   "users.created": "Користувача {name} створено",
   "users.deleted": "Користувача {name} видалено",
+  "users.androidLeftovers": "Обліковий запис {name} створено; не вдалося вилучити всі дані Android, залишені попереднім обліковим записом із тим самим номером",
   "users.homedirsWarning": "Попередження: не всі теки вдалося створити",
   "users.noLongerAdmin": "{name} більше не адміністратор",
   "users.nowAdmin": "{name} тепер адміністратор",

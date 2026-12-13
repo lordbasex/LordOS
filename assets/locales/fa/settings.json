@@ -481,6 +481,7 @@
   "users.current": "گذرواژهٔ کنونی",
   "users.delete": "حذف کاربر",
   "users.deleteConfirm": "حساب {name} حذف شود؟ نشست او بسته خواهد شد.",
+  "users.deleteAndroid": "اگر از برنامه‌های Android استفاده می‌کرد، داده‌های Android او هم پاک می‌شود، حتی اگر پوشهٔ خانگی نگه داشته شود.",
   "users.deleted": "کاربر حذف شد.",
   "users.fullName": "نام کامل",
   "users.keepHome": "نگه داشتن پوشهٔ خانگی او",

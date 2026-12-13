@@ -481,6 +481,7 @@
   "users.current": "Jelenlegi jelszó",
   "users.delete": "Felhasználó törlése",
   "users.deleteConfirm": "Törlöd {name} fiókját? A munkamenete bezárul.",
+  "users.deleteAndroid": "Ha Android-alkalmazásokat használt, az Android-adatai is törlődnek, akkor is, ha a saját mappa megmarad.",
   "users.deleted": "Felhasználó törölve.",
   "users.fullName": "Teljes név",
   "users.keepHome": "Saját mappa megtartása",

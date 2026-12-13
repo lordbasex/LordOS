@@ -481,6 +481,7 @@
   "users.current": "Cari parol",
   "users.delete": "İstifadəçini sil",
   "users.deleteConfirm": "{name} hesabı silinsin? Onun seansı bağlanacaq.",
+  "users.deleteAndroid": "Android tətbiqlərindən istifadə edibsə, ev qovluğu saxlanılsa belə, Android məlumatları da silinir.",
   "users.deleted": "İstifadəçi silindi.",
   "users.fullName": "Tam ad",
   "users.keepHome": "Ev qovluğunu saxla",

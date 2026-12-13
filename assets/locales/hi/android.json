@@ -202,6 +202,7 @@
   "microg.pushHint": "सूचनाएँ तभी आती हैं जब Android चल रहा हो। इसे चालू रखने में लगभग {mb} MB मेमोरी और कुछ बैटरी लगती है।",
   "microg.pushHintIdle": "सूचनाएँ तभी आती हैं जब Android चल रहा हो। इसे चालू रखने में मेमोरी और कुछ बैटरी लगती है।",
   "microg.restart": "Android रीस्टार्ट करें",
+  "microg.update": "microG अपडेट करें",
   "microg.onTitle": "microG इस्तेमाल करें?",
   "microg.onDetail": "microG के दो ऐप्स microg.org से इंस्टॉल किए जाते हैं, microG की साइनिंग कुंजी से जाँचे जाते हैं, और Android उन्हें ऐप्स के सामने खुद को Google Play सेवाओं के रूप में पेश करने देता है। पुश सूचनाओं के लिए microG इस Android को Google के साथ रजिस्टर करता है और जब तक Android चलता है, Google के सर्वरों (mtalk.google.com, android.clients.google.com) से कनेक्शन बनाए रखता है। बैंकिंग ऐप्स और डिवाइस की जाँच करने वाले दूसरे ऐप्स फिर भी काम नहीं करेंगे। Android रीस्टार्ट होता है।",
   "microg.onOk": "microG इस्तेमाल करें",
@@ -213,5 +214,7 @@
   "microg.step.save": "आपकी पसंद सहेजी जा रही है…",
   "microg.step.install": "microG इंस्टॉल हो रहा है…",
   "microg.step.remove": "microG हटाया जा रहा है…",
-  "microg.step.restart": "Android रीस्टार्ट हो रहा है…"
+  "microg.step.restart": "Android रीस्टार्ट हो रहा है…",
+  "microg.storeRow": "microG, उन ऐप्स के लिए जिन्हें Google Play सेवाओं की ज़रूरत है",
+  "microg.storeOpen": "सेटिंग्स में खोलें…"
 }

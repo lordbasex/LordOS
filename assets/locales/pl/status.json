@@ -144,6 +144,7 @@
   "users.avatarSaved": "Zapisano zdjęcie",
   "users.created": "Utworzono użytkownika {name}",
   "users.deleted": "Usunięto użytkownika {name}",
+  "users.androidLeftovers": "Utworzono konto {name}; nie udało się usunąć wszystkich danych Androida pozostawionych przez wcześniejsze konto o tym samym numerze",
   "users.homedirsWarning": "Ostrzeżenie: nie udało się utworzyć wszystkich folderów",
   "users.noLongerAdmin": "{name} nie jest już administratorem",
   "users.nowAdmin": "{name} jest teraz administratorem",

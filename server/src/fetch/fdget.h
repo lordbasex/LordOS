@@ -6,6 +6,8 @@
  *   FQ_FDROID {"repo":R,"what":W,"path":P,"max":N}
  *             R 0 F-Droid       https://f-droid.org/repo
  *               1 IzzyOnDroid   https://apt.izzysoft.de/fdroid/repo
+ *               2 microG        https://microg.org/fdroid/repo (X10+/X11+, approved 2026-12-08: fetched only when the
+ *                               person turns microG on; pinned NOGAPPS certificate, LordOS-bridge docs/proto/microg-eval.md)
  *             W "entry"  P "/entry.jar"                          N ≤ 1 MiB
  *               "index"  P "/index-v2.json" (the only name a signed entry may give, fdentry_parse)   N ≤ 512 MiB
  *               "file"   P a path from lord-server's checked catalog (fd_path_ok): an APK (".apk") N ≤ 2 GiB, any
@@ -26,7 +28,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FDG_REPOS 2
+#define FDG_REPOS 3                     /* 2: microG (X10+/X11+, opt-in only: never listed, fetched only for the microG switch) */
 #define FDG_ENTRY_MAX (1ULL << 20)
 #define FDG_INDEX_MAX (512ULL << 20)
 #define FDG_ASSET_MAX (8ULL << 20)

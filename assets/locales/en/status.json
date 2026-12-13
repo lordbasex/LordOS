@@ -136,6 +136,7 @@
   "users.avatarSaved": "Picture saved",
   "users.created": "User {name} created",
   "users.deleted": "User {name} deleted",
+  "users.androidLeftovers": "The account {name} was created; Android data left by an earlier account with the same number couldn't all be removed",
   "users.homedirsWarning": "Warning: not all folders could be created",
   "users.noLongerAdmin": "{name} is no longer an administrator",
   "users.nowAdmin": "{name} is now an administrator",

@@ -136,6 +136,7 @@
   "users.avatarSaved": "चित्र सहेजा गया",
   "users.created": "उपयोगकर्ता {name} बनाया गया",
   "users.deleted": "उपयोगकर्ता {name} हटाया गया",
+  "users.androidLeftovers": "{name} खाता बनाया गया; उसी नंबर वाले पिछले खाते का छोड़ा सारा Android डेटा हटाया नहीं जा सका",
   "users.homedirsWarning": "चेतावनी: सभी फ़ोल्डर नहीं बनाए जा सके",
   "users.noLongerAdmin": "{name} अब व्यवस्थापक नहीं है",
   "users.nowAdmin": "{name} अब व्यवस्थापक है",

@@ -109,7 +109,7 @@ static int repo_arg(JSContext *c, int argc, JSValueConst *argv, int i) {
     const char *s = JS_ToCString(c, argv[i]);
     int r = s ? as_repo_index(s) : -1;
     if (s) JS_FreeCString(c, s);
-    return r;
+    return r < AS_REPOS_PUBLIC ? r : -1;               /* microG's repository is never named from JS (microg() only) */
 }
 static const char *str_arg(JSContext *c, int argc, JSValueConst *argv, int i) {
     return argc > i && JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL;
@@ -153,7 +153,7 @@ static JSValue f_repos(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JSValue a = JS_NewArray(c);
     if (!ensure_init()) return a;
     asj_ensure_loaded();
-    for (int r = 0; r < AS_REPOS; r++) {
+    for (int r = 0; r < AS_REPOS_PUBLIC; r++) {
         AsjRepo s;
         asj_repo(r, &s);
         JSValue o = JS_NewObject(c);
@@ -317,6 +317,19 @@ static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return id ? JS_NewInt32(c, id) : refuse(c, err);
 }
 
+/* microg(on): microG's switch (LordOS-bridge docs/proto/microg-eval.md, X10+/M2): one job installs microG Services and
+ * microG Companion from microG's own repository (on) or removes the ones the Store installed from it (off). Nothing from
+ * JS but the word: no repository, package, version or path. Person-only, as install and remove. */
+static JSValue f_microg(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (!js_androidstore_person_now()) return refuse(c, "android.notPerson");
+    if (!ensure_init()) return refuse(c, "android.incompatible");
+    if (argc < 1 || !JS_IsBool(argv[0])) return refuse(c, "android.badArgs");
+    char err[ASJ_ERR_MAX] = "android.busy";
+    int id = asj_microg(JS_ToBool(c, argv[0]) > 0, err);
+    return id ? JS_NewInt32(c, id) : refuse(c, err);
+}
+
 static JSValue f_remove(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (!js_androidstore_person_now()) return refuse(c, "android.notPerson");
@@ -355,14 +368,14 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     JSValue arr = JS_NewArray(c);
     if (!asj_inited()) return arr;
     static AsjEvent ev[64];
-    static const char *const kinds[] = { "", "refresh", "asset", "install", "remove", "load" };
+    static const char *const kinds[] = { "", "refresh", "asset", "install", "remove", "load", "microg" };
     uint32_t k = 0;
     for (int got; (got = asj_take(ev, 64)) > 0;) {
         for (int i = 0; i < got; i++) {
             const AsjEvent *e = &ev[i];
             JSValue o = JS_NewObject(c);
             JS_SetPropertyStr(c, o, "job", JS_NewInt32(c, e->job));
-            JS_SetPropertyStr(c, o, "kind", JS_NewString(c, e->kind > 0 && e->kind <= ASJ_LOAD ? kinds[e->kind] : ""));
+            JS_SetPropertyStr(c, o, "kind", JS_NewString(c, e->kind > 0 && e->kind <= ASJ_MICROG ? kinds[e->kind] : ""));
             if (e->pkg[0]) JS_SetPropertyStr(c, o, "pkg", JS_NewString(c, e->pkg));
             if (fdg_id(e->repo)) JS_SetPropertyStr(c, o, "repo", JS_NewString(c, fdg_id(e->repo)));
             JS_SetPropertyStr(c, o, "state", JS_NewString(c, e->state > 0 ? "done" : e->state < 0 ? "failed" : "progress"));
@@ -394,6 +407,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("asset", 4, f_asset),
     JS_CFUNC_DEF("install", 3, f_install),
     JS_CFUNC_DEF("remove", 1, f_remove),
+    JS_CFUNC_DEF("microg", 1, f_microg),
     JS_CFUNC_DEF("installed", 0, f_installed),
     JS_CFUNC_DEF("lastError", 0, f_last_error),
     JS_CFUNC_DEF("take", 0, f_take),

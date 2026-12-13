@@ -128,6 +128,7 @@
   "users.avatarSaved": "Đã lưu ảnh",
   "users.created": "Đã tạo người dùng {name}",
   "users.deleted": "Đã xóa người dùng {name}",
+  "users.androidLeftovers": "Đã tạo tài khoản {name}; không thể xóa hết dữ liệu Android mà một tài khoản trước có cùng số để lại",
   "users.homedirsWarning": "Cảnh báo: không thể tạo tất cả các thư mục",
   "users.noLongerAdmin": "{name} không còn là quản trị viên",
   "users.nowAdmin": "{name} giờ là quản trị viên",

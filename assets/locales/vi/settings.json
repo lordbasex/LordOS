@@ -474,6 +474,7 @@
   "users.current": "Mật khẩu hiện tại",
   "users.delete": "Xóa người dùng",
   "users.deleteConfirm": "Xóa tài khoản của {name}? Phiên của họ sẽ bị đóng.",
+  "users.deleteAndroid": "Nếu họ đã dùng ứng dụng Android, dữ liệu Android của họ cũng bị xóa, kể cả khi thư mục nhà được giữ lại.",
   "users.deleted": "Đã xóa người dùng.",
   "users.fullName": "Tên đầy đủ",
   "users.keepHome": "Giữ thư mục nhà của họ",

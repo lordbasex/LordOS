@@ -136,6 +136,7 @@
   "users.avatarSaved": "Şəkil yadda saxlanıldı",
   "users.created": "{name} istifadəçisi yaradıldı",
   "users.deleted": "{name} istifadəçisi silindi",
+  "users.androidLeftovers": "{name} hesabı yaradıldı; eyni nömrəli əvvəlki hesabın qoyduğu Android məlumatlarının hamısı silinə bilmədi",
   "users.homedirsWarning": "Xəbərdarlıq: bütün qovluqları yaratmaq mümkün olmadı",
   "users.noLongerAdmin": "{name} artıq administrator deyil",
   "users.nowAdmin": "{name} indi administratordur",

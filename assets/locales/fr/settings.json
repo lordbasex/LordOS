@@ -481,6 +481,7 @@
   "users.current": "Mot de passe actuel",
   "users.delete": "Supprimer l’utilisateur",
   "users.deleteConfirm": "Supprimer le compte de {name} ? Sa session sera fermée.",
+  "users.deleteAndroid": "S'il utilisait des apps Android, ses données Android sont aussi supprimées, même si le dossier personnel est conservé.",
   "users.deleted": "Utilisateur supprimé.",
   "users.fullName": "Nom complet",
   "users.keepHome": "Conserver son dossier personnel",

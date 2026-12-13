@@ -136,6 +136,7 @@
   "users.avatarSaved": "Picha imehifadhiwa",
   "users.created": "Mtumiaji {name} ameundwa",
   "users.deleted": "Mtumiaji {name} amefutwa",
+  "users.androidLeftovers": "Akaunti {name} imeundwa; si data yote ya Android iliyoachwa na akaunti ya awali yenye nambari ile ile iliyoweza kuondolewa",
   "users.homedirsWarning": "Onyo: si folda zote zimeweza kuundwa",
   "users.noLongerAdmin": "{name} si msimamizi tena",
   "users.nowAdmin": "{name} sasa ni msimamizi",

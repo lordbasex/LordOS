@@ -201,6 +201,7 @@
   "microg.pushHint": "通知は Android の実行中にしか届きません。動かし続けると、約 {mb} MB のメモリと多少のバッテリーを使います。",
   "microg.pushHintIdle": "通知は Android の実行中にしか届きません。動かし続けると、メモリと多少のバッテリーを使います。",
   "microg.restart": "Android を再起動",
+  "microg.update": "microG を更新",
   "microg.onTitle": "microG を使いますか？",
   "microg.onDetail": "microG の 2 つのアプリは microg.org からインストールされ、microG の署名鍵で確認されます。Android はそれらがアプリに対して Google Play 開発者サービスとして振る舞うことを許可します。プッシュ通知のため、microG はこの Android を Google に登録し、Android の実行中は Google のサーバー（mtalk.google.com、android.clients.google.com）との接続を保ちます。銀行アプリやデバイスを検査するその他のアプリは引き続き動作しません。Android は再起動します。",
   "microg.onOk": "microG を使う",
@@ -212,5 +213,7 @@
   "microg.step.save": "選択を保存中…",
   "microg.step.install": "microG をインストール中…",
   "microg.step.remove": "microG を削除中…",
-  "microg.step.restart": "Android を再起動中…"
+  "microg.step.restart": "Android を再起動中…",
+  "microg.storeRow": "microG(Google Play 開発者サービスが必要なアプリ向け)",
+  "microg.storeOpen": "設定で開く…"
 }

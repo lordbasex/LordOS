@@ -128,6 +128,7 @@
   "users.avatarSaved": "圖片已儲存",
   "users.created": "已建立使用者 {name}",
   "users.deleted": "已刪除使用者 {name}",
+  "users.androidLeftovers": "已建立帳號 {name};無法完全刪除同一編號的舊帳號留下的 Android 資料",
   "users.homedirsWarning": "警告：無法建立所有資料夾",
   "users.noLongerAdmin": "{name} 已不再是管理員",
   "users.nowAdmin": "{name} 現在是管理員",

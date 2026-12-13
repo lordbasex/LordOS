@@ -40,30 +40,27 @@ export function microgHost(name) {
 export const isMicrogPackage = (p) => MICROG_PACKAGES.includes(p);
 
 // The steps, in order, for the person's switch, each order putting a failure on the safe side. st: androidSys's state
-// ({ installed, images, running, microg, gapps }); opts.installed: the packages Android has now; opts.store: the
-// Android store can install from and remove for the microG source.
+// ({ installed, images, running, microg, gapps }); opts.store: lord.android.store.microg is there (its one job installs
+// or removes both packages: the Store allows one job at a time, started from the person's click).
 //   on   refused without Android or the store, and while Google Play is there (M3: both claim the same two package
-//        names); install what is missing first, then save the choice, then restart (a failed install leaves the choice
-//        off)
-//   off  never refused: save the choice off first, restart, then remove what is there when the store can (a failed
-//        removal leaves microG installed but no longer trusted as Play services)
-//   restart: only if Android runs when that step comes (sdk/microg.js asks then: installing may have started it, with
-//        the choice still off)
+//        names); the job installs both first (a failed install leaves the choice off), then the choice, then a restart
+//   off  never refused: the choice off first, then the job removes what the Store installed from microG's repository
+//        (when the store is there; a failed removal leaves microG installed but no longer trusted), then a restart
+//   restart: only if Android runs when that step comes (sdk/microg.js asks then)
+// The first step that talks to the store must be issued in the click's own dispatch (microg.js does, with nothing
+// awaited before it).
 export function microgPlan(st, on, opts = {}) {
   const s = st || {};
-  const have = new Set(Array.isArray(opts.installed) ? opts.installed : []);
   const steps = [];
   if (on) {
     if (!s.installed || !s.images) return { refused: 'android.notInstalled' };
     if (!opts.store) return { refused: 'android.microgUnavailable' };
     if (s.gapps) return { refused: 'android.microgGapps' };
-    for (const p of MICROG_PACKAGES) if (!have.has(p)) steps.push({ step: 'install', pkg: p });
-    steps.push({ step: 'save', on: true });
-    steps.push({ step: 'restart' });
+    steps.push({ step: 'install' }, { step: 'save', on: true }, { step: 'restart' });
   } else {
     steps.push({ step: 'save', on: false });
+    if (opts.store) steps.push({ step: 'remove' });
     steps.push({ step: 'restart' });
-    if (opts.store) for (const p of [...MICROG_PACKAGES].reverse()) if (have.has(p)) steps.push({ step: 'remove', pkg: p });
   }
   return { steps };
 }

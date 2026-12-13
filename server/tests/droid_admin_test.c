@@ -715,6 +715,22 @@ int main(void) {
     CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0, "a failed stop still clears microG: %s", said);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
 
+    /* an account removed, or its uid used again: the microG choice, Android and its data go (droid_user_gone) */
+    sh("mkdir -p " D "/var/android/1000/data/app " D "/var/android/1001/data");
+    droid_act_microg(&me, "on", 2);
+    mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+    put(D "/outside/keep2", "k", 1, 0644);
+    snprintf(p, sizeof p, "%s/" D "/outside", cwd);
+    symlink(p, D "/var/android/1000/data/link");
+    clear();
+    CHECK(droid_user_gone(1000) == 0, "user gone");
+    CHECK(droida_microg(1000) == 0 && !exists(D "/var/android/1000"), "choice and data gone (the lock file is kept)");
+    CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "Android stopped first: %s", ran);
+    CHECK(exists(D "/outside/keep2") && exists(D "/var/android/1001/data"), "a link not followed, another person's data kept");
+    CHECK(droid_user_gone(999) == 0 && droid_user_gone(0) == 0, "not a person's uid: nothing");
+    clear();
+    CHECK(droid_user_gone(1000) == 0 && !ran[0], "nothing left: nothing runs");
+
     /* the logout sweep: nothing to do when it isn't running */
     clear();
     droid_session_sweep(1000);
@@ -952,6 +968,78 @@ int main(void) {
         RUN_INSTALL(arg);
         CHECK(said_is("ERR android.helperMissing"), "a writable lord-fdroid: %s", said);
         chmod(D "/bin/lord-fdroid", 0755);
+
+        /* ---- M2 (microG): gms and vending only with microG's certificate; vending removed only when the installed APK is
+         * microG's (found under data/app, read by lord-fdroid), never an image copy ---- */
+        {
+            static const char MG[] = "PK\3\4 microG's APK, a stand-in";
+            char mh[65], mp[900], marg[400], ml[400];
+            hexof(MG, sizeof MG - 1, mh);
+            snprintf(mp, sizeof mp, "%s/com.google.android.gms_7.apk", apkdir);
+            put(mp, MG, sizeof MG - 1, 0600);
+            snprintf(marg, sizeof marg, "com.google.android.gms 7 %zu %s", sizeof MG - 1, mh);
+            snprintf(ml, sizeof ml, "P\tcom.google.android.gms\t7\t%s\t21\t\n", H);              /* another signer */
+            fdroid_says(ml, "0\n");
+            RUN_INSTALL(marg);
+            CHECK(said_is("ERR android.apkMismatch") && !exists(D "/droid.argv"), "gms with another signer refused: %s", said);
+            snprintf(ml, sizeof ml, "P\tcom.google.android.gms\t7\t%s\t21\t\n", DROIDA_MICROG_CERT);
+            fdroid_says(ml, "0\n");
+            RUN_INSTALL(marg);
+            CHECK(said_is("OK android.installed") && exists(D "/droid.argv"), "gms with microG's certificate: %s", said);
+            CHECK(droida_microg_pkg("com.android.vending") && droida_microg_pkg("com.google.android.gms") &&
+                  !droida_microg_pkg("com.google.android.gsf") && !droida_microg_pkg("com.android.vendingx"), "the two names");
+            CHECK(droida_p_signer_is(ml, strlen(ml), "com.google.android.gms", DROIDA_MICROG_CERT) &&
+                  !droida_p_signer_is(ml, strlen(ml), "com.android.vending", DROIDA_MICROG_CERT) &&
+                  !droida_p_signer_is(ml, strlen(ml) - 1, "com.google.android.gms", DROIDA_MICROG_CERT), "P signer check");
+            /* vending: nothing under data/app (an image copy, or none): refused, lord-droid never runs */
+            clear();
+            unlink(D "/droid.argv");
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "vending with no installed APK: %s", said);
+            sh("mkdir -p " D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==");
+            put(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk", MG, sizeof MG - 1, 0644);
+            snprintf(ml, sizeof ml, "P\tcom.android.vending\t84022636\t%s\t21\t\n", H);
+            fdroid_says(ml, "0\n");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "vending signed by another key: %s", said);
+            snprintf(ml, sizeof ml, "P\tcom.android.vending\t84022636\t%s\t21\t\n", DROIDA_MICROG_CERT);
+            fdroid_says(ml, "0\n");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            char *va = slurp(D "/droid.argv", NULL);
+            CHECK(said_is("OK android.removed") && va && !strcmp(va, "app 1000 remove com.android.vending\n"), "microG's vending removed: %s", said);
+            /* two candidates (a planted second copy): refused */
+            sh("mkdir -p " D "/var/android/1000/data/app/~~def==/com.android.vending-y2==");
+            put(D "/var/android/1000/data/app/~~def==/com.android.vending-y2==/base.apk", MG, sizeof MG - 1, 0644);
+            clear();
+            unlink(D "/droid.argv");
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "two vending copies: %s", said);
+            sh("rm -rf " D "/var/android/1000/data/app/~~def==");
+            /* a link instead of the APK: never followed */
+            unlink(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            put(D "/outside/real.apk", MG, sizeof MG - 1, 0644);
+            snprintf(a, sizeof a, "%s/" D "/outside/real.apk", cwd);
+            symlink(a, D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a linked base.apk: %s", said);
+            /* a hard link (nlink 2) and a planted huge sparse file: refused before a byte is copied */
+            unlink(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            put(D "/var/android/1000/data/app/~~abc==/hl.apk", MG, sizeof MG - 1, 0644);
+            link(D "/var/android/1000/data/app/~~abc==/hl.apk", D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a hard-linked base.apk: %s", said);
+            unlink(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            sh("truncate -s 200M " D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a 200 MB base.apk: %s", said);
+            sh("rm -rf " D "/var/android/1000/data/app");
+            fdroid_says(pl, "0\n");
+        }
 
         /* remove; admin.log (stderr) gets one line for the request and one for the answer, install's too (ws235: they left
          * no trace): the package, the versionCode and the code, never the hash or a path */

@@ -11,6 +11,9 @@
 static const struct { const char *id, *name, *host, *base, *fp; } REPOS[FDG_REPOS] = {
     { "fdroid", "F-Droid", "f-droid.org", "/repo", "43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab" },
     { "izzyondroid", "IzzyOnDroid", "apt.izzysoft.de", "/fdroid/repo", "3bf0d6abfeae2f401707b6d966be743bf0eee49c2561b9ba39073711f628937a" },
+    /* microG's own repository (X10+): entry.jar is signed by NOGAPPS.RSA, "C=DE, O=NOGAPPS Project", the certificate
+     * that also signs microG's APKs and that LineageOS's spoofing rule hard-codes (checked 2026-12-08) */
+    { "microg", "microG", "microg.org", "/fdroid/repo", "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165" },
 };
 
 const char *fdg_host(int r) { return r >= 0 && r < FDG_REPOS ? REPOS[r].host : NULL; }

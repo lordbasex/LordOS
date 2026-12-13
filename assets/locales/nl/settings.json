@@ -481,6 +481,7 @@
   "users.current": "Huidig wachtwoord",
   "users.delete": "Verwijder gebruiker",
   "users.deleteConfirm": "Het account van {name} verwijderen? De sessie wordt gesloten.",
+  "users.deleteAndroid": "Als diegene Android-apps gebruikte, worden ook de Android-gegevens verwijderd, zelfs als de thuismap blijft bestaan.",
   "users.deleted": "Gebruiker verwijderd.",
   "users.fullName": "Volledige naam",
   "users.keepHome": "Bewaar de thuismap",

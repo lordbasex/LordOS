@@ -168,6 +168,7 @@
   "users.avatarSaved": "تم حفظ الصورة",
   "users.created": "تم إنشاء المستخدم {name}",
   "users.deleted": "تم حذف المستخدم {name}",
+  "users.androidLeftovers": "تم إنشاء الحساب {name}؛ تعذّر حذف كل بيانات Android التي تركها حساب سابق بالرقم نفسه",
   "users.homedirsWarning": "تحذير: تعذّر إنشاء جميع المجلدات",
   "users.noLongerAdmin": "لم يعد {name} مسؤولًا",
   "users.nowAdmin": "أصبح {name} مسؤولًا الآن",

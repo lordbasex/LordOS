@@ -230,7 +230,7 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
         <Actions><Button destructive final={false} label={tr('settings.users.delete')} onClick={() => setDel(true)} /></Actions>
       ) : (
         <View style={{ gap: spacing.m }}>
-          <Section footer={tr('settings.users.deleteConfirm', { name: user.full || user.name })}>
+          <Section footer={`${tr('settings.users.deleteConfirm', { name: user.full || user.name })} ${tr('settings.users.deleteAndroid')}`}>
             <SettingRow label={tr('settings.users.keepHome')}><Toggle small final={false} on={keep} onChange={setKeep} /></SettingRow>
           </Section>
           <Actions>

@@ -481,6 +481,7 @@
   "users.current": "موجودہ پاس ورڈ",
   "users.delete": "صارف حذف کریں",
   "users.deleteConfirm": "{name} کا اکاؤنٹ حذف کریں؟ ان کا سیشن بند کر دیا جائے گا۔",
+  "users.deleteAndroid": "اگر وہ Android ایپس استعمال کرتے تھے تو ہوم فولڈر رکھنے کے باوجود ان کا Android ڈیٹا بھی حذف ہو جاتا ہے۔",
   "users.deleted": "صارف حذف ہو گیا۔",
   "users.fullName": "پورا نام",
   "users.keepHome": "ان کا ہوم فولڈر رکھیں",

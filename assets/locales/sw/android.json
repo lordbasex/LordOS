@@ -202,6 +202,7 @@
   "microg.pushHint": "Arifa hufika tu wakati Android inafanya kazi. Kuiweka ikifanya kazi hutumia takriban {mb} MB za kumbukumbu na betri kidogo.",
   "microg.pushHintIdle": "Arifa hufika tu wakati Android inafanya kazi. Kuiweka ikifanya kazi hutumia kumbukumbu na betri kidogo.",
   "microg.restart": "Washa upya Android",
+  "microg.update": "Sasisha microG",
   "microg.onTitle": "Tumia microG?",
   "microg.onDetail": "Programu mbili za microG zinasakinishwa kutoka microg.org, zinakaguliwa kwa ufunguo wa kutia sahihi wa microG, na Android inaziruhusu kujitambulisha kwa programu kama huduma za Google Play. Kwa arifa za push, microG husajili Android hii kwa Google na hudumisha muunganisho na seva za Google (mtalk.google.com, android.clients.google.com) wakati Android inafanya kazi. Programu za benki na programu nyingine zinazokagua kifaa bado hazitafanya kazi. Android itawashwa upya.",
   "microg.onOk": "Tumia microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Inahifadhi chaguo lako…",
   "microg.step.install": "Inasakinisha microG…",
   "microg.step.remove": "Inaondoa microG…",
-  "microg.step.restart": "Inawasha upya Android…"
+  "microg.step.restart": "Inawasha upya Android…",
+  "microg.storeRow": "microG, kwa programu zinazohitaji huduma za Google Play",
+  "microg.storeOpen": "Fungua katika Mipangilio…"
 }

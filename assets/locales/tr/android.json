@@ -202,6 +202,7 @@
   "microg.pushHint": "Bildirimler yalnızca Android çalışırken gelir. Onu çalışır tutmak yaklaşık {mb} MB bellek ve biraz pil kullanır.",
   "microg.pushHintIdle": "Bildirimler yalnızca Android çalışırken gelir. Onu çalışır tutmak bellek ve biraz pil kullanır.",
   "microg.restart": "Android'i yeniden başlat",
+  "microg.update": "microG'yi güncelle",
   "microg.onTitle": "microG kullanılsın mı?",
   "microg.onDetail": "microG'nin iki uygulaması microg.org'dan kurulur, microG'nin imzalama anahtarıyla doğrulanır ve Android onların uygulamalara Google Play hizmetleri olarak görünmesine izin verir. Anlık bildirimler için microG bu Android'i Google'a kaydeder ve Android çalıştığı sürece Google'ın sunucularıyla (mtalk.google.com, android.clients.google.com) bir bağlantı tutar. Bankacılık uygulamaları ve cihazı denetleyen diğer uygulamalar yine çalışmaz. Android yeniden başlar.",
   "microg.onOk": "microG kullan",
@@ -213,5 +214,7 @@
   "microg.step.save": "Seçiminiz kaydediliyor…",
   "microg.step.install": "microG kuruluyor…",
   "microg.step.remove": "microG kaldırılıyor…",
-  "microg.step.restart": "Android yeniden başlatılıyor…"
+  "microg.step.restart": "Android yeniden başlatılıyor…",
+  "microg.storeRow": "Google Play hizmetlerine ihtiyaç duyan uygulamalar için microG",
+  "microg.storeOpen": "Ayarlar'da aç…"
 }

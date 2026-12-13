@@ -13,7 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static const char *const REPO_IDS[AS_REPOS] = { "fdroid", "izzyondroid" };
+static const char *const REPO_IDS[AS_REPOS] = { "fdroid", "izzyondroid", "microg" };
 
 /* ---- the folder ---- */
 
@@ -92,8 +92,20 @@ int as_repo_index(const char *id) {
     return -1;
 }
 
+int as_microg_pkg(const char *pkg) {
+    return pkg && (!strcmp(pkg, "com.google.android.gms") || !strcmp(pkg, "com.android.vending"));
+}
+int as_pkg_allowed(int repo, const char *pkg) {
+    if (repo < 0 || repo >= AS_REPOS || !pkg) return 0;
+    return repo == AS_REPO_MICROG ? as_microg_pkg(pkg) : !as_microg_pkg(pkg);
+}
+const char *as_signer_pin(int repo, const char *pkg) {
+    return repo == AS_REPO_MICROG && as_microg_pkg(pkg) ? AS_MICROG_CERT : NULL;
+}
+
 int as_repo_on(int store, int repo) {
-    if (repo < 0 || repo >= AS_REPOS) return 0;
+    /* microG's repository is never one of the person's switches: the microG job alone fetches and reads it */
+    if (repo < 0 || repo >= AS_REPOS_PUBLIC) return 0;
     size_t n = 0;
     char *s = as_read_small(store, "repos", 4096, &n);
     int on = 1;
@@ -110,10 +122,10 @@ int as_repo_on(int store, int repo) {
 }
 
 int as_repo_set(int store, int repo, int on) {
-    if (repo < 0 || repo >= AS_REPOS) return -1;
+    if (repo < 0 || repo >= AS_REPOS_PUBLIC) return -1;
     char buf[128];
     size_t o = 0;
-    for (int i = 0; i < AS_REPOS; i++)
+    for (int i = 0; i < AS_REPOS_PUBLIC; i++)
         o += (size_t)snprintf(buf + o, sizeof buf - o, "%s %d\n", REPO_IDS[i], i == repo ? !!on : as_repo_on(store, i));
     return as_write_file(store, "repos", buf, o);
 }
@@ -275,6 +287,7 @@ int as_catalog_add(AsCatalog *c, int repo, const char *lines, size_t n, const ch
         if (l->type == 'A') {
             cur = -1;
             if (strlen(f[0]) > AS_PKG_MAX) continue;           /* longer than the admin helper takes: never offered */
+            if (!as_pkg_allowed(repo, f[0])) continue;         /* M2: microG's two names from microG's repository only */
             if (c->napps == c->capapps) {
                 int nc = c->capapps ? c->capapps * 2 : 1024;
                 AsApp *g = realloc(c->apps, (size_t)nc * sizeof *g);
@@ -305,7 +318,7 @@ int as_catalog_add(AsCatalog *c, int repo, const char *lines, size_t n, const ch
     if (!ended) NO("the index has no E line");
     free(l);
     /* sorted by (repository, package) for as_find; a package twice in one repository is kept once */
-    qsort(c->apps, (size_t)c->napps, sizeof *c->apps, app_cmp);
+    if (c->napps) qsort(c->apps, (size_t)c->napps, sizeof *c->apps, app_cmp);   /* none (microG's repository filtered to nothing): no array */
     int w = 0;
     for (int k = 0; k < c->napps; k++)
         if (!w || app_cmp(&c->apps[w - 1], &c->apps[k])) c->apps[w++] = c->apps[k];

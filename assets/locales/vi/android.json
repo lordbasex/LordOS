@@ -201,6 +201,7 @@
   "microg.pushHint": "Thông báo chỉ đến khi Android đang chạy. Giữ Android chạy tốn khoảng {mb} MB bộ nhớ và một ít pin.",
   "microg.pushHintIdle": "Thông báo chỉ đến khi Android đang chạy. Giữ Android chạy tốn bộ nhớ và một ít pin.",
   "microg.restart": "Khởi động lại Android",
+  "microg.update": "Cập nhật microG",
   "microg.onTitle": "Dùng microG?",
   "microg.onDetail": "Hai ứng dụng của microG được cài từ microg.org, được kiểm tra bằng khóa ký của microG, và Android cho phép chúng tự giới thiệu với các ứng dụng là dịch vụ Google Play. Để có thông báo đẩy, microG đăng ký Android này với Google và giữ kết nối tới các máy chủ của Google (mtalk.google.com, android.clients.google.com) khi Android đang chạy. Ứng dụng ngân hàng và các ứng dụng khác kiểm tra thiết bị vẫn sẽ không hoạt động. Android khởi động lại.",
   "microg.onOk": "Dùng microG",
@@ -212,5 +213,7 @@
   "microg.step.save": "Đang lưu lựa chọn của bạn…",
   "microg.step.install": "Đang cài microG…",
   "microg.step.remove": "Đang gỡ microG…",
-  "microg.step.restart": "Đang khởi động lại Android…"
+  "microg.step.restart": "Đang khởi động lại Android…",
+  "microg.storeRow": "microG, cho các ứng dụng cần dịch vụ Google Play",
+  "microg.storeOpen": "Mở trong Cài đặt…"
 }

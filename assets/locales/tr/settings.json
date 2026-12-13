@@ -481,6 +481,7 @@
   "users.current": "Geçerli parola",
   "users.delete": "Kullanıcıyı sil",
   "users.deleteConfirm": "{name} hesabı silinsin mi? Oturumu kapatılacak.",
+  "users.deleteAndroid": "Android uygulamaları kullandıysa, ana klasör korunsa bile Android verileri de silinir.",
   "users.deleted": "Kullanıcı silindi.",
   "users.fullName": "Tam ad",
   "users.keepHome": "Ana klasörünü koru",

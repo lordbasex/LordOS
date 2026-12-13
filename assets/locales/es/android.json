@@ -202,6 +202,7 @@
   "microg.pushHint": "Las notificaciones solo llegan mientras Android está en marcha. Mantenerlo en marcha usa unos {mb} MB de memoria y algo de batería.",
   "microg.pushHintIdle": "Las notificaciones solo llegan mientras Android está en marcha. Mantenerlo en marcha usa memoria y algo de batería.",
   "microg.restart": "Reiniciar Android",
+  "microg.update": "Actualizar microG",
   "microg.onTitle": "¿Usar microG?",
   "microg.onDetail": "Las dos apps de microG se instalan desde microg.org, verificadas con la clave de firma de microG, y Android les permite presentarse ante las apps como servicios de Google Play. Para las notificaciones push, microG registra este Android en Google y mantiene una conexión con los servidores de Google (mtalk.google.com, android.clients.google.com) mientras Android está en marcha. Las apps de bancos y otras que revisan el dispositivo siguen sin funcionar. Android se reinicia.",
   "microg.onOk": "Usar microG",
@@ -213,5 +214,7 @@
   "microg.step.save": "Guardando tu elección…",
   "microg.step.install": "Instalando microG…",
   "microg.step.remove": "Quitando microG…",
-  "microg.step.restart": "Reiniciando Android…"
+  "microg.step.restart": "Reiniciando Android…",
+  "microg.storeRow": "microG, para las apps que necesitan los servicios de Google Play",
+  "microg.storeOpen": "Abrir en Ajustes…"
 }

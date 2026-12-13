@@ -474,6 +474,7 @@
   "users.current": "Kata sandi saat ini",
   "users.delete": "Hapus pengguna",
   "users.deleteConfirm": "Hapus akun {name}? Sesinya akan ditutup.",
+  "users.deleteAndroid": "Jika mereka memakai aplikasi Android, data Android mereka juga dihapus, meskipun folder home disimpan.",
   "users.deleted": "Pengguna dihapus.",
   "users.fullName": "Nama lengkap",
   "users.keepHome": "Simpan folder rumahnya",

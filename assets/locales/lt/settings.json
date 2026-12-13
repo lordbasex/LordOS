@@ -488,6 +488,7 @@
   "users.current": "Dabartinis slaptažodis",
   "users.delete": "Ištrinti naudotoją",
   "users.deleteConfirm": "Ištrinti naudotojo {name} paskyrą? Jo seansas bus uždarytas.",
+  "users.deleteAndroid": "Jei naudojo „Android“ programas, jo „Android“ duomenys taip pat ištrinami, net jei namų aplankas paliekamas.",
   "users.deleted": "Naudotojas ištrintas.",
   "users.fullName": "Visas vardas",
   "users.keepHome": "Išlaikyti jo namų aplanką",

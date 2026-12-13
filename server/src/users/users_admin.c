@@ -25,6 +25,7 @@
 #include "admin_rescue.h"
 #include "admingroups.h"
 #include "homedirs.h"
+#include "../droid/droid_admin.h"
 
 #include <crypt.h>
 #include <errno.h>
@@ -259,6 +260,7 @@ void users_act_add(const AdminReq *r, const char *arg, size_t len) {
         if (admin_run(a) || !(pw = getpwnam(name))) admin_err("sys.programError", "program", "useradd", NULL);
         else if (set_password(name, pass)) admin_err("users.setPasswordFailed", NULL);
         else {
+            uid_t new_uid = pw->pw_uid;         /* pw is getpwnam's static: taken before anything else reads passwd */
             if (adm) { const char *const g[] = { "/usr/sbin/usermod", "--append", "--groups", group, name, NULL }; admin_run(g); print_group(name, 1); }
             if (getgrnam("pipewire")) { const char *const g[] = { "/usr/sbin/usermod", "--append", "--groups", "pipewire", name, NULL }; admin_run(g); }   /* real-time sound (docs/SOUND.md) */
             if (getgrnam("plugdev")) { const char *const g[] = { "/usr/sbin/usermod", "--append", "--groups", "plugdev", name, NULL }; admin_run(g); }   /* FIDO2 security keys (docs/PASSWORDS.md) */
@@ -268,6 +270,8 @@ void users_act_add(const AdminReq *r, const char *arg, size_t len) {
             for (const char *const *gr = (const char *const[]){ "audio", "video", "render", NULL }; *gr; gr++)
                 if (getgrnam(*gr)) { const char *const g[] = { "/usr/sbin/usermod", "--append", "--groups", *gr, name, NULL }; admin_run(g); }
             prepare_home(pw);
+            /* a uid used before (an account removed outside LordOS): nothing inherited; what can't be removed is said */
+            if (droid_user_gone(new_uid)) admin_log("users.androidLeftovers", "name", name, NULL);
             admin_ok("users.created", "name", name, NULL);
         }
     }
@@ -285,6 +289,7 @@ void users_act_del(const AdminReq *r, const char *arg, size_t len) {
     else if (!strcmp(name, r->user)) admin_err("users.deleteSelf", NULL);
     else if (user_is_admin(name) && admins() <= 1) admin_err("users.lastAdmin", NULL);
     else {
+        uid_t gone_uid = pw->pw_uid;
         /* their session (and everything of theirs) ends first */
         const char *const k[] = { "/usr/bin/pkill", "--signal", "KILL", "--uid", name, NULL };
         admin_run(k);
@@ -300,6 +305,9 @@ void users_act_del(const AdminReq *r, const char *arg, size_t len) {
             unlink(p);
             autologin_get(au, sizeof au);
             if (!strcmp(au, name)) autologin_set("");
+            /* their Android too, with its data and their microG choice, once the account is really gone (Android runs in
+             * a root-started unit, not under their uid): a later account with the same uid inherits none of it */
+            if (droid_user_gone(gone_uid)) fprintf(stderr, "admin: user-del %s: Android data left (user-add sweeps it again)\n", name);
             admin_ok("users.deleted", "name", name, NULL);
         }
     }

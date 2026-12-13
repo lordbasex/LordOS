@@ -889,6 +889,34 @@ void droid_act_remove(const AdminReq *r, const char *arg, size_t len) {
     close(lk);
 }
 
+/* ---- an account goes, or a new one gets a uid that was used before ----
+ * A uid that comes back must not inherit the earlier person's Android: their microG choice (a consent to a signature-trust
+ * rule) and their Android data. Called by the admin helper's user-del (after a successful userdel, the session ended first, for "keep files" too: the data
+ * under /var/lib is Android's, not the home's) and user-add (after useradd: leftovers of an account removed outside
+ * LordOS). The choice goes first, then Android is stopped and its data removed (links never followed, one file system),
+ * under the person's lock (its file is kept). Nothing is asked: fixed paths, the uid from passwd, never an argument. 0, or -1 when
+ * something stayed (logged) */
+int droid_user_gone(uid_t uid) {
+    if (!droida_uid_ok(uid)) return 0;
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) return errno == ENOENT ? 0 : -1;
+    struct stat st;
+    if (fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { close(vfd); return -1; }
+    int lk = uid_lock(uid), bad = 0;
+    char mg[32], u[16];
+    if (droida_microg_name(uid, mg, sizeof mg) == 0 && unlinkat(vfd, mg, 0) && errno != ENOENT) bad = 1;
+    fsync(vfd);
+    if (stop_uid(uid) && systemctl("stop", uid)) bad = 1;      /* the launcher's stop, else the unit itself */
+    if (droida_running(uid, NULL)) bad = 1;
+    snprintf(u, sizeof u, "%u", (unsigned)uid);
+    struct stat ds;
+    if (!bad && !fstatat(vfd, u, &ds, AT_SYMLINK_NOFOLLOW) && droida_rm_tree(vfd, u, st.st_dev, droida_mnt_of(vfd, ""), 0)) bad = 1;
+    if (lk >= 0) close(lk);                     /* the lock file stays: unlinking it would split later lockers */
+    close(vfd);
+    if (bad) fprintf(stderr, "admin: the Android data of uid %u could not all be removed\n", (unsigned)uid);
+    return bad ? -1 : 0;
+}
+
 /* ---- the session ends ---- */
 
 void droid_session_sweep(uid_t uid) {
@@ -1015,6 +1043,26 @@ int droida_p_line_ok(const char *out, size_t n, const char *pkg, long long code)
         for (size_t j = 0; j < i; j += 65) if (!strncmp(f[5] + i, f[5] + j, 64)) return 0;
     }
     return 1;
+}
+
+/* ---- microG's two packages (LordOS-bridge docs/proto/microg-eval.md M2; approved 2026-12-08) ---- */
+int droida_microg_pkg(const char *pkg) {
+    return pkg && (!strcmp(pkg, "com.google.android.gms") || !strcmp(pkg, "com.android.vending"));
+}
+
+/* the P line's package and signer (after the shape droida_p_line_ok checks for that package and the line's own code)
+ * → 1 when they are pkg and cert, else 0 */
+int droida_p_signer_is(const char *out, size_t n, const char *pkg, const char *cert) {
+    if (!out || n < 2 || n > DROIDA_P_LINE_MAX || !cert || strlen(cert) != 64) return 0;
+    char line[DROIDA_P_LINE_MAX];
+    memcpy(line, out, n - 1);
+    line[n - 1] = 0;
+    char *f[6], *p = line;
+    int k = 0;
+    for (char *t; (t = strsep(&p, "\t"));) { if (k == 6) return 0; f[k++] = t; }
+    if (k != 6) return 0;
+    long long code = app_num(f[2], strlen(f[2]), 1, 0x7fffffffffffffffLL);
+    return code > 0 && droida_p_line_ok(out, n, pkg, code) && !strcmp(f[3], cert);
 }
 
 const char *droida_app_answer(int status, int install, int *ok) {
@@ -1182,7 +1230,7 @@ static int app_copy(int in, long long size, const char *sha) {
     sha256_final(&h, d);
     hex_encode(d, 32, hex);
     struct stat st;
-    if (bad || strcmp(hex, sha) || fcntl(out, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) ||
+    if (bad || (sha && strcmp(hex, sha)) || fcntl(out, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) ||
         fstat(out, &st) || st.st_size != size || lseek(out, 0, SEEK_SET) != 0) {
         close(out);
         return -1;
@@ -1241,6 +1289,8 @@ static const char *app_install_locked(const AdminReq *r, const char *pkg, long l
     int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;
     if (ro >= 0) close(ro);
     if (rc != 0 || !droida_p_line_ok(out, n, pkg, code)) code_ans = "android.apkMismatch";
+    /* M2: microG's two package names only ever with microG's own certificate (what LineageOS's spoofing rule demands) */
+    else if (droida_microg_pkg(pkg) && !droida_p_signer_is(out, n, pkg, DROIDA_MICROG_CERT)) code_ans = "android.apkMismatch";
     /* the same sealed memfd as lord-droid's stdin (it re-hashes it against the argument) */
     if (!code_ans && lseek(mfd, 0, SEEK_SET) != 0) code_ans = "android.installFailed";
     if (!code_ans) {
@@ -1271,6 +1321,75 @@ void droid_act_app_install(const AdminReq *r, const char *arg, size_t len) {
     else admin_err(ans, NULL);
 }
 
+/* M2, vending's removal (approved 2026-12-08: only com.android.vending, only when its signer is microG's, never an image
+ * app): the installed APK, found by root under the person's Android data as data/app/<dir>/com.android.vending-<x>/base.apk
+ * (no link followed, nothing but directories and one regular file, the data's own file system), copied once into a
+ * sealed memfd and read by the sandboxed lord-fdroid as the person. An image copy lives under /system, not data/app:
+ * none found answers removeRefused (and lord-droid's `list packages -s` refuses a system copy as well). 1 microG's, 0 not */
+#define DROIDA_VENDING_MAX (128LL << 20)        /* microG Companion is ~4 MB: a planted 2 GiB sparse file is refused */
+#define DROIDA_VENDING_SCAN 16384                /* data/app entries looked at, at most (~4 per installed app) */
+/* a directory under at, never a link, on the same file system and mount (never a bind mount) */
+static int open_dir_at(int at, const char *name, dev_t dev, uint64_t mnt) {
+    if (mnt && droida_mnt_of(at, name) != mnt) return -1;
+    int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (fd >= 0 && (fstat(fd, &st) || st.st_dev != dev || (mnt && droida_mnt_of(fd, "") != mnt))) { close(fd); fd = -1; }
+    return fd;
+}
+static int vending_is_microg(const AdminReq *r) {
+    char u[16];
+    snprintf(u, sizeof u, "%u", (unsigned)r->uid);
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (vfd < 0 || fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { if (vfd >= 0) close(vfd); return 0; }
+    dev_t dev = st.st_dev;
+    uint64_t mnt = droida_mnt_of(vfd, "");
+    int ud = open_dir_at(vfd, u, dev, mnt), dd = ud >= 0 ? open_dir_at(ud, "data", dev, mnt) : -1, ad = dd >= 0 ? open_dir_at(dd, "app", dev, mnt) : -1;
+    close(vfd);
+    if (ud >= 0) close(ud);
+    if (dd >= 0) close(dd);
+    if (ad < 0) return 0;
+    int found = -1, many = 0, seen = 0;
+    DIR *d1 = fdopendir(ad);
+    if (!d1) { close(ad); return 0; }
+    for (struct dirent *e1; (e1 = readdir(d1)) && !many;) {
+        if (++seen > DROIDA_VENDING_SCAN) { many = 1; break; }
+        if (e1->d_name[0] == '.' && (!e1->d_name[1] || (e1->d_name[1] == '.' && !e1->d_name[2]))) continue;
+        int sd = open_dir_at(dirfd(d1), e1->d_name, dev, mnt);
+        if (sd < 0) continue;
+        DIR *d2 = fdopendir(sd);
+        if (!d2) { close(sd); continue; }
+        for (struct dirent *e2; (e2 = readdir(d2)) && !many;) {
+            if (++seen > DROIDA_VENDING_SCAN) { many = 1; break; }
+            if (strncmp(e2->d_name, "com.android.vending-", 20)) continue;
+            int pd = open_dir_at(dirfd(d2), e2->d_name, dev, mnt);
+            int f = pd >= 0 ? openat(pd, "base.apk", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+            if (pd >= 0) close(pd);
+            struct stat fs;
+            if (f >= 0 && (fstat(f, &fs) || !S_ISREG(fs.st_mode) || fs.st_dev != dev || (mnt && droida_mnt_of(f, "") != mnt) ||
+                           fs.st_nlink != 1 || fs.st_size <= 0 ||
+                           fs.st_size > DROIDA_VENDING_MAX)) { close(f); f = -1; }
+            if (f < 0) continue;
+            if (found >= 0) { close(f); many = 1; } else found = f;
+        }
+        closedir(d2);
+    }
+    closedir(d1);
+    if (many || found < 0) { if (found >= 0) close(found); return 0; }
+    struct stat fs;
+    int mfd = fstat(found, &fs) ? -1 : app_copy(found, fs.st_size, NULL);
+    close(found);
+    if (mfd < 0) return 0;
+    char out[DROIDA_P_LINE_MAX + 1];
+    size_t n = 0;
+    const char *const fargv[] = { DROIDA_FDROID, "--apk", NULL };
+    int ro = app_reopen_ro(mfd);
+    int rc = ro >= 0 ? app_run(fargv, ro, r, 1, 30, out, sizeof out, &n) : -1;
+    if (ro >= 0) close(ro);
+    close(mfd);
+    return rc == 0 && droida_p_signer_is(out, n, "com.android.vending", DROIDA_MICROG_CERT);
+}
+
 static const char *app_remove_locked(const AdminReq *r, const char *pkg, int *ok) {
     char u[16];
     *ok = 0;
@@ -1278,6 +1397,11 @@ static const char *app_remove_locked(const AdminReq *r, const char *pkg, int *ok
     int frozen = 0;
     if (!droida_running(r->uid, &frozen) || frozen) return "android.notRunning";
     if (!prog_ok()) return "android.helperMissing";
+    if (!strcmp(pkg, "com.android.vending")) {
+        struct stat fst;
+        if (lstat(DROIDA_FDROID, &fst) || !S_ISREG(fst.st_mode) || !DROIDA_ROOT_OK(fst) || !(fst.st_mode & S_IXOTH)) return "android.helperMissing";
+        if (!vending_is_microg(r)) return "android.removeRefused";
+    }
     int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
     snprintf(u, sizeof u, "%u", (unsigned)r->uid);
     const char *const dargv[] = { DROIDA_PROG, "app", u, "remove", pkg, NULL };

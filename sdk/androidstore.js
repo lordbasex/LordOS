@@ -13,6 +13,9 @@
 //                               dispatch of a real person's input (and under an agent). Android is started right after.
 //   open(pkg)                   the same path as the launcher (launchApp of its desktop entry)
 //   setRepo(id, on)             a repository on or off (person-only)
+//   microg(on)                  microG's switch, its one job (lord.android.store.microg: microG's own repository, its two
+//                               packages; person-only, from the click handler like install); state.microg follows it:
+//                               { job, state: 'progress'|'done'|'failed', phase, pkg, error } (sdk/microg.js waits on it)
 //   requestAsset(repo, pkg, kind, n, { page })   an icon or a screenshot, verified by lord-server, into `assets`; answers
 //                               its release (an effect's cleanup: a card no longer shown leaves the queue)
 //
@@ -31,7 +34,7 @@ const api = () => (typeof lord !== 'undefined' && lord.android && lord.android.s
 const call = (fn, ...a) => { try { return fn(...a); } catch (e) { return undefined; } };
 export function available() { const n = api(); return !!n && call(n.available) === true; }
 
-const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], gone: [], jobs: {}, refreshing: 0, msg: null };
+const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], gone: [], jobs: {}, refreshing: 0, msg: null, microg: null };
 export const state = createStore({ ...EMPTY });
 export const assets = createStore({});
 const patch = (p) => state.set((s) => ({ ...s, ...p }));
@@ -150,6 +153,18 @@ export function remove(pkg) {
   startAndroid();
   return true;
 }
+
+export function microg(on) {
+  const n = api();
+  if (!n || typeof n.microg !== 'function') return 0;
+  const id = Number(call(n.microg, !!on)) || 0;
+  if (!(id > 0)) { patch({ microg: { job: 0, state: 'failed', phase: '', pkg: '', error: (call(n.lastError) || 'android.busy') } }); return 0; }
+  patch({ microg: { job: id, state: 'progress', phase: 'waiting', pkg: '', error: '' } });
+  pumpOn();
+  startAndroid();
+  return id;
+}
+export const microgAvailableNative = () => { const n = api(); return !!n && typeof n.microg === 'function' && call(n.available) === true; };
 
 export function setRepo(id, on) {
   const n = api();
@@ -270,6 +285,15 @@ function recheck() {
 function pump() {
   const n = api();
   const events = n ? call(n.take) : null;
+  // microG's job (one at a time): its progress and its end for sdk/microg.js
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!e || e.kind !== 'microg') continue;
+    const cur = state.get().microg;
+    if (cur && cur.job && cur.job !== e.job) continue;
+    patch({ microg: { job: e.job, state: e.state === 'done' || e.state === 'failed' ? e.state : 'progress',
+      phase: typeof e.phase === 'string' ? e.phase : (cur && cur.phase) || '', pkg: typeof e.pkg === 'string' ? e.pkg : '',
+      error: typeof e.error === 'string' ? e.error : '' } });
+  }
   const s = state.get();
   const r = M.applyEvents(s.jobs, Array.isArray(events) ? events : []);
   let next = r.jobs !== s.jobs ? { jobs: r.jobs } : null;
@@ -316,7 +340,8 @@ function pump() {
     if (state.get().gone.length) watchGone();
   }
   const st = state.get();
-  if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size && !loadAt) { clearInterval(timer); timer = 0; }
+  const mgRunning = st.microg && st.microg.state === 'progress';
+  if (!Object.keys(st.jobs).length && !st.refreshing && !assetJobs.size && !loadAt && !mgRunning) { clearInterval(timer); timer = 0; }
 }
 
 // ---- the source of sdk/android.js ----

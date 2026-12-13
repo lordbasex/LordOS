@@ -136,6 +136,7 @@
   "users.avatarSaved": "ছবি সংরক্ষণ করা হয়েছে",
   "users.created": "ব্যবহারকারী {name} তৈরি করা হয়েছে",
   "users.deleted": "ব্যবহারকারী {name} মুছে ফেলা হয়েছে",
+  "users.androidLeftovers": "{name} অ্যাকাউন্ট তৈরি হয়েছে; একই নম্বরের আগের অ্যাকাউন্টের রেখে যাওয়া সব Android ডেটা মোছা যায়নি",
   "users.homedirsWarning": "সতর্কতা: সব ফোল্ডার তৈরি করা যায়নি",
   "users.noLongerAdmin": "{name} আর অ্যাডমিনিস্ট্রেটর নন",
   "users.nowAdmin": "{name} এখন একজন অ্যাডমিনিস্ট্রেটর",

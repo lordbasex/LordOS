@@ -202,6 +202,7 @@
   "microg.pushHint": "Ilmoitukset saapuvat vain, kun Android on käynnissä. Sen pitäminen käynnissä vie noin {mb} Mt muistia ja hieman akkua.",
   "microg.pushHintIdle": "Ilmoitukset saapuvat vain, kun Android on käynnissä. Sen pitäminen käynnissä vie muistia ja hieman akkua.",
   "microg.restart": "Käynnistä Android uudelleen",
+  "microg.update": "Päivitä microG",
   "microg.onTitle": "Otetaanko microG käyttöön?",
   "microg.onDetail": "microG:n kaksi sovellusta asennetaan osoitteesta microg.org, ne tarkistetaan microG:n allekirjoitusavaimella, ja Android antaa niiden esittäytyä sovelluksille Google Play -palveluina. Push-ilmoituksia varten microG rekisteröi tämän Androidin Googlelle ja pitää yhteyttä Googlen palvelimiin (mtalk.google.com, android.clients.google.com) niin kauan kuin Android on käynnissä. Pankkisovellukset ja muut laitteen tarkistavat sovellukset eivät edelleenkään toimi. Android käynnistyy uudelleen.",
   "microg.onOk": "Käytä microG:tä",
@@ -213,5 +214,7 @@
   "microg.step.save": "Tallennetaan valintaasi…",
   "microg.step.install": "Asennetaan microG:tä…",
   "microg.step.remove": "Poistetaan microG:tä…",
-  "microg.step.restart": "Käynnistetään Android uudelleen…"
+  "microg.step.restart": "Käynnistetään Android uudelleen…",
+  "microg.storeRow": "microG sovelluksille, jotka tarvitsevat Google Play -palveluita",
+  "microg.storeOpen": "Avaa asetuksissa…"
 }

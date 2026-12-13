@@ -152,6 +152,7 @@
   "users.avatarSaved": "Изображение сохранено",
   "users.created": "Пользователь {name} создан",
   "users.deleted": "Пользователь {name} удалён",
+  "users.androidLeftovers": "Учётная запись {name} создана; не удалось удалить все данные Android, оставленные прежней учётной записью с тем же номером",
   "users.homedirsWarning": "Внимание: не все папки удалось создать",
   "users.noLongerAdmin": "{name} больше не администратор",
   "users.nowAdmin": "{name} теперь администратор",

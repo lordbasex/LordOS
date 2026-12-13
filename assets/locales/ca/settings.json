@@ -481,6 +481,7 @@
   "users.current": "Contrasenya actual",
   "users.delete": "Elimina l’usuari",
   "users.deleteConfirm": "Vols eliminar el compte de {name}? Se’n tancarà la sessió.",
+  "users.deleteAndroid": "Si feia servir aplicacions d'Android, també se n'esborren les dades d'Android, encara que es conservi la carpeta personal.",
   "users.deleted": "S’ha eliminat l’usuari.",
   "users.fullName": "Nom complet",
   "users.keepHome": "Conserva la seva carpeta personal",

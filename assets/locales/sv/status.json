@@ -136,6 +136,7 @@
   "users.avatarSaved": "Bild sparad",
   "users.created": "Användaren {name} skapad",
   "users.deleted": "Användaren {name} raderad",
+  "users.androidLeftovers": "Kontot {name} skapades; Android-data som ett tidigare konto med samma nummer lämnat kunde inte tas bort helt",
   "users.homedirsWarning": "Varning: alla mappar kunde inte skapas",
   "users.noLongerAdmin": "{name} är inte längre administratör",
   "users.nowAdmin": "{name} är nu administratör",

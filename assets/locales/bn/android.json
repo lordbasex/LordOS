@@ -202,6 +202,7 @@
   "microg.pushHint": "Android চলার সময়ই কেবল বিজ্ঞপ্তি আসে। এটি চালু রাখলে প্রায় {mb} MB মেমরি ও কিছু ব্যাটারি লাগে।",
   "microg.pushHintIdle": "Android চলার সময়ই কেবল বিজ্ঞপ্তি আসে। এটি চালু রাখলে মেমরি ও কিছু ব্যাটারি লাগে।",
   "microg.restart": "Android রিস্টার্ট করুন",
+  "microg.update": "microG হালনাগাদ করুন",
   "microg.onTitle": "microG ব্যবহার করবেন?",
   "microg.onDetail": "microG-এর দুটি অ্যাপ microg.org থেকে ইনস্টল করা হয়, microG-এর সাইনিং কী দিয়ে যাচাই করা হয়, এবং Android সেগুলোকে অ্যাপের কাছে Google Play পরিষেবা হিসেবে নিজেদের উপস্থাপন করতে দেয়। পুশ বিজ্ঞপ্তির জন্য microG এই Android-কে Google-এ নিবন্ধন করে এবং Android চলার সময় Google-এর সার্ভারের (mtalk.google.com, android.clients.google.com) সঙ্গে একটি সংযোগ রাখে। ব্যাংকিং ও ডিভাইস পরীক্ষা করে এমন অন্যান্য অ্যাপ তবুও কাজ করবে না। Android রিস্টার্ট হয়।",
   "microg.onOk": "microG ব্যবহার করুন",
@@ -213,5 +214,7 @@
   "microg.step.save": "আপনার পছন্দ সংরক্ষণ হচ্ছে…",
   "microg.step.install": "microG ইনস্টল হচ্ছে…",
   "microg.step.remove": "microG সরানো হচ্ছে…",
-  "microg.step.restart": "Android রিস্টার্ট হচ্ছে…"
+  "microg.step.restart": "Android রিস্টার্ট হচ্ছে…",
+  "microg.storeRow": "microG, যেসব অ্যাপের Google Play পরিষেবা দরকার তাদের জন্য",
+  "microg.storeOpen": "সেটিংসে খুলুন…"
 }
