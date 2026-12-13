@@ -74,6 +74,34 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Store → Android apps: the five small findings of the ws240 real-click run on VM 154.**
+  - **"Android isn't running" no longer stays:** after an install failed because Android was stopped, the message stayed
+    at the top of the Android pages (Installed too) after Android was started again, until the Store was restarted. It
+    now goes as soon as Android runs again; other failures stay until the next action.
+  - **The launcher entry and Open come without a restart when Android stops right after an install:** the person's
+    Stop (menu bar or Settings) now first asks lord-droid-wm for the launcher entries of the apps the Store installed in
+    the last minute and waits for them, five seconds at most; an Android app opened during that wait cancels the stop.
+    (The lifecycle stops Android only after it has been paused, so it has nothing to wait for.) A Store install whose
+    entry is still awaited shows Open in Installed and on its page anyway: Open starts Android, waits for the entry and
+    opens the app through it, as the launcher does. An app with no launcher screen (a keyboard, a plugin) stops being
+    awaited after a minute.
+  - **An app installed again outside the Store shows in Installed at once:** after the Store removed an app, its row
+    stayed hidden for 10 minutes while a launcher entry with its package was listed, even when the entry was a new
+    install's. The row is now hidden only until Android's launcher entries have been brought up to date twice since the
+    removal (every 20 s while Android runs); an entry still listed after that is Android's own and is shown. While
+    Android is paused or stopped nothing changes.
+  - **One name per app:** the Store's messages, cards, the app's page and the Updates row used the catalog's name
+    ("Bubble") while Installed and the launcher used Android's own label ("Nivel"). The Store now uses the installed
+    app's own label (its launcher entry's, remembered for the session so "Nivel was removed" still says Nivel) and the
+    catalog's name only for an app that isn't installed.
+  - **F4 over LordOS's own isolated apps:** with Reminders, Calendar, Contacts, Mail or Passwords in front (for example
+    the window the keyboard went back to when Settings closed), F4 went to the app, which has no F4, and the launcher
+    didn't open until another window was in front. lord-server now keeps F4 alone for Flow's and the Cube's launcher over
+    an isolated LordOS app too, as it does over an Android app's window; every other Linux app keeps its F4.
+  - Tests: `android_model_test.mjs` (the hidden row released after two passes, entries awaited, the stale message, the
+    one name), `keygrab-test` (F4 over an isolated LordOS app, never over another Linux app or in Classic or Workspaces)
+    and the scene `android_store_scene` (the message goes when Android runs again). No new strings.
+
 - **microG's switch, from QA's real clicks on VM 156 (ws239).**
   - **Off removes microG or says it didn't (M-3):** the job now tries both removals whatever the first gave; Android is
     restarted after the choice goes off whatever the removal gave (the gate goes to 0 at once); the card says what is

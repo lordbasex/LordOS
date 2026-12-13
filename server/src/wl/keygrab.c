@@ -166,6 +166,10 @@ int keygrab_match_android(int code, char letter, unsigned mods) {
     return KG_PASS;
 }
 
+int keygrab_match_ours(int code, char letter, unsigned mods, int android, int lord_app) {
+    return android || lord_app ? keygrab_match_android(code, letter, mods) : KG_PASS;
+}
+
 int keygrab_is_remap(char letter, unsigned mods) {
     return remaps && mods == KG_META && letter && strchr("cvxazftwnlrps", letter) != NULL;
 }

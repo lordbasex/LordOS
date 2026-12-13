@@ -135,6 +135,15 @@
     await shot('card-failed');
     await openStore({ page: 'installed' });
     step('Store → Installed: a failed install named above the list', !!shownText(notRunning) && !!shownText('Offline'));
+    // ws240: Android started again: "Android isn't running" goes (it stayed at the top until the Store restarted)
+    globalThis.__sceneAndroidOff = true;
+    sdk.refreshAndroidSys();
+    await sleep(300);
+    step('the "not running" message stays while Android is stopped', !!shownText(notRunning));
+    globalThis.__sceneAndroidOff = false;
+    sdk.refreshAndroidSys();
+    await sleep(600);
+    step('the "not running" message goes once Android runs again', !shownText(notRunning) && !A.state.get().msg);
     await openStore({ page: 'src:android' });
     A.clearMsg();
 
