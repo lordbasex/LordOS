@@ -100,7 +100,7 @@ static void test_exchange(void) {
     int rc = exchange(&r, "HTTP/1.1 200 OK\r\nContent-Length: 70\r\n\r\n{\"url\": \"https://updates.example.org/a-8.37.apk\", \"secret\": \"page text\"}xx", 0, &res, err, &s);
     CHECK(rc == 0 && !strcmp(res.capture, "8.37"));
     CHECK(!strncmp(s.request, "GET /android/latest.json HTTP/1.1\r\nHost: updates.example.org\r\n", 61));
-    CHECK(!strstr(s.request, "Cookie") && strstr(s.request, "User-Agent: LordOS\r\n"));
+    CHECK(!strstr(s.request, "Cookie") && strstr(s.request, "User-Agent: Mozilla/5.0 (X11; Linux x86_64)\r\n"));
     rc = exchange(&r, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n\"url\": \"https://\r\n24\r\nupdates.example.org/a-1.2.apk\" more\r\n0\r\n\r\n", 0, &res, err, &s);
     CHECK(rc == 0 && !strcmp(res.capture, "1.2"));
     rc = exchange(&r, "HTTP/1.1 200 OK\r\n\r\nnothing to see", 0, &res, err, &s);

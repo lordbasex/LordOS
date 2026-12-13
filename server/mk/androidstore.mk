@@ -51,7 +51,7 @@ build/astore-test: tests/astore_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidst
 # dialect and matcher (budget, NUL bytes, {{1}}), paths, hosts, the github redirect policy, --apk-verify's answer and the
 # install decision, and the jobs over a stand-in lord-fetch and a scripted lord-fdroid (ASan + UBSan)
 test: build/acomm-test
-build/acomm-test: tests/acomm_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/acget.h
+build/acomm-test: tests/acomm_test.c $(ASTORE_TEST_SRC) $(wildcard src/droidstore/*.h) src/fetch/acget.h build/lord-fdroid
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/acomm_test.c $(ASTORE_TEST_SRC) -lpthread
 	./$@ || (rm -f $@; exit 1)

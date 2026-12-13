@@ -473,6 +473,58 @@ static void test_meta(void) {
     CHECK(k == 2 && !strcmp(m[0].caps, "1.0|x.apk") && m[1].length == 5 && !strcmp(m[1].etag, "W/\"e\""), "meta.tsv: %d", k);
 }
 
+/* ---- the real lord-fdroid --apk-verify on LordOS-bridge's synthetic fixtures (tests/fixtures/fdroid/vapks, test keys
+ * only, no vendor APK): its answer matches expected.txt, ac_parse_verify takes every "ok" answer, and the decision accepts
+ * a rotation verified from a pinned original and refuses one behind an unverified link ---- */
+static void test_vapks(void) {
+    FILE *ex = fopen("tests/fixtures/fdroid/vapks/expected.txt", "r");
+    if (access("build/lord-fdroid", X_OK) || !ex) { printf("acomm-test: --apk-verify fixtures skipped: needs build/lord-fdroid\n"); if (ex) fclose(ex); return; }
+    char line[4096];
+    int n = 0;
+    static AcList l;
+    char why[200];
+    CHECK(!ac_parse(list_text, strlen(list_text), "amd64", &l, why, sizeof why), "list: %s", why);
+    AcEntry e = *ac_find(&l, "org.example.signal");
+    e.pkg = "org.example.verified";
+    snprintf(e.orig, sizeof e.orig, "9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75");
+    snprintf(e.cur[0], sizeof e.cur[0], "%s", SC);       /* the list doesn't know the rotated certificate yet */
+    e.ncur = 1;
+    e.floor = 1;
+    while (fgets(line, sizeof line, ex)) {
+        char *nl = strchr(line, '\n');
+        if (nl) *nl = 0;
+        char *name = line, *t = strchr(line, '\t');
+        if (!t) continue;
+        *t++ = 0;
+        int ok = !strncmp(t, "ok\t", 3);
+        char cmd[4800];
+        snprintf(cmd, sizeof cmd, "build/lord-fdroid --apk-verify < tests/fixtures/fdroid/vapks/%s > " T "/v.out 2>/dev/null", name);
+        sh("mkdir -p " T);
+        int rc = system(cmd);
+        FILE *o = fopen(T "/v.out", "rb");
+        char out[4096] = "";
+        size_t k = o ? fread(out, 1, sizeof out - 1, o) : 0;
+        if (o) fclose(o);
+        out[k] = 0;
+        if (ok) {
+            char want[4096];
+            snprintf(want, sizeof want, "%s", t + 3);
+            for (char *c = want; *c; c++) if (*c == '|') *c = '\n';
+            CHECK(rc == 0 && !strcmp(out, want), "%s: lord-fdroid's answer\n%s\nwanted\n%s", name, out, want);
+            AcVerify v;
+            CHECK(!ac_parse_verify(out, k, &v), "%s: ac_parse_verify takes it", name);
+            if (!strcmp(name, "v31-rotated.apk") || !strcmp(name, "v31-three.apk") || !strcmp(name, "v3-rotated.apk"))
+                CHECK(ac_decide(&l, &e, &v, 1000, SX, 0) == NULL, "%s: a rotation verified from the pinned original accepted", name);
+            if (!strcmp(name, "v31-unverified-link.apk"))
+                CHECK(ac_decide(&l, &e, &v, 1000, SX, 0) != NULL, "%s: an unverified link refused", name);
+        } else CHECK(rc != 0 && k == 0, "%s: refused with nothing on stdout", name);
+        n++;
+    }
+    fclose(ex);
+    CHECK(n >= 30, "fixtures read: %d", n);
+    ac_free(&l);
+}
+
 /* ---- the jobs ---- */
 
 static char home[600];
@@ -748,6 +800,7 @@ int main(void) {
     test_paths();
     test_decide();
     test_meta();
+    test_vapks();
     test_jobs();
     printf("acomm-test: %d passed, %d failed\n", good, bad);
     return bad ? 1 : 0;

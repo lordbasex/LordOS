@@ -26,7 +26,7 @@
  *   FR_ERR     as the other jobs, plus "nomatch" (the rule found nothing: "no update information")
  * Hosts come from the release-signed list (C1), never from JavaScript or a page; the regex never leaves the dialect; only
  * the capture comes back, never the page. No cookie, no query string of ours (only a pinned one from the list), a fixed
- * User-Agent, no identifier; TLS against the system's CA bundle, as FQ_FDROID. */
+ * generic browser-like User-Agent (acxchg.c ACG_USER_AGENT: some vendors refuse a bare one), no identifier; TLS against the system's CA bundle, as FQ_FDROID. */
 #ifndef LORD_FETCH_ACGET_H
 #define LORD_FETCH_ACGET_H
 

@@ -15,6 +15,9 @@
 #include <unistd.h>
 
 #define ACG_DEADLINE_S (3 * 3600)
+/* a fixed, generic browser-like User-Agent: some vendors' servers answer 400 to a bare one (LordOS-bridge's list check of
+ * 2026-12-13); it names no person, version or machine and is the same for everyone */
+#define ACG_USER_AGENT "Mozilla/5.0 (X11; Linux x86_64)"
 
 static int fail(char *err, size_t n, const char *code) { snprintf(err, n, "%s", code); return -1; }
 static long long now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec; }
@@ -85,7 +88,7 @@ int acg_exchange(Conn *c, const AcgReq *rq, int out, AcgResult *res, char *err, 
     AcRe re;
     if (r.what == ACG_PAGE && ac_re_compile(r.regex, strstr(r.regex, "{{1}}") != NULL, &re, NULL, 0)) return fail(err, errlen, "bad-request");
     long long end = now_s() + ACG_DEADLINE_S;
-    if (conn_printf(c, "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: LordOS\r\nAccept: */*\r\nAccept-Encoding: identity\r\n"
+    if (conn_printf(c, "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: " ACG_USER_AGENT "\r\nAccept: */*\r\nAccept-Encoding: identity\r\n"
                        "Connection: close\r\n\r\n", r.path, r.host)) return fail(err, errlen, "http");
     size_t ll;
     char *line = conn_line(c, &ll, 8192);
