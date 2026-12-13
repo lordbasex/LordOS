@@ -34,11 +34,11 @@
     try { ev('move', id, x, y); ev('down', id, x, y, 0); ev('up', id, x, y, 0); } finally { globalThis.__sceneClick = false; }
     await sleep(500);
   };
-  // the control showing `label` inside the card of the app named `name`
+  // the control showing `label` inside the card of the app named `name` (name → its column → the row → the card)
+  const cardOf = (name) => { const n = shownText(name); return n ? up(n, 3) : null; };
   const inCard = (name, label) => {
-    const n = shownText(name);
-    if (!n) return null;
-    const card = up(n, 2);
+    const card = cardOf(name);
+    if (!card) return null;
     return allText(label).find((id) => inside(id, card)) || null;
   };
   let shotN = 0;
@@ -122,6 +122,15 @@
     await sleep(600);
     const notRunning = sdk.t('android.err.notRunning');
     step('a failed install says why on its card', !!inCard('Offline', notRunning) && !!inCard('Offline', sdk.t('android.action.install')));
+    // ws239: the reason goes under the card's whole row, wrapped and whole inside the card (it used to sit in the name's
+    // narrow column, five lines, the last one cut)
+    {
+      const card = cardOf('Offline'), why = inCard('Offline', notRunning), cb = card && box(card), wb = why && box(why);
+      const btn = inCard('Offline', sdk.t('android.action.install')), bb = btn && box(btn);
+      const whole = cb && wb && wb[1] >= cb[1] - 0.5 && wb[1] + wb[3] <= cb[1] + cb[3] + 0.5 && wb[0] >= cb[0] - 0.5 && wb[0] + wb[2] <= cb[0] + cb[2] + 0.5;
+      step('the failure on its card: under the row, the card\'s full width, whole inside it', !!(whole && bb && wb[1] >= bb[1] + bb[3] - 0.5 && wb[2] >= (cb[2] - 30) * 0.95),
+        cb && wb ? `card ${cb.map(Math.round)} text ${wb.map(Math.round)}` : 'no box');
+    }
     await shot('card-failed');
     await openStore({ page: 'installed' });
     step('Store → Installed: a failed install named above the list', !!shownText(notRunning) && !!shownText('Offline'));
