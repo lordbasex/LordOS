@@ -59,6 +59,7 @@
   "action.install": "تثبيت",
   "action.update": "تحديث",
   "action.open": "فتح",
+  "action.opening": "جارٍ الفتح…",
   "action.installing": "جارٍ التثبيت…",
   "action.removing": "جارٍ الإزالة…",
   "action.installedFrom": "مثبّت من {origin}",

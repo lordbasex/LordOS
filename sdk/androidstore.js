@@ -39,7 +39,7 @@ const api = () => (typeof lord !== 'undefined' && lord.android && lord.android.s
 const call = (fn, ...a) => { try { return fn(...a); } catch (e) { return undefined; } };
 export function available() { const n = api(); return !!n && call(n.available) === true; }
 
-const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], gone: [], pending: [], labels: {}, jobs: {}, refreshing: 0, msg: null, microg: null };
+const EMPTY = { available: false, loaded: false, device: M.DEVICE, repos: [], list: [], byId: new Map(), names: {}, record: {}, launcher: [], gone: [], pending: [], labels: {}, opening: [], jobs: {}, refreshing: 0, msg: null, microg: null };
 export const state = createStore({ ...EMPTY });
 export const assets = createStore({});
 const patch = (p) => state.set((s) => ({ ...s, ...p }));
@@ -236,10 +236,12 @@ function entryOf(pkg, ms) {
   });
 }
 export const OPEN_ENTRY_MS = 20000;
-const opening = new Set();
+// state.opening: the packages whose Open waits for Android or for their launcher entry (the button says "Opening…": QA
+// round 2 N-1, Open within ~20 s of an install did nothing and said nothing)
+const setOpening = (pkg, on) => state.set((s) => ({ ...s, opening: on ? [...s.opening.filter((p) => p !== pkg), pkg] : s.opening.filter((p) => p !== pkg) }));
 function openWhenListed(pkg) {
-  if (opening.has(pkg)) return;
-  opening.add(pkg);
+  if (state.get().opening.includes(pkg)) return;
+  setOpening(pkg, true);
   // a launch for the lifecycle: Android isn't frozen under the wait (launchApp below holds it again for the app itself)
   noteAndroidLaunch(pkg);
   let p, stopped = false;
@@ -249,9 +251,11 @@ function openWhenListed(pkg) {
       if (e) { launchApp(`desktop:${e.desktopId}`); return; }
       // stopped meanwhile: says so (and goes once Android runs again); else the entry never came: the general message
       const code = stopped ? 'android.notRunning' : 'android.noLauncherEntry';
-      patch({ msg: { pkg, ok: false, key: M.errorKey(code), code } });
+      // never over another action's message that came meanwhile
+      const cur = state.get().msg;
+      if (!cur || cur.pkg === pkg) patch({ msg: { pkg, ok: false, key: M.errorKey(code), code } });
     })
-    .catch(() => {}).finally(() => { opening.delete(pkg); endAndroidLaunch(pkg); });
+    .catch(() => {}).finally(() => { setOpening(pkg, false); endAndroidLaunch(pkg); });
 }
 
 // Before the person's Stop: the apps installed a moment ago get their launcher entries (androidsys.js holdStop; the

@@ -109,6 +109,19 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: two findings of QA round 2 (2026-12-13, main 54733ec10).**
+  - **Open right after an install no longer does nothing (N-1):** pressed within about 20 s of an install, before
+    Android's launcher entry for the app was written, the Store's Open did nothing and said nothing (4 of 7 first
+    clicks). It now waits for the entry (starting Android if needed) and opens the app through it; meanwhile the button
+    says "Opening…" and can't be pressed again. If the entry never comes, the card says so instead of staying silent.
+    New string `android.action.opening` in all 35 languages.
+  - **A file shared from Android to LordOS is announced:** the first file Android ever shared created
+    `~/Android/Received`, and the shell, which looked for that folder once a minute, took the files it found there as
+    old and said nothing. A folder that appears after the shell started now has only new files, announced as before
+    ("Show in Files", through the existing notification path), and the folder is looked for every 5 seconds.
+  - Tests: `android_share_model_test.mjs` (the first file in a new folder is told) and the scene `android_store_scene`
+    (Open before the entry says it is opening).
+
 - **Store → Android apps: the five small findings of the ws240 real-click run on VM 154.**
   - **"Android isn't running" no longer stays:** after an install failed because Android was stopped, the message stayed
     at the top of the Android pages (Installed too) after Android was started again, until the Store was restarted. It

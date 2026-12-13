@@ -55,6 +55,7 @@
   "action.install": "Quraşdır",
   "action.update": "Yenilə",
   "action.open": "Aç",
+  "action.opening": "Açılır…",
   "action.installing": "Quraşdırılır…",
   "action.removing": "Silinir…",
   "action.installedFrom": "Quraşdırılma mənbəyi: {origin}",

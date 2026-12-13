@@ -55,6 +55,7 @@
   "action.install": "Installera",
   "action.update": "Uppdatera",
   "action.open": "Öppna",
+  "action.opening": "Öppnar…",
   "action.installing": "Installerar…",
   "action.removing": "Tar bort…",
   "action.installedFrom": "Installerad från {origin}",

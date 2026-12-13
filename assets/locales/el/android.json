@@ -55,6 +55,7 @@
   "action.install": "Εγκατάσταση",
   "action.update": "Ενημέρωση",
   "action.open": "Άνοιγμα",
+  "action.opening": "Άνοιγμα…",
   "action.installing": "Εγκατάσταση…",
   "action.removing": "Αφαίρεση…",
   "action.installedFrom": "Εγκαταστάθηκε από: {origin}",

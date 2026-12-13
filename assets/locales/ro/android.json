@@ -56,6 +56,7 @@
   "action.install": "Instalează",
   "action.update": "Actualizează",
   "action.open": "Deschide",
+  "action.opening": "Se deschide…",
   "action.installing": "Se instalează…",
   "action.removing": "Se elimină…",
   "action.installedFrom": "Instalată din {origin}",

@@ -55,6 +55,7 @@
   "action.install": "Yükle",
   "action.update": "Güncelle",
   "action.open": "Aç",
+  "action.opening": "Açılıyor…",
   "action.installing": "Yükleniyor…",
   "action.removing": "Kaldırılıyor…",
   "action.installedFrom": "Yükleme kaynağı: {origin}",

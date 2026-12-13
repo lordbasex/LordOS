@@ -55,6 +55,7 @@
   "action.install": "I-install",
   "action.update": "I-update",
   "action.open": "Buksan",
+  "action.opening": "Binubuksan…",
   "action.installing": "Ini-install…",
   "action.removing": "Inaalis…",
   "action.installedFrom": "Na-install mula sa {origin}",
