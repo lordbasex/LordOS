@@ -412,7 +412,9 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
   // inside a person-only surface (a Settings page: sdk/handsscope.js) every confirmation is the person's own answer,
   // whether or not it says handsDeny (QA 2026-12-13: Settings → Android's "Use microG?" took an agent's Return)
   const scope = useHandsDenyScope();
-  const deny = handsDeny ?? strongerDeny(scope?.deny, !!destructive) ?? false;
+  // the strongest of what the dialog says, the surface it was opened in and its being destructive: a dialog's own
+  // weaker word never lowers the surface's
+  const deny = strongerDeny(strongerDeny(scope?.deny, handsDeny || undefined), !!destructive) || false;
   const personal = !!deny;
   const personalRef = useRef(personal);
   personalRef.current = personal;
@@ -429,7 +431,7 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
   }), []);
   const a = area || { x: 0, y: 0, w: undefined, h: undefined };
   return (
-    <View ref={root} handsDeny={deny} handsSurface={handsDeny == null && scope?.deny ? scope.surface : undefined} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
+    <View ref={root} handsDeny={deny} handsSurface={scope?.deny ? scope.surface : undefined} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
       backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
       <View onClick={(e) => e.stopPropagation()} style={{ width: 360, padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
         border: `1px solid ${t.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>
@@ -466,7 +468,7 @@ export function ChoiceDialog({ title, detail, choices, dflt, onChoose, onCancel,
   useEffect(() => { dialogStack.setFocused(token, focused); }, [focused]);
   useEffect(() => { setFocus(dflt); }, [dflt, choices.map((c) => c.id).join(' ')]);
   const scope = useHandsDenyScope();                 // as ConfirmDialog: inside a person-only surface, the person's own
-  const deny = handsDeny ? (handsDeny === 'never' ? 'never' : true) : scope?.deny || false;
+  const deny = strongerDeny(scope?.deny, handsDeny ? (handsDeny === 'never' ? 'never' : true) : undefined) || false;
   const personalRef = useRef(!!deny);
   personalRef.current = !!deny;
   useEffect(() => addListener('keydown', (e) => {
@@ -481,7 +483,7 @@ export function ChoiceDialog({ title, detail, choices, dflt, onChoose, onCancel,
   }), []);
   const a = area || { x: 0, y: 0, w: undefined, h: undefined };
   return (
-    <View ref={root} handsDeny={deny} handsSurface={!handsDeny && scope?.deny ? scope.surface : undefined} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
+    <View ref={root} handsDeny={deny} handsSurface={scope?.deny ? scope.surface : undefined} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
       backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
       <View onClick={(e) => e.stopPropagation()} style={{ width: 480, maxWidth: '92%', padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
         border: `1px solid ${t.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>

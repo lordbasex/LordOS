@@ -16,7 +16,7 @@
 // Windows 11 (windows.js, 4.3): the person's own multi-edition ISO from Microsoft's page (found in Downloads and checked
 // against Microsoft's published SHA-256) or Microsoft's 90-day evaluation (downloaded by the helper); the machine is
 // made ready for it (secure boot, TPM 2.0, virtio-win drivers) and installs without questions or with Windows' own.
-import { View, Text, TextInput, PasswordField, usePassword, FilePicker, Toggle, ScrollView, admin, fs, openUrl, userDirs, settings, locale, useFilesDrop, FilesDropHint, t as tr } from '@lordos/sdk';
+import { View, Text, TextInput, PasswordField, usePassword, FilePicker, Toggle, ScrollView, admin, fs, openUrl, userDirs, settings, locale, useFilesDrop, FilesDropHint, t as tr, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import CATALOG from '../../assets/machines/systems.json';
 import { systemsFor, entryOf, listingNames, newest, pickImage, pinnedImage, cardSize, versionIn, progressOf, resumedOf, unattendedOf, checkSetup, hostnameNext, userFor, lordosLang } from './catalog.js';
@@ -671,13 +671,13 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
         </View>
       ) : null}
       {/* handsDeny: whether a machine is encrypted is the person's own choice (docs/HANDS.md) */}
-      <View handsDeny style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: p.card }}>
+      <DenyView handsDeny style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: p.card }}>
         <Toggle on={encrypt} onChange={setEncrypt} />
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.as.encrypt')}</Text>
           <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{tr('machines.as.encryptHint')}</Text>
         </View>
-      </View>
+      </DenyView>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: p.card }}>
         <Toggle on={shareClip} onChange={setShareClip} />
         <View style={{ flex: 1 }}>

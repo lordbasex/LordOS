@@ -92,7 +92,7 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
   // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)
   const sj = readFileSync(`${root}sdk/studio.jsx`, 'utf8');
-  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<View handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
+  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<DenyView handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
     !/<View style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/.test(sj));
   // Settings → Hands: the list of apps an agent may be kept to offers none that no level opens, and says so
   const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8');
@@ -141,7 +141,7 @@ yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(rea
   // (2026-12-13) the value: the dialog's own handsDeny, else the stronger of the person-only surface it was opened in
   // (sdk/handsscope.js) and its being destructive; on the dialog's root, and what its key listener goes by
   const cs = readFileSync(`${root}sdk/controls.jsx`, 'utf8');
-  yes('every destructive confirmation is handsDeny', /const deny = handsDeny \?\? strongerDeny\(scope\?\.deny, !!destructive\) \?\? false;/.test(cs)
+  yes('every destructive confirmation is handsDeny', /const deny = strongerDeny\(strongerDeny\(scope\?\.deny, handsDeny \|\| undefined\), !!destructive\) \|\| false;/.test(cs)
     && /<View ref=\{root\} handsDeny=\{deny\} /.test(cs) && /const personal = !!deny;/.test(cs));
   const sc = readFileSync(`${root}sdk/handsscope.js`, 'utf8'), ly = readFileSync(`${root}sdk/layers.js`, 'utf8');
   yes('a person-only surface hands its handsDeny to what it draws elsewhere (sheets, layers, overlays)',
@@ -150,11 +150,22 @@ yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(rea
   // "can't forget": no app draws a person-only container as a bare <View handsDeny=…> (a self-closing one draws nothing
   // inside): it is a <DenyView>, which is the View and the scope its sheets, dialogs and lists inherit
   const bare = [];
-  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.name.endsWith('.jsx')) {
+  // the whole opening tag, braces and strings followed (a style or a handler of any depth)
+  const tagEnd = (src, j) => { let b = 0, q = ''; for (; j < src.length; j++) { const c = src[j]; if (q) { if (c === q) q = ''; } else if ((c === '"' || c === '\'' || c === '`') && b === 0) q = c; else if (c === '{') b++; else if (c === '}') b--; else if (c === '>' && b === 0) return j; } return -1; };
+  const scan = (p) => {
     const src = readFileSync(p, 'utf8');
-    for (const m of src.matchAll(/<View\b(?:[^>{]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*>/g)) if (/\bhandsDeny=/.test(m[0]) && !m[0].endsWith('/>')) bare.push(`${p.slice(root.length)}:${src.slice(0, m.index).split('\n').length}`);
-  } } };
+    for (const m of src.matchAll(/<View(?=[\s>/])/g)) {
+      const e = tagEnd(src, m.index + 5);
+      const tag = e < 0 ? '' : src.slice(m.index, e + 1);
+      // handsDeny with or without a value (the boolean shorthand too)
+      if (e < 0 || (/\shandsDeny(?=[\s=>/])/.test(tag) && !tag.endsWith('/>'))) bare.push(`${p.slice(root.length)}:${src.slice(0, m.index).split('\n').length}`);
+    }
+  };
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.name.endsWith('.jsx')) scan(p); } };
   walk(`${root}apps`);
+  // the SDK's own person-only panels too (its dialogs, its controls and the window frame say handsDeny on purpose:
+  // sdk/controls.jsx, components.jsx, windowshell.jsx, and are the scope's own ends)
+  scan(`${root}sdk/studio.jsx`);
   yes(`no bare <View handsDeny> container in apps/ (use DenyView)${bare.length ? `: ${bare.join(', ')}` : ''}`, bare.length === 0);
 }
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));

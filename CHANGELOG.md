@@ -20,9 +20,9 @@ In development (the latest release is 0.8.10.1-beta).
   `lord.android.store.microg` refused the call, no administrator action ran), but the confirmation itself should never
   have taken the key: it is drawn in the window's sheet layer, outside the page's `handsDeny` node, was not destructive and
   did not say `handsDeny` itself. Now it is structural (`sdk/handsscope.js`): a person-only surface says so once in
-  React's context (`HandsDenyScope`, `DenyView`: every person-only container in `apps/` is now a `DenyView`, 24 of
+  React's context (`HandsDenyScope`, `DenyView`: every person-only container in `apps/` and Studio's panels is now a `DenyView`, 31 of
   them, and every person-only app's window is a scope; a source check in `hands-deny-test` refuses a bare
-  `<View handsDeny=…>` container in `apps/`), and `WindowSheet`, `Layer` and `Overlay` put the
+  `<View handsDeny…>` container in `apps/`, the boolean shorthand included), and `WindowSheet`, `Layer` and `Overlay` put the
   surface's `handsDeny` and `handsSurface` on the node they draw elsewhere, so lord-server's gate refuses an agent's
   click, key and typing there as it does on the page; `ConfirmDialog` and `ChoiceDialog` inside such a surface are the
   person's own answer whether or not they say `handsDeny`. A page the person lends keeps lending its sheets with it (same
@@ -37,7 +37,11 @@ In development (the latest release is 0.8.10.1-beta).
   dialog and a pop-up list opened from a person-only page carry its `handsDeny`, an agent's Enter, Space, Tab and Escape
   never answer them, the person's do; a lendable page's sheet is lent with that page and with no other; a confirmation
   outside stays the agent's). What is drawn through React from the surface is covered; the shell's own prompts are in
-  the system band, which no agent reaches.
+  the system band, which no agent reaches. A dialog's own weaker `handsDeny` never lowers the surface's. Still open,
+  as before this change and found by its review: in an isolated app (Mail's person-only settings sections) a pop-up
+  list the person opened hangs outside its anchor's box, and lord-server knows an isolated app's person-only places
+  as boxes, so an agent's click by coordinates on that list is not refused (its keys and a click by ref are); it
+  needs the app's marks to cover what a person-only node draws outside its own box (`server/src/app/appclient.c`).
 
 ### Fixed
 

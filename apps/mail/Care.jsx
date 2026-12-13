@@ -384,7 +384,7 @@ export function FocusMode() {
   const [which, setWhich] = useState('');
   const fm = which ? (cfg.focusProfiles || {})[which] : cfg.focusMode;
   return (
-    <View handsDeny>
+    <DenyView handsDeny>
     <GroupBox title={t('mail.focus.title')} footer={t('mail.focus.hint')}>
       {profiles.length ? (
         <FormRow label={t('mail.focus.for')}>
@@ -393,7 +393,7 @@ export function FocusMode() {
       ) : null}
       <FocusEditor fm={fm} onChange={(v) => saveCfg((c) => setMailFocusMode(c, v, which))} />
     </GroupBox>
-    </View>
+    </DenyView>
   );
 }
 export const focusModeNow = (cfg) => mailFocusModeOf(cfg);

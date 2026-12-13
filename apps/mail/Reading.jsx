@@ -1,7 +1,7 @@
 // Reading.jsx — the reading pane's parts: a message (its header, the scam warning, the remote-images and deceptive-links banners, an
 // invitation, the attachments, the body as our own views), the other messages of its conversation, and the sheet a
 // link opens (there is no web engine in Mail; the address is shown and can be copied).
-import { View, Text, useTheme, Button, t, wm, fs, monthName, formatDate, formatTime, textDirection, mailRequest, isolatedPim, saveFile, clipboard } from '@lordos/sdk';
+import { View, Text, useTheme, Button, t, wm, fs, monthName, formatDate, formatTime, textDirection, mailRequest, isolatedPim, saveFile, clipboard, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { HtmlView, TextView } from './HtmlView.jsx';
 import { Sheet } from './Setup.jsx';
@@ -227,9 +227,9 @@ function EncryptedBanner({ msg, onReplace }) {
       <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{`🔒 ${t('mail.crypto.encrypted', { proto })}`}</Text>
       <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.encryptedHint')}</Text>
       {err ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{err}</Text> : null}
-      <View handsDeny handsSurface="mail:decrypt" style={{ flexDirection: 'row' }}>
+      <DenyView handsDeny handsSurface="mail:decrypt" style={{ flexDirection: 'row' }}>
         <Button small primary disabled={busy} label={busy ? t('mail.crypto.decrypting') : t('mail.crypto.decrypt')} onClick={go} />
-      </View>
+      </DenyView>
     </View>
   );
 }

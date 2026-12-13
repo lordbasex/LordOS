@@ -247,6 +247,25 @@ int main(void) {
             "_x", "Europe/-x", "Europe/Madrid\n", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", NULL };
         for (int i = 0; no_tz[i]; i++) CHECK(!droida_tz_ok(no_tz[i]), "tz '%s' refused", no_tz[i]);
         CHECK(!droida_locale_ok(NULL) && !droida_tz_ok(NULL), "NULL");
+        {   /* the limits: a segment of 30, a whole value of 64 bytes, a locale of 15 */
+            char t64[80], t65[96], t92[100], a[140];
+            snprintf(t64, sizeof t64, "%.30s/%.30s/%.2s", "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "Cc");
+            snprintf(t65, sizeof t65, "%s%s", t64, "c");
+            snprintf(t92, sizeof t92, "%.30s/%.30s/%.30s", "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "Cccccccccccccccccccccccccccccc");
+            CHECK(strlen(t64) == 64 && droida_tz_ok(t64) && !droida_tz_ok(t65) && !droida_tz_ok(t92), "tz: 64 bytes taken, 65 and 92 refused");
+            CHECK(droida_tz_ok("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") && !droida_tz_ok("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "tz: a segment of 30, not 31");
+            snprintf(a, sizeof a, "tz=%s", t64);
+            CHECK(droida_start_parse(a, strlen(a), &ds) == 0 && !strcmp(ds.tz, t64), "start: the longest tz");
+            snprintf(a, sizeof a, "tz=%s", t65);
+            CHECK(droida_start_parse(a, strlen(a), &ds) < 0, "start: 65 bytes refused");
+            snprintf(a, sizeof a, "tz=%s", t92);
+            CHECK(droida_start_parse(a, strlen(a), &ds) < 0 && !ds.tz[0], "start: 92 bytes refused before any copy");
+            CHECK(droida_locale_ok("zh-Hant-419") && droida_locale_ok("fil-Latn-PH") && !droida_locale_ok("fil-Latn-4190"), "locale: script and area");
+            CHECK(droida_start_parse("locale=fil-Latn-419", 19, &ds) == 0 && !strcmp(ds.locale, "fil-Latn-419"), "start: the longest locale (12)");
+            CHECK(droida_start_parse("locale=aaaaaaaaaaaaaaaa", 23, &ds) < 0 && droida_start_parse("locale=aaaaaaaaaaaaaaa", 22, &ds) < 0, "start: 16 and 15 letters refused");
+            char r2[16]; int mic2 = 0;
+            CHECK(droida_start_arg("mic=on locale=es-AR tz=UTC", 26, r2, &mic2) == 0 && mic2 && !r2[0], "the two-value form takes the new words and gives only its own");
+        }
         static const char *const no_arg[] = { "locale=", "tz=", "locale=es-AR locale=en", "tz=UTC tz=UTC", "locale=es_AR", "tz=/etc/passwd", "locale=es-AR  tz=UTC",
             "locale=es-AR tz=UTC ", "locale=es-AR --tz UTC", "--locale es-AR", "locale=es-AR tz=Europe/../x", "LOCALE=es", "locale=aaaaaaaaaaaaaaaaaaaa",
             "tz=America/Argentina/Buenos_Aires_Buenos_Aires_Buenos_Aires_Buenos_Aires_x", "locale=es-AR microg=on", NULL };

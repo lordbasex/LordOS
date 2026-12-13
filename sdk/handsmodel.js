@@ -589,10 +589,11 @@ export function matchApp(apps, wanted) {
   if (!q) return null;
   const list = apps || [];
   const names = (a) => [a.name, ...(Array.isArray(a.aliases) ? a.aliases : [])].filter(Boolean).map(fold);
+  const ids = (a) => [a.id, a.desktopId].filter(Boolean).map(fold);
   // (QA 2026-12-13, B6) an Android app also by its package alone ("org.schabi.newpipe"): its shown name follows
-  // Android's language, so the name an agent saw in another session may no longer be its name
-  const ids = (a) => [a.id, a.desktopId, a.pkg].filter(Boolean).map(fold);
-  return list.find((a) => ids(a).includes(q)) || list.find((a) => names(a).includes(q)) ||
+  // Android's language, so the name an agent saw in another session may no longer be its name. After every id: a
+  // Flatpak or .desktop app whose id is the same string keeps the answer it had
+  return list.find((a) => ids(a).includes(q)) || list.find((a) => a.pkg && fold(a.pkg) === q) || list.find((a) => names(a).includes(q)) ||
     list.find((a) => names(a).some((n) => n.startsWith(q))) ||
     (q.length >= 3 ? list.find((a) => names(a).some((n) => n.split(/[^\p{L}\p{N}]+/u).includes(q) || n.includes(` ${q}`))) : null) || null;
 }

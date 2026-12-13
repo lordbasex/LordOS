@@ -129,6 +129,7 @@ eq('… by desktop:<id> and by <id>', [matchApp(LA, 'desktop:lordos-toolkit-audi
   eq('an Android app by its package', matchApp(AA, 'org.woheller69.level')?.id, 'desktop:waydroid.org.woheller69.level');
   eq('… by its shown name and by its desktop id', [matchApp(AA, 'nivel')?.id, matchApp(AA, 'waydroid.org.schabi.newpipe')?.id], ['desktop:waydroid.org.woheller69.level', 'desktop:waydroid.org.schabi.newpipe']);
   eq('a name it does not have: not found', matchApp(AA, 'Bubble'), null);
+  eq('an app whose id is that string keeps the answer (ids before packages)', matchApp([...AA, { id: 'flatpak:org.schabi.newpipe', name: 'NewPipe (Flatpak)', desktopId: 'org.schabi.newpipe' }], 'org.schabi.newpipe')?.id, 'flatpak:org.schabi.newpipe');
   const up = { running: true, frozen: false, ready: true };
   const ws = [{ id: 'notes', app: 'notes' }, { id: 'linux#4', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }, { id: 'linux#9', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }];
   eq('open: its window is there → that one (the newest)', androidOpenStep(ws, 'org.schabi.newpipe', up), { window: 'linux#9' });

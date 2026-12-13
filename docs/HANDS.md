@@ -1272,6 +1272,9 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   (use `DenyView`); `tests/hands_scope_scene.mjs` holds the rule. Before this, Settings → Android's "Use microG?"
   (not destructive, no `handsDeny`) took an agent's Return once the person had opened it; lord-server's guard on the
   action refused the call, so nothing changed.
+  Limit (isolated apps): lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), and a
+  pop-up list hangs outside its anchor's box, so a click by coordinates on a list the person opened from a person-only
+  place of an isolated app is not refused yet (its keys and a click by ref are, by the app's own engine).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
   is an administrator action, never run for an agent): hand that step to the person. Android pauses a few seconds

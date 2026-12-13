@@ -42,7 +42,11 @@ export const useHandsDenyScope = () => useContext(HandsDenyContext);
 export const scopeProps = (scope) => (scope && RANK(scope.deny) ? { handsDeny: scope.deny, handsSurface: scope.surface || undefined } : {});
 
 // A person-only surface in one piece: the View that says handsDeny (and handsSurface), and the scope for what it draws
-// out of place. Same props as a View.
+// out of place. Same props as a View. Inside another person-only surface the stronger word holds on its own node too,
+// so one drawn elsewhere through <Portal> (which adds no node of its own) keeps the surface it was opened in.
 export function DenyView({ handsDeny, handsSurface, children, ...rest }) {
-  return h('view', { handsDeny, handsSurface, ...rest }, h(HandsDenyScope, { deny: handsDeny, surface: handsSurface }, children));
+  const outer = useContext(HandsDenyContext);
+  const deny = strongerDeny(outer?.deny, handsDeny);
+  const surface = handsSurface || (deny ? outer?.surface : undefined);
+  return h('view', { handsDeny: deny, handsSurface: surface, ...rest }, h(HandsDenyScope, { deny: handsDeny, surface: handsSurface }, children));
 }
