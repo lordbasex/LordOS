@@ -51,7 +51,7 @@ import { direction } from './i18n.js';
 import { wm, windows } from './windows.js';
 import { useStore } from './store.js';
 import { useBarHold } from './barreveal.js';
-import { useHandsDenyScope, scopeProps } from './handsscope.js';
+import { useHandsDenyScope, scopeProps, scopeAbove, strongerScope, HandsDenyScope } from './handsscope.js';
 
 export const LAYERS = Object.freeze({
   fullscreen: 5, dock: 10, menubar: 20, floating: 30, overlay: 40, popover: 50, modal: 60,
@@ -91,9 +91,13 @@ export function Layer({ name, children }) {
 
 // <Portal host={view}>…</Portal>: draws its children inside another View of the same window (a page's sheet over the
 // whole pane instead of the column it was opened from). host: that View's instance (ref={setHost} with useState); none
-// yet: in place. Events bubble to the host, and what the host's ancestors say holds (handsDeny, protected).
+// yet: in place. Events bubble to the host, and what the host's ancestors say holds (handsDeny, protected). Inside a
+// person-only surface what it draws in the host is that surface's too, whatever the children say themselves: a box of
+// the host's size that takes no click carries the scope (sdk/handsscope.js).
 export function Portal({ host, children }) {
-  return host ? createPortal(children, host) : h(Fragment, null, children);
+  const scope = useHandsDenyScope();
+  if (!host) return h(Fragment, null, children);
+  return createPortal(scope ? h(ScopeBox, { scope }, children) : children, host);
 }
 
 // ---- an app window's sheet ----
@@ -153,11 +157,14 @@ const boxOf = (inst) => { try { return inst ? lord.getLayout(inst.id) : null; } 
 
 export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
   const win = useContext(AppWindowContext);
-  const scope = useHandsDenyScope();
+  const ctx = useHandsDenyScope();
   const box = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
   const a = anchor && typeof anchor === 'object' && 'current' in anchor ? anchor.current : anchor;
+  // person-only when the surface it is rendered in is (React's context), or when anything above the control it was
+  // opened from says handsDeny (the nodes themselves): either is enough, the stronger word holds
+  const scope = strongerScope(ctx, scopeAbove(a));
   // a pop-up of the shell itself (a status item's panel, the privacy panel): a bar that hides stays while it is open
   useBarHold(shell && !win);
   useEffect(() => {
@@ -184,5 +191,5 @@ export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
     handsWin: win?.id || undefined,      // the window it belongs to (Hands' allowlisted screenshots)
     ...scopeProps(scope),                // a person-only surface's list or menu is person-only too (sdk/handsscope.js)
     style: { position: 'absolute', left: r[0] - o[0], top: r[1] - o[1], width: r[2], height: r[3], pointerEvents: 'box-none', direction: direction() },
-  }, children), target);
+  }, scope && scope !== ctx ? h(HandsDenyScope, { deny: scope.deny, surface: scope.surface }, children) : children), target);
 }

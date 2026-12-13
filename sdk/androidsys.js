@@ -31,7 +31,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -142,7 +142,11 @@ function apply(ev) {
   life = r.state;
   if (r.action === 'start') return start();
   if (r.action === 'thaw') return admin.run('android-freeze', 'off', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
-  if (r.action === 'freeze') return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'freeze') {
+    const at = Date.now();
+    freezeAt = at;    // ordered and not in the state yet: an agent's launch must not take Android for running (launchGate)
+    return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
+  }
   if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
   return Promise.resolve();
 }
@@ -154,9 +158,34 @@ function startArg() {
 }
 function start() {
   busy('starting');
-  return admin.run('android-start', startArg(), null, { quiet: true })
+  const arg = startArg();
+  return admin.run('android-start', arg, null, { quiet: true })
+    // refused as an invalid argument with the language or time zone in it: a root helper older than this bundle; once
+    // more without them (androidsysmodel.js startRetryArg)
+    .catch((e) => {
+      const again = startRetryArg(arg, e);
+      if (again === null) throw e;
+      console.log('android: android-start refused the language and time zone words (an older root helper?): started without them');
+      return admin.run('android-start', again, null, { quiet: true });
+    })
     .then(() => { busy(null); refreshAndroidSys(); })
     .catch((e) => { life = initial(); busy(null, e); refreshAndroidSys(); throw e; });
+}
+
+// whose input is being handled: an AI agent's (lord.hands.injecting; false without Hands, or when it can't be asked)
+// or the shell is answering a call made for one (Hands' open_app and open_path run their launch inside agentTurn)
+let agentTurns = 0;
+export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
+const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+let freezeAt = 0;         // when the lifecycle's last pause was ordered, 0 once it was answered
+// 'go', or 'android-off': the launch being asked now is an AI agent's and Android is stopped, paused or being paused
+// (androidsysmodel.js launchGate). Read and answered in one turn; sdk/android.js asks it before anything is opened.
+export function androidLaunchGate() {
+  const agent = agentInput();
+  if (!agent) return 'go';
+  let st = null;
+  try { st = refreshAndroidSys(); } catch (e) { st = null; }
+  return launchGate({ agent, st, freezing: freezeOrdered(freezeAt, Date.now()), stopping: androidSys.get().busy === 'stopping' });
 }
 
 // an Android app is being opened (sdk/apps.js launchApp for a waydroid.<package> entry)

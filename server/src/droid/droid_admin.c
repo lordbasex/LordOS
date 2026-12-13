@@ -167,16 +167,48 @@ int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
     return 0;
 }
 
-int droida_prog_knows(const char *path, const char *needle) {
+/* the program's file, read-only in memory (a regular file, never a link, at most 32 MiB; that it is root's own is
+ * prog_ok's check, before lord-droid is run), or NULL */
+static char *prog_map(const char *path, size_t *n) {
     struct stat st;
-    int fd = path && needle && needle[0] ? open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
-    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (32 << 20)) { if (fd >= 0) close(fd); return 0; }
+    int fd = path ? open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (32 << 20)) { if (fd >= 0) close(fd); return NULL; }
     char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
-    if (m == MAP_FAILED) return 0;
-    int known = memmem(m, (size_t)st.st_size, needle, strlen(needle)) != NULL;
-    munmap(m, (size_t)st.st_size);
+    if (m == MAP_FAILED) return NULL;
+    *n = (size_t)st.st_size;
+    return m;
+}
+int droida_prog_knows(const char *path, const char *needle) {
+    size_t n = 0;
+    char *m = needle && needle[0] ? prog_map(path, &n) : NULL;
+    if (!m) return 0;
+    int known = memmem(m, n, needle, strlen(needle)) != NULL;
+    munmap(m, n);
     return known;
+}
+int droida_prog_cap(const char *path, const char *word) {
+    static const char tag[] = "lord-droid-caps:";
+    size_t n = 0, wl = word ? strlen(word) : 0;
+    if (!wl || wl > 64 || strpbrk(word, " \t\r\n")) return 0;
+    char *m = prog_map(path, &n);
+    if (!m) return 0;
+    int has = 0;
+    /* every caps line in the file (one is expected); its words go up to the line's end or a NUL */
+    for (const char *p = m, *end = m + n; !has && (p = memmem(p, (size_t)(end - p), tag, sizeof tag - 1)) != NULL;) {
+        p += sizeof tag - 1;
+        while (p < end && *p != '\n' && *p != '\0') {
+            while (p < end && *p == ' ') p++;
+            const char *w = p;
+            while (p < end && *p != ' ' && *p != '\n' && *p != '\0') p++;
+            if ((size_t)(p - w) == wl && !memcmp(w, word, wl)) { has = 1; break; }
+        }
+    }
+    munmap(m, n);
+    return has;
+}
+int droida_prog_locale(const char *path) {
+    return droida_prog_cap(path, DROIDA_LOCALE_WORD) || droida_prog_knows(path, DROIDA_LOCALE_CAP);
 }
 
 int droida_onoff(const char *arg, size_t len) {
@@ -378,9 +410,9 @@ static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int mi
         if (mic) argv[k++] = "--mic";
         if (microg) argv[k++] = "--microg";
         /* the person's language and time zone for Android's boot properties (its very first boot comes up in them, QA
-         * 2026-12-13 B12): only to a lord-droid that knows the options (its usage text names them; an older one refuses an
+         * 2026-12-13 B12): only to a lord-droid that knows the options (droida_prog_locale: its caps line or its usage text; an older one refuses an
          * option it doesn't know and nothing would start) */
-        if (st && (st->locale[0] || st->tz[0]) && droida_prog_knows(DROIDA_PROG, DROIDA_LOCALE_CAP)) {
+        if (st && (st->locale[0] || st->tz[0]) && droida_prog_locale(DROIDA_PROG)) {
             if (st->locale[0]) { argv[k++] = "--locale"; argv[k++] = st->locale; }
             if (st->tz[0]) { argv[k++] = "--tz"; argv[k++] = st->tz; }
         }

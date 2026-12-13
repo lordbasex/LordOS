@@ -119,6 +119,13 @@ int  droida_tz_ok(const char *s);
  * root side knows an option before passing it. A link, an empty or huge file: 0. */
 int  droida_prog_knows(const char *path, const char *needle);
 #define DROIDA_LOCALE_CAP "[--locale <tag>]"
+/* whether its capabilities line ("lord-droid-caps: word word …", LordOS-bridge android/launcher/main.c) has `word` as a
+ * whole word. The same file rules. */
+int  droida_prog_cap(const char *path, const char *word);
+#define DROIDA_LOCALE_WORD "locale-tz"
+/* lord-droid takes --locale and --tz: its caps line says "locale-tz" (since bridge 1887bec), or, a build before that
+ * word, its usage text names the option */
+int  droida_prog_locale(const char *path);
 /* "on" → 1, "off" → 0, else -1 */
 int  droida_onoff(const char *arg, size_t len);
 /* M7: ".<uid>.microg", the choice's name in DROIDA_VAR; 0 or -1 (not a person's uid) */

@@ -10,9 +10,9 @@ import React, { useState } from 'react';
 import * as rt from '@lordos/runtime';
 import { AppHost } from '../../sdk/components.jsx';
 import { ConfirmDialog, ChoiceDialog, Dropdown } from '../../sdk/controls.jsx';
-import { WindowSheet } from '../../sdk/layers.js';
+import { WindowSheet, Portal } from '../../sdk/layers.js';
 import { registerBuiltinApp, wm } from '../../sdk/windows.js';
-import { DenyView, HandsDenyScope, scopeOf, strongerDeny, scopeProps } from '../../sdk/handsscope.js';
+import { DenyView, HandsDenyScope, scopeOf, strongerDeny, scopeProps, scopeAbove, strongerScope } from '../../sdk/handsscope.js';
 import { reachUp } from '../../sdk/handsmodel.js';
 
 const { texts, removed, parents } = globalThis.__lordTest;
@@ -29,6 +29,8 @@ let show = null, root = null;
 function Demo() {
   const [ask, setAsk] = useState(null);
   const [drop, setDrop] = useState('x');
+  const [drop2, setDrop2] = useState('p');
+  const [host, setHost] = useState(null);
   show = setAsk;
   got.drop = drop;
   return h(rt.View, { ref: (n) => { root = n; }, style: { width: 900, height: 700 } },
@@ -44,6 +46,12 @@ function Demo() {
     h(DenyView, { handsDeny: 'person', handsSurface: 'settings:network' },
       h(rt.Text, null, 'lendable page'),
       ask === 'lend' ? h(WindowSheet, null, () => h(rt.View, null, h(rt.Text, null, 'Sheet of the lendable page'))) : null),
+    // a handsDeny node that made no scope (a bare View): the list of a control in it is still its own (the anchor's parents)
+    h(rt.View, { handsDeny: 'never', handsSurface: 'bare:one' },
+      h(Dropdown, { value: drop2, options: [['p', 'Pea'], ['q', 'Cue']], onChange: setDrop2 })),
+    // a place outside the person-only page that the page draws into through <Portal>
+    h(rt.View, { ref: setHost, style: { width: 300, height: 100 } }),
+    h(DenyView, { handsDeny: 'person', handsSurface: 'settings:ported' }, h(Portal, { host }, h(rt.Text, null, 'ported'))),
     // outside any person-only surface: an ordinary confirmation
     ask === 'plain' ? h(WindowSheet, null, (area) => h(ConfirmDialog, { area, title: 'Plain?', okLabel: 'Yes', cancelLabel: 'No',
       onOk: () => { got.plainOk++; setAsk(null); }, onCancel: () => setAsk(null) })) : null);
@@ -135,6 +143,23 @@ await flush();
 }
 show(null);
 await flush();
+
+// ---- no scope made (a bare handsDeny View): the list asks the nodes above its anchor ----
+await click(parents.get(textNode('Pea')));
+at = denyAt('Cue');
+check('a list opened under a bare handsDeny node is drawn out of place and carries its word', at.found && at.deny === 'never' && at.surface === 'bare:one', JSON.stringify(at));
+await key('Escape');
+await flush();
+check('scopeAbove: the strongest word above, none outside', scopeAbove({ props: {}, parent: { props: { handsDeny: 'person', handsSurface: 'a' }, parent: { props: { handsDeny: true } } } }).deny === true
+  && scopeAbove({ props: {}, parent: { props: {} } }) === null && scopeAbove(null) === null
+  && scopeAbove({ props: {}, host: { props: { handsDeny: 'never', handsSurface: 'k' } } }).surface === 'k');
+check('strongerScope: the stronger of the context\'s and the anchor\'s', strongerScope(null, null) === null && strongerScope({ deny: 'person', surface: 'a' }, null).deny === 'person'
+  && strongerScope({ deny: 'person', surface: 'a' }, { deny: 'never' }).deny === 'never' && strongerScope({ deny: 'person', surface: 'a' }, { deny: 'never' }).surface === 'a'
+  && strongerScope(null, { deny: true, surface: 'b' }).surface === 'b');
+
+// ---- <Portal> from a person-only surface into a place outside it ----
+at = denyAt('ported');
+check('what a person-only surface draws through Portal carries its word, whatever the children say', at.found && at.deny === 'person' && at.surface === 'settings:ported', JSON.stringify(at));
 
 // ---- outside a person-only surface nothing changes ----
 show('plain');

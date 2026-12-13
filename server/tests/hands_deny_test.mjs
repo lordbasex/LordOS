@@ -167,6 +167,19 @@ yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(rea
   // sdk/controls.jsx, components.jsx, windowshell.jsx, and are the scope's own ends)
   scan(`${root}sdk/studio.jsx`);
   yes(`no bare <View handsDeny> container in apps/ (use DenyView)${bare.length ? `: ${bare.join(', ')}` : ''}`, bare.length === 0);
+  // the only way out of place is sdk/layers.js (Layer, WindowSheet, Overlay, Portal: each carries the scope): no app, SDK
+  // module or theme source calls the reconciler's createPortal itself, so nothing is drawn elsewhere without its opener
+  const raw = [];
+  const portals = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = `${dir}/${e.name}`;
+    if (e.isDirectory()) { if (e.name !== 'node_modules') portals(p); continue; }
+    if (!/\.(jsx?|mjs)$/.test(e.name) || /\.bundle\.js$/.test(e.name) || p === `${root}sdk/layers.js`) continue;
+    if (/\bcreatePortal\b/.test(readFileSync(p, 'utf8'))) raw.push(p.slice(root.length));
+  } };
+  for (const d of ['apps', 'sdk', 'themes']) portals(`${root}${d}`);
+  yes(`createPortal only in sdk/layers.js${raw.length ? `: ${raw.join(', ')}` : ''}`, raw.length === 0);
+  yes('Overlay asks the nodes above its anchor too, and Portal carries the scope', /const scope = strongerScope\(ctx, scopeAbove\(a\)\);/.test(ly)
+    && /return createPortal\(scope \? h\(ScopeBox, \{ scope \}, children\) : children, host\);/.test(ly));
 }
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));

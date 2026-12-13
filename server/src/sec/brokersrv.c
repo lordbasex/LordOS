@@ -750,7 +750,8 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     }
     case BOP_HANDS_MARKS: {
         /* the app's own handsDeny and protected boxes: they only take an agent's input away from its window. One that
-         * doesn't parse, or doesn't fit, makes the whole window the person's (fail closed) */
+         * doesn't parse, or doesn't fit, closes the whole app to agents at every Hands level until it exits (fail closed:
+         * what couldn't be told may be a never or a protected place) */
         BrokerHandsWin w;
         int slot = (int)(a - apps);
         uint32_t seq = 0;
@@ -766,9 +767,9 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
             break;
         }
         if (ack < 0 || brokerhands_parse(payload, h->len, &w) || brokerhands_store(hmarks[slot], BH_WINS, &w)) {
-            BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
+            BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 3 } };       /* never: no Hands level opens what couldn't be told */
             for (int i = 0; i < BH_WINS; i++) if (!hmarks[slot][i].used || i == BH_WINS - 1) { hmarks[slot][i] = all; break; }
-            fprintf(stderr, "broker: %s: a Hands marks message refused, the whole app is the person's now\n", a->id);
+            fprintf(stderr, "broker: %s: a Hands marks message refused, the whole app is closed to agents now\n", a->id);
         }
         send_reply(fd, h->reqid, BST_OK, NULL, 0);
         break;

@@ -18,6 +18,7 @@
 #include "../ui/js_sys.h"
 #include "../ui/js_broker.h"
 #include "../ui/js_hands.h"
+#include "../hands/handsmark.h"
 #include "../sec/broker.h"
 #include "../canvas.h"
 #include "../sec/json.h"
@@ -109,33 +110,6 @@ static int any_marked(const Node *n, int depth) {
     for (const Node *c = n->first; c; c = c->next) if (any_marked(c, depth + 1)) return 1;
     return 0;
 }
-static void marks_walk(const Node *n, int depth, float cx0, float cy0, float cx1, float cy1, Marks *m) {
-    if (!n || n->s.display_none || m->over) return;
-    if (depth > 4096) { m->over = 1; return; }
-    float x0 = n->ax, y0 = n->ay, x1 = n->ax + n->w, y1 = n->ay + n->h;
-    /* kinds: 1 a person-only surface (Hands level `full` opens it), 2 a protected node, 3 handsDeny 'never' (no level
-     * opens it). Inside a person-only surface the walk goes on, for the protected and never nodes in it. */
-    if (n->hands_deny || n->protect) {
-        float a0 = x0 > cx0 ? x0 : cx0, b0 = y0 > cy0 ? y0 : cy0, a1 = x1 < cx1 ? x1 : cx1, b1 = y1 < cy1 ? y1 : cy1;
-        if (a1 - a0 >= 1 && b1 - b0 >= 1) {
-            if (m->n >= BH_BOXES) { m->over = 1; return; }
-            /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
-            m->k[m->n] = n->hands_deny == 3 ? 3 : n->protect ? 2 : 1;
-            m->b[m->n][0] = (int16_t)floorf(a0); m->b[m->n][1] = (int16_t)floorf(b0);
-            m->b[m->n][2] = (int16_t)ceilf(a1 - floorf(a0)); m->b[m->n][3] = (int16_t)ceilf(b1 - floorf(b0));
-            m->n++;
-        }
-        if (n->hands_deny == 3) return;             /* all of it, whatever is inside */
-    }
-    if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
-        if (x0 > cx0) cx0 = x0;
-        if (y0 > cy0) cy0 = y0;
-        if (x1 < cx1) cx1 = x1;
-        if (y1 < cy1) cy1 = y1;
-        if (cx1 <= cx0 || cy1 <= cy0) return;
-    }
-    for (const Node *c = n->first; c; c = c->next) marks_walk(c, depth + 1, cx0, cy0, cx1, cy1, m);
-}
 static void marks_send(AppWin *w, const char *msg) {
     if (!strcmp(w->marks, msg)) return;
     int st = BST_ERROR;
@@ -157,7 +131,13 @@ static void marks_update(AppWin *w) {
     ui.height = (float)w->ch;
     layout_root(root, (float)w->cw, (float)w->ch);
     Marks m = { 0 };
-    marks_walk(root, 0, 0, 0, (float)w->cw, (float)w->ch, &m);
+    /* handsDeny is the subtree's: what a handsDeny node holds outside its own box (a list below its anchor) is marked too */
+    m.n = hands_boxes(root, (float)w->cw, (float)w->ch, m.b, m.k, BH_BOXES);
+    if (m.n < 0) {
+        m.over = 1;
+        static int said;
+        if (!said) { said = 1; fprintf(stderr, "app: Hands: this window's person-only places couldn't be told as boxes: the whole window is closed to agents\n"); }
+    }
     if (m.over) { m.n = 1; m.k[0] = 3; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
     int o = snprintf(msg, sizeof msg, "%d %d %d %d", w->key, w->cw, w->ch, m.n);
     for (int i = 0; i < m.n && o > 0 && (size_t)o < sizeof msg; i++)

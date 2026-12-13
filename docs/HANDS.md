@@ -1272,14 +1272,36 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   (use `DenyView`); `tests/hands_scope_scene.mjs` holds the rule. Before this, Settings → Android's "Use microG?"
   (not destructive, no `handsDeny`) took an agent's Return once the person had opened it; lord-server's guard on the
   action refused the call, so nothing changed.
-  Limit (isolated apps): lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), and a
-  pop-up list hangs outside its anchor's box, so a click by coordinates on a list the person opened from a person-only
-  place of an isolated app is not refused yet (its keys and a click by ref are, by the app's own engine).
+  `Overlay` takes the stronger of the context and the nodes above the control it was opened from (so a list under a
+  `handsDeny` node that made no scope, or in a person-only app's window, is still that node's), `Portal` wraps what it
+  draws in the scope, and no file but `sdk/layers.js` may call `createPortal` (`tests/hands_deny_test.mjs`).
+  `WindowSheet` and `Layer` have no anchor: they follow the context alone, so a person-only container in an app is a
+  `DenyView` (same test).
+  Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
+  own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
+  such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no
+  size holds, everything under a `'never'` node), unless it lies inside a box already said that closes as much; what
+  an overflow-hidden parent clips away has none. So an agent's click or scroll by coordinates there is refused, its
+  screenshot paints it black, and keys and text are refused while any such box shows (at `full`, while a protected or
+  never one does). A marked node drawn through a scale or rotation says the bounding box of where it shows. Fail
+  closed, at every level: the whole window with more than 32 boxes, a walk too deep or a transform that can't be
+  asked; the whole app, until it exits, when the session couldn't read or keep a message (more than 16 windows with
+  marks). A marked place laid out but scrolled or
+  clipped wholly out of sight has no box where it would be, and keeps one of a pixel at the window's corner, of its
+  kind: a field in it may still hold the keyboard, and it is the session, never the app, that refuses an agent's keys
+  and text (so an agent types nothing into an app while such a place is in its windows: below `full` for a person-only
+  one, at every level for a protected or never one; in Mail that is most of the time a newsletter is open or a
+  composer shows Dictate). Limit: a
+  subtree that is `display: none` says nothing; the app's engine doesn't tell the session where its focus is. The boxes are geometry, so something of the agent's that lies under a
+  person-only list is refused while the list is open (`build/hands-test`, `boxes`).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
   is an administrator action, never run for an agent): hand that step to the person. Android pauses a few seconds
   after its last window closes, so this is the usual first answer when no Android app is open. The loading window LordOS shows while Android starts
   is never answered as the app's window. An Android app is found by its shown name, its desktop id or its package.
+  The look and the launch are one decision (`sdk/androidsys.js` `androidLaunchGate`): nothing an agent launches, by
+  `open_app`, `open_path` or a click on a launcher entry, starts or wakes Android, and with Android stopped or paused
+  no loading window opens; a pause already ordered, or the person's Stop on its way, counts as paused.
 - **sandboxed callers**: Hands1 answers only calls addressed to `org.lordos.Hands1` (never through the portal's names,
   which a Flatpak's D-Bus proxy lets through; Writing1 and WebApps1 likewise), and refuses a Flatpak app or its proxy
   (`/.flatpak-info`, an `app-flatpak-*` cgroup, `xdg-dbus-proxy`).

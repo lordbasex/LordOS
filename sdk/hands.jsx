@@ -67,7 +67,7 @@ import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
-import { refreshAndroidSys } from './androidsys.js';
+import { refreshAndroidSys, androidLaunchGate, agentTurn } from './androidsys.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { desktopEvents } from './handseventsmodel.js';
@@ -594,7 +594,8 @@ const OPS = {
     if (app.pkg) {
       let st = null;
       try { st = refreshAndroidSys(); } catch (e) { st = null; }
-      const step = androidOpenStep(windows.get(), app.pkg, st);
+      // (a pause already ordered counts as paused: the same gate the launch itself asks)
+      const step = androidOpenStep(windows.get(), app.pkg, st && androidLaunchGate() === 'go' ? st : null);
       if (step.window) { wm.focus(step.window); return { window: step.window, app: app.id }; }
       if (step.error) return { error: step.error };
     }
@@ -608,7 +609,8 @@ const OPS = {
     // an app that brings its own window (a Linux or Flatpak app, an isolated one): launched as the launcher does, and
     // its window is the one that appears next (hands.c waits for it through "ready", which names it; ws170 QA BUG-15)
     const before = new Set(windows.get().map((w) => w.id));
-    if (!launchApp(app.id)) return { error: 'not-found' };
+    // (an Android app whose launch was not taken: Android paused between the look above and now, sdk/android.js's gate)
+    if (!launchApp(app.id)) return { error: app.pkg && androidLaunchGate() !== 'go' ? 'android-off' : 'not-found' };
     const token = `launch-${++launchSeq}`;
     launches.set(token, { before, app: app.id, desktopId: app.desktopId || '' });
     if (launches.size > 8) launches.delete(launches.keys().next().value);
@@ -784,7 +786,8 @@ globalThis.__lordHands = (op, json) => {
   if (!fn) return JSON.stringify({ error: 'failed' });
   // a.open: lord-server says the agent whose call this answers is at level `full` (only for this answer)
   setOpen(!!a && a.open === true);
-  try { return JSON.stringify(fn(a || {})); } catch (e) { console.error('hands:', e?.message || e); return JSON.stringify({ error: 'failed' }); } finally { setOpen(false); }
+  // the whole answer is the agent's turn (androidsys.js agentTurn: what it launches never starts or wakes Android)
+  try { return JSON.stringify(agentTurn(() => fn(a || {}))); } catch (e) { console.error('hands:', e?.message || e); return JSON.stringify({ error: 'failed' }); } finally { setOpen(false); }
 };
 
 // the shell surfaces tied to an allowed window (handsWin: its sheets, menus and popovers), below the system band

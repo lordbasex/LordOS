@@ -59,7 +59,7 @@ enum BrokerOp {
                          * the app's own last copy is still on the clipboard, for 3 s after it or until its secret
                          * is cleared (sec/brokerclip.c), never what it holds; "keep" cancels the clearing of its
                          * secret. Refused under the firewall's no-clipboard restriction */
-    BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1) or
+    BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1; k 3 never) or
                          * protected (k 2), sent before the frame that shows them (app/appclient.c). It only takes an
                          * AI agent's input away from the app's own window (Hands, brokerhands.c): never a power */
     BOP_SPELL,          /* (system apps only, 0.8.10) the spell checker the desktop's fields use (spell/spellsvc.h):
