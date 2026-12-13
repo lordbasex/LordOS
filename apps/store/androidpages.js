@@ -460,7 +460,7 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
     !busy && row.update && row.target ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never',
       onClick: () => { if (M.needsConfirm(row.target)) { if (onOpen) onOpen(row.pkg); return; } A.install(row.target); } }) : null,
     // a Store install whose launcher entry isn't written yet opens too (androidstore.js open: Android starts, the entry comes)
-    row.desktopId || row.store ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
+    row.desktopId || row.pending ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
 }
 
 // The rows of Store → Installed (every installed Android app) for a search
@@ -469,7 +469,9 @@ export function useAndroidRows() {
   const launcher = useStore(A.state, (s) => s.launcher);
   const byId = useStore(A.state, (s) => s.byId);
   const labels = useStore(A.state, (s) => s.labels);
-  return useMemo(() => M.installedRows(record, launcher, byId, compareNames, labels), [record, launcher, byId, labels]);
+  const pending = useStore(A.state, (s) => s.pending);
+  return useMemo(() => M.installedRows(record, launcher, byId, compareNames, labels).map((r) => (r.store && !r.desktopId && M.isPending(pending, r.pkg) ? { ...r, pending: true } : r)),
+    [record, launcher, byId, labels, pending]);
 }
 
 // The section's Installed (its second column's first item)

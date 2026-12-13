@@ -672,16 +672,19 @@ export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
 
 // Installed by the Store, its launcher entry not written yet (lord-droid-wm writes it a moment after Android installed
 // the app; ws240 e2e: Android stopped 6 s after an install, and the entry, with the Store's Open, came only at the next
-// start). pending: packages; what is still pending once the launcher lists `launcherPkgs` (the same array when nothing
-// changed). Android isn't stopped while one is pending, for a few seconds at most (androidstore.js entriesBeforeStop).
-export function pendingAfter(pending, launcherPkgs) {
+// start). pending: [{ pkg, at }]; each stays until the launcher lists it or PENDING_MS passed (an app with no launcher
+// screen, a keyboard or a plugin, never gets an entry). The same array when nothing changed. The person's Stop waits for
+// them a few seconds at most (androidstore.js entriesBeforeStop).
+export const PENDING_MS = 60000;
+export function pendingAfter(pending, launcherPkgs, now) {
   const list = Array.isArray(pending) ? pending : [];
   const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
-  const keep = list.filter((p) => !listed.has(p));
+  const keep = list.filter((p) => p && !listed.has(p.pkg) && num(now) - num(p.at) < PENDING_MS);
   return keep.length === list.length ? list : keep;
 }
-export const pendingAdd = (pending, pkg) => (!packageOk(pkg) || (pending || []).includes(pkg) ? pending || [] : [...(pending || []), pkg].slice(-32));
-export const pendingDrop = (pending, pkg) => ((pending || []).includes(pkg) ? pending.filter((p) => p !== pkg) : pending || []);
+export const isPending = (pending, pkg) => (pending || []).some((p) => p && p.pkg === pkg);
+export const pendingAdd = (pending, pkg, now) => (!packageOk(pkg) || isPending(pending, pkg) ? pending || [] : [...(pending || []), { pkg, at: num(now) }].slice(-32));
+export const pendingDrop = (pending, pkg) => (isPending(pending, pkg) ? pending.filter((p) => p.pkg !== pkg) : pending || []);
 
 // A failed action's message that Android running again makes untrue: "Android isn't running" (ws240 e2e: it stayed at
 // the top of the Android pages after Android was started again, until the Store was restarted). The message to keep.

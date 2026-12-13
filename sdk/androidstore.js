@@ -30,7 +30,7 @@ import { createStore } from './store.js';
 import { settings } from './settings.js';
 import { wm } from './windows.js';
 import { setAndroidSource, refreshAndroid } from './android.js';
-import { androidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop } from './androidsys.js';
+import { androidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
 import { launchApp, launcherAppsNow } from './apps.js';
 import { locale } from './i18n.js';
 import * as M from './androidmodel.js';
@@ -75,7 +75,7 @@ function syncLauncher() {
   const cur = s.launcher;
   const p = {};
   if (gone !== s.gone) p.gone = gone;
-  const pending = M.pendingAfter(s.pending, pkgs);
+  const pending = M.pendingAfter(s.pending, pkgs, Date.now());
   if (pending !== s.pending) p.pending = pending;
   const labels = M.labelsAfter(s.labels, l);
   if (labels !== s.labels) p.labels = labels;
@@ -208,7 +208,7 @@ export function open(pkg) {
   if (e) return launchApp(`desktop:${e.desktopId}`);
   // installed by the Store, its launcher entry not written yet (Android stopped right after the install: ws240 e2e):
   // Android starts, lord-droid-wm writes the entry, and the app opens through it as from the launcher
-  if (state.get().record[pkg]) { openWhenListed(pkg); return true; }
+  if (state.get().record[pkg] && M.isPending(state.get().pending, pkg)) { openWhenListed(pkg); return true; }
   return launchApp(`desktop:${M.ANDROID_PREFIX}${pkg}`);
 }
 const listed = (pkg) => state.get().launcher.find((x) => x.pkg === pkg);
@@ -231,14 +231,22 @@ const opening = new Set();
 function openWhenListed(pkg) {
   if (opening.has(pkg)) return;
   opening.add(pkg);
-  let p;
+  // a launch for the lifecycle: Android isn't frozen under the wait (launchApp below holds it again for the app itself)
+  noteAndroidLaunch(pkg);
+  let p, stopped = false;
   try { p = Promise.resolve(ensureAndroid()); } catch (err) { p = Promise.resolve(); }
-  p.catch(() => {}).then(() => whenAndroidReady()).then((v) => (v === 'stopped' ? null : entryOf(pkg, OPEN_ENTRY_MS)))
-    .then((e) => { if (e) launchApp(`desktop:${e.desktopId}`); else patch({ msg: { pkg, ok: false, key: M.errorKey('android.notRunning'), code: 'android.notRunning' } }); })
-    .catch(() => {}).finally(() => opening.delete(pkg));
+  p.catch(() => {}).then(() => whenAndroidReady()).then((v) => { stopped = v === 'stopped'; return stopped ? null : entryOf(pkg, OPEN_ENTRY_MS); })
+    .then((e) => {
+      if (e) { launchApp(`desktop:${e.desktopId}`); return; }
+      // stopped meanwhile: says so (and goes once Android runs again); else the entry never came: the general message
+      const code = stopped ? 'android.notRunning' : 'android.noLauncherEntry';
+      patch({ msg: { pkg, ok: false, key: M.errorKey(code), code } });
+    })
+    .catch(() => {}).finally(() => { opening.delete(pkg); endAndroidLaunch(pkg); });
 }
 
-// Before Android stops: the apps installed a moment ago get their launcher entries (androidsys.js holdStop). Resolves when
+// Before the person's Stop: the apps installed a moment ago get their launcher entries (androidsys.js holdStop; the
+// lifecycle stops Android only once it is frozen, after its windows closed, when lord-droid-wm can't answer). Resolves when
 // none is pending any more or ENTRY_HOLD_MS passed; at once when nothing is pending or Android can't answer.
 export const ENTRY_HOLD_MS = 5000;
 function entriesBeforeStop() {
@@ -251,7 +259,9 @@ function entriesBeforeStop() {
     syncAndroidNow();
     const look = () => {
       syncLauncher();
-      if (!state.get().pending.length || Date.now() >= until) { resolve(); return; }
+      if (!state.get().pending.length) { resolve(); return; }
+      // out of time: what is still pending won't hold the next stop (an app with no launcher screen)
+      if (Date.now() >= until) { patch({ pending: [] }); resolve(); return; }
       setTimeout(look, 500);
     };
     setTimeout(look, 500);
@@ -399,7 +409,7 @@ function pump() {
       // removed (Android confirmed it; lord-server dropped its record): its rows go now, not when the entry does
       if (e.ok && e.kind === 'remove' && M.packageOk(e.pkg)) { next.gone = M.goneAdd(next.gone || s.gone, e.pkg, Date.now()); next.pending = M.pendingDrop(next.pending || s.pending, e.pkg); }
       // installed: its launcher entry is awaited (Android isn't stopped before it comes, androidsys.js holdStop)
-      if (e.ok && e.kind === 'install' && M.packageOk(e.pkg) && !s.launcher.some((x) => x.pkg === e.pkg)) next.pending = M.pendingAdd(next.pending || s.pending, e.pkg);
+      if (e.ok && e.kind === 'install' && M.packageOk(e.pkg) && !s.launcher.some((x) => x.pkg === e.pkg)) next.pending = M.pendingAdd(next.pending || s.pending, e.pkg, Date.now());
       if (e.ok) askSync();
     }
   }

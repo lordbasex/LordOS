@@ -570,15 +570,18 @@ t('a removed app installed again outside the Store shows once Android was asked 
 });
 
 t("an install's launcher entry awaited before Android stops (ws240 e2e)", () => {
-  let p = M.pendingAdd([], 'org.example.app');
-  assert.deepEqual(p, ['org.example.app']);
-  assert.equal(M.pendingAdd(p, 'org.example.app'), p);
-  assert.equal(M.pendingAdd(p, 'bad name'), p);
-  assert.equal(M.pendingAfter(p, ['org.other']), p);
-  assert.deepEqual(M.pendingAfter(p, ['org.example.app']), []);
+  let p = M.pendingAdd([], 'org.example.app', 1000);
+  assert.deepEqual(p, [{ pkg: 'org.example.app', at: 1000 }]);
+  assert.ok(M.isPending(p, 'org.example.app') && !M.isPending(p, 'org.other'));
+  assert.equal(M.pendingAdd(p, 'org.example.app', 2000), p);
+  assert.equal(M.pendingAdd(p, 'bad name', 2000), p);
+  assert.equal(M.pendingAfter(p, ['org.other'], 2000), p);
+  assert.deepEqual(M.pendingAfter(p, ['org.example.app'], 2000), []);
+  // an app with no launcher screen never gets an entry: it stops being awaited after PENDING_MS
+  assert.deepEqual(M.pendingAfter(p, [], 1000 + M.PENDING_MS), []);
   assert.deepEqual(M.pendingDrop(p, 'org.example.app'), []);
   assert.equal(M.pendingDrop(p, 'org.other'), p);
-  assert.deepEqual(M.pendingAfter(null, []), []);
+  assert.deepEqual(M.pendingAfter(null, [], 0), []);
 });
 
 t('"Android is not running" goes once Android runs again (ws240 e2e)', () => {

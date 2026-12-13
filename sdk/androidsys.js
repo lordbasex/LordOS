@@ -109,29 +109,33 @@ function follow(st, force) {
     if (r && r.req) sentSettings = json;
   }
 }
-// lord-droid-wm asked to bring Android's launcher entries up to date (lord.android.sync); the asks that reached it are
-// kept (the last few, newest last): the Store reads them (androidmodel.js goneSettled) to tell a removed app's entry
-// still listed from an app installed again outside the Store
+// lord-droid-wm asked to bring Android's launcher entries up to date (lord.android.sync); the asks queued while Android
+// ran, was ready and not frozen are kept (the last few, newest last): the Store reads them (androidmodel.js goneSettled)
+// to tell a removed app's entry still listed from an app installed again outside the Store
 const syncs = [];
 export function syncAndroidNow() {
+  const st = refreshAndroidSys();
   const r = nativeCall('sync');
-  if (r && r.req) { syncs.push(Date.now()); if (syncs.length > 4) syncs.shift(); }
-  return !!(r && r.req);
+  const ok = !!(r && r.req);
+  if (ok && st.running && st.ready && !st.frozen) { syncs.push(Date.now()); if (syncs.length > 4) syncs.shift(); }
+  return ok;
 }
 export const androidSyncs = () => syncs.slice();
 
-// Before Android is stopped (the person's Stop, or the lifecycle's): the Store's apps installed a moment ago get their
-// launcher entries first (androidstore.js; ws240 e2e: stopped 6 s after an install, the entry came only at the next
+// Before the person stops Android (the menu bar's or Settings' Stop; the lifecycle stops it only once frozen, when
+// lord-droid-wm can't answer): the Store's apps installed a moment ago get their launcher entries first (androidstore.js; ws240 e2e: stopped 6 s after an install, the entry came only at the next
 // start). Bounded: never more than STOP_HOLD_MS.
 export const STOP_HOLD_MS = 6000;
 let beforeStop = null;
 export function setAndroidBeforeStop(fn) { beforeStop = typeof fn === 'function' ? fn : null; }
 function holdStop() {
   if (!beforeStop) return Promise.resolve();
-  let p;
+  let p, timer = 0;
   try { p = Promise.resolve(beforeStop()); } catch (e) { p = Promise.resolve(); }
-  return Promise.race([p.catch(() => {}), new Promise((res) => setTimeout(res, STOP_HOLD_MS))]);
+  return Promise.race([p.catch(() => {}), new Promise((res) => { timer = setTimeout(res, STOP_HOLD_MS); })]).finally(() => clearTimeout(timer));
 }
+// an Android app opened while the Stop waited: the stop is dropped (it would close the app just opened)
+let opened = 0;
 
 function apply(ev) {
   const r = step(life, ev);
@@ -139,7 +143,7 @@ function apply(ev) {
   if (r.action === 'start') return start();
   if (r.action === 'thaw') return admin.run('android-freeze', 'off', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
   if (r.action === 'freeze') return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
-  if (r.action === 'stop') return holdStop().then(() => admin.run('android-stop', '', null, { quiet: true })).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
   return Promise.resolve();
 }
 
@@ -157,6 +161,7 @@ function start() {
 
 // an Android app is being opened (sdk/apps.js launchApp for a waydroid.<package> entry)
 export function ensureAndroid() {
+  opened++;
   const st = refreshAndroidSys();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   return apply({ type: 'open', now: Date.now() });
@@ -184,7 +189,8 @@ export function whenAndroidReady(everyMs = 500) {
 
 export function stopAndroid() {
   busy('stopping');
-  return holdStop().then(() => admin.run('android-stop', '')).then(() => { life = initial(); busy(null); refreshAndroidSys(); },
+  const at = opened;
+  return holdStop().then(() => (opened !== at ? null : admin.run('android-stop', ''))).then(() => { if (opened === at) life = initial(); busy(null); refreshAndroidSys(); },
     (e) => { busy(null, e); refreshAndroidSys(); throw e; });
 }
 
