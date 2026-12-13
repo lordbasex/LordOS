@@ -682,6 +682,17 @@ export function pendingAfter(pending, launcherPkgs, now) {
   const keep = list.filter((p) => p && !listed.has(p.pkg) && num(now) - num(p.at) < PENDING_MS);
   return keep.length === list.length ? list : keep;
 }
+// An app installed again right after the Store removed it: the old launcher entry may still be listed (lord-droid-wm
+// takes it away on its next pass), and it must not count as the new install's (ws242 e2e: the person's Stop didn't wait
+// and the new entry came only at the next start). stale: packages whose listed entry is the old one, until the launcher
+// no longer lists them. What still counts as the new installs' entries: the listed packages that aren't stale.
+export function staleAfter(stale, launcherPkgs) {
+  const list = Array.isArray(stale) ? stale : [];
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  const keep = list.filter((p) => listed.has(p));
+  return keep.length === list.length ? list : keep;
+}
+export const freshPkgs = (launcherPkgs, stale) => (Array.isArray(launcherPkgs) ? launcherPkgs : []).filter((p) => !(stale || []).includes(p));
 export const isPending = (pending, pkg) => (pending || []).some((p) => p && p.pkg === pkg);
 export const pendingAdd = (pending, pkg, now) => (!packageOk(pkg) || isPending(pending, pkg) ? pending || [] : [...(pending || []), { pkg, at: num(now) }].slice(-32));
 export const pendingDrop = (pending, pkg) => (isPending(pending, pkg) ? pending.filter((p) => p.pkg !== pkg) : pending || []);

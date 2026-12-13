@@ -584,6 +584,18 @@ t("an install's launcher entry awaited before Android stops (ws240 e2e)", () => 
   assert.deepEqual(M.pendingAfter(null, [], 0), []);
 });
 
+t('reinstalled while the old launcher entry is listed: not the new install\'s (ws242 e2e)', () => {
+  let st = ['org.example.app'];
+  assert.equal(M.staleAfter(st, ['org.example.app']), st);                       // still listed: still the old one
+  assert.deepEqual(M.freshPkgs(['org.example.app', 'org.other'], st), ['org.other']);
+  const p = M.pendingAdd([], 'org.example.app', 1000);
+  assert.equal(M.pendingAfter(p, M.freshPkgs(['org.example.app'], st), 2000), p);   // the old entry doesn't end the wait
+  st = M.staleAfter(st, []);                                                      // gone once: a listing counts again
+  assert.deepEqual(st, []);
+  assert.deepEqual(M.pendingAfter(p, M.freshPkgs(['org.example.app'], st), 3000), []);
+  assert.deepEqual(M.staleAfter(null, []), []);
+});
+
 t('"Android is not running" goes once Android runs again (ws240 e2e)', () => {
   const nr = { pkg: 'org.example.app', ok: false, key: 'android.err.notRunning', code: 'android.notRunning' };
   assert.equal(M.msgAfterStart(nr, true), null);

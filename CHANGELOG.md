@@ -119,7 +119,11 @@ In development (the latest release is 0.8.10.1-beta).
     (The lifecycle stops Android only after it has been paused, so it has nothing to wait for.) A Store install whose
     entry is still awaited shows Open in Installed and on its page anyway: Open starts Android, waits for the entry and
     opens the app through it, as the launcher does. An app with no launcher screen (a keyboard, a plugin) stops being
-    awaited after a minute.
+    awaited after a minute. Checked again on VM 154 with ws242: the Stop waits up to eight seconds and asks for the
+    entries every second (one ask right after the install found nothing yet); an app installed again right after the
+    Store removed it no longer takes the old entry, still listed for a moment, for its new one; and Open on the card or
+    the page of a Store install with no entry yet waits for the entry before opening the app (with ws242 it started
+    Android but the app didn't open).
   - **An app installed again outside the Store shows in Installed at once:** after the Store removed an app, its row
     stayed hidden for 10 minutes while a launcher entry with its package was listed, even when the entry was a new
     install's. The row is now hidden only until Android's launcher entries have been brought up to date twice since the
