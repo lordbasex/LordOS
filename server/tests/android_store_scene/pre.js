@@ -86,7 +86,8 @@
   const person = () => globalThis.__sceneClick === true;
   const calls = globalThis.__androidStoreCalls = [];
   lord.android = { ...(lord.android || {}),
-    state: () => ({ installed: true, images: true, running: true, frozen: false, ready: true, memoryMiB: 900, tasks: 1 }),
+    // running: the driver stops and starts it (globalThis.__sceneAndroidOff) for the ws240 stale-message step
+    state: () => ({ installed: true, images: true, running: !globalThis.__sceneAndroidOff, frozen: false, ready: !globalThis.__sceneAndroidOff, memoryMiB: 900, tasks: 1 }),
     store: {
       available: () => true,
       device: () => ({ arch: 'x86_64', sdk: 36 }),

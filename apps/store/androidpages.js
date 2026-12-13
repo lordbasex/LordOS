@@ -44,6 +44,8 @@ const useOn = () => useStore(androidSys, (s) => !!s.installed);
 const useInstalled = (pkg) => useStore(A.state, (s) => (s.record[pkg] ? s.record[pkg] : s.launcher.some((e) => e.pkg === pkg) ? LAUNCHER_ONLY : null));
 const LAUNCHER_ONLY = Object.freeze({ versionCode: null });
 const useJob = (pkg) => useStore(A.state, (s) => s.jobs[pkg] || null);
+// the app's one name in the Store: its own label once installed (the launcher entry's), else the catalog's (shownName)
+const useName = (pkg, app) => useStore(A.state, (s) => M.shownName(pkg, s.labels, app || s.byId.get(pkg) || null));
 // "Installed from <origin>" when the app came from another origin than this row's (androidmodel.js otherOrigin), else ''
 const useFromLine = (app) => {
   const from = M.otherOrigin(app, useInstalled(app ? app.id : ''));
@@ -97,8 +99,9 @@ export function JobBar({ job, compact }) {
 function Outcome({ pkg, name }) {
   const th = useTheme();
   const msg = useStore(A.state, (s) => (s.msg && s.msg.pkg === pkg ? s.msg : null));
+  const shown = useName(pkg, name ? { name } : null);
   if (!msg) return null;
-  return h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name: name || pkg, code: msg.code || '' }));
+  return h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name: shown || pkg, code: msg.code || '' }));
 }
 
 // Store → Installed (every app, apps/store/index.jsx): an Android row's own outcome under it (a removal that failed says
@@ -110,8 +113,7 @@ export function AndroidListOutcome({ shown }) {
   const th = useTheme();
   const msg = useStore(A.state, (s) => (s.msg && s.msg.pkg && !shown.includes(s.msg.pkg) && (!s.msg.ok ? true : s.msg.key === 'android.done.removed') ? s.msg : null));
   if (!msg) return null;
-  const app = A.state.get().byId.get(msg.pkg);
-  const name = (app && app.name) || msg.pkg;
+  const name = A.nameOf(msg.pkg);
   return h(View, { style: { marginBottom: spacing.m, gap: 2 } },
     msg.ok ? null : h(Text, { style: { fontSize: typeScale.callout, fontWeight: 600, color: th.text, textAlign: 'start' } }, name),
     h(Line, { th, color: msg.ok ? GREEN : RED }, t(msg.key, { name, code: msg.code || '' })));
@@ -123,8 +125,9 @@ export function AndroidListOutcome({ shown }) {
 // icon and the button, it took five lines and its last one was cut on a narrow card).
 function CardFailure({ app }) {
   const msg = useStore(A.state, (s) => (s.msg && !s.msg.ok && s.msg.pkg === app.id ? s.msg : null));
+  const name = useName(app.id, app);
   if (!msg) return null;
-  const text = t(msg.key, { name: app.name, code: msg.code || '' });
+  const text = t(msg.key, { name, code: msg.code || '' });
   return h(Text, { accessibilityLabel: text, style: { fontSize: 12, lineHeight: 1.3, color: RED, textAlign: 'start', whiteSpace: 'normal' } }, text);
 }
 
@@ -154,6 +157,7 @@ export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
   const th = useTheme();
   const [hover, setHover] = useState(false);
   const from = useFromLine(app);
+  const name = useName(app.id, app);
   const cat = from || (app.category ? (names[app.category] || app.category) : '');
   return h(View, {
     onClick: () => onOpen(app.id), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
@@ -162,9 +166,9 @@ export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
       border: `1px solid ${th.separator}` },
   },
   h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
-    h(StoreIcon, { app, size: 52 }),
+    h(StoreIcon, { app, name, size: 52 }),
     h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
-      h(Text, { style: { fontSize: 14, fontWeight: 650, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, app.name),
+      h(Text, { style: { fontSize: 14, fontWeight: 650, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, name),
       cat ? h(Text, { style: { fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' } }, cat) : null),
     h(Action, { app, onOpen })),
   h(CardFailure, { app }));
@@ -377,6 +381,7 @@ export function AndroidDetail({ id }) {
   const exported = useStore(A.state, (s) => s.launcher.find((e) => e.pkg === id) || null);
   const job = useJob(id);
   const from = useFromLine(app);
+  const shown = useName(id, app || (exported ? { name: exported.name } : null));
   const [asking, setAsking] = useState(null);           // 'remove' | 'vuln'
   useEffect(() => { A.load(); }, []);
   useEffect(() => setAsking(null), [id]);
@@ -385,7 +390,7 @@ export function AndroidDetail({ id }) {
     // installed, but not in a catalog that is on: its name, Open and (the Store's own) Remove
     if (!record && !exported) return h(Line, { th }, t('android.store.gone'));
   }
-  const name = app ? app.name : (exported && exported.name) || id;
+  const name = shown || id;
   const busy = !!job;
   const comm = M.isCommercial(app);
   const credit = app ? [t(`android.store.from.${app.repo}`), ...(app.alsoIn || []).map((r) => t('android.store.alsoIn', { repo: repoName(r) }))] : [];
@@ -454,7 +459,8 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
     !busy && row.removable ? h(Button, { small: true, label: t('store.remove'), handsDeny: 'never', onClick: () => setAsking(true) }) : null,
     !busy && row.update && row.target ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never',
       onClick: () => { if (M.needsConfirm(row.target)) { if (onOpen) onOpen(row.pkg); return; } A.install(row.target); } }) : null,
-    row.desktopId ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
+    // a Store install whose launcher entry isn't written yet opens too (androidstore.js open: Android starts, the entry comes)
+    row.desktopId || row.store ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
 }
 
 // The rows of Store → Installed (every installed Android app) for a search
@@ -462,7 +468,8 @@ export function useAndroidRows() {
   const record = useStore(A.state, (s) => s.record);
   const launcher = useStore(A.state, (s) => s.launcher);
   const byId = useStore(A.state, (s) => s.byId);
-  return useMemo(() => M.installedRows(record, launcher, byId, compareNames), [record, launcher, byId]);
+  const labels = useStore(A.state, (s) => s.labels);
+  return useMemo(() => M.installedRows(record, launcher, byId, compareNames, labels), [record, launcher, byId, labels]);
 }
 
 // The section's Installed (its second column's first item)

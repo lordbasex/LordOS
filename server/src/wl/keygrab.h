@@ -22,6 +22,10 @@ int keygrab_match(int code, char letter, unsigned mods);
  * launcher of Flow's tables (not Workspaces' or Classic's). KG_PASS or KG_TAKE. */
 int keygrab_match_android(int code, char letter, unsigned mods);
 
+/* What wl.c asks when keygrab_match passed: keygrab_match_android's answer when the keyboard is an Android app's window
+ * (android) or one of LordOS's own isolated apps' (lord_app: they have no F4 of their own; ws240 e2e), else KG_PASS. */
+int keygrab_match_ours(int code, char letter, unsigned mods, int android, int lord_app);
+
 /* Does this ❖ + letter reach Linux apps as Ctrl (Flow's table)? */
 int keygrab_is_remap(char letter, unsigned mods);
 

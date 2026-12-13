@@ -551,4 +551,62 @@ t('commercial in the home and the errors', () => {
     'err.noUpdateInfo', 'err.revoked', 'err.tooOld', 'phase.fetch', 'phase.check', 'store.originAll', 'store.repoExpired']) assert.ok(en[k], k);
 });
 
+t('a removed app installed again outside the Store shows once Android was asked twice (ws240 e2e, 10-min hide)', () => {
+  const g = M.goneAdd([], 'org.example.app', 1000);
+  // no pass over Android's apps since the removal (Android paused or stopped): still hidden
+  assert.equal(M.goneAfter(g, ['org.example.app'], 60000, []), g);
+  assert.equal(M.goneAfter(g, ['org.example.app'], 60000, [500, 900]), g);           // asks before the removal don't count
+  // one pass: not yet (its entry may be on its way out)
+  assert.equal(M.goneAfter(g, ['org.example.app'], 60000, [1200]), g);
+  // two passes, the last GONE_SETTLE_MS ago: the entry is Android's again, shown
+  assert.deepEqual(M.goneAfter(g, ['org.example.app'], 21200 + M.GONE_SETTLE_MS, [1200, 21200]), []);
+  assert.equal(M.goneAfter(g, ['org.example.app'], 21200 + M.GONE_SETTLE_MS - 1, [1200, 21200]), g);
+  assert.ok(!M.goneSettled(1000, [1000, 2000], 2000 + M.GONE_SETTLE_MS));               // two quick passes: not before GONE_MIN_MS
+  assert.ok(M.goneSettled(1000, [1000, 2000], 1000 + M.GONE_MIN_MS));
+  assert.ok(!M.goneSettled(1000, [2000], 99999));
+  assert.ok(!M.goneSettled(1000, null, 99999));
+  // the entry went away: dropped whatever the passes
+  assert.deepEqual(M.goneAfter(g, [], 2000, []), []);
+});
+
+t("an install's launcher entry awaited before Android stops (ws240 e2e)", () => {
+  let p = M.pendingAdd([], 'org.example.app');
+  assert.deepEqual(p, ['org.example.app']);
+  assert.equal(M.pendingAdd(p, 'org.example.app'), p);
+  assert.equal(M.pendingAdd(p, 'bad name'), p);
+  assert.equal(M.pendingAfter(p, ['org.other']), p);
+  assert.deepEqual(M.pendingAfter(p, ['org.example.app']), []);
+  assert.deepEqual(M.pendingDrop(p, 'org.example.app'), []);
+  assert.equal(M.pendingDrop(p, 'org.other'), p);
+  assert.deepEqual(M.pendingAfter(null, []), []);
+});
+
+t('"Android is not running" goes once Android runs again (ws240 e2e)', () => {
+  const nr = { pkg: 'org.example.app', ok: false, key: 'android.err.notRunning', code: 'android.notRunning' };
+  assert.equal(M.msgAfterStart(nr, true), null);
+  assert.equal(M.msgAfterStart(nr, false), nr);
+  const other = { pkg: 'org.example.app', ok: false, key: 'android.err.net', code: 'android.net' };
+  assert.equal(M.msgAfterStart(other, true), other);
+  const done = { pkg: 'org.example.app', ok: true, key: 'android.done.installed' };
+  assert.equal(M.msgAfterStart(done, true), done);
+  assert.equal(M.msgAfterStart(null, true), null);
+});
+
+t('one name for an app in the Store (ws240 e2e: Bubble and Nivel)', () => {
+  const app = { id: 'org.woheller69.level', name: 'Bubble' };
+  assert.equal(M.shownName('org.woheller69.level', {}, app), 'Bubble');                    // not installed: the catalog's
+  let labels = M.labelsAfter({}, [{ pkg: 'org.woheller69.level', name: 'Nivel' }, { pkg: 'bad name', name: 'x' }, { pkg: 'org.a.b', name: '' }]);
+  assert.deepEqual(labels, { 'org.woheller69.level': 'Nivel' });
+  assert.equal(M.shownName('org.woheller69.level', labels, app), 'Nivel');                // installed: its own label
+  assert.equal(M.labelsAfter(labels, [{ pkg: 'org.woheller69.level', name: 'Nivel' }]), labels);
+  assert.equal(M.labelsAfter(labels, []), labels);                                        // removed: still named so
+  assert.equal(M.shownName('org.x.y', labels, null), 'org.x.y');
+  assert.equal(M.shownName('org.x.y', null, { name: 'X' }), 'X');
+  // Store → Installed and Updates: the row of an app whose entry is hidden still carries its own label
+  const rows = M.installedRows({ 'org.woheller69.level': { versionCode: 34, repo: 'fdroid' } }, [], new Map([['org.woheller69.level', { ...app, versionCode: 35, repo: 'fdroid' }]]), undefined, labels);
+  assert.equal(rows[0].name, 'Nivel');
+  const rows2 = M.installedRows({ 'org.woheller69.level': { versionCode: 34, repo: 'fdroid' } }, [], new Map([['org.woheller69.level', app]]));
+  assert.equal(rows2[0].name, 'Bubble');
+});
+
 console.log(`android-model-test: ${n} groups ok`);

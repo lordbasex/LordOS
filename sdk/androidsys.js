@@ -15,6 +15,8 @@
 //   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
 //                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
+//   syncAndroidNow() / androidSyncs()   lord.android.sync now / when the asks that reached lord-droid-wm were made
+//   setAndroidBeforeStop(fn)    fn() → a promise Android's stop waits for, at most STOP_HOLD_MS (the Store's new entries)
 //   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
 //                               the whole switch: the apps, the choice, the restart)
 //   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
@@ -99,7 +101,7 @@ function follow(st, force) {
   const now = Date.now();
   const first = !wasReady;
   wasReady = true;
-  if (first || force || now - lastSync >= 20000) { lastSync = now; nativeCall('sync'); }
+  if (first || force || now - lastSync >= 20000) { lastSync = now; syncAndroidNow(); }
   const want = androidSettingsNow();
   const json = JSON.stringify(want);
   if (Object.keys(want).length && (first || json !== sentSettings)) {
@@ -107,13 +109,37 @@ function follow(st, force) {
     if (r && r.req) sentSettings = json;
   }
 }
+// lord-droid-wm asked to bring Android's launcher entries up to date (lord.android.sync); the asks that reached it are
+// kept (the last few, newest last): the Store reads them (androidmodel.js goneSettled) to tell a removed app's entry
+// still listed from an app installed again outside the Store
+const syncs = [];
+export function syncAndroidNow() {
+  const r = nativeCall('sync');
+  if (r && r.req) { syncs.push(Date.now()); if (syncs.length > 4) syncs.shift(); }
+  return !!(r && r.req);
+}
+export const androidSyncs = () => syncs.slice();
+
+// Before Android is stopped (the person's Stop, or the lifecycle's): the Store's apps installed a moment ago get their
+// launcher entries first (androidstore.js; ws240 e2e: stopped 6 s after an install, the entry came only at the next
+// start). Bounded: never more than STOP_HOLD_MS.
+export const STOP_HOLD_MS = 6000;
+let beforeStop = null;
+export function setAndroidBeforeStop(fn) { beforeStop = typeof fn === 'function' ? fn : null; }
+function holdStop() {
+  if (!beforeStop) return Promise.resolve();
+  let p;
+  try { p = Promise.resolve(beforeStop()); } catch (e) { p = Promise.resolve(); }
+  return Promise.race([p.catch(() => {}), new Promise((res) => setTimeout(res, STOP_HOLD_MS))]);
+}
+
 function apply(ev) {
   const r = step(life, ev);
   life = r.state;
   if (r.action === 'start') return start();
   if (r.action === 'thaw') return admin.run('android-freeze', 'off', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
   if (r.action === 'freeze') return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
-  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'stop') return holdStop().then(() => admin.run('android-stop', '', null, { quiet: true })).catch(() => {}).finally(refreshAndroidSys);
   return Promise.resolve();
 }
 
@@ -158,7 +184,7 @@ export function whenAndroidReady(everyMs = 500) {
 
 export function stopAndroid() {
   busy('stopping');
-  return admin.run('android-stop', '').then(() => { life = initial(); busy(null); refreshAndroidSys(); },
+  return holdStop().then(() => admin.run('android-stop', '')).then(() => { life = initial(); busy(null); refreshAndroidSys(); },
     (e) => { busy(null, e); refreshAndroidSys(); throw e; });
 }
 
