@@ -217,7 +217,7 @@
   "microg.step.restart": "Redémarrage d’Android…",
   "microg.storeRow": "microG, pour les apps qui ont besoin des services Google Play",
   "microg.storeOpen": "Ouvrir dans les Réglages…",
-  "origin.commercial": "Commerciales",
+  "origin.commercial": "Apps des éditeurs",
   "store.from.commercial": "App officielle de son éditeur",
   "store.repoHint.commercial": "Des apps officielles depuis les serveurs de leurs éditeurs, sur une liste que LordOS signe. Chaque téléchargement doit porter le certificat de l'éditeur.",
   "store.repoExpired": "La liste n'est plus à jour",

@@ -217,7 +217,7 @@
   "microg.step.restart": "Android yeniden başlatılıyor…",
   "microg.storeRow": "Google Play hizmetlerine ihtiyaç duyan uygulamalar için microG",
   "microg.storeOpen": "Ayarlar'da aç…",
-  "origin.commercial": "Ticari",
+  "origin.commercial": "Üretici uygulamaları",
   "store.from.commercial": "Üreticisinden resmî uygulama",
   "store.repoHint.commercial": "Üreticilerin kendi sunucularından resmî uygulamalar, LordOS'un imzaladığı bir listede. Her indirme üreticinin sertifikasını taşımalıdır.",
   "store.repoExpired": "Liste güncel değil",

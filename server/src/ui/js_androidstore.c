@@ -180,7 +180,7 @@ static JSValue f_repos(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         asj_repo(AS_REPO_COMM, &s);
         JSValue o = JS_NewObject(c);
         JS_SetPropertyStr(c, o, "id", JS_NewString(c, "commercial"));
-        JS_SetPropertyStr(c, o, "name", JS_NewString(c, "Commercial"));
+        JS_SetPropertyStr(c, o, "name", JS_NewString(c, "Vendor apps"));
         JS_SetPropertyStr(c, o, "on", JS_NewBool(c, s.on));
         JS_SetPropertyStr(c, o, "updated", JS_NewFloat64(c, (double)s.updated));
         JS_SetPropertyStr(c, o, "apps", JS_NewInt32(c, s.apps));

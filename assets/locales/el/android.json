@@ -217,7 +217,7 @@
   "microg.step.restart": "Επανεκκίνηση του Android…",
   "microg.storeRow": "microG, για εφαρμογές που χρειάζονται τις υπηρεσίες Google Play",
   "microg.storeOpen": "Άνοιγμα στις Ρυθμίσεις…",
-  "origin.commercial": "Εμπορικές",
+  "origin.commercial": "Εφαρμογές κατασκευαστών",
   "store.from.commercial": "Επίσημη εφαρμογή του κατασκευαστή",
   "store.repoHint.commercial": "Επίσημες εφαρμογές από τους διακομιστές των ίδιων των κατασκευαστών, σε μια λίστα που υπογράφει το LordOS. Κάθε λήψη πρέπει να φέρει το πιστοποιητικό του κατασκευαστή.",
   "store.repoExpired": "Η λίστα δεν είναι ενημερωμένη",

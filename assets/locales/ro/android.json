@@ -218,7 +218,7 @@
   "microg.step.restart": "Se repornește Android…",
   "microg.storeRow": "microG, pentru aplicațiile care au nevoie de serviciile Google Play",
   "microg.storeOpen": "Deschide în Setări…",
-  "origin.commercial": "Comerciale",
+  "origin.commercial": "Aplicații de la producători",
   "store.from.commercial": "Aplicație oficială de la producător",
   "store.repoHint.commercial": "Aplicații oficiale de pe serverele proprii ale producătorilor, pe o listă semnată de LordOS. Fiecare descărcare trebuie să poarte certificatul producătorului.",
   "store.repoExpired": "Lista nu este la zi",

@@ -217,7 +217,7 @@
   "microg.step.restart": "Käynnistetään Android uudelleen…",
   "microg.storeRow": "microG sovelluksille, jotka tarvitsevat Google Play -palveluita",
   "microg.storeOpen": "Avaa asetuksissa…",
-  "origin.commercial": "Kaupalliset",
+  "origin.commercial": "Valmistajien sovellukset",
   "store.from.commercial": "Valmistajan virallinen sovellus",
   "store.repoHint.commercial": "Virallisia sovelluksia valmistajien omilta palvelimilta, LordOS:n allekirjoittamalla listalla. Jokaisessa latauksessa on oltava valmistajan varmenne.",
   "store.repoExpired": "Lista on vanhentunut",

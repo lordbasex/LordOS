@@ -14,10 +14,11 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
-- **The Store's "Commercial" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
+- **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
   2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
-  section, next to F-Droid and IzzyOnDroid ("Comerciales" in Spanish, "Comerciais" in Portuguese), for apps whose vendors
-  publish the APK on their own servers. LordOS never hosts an APK.
+  section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the
+  Store's existing "Commercial" collection in every language whose word for it was the same; the id stays
+  `commercial`), for apps whose vendors publish the APK on their own servers. LordOS never hosts an APK.
   - **The signed list** (`https://lordos.org/android/commercial-<arch>.json` + `.json.sig`, `<arch>` `amd64` now): base64
     Ed25519 over the exact bytes with the release key, checked in C before a byte is parsed (`droidstore/acomm.c`); then
     `format` 1, `kind` `lordos-android-commercial`, `arch` this machine's, `sdk` 36, every field's grammar (hosts
@@ -57,7 +58,7 @@ In development (the latest release is 0.8.10.1-beta).
     trademark owner, the download host as text, Google services, latest version, update, the installed file's SHA-256),
     `install('commercial', pkg, 0)` installs the latest, `refresh(updates)`; vendors are asked about updates only on the
     person's Refresh or when Store → Updates opens (at most every 6 hours), never by the daily refresh or at login.
-  - **The Store:** origin chips (All · F-Droid · IzzyOnDroid · Commercial) on the section's home; each commercial page
+  - **The Store:** origin chips (All · F-Droid · IzzyOnDroid · Vendor apps) on the section's home; each commercial page
     says "Official app by {vendor}", where the file comes from ("the vendor's own server; LordOS doesn't host or change
     it"), the trademark line only when the list names an owner, and "Notifications need Google services" / "Needs
     Google services" (microG noted); the switch in the section's Settings is person-only and `handsDeny: 'never'`, as

@@ -217,7 +217,7 @@
   "microg.step.restart": "S'està reiniciant Android…",
   "microg.storeRow": "microG, per a les aplicacions que necessiten els serveis de Google Play",
   "microg.storeOpen": "Obre a Configuració…",
-  "origin.commercial": "Comercials",
+  "origin.commercial": "Apps de fabricants",
   "store.from.commercial": "App oficial del fabricant",
   "store.repoHint.commercial": "Apps oficials dels servidors dels seus fabricants, en una llista que signa LordOS. Cada baixada ha de portar el certificat del fabricant.",
   "store.repoExpired": "La llista no està al dia",

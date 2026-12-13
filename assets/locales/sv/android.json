@@ -217,7 +217,7 @@
   "microg.step.restart": "Startar om Android…",
   "microg.storeRow": "microG, för appar som behöver Google Play-tjänster",
   "microg.storeOpen": "Öppna i Inställningar…",
-  "origin.commercial": "Kommersiella",
+  "origin.commercial": "Appar från tillverkare",
   "store.from.commercial": "Officiell app från tillverkaren",
   "store.repoHint.commercial": "Officiella appar från tillverkarnas egna servrar, på en lista som LordOS signerar. Varje nedladdning måste bära tillverkarens certifikat.",
   "store.repoExpired": "Listan är inaktuell",

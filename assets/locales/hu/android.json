@@ -217,7 +217,7 @@
   "microg.step.restart": "Az Android újraindítása…",
   "microg.storeRow": "microG a Google Play-szolgáltatásokat igénylő alkalmazásokhoz",
   "microg.storeOpen": "Megnyitás a Beállításokban…",
-  "origin.commercial": "Kereskedelmi",
+  "origin.commercial": "Gyártói alkalmazások",
   "store.from.commercial": "A gyártó hivatalos alkalmazása",
   "store.repoHint.commercial": "Hivatalos alkalmazások a gyártók saját szervereiről, a LordOS által aláírt listán. Minden letöltésnek a gyártó tanúsítványát kell viselnie.",
   "store.repoExpired": "A lista elavult",

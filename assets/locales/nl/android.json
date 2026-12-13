@@ -217,7 +217,7 @@
   "microg.step.restart": "Android herstarten…",
   "microg.storeRow": "microG, voor apps die Google Play-services nodig hebben",
   "microg.storeOpen": "Openen in Instellingen…",
-  "origin.commercial": "Commercieel",
+  "origin.commercial": "Apps van makers",
   "store.from.commercial": "Officiële app van de maker",
   "store.repoHint.commercial": "Officiële apps van de eigen servers van hun makers, op een lijst die LordOS ondertekent. Elke download moet het certificaat van de maker dragen.",
   "store.repoExpired": "De lijst is verouderd",

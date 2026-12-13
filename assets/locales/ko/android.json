@@ -216,7 +216,7 @@
   "microg.step.restart": "Android 다시 시작 중…",
   "microg.storeRow": "microG, Google Play 서비스가 필요한 앱용",
   "microg.storeOpen": "설정에서 열기…",
-  "origin.commercial": "상용",
+  "origin.commercial": "제조사 앱",
   "store.from.commercial": "개발사의 공식 앱",
   "store.repoHint.commercial": "개발사 자체 서버에서 받는 공식 앱으로, LordOS가 서명한 목록에 있습니다. 모든 다운로드에는 개발사의 인증서가 있어야 합니다.",
   "store.repoExpired": "목록이 오래되었습니다",

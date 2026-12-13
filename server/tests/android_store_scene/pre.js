@@ -61,7 +61,7 @@
     'org.example.stuck': { versionCode: 3, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
     { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' },
-    { id: 'commercial', name: 'Commercial', on: true, updated: 1765100000000, apps: 2, error: '', expired: false }];
+    { id: 'commercial', name: 'Vendor apps', on: true, updated: 1765100000000, apps: 2, error: '', expired: false }];
   let next = 100, last = '', refreshing = 0, cacheRead = false, loadQueued = false;
   // the session's language as lord-server knows it (lord.text.setLanguage), and the one the catalog was read in
   let uiLang = '', catLang = '', firstLang = '', langQueued = false;

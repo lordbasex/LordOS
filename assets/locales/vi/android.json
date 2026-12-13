@@ -216,7 +216,7 @@
   "microg.step.restart": "Đang khởi động lại Android…",
   "microg.storeRow": "microG, cho các ứng dụng cần dịch vụ Google Play",
   "microg.storeOpen": "Mở trong Cài đặt…",
-  "origin.commercial": "Thương mại",
+  "origin.commercial": "Ứng dụng từ nhà sản xuất",
   "store.from.commercial": "Ứng dụng chính thức từ nhà phát triển",
   "store.repoHint.commercial": "Ứng dụng chính thức từ máy chủ riêng của nhà phát triển, trong một danh sách do LordOS ký. Mỗi lượt tải về phải mang chứng chỉ của nhà phát triển.",
   "store.repoExpired": "Danh sách đã cũ",

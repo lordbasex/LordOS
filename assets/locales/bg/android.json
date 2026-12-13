@@ -217,7 +217,7 @@
   "microg.step.restart": "Рестартиране на Android…",
   "microg.storeRow": "microG за приложения, които се нуждаят от услугите на Google Play",
   "microg.storeOpen": "Отваряне в Настройки…",
-  "origin.commercial": "Търговски",
+  "origin.commercial": "Приложения от производители",
   "store.from.commercial": "Официално приложение от производителя",
   "store.repoHint.commercial": "Официални приложения от собствените сървъри на производителите им, в списък, подписан от LordOS. Всяко изтегляне трябва да носи сертификата на производителя.",
   "store.repoExpired": "Списъкът е остарял",

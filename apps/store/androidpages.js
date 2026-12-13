@@ -224,7 +224,7 @@ export const useAndroidRefreshing = () => useStore(A.state, (s) => !!s.refreshin
 // ---- the section's page ----
 
 // query: the Store's search box; cat: a category (its second column); onOpen(pkg): the app's page.
-// The origins' chips (All · F-Droid · IzzyOnDroid · Commercial): only the origins that have apps, and only when there is
+// The origins' chips (All · F-Droid · IzzyOnDroid · Vendor apps): only the origins that have apps, and only when there is
 // more than one
 function OriginChips({ list, origin, onOrigin }) {
   const th = useTheme();

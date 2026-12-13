@@ -66,7 +66,7 @@
     step('home: the banner', !!shownText(sdk.t('store.android.bannerTitle')));
     step('home: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
     const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint', 'Courier', 'Tidewater'];
-    step('home: the origins\' chips (All, F-Droid, IzzyOnDroid, Commercial)', !!shownText(sdk.t('android.store.originAll')) && !!shownText(sdk.t('android.origin.commercial')));
+    step('home: the origins\' chips (All, F-Droid, IzzyOnDroid, Vendor apps)', !!shownText(sdk.t('android.store.originAll')) && !!shownText(sdk.t('android.origin.commercial')));
     step('home: the cards', names.every((nm) => shownText(nm)), names.filter((nm) => !shownText(nm)).join(', '));
     // ws235: the index gives these in English only (pre.js): LordOS's own names in the person's language
     step('categories: named in the person\'s language', ['games', 'writing', 'navigation'].every((k) => shownText(sdk.t(`android.cat.${k}`))),

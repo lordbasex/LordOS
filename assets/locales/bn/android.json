@@ -217,7 +217,7 @@
   "microg.step.restart": "Android রিস্টার্ট হচ্ছে…",
   "microg.storeRow": "microG, যেসব অ্যাপের Google Play পরিষেবা দরকার তাদের জন্য",
   "microg.storeOpen": "সেটিংসে খুলুন…",
-  "origin.commercial": "বাণিজ্যিক",
+  "origin.commercial": "নির্মাতাদের অ্যাপ",
   "store.from.commercial": "নির্মাতার অফিসিয়াল অ্যাপ",
   "store.repoHint.commercial": "নির্মাতাদের নিজস্ব সার্ভার থেকে অফিসিয়াল অ্যাপ, LordOS-এর স্বাক্ষর করা একটি তালিকায়। প্রতিটি ডাউনলোডে নির্মাতার সার্টিফিকেট থাকতে হবে।",
   "store.repoExpired": "তালিকাটি পুরনো হয়ে গেছে",
