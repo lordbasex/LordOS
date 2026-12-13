@@ -155,6 +155,23 @@ eq('a new reason', M.sharedNotice('off limit', 'off mapfail'), { key: 'android.s
 eq('on: nothing', M.sharedNotice('off limit', 'on'), null);
 eq('readonly told', M.sharedNotice('on', 'on readonly'), { key: 'android.shared.readonly', title: 'android.shared.readonlyTitle' });
 eq('readonly once', M.sharedNotice('on readonly', 'on readonly'), null);
+// QA 2026-12-13 B4: Android's first start has no bind by design: its own calm notice, never the disk's
+eq('first boot: calm, own title', M.sharedNotice('', 'off firstboot'), { key: 'android.shared.off.firstboot', title: 'android.shared.firstbootTitle', calm: true });
+eq('first boot once', M.sharedNotice('off firstboot', 'off firstboot'), null);
+eq('first boot then on: nothing', M.sharedNotice('off firstboot', 'on'), null);
+// B3: the bind went away while Android runs
+eq('lost after on', M.sharedNotice('on', 'off lost'), { key: 'android.shared.off.lost' });
+eq('lost after readonly', M.sharedNotice('on readonly', 'off lost'), { key: 'android.shared.off.lost' });
+eq('lost once', M.sharedNotice('off lost', 'off lost'), null);
+eq('why firstboot, lost', [M.sharedOffWhy('off firstboot'), M.sharedOffWhy('off lost'), M.sharedOffWhy('off lost2'), M.sharedOffWhy('on lost')], ['firstboot', 'lost', '', '']);
+// B12: android-start's argument carries the language and time zone Android follows
+eq('start arg: nothing', M.startArgOf({}), '');
+eq('start arg: mic', M.startArgOf({ mic: true }), 'mic=on');
+eq('start arg: locale and tz', M.startArgOf({ mic: false, set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
+eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'mic=on locale=zh-Hant-TW tz=UTC');
+eq('start arg: bad values left out', M.startArgOf({ set: { locale: 'es_AR', tz: '../etc/passwd' } }), '');
+eq('start arg: no spaces, no options', [M.startArgOf({ set: { locale: 'es-AR --mic', tz: 'UTC mic=on' } }), M.startArgOf({ set: { locale: 'es-AR\n', tz: '/UTC' } }), M.startArgOf({ set: { locale: 5, tz: null } })], ['', '', '']);
+eq('start arg: too long a tz', M.startArgOf({ set: { tz: `${'A'.repeat(30)}/${'B'.repeat(30)}/${'C'.repeat(10)}` } }), '');
 eq('readonly is not off', M.sharedOffWhy('on readonly'), '');
 eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off ${w}`).key), M.SHARED_OFF.map((w) => `android.shared.off.${w}`));
 
