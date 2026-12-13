@@ -583,7 +583,7 @@ export const phaseKey = (p) => PHASES_JOB[p] || 'android.phase.waiting';
 // their own text (android.err.*); anything else is the general one, with the code shown.
 const ERR = ['net', 'signature', 'replay', 'hash', 'apkMismatch', 'tooBig', 'incompatible', 'unknownApp', 'notPerson', 'busy',
   'notRunning', 'installRefused', 'installUnconfirmed', 'installFailed', 'removeRefused', 'removeFailed', 'notInstalled',
-  'badArgs', 'noSpace', 'helperMissing', 'noUpdateInfo', 'revoked', 'tooOld'];
+  'badArgs', 'noSpace', 'helperMissing', 'noUpdateInfo', 'revoked', 'tooOld', 'otherOrigin'];
 export const ERROR_CODES = Object.freeze(ERR.map((c) => `android.${c}`));
 export function errorKey(code) {
   const c = typeof code === 'string' ? code : '';

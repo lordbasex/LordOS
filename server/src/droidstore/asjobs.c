@@ -642,6 +642,25 @@ static void admin_code_of(const char *got, const char *fallback, char out[ASJ_ER
     snprintf(out, ASJ_ERR_MAX, "%s", fallback);
 }
 
+/* the origin pkg's installed.tsv record names (its repo id), or "" when there is none */
+static void installed_origin(int store, const char *pkg, char repo[16]) {
+    repo[0] = 0;
+    AsInst *all = store >= 0 ? calloc(AS_INSTALLED_MAX, sizeof *all) : NULL;
+    int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : 0;
+    for (int i = 0; i < k; i++) if (!strcmp(all[i].pkg, pkg)) snprintf(repo, 16, "%s", all[i].repo);
+    free(all);
+}
+
+/* pkg's commercial records (meta.tsv, latest.tsv) dropped: the app isn't (or no longer) the commercial origin's */
+static void comm_meta_drop(int store, const char *pkg) {
+    int cd = store >= 0 ? as_subdir(store, "commercial") : -1;
+    if (cd < 0) return;
+    as_meta_set(cd, "meta.tsv", NULL, pkg);
+    as_meta_set(cd, "latest.tsv", NULL, pkg);
+    close(cd);
+    comm_metas_reload(store);
+}
+
 /* One version (j: repo, pkg, code, size, path, sha, signer): download, checks, the admin step. 1 installed, else 0 with
  * err. Progress events go out; the end's is the caller's. */
 static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
@@ -653,6 +672,15 @@ static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
     size_t n = 0;
     if (ad < 0 || as_apk_name(j->pkg, j->code, final, sizeof final)) goto end;
     snprintf(part, sizeof part, ".%s.part", final);
+    /* an app updates only from the origin it was installed from: one the commercial origin installed never takes an
+     * F-Droid or IzzyOnDroid version (it is removed first), before anything is fetched */
+    char was[16];
+    installed_origin(store, j->pkg, was);
+    if (!strcmp(was, "commercial")) {
+        fprintf(stderr, "android store: %s: installed from the commercial origin; refused from %s\n", j->pkg, as_origin_id(j->repo));
+        snprintf(err, ASJ_ERR_MAX, "android.otherOrigin");
+        goto end;
+    }
     ev(j, 0, "download", 0, NULL, NULL);
     fd = download(j, j->repo, FDG_FILE, j->path, (uint64_t)j->size, ad, part, (uint64_t)j->size, err);
     if (fd < 0) goto end;
@@ -688,6 +716,7 @@ static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
     int r = admin_step(j, "android.installed", got);
     if (r == 1) {
         if (as_installed_set(store, j->pkg, j->code, as_origin_id(j->repo), now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
+        comm_meta_drop(store, j->pkg);        /* a stale commercial record (an app once installed there) says nothing now */
         ok = 1;
     } else if (r == 0) admin_code_of(got, "android.installFailed", err);
     else snprintf(err, ASJ_ERR_MAX, "android.installUnconfirmed");
@@ -1175,6 +1204,16 @@ static int install_comm(Job *j, char err[ASJ_ERR_MAX]) {
     if (ad < 0 || cd < 0) goto end;
     const AcEntry *e = clist ? ac_find(clist, j->pkg) : NULL;
     if (!e) { snprintf(err, ASJ_ERR_MAX, "android.unknownApp"); goto end; }
+    /* an app updates only from the origin it was installed from: one F-Droid, IzzyOnDroid or microG's repository
+     * installed is refused here (removed first), before any vendor is asked; its stale commercial records go */
+    char origin[16];
+    installed_origin(store, j->pkg, origin);
+    if (origin[0] && strcmp(origin, "commercial")) {
+        fprintf(stderr, "android store: commercial: %s: installed from %s; refused\n", j->pkg, origin);
+        comm_meta_drop(store, j->pkg);
+        snprintf(err, ASJ_ERR_MAX, "android.otherOrigin");
+        goto end;
+    }
     if (!e->fixed && comm_rule(j, e, caps, &ncaps, err)) goto end;
     const char *cp[2] = { caps[0], caps[1] };
     if (ac_build_path(e->path, cp, ncaps, path, sizeof path)) { snprintf(err, ASJ_ERR_MAX, "android.noUpdateInfo"); goto end; }

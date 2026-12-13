@@ -236,6 +236,7 @@
   "err.noUpdateInfo": "Gamintojo puslapis nenurodė naujausios versijos. Bandykite vėliau.",
   "err.revoked": "LordOS atšaukė šį failą, todėl jis nebus įdiegtas.",
   "err.tooOld": "Siūlomas failas senesnis nei leidžiamas ar įdiegtas, todėl jis nebus įdiegtas.",
+  "err.otherOrigin": "Ši programa įdiegta iš kito šaltinio ir atnaujinama tik iš jo. Pirmiausia ją pašalinkite, kad įdiegtumėte iš čia.",
   "phase.fetch": "Atsisiunčiama…",
   "phase.check": "Ieškoma naujausios versijos…"
 }

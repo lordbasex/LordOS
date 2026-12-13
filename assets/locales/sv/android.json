@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Tillverkarens sida angav inte vilken version som är den senaste. Försök igen senare.",
   "err.revoked": "LordOS har dragit tillbaka den här filen, så den installeras inte.",
   "err.tooOld": "Den erbjudna filen är äldre än den tillåtna eller installerade, så den installeras inte.",
+  "err.otherOrigin": "Den här appen installerades från en annan källa och uppdateras bara därifrån. Ta bort den först för att installera den härifrån.",
   "phase.fetch": "Hämtar…",
   "phase.check": "Letar efter den senaste versionen…"
 }

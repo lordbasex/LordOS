@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Ukurasa wa mtengenezaji haukusema toleo la karibuni ni lipi. Jaribu tena baadaye.",
   "err.revoked": "LordOS imeondoa faili hii, kwa hiyo haitasakinishwa.",
   "err.tooOld": "Faili inayotolewa ni ya zamani kuliko inayoruhusiwa au iliyosakinishwa, kwa hiyo haitasakinishwa.",
+  "err.otherOrigin": "Programu hii ilisakinishwa kutoka chanzo kingine na husasishwa kutoka huko tu. Iondoe kwanza ili uisakinishe kutoka hapa.",
   "phase.fetch": "Inapakua…",
   "phase.check": "Inatafuta toleo la karibuni…"
 }

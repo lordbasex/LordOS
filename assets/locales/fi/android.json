@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Valmistajan sivu ei kertonut, mikä versio on uusin. Yritä myöhemmin uudelleen.",
   "err.revoked": "LordOS on vetänyt tämän tiedoston pois, joten sitä ei asenneta.",
   "err.tooOld": "Tarjottu tiedosto on vanhempi kuin sallittu tai asennettu, joten sitä ei asenneta.",
+  "err.otherOrigin": "Tämä sovellus asennettiin toisesta lähteestä, ja se päivittyy vain sieltä. Poista se ensin, jos haluat asentaa sen täältä.",
   "phase.fetch": "Ladataan…",
   "phase.check": "Etsitään uusinta versiota…"
 }

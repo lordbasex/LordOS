@@ -372,6 +372,21 @@ int main(void) {
     job = asj_install(0, "org.example.hello", 3, err);
     CHECK(job > 0 && !strcmp(err_of(job), "android.net"), "no network: %s", err_of(job));
     fail_net = 0;
+    /* updates only from the origin it was installed from (security review L1): an app the commercial origin installed
+     * is refused from F-Droid before anything is fetched; another origin's record (IzzyOnDroid) is not this rule's */
+    {
+        int st = as_open_dir(home);
+        CHECK(st >= 0 && !as_installed_set(st, "org.example.hello", 2, "commercial", 1), "a commercial record");
+        int files = fetched[FDG_FILE];
+        job = asj_install(0, "org.example.hello", 3, err);
+        CHECK(job > 0 && !strcmp(err_of(job), "android.otherOrigin"), "installed by the commercial origin: refused from F-Droid: %s", err_of(job));
+        CHECK(fetched[FDG_FILE] == files, "nothing downloaded");
+        CHECK(!as_installed_set(st, "org.example.hello", 2, "izzyondroid", 1), "an IzzyOnDroid record");
+        job = asj_install(0, "org.example.hello", 3, err);
+        CHECK(job > 0 && !strcmp(err_of(job), "android.apkMismatch") && fetched[FDG_FILE] == files + 1, "another public origin goes on (refused later, as before): %s", err_of(job));
+        CHECK(!as_installed_set(st, "org.example.hello", 0, NULL, 0), "the record gone");
+        if (st >= 0) close(st);
+    }
 
     /* ---- remove ---- */
     CHECK(asj_remove("com.android.settings", 1, err) == 0 && !strcmp(err, "android.removeRefused"), "a system app");

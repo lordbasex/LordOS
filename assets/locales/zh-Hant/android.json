@@ -234,6 +234,7 @@
   "err.noUpdateInfo": "開發者的頁面沒有說明哪個是最新版本。請稍後再試。",
   "err.revoked": "LordOS 已撤下此檔案，因此不會安裝。",
   "err.tooOld": "提供的檔案比允許的或已安裝的版本舊，因此不會安裝。",
+  "err.otherOrigin": "此 App 是從其他來源安裝的，只能從那裡更新。要從這裡安裝，請先將它移除。",
   "phase.fetch": "正在下載…",
   "phase.check": "正在尋找最新版本…"
 }

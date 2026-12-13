@@ -236,6 +236,7 @@
   "err.noUpdateInfo": "Pagina producătorului nu a spus care este cea mai nouă versiune. Încercați din nou mai târziu.",
   "err.revoked": "LordOS a retras acest fișier, așa că nu va fi instalat.",
   "err.tooOld": "Fișierul oferit este mai vechi decât cel permis sau instalat, așa că nu va fi instalat.",
+  "err.otherOrigin": "Această aplicație a fost instalată din altă sursă și se actualizează doar de acolo. Elimin-o mai întâi ca s-o instalezi de aici.",
   "phase.fetch": "Se descarcă…",
   "phase.check": "Se caută cea mai nouă versiune…"
 }

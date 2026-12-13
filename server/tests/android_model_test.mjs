@@ -276,7 +276,8 @@ t('installed: the record, the launcher, updates, removable', () => {
 });
 
 t('error codes → keys, phases', () => {
-  assert.equal(M.ERROR_CODES.length, 23);                 // + noUpdateInfo, revoked, tooOld ("Comerciales")
+  assert.equal(M.ERROR_CODES.length, 24);                 // + noUpdateInfo, revoked, tooOld, otherOrigin ("Comerciales")
+  assert.equal(M.errorKey('android.otherOrigin'), 'android.err.otherOrigin');
   for (const c of M.ERROR_CODES) assert.equal(M.errorKey(c), `android.err.${c.slice(8)}`);
   assert.equal(M.errorKey('android.whatever'), 'android.err.other');
   assert.equal(M.errorKey('fetch.net'), 'android.err.other');

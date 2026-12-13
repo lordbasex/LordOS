@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Üreticinin sayfası en yeni sürümün hangisi olduğunu söylemedi. Daha sonra yeniden deneyin.",
   "err.revoked": "LordOS bu dosyayı geri çekti, bu yüzden kurulmayacak.",
   "err.tooOld": "Sunulan dosya izin verilenden veya kurulu olandan eski, bu yüzden kurulmayacak.",
+  "err.otherOrigin": "Bu uygulama başka bir kaynaktan yüklendi ve yalnızca oradan güncellenir. Buradan yüklemek için önce kaldırın.",
   "phase.fetch": "İndiriliyor…",
   "phase.check": "En yeni sürüm aranıyor…"
 }

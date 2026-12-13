@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Die Seite des Herstellers nannte die neueste Version nicht. Versuche es später noch einmal.",
   "err.revoked": "LordOS hat diese Datei zurückgezogen, daher wird sie nicht installiert.",
   "err.tooOld": "Die angebotene Datei ist älter als die erlaubte oder installierte, daher wird sie nicht installiert.",
+  "err.otherOrigin": "Diese App wurde aus einer anderen Quelle installiert und wird nur von dort aktualisiert. Entferne sie zuerst, um sie von hier zu installieren.",
   "phase.fetch": "Wird heruntergeladen…",
   "phase.check": "Neueste Version wird gesucht…"
 }

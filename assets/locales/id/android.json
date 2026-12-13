@@ -234,6 +234,7 @@
   "err.noUpdateInfo": "Halaman pembuat tidak menyebutkan versi terbaru. Coba lagi nanti.",
   "err.revoked": "LordOS telah menarik berkas ini, jadi tidak akan dipasang.",
   "err.tooOld": "Berkas yang ditawarkan lebih lama dari yang diizinkan atau yang terpasang, jadi tidak akan dipasang.",
+  "err.otherOrigin": "Aplikasi ini dipasang dari sumber lain dan hanya diperbarui dari sana. Hapus dulu untuk memasangnya dari sini.",
   "phase.fetch": "Mengunduh…",
   "phase.check": "Mencari versi terbaru…"
 }

@@ -896,6 +896,22 @@ static void test_jobs(void) {
     snprintf(page_signal, sizeof page_signal, "nothing here");
     job = asj_install(AS_REPO_COMM, "org.example.signal", 0, err);
     CHECK(!strcmp(err_of(job), "android.noUpdateInfo"), "no update information: %s", err_of(job));
+    /* updates only from the origin it was installed from (security review L1): the app recorded as F-Droid's is refused
+     * by the commercial job before any vendor is asked, and its stale commercial records go */
+    {
+        int st = as_open_dir(home);
+        CHECK(st >= 0 && !as_installed_set(st, "org.example.signal", 178601, "fdroid", 1), "the record says F-Droid");
+        int pages = requests[ACG_PAGE], apks = requests[ACG_APK];
+        job = asj_install(AS_REPO_COMM, "org.example.signal", 0, err);
+        CHECK(job > 0 && !strcmp(err_of(job), "android.otherOrigin"), "installed from F-Droid: refused here: %s", err_of(job));
+        CHECK(requests[ACG_PAGE] == pages && requests[ACG_APK] == apks, "nothing asked of the vendor");
+        asj_lock();
+        asj_comm_info("org.example.signal", &up, latest, sha, host);
+        asj_unlock();
+        CHECK(!sha[0] && !host[0], "its stale commercial records dropped: %s %s", sha, host);
+        CHECK(!as_installed_set(st, "org.example.signal", 178601, "commercial", 1), "the record says commercial again");
+        if (st >= 0) close(st);
+    }
     /* github: two steps and the asset hop */
     set_verify("P\torg.example.mail\t5000\t" SA "\t23\t\nA\t\nE\tverified\t3\t0104\n");
     job = asj_install(AS_REPO_COMM, "org.example.mail", 0, err);

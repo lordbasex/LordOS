@@ -52,7 +52,7 @@ In development (the latest release is 0.8.10.1-beta).
     hands over; versionCode ≥ the list's floor and ≥ the installed one; minSdk ≤ 36; no native code
     or x86_64; size ≤ `max_size`; not revoked. The file's size and times must be unchanged between its hash and the
     verification; then the unchanged `android-app-install` (sealed memfd, re-hash) does the rest. Errors
-    `android.noUpdateInfo`, `android.revoked`, `android.tooOld` are new.
+    `android.noUpdateInfo`, `android.revoked`, `android.tooOld` and `android.otherOrigin` are new.
   - **C8 `lord.android.store`:** `repos()` has a `commercial` row (with `expired`), `catalog()` its rows (vendor,
     trademark owner, the download host as text, Google services, latest version, update, the installed file's SHA-256),
     `install('commercial', pkg, 0)` installs the latest, `refresh(updates)`; vendors are asked about updates only on the
@@ -61,8 +61,11 @@ In development (the latest release is 0.8.10.1-beta).
     says "Official app by {vendor}", where the file comes from ("the vendor's own server; LordOS doesn't host or change
     it"), the trademark line only when the list names an owner, and "Notifications need Google services" / "Needs
     Google services" (microG noted); the switch in the section's Settings is person-only and `handsDeny: 'never'`, as
-    install, update and remove. An app is updated only from the origin it was installed from. Every Store language has
-    the new strings, and three that were no longer true (the subtitle "Free and verified", the sources line, the
+    install, update and remove. An app is updated only from the origin it was installed from, and lord-server
+    enforces it, not only the Store's page: the commercial job refuses an app F-Droid, IzzyOnDroid or microG's
+    repository installed, and the F-Droid/IzzyOnDroid job one the commercial origin installed (`android.otherOrigin`,
+    before anything is fetched; remove it first); a stale commercial record of an app installed elsewhere is dropped.
+    Every Store language has the new strings, and three that were no longer true (the subtitle "Free and verified", the sources line, the
     settings text) were rewritten.
   - **Tests:** `build/acomm-test` (the list: signatures, kinds, arch, sequence, expiry, every field, a fuzz; the matcher
     against every rule shape of the draft, refusals, a catastrophic pattern on 1 MiB, NUL bytes; paths and hosts; the

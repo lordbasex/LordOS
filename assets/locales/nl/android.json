@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "De pagina van de maker gaf niet aan welke versie de nieuwste is. Probeer het later opnieuw.",
   "err.revoked": "LordOS heeft dit bestand ingetrokken, dus het wordt niet geïnstalleerd.",
   "err.tooOld": "Het aangeboden bestand is ouder dan het toegestane of geïnstalleerde, dus het wordt niet geïnstalleerd.",
+  "err.otherOrigin": "Deze app is vanuit een andere bron geïnstalleerd en wordt alleen daarvandaan bijgewerkt. Verwijder hem eerst om hem hiervandaan te installeren.",
   "phase.fetch": "Downloaden…",
   "phase.check": "Nieuwste versie zoeken…"
 }

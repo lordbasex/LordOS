@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "A página do fabricante não disse qual é a versão mais recente. Tente de novo mais tarde.",
   "err.revoked": "O LordOS retirou este arquivo, então ele não será instalado.",
   "err.tooOld": "O arquivo oferecido é mais antigo que o permitido ou que o instalado, então não será instalado.",
+  "err.otherOrigin": "Este app foi instalado de outra origem e só se atualiza por ela. Remova-o primeiro para instalá-lo daqui.",
   "phase.fetch": "Baixando…",
   "phase.check": "Procurando a versão mais recente…"
 }

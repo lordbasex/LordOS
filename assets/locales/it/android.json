@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "La pagina del produttore non ha indicato l'ultima versione. Riprova più tardi.",
   "err.revoked": "LordOS ha ritirato questo file, quindi non verrà installato.",
   "err.tooOld": "Il file offerto è più vecchio di quello consentito o installato, quindi non verrà installato.",
+  "err.otherOrigin": "Questa app è stata installata da un'altra origine e si aggiorna solo da lì. Rimuovila prima per installarla da qui.",
   "phase.fetch": "Download in corso…",
   "phase.check": "Ricerca dell'ultima versione…"
 }

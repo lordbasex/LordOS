@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "Hindi sinabi ng pahina ng gumawa kung alin ang pinakabagong bersyon. Subukang muli mamaya.",
   "err.revoked": "Binawi ng LordOS ang file na ito, kaya hindi ito i-install.",
   "err.tooOld": "Mas luma ang inaalok na file kaysa sa pinapayagan o naka-install, kaya hindi ito i-install.",
+  "err.otherOrigin": "Na-install ang app na ito mula sa ibang pinagmulan at doon lang ito nag-a-update. Alisin muna ito para i-install mula rito.",
   "phase.fetch": "Nagda-download…",
   "phase.check": "Hinahanap ang pinakabagong bersyon…"
 }

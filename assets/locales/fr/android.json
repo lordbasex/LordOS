@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "La page de l'éditeur n'a pas indiqué la dernière version. Réessayez plus tard.",
   "err.revoked": "LordOS a retiré ce fichier : il ne sera pas installé.",
   "err.tooOld": "Le fichier proposé est plus ancien que celui autorisé ou installé : il ne sera pas installé.",
+  "err.otherOrigin": "Cette app a été installée depuis une autre origine et ne se met à jour que depuis celle-ci. Supprimez-la d'abord pour l'installer d'ici.",
   "phase.fetch": "Téléchargement…",
   "phase.check": "Recherche de la dernière version…"
 }

@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "The vendor's page didn't say which version is the latest. Try again later.",
   "err.revoked": "LordOS has withdrawn this file, so it won't be installed.",
   "err.tooOld": "The file offered is older than the one allowed or installed, so it won't be installed.",
+  "err.otherOrigin": "This app was installed from another origin and updates only from there. Remove it first to install it from here.",
   "phase.fetch": "Downloading…",
   "phase.check": "Looking for the latest version…"
 }

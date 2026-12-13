@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "La página del fabricante no dijo cuál es la última versión. Probá de nuevo más tarde.",
   "err.revoked": "LordOS retiró este archivo, así que no se va a instalar.",
   "err.tooOld": "El archivo ofrecido es más viejo que el permitido o que el instalado, así que no se va a instalar.",
+  "err.otherOrigin": "Esta app se instaló desde otro origen y solo se actualiza desde ahí. Quitala primero para instalarla desde acá.",
   "phase.fetch": "Descargando…",
   "phase.check": "Buscando la última versión…"
 }

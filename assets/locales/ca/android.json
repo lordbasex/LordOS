@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "La pàgina del fabricant no ha dit quina és la darrera versió. Torneu-ho a provar més tard.",
   "err.revoked": "LordOS ha retirat aquest fitxer, així que no s'instal·larà.",
   "err.tooOld": "El fitxer ofert és més antic que el permès o l'instal·lat, així que no s'instal·larà.",
+  "err.otherOrigin": "Aquesta app es va instal·lar des d'un altre origen i només s'actualitza des d'allà. Elimina-la primer per instal·lar-la des d'aquí.",
   "phase.fetch": "S'està baixant…",
   "phase.check": "S'està cercant la darrera versió…"
 }

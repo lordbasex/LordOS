@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "İstehsalçının səhifəsi ən yeni versiyanın hansı olduğunu demədi. Sonra yenidən cəhd edin.",
   "err.revoked": "LordOS bu faylı geri çəkib, ona görə quraşdırılmayacaq.",
   "err.tooOld": "Təklif olunan fayl icazə veriləndən və ya quraşdırılandan köhnədir, ona görə quraşdırılmayacaq.",
+  "err.otherOrigin": "Bu tətbiq başqa mənbədən quraşdırılıb və yalnız oradan yenilənir. Buradan quraşdırmaq üçün əvvəlcə onu silin.",
   "phase.fetch": "Endirilir…",
   "phase.check": "Ən yeni versiya axtarılır…"
 }

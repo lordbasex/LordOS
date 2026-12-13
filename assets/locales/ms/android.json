@@ -234,6 +234,7 @@
   "err.noUpdateInfo": "Halaman pembuat tidak menyatakan versi terkini. Cuba lagi nanti.",
   "err.revoked": "LordOS telah menarik balik fail ini, jadi ia tidak akan dipasang.",
   "err.tooOld": "Fail yang ditawarkan lebih lama daripada yang dibenarkan atau yang dipasang, jadi ia tidak akan dipasang.",
+  "err.otherOrigin": "Apl ini dipasang daripada sumber lain dan hanya dikemas kini dari sana. Buang dahulu untuk memasangnya dari sini.",
   "phase.fetch": "Memuat turun…",
   "phase.check": "Mencari versi terkini…"
 }

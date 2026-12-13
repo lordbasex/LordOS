@@ -236,6 +236,7 @@
   "err.noUpdateInfo": "Strona producenta nie podała najnowszej wersji. Spróbuj ponownie później.",
   "err.revoked": "LordOS wycofał ten plik, więc nie zostanie zainstalowany.",
   "err.tooOld": "Oferowany plik jest starszy niż dozwolony lub zainstalowany, więc nie zostanie zainstalowany.",
+  "err.otherOrigin": "Ta aplikacja została zainstalowana z innego źródła i aktualizuje się tylko stamtąd. Najpierw ją usuń, aby zainstalować ją stąd.",
   "phase.fetch": "Pobieranie…",
   "phase.check": "Szukanie najnowszej wersji…"
 }

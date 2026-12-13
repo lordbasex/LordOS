@@ -235,6 +235,7 @@
   "err.noUpdateInfo": "A gyártó oldala nem jelezte, melyik a legújabb verzió. Próbálja újra később.",
   "err.revoked": "A LordOS visszavonta ezt a fájlt, ezért nem lesz telepítve.",
   "err.tooOld": "A felkínált fájl régebbi a megengedettnél vagy a telepítettnél, ezért nem lesz telepítve.",
+  "err.otherOrigin": "Ez az alkalmazás egy másik forrásból lett telepítve, és csak onnan frissül. Ahhoz, hogy innen telepítsd, előbb távolítsd el.",
   "phase.fetch": "Letöltés…",
   "phase.check": "A legújabb verzió keresése…"
 }

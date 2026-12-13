@@ -234,6 +234,7 @@
   "err.noUpdateInfo": "Trang của nhà phát triển không cho biết phiên bản mới nhất. Hãy thử lại sau.",
   "err.revoked": "LordOS đã rút tệp này, nên nó sẽ không được cài.",
   "err.tooOld": "Tệp được cung cấp cũ hơn tệp được phép hoặc đã cài, nên nó sẽ không được cài.",
+  "err.otherOrigin": "Ứng dụng này được cài từ nguồn khác và chỉ cập nhật từ đó. Hãy gỡ nó trước để cài từ đây.",
   "phase.fetch": "Đang tải về…",
   "phase.check": "Đang tìm phiên bản mới nhất…"
 }
