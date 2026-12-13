@@ -1323,6 +1323,10 @@ static void mcp(void) {
             hands_error_text(HANDS_ERR_REFUSED, "person-only", pb, sizeof pb);
             CHECK(!strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "person-only"), "person-only") && strstr(pb, "Refused (person-only)") && strstr(pb, "Passwords") && !strstr(pb, "grant") &&
                   !strstr(pb, "denied"), "person-only: %s", pb);
+            /* ws239 e2e: the Store's Install, Update and Remove (Android apps too) are named, so the agent can tell the person
+             * which step is theirs */
+            CHECK(strstr(pb, "Store") && strstr(pb, "Android apps") && strstr(pb, "Install") && strstr(pb, "Remove") && strstr(pb, "Nothing was done"),
+                  "person-only names the Store's install and remove as the person's: %s", pb);
         }
         CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "app-settling", big, sizeof big), "try again") && !strstr(big, "is gone"), "app-settling: wait and retry");
     }
