@@ -136,6 +136,7 @@
   "users.avatarSaved": "تصویر محفوظ ہو گئی",
   "users.created": "صارف {name} بنا دیا گیا",
   "users.deleted": "صارف {name} حذف کر دیا گیا",
+  "users.androidLeftovers": "{name} اکاؤنٹ بن گیا؛ اسی نمبر والے پچھلے اکاؤنٹ کا چھوڑا ہوا سارا Android ڈیٹا ہٹایا نہیں جا سکا",
   "users.homedirsWarning": "انتباہ: تمام فولڈر نہیں بن سکے",
   "users.noLongerAdmin": "{name} اب منتظم نہیں ہے",
   "users.nowAdmin": "{name} اب منتظم ہے",

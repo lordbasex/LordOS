@@ -202,6 +202,7 @@
   "microg.pushHint": "Meldingen komen alleen binnen terwijl Android draait. Android laten draaien kost ongeveer {mb} MB geheugen en wat batterij.",
   "microg.pushHintIdle": "Meldingen komen alleen binnen terwijl Android draait. Android laten draaien kost geheugen en wat batterij.",
   "microg.restart": "Android herstarten",
+  "microg.update": "microG bijwerken",
   "microg.onTitle": "microG gebruiken?",
   "microg.onDetail": "De twee apps van microG worden geïnstalleerd vanaf microg.org, gecontroleerd met de ondertekeningssleutel van microG, en Android laat ze zich tegenover apps voordoen als Google Play-services. Voor pushmeldingen registreert microG deze Android bij Google en houdt het een verbinding met de servers van Google (mtalk.google.com, android.clients.google.com) zolang Android draait. Bankapps en andere apps die het apparaat controleren werken nog steeds niet. Android herstart.",
   "microg.onOk": "microG gebruiken",

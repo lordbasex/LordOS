@@ -178,10 +178,12 @@ export function AndroidSettings() {
               <Toggle small on={prefs.microgPush} onChange={(v) => setAndroidPrefs({ microgPush: v })} />
             </SettingRow>
           ) : null}
-          {st.microg && st.running ? (
+          {st.microg ? (
             <Actions style={{ paddingVertical: spacing.s }}>
-              <Button small label={tr('android.microg.restart')} disabled={busy || !!mgStep}
-                onClick={() => restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+              {microgAvailable() ? <Button small handsDeny="never" label={tr('android.microg.update')} disabled={busy || !!mgStep}
+                onClick={() => microg(true)} /> : null}
+              {st.running ? <Button small label={tr('android.microg.restart')} disabled={busy || !!mgStep}
+                onClick={() => restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} /> : null}
             </Actions>
           ) : null}
         </Section>

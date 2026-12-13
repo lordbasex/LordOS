@@ -201,6 +201,7 @@
   "microg.pushHint": "การแจ้งเตือนจะมาถึงเฉพาะขณะที่ Android ทำงานอยู่ การให้ Android ทำงานต่อใช้หน่วยความจำประมาณ {mb} MB และแบตเตอรี่บางส่วน",
   "microg.pushHintIdle": "การแจ้งเตือนจะมาถึงเฉพาะขณะที่ Android ทำงานอยู่ การให้ Android ทำงานต่อใช้หน่วยความจำและแบตเตอรี่บางส่วน",
   "microg.restart": "รีสตาร์ท Android",
+  "microg.update": "อัปเดต microG",
   "microg.onTitle": "ใช้ microG หรือไม่",
   "microg.onDetail": "แอปสองตัวของ microG จะติดตั้งจาก microg.org ตรวจสอบด้วยคีย์ลงนามของ microG และ Android จะอนุญาตให้แอปเหล่านี้แสดงตัวต่อแอปอื่นเป็นบริการ Google Play สำหรับการแจ้งเตือนแบบพุช microG จะลงทะเบียน Android เครื่องนี้กับ Google และเปิดการเชื่อมต่อกับเซิร์ฟเวอร์ของ Google (mtalk.google.com, android.clients.google.com) ไว้ขณะที่ Android ทำงาน แอปธนาคารและแอปอื่นที่ตรวจสอบอุปกรณ์จะยังใช้ไม่ได้ Android จะรีสตาร์ท",
   "microg.onOk": "ใช้ microG",

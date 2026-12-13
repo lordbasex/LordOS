@@ -202,6 +202,7 @@
   "microg.pushHint": "Az értesítések csak akkor érkeznek, amíg az Android fut. A futva tartása körülbelül {mb} MB memóriát és némi akkut fogyaszt.",
   "microg.pushHintIdle": "Az értesítések csak akkor érkeznek, amíg az Android fut. A futva tartása memóriát és némi akkut fogyaszt.",
   "microg.restart": "Android újraindítása",
+  "microg.update": "microG frissítése",
   "microg.onTitle": "Használja a microG-t?",
   "microg.onDetail": "A microG két alkalmazása a microg.org oldalról települ, a microG aláírókulcsával ellenőrizve, és az Android engedi, hogy az alkalmazások felé Google Play-szolgáltatásként mutatkozzanak be. A push-értesítésekhez a microG regisztrálja ezt az Androidot a Google-nél, és kapcsolatot tart a Google szervereivel (mtalk.google.com, android.clients.google.com), amíg az Android fut. A banki és más, az eszközt ellenőrző alkalmazások továbbra sem fognak működni. Az Android újraindul.",
   "microg.onOk": "microG használata",

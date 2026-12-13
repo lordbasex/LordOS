@@ -201,6 +201,7 @@
   "microg.pushHint": "只有在 Android 运行时才会收到通知。保持运行会占用约 {mb} MB 内存和一些电量。",
   "microg.pushHintIdle": "只有在 Android 运行时才会收到通知。保持运行会占用内存和一些电量。",
   "microg.restart": "重启 Android",
+  "microg.update": "更新 microG",
   "microg.onTitle": "要使用 microG 吗？",
   "microg.onDetail": "microG 的两个应用从 microg.org 安装，并用 microG 的签名密钥校验；Android 允许它们以 Google Play 服务的身份呈现给应用。为了推送通知，microG 会将这个 Android 注册到 Google，并在 Android 运行期间与 Google 的服务器（mtalk.google.com、android.clients.google.com）保持连接。银行应用和其他检查设备的应用仍然无法使用。Android 会重启。",
   "microg.onOk": "使用 microG",

@@ -201,6 +201,7 @@
   "microg.pushHint": "Notifikasi hanya tiba selama Android berjalan. Membiarkannya tetap berjalan memakai sekitar {mb} MB memori dan sedikit baterai.",
   "microg.pushHintIdle": "Notifikasi hanya tiba selama Android berjalan. Membiarkannya tetap berjalan memakai memori dan sedikit baterai.",
   "microg.restart": "Mulai ulang Android",
+  "microg.update": "Perbarui microG",
   "microg.onTitle": "Gunakan microG?",
   "microg.onDetail": "Dua aplikasi microG dipasang dari microg.org, diperiksa dengan kunci tanda tangan microG, dan Android mengizinkannya tampil di hadapan aplikasi sebagai layanan Google Play. Untuk notifikasi push, microG mendaftarkan Android ini ke Google dan menjaga koneksi ke server Google (mtalk.google.com, android.clients.google.com) selama Android berjalan. Aplikasi perbankan dan aplikasi lain yang memeriksa perangkat tetap tidak akan berfungsi. Android dimulai ulang.",
   "microg.onOk": "Gunakan microG",

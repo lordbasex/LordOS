@@ -32,12 +32,18 @@ In development (the latest release is 0.8.10.1-beta).
     an image app): the admin helper finds the installed APK under the person's Android data
     (`data/app/*/com.android.vending-*/base.apk`, no link followed, exactly one), has the sandboxed `lord-fdroid` read
     its signer and asks lord-droid only when it is microG's; lord-droid (LordOS-bridge) still refuses a system copy.
-  - **An account that goes takes its Android with it:** removing a user (and creating one whose uid was used before)
-    clears that uid's microG choice, stops its Android and deletes its Android data under `/var/lib/lordos/android`,
-    so a later account with the same uid inherits neither (found in the microG security review).
+  - **An account that goes takes its Android with it:** once `userdel` succeeded (after the session is ended), and when
+    an account is created whose uid was used before, that uid's microG choice is cleared, its Android stopped (the
+    launcher's stop, else the unit's) and its Android data under `/var/lib/lordos/android` deleted, so a later account
+    with the same uid inherits neither (found in the microG security review). What can't be removed at creation is
+    said. The delete confirmation says that Android data goes even when the home folder is kept.
   - **`lord.android.state().microgSupported`:** the installed lord-droid knows `--microg`; until then the card stays
     hidden (an older lord-droid would refuse every start once the choice is on).
-  - Store → Android apps → Settings names microG and opens its card. Two strings in all 35 languages.
+  - **Update microG** (in its card while it is on) runs the same job again: the newest compatible versions from microG's
+    repository. A removal that can't start is said (the choice is off anyway).
+  - Vending's check refuses a hard link, a file over 128 MB and more than 4096 entries under `data/app`, stays on the
+    data's own mount, and `android.store.microg` is on Hands' person-only list.
+  - Store → Android apps → Settings names microG and opens its card. New strings in all 35 languages.
   - Tests: `astore-test` (the source binding, the pin, the internal repository, a repository without microG's
     packages), `fdroid-fetch-test` (microg.org), `droid-admin-test` (signer checks on install, vending's removal: none,
     another key, two copies, a link; an account removed), `tests/android_microg_model_test.mjs`.

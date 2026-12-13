@@ -724,7 +724,7 @@ int main(void) {
     symlink(p, D "/var/android/1000/data/link");
     clear();
     CHECK(droid_user_gone(1000) == 0, "user gone");
-    CHECK(droida_microg(1000) == 0 && !exists(D "/var/android/1000") && !exists(D "/var/android/.1000.lock"), "choice, data and lock gone");
+    CHECK(droida_microg(1000) == 0 && !exists(D "/var/android/1000"), "choice and data gone (the lock file is kept)");
     CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "Android stopped first: %s", ran);
     CHECK(exists(D "/outside/keep2") && exists(D "/var/android/1001/data"), "a link not followed, another person's data kept");
     CHECK(droid_user_gone(999) == 0 && droid_user_gone(0) == 0, "not a person's uid: nothing");
@@ -1025,6 +1025,18 @@ int main(void) {
             clear();
             droid_act_app_remove(&me, "com.android.vending", 19);
             CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a linked base.apk: %s", said);
+            /* a hard link (nlink 2) and a planted huge sparse file: refused before a byte is copied */
+            unlink(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            put(D "/var/android/1000/data/app/~~abc==/hl.apk", MG, sizeof MG - 1, 0644);
+            link(D "/var/android/1000/data/app/~~abc==/hl.apk", D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a hard-linked base.apk: %s", said);
+            unlink(D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            sh("truncate -s 200M " D "/var/android/1000/data/app/~~abc==/com.android.vending-x1==/base.apk");
+            clear();
+            droid_act_app_remove(&me, "com.android.vending", 19);
+            CHECK(said_is("ERR android.removeRefused") && !exists(D "/droid.argv"), "a 200 MB base.apk: %s", said);
             sh("rm -rf " D "/var/android/1000/data/app");
             fdroid_says(pl, "0\n");
         }

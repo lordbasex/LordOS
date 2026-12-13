@@ -202,6 +202,7 @@
   "microg.pushHint": "Notifications only arrive while Android runs. Keeping it running uses about {mb} MB of memory and some battery.",
   "microg.pushHintIdle": "Notifications only arrive while Android runs. Keeping it running uses memory and some battery.",
   "microg.restart": "Restart Android",
+  "microg.update": "Update microG",
   "microg.onTitle": "Use microG?",
   "microg.onDetail": "microG's two apps are installed from microg.org, checked against microG's signing key, and Android lets them present themselves to apps as Google Play services. For push notifications microG registers this Android with Google and keeps a connection to Google's servers (mtalk.google.com, android.clients.google.com) while Android runs. Banking and other apps that check the device still won't work. Android restarts.",
   "microg.onOk": "Use microG",

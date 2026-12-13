@@ -203,6 +203,7 @@
   "microg.pushHint": "Pranešimai ateina tik tol, kol Android veikia. Laikant jį veikiantį naudojama apie {mb} MB atminties ir šiek tiek baterijos.",
   "microg.pushHintIdle": "Pranešimai ateina tik tol, kol Android veikia. Laikant jį veikiantį naudojama atmintis ir šiek tiek baterijos.",
   "microg.restart": "Paleisti Android iš naujo",
+  "microg.update": "Atnaujinti microG",
   "microg.onTitle": "Naudoti microG?",
   "microg.onDetail": "Dvi microG programos įdiegiamos iš microg.org, patikrinamos microG pasirašymo raktu, o Android leidžia joms prisistatyti programoms kaip Google Play paslaugoms. Tiesioginiams pranešimams microG užregistruoja šį Android Google ir palaiko ryšį su Google serveriais (mtalk.google.com, android.clients.google.com), kol Android veikia. Bankų ir kitos įrenginį tikrinančios programos vis tiek neveiks. Android paleidžiamas iš naujo.",
   "microg.onOk": "Naudoti microG",

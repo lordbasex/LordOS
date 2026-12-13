@@ -136,6 +136,7 @@
   "users.avatarSaved": "Kuva tallennettu",
   "users.created": "Käyttäjä {name} luotu",
   "users.deleted": "Käyttäjä {name} poistettu",
+  "users.androidLeftovers": "Tili {name} luotiin; aiemman samanumeroisen tilin jättämiä Android-tietoja ei voitu poistaa kokonaan",
   "users.homedirsWarning": "Varoitus: kaikkia kansioita ei voitu luoda",
   "users.noLongerAdmin": "{name} ei ole enää järjestelmänvalvoja",
   "users.nowAdmin": "{name} on nyt järjestelmänvalvoja",

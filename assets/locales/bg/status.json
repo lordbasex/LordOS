@@ -136,6 +136,7 @@
   "users.avatarSaved": "Снимката е запазена",
   "users.created": "Потребителят {name} е създаден",
   "users.deleted": "Потребителят {name} е изтрит",
+  "users.androidLeftovers": "Акаунтът {name} е създаден; данните за Android, оставени от предишен акаунт със същия номер, не можаха да бъдат изтрити изцяло",
   "users.homedirsWarning": "Внимание: не всички папки можаха да бъдат създадени",
   "users.noLongerAdmin": "{name} вече не е администратор",
   "users.nowAdmin": "{name} вече е администратор",

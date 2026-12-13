@@ -202,6 +202,7 @@
   "microg.pushHint": "Les notificacions només arriben mentre Android està en marxa. Mantenir-lo en marxa fa servir uns {mb} MB de memòria i una mica de bateria.",
   "microg.pushHintIdle": "Les notificacions només arriben mentre Android està en marxa. Mantenir-lo en marxa fa servir memòria i una mica de bateria.",
   "microg.restart": "Reinicia Android",
+  "microg.update": "Actualitza microG",
   "microg.onTitle": "Vols fer servir microG?",
   "microg.onDetail": "Les dues apps de microG s'instal·len des de microg.org, verificades amb la clau de signatura de microG, i Android els permet presentar-se davant les apps com a serveis de Google Play. Per a les notificacions push, microG registra aquest Android a Google i manté una connexió amb els servidors de Google (mtalk.google.com, android.clients.google.com) mentre Android està en marxa. Les apps de bancs i altres apps que revisen el dispositiu continuen sense funcionar. Android es reinicia.",
   "microg.onOk": "Fes servir microG",

@@ -128,6 +128,7 @@
   "users.avatarSaved": "头像已保存",
   "users.created": "已创建用户 {name}",
   "users.deleted": "已删除用户 {name}",
+  "users.androidLeftovers": "已创建帐户 {name};无法完全删除同一编号的旧帐户留下的 Android 数据",
   "users.homedirsWarning": "警告：无法创建所有文件夹",
   "users.noLongerAdmin": "{name} 不再是管理员",
   "users.nowAdmin": "{name} 现在是管理员",

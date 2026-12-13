@@ -206,6 +206,7 @@
   "microg.pushHint": "لا تصل الإشعارات إلا أثناء تشغيل Android. إبقاؤه يعمل يستهلك نحو {mb} م.ب من الذاكرة وبعض البطارية.",
   "microg.pushHintIdle": "لا تصل الإشعارات إلا أثناء تشغيل Android. إبقاؤه يعمل يستهلك ذاكرة وبعض البطارية.",
   "microg.restart": "إعادة تشغيل Android",
+  "microg.update": "تحديث microG",
   "microg.onTitle": "استخدام microG؟",
   "microg.onDetail": "يُثبَّت تطبيقا microG من microg.org، ويُتحقق منهما بمفتاح توقيع microG، ويسمح لهما Android بتقديم نفسيهما للتطبيقات على أنهما خدمات Google Play. لأجل الإشعارات الفورية، يسجّل microG نظام Android هذا لدى Google ويُبقي اتصالًا بخوادم Google (mtalk.google.com، android.clients.google.com) أثناء تشغيل Android. تطبيقات البنوك والتطبيقات الأخرى التي تفحص الجهاز ستبقى لا تعمل. سيُعاد تشغيل Android.",
   "microg.onOk": "استخدام microG",

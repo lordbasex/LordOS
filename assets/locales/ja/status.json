@@ -128,6 +128,7 @@
   "users.avatarSaved": "画像を保存しました",
   "users.created": "ユーザー {name} を作成しました",
   "users.deleted": "ユーザー {name} を削除しました",
+  "users.androidLeftovers": "アカウント {name} を作成しました。同じ番号の以前のアカウントが残した Android データをすべて削除できませんでした",
   "users.homedirsWarning": "警告: 一部のフォルダーを作成できませんでした",
   "users.noLongerAdmin": "{name} は管理者ではなくなりました",
   "users.nowAdmin": "{name} は管理者になりました",

@@ -144,6 +144,7 @@
   "users.avatarSaved": "Paveikslėlis įrašytas",
   "users.created": "Naudotojas {name} sukurtas",
   "users.deleted": "Naudotojas {name} ištrintas",
+  "users.androidLeftovers": "Paskyra {name} sukurta; ne visus ankstesnės to paties numerio paskyros paliktus „Android“ duomenis pavyko pašalinti",
   "users.homedirsWarning": "Įspėjimas: nepavyko sukurti visų aplankų",
   "users.noLongerAdmin": "{name} nebėra administratorius",
   "users.nowAdmin": "{name} dabar yra administratorius",

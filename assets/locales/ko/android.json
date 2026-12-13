@@ -201,6 +201,7 @@
   "microg.pushHint": "알림은 Android가 실행 중일 때만 도착합니다. 계속 실행하면 메모리 약 {mb} MB와 배터리를 조금 사용합니다.",
   "microg.pushHintIdle": "알림은 Android가 실행 중일 때만 도착합니다. 계속 실행하면 메모리와 배터리를 조금 사용합니다.",
   "microg.restart": "Android 다시 시작",
+  "microg.update": "microG 업데이트",
   "microg.onTitle": "microG를 사용할까요?",
   "microg.onDetail": "microG의 앱 두 개는 microg.org에서 설치되고 microG의 서명 키로 확인되며, Android는 이 앱들이 다른 앱에 Google Play 서비스로 자신을 나타내도록 허용합니다. 푸시 알림을 위해 microG는 이 Android를 Google에 등록하고, Android가 실행되는 동안 Google 서버(mtalk.google.com, android.clients.google.com)와 연결을 유지합니다. 은행 앱과 기기를 검사하는 다른 앱은 여전히 작동하지 않습니다. Android가 다시 시작됩니다.",
   "microg.onOk": "microG 사용",

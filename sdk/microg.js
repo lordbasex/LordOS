@@ -9,7 +9,8 @@
 //                              anything is awaited (lord-server takes the Store's jobs only in a person's click). On: the
 //                              job installs microG Services and Companion from microG's own repository, then the choice
 //                              (android-microg on), then Android restarts; off: the choice off, the job removes them,
-//                              Android restarts. onStep(name) names the step for the card
+//                              Android restarts. onStep(name) names the step for the card. While microG is on, on again
+//                              is its update: the job installs the newest compatible versions from microG's repository
 import { androidSys, refreshAndroidSys, setAndroidMicrog, restartAndroid } from './androidsys.js';
 import { microgPlan } from './microgmodel.js';
 import { microg as storeMicrog, microgAvailableNative, state as storeState } from './androidstore.js';
@@ -45,11 +46,12 @@ export async function setMicrog(on, onStep = () => {}) {
   const plan = microgPlan(refreshAndroidSys(), !!on, { store: microgAvailableNative() });
   if (plan.refused) throw codeError(plan.refused);
   // the store's job goes out in this dispatch: on, it is the first step; off, right after the choice's request is sent
-  let job = 0, saved = null;
+  let job = 0, saved = null, jobErr = null;
   if (plan.steps[0].step === 'install') job = startJob(true);
   else {
     saved = setAndroidMicrog(false);
-    if (plan.steps[1] && plan.steps[1].step === 'remove') { try { job = startJob(false); } catch (e) { job = 0; } }
+    // the choice goes off whatever happens here; a removal that can't start is said once the rest is done
+    if (plan.steps[1] && plan.steps[1].step === 'remove') { try { job = startJob(false); } catch (e) { jobErr = e; } }
   }
   try {
     for (const s of plan.steps) {
@@ -59,5 +61,6 @@ export async function setMicrog(on, onStep = () => {}) {
       else if (s.step === 'restart') { if (refreshAndroidSys().running) await restartAndroid(); }
     }
   } finally { onStep(null); }
+  if (jobErr) throw jobErr;
   return refreshAndroidSys();
 }

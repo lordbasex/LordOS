@@ -202,6 +202,7 @@
   "microg.pushHint": "Mitteilungen kommen nur an, solange Android läuft. Android laufen zu lassen braucht etwa {mb} MB Arbeitsspeicher und etwas Akku.",
   "microg.pushHintIdle": "Mitteilungen kommen nur an, solange Android läuft. Android laufen zu lassen braucht Arbeitsspeicher und etwas Akku.",
   "microg.restart": "Android neu starten",
+  "microg.update": "microG aktualisieren",
   "microg.onTitle": "microG verwenden?",
   "microg.onDetail": "Die zwei Apps von microG werden von microg.org installiert, mit dem Signaturschlüssel von microG geprüft, und Android erlaubt ihnen, sich gegenüber Apps als Google Play-Dienste auszugeben. Für Push-Mitteilungen registriert microG dieses Android bei Google und hält eine Verbindung zu Googles Servern (mtalk.google.com, android.clients.google.com), solange Android läuft. Banking-Apps und andere Apps, die das Gerät prüfen, funktionieren weiterhin nicht. Android startet neu.",
   "microg.onOk": "microG verwenden",

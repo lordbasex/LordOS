@@ -136,6 +136,7 @@
   "users.avatarSaved": "Na-save ang larawan",
   "users.created": "Nagawa ang user na {name}",
   "users.deleted": "Binura ang user na {name}",
+  "users.androidLeftovers": "Nagawa ang account na {name}; hindi lahat ng Android data na naiwan ng naunang account na may parehong numero ang naalis",
   "users.homedirsWarning": "Babala: hindi nagawa ang lahat ng folder",
   "users.noLongerAdmin": "Hindi na administrator si {name}",
   "users.nowAdmin": "Administrator na ngayon si {name}",

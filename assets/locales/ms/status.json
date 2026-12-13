@@ -128,6 +128,7 @@
   "users.avatarSaved": "Gambar disimpan",
   "users.created": "Pengguna {name} dicipta",
   "users.deleted": "Pengguna {name} dipadam",
+  "users.androidLeftovers": "Akaun {name} telah dicipta; tidak semua data Android yang ditinggalkan akaun terdahulu dengan nombor yang sama dapat dibuang",
   "users.homedirsWarning": "Amaran: tidak semua folder dapat dicipta",
   "users.noLongerAdmin": "{name} bukan lagi pentadbir",
   "users.nowAdmin": "{name} kini pentadbir",

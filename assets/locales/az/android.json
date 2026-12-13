@@ -202,6 +202,7 @@
   "microg.pushHint": "Bildirişlər yalnız Android işləyərkən gəlir. Onu işlək saxlamaq təxminən {mb} MB yaddaş və bir az batareya sərf edir.",
   "microg.pushHintIdle": "Bildirişlər yalnız Android işləyərkən gəlir. Onu işlək saxlamaq yaddaş və bir az batareya sərf edir.",
   "microg.restart": "Android-i yenidən başlat",
+  "microg.update": "microG-ni yenilə",
   "microg.onTitle": "microG istifadə edilsin?",
   "microg.onDetail": "microG-nin iki tətbiqi microg.org-dan quraşdırılır, microG-nin imza açarı ilə yoxlanılır və Android onlara tətbiqlər qarşısında Google Play xidmətləri kimi təqdim olunmağa icazə verir. Push bildirişləri üçün microG bu Android-i Google-da qeydiyyatdan keçirir və Android işlədiyi müddətdə Google-un serverləri ilə (mtalk.google.com, android.clients.google.com) bağlantı saxlayır. Bank tətbiqləri və cihazı yoxlayan digər tətbiqlər yenə də işləməyəcək. Android yenidən başlayır.",
   "microg.onOk": "microG istifadə et",

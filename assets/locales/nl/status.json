@@ -136,6 +136,7 @@
   "users.avatarSaved": "Afbeelding bewaard",
   "users.created": "Gebruiker {name} aangemaakt",
   "users.deleted": "Gebruiker {name} verwijderd",
+  "users.androidLeftovers": "Het account {name} is aangemaakt; Android-gegevens van een eerder account met hetzelfde nummer konden niet allemaal worden verwijderd",
   "users.homedirsWarning": "Waarschuwing: niet alle mappen konden worden aangemaakt",
   "users.noLongerAdmin": "{name} is geen beheerder meer",
   "users.nowAdmin": "{name} is nu beheerder",

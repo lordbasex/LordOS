@@ -136,6 +136,7 @@
   "users.avatarSaved": "Imatge desada",
   "users.created": "S’ha creat l’usuari {name}",
   "users.deleted": "S’ha eliminat l’usuari {name}",
+  "users.androidLeftovers": "S'ha creat el compte {name}; no s'han pogut esborrar totes les dades d'Android que va deixar un compte anterior amb el mateix número",
   "users.homedirsWarning": "Avís: no s’han pogut crear totes les carpetes",
   "users.noLongerAdmin": "{name} ja no és administrador",
   "users.nowAdmin": "Ara {name} és administrador",

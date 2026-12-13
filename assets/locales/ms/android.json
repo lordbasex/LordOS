@@ -201,6 +201,7 @@
   "microg.pushHint": "Pemberitahuan hanya tiba semasa Android berjalan. Mengekalkannya berjalan menggunakan kira-kira {mb} MB memori dan sedikit bateri.",
   "microg.pushHintIdle": "Pemberitahuan hanya tiba semasa Android berjalan. Mengekalkannya berjalan menggunakan memori dan sedikit bateri.",
   "microg.restart": "Mulakan semula Android",
+  "microg.update": "Kemas kini microG",
   "microg.onTitle": "Gunakan microG?",
   "microg.onDetail": "Dua apl microG dipasang dari microg.org, disemak dengan kunci tandatangan microG, dan Android membenarkannya memperkenalkan diri kepada apl sebagai perkhidmatan Google Play. Untuk pemberitahuan push, microG mendaftarkan Android ini dengan Google dan mengekalkan sambungan ke pelayan Google (mtalk.google.com, android.clients.google.com) semasa Android berjalan. Apl perbankan dan apl lain yang memeriksa peranti masih tidak akan berfungsi. Android dimulakan semula.",
   "microg.onOk": "Gunakan microG",

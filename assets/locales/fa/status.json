@@ -136,6 +136,7 @@
   "users.avatarSaved": "تصویر ذخیره شد",
   "users.created": "کاربر {name} ساخته شد",
   "users.deleted": "کاربر {name} حذف شد",
+  "users.androidLeftovers": "حساب {name} ساخته شد؛ همهٔ داده‌های Android که حساب قبلی با همین شماره باقی گذاشته بود پاک نشد",
   "users.homedirsWarning": "هشدار: همهٔ پوشه‌ها ساخته نشدند",
   "users.noLongerAdmin": "{name} دیگر مدیر نیست",
   "users.nowAdmin": "{name} اکنون مدیر است",

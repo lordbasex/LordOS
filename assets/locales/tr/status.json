@@ -136,6 +136,7 @@
   "users.avatarSaved": "Resim kaydedildi",
   "users.created": "{name} kullanıcısı oluşturuldu",
   "users.deleted": "{name} kullanıcısı silindi",
+  "users.androidLeftovers": "{name} hesabı oluşturuldu; aynı numaralı önceki bir hesabın bıraktığı Android verilerinin tümü kaldırılamadı",
   "users.homedirsWarning": "Uyarı: klasörlerin hepsi oluşturulamadı",
   "users.noLongerAdmin": "{name} artık yönetici değil",
   "users.nowAdmin": "{name} artık yönetici",
