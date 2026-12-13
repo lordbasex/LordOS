@@ -128,7 +128,7 @@ In development (the latest release is 0.8.10.1-beta).
     stayed hidden for 10 minutes while a launcher entry with its package was listed, even when the entry was a new
     install's. The row is now hidden only until Android's launcher entries have been brought up to date twice since the
     removal (every 20 s while Android runs); an entry still listed after that is Android's own and is shown. While
-    Android is paused or stopped nothing changes.
+    Android is paused or stopped nothing changes. Its "was removed" message goes with it.
   - **One name per app:** the Store's messages, cards, the app's page and the Updates row used the catalog's name
     ("Bubble") while Installed and the launcher used Android's own label ("Nivel"). The Store now uses the installed
     app's own label (its launcher entry's, remembered for the session so "Nivel was removed" still says Nivel) and the

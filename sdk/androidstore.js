@@ -76,7 +76,11 @@ function syncLauncher() {
   const l = gone.length ? all.filter((e) => !M.isGone(gone, e.pkg)) : all;
   const cur = s.launcher;
   const p = {};
-  if (gone !== s.gone) p.gone = gone;
+  if (gone !== s.gone) {
+    p.gone = gone;
+    // a removed app listed again (installed again outside the Store): "<name> was removed" no longer holds (ws242 e2e)
+    if (s.msg && s.msg.ok && s.msg.key === 'android.done.removed' && M.isGone(s.gone, s.msg.pkg) && !M.isGone(gone, s.msg.pkg) && pkgs.includes(s.msg.pkg)) p.msg = null;
+  }
   stale = M.staleAfter(stale, pkgs);
   allPkgs = pkgs;
   const pending = M.pendingAfter(s.pending, M.freshPkgs(pkgs, stale), Date.now());
