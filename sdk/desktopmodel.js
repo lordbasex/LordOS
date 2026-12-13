@@ -248,6 +248,23 @@ export const NOTICE_MAX_W = 480, NOTICE_MAX_H = 300;
 export const isNoticeWindow = (d) => !!d && !d.x11 && !d.appId && !d.title && !d.parent && !d.dialog && !d.modal &&
   (Math.round(d.width) || 0) <= NOTICE_MAX_W && (Math.round(d.height) || 0) <= NOTICE_MAX_H;
 
+// A Linux (or Android) window whose app changed its own size after it showed (sdk/wayland.js 'geometry'): the frame
+// follows the app, but never past the work area of its display, as at its opening. On an axis where the app asks for
+// more than the area, the frame takes the area's whole side and starts at its edge, so no part of it is under the Dock,
+// the taskbar or a bar; the app is then told the size that fits (and an Android app's task resized to it, hook N2).
+// frame: the window's now { x, y, w, h }; want: { w, h } the size the app has, with the theme's frame around it;
+// area: the work area { x, y, w, h }. → the new frame, or null when nothing changes (within a pixel).
+// (QA 2026-12-13, N-2: an Android app that opens at the size of Android's whole display, VLC, had its frame grown to
+// that size plus the title bar: its bottom buttons lay under the Dock.)
+export function ownSizeFrame(frame, want, area) {
+  if (!frame || !want || !(want.w > 0) || !(want.h > 0)) return null;
+  const a = area && area.w > 0 && area.h > 0 ? area : null;
+  const w = Math.round(a ? Math.min(want.w, a.w) : want.w), h = Math.round(a ? Math.min(want.h, a.h) : want.h);
+  const x = a && want.w >= a.w ? a.x : frame.x, y = a && want.h >= a.h ? a.y : frame.y;
+  if (Math.abs(frame.w - w) <= 1 && Math.abs(frame.h - h) <= 1 && x === frame.x && y === frame.y) return null;
+  return { x, y, w, h };
+}
+
 // Where a notice popup goes: the top corner of the work area at the end of the reading direction (right,
 // or left in right-to-left languages), below the ones already there (others: their frames) while it fits,
 // else back at the top. Never larger than the area.

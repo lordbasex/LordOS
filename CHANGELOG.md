@@ -71,6 +71,22 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
+  N-2; not verified with Android yet).** VLC opens that way: its surface is as large as Android's display, which is the
+  work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
+  LordOS: when an app changed its own size after it showed, the frame followed it with the theme's title bar and
+  borders added and no limit (`sdk/wayland.js`, `geometry`), so it became 1922x1013 and its bottom, with VLC's
+  buttons, lay under the Dock; the same growth is the oversized, partly off-screen Catima window of that QA pass. The
+  frame now never grows past the work area of its display (`sdk/desktopmodel.js` `ownSizeFrame`, the rule a new window
+  already had when it opened): on an axis where the app asks for more, it takes the area's whole side and starts at its
+  edge, the app is told the size that fits, and an Android app's task is resized to it (hook N2). This is in the SDK,
+  so every theme and every Linux window gets it; a size that fits is still the app's own, where the window is. A
+  window the app refuses to make smaller than the work area shows cut at its frame, as it already did when it opened
+  that large. Tests: `tests/desktop_model_test.mjs` (work areas of Flow with the Dock on each side or hidden, Classic
+  with the taskbar at the top or the bottom, a second display; three frames), and `tests/own_size_scene.mjs` in the
+  real tree of the default, classic and workspaces themes through the SDK's own Wayland handler (an Android and a
+  plain Linux window; 4 of 9 checks fail on the old handler, with QA's very 1922x1013).
+
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
     `~/Android` folder was no longer shared but LordOS went on showing it as shared: vold's reset unmounts its copy of
