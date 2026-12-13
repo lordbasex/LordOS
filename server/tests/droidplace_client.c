@@ -4,8 +4,10 @@
  * nothing that would wake the session by itself. Every configure is printed with the milliseconds since that first
  * buffer was committed, so the script can check its size and that it came at once (in the same tick as the map).
  *
- *   droidplace-client APP_ID W H HOLD_MS [ssd]
+ *   droidplace-client APP_ID W H HOLD_MS [ssd] [stubborn]
  * ssd: asks for the theme's frame (xdg-decoration SERVER_SIDE), so the window's frame is larger than its content.
+ * stubborn: answers every configure with a commit of its own W x H again, whatever size it was asked for (an Android
+ * app at the size of Android's whole display, a window with a minimum size).
  * Prints on stdout: "commit" when the first buffer went, then "configure <ms> <w> <h>" for each configure after it.
  * Exit 2 when there is no Wayland display. Test only, never installed. */
 #include <stdio.h>
@@ -26,6 +28,9 @@ static struct xdg_wm_base *wmbase;
 static struct zxdg_decoration_manager_v1 *decm;
 static double t0 = -1;
 static int conf_w, conf_h, have_conf;
+static int stubborn, own_w, own_h;
+static struct wl_surface *own_surf;
+static struct wl_buffer *own_buf;
 
 static double now_ms(void) {
     struct timespec t;
@@ -50,6 +55,11 @@ static void xs_configure(void *d, struct xdg_surface *xs, uint32_t serial) {
     xdg_surface_ack_configure(xs, serial);
     if (t0 >= 0 && have_conf) { printf("configure %.0f %d %d\n", now_ms() - t0, conf_w, conf_h); fflush(stdout); }
     have_conf = 0;
+    if (t0 >= 0 && stubborn && own_surf && own_buf) {
+        wl_surface_attach(own_surf, own_buf, 0, 0);
+        wl_surface_damage(own_surf, 0, 0, own_w, own_h);
+        wl_surface_commit(own_surf);
+    }
 }
 static const struct xdg_surface_listener xs_l = { xs_configure };
 static void top_configure(void *d, struct xdg_toplevel *t, int32_t w, int32_t h, struct wl_array *st) {
@@ -77,8 +87,9 @@ static struct wl_buffer *buffer(int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "usage: droidplace-client APP_ID W H HOLD_MS [ssd]\n"); return 1; }
-    int ssd = argc > 5 && !strcmp(argv[5], "ssd");
+    if (argc < 5) { fprintf(stderr, "usage: droidplace-client APP_ID W H HOLD_MS [ssd] [stubborn]\n"); return 1; }
+    int ssd = 0;
+    for (int i = 5; i < argc; i++) { if (!strcmp(argv[i], "ssd")) ssd = 1; else if (!strcmp(argv[i], "stubborn")) stubborn = 1; }
     const char *app = argv[1];
     int W = atoi(argv[2]), H = atoi(argv[3]), hold = atoi(argv[4]);
     if (W < 1 || H < 1 || W > 8192 || H > 8192) return 1;
@@ -104,6 +115,7 @@ int main(int argc, char **argv) {
     wl_surface_commit(surf);
     wl_display_roundtrip(dpy);                                  /* the first configure (its size the app's choice) */
     struct wl_buffer *b = buffer(W, H);
+    own_surf = surf; own_buf = b; own_w = W; own_h = H;
     wl_surface_attach(surf, b, 0, 0);
     wl_surface_damage(surf, 0, 0, W, H);
     wl_surface_commit(surf);

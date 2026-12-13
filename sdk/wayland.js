@@ -294,10 +294,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // never past the work area of its display (desktopmodel.js ownSizeFrame): an Android app that opens at the size of
       // Android's whole display stays above the Dock, in every theme
       const to = ownSizeFrame(win, { w: d.width + c.w, h: d.height + c.h }, workAreaOf(displayFor(win)));
-      if (to) {
-        if (to.x !== win.x || to.y !== win.y) wm.setFrame(id, to); else wm.resize(id, to.w, to.h);
-        noteOwnFrame(id, wm.get(id));
-      }
+      if (to) { wm.fit(id, to); noteOwnFrame(id, wm.get(id)); }
       break;
     }
     // desde donde se apretó el botón (la app pide mover recién después de un umbral)

@@ -76,16 +76,24 @@ In development (the latest release is 0.8.10.1-beta).
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
   LordOS: when an app changed its own size after it showed, the frame followed it with the theme's title bar and
   borders added and no limit (`sdk/wayland.js`, `geometry`), so it became 1922x1013 and its bottom, with VLC's
-  buttons, lay under the Dock; the same growth is the oversized, partly off-screen Catima window of that QA pass. The
-  frame now never grows past the work area of its display (`sdk/desktopmodel.js` `ownSizeFrame`, the rule a new window
-  already had when it opened): on an axis where the app asks for more, it takes the area's whole side and starts at its
-  edge, the app is told the size that fits, and an Android app's task is resized to it (hook N2). This is in the SDK,
-  so every theme and every Linux window gets it; a size that fits is still the app's own, where the window is. A
-  window the app refuses to make smaller than the work area shows cut at its frame, as it already did when it opened
-  that large. Tests: `tests/desktop_model_test.mjs` (work areas of Flow with the Dock on each side or hidden, Classic
-  with the taskbar at the top or the bottom, a second display; three frames), and `tests/own_size_scene.mjs` in the
-  real tree of the default, classic and workspaces themes through the SDK's own Wayland handler (an Android and a
-  plain Linux window; 4 of 9 checks fail on the old handler, with QA's very 1922x1013).
+  buttons, lay under the Dock (the oversized Catima window of that QA pass has the same size, so probably the same
+  cause). The frame now never grows past the work area of its display (`sdk/desktopmodel.js` `ownSizeFrame`): on an
+  axis where the app asks for the area's whole side or more it takes that side and, when its size there changes with
+  it, starts at the area's edge; an axis that stays keeps its place. Nothing else of the window changes (`wm.fit`: a
+  snapped window stays snapped, a locked one as it is). This is in the SDK, so every theme and every Linux window gets
+  it; a size that fits is still the app's own, where the window is. The app is told the size that fits, and an
+  Android app's task is resized to it (hook N2). In lord-server (`wl/wl.c`), the frame's size and the app's now differ
+  when the app keeps its own, and the size was asked again at every frame: an app that answers each configure with a
+  commit went round with it at the display's rate (210 configures in 3.5 s in the test) and, since each one pushed the
+  Android resize's wait back, that resize never left. A size the app refused three times in a row is no longer asked
+  for until another one is (`size_refused`; this also ends the same loop a maximized or locked window had with such an
+  app), and the same Android resize asked again keeps its time. A window whose app will not go below the work area
+  shows cut at its frame. Tests: `tests/desktop_model_test.mjs` (work areas of Flow with the Dock on each side or
+  hidden, Classic with the taskbar at the top or the bottom, a second display; three frames; an axis that stays),
+  `tests/own_size_scene.mjs` in the real tree of the default, classic and workspaces themes through the SDK's own
+  Wayland handler (4 of 9 checks fail on the old handler, with QA's very 1922x1013), and case 7 of
+  `tests/droidplace_headless.sh` against a headless lord-server with a client that keeps its size (frame inside the
+  work area, at most a few configures, none after 2 s; painted and not).
 
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
