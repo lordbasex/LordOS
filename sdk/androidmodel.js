@@ -208,7 +208,7 @@ export function actionOf(app, installed, job, androidOn) {
   if (job) return { id: 'busy', key: job.kind === 'remove' ? 'android.action.removing' : 'android.action.installing', pct: job.pct || 0 };
   const c = compatOf(app && app.compat);
   if (installed) {
-    if (app && typeof installed.versionCode === 'number' && app.versionCode > installed.versionCode && c.installable) return { id: 'update', key: 'android.action.update' };
+    if (app && typeof installed.versionCode === 'number' && c.installable && (installed.repo ? hasUpdate(app, installed) : app.versionCode > installed.versionCode)) return { id: 'update', key: 'android.action.update' };
     return { id: 'open', key: 'android.action.open' };
   }
   if (!c.installable) return { id: 'unavailable', key: c.key };
@@ -223,10 +223,12 @@ export function dedupe(apps, order) {
   for (const a of Array.isArray(apps) ? apps : []) {
     if (!a || !packageOk(a.id)) continue;
     const cur = best.get(a.id);
-    if (!cur) { best.set(a.id, { ...a, alsoIn: [] }); continue; }
+    if (!cur) { best.set(a.id, { ...a, alsoIn: [], alt: [] }); continue; }
     const ra = rank.has(a.repo) ? rank.get(a.repo) : 99, rc = rank.has(cur.repo) ? rank.get(cur.repo) : 99;
-    if (ra < rc) best.set(a.id, { ...a, alsoIn: [cur.repo, ...cur.alsoIn] });
-    else cur.alsoIn.push(a.repo);
+    // the other origins' rows stay in alt: an installed app is updated from its own origin (forOrigin)
+    const { alsoIn: _x, alt: _y, ...curRow } = cur;
+    if (ra < rc) best.set(a.id, { ...a, alsoIn: [cur.repo, ...cur.alsoIn], alt: [curRow, ...(cur.alt || [])] });
+    else { cur.alsoIn.push(a.repo); cur.alt = [...(cur.alt || []), a]; }
   }
   return [...best.values()];
 }
@@ -251,9 +253,13 @@ export function storeCards(state, query = '') {
 //     versions: [{ code, name, minSdk, targetSdk, abis: [], size, added, anti: [], beta, permissions: [] }] }  (newest first)
 // The rules below turn that into the shape the cards and actionOf use ({ compat, versionCode, … }).
 
-// The two repositories LordOS ships, in the order a package's card prefers them (F-Droid first; the other is named in
-// alsoIn). No other source exists (maintainer, 2026-12-08).
-export const REPOS = Object.freeze(['fdroid', 'izzyondroid']);
+// The origins, in the order a package's card prefers them (F-Droid first; the others are named in alsoIn): the two
+// repositories LordOS ships and (C8, approved by the maintainer on 2026-12-08) "commercial", the official vendor APKs of
+// the list LordOS signs (lord-server's droidstore/acomm.h). No other source exists.
+export const REPOS = Object.freeze(['fdroid', 'izzyondroid', 'commercial']);
+export const COMMERCIAL = 'commercial';
+const GMS = ['none', 'push', 'required'];
+const HEX64 = /^[0-9a-f]{64}$/;
 export const repoOk = (r) => REPOS.includes(r);
 // what LordOS's Android image is when lord-server doesn't say (Android 16 on x86-64)
 export const DEVICE = Object.freeze({ arch: 'x86_64', sdk: 36 });
@@ -293,6 +299,7 @@ export function bestVersion(row, device = DEVICE) {
 // app's compat (with no version that runs here: why the newest one doesn't). null for a row that can't be shown.
 export function adaptRow(row, device = DEVICE) {
   if (!row || typeof row !== 'object' || !packageOk(row.id) || !repoOk(row.repo)) return null;
+  if (row.repo === COMMERCIAL) return adaptCommercial(row);
   const vs = (Array.isArray(row.versions) ? row.versions : []).filter((v) => v && typeof v === 'object' && num(v.code) > 0);
   const best = bestVersion({ versions: vs }, device);
   const shown = best || vs.find((v) => !v.beta) || vs[0] || null;
@@ -308,6 +315,77 @@ export function adaptRow(row, device = DEVICE) {
     minSdk: shown ? num(shown.minSdk) : 0, anti: shown ? strList(shown.anti, 32) : [], permissions: shown ? strList(shown.permissions, 400) : [],
   };
 }
+
+// A "Comerciales" row (lord-server: the verified list's entry, no URL, the download host only): always the latest (versionCode
+// 0: the version is the verified APK's, known after the download), runnable here (the list is per architecture; the APK's
+// ABIs are checked again before it is installed), no permissions, licence or screenshots to show.
+//   commercial: { vendor, trademark, host, gms, gmsReason, fixed, latest, update, installedSha, installedHost }
+function adaptCommercial(row) {
+  const c = row.commercial && typeof row.commercial === 'object' ? row.commercial : {};
+  return {
+    repo: COMMERCIAL, id: row.id, name: str(row.name, 200) || row.id, summary: str(row.summary, 400), icon: row.icon === true,
+    categories: [], category: '', license: '', author: str(c.vendor, 200) || str(row.author, 200), added: 0, updated: num(row.updated),
+    source: '', web: '', compat: 'native', versionCode: 0, versionName: str(c.latest, 80), size: 0, names: {}, minSdk: 0, anti: [], permissions: [],
+    commercial: {
+      vendor: str(c.vendor, 200), trademark: str(c.trademark, 200), host: /^[a-z0-9.-]{1,253}$/.test(str(c.host, 253)) ? c.host : '',
+      gms: GMS.includes(c.gms) ? c.gms : 'none', gmsReason: str(c.gmsReason, 300), fixed: c.fixed === true, latest: str(c.latest, 80),
+      update: c.update === true, installedSha: HEX64.test(str(c.installedSha, 64)) ? c.installedSha : '',
+      installedHost: /^[a-z0-9.-]{1,253}$/.test(str(c.installedHost, 253)) ? c.installedHost : '',
+    },
+  };
+}
+export const isCommercial = (app) => !!(app && app.repo === COMMERCIAL && app.commercial);
+
+// The card of an app as one origin offers it: the card itself, or the row of that origin dedupe kept aside (alt). An app
+// is updated only from the origin it was installed from (its signer may differ between origins).
+export function forOrigin(app, repo) {
+  if (!app || !repo) return app || null;
+  if (app.repo === repo || app.repo == null) return app;
+  return (Array.isArray(app.alt) ? app.alt : []).find((a) => a && a.repo === repo) || null;
+}
+// Whether the origin's row offers an update over what the Store installed (record: { versionCode, repo })
+export function hasUpdate(app, record) {
+  if (!app || !record || !(record.versionCode > 0)) return false;
+  const a = record.repo ? forOrigin(app, record.repo) : app;
+  if (!a || a.compat !== 'native') return false;
+  return isCommercial(a) ? a.commercial.update : a.versionCode > record.versionCode;
+}
+// What Update installs: the row of the origin the app came from
+export const updateTarget = (app, record) => (record && record.repo ? forOrigin(app, record.repo) : app);
+
+// The commercial page's lines, each a t() key and its values: the vendor, where the file comes from, and the trademark
+// line when the list names an owner
+export function commercialLines(app) {
+  if (!isCommercial(app)) return [];
+  const c = app.commercial;
+  const out = [];
+  if (c.vendor) out.push({ key: 'android.comm.vendor', vars: { vendor: c.vendor } });
+  if (c.host) out.push({ key: 'android.comm.host', vars: { host: c.host } });
+  if (c.trademark) out.push({ key: 'android.comm.trademark', vars: { name: app.name, owner: c.trademark } });
+  return out;
+}
+// "Needs Google services": none → null; push → notifications only; required → needed (with microG on: it may provide them)
+export function gmsBadge(app, microgOn = false) {
+  if (!isCommercial(app)) return null;
+  const g = app.commercial.gms;
+  if (g === 'push') return { key: 'android.comm.gmsPush', tone: 'warn' };
+  if (g === 'required') return { key: microgOn ? 'android.comm.gmsMicrog' : 'android.comm.gmsRequired', tone: 'bad' };
+  return null;
+}
+// The version line: the rule's latest (display only), a fixed URL's "known after download", or no information
+export function commercialVersion(app) {
+  if (!isCommercial(app)) return null;
+  const c = app.commercial;
+  if (c.latest) return { key: 'android.comm.latest', vars: { version: c.latest } };
+  return { key: c.fixed ? 'android.comm.afterDownload' : 'android.comm.noInfo', vars: {} };
+}
+// The home's origin chips: how many cards each origin has (a card counts for every origin that lists it)
+export function originCounts(list) {
+  const out = {};
+  for (const a of Array.isArray(list) ? list : []) for (const r of [a.repo, ...(a.alsoIn || [])]) out[r] = (out[r] || 0) + 1;
+  return out;
+}
+export const inOrigin = (list, origin) => (origin ? (Array.isArray(list) ? list : []).filter((a) => a.repo === origin || (a.alsoIn || []).includes(origin)) : list || []);
 
 // The whole catalog in the cards' shape, one card per package (F-Droid first, "also in IzzyOnDroid"), only from the
 // repositories that are on (repos: lord.android.store.repos(); missing: all of them).
@@ -375,8 +453,9 @@ export function categoryOrder(counts, names = {}, collate = (x, y) => (x < y ? -
 }
 
 export const byName = (list, collate = (x, y) => (x < y ? -1 : x > y ? 1 : 0)) => [...(list || [])].sort((x, y) => collate(x.name.toLowerCase(), y.name.toLowerCase()));
-// the home's "Recently updated" shelf: newest first, only apps that run here
-export const recentlyUpdated = (list, n = 8) => [...(list || [])].filter((a) => a.compat === 'native').sort((x, y) => y.updated - x.updated).slice(0, n);
+// the home's "Recently updated" shelf: newest first, only apps that run here (not the commercial list's: its date is the
+// list's, not the app's)
+export const recentlyUpdated = (list, n = 8) => [...(list || [])].filter((a) => a.compat === 'native' && a.repo !== COMMERCIAL).sort((x, y) => y.updated - x.updated).slice(0, n);
 
 // F-Droid's and IzzyOnDroid's anti-features → warning rows (shown plainly on the app's page); KnownVuln is a danger and
 // asks again before installing. Every id the two indexes define (their repo.antiFeatures, checked 2026-12-08:
@@ -460,7 +539,7 @@ export function installedJoin(record, launcherPkgs = []) {
 // isn't a beta) is newer than the one installed.
 export function updatesOf(list, record) {
   const rec = record || {};
-  return (Array.isArray(list) ? list : []).filter((a) => a.compat === 'native' && rec[a.id] && rec[a.id].versionCode > 0 && a.versionCode > rec[a.id].versionCode);
+  return (Array.isArray(list) ? list : []).filter((a) => rec[a.id] && hasUpdate(a, rec[a.id]));
 }
 
 // The Installed list: one row per installed Android app, the Store's own and the launcher's, by name.
@@ -479,8 +558,9 @@ export function installedRows(record, launcher, byId, collate) {
   for (const row of rows.values()) {
     const app = byId && byId.get ? byId.get(row.pkg) || null : null;
     const name = row.name || (app && app.name) || row.pkg;
-    out.push({ ...row, name, app, update: !!(app && row.store && app.compat === 'native' && row.versionCode > 0 && app.versionCode > row.versionCode),
-      removable: removable(row.pkg, record) });
+    const rec = (record || {})[row.pkg];
+    const own = app && row.store ? updateTarget(app, rec) : null;
+    out.push({ ...row, name, app, target: own, update: !!(own && hasUpdate(app, rec)), removable: removable(row.pkg, record) });
   }
   return byName(out, collate);
 }
@@ -495,14 +575,15 @@ export function versionLabel(app, versionCode) {
 // ---- jobs: lord.android.store.take()'s events ----
 
 // The job phases, in order, and their texts
-const PHASES_JOB = { download: 'android.phase.download', verify: 'android.phase.verify', waiting: 'android.phase.waiting', install: 'android.phase.install', remove: 'android.phase.remove' };
+const PHASES_JOB = { download: 'android.phase.download', verify: 'android.phase.verify', waiting: 'android.phase.waiting', install: 'android.phase.install', remove: 'android.phase.remove',
+  fetch: 'android.phase.fetch', check: 'android.phase.check' };
 export const phaseKey = (p) => PHASES_JOB[p] || 'android.phase.waiting';
 
 // An error code (lord.android.store.lastError() or a failed event's `error`) → its t() key: the contract's codes have
 // their own text (android.err.*); anything else is the general one, with the code shown.
 const ERR = ['net', 'signature', 'replay', 'hash', 'apkMismatch', 'tooBig', 'incompatible', 'unknownApp', 'notPerson', 'busy',
   'notRunning', 'installRefused', 'installUnconfirmed', 'installFailed', 'removeRefused', 'removeFailed', 'notInstalled',
-  'badArgs', 'noSpace', 'helperMissing'];
+  'badArgs', 'noSpace', 'helperMissing', 'noUpdateInfo', 'revoked', 'tooOld'];
 export const ERROR_CODES = Object.freeze(ERR.map((c) => `android.${c}`));
 export function errorKey(code) {
   const c = typeof code === 'string' ? code : '';

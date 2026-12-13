@@ -276,7 +276,7 @@ t('installed: the record, the launcher, updates, removable', () => {
 });
 
 t('error codes → keys, phases', () => {
-  assert.equal(M.ERROR_CODES.length, 20);
+  assert.equal(M.ERROR_CODES.length, 23);                 // + noUpdateInfo, revoked, tooOld ("Comerciales")
   for (const c of M.ERROR_CODES) assert.equal(M.errorKey(c), `android.err.${c.slice(8)}`);
   assert.equal(M.errorKey('android.whatever'), 'android.err.other');
   assert.equal(M.errorKey('fetch.net'), 'android.err.other');
@@ -417,6 +417,87 @@ t('category names: the index\'s translation, else LordOS\'s for a known id, else
   // every key has its English text (i18n-check makes every other language have it too)
   const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.values(M.CATEGORY_KEYS).filter((k) => !en[`cat.${k}`]), []);
+});
+
+// ---- "Comerciales" (C8, approved 2026-12-08): official vendor APKs from the list LordOS signs ----
+const commRow = (id, c = {}) => ({ repo: 'commercial', id, name: 'Signal', summary: 'A messenger', icon: true, categories: [], license: '', author: 'Signal Messenger, LLC',
+  added: 0, updated: 1796688000000, source: '', web: '', versions: [],
+  commercial: { vendor: 'Signal Messenger, LLC', trademark: 'Signal Technology Foundation', host: 'updates.signal.org', gms: 'none', gmsReason: '',
+    fixed: false, latest: '8.37.3', update: false, installedSha: '', installedHost: '', ...c } });
+const fdRow = (id, code) => ({ repo: 'fdroid', id, name: 'NewPipe', summary: '', icon: false, categories: ['Multimedia'], license: 'GPL-3.0', author: 'x', added: 1, updated: 2,
+  source: '', web: '', versions: [{ code, name: `v${code}`, minSdk: 21, targetSdk: 34, abis: [], size: 100, added: 1, anti: [], beta: false, permissions: [] }] });
+
+t('commercial rows', () => {
+  assert.ok(M.REPOS.includes('commercial') && M.repoOk('commercial'));
+  const a = M.adaptRow(commRow('org.thoughtcrime.securesms'));
+  assert.equal(a.compat, 'native');
+  assert.equal(a.versionCode, 0);                       // always the latest: the version is the verified APK's
+  assert.equal(a.versionName, '8.37.3');
+  assert.deepEqual(a.permissions, []);
+  assert.ok(M.isCommercial(a));
+  assert.deepEqual(M.commercialLines(a).map((l) => l.key), ['android.comm.vendor', 'android.comm.host', 'android.comm.trademark']);
+  assert.deepEqual(M.commercialLines(a)[2].vars, { name: 'Signal', owner: 'Signal Technology Foundation' });
+  // no trademark owner: no trademark line
+  assert.deepEqual(M.commercialLines(M.adaptRow(commRow('org.a.b', { trademark: '' }))).map((l) => l.key), ['android.comm.vendor', 'android.comm.host']);
+  // junk from the native side is dropped, never shown
+  const j = M.adaptRow(commRow('org.a.b', { host: 'evil.org/<x>', gms: 'maybe', installedSha: 'xyz', latest: 7 }));
+  assert.equal(j.commercial.host, '');
+  assert.equal(j.commercial.gms, 'none');
+  assert.equal(j.commercial.installedSha, '');
+  assert.equal(j.versionName, '');
+  assert.equal(M.adaptRow({ ...commRow('org.a.b'), repo: 'elsewhere' }), null);
+});
+
+t('commercial badges and version', () => {
+  assert.equal(M.gmsBadge(M.adaptRow(commRow('org.a.b'))), null);
+  assert.equal(M.gmsBadge(M.adaptRow(commRow('org.a.b', { gms: 'push' }))).key, 'android.comm.gmsPush');
+  assert.equal(M.gmsBadge(M.adaptRow(commRow('org.a.b', { gms: 'required' }))).key, 'android.comm.gmsRequired');
+  assert.equal(M.gmsBadge(M.adaptRow(commRow('org.a.b', { gms: 'required' })), true).key, 'android.comm.gmsMicrog');
+  assert.equal(M.gmsBadge(M.adaptRow(fdRow('org.a.b', 1))), null);
+  assert.deepEqual(M.commercialVersion(M.adaptRow(commRow('org.a.b'))), { key: 'android.comm.latest', vars: { version: '8.37.3' } });
+  assert.equal(M.commercialVersion(M.adaptRow(commRow('org.a.b', { latest: '', fixed: true }))).key, 'android.comm.afterDownload');
+  assert.equal(M.commercialVersion(M.adaptRow(commRow('org.a.b', { latest: '' }))).key, 'android.comm.noInfo');
+});
+
+t('commercial updates come from their own origin', () => {
+  // NewPipe in F-Droid (code 990) and in the commercial list: installed from the commercial list, F-Droid's newer code
+  // must not offer an update (another signer); the commercial row's own flag decides
+  const list = M.storeList([fdRow('org.schabi.newpipe', 990), commRow('org.schabi.newpipe', { update: false })], M.DEVICE, null);
+  assert.equal(list.length, 1);
+  const card = list[0];
+  assert.equal(card.repo, 'fdroid');
+  assert.deepEqual(card.alsoIn, ['commercial']);
+  assert.equal(M.forOrigin(card, 'commercial').repo, 'commercial');
+  const rec = { 'org.schabi.newpipe': { versionCode: 900, repo: 'commercial', at: 1 } };
+  assert.deepEqual(M.updatesOf(list, rec), []);
+  assert.equal(M.actionOf(card, rec['org.schabi.newpipe'], null, true).id, 'open');
+  const list2 = M.storeList([fdRow('org.schabi.newpipe', 990), commRow('org.schabi.newpipe', { update: true })], M.DEVICE, null);
+  assert.equal(M.updatesOf(list2, rec).length, 1);
+  assert.equal(M.actionOf(list2[0], rec['org.schabi.newpipe'], null, true).id, 'update');
+  assert.equal(M.updateTarget(list2[0], rec['org.schabi.newpipe']).repo, 'commercial');
+  // installed from F-Droid: F-Droid's code decides, as before
+  const recF = { 'org.schabi.newpipe': { versionCode: 900, repo: 'fdroid', at: 1 } };
+  assert.equal(M.updatesOf(list, recF).length, 1);
+  const rows = M.installedRows(rec, [], new Map(list2.map((x) => [x.id, x])));
+  assert.equal(rows[0].update, true);
+  assert.equal(rows[0].target.repo, 'commercial');
+});
+
+t('commercial in the home and the errors', () => {
+  const list = M.storeList([fdRow('org.a.one', 1), commRow('org.b.two'), commRow('org.c.three')], M.DEVICE, null);
+  assert.deepEqual(M.originCounts(list), { fdroid: 1, commercial: 2 });
+  assert.equal(M.inOrigin(list, 'commercial').length, 2);
+  assert.equal(M.inOrigin(list, null).length, 3);
+  assert.ok(M.recentlyUpdated(list).every((a) => a.repo !== 'commercial'));       // the list's date isn't the app's
+  // the commercial switch off: its rows go
+  assert.equal(M.storeList([commRow('org.b.two')], M.DEVICE, [{ id: 'commercial', on: false }]).length, 0);
+  for (const c of ['noUpdateInfo', 'revoked', 'tooOld']) assert.equal(M.errorKey(`android.${c}`), `android.err.${c}`);
+  assert.equal(M.phaseKey('fetch'), 'android.phase.fetch');
+  assert.equal(M.phaseKey('check'), 'android.phase.check');
+  const en = JSON.parse(readFileSync(new URL('../../assets/locales/en/android.json', import.meta.url), 'utf8'));
+  for (const k of ['origin.commercial', 'store.from.commercial', 'store.repoHint.commercial', 'comm.vendor', 'comm.host', 'comm.trademark',
+    'comm.gmsPush', 'comm.gmsRequired', 'comm.gmsMicrog', 'comm.latest', 'comm.afterDownload', 'comm.noInfo', 'comm.installedSha',
+    'err.noUpdateInfo', 'err.revoked', 'err.tooOld', 'phase.fetch', 'phase.check', 'store.originAll', 'store.repoExpired']) assert.ok(en[k], k);
 });
 
 console.log(`android-model-test: ${n} groups ok`);
