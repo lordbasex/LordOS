@@ -731,7 +731,7 @@ build/portal-gs-test: tests/portal_gs_test.c src/ui/portal.c src/ui/portal.h src
 test: build/wlregion-test
 build/wlregion-test: tests/wlregion_test.c src/wl/wlregion.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -Isrc -o $@ tests/wlregion_test.c
+	$(CC) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/wlregion_test.c
 	./$@
 # the seat's buttons for drag and drop: a drag ends at its button's release (src/wl/seatbtn.h, issues #176 and #177)
 test: build/seatbtn-test
