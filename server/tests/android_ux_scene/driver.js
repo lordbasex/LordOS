@@ -87,13 +87,19 @@
     // the loading window: Android is starting (its launcher not up yet), an app is opened
     const L = globalThis.__androidLaunches;
     globalThis.__androidReady = false;
+    // clicked three times while Android boots: one launch and one wait, not three (the same pending promise)
     sdk.launchApp('desktop:waydroid.org.example.melody');
-    await sleep(2500);
+    await sleep(300);
+    sdk.launchApp('desktop:waydroid.org.example.melody');
+    sdk.launchApp('desktop:waydroid.org.example.melody');
+    await sleep(2200);
     // ws237: the entry ran before Android's launcher was up, lord-droid-wm exited and nothing tried again
     step('the app\'s entry waits for Android\'s launcher', L.length === 0, L.join(' '));
     globalThis.__androidReady = true;
     for (let i = 0; i < 20 && !L.length; i++) await sleep(250);
     step('the app\'s entry runs once Android\'s launcher is up', L.length === 1 && L[0] === 'waydroid.org.example.melody', L.join(' '));
+    await sleep(1500);
+    step('three clicks while it booted: launched once', L.length === 1, L.join(' '));
     const lw = sdk.windows.get().find((w) => w.app === sdk.ANDROID_LOADING_APP);
     step('loading window opens', !!lw);
     step('loading window: the app\'s name', !!lw && sdk.windowAppName(lw) === 'Melody');

@@ -108,6 +108,19 @@ In development (the latest release is 0.8.10.1-beta).
     window maps, the launch gives up (`launch-end`), or `LAUNCH_HOLD_MS` (the whole wait and its tries, with room)
     passes, so a window that never maps can't keep Android awake for ever. Tests: `tests/android_sys_model_test.mjs`
     (a thaw and ticks at +5 s and +10 s with no window, its window, a failure, the cap, a warm launch).
+  - **Two Android apps opened at once each keep Android awake, and a click repeated while Android starts launches once**
+    (security review L1 and L2; `sdk/androidsysmodel.js`, `sdk/androidsys.js`, `sdk/android.js` `launchAndroidEntry`).
+    The pending-launch hold was one value for every app: app A's watcher ending (its window mapped) cleared the hold app
+    B's launch still relied on, and Android was frozen 5 s later under B's unmapped window (the ws237 bug again, with two
+    apps). Pending launches are now kept per package (`launches`: package → when); `launch-end` removes only that app's
+    entry, Android stays awake while any entry is younger than `LAUNCH_HOLD_MS` (each app's cap counted from its own
+    launch), and a new window ends the hold by itself only when a single launch was pending. Each click while Android
+    booted also ran its own wait and its own launch (three clicks, three launches): an app whose launch waits for Android
+    now gives a second click the same pending promise (no new launch, no new wait), and a click while its window hasn't
+    mapped yet runs nothing more (its watcher tries again itself); once its window was seen, a click opens it as before.
+    Tests: `tests/android_sys_model_test.mjs` (two apps, A ends and B still holds, both end, B's own expiry, per-app
+    expiry, an unknown `launch-end`, a new window with two pending); scene `tests/android_ux_scene` (three clicks while
+    Android's launcher is down: one launch; the old code launched three times).
   - **An install or removal waiting for Android fails at once when Android is stopped, and says so where the person
     looks** (`server/src/droidstore/asjobs.c` `wait_android`, `server/src/ui/js_androidstore.c`,
     `apps/store/androidpages.js`). With Android stopped from the menu bar during an install, the card stayed "Waiting

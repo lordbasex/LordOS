@@ -11,7 +11,7 @@
 //   androidSettingsNow()        what Android gets of LordOS's settings now
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
-//   noteAndroidLaunch() / endAndroidLaunch()   an app's launch is pending (Android isn't frozen under it) / gave up
+//   noteAndroidLaunch(pkg) / endAndroidLaunch(pkg)   that app's launch is pending (Android isn't frozen under it) / ended
 //   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
 //                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
@@ -136,8 +136,8 @@ export function ensureAndroid() {
 
 // an app's launch is pending until its window maps (the windows event), it gives up, or LAUNCH_HOLD_MS: the lifecycle
 // doesn't freeze Android under it (ws237 e2e: frozen 5 s after a thaw, the app's window not mapped yet)
-export function noteAndroidLaunch() { life = step(life, { type: 'launch', now: Date.now() }).state; }
-export function endAndroidLaunch() { life = step(life, { type: 'launch-end', now: Date.now() }).state; }
+export function noteAndroidLaunch(pkg) { life = step(life, { type: 'launch', pkg, now: Date.now() }).state; }
+export function endAndroidLaunch(pkg) { life = step(life, { type: 'launch-end', pkg, now: Date.now() }).state; }
 
 // Resolves when an app may be launched: 'ready' (running, not frozen, its launcher up), 'stopped' (it stopped, or never
 // started) or 'timeout' (no launcher after LAUNCH_READY_MS); lord.android.state() read every half second meanwhile.
