@@ -1099,6 +1099,7 @@
   "android.removeRefused": "แอปนี้เป็นส่วนหนึ่งของ Android จึงเอาออกไม่ได้",
   "android.busy": "กำลังติดตั้งหรือเอาแอป Android อื่นออกอยู่ ลองอีกครั้งเมื่อเสร็จแล้ว",
   "android.microgFailed": "ไม่สามารถเปลี่ยนการตั้งค่า microG ได้",
+  "android.leftovers": "ยังลบข้อมูล Android ที่บัญชีก่อนหน้าซึ่งใช้หมายเลขเดียวกันทิ้งไว้ไม่ได้ Android จะปิดอยู่จนกว่าจะลบได้",
   "android.microgUnavailable": "ยังติดตั้ง microG บน LordOS นี้ไม่ได้",
   "android.microgGapps": "ใช้ microG ไม่ได้ขณะที่ติดตั้ง Google Play ไว้ใน Android"
 }

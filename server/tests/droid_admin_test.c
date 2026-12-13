@@ -731,6 +731,53 @@ int main(void) {
     clear();
     CHECK(droid_user_gone(1000) == 0 && !ran[0], "nothing left: nothing runs");
 
+    /* fail closed: a sweep that can't stop the old Android leaves the marker; nothing of that uid starts or changes
+     * until a sweep finishes (android-start and android-microg on try again) */
+    sh("mkdir -p " D "/var/android/1000/data/app");
+    put(D "/var/android/1000/data/app/old.apk", "o", 1, 0644);
+    droid_act_microg(&me, "on", 2);
+    mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+    clear();
+    fail_prog = 1;                                  /* lord-droid stop and systemctl stop both fail */
+    CHECK(droid_user_gone(1000) == -1, "sweep fails while the old Android won't stop");
+    fail_prog = 0;
+    CHECK(droida_leftover(1000) == 1 && exists(D "/var/android/.1000.leftover"), "the marker is left");
+    CHECK(droida_microg(1000) == 0, "the microG choice went first anyway");
+    CHECK(exists(D "/var/android/1000/data/app/old.apk"), "the data stays while Android runs (never removed under it)");
+    {
+        struct stat ms;
+        CHECK(!lstat(D "/var/android/.1000.leftover", &ms) && (ms.st_mode & 07777) == 0600 && ms.st_uid == getuid(), "marker is root's 0600");
+    }
+    clear();
+    fail_prog = 1;
+    droid_act_start(&me, "", 0);
+    fail_prog = 0;
+    CHECK(said_is("ERR android.leftovers") && !strstr(ran, " start "), "start refused while the sweep still fails: %s / %s", said, ran);
+    clear();
+    fail_prog = 1;
+    droid_act_microg(&me, "on", 2);
+    fail_prog = 0;
+    CHECK(said_is("ERR android.leftovers") && droida_microg(1000) == 0, "microG on refused while it fails: %s", said);
+    clear();
+    droid_act_microg(&me, "off", 3);
+    CHECK(said_is("OK android.microgOff"), "microG off always works: %s", said);
+    clear();
+    droid_act_app_remove(&me, "org.example.app", 15);
+    CHECK(said_is("ERR android.leftovers"), "the Store's removal refused: %s", said);
+    /* the old Android can be stopped now: the next start sweeps, clears the marker and starts */
+    sh("mkdir -p " D "/var/android/images");
+    put(D "/var/android/images/system.img", "s", 1, 0644);
+    put(D "/var/android/images/vendor.img", "v", 1, 0644);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && droida_leftover(1000) == 0 && !exists(D "/var/android/1000/data/app/old.apk"),
+          "start sweeps first, then starts: %s / %s", said, ran);
+    droid_act_stop(&me, "", 0);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+    put(D "/var/android/.1001.leftover", "", 0, 0600);
+    CHECK(droida_leftover(1001) == 1 && droida_leftover(1000) == 0, "one uid's marker isn't another's");
+    unlink(D "/var/android/.1001.leftover");
+
     /* the logout sweep: nothing to do when it isn't running */
     clear();
     droid_session_sweep(1000);

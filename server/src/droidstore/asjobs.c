@@ -610,7 +610,7 @@ static void admin_code_of(const char *got, const char *fallback, char out[ASJ_ER
     static const char *const known[] = { "android.apkMismatch", "android.notRunning", "android.installRefused",
                                          "android.installUnconfirmed", "android.installFailed", "android.removeRefused",
                                          "android.removeFailed", "android.busy", "android.badArgs", "android.noSpace",
-                                         "android.helperMissing", NULL };
+                                         "android.helperMissing", "android.leftovers", NULL };
     for (int i = 0; known[i]; i++) if (!strcmp(got, known[i])) { snprintf(out, ASJ_ERR_MAX, "%s", got); return; }
     snprintf(out, ASJ_ERR_MAX, "%s", fallback);
 }
