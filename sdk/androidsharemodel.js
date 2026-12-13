@@ -76,6 +76,13 @@ export function receivedNames(entries) {
   return out;
 }
 
+// What counts as already there when the folder is first watched: its files when the shell has just started (never
+// announced), none when the folder appeared later (the first share ever creates it: its files are the new ones; QA round 2
+// of 2026-12-13: the first file Android shared was taken as old and nothing was told)
+export function receivedBaseline(entries, appearedLater) {
+  return appearedLater ? new Set() : receivedNames(entries);
+}
+
 // The names in now that weren't in before, in now's order (at most max)
 export function receivedNew(before, now, max = 50) {
   const out = [];

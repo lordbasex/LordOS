@@ -125,7 +125,7 @@ export const androidSyncs = () => syncs.slice();
 // Before the person stops Android (the menu bar's or Settings' Stop; the lifecycle stops it only once frozen, when
 // lord-droid-wm can't answer): the Store's apps installed a moment ago get their launcher entries first (androidstore.js; ws240 e2e: stopped 6 s after an install, the entry came only at the next
 // start). Bounded: never more than STOP_HOLD_MS.
-export const STOP_HOLD_MS = 6000;
+export const STOP_HOLD_MS = 9000;
 let beforeStop = null;
 export function setAndroidBeforeStop(fn) { beforeStop = typeof fn === 'function' ? fn : null; }
 function holdStop() {

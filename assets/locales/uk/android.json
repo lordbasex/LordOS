@@ -56,6 +56,7 @@
   "action.install": "Встановити",
   "action.update": "Оновити",
   "action.open": "Відкрити",
+  "action.opening": "Відкриття…",
   "action.installing": "Встановлення…",
   "action.removing": "Вилучення…",
   "action.installedFrom": "Встановлено з джерела «{origin}»",

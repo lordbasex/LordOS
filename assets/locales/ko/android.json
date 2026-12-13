@@ -54,6 +54,7 @@
   "action.install": "설치",
   "action.update": "업데이트",
   "action.open": "열기",
+  "action.opening": "여는 중…",
   "action.installing": "설치하는 중…",
   "action.removing": "제거 중…",
   "action.installedFrom": "{origin}에서 설치됨",

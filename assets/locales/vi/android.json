@@ -54,6 +54,7 @@
   "action.install": "Cài đặt",
   "action.update": "Cập nhật",
   "action.open": "Mở",
+  "action.opening": "Đang mở…",
   "action.installing": "Đang cài…",
   "action.removing": "Đang xóa…",
   "action.installedFrom": "Đã cài từ {origin}",

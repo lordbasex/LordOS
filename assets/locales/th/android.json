@@ -54,6 +54,7 @@
   "action.install": "ติดตั้ง",
   "action.update": "อัปเดต",
   "action.open": "เปิด",
+  "action.opening": "กำลังเปิด…",
   "action.installing": "กำลังติดตั้ง…",
   "action.removing": "กำลังเอาออก…",
   "action.installedFrom": "ติดตั้งจาก {origin}",

@@ -55,6 +55,7 @@
   "action.install": "Telepítés",
   "action.update": "Frissítés",
   "action.open": "Megnyitás",
+  "action.opening": "Megnyitás…",
   "action.installing": "Telepítés…",
   "action.removing": "Eltávolítás…",
   "action.installedFrom": "Telepítés forrása: {origin}",
