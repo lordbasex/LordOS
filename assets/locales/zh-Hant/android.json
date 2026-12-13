@@ -56,6 +56,7 @@
   "action.open": "開啟",
   "action.installing": "正在安裝…",
   "action.removing": "正在移除…",
+  "action.installedFrom": "已從 {origin} 安裝",
   "compat.native": "可在這部電腦上執行",
   "compat.translation": "需 ARM 轉譯執行",
   "compat.needsTranslation": "需要 ARM 轉譯",

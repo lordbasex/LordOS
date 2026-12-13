@@ -57,6 +57,7 @@
   "action.open": "Отвори",
   "action.installing": "Инсталиране…",
   "action.removing": "Премахване…",
+  "action.installedFrom": "Инсталирано от {origin}",
   "compat.native": "Работи на този компютър",
   "compat.translation": "Работи с ARM превод",
   "compat.needsTranslation": "Нужен е ARM превод",

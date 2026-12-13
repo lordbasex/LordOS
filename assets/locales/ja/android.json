@@ -56,6 +56,7 @@
   "action.open": "開く",
   "action.installing": "インストールしています…",
   "action.removing": "削除中…",
+  "action.installedFrom": "{origin} からインストール済み",
   "compat.native": "このコンピュータで動作します",
   "compat.translation": "ARM 変換で動作します",
   "compat.needsTranslation": "ARM 変換が必要です",

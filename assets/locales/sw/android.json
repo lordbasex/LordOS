@@ -57,6 +57,7 @@
   "action.open": "Fungua",
   "action.installing": "Inasakinisha…",
   "action.removing": "Inaondoa…",
+  "action.installedFrom": "Imesakinishwa kutoka {origin}",
   "compat.native": "Inafanya kazi kwenye kompyuta hii",
   "compat.translation": "Inafanya kazi kwa tafsiri ya ARM",
   "compat.needsTranslation": "Inahitaji tafsiri ya ARM",

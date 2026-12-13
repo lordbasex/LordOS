@@ -44,6 +44,11 @@ const useOn = () => useStore(androidSys, (s) => !!s.installed);
 const useInstalled = (pkg) => useStore(A.state, (s) => (s.record[pkg] ? s.record[pkg] : s.launcher.some((e) => e.pkg === pkg) ? LAUNCHER_ONLY : null));
 const LAUNCHER_ONLY = Object.freeze({ versionCode: null });
 const useJob = (pkg) => useStore(A.state, (s) => s.jobs[pkg] || null);
+// "Installed from <origin>" when the app came from another origin than this row's (androidmodel.js otherOrigin), else ''
+const useFromLine = (app) => {
+  const from = M.otherOrigin(app, useInstalled(app ? app.id : ''));
+  return from ? t('android.action.installedFrom', { origin: repoName(from) }) : '';
+};
 
 // An app's icon: the catalog's picture (verified by lord-server, lord.android.store.asset) on LordOS's plate with the
 // badge; an installed app without one keeps the launcher's re-encoded icon; else the initial.
@@ -134,7 +139,8 @@ function Action({ app, onAsk, onOpen }) {
   if (act.id === 'busy') return h(JobBar, { job, compact: true });
   if (act.id === 'unavailable') return h(Text, { style: { fontSize: 11.5, color: TONE[M.compatOf(app.compat).tone], textAlign: 'end', maxWidth: 130, numberOfLines: 2, overflow: 'hidden' } }, t(act.key));
   if (act.id === 'turn-on') return h(Solid, { label: t(act.key), dim: true, onClick: A.openSettings });
-  if (act.id === 'open') return h(Solid, { label: t(act.key), onClick: () => A.open(app.id) });
+  // 'other': installed from another origin (its line is under the card's name or on the page): Open only
+  if (act.id === 'open' || act.id === 'other') return h(Solid, { label: t(act.key), onClick: () => A.open(app.id) });
   // install or update: the native call inside this click (an update from the origin the app came from)
   const target = act.id === 'update' ? M.updateTarget(app, installed) || app : app;
   const run = () => {
@@ -148,7 +154,8 @@ function Action({ app, onAsk, onOpen }) {
 export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
   const th = useTheme();
   const [hover, setHover] = useState(false);
-  const cat = app.category ? (names[app.category] || app.category) : '';
+  const from = useFromLine(app);
+  const cat = from || (app.category ? (names[app.category] || app.category) : '');
   return h(View, {
     onClick: () => onOpen(app.id), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
     style: { flexGrow: 1, flexBasis: 250, minWidth: 220, flexShrink: 0, minHeight: 80, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
@@ -248,7 +255,7 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
   const [origin, setOrigin] = useState(null);
   useEffect(() => { A.load(); }, []);
   // under a chip each card is that origin's own row (an app in two origins installs from the one chosen)
-  const list = useMemo(() => (origin ? M.inOrigin(all, origin).map((a) => { const o = M.forOrigin(a, origin); return o && o !== a ? { ...o, alsoIn: [], alt: [] } : a; }) : all), [all, origin]);
+  const list = useMemo(() => M.originRows(all, origin), [all, origin]);
   const q = String(query || '').trim();
   const mode = q ? 'search' : cat ? 'cat' : 'home';
   const shown = useMemo(() => M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), [list, q, cat, mode]);
@@ -368,6 +375,7 @@ export function AndroidDetail({ id }) {
   const record = useStore(A.state, (s) => s.record[id] || null);
   const exported = useStore(A.state, (s) => s.launcher.find((e) => e.pkg === id) || null);
   const job = useJob(id);
+  const from = useFromLine(app);
   const [asking, setAsking] = useState(null);           // 'remove' | 'vuln'
   useEffect(() => { A.load(); }, []);
   useEffect(() => setAsking(null), [id]);
@@ -394,7 +402,8 @@ export function AndroidDetail({ id }) {
         app && app.summary ? h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, app.summary) : null,
         by.length || credit.length ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' } }, [...by, ...credit].join(' · ')) : null,
         compat && !comm ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[compat.tone], textAlign: 'start' } }, t(compat.key)) : null,
-        gms ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[gms.tone], textAlign: 'start' } }, t(gms.key)) : null),
+        gms ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[gms.tone], textAlign: 'start' } }, t(gms.key)) : null,
+        from ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' } }, from) : null),
       h(View, { style: { flexDirection: 'row', gap: spacing.s, alignItems: 'center' } },
         canRemove && !busy ? h(Button, { label: t('store.remove'), handsDeny: 'never', onClick: () => setAsking(asking === 'remove' ? null : 'remove') }) : null,
         app ? h(Action, { app, onAsk: () => setAsking('vuln') })

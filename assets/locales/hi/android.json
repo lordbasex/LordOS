@@ -57,6 +57,7 @@
   "action.open": "खोलें",
   "action.installing": "इंस्टॉल हो रहा है…",
   "action.removing": "हटाया जा रहा है…",
+  "action.installedFrom": "{origin} से इंस्टॉल किया गया",
   "compat.native": "इस कंप्यूटर पर चलता है",
   "compat.translation": "ARM अनुवाद के साथ चलता है",
   "compat.needsTranslation": "ARM अनुवाद चाहिए",

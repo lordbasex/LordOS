@@ -66,6 +66,10 @@ In development (the latest release is 0.8.10.1-beta).
     enforces it, not only the Store's page: the commercial job refuses an app F-Droid, IzzyOnDroid or microG's
     repository installed, and the F-Droid/IzzyOnDroid job one the commercial origin installed (`android.otherOrigin`,
     before anything is fetched; remove it first); a stale commercial record of an app installed elsewhere is dropped.
+    So the Store never offers that refused Install or Update: under an origin's chip each card is that origin's row
+    alone, and an app installed from another origin (from F-Droid or IzzyOnDroid under Vendor apps, or from Vendor apps
+    under F-Droid) says "Installed from {origin}" under its name, on its page too, with Open as its only button
+    (`androidmodel.js` `otherOrigin`, `originRows`; the line in all 35 languages, at the start side in right to left).
     Every Store language has the new strings, and three that were no longer true (the subtitle "Free and verified", the sources line, the
     settings text) were rewritten.
   - **Tests:** `build/acomm-test` (the list: signatures, kinds, arch, sequence, expiry, every field, a fuzz; the matcher
@@ -74,7 +78,8 @@ In development (the latest release is 0.8.10.1-beta).
     synthetic fixtures; the jobs over a stand-in `lord-fetch`: refresh, replay, wrong arch, a tampered cache, installs by
     rule and over the GitHub hop, a hop elsewhere refused, downgrade, unrelated signer, update checks, the icon),
     `build/acomm-fetch-test` (the exchange over a plain socket and `lord-fetch`'s refusals), `android_model_test`, and
-    the Store's headless scene with a made-up commercial list (en and ar). The 28-entry list itself is built and signed
+    the Store's headless scene with a made-up commercial list (en and ar; Ferry and Harbor, each installed from one
+    origin and seen under the other's chip). The 28-entry list itself is built and signed
     outside this change; not yet tried end to end.
 
 - **microG through the Android store (in development; X10+, X11+ and M2 of LordOS-bridge `docs/proto/microg-eval.md`,

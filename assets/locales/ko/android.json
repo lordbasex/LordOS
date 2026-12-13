@@ -56,6 +56,7 @@
   "action.open": "열기",
   "action.installing": "설치하는 중…",
   "action.removing": "제거 중…",
+  "action.installedFrom": "{origin}에서 설치됨",
   "compat.native": "이 컴퓨터에서 실행됨",
   "compat.translation": "ARM 변환으로 실행됨",
   "compat.needsTranslation": "ARM 변환 필요",

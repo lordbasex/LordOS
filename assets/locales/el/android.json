@@ -57,6 +57,7 @@
   "action.open": "Άνοιγμα",
   "action.installing": "Εγκατάσταση…",
   "action.removing": "Αφαίρεση…",
+  "action.installedFrom": "Εγκαταστάθηκε από: {origin}",
   "compat.native": "Λειτουργεί σε αυτόν τον υπολογιστή",
   "compat.translation": "Λειτουργεί με μετάφραση ARM",
   "compat.needsTranslation": "Χρειάζεται μετάφραση ARM",

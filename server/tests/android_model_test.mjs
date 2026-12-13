@@ -2,7 +2,7 @@
 // which entries and windows are Android's, the launcher's section, the icon's geometry and mirrored badge, window
 // names that never say "Waydroid", the loading window's states and the Store's cards. Plain node.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../../sdk/androidmodel.js';
 
 let n = 0;
@@ -482,6 +482,42 @@ t('commercial updates come from their own origin', () => {
   const rows = M.installedRows(rec, [], new Map(list2.map((x) => [x.id, x])));
   assert.equal(rows[0].update, true);
   assert.equal(rows[0].target.repo, 'commercial');
+});
+
+t('a row of another origin than the one the app came from: "Installed from", Open, never Install or Update', () => {
+  // NewPipe in F-Droid and the commercial list; under each chip a card is that origin's row alone (originRows)
+  const both = (update) => M.storeList([fdRow('org.schabi.newpipe', 990), commRow('org.schabi.newpipe', { update })], M.DEVICE, null);
+  const recF = { versionCode: 900, repo: 'fdroid', at: 1 }, recC = { versionCode: 900, repo: 'commercial', at: 1 };
+  const comm = M.originRows(both(true), 'commercial'), fd = M.originRows(both(true), 'fdroid');
+  assert.deepEqual([comm.length, comm[0].repo, comm[0].alt.length, comm[0].alsoIn.length], [1, 'commercial', 0, 0]);
+  assert.deepEqual([fd.length, fd[0].repo, fd[0].alt.length], [1, 'fdroid', 0]);          // the chip's own row has no alt either
+  assert.deepEqual(M.originRows(both(true), null), both(true));
+  // installed from F-Droid, seen under Vendor apps (the commercial row says update: true): Open with where it came from
+  assert.deepEqual(M.actionOf(comm[0], recF, null, true), { id: 'other', key: 'android.action.open', from: 'fdroid' });
+  assert.equal(M.otherOrigin(comm[0], recF), 'fdroid');
+  // installed from Vendor apps, seen under F-Droid (F-Droid's code is newer): the same, never F-Droid's Update
+  assert.deepEqual(M.actionOf(fd[0], recC, null, true), { id: 'other', key: 'android.action.open', from: 'commercial' });
+  // the row of its own origin, and the All card (alt holds the other origin's row): no line; updates as before
+  assert.equal(M.otherOrigin(comm[0], recC), '');
+  assert.equal(M.actionOf(comm[0], recC, null, true).id, 'update');
+  assert.equal(M.otherOrigin(both(true)[0], recC), '');
+  assert.equal(M.actionOf(both(true)[0], recC, null, true).id, 'update');
+  assert.equal(M.actionOf(both(false)[0], recF, null, true).id, 'update');
+  // an app only one origin lists now (F-Droid off), installed from the other one
+  const lone = M.storeList([commRow('org.schabi.newpipe', { update: true })], M.DEVICE, null)[0];
+  assert.equal(M.actionOf(lone, recF, null, true).id, 'other');
+  // nothing to say: a launcher-only entry (no record origin), no record, a running job, Android off
+  assert.equal(M.otherOrigin(comm[0], { versionCode: null }), '');
+  assert.equal(M.actionOf(comm[0], { versionCode: null }, null, true).id, 'open');
+  assert.equal(M.actionOf(comm[0], null, null, true).id, 'install');
+  assert.equal(M.actionOf(comm[0], recF, { kind: 'install' }, true).id, 'busy');
+  assert.equal(M.actionOf(comm[0], recF, null, false).id, 'turn-on');
+  assert.equal(M.otherOrigin(null, recF), '');
+  // its text in every language, with the origin's name
+  for (const l of readdirSync(new URL('../../assets/locales/', import.meta.url))) {
+    const s = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/android.json`, import.meta.url), 'utf8'))['action.installedFrom'];
+    assert.ok(s && s.includes('{origin}'), l);
+  }
 });
 
 t('commercial in the home and the errors', () => {

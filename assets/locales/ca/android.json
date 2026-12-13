@@ -57,6 +57,7 @@
   "action.open": "Obre",
   "action.installing": "S’està instal·lant…",
   "action.removing": "S’està suprimint…",
+  "action.installedFrom": "Instal·lada des de {origin}",
   "compat.native": "Funciona en aquest ordinador",
   "compat.translation": "Funciona amb traducció ARM",
   "compat.needsTranslation": "Necessita traducció ARM",

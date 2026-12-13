@@ -57,6 +57,7 @@
   "action.open": "Megnyitás",
   "action.installing": "Telepítés…",
   "action.removing": "Eltávolítás…",
+  "action.installedFrom": "Telepítés forrása: {origin}",
   "compat.native": "Fut ezen a számítógépen",
   "compat.translation": "ARM-fordítással fut",
   "compat.needsTranslation": "ARM-fordítás kell hozzá",

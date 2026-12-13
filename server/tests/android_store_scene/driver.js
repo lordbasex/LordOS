@@ -166,6 +166,32 @@
     step('commercial page without a trademark owner: the vendor line only', !!shownText(sdk.t('android.comm.vendor', { vendor: 'Tidewater GmbH' })) && !shownText(sdk.t('android.comm.trademark', { name: 'Tidewater', owner: '' })) && !shownText(sdk.t('android.comm.gmsPush')));
     step('commercial page: a fixed URL\'s version is known after the download', !!shownText(sdk.t('android.comm.afterDownload')));
 
+    // an app installed from one origin, under the other's chip: "Installed from …" and Open, never an Install or Update
+    // lord-server refuses (android.otherOrigin)
+    await openStore({ page: 'src:android' });
+    const chipOf = async (label) => { const c = allText(label).pop(); if (c) await press(c); await sleep(600); return !!c; };
+    const fromLine = (o) => sdk.t('android.action.installedFrom', { origin: o });
+    const noBuy = (nm) => !inCard(nm, sdk.t('android.action.install')) && !inCard(nm, sdk.t('android.action.update'));
+    step('All: Harbor (from F-Droid) and Ferry (from Vendor apps) without an origin line', !!shownText('Harbor') && !!shownText('Ferry')
+      && !inCard('Harbor', fromLine('F-Droid')) && !inCard('Ferry', fromLine(sdk.t('android.origin.commercial'))));
+    const commChip = await chipOf(sdk.t('android.origin.commercial'));
+    step('Vendor apps chip: Harbor says it was installed from F-Droid, Open only', commChip && !!inCard('Harbor', fromLine('F-Droid'))
+      && !!inCard('Harbor', sdk.t('android.action.open')) && noBuy('Harbor'));
+    step('Vendor apps chip: Courier (installed from it) has no origin line', !!shownText('Courier') && !inCard('Courier', fromLine('F-Droid')));
+    await shot('vendor-chip-installed-elsewhere');
+    const fdChip = await chipOf('F-Droid');
+    step('F-Droid chip: Ferry says it was installed from Vendor apps, Open only (F-Droid\'s newer code not offered)', fdChip
+      && !!inCard('Ferry', fromLine(sdk.t('android.origin.commercial'))) && !!inCard('Ferry', sdk.t('android.action.open')) && noBuy('Ferry'));
+    step('F-Droid chip: no install call was made for Ferry or Harbor', !calls.some((c) => c[0] === 'install' && /ferry|harbor/.test(c[2])));
+    await shot('fdroid-chip-installed-elsewhere');
+    // its page: the same line, Open
+    const fer = shownText('Ferry');
+    if (fer) await press(fer);
+    await sleep(1200);
+    step('Ferry\'s page: no Install or Update', !allText(sdk.t('android.action.install')).length && !allText(sdk.t('android.action.update')).length);
+    await openStore({ page: 'src:android' });
+    await chipOf(sdk.t('android.store.originAll'));
+
     // Vulnr: a known vulnerability asks first
     await openStore({ page: 'src:android' });
     const vul = inCard('Vulnr', sdk.t('android.action.install'));

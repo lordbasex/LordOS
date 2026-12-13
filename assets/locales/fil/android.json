@@ -57,6 +57,7 @@
   "action.open": "Buksan",
   "action.installing": "Ini-install…",
   "action.removing": "Inaalis…",
+  "action.installedFrom": "Na-install mula sa {origin}",
   "compat.native": "Gumagana sa computer na ito",
   "compat.translation": "Gumagana gamit ang ARM translation",
   "compat.needsTranslation": "Kailangan ng ARM translation",

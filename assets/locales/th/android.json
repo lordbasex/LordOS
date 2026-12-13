@@ -56,6 +56,7 @@
   "action.open": "เปิด",
   "action.installing": "กำลังติดตั้ง…",
   "action.removing": "กำลังเอาออก…",
+  "action.installedFrom": "ติดตั้งจาก {origin}",
   "compat.native": "ทำงานบนคอมพิวเตอร์นี้",
   "compat.translation": "ทำงานด้วยการแปล ARM",
   "compat.needsTranslation": "ต้องใช้การแปล ARM",

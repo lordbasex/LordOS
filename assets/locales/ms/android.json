@@ -56,6 +56,7 @@
   "action.open": "Buka",
   "action.installing": "Memasang…",
   "action.removing": "Membuang…",
+  "action.installedFrom": "Dipasang daripada {origin}",
   "compat.native": "Berjalan pada komputer ini",
   "compat.translation": "Berjalan dengan terjemahan ARM",
   "compat.needsTranslation": "Perlu terjemahan ARM",

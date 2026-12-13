@@ -58,6 +58,7 @@
   "action.open": "Відкрити",
   "action.installing": "Встановлення…",
   "action.removing": "Вилучення…",
+  "action.installedFrom": "Встановлено з джерела «{origin}»",
   "compat.native": "Працює на цьому комп'ютері",
   "compat.translation": "Працює з трансляцією ARM",
   "compat.needsTranslation": "Потрібна трансляція ARM",

@@ -57,6 +57,7 @@
   "action.open": "Avaa",
   "action.installing": "Asennetaan…",
   "action.removing": "Poistetaan…",
+  "action.installedFrom": "Asennettu lähteestä {origin}",
   "compat.native": "Toimii tällä tietokoneella",
   "compat.translation": "Toimii ARM-käännöksellä",
   "compat.needsTranslation": "Tarvitsee ARM-käännöksen",

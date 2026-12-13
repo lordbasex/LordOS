@@ -57,6 +57,7 @@
   "action.open": "খুলুন",
   "action.installing": "ইনস্টল হচ্ছে…",
   "action.removing": "সরানো হচ্ছে…",
+  "action.installedFrom": "{origin} থেকে ইনস্টল করা",
   "compat.native": "এই কম্পিউটারে চলে",
   "compat.translation": "ARM অনুবাদ দিয়ে চলে",
   "compat.needsTranslation": "ARM অনুবাদ দরকার",

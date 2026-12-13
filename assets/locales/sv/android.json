@@ -57,6 +57,7 @@
   "action.open": "Öppna",
   "action.installing": "Installerar…",
   "action.removing": "Tar bort…",
+  "action.installedFrom": "Installerad från {origin}",
   "compat.native": "Fungerar på den här datorn",
   "compat.translation": "Fungerar med ARM-översättning",
   "compat.needsTranslation": "Behöver ARM-översättning",

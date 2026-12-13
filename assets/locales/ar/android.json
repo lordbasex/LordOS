@@ -61,6 +61,7 @@
   "action.open": "فتح",
   "action.installing": "جارٍ التثبيت…",
   "action.removing": "جارٍ الإزالة…",
+  "action.installedFrom": "مثبّت من {origin}",
   "compat.native": "يعمل على هذا الحاسوب",
   "compat.translation": "يعمل مع ترجمة ARM",
   "compat.needsTranslation": "يحتاج إلى ترجمة ARM",

@@ -58,6 +58,7 @@
   "action.open": "Atidaryti",
   "action.installing": "Diegiama…",
   "action.removing": "Šalinama…",
+  "action.installedFrom": "Įdiegta iš: {origin}",
   "compat.native": "Veikia šiame kompiuteryje",
   "compat.translation": "Veikia su ARM vertimu",
   "compat.needsTranslation": "Reikia ARM vertimo",

@@ -10,7 +10,10 @@
 //     around its own pointer events, as lord-server allows them only during a real person's input dispatch;
 //   - every job answers through take() a few events later; assets are the PNGs setup.sh put in the store cache;
 //   - "Comerciales" (C8): a made-up signed list's rows: Courier (a vendor, a trademark owner, push needs Google services, a
-//     rule's latest version) and Tidewater (a fixed URL, no trademark owner); its repository row is on.
+//     rule's latest version) and Tidewater (a fixed URL, no trademark owner); its repository row is on;
+//   - an app in F-Droid and in the commercial list, installed from one, shows "Installed from <the other>" and Open under
+//     the other's chip: Ferry came from the commercial list (F-Droid has a newer code), Harbor from F-Droid (the commercial
+//     row says there is an update).
 (function () {
   // lord-server gives a destroyed node's id to the next node made, and lord.destroy takes a subtree whose nodes never
   // say so: each id has a generation (bumped when it is made again), and a parent link counts only while both ends are
@@ -57,7 +60,15 @@
       commercial: { vendor: 'Tidewater GmbH', trademark: '', host: 'dl.tidewater.example', gms: 'none', gmsReason: '',
         fixed: true, latest: '', update: false, installedSha: '', installedHost: '' } },
   ];
+  const comm = (id, name, update) => ({ repo: 'commercial', id, name, summary: `${name}, a made-up vendor app`, icon: false, categories: [], license: '',
+    author: `${name} Ltd`, added: 0, updated: 1765100000000, source: '', web: '', versions: [],
+    commercial: { vendor: `${name} Ltd`, trademark: '', host: `dl.${name.toLowerCase()}.example`, gms: 'none', gmsReason: '',
+      fixed: false, latest: '2.0', update, installedSha: '', installedHost: '' } });
+  catalog.push(row('fdroid', 'org.example.ferry', 'Ferry', ['Navigation'], [V(30)]), comm('org.example.ferry', 'Ferry', false),
+    row('fdroid', 'org.example.harbor', 'Harbor', ['Navigation'], [V(8)]), comm('org.example.harbor', 'Harbor', true));
   const installed = { 'org.example.parley': { versionCode: 10, repo: 'fdroid', at: 1765000000000 },
+    'org.example.ferry': { versionCode: 20, repo: 'commercial', at: 1765000000000 },
+    'org.example.harbor': { versionCode: 8, repo: 'fdroid', at: 1765000000000 },
     'org.example.stuck': { versionCode: 3, repo: 'fdroid', at: 1765000000000 } };
   const repos = [{ id: 'fdroid', name: 'F-Droid', on: true, updated: 1765100000000, apps: 6, error: '' },
     { id: 'izzyondroid', name: 'IzzyOnDroid', on: true, updated: 1765100000000, apps: 2, error: '' },

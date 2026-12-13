@@ -57,6 +57,7 @@
   "action.open": "Open",
   "action.installing": "Installeren…",
   "action.removing": "Verwijderen…",
+  "action.installedFrom": "Geïnstalleerd vanuit {origin}",
   "compat.native": "Werkt op deze computer",
   "compat.translation": "Werkt met ARM-vertaling",
   "compat.needsTranslation": "Heeft ARM-vertaling nodig",

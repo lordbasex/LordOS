@@ -57,6 +57,7 @@
   "action.open": "Aç",
   "action.installing": "Yükleniyor…",
   "action.removing": "Kaldırılıyor…",
+  "action.installedFrom": "Yükleme kaynağı: {origin}",
   "compat.native": "Bu bilgisayarda çalışır",
   "compat.translation": "ARM çevirisiyle çalışır",
   "compat.needsTranslation": "ARM çevirisi gerekir",

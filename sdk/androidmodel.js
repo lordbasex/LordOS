@@ -208,6 +208,10 @@ export function actionOf(app, installed, job, androidOn) {
   if (job) return { id: 'busy', key: job.kind === 'remove' ? 'android.action.removing' : 'android.action.installing', pct: job.pct || 0 };
   const c = compatOf(app && app.compat);
   if (installed) {
+    // installed from another origin than this row's, and the row carries none of that origin (a chip's row, or an app
+    // only one origin lists now): never an Install or Update lord-server refuses (android.otherOrigin), only Open
+    const from = otherOrigin(app, installed);
+    if (from) return { id: 'other', key: 'android.action.open', from };
     if (app && typeof installed.versionCode === 'number' && c.installable && (installed.repo ? hasUpdate(app, installed) : app.versionCode > installed.versionCode)) return { id: 'update', key: 'android.action.update' };
     return { id: 'open', key: 'android.action.open' };
   }
@@ -349,6 +353,19 @@ export function hasUpdate(app, record) {
   const a = record.repo ? forOrigin(app, record.repo) : app;
   if (!a || a.compat !== 'native') return false;
   return isCommercial(a) ? a.commercial.update : a.versionCode > record.versionCode;
+}
+// The origin an app was installed from when this row can't update it (the record names another origin and the row
+// keeps no row of it in alt), else ''. record: { repo } (the Store's own record; a launcher-only entry has none).
+export function otherOrigin(app, record) {
+  const r = record && record.repo;
+  if (!app || !r || !app.repo || app.repo === r) return '';
+  return (Array.isArray(app.alt) ? app.alt : []).some((a) => a && a.repo === r) ? '' : r;
+}
+// The cards under an origin's chip: each package as that origin lists it, alone (alsoIn and alt dropped), so a card
+// installs from the chip's origin and an app installed from another one says so (otherOrigin) instead of updating
+export function originRows(list, origin) {
+  if (!origin) return list || [];
+  return inOrigin(list, origin).map((a) => { const o = forOrigin(a, origin); return o ? { ...o, alsoIn: [], alt: [] } : null; }).filter(Boolean);
 }
 // What Update installs: the row of the origin the app came from
 export const updateTarget = (app, record) => (record && record.repo ? forOrigin(app, record.repo) : app);
