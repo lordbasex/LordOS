@@ -41,7 +41,7 @@ In development (the latest release is 0.8.10.1-beta).
     hidden (an older lord-droid would refuse every start once the choice is on).
   - **Update microG** (in its card while it is on) runs the same job again: the newest compatible versions from microG's
     repository. A removal that can't start is said (the choice is off anyway).
-  - Vending's check refuses a hard link, a file over 128 MB and more than 4096 entries under `data/app`, stays on the
+  - Vending's check refuses a hard link, a file over 128 MB and more than 16384 entries under `data/app`, stays on the
     data's own mount, and `android.store.microg` is on Hands' person-only list.
   - Store → Android apps → Settings names microG and opens its card. New strings in all 35 languages.
   - **Checked on a TEST image with every microG piece built in** (LordOS-bridge round 15b, `boot-check.sh`): the gate
