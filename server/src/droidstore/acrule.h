@@ -61,8 +61,8 @@ int ac_capture_ok(const char *s, size_t n);
 /* a path FQ_ACOMM may ask for: "/" then printable ASCII without space, '#' or '\\', ≤ AC_PATH_MAX (1024), no "." or ".."
  * segment and no "%2e"/"%2f"/"%5c" (any case) */
 int ac_path_ok(const char *p);
-/* a host name the list may name: lowercase DNS labels of [a-z0-9-] (no leading or trailing '-'), at least two, not all
- * digits, ≤ 253; no port, no user, no address */
+/* a host name the list may name: lowercase DNS labels of [a-z0-9-] (no leading or trailing '-'), at least two, the last
+ * of letters only (2..63, as the list tool's HOST_RE), ≤ 253; no port, no user, no address (not even "0x7f.1") */
 int ac_host_ok(const char *h);
 #define AC_PATH_MAX 1024
 #define AC_HOST_MAX 253

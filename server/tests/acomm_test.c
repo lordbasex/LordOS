@@ -363,6 +363,10 @@ static void test_paths(void) {
           !ac_path_ok("/a\\b") && !ac_path_ok("/a%2Fb") && !ac_path_ok("/a%2e%2e/b") && !ac_path_ok("/a%5Cb") && !ac_path_ok("/a%2") && ac_path_ok("/a/?x=..") , "paths");
     CHECK(ac_host_ok("updates.signal.org") && ac_host_ok("dl.teamviewer.com") && !ac_host_ok("localhost") && !ac_host_ok("10.0.0.1") && !ac_host_ok("a..b") &&
           !ac_host_ok("-a.org") && !ac_host_ok("A.org") && !ac_host_ok("a.org:443") && !ac_host_ok("user@a.org") && !ac_host_ok("a_b.org"), "hosts");
+    /* numeric-looking names the resolver would read as an address (security review L5) */
+    CHECK(!ac_host_ok("0x7f.1") && !ac_host_ok("0x7f.0x1") && !ac_host_ok("1.0xa") && !ac_host_ok("0x7f.0.0.1") && !ac_host_ok("017.1") &&
+          !ac_host_ok("a.b1") && !ac_host_ok("a.b") && !ac_host_ok("example.org.") && !ac_host_ok("example.xn--p1ai"), "numeric-looking hosts refused");
+    CHECK(ac_host_ok("a1.b2.example.io") && ac_host_ok("0x7f.example.com") && ac_host_ok("download-cdn.example.org"), "hosts with digits in a label accepted");
     /* the redirect policy */
     char h[256], p[4000];
     CHECK(acg_redirect_ok(1, "github.com", "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=x", h, sizeof h, p, sizeof p) &&

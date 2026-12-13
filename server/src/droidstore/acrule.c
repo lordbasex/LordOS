@@ -315,7 +315,7 @@ static int digit(char c) { return c >= '0' && c <= '9'; }
 int ac_host_ok(const char *h) {
     size_t n = h ? strlen(h) : 0;
     if (n < 3 || n > AC_HOST_MAX) return 0;
-    int labels = 0, alldigits = 1;
+    int labels = 0;
     size_t start = 0;
     for (size_t i = 0; i <= n; i++) {
         char c = h[i];
@@ -323,13 +323,16 @@ int ac_host_ok(const char *h) {
             size_t L = i - start;
             if (L < 1 || L > 63 || h[start] == '-' || h[i - 1] == '-') return 0;
             labels++;
-            start = i + 1;
+            if (i < n) start = i + 1;
             continue;
         }
         if (!lower(c) && !digit(c) && c != '-') return 0;
-        if (!digit(c)) alldigits = 0;
     }
-    return labels >= 2 && !alldigits;
+    /* the last label is a top-level domain of letters only, 2..63 (the list tool's HOST_RE): never a number the
+     * resolver reads as an address ("0x7f.1", "0x7f.0x1", "1.0xa", "10.0.0.1") */
+    if (labels < 2 || n - start < 2) return 0;
+    for (size_t i = start; i < n; i++) if (!lower(h[i])) return 0;
+    return 1;
 }
 
 /* a segment of p[0..n) is "." or ".." */
