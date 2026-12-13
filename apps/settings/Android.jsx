@@ -222,7 +222,7 @@ export function AndroidSettings() {
       {msg ? <Message msg={msg} /> : null}
       {ask === 'microgOn' || ask === 'microgOff' ? (
         <WindowSheet>{(area) => (
-          <ConfirmDialog area={area} destructive={ask === 'microgOff'} title={tr(ask === 'microgOn' ? 'android.microg.onTitle' : 'android.microg.offTitle')}
+          <ConfirmDialog area={area} destructive={ask === 'microgOff'} handsDeny="never" title={tr(ask === 'microgOn' ? 'android.microg.onTitle' : 'android.microg.offTitle')}
             detail={tr(ask === 'microgOn' ? 'android.microg.onDetail' : 'android.microg.offDetail')}
             okLabel={tr(ask === 'microgOn' ? 'android.microg.onOk' : 'android.microg.offOk')} cancelLabel={tr('android.settings.cancel')}
             onOk={() => microg(ask === 'microgOn' ? 'on' : 'off')} onCancel={() => setAsk(null)} />

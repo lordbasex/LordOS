@@ -107,6 +107,18 @@ int  droida_render_ok(const char *s);
 /* android-start's argument: "", or the words "gpu=renderD<n>" and "mic=on", each at most once, one space between;
  * render gets the node or "", mic 1 for "mic=on". 0, or -1 (refused) */
 int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
+/* The whole argument (QA 2026-12-13, B12): also "locale=<tag>" (a BCP 47 tag of the shapes ll, lll, ll-Scri, ll-RR,
+ * ll-419, ll-Scri-RR) and "tz=<Area/City>" (1 to 3 segments of letters, digits, _ + -, each starting with a letter or
+ * digit, 64 bytes at most: never a dot or a leading slash), each at most once, any order: the same grammar as the
+ * control socket's apply-settings verb, checked again by lord-droid. 0, or -1 (refused, nothing taken). */
+typedef struct { char render[16]; int mic; char locale[16]; char tz[68]; } DroidaStart;
+int  droida_start_parse(const char *arg, size_t len, DroidaStart *st);
+int  droida_locale_ok(const char *s);
+int  droida_tz_ok(const char *s);
+/* whether the program at path (lord-droid: root's own file, prog_ok) holds needle (a word of its usage text): how the
+ * root side knows an option before passing it. A link, an empty or huge file: 0. */
+int  droida_prog_knows(const char *path, const char *needle);
+#define DROIDA_LOCALE_CAP "[--locale <tag>]"
 /* "on" → 1, "off" → 0, else -1 */
 int  droida_onoff(const char *arg, size_t len);
 /* M7: ".<uid>.microg", the choice's name in DROIDA_VAR; 0 or -1 (not a person's uid) */

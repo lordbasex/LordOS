@@ -9,7 +9,7 @@
 //
 // Also here: the dates found in a message (offered for Calendar or Tasks), "When they'll read it" for a reply, and meeting
 // prep for an invitation. None of them changes anything without the person's click.
-import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, mailConfig, formatDate, formatTime, calendars, calendarEvents, reminders, wm, mailLocalSearch } from '@lordos/sdk';
+import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, mailConfig, formatDate, formatTime, calendars, calendarEvents, reminders, wm, mailLocalSearch, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 import { parseOrder, matches, undoOf, findMoved, findWhen, usualHour, nextAt, MATCH_MAX } from './commandmodel.js';
@@ -369,7 +369,7 @@ function LocalPrep({ event, mails }) {
     j.promise.then((x) => setSt((o) => ({ ...o, phase: 'done', list: bullets(x) }))).catch(() => setSt((o) => ({ ...o, phase: 'found', error: t('mail.alma.prepFailed') })));
   };
   return (
-    <View handsDeny style={{ gap: 6, marginTop: 6 }}>
+    <DenyView handsDeny style={{ gap: 6, marginTop: 6 }}>
       {st.phase === 'idle' ? <View style={{ flexDirection: 'row' }}><Button small handsDeny label={t('mail.alma.prepSearch')} onClick={search} /></View> : null}
       {st.phase === 'searching' ? <Spinner size={14} /> : null}
       {st.phase !== 'idle' && st.phase !== 'searching' ? (
@@ -390,6 +390,6 @@ function LocalPrep({ event, mails }) {
       {st.phase === 'preparing' && !st.list.length ? <Spinner size={14} /> : null}
       {st.list.map((b, i) => <Text key={i} style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{`• ${b}`}</Text>)}
       {st.error ? <Text style={{ fontSize: 12, color: '#d64545', textAlign: 'start' }}>{st.error}</Text> : null}
-    </View>
+    </DenyView>
   );
 }

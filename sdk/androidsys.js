@@ -29,7 +29,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -54,7 +54,7 @@ export function refreshAndroidSys() {
     microg: st.microg === true, microgSupported: st.microgSupported === true };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
-  if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: true });
+  if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
   if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
   return next;
 }
@@ -118,7 +118,9 @@ function apply(ev) {
 }
 
 function startArg() {
-  return androidPrefs().mic ? 'mic=on' : '';
+  let set = {};
+  try { set = androidSettingsNow(); } catch (e) { set = {}; }
+  return startArgOf({ mic: androidPrefs().mic, set });
 }
 function start() {
   busy('starting');

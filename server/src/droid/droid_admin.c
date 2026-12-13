@@ -39,6 +39,7 @@ extern const uint8_t DROIDA_KEY[32];
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/mman.h>
 #include <sys/fsuid.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
@@ -83,12 +84,42 @@ int droida_render_ok(const char *s) {
     return v >= 128 && v <= 255;
 }
 
-int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
-    render[0] = 0;
-    *mic = 0;
+/* the same grammar as lord-droid's own check of --locale and --tz (LordOS-bridge ctlproto.c ctl_locale_ok, ctl_tz_ok;
+ * lord-server's dsh_locale_ok, dsh_tz_ok for the apply-settings verb): only what LordOS's settings can produce */
+static int a_lc(char c) { return c >= 'a' && c <= 'z'; }
+static int a_uc(char c) { return c >= 'A' && c <= 'Z'; }
+static int a_dg(char c) { return c >= '0' && c <= '9'; }
+int droida_locale_ok(const char *s) {
+    if (!s) return 0;
+    size_t n = strlen(s), i = 0;
+    while (i < n && a_lc(s[i])) i++;
+    if (i < 2 || i > 3) return 0;
+    if (i + 5 <= n && s[i] == '-' && a_uc(s[i + 1]) && a_lc(s[i + 2]) && a_lc(s[i + 3]) && a_lc(s[i + 4]) && (i + 5 == n || s[i + 5] == '-'))
+        i += 5;                                             /* -Scri */
+    if (i == n) return 1;
+    if (s[i] != '-') return 0;
+    if (n - i == 3 && a_uc(s[i + 1]) && a_uc(s[i + 2])) return 1;                           /* -RR */
+    return n - i == 4 && a_dg(s[i + 1]) && a_dg(s[i + 2]) && a_dg(s[i + 3]);               /* -419 */
+}
+int droida_tz_ok(const char *s) {
+    if (!s) return 0;
+    size_t n = strlen(s);
+    if (!n || n > 64) return 0;
+    int segs = 0, start = 1, seglen = 0;
+    for (size_t i = 0; i < n; i++) {
+        char c = s[i];
+        if (c == '/') { if (start) return 0; start = 1; seglen = 0; continue; }
+        if (start) { if (!(a_uc(c) || a_lc(c) || a_dg(c))) return 0; start = 0; segs++; }      /* never a dot: no ".." */
+        else if (!(a_uc(c) || a_lc(c) || a_dg(c) || c == '_' || c == '+' || c == '-')) return 0;
+        if (++seglen > 30) return 0;
+    }
+    return !start && segs >= 1 && segs <= 3;
+}
+
+static int start_parse(const char *arg, size_t len, DroidaStart *st) {
     if (!arg || memchr(arg, 0, len)) return -1;
-    /* at most two words, one space between them, each once: gpu=renderD<n>, mic=on */
-    int seen_gpu = 0, seen_mic = 0;
+    /* at most four words, one space between them, each once: gpu=renderD<n>, mic=on, locale=<tag>, tz=<Area/City> */
+    int seen_gpu = 0, seen_mic = 0, seen_loc = 0, seen_tz = 0;
     for (size_t i = 0; i < len;) {
         size_t e = i;
         while (e < len && arg[e] != ' ') e++;
@@ -99,16 +130,53 @@ int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
             memcpy(r, arg + i + 4, 10);
             r[10] = 0;
             if (!droida_render_ok(r)) return -1;
-            memcpy(render, r, 11);
+            memcpy(st->render, r, 11);
             seen_gpu = 1;
         } else if (n == 6 && !memcmp(arg + i, "mic=on", 6) && !seen_mic) {
-            *mic = 1;
+            st->mic = 1;
             seen_mic = 1;
+        } else if (n > 7 && n - 7 < sizeof st->locale && !memcmp(arg + i, "locale=", 7) && !seen_loc) {
+            memcpy(st->locale, arg + i + 7, n - 7);
+            st->locale[n - 7] = 0;
+            if (!droida_locale_ok(st->locale)) return -1;
+            seen_loc = 1;
+        } else if (n > 3 && n - 3 < sizeof st->tz && !memcmp(arg + i, "tz=", 3) && !seen_tz) {
+            memcpy(st->tz, arg + i + 3, n - 3);
+            st->tz[n - 3] = 0;
+            if (!droida_tz_ok(st->tz)) return -1;
+            seen_tz = 1;
         } else return -1;
         if (e < len && e + 1 == len) return -1;
         i = e < len ? e + 1 : e;
     }
     return 0;
+}
+int droida_start_parse(const char *arg, size_t len, DroidaStart *st) {
+    memset(st, 0, sizeof *st);
+    if (!start_parse(arg, len, st)) return 0;
+    memset(st, 0, sizeof *st);                              /* refused: nothing taken */
+    return -1;
+}
+int droida_start_arg(const char *arg, size_t len, char render[16], int *mic) {
+    DroidaStart st;
+    render[0] = 0;
+    *mic = 0;
+    if (droida_start_parse(arg, len, &st)) return -1;
+    memcpy(render, st.render, sizeof st.render);
+    *mic = st.mic;
+    return 0;
+}
+
+int droida_prog_knows(const char *path, const char *needle) {
+    struct stat st;
+    int fd = path && needle && needle[0] ? open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (32 << 20)) { if (fd >= 0) close(fd); return 0; }
+    char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (m == MAP_FAILED) return 0;
+    int known = memmem(m, (size_t)st.st_size, needle, strlen(needle)) != NULL;
+    munmap(m, (size_t)st.st_size);
+    return known;
 }
 
 int droida_onoff(const char *arg, size_t len) {
@@ -144,7 +212,7 @@ int droida_running(uid_t uid, int *frozen) {
 }
 
 const char *droida_shared_parse(const char *state, size_t len, char *out, size_t n) {
-    static const char *const ok[] = { "on", "on readonly", "off limit", "off refused", "off mapfail" };
+    static const char *const ok[] = { "on", "on readonly", "off limit", "off refused", "off mapfail", "off firstboot", "off lost" };
     if (!out || !n) return "";
     out[0] = 0;
     for (size_t i = 0; state && i < len;) {
@@ -295,10 +363,12 @@ static int systemctl(const char *verb, uid_t uid) {
     return admin_run(argv);
 }
 
-static int lord_droid(const char *verb, uid_t uid, const char *render, int mic, int microg) {
+static int lord_droid(const char *verb, uid_t uid, const DroidaStart *st, int microg) {
     char u[16];
     snprintf(u, sizeof u, "%u", (unsigned)uid);
-    const char *argv[12];
+    const char *render = st ? st->render : NULL;
+    int mic = st ? st->mic : 0;
+    const char *argv[16];
     int k = 0;
     argv[k++] = DROIDA_PROG;
     argv[k++] = verb;
@@ -307,6 +377,13 @@ static int lord_droid(const char *verb, uid_t uid, const char *render, int mic, 
         if (render && render[0]) { argv[k++] = "--gpu"; argv[k++] = render; }
         if (mic) argv[k++] = "--mic";
         if (microg) argv[k++] = "--microg";
+        /* the person's language and time zone for Android's boot properties (its very first boot comes up in them, QA
+         * 2026-12-13 B12): only to a lord-droid that knows the options (its usage text names them; an older one refuses an
+         * option it doesn't know and nothing would start) */
+        if (st && (st->locale[0] || st->tz[0]) && droida_prog_knows(DROIDA_PROG, DROIDA_LOCALE_CAP)) {
+            if (st->locale[0]) { argv[k++] = "--locale"; argv[k++] = st->locale; }
+            if (st->tz[0]) { argv[k++] = "--tz"; argv[k++] = st->tz; }
+        }
     }
     argv[k++] = u;
     argv[k] = NULL;
@@ -704,9 +781,8 @@ static int uid_lock(uid_t uid) {
 static int leftover_clear_locked(uid_t uid);      /* below, with the account sweep */
 
 static void start_locked(const AdminReq *r, const char *arg, size_t len) {
-    char render[16];
-    int mic = 0;
-    if (droida_start_arg(arg, len, render, &mic)) { admin_err("admin.invalidArgument", NULL); return; }
+    DroidaStart st;
+    if (droida_start_parse(arg, len, &st)) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
     if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
     /* an earlier account's Android with this uid wasn't all removed: the sweep again, or nothing starts */
@@ -721,7 +797,7 @@ static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     int b = binder_load();
     if (b) { admin_err(b == -1 ? "android.binderFailed" : "android.binderMissing", NULL); return; }
     /* M7: microG only from the choice root saved (android-microg), never from the argument */
-    if (lord_droid("start", r->uid, render, mic, droida_microg(r->uid) == 1)) { admin_err("android.startFailed", NULL); return; }
+    if (lord_droid("start", r->uid, &st, droida_microg(r->uid) == 1)) { admin_err("android.startFailed", NULL); return; }
     admin_ok("android.started", NULL);
 }
 void droid_act_start(const AdminReq *r, const char *arg, size_t len) {
@@ -746,7 +822,7 @@ static int stop_uid(uid_t uid) {
     if (!droida_running(uid, &frozen)) return 0;
     if (frozen) systemctl("thaw", uid);
     /* the launcher's own stop; without it (the package went away under a running Android) the unit itself */
-    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0, 0) : systemctl("stop", uid);
+    int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0) : systemctl("stop", uid);
     return rc ? -1 : 0;
 }
 
@@ -780,7 +856,7 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     if (!droida_running(r->uid, NULL)) { admin_err("android.notRunning", NULL); return; }
     if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
-    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0, 0)) { admin_err("android.micFailed", NULL); return; }
+    if (lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0)) { admin_err("android.micFailed", NULL); return; }
     admin_ok(on ? "android.micOn" : "android.micOff", NULL);
 }
 

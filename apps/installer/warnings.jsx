@@ -2,7 +2,7 @@
 // itself, W3 hibernated / Fast Startup, W4 needs a disk check. Each has its own "I have read this" switch, and the
 // whole sheet is handsDeny 'never': no agent, Alma included, can read or tick it. With `summary` it is the red box
 // above Install: the same texts, no switches. What applies comes from install-disks (warningsmodel.js).
-import { View, Text, Toggle, useTheme, useLocale, typeScale } from '@lordos/sdk';
+import { View, Text, Toggle, useTheme, useLocale, typeScale, DenyView } from '@lordos/sdk';
 import { warningsFor, isAcked, toggleAck } from './warningsmodel.js';
 
 const RED = '#ff453a';
@@ -49,12 +49,12 @@ export function Warnings({ disk, acks, onChange, summary = false }) {
   const list = warningsFor(disk);
   if (!list.length) return null;
   return (
-    <View handsDeny="never" style={{ padding: 16, borderRadius: 10, gap: 8, border: `1px solid ${RED}`,
+    <DenyView handsDeny="never" style={{ padding: 16, borderRadius: 10, gap: 8, border: `1px solid ${RED}`,
       backgroundColor: t.mode === 'dark' ? 'rgba(255,69,58,0.10)' : 'rgba(255,69,58,0.06)' }}>
       <Text style={{ fontSize: typeScale.callout, fontWeight: 700, color: RED }}>
         {tr(summary ? 'installer.warn.summary' : 'installer.warn.heading', { disk: disk.path || disk.name, ...NAMES })}
       </Text>
       {list.map((w) => <Warning key={w.id} w={w} disk={disk} acks={acks} onChange={onChange} summary={summary} />)}
-    </View>
+    </DenyView>
   );
 }

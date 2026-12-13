@@ -12,7 +12,67 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Security
+
+- **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
+  With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
+  through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
+  `lord.android.store.microg` refused the call, no administrator action ran), but the confirmation itself should never
+  have taken the key: it is drawn in the window's sheet layer, outside the page's `handsDeny` node, was not destructive and
+  did not say `handsDeny` itself. Now it is structural (`sdk/handsscope.js`): a person-only surface says so once in
+  React's context (`HandsDenyScope`, `DenyView`: every person-only container in `apps/` and Studio's panels is now a `DenyView`, 31 of
+  them, and every person-only app's window is a scope; a source check in `hands-deny-test` refuses a bare
+  `<View handsDeny…>` container in `apps/`, the boolean shorthand included), and `WindowSheet`, `Layer` and `Overlay` put the
+  surface's `handsDeny` and `handsSurface` on the node they draw elsewhere, so lord-server's gate refuses an agent's
+  click, key and typing there as it does on the page; `ConfirmDialog` and `ChoiceDialog` inside such a surface are the
+  person's own answer whether or not they say `handsDeny`. A page the person lends keeps lending its sheets with it (same
+  surface key). "Use microG?" also says `handsDeny="never"`. Audit of every confirmation that is neither destructive nor
+  `handsDeny`: ten, of which two were on person-only pages (Settings → Android's and Settings → Cloud's "save the
+  recovery kit"), both now covered; the others belong to Files, Machines, Mail's composer and the desktop icons, which
+  are an agent's to use. Other cases re-checked on the VM and already refused: the person's focus on "Start Android"
+  (`person-only`), the Store in front (every key and text refused). After the change, on the VM: with "Use microG?"
+  open every agent key and text answers `protected-dialog` and a click on its button `person-only`, the dialog stays;
+  a click on an item of the page's "Stop if not used for" list, opened by the person, answers `hidden-from-agent`, and
+  the agent's arrow and Enter change nothing. Tests: `tests/hands_scope_scene.mjs` (22 checks: a confirmation, a choice
+  dialog and a pop-up list opened from a person-only page carry its `handsDeny`, an agent's Enter, Space, Tab and Escape
+  never answer them, the person's do; a lendable page's sheet is lent with that page and with no other; a confirmation
+  outside stays the agent's). What is drawn through React from the surface is covered; the shell's own prompts are in
+  the system band, which no agent reaches. A dialog's own weaker `handsDeny` never lowers the surface's. Still open,
+  as before this change and found by its review: in an isolated app (Mail's person-only settings sections) a pop-up
+  list the person opened hangs outside its anchor's box, and lord-server knows an isolated app's person-only places
+  as boxes, so an agent's click by coordinates on that list is not refused (its keys and a click by ref are); it
+  needs the app's marks to cover what a person-only node draws outside its own box (`server/src/app/appclient.c`).
+
 ### Fixed
+
+- **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
+  - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
+    `~/Android` folder was no longer shared but LordOS went on showing it as shared: vold's reset unmounts its copy of
+    `/data/media` and the unmount propagates to LordOS's bind. `lord-droid` (lordos-bridge-android) now looks at the bind
+    every 3 s and when the services are back and says `shared=off lost`; LordOS shows "Android restarted by itself and
+    its apps no longer see the Android folder… Stop Android and start it again to share it." On Android's very first
+    start the notice blamed the disk ("couldn't be shared… on this computer's disk") although nothing failed: a first
+    start has no bind by design. It now says `shared=off firstboot` and LordOS shows a calm notice with its own title
+    ("Android folder shared from the next start"), not a sticky warning. An older lordos-bridge-android keeps saying what
+    it said; an older LordOS ignores the two new words. 35 languages.
+  - *Android's first session in English (B12).* `android-start` takes two more closed words, `locale=<tag>` and
+    `tz=<Area/City>` (the grammar of the control socket's `apply-settings`: only what LordOS's settings produce, checked
+    again by root and by `lord-droid`), and passes them as `--locale` / `--tz` only to a `lord-droid` whose usage text
+    names the options, so Android's first boot comes up in the person's language and time zone (on the VM: Android's
+    own dialog in the first session after a first boot was in Spanish).
+  - *Hands and Android apps (B5, B6, B11).* `open_app` of an Android app whose window is open brings that window forward
+    and answers with it (it launched again and waited 10 s for a window that never came). With Android stopped or paused
+    it answers a new refusal, `android-off` (kind `person-only`), with the hint to hand the step to the person: starting or waking Android
+    is an administrator action LordOS never runs for an agent, so the launch only left the loading window ending in
+    "couldn't start" while the agent was told `ready: true`. The loading window is never given as the app's window,
+    and neither is another app's window that Android brought back by itself. An Android app is also found by its
+    package alone (`org.schabi.newpipe`). The QA's `open_app "Bubble"` → not found was not reproduced as a matching
+    bug: the launcher showed "Bubble" in Android's first, English session and the entry is "Nivel" once Android runs
+    in the person's language (the B12 above removes that change of name).
+  - *Android windows that would not close (B9): not LordOS's.* LordOS sends the close; with six or seven Android windows on a
+    computer without a GPU, Android's composer treats a full socket (`Error sending request: Try again`) as fatal and
+    either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
+    Reported to the image's side with the logs; nothing changed here.
 
 - **microG's switch, from QA's real clicks on VM 156 (ws239).**
   - **Off removes microG or says it didn't (M-3):** the job now tries both removals whatever the first gave; Android is

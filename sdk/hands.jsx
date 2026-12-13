@@ -58,7 +58,7 @@ import * as fs from './fs.js';
 import {
   serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
-  codeWindowKind, pausedNotice, bannerSize,
+  codeWindowKind, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -67,6 +67,9 @@ import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
+import { refreshAndroidSys } from './androidsys.js';
+import { androidPackageOfDesktop } from './androidsysmodel.js';
+import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { desktopEvents } from './handseventsmodel.js';
 import { notifications } from './notify.js';
 import { windowSheetCount } from './layers.js';
@@ -577,7 +580,8 @@ const OPS = {
     const own = listApps().map((x) => ({ id: x.id, name: appName(x) || x.name || x.id, plain: !x.package && !x.isolated }));
     const ownIds = new Set(own.map((x) => x.id));
     const rest = launcherAppsNow().filter((x) => !ownIds.has(x.id))
-      .map((x) => ({ id: x.id, name: x.name || x.id, desktopId: x.desktopId, aliases: [x.nameC, ...String(x.names || '').split('\n')].filter(Boolean), plain: false }));
+      .map((x) => ({ id: x.id, name: x.name || x.id, desktopId: x.desktopId, pkg: androidPackageOfDesktop(x.desktopId) || undefined,
+        aliases: [x.nameC, ...String(x.names || '').split('\n')].filter(Boolean), plain: false }));
     const app = matchApp([...own, ...rest], a.app);
     if (!app) return { error: 'not-found' };
     if (!allowed(a.allow, app.id)) return { error: 'allowlist' };
@@ -585,6 +589,14 @@ const OPS = {
     if (app.plain) {
       const id = wm.open(app.id);
       return id ? { window: id, app: app.id } : { error: 'not-found' };
+    }
+    // an Android app: its open window comes forward; with Android stopped or paused the agent is told (handsmodel.js)
+    if (app.pkg) {
+      let st = null;
+      try { st = refreshAndroidSys(); } catch (e) { st = null; }
+      const step = androidOpenStep(windows.get(), app.pkg, st);
+      if (step.window) { wm.focus(step.window); return { window: step.window, app: app.id }; }
+      if (step.error) return { error: step.error };
     }
     // an isolated LordOS app that is already running: the launcher only brings its window forward, so that window is the
     // answer (no new one will map; handsmodel.js runningIsolated)
@@ -724,7 +736,7 @@ const OPS = {
       // first new window at all; none yet: not ready
       const fresh = windows.get().filter((w) => !l.before.has(w.id));
       const ofApp = (w) => w.app === l.app || w.args?.appId === l.app || (w.args?.appId && windowLinuxApp(w.args.appId)?.id === l.app);
-      const w = fresh.find(ofApp) || fresh[0];
+      const w = launchedWindow(fresh, ofApp, ANDROID_LOADING, !!androidPackageOfDesktop(l.desktopId));
       if (!w) return { n: 0 };
       id = w.id;
       const r = OPS.ready({ window: id });

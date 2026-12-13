@@ -16,6 +16,7 @@ import {
   View, Text, TextInput, Segmented, ScrollView, Disclosure, Dropdown, Checkbox, ConfirmDialog, FilePicker, useTheme, useLocale,
   logs, fs, formatNumber, parseLordLog, fileGroup, lordosVersion, handsAuditModel as M, handsAuditInfo, handsAuditPage, handsAuditExported,
   handsAuditSentence, handsLog, Toolbar, ToolbarButton, ToolbarSpacer, SearchField, EmptyState, Hairline, spacing, typeScale, direction,
+  DenyView,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROW, VirtualList, useSize } from './list.jsx';
@@ -318,7 +319,7 @@ export function HandsAudit({ toggle }) {
   const expTyped = !!(info && info.inputs);
 
   return (
-    <View ref={box} handsDeny="never" style={{ flex: 1, minWidth: 0 }}>
+    <DenyView ref={box} handsDeny="never" style={{ flex: 1, minWidth: 0 }}>
       <Toolbar>
         {toggle}
         <ToolbarButton icon="●" iconSize={9} label={tr('logs.live')} active={live} color={t.textDim} onClick={() => setLive(!live)} />
@@ -396,6 +397,6 @@ export function HandsAudit({ toggle }) {
         <FilePicker mode="save" finalPick cloud={false} name={M.exportName(Date.now(), exp.format)} title={tr('logs.hands.exp.title')}
           onClose={() => setExp(null)} onPick={(p) => { if (typeof p === 'string' && !agentInput()) doExport(p); }} />
       ) : null}
-    </View>
+    </DenyView>
   );
 }

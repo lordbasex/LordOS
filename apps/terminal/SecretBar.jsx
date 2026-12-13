@@ -4,7 +4,7 @@
 // this code only ever sees the entries' titles and user names, never a password. "Type It" closes the bar.
 // No text field here: whatever is typed while the bar is open goes to the program, which is asking for
 // a password.
-import { View, Text, useTheme, launchApp, vaultRequest, t as T } from '@lordos/sdk';
+import { View, Text, useTheme, launchApp, vaultRequest, t as T, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { meta, patchMeta, toast } from './state.js';
 import { secretHost, rankEntries } from './secret.js';
@@ -43,7 +43,7 @@ export function SecretBar({ sid, wid, prompt }) {
   );
   return (
     // handsDeny: the vault's passwords are never an AI agent's to pick (docs/HANDS.md; lord.term.fill refuses natively too)
-    <View handsDeny="never" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, padding: 8, gap: 6, borderRadius: 10, backgroundColor: th.windowBg,
+    <DenyView handsDeny="never" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, padding: 8, gap: 6, borderRadius: 10, backgroundColor: th.windowBg,
       border: `1px solid ${th.separator}`, boxShadow: '0 8px 24px rgba(0,0,0,0.45)' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 14 }}>🔑</Text>
@@ -69,6 +69,6 @@ export function SecretBar({ sid, wid, prompt }) {
           {e.sub ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap' }}>{e.sub}</Text> : null}
         </View>
       ))}
-    </View>
+    </DenyView>
   );
 }

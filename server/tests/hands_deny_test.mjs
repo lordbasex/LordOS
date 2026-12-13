@@ -92,7 +92,7 @@ yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'ne
   yes('an isolated app\'s camera, photo, video and microphone are refused in the broker', (bc.match(/if \((?:!s->mic && )?brokersrv_hands_owns\(\)\) \{ hands_refuse\(/g) || []).length === 3 && /if \(!a->mic && hands_agent_owns_input\(\)\) \{/.test(bs));
   // LordOS Studio outside its window: the capture popover's panels (the live preview, the switch for every app, Mic Mode)
   const sj = readFileSync(`${root}sdk/studio.jsx`, 'utf8');
-  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<View handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
+  yes('Studio\'s panels in the capture popover are never an agent\'s', (sj.match(/<DenyView handsDeny="never" style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/g) || []).length === 2 &&
     !/<View style=\{\{ width: 320, padding: 12, maxHeight: room \}\}>/.test(sj));
   // Settings → Hands: the list of apps an agent may be kept to offers none that no level opens, and says so
   const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8');
@@ -111,9 +111,9 @@ yes('Flatpak, Updates and Session are never lent', ['flatpak', 'updates', 'sessi
 }
 yes('an ordinary page and app: no handsDeny', settingsPageDeny('appearance') === undefined && appDeny('notes') === undefined);
 // (security scan 0.8.9.6.2, F4) the whole content column of a person-only page, its header included, and Cloud's sheets
-yes('a person-only page: the whole content column is handsDeny (header too)', /<View handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
+yes('a person-only page: the whole content column is handsDeny (header too)', /<DenyView handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
 yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery kit)', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
-  /<View handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
+  /<DenyView handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
 {
   const cloudSrc = readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8');
   const fn = (name) => cloudSrc.slice(cloudSrc.indexOf(`function ${name}(`), cloudSrc.indexOf('\n}\n', cloudSrc.indexOf(`function ${name}(`)));
@@ -134,10 +134,40 @@ yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery 
     /\{ id: 'accounts', Comp: Accounts, handsDeny: 'never'[,} ]/.test(src) && /\{ id: 'microsoft', Comp: MsSettings, handsDeny: 'never'[,} ]/.test(src) &&
     /\{ id: 'security', Comp: Security, handsDeny: 'never'[,} ]/.test(src) && /<Button small primary handsDeny="never" final disabled=\{busy\} label=\{busy \? t\('mail\.crypto\.creating'\)/.test(src));
   yes('Mail Settings → Privacy & security is handsDeny', /\{ id: 'privacy', Comp: Privacy, handsDeny: true[,} ]/.test(src));
-  yes('Mail Settings applies a section\'s handsDeny', /<View handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
+  yes('Mail Settings applies a section\'s handsDeny', /<DenyView handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
 }
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
-yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
+{
+  // (2026-12-13) the value: the dialog's own handsDeny, else the stronger of the person-only surface it was opened in
+  // (sdk/handsscope.js) and its being destructive; on the dialog's root, and what its key listener goes by
+  const cs = readFileSync(`${root}sdk/controls.jsx`, 'utf8');
+  yes('every destructive confirmation is handsDeny', /const deny = strongerDeny\(strongerDeny\(scope\?\.deny, handsDeny \|\| undefined\), !!destructive\) \|\| false;/.test(cs)
+    && /<View ref=\{root\} handsDeny=\{deny\} /.test(cs) && /const personal = !!deny;/.test(cs));
+  const sc = readFileSync(`${root}sdk/handsscope.js`, 'utf8'), ly = readFileSync(`${root}sdk/layers.js`, 'utf8');
+  yes('a person-only surface hands its handsDeny to what it draws elsewhere (sheets, layers, overlays)',
+    (ly.match(/\.\.\.scopeProps\(scope\)/g) || []).length >= 4 && /export function DenyView\(/.test(sc)
+    && /<HandsDenyScope deny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
+  // "can't forget": no app draws a person-only container as a bare <View handsDeny=…> (a self-closing one draws nothing
+  // inside): it is a <DenyView>, which is the View and the scope its sheets, dialogs and lists inherit
+  const bare = [];
+  // the whole opening tag, braces and strings followed (a style or a handler of any depth)
+  const tagEnd = (src, j) => { let b = 0, q = ''; for (; j < src.length; j++) { const c = src[j]; if (q) { if (c === q) q = ''; } else if ((c === '"' || c === '\'' || c === '`') && b === 0) q = c; else if (c === '{') b++; else if (c === '}') b--; else if (c === '>' && b === 0) return j; } return -1; };
+  const scan = (p) => {
+    const src = readFileSync(p, 'utf8');
+    for (const m of src.matchAll(/<View(?=[\s>/])/g)) {
+      const e = tagEnd(src, m.index + 5);
+      const tag = e < 0 ? '' : src.slice(m.index, e + 1);
+      // handsDeny with or without a value (the boolean shorthand too)
+      if (e < 0 || (/\shandsDeny(?=[\s=>/])/.test(tag) && !tag.endsWith('/>'))) bare.push(`${p.slice(root.length)}:${src.slice(0, m.index).split('\n').length}`);
+    }
+  };
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.name.endsWith('.jsx')) scan(p); } };
+  walk(`${root}apps`);
+  // the SDK's own person-only panels too (its dialogs, its controls and the window frame say handsDeny on purpose:
+  // sdk/controls.jsx, components.jsx, windowshell.jsx, and are the scope's own ends)
+  scan(`${root}sdk/studio.jsx`);
+  yes(`no bare <View handsDeny> container in apps/ (use DenyView)${bare.length ? `: ${bare.join(', ')}` : ''}`, bare.length === 0);
+}
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
 {
@@ -145,7 +175,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   // drawn under one of two roots, the column's and the pages', both handsDeny never; nothing of Hands is drawn elsewhere
   const hp = readFileSync(`${root}apps/settings/HandsPage.jsx`, 'utf8'), ai = readFileSync(`${root}apps/settings/AI.jsx`, 'utf8');
   const fn = (name) => { const at = hp.search(new RegExp(`^(?:export )?function ${name}\\(`, 'm')); return at < 0 ? '' : hp.slice(at, hp.indexOf('\n}\n', at)); };
-  const root1 = (name) => /\n  return \(\n    <View handsDeny="never" style=/.test(fn(name));
+  const root1 = (name) => /\n  return \(\n    <DenyView handsDeny="never" style=/.test(fn(name));
   yes('Settings → AI → Hands is handsDeny never (its levels and its log too)', root1('HandsDetail') && !/handsDeny(=\{true\}| style|="person")/.test(hp) && !/handsDeny/.test(ai.replace(/^\s*\/\/.*$/gm, '')));
   yes('Hands\' column is handsDeny never too', root1('HandsColumn'));
   const pages = ['HandsClaude', 'HandsAlma', 'HandsOther', 'HandsGeneral', 'HandsAudit', 'HandsChips', 'HandsConfirmBox', 'HandsLevel', 'HandsClients'];
@@ -161,7 +191,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   for (const n of ['HandsInstalled', 'HandsAvailable']) {
     const at = hs.search(new RegExp(`^export function ${n}\\(`, 'm')), body = at < 0 ? '' : hs.slice(at, hs.indexOf('\n}\n', at));
     const returns = body.match(/\n\s+return \(\n\s+<[^\n]*/g) || [];
-    yes(`${n} is a never root at every return`, returns.length > 0 && returns.every((r) => /<View handsDeny="never" style=/.test(r)) && !/\n\s+return (?!\()/.test(body.replace(/\n\s+return;?\s*\}/g, '')));
+    yes(`${n} is a never root at every return`, returns.length > 0 && returns.every((r) => /<DenyView handsDeny="never" style=/.test(r)) && !/\n\s+return (?!\()/.test(body.replace(/\n\s+return;?\s*\}/g, '')));
     yes(`${n} is drawn only inside HandsDetail's tree`, new RegExp(`<${n} />`).test(fn('HandsDetail')) && (hp.match(new RegExp(`<${n}\\b`, 'g')) || []).length === 1 && !new RegExp(`\\b${n}\\b`).test(others) && !new RegExp(`<${n}\\b`).test(hs));
   }
   yes('Skills\' pages export only their two pages as components', (hs.match(/^export function (\w+)/gm) || []).map((x) => x.slice(16)).sort().join() === 'HandsAvailable,HandsInstalled'
@@ -174,7 +204,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   yes('the approval prompt is in the system band', /at\('system', HandsPrompt, HandsApprove,/.test(readFileSync(`${root}sdk/index.js`, 'utf8')));
   yes('the permission sheets are never: Flatpak folders, Mail\'s file pick, a style\'s trust, a machine\'s recovery key',
     (readFileSync(`${root}sdk/flatpakfolders.jsx`, 'utf8').match(/handsDeny="never"/g) || []).length === 3 && !/handsDeny: true/.test(readFileSync(`${root}sdk/mailpick.jsx`, 'utf8')) &&
-    /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<View handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
+    /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<DenyView handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
   yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
@@ -265,18 +295,18 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
 }
 // the person-only controls outside the denied pages and apps (security scan F1, F5)
 const has = (f, re) => re.test(readFileSync(`${root}${f}`, 'utf8'));
-yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/SecretBar.jsx', /<View handsDeny="never" style/));
-yes('the Terminal\'s save-to-Passwords bar is handsDeny never', has('apps/terminal/SaveBar.jsx', /<View handsDeny="never" style/));
-yes('Monitor\'s per-app firewall switch is handsDeny never', has('apps/monitor/Network.jsx', /<View handsDeny="never" onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
-yes('the firewall rule sheet is handsDeny never', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<View handsDeny="never"/g) || []).length === 2 &&
-  !/<View handsDeny style/.test(readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8')));
-yes('the blocklists are handsDeny never', has('apps/monitor/Blocklists.jsx', /<View handsDeny="never" style/));
+yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/SecretBar.jsx', /<DenyView handsDeny="never" style/));
+yes('the Terminal\'s save-to-Passwords bar is handsDeny never', has('apps/terminal/SaveBar.jsx', /<DenyView handsDeny="never" style/));
+yes('Monitor\'s per-app firewall switch is handsDeny never', has('apps/monitor/Network.jsx', /<DenyView handsDeny="never" onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
+yes('the firewall rule sheet is handsDeny never', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<DenyView handsDeny="never"/g) || []).length === 2 &&
+  !/<DenyView handsDeny style/.test(readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8')));
+yes('the blocklists are handsDeny never', has('apps/monitor/Blocklists.jsx', /<DenyView handsDeny="never" style/));
 yes('Sentinela\'s blocklist Remove is handsDeny never', has('apps/settings/Sentinela.jsx', /<Button small handsDeny="never" label=\{tr\('sentinela\.block\.remove'\)\}/));
 
 // (security review of the levels) what grants a permission or shows a secret is 'never', whatever the level
 yes('a machine\'s automation consent and its transfer-folder answers are handsDeny never',
   (readFileSync(`${root}apps/machines/configure.jsx`, 'utf8').match(/\{askAuto \? <ConfirmDialog handsDeny="never" /g) || []).length === 2 &&
-  /<View handsDeny="never">\s*<Segmented small value=\{xw\}/.test(readFileSync(`${root}apps/machines/configure.jsx`, 'utf8')) &&
+  /<DenyView handsDeny="never">\s*<Segmented small value=\{xw\}/.test(readFileSync(`${root}apps/machines/configure.jsx`, 'utf8')) &&
   /<ChoiceDialog handsDeny="never" title=\{tr\('machines\.xferAsk\.title'/.test(readFileSync(`${root}apps/machines/vmwindow.jsx`, 'utf8')));
 yes('removing a Flatpak app\'s folder permission is handsDeny never', has('apps/settings/Flatpak.jsx', /<ConfirmDialog area=\{area\} handsDeny="never" title=/));
 yes('a password field stays a secret for an agent while its app shows it (TextInput secret)',

@@ -3,7 +3,7 @@
 // has the program, host and user only; Save asks lord-server to send the value it keeps to lord-vault
 // (lord.term.saveSecret, termfill.c), Not Now has it wiped. Not shown when Passwords already has that host and
 // user; the value is wiped by lord-server after a minute either way.
-import { View, Text, useTheme, launchApp, vaultRequest, t as T } from '@lordos/sdk';
+import { View, Text, useTheme, launchApp, vaultRequest, t as T, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { patchMeta, toast } from './state.js';
 import { alreadySaved, offerTitle } from './secret.js';
@@ -40,7 +40,7 @@ export function SaveBar({ sid, wid, offer }) {
   );
   return (
     // handsDeny: saving a typed password to the vault is never an AI agent's (docs/HANDS.md)
-    <View handsDeny="never" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, padding: 8, gap: 6, borderRadius: 10, backgroundColor: th.windowBg,
+    <DenyView handsDeny="never" style={{ position: 'absolute', left: 10, right: 10, bottom: 10, padding: 8, gap: 6, borderRadius: 10, backgroundColor: th.windowBg,
       border: `1px solid ${th.separator}`, boxShadow: '0 8px 24px rgba(0,0,0,0.45)' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 14 }}>🔑</Text>
@@ -52,6 +52,6 @@ export function SaveBar({ sid, wid, offer }) {
         {btn(T('terminal.save.notNow'), notNow)}
       </View>
       {locked && <Text style={{ fontSize: 12, color: th.textDim }}>{T('terminal.save.locked')}</Text>}
-    </View>
+    </DenyView>
   );
 }

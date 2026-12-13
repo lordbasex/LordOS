@@ -7,7 +7,7 @@
 //   - "Update now"; otherwise lord-server downloads the enabled lists once a day.
 // Lists never override a rule the owner wrote for a destination, and lord-server writes every file
 // (lord.fw.*List); this screen writes none.
-import { View, Text, Button, Segmented, GroupBox, TextInput, useTheme, useLocale, useStore, firewall, firewallState, spacing, typeScale, formatNumber, formatDate, formatTime, tOptional, errorText } from '@lordos/sdk';
+import { View, Text, Button, Segmented, GroupBox, TextInput, useTheme, useLocale, useStore, firewall, firewallState, spacing, typeScale, formatNumber, formatDate, formatTime, tOptional, errorText, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 
 const TOPICS = ['ads', 'trackers', 'malware', 'custom'];
@@ -72,7 +72,7 @@ export function BlocklistsPrivacy() {
   const on = st.lists.filter((l) => l.on).length;
   return (
     // handsDeny: the blocklists are the person's own (docs/HANDS.md)
-    <View handsDeny="never" style={{ gap: 20 }}>
+    <DenyView handsDeny="never" style={{ gap: 20 }}>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22, paddingHorizontal: spacing.xs, gap: spacing.s }}>
           <Text style={{ flex: 1, fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('firewall.lists.title')}</Text>
@@ -108,6 +108,6 @@ export function BlocklistsPrivacy() {
         );
       })}
       {foot(tr('firewall.lists.footer'))}
-    </View>
+    </DenyView>
   );
 }

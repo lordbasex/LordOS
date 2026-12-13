@@ -1262,6 +1262,24 @@ style shows the same one, on every display, and nothing of it is ever in an agen
 - **keys**: the whole key gate runs before every chord and repeat of a Key call and before each Tab or Enter of a Type
   call; a person-only app in front takes no agent key; paste chords and a middle click are refused while the clipboard
   holds a secret (`sensitive-clipboard`); an agent's Tab skips person-only controls and their keys are swallowed.
+- **what a person-only surface draws elsewhere** (2026-12-13, `sdk/handsscope.js`): a sheet, a confirmation, a choice
+  dialog, a pop-up list or a menu opened from a person-only surface (a Settings page, a person-only app) is drawn in the
+  window's sheet layer or a shell layer, not under the surface's `handsDeny` node. The surface says so once
+  (`HandsDenyScope`, or `DenyView` = the View and the scope in one) and `WindowSheet`, `Layer` and `Overlay` put its
+  `handsDeny` and `handsSurface` on the node they draw there; `ConfirmDialog` and `ChoiceDialog` inside it are the
+  person's own answer without saying `handsDeny`. So an agent's click, key or typing on any of them is refused like on
+  the page, and lending the page lends them with it (same surface key). A new person-only page needs only the scope
+  (use `DenyView`); `tests/hands_scope_scene.mjs` holds the rule. Before this, Settings → Android's "Use microG?"
+  (not destructive, no `handsDeny`) took an agent's Return once the person had opened it; lord-server's guard on the
+  action refused the call, so nothing changed.
+  Limit (isolated apps): lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), and a
+  pop-up list hangs outside its anchor's box, so a click by coordinates on a list the person opened from a person-only
+  place of an isolated app is not refused yet (its keys and a click by ref are, by the app's own engine).
+- **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
+  with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
+  is an administrator action, never run for an agent): hand that step to the person. Android pauses a few seconds
+  after its last window closes, so this is the usual first answer when no Android app is open. The loading window LordOS shows while Android starts
+  is never answered as the app's window. An Android app is found by its shown name, its desktop id or its package.
 - **sandboxed callers**: Hands1 answers only calls addressed to `org.lordos.Hands1` (never through the portal's names,
   which a Flatpak's D-Bus proxy lets through; Writing1 and WebApps1 likewise), and refuses a Flatpak app or its proxy
   (`/.flatpak-info`, an `app-flatpak-*` cgroup, `xdg-dbus-proxy`).

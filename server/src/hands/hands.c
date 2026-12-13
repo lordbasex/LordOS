@@ -16,6 +16,7 @@ static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
     "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref", "policy", "approval", "person-only",
+    "android-off",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 int hands_why_of(const char *word) {
@@ -666,6 +667,7 @@ const char *hands_refusal_kind(int rc, int why) {
     case HANDS_WHY_SYSTEM: case HANDS_WHY_PROTECTED: case HANDS_WHY_PASSWORD: case HANDS_WHY_DENIED_NODE: case HANDS_WHY_PROMPT:
     case HANDS_WHY_LOCKED: case HANDS_WHY_DIALOG: case HANDS_WHY_SENSITIVE_CLIP: case HANDS_WHY_FINAL: case HANDS_WHY_GRANT_KEY:
     case HANDS_WHY_NEVER:
+    case HANDS_WHY_ANDROID_OFF:             /* starting or waking Android is the person's step: hand off */
         return "person-only";
     default: return why > 0 && why < HANDS_WHY_COUNT ? hands_why_word(why) : "refused";
     }
@@ -769,6 +771,8 @@ const char *hands_error_text(const char *error, const char *word, char *buf, siz
         snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))
         snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt; in the Store, installing, updating and removing an app, Android apps included, is only the person's to press). Nothing was done. Call handoff and tell the person which app and which button (Install, Update or Remove) are theirs to press, or what to do there.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "android-off"))
+        snprintf(buf, n, "Refused (android-off): Android is stopped or paused, and starting or waking it is the person's (LordOS never runs that for an agent). Nothing was opened. Call handoff and ask the person to open this app once from the launcher or the Dock; when its window is there, go on.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "stale-ref"))
         snprintf(buf, n, "Refused (stale-ref): that control is gone or changed since you read the window. Nothing was pressed. Read the window again for fresh refs.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "obscured"))

@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow, androidOpenStep, launchedWindow } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -121,6 +121,32 @@ const LA = [{ id: 'notes', name: 'Notas' }, { id: 'desktop:lordos-toolkit-audit'
 eq('a Linux app by its shown name', matchApp(LA, 'Auditoría de toolkits')?.id, 'desktop:lordos-toolkit-audit');
 eq('… by its .desktop Name in English', matchApp(LA, 'Toolkit Audit')?.id, 'desktop:lordos-toolkit-audit');
 eq('… by desktop:<id> and by <id>', [matchApp(LA, 'desktop:lordos-toolkit-audit')?.id, matchApp(LA, 'lordos-toolkit-audit')?.id], ['desktop:lordos-toolkit-audit', 'desktop:lordos-toolkit-audit']);
+// QA 2026-12-13 (Android apps through Hands): B6 by its package alone; B11 an open window comes forward; B5 Android stopped
+// or paused is said (starting it is an administrator action, never an agent's); the loading window is never the app's
+{
+  const AA = [{ id: 'desktop:waydroid.org.woheller69.level', name: 'Nivel', desktopId: 'waydroid.org.woheller69.level', pkg: 'org.woheller69.level' },
+    { id: 'desktop:waydroid.org.schabi.newpipe', name: 'NewPipe', desktopId: 'waydroid.org.schabi.newpipe', pkg: 'org.schabi.newpipe' }];
+  eq('an Android app by its package', matchApp(AA, 'org.woheller69.level')?.id, 'desktop:waydroid.org.woheller69.level');
+  eq('… by its shown name and by its desktop id', [matchApp(AA, 'nivel')?.id, matchApp(AA, 'waydroid.org.schabi.newpipe')?.id], ['desktop:waydroid.org.woheller69.level', 'desktop:waydroid.org.schabi.newpipe']);
+  eq('a name it does not have: not found', matchApp(AA, 'Bubble'), null);
+  eq('an app whose id is that string keeps the answer (ids before packages)', matchApp([...AA, { id: 'flatpak:org.schabi.newpipe', name: 'NewPipe (Flatpak)', desktopId: 'org.schabi.newpipe' }], 'org.schabi.newpipe')?.id, 'flatpak:org.schabi.newpipe');
+  const up = { running: true, frozen: false, ready: true };
+  const ws = [{ id: 'notes', app: 'notes' }, { id: 'linux#4', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }, { id: 'linux#9', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }];
+  eq('open: its window is there → that one (the newest)', androidOpenStep(ws, 'org.schabi.newpipe', up), { window: 'linux#9' });
+  eq('open: its window is there even with Android paused', androidOpenStep(ws, 'org.schabi.newpipe', { running: true, frozen: true }), { window: 'linux#9' });
+  eq('open: another app\'s window is not its own', androidOpenStep(ws, 'org.schabi.newpip', up), {});
+  eq('open: running → launched', androidOpenStep([], 'org.woheller69.level', up), {});
+  eq('open: starting (not ready yet) → launched, it waits by itself', androidOpenStep([], 'org.woheller69.level', { running: true, frozen: false, ready: false }), {});
+  eq('open: stopped → told', androidOpenStep([], 'org.woheller69.level', { running: false }), { error: 'android-off' });
+  eq('open: paused → told', androidOpenStep([], 'org.woheller69.level', { running: true, frozen: true, ready: true }), { error: 'android-off' });
+  eq('open: state unknown → told (fail closed)', androidOpenStep([], 'org.woheller69.level', null), { error: 'android-off' });
+  const ofApp = (w) => w.args?.appId === 'waydroid.org.schabi.newpipe';
+  eq('launched: never the loading window', launchedWindow([{ id: 'androidstart#org.schabi.newpipe', app: 'androidstart' }], ofApp, 'androidstart'), null);
+  eq('launched: the app\'s own window', launchedWindow([{ id: 'androidstart#org.schabi.newpipe', app: 'androidstart' }, { id: 'x', app: 'linux' }, { id: 'linux#7', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }], ofApp, 'androidstart')?.id, 'linux#7');
+  eq('launched: else the first new one', launchedWindow([{ id: 'x', app: 'linux' }], ofApp, 'androidstart')?.id, 'x');
+  eq('launched: an Android app takes only its own (another one Android brought back is not it)', launchedWindow([{ id: 'linux#16', app: 'linux', args: { appId: 'waydroid.com.android.settings' } }], ofApp, 'androidstart', true), null);
+  eq('launched: … its own when it comes', launchedWindow([{ id: 'linux#16', app: 'linux', args: { appId: 'waydroid.com.android.settings' } }, { id: 'linux#17', app: 'linux', args: { appId: 'waydroid.org.schabi.newpipe' } }], ofApp, 'androidstart', true)?.id, 'linux#17');
+}
 eq('… by a word of its name', matchApp(LA, 'toolkits')?.id, 'desktop:lordos-toolkit-audit');
 eq('no app of that name: null', matchApp(LA, 'Calculadora científica'), null);
 // (0.8.9.6.3) handoff's app: only the lendable person-only apps and Settings pages, by id or shown name

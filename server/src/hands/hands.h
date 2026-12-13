@@ -135,6 +135,8 @@ enum {
     HANDS_WHY_POLICY,           /* "policy": the connection's level never allows this (final for this connection) */
     HANDS_WHY_APPROVAL,         /* "approval": the level asked the person and the answer wasn't yes (no, no answer in time) */
     HANDS_WHY_NEVER,            /* "person-only": one of the places no level opens (Passwords, Hands' own page, a prompt) */
+    HANDS_WHY_ANDROID_OFF,      /* "android-off": open_app of an Android app while Android is stopped or paused: starting or
+                                 * waking it is an administrator action, never run for an agent (QA 2026-12-13, B5) */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */

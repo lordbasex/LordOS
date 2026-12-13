@@ -24,6 +24,7 @@ import {
   handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, openAlmaPanel, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS,
   handsPersist, confirmHands, handsConfirmResult, handsStopped, handsGrantChange, handsGrantPaused, handsPausedNotice, HandsPausedBox, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit,
   LLM_MODELS, llmHandsModel,
+  DenyView,
 } from '@lordos/sdk';
 import { appNever } from '../../sdk/handsdeny.js';
 
@@ -88,7 +89,7 @@ export function HandsColumn() {
   const st = useStore(handsStatus);
   const page = handsPageOf(useStore(subPage));
   return (
-    <View handsDeny="never" style={{ width: HANDS_COLUMN_W, backgroundColor: t.sidebarBg }}>
+    <DenyView handsDeny="never" style={{ width: HANDS_COLUMN_W, backgroundColor: t.sidebarBg }}>
       <Hairline edge="end" />
       <ScrollView style={{ flex: 1, paddingHorizontal: 10, paddingTop: 4 }}>
         <View style={{ height: 8 }} />
@@ -105,7 +106,7 @@ export function HandsColumn() {
         ))}
         <View style={{ height: 12 }} />
       </ScrollView>
-    </View>
+    </DenyView>
   );
 }
 
@@ -409,7 +410,7 @@ export function HandsDetail({ place, onBrain }) {
   useEffect(() => { handsLast.set(page); }, [page]);
   const skills = HANDS_SKILL_PAGES.includes(page);
   return (
-    <View handsDeny="never" style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16 }}>
+    <DenyView handsDeny="never" style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: 16 }}>
       {column ? null : <HandsChips page={page} />}
       <View style={{ gap: 3, paddingHorizontal: spacing.xs }}>
         <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>
@@ -424,6 +425,6 @@ export function HandsDetail({ place, onBrain }) {
       {page === 'available' ? <HandsAvailable /> : null}
       {page === 'settings' ? <HandsGeneral g={g} /> : null}
       {page === 'audit' ? <HandsAudit g={g} /> : null}
-    </View>
+    </DenyView>
   );
 }

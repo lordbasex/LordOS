@@ -5,8 +5,7 @@ import {
   View, Text, Image, useTheme, useLocale, useAppWindow, useNavigateButtons, useStore, Button, ScrollView, SidebarItem, SectionTitle, SearchField, Hairline, EmptyState, GroupBox, Toolbar, ToolbarButton,
   packages, packageList, refreshPackages, useLauncherApps, launchApp, fs, formatBytes, wm, direction, typeScale, spacing, isSystemApp,
   admin, canDeactivate, deactivateApp, activateApp, webAppEntry, settings, addListener,
-  useWebApps, suggestions, unseenSuggestions, refreshSuggestions, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned,
-} from '@lordos/sdk';
+  useWebApps, suggestions, unseenSuggestions, refreshSuggestions, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, DenyView } from '@lordos/sdk';
 import { storeViewModel } from './skinmodel.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiDetail, AiDiscover, AiPage, CatalogCategory, CatalogResults, catalogApp, catalogApps, catalogCategoryCounts, searchCatalog } from './ai.js';
@@ -656,7 +655,7 @@ export default function Store() {
   })() : null;
   return (
     // handsDeny: installing and removing software is the person's own; an AI agent never uses the Store (docs/HANDS.md)
-    <View handsDeny style={{ flex: 1, flexDirection: 'row' }}>
+    <DenyView handsDeny style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="store" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
       {subCounts && !app && !side.narrow ? <OriginColumn sub={sub} cats={subCats} counts={subCounts} total={subTotal} mine={mineCount} onPick={pickSub} catKey={subCatKey} labelOf={subLabel} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -681,6 +680,6 @@ export default function Store() {
         </EndsContext.Provider>
       </View>
       {side.narrow && side.shown ? <SidebarOverlay width={sideW} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
-    </View>
+    </DenyView>
   );
 }

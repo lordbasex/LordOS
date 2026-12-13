@@ -215,20 +215,39 @@ export function itemState(st) {
 }
 
 // ---- whether ~/Android is shared with Android (lord.android.state().shared, lord-droid's state file) ----
-export const SHARED_OFF = ['limit', 'refused', 'mapfail'];
+export const SHARED_OFF = ['limit', 'refused', 'mapfail', 'firstboot', 'lost'];
 // The reason word of a shared value ("off limit" → "limit"), '' for "on", none, or anything else
 export function sharedOffWhy(v) {
-  const m = /^off (limit|refused|mapfail)$/.exec(typeof v === 'string' ? v : '');
+  const m = /^off (limit|refused|mapfail|firstboot|lost)$/.exec(typeof v === 'string' ? v : '');
   return m ? m[1] : '';
 }
 // The notice to show when the state moves from prev to cur: once per Android run (a new reason, or after "on" or a
 // stop), never for "on" or when nothing changed. "on readonly": shared, but Android apps can't write there (the
-// person's group is shared with other accounts). { key } or null.
+// person's group is shared with other accounts). "off firstboot": Android's first start has no bind by design (the
+// next start shares it): its own title and a calm text, not a sticky warning (QA 2026-12-13, B4: the notice blamed the
+// disk). "off lost": the bind went away while Android runs (it restarted its system services, B3).
+// { key, title?, calm? } or null.
 export function sharedNotice(prev, cur) {
   if (cur === 'on readonly') return prev === cur ? null : { key: 'android.shared.readonly', title: 'android.shared.readonlyTitle' };
   const why = sharedOffWhy(cur);
   if (!why || sharedOffWhy(prev) === why) return null;
+  if (why === 'firstboot') return { key: 'android.shared.off.firstboot', title: 'android.shared.firstbootTitle', calm: true };
   return { key: `android.shared.off.${why}` };
+}
+
+// ---- android-start's argument (droid_admin.c droida_start_parse) ----
+// "mic=on" when the person allowed the microphone, and the language and time zone Android follows (set: what
+// androidSettingsOf gave) as "locale=<tag>" and "tz=<Area/City>", so Android's very first boot comes up in them (QA
+// 2026-12-13, B12: the first session was in English until Android was started again). Only values the root side's
+// grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
+// lord-droid that knows the options.
+export function startArgOf({ mic, set } = {}) {
+  const words = [];
+  if (mic === true) words.push('mic=on');
+  const s = set && typeof set === 'object' ? set : {};
+  if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
+  if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);
+  return words.join(' ');
 }
 
 // ---- which computers can turn Android on ----
@@ -249,6 +268,8 @@ export function androidLocaleTag(lang, region) {
   const r = /^([a-z]{2,3})_([A-Z]{2}|[0-9]{3})$/.exec(String(region || ''));
   return r && r[1] === m[1] ? `${m[0]}-${r[2]}` : m[0];
 }
+// a whole tag of the shapes the root side takes: ll, lll, ll-Scri, ll-RR, ll-419, ll-Scri-RR
+const androidLocaleTagOk = (tag) => /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/.test(String(tag || '')) && String(tag).length < 16;
 const TZ_RE = /^[A-Za-z0-9][A-Za-z0-9_+-]{0,29}(\/[A-Za-z0-9][A-Za-z0-9_+-]{0,29}){0,2}$/;
 // What lord.android.applySettings gets: only values the root side's grammar takes; others are left out.
 export function androidSettingsOf({ lang, region, zone, dark, accent }) {

@@ -228,6 +228,57 @@ int main(void) {
         "mic=on ", " mic=on", "mic=off", "mic=on --display /x", "mic=on 1000", NULL };
     for (int i = 0; no_start[i]; i++) CHECK(droida_start_arg(no_start[i], strlen(no_start[i]), r, &mic) < 0, "start arg '%s' refused", no_start[i]);
     CHECK(droida_start_arg("gpu=renderD128\0x", 16, r, &mic) < 0, "a NUL inside refused");
+    /* QA 2026-12-13 B12: the person's language and time zone for Android's boot properties, the apply-settings grammar */
+    {
+        DroidaStart ds;
+        const char *a1 = "locale=es-AR tz=America/Argentina/Buenos_Aires";
+        CHECK(droida_start_parse(a1, strlen(a1), &ds) == 0 && !strcmp(ds.locale, "es-AR") && !strcmp(ds.tz, "America/Argentina/Buenos_Aires") && !ds.mic && !ds.render[0], "locale and tz");
+        const char *a2 = "tz=UTC mic=on locale=zh-Hant-TW gpu=renderD130";
+        CHECK(droida_start_parse(a2, strlen(a2), &ds) == 0 && !strcmp(ds.locale, "zh-Hant-TW") && !strcmp(ds.tz, "UTC") && ds.mic && !strcmp(ds.render, "renderD130"), "all four, any order");
+        CHECK(droida_start_parse("", 0, &ds) == 0 && !ds.locale[0] && !ds.tz[0], "none");
+        static const char *const ok_loc[] = { "en", "es", "fil", "es-AR", "es-419", "zh-Hant", "zh-Hant-TW", "sr-Latn-RS", NULL };
+        for (int i = 0; ok_loc[i]; i++) CHECK(droida_locale_ok(ok_loc[i]), "locale %s", ok_loc[i]);
+        static const char *const no_loc[] = { "", "e", "ES", "es_AR", "es-ar", "es-ARG", "es-AR-x", "english", "es-AR ", "es;id", "es-AR\n", "zh-hant", "zh-Hant-", "es--AR",
+            "es-4191", "../x", "es-AR=1", "$(id)", NULL };
+        for (int i = 0; no_loc[i]; i++) CHECK(!droida_locale_ok(no_loc[i]), "locale '%s' refused", no_loc[i]);
+        static const char *const ok_tz[] = { "UTC", "Europe/Madrid", "America/Argentina/Buenos_Aires", "Etc/GMT+3", "Etc/GMT-14", "America/Port-au-Prince", NULL };
+        for (int i = 0; ok_tz[i]; i++) CHECK(droida_tz_ok(ok_tz[i]), "tz %s", ok_tz[i]);
+        static const char *const no_tz[] = { "", "/etc/passwd", "Europe/", "Europe//Madrid", "../etc", "Europe/../x", "Europe/.x", "A/B/C/D", "Europe/Mad rid", "Europe/Madrid;id",
+            "_x", "Europe/-x", "Europe/Madrid\n", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", NULL };
+        for (int i = 0; no_tz[i]; i++) CHECK(!droida_tz_ok(no_tz[i]), "tz '%s' refused", no_tz[i]);
+        CHECK(!droida_locale_ok(NULL) && !droida_tz_ok(NULL), "NULL");
+        {   /* the limits: a segment of 30, a whole value of 64 bytes, a locale of 15 */
+            char t64[80], t65[96], t92[100], a[140];
+            snprintf(t64, sizeof t64, "%.30s/%.30s/%.2s", "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "Cc");
+            snprintf(t65, sizeof t65, "%s%s", t64, "c");
+            snprintf(t92, sizeof t92, "%.30s/%.30s/%.30s", "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "Cccccccccccccccccccccccccccccc");
+            CHECK(strlen(t64) == 64 && droida_tz_ok(t64) && !droida_tz_ok(t65) && !droida_tz_ok(t92), "tz: 64 bytes taken, 65 and 92 refused");
+            CHECK(droida_tz_ok("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") && !droida_tz_ok("Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "tz: a segment of 30, not 31");
+            snprintf(a, sizeof a, "tz=%s", t64);
+            CHECK(droida_start_parse(a, strlen(a), &ds) == 0 && !strcmp(ds.tz, t64), "start: the longest tz");
+            snprintf(a, sizeof a, "tz=%s", t65);
+            CHECK(droida_start_parse(a, strlen(a), &ds) < 0, "start: 65 bytes refused");
+            snprintf(a, sizeof a, "tz=%s", t92);
+            CHECK(droida_start_parse(a, strlen(a), &ds) < 0 && !ds.tz[0], "start: 92 bytes refused before any copy");
+            CHECK(droida_locale_ok("zh-Hant-419") && droida_locale_ok("fil-Latn-PH") && !droida_locale_ok("fil-Latn-4190"), "locale: script and area");
+            CHECK(droida_start_parse("locale=fil-Latn-419", 19, &ds) == 0 && !strcmp(ds.locale, "fil-Latn-419"), "start: the longest locale (12)");
+            CHECK(droida_start_parse("locale=aaaaaaaaaaaaaaaa", 23, &ds) < 0 && droida_start_parse("locale=aaaaaaaaaaaaaaa", 22, &ds) < 0, "start: 16 and 15 letters refused");
+            char r2[16]; int mic2 = 0;
+            CHECK(droida_start_arg("mic=on locale=es-AR tz=UTC", 26, r2, &mic2) == 0 && mic2 && !r2[0], "the two-value form takes the new words and gives only its own");
+        }
+        static const char *const no_arg[] = { "locale=", "tz=", "locale=es-AR locale=en", "tz=UTC tz=UTC", "locale=es_AR", "tz=/etc/passwd", "locale=es-AR  tz=UTC",
+            "locale=es-AR tz=UTC ", "locale=es-AR --tz UTC", "--locale es-AR", "locale=es-AR tz=Europe/../x", "LOCALE=es", "locale=aaaaaaaaaaaaaaaaaaaa",
+            "tz=America/Argentina/Buenos_Aires_Buenos_Aires_Buenos_Aires_Buenos_Aires_x", "locale=es-AR microg=on", NULL };
+        for (int i = 0; no_arg[i]; i++) CHECK(droida_start_parse(no_arg[i], strlen(no_arg[i]), &ds) < 0 && !ds.locale[0] && !ds.tz[0] && !ds.mic && !ds.render[0], "start arg '%s' refused, nothing taken", no_arg[i]);
+        CHECK(droida_start_parse("locale=es-AR\0x", 14, &ds) < 0, "a NUL inside refused");
+        /* an older lord-droid doesn't get the options: its usage text has no "[--locale <tag>]" */
+        sh("mkdir -p " D "/cap && printf 'usage: lord-droid [--mic] [--microg] <uid>\\n' > " D "/cap/old && "
+           "printf 'x [--mic] [--mem MiB] [--locale <tag>] [--tz <Area/City>] <uid>\\n' > " D "/cap/new && : > " D "/cap/empty && ln -sf new " D "/cap/link");
+        CHECK(!droida_prog_knows(D "/cap/old", DROIDA_LOCALE_CAP), "an older lord-droid: not passed");
+        CHECK(droida_prog_knows(D "/cap/new", DROIDA_LOCALE_CAP), "a lord-droid that names the option");
+        CHECK(!droida_prog_knows(D "/cap/empty", DROIDA_LOCALE_CAP) && !droida_prog_knows(D "/cap/link", DROIDA_LOCALE_CAP) &&
+              !droida_prog_knows(D "/cap/none", DROIDA_LOCALE_CAP) && !droida_prog_knows(D "/cap/new", ""), "empty, a link, missing, no needle: no");
+    }
     CHECK(droida_onoff("on", 2) == 1 && droida_onoff("off", 3) == 0 && droida_onoff("On", 2) < 0 && droida_onoff("", 0) < 0, "on/off");
     CHECK(droida_remove_arg("data", 4) == 0 && droida_remove_arg("all", 3) == 1 && droida_remove_arg("all ", 4) < 0 &&
           droida_remove_arg("/var/lib", 8) < 0, "remove words");
@@ -238,14 +289,14 @@ int main(void) {
     char sh_[16];
     const char *st1 = "pid=5\nlauncher_s=3.10\nshared=on\nrender=renderD128\n";
     CHECK(!strcmp(droida_shared_parse(st1, strlen(st1), sh_, sizeof sh_), "on"), "shared on");
-    static const char *const good[] = { "on readonly", "off limit", "off refused", "off mapfail", NULL };
+    static const char *const good[] = { "on readonly", "off limit", "off refused", "off mapfail", "off firstboot", "off lost", NULL };
     for (int i = 0; good[i]; i++) {
         char b[64];
         snprintf(b, sizeof b, "pid=1\nshared=%s\n", good[i]);
         CHECK(!strcmp(droida_shared_parse(b, strlen(b), sh_, sizeof sh_), good[i]), "shared %s", good[i]);
     }
     static const char *const bad_[] = { "pid=1\n", "shared=\n", "shared=yes\n", "shared=off\n", "shared=on \n", "shared=off  limit\n",
-        "shared=off limit2\n", "shared=on readonly2\n", "shared=on  readonly\n", "xshared=on\n", "shared=off <b>\n", NULL };
+        "shared=off limit2\n", "shared=on readonly2\n", "shared=on  readonly\n", "xshared=on\n", "shared=off <b>\n", "shared=off firstboot2\n", "shared=off lost \n", "shared=on lost\n", NULL };
     for (int i = 0; bad_[i]; i++) CHECK(!droida_shared_parse(bad_[i], strlen(bad_[i]), sh_, sizeof sh_)[0], "shared not taken: %s", bad_[i]);
     CHECK(!strcmp(droida_shared_parse("shared=on", 9, sh_, sizeof sh_), "on"), "no final newline");
     CHECK(!droida_shared_parse("shared=off mapfail", 18, sh_, 4)[0], "too small a buffer: nothing");

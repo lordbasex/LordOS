@@ -10,8 +10,7 @@
 // is a 'never' root of its own, being exported: an agent reads and presses none of it, wherever one is drawn
 // (server/tests/hands_deny_test.mjs).
 import {
-  View, Text, Button, Markdown, useTheme, useLocale, useNarrow, fs, userDirs, clipboard, listApps, appName, formatNumber, spacing, typeScale, t as text,
-} from '@lordos/sdk';
+  View, Text, Button, Markdown, useTheme, useLocale, useNarrow, fs, userDirs, clipboard, listApps, appName, formatNumber, spacing, typeScale, t as text, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Section, Note, Actions } from './ui.jsx';
 import { skillApps, skilllessApps, skillRows, skillSummary, skillsDeclaration, skillsMarkdown, skillExportPath } from './handspagemodel.js';
@@ -150,11 +149,11 @@ export function HandsInstalled() {
   const pick = (id) => { setPicked(id); setNotice(null); };
   if (!app) {
     return (
-      <View handsDeny="never" style={{ gap: 16 }}>
+      <DenyView handsDeny="never" style={{ gap: 16 }}>
         <Section>
           <Text style={{ paddingVertical: 14, fontSize: typeScale.body, color: t.text, lineHeight: 1.45, textAlign: 'start' }}>{tr('hands.skills.none')}</Text>
         </Section>
-      </View>
+      </DenyView>
     );
   }
   const md = skillsMarkdown(app, lang, tr, { type: tr('hands.skills.colType'), read: tr('hands.skills.read'), write: tr('hands.skills.write'), how: tr('hands.skills.colHow'), ways: tr('hands.skills.ways') });
@@ -175,7 +174,7 @@ export function HandsInstalled() {
     } catch (e) { setNotice({ ok: false, text: tr(SAVE_FAILED, { error: String((e && e.message) || e) }) }); }
   };
   return (
-    <View handsDeny="never" style={{ gap: 16 }}>
+    <DenyView handsDeny="never" style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {apps.map((a) => <SkillCard key={a.id} app={a} lang={lang} selected={a.id === app.id} onClick={() => pick(a.id)} />)}
       </View>
@@ -187,7 +186,7 @@ export function HandsInstalled() {
       </Actions>
       {notice ? <Note tone={notice.ok ? 'ok' : 'error'}>{notice.text}</Note> : null}
       {shown ? <SkillDeclaration md={md} /> : null}
-    </View>
+    </DenyView>
   );
 }
 
@@ -197,7 +196,7 @@ export function HandsAvailable() {
   const { t: tr } = useLocale();
   const names = skilllessApps(listApps(), appName);
   return (
-    <View handsDeny="never" style={{ gap: 16 }}>
+    <DenyView handsDeny="never" style={{ gap: 16 }}>
       <Section>
         <Text style={{ paddingVertical: 14, fontSize: typeScale.body, color: t.text, lineHeight: 1.45, textAlign: 'start' }}>{tr('hands.skills.more')}</Text>
       </Section>
@@ -213,7 +212,7 @@ export function HandsAvailable() {
           </View>
         </Section>
       ) : null}
-    </View>
+    </DenyView>
   );
 }
 

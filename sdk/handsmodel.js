@@ -590,9 +590,35 @@ export function matchApp(apps, wanted) {
   const list = apps || [];
   const names = (a) => [a.name, ...(Array.isArray(a.aliases) ? a.aliases : [])].filter(Boolean).map(fold);
   const ids = (a) => [a.id, a.desktopId].filter(Boolean).map(fold);
-  return list.find((a) => ids(a).includes(q)) || list.find((a) => names(a).includes(q)) ||
+  // (QA 2026-12-13, B6) an Android app also by its package alone ("org.schabi.newpipe"): its shown name follows
+  // Android's language, so the name an agent saw in another session may no longer be its name. After every id: a
+  // Flatpak or .desktop app whose id is the same string keeps the answer it had
+  return list.find((a) => ids(a).includes(q)) || list.find((a) => a.pkg && fold(a.pkg) === q) || list.find((a) => names(a).includes(q)) ||
     list.find((a) => names(a).some((n) => n.startsWith(q))) ||
     (q.length >= 3 ? list.find((a) => names(a).some((n) => n.split(/[^\p{L}\p{N}]+/u).includes(q) || n.includes(` ${q}`))) : null) || null;
+}
+
+// (QA 2026-12-13, B5 and B11) open_app of an Android app (pkg; ws: the windows; st: androidSys' state):
+//   { window }  its window is already open: that one comes to the front (no second launch: it waited 10 s for a
+//               window that never came, and the open one stayed behind)
+//   { error: 'android-off' }  Android is stopped or paused: starting or thawing it is an administrator action, refused
+//               to an agent's input (hands_native_guard), so the launch would only leave the loading window ending
+//               in "couldn't start"; the agent is told, with the hint to hand off
+//   {}          launch it as the launcher does (running: its entry runs once the launcher is up)
+export function androidOpenStep(ws, pkg, st) {
+  const id = `waydroid.${pkg}`;
+  const open = (ws || []).filter((w) => w && (w.args?.appId || w.appId) === id);
+  if (open.length) return { window: open[open.length - 1].id };
+  if (!st || !st.running || st.frozen) return { error: 'android-off' };
+  return {};
+}
+// the window a launch brought (open_app's "ready"): a new one of that app, else the first new one; never the
+// window LordOS itself shows while Android starts (loading: its app id), which is not the app's.
+// own: only the app's own window counts (an Android app: after Android restarts its services it brings its other
+// windows back by itself, and one of those was answered as the launched app's, VM 156 2026-12-13)
+export function launchedWindow(fresh, ofApp, loading, own = false) {
+  const real = (fresh || []).filter((w) => w && w.app !== loading);
+  return real.find(ofApp) || (own ? null : real[0]) || null;
 }
 
 // (0.8.9.6.3) handoff's app: the person-only app or Settings page the agent asks LordOS to open and lend at the person's
