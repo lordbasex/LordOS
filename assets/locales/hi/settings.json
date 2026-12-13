@@ -481,6 +481,7 @@
   "users.current": "वर्तमान पासवर्ड",
   "users.delete": "उपयोगकर्ता हटाएँ",
   "users.deleteConfirm": "{name} का खाता हटाएँ? उनका सत्र बंद कर दिया जाएगा।",
+  "users.deleteAndroid": "अगर वे Android ऐप्स इस्तेमाल करते थे, तो होम फ़ोल्डर रखे जाने पर भी उनका Android डेटा हटा दिया जाता है।",
   "users.deleted": "उपयोगकर्ता हटाया गया।",
   "users.fullName": "पूरा नाम",
   "users.keepHome": "उनका होम फ़ोल्डर रखें",

@@ -212,5 +212,7 @@
   "microg.step.save": "Menyimpan pilihan Anda…",
   "microg.step.install": "Memasang microG…",
   "microg.step.remove": "Menghapus microG…",
-  "microg.step.restart": "Memulai ulang Android…"
+  "microg.step.restart": "Memulai ulang Android…",
+  "microg.storeRow": "microG, untuk aplikasi yang memerlukan layanan Google Play",
+  "microg.storeOpen": "Buka di Pengaturan…"
 }

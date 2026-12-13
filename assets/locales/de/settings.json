@@ -481,6 +481,7 @@
   "users.current": "Aktuelles Passwort",
   "users.delete": "Benutzer löschen",
   "users.deleteConfirm": "Das Konto von {name} löschen? Die Sitzung wird geschlossen.",
+  "users.deleteAndroid": "Hat die Person Android-Apps genutzt, werden auch ihre Android-Daten gelöscht, selbst wenn der Benutzerordner behalten wird.",
   "users.deleted": "Benutzer gelöscht.",
   "users.fullName": "Vollständiger Name",
   "users.keepHome": "Persönlichen Ordner behalten",

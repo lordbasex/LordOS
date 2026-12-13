@@ -509,6 +509,7 @@
   "users.current": "كلمة السر الحالية",
   "users.delete": "حذف المستخدم",
   "users.deleteConfirm": "هل تريد حذف حساب {name}؟ ستُغلق جلسته.",
+  "users.deleteAndroid": "إذا كان يستخدم تطبيقات Android، تُحذف بيانات Android الخاصة به أيضًا، حتى عند الاحتفاظ بالمجلد الرئيسي.",
   "users.deleted": "حُذف المستخدم.",
   "users.fullName": "الاسم الكامل",
   "users.keepHome": "الاحتفاظ بمجلده الرئيسي",

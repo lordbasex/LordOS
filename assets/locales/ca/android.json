@@ -213,5 +213,7 @@
   "microg.step.save": "S'està desant la teva elecció…",
   "microg.step.install": "S'està instal·lant microG…",
   "microg.step.remove": "S'està traient microG…",
-  "microg.step.restart": "S'està reiniciant Android…"
+  "microg.step.restart": "S'està reiniciant Android…",
+  "microg.storeRow": "microG, per a les aplicacions que necessiten els serveis de Google Play",
+  "microg.storeOpen": "Obre a Configuració…"
 }

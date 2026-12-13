@@ -481,6 +481,7 @@
   "users.current": "Nuvarande lösenord",
   "users.delete": "Radera användare",
   "users.deleteConfirm": "Radera kontot för {name}? Användarens session stängs.",
+  "users.deleteAndroid": "Om personen använde Android-appar raderas även Android-datan, även om hemmappen behålls.",
   "users.deleted": "Användaren har raderats.",
   "users.fullName": "Fullständigt namn",
   "users.keepHome": "Behåll hemmappen",

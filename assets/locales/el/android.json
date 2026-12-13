@@ -213,5 +213,7 @@
   "microg.step.save": "Αποθήκευση της επιλογής σας…",
   "microg.step.install": "Εγκατάσταση του microG…",
   "microg.step.remove": "Αφαίρεση του microG…",
-  "microg.step.restart": "Επανεκκίνηση του Android…"
+  "microg.step.restart": "Επανεκκίνηση του Android…",
+  "microg.storeRow": "microG, για εφαρμογές που χρειάζονται τις υπηρεσίες Google Play",
+  "microg.storeOpen": "Άνοιγμα στις Ρυθμίσεις…"
 }

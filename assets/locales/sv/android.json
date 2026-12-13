@@ -213,5 +213,7 @@
   "microg.step.save": "Sparar ditt val…",
   "microg.step.install": "Installerar microG…",
   "microg.step.remove": "Tar bort microG…",
-  "microg.step.restart": "Startar om Android…"
+  "microg.step.restart": "Startar om Android…",
+  "microg.storeRow": "microG, för appar som behöver Google Play-tjänster",
+  "microg.storeOpen": "Öppna i Inställningar…"
 }

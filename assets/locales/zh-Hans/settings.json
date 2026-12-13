@@ -474,6 +474,7 @@
   "users.current": "当前密码",
   "users.delete": "删除用户",
   "users.deleteConfirm": "删除 {name} 的账户？其会话将被关闭。",
+  "users.deleteAndroid": "如果此用户使用过 Android 应用,即使保留个人文件夹,其 Android 数据也会被删除。",
   "users.deleted": "用户已删除。",
   "users.fullName": "全名",
   "users.keepHome": "保留其个人文件夹",

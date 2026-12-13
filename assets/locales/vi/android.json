@@ -212,5 +212,7 @@
   "microg.step.save": "Đang lưu lựa chọn của bạn…",
   "microg.step.install": "Đang cài microG…",
   "microg.step.remove": "Đang gỡ microG…",
-  "microg.step.restart": "Đang khởi động lại Android…"
+  "microg.step.restart": "Đang khởi động lại Android…",
+  "microg.storeRow": "microG, cho các ứng dụng cần dịch vụ Google Play",
+  "microg.storeOpen": "Mở trong Cài đặt…"
 }

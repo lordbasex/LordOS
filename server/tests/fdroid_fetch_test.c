@@ -75,7 +75,7 @@ static int exchange(int repo, int what, const char *path, uint64_t max, const ch
 }
 
 static void test_rules(void) {
-    CHECK(fdg_host(0) && !strcmp(fdg_host(0), "f-droid.org") && !strcmp(fdg_host(1), "apt.izzysoft.de") && !fdg_host(2) && !fdg_host(-1));
+    CHECK(fdg_host(0) && !strcmp(fdg_host(0), "f-droid.org") && !strcmp(fdg_host(1), "apt.izzysoft.de") && !strcmp(fdg_host(2), "microg.org") && !fdg_host(3) && !fdg_host(-1));
     CHECK(!strcmp(fdg_id(0), "fdroid") && !strcmp(fdg_id(1), "izzyondroid"));
     CHECK(strlen(fdg_fingerprint(0)) == 64 && strlen(fdg_fingerprint(1)) == 64);
     CHECK(fdg_what("entry") == FDG_ENTRY && fdg_what("index") == FDG_INDEX && fdg_what("file") == FDG_FILE && fdg_what("x") < 0 && fdg_what(NULL) < 0);
@@ -88,7 +88,7 @@ static void test_rules(void) {
     static const char *const bad_paths[] = { "", "x.apk", "/../etc/passwd", "/a/../b.apk", "//evil.example/x.apk", "/a?b.apk",
                                              "/a#b.apk", "/a\\b.apk", "/a\n.apk", NULL };
     for (int i = 0; bad_paths[i]; i++) CHECK(!fdg_request_ok(0, FDG_FILE, bad_paths[i], 100));
-    CHECK(!fdg_request_ok(2, FDG_FILE, "/a.apk", 100) && !fdg_request_ok(-1, FDG_ENTRY, "/entry.jar", 100) && !fdg_request_ok(0, 3, "/a.apk", 100));
+    CHECK(!fdg_request_ok(3, FDG_FILE, "/a.apk", 100) && fdg_request_ok(2, FDG_FILE, "/a.apk", 100) && !fdg_request_ok(-1, FDG_ENTRY, "/entry.jar", 100) && !fdg_request_ok(0, 3, "/a.apk", 100));
     CHECK(!fdg_request_ok(0, FDG_FILE, "/a.apk", 0));
     char up[FDG_URLPATH_MAX];
     CHECK(!fdg_url_path(1, "/org.example.app_42.apk", up, sizeof up) && !strcmp(up, "/fdroid/repo/org.example.app_42.apk"));
@@ -176,7 +176,7 @@ static void test_helper(const char *bin) {
     const char *bad[] = {
         "{}", "[0]", "not json", "{\"repo\":0,\"what\":\"entry\",\"path\":\"/entry.jar\"}",
         "{\"repo\":0,\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100,\"host\":\"evil.example\"}",
-        "{\"repo\":2,\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100}",
+        "{\"repo\":3,\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100}",
         "{\"repo\":-1,\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100}",
         "{\"repo\":0.5,\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100}",
         "{\"repo\":\"0\",\"what\":\"entry\",\"path\":\"/entry.jar\",\"max\":100}",

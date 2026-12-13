@@ -212,5 +212,7 @@
   "microg.step.save": "正在保存你的选择…",
   "microg.step.install": "正在安装 microG…",
   "microg.step.remove": "正在移除 microG…",
-  "microg.step.restart": "正在重启 Android…"
+  "microg.step.restart": "正在重启 Android…",
+  "microg.storeRow": "microG,适用于需要 Google Play 服务的应用",
+  "microg.storeOpen": "在设置中打开…"
 }

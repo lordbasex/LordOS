@@ -37,7 +37,7 @@ import { notify } from './notify.js';
 import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, busy: null, error: null };
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -51,7 +51,7 @@ export function refreshAndroidSys() {
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
-    microg: st.microg === true };
+    microg: st.microg === true, microgSupported: st.microgSupported === true };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: true });

@@ -481,6 +481,7 @@
   "users.current": "Senha atual",
   "users.delete": "Excluir usuário",
   "users.deleteConfirm": "Excluir a conta de {name}? A sessão será encerrada.",
+  "users.deleteAndroid": "Se a pessoa usava apps Android, os dados Android dela também são apagados, mesmo que a pasta pessoal seja mantida.",
   "users.deleted": "Usuário excluído.",
   "users.fullName": "Nome completo",
   "users.keepHome": "Manter a pasta pessoal",

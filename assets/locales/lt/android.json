@@ -214,5 +214,7 @@
   "microg.step.save": "Išsaugomas jūsų pasirinkimas…",
   "microg.step.install": "Diegiamas microG…",
   "microg.step.remove": "Šalinamas microG…",
-  "microg.step.restart": "Android paleidžiamas iš naujo…"
+  "microg.step.restart": "Android paleidžiamas iš naujo…",
+  "microg.storeRow": "microG – programoms, kurioms reikia „Google Play“ paslaugų",
+  "microg.storeOpen": "Atverti nustatymuose…"
 }

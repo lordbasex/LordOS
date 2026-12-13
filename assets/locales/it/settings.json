@@ -481,6 +481,7 @@
   "users.current": "Password attuale",
   "users.delete": "Elimina utente",
   "users.deleteConfirm": "Eliminare l’account di {name}? La sua sessione verrà chiusa.",
+  "users.deleteAndroid": "Se usava app Android, anche i suoi dati Android vengono eliminati, anche se la cartella personale viene mantenuta.",
   "users.deleted": "Utente eliminato.",
   "users.fullName": "Nome completo",
   "users.keepHome": "Conserva la sua cartella home",

@@ -213,5 +213,7 @@
   "microg.step.save": "আপনার পছন্দ সংরক্ষণ হচ্ছে…",
   "microg.step.install": "microG ইনস্টল হচ্ছে…",
   "microg.step.remove": "microG সরানো হচ্ছে…",
-  "microg.step.restart": "Android রিস্টার্ট হচ্ছে…"
+  "microg.step.restart": "Android রিস্টার্ট হচ্ছে…",
+  "microg.storeRow": "microG, যেসব অ্যাপের Google Play পরিষেবা দরকার তাদের জন্য",
+  "microg.storeOpen": "সেটিংসে খুলুন…"
 }

@@ -115,6 +115,17 @@ static const AsjEvent *end_of(int job) {
 static const char *err_of(int job) { const AsjEvent *e = end_of(job); return !e ? "(no end)" : e->state > 0 ? "" : e->error; }
 
 static void pure(void) {
+    /* M2 (microG): the two names only from microG's repository, and nothing else from it; microG's own certificate */
+    CHECK(as_repo_index("microg") == AS_REPO_MICROG && AS_REPO_MICROG >= AS_REPOS_PUBLIC, "microG's repository is not public");
+    CHECK(as_pkg_allowed(AS_REPO_MICROG, "com.google.android.gms") && as_pkg_allowed(AS_REPO_MICROG, "com.android.vending") &&
+          !as_pkg_allowed(AS_REPO_MICROG, "com.google.android.gsf") && !as_pkg_allowed(AS_REPO_MICROG, "org.example.hello"),
+          "microG's repository gives its two packages only");
+    CHECK(!as_pkg_allowed(0, "com.google.android.gms") && !as_pkg_allowed(1, "com.android.vending") && as_pkg_allowed(0, "org.example.hello") &&
+          !as_pkg_allowed(-1, "org.example.hello") && !as_pkg_allowed(AS_REPOS, "org.example.hello"), "and nobody else gives them");
+    CHECK(as_signer_pin(AS_REPO_MICROG, "com.google.android.gms") && !strcmp(as_signer_pin(AS_REPO_MICROG, "com.android.vending"), AS_MICROG_CERT) &&
+          !as_signer_pin(0, "com.google.android.gms") && !as_signer_pin(AS_REPO_MICROG, "org.example.hello"), "the signer pin");
+    CHECK(!strcmp(fdg_host(AS_REPO_MICROG), "microg.org") && !strcmp(fdg_fingerprint(AS_REPO_MICROG), AS_MICROG_CERT) &&
+          fdg_request_ok(AS_REPO_MICROG, FDG_ENTRY, "/entry.jar", 1024), "X11+: microg.org, its key");
     /* lord.admin.request (js_sys.c) never sends the Store's actions nor user-verify for JavaScript */
     CHECK(admin_js_refused("android-app-install") && admin_js_refused("android-app-remove") && admin_js_refused("user-verify") &&
           !admin_js_refused("android-start") && !admin_js_refused("android-app-install2") && !admin_js_refused("android-app") &&
@@ -319,6 +330,30 @@ int main(void) {
     CHECK(asj_install(0, "org.example.hello", 4, err) == 0 && !strcmp(err, "android.unknownApp"), "no such version: %s", err);
     CHECK(asj_install(0, "org.example.nothere", 1, err) == 0 && !strcmp(err, "android.unknownApp"), "no such app: %s", err);
     CHECK(asj_install(1, "org.example.hello", 3, err) == 0 && !strcmp(err, "android.unknownApp"), "IzzyOnDroid is off: %s", err);
+    /* M2: microG's repository never through install(), its names never from another repository */
+    CHECK(asj_install(AS_REPO_MICROG, "com.google.android.gms", 1, err) == 0 && !strcmp(err, "android.unknownApp"), "microg repo via install: %s", err);
+    CHECK(asj_install(0, "com.google.android.gms", 1, err) == 0 && !strcmp(err, "android.unknownApp"), "gms from F-Droid: %s", err);
+    CHECK(asj_install(0, "com.android.vending", 1, err) == 0 && !strcmp(err, "android.unknownApp"), "vending from F-Droid: %s", err);
+    /* the microG job against a repository with other apps (the test one under its key): nothing of it is taken */
+    {
+        asj_set_fingerprint(AS_REPO_MICROG, fp);
+        int mj = asj_microg(1, err);
+        CHECK(mj > 0, "microG job queued: %s", err);
+        CHECK(!strcmp(err_of(mj), "android.unknownApp"), "a repository without microG's packages: %s", err_of(mj));
+        asj_lock();
+        const AsCatalog *cc = asj_catalog();
+        int leaked = 0;
+        for (int i = 0; i < cc->napps; i++) if (cc->apps[i].repo == AS_REPO_MICROG) leaked = 1;
+        asj_unlock();
+        CHECK(!leaked, "microG's repository never in the Store's catalog");
+        AsjRepo mr;
+        asj_repo(AS_REPO_MICROG, &mr);
+        CHECK(!mr.on, "and never one of the person's switches");
+        CHECK(asj_set_repo(AS_REPO_MICROG, 1) != 0, "its switch can't be turned on");
+        asj_set_fingerprint(AS_REPO_MICROG, NULL);
+        mj = asj_microg(0, err);
+        CHECK(mj > 0 && !strcmp(err_of(mj), ""), "microG off with nothing installed: %s", err_of(mj));
+    }
     CHECK(asj_install(0, "../x.y", 1, err) == 0, "a bad package");
     /* the server's APK isn't the index's: refused by its hash, nothing kept */
     job = asj_install(0, "org.example.x86app", 1, err);

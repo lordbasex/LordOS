@@ -214,5 +214,7 @@
   "microg.step.save": "Se salvează alegerea ta…",
   "microg.step.install": "Se instalează microG…",
   "microg.step.remove": "Se elimină microG…",
-  "microg.step.restart": "Se repornește Android…"
+  "microg.step.restart": "Se repornește Android…",
+  "microg.storeRow": "microG, pentru aplicațiile care au nevoie de serviciile Google Play",
+  "microg.storeOpen": "Deschide în Setări…"
 }

@@ -474,6 +474,7 @@
   "users.current": "目前的密碼",
   "users.delete": "刪除使用者",
   "users.deleteConfirm": "要刪除 {name} 的帳號嗎？其工作階段將會關閉。",
+  "users.deleteAndroid": "如果此使用者用過 Android 應用程式,即使保留個人資料夾,其 Android 資料也會被刪除。",
   "users.deleted": "已刪除使用者。",
   "users.fullName": "全名",
   "users.keepHome": "保留其個人資料夾",

@@ -48,7 +48,7 @@ typedef struct {
 int asj_init(const AsjCfg *cfg);
 int asj_inited(void);
 
-enum { ASJ_REFRESH = 1, ASJ_ASSET = 2, ASJ_INSTALL = 3, ASJ_REMOVE = 4, ASJ_LOAD = 5 };
+enum { ASJ_REFRESH = 1, ASJ_ASSET = 2, ASJ_INSTALL = 3, ASJ_REMOVE = 4, ASJ_LOAD = 5, ASJ_MICROG = 6 };
 
 /* the catalog is loaded from the cached line index (no network) if it isn't yet or the language changed: a job id, 0 none */
 int asj_ensure_loaded(void);
@@ -63,6 +63,9 @@ int asj_asset(int repo, const char *pkg, int kind, int n, char err[ASJ_ERR_MAX])
 int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]);
 /* job id or 0 with err (android.removeRefused, android.notInstalled, android.busy); launcher_has: the launcher lists it */
 int asj_remove(const char *pkg, int launcher_has, char err[ASJ_ERR_MAX]);
+/* microG's switch (LordOS-bridge docs/proto/microg-eval.md, X10+/M2): on → microG's repository fetched and its two packages
+ * installed; off → those the Store installed from it removed. The job's id, or 0 (err: android.busy, ...) */
+int asj_microg(int on, char err[ASJ_ERR_MAX]);
 
 /* ---- the main thread ---- */
 int  asj_wake_fd(void);                     /* readable when asj_poll has something to do */

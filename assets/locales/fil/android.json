@@ -213,5 +213,7 @@
   "microg.step.save": "Sine-save ang pinili mo…",
   "microg.step.install": "Ini-install ang microG…",
   "microg.step.remove": "Inaalis ang microG…",
-  "microg.step.restart": "Nire-restart ang Android…"
+  "microg.step.restart": "Nire-restart ang Android…",
+  "microg.storeRow": "microG, para sa mga app na nangangailangan ng mga serbisyo ng Google Play",
+  "microg.storeOpen": "Buksan sa Settings…"
 }

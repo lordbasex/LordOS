@@ -213,5 +213,7 @@
   "microg.step.save": "در حال ذخیرهٔ انتخاب شما…",
   "microg.step.install": "در حال نصب microG…",
   "microg.step.remove": "در حال حذف microG…",
-  "microg.step.restart": "در حال راه‌اندازی دوبارهٔ Android…"
+  "microg.step.restart": "در حال راه‌اندازی دوبارهٔ Android…",
+  "microg.storeRow": "microG، برای برنامه‌هایی که به خدمات Google Play نیاز دارند",
+  "microg.storeOpen": "باز کردن در تنظیمات…"
 }

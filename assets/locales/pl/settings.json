@@ -488,6 +488,7 @@
   "users.current": "Obecne hasło",
   "users.delete": "Usuń użytkownika",
   "users.deleteConfirm": "Usunąć konto użytkownika {name}? Jego sesja zostanie zamknięta.",
+  "users.deleteAndroid": "Jeśli korzystał z aplikacji na Androida, jego dane Androida też zostaną usunięte, nawet gdy folder domowy zostanie zachowany.",
   "users.deleted": "Użytkownik usunięty.",
   "users.fullName": "Imię i nazwisko",
   "users.keepHome": "Zachowaj jego folder domowy",

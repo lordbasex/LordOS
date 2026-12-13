@@ -213,5 +213,7 @@
   "microg.step.save": "Seçiminiz kaydediliyor…",
   "microg.step.install": "microG kuruluyor…",
   "microg.step.remove": "microG kaldırılıyor…",
-  "microg.step.restart": "Android yeniden başlatılıyor…"
+  "microg.step.restart": "Android yeniden başlatılıyor…",
+  "microg.storeRow": "Google Play hizmetlerine ihtiyaç duyan uygulamalar için microG",
+  "microg.storeOpen": "Ayarlar'da aç…"
 }

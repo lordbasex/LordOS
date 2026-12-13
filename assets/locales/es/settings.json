@@ -481,6 +481,7 @@
   "users.current": "Contraseña actual",
   "users.delete": "Borrar usuario",
   "users.deleteConfirm": "¿Borrar la cuenta de {name}? Su sesión se cierra.",
+  "users.deleteAndroid": "Si usaba apps de Android, sus datos de Android también se borran, aunque se conserve la carpeta personal.",
   "users.deleted": "Usuario borrado.",
   "users.fullName": "Nombre completo",
   "users.keepHome": "Conservar su carpeta personal",

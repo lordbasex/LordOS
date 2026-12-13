@@ -213,5 +213,7 @@
   "microg.step.save": "Tallennetaan valintaasi…",
   "microg.step.install": "Asennetaan microG:tä…",
   "microg.step.remove": "Poistetaan microG:tä…",
-  "microg.step.restart": "Käynnistetään Android uudelleen…"
+  "microg.step.restart": "Käynnistetään Android uudelleen…",
+  "microg.storeRow": "microG sovelluksille, jotka tarvitsevat Google Play -palveluita",
+  "microg.storeOpen": "Avaa asetuksissa…"
 }

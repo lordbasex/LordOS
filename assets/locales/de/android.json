@@ -213,5 +213,7 @@
   "microg.step.save": "Deine Auswahl wird gespeichert …",
   "microg.step.install": "microG wird installiert …",
   "microg.step.remove": "microG wird entfernt …",
-  "microg.step.restart": "Android wird neu gestartet …"
+  "microg.step.restart": "Android wird neu gestartet …",
+  "microg.storeRow": "microG für Apps, die Google Play-Dienste brauchen",
+  "microg.storeOpen": "In den Einstellungen öffnen …"
 }

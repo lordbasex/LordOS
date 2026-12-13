@@ -172,6 +172,11 @@ void droid_act_mic(const AdminReq *r, const char *arg, size_t len);
 int  droida_app_install_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1], long long *code, long long *size,
                             char sha[65]);
 int  droida_app_remove_arg(const char *arg, size_t len, char pkg[DROIDA_APP_PKG_MAX + 1]);
+/* M2 (microG): com.google.android.gms and com.android.vending → 1; their APKs must carry DROIDA_MICROG_CERT, and
+ * com.android.vending is removed only when the installed one does (vending_is_microg) */
+#define DROIDA_MICROG_CERT "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165"
+int  droida_microg_pkg(const char *pkg);
+int  droida_p_signer_is(const char *out, size_t n, const char *pkg, const char *cert);
 struct stat;
 /* the person's APK as root takes it: a regular file of owner's with one link and exactly size bytes */
 int  droida_apk_stat_ok(const struct stat *st, uid_t owner, long long size);
@@ -188,6 +193,8 @@ void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
+/* an account removed (or a uid used again): its microG choice, Android and Android data gone (see droid_admin.c) */
+int  droid_user_gone(uid_t uid);
 
 #define ANDROID_ADMIN_ACTIONS \
     { "android-binder", droid_act_binder, 0 }, \

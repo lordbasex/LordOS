@@ -481,6 +481,7 @@
   "users.current": "বর্তমান পাসওয়ার্ড",
   "users.delete": "ব্যবহারকারী মুছুন",
   "users.deleteConfirm": "{name}-এর অ্যাকাউন্ট মুছবেন? তাঁর সেশন বন্ধ হয়ে যাবে।",
+  "users.deleteAndroid": "তিনি Android অ্যাপ ব্যবহার করে থাকলে, হোম ফোল্ডার রাখা হলেও তাঁর Android ডেটাও মুছে ফেলা হয়।",
   "users.deleted": "ব্যবহারকারী মুছে ফেলা হয়েছে।",
   "users.fullName": "পূর্ণ নাম",
   "users.keepHome": "তাঁর হোম ফোল্ডার রাখুন",

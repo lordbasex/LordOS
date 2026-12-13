@@ -481,6 +481,7 @@
   "users.current": "Current password",
   "users.delete": "Delete user",
   "users.deleteConfirm": "Delete the account of {name}? Their session will be closed.",
+  "users.deleteAndroid": "If they used Android apps, their Android data is deleted too, even when the home folder is kept.",
   "users.deleted": "User deleted.",
   "users.fullName": "Full name",
   "users.keepHome": "Keep their home folder",

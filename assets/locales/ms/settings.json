@@ -474,6 +474,7 @@
   "users.current": "Kata laluan semasa",
   "users.delete": "Padam pengguna",
   "users.deleteConfirm": "Padam akaun {name}? Sesinya akan ditutup.",
+  "users.deleteAndroid": "Jika mereka menggunakan apl Android, data Android mereka turut dipadam, walaupun folder rumah disimpan.",
   "users.deleted": "Pengguna dipadam.",
   "users.fullName": "Nama penuh",
   "users.keepHome": "Kekalkan folder rumahnya",

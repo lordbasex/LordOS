@@ -474,6 +474,7 @@
   "users.current": "現在のパスワード",
   "users.delete": "ユーザーを削除",
   "users.deleteConfirm": "{name} のアカウントを削除しますか？セッションは閉じられます。",
+  "users.deleteAndroid": "Android アプリを使っていた場合、ホームフォルダーを残しても Android のデータは削除されます。",
   "users.deleted": "ユーザーを削除しました。",
   "users.fullName": "フルネーム",
   "users.keepHome": "ホームフォルダを残す",

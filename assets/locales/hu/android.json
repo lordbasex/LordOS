@@ -213,5 +213,7 @@
   "microg.step.save": "A választás mentése…",
   "microg.step.install": "A microG telepítése…",
   "microg.step.remove": "A microG eltávolítása…",
-  "microg.step.restart": "Az Android újraindítása…"
+  "microg.step.restart": "Az Android újraindítása…",
+  "microg.storeRow": "microG a Google Play-szolgáltatásokat igénylő alkalmazásokhoz",
+  "microg.storeOpen": "Megnyitás a Beállításokban…"
 }

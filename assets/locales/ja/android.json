@@ -212,5 +212,7 @@
   "microg.step.save": "選択を保存中…",
   "microg.step.install": "microG をインストール中…",
   "microg.step.remove": "microG を削除中…",
-  "microg.step.restart": "Android を再起動中…"
+  "microg.step.restart": "Android を再起動中…",
+  "microg.storeRow": "microG(Google Play 開発者サービスが必要なアプリ向け)",
+  "microg.storeOpen": "設定で開く…"
 }

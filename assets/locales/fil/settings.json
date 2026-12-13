@@ -481,6 +481,7 @@
   "users.current": "Kasalukuyang password",
   "users.delete": "Burahin ang user",
   "users.deleteConfirm": "Burahin ang account ni {name}? Isasara ang session niya.",
+  "users.deleteAndroid": "Kung gumamit sila ng mga Android app, buburahin din ang kanilang Android data, kahit itago ang home folder.",
   "users.deleted": "Nabura ang user.",
   "users.fullName": "Buong pangalan",
   "users.keepHome": "Panatilihin ang home folder niya",

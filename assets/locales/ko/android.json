@@ -212,5 +212,7 @@
   "microg.step.save": "선택 저장 중…",
   "microg.step.install": "microG 설치 중…",
   "microg.step.remove": "microG 제거 중…",
-  "microg.step.restart": "Android 다시 시작 중…"
+  "microg.step.restart": "Android 다시 시작 중…",
+  "microg.storeRow": "microG, Google Play 서비스가 필요한 앱용",
+  "microg.storeOpen": "설정에서 열기…"
 }

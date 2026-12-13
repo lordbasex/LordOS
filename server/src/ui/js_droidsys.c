@@ -9,6 +9,7 @@
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
  *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", or "" (stopped, or not told)
+ *     microgSupported  the installed lord-droid knows --microg (its usage text names it)
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
  *                 by the admin helper's android-microg, M7; read here, never written)
  *
@@ -25,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -38,6 +40,26 @@ static long long read_num(const char *dir, const char *file) {
     if (n <= 0) return 0;
     v[n] = 0;
     return strtoll(v, NULL, 10);
+}
+
+/* Whether the installed lord-droid knows --microg (lordos-bridge-android from 2026-12-08 on): android-start passes it when
+ * the person's microG choice is on, and an older lord-droid refuses an option it doesn't know, so the microG card stays
+ * hidden until then. Its usage text names the option; the answer is kept until the program changes. */
+static int microg_supported(void) {
+    static struct stat seen;
+    static int known = -1;
+    struct stat st;
+    int fd = open(DROIDA_PROG, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > (32 << 20)) { if (fd >= 0) close(fd); return 0; }
+    if (known >= 0 && st.st_ino == seen.st_ino && st.st_dev == seen.st_dev && st.st_size == seen.st_size &&
+        st.st_mtim.tv_sec == seen.st_mtim.tv_sec && st.st_mtim.tv_nsec == seen.st_mtim.tv_nsec) { close(fd); return known; }
+    char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (m == MAP_FAILED) return 0;
+    known = memmem(m, (size_t)st.st_size, "[--microg]", 10) != NULL;
+    munmap(m, (size_t)st.st_size);
+    seen = st;
+    return known;
 }
 
 static int regular(const char *p) { struct stat st; return !stat(p, &st) && S_ISREG(st.st_mode) && st.st_size > 0; }
@@ -67,6 +89,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "ready", JS_NewBool(c, running && ready));
     JS_SetPropertyStr(c, o, "busy", JS_NewString(c, busy));
     JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
+    JS_SetPropertyStr(c, o, "microgSupported", JS_NewBool(c, microg_supported()));
     return o;
 }
 

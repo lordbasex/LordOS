@@ -481,6 +481,7 @@
   "users.current": "Nenosiri la sasa",
   "users.delete": "Futa mtumiaji",
   "users.deleteConfirm": "Ungependa kufuta akaunti ya {name}? Kipindi chake kitafungwa.",
+  "users.deleteAndroid": "Ikiwa alitumia programu za Android, data yake ya Android pia inafutwa, hata folda ya nyumbani ikihifadhiwa.",
   "users.deleted": "Mtumiaji amefutwa.",
   "users.fullName": "Jina kamili",
   "users.keepHome": "Hifadhi folda yake ya nyumbani",

@@ -25,7 +25,10 @@
 #include <stdint.h>
 
 #define AS_DIR ".local/share/lordos/android/store"
-#define AS_REPOS 2
+#define AS_REPOS 3
+#define AS_REPOS_PUBLIC 2                         /* F-Droid and IzzyOnDroid: listed, switched, browsed */
+#define AS_REPO_MICROG 2                          /* microG's repository: only gms and vending, only for the microG switch */
+#define AS_MICROG_CERT "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165"
 #define AS_SDK 36                                /* the image is Android 16 */
 #define AS_APK_MAX (2LL << 30)
 #define AS_PKG_MAX 200                           /* the admin helper's and droidicon_pkg_ok's limit */
@@ -46,8 +49,15 @@ int as_write_file(int dir, const char *name, const void *data, size_t n);
 /* the person's switch from "repos": 1 on (the default), 0 off */
 int as_repo_on(int store, int repo);
 int as_repo_set(int store, int repo, int on);
-/* "fdroid" → 0, "izzyondroid" → 1, else -1 */
+/* "fdroid" → 0, "izzyondroid" → 1, "microg" → 2, else -1 */
 int as_repo_index(const char *id);
+/* M2 (LordOS-bridge docs/proto/microg-eval.md): com.google.android.gms and com.android.vending come only from microG's
+ * repository, and microG's repository gives nothing else → 1 when repo may offer pkg */
+int as_pkg_allowed(int repo, const char *pkg);
+/* the one signer an APK of (repo, pkg) must have when it isn't the index's: microG's own certificate for its two packages
+ * (index-v2's signer lists the Google certificate microG presents, never a trust anchor); NULL otherwise */
+const char *as_signer_pin(int repo, const char *pkg);
+int as_microg_pkg(const char *pkg);
 
 /* "<ts> <sha>" → 0 with ts and sha (64 lowercase hex), else -1 */
 int as_state_parse(const char *s, size_t n, long long *ts, char sha[65]);

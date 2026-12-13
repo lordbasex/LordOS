@@ -488,6 +488,7 @@
   "users.current": "Parola actuală",
   "users.delete": "Șterge utilizatorul",
   "users.deleteConfirm": "Ștergeți contul lui {name}? Sesiunea sa va fi închisă.",
+  "users.deleteAndroid": "Dacă folosea aplicații Android, datele Android sunt șterse și ele, chiar dacă dosarul personal este păstrat.",
   "users.deleted": "Utilizatorul a fost șters.",
   "users.fullName": "Nume complet",
   "users.keepHome": "Păstrează dosarul personal",

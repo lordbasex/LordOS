@@ -212,5 +212,7 @@
   "microg.step.save": "กำลังบันทึกตัวเลือกของคุณ…",
   "microg.step.install": "กำลังติดตั้ง microG…",
   "microg.step.remove": "กำลังเอา microG ออก…",
-  "microg.step.restart": "กำลังรีสตาร์ท Android…"
+  "microg.step.restart": "กำลังรีสตาร์ท Android…",
+  "microg.storeRow": "microG สำหรับแอปที่ต้องใช้บริการ Google Play",
+  "microg.storeOpen": "เปิดในการตั้งค่า…"
 }

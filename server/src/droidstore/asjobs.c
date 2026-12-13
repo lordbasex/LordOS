@@ -407,8 +407,8 @@ static void load_all(int store) {
     char lang[16];
     cur_lang(lang);
     AsCatalog c = { 0 };
-    char errs[AS_REPOS][ASJ_ERR_MAX];
-    for (int r = 0; r < AS_REPOS; r++) {
+    char errs[AS_REPOS_PUBLIC][ASJ_ERR_MAX];
+    for (int r = 0; r < AS_REPOS_PUBLIC; r++) {
         errs[r][0] = 0;
         if (as_repo_on(store, r)) load_repo(store, r, lang, &c, errs[r]);
     }
@@ -417,7 +417,7 @@ static void load_all(int store) {
     cat = c;
     snprintf(cat_lang, sizeof cat_lang, "%s", lang);
     cat_loaded = 1;
-    for (int r = 0; r < AS_REPOS; r++) if (errs[r][0] && !repo_err[r][0]) snprintf(repo_err[r], ASJ_ERR_MAX, "%s", errs[r]);
+    for (int r = 0; r < AS_REPOS_PUBLIC; r++) if (errs[r][0] && !repo_err[r][0]) snprintf(repo_err[r], ASJ_ERR_MAX, "%s", errs[r]);
     pthread_mutex_unlock(&mu);
 }
 
@@ -488,7 +488,7 @@ static void do_refresh(Job *j) {
     int store = open_store();
     if (store < 0) { ev(j, -1, NULL, -1, NULL, "android.noSpace"); return; }
     int first = -1;
-    for (int r = 0; r < AS_REPOS; r++) {
+    for (int r = 0; r < AS_REPOS_PUBLIC; r++) {
         if (!as_repo_on(store, r)) continue;
         ev(j, 0, fdg_id(r), -1, NULL, NULL);
         char err[ASJ_ERR_MAX];
@@ -615,9 +615,12 @@ static void admin_code_of(const char *got, const char *fallback, char out[ASJ_ER
     snprintf(out, ASJ_ERR_MAX, "%s", fallback);
 }
 
-static void do_install(Job *j) {
+/* One version (j: repo, pkg, code, size, path, sha, signer): download, checks, the admin step. 1 installed, else 0 with
+ * err. Progress events go out; the end's is the caller's. */
+static int install_one(Job *j, char err[ASJ_ERR_MAX]) {
     int store = open_store(), ad = store >= 0 ? as_subdir(store, "apk") : -1;
-    char part[AS_PKG_MAX + 64], final[AS_PKG_MAX + 40], err[ASJ_ERR_MAX] = "android.noSpace", got[ASJ_ERR_MAX];
+    char part[AS_PKG_MAX + 64], final[AS_PKG_MAX + 40], got[ASJ_ERR_MAX];
+    snprintf(err, ASJ_ERR_MAX, "android.noSpace");
     int fd = -1, hf = -1, ok = 0, staged = 0;
     char *out = NULL;
     size_t n = 0;
@@ -629,48 +632,58 @@ static void do_install(Job *j) {
     ev(j, 0, "verify", -1, NULL, NULL);
     uint64_t size = 0;
     char hex[65];
-    if (hash_fd(fd, &size, hex) || size != (uint64_t)j->size || strcmp(hex, j->sha)) { snprintf(err, sizeof err, "android.hash"); goto end; }
+    if (hash_fd(fd, &size, hex) || size != (uint64_t)j->size || strcmp(hex, j->sha)) { snprintf(err, ASJ_ERR_MAX, "android.hash"); goto end; }
     /* the APK's own identity, read by the sandboxed lord-fdroid from a descriptor of its own (no shared offset) */
     hf = openat(ad, part, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat a, b;
-    if (hf < 0 || fstat(hf, &a) || fstat(fd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) { snprintf(err, sizeof err, "android.apkMismatch"); goto end; }
+    if (hf < 0 || fstat(hf, &a) || fstat(fd, &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) { snprintf(err, ASJ_ERR_MAX, "android.apkMismatch"); goto end; }
     char *argv[] = { "lord-fdroid", "--apk", NULL };
     if (run_fdroid(argv, hf, -1, &out, &n, "android.apkMismatch", err)) goto end;
     char ppkg[AS_PKG_MAX + 1], psig[65], plin[FD_LINEAGE_MAX][65];
     long long pcode = 0;
     int pmin = -1, nlin = 0;
     /* the index's signer: the one Android 16 verifies, or an older certificate whose rotation to it verified */
-    if (as_parse_p(out, n, ppkg, &pcode, psig, &pmin, plin, &nlin) || strcmp(ppkg, j->pkg) || pcode != j->code || !j->signer[0] ||
-        !as_p_signer_ok(j->signer, psig, (const char (*)[65])plin, nlin)) {
+    /* microG's two packages (M2): the APK's own signer must be microG's certificate, exactly (no rotation), whatever the
+     * index's signer field says (it lists the Google certificate microG presents) */
+    const char *pin = as_signer_pin(j->repo, j->pkg);
+    if (as_parse_p(out, n, ppkg, &pcode, psig, &pmin, plin, &nlin) || strcmp(ppkg, j->pkg) || pcode != j->code ||
+        (pin ? strcmp(psig, pin) != 0 : (!j->signer[0] || !as_p_signer_ok(j->signer, psig, (const char (*)[65])plin, nlin)))) {
         fprintf(stderr, "android store: %s %lld: the APK isn't the one the signed index names (package, versionCode or signer)\n", j->pkg, j->code);
-        snprintf(err, sizeof err, "android.apkMismatch");
+        snprintf(err, ASJ_ERR_MAX, "android.apkMismatch");
         goto end;
     }
-    if (pmin > AS_SDK) { snprintf(err, sizeof err, "android.incompatible"); goto end; }
+    if (pmin > AS_SDK) { snprintf(err, ASJ_ERR_MAX, "android.incompatible"); goto end; }
     unlinkat(ad, final, 0);
-    if (renameat2(ad, part, ad, final, RENAME_NOREPLACE)) { snprintf(err, sizeof err, "android.noSpace"); goto end; }
+    if (renameat2(ad, part, ad, final, RENAME_NOREPLACE)) { snprintf(err, ASJ_ERR_MAX, "android.noSpace"); goto end; }
     staged = 1;
-    if (wait_android(j)) { snprintf(err, sizeof err, "android.notRunning"); goto end; }
+    if (wait_android(j)) { snprintf(err, ASJ_ERR_MAX, "android.notRunning"); goto end; }
     ev(j, 0, "install", -1, NULL, NULL);
     int r = admin_step(j, "android.installed", got);
     if (r == 1) {
         if (as_installed_set(store, j->pkg, j->code, fdg_id(j->repo), now_ms())) fprintf(stderr, "android store: %s: installed, but the record couldn't be written\n", j->pkg);
         ok = 1;
     } else if (r == 0) admin_code_of(got, "android.installFailed", err);
-    else snprintf(err, sizeof err, "android.installUnconfirmed");
+    else snprintf(err, ASJ_ERR_MAX, "android.installUnconfirmed");
 end:
     free(out);
     if (fd >= 0) close(fd);
     if (hf >= 0) close(hf);
     if (ad >= 0) { unlinkat(ad, part, 0); if (staged || ok) unlinkat(ad, final, 0); close(ad); }
     if (store >= 0) close(store);
-    if (ok) ev(j, 1, NULL, -1, NULL, NULL);
+    return ok;
+}
+
+static void do_install(Job *j) {
+    char err[ASJ_ERR_MAX];
+    if (install_one(j, err)) ev(j, 1, NULL, -1, NULL, NULL);
     else ev(j, -1, NULL, -1, NULL, err);
 }
 
-static void do_remove(Job *j) {
-    char err[ASJ_ERR_MAX] = "android.notRunning", got[ASJ_ERR_MAX];
+/* 1 removed, else 0 with err (progress events only) */
+static int remove_one(Job *j, char err[ASJ_ERR_MAX]) {
+    char got[ASJ_ERR_MAX];
     int ok = 0;
+    snprintf(err, ASJ_ERR_MAX, "android.notRunning");
     if (!wait_android(j)) {
         ev(j, 0, "remove", -1, NULL, NULL);
         int r = admin_step(j, "android.removed", got);
@@ -680,8 +693,85 @@ static void do_remove(Job *j) {
             if (store >= 0) close(store);
             ok = 1;
         } else if (r == 0) admin_code_of(got, "android.removeFailed", err);
-        else snprintf(err, sizeof err, "android.installUnconfirmed");
+        else snprintf(err, ASJ_ERR_MAX, "android.installUnconfirmed");
     }
+    return ok;
+}
+
+static void do_remove(Job *j) {
+    char err[ASJ_ERR_MAX];
+    if (remove_one(j, err)) ev(j, 1, NULL, -1, NULL, NULL);
+    else ev(j, -1, NULL, -1, NULL, err);
+}
+
+/* ---- microG (LordOS-bridge docs/proto/microg-eval.md, X10+/X11+/M2; approved 2026-12-08) ----
+ * One job for the person's switch, so its two installs (or removals) are one click's: on fetches microG's own repository
+ * (its pinned key; only gms and vending are read from it), then installs microG Services and microG Companion, newest
+ * compatible version each, every APK's signer microG's certificate exactly; off removes those of the two the Store
+ * installed from microG's repository, Companion first. The choice itself (admin.c android-microg) is the SDK's step. */
+static void microg_sub(Job *j, int sub) { pthread_mutex_lock(&mu); j->akind = sub; pthread_mutex_unlock(&mu); }
+
+static void do_microg(Job *j) {
+    static const char *const order[2] = { "com.google.android.gms", "com.android.vending" };
+    char err[ASJ_ERR_MAX] = "android.noSpace";
+    int ok = 0, store = open_store();
+    if (store < 0) goto end;
+    if (j->n) {
+        ev(j, 0, "source", -1, NULL, NULL);
+        if (refresh_repo(store, AS_REPO_MICROG, err)) { fprintf(stderr, "android store: microg: the refresh failed: %s\n", err); goto end; }
+        char lang[16];
+        cur_lang(lang);
+        AsCatalog c = { 0 };
+        if (load_repo(store, AS_REPO_MICROG, lang, &c, err)) { if (!err[0]) snprintf(err, ASJ_ERR_MAX, "android.signature"); as_catalog_free(&c); goto end; }
+        Job plan[2];
+        for (int i = 0; i < 2; i++) {
+            const AsApp *a = as_find(&c, AS_REPO_MICROG, order[i]);
+            const AsVer *v = NULL;
+            for (int k = 0; a && k < a->nv && !v; k++) if (as_compat(&a->v[k], AS_SDK) == AS_OK) v = &a->v[k];
+            if (!v) { snprintf(err, ASJ_ERR_MAX, a ? "android.incompatible" : "android.unknownApp"); as_catalog_free(&c); goto end; }
+            plan[i] = *j;
+            snprintf(plan[i].pkg, sizeof plan[i].pkg, "%s", order[i]);
+            plan[i].repo = AS_REPO_MICROG;
+            plan[i].code = as_code(v->code);
+            plan[i].size = strtoll(v->size, NULL, 10);
+            snprintf(plan[i].path, sizeof plan[i].path, "%s", v->path);
+            snprintf(plan[i].sha, sizeof plan[i].sha, "%s", v->sha);
+            snprintf(plan[i].signer, sizeof plan[i].signer, "%s", AS_MICROG_CERT);
+        }
+        as_catalog_free(&c);
+        for (int i = 0; i < 2; i++) {
+            pthread_mutex_lock(&mu);
+            snprintf(j->pkg, sizeof j->pkg, "%s", plan[i].pkg);
+            j->repo = plan[i].repo; j->code = plan[i].code; j->size = plan[i].size;
+            memcpy(j->path, plan[i].path, sizeof j->path);
+            memcpy(j->sha, plan[i].sha, sizeof j->sha);
+            memcpy(j->signer, plan[i].signer, sizeof j->signer);
+            j->akind = ASJ_INSTALL;
+            pthread_mutex_unlock(&mu);
+            if (!install_one(j, err)) goto end;
+        }
+        ok = 1;
+    } else {
+        AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
+        int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : -1;
+        if (k < 0) { free(all); goto end; }
+        ok = 1;
+        for (int i = 1; i >= 0 && ok; i--) {
+            int have = 0;
+            for (int x = 0; x < k; x++) if (!strcmp(all[x].pkg, order[i]) && !strcmp(all[x].repo, "microg")) have = 1;
+            if (!have) continue;
+            pthread_mutex_lock(&mu);
+            snprintf(j->pkg, sizeof j->pkg, "%s", order[i]);
+            j->repo = AS_REPO_MICROG;
+            j->akind = ASJ_REMOVE;
+            pthread_mutex_unlock(&mu);
+            ok = remove_one(j, err);
+        }
+        free(all);
+    }
+end:
+    if (store >= 0) close(store);
+    microg_sub(j, 0);
     if (ok) ev(j, 1, NULL, -1, NULL, NULL);
     else ev(j, -1, NULL, -1, NULL, err);
 }
@@ -712,6 +802,7 @@ static void *worker(void *arg) {
         case ASJ_INSTALL: do_install(j); break;
         case ASJ_REMOVE: do_remove(j); break;
         case ASJ_LOAD: do_load(j); break;
+        case ASJ_MICROG: do_microg(j); break;
         }
         pthread_mutex_lock(&mu);
         q->running[w] = NULL;
@@ -847,11 +938,28 @@ int asj_asset(int repo, const char *pkg, int kind, int n, char err[ASJ_ERR_MAX])
     return id;
 }
 
-static int busy_locked(void) { return find_kind(ASJ_INSTALL) || find_kind(ASJ_REMOVE); }
+static int busy_locked(void) { return find_kind(ASJ_INSTALL) || find_kind(ASJ_REMOVE) || find_kind(ASJ_MICROG); }
+
+int asj_microg(int on, char err[ASJ_ERR_MAX]) {
+    snprintf(err, ASJ_ERR_MAX, "android.busy");
+    if (!inited) { snprintf(err, ASJ_ERR_MAX, "android.incompatible"); return 0; }
+    struct stat st;
+    if (on && (stat(fdroid_bin, &st) || !S_ISREG(st.st_mode))) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return 0; }
+    Job j = { .kind = ASJ_MICROG, .repo = AS_REPO_MICROG, .n = !!on };
+    snprintf(j.pkg, sizeof j.pkg, "com.google.android.gms");
+    int id = 0;
+    pthread_mutex_lock(&mu);
+    if (!busy_locked()) id = enqueue(&mainq, &j);
+    pthread_mutex_unlock(&mu);
+    if (id) err[0] = 0;
+    return id;
+}
 
 int asj_install(int repo, const char *pkg, long long code, char err[ASJ_ERR_MAX]) {
     snprintf(err, ASJ_ERR_MAX, "android.unknownApp");
     if (!inited || !as_pkg_ok(pkg) || code <= 0) return 0;
+    /* M2: microG's repository only through the microG switch (asj_microg), its two names from nowhere else */
+    if (repo < 0 || repo >= AS_REPOS_PUBLIC || !as_pkg_allowed(repo, pkg)) return 0;
     struct stat st;
     if (stat(fdroid_bin, &st) || !S_ISREG(st.st_mode)) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return 0; }
     Job j = { .kind = ASJ_INSTALL, .repo = repo, .code = code };
@@ -941,16 +1049,17 @@ void asj_poll(void) {
     Job *j = mainq.running[0];
     if (j && j->want_admin && !j->admin_id) {
         char arg[AS_PKG_MAX + 128];
-        const char *action = j->kind == ASJ_INSTALL ? "android-app-install" : "android-app-remove";
-        int n = j->kind == ASJ_INSTALL ? snprintf(arg, sizeof arg, "%s %lld %lld %s", j->pkg, j->code, j->size, j->sha)
-                                        : snprintf(arg, sizeof arg, "%s", j->pkg);
+        int k = j->kind == ASJ_MICROG ? j->akind : j->kind;    /* microG's job: the step it is on */
+        const char *action = k == ASJ_INSTALL ? "android-app-install" : "android-app-remove";
+        int n = k == ASJ_INSTALL ? snprintf(arg, sizeof arg, "%s %lld %lld %s", j->pkg, j->code, j->size, j->sha)
+                                  : snprintf(arg, sizeof arg, "%s", j->pkg);
         int id = admin_fn && n > 0 && (size_t)n < sizeof arg ? admin_fn(action, arg, (size_t)n) : -1;
         if (id > 0) j->admin_id = id;
         else {
             j->admin_id = -1;
             j->admin_done = 1;
             j->admin_ok = 0;
-            snprintf(j->admin_code, sizeof j->admin_code, "%s", j->kind == ASJ_INSTALL ? "android.installFailed" : "android.removeFailed");
+            snprintf(j->admin_code, sizeof j->admin_code, "%s", k == ASJ_INSTALL ? "android.installFailed" : "android.removeFailed");
             pthread_cond_broadcast(&admin_cv);
         }
     }

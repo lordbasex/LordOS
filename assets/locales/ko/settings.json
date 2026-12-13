@@ -474,6 +474,7 @@
   "users.current": "현재 암호",
   "users.delete": "사용자 삭제",
   "users.deleteConfirm": "{name}의 계정을 삭제하시겠습니까? 해당 세션이 종료됩니다.",
+  "users.deleteAndroid": "Android 앱을 사용했다면 홈 폴더를 남겨 두어도 Android 데이터는 함께 삭제됩니다.",
   "users.deleted": "사용자가 삭제되었습니다.",
   "users.fullName": "전체 이름",
   "users.keepHome": "홈 폴더 유지",

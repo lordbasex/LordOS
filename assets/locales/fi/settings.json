@@ -481,6 +481,7 @@
   "users.current": "Nykyinen salasana",
   "users.delete": "Poista käyttäjä",
   "users.deleteConfirm": "Poistetaanko käyttäjän {name} tili? Hänen istuntonsa suljetaan.",
+  "users.deleteAndroid": "Jos hän käytti Android-sovelluksia, myös hänen Android-tietonsa poistetaan, vaikka kotikansio säilytettäisiin.",
   "users.deleted": "Käyttäjä poistettu.",
   "users.fullName": "Koko nimi",
   "users.keepHome": "Säilytä hänen kotikansionsa",
