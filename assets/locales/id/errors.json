@@ -1099,6 +1099,7 @@
   "android.removeRefused": "Aplikasi ini bagian dari Android dan tidak dapat dihapus.",
   "android.busy": "Aplikasi Android lain sedang diinstal atau dihapus. Coba lagi setelah selesai.",
   "android.microgFailed": "Pengaturan microG tidak dapat diubah",
+  "android.leftovers": "Data Android yang ditinggalkan akun sebelumnya dengan nomor yang sama belum bisa dihapus; Android tetap mati sampai saat itu",
   "android.microgUnavailable": "microG belum bisa dipasang di LordOS ini",
   "android.microgGapps": "microG tidak bisa digunakan selama Google Play terpasang di Android"
 }

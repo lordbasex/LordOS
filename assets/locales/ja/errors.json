@@ -1099,6 +1099,7 @@
   "android.removeRefused": "このアプリは Android の一部のため、削除できません。",
   "android.busy": "別の Android アプリをインストールまたは削除中です。終了してからもう一度お試しください。",
   "android.microgFailed": "microG の設定を変更できませんでした",
+  "android.leftovers": "同じ番号の以前のアカウントが残した Android データをまだ削除できません。削除できるまで Android は起動しません",
   "android.microgUnavailable": "この LordOS にはまだ microG をインストールできません",
   "android.microgGapps": "Android に Google Play がインストールされている間は microG を使えません"
 }

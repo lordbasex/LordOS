@@ -12,6 +12,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.1-beta).
 
+### Fixed
+
+- **An account's Android sweep fails closed (automated security review of PR #418).** When removing a user, or creating
+  one whose uid was used before, can't remove all of that uid's old Android (its unit won't stop, a folder can't go),
+  the admin helper leaves root's marker `/var/lib/lordos/android/.<uid>.leftover` (0600). While it is there,
+  `android-start` and `android-microg on` run the sweep again first and refuse (`android.leftovers`) until it finishes,
+  and the Store's install and removal refuse; `android-microg off` always works. The microG choice is always cleared
+  first. Tests in `droid-admin-test` (the marker left, start/microG/removal refused, the next start sweeping and
+  starting). The message in all 35 languages.
+
 ### Added
 
 - **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on

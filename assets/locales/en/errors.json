@@ -1100,6 +1100,7 @@
   "android.removeRefused": "This app is part of Android and can't be removed.",
   "android.busy": "Another Android app is being installed or removed. Try again when it ends.",
   "android.microgFailed": "The microG setting couldn't be changed",
+  "android.leftovers": "Android data left by an earlier account with the same number couldn't be removed yet; Android stays off until it is",
   "android.microgUnavailable": "microG can't be installed on this LordOS yet",
   "android.microgGapps": "microG can't be used while Google Play is installed in Android"
 }

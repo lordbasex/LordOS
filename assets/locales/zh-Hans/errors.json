@@ -1099,6 +1099,7 @@
   "android.removeRefused": "此应用是 Android 的一部分，无法移除。",
   "android.busy": "正在安装或移除另一个 Android 应用。请在完成后重试。",
   "android.microgFailed": "无法更改 microG 设置",
+  "android.leftovers": "同一编号的旧帐户留下的 Android 数据暂时无法删除;删除之前 Android 保持关闭",
   "android.microgUnavailable": "此 LordOS 暂时还无法安装 microG",
   "android.microgGapps": "Android 中安装了 Google Play 时无法使用 microG"
 }
