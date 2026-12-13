@@ -12,6 +12,10 @@
  *       P <package> <versionCode> <signer certificate sha256> <minSdk or -1> <lineage>
  *       (the signer Android 16 verifies: v3.1, else v3, else v2, else v1; the lineage: empty, or the older
  *       certificates' sha256s, comma-separated, oldest first, whose proof-of-rotation links up to it all verified)
+ *   lord-fdroid --apk-verify
+ *       stdin: the APK   stdout: the P line, L lines (the signer's older certificates), an A line (native ABIs) and
+ *       "E verified <scheme> <alg>": --apk plus the full v2/v3/v3.1 signature and content-digest verification
+ *       (the Store's "Comerciales" origin, C7, where no index hash pins the bytes)
  *
  * It reads its input (or, for an APK, only checks what it got), then sandbox_apply_helper (scope lordos-fdroid: no
  * network, no file opened by path, no exec, a memory cap) before one byte of it is parsed. Then: the jar's signature
@@ -182,6 +186,27 @@ static int mode_apk(void) {
     return 0;
 }
 
+/* --apk-verify (the Store's "Comerciales" origin, C7 approved 2026-12-08; LordOS-bridge bfcd64c): everything --apk checks,
+ * plus the signature and content digest of the signer Android 16 verifies (RSA PKCS#1 v1.5 SHA-256/512 only) and the
+ * native ABIs, as P, L, A and E lines (apk.h apk_vlines; lord-server reads them with droidstore/acomm.c ac_parse_verify,
+ * the same rules as apk_vparse, never fdline_parse: the A and E letters mean other lines there) */
+static int mode_apk_verify(void) {
+    struct stat st;
+    if (fstat(0, &st) || !S_ISREG(st.st_mode) || st.st_size < 22 || (unsigned long long)st.st_size > APK_MAX) {
+        fail("input", "the APK on stdin, a regular file of at most 2 GiB");
+        return 3;
+    }
+    { void *volatile warm = malloc(64); free(warm); }
+    lock_in(512);
+    static char why[256], lv[APK_VOUT_MAX];
+    static ApkVerified v, chk;
+    if (apk_verify_fd(0, &v, why, sizeof why)) { fail("apk", why); return 5; }
+    int n = apk_vlines(&v, lv, sizeof lv);
+    if (n < 2 || apk_vparse(lv, (size_t)n, &chk)) { fail("apk", "its verification doesn't make valid lines"); return 5; }
+    if (out(NULL, lv, (size_t)n) || flush_out()) return 9;
+    return 0;
+}
+
 int main(int argc, char **argv) {
     prctl(PR_SET_PDEATHSIG, SIGKILL);
     prctl(PR_SET_DUMPABLE, 0);
@@ -189,8 +214,9 @@ int main(int argc, char **argv) {
     setrlimit(RLIMIT_CORE, &nocore);
     alarm(120);
     if (argc == 2 && !strcmp(argv[1], "--apk")) return mode_apk();
+    if (argc == 2 && !strcmp(argv[1], "--apk-verify")) return mode_apk_verify();
     if (argc == 3 && !strcmp(argv[1], "--entry")) return mode_entry(argv[2]);
     if (argc == 3 && argv[1][0] != '-') return mode_index(argv[1], argv[2]);
-    fail("usage", "lord-fdroid <sha256> <lang> | --entry <sha256> | --apk");
+    fail("usage", "lord-fdroid <sha256> <lang> | --entry <sha256> | --apk | --apk-verify");
     return 2;
 }

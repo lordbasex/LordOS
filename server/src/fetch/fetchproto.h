@@ -17,6 +17,10 @@
  *   FQ_FDROID {"repo":R,"what":"entry|index|file","path":…,"max":N} + 2 fds: a TCP socket lord-server already connected (the
  *            Android store's connector, lordos-net-android-store.scope) to the repository's fixed host:443, and the regular,
  *            empty file the body is written into (the Store's Android section, decided 2026-12-08; fetch/fdget.h)
+ *   FQ_ACOMM {"what":"list|sig|page|head|apk",…} + 1 or 2 fds: a TCP socket lord-server already connected (the Android store's
+ *            connector) to lordos.org or to a host of the release-signed "Comerciales" list, and for list, sig and apk the
+ *            regular, empty file the body is written into (the Store's official vendor APKs, approved 2026-12-08, C1–C6;
+ *            fetch/acget.h)
  *   FQ_END   {}: the helper exits
  *
  *   FR_DONE      {"domains":N,"nets":N,"skipped":N,"bad":N,"dups":N,"truncated":0|1,"bytes":N,
@@ -28,6 +32,8 @@
  *   FR_THEMES    {"bytes":N} + 1 sealed memfd with the body as it came (the catalog, its signature, a zip, a screenshot);
  *                lord-server checks the signature or the catalog's size and SHA-256 before anything reads it
  *   FR_FDROID    {"bytes":N}: the body is in the file lord-server gave (it checks the size and SHA-256 after lord-fetch exits)
+ *   FR_ACOMM     {"bytes":N,"length":L,"modified":"…","etag":"…"} (list, sig, apk), {"capture":"…"} (page), or the headers
+ *                (head); a github.com release download's 302 comes back as FR_REDIRECT (fetch/acget.h)
  *   FR_ERR       {"error":"tls|cert|http|status|big|nul|line|format|empty|oom|redirect|bad-request|write","detail":"…"}
  *
  * lord-fetch never opens a socket or a file: it loads the CA bundle, locks itself in with
@@ -38,7 +44,7 @@
 #ifndef LORD_FETCH_PROTO_H
 #define LORD_FETCH_PROTO_H
 
-enum { FQ_GET = 1, FQ_END = 2, FQ_WEATHER = 3, FQ_FLATHUB = 4, FQ_THEMES = 5, FQ_FDROID = 6 };
-enum { FR_DONE = 101, FR_REDIRECT = 102, FR_ERR = 103, FR_WEATHER = 104, FR_FLATHUB = 105, FR_THEMES = 106, FR_FDROID = 107 };
+enum { FQ_GET = 1, FQ_END = 2, FQ_WEATHER = 3, FQ_FLATHUB = 4, FQ_THEMES = 5, FQ_FDROID = 6, FQ_ACOMM = 7 };
+enum { FR_DONE = 101, FR_REDIRECT = 102, FR_ERR = 103, FR_WEATHER = 104, FR_FLATHUB = 105, FR_THEMES = 106, FR_FDROID = 107, FR_ACOMM = 108 };
 
 #endif

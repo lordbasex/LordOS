@@ -4,7 +4,10 @@
 // here, its anti-features said plainly, screenshots, description, version and size, permissions as groups, its source
 // code), Install / Open / Update / Remove with their progress, the section's Installed and Settings (the two
 // repositories), its rows in Store → Installed and Store → Updates, and the line naming the sources and Google's
-// trademark. State and jobs: sdk/androidstore.js over lord.android.store; rules: sdk/androidmodel.js.
+// trademark. "Comerciales" (C8, approved 2026-12-08): official vendor APKs from the list LordOS signs, an origin next to
+// the two repositories (its chip on the home, its switch in Settings, on by default); its page names the vendor, the host
+// the file comes from (as text, never a link), the owner line (whom the name belongs to, never a trademark claim), and whether it needs Google services. State and jobs:
+// sdk/androidstore.js over lord.android.store; rules: sdk/androidmodel.js.
 //
 // Install, Update and Remove call lord.android.store synchronously inside the person's click (lord-server refuses them
 // outside a real person's input, and under an agent): never through a `pending` Button or after anything async. Each
@@ -25,9 +28,9 @@ export const RemoveAsk = (props) => h(View, { handsDeny: 'never' }, h(ConfirmRem
 
 const RED = '#ff453a', ORANGE = '#ff9f0a', GREEN = '#30d158';
 const TONE = { ok: GREEN, warn: ORANGE, bad: RED };
-// the repositories' own names (not translated)
+// the repositories' own names (not translated); the commercial origin's in the person's language
 const REPO_NAME = { fdroid: 'F-Droid', izzyondroid: 'IzzyOnDroid' };
-const repoName = (r) => REPO_NAME[r] || r;
+const repoName = (r) => (r === M.COMMERCIAL ? t('android.origin.commercial') : REPO_NAME[r] || r);
 
 const Line = ({ th, color, bold, children, style }) => h(Text, { style: { fontSize: typeScale.callout, color: color || th.textDim, lineHeight: 1.45, textAlign: 'start', fontWeight: bold ? 600 : 400, ...style } }, children);
 const Header = ({ th, children, count }) => h(View, { style: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s, paddingHorizontal: spacing.xs, marginBottom: 6 } },
@@ -41,6 +44,11 @@ const useOn = () => useStore(androidSys, (s) => !!s.installed);
 const useInstalled = (pkg) => useStore(A.state, (s) => (s.record[pkg] ? s.record[pkg] : s.launcher.some((e) => e.pkg === pkg) ? LAUNCHER_ONLY : null));
 const LAUNCHER_ONLY = Object.freeze({ versionCode: null });
 const useJob = (pkg) => useStore(A.state, (s) => s.jobs[pkg] || null);
+// "Installed from <origin>" when the app came from another origin than this row's (androidmodel.js otherOrigin), else ''
+const useFromLine = (app) => {
+  const from = M.otherOrigin(app, useInstalled(app ? app.id : ''));
+  return from ? t('android.action.installedFrom', { origin: repoName(from) }) : '';
+};
 
 // An app's icon: the catalog's picture (verified by lord-server, lord.android.store.asset) on LordOS's plate with the
 // badge; an installed app without one keeps the launcher's re-encoded icon; else the initial.
@@ -130,11 +138,13 @@ function Action({ app, onAsk, onOpen }) {
   if (act.id === 'busy') return h(JobBar, { job, compact: true });
   if (act.id === 'unavailable') return h(Text, { style: { fontSize: 11.5, color: TONE[M.compatOf(app.compat).tone], textAlign: 'end', maxWidth: 130, numberOfLines: 2, overflow: 'hidden' } }, t(act.key));
   if (act.id === 'turn-on') return h(Solid, { label: t(act.key), dim: true, onClick: A.openSettings });
-  if (act.id === 'open') return h(Solid, { label: t(act.key), onClick: () => A.open(app.id) });
-  // install or update: the native call inside this click
+  // 'other': installed from another origin (its line is under the card's name or on the page): Open only
+  if (act.id === 'open' || act.id === 'other') return h(Solid, { label: t(act.key), onClick: () => A.open(app.id) });
+  // install or update: the native call inside this click (an update from the origin the app came from)
+  const target = act.id === 'update' ? M.updateTarget(app, installed) || app : app;
   const run = () => {
-    if (M.needsConfirm(app)) { if (onAsk) onAsk(); else if (onOpen) onOpen(app.id); return; }
-    A.install(app);
+    if (M.needsConfirm(target)) { if (onAsk) onAsk(); else if (onOpen) onOpen(app.id); return; }
+    A.install(target);
   };
   return h(Solid, { label: t(act.key), deny: 'never', onClick: run });
 }
@@ -143,7 +153,8 @@ function Action({ app, onAsk, onOpen }) {
 export const AndroidCard = memo(function AndroidCard({ app, names, onOpen }) {
   const th = useTheme();
   const [hover, setHover] = useState(false);
-  const cat = app.category ? (names[app.category] || app.category) : '';
+  const from = useFromLine(app);
+  const cat = from || (app.category ? (names[app.category] || app.category) : '');
   return h(View, {
     onClick: () => onOpen(app.id), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
     style: { flexGrow: 1, flexBasis: 250, minWidth: 220, flexShrink: 0, minHeight: 80, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
@@ -214,17 +225,38 @@ export function useAndroidMine() {
   return useMemo(() => M.installedRows(record, launcher, null).length, [record, launcher]);
 }
 export const loadAndroid = (o) => A.load(o);
-export const refreshAndroidCatalog = () => A.refresh();
+// the person's Refresh: the catalogs, and the commercial apps' vendors asked for their latest version
+export const refreshAndroidCatalog = () => A.refresh({ updates: true });
 export const useAndroidRefreshing = () => useStore(A.state, (s) => !!s.refreshing);
 
 // ---- the section's page ----
 
 // query: the Store's search box; cat: a category (its second column); onOpen(pkg): the app's page.
+// The origins' chips (All · F-Droid · IzzyOnDroid · Vendor apps): only the origins that have apps, and only when there is
+// more than one
+function OriginChips({ list, origin, onOrigin }) {
+  const th = useTheme();
+  const counts = useMemo(() => M.originCounts(list), [list]);
+  const ids = M.REPOS.filter((r) => counts[r] > 0);
+  if (ids.length < 2) return null;
+  const chip = (id, label, n) => h(View, {
+    key: id || 'all', onClick: () => onOrigin(id), accessibilityRole: 'button', accessibilityLabel: label, focusable: true,
+    style: { height: 28, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 6,
+      backgroundColor: origin === id ? th.accent : th.hover },
+  }, h(Text, { style: { fontSize: 12, fontWeight: 600, color: origin === id ? '#ffffff' : th.text, whiteSpace: 'nowrap' } }, label),
+  n != null ? h(Text, { style: { fontSize: 11, color: origin === id ? 'rgba(255,255,255,0.8)' : th.textDim } }, String(n)) : null);
+  return h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 } },
+    chip(null, t('android.store.originAll'), list.length), ...ids.map((r) => chip(r, repoName(r), counts[r])));
+}
+
 export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () => {} }) {
   const th = useTheme();
-  const { list, names, loaded, counts, cats } = useAndroidData();
+  const { list: all, names, loaded, counts, cats } = useAndroidData();
   const refreshing = useAndroidRefreshing();
+  const [origin, setOrigin] = useState(null);
   useEffect(() => { A.load(); }, []);
+  // under a chip each card is that origin's own row (an app in two origins installs from the one chosen)
+  const list = useMemo(() => M.originRows(all, origin), [all, origin]);
   const q = String(query || '').trim();
   const mode = q ? 'search' : cat ? 'cat' : 'home';
   const shown = useMemo(() => M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), [list, q, cat, mode]);
@@ -235,12 +267,13 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
       h(Text, { style: { fontSize: 26, fontWeight: 700, color: th.text, textAlign: 'start' } }, t('store.src.android')),
       h(Text, { style: { fontSize: typeScale.body, color: th.textDim, textAlign: 'start' } }, t('store.android.subtitle'))) : null,
     mode === 'home' ? h(Banner) : null,
+    mode === 'home' ? h(OriginChips, { list: all, origin, onOrigin: setOrigin }) : null,
     h(OffNotice),
     h(Outcome, { pkg: '' }),
     !loaded || (refreshing && !list.length) ? h(Line, { th }, t('android.store.loading')) : null,
     mode === 'home' && recent.length ? h(Shelf, { title: t('android.store.recent') },
       h(CardGrid, null, ...recent.map((a) => h(AndroidCard, { key: a.id, app: a, names, onOpen })))) : null,
-    mode === 'home' && cats.length ? h(Shelf, { title: t('android.store.categories') },
+    mode === 'home' && cats.length && !origin ? h(Shelf, { title: t('android.store.categories') },
       h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 } }, ...cats.map((c) => h(View, {
         key: c, onClick: () => onCategory(c),
         style: { height: 28, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: th.hover },
@@ -322,6 +355,20 @@ function Permissions({ app }) {
       : h(View, { style: { paddingVertical: spacing.s + 2 } }, h(Line, { th, color: th.text }, t('android.perm.none')))));
 }
 
+// A commercial app's own lines: the vendor, where the file comes from (the host as text, never a link), the owner line
+function CommercialAbout({ app }) {
+  const th = useTheme();
+  const lines = M.commercialLines(app);
+  if (!lines.length) return null;
+  const sha = app.commercial.installedSha;
+  return h(View, { style: { gap: 4, paddingHorizontal: spacing.xs } },
+    ...lines.map((l, i) => h(Text, { key: l.key, style: { fontSize: i === 0 ? typeScale.body : typeScale.callout, fontWeight: i === 0 ? 600 : 400,
+      color: i === 0 ? th.text : th.textDim, lineHeight: 1.45, textAlign: 'start' } }, t(l.key, l.vars))),
+    // the installed file's SHA-256 (and its host), so a person can compare what they got (LordOS can't audit what was served)
+    sha ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, textAlign: 'start', lineHeight: 1.4 } }, t('android.comm.installedSha', { host: app.commercial.installedHost || app.commercial.host })) : null,
+    sha ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, direction: 'ltr', textAlign: 'start', fontFamily: 'monospace' } }, sha) : null);
+}
+
 export function AndroidDetail({ id }) {
   const th = useTheme();
   const app = useStore(A.state, (s) => s.byId.get(id) || null);
@@ -329,6 +376,7 @@ export function AndroidDetail({ id }) {
   const record = useStore(A.state, (s) => s.record[id] || null);
   const exported = useStore(A.state, (s) => s.launcher.find((e) => e.pkg === id) || null);
   const job = useJob(id);
+  const from = useFromLine(app);
   const [asking, setAsking] = useState(null);           // 'remove' | 'vuln'
   useEffect(() => { A.load(); }, []);
   useEffect(() => setAsking(null), [id]);
@@ -339,8 +387,11 @@ export function AndroidDetail({ id }) {
   }
   const name = app ? app.name : (exported && exported.name) || id;
   const busy = !!job;
+  const comm = M.isCommercial(app);
   const credit = app ? [t(`android.store.from.${app.repo}`), ...(app.alsoIn || []).map((r) => t('android.store.alsoIn', { repo: repoName(r) }))] : [];
-  const by = app ? [app.author, app.license].filter(Boolean) : [];
+  const by = app && !comm ? [app.author, app.license].filter(Boolean) : [];
+  const gms = M.gmsBadge(app, !!androidSys.get().microg);
+  const ver = M.commercialVersion(app);
   const compat = app ? M.compatOf(app.compat) : null;
   const src = app ? M.sourceLink(app.source) : null;
   const canRemove = M.removable(id, record ? { [id]: record } : null);
@@ -351,7 +402,9 @@ export function AndroidDetail({ id }) {
         h(Text, { style: { fontSize: typeScale.largeTitle, fontWeight: 600, color: th.text, textAlign: 'start' } }, name),
         app && app.summary ? h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, app.summary) : null,
         by.length || credit.length ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' } }, [...by, ...credit].join(' · ')) : null,
-        compat ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[compat.tone], textAlign: 'start' } }, t(compat.key)) : null),
+        compat && !comm ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[compat.tone], textAlign: 'start' } }, t(compat.key)) : null,
+        gms ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 600, color: TONE[gms.tone], textAlign: 'start' } }, t(gms.key)) : null,
+        from ? h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' } }, from) : null),
       h(View, { style: { flexDirection: 'row', gap: spacing.s, alignItems: 'center' } },
         canRemove && !busy ? h(Button, { label: t('store.remove'), handsDeny: 'never', onClick: () => setAsking(asking === 'remove' ? null : 'remove') }) : null,
         app ? h(Action, { app, onAsk: () => setAsking('vuln') })
@@ -363,15 +416,17 @@ export function AndroidDetail({ id }) {
       h(Button, { small: true, label: t('store.cancel'), onClick: () => setAsking(null) }),
       h(Button, { small: true, destructive: true, primary: true, handsDeny: 'never', label: t('android.store.installAnyway'), onClick: () => { setAsking(null); A.install(app); } })) : null,
     busy ? h(JobBar, { job }) : h(Outcome, { pkg: id, name }),
-    app ? h(Warnings, { app }) : null,
-    app ? h(Screenshots, { app }) : null,
-    app ? h(Description, { app }) : null,
-    app ? h(Facts, { items: [
+    comm ? h(CommercialAbout, { app }) : null,
+    app && !comm ? h(Warnings, { app }) : null,
+    app && !comm ? h(Screenshots, { app }) : null,
+    app && !comm ? h(Description, { app }) : null,
+    app && !comm ? h(Facts, { items: [
       [t('android.store.version'), app.versionName],
       [t('android.store.size'), app.size ? formatBytes(app.size) : ''],
       [t('android.store.license'), app.license],
     ] }) : null,
-    app ? h(Permissions, { app }) : null,
+    comm ? h(Facts, { items: [[t('android.store.version'), ver ? t(ver.key, ver.vars) : '']] }) : null,
+    app && !comm ? h(Permissions, { app }) : null,
     src ? h(View, { style: { flexDirection: 'row' } },
       h(Button, { plain: true, small: true, icon: '↗', label: t('android.store.source'), accessibilityLabel: t('android.store.sourceTitle', { url: src }), onClick: () => openUrl(src) })) : null,
     h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, direction: 'ltr', textAlign: 'start' } }, id),
@@ -389,7 +444,7 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
   if (asking && row.removable && !busy) return h(RemoveAsk, { name: row.name, onNo: () => setAsking(false), onYes: () => { setAsking(false); A.remove(row.pkg); } });
   const version = row.store ? M.versionLabel(row.app, row.versionCode) : '';
   const detail = !row.store ? t('android.store.notFromStore')
-    : [version ? t('store.version', { version }) : '', row.update && row.app ? t('android.store.updateAvailable', { name: row.app.versionName }) : ''].filter(Boolean).join(' · ');
+    : [version ? t('store.version', { version }) : '', row.update && row.target ? t('android.store.updateAvailable', { name: row.target.versionName }) : ''].filter(Boolean).join(' · ');
   return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.s + 2 } },
     h(StoreIcon, { app: row.app, pkg: row.pkg, name: row.name, size }),
     h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
@@ -397,8 +452,8 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
       h(Text, { style: { fontSize: typeScale.caption, color: row.update ? th.accent : th.textDim, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' } }, detail)),
     busy ? h(JobBar, { job, compact: true }) : null,
     !busy && row.removable ? h(Button, { small: true, label: t('store.remove'), handsDeny: 'never', onClick: () => setAsking(true) }) : null,
-    !busy && row.update && row.app ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never',
-      onClick: () => { if (M.needsConfirm(row.app)) { if (onOpen) onOpen(row.pkg); return; } A.install(row.app); } }) : null,
+    !busy && row.update && row.target ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never',
+      onClick: () => { if (M.needsConfirm(row.target)) { if (onOpen) onOpen(row.pkg); return; } A.install(row.target); } }) : null,
     row.desktopId ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
 }
 
@@ -435,7 +490,8 @@ export function AndroidUpdates({ onOpen }) {
   const th = useTheme();
   const rows = useAndroidRows();
   const available = useStore(A.state, (s) => s.available);
-  useEffect(() => { if (available) A.load(); }, [available]);
+  // opening Updates asks the commercial apps' vendors again (at most every few hours: androidstore.js checkUpdates)
+  useEffect(() => { if (available) { A.load(); A.checkUpdates(); } }, [available]);
   const ups = rows.filter((r) => r.update);
   if (!ups.length) return null;
   return h(View, { style: { marginBottom: spacing.xl } },
@@ -452,6 +508,7 @@ export function AndroidSettings() {
   const info = (r) => [
     r.updated > 0 ? t('android.store.repoUpdated', { date: formatDate(new Date(r.updated), 'short') }) : t('android.store.repoNever'),
     r.apps > 0 ? t('android.store.repoApps', { count: r.apps }) : '',
+    r.expired ? t('android.store.repoExpired') : '',
     r.error ? t('android.store.repoError', { reason: t(M.errorKey(r.error), { code: r.error }) }) : '',
   ].filter(Boolean).join(' · ');
   return h(SettingsPage, null,
@@ -464,7 +521,7 @@ export function AndroidSettings() {
       control: h(Toggle, { on: r.on, handsDeny: 'never', accessibilityLabel: repoName(r.id), onChange: (v) => A.setRepo(r.id, v) }),
     }))),
     h(Group, null,
-      h(Row, { label: t('android.store.refreshLabel'), control: h(Button, { small: true, label: t('android.store.refreshNow'), busy: refreshing, onClick: () => A.refresh() }) })),
+      h(Row, { label: t('android.store.refreshLabel'), control: h(Button, { small: true, label: t('android.store.refreshNow'), busy: refreshing, onClick: () => A.refresh({ updates: true }) }) })),
     // microG (M4): its card, notice and switch live in Settings → Android (person-only); the Store names it and opens it
     microgAvailable() || androidSys.get().microg ? h(Group, { title: t('android.microg.title') },
       h(Row, { label: t('android.microg.storeRow'), hint: t('android.microg.what'),
@@ -480,8 +537,9 @@ export function AndroidInstalledActions({ pkg, onRemove }) {
   const app = useStore(A.state, (s) => s.byId.get(pkg) || null);
   const job = useJob(pkg);
   if (job) return h(JobBar, { job, compact: true });
-  const update = !!(app && record && app.compat === 'native' && record.versionCode > 0 && app.versionCode > record.versionCode && !M.needsConfirm(app));
+  const target = app && record ? M.updateTarget(app, record) : null;
+  const update = !!(target && M.hasUpdate(app, record) && !M.needsConfirm(target));
   return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: spacing.s } },
     M.removable(pkg, record ? { [pkg]: record } : null) ? h(Button, { small: true, label: t('store.remove'), handsDeny: 'never', onClick: onRemove }) : null,
-    update ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never', onClick: () => A.install(app) }) : null);
+    update ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never', onClick: () => A.install(target) }) : null);
 }

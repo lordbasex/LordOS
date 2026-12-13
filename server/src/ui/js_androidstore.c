@@ -7,18 +7,25 @@
  *
  *   available()                  → x86-64, and lord-fdroid is installed next to lord-server
  *   device()                     → { arch: 'x86_64', sdk: 36 }
- *   repos()                      → [{ id, name, on, updated, apps, error }]
+ *   repos()                      → [{ id, name, on, updated, apps, error, expired }]: F-Droid, IzzyOnDroid and (C8,
+ *                                  approved 2026-12-08) "commercial", the official vendor APKs of the release-signed list
+ *                                  (droidstore/acomm.h); expired: that list is past its "expires" (still used)
  *   setRepo(id, on)              → true when done, false with lastError(): only during a real person's key or click
  *                                  (android.notPerson; hands_native_guard too)
- *   refresh()                    → a job id (the one running, if any), 0 with lastError() when it can't start
+ *   refresh(updates)             → a job id (the one running, if any), 0 with lastError() when it can't start; updates
+ *                                  true: also ask each installed commercial app's vendor for its latest version (the
+ *                                  person's Refresh, Store → Updates; never the daily refresh)
  *   catalog()                    → [{ repo, id, name, summary, icon, categories, license, author, added, updated, source,
  *                                    web, versions: [{ code, name, minSdk, targetSdk, abis, size, added, anti, beta,
- *                                    permissions }] }] in the session's language
+ *                                    permissions }] }] in the session's language; a commercial row has no versions and
+ *                                    carries commercial: { vendor, trademark, host, gms: 'none'|'push'|'required',
+ *                                    gmsReason, fixed, latest, update, installedSha, installedHost } (no URL: the host only)
  *   categories()                 → { <id>: <name> }
  *   description(repo, pkg)       → plain text, '' unknown
  *   screenshots(repo, pkg)       → 0..8
  *   asset(repo, pkg, kind, n)    → a job id ('icon' | 'shot' n); its done event has `file`, checked by size and SHA-256
  *   install(repo, pkg, code)     → a job id, or 0 with lastError(): only during a real person's key or click
+ *                                  ('commercial' takes code 0: the latest; the version is the verified APK's)
  *                                  (android.notPerson), android.incompatible, android.tooBig, android.unknownApp,
  *                                  android.busy, android.apkMismatch (no signer in the index), android.helperMissing
  *   remove(pkg)                  → a job id or 0 (the same gates; android.notInstalled, android.removeRefused)
@@ -39,6 +46,7 @@
 #include "../droidstore/asjobs.h"
 #include "../fetch/fdget.h"
 #include "../hands/hands.h"
+#include "../sec/codesig.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -100,7 +108,7 @@ static int ensure_init(void) {
     if (bin_path("lord-fetch", fetch, sizeof fetch)) fetch[0] = 0;
     if (bin_path("lord-fdroid", fdroid, sizeof fdroid)) fdroid[0] = 0;
     AsjCfg cfg = { .home = home, .fetch_bin = fetch, .fdroid_bin = fdroid, .lang = ui_lang, .android_ready = android_ready,
-                   .android_running = android_running, .admin_send = admin_send };
+                   .android_running = android_running, .admin_send = admin_send, .release_key = codesig_release_key };
     return asj_init(&cfg) == 0;
 }
 
@@ -109,7 +117,8 @@ static int repo_arg(JSContext *c, int argc, JSValueConst *argv, int i) {
     const char *s = JS_ToCString(c, argv[i]);
     int r = s ? as_repo_index(s) : -1;
     if (s) JS_FreeCString(c, s);
-    return r < AS_REPOS_PUBLIC ? r : -1;               /* microG's repository is never named from JS (microg() only) */
+    /* microG's repository is never named from JS (microg() only); "commercial" only where a list exists for this machine */
+    return r >= 0 && r < AS_REPOS_PUBLIC ? r : r == AS_REPO_COMM && ac_arch() ? r : -1;
 }
 static const char *str_arg(JSContext *c, int argc, JSValueConst *argv, int i) {
     return argc > i && JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL;
@@ -163,7 +172,21 @@ static JSValue f_repos(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         JS_SetPropertyStr(c, o, "updated", JS_NewFloat64(c, (double)s.updated));
         JS_SetPropertyStr(c, o, "apps", JS_NewInt32(c, s.apps));
         JS_SetPropertyStr(c, o, "error", JS_NewString(c, s.error));
+        JS_SetPropertyStr(c, o, "expired", JS_FALSE);
         JS_SetPropertyUint32(c, a, (uint32_t)r, o);
+    }
+    if (ac_arch()) {
+        AsjRepo s;
+        asj_repo(AS_REPO_COMM, &s);
+        JSValue o = JS_NewObject(c);
+        JS_SetPropertyStr(c, o, "id", JS_NewString(c, "commercial"));
+        JS_SetPropertyStr(c, o, "name", JS_NewString(c, "Vendor apps"));
+        JS_SetPropertyStr(c, o, "on", JS_NewBool(c, s.on));
+        JS_SetPropertyStr(c, o, "updated", JS_NewFloat64(c, (double)s.updated));
+        JS_SetPropertyStr(c, o, "apps", JS_NewInt32(c, s.apps));
+        JS_SetPropertyStr(c, o, "error", JS_NewString(c, s.error));
+        JS_SetPropertyStr(c, o, "expired", JS_NewBool(c, s.expired));
+        JS_SetPropertyUint32(c, a, AS_REPOS_PUBLIC, o);
     }
     return a;
 }
@@ -181,10 +204,10 @@ static JSValue f_set_repo(JSContext *c, JSValueConst t, int argc, JSValueConst *
 }
 
 static JSValue f_refresh(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc; (void)argv;
+    (void)t;
     /* 0 always says why (the Store reads lastError() after a 0; an older refusal's code must not show here) */
     if (!ensure_init()) return refuse(c, "android.incompatible");
-    int id = asj_refresh();
+    int id = asj_refresh_ex(argc > 0 && JS_ToBool(c, argv[0]) > 0);
     return id ? JS_NewInt32(c, id) : refuse(c, "android.busy");
 }
 
@@ -198,7 +221,7 @@ static JSValue f_catalog(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     for (int i = 0; i < cat->napps; i++) {
         const AsApp *a = &cat->apps[i];
         JSValue o = JS_NewObject(c);
-        JS_SetPropertyStr(c, o, "repo", JS_NewString(c, fdg_id(a->repo)));
+        JS_SetPropertyStr(c, o, "repo", JS_NewString(c, as_origin_id(a->repo)));
         JS_SetPropertyStr(c, o, "id", JS_NewString(c, a->pkg));
         JS_SetPropertyStr(c, o, "name", JS_NewString(c, a->name));
         JS_SetPropertyStr(c, o, "summary", JS_NewString(c, a->summary));
@@ -228,6 +251,44 @@ static JSValue f_catalog(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         }
         JS_SetPropertyStr(c, o, "versions", vs);
         JS_SetPropertyUint32(c, arr, (uint32_t)i, o);
+    }
+    /* "Comerciales": the verified list's entries (no URL reaches JavaScript: the download host only, as text) */
+    const AcList *cl = asj_comm_list();
+    char lang[16];
+    snprintf(lang, sizeof lang, "%s", text_language() ? text_language() : "en");
+    static const char *const gms[] = { "none", "push", "required" };
+    for (int i = 0; cl && i < cl->nentries; i++) {
+        const AcEntry *e = &cl->e[i];
+        int update = 0;
+        char latest[AC_CAPTURE_MAX + 1], sha[65], host[254];
+        asj_comm_info(e->pkg, &update, latest, sha, host);
+        JSValue o = JS_NewObject(c);
+        JS_SetPropertyStr(c, o, "repo", JS_NewString(c, "commercial"));
+        JS_SetPropertyStr(c, o, "id", JS_NewString(c, e->pkg));
+        JS_SetPropertyStr(c, o, "name", JS_NewString(c, e->name));
+        JS_SetPropertyStr(c, o, "summary", JS_NewString(c, ac_summary(e, lang)));
+        JS_SetPropertyStr(c, o, "icon", JS_NewBool(c, e->icon_b64 != NULL));
+        JS_SetPropertyStr(c, o, "categories", JS_NewArray(c));
+        JS_SetPropertyStr(c, o, "license", JS_NewString(c, ""));
+        JS_SetPropertyStr(c, o, "author", JS_NewString(c, e->vendor));
+        JS_SetPropertyStr(c, o, "added", JS_NewFloat64(c, 0));
+        JS_SetPropertyStr(c, o, "updated", JS_NewFloat64(c, (double)cl->updated * 1000));
+        JS_SetPropertyStr(c, o, "source", JS_NewString(c, ""));
+        JS_SetPropertyStr(c, o, "web", JS_NewString(c, ""));
+        JS_SetPropertyStr(c, o, "versions", JS_NewArray(c));
+        JSValue x = JS_NewObject(c);
+        JS_SetPropertyStr(c, x, "vendor", JS_NewString(c, e->vendor));
+        JS_SetPropertyStr(c, x, "trademark", JS_NewString(c, e->tm_owner ? e->tm_owner : ""));
+        JS_SetPropertyStr(c, x, "host", JS_NewString(c, e->host));
+        JS_SetPropertyStr(c, x, "gms", JS_NewString(c, gms[e->gms]));
+        JS_SetPropertyStr(c, x, "gmsReason", JS_NewString(c, e->gms_reason ? e->gms_reason : ""));
+        JS_SetPropertyStr(c, x, "fixed", JS_NewBool(c, e->fixed));
+        JS_SetPropertyStr(c, x, "latest", JS_NewString(c, latest));
+        JS_SetPropertyStr(c, x, "update", JS_NewBool(c, update));
+        JS_SetPropertyStr(c, x, "installedSha", JS_NewString(c, sha));
+        JS_SetPropertyStr(c, x, "installedHost", JS_NewString(c, host));
+        JS_SetPropertyStr(c, o, "commercial", x);
+        JS_SetPropertyUint32(c, arr, (uint32_t)(cat->napps + i), o);
     }
     asj_unlock();
     return arr;
@@ -310,9 +371,12 @@ static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (!ensure_init()) return refuse(c, "android.incompatible");
     int r = repo_arg(c, argc, argv, 0);
     const char *pkg = str_arg(c, argc, argv, 1);
-    long long code = argc > 2 ? code_arg(c, argv[2]) : -1;
+    /* "commercial": always the latest, code 0 (the version is the verified APK's); the others a code from the catalog */
+    double zero = -1;
+    if (r == AS_REPO_COMM && argc > 2 && JS_IsNumber(argv[2]) && JS_ToFloat64(c, &zero, argv[2])) zero = -1;
+    long long code = r == AS_REPO_COMM ? (argc < 3 || zero == 0 ? 0 : -1) : argc > 2 ? code_arg(c, argv[2]) : -1;
     char err[ASJ_ERR_MAX] = "android.unknownApp";
-    int id = r >= 0 && pkg && code > 0 ? asj_install(r, pkg, code, err) : 0;
+    int id = r >= 0 && pkg && (code > 0 || (code == 0 && r == AS_REPO_COMM)) ? asj_install(r, pkg, code, err) : 0;
     if (pkg) JS_FreeCString(c, pkg);
     return id ? JS_NewInt32(c, id) : refuse(c, err);
 }
@@ -377,7 +441,7 @@ static JSValue f_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
             JS_SetPropertyStr(c, o, "job", JS_NewInt32(c, e->job));
             JS_SetPropertyStr(c, o, "kind", JS_NewString(c, e->kind > 0 && e->kind <= ASJ_MICROG ? kinds[e->kind] : ""));
             if (e->pkg[0]) JS_SetPropertyStr(c, o, "pkg", JS_NewString(c, e->pkg));
-            if (fdg_id(e->repo)) JS_SetPropertyStr(c, o, "repo", JS_NewString(c, fdg_id(e->repo)));
+            if (as_origin_id(e->repo)) JS_SetPropertyStr(c, o, "repo", JS_NewString(c, as_origin_id(e->repo)));
             JS_SetPropertyStr(c, o, "state", JS_NewString(c, e->state > 0 ? "done" : e->state < 0 ? "failed" : "progress"));
             if (e->phase[0]) JS_SetPropertyStr(c, o, "phase", JS_NewString(c, e->phase));
             if (e->pct >= 0) JS_SetPropertyStr(c, o, "pct", JS_NewInt32(c, e->pct));
@@ -399,7 +463,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("device", 0, f_device),
     JS_CFUNC_DEF("repos", 0, f_repos),
     JS_CFUNC_DEF("setRepo", 2, f_set_repo),
-    JS_CFUNC_DEF("refresh", 0, f_refresh),
+    JS_CFUNC_DEF("refresh", 1, f_refresh),
     JS_CFUNC_DEF("catalog", 0, f_catalog),
     JS_CFUNC_DEF("categories", 0, f_categories),
     JS_CFUNC_DEF("description", 2, f_description),

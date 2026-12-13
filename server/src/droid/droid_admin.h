@@ -195,6 +195,10 @@ void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 void droid_session_sweep(uid_t uid);
 /* an account removed (or a uid used again): its microG choice, Android and Android data gone (see droid_admin.c) */
 int  droid_user_gone(uid_t uid);
+/* fail closed: DROIDA_VAR/.<uid>.leftover marks a sweep that didn't finish; 1 while it is there (or DROIDA_VAR can't be
+ * read), 0 otherwise. android-start and android-microg on sweep again first; the Store's app actions refuse */
+int  droida_leftover(uid_t uid);
+int  droida_leftover_name(uid_t uid, char *out, size_t n);
 
 #define ANDROID_ADMIN_ACTIONS \
     { "android-binder", droid_act_binder, 0 }, \

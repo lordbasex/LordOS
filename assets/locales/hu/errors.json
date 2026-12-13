@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Ez az alkalmazás az Android része, és nem távolítható el.",
   "android.busy": "Egy másik Android-alkalmazás telepítése vagy eltávolítása folyamatban van. Próbálja újra, ha végzett.",
   "android.microgFailed": "A microG beállítását nem sikerült módosítani",
+  "android.leftovers": "Egy korábbi, azonos számú fiók által hagyott Android-adatokat még nem sikerült eltávolítani; addig az Android kikapcsolva marad",
   "android.microgUnavailable": "A microG még nem telepíthető erre a LordOS-re",
   "android.microgGapps": "A microG nem használható, amíg a Google Play telepítve van az Androidban"
 }

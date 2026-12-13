@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, cb80a14; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, bfcd64c; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -41,6 +41,12 @@ int apk_identity_mem(const uint8_t *buf, size_t len, ApkId *id, char *why, size_
     return apk_identity(&s, id, why, why_n);
 }
 
+int apk_verify_mem(const uint8_t *buf, size_t len, ApkVerified *v, char *why, size_t why_n) {
+    MemSrc m = { buf, len };
+    ApkSrc s = { mem_read, &m, len };
+    return apk_verify(&s, v, why, why_n);
+}
+
 static int fd_read(void *ud, uint64_t off, void *buf, size_t n) {
     int fd = *(int *)ud;
     if (lseek(fd, (off_t)off, SEEK_SET) != (off_t)off) return -1;
@@ -52,6 +58,24 @@ static int fd_read(void *ud, uint64_t off, void *buf, size_t n) {
         have += (size_t)r;
     }
     return 0;
+}
+/* fd → its source, or -1 with why */
+static int fd_src(int *fd, ApkSrc *s, char *why, size_t why_n) {
+    struct stat st;
+    if (fstat(*fd, &st) || !S_ISREG(st.st_mode)) { if (why && why_n) snprintf(why, why_n, "not a regular file"); return -1; }
+    if (st.st_size < 22 || (uint64_t)st.st_size > APK_MAX) {
+        if (why && why_n) snprintf(why, why_n, "%lld bytes (22 to %llu allowed)", (long long)st.st_size, APK_MAX);
+        return -1;
+    }
+    s->read_at = fd_read;
+    s->ud = fd;
+    s->size = (uint64_t)st.st_size;
+    return 0;
+}
+int apk_verify_fd(int fd, ApkVerified *v, char *why, size_t why_n) {
+    ApkSrc s;
+    if (fd_src(&fd, &s, why, why_n)) return -1;
+    return apk_verify(&s, v, why, why_n);
 }
 int apk_identity_fd(int fd, ApkId *id, char *why, size_t why_n) {
     struct stat st;
@@ -187,7 +211,7 @@ static int u32_get(Sl *s, uint32_t *v) {
 }
 static int sl_eq(Sl a, Sl b) { return a.n == b.n && !memcmp(a.p, b.p, a.n); }
 
-typedef struct { uint32_t lo, hi; Sl cert, attrs; } Signer;
+typedef struct { uint32_t lo, hi; Sl cert, attrs, sd, digests, sigs, key; } Signer;
 
 /* one signer of a v2 (v3 = 0) or v3 / v3.1 (v3 = 1) list → its first certificate, SDK range (v2: all) and the signed
  * data's attributes. Bytes after the fields are ignored, as Android's own verifier (ApkSignatureSchemeV2/V3Verifier)
@@ -197,9 +221,12 @@ static int signer_parse(Sl s, int v3, const char *sch, Signer *o, char *why, siz
     Sl sd, digests, certs, sigs, key;
     uint32_t lo = 0, hi = 0xffffffffu, slo, shi;
     if (lp(&s, &sd)) WHY("a %s signer without signed data", sch);
+    o->sd = sd;
     if (v3 && (u32_get(&s, &lo) || u32_get(&s, &hi))) WHY("a %s signer without its SDK range", sch);
     if (lp(&s, &sigs) || lp(&s, &key)) WHY("a %s signer that isn't signed data, signatures and a key", sch);
     if (!sigs.n || !key.n) WHY("a %s signer without signatures or key", sch);
+    o->sigs = sigs;
+    o->key = key;
     if (lp(&sd, &digests) || lp(&sd, &certs)) WHY("%s signed data without digests or certificates", sch);
     if (v3) {
         if (u32_get(&sd, &slo) || u32_get(&sd, &shi)) WHY("%s signed data without its SDK range", sch);
@@ -208,6 +235,7 @@ static int signer_parse(Sl s, int v3, const char *sch, Signer *o, char *why, siz
     }
     if (lp(&sd, &o->attrs)) WHY("%s signed data without its attributes", sch);
     if (!digests.n) WHY("%s signed data without digests", sch);
+    o->digests = digests;
     int k = 0;
     while (certs.n) {
         Sl c;
@@ -237,16 +265,34 @@ static int seen_add(Seen *seen, const uint8_t *cert, size_t n) {
  * -1 refused. v2: exactly one signer. v3 / v3.1: one signer per SDK range (Android picks the one covering its own
  * SDK); every signer is checked, at most APK_SIGNERS_MAX, and two covering APK_SDK are refused. Every signer's
  * certificate goes into *seen. */
-static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, Signer *o, Seen *seen, char *why, size_t why_n) {
+#define APK_ATTR_ROTMIN 0x559f8b02u     /* v3's rotation-min-SDK attribute: a v3.1 block must be there too */
+/* 1 if the signer's attributes carry id, 0 if not, -1 malformed */
+static int attrs_have(Sl a, uint32_t id) {
+    Sl at;
+    int has = 0;
+    while (a.n) {
+        if (lp(&a, &at) || at.n < 4) return -1;
+        if (le32(at.p) == id) has = 1;
+    }
+    return has;
+}
+
+static int signers_pick(const uint8_t *val, size_t n, int v3, const char *sch, Signer *o, Seen *seen, int *rotmin,
+                        char *why, size_t why_n) {
     Sl v = { val, n }, signers, signer;
     if (lp(&v, &signers)) WHY("the %s block isn't a list of signers", sch);
     int count = 0, hits = 0;
     while (signers.n) {
-        Signer s;
+        Signer s = { 0 };
         if (lp(&signers, &signer)) WHY("a %s signer runs past its list", sch);
         if (++count > (v3 ? APK_SIGNERS_MAX : 1)) break;
         if (signer_parse(signer, v3, sch, &s, why, why_n)) goto fail;
         if (seen_add(seen, s.cert.p, s.cert.n)) WHY("over %d signer certificates", APK_SEEN_MAX);
+        if (rotmin && v3) {
+            int r = attrs_have(s.attrs, APK_ATTR_ROTMIN);
+            if (r < 0) WHY("a %s signer whose attributes aren't IDs and values", sch);
+            if (r) *rotmin = 1;
+        }
         if (s.lo <= APK_SDK && APK_SDK <= s.hi) {
             if (hits++) WHY("two %s signers for SDK %d", sch, APK_SDK);
             *o = s;
@@ -262,8 +308,9 @@ fail:
 static const uint8_t OID_RSA[] = { 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01 };
 static const uint8_t OID_EC[] = { 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01 };
 static const uint8_t OID_DSA[] = { 0x2a, 0x86, 0x48, 0xce, 0x38, 0x04, 0x01 };
-/* an X.509 certificate's subjectPublicKeyInfo → 0 with its algorithm OID and key bit string, or -1 */
-static int cert_spki(Sl c, Tlv *oid, Tlv *bits) {
+/* an X.509 certificate's subjectPublicKeyInfo → 0 with its algorithm OID and key bit string (and, when whole isn't NULL,
+ * the whole subjectPublicKeyInfo TLV), or -1 */
+static int cert_spki(Sl c, Tlv *oid, Tlv *bits, Tlv *whole) {
     Der d = { c.p, c.p + c.n }, td, sd, ad;
     Tlv ct, tbs, t, spki, alg;
     if (der_next(&d, &ct) || ct.tag != 0x30) return -1;
@@ -276,6 +323,7 @@ static int cert_spki(Sl c, Tlv *oid, Tlv *bits) {
     for (int i = 0; i < 4; i++)                                 /* signature algorithm, issuer, validity, subject */
         if (der_next(&td, &t) || t.tag != 0x30) return -1;
     if (der_next(&td, &spki) || spki.tag != 0x30) return -1;
+    if (whole) *whole = spki;
     sd = der_in(&spki);
     if (der_next(&sd, &alg) || alg.tag != 0x30) return -1;
     ad = der_in(&alg);
@@ -287,7 +335,7 @@ static int oid_is(const Tlv *oid, const uint8_t *want, size_t n) { return oid->l
 /* 1 RSA, 2 EC, 3 DSA, 0 another or unreadable key */
 static int cert_key_kind(Sl c) {
     Tlv oid, bits;
-    if (cert_spki(c, &oid, &bits)) return 0;
+    if (cert_spki(c, &oid, &bits, NULL)) return 0;
     if (oid_is(&oid, OID_RSA, sizeof OID_RSA)) return 1;
     if (oid_is(&oid, OID_EC, sizeof OID_EC)) return 2;
     if (oid_is(&oid, OID_DSA, sizeof OID_DSA)) return 3;
@@ -308,7 +356,7 @@ static int alg_key_kind(uint32_t alg) {
 static int cert_rsa(Sl c, const uint8_t **n, size_t *nlen, const uint8_t **e, size_t *elen) {
     Der kd, kk;
     Tlv oid, bits, key, tn, te;
-    if (cert_spki(c, &oid, &bits) || !oid_is(&oid, OID_RSA, sizeof OID_RSA)) return -1;
+    if (cert_spki(c, &oid, &bits, NULL) || !oid_is(&oid, OID_RSA, sizeof OID_RSA)) return -1;
     kd.p = bits.val + 1;
     kd.end = bits.val + bits.len;
     if (der_next(&kd, &key) || key.tag != 0x30 || kd.p != kd.end) return -1;
@@ -347,6 +395,86 @@ static int link_verify(Sl cert, uint32_t alg, Sl sig, Sl msg) {
         sha512_final(&s, md);
     }
     return rsa_verify(n, nlen, e, elen, sig.p, sig.n, h, md) == 1 ? 1 : -1;
+}
+
+/* --apk-verify's state: the chosen signer's verified algorithm and the content digest its signed data names */
+typedef struct {
+    uint32_t alg;                        /* 0x0103 or 0x0104 once the signer's signature verified */
+    uint8_t digest[64];
+    size_t dlen;
+    int rotmin;                          /* a v3 signer carries the rotation-min-SDK attribute */
+    unsigned abis;                       /* bits of APK_ABIS */
+} Ver;
+
+/* how Android ranks a signature algorithm it supports, by its content digest (ApkSigningBlockUtils
+ * .compareSignatureAlgorithm): 1 chunked SHA-256, 2 verity SHA-256, 3 chunked SHA-512; 0 an ID it doesn't support */
+static int alg_rank(uint32_t a) {
+    switch (a) {
+    case 0x0101: case 0x0103: case 0x0201: case 0x0301: return 1;
+    case 0x0421: case 0x0423: case 0x0425: return 2;
+    case 0x0102: case 0x0104: case 0x0202: return 3;
+    default: return 0;
+    }
+}
+
+#define APK_ALGS_MAX 8                   /* signature records of one signer */
+/* the chosen signer, verified as Android's ApkSignatureSchemeV2/V3Verifier.verifySigner does: the best-ranked
+ * supported signature algorithm (the first of the highest rank) is the one checked, and it must be RSA PKCS#1 v1.5
+ * with SHA-256 (0x0103) or SHA-512 (0x0104) — anything else is refused as not verifiable here, never a weaker record
+ * verified instead; the signed data's digest records name the same algorithms in the same order as the signature
+ * records; the signer's public key is its first certificate's subjectPublicKeyInfo, byte for byte; the signature
+ * verifies over the signed data. → 0 with v->alg and v->digest (the content digest to check), or -1 */
+static int signer_verify(const Signer *s, Ver *v, const char *sch, char *why, size_t why_n) {
+    Sl sigs = s->sigs, dg = s->digests, rec, sg, d, best_sig = { 0 };
+    uint32_t ids[APK_ALGS_MAX], best = 0;
+    int ns = 0, nd = 0, best_rank = 0, have_digest = 0;
+    while (sigs.n) {
+        uint32_t a;
+        if (lp(&sigs, &rec) || u32_get(&rec, &a) || lp(&rec, &sg)) WHY("a %s signature record that isn't an algorithm and a signature", sch);
+        if (ns >= APK_ALGS_MAX) WHY("over %d %s signature records", APK_ALGS_MAX, sch);
+        for (int i = 0; i < ns; i++) if (ids[i] == a) WHY("%s signature algorithm 0x%04x twice", sch, a);
+        ids[ns++] = a;
+        int r = alg_rank(a);
+        if (r > best_rank) { best_rank = r; best = a; best_sig = sg; }
+    }
+    if (!best_rank) WHY("no %s signature algorithm Android supports", sch);
+    if (best != 0x0103 && best != 0x0104)
+        WHY("the %s signer's signature algorithm 0x%04x isn't RSA PKCS#1 v1.5 SHA-256/512: not verifiable here", sch, best);
+    while (dg.n) {
+        uint32_t a;
+        if (lp(&dg, &rec) || u32_get(&rec, &a) || lp(&rec, &d)) WHY("a %s digest record that isn't an algorithm and a digest", sch);
+        if (nd >= ns || ids[nd] != a) WHY("the %s digest and signature records name different algorithms", sch);
+        nd++;
+        if (a == best) {
+            size_t want = best == 0x0104 ? 64 : 32;
+            if (d.n != want) WHY("a %s content digest of %zu bytes", sch, d.n);
+            memcpy(v->digest, d.p, want);
+            v->dlen = want;
+            have_digest = 1;
+        }
+    }
+    if (nd != ns || !have_digest) WHY("the %s digest and signature records name different algorithms", sch);
+    Tlv oid, bits, spki;
+    if (cert_spki(s->cert, &oid, &bits, &spki) || s->key.n != tlv_size(&spki) || memcmp(s->key.p, spki.hdr, s->key.n))
+        WHY("the %s signer's public key isn't its certificate's", sch);
+    const uint8_t *n, *e;
+    size_t nlen, elen;
+    if (cert_rsa(s->cert, &n, &nlen, &e, &elen)) WHY("the %s signer's key isn't RSA of 1024 to 8192 bits", sch);
+    uint8_t md[64];
+    if (best == 0x0103) {
+        sha256(s->sd.p, s->sd.n, md);
+    } else {
+        Sha512 h;
+        sha512_init(&h);
+        sha512_update(&h, s->sd.p, s->sd.n);
+        sha512_final(&h, md);
+    }
+    if (rsa_verify(n, nlen, e, elen, best_sig.p, best_sig.n, best == 0x0103 ? HASH_SHA256 : HASH_SHA512, md) != 1)
+        WHY("the %s signer's signature doesn't verify", sch);
+    v->alg = best;
+    return 0;
+fail:
+    return -1;
 }
 
 /* the proof-of-rotation attribute's value (after its ID) of the chosen v3 / v3.1 signer, as Android's
@@ -440,7 +568,7 @@ static const char SIG_MAGIC[16] = { 'A', 'P', 'K', ' ', 'S', 'i', 'g', ' ', 'B',
  * refused. *start: where the block begins (cdoff when there is none). The signer is the one Android APK_SDK verifies:
  * v3.1's covering APK_SDK, else v3's, else v2's. Every v3.1 / v3 / v2 entry present is read and checked, whichever
  * gives the signer, and all their signers' certificates go into *seen. */
-static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *id, Seen *seen, char *why, size_t why_n) {
+static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *id, Seen *seen, Ver *ver, char *why, size_t why_n) {
     uint8_t tail[24], *val = NULL;
     *start = cdoff;
     if (cdoff < 32) return 0;
@@ -487,11 +615,12 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *
         val = malloc(vlen[i] ? (size_t)vlen[i] : 1);
         if (!val) WHY("out of memory");
         if (rd(src, off[i], val, (size_t)vlen[i])) WHY("can't read the signing block");
-        Signer s;
-        int r = signers_pick(val, (size_t)vlen[i], i < 2, NAMES[i], &s, seen, why, why_n);
+        Signer s = { 0 };
+        int r = signers_pick(val, (size_t)vlen[i], i < 2, NAMES[i], &s, seen, ver ? &ver->rotmin : NULL, why, why_n);
         if (r < 0) goto fail;
         if (r && !found) {
             if (i < 2 && signer_lineage(&s, id, why, why_n)) goto fail;
+            if (ver && signer_verify(&s, ver, NAMES[i], why, why_n)) goto fail;
             uint8_t sha[32];
             sha256(s.cert.p, s.cert.n, sha);
             hex_encode(sha, 32, id->signer);
@@ -501,6 +630,8 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *
         free(val);
         val = NULL;
     }
+    /* a v3 signer that announces a v3.1 block (rotation-min-SDK) without one: the v3.1 block was stripped */
+    if (ver && ver->rotmin && !has[0]) WHY("a v3 signer names a v3.1 block that isn't there (stripped)");
     return found;
 fail:
     free(val);
@@ -573,7 +704,80 @@ fail:
     return -1;
 }
 
-int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
+/* ---- the content digest (APK Signature Scheme v2, "Integrity-protected contents") ---- */
+
+typedef struct { int big; Sha256 a; Sha512 b; } Hash;
+static void h_init(Hash *h, int big) { h->big = big; if (big) sha512_init(&h->b); else sha256_init(&h->a); }
+static void h_update(Hash *h, const void *p, size_t n) { if (h->big) sha512_update(&h->b, p, n); else sha256_update(&h->a, p, n); }
+static void h_final(Hash *h, uint8_t *out) { if (h->big) sha512_final(&h->b, out); else sha256_final(&h->a, out); }
+
+#define APK_CHUNK (1u << 20)
+int apk_content_digest(const ApkSrc *src, uint64_t sb_start, uint64_t cdoff, uint64_t eocd, int sha512, uint8_t out[64]) {
+    if (sb_start > cdoff || cdoff > eocd || eocd > src->size || src->size - eocd < 22 || src->size - eocd > 22 + 65535 ||
+        sb_start > 0xffffffffu)
+        return -1;
+    uint64_t off[3] = { 0, cdoff, eocd }, len[3] = { sb_start, eocd - cdoff, src->size - eocd };
+    uint64_t chunks = 0;
+    for (int i = 0; i < 3; i++) chunks += (len[i] + APK_CHUNK - 1) / APK_CHUNK;
+    if (chunks > 0xffffffffu) return -1;
+    uint8_t *buf = malloc(APK_CHUNK), pre[5], d[64];
+    if (!buf) return -1;
+    Hash top, ch;
+    h_init(&top, sha512);
+    pre[0] = 0x5a;
+    pre[1] = (uint8_t)chunks; pre[2] = (uint8_t)(chunks >> 8); pre[3] = (uint8_t)(chunks >> 16); pre[4] = (uint8_t)(chunks >> 24);
+    h_update(&top, pre, 5);
+    for (int i = 0; i < 3; i++) {
+        for (uint64_t at = 0; at < len[i];) {
+            size_t k = len[i] - at < APK_CHUNK ? (size_t)(len[i] - at) : APK_CHUNK;
+            if (rd(src, off[i] + at, buf, k)) { free(buf); return -1; }
+            if (i == 2 && at == 0) {                /* the end record names where the signing block begins */
+                buf[16] = (uint8_t)sb_start; buf[17] = (uint8_t)(sb_start >> 8);
+                buf[18] = (uint8_t)(sb_start >> 16); buf[19] = (uint8_t)(sb_start >> 24);
+            }
+            pre[0] = 0xa5;
+            pre[1] = (uint8_t)k; pre[2] = (uint8_t)(k >> 8); pre[3] = (uint8_t)(k >> 16); pre[4] = (uint8_t)(k >> 24);
+            h_init(&ch, sha512);
+            h_update(&ch, pre, 5);
+            h_update(&ch, buf, k);
+            h_final(&ch, d);
+            h_update(&top, d, sha512 ? 64 : 32);
+            at += k;
+        }
+    }
+    free(buf);
+    h_final(&top, out);
+    return 0;
+}
+
+/* the native ABIs Android knows (lib/<abi>/<name>.so), in the order the A line lists them */
+static const char *const APK_ABIS[APK_ABIS_N] = { "arm64-v8a", "armeabi-v7a", "armeabi", "x86_64", "x86", "riscv64", "mips", "mips64" };
+/* a central directory name → the bit of its ABI when it is lib/<abi>/<name>.so with a known abi, else 0 */
+static unsigned abi_bit(const uint8_t *nm, size_t n) {
+    if (n < 4 + 1 + 1 + 4 || memcmp(nm, "lib/", 4) || memcmp(nm + n - 3, ".so", 3)) return 0;
+    const uint8_t *a = nm + 4, *sl = memchr(a, '/', n - 4);
+    if (!sl || sl == a || memchr(sl + 1, '/', (size_t)(nm + n - (sl + 1)))) return 0;
+    size_t al = (size_t)(sl - a);
+    if ((size_t)(nm + n - (sl + 1)) <= 3) return 0;         /* a name before ".so" */
+    for (int i = 0; i < APK_ABIS_N; i++)
+        if (strlen(APK_ABIS[i]) == al && !memcmp(APK_ABIS[i], a, al)) return 1u << i;
+    return 0;
+}
+
+static int apk_read(const ApkSrc *src, ApkId *id, Ver *ver, char *why, size_t why_n);
+int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) { return apk_read(src, id, NULL, why, why_n); }
+
+int apk_verify(const ApkSrc *src, ApkVerified *v, char *why, size_t why_n) {
+    Ver ver;
+    memset(&ver, 0, sizeof ver);
+    memset(v, 0, sizeof *v);
+    if (apk_read(src, &v->id, &ver, why, why_n)) { memset(v, 0, sizeof *v); return -1; }
+    v->alg = ver.alg;
+    v->abis = ver.abis;
+    return 0;
+}
+
+static int apk_read(const ApkSrc *src, ApkId *id, Ver *ver, char *why, size_t why_n) {
     uint8_t *tail = NULL, *cd = NULL, *mf = NULL, *p7 = NULL;
     memset(id, 0, sizeof *id);
     id->min_sdk = -1;
@@ -607,8 +811,9 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
     /* the signing block first: it bounds where entries may lie */
     uint64_t data_end;
     Seen seen = { 0 };
-    int sb = sig_block(src, cdoff, &data_end, id, &seen, why, why_n);
+    int sb = sig_block(src, cdoff, &data_end, id, &seen, ver, why, why_n);
     if (sb < 0) goto fail;
+    if (ver && sb != 1) WHY("no v2/v3/v3.1 signer for SDK %d: nothing to verify", APK_SDK);
 
     CEnt man = { 0 }, v1 = { 0 };
     int nman = 0, nv1 = 0;
@@ -623,6 +828,7 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
         if (ce.csize == 0xffffffffu || ce.usize == 0xffffffffu || ce.loff == 0xffffffffu) WHY("a Zip64 entry");
         if (ce.loff >= data_end) WHY("an entry inside the signing block or the central directory");
         const uint8_t *nm = c + 46;
+        if (ver) ver->abis |= abi_bit(nm, ce.nlen);
         if (ce.nlen == 19 && !memcmp(nm, "AndroidManifest.xml", 19)) {
             if (nman++) WHY("two AndroidManifest.xml entries");
             man = ce;
@@ -661,6 +867,12 @@ int apk_identity(const ApkSrc *src, ApkId *id, char *why, size_t why_n) {
         }
     }
     if (signers_agree(&seen, id, why, why_n)) goto fail;
+    if (ver) {
+        uint8_t dg[64];
+        if (!ver->alg || apk_content_digest(src, data_end, cdoff, eocd, ver->alg == 0x0104, dg))
+            WHY("can't compute the content digest");
+        if (memcmp(dg, ver->digest, ver->dlen)) WHY("the content digest doesn't match the signed one: the APK was changed");
+    }
     free(cd);
     free(mf);
     free(p7);
@@ -778,6 +990,20 @@ static int ax_known(const Ax *a, uint32_t ns, uint32_t name) {
     return byname;
 }
 
+/* Android's package grammar: dot-separated segments starting with a letter, at least two */
+static int pkg_ok(const char *p) {
+    int segs = 0, start = 1;
+    if (strlen(p) > APK_PKG_MAX) return 0;
+    for (const char *q = p; *q; q++) {
+        char ch = *q;
+        int alpha = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+        if (ch == '.') { if (start) return 0; start = 1; continue; }
+        if (start) { if (!alpha) return 0; segs++; start = 0; continue; }
+        if (!alpha && !(ch >= '0' && ch <= '9') && ch != '_') return 0;
+    }
+    return !start && segs >= 2;
+}
+
 int apk_manifest(const uint8_t *x, size_t n, ApkId *id, char *why, size_t why_n) {
     Ax a = { 0 };
     a.x = x;
@@ -875,18 +1101,7 @@ int apk_manifest(const uint8_t *x, size_t n, ApkId *id, char *why, size_t why_n)
     if (depth) WHY("an element never ends");
     if (!in_manifest) WHY("no <manifest> element");
     if (!have_pkg || !id->package[0]) WHY("no package name");
-    /* Android's package grammar: dot-separated segments starting with a letter, at least two */
-    {
-        int segs = 0, start = 1;
-        for (const char *q = id->package; *q; q++) {
-            char ch = *q;
-            int alpha = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
-            if (ch == '.') { if (start) WHY("a bad package name"); start = 1; continue; }
-            if (start) { if (!alpha) WHY("a bad package name"); segs++; start = 0; continue; }
-            if (!alpha && !(ch >= '0' && ch <= '9') && ch != '_') WHY("a bad package name");
-        }
-        if (start || segs < 2) WHY("a bad package name");
-    }
+    if (!pkg_ok(id->package)) WHY("a bad package name");
     if (!seen[K_CODE]) WHY("no versionCode");
     if (seen[K_MAJOR] && val[K_MAJOR] < 0) WHY("a negative versionCodeMajor");
     id->version_code = (long long)((uint64_t)val[K_MAJOR] << 32 | (uint32_t)val[K_CODE]);
@@ -913,4 +1128,162 @@ int apk_line(const ApkId *id, char *out, size_t cap) {
     lin[o] = 0;
     int n = snprintf(out, cap, "P\t%s\t%lld\t%s\t%d\t%s\n", id->package, id->version_code, id->signer, id->min_sdk, lin);
     return n > 0 && (size_t)n < cap ? n : -1;
+}
+
+/* ---- --apk-verify's lines ---- */
+
+const char *apk_abi_name(int i) { return i >= 0 && i < APK_ABIS_N ? APK_ABIS[i] : NULL; }
+
+int apk_vlines(const ApkVerified *v, char *out, size_t cap) {
+    const ApkId *id = &v->id;
+    if (id->nchain < 0 || id->nchain > APK_LINEAGE_MAX || id->nlineage < 0 || id->nlineage > id->nchain) return -1;
+    if ((v->alg != 0x0103 && v->alg != 0x0104) || (id->scheme != 31 && id->scheme != 3 && id->scheme != 2)) return -1;
+    int o = apk_line(id, out, cap);
+    if (o < 0) return -1;
+    for (int i = 0; i < id->nchain; i++) {
+        int k = snprintf(out + o, cap - (size_t)o, "L\t%d\t%s\t%d\n", i, id->chain[i], i >= id->nchain - id->nlineage);
+        if (k < 0 || (size_t)k >= cap - (size_t)o) return -1;
+        o += k;
+    }
+    if ((size_t)o + 3 > cap) return -1;
+    out[o++] = 'A';
+    out[o++] = '\t';
+    int first = 1;
+    for (int i = 0; i < APK_ABIS_N; i++) {
+        if (!(v->abis & (1u << i))) continue;
+        size_t l = strlen(APK_ABIS[i]);
+        if ((size_t)o + l + 2 > cap) return -1;
+        if (!first) out[o++] = ',';
+        memcpy(out + o, APK_ABIS[i], l);
+        o += (int)l;
+        first = 0;
+    }
+    out[o++] = '\n';
+    int k = snprintf(out + o, cap - (size_t)o, "E\tverified\t%d\t%04x\n", id->scheme, (unsigned)v->alg);
+    if (k < 0 || (size_t)k >= cap - (size_t)o) return -1;
+    return o + k;
+}
+
+static int hex64_ok(const char *s, size_t n) {
+    if (n != 64) return 0;
+    for (size_t i = 0; i < 64; i++) if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f'))) return 0;
+    return 1;
+}
+/* a decimal of 1 to max digits without a leading zero (or "0") → its value, or -1 */
+static long long dec_val(const char *s, size_t n, size_t max) {
+    if (!n || n > max || (n > 1 && s[0] == '0')) return -1;
+    long long v = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] < '0' || s[i] > '9') return -1;
+        if (v > (0x7fffffffffffffffLL - (s[i] - '0')) / 10) return -1;
+        v = v * 10 + (s[i] - '0');
+    }
+    return v;
+}
+/* splits one line [p, e) at tabs into at most max fields → the count, or -1 (a field over its room) */
+typedef struct { const char *p; size_t n; } Fld;
+static int split(const char *p, const char *e, Fld *f, int max) {
+    int k = 0;
+    for (;;) {
+        const char *t = memchr(p, '\t', (size_t)(e - p));
+        if (k >= max) return -1;
+        f[k].p = p;
+        f[k].n = (size_t)((t ? t : e) - p);
+        k++;
+        if (!t) return k;
+        p = t + 1;
+    }
+}
+static int fld_is(Fld f, const char *s) { return f.n == strlen(s) && !memcmp(f.p, s, f.n); }
+
+int apk_vparse(const char *out, size_t n, ApkVerified *v) {
+    memset(v, 0, sizeof *v);
+    ApkId *id = &v->id;
+    if (!n || n > APK_VOUT_MAX || out[n - 1] != '\n' || memchr(out, 0, n)) goto fail;
+    const char *p = out, *end = out + n;
+    int stage = 0, nl = 0, nones = 0;            /* stage: 0 want P, 1 L or A, 2 want E, 3 done */
+    while (p < end) {
+        const char *e = memchr(p, '\n', (size_t)(end - p));
+        Fld f[8];
+        if (stage == 3 || !e || e - p < 2 || p[1] != '\t') goto fail;
+        int k = split(p + 2, e, f, 8);
+        char t = p[0];
+        if (stage == 0) {
+            long long vc, ms;
+            if (t != 'P' || k != 5 || !f[0].n || f[0].n > APK_PKG_MAX || !hex64_ok(f[2].p, f[2].n)) goto fail;
+            memcpy(id->package, f[0].p, f[0].n);
+            id->package[f[0].n] = 0;
+            if (!pkg_ok(id->package) || (vc = dec_val(f[1].p, f[1].n, 19)) < 0) goto fail;
+            id->version_code = vc;
+            memcpy(id->signer, f[2].p, 64);
+            if (fld_is(f[3], "-1")) id->min_sdk = -1;
+            else if ((ms = dec_val(f[3].p, f[3].n, 3)) < 1) goto fail;
+            else id->min_sdk = (int)ms;
+            /* the lineage: empty or 64-hex certificates, comma-separated; checked against the L lines below */
+            const char *q = f[4].p, *qe = f[4].p + f[4].n;
+            while (q < qe) {
+                if (id->nlineage >= APK_LINEAGE_MAX || qe - q < 64 || !hex64_ok(q, 64)) goto fail;
+                memcpy(id->lineage[id->nlineage], q, 64);
+                id->lineage[id->nlineage++][64] = 0;
+                q += 64;
+                if (q < qe && (*q++ != ',' || q == qe)) goto fail;
+            }
+            stage = 1;
+        } else if (stage == 1 && t == 'L') {
+            long long i, fl;
+            if (k != 3 || (i = dec_val(f[0].p, f[0].n, 1)) != nl || nl >= APK_LINEAGE_MAX || !hex64_ok(f[1].p, f[1].n) ||
+                (fl = dec_val(f[2].p, f[2].n, 1)) < 0 || fl > 1)
+                goto fail;
+            memcpy(id->chain[nl], f[1].p, 64);
+            id->chain[nl][64] = 0;
+            if (!strcmp(id->chain[nl], id->signer)) goto fail;
+            for (int j = 0; j < nl; j++) if (!strcmp(id->chain[j], id->chain[nl])) goto fail;
+            if (fl) {                            /* a flag-1 certificate: the next of P's lineage, in order */
+                if (nones >= id->nlineage || strcmp(id->lineage[nones], id->chain[nl])) goto fail;
+                nones++;
+            } else if (nones) {
+                goto fail;                       /* once verified up to the signer, every later one is too */
+            }
+            nl++;
+        } else if (stage == 1 && t == 'A') {
+            unsigned ab = 0;
+            int last = -1;
+            if (k != 1) goto fail;
+            const char *q = f[0].p, *qe = f[0].p + f[0].n;
+            while (q < qe) {
+                const char *c = memchr(q, ',', (size_t)(qe - q));
+                size_t l = (size_t)((c ? c : qe) - q);
+                int hit = -1;
+                for (int j = 0; j < APK_ABIS_N; j++) if (strlen(APK_ABIS[j]) == l && !memcmp(APK_ABIS[j], q, l)) hit = j;
+                if (hit <= last) goto fail;      /* unknown, repeated or out of order */
+                ab |= 1u << hit;
+                last = hit;
+                if (!c) break;
+                q = c + 1;
+                if (q == qe) goto fail;
+            }
+            if (nones != id->nlineage) goto fail;
+            v->abis = ab;
+            id->nchain = nl;
+            stage = 2;
+        } else if (stage == 2 && t == 'E') {
+            if (k != 3 || !fld_is(f[0], "verified")) goto fail;
+            if (fld_is(f[1], "31")) id->scheme = 31;
+            else if (fld_is(f[1], "3")) id->scheme = 3;
+            else if (fld_is(f[1], "2")) id->scheme = 2;
+            else goto fail;
+            if (fld_is(f[2], "0103")) v->alg = 0x0103;
+            else if (fld_is(f[2], "0104")) v->alg = 0x0104;
+            else goto fail;
+            stage = 3;
+        } else {
+            goto fail;
+        }
+        p = e + 1;
+    }
+    if (stage != 3) goto fail;
+    return 0;
+fail:
+    memset(v, 0, sizeof *v);
+    return -1;
 }

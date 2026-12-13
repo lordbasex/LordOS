@@ -1100,6 +1100,7 @@
   "android.removeRefused": "यह ऐप Android का हिस्सा है और हटाया नहीं जा सकता।",
   "android.busy": "कोई दूसरा Android ऐप इंस्टॉल या हटाया जा रहा है। उसके खत्म होने पर फिर कोशिश करें।",
   "android.microgFailed": "microG की सेटिंग बदली नहीं जा सकी",
+  "android.leftovers": "उसी नंबर वाले पिछले खाते का छोड़ा Android डेटा अभी हटाया नहीं जा सका; तब तक Android बंद रहेगा",
   "android.microgUnavailable": "microG अभी इस LordOS पर इंस्टॉल नहीं हो सकता",
   "android.microgGapps": "जब तक Android में Google Play इंस्टॉल है, microG इस्तेमाल नहीं हो सकता"
 }

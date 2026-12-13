@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Programu hii ni sehemu ya Android na haiwezi kuondolewa.",
   "android.busy": "Programu nyingine ya Android inasakinishwa au inaondolewa. Jaribu tena itakapomaliza.",
   "android.microgFailed": "Mpangilio wa microG haukuweza kubadilishwa",
+  "android.leftovers": "Data ya Android iliyoachwa na akaunti ya awali yenye nambari ile ile bado haijaweza kuondolewa; Android itabaki imezimwa hadi hapo",
   "android.microgUnavailable": "microG bado haiwezi kusakinishwa kwenye LordOS hii",
   "android.microgGapps": "microG haiwezi kutumika wakati Google Play imesakinishwa kwenye Android"
 }

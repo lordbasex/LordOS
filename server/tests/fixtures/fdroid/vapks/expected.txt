@@ -1,0 +1,32 @@
+v2-sha256.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	arm64-v8a,x86_64|E	verified	2	0103|
+v2-sha512.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	2	0104|
+v2-both.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	2	0104|
+v2-pss256-pkcs512.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	2	0104|
+v3.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	3	0103|
+v31-rotated.apk	ok	P	org.example.verified	21	800a64a7d8a24097dd1bfb1ac013ba0b6da3d9d8f0f3d14f783ffed79e830fea	23	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75|L	0	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	1|A	arm64-v8a,x86_64|E	verified	31	0104|
+v31-rotated-v1.apk	ok	P	org.example.verified	21	800a64a7d8a24097dd1bfb1ac013ba0b6da3d9d8f0f3d14f783ffed79e830fea	23	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75|L	0	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	1|A	|E	verified	31	0104|
+v31-three.apk	ok	P	org.example.verified	21	800a64a7d8a24097dd1bfb1ac013ba0b6da3d9d8f0f3d14f783ffed79e830fea	23	6b86eb587e6d3f34b0d7d58ff63b9ed2bd47cc098738753078f14c839498509b,9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75|L	0	6b86eb587e6d3f34b0d7d58ff63b9ed2bd47cc098738753078f14c839498509b	1|L	1	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	1|A	|E	verified	31	0103|
+v31-unverified-link.apk	ok	P	org.example.verified	21	800a64a7d8a24097dd1bfb1ac013ba0b6da3d9d8f0f3d14f783ffed79e830fea	23	|L	0	1767f7e302a238e7711761157167b110519410757a9f3bec472cc950bd589d2c	0|A	|E	verified	31	0103|
+v3-rotated.apk	ok	P	org.example.verified	21	800a64a7d8a24097dd1bfb1ac013ba0b6da3d9d8f0f3d14f783ffed79e830fea	23	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75|L	0	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	1|A	|E	verified	3	0103|
+multichunk.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	2	0104|
+abis-unknown.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	|E	verified	2	0103|
+abis-all.apk	ok	P	org.example.verified	21	9f02f89c088547b11aa28b82793930d42b6b6891572f8b143fab922251b43f75	23	|A	arm64-v8a,armeabi-v7a,armeabi,x86_64,x86,riscv64,mips,mips64|E	verified	2	0103|
+bad-digest.apk	refuse	content digest
+bad-digest-v31.apk	refuse	content digest
+eocd-unpatched.apk	refuse	content digest
+bad-sig.apk	refuse	doesn't verify
+bad-sig-v31.apk	refuse	doesn't verify
+key-mismatch.apk	refuse	public key
+ec-signer.apk	refuse	not verifiable
+pss-only.apk	refuse	not verifiable
+pss512-over-pkcs256.apk	refuse	not verifiable
+verity-best.apk	refuse	not verifiable
+digest-order.apk	refuse	different algorithms
+digest-missing.apk	refuse	different algorithms
+digest-short.apk	refuse	content digest of 31
+dup-alg.apk	refuse	twice
+unknown-alg.apk	refuse	supports
+stripped-v31.apk	refuse	stripped
+stripped-v3-36.apk	refuse	stripped
+v1-only.apk	refuse	
+v31-not-36-v2-other.apk	refuse	lineage

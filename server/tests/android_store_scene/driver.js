@@ -65,7 +65,8 @@
     step('home: the subtitle', !!shownText(sdk.t('store.android.subtitle')));
     step('home: the banner', !!shownText(sdk.t('store.android.bannerTitle')));
     step('home: the sources and the trademark', !!shownText(sdk.t('store.android.sources')));
-    const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint'];
+    const names = ['Melody', 'Armada', 'Adsy', 'Vulnr', 'Parley', 'Jotter', 'Waypoint', 'Courier', 'Tidewater'];
+    step('home: the origins\' chips (All, F-Droid, IzzyOnDroid, Vendor apps)', !!shownText(sdk.t('android.store.originAll')) && !!shownText(sdk.t('android.origin.commercial')));
     step('home: the cards', names.every((nm) => shownText(nm)), names.filter((nm) => !shownText(nm)).join(', '));
     // ws235: the index gives these in English only (pre.js): LordOS's own names in the person's language
     step('categories: named in the person\'s language', ['games', 'writing', 'navigation'].every((k) => shownText(sdk.t(`android.cat.${k}`))),
@@ -151,6 +152,69 @@
     step('page: the screenshots asked for', Object.keys(A.assets.get()).some((k) => k.includes('org.example.adsy|shot|1')));
     await shot('app-page');
 
+    // "Comerciales": Courier's page names its vendor, where the file comes from, the owner line and Google services
+    await openStore({ page: 'src:android' });
+    const cou = shownText('Courier');
+    if (cou) await press(cou);
+    await sleep(1500);
+    step('commercial page: the vendor', !!shownText(sdk.t('android.comm.vendor', { vendor: 'Courier Labs, Inc.' })));
+    step('commercial page: the host, as text', !!shownText(sdk.t('android.comm.host', { host: 'updates.courier.example' })));
+    step('commercial page: the owner line (whom the name belongs to)', !!shownText(sdk.t('android.comm.trademark', { name: 'Courier', owner: 'Courier Foundation' })));
+    step('commercial page: notifications need Google services', !!shownText(sdk.t('android.comm.gmsPush')));
+    step('commercial page: the latest version', !!shownText(sdk.t('android.comm.latest', { version: '8.37.3' })));
+    step('commercial page: no permissions or licence rows', !shownText(sdk.t('android.store.permissions')) && !shownText(sdk.t('android.store.license')));
+    await shot('commercial-page');
+    const ci = allText(sdk.t('android.action.install')).pop();
+    if (ci) await press(ci);
+    step('commercial install by a click: the latest (code 0), inside the click', calls.some((c) => c[0] === 'install' && c[1] === 'commercial' && c[2] === 'org.example.courier' && c[3] === 0 && c[4] === true));
+    for (let i = 0; i < 40 && A.state.get().jobs['org.example.courier']; i++) await sleep(250);
+    await openStore({ page: 'src:android' });
+    const tid = shownText('Tidewater');
+    if (tid) await press(tid);
+    await sleep(1200);
+    step('commercial page without a trademark owner: the vendor line only', !!shownText(sdk.t('android.comm.vendor', { vendor: 'Tidewater GmbH' })) && !shownText(sdk.t('android.comm.trademark', { name: 'Tidewater', owner: '' })) && !shownText(sdk.t('android.comm.gmsPush')));
+    step('commercial page: a fixed URL\'s version is known after the download', !!shownText(sdk.t('android.comm.afterDownload')));
+
+    // an app installed from one origin, under the other's chip: "Installed from …" and Open, never an Install or Update
+    // lord-server refuses (android.otherOrigin)
+    await openStore({ page: 'src:android' });
+    const chipOf = async (label) => { const c = allText(label).pop(); if (c) await press(c); await sleep(600); return !!c; };
+    const fromLine = (o) => sdk.t('android.action.installedFrom', { origin: o });
+    const noBuy = (nm) => !inCard(nm, sdk.t('android.action.install')) && !inCard(nm, sdk.t('android.action.update'));
+    step('All: Harbor (from F-Droid) and Ferry (from Vendor apps) without an origin line', !!shownText('Harbor') && !!shownText('Ferry')
+      && !inCard('Harbor', fromLine('F-Droid')) && !inCard('Ferry', fromLine(sdk.t('android.origin.commercial'))));
+    const commChip = await chipOf(sdk.t('android.origin.commercial'));
+    step('Vendor apps chip: Harbor says it was installed from F-Droid, Open only', commChip && !!inCard('Harbor', fromLine('F-Droid'))
+      && !!inCard('Harbor', sdk.t('android.action.open')) && noBuy('Harbor'));
+    step('Vendor apps chip: Courier (installed from it) has no origin line', !!shownText('Courier') && !inCard('Courier', fromLine('F-Droid')));
+    await shot('vendor-chip-installed-elsewhere');
+    const fdChip = await chipOf('F-Droid');
+    step('F-Droid chip: Ferry says it was installed from Vendor apps, Open only (F-Droid\'s newer code not offered)', fdChip
+      && !!inCard('Ferry', fromLine(sdk.t('android.origin.commercial'))) && !!inCard('Ferry', sdk.t('android.action.open')) && noBuy('Ferry'));
+    step('F-Droid chip: no install call was made for Ferry or Harbor', !calls.some((c) => c[0] === 'install' && /ferry|harbor/.test(c[2])));
+    await shot('fdroid-chip-installed-elsewhere');
+    // its page: the same line, Open
+    const fer = shownText('Ferry');
+    if (fer) await press(fer);
+    await sleep(1200);
+    step('Ferry\'s page: no Install or Update', !allText(sdk.t('android.action.install')).length && !allText(sdk.t('android.action.update')).length);
+    // F-Droid off: Harbor's only row is the commercial one; its card (All) and its page say where it came from
+    await openStore({ page: 'src:android' });
+    await chipOf(sdk.t('android.store.originAll'));
+    A.setRepo('fdroid', false);
+    await sleep(800);
+    step('F-Droid off: Harbor\'s card says it was installed from F-Droid, Open only', !!inCard('Harbor', fromLine('F-Droid'))
+      && !!inCard('Harbor', sdk.t('android.action.open')) && noBuy('Harbor'));
+    const har = shownText('Harbor');
+    if (har) await press(har);
+    await sleep(1200);
+    step('F-Droid off: Harbor\'s page says it too, no Install or Update', !!shownText(fromLine('F-Droid'))
+      && !allText(sdk.t('android.action.install')).length && !allText(sdk.t('android.action.update')).length);
+    await shot('page-installed-elsewhere');
+    A.setRepo('fdroid', true);
+    await sleep(800);
+    await openStore({ page: 'src:android' });
+
     // Vulnr: a known vulnerability asks first
     await openStore({ page: 'src:android' });
     const vul = inCard('Vulnr', sdk.t('android.action.install'));
@@ -224,11 +288,16 @@
     // the section's Settings: the two repositories, each with its switch
     await openStore({ page: 'src:android', sub: 'settings' });
     step('Settings: F-Droid and IzzyOnDroid', !!shownText('F-Droid') && !!shownText('IzzyOnDroid'));
+    step('Settings: the commercial origin\'s switch', !!shownText(sdk.t('android.origin.commercial')) && !!shownStart(sdk.t('android.store.repoHint.commercial').slice(0, 20)));
     await shot('settings');
     A.setRepo('izzyondroid', false);
     await sleep(400);
     step('a repository off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'izzyondroid' && a.id === 'org.example.adsy'));
     A.setRepo('izzyondroid', true);
+    A.setRepo('commercial', false);
+    await sleep(400);
+    step('the commercial origin off: its apps leave the catalog', !A.state.get().list.some((a) => a.repo === 'commercial'));
+    A.setRepo('commercial', true);
 
     // ws237: another language brings the catalog's texts in it (the categories stayed Spanish in an Arabic Store)
     const other = rtl ? 'en' : 'es';
