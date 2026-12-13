@@ -23,8 +23,12 @@ In development (the latest release is 0.8.10.1-beta).
   (`hands/handsmark.c` `hands_popup_why`, from `hands_keys_place`) with the same rule as a click on what is there
   (`hands_node_why`, the one copy of the rule `main.c` had), and refuses while a list, menu or popover of a person-only,
   never or protected surface is open, whatever has the focus: the answer is `hidden-from-agent` (or `person-only`,
-  `password`), never "done", and nothing is sent. A lent window's own lists stay usable, level `full` opens a
-  person-only one as it opens a click on it, tooltips and scope boxes with nothing in them don't count. Isolated apps
+  `password`), never "done", and nothing is sent. This holds at every level and in a lent window too: the keys into
+  a list have no node, so what a click on a row is checked for (final, the lent window's keys, the action's risk)
+  could not be asked, and an agent that may reach the list clicks its rows. Tooltips and scope boxes with nothing in
+  them don't count. Two listeners found by the review are closed in the SDK and Settings: the context menu (drawn in
+  place, not in a layer) no longer chooses a never or final row on an agent's key (Files' "Share with Android"), and
+  Settings → Cloud's radio keys ignore an agent's. Isolated apps
   already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
   `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17
   checks that fail without the walk), `tests/hands_e2e.py` `popup_keys` on a private desktop (Settings → Session's

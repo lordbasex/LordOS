@@ -153,21 +153,29 @@ int hands_node_why(const Node *n, const Node *root, int open) {
     }
     return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
 }
-static int popup_walk(const Node *n, const Node *root, int depth, int open) {
-    if (!n || n->s.display_none) return 0;
-    if (depth > 4096) return HANDS_WHY_NEVER;
-    /* a box that takes no click itself (box-none: the layer's and Overlay's scope boxes) is no pop-up, what it holds is;
-     * anything else is asked as a click on it would be */
-    if (n->s.pointer_none != POINTER_BOX_NONE) { int w = hands_node_why(n, root, open); if (w) return w; }
-    for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1, open); if (w) return w; }
+/* a person-only surface's, whatever opens it for a click: level `full`, the lent window's root */
+static int popup_persons(const Node *n) {
+    for (const Node *a = n; a; a = a->parent) if (a->hands_deny) return 1;
     return 0;
 }
-int hands_popup_why(const Node *root, int open) {
+static int popup_walk(const Node *n, const Node *root, int depth) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return HANDS_WHY_NEVER;
+    /* a box that takes no click itself (box-none: the layer's and Overlay's scope boxes) is no pop-up, what it holds is */
+    if (n->s.pointer_none != POINTER_BOX_NONE) {
+        int w = hands_node_why(n, root, 0);
+        if (w) return w;
+        if (popup_persons(n)) return HANDS_WHY_DENIED_NODE;
+    }
+    for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1); if (w) return w; }
+    return 0;
+}
+int hands_popup_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
         int z = (int)l->s.z_index;
         if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
         /* the layer's own container is not a pop-up: what it holds is */
-        for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0, open); if (w) return w; }
+        for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0); if (w) return w; }
     }
     return 0;
 }

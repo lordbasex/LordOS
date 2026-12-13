@@ -1463,8 +1463,8 @@ def popup_keys():
         try:
             st = json.loads(open(os.path.join(a.dir, 'home', '.config', 'lordos', 'settings.json')).read())
         except (OSError, ValueError):
-            st = {}
-        check(st.get('sessionRestore') in (None, 'always'), f'the person\'s Return then chooses the row it opened on: nothing was moved ({st.get("sessionRestore")!r})')
+            st = None
+        check(st is not None and st.get('sessionRestore') in (None, 'always'), f'the person\'s Return then chooses the row it opened on: nothing was moved ({st and st.get("sessionRestore")!r})')
         k = a.text('computer', action='key', text='Down')
         check(not k.startswith('ERROR'), f'the list closed: the agent\'s keys go again ({k[:60]})')
     finally:

@@ -8,6 +8,7 @@
 // to it. A submenu opens on hover after a short pause, stays open while the pointer crosses other rows on its way
 // to it (the safe triangle) and opens on the side with room, the reading direction's first. The field that had
 // the keyboard gets it back when the menu closes.
+import { agentRefused } from './focus.js';
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
@@ -152,6 +153,9 @@ export function ContextMenu({ x, y, items, onClose, bounds = { w: 4000, h: 4000 
       const go = (i) => { if (i >= 0) set(i); };
       if (act === 'next' || act === 'prev') { if (s && !inSub) closeSub(); go(stepIndex(list, a, act === 'next' ? 1 : -1)); }
       else if (act === 'first' || act === 'last') { if (s && !inSub) closeSub(); go(edgeIndex(list, act === 'last')); }
+      // a row that is never an agent's (handsDeny 'never') or final: not chosen by an agent's key either (the menu takes
+      // the keys with no node focused, so the key gate has no row to ask; a click on the row is refused by lord-server)
+      else if (act === 'activate' && list[a] && (list[a].handsDeny === 'never' || list[a].final === true) && agentRefused(null)) { /* swallowed */ }
       else if (act === 'activate') { if (selectable(list[a])) { if (!inSub && list[a].submenu) openSub(a, true); else { close(); list[a].onClick?.(); } } }
       else if (act === 'open') { if (!inSub && selectable(list[a]) && list[a].submenu) openSub(a, true); }
       else if (act === 'back') { if (s) closeSub(); }

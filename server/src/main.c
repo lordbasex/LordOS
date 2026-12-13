@@ -1140,7 +1140,7 @@ static int hands_keys_place(void) {
     /* a list, menu or popover open in the desktop's own process takes the keys as a listener, whatever has the focus
      * (an app's window too): one that is the person's refuses them (QA 2026-12-13, H-1; handsmark.h hands_popup_why).
      * A protected one answers as a password field does. */
-    int pop = hands_popup_why(ui.root, hands_open_now());
+    int pop = hands_popup_why(ui.root);
     if (pop) return pop == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : pop;
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;

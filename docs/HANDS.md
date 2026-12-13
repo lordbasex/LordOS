@@ -1280,16 +1280,19 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   Open pop-ups in the desktop's own process (QA 2026-12-13, H-1): a list, a menu or a popover the person opened with
   the pointer takes the keys as a listener, with no node holding the keyboard focus, so the focused node says nothing
   of it. Before any agent key or text lord-server walks what is drawn in its `overlay` and `popover` layers
-  (`hands/handsmark.c` `hands_popup_why`, asked by `hands_keys_place`) with the rule of a click on it
-  (`hands_node_why`: `protected`, `handsDeny`, the lent window's roots, level `full`), and refuses while anything there
-  is the person's: `hidden-from-agent` for a person-only one, `person-only` for a never one, `password` for a protected
+  (`hands/handsmark.c` `hands_popup_why`, asked by `hands_keys_place`) and refuses while anything there
+  is a person-only surface's, protected or never, at every level and in a lent window too (the keys into a list have no
+  node, so what a click on a row is checked for, final, the lent window's keys, the action's risk, could not be asked:
+  an agent that may reach the list clicks its rows): `hidden-from-agent` for a person-only one, `person-only` for a never one, `password` for a protected
   one, whatever has the focus, an app's window included. A box that takes no click itself (Layer's and Overlay's scope
   boxes) is no pop-up; what it holds is. Not asked: the modal layer (a dialog that owns the keyboard is refused by its
   root, `protected-dialog`), tooltips, drag images and notifications, which take no key. Limits: a list an app draws in
   place inside a person-only page, with a listener of its own and no layer, is not seen (the SDK's lists, menus and
-  popovers all go through `Overlay` or `Layer`); at `full` the keys into an open person-only list go in and do not
-  raise the call's risk as a focused person-only node does (`build/hands-test` `popups`, `tests/hands_e2e.py`
-  `popup_keys`).
+  popovers all go through `Overlay` or `Layer`; the context menu, drawn in place, swallows an agent's key on a never
+  or final row itself, and Settings → Cloud's radio keys ignore an agent's); a key with no list open and no node
+  focused still reaches a person-only page's own listeners, if it has any; a menu with one never row refuses every
+  agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
+  `tests/hands_e2e.py` `popup_keys`).
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
   own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no

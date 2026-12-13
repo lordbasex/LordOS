@@ -41,14 +41,16 @@ int  hands_node_why(const Node *n, const Node *root, int open);
 /* The pop-ups open now (QA 2026-12-13, H-1). A list, a menu or a popover the person opened with the pointer takes the
  * keys as a listener, with no node holding the keyboard focus, so the focused node says nothing of it: what is drawn in
  * the root's `overlay` and `popover` layers (HANDS_POPUP_Z0 <= zIndex < HANDS_POPUP_Z1: the launcher and search, menus,
- * select lists, popovers, panels; sdk/layers.js) is asked instead, with the same rule as a click on it. → 0, or the
- * HANDS_WHY_* of the first node there that is not the agent's: its keys and text are then refused whatever has the
- * focus. A box that takes no click itself (pointerEvents box-none: Layer's and Overlay's
- * scope box, there even with nothing open in it) is no pop-up; what it holds is. Not asked: the modal layer (a dialog that owns the keyboard
- * is refused by its root, hands.c GATE_KEYS, with its own word), tooltips, drag images and notifications (they take no
- * key), the system band (hands_prompt_up). Too deep to ask: NEVER (fail closed). */
+ * select lists, popovers, panels; sdk/layers.js) is asked instead. → 0, or the HANDS_WHY_* of the first node there that
+ * is a person-only surface's (handsDeny of any kind on it or above it), protected, or never: an agent's keys and text are
+ * then refused whatever has the focus. At every level and in a lent window too: the keys into a list have no node, so
+ * none of what a click on a row is checked for (final, the lent window's keys, the action's risk) could be asked;
+ * the agent that may reach the list clicks its rows. A box that takes no click itself (pointerEvents box-none: Layer's
+ * and Overlay's scope box, there even with nothing open in it) is no pop-up; what it holds is. Not asked: the modal
+ * layer (a dialog that owns the keyboard is refused by its root, hands.c GATE_KEYS, with its own word), tooltips, drag
+ * images and notifications (they take no key), the system band (hands_prompt_up). Too deep to ask: NEVER (fail closed). */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
-int  hands_popup_why(const Node *root, int open);
+int  hands_popup_why(const Node *root);
 
 #endif
