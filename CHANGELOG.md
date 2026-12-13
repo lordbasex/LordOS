@@ -88,6 +88,7 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Changed
 
+- Site and README: the arm64 downloads (the arm64 live ISO, the Raspberry Pi 5 image and the arm64 package) point at 0.8.10.1-beta, published for arm64 on 13 December 2026; the FAQ names 0.8.10.1 as the latest release.
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
   `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
   `lordos-bridge-android` package are built for x86-64 only, so on any other computer (a Raspberry Pi, arm64) "Turn on
