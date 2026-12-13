@@ -13,8 +13,7 @@
 import {
   View, Text, useTheme, useStore, t, wm, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow, Dropdown, Spinner,
   mailConfig, mailStatus, mailRequest, accountNames, mailProfiles, formatDate, clipboard, speak, stopSpeaking, speakAvailable, speaking,
-  mailFocusModeOf, cleanMailFocusMode, setMailFocusMode, weekdayName,
-} from '@lordos/sdk';
+  mailFocusModeOf, cleanMailFocusMode, setMailFocusMode, weekdayName, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 import { saveCfg } from './saving.js';
@@ -378,7 +377,7 @@ function FocusEditor({ fm, onChange }) {
 // input, brokermail.c, at every Hands level). Each control that saves it is 'never' (Own): Hands refuses an agent's
 // click or set_value on it up front, with the labels around it still readable (QA ws219, AUD-2). The group itself stays
 // a person-only surface as before. A refused or failed save is said by the window (saving.js).
-const Own = ({ children, style }) => <View handsDeny="never" style={style}>{children}</View>;
+const Own = ({ children, style }) => <DenyView handsDeny="never" style={style}>{children}</DenyView>;
 export function FocusMode() {
   const cfg = useCfg();
   const profiles = mailProfiles(cfg);

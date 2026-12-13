@@ -6,7 +6,7 @@
 // same rules as the C store; lord.fw.addRule / updateRule check it again in C.
 // Layout per docs/DESIGN.md "Dialogs and sheets": 20 px padding, a 15/600 title, 13 px body,
 // the buttons at the end with 12 px above them and one primary action.
-import { View, Text, Button, Segmented, TextInput, useTheme, useLocale, firewall, fwRule, spacing, typeScale, formatNumber } from '@lordos/sdk';
+import { View, Text, Button, Segmented, TextInput, useTheme, useLocale, firewall, fwRule, spacing, typeScale, formatNumber, DenyView } from '@lordos/sdk';
 import { useState } from 'react';
 
 const { checkRule, parseDest } = fwRule;
@@ -70,7 +70,7 @@ export function RuleSheet({ app, appLabel, initial = {}, editId, suggestions = [
   const title = editId ? tr('fwrules.sheet.editTitle') : tr(f.action === 'allow' ? 'fwrules.sheet.allowTitle' : 'fwrules.sheet.blockTitle');
   const box = (
     // handsDeny: a firewall rule is the person's own decision (docs/HANDS.md; lord.fw refuses an agent natively too)
-    <View handsDeny="never" style={{ gap: spacing.l, padding: spacing.xl, borderRadius: 12, width: overlay ? 440 : undefined,
+    <DenyView handsDeny="never" style={{ gap: spacing.l, padding: spacing.xl, borderRadius: 12, width: overlay ? 440 : undefined,
       backgroundColor: overlay ? (t.mode === 'dark' ? '#2a2a2f' : '#ffffff') : t.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.025)',
       border: `1px solid ${t.separator}`, boxShadow: overlay ? '0 18px 50px rgba(0,0,0,0.35)' : 'none' }}>
       <View style={{ gap: 3 }}>
@@ -113,12 +113,12 @@ export function RuleSheet({ app, appLabel, initial = {}, editId, suggestions = [
         <Button label={tr('fwrules.cancel')} onClick={() => onDone(null)} />
         <Button primary label={editId ? tr('fwrules.save') : tr('fwrules.addRule')} disabled={!res.ok} onClick={save} />
       </View>
-    </View>
+    </DenyView>
   );
   if (!overlay) return box;
   return (
-    <View handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
+    <DenyView handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
       {box}
-    </View>
+    </DenyView>
   );
 }

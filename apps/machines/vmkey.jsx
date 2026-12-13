@@ -6,7 +6,7 @@
 // the recovery key of a machine brought from another computer: a window of its own, protected whole (never captured),
 // and into a secret field when it can be (PasswordField, docs/TEXT-INPUT-SECRET.md): then lord-server says whether
 // what is typed is a key (lord.secret.check 'hex64') and keeps it itself; it never is in JavaScript.
-import { View, Text, PasswordField, usePassword, Toggle, Segmented, FilePicker, wm, useAppWindow, t as tr } from '@lordos/sdk';
+import { View, Text, PasswordField, usePassword, Toggle, Segmented, FilePicker, wm, useAppWindow, t as tr, DenyView } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { usePal, Btn, Sheet } from './ui.jsx';
 import { normalizeRecoveryKey, exportRefusal, exportName, exportTarget, jobProgress, jobError } from './storagemodel.js';
@@ -31,7 +31,7 @@ export function RecoveryKeyWindow({ id, name }) {
   };
   return (
     // handsDeny: a machine's recovery key is never an AI agent's to read (docs/HANDS.md)
-    <View handsDeny="never" style={{ flex: 1, padding: 22, gap: 12, backgroundColor: p.bg }}>
+    <DenyView handsDeny="never" style={{ flex: 1, padding: 22, gap: 12, backgroundColor: p.bg }}>
       <Text style={{ fontSize: 16, fontWeight: 700, color: p.text, textAlign: 'start' }}>{tr('machines.key.recoveryTitle', { name })}</Text>
       <Text style={{ fontSize: 13, lineHeight: 1.45, color: p.dim, textAlign: 'start' }}>{tr('machines.key.recoveryText', { name })}</Text>
       <PasswordField field={key} onSubmit={submit} placeholder={tr('machines.key.recoveryPlaceholder')} />
@@ -41,7 +41,7 @@ export function RecoveryKeyWindow({ id, name }) {
         <Btn label={tr('machines.cancel')} onClick={() => { answer(id, false); wm.close(winId, true); }} />
         <Btn primary label={tr('machines.key.recoveryOk')} disabled={!ok} onClick={submit} />
       </View>
-    </View>
+    </DenyView>
   );
 }
 

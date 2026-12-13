@@ -23,8 +23,7 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
-  themeSupports, themeHides, Hairline, gtkMenusTheme,
-} from '@lordos/sdk';
+  themeSupports, themeHides, Hairline, gtkMenusTheme, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry, themeIssueUrl } from '../../sdk/themegallery.js';
@@ -230,11 +229,11 @@ function TrustSheet({ e, onDone }) {
   return (
     <Sheet>
       {/* handsDeny: an AI agent never reads or answers this for the person (docs/HANDS.md) */}
-      <View handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      <DenyView handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         <ConfirmDialog cautious handsDeny="never" title={tr('settings.style.trustTitle')}
           detail={`${tr('settings.style.trustDetail', { name: e.name, author: e.author || tr('settings.style.unknownAuthor') })} ${tr('settings.style.trustCaps', { list: capsText(tr, e.caps) })}`}
           okLabel={tr('settings.style.trustOk')} onCancel={() => onDone(false)} onOk={() => onDone(themes.trust(e.id))} />
-      </View>
+      </DenyView>
     </Sheet>
   );
 }

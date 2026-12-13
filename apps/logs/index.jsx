@@ -20,8 +20,7 @@ import {
   logs, fs, formatDate, formatNumber, addListener, parseLordLog, sortFiles, fileGroup, fileLabel, isPrevious, isOlder,
   levelMatch, LEVEL_MAX, cloudAccounts, inRange, rowText, exportLine, toggleGroup, useCloud, cloudModel,
   Toolbar, ToolbarButton, ToolbarSpacer, SearchField, EmptyState, Hairline, spacing, typeScale, useAppWindow,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, listPane, pickItem, commandBar, pickCommand,
-} from '@lordos/sdk';
+  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, listPane, pickItem, commandBar, pickCommand, DenyView } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROW, VirtualList, useSize } from './list.jsx';
 import { HandsAudit, agentInput } from './hands.jsx';
@@ -315,9 +314,9 @@ export default function Registros() {
           side('kernel', tr('logs.src.kernel'), '◐'),
         ], src.kind !== 'lordos' && !isHands)}
         {/* the audit trail of Hands: its row too is out of an agent's reach */}
-        <View handsDeny="never" style={{ gap: 2 }}>
+        <DenyView handsDeny="never" style={{ gap: 2 }}>
           {group('alma', tr('logs.section.alma'), [side('hands', tr('logs.src.hands'), '✦')], isHands)}
-        </View>
+        </DenyView>
         {group('session', tr('logs.section.lordos'), files.length ? session.map(fileRow)
           : [<Text key="none" style={{ fontSize: typeScale.caption, color: t.textDim, paddingHorizontal: 10, textAlign: 'start' }}>{tr('logs.noFiles')}</Text>], fileOn(session))}
         {['apps', 'web', 'old'].map((g) => {

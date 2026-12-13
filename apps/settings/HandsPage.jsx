@@ -89,7 +89,7 @@ export function HandsColumn() {
   const st = useStore(handsStatus);
   const page = handsPageOf(useStore(subPage));
   return (
-    <View handsDeny="never" style={{ width: HANDS_COLUMN_W, backgroundColor: t.sidebarBg }}>
+    <DenyView handsDeny="never" style={{ width: HANDS_COLUMN_W, backgroundColor: t.sidebarBg }}>
       <Hairline edge="end" />
       <ScrollView style={{ flex: 1, paddingHorizontal: 10, paddingTop: 4 }}>
         <View style={{ height: 8 }} />
@@ -106,7 +106,7 @@ export function HandsColumn() {
         ))}
         <View style={{ height: 12 }} />
       </ScrollView>
-    </View>
+    </DenyView>
   );
 }
 

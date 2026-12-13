@@ -14,8 +14,7 @@
 import {
   View, Text, ScrollView, useTheme, useLocale, useStore, monitor, monitorConnections, useMonitor,
   formatBytes, formatNumber, tOptional, useSystemInfo, wm, direction, firewall, firewallState, useLauncherApps, Alma, Button, useAppWindow, useSettings,
-  netModel, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow,
-} from '@lordos/sdk';
+  netModel, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow, DenyView } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, fmt, AppGlyph, useCardStyle } from './index.jsx';
 import { Glyph } from './icons.jsx';
@@ -236,11 +235,11 @@ function RuleSwitch({ g, selected, onConfirm }) {
   };
   return (
     // handsDeny: allowing or blocking an app is the person's own (docs/HANDS.md)
-    <View handsDeny="never" onClick={(e) => { e.stopPropagation(); flip(); }}
+    <DenyView handsDeny="never" onClick={(e) => { e.stopPropagation(); flip(); }}
       style={{ width: 26, height: 14, borderRadius: 7, backgroundColor: selected ? 'rgba(255,255,255,0.35)' : on ? 'rgba(48,209,88,0.35)' : 'rgba(255,69,58,0.35)',
         opacity: can ? 1 : 0.45, justifyContent: 'center', alignItems: on ? 'flex-end' : 'flex-start', paddingHorizontal: 2, direction: 'ltr' }}>
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selected ? '#fff' : color }} />
-    </View>
+    </DenyView>
   );
 }
 

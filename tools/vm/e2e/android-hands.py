@@ -111,36 +111,42 @@ st = state()
 if not st or frozen():
     say('skip', 'open', 'Android is stopped or paused: open the app once by hand (starting Android is the person\'s), then run this again')
     text, err = h.call('open_app', app=PKG, why='e2e: Android stopped or paused')
-    say('ok' if err and '[android-off]' in text else 'FAIL', 'off', text[:160])
+    say('ok' if err and '(android-off)' in text else 'FAIL', 'off', text[:160])
     sys.exit(1 if bad else 0)
 
 before = {w['id'] for w in h.windows()}
 mark = len(logcat_since(None) or [])
 text, err = h.call('open_app', app=PKG, why='e2e: open an Android app')
-win = None
+new = []
 for _ in range(40):
     new = [w for w in h.windows() if of_app(w) and w['id'] not in before]
     if new:
-        win = new[-1]
         break
     time.sleep(1)
 try:
     ans = json.loads(text)
 except ValueError:
     ans = {}
-if err or not win:
+if err or not new:
     say('FAIL', 'open', text[:200])
     sys.exit(1)
-say('ok' if not str(ans.get('window') or '').startswith('androidstart') else 'FAIL', 'open', 'window %s, answered %s' % (win['id'], ans.get('window')))
-
+# which of the new windows is the app's own: open_app again answers it (LordOS finds it by the window's app id; after
+# Android restarted its services it brings other apps' windows back by itself, and those are new windows too)
+time.sleep(3)
 t0 = time.time()
-text, err = h.call('open_app', app=PKG, why='e2e: the same app again')
+text2, err2 = h.call('open_app', app=PKG, why='e2e: the same app again')
 dt = time.time() - t0
 try:
-    again = json.loads(text).get('window')
+    again = json.loads(text2).get('window')
 except ValueError:
     again = None
-say('ok' if not err and again == win['id'] and dt < 5 else 'FAIL', 'raise', 'answered %s in %.1f s, the window is %s' % (again, dt, win['id']))
+win = next((w for w in h.windows() if w['id'] == again and of_app(w)), None)
+if err2 or not win:
+    say('FAIL', 'open', 'no window of the app came: %s' % text2[:160])
+    sys.exit(1)
+# the first answer names the app's own window, or none yet (never the loading window, never another app's)
+say('ok' if ans.get('window') in (win['id'], None) else 'FAIL', 'open', 'window %s, answered %s' % (win['id'], ans.get('window')))
+say('ok' if dt < 5 else 'FAIL', 'raise', 'answered %s in %.1f s' % (again, dt))
 
 time.sleep(6)
 text, err = h.call('close_window', window_id=win['id'], why='e2e: close the Android window')
@@ -167,7 +173,7 @@ for _ in range(60):
 if not state() or frozen():
     text, err = h.call('open_app', app=PKG, why='e2e: Android paused or stopped')
     shown = [w for w in h.windows() if w.get('app') == 'androidstart']
-    say('ok' if err and '[android-off]' in text and not shown else 'FAIL', 'off', '%s%s' % (text[:140], '; a loading window was left' if shown else ''))
+    say('ok' if err and '(android-off)' in text and not shown else 'FAIL', 'off', '%s%s' % (text[:140], '; a loading window was left' if shown else ''))
 else:
     say('skip', 'off', 'Android did not pause within 2 min (another Android window is open, or an app is allowed in the background)')
 

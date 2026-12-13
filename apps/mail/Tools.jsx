@@ -3,8 +3,7 @@
 // permission of each account, the command palette (Ctrl+K) and the Reply later list.
 import {
   View, Text, useTheme, t, Button, TextInput, Toggle, GroupBox, FormRow, Dropdown, mailRequest, mailAccounts, onMailEvent, isolatedPim,
-  pickFileFd, closeFileFd, ScrollView, accountNames,
-} from '@lordos/sdk';
+  pickFileFd, closeFileFd, ScrollView, accountNames, DenyView } from '@lordos/sdk';
 import { updateAccount } from './saving.js';
 import { useEffect, useState } from 'react';
 import { useTools, setTools, seedApproved, toggleVip } from './tools.js';
@@ -183,12 +182,12 @@ export function AccountExtras({ acct }) {
           <Button small handsDeny="never" label={t('mail.tools.remove')} onClick={() => save({ aliases: aliases.filter((y) => y.email !== x.email) })} />
         </View>
       ))}
-      <View handsDeny="never" style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+      <DenyView handsDeny="never" style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
         <TextInput value={name} onChange={setName} placeholder={t('mail.identities.name')} style={{ width: 150 }} />
         <TextInput value={email} onChange={setEmail} placeholder={t('mail.tools.address')} style={{ flex: 1 }} />
         <Button label={t('mail.tools.add')} disabled={!normEmail(email) || aliases.length >= 20}
           onClick={async () => { if (await save({ aliases: [...aliases.filter((y) => y.email !== normEmail(email)), { name: name.trim().slice(0, 150), email: normEmail(email) }] })) { setName(''); setEmail(''); } }} />
-      </View>
+      </DenyView>
       <Toggled handsDeny="never" label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={a.networkOff ? t('mail.network.hint') : undefined} />
     </GroupBox>
   );

@@ -1273,8 +1273,9 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   (not destructive, no `handsDeny`) took an agent's Return once the person had opened it; lord-server's guard on the
   action refused the call, so nothing changed.
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
-  with Android stopped or paused it answers the refusal `android-off` (starting or waking Android is an administrator
-  action, never run for an agent): hand that step to the person. The loading window LordOS shows while Android starts
+  with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
+  is an administrator action, never run for an agent): hand that step to the person. Android pauses a few seconds
+  after its last window closes, so this is the usual first answer when no Android app is open. The loading window LordOS shows while Android starts
   is never answered as the app's window. An Android app is found by its shown name, its desktop id or its package.
 - **sandboxed callers**: Hands1 answers only calls addressed to `org.lordos.Hands1` (never through the portal's names,
   which a Flatpak's D-Bus proxy lets through; Writing1 and WebApps1 likewise), and refuses a Flatpak app or its proxy

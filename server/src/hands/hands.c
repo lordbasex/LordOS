@@ -667,6 +667,7 @@ const char *hands_refusal_kind(int rc, int why) {
     case HANDS_WHY_SYSTEM: case HANDS_WHY_PROTECTED: case HANDS_WHY_PASSWORD: case HANDS_WHY_DENIED_NODE: case HANDS_WHY_PROMPT:
     case HANDS_WHY_LOCKED: case HANDS_WHY_DIALOG: case HANDS_WHY_SENSITIVE_CLIP: case HANDS_WHY_FINAL: case HANDS_WHY_GRANT_KEY:
     case HANDS_WHY_NEVER:
+    case HANDS_WHY_ANDROID_OFF:             /* starting or waking Android is the person's step: hand off */
         return "person-only";
     default: return why > 0 && why < HANDS_WHY_COUNT ? hands_why_word(why) : "refused";
     }
