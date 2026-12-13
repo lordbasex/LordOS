@@ -49,35 +49,43 @@ int hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nbl
 }
 
 /* ---- an isolated app's boxes (handsmark.h hands_boxes) ---- */
-typedef struct { int n, max, over; int16_t (*b)[4]; uint8_t *k; } Boxes;
+typedef struct { int n, max, over, hidden; int16_t (*b)[4]; uint8_t *k; } Boxes;
 typedef struct { float x0, y0, x1, y1; } BRect;
-/* a box of the same kind (or never, which closes more) already said holds all of it */
+/* a box already said holds all of it and closes as much: the same kind, never, or protected over person-only (no Hands
+ * level opens a protected box, so what is person-only inside one needs no box of its own) */
 static int boxes_has(const Boxes *m, int kind, float x0, float y0, float x1, float y1) {
     for (int i = 0; i < m->n; i++)
-        if ((m->k[i] == kind || m->k[i] == 3) && x0 >= m->b[i][0] && y0 >= m->b[i][1] && x1 <= m->b[i][0] + m->b[i][2] && y1 <= m->b[i][1] + m->b[i][3]) return 1;
+        if ((m->k[i] == kind || m->k[i] == 3 || (kind == 1 && m->k[i] == 2)) && x0 >= m->b[i][0] && y0 >= m->b[i][1] && x1 <= m->b[i][0] + m->b[i][2] && y1 <= m->b[i][1] + m->b[i][3]) return 1;
     return 0;
 }
-/* deny: the handsDeny kind that comes from above (0 none, 1 person-only, 3 never) */
-static void boxes_walk(const Node *n, int depth, BRect clip, int deny, Boxes *m) {
+static int boxes_add(Boxes *m, int kind, float fx, float fy, float fw, float fh) {
+    if (boxes_has(m, kind, fx, fy, fx + fw, fy + fh)) return 0;
+    if (m->n >= m->max) { m->over = 1; return -1; }
+    m->k[m->n] = (uint8_t)kind;
+    m->b[m->n][0] = (int16_t)fx; m->b[m->n][1] = (int16_t)fy; m->b[m->n][2] = (int16_t)fw; m->b[m->n][3] = (int16_t)fh;
+    m->n++;
+    return 0;
+}
+/* deny: the handsDeny kind that comes from above (0 none, 1 person-only, 3 never); prot: a protected node is above */
+static void boxes_walk(const Node *n, int depth, BRect clip, int deny, int prot, Boxes *m) {
     if (!n || n->s.display_none || m->over) return;
     if (depth > 4096) { m->over = 1; return; }
     BRect r = { n->ax, n->ay, n->ax + n->w, n->ay + n->h };
     int own = n->hands_deny == 3 ? 3 : n->hands_deny ? 1 : 0;
     if (own > deny) deny = own;
+    if (n->protect) prot = 1;
     /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
-    int kind = deny == 3 ? 3 : n->protect ? 2 : deny;
+    int kind = deny == 3 ? 3 : prot ? 2 : deny;
     if (kind) {
+        /* drawn through a scale or a rotation: its box here is not where it is on the screen (paint.c's hit test goes
+         * through the transform). Not told as boxes: the whole window (fail closed) */
+        if (n->has_tf) { m->over = 1; return; }
         BRect a = { r.x0 > clip.x0 ? r.x0 : clip.x0, r.y0 > clip.y0 ? r.y0 : clip.y0, r.x1 < clip.x1 ? r.x1 : clip.x1, r.y1 < clip.y1 ? r.y1 : clip.y1 };
-        if (a.x1 - a.x0 >= 1 && a.y1 - a.y0 >= 1) {
-            float fx = floorf(a.x0), fy = floorf(a.y0), fw = ceilf(a.x1 - fx), fh = ceilf(a.y1 - fy);
+        if (a.x1 > a.x0 && a.y1 > a.y0) {
+            float fx = floorf(a.x0), fy = floorf(a.y0);
             /* what lies whole inside a box already said needs none of its own (a list's items, a sheet's fields) */
-            if (!boxes_has(m, kind, fx, fy, fx + fw, fy + fh)) {
-                if (m->n >= m->max) { m->over = 1; return; }
-                m->k[m->n] = (uint8_t)kind;
-                m->b[m->n][0] = (int16_t)fx; m->b[m->n][1] = (int16_t)fy; m->b[m->n][2] = (int16_t)fw; m->b[m->n][3] = (int16_t)fh;
-                m->n++;
-            }
-        }
+            if (boxes_add(m, kind, fx, fy, ceilf(a.x1 - fx), ceilf(a.y1 - fy))) return;
+        } else if (n->w > 0 && n->h > 0 && kind > m->hidden) m->hidden = kind;   /* there, and out of sight (scrolled away) */
     }
     if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
         if (r.x0 > clip.x0) clip.x0 = r.x0;
@@ -86,11 +94,19 @@ static void boxes_walk(const Node *n, int depth, BRect clip, int deny, Boxes *m)
         if (r.y1 < clip.y1) clip.y1 = r.y1;
         if (clip.x1 <= clip.x0 || clip.y1 <= clip.y0) return;
     }
-    for (const Node *c = n->first; c; c = c->next) boxes_walk(c, depth + 1, clip, deny, m);
+    for (const Node *c = n->first; c; c = c->next) boxes_walk(c, depth + 1, clip, deny, prot, m);
 }
 int hands_boxes(const Node *root, float cw, float ch, int16_t b[][4], uint8_t *k, int max) {
     if (!root || !b || !k || max < 0 || !(cw >= 1) || !(ch >= 1) || cw > 32767 || ch > 32767) return -1;
     Boxes m = { .max = max, .b = b, .k = k };
-    boxes_walk(root, 0, (BRect){ 0, 0, cw, ch }, 0, &m);
+    boxes_walk(root, 0, (BRect){ 0, 0, cw, ch }, 0, 0, &m);
+    /* a person-only or protected place that is laid out but scrolled or clipped out of sight has no box, and a field in
+     * it may still hold the keyboard: the session refuses an agent's keys while any box of the app shows
+     * (brokerhands_keys), so it gets one, of one pixel at the window's corner */
+    if (!m.over && m.hidden) {
+        int seen = 0;
+        for (int i = 0; i < m.n; i++) if (m.k[i] == m.hidden || m.k[i] == 3) seen = 1;
+        if (!seen) boxes_add(&m, m.hidden, 0, 0, 1, 1);
+    }
     return m.over ? -1 : m.n;
 }

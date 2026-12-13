@@ -186,6 +186,8 @@ eq('launch gate: an agent, stopped', M.launchGate({ agent: true, st: { running: 
 eq('launch gate: an agent, paused', M.launchGate({ agent: true, st: { running: true, frozen: true } }), 'android-off');
 eq('launch gate: an agent, a pause ordered and not in the state yet', M.launchGate({ agent: true, st: { running: true, frozen: false }, freezing: true }), 'android-off');
 eq('launch gate: an agent, no state', M.launchGate({ agent: true, st: null }), 'android-off');
+eq('launch gate: an agent, the person\'s Stop on its way', M.launchGate({ agent: true, st: { running: true, frozen: false }, stopping: true }), 'android-off');
+eq('freeze order: counts until answered, and no longer than its limit', [M.freezeOrdered(0, 5000), M.freezeOrdered(1000, 1000), M.freezeOrdered(1000, 1000 + M.FREEZE_ORDER_MS - 1), M.freezeOrdered(1000, 1000 + M.FREEZE_ORDER_MS), M.freezeOrdered(5000, 1000)], [false, true, true, false, false]);
 eq('start arg: no spaces, no options', [M.startArgOf({ set: { locale: 'es-AR --mic', tz: 'UTC mic=on' } }), M.startArgOf({ set: { locale: 'es-AR\n', tz: '/UTC' } }), M.startArgOf({ set: { locale: 5, tz: null } })], ['', '', '']);
 eq('start arg: too long a tz', M.startArgOf({ set: { tz: `${'A'.repeat(30)}/${'B'.repeat(30)}/${'C'.repeat(10)}` } }), '');
 eq('readonly is not off', M.sharedOffWhy('on readonly'), '');

@@ -1272,17 +1272,20 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   (use `DenyView`); `tests/hands_scope_scene.mjs` holds the rule. Before this, Settings → Android's "Use microG?"
   (not destructive, no `handsDeny`) took an agent's Return once the person had opened it; lord-server's guard on the
   action refused the call, so nothing changed.
-  Every way out of place carries it: `Overlay` also asks the nodes above the control it was opened from (so a list
-  under a `handsDeny` node that made no scope is still that node's), `Portal` wraps what it draws in the scope, and no
-  file but `sdk/layers.js` may call `createPortal` (`tests/hands_deny_test.mjs`). The opener is always known: it is
-  React's context or the anchor's parents, and a pop-up with no anchor is drawn in place, under the node itself.
+  `Overlay` takes the stronger of the context and the nodes above the control it was opened from (so a list under a
+  `handsDeny` node that made no scope, or in a person-only app's window, is still that node's), `Portal` wraps what it
+  draws in the scope, and no file but `sdk/layers.js` may call `createPortal` (`tests/hands_deny_test.mjs`).
+  `WindowSheet` and `Layer` have no anchor: they follow the context alone, so a person-only container in an app is a
+  `DenyView` (same test).
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
-  own engine says. `handsDeny` is the subtree's there too (`hands/handsmark.c` `hands_boxes`): what a `handsDeny` node
-  holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no size holds,
-  everything under a `'never'` node), unless it lies inside a box already said; what an overflow-hidden parent clips
-  away has none. So an agent's click or scroll by coordinates there is refused, its screenshot paints it black, and
-  keys and text are refused while any such box shows. More than 32 boxes, or a walk too deep: the whole window is
-  closed to every level (fail closed). The boxes are geometry, so something of the agent's that lies under a
+  own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
+  such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no
+  size holds, everything under a `'never'` node), unless it lies inside a box already said that closes as much; what
+  an overflow-hidden parent clips away has none. So an agent's click or scroll by coordinates there is refused, its
+  screenshot paints it black, and keys and text are refused while any such box shows; a marked place laid out but
+  wholly out of sight keeps one box of a pixel at the window's corner for that. The whole window is closed to every
+  level (fail closed) with more than 32 boxes, a walk too deep, a marked node drawn through a scale or rotation, or a
+  message the session couldn't read. The boxes are geometry, so something of the agent's that lies under a
   person-only list is refused while the list is open (`build/hands-test`, `boxes`).
 - **Android apps** (2026-12-13): `open_app` brings an Android app's open window forward instead of launching it again;
   with Android stopped or paused it answers the refusal `android-off`, of kind `person-only` (starting or waking Android
@@ -1290,8 +1293,8 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   after its last window closes, so this is the usual first answer when no Android app is open. The loading window LordOS shows while Android starts
   is never answered as the app's window. An Android app is found by its shown name, its desktop id or its package.
   The look and the launch are one decision (`sdk/androidsys.js` `androidLaunchGate`): nothing an agent launches, by
-  `open_app`, `open_path` or a click on a launcher entry, starts or wakes Android or opens its loading window; a pause
-  already ordered counts as paused.
+  `open_app`, `open_path` or a click on a launcher entry, starts or wakes Android, and with Android stopped or paused
+  no loading window opens; a pause already ordered, or the person's Stop on its way, counts as paused.
 - **sandboxed callers**: Hands1 answers only calls addressed to `org.lordos.Hands1` (never through the portal's names,
   which a Flatpak's D-Bus proxy lets through; Writing1 and WebApps1 likewise), and refuses a Flatpak app or its proxy
   (`/.flatpak-info`, an `app-flatpak-*` cgroup, `xdg-dbus-proxy`).

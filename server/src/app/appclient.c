@@ -133,7 +133,11 @@ static void marks_update(AppWin *w) {
     Marks m = { 0 };
     /* handsDeny is the subtree's: what a handsDeny node holds outside its own box (a list below its anchor) is marked too */
     m.n = hands_boxes(root, (float)w->cw, (float)w->ch, m.b, m.k, BH_BOXES);
-    if (m.n < 0) m.over = 1;
+    if (m.n < 0) {
+        m.over = 1;
+        static int said;
+        if (!said) { said = 1; fprintf(stderr, "app: Hands: this window's person-only places couldn't be told as boxes: the whole window is closed to agents\n"); }
+    }
     if (m.over) { m.n = 1; m.k[0] = 3; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
     int o = snprintf(msg, sizeof msg, "%d %d %d %d", w->key, w->cw, w->ch, m.n);
     for (int i = 0; i < m.n && o > 0 && (size_t)o < sizeof msg; i++)

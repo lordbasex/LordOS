@@ -43,18 +43,27 @@ In development (the latest release is 0.8.10.1-beta).
     `handsDeny` node, that node's own; a pop-up list hangs below its anchor, outside that box, so an agent's click by
     coordinates on a list the person had opened in Mail's person-only settings was not refused (its keys and a click by
     ref were), a node of no size said nothing for what it held, and a `'never'` node's walk stopped at its own box
-    (found by the review of this change; open since isolated apps had boxes). Now `handsDeny` is the subtree's there
-    too, as in the desktop's own process: whatever a `handsDeny` node holds has a box of its kind when it leaves the
-    boxes already said (`server/src/hands/handsmark.c` `hands_boxes`, used by `app/appclient.c`). The message, its
-    limit of 32 boxes and the session's checks are the same; more boxes than that still closes the whole window to
-    every level (fail closed), and what lies inside a said box says none, so a long list is one box. The scope reaches
-    every way out of place: `Overlay` also asks the nodes above the control it was opened from (a list under a
-    `handsDeny` node that made no scope is still that node's), `Portal` carries the scope whatever its children say,
-    and a source check keeps `createPortal` inside `sdk/layers.js`. A pop-up whose opener is unknown can't be drawn:
-    the opener is React's context or the anchor's parents, and without an anchor it is drawn in place, under the node
-    itself. Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, a
-    never and a protected node inside a person-only one, clipping, the window's edge, too many; the same cases fail
-    with the old walk, 8 of them), `tests/hands_scope_scene.mjs` (26 checks), `tests/hands_deny_test.mjs`.
+    (found by the review of this change; open since isolated apps had boxes). Now `handsDeny` and `protected` are the
+    subtree's there too, as in the desktop's own process: whatever such a node holds has a box of its kind when it
+    leaves the boxes already said (`server/src/hands/handsmark.c` `hands_boxes`, used by `app/appclient.c`). The
+    message, its limit of 32 boxes and the session's checks are the same, and what lies inside a said box that closes
+    as much says none, so a long list is one box. Fail closed, each to the whole window at every Hands level: more
+    than 32 boxes, a walk too deep, and a marked node drawn through a scale or rotation (its box is not where it
+    shows). A marked place that is laid out but wholly scrolled out of sight says one box of a pixel at the window's
+    corner, so an agent's keys stay refused while a field in it may hold the keyboard. A strip under a pixel wide has
+    a box. The session's own mark for a message it couldn't read or store is now `never` (it was person-only, which
+    level `full` opens; `sec/brokersrv.c`).
+  - *Every pop-up asks its opener twice.* `Overlay` takes the stronger of React's context and the nodes above the
+    control it was opened from, so a list under a `handsDeny` node that made no scope is still that node's; this
+    includes a person-only app's window (its frame says `handsDeny`): its lists and menus now carry the app's word and
+    key, are refused when the window isn't lent and are lent with it. `Portal` carries the scope whatever its
+    children say, and a source check keeps `createPortal` inside `sdk/layers.js`. `WindowSheet` and `Layer` have no
+    anchor and follow the context alone, which is why a person-only container in an app must be a `DenyView` (the
+    other source check).
+  - Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, never and
+    protected nodes inside a person-only one, a protected node's children, forty children, clipping, out of sight,
+    a transform, the window's edge, too many; 14 of its checks fail with the old walk), `tests/hands_scope_scene.mjs`
+    (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
 
@@ -87,8 +96,10 @@ In development (the latest release is 0.8.10.1-beta).
     in the person's language (the B12 above removes that change of name). The look and the launch are now one
     decision: a launch made for an agent (Hands' own calls, or an agent's click on a launcher entry) runs only while
     Android can take it at once, and a pause the lifecycle has ordered but the state doesn't show yet counts as paused,
-    so Android pausing between the look and the launch answers `android-off` too and opens no loading window
-    (`launchGate`; the person's own launch starts or wakes Android as always).
+    and so does the person's Stop on its way, so Android pausing between the look and the launch answers
+    `android-off` too and opens no loading window that could only fail (`launchGate`; the person's own launch starts
+    or wakes Android as always). The gate knows an agent's own turn (Hands' calls and the input being delivered); a
+    launch an app defers past it is still refused by lord-server's guard, as before.
   - *Android windows that would not close (B9): not LordOS's.* LordOS sends the close; with six or seven Android windows on a
     computer without a GPU, Android's composer treats a full socket (`Error sending request: Try again`) as fatal and
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.

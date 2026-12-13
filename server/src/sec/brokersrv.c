@@ -766,7 +766,7 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
             break;
         }
         if (ack < 0 || brokerhands_parse(payload, h->len, &w) || brokerhands_store(hmarks[slot], BH_WINS, &w)) {
-            BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
+            BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 3 } };       /* never: no Hands level opens what couldn't be told */
             for (int i = 0; i < BH_WINS; i++) if (!hmarks[slot][i].used || i == BH_WINS - 1) { hmarks[slot][i] = all; break; }
             fprintf(stderr, "broker: %s: a Hands marks message refused, the whole app is the person's now\n", a->id);
         }

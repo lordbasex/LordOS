@@ -16,6 +16,7 @@
 // The value is the surface's own ('person': lent with the page when the person lends it, as the page's content is;
 // true or 'never': never), and the stronger of nested scopes holds.
 import { createElement as h, createContext, useContext } from 'react';
+import { own } from './handsmodel.js';
 
 export const HandsDenyContext = createContext(null);
 
@@ -47,9 +48,11 @@ export const scopeProps = (scope) => (scope && RANK(scope.deny) ? { handsDeny: s
 export function scopeAbove(inst) {
   let deny, surface;
   for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
-    const v = n.props?.handsDeny;
+    // (own: a data property only, never a getter run here, as the shell's reader takes them)
+    const v = own(n.props, 'handsDeny');
     if (!RANK(v)) continue;
-    if (RANK(v) > RANK(deny)) { deny = v; surface = typeof n.props.handsSurface === 'string' && n.props.handsSurface ? n.props.handsSurface : surface; }
+    const k = own(n.props, 'handsSurface');
+    if (RANK(v) > RANK(deny)) { deny = v; surface = typeof k === 'string' && k ? k : surface; }
   }
   return RANK(deny) ? { deny, surface } : null;
 }

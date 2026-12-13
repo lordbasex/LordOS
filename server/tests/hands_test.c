@@ -1093,15 +1093,57 @@ static void boxes(void) {
           "full: the list opens, the never item and the protected button don't (%d)", n);
     brokerhands_open(0);
     item->hands_deny = 0; btn->protect = 0;
-    /* a protected node alone: its own box, as before (protection is not this rule) */
+    /* a protected node: what it holds outside its box is protected too (the desktop's own process goes up the parents) */
     Node *pw = &nodes[10], *pwkid = &nodes[11];
     add(free_row, pw); box(pw, 220, 340, 100, 30); pw->protect = 1;
     add(pw, pwkid);    box(pwkid, 220, 500, 100, 30);
     ov->s.display_none = 1;
     n = boxes_said(root, 1000, 700, wins);
-    CHECK(n == 2 && brokerhands_point(wins, BH_WINS, 230, 350) == 2 && brokerhands_point(wins, BH_WINS, 230, 510) == 0, "a protected node: its own box (%d)", n);
+    brokerhands_open(1);
+    CHECK(n == 3 && brokerhands_point(wins, BH_WINS, 230, 350) == 2 && brokerhands_point(wins, BH_WINS, 230, 510) == 2 && brokerhands_point(wins, BH_WINS, 230, 480) == 0,
+          "a protected node and what it holds below it, at full too (%d)", n);
+    brokerhands_open(0);
+    /* inside a person-only list a protected node's child stays protected at full */
     pw->protect = 0;
     ov->s.display_none = 0;
+    item->protect = 1;
+    add(item, &nodes[15]); box(&nodes[15], 500, 330, 40, 30);                   /* outside the list */
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(brokerhands_point(wins, BH_WINS, 510, 340) == 2 && brokerhands_point(wins, BH_WINS, 300, 340) == 2 && brokerhands_point(wins, BH_WINS, 300, 200) == 0,
+          "a protected item of a person-only list, and what it holds: closed at full (%d)", n);
+    brokerhands_open(0);
+    item->protect = 0;
+    item->first = item->last = NULL;
+    /* a node both protected and person-only with many children outside it (Overlay's node in a protected window): the
+     * children are protected, one box when they lie in one already said, and no run past the limit */
+    Node *both = &nodes[20], *sheet = &nodes[21];
+    add(free_row, both); box(both, 600, 330, 10, 10); both->protect = 1; both->hands_deny = 1;
+    add(both, sheet);    box(sheet, 600, 350, 300, 250);
+    for (int i = 0; i < 40; i++) { Node *x = &nodes[200 + i]; add(sheet, x); box(x, 610, 355 + 6 * (float)i, 200, 5); }
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n > 0 && n <= 5 && brokerhands_point(wins, BH_WINS, 620, 400) == 2, "protected and person-only with forty children: a few boxes, closed at full (%d)", n);
+    brokerhands_open(0);
+    both->protect = 0; both->hands_deny = 0;
+    free_row->last = both->prev; both->prev->next = NULL;
+    /* a strip thinner than a pixel still holds a whole point */
+    Node *thin = &nodes[16];
+    add(free_row, thin); box(thin, 700.2f, 600, 0.9f, 20); thin->hands_deny = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(brokerhands_point(wins, BH_WINS, 701, 610) == 1, "a strip under a pixel wide has a box (%d)", n);
+    thin->hands_deny = 0;
+    /* drawn through a scale or rotation: where it shows is not its box, so the whole window (never) */
+    btn->has_tf = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n == -1 && brokerhands_point(wins, BH_WINS, 900, 650) == 3, "a transformed person-only node: the whole window (%d)", n);
+    brokerhands_open(0);
+    btn->has_tf = 0;
+    free_row->has_tf = 1;
+    CHECK(boxes_said(root, 1000, 700, wins) == 2, "a transformed node that is nobody's: boxes as always");
+    free_row->has_tf = 0;
+    ov->s.display_none = 1;
     /* what an overflow-hidden parent clips away is not on the screen: no box there; a hidden list: none */
     Node *clip = &nodes[12], *deny2 = &nodes[13], *far = &nodes[14];
     add(free_row, clip); box(clip, 600, 330, 150, 100); clip->s.overflow_hidden = 1;
@@ -1111,6 +1153,19 @@ static void boxes(void) {
     n = boxes_said(root, 1000, 700, wins);
     CHECK(n == 3 && brokerhands_point(wins, BH_WINS, 610, 420) == 1 && brokerhands_point(wins, BH_WINS, 610, 440) == 0 && brokerhands_point(wins, BH_WINS, 300, 340) == 0,
           "clipped to what shows; a hidden list has no box (%d)", n);
+    /* the person-only place scrolled wholly out of sight (a field in it may hold the keyboard): no box where it would
+     * be, and one pixel at the corner so an agent's keys stay refused */
+    rules->s.display_none = 1;
+    box(deny2, 600, 500, 150, 40); box(far, 600, 550, 150, 20);
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 1 && brokerhands_keys(wins, BH_WINS) == 1 && brokerhands_point(wins, BH_WINS, 610, 510) == 0 && brokerhands_point(wins, BH_WINS, 610, 400) == 0 && brokerhands_point(wins, BH_WINS, 0, 0) == 1,
+          "scrolled out of sight: keys refused, the place it left is the agent's (%d)", n);
+    deny2->hands_deny = 0;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 0 && brokerhands_keys(wins, BH_WINS) == 0, "nothing person-only laid out: no box, keys free (%d)", n);
+    deny2->hands_deny = 1;
+    box(deny2, 600, 330, 150, 40); box(far, 600, 380, 150, 200);
+    rules->s.display_none = 0;
     deny2->hands_deny = 0;
     ov->s.display_none = 0;
     /* a list out of the window: cut to the window; whole outside: no box */
@@ -1403,9 +1458,13 @@ static void native_guard(void) {
         for (int i = 0; i < BH_WINS; i++) { BrokerHandsWin x = { .used = 1, .key = i + 1, .w = 10, .h = 10, .n = 1, .k = { 2 }, .b = { { 0, 0, 1, 1 } } }; brokerhands_store(full, BH_WINS, &x); }
         BrokerHandsWin x = { .used = 1, .key = 99, .w = 10, .h = 10, .n = 1, .k = { 1 }, .b = { { 0, 0, 1, 1 } } };
         CHECK(brokerhands_store(full, BH_WINS, &x) == -1, "no room for a 17th window: said (brokersrv makes the app the person's)");
-        BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
+        /* (brokersrv.c's mark: never, so level full doesn't open what couldn't be told) */
+        BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 3 } };
         full[BH_WINS - 1] = all;
         CHECK(brokerhands_keys(full, BH_WINS) == 1 && brokerhands_point(full, BH_WINS, 5, 5) == 1, "a refused message's whole-app mark applies everywhere");
+        brokerhands_open(1);
+        CHECK(brokerhands_keys(full, BH_WINS) == 3 && brokerhands_point(full, BH_WINS, 5, 5) == 3, "and at level full too");
+        brokerhands_open(0);
     }
     CHECK(handsbus_sandboxed(-1) && handsbus_sandboxed(0), "an unknown caller is taken as sandboxed");
     CHECK(!handsbus_sandboxed(getpid()), "this test is not sandboxed");

@@ -242,11 +242,16 @@ export function sharedNotice(prev, cur) {
 // lifecycle's own android-freeze, still on its way to the root side). The look and the launch are one turn of the
 // shell, and the launch itself holds the lifecycle's pause (noteAndroidLaunch), so nothing pauses it in between (the
 // review's race of 2026-12-13). The person's own launch always goes on (Android starts or wakes for them).
-export function launchGate({ agent, st, freezing } = {}) {
+// stopping: the person's Stop or Restart is on its way (the state still says running).
+export function launchGate({ agent, st, freezing, stopping } = {}) {
   if (!agent) return 'go';
   const a = st || {};
-  return a.running && !a.frozen && !freezing ? 'go' : 'android-off';
+  return a.running && !a.frozen && !freezing && !stopping ? 'go' : 'android-off';
 }
+// a pause ordered at `since` (ms; 0 none) still counts at `now`: until the order is answered, and no longer than
+// FREEZE_ORDER_MS (an answer that never came must not keep an agent's launches refused for the whole session)
+export const FREEZE_ORDER_MS = 20000;
+export const freezeOrdered = (since, now) => Number(since) > 0 && Number(now) - Number(since) >= 0 && Number(now) - Number(since) < FREEZE_ORDER_MS;
 
 // android-start's argument when the first try was refused as an invalid argument: the same without the language and
 // the time zone, once. A root helper older than this bundle (the session's lord-server started before an update, a
