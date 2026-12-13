@@ -891,7 +891,7 @@ void droid_act_remove(const AdminReq *r, const char *arg, size_t len) {
 
 /* ---- an account goes, or a new one gets a uid that was used before ----
  * A uid that comes back must not inherit the earlier person's Android: their microG choice (a consent to a signature-trust
- * rule) and their Android data. Called by the admin helper's user-del (before userdel, for "keep files" too: the data
+ * rule) and their Android data. Called by the admin helper's user-del (after a successful userdel, the session ended first, for "keep files" too: the data
  * under /var/lib is Android's, not the home's) and user-add (after useradd: leftovers of an account removed outside
  * LordOS). The choice goes first, then Android is stopped and its data removed (links never followed, one file system),
  * under the person's lock (its file is kept). Nothing is asked: fixed paths, the uid from passwd, never an argument. 0, or -1 when
@@ -1327,13 +1327,13 @@ void droid_act_app_install(const AdminReq *r, const char *arg, size_t len) {
  * sealed memfd and read by the sandboxed lord-fdroid as the person. An image copy lives under /system, not data/app:
  * none found answers removeRefused (and lord-droid's `list packages -s` refuses a system copy as well). 1 microG's, 0 not */
 #define DROIDA_VENDING_MAX (128LL << 20)        /* microG Companion is ~4 MB: a planted 2 GiB sparse file is refused */
-#define DROIDA_VENDING_SCAN 4096                 /* data/app entries looked at, at most */
+#define DROIDA_VENDING_SCAN 16384                /* data/app entries looked at, at most (~4 per installed app) */
 /* a directory under at, never a link, on the same file system and mount (never a bind mount) */
 static int open_dir_at(int at, const char *name, dev_t dev, uint64_t mnt) {
     if (mnt && droida_mnt_of(at, name) != mnt) return -1;
     int fd = openat(at, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
-    if (fd >= 0 && (fstat(fd, &st) || st.st_dev != dev)) { close(fd); fd = -1; }
+    if (fd >= 0 && (fstat(fd, &st) || st.st_dev != dev || (mnt && droida_mnt_of(fd, "") != mnt))) { close(fd); fd = -1; }
     return fd;
 }
 static int vending_is_microg(const AdminReq *r) {
@@ -1366,7 +1366,8 @@ static int vending_is_microg(const AdminReq *r) {
             int f = pd >= 0 ? openat(pd, "base.apk", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) : -1;
             if (pd >= 0) close(pd);
             struct stat fs;
-            if (f >= 0 && (fstat(f, &fs) || !S_ISREG(fs.st_mode) || fs.st_dev != dev || fs.st_nlink != 1 || fs.st_size <= 0 ||
+            if (f >= 0 && (fstat(f, &fs) || !S_ISREG(fs.st_mode) || fs.st_dev != dev || (mnt && droida_mnt_of(f, "") != mnt) ||
+                           fs.st_nlink != 1 || fs.st_size <= 0 ||
                            fs.st_size > DROIDA_VENDING_MAX)) { close(f); f = -1; }
             if (f < 0) continue;
             if (found >= 0) { close(f); many = 1; } else found = f;
