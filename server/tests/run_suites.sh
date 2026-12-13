@@ -488,6 +488,19 @@ EOF
         77) skip "hitregion" "build/lord-server-test, build/hitregion-client and the default theme (make, npm run build)" ;;
         *) bad "hitregion (tests/hitregion_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
+    # a client that goes on committing while lord-server is stopped for 2 s, four times, and reads its answers late: it
+    # stays connected (libwayland's 4096-byte buffer per client closed it); one that never reads is closed at our limit
+    sh tests/wlstall_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) sh tests/wlstall_headless.sh flood >"$T/out" 2>&1
+           case $? in
+               0) ok "wlstall (tests/wlstall_client.c, headless lord-server stopped for 2 s four times: 8 busy windows stay connected; a client that reads nothing is closed at the limit)" ;;
+               77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
+               *) bad "wlstall flood (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
+           esac ;;
+        77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
+        *) bad "wlstall (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
+    esac
     # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
     sh tests/fskbd_headless.sh >"$T/out" 2>&1
     case $? in

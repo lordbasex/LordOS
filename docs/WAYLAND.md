@@ -294,6 +294,14 @@ the home folder and survives reboots. Image previews are first stored in
    (`popup_done`).
 5. After each frame is presented, the apps' `frame` callbacks are answered (so they don't draw
    faster than the screen).
+6. What lord-server has to tell an app that is not reading right now waits in libwayland's buffer
+   for that client, up to 256 KiB (`WL_CLIENT_BUFFER_MAX` in `wl.c`,
+   `wl_display_set_default_max_buffer_size`; libwayland's default is 4096 bytes). With the default,
+   an app that went on committing while lord-server was stalled for a couple of seconds (Android's
+   composer, several windows on every frame) got all its answers at once when it came back, they
+   did not fit, and libwayland closed the connection ("Connection reset by peer" on the app's
+   side, no protocol error). A client that never reads is still closed, at 256 KiB
+   (`tests/wlstall_headless.sh`).
 
 ### Hidden windows (0.8.8.8)
 

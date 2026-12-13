@@ -71,6 +71,26 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
+  seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
+  that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
+  lord-server is stopped (Android's composer, several windows on every frame) gets all its answers at once when
+  lord-server is back (frame callbacks, buffer releases, a `delete_id` for every callback, buffer and region); if it is
+  still writing its own backlog and reads them a little later, they do not fit beside what the socket holds and
+  libwayland closes the client: "Data too big for buffer (4096 + 12 > 4096)" and "error in client communication" in
+  lord-server's log, "Connection reset by peer" or "Broken pipe" and no protocol error on the app's side. Reproduced
+  with `tests/wlstall_client.c`: lord-server stopped (SIGSTOP) for 2 s four times, 8 windows at 120 frames a second
+  that read nothing for 300 ms after each stop were closed at the first stop; so were 6 windows at 60 frames a second
+  that read nothing for 2 s. lord-server now sets the limit to 256 KiB per client (`WL_CLIENT_BUFFER_MAX` in
+  `server/src/wl/wl.c`, `wl_display_set_default_max_buffer_size`, libwayland 1.23, the version of Debian 13; the
+  buffers shrink again as they empty). It stays a limit: a client that never reads is closed at 256 KiB of events, as
+  before at 4096 bytes, and per connection libwayland can hold at most four buffers of that size (requests, events and
+  the file descriptors of each; up to 65536 descriptors a client sent with no request to take them, 1024 before, which
+  lord-server's limit of open files ends as it does for many connections). Not checked with the Android image itself:
+  the mechanism is proven with the test client, that it is what closed the composer there is the likely reading of
+  "Connection reset by peer" with no `wl_display` error. Tests: `tests/wlstall_headless.sh` in `run_suites.sh` (the 8
+  windows stay connected over four stops and libwayland says nothing; with `flood`, 16 windows at 1000 frames a second
+  that read nothing for a second are closed at 262144 bytes and lord-server goes on).
 - **Wayland: an app that rebuilds one `wl_region` on every frame is no longer disconnected (`wl_display` error 2, "no
   memory").** lord-server keeps a `wl_region` as the list of its add and subtract requests (`server/src/wl/wlregion.h`),
   at most 16384 of them, and ended the connection at the next one. A client may keep one region for its whole life and
