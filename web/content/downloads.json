@@ -1,7 +1,7 @@
 {
   "format": 1,
   "repo": "lordbasex/LordOS",
-  "generated": "2026-12-08T09:37:51.369Z",
+  "generated": "2026-12-13T12:35:06.390Z",
   "downloads": {
     "iso-amd64": {
       "file": "lordos-live-0.8.10.1-amd64.iso",
@@ -16,16 +16,16 @@
       "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "iso-arm64": {
-      "file": "lordos-live-0.8.10-arm64.iso",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos-live-0.8.10-arm64.iso",
-      "size": 1235380224,
-      "sha256": "3c7ba76e6a7b59e442c16d23cfea266b94a210f93cedb60290fcdc512df9612e",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos-live-0.8.10.1-arm64.iso",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos-live-0.8.10.1-arm64.iso",
+      "size": 1241532416,
+      "sha256": "36bafa5389e2ebbbd134ac951cb12344b3e102fcb83afe35c03ebf5626116b16",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "ova-amd64": {
       "file": "lordos-0.8.10.1-amd64.ova",
@@ -40,16 +40,16 @@
       "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "rpi5": {
-      "file": "lordos-0.8.10-rpi5-arm64.img.xz",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos-0.8.10-rpi5-arm64.img.xz",
-      "size": 947964408,
-      "sha256": "e4c3a85637c3577ff8260d8189ca04938e58ad863e90832ea26dd71504af39fd",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos-0.8.10.1-rpi5-arm64.img.xz",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos-0.8.10.1-rpi5-arm64.img.xz",
+      "size": 952166164,
+      "sha256": "1d7b661470d7ed094096a4e466e343ed9b87a94351365df83fce38bf315217a9",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "deb-amd64": {
       "file": "lordos_0.8.10.1_amd64.deb",
@@ -64,16 +64,16 @@
       "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "deb-arm64": {
-      "file": "lordos_0.8.10_arm64.deb",
-      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/lordos_0.8.10_arm64.deb",
-      "size": 90686736,
-      "sha256": "d0ec7e72947a31966ec80dbafa1d593c968ceffe14d67338ca26c680efc6204b",
-      "version": "0.8.10",
-      "release": "v0.8.10-beta",
+      "file": "lordos_0.8.10.1_arm64.deb",
+      "url": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/lordos_0.8.10.1_arm64.deb",
+      "size": 90794532,
+      "sha256": "dbfbe14a9938c587414eaf2658a073d645d546dbe263710b7e489d74a1b7bff8",
+      "version": "0.8.10.1",
+      "release": "v0.8.10.1-beta",
       "prerelease": true,
-      "published": "2026-12-07T09:48:06Z",
-      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10-beta/SHA256SUMS",
-      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10-beta"
+      "published": "2026-12-07T22:30:44Z",
+      "sums": "https://github.com/lordbasex/LordOS/releases/download/v0.8.10.1-beta/SHA256SUMS",
+      "page": "https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta"
     },
     "hwdata": {
       "file": "lordos-hwdata_2026.12.06_all.deb",
