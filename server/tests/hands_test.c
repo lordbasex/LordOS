@@ -1149,6 +1149,11 @@ static void popups(void) {
     CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row of a menu in a layer (a theme's menu with Empty Trash)");
     pnodes[10].hands_final = 2;
     CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
+    pnodes[5].hands_grant = 1; add(&pnodes[5], &pnodes[14]); pnodes[14].hands_popup = 1; box(&pnodes[14], 320, 240, 220, 60);
+    add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24); pnodes[15].hands_final = 2;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: an 'auto' final row of a menu in the window the person lent is final, as its click is");
+    pnodes[5].hands_grant = 0;
+    CHECK(hands_popup_why(root) == 0, "in place: the same row in a window that is nobody's to lend is not");
     pnodes[9].hands_popup = 0;
     /* a menu drawn in place (handsPopup), in a free window of the theme's own tree: Files' context menu */
     root = popup_scene(0, 0);

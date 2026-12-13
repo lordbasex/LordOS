@@ -32,7 +32,7 @@ function Item({ item, onPick, active, onEnter }) {
   const off = item.disabled;
   const lit = active && !off;
   return (
-    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined}
+    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined} handsDeny={item.handsDeny === 'never' ? 'never' : undefined}
       cubeTrigger={item.cubeTrigger && !off ? (lit ? 'key' : true) : undefined}
       style={{ height: ROW, paddingHorizontal: 10, marginHorizontal: 5, borderRadius: 5, flexDirection: 'row', alignItems: 'center',
         backgroundColor: lit ? t.accent : 'transparent' }}>

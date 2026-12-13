@@ -366,5 +366,23 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Disks stays lendable and person-only', appDeny('disks') === 'person' && LENDABLE_APPS.includes('disks'));
 }
 
+// ---- menus that take the keys with no node focused say so (handsPopup): lord-server then asks what they hold before
+// an agent's key or text (handsmark.c hands_popup_why; QA 2026-12-13, Files' menu with a never row) ----
+{
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  yes('the context menu\'s box is marked handsPopup', /<View ref=\{boxRef\} handsPopup /.test(src('sdk/contextmenu.jsx')));
+  for (const th of ['default', 'cube', 'classic']) {
+    const m = src(`themes/${th}/components/Menu.jsx`);
+    yes(`${th}: the theme's menu box is marked handsPopup`, / handsPopup onMouseDown=\{keep/.test(m));
+    yes(`${th}: its rows carry final and never`, /handsFinal=\{(it|item)\.final === true \? true : undefined\} handsDeny=\{(it|item)\.handsDeny === 'never' \? 'never' : undefined\}/.test(m));
+  }
+  const c = src('sdk/controls.jsx');
+  yes('MenuButton\'s list is marked handsPopup', /<View ref=\{menu\} handsPopup /.test(c));
+  yes('Dropdown\'s list is marked handsPopup', /<View ref=\{list\} handsPopup /.test(c));
+  // a theme with a menu of its own must mark it too: every theme's Menu.jsx is one of the three above or imports one
+  const own = readdirSync(`${root}themes`).filter((t) => existsSync(`${root}themes/${t}/components/Menu.jsx`));
+  yes(`no fourth menu component without the mark (${own})`, own.every((t) => / handsPopup /.test(src(`themes/${t}/components/Menu.jsx`)) || !/takeTextFocus\(/.test(src(`themes/${t}/components/Menu.jsx`))));
+}
+
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

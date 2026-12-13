@@ -1294,13 +1294,16 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
   `tests/hands_e2e.py` `popup_keys`).
   A menu says it takes the keys with `handsPopup` (a node prop that only ever takes an agent's input away; the SDK's
-  context menu and the three themes' menus set it). In such a menu a final row counts too (`handsFinal` true: Delete
-  Immediately, Empty Trash, Stop Android; `final-action`); a sheet's final button does not close its fields to the
+  context menu, the three themes' menus, `MenuButton`'s and `Dropdown`'s lists set it; `tests/hands_deny_test.mjs`
+  holds the marks). In such a menu a final row counts too (`handsFinal` true: Delete Immediately, Empty Trash, Stop
+  Android; `'auto'` in the window the person lent, as for its click; `final-action`); a sheet's final button does not close its fields to the
   agent's text, its press is asked for itself. The context menu is drawn in place, in no layer: lord-server finds it
   by that mark wherever it shows in the desktop's own tree and asks what it holds the same way, so a menu with a
   never, final, person-only or protected row refuses every agent key and text while it is open, Escape included (the
-  agent clicks a free row, or elsewhere to close it). The isolated apps' menus have no final row today; a never row
-  there is one of the app's marks, which refuse the keys already. (QA
+  agent clicks a free row, or elsewhere to close it). Known limits: the tree is asked before the key, so a key that itself opens a
+  submenu is not asked about that submenu's rows (no submenu holds a never or final row today); and in an isolated
+  app the rule is the app's marks (`BOP_HANDS_MARKS`), which carry a never row but not a final one (their menus have
+  no final row today). (QA
   2026-12-13: Files' menu with "Share with an Android app" took an agent's Down, and the person's own Return then
   chose the row the agent had moved to; `tests/hands_e2e.py` `menu_keys` is that sequence on the Trash's menu.)
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's

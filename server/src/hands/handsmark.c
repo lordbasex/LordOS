@@ -158,6 +158,10 @@ static int popup_persons(const Node *n) {
     for (const Node *a = n; a; a = a->parent) if (a->hands_deny) return 1;
     return 0;
 }
+static int popup_lent(const Node *n) {
+    for (const Node *a = n; a; a = a->parent) if (a->hands_grant) return 1;
+    return 0;
+}
 /* menu: n is in a menu or list that says it takes the keys (handsPopup), where a final row counts */
 static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
     if (!n || n->s.display_none) return 0;
@@ -169,9 +173,10 @@ static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
         if (w) return w;
         if (popup_persons(n)) return HANDS_WHY_DENIED_NODE;
         /* a menu's final row (Delete Immediately, Empty Trash): the keys could choose it, and a key has no row to be
-         * asked for ('auto', 2, is final inside a person-only surface only, which is refused above). Only in a menu:
+         * asked for ('auto', 2, is final inside a person-only surface only: refused above, or here in the window
+         * the person lent, as its click is, main.c hands_final_place). Only in a menu:
          * a sheet with a final button and fields keeps the agent's text (the final button is asked at its press) */
-        if (menu && n->hands_final == 1) return HANDS_WHY_FINAL;
+        if (menu && (n->hands_final == 1 || (n->hands_final == 2 && popup_lent(n)))) return HANDS_WHY_FINAL;
     }
     for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1, menu); if (w) return w; }
     return 0;

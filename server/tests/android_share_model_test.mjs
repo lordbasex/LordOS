@@ -67,7 +67,7 @@ eq('paused changes no other word', [whyKey('app', true), whyKey('<script>', true
 eq('the notice while paused', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', true), { key: 'files.androidShare.why.paused', vars: { app: 'B' } });
 eq('the notice while stopped', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', false).key, 'files.androidShare.why.off');
 eq('why unknown', whyKey('<script>'), 'files.androidShare.why.failed');
-eq('every word', WHY.map(whyKey).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
+eq('every word', WHY.map((w) => whyKey(w)).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
 eq('ok: nothing to tell', shareNotice({ ok: true, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
 eq('pending: later', shareNotice({ req: 3, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
 eq('cant', shareNotice({ ok: false, why: 'cant', pkg: 'com.whatsapp' }, 'WhatsApp'), { key: 'files.androidShare.why.cant', vars: { app: 'WhatsApp' } });
