@@ -68,8 +68,8 @@ and on [lordos.org](https://lordos.org/#download). Before you download, see
 - **PC (64-bit):** a live and installable ISO, `lordos-live-0.8.10.1-amd64.iso`. Try it without installing.
 - **Virtual machine:** an OVA for VirtualBox and VMware, `lordos-0.8.10.1-amd64.ova`. Give any virtual machine at least 4 CPUs and 4 GB of memory, ideally 16 GB with many apps.
 - **Generic arm64 (UEFI):** a live and installable ISO for arm64 machines and virtual machines,
-  `lordos-live-0.8.10-arm64.iso`, new in 0.8.7. Tested on emulated QEMU only.
-- **Raspberry Pi 5:** a ready-to-flash image for SD card or NVMe, `lordos-0.8.10-rpi5-arm64.img.xz`,
+  `lordos-live-0.8.10.1-arm64.iso`, new in 0.8.7. Tested on emulated QEMU only.
+- **Raspberry Pi 5:** a ready-to-flash image for SD card or NVMe, `lordos-0.8.10.1-rpi5-arm64.img.xz`,
   with fan control and our own kernel. The Raspberry Pi 5 and the Raspberry Pi 500 (same image) are the supported boards.
 - **Already running LordOS?** It updates in place from the signed repository on lordos.org.
 - **Already on Debian 13?** Install LordOS on top of your current system with one command:
