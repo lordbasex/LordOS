@@ -509,7 +509,7 @@ export default function Store() {
   const srcTitle = { lordos: tr('store.page.lordos'), debian: tr('store.src.debian'), flathub: tr('store.page.flathub'), web: tr('store.page.webapps'), android: tr('store.src.android') };
   const pageTitle = src ? [srcTitle[src], isMine(sub) ? tr('store.page.installed') : isSettings(sub) ? tr('store.sub.settings') : sub ? (src === 'android' ? adLabel(sub) : tr(src === 'lordos' ? `store.native.cat.${sub}` : `store.cat.${sub}`)) : null, src === 'flathub' && sub && fhSub ? tr(`flathub.sub.${fhSub}`) : null,
     src === 'flathub' && !sub && fhColl ? tr(`flathub.coll.${fhColl}`) : null].filter(Boolean).join(' · ') : tr(`store.page.${page}`);
-  const appTitle = app && (app.native ? tr(nameKey(nativeItem(app.name))) : app.android ? androidStore.state.get().byId.get(app.name)?.name : app.flathub ? flathub.catalogApp(app.name)?.name : app.web ? webCatalog().find((a) => a.id === app.name)?.name || webAppEntry(app.name)?.name
+  const appTitle = app && (app.native ? tr(nameKey(nativeItem(app.name))) : app.android ? androidStore.nameOf(app.name) : app.flathub ? flathub.catalogApp(app.name)?.name : app.web ? webCatalog().find((a) => a.id === app.name)?.name || webAppEntry(app.name)?.name
     : app.ai ? catalogApp(app.name)?.name : (lord.pkg?.info?.(app.name, {})?.app?.name)) || app?.name;
   // (2026-11-23) inside a package system's section the search is that system's (its shop: typed in its Installed it
   // narrows that list, in its Settings it goes to the shop); on the Store's own pages it searches every system, and the

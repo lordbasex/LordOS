@@ -7401,8 +7401,11 @@ int wl_key(int code, int value, const KeyInfo *k) {
     if (value == 1 && was_grabbed) {
         char letter = keygrab_letter(code, k->base);
         int how = keygrab_match(code, letter, mods);
-        /* an Android app's window (its client's security context, never its app id): F4, the launcher, stays LordOS's */
-        if (how == KG_PASS && droid_client(key_focus->client)) how = keygrab_match_android(code, letter, mods);
+        /* an Android app's window (its client's security context, never its app id) or one of LordOS's own isolated apps
+         * (`--app <id>`, known by its broker connection): F4, the launcher, stays LordOS's. ws240 e2e: with Reminders or
+         * Calendar in front (session restored, or the window the keyboard went back to after Settings closed) F4 went
+         * to the app, which has no F4, and the launcher didn't open. */
+        if (how == KG_PASS) how = keygrab_match_ours(code, letter, mods, droid_client(key_focus->client), focus_is_lord_app());
         if (how == KG_HOLD && fs_surf && fs_surf->content) how = KG_PASS;   /* presented above the switcher */
         if (how != KG_PASS) {
             *was_grabbed = 1;

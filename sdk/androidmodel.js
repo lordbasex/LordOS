@@ -561,7 +561,7 @@ export function updatesOf(list, record) {
 
 // The Installed list: one row per installed Android app, the Store's own and the launcher's, by name.
 //   launcher: [{ pkg, name, desktopId }], byId: Map of the catalog's cards
-export function installedRows(record, launcher, byId, collate) {
+export function installedRows(record, launcher, byId, collate, labels = null) {
   const rows = new Map();
   for (const e of Array.isArray(launcher) ? launcher : []) {
     if (!e || !packageOk(e.pkg)) continue;
@@ -574,7 +574,7 @@ export function installedRows(record, launcher, byId, collate) {
   const out = [];
   for (const row of rows.values()) {
     const app = byId && byId.get ? byId.get(row.pkg) || null : null;
-    const name = row.name || (app && app.name) || row.pkg;
+    const name = row.name || shownName(row.pkg, labels, app);
     const rec = (record || {})[row.pkg];
     const own = app && row.store ? updateTarget(app, rec) : null;
     out.push({ ...row, name, app, target: own, update: !!(own && hasUpdate(app, rec)), removable: removable(row.pkg, record) });
@@ -641,22 +641,75 @@ export const assetMayStart = (queue, running) => !!(queue && queue.length) && ru
 
 // Removed, but its launcher entry may still be listed (ws235 e2e: lord-droid-wm takes the entry away only on its next
 // pass over Android's apps, which can be minutes later when Android is paused): the Store hides those rows at once.
-// gone: [{ pkg, at }]. Each stays until the launcher no longer lists it (then it isn't needed) or GONE_MS passed (an
+// gone: [{ pkg, at }]. Each stays until the launcher no longer lists it (then it isn't needed), until Android's launcher
+// entries were brought up to date twice since the removal and the entry is still listed (GONE_SETTLE_MS after the last
+// pass: Android has the app again, installed outside the Store; ws240 e2e: hidden 10 minutes), or GONE_MS passed (an
 // entry still there after that is shown again: Android may have kept the app after all).
+// syncs: when lord-droid-wm was asked to bring the entries up to date (androidsys.js androidSyncs: only asks that reached
+// a running, unfrozen Android), newest last.
 export const GONE_MS = 10 * 60000;
+export const GONE_SETTLE_MS = 5000;
+export const GONE_MIN_MS = 20000;     // and never before: lord-droid-wm takes a few seconds to write or remove an entry
 export function goneAdd(gone, pkg, now) {
   if (!packageOk(pkg)) return gone || [];
   return [...(gone || []).filter((g) => g.pkg !== pkg), { pkg, at: num(now) }].slice(-64);
 }
 export const goneDrop = (gone, pkg) => ((gone || []).some((g) => g.pkg === pkg) ? gone.filter((g) => g.pkg !== pkg) : gone || []);
+// two passes over Android's apps since `at`, the last one GONE_SETTLE_MS ago or more and at least GONE_MIN_MS since the
+// removal: what the launcher lists now is Android's
+export function goneSettled(at, syncs, now) {
+  const after = (Array.isArray(syncs) ? syncs : []).map(num).filter((t) => t >= num(at));
+  return after.length >= 2 && num(now) - Math.max(...after) >= GONE_SETTLE_MS && num(now) - num(at) >= GONE_MIN_MS;
+}
 // gone after the launcher was read again (launcherPkgs: the packages it lists now); the same array when nothing changed
-export function goneAfter(gone, launcherPkgs, now) {
+export function goneAfter(gone, launcherPkgs, now, syncs = []) {
   const list = gone || [];
   const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
-  const keep = list.filter((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_MS);
+  const keep = list.filter((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_MS && !goneSettled(g.at, syncs, now));
   return keep.length === list.length ? list : keep;
 }
 export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
+
+// Installed by the Store, its launcher entry not written yet (lord-droid-wm writes it a moment after Android installed
+// the app; ws240 e2e: Android stopped 6 s after an install, and the entry, with the Store's Open, came only at the next
+// start). pending: [{ pkg, at }]; each stays until the launcher lists it or PENDING_MS passed (an app with no launcher
+// screen, a keyboard or a plugin, never gets an entry). The same array when nothing changed. The person's Stop waits for
+// them a few seconds at most (androidstore.js entriesBeforeStop).
+export const PENDING_MS = 60000;
+export function pendingAfter(pending, launcherPkgs, now) {
+  const list = Array.isArray(pending) ? pending : [];
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  const keep = list.filter((p) => p && !listed.has(p.pkg) && num(now) - num(p.at) < PENDING_MS);
+  return keep.length === list.length ? list : keep;
+}
+export const isPending = (pending, pkg) => (pending || []).some((p) => p && p.pkg === pkg);
+export const pendingAdd = (pending, pkg, now) => (!packageOk(pkg) || isPending(pending, pkg) ? pending || [] : [...(pending || []), { pkg, at: num(now) }].slice(-32));
+export const pendingDrop = (pending, pkg) => (isPending(pending, pkg) ? pending.filter((p) => p.pkg !== pkg) : pending || []);
+
+// A failed action's message that Android running again makes untrue: "Android isn't running" (ws240 e2e: it stayed at
+// the top of the Android pages after Android was started again, until the Store was restarted). The message to keep.
+export function msgAfterStart(msg, running) {
+  return running && msg && !msg.ok && msg.code === 'android.notRunning' ? null : msg;
+}
+
+// One name for an app everywhere in the Store (ws240 e2e: "Bubble", the catalog's, in the messages and Updates; "Nivel",
+// Android's own label, in Installed and the launcher): the installed app's own label (its launcher entry's, remembered
+// for the session in `labels` so a removed app's message still names it so), else the catalog's name, else the package.
+export function shownName(pkg, labels, app) {
+  const own = labels && typeof labels === 'object' && typeof labels[pkg] === 'string' ? labels[pkg] : '';
+  return own || (app && app.name) || pkg || '';
+}
+// labels after the launcher was read: every entry's name added (the same object when nothing changed)
+export function labelsAfter(labels, entries) {
+  const cur = labels && typeof labels === 'object' ? labels : {};
+  let next = cur;
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e || !packageOk(e.pkg) || typeof e.name !== 'string' || !e.name || cur[e.pkg] === e.name) continue;
+    if (next === cur) next = { ...cur };
+    next[e.pkg] = e.name;
+  }
+  return next;
+}
 
 // The running install and removal jobs ({ pkg: { job, kind, phase, pct } }) after a batch of events, and what ended:
 // { jobs, ended: [{ job, kind, pkg, repo, ok, error, file }] }. Refresh and asset events only end (their owners keep

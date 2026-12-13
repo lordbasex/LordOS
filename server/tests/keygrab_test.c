@@ -148,6 +148,14 @@ int main(void) {
     CHECK(keygrab_set("workspaces") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
     CHECK(keygrab_set("workspaces-desktops") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
     CHECK(keygrab_set("classic") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
+    /* ws240 e2e: the same over one of LordOS's own isolated apps (Reminders, Calendar); never over another Linux app */
+    CHECK(keygrab_set("flow"));
+    CHECK(keygrab_match_ours(KEY_F4, 0, 0, 0, 1) == KG_TAKE);
+    CHECK(keygrab_match_ours(KEY_F4, 0, 0, 1, 0) == KG_TAKE);
+    CHECK(keygrab_match_ours(KEY_F4, 0, 0, 0, 0) == KG_PASS);
+    CHECK(keygrab_match_ours(KEY_F4, 0, KG_ALT, 0, 1) == KG_PASS);
+    CHECK(keygrab_match_ours(KEY_F3, 0, 0, 0, 1) == KG_PASS);
+    CHECK(keygrab_set("classic") && keygrab_match_ours(KEY_F4, 0, 0, 0, 1) == KG_PASS);
     CHECK(keygrab_set("") && keygrab_match_android(KEY_F4, 0, 0) == KG_PASS);
 
     CHECK(keygrab_set(""));
