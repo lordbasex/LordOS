@@ -141,6 +141,44 @@ static void test_refill(void) {
     wlrgn_free(&r);
     ref_free(&ref);
 
+    /* a window's worth of it: rectangles that stay (none, then 600 of them) off the surface, and frames whose
+     * rectangles are anywhere on it, so every one has its own edges. What tests/hitregion_client.c sends. */
+    for (int base = 0; base <= 600; base += 600) {
+        rc = 0;
+        most = 0;
+        pushes = 0;
+        wlrgn_push(&r, 0, -60, -60, 8, 8);
+        ref_push(&ref, 0, -60, -60, 8, 8);
+        for (int i = 0; i < base; i++) {
+            wlrgn_push(&r, 0, -100 - 3 * (i % 40), -100 - 3 * (i / 40), 2, 2);
+            ref_push(&ref, 0, -100 - 3 * (i % 40), -100 - 3 * (i / 40), 2, 2);
+        }
+        for (int f = 0; f < 100000 && !rc; f++) {
+            const int fr[3][5] = { { 1, 0, 0, INT_MAX, INT_MAX }, { 0, f % 300, (f * 7) % 200, 40 + f % 90, 30 + f % 50 }, { 0, (f * 3) % 500, f % 400, 25, 60 } };
+            for (int k = 0; k < 3; k++) {
+                rc |= wlrgn_push(&r, fr[k][0], fr[k][1], fr[k][2], fr[k][3], fr[k][4]);
+                ref_push(&ref, fr[k][0], fr[k][1], fr[k][2], fr[k][3], fr[k][4]);
+            }
+            pushes += 3;
+            if (r.n > most) most = r.n;
+        }
+        check(!rc, "a window rebuilt for 100000 frames past rectangles that stay: no request refused");
+        check(most <= 4 * (base + 8) + 2 * WLRGN_COMPACT_MIN, "a window rebuilt for 100000 frames: the list stays short");
+        total++;
+        {
+            int bad = 0;                                    /* a coarse grid over the window, a fine one around the rectangles that stay */
+            for (int a = -10; a <= 620 && !bad; a += 31) for (int b = -10; b <= 480 && !bad; b += 23)
+                if (wlrgn_has(&r, a + 0.5, b + 0.5) != ref_has(&ref, a + 0.5, b + 0.5)) bad = 1;
+            for (int a = -230; a <= -90 && !bad; a += 7) for (int b = -150; b <= -50 && !bad; b += 11)
+                if (wlrgn_has(&r, a / 2.0, b) != ref_has(&ref, a / 2.0, b)) bad = 1;
+            if (bad) { fails++; printf("FAIL a window rebuilt for 100000 frames (%d rectangles that stay): not the reference's region\n", base); }
+        }
+        bounded(pushes, "a window rebuilt for 100000 frames");
+        wlrgn_free(&r);
+        ref_free(&ref);
+    }
+    wlrgn_stat_kept = 0;
+
     /* an app that never subtracts and adds its rectangles again on every frame */
     rc = 0;
     most = 0;
@@ -205,8 +243,9 @@ static void test_random(void) {
                 if (wlrgn_compact(&c)) {
                     compacted++;
                     if (c.n > before / 2) { fails++; printf("FAIL random %d: compacted %d entries to %d\n", seq, before, c.n); }
+                    if (c.n && c.op[0].sub) { fails++; printf("FAIL random %d: the first entry is a subtract\n", seq); }
                     for (int k = 0; k < c.n; k++) {
-                        if (c.op[k].sub || c.op[k].w <= 0 || c.op[k].h <= 0) { fails++; printf("FAIL random %d: entry %d is not an add with a size\n", seq, k); break; }
+                        if (c.op[k].w <= 0 || c.op[k].h <= 0) { fails++; printf("FAIL random %d: entry %d has no size\n", seq, k); break; }
                         if (c.op[k].w == INT_MAX && c.op[k].x != 0) cut++;
                     }
                 } else if (c.n != before) { fails++; printf("FAIL random %d: a refused compaction changed the list\n", seq); }
@@ -233,6 +272,12 @@ static void test_random(void) {
     total++;
     if (compacted < 500) { fails++; printf("FAIL random: only %d compactions made a list shorter\n", compacted); }
     check(cut > 0, "random: rectangles wider than an int says were cut");
+    total++;
+    if (!wlrgn_stat_kept || wlrgn_stat_kept + 100 > (unsigned long long)compacted) {
+        fails++;
+        printf("FAIL random: %d compactions, %llu of them only dropped entries: both ways should have run\n", compacted, wlrgn_stat_kept);
+    }
+    wlrgn_stat_kept = 0;
     wlrgn_stat_steps = wlrgn_stat_runs = 0;
 }
 
@@ -266,7 +311,30 @@ static void test_shapes(void) {
     shape("pieces of one rectangle", steps, 4, 12, 1);
     shape("all taken away", gone, 5, 12, 0);
     shape("a ring with its middle back", over, 5, 20, 9);
-    wlrgn_stat_steps = wlrgn_stat_runs = 0;
+    /* entries that lie inside a later one decide nothing and go, even where the rectangles would be more than the
+     * entries: a comb and a pixel are 9 rectangles and 8 requests, and stay those 8 */
+    WlRgn r = { 0 };
+    Ref ref = { 0 };
+    for (int i = 0; i < 16; i++) {                          /* one far away, 8 that the comb's back covers, the back, 6 slits */
+        int o[5] = { 0, 50, 50, 1, 1 };
+        if (i >= 1 && i <= 8) { o[1] = i; o[2] = 0; }
+        else if (i == 9) { o[1] = 0; o[2] = 0; o[3] = 13; o[4] = 2; }
+        else if (i > 9) { o[0] = 1; o[1] = 1 + 2 * (i - 10); o[2] = 1; }
+        wlrgn_push(&r, o[0], o[1], o[2], o[3], o[4]);
+        ref_push(&ref, o[0], o[1], o[2], o[3], o[4]);
+    }
+    wlrgn_stat_kept = 0;
+    check(r.n == 16 && wlrgn_compact(&r) && r.n == 8 && wlrgn_stat_kept == 1 && !r.op[0].sub && r.op[7].sub, "a comb: the entries that count are kept as they are");
+    same_points(&r, &ref, -3, 16, "a comb");
+    has(&r, 50.5, 50.5, 1, "a comb: the pixel far away");
+    wlrgn_push(&r, 0, 20, 20, 3, 3);                        /* and it goes on as a list */
+    wlrgn_push(&r, 1, 21, 21, 1, 1);
+    ref_push(&ref, 0, 20, 20, 3, 3);
+    ref_push(&ref, 1, 21, 21, 1, 1);
+    same_points(&r, &ref, -3, 25, "a comb, more requests");
+    wlrgn_free(&r);
+    ref_free(&ref);
+    wlrgn_stat_steps = wlrgn_stat_runs = wlrgn_stat_kept = 0;
 }
 
 /* ---- the far ends of int ---- */

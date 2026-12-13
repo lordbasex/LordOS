@@ -78,8 +78,11 @@ In development (the latest release is 0.8.10.1-beta).
   Android's composer does: with an Android app that repaints all the time the connection was lost about every 75
   seconds. Now the list stays short without changing which points are inside: a subtract that holds every rectangle
   added so far empties it, one that touches none of them is not stored, an add that holds them all replaces it; and a
-  list that grows anyway (from 256 entries on, then at twice what the last attempt left) is compacted: lord-server works
-  out the rectangles the region really is and keeps those when they are at most half as many. Only a region still at
+  list that grows anyway (from 256 entries on, then at twice what the last attempt left) is compacted: the entries that
+  lie inside a later one go (they decide no point: with a rectangle the subtract does not reach, such as a shadow at
+  negative coordinates, that leaves the rectangles that stay, the last subtract and the last frame), then lord-server
+  works out the rectangles the region really is and keeps those when they are at most half as many, or else the
+  entries that are left when those are. Only a region still at
   16384 entries after that is refused, as before. For a client that tries to make it expensive: the limit is the same,
   one compaction stops after 128 steps per entry (or as soon as the result is too long) and they are at least half a
   list apart, so a request costs a bounded amount whatever is sent; a region that would take longer to work out is
@@ -87,8 +90,8 @@ In development (the latest release is 0.8.10.1-beta).
   `INT_MAX`), and what cannot be said as adds (a piece that starts beyond `INT_MAX`) is left as it was. A blur region
   (`ext-background-effect-v1`) of more than 64 requests can get its exact rectangles instead of its bounding box when
   compaction brings it under that, and its clipping (`bgregion.h`) no longer adds a client's `x + width` as 32-bit.
-  Tests: `build/wlregion-test` (10359 checks: 100000 frames of empty-and-refill, the same past a rectangle the subtract
-  does not reach, 1500 random request sequences compared point by point with a reference that keeps every request,
+  Tests: `build/wlregion-test` (10372 checks: 100000 frames of empty-and-refill, the same past rectangles the subtract
+  does not reach (also with a window's worth of edges, which is what the wire test sends), 1500 random request sequences compared point by point with a reference that keeps every request,
   shapes with known rectangles, the ends of `int`, and seven clients that only make it grow, each refused at the limit
   or kept short within the step bound) and `tests/hitregion_headless.sh` (on the wire: the window's input region is one
   rebuilt for 100000 frames and the pointer checks still hold; a second connection with 16384 single pixels is accepted
