@@ -235,6 +235,32 @@ export function sharedNotice(prev, cur) {
   return { key: `android.shared.off.${why}` };
 }
 
+// ---- an AI agent's launch (Hands' open_app, open_path, a click on a launcher entry) ----
+// Starting or thawing Android is an administrator action, refused to an agent's input (hands.c hands_admin_allowed): a
+// launch that needs one would only leave the loading window ending in "couldn't start". So an agent's launch runs only
+// while Android can take it at once: running, not paused, and no pause ordered that the state doesn't show yet (the
+// lifecycle's own android-freeze, still on its way to the root side). The look and the launch are one turn of the
+// shell, and the launch itself holds the lifecycle's pause (noteAndroidLaunch), so nothing pauses it in between (the
+// review's race of 2026-12-13). The person's own launch always goes on (Android starts or wakes for them).
+export function launchGate({ agent, st, freezing } = {}) {
+  if (!agent) return 'go';
+  const a = st || {};
+  return a.running && !a.frozen && !freezing ? 'go' : 'android-off';
+}
+
+// android-start's argument when the first try was refused as an invalid argument: the same without the language and
+// the time zone, once. A root helper older than this bundle (the session's lord-server started before an update, a
+// bundle loaded after it) knows only "" and "mic=on" and would refuse every start until the next login; Android then
+// starts in the language it had (lord.android.applySettings sets them once it is up). null: no
+// second try (another error, or nothing to leave out).
+export function startRetryArg(arg, err) {
+  const code = err && typeof err === 'object' ? String(err.code || err.message || '') : String(err || '');
+  if (code !== 'admin.invalidArgument') return null;
+  const words = String(arg || '').split(' ').filter(Boolean);
+  const kept = words.filter((w) => !w.startsWith('locale=') && !w.startsWith('tz='));
+  return kept.length === words.length ? null : kept.join(' ');
+}
+
 // ---- android-start's argument (droid_admin.c droida_start_parse) ----
 // "mic=on" when the person allowed the microphone, and the language and time zone Android follows (set: what
 // androidSettingsOf gave) as "locale=<tag>" and "tz=<Area/City>", so Android's very first boot comes up in them (QA

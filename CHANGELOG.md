@@ -33,15 +33,28 @@ In development (the latest release is 0.8.10.1-beta).
   (`person-only`), the Store in front (every key and text refused). After the change, on the VM: with "Use microG?"
   open every agent key and text answers `protected-dialog` and a click on its button `person-only`, the dialog stays;
   a click on an item of the page's "Stop if not used for" list, opened by the person, answers `hidden-from-agent`, and
-  the agent's arrow and Enter change nothing. Tests: `tests/hands_scope_scene.mjs` (22 checks: a confirmation, a choice
+  the agent's arrow and Enter change nothing. Tests: `tests/hands_scope_scene.mjs` (a confirmation, a choice
   dialog and a pop-up list opened from a person-only page carry its `handsDeny`, an agent's Enter, Space, Tab and Escape
   never answer them, the person's do; a lendable page's sheet is lent with that page and with no other; a confirmation
   outside stays the agent's). What is drawn through React from the surface is covered; the shell's own prompts are in
-  the system band, which no agent reaches. A dialog's own weaker `handsDeny` never lowers the surface's. Still open,
-  as before this change and found by its review: in an isolated app (Mail's person-only settings sections) a pop-up
-  list the person opened hangs outside its anchor's box, and lord-server knows an isolated app's person-only places
-  as boxes, so an agent's click by coordinates on that list is not refused (its keys and a click by ref are); it
-  needs the app's marks to cover what a person-only node draws outside its own box (`server/src/app/appclient.c`).
+  the system band, which no agent reaches. A dialog's own weaker `handsDeny` never lowers the surface's.
+  - *Isolated apps (Mail): what a person-only place draws outside its own box.* lord-server sees only an isolated app's
+    window and knows its person-only places as the boxes the app says (`BOP_HANDS_MARKS`). The app said one box per
+    `handsDeny` node, that node's own; a pop-up list hangs below its anchor, outside that box, so an agent's click by
+    coordinates on a list the person had opened in Mail's person-only settings was not refused (its keys and a click by
+    ref were), a node of no size said nothing for what it held, and a `'never'` node's walk stopped at its own box
+    (found by the review of this change; open since isolated apps had boxes). Now `handsDeny` is the subtree's there
+    too, as in the desktop's own process: whatever a `handsDeny` node holds has a box of its kind when it leaves the
+    boxes already said (`server/src/hands/handsmark.c` `hands_boxes`, used by `app/appclient.c`). The message, its
+    limit of 32 boxes and the session's checks are the same; more boxes than that still closes the whole window to
+    every level (fail closed), and what lies inside a said box says none, so a long list is one box. The scope reaches
+    every way out of place: `Overlay` also asks the nodes above the control it was opened from (a list under a
+    `handsDeny` node that made no scope is still that node's), `Portal` carries the scope whatever its children say,
+    and a source check keeps `createPortal` inside `sdk/layers.js`. A pop-up whose opener is unknown can't be drawn:
+    the opener is React's context or the anchor's parents, and without an anchor it is drawn in place, under the node
+    itself. Tests: `build/hands-test` (`boxes`: the list's own box and only it, a node of no size, never at `full`, a
+    never and a protected node inside a person-only one, clipping, the window's edge, too many; the same cases fail
+    with the old walk, 8 of them), `tests/hands_scope_scene.mjs` (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
 
@@ -59,7 +72,10 @@ In development (the latest release is 0.8.10.1-beta).
     `tz=<Area/City>` (the grammar of the control socket's `apply-settings`: only what LordOS's settings produce, checked
     again by root and by `lord-droid`), and passes them as `--locale` / `--tz` only to a `lord-droid` whose usage text
     names the options, so Android's first boot comes up in the person's language and time zone (on the VM: Android's
-    own dialog in the first session after a first boot was in Spanish).
+    own dialog in the first session after a first boot was in Spanish). A root helper older than the
+    bundle (a session started before an update, a bundle loaded after it) refuses the new words as an invalid
+    argument: `android-start` is then asked once more without them, so Android starts as it did before instead of
+    not starting until the next login (`startRetryArg`, in `android_sys_model_test`).
   - *Hands and Android apps (B5, B6, B11).* `open_app` of an Android app whose window is open brings that window forward
     and answers with it (it launched again and waited 10 s for a window that never came). With Android stopped or paused
     it answers a new refusal, `android-off` (kind `person-only`), with the hint to hand the step to the person: starting or waking Android
@@ -68,7 +84,11 @@ In development (the latest release is 0.8.10.1-beta).
     and neither is another app's window that Android brought back by itself. An Android app is also found by its
     package alone (`org.schabi.newpipe`). The QA's `open_app "Bubble"` → not found was not reproduced as a matching
     bug: the launcher showed "Bubble" in Android's first, English session and the entry is "Nivel" once Android runs
-    in the person's language (the B12 above removes that change of name).
+    in the person's language (the B12 above removes that change of name). The look and the launch are now one
+    decision: a launch made for an agent (Hands' own calls, or an agent's click on a launcher entry) runs only while
+    Android can take it at once, and a pause the lifecycle has ordered but the state doesn't show yet counts as paused,
+    so Android pausing between the look and the launch answers `android-off` too and opens no loading window
+    (`launchGate`; the person's own launch starts or wakes Android as always).
   - *Android windows that would not close (B9): not LordOS's.* LordOS sends the close; with six or seven Android windows on a
     computer without a GPU, Android's composer treats a full socket (`Error sending request: Try again`) as fatal and
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.

@@ -41,6 +41,25 @@ export const useHandsDenyScope = () => useContext(HandsDenyContext);
 // the props a node drawn out of place gets from the scope it was opened in ({} outside one)
 export const scopeProps = (scope) => (scope && RANK(scope.deny) ? { handsDeny: scope.deny, handsSurface: scope.surface || undefined } : {});
 
+// What the nodes above an instance say (the reconciler's instances: props, parent, a portal's host): the strongest
+// handsDeny and the nearest handsSurface with it, as a scope; null: none. A pop-up asks this of its anchor, so a list
+// opened from a control under a handsDeny node that made no scope (a bare View) is still that surface's. Pure (tests).
+export function scopeAbove(inst) {
+  let deny, surface;
+  for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+    const v = n.props?.handsDeny;
+    if (!RANK(v)) continue;
+    if (RANK(v) > RANK(deny)) { deny = v; surface = typeof n.props.handsSurface === 'string' && n.props.handsSurface ? n.props.handsSurface : surface; }
+  }
+  return RANK(deny) ? { deny, surface } : null;
+}
+// the stronger of two scopes (the context's and the anchor's); the surface of the one that holds, else the other's
+export function strongerScope(a, b) {
+  if (!a || !RANK(a.deny)) return b && RANK(b.deny) ? b : null;
+  if (!b || !RANK(b.deny)) return a;
+  return RANK(b.deny) > RANK(a.deny) ? { deny: b.deny, surface: b.surface || a.surface } : { deny: a.deny, surface: a.surface || b.surface };
+}
+
 // A person-only surface in one piece: the View that says handsDeny (and handsSurface), and the scope for what it draws
 // out of place. Same props as a View. Inside another person-only surface the stronger word holds on its own node too,
 // so one drawn elsewhere through <Portal> (which adds no node of its own) keeps the surface it was opened in.

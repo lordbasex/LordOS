@@ -20,4 +20,14 @@ int  hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nb
 int  hands_mark_nodes_open(Node *root, Node *(*get)(int id), const int *black, int nblack, int *marked, int max, int *n);
 void hands_unmark_nodes(Node *(*get)(int id), const int *marked, int n);
 
+/* An isolated app's handsDeny and protected boxes (sec/broker.h BOP_HANDS_MARKS; app/appclient.c says them to the
+ * session, which sees only the window). root is laid out; cw x ch is the window. Kinds: 1 person-only (Hands level
+ * `full` opens it), 2 protected, 3 handsDeny 'never'. handsDeny is the subtree's, as in the desktop's own process
+ * (hands_node_place goes up the parents): what a handsDeny node holds is marked wherever it is drawn, so a list that
+ * hangs below its anchor, a menu, or what a node of no size holds, has a box of its own when it leaves the box of the
+ * handsDeny node above it. What an overflow-hidden parent clips
+ * away is not on the screen and has no box. → how many boxes (0..max), or -1: more than max, or too deep; the caller
+ * then closes the whole window (fail closed). */
+int  hands_boxes(const Node *root, float cw, float ch, int16_t b[][4], uint8_t *k, int max);
+
 #endif

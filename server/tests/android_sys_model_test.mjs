@@ -170,6 +170,22 @@ eq('start arg: mic', M.startArgOf({ mic: true }), 'mic=on');
 eq('start arg: locale and tz', M.startArgOf({ mic: false, set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
 eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'mic=on locale=zh-Hant-TW tz=UTC');
 eq('start arg: bad values left out', M.startArgOf({ set: { locale: 'es_AR', tz: '../etc/passwd' } }), '');
+// a root helper older than the bundle refuses locale=/tz=: once more without them, only for that error
+eq('start retry: without the language and zone', M.startRetryArg('mic=on locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'mic=on');
+eq('start retry: nothing left is the empty argument', M.startRetryArg('locale=es-AR', { code: 'admin.invalidArgument' }), '');
+eq('start retry: nothing to leave out, no retry', M.startRetryArg('mic=on', { code: 'admin.invalidArgument' }), null);
+eq('start retry: empty argument, no retry', M.startRetryArg('', { code: 'admin.invalidArgument' }), null);
+eq('start retry: another error, no retry', M.startRetryArg('mic=on locale=es-AR', { code: 'android.binderMissing' }), null);
+eq('start retry: a refusal to an agent, no retry', M.startRetryArg('locale=es-AR', { code: 'hands.refused' }), null);
+eq('start retry: no error, no retry', M.startRetryArg('locale=es-AR', null), null);
+eq('start retry: a code line as text', M.startRetryArg('tz=UTC', 'admin.invalidArgument'), '');
+// an AI agent's launch runs only while Android can take it at once (nothing starts or wakes Android for an agent)
+eq('launch gate: the person always goes on', [M.launchGate({ agent: false, st: null }), M.launchGate({ agent: false, st: { running: true, frozen: true } }), M.launchGate({})], ['go', 'go', 'go']);
+eq('launch gate: an agent, running', M.launchGate({ agent: true, st: { running: true, frozen: false } }), 'go');
+eq('launch gate: an agent, stopped', M.launchGate({ agent: true, st: { running: false } }), 'android-off');
+eq('launch gate: an agent, paused', M.launchGate({ agent: true, st: { running: true, frozen: true } }), 'android-off');
+eq('launch gate: an agent, a pause ordered and not in the state yet', M.launchGate({ agent: true, st: { running: true, frozen: false }, freezing: true }), 'android-off');
+eq('launch gate: an agent, no state', M.launchGate({ agent: true, st: null }), 'android-off');
 eq('start arg: no spaces, no options', [M.startArgOf({ set: { locale: 'es-AR --mic', tz: 'UTC mic=on' } }), M.startArgOf({ set: { locale: 'es-AR\n', tz: '/UTC' } }), M.startArgOf({ set: { locale: 5, tz: null } })], ['', '', '']);
 eq('start arg: too long a tz', M.startArgOf({ set: { tz: `${'A'.repeat(30)}/${'B'.repeat(30)}/${'C'.repeat(10)}` } }), '');
 eq('readonly is not off', M.sharedOffWhy('on readonly'), '');

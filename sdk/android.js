@@ -20,7 +20,7 @@ import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
 import { storeJobsRunning } from './androidsysmodel.js';
-import { ensureAndroid, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
+import { ensureAndroid, androidLaunchGate, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
 import { androidPackageOfDesktop, relaunchStep, LAUNCH_RETRY_MS } from './androidsysmodel.js';
 
 export const LOADING_APP = 'androidstart';
@@ -71,6 +71,8 @@ const androidWindowOpen = () => windows.get().some((w) => isAndroidAppId(w.args?
 // promise of that).
 export function openAndroidApp(entry, run) {
   const pkg = entry?.android?.pkg;
+  // an AI agent's launch with Android stopped or paused: nothing opens (no loading window that could only fail)
+  if (androidLaunchGate() !== 'go') return false;
   if (!pkg || !needsLoading(androidPhase(), androidWindowOpen())) { const r = run(); return r === true || !!(r && typeof r.then === 'function'); }
   // one loading window per app: opening it again brings the same one forward
   const id = wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: entry.name || pkg, desktopId: entry.desktopId, startedAt: Date.now() } });
@@ -95,6 +97,9 @@ export function openAndroidApp(entry, run) {
 const pending = new Map();        // pkg → the promise of its launch while it waits for Android
 export function launchAndroidEntry(desktopId, launch) {
   const pkg = androidPackageOfDesktop(desktopId);
+  // an AI agent's launch runs only while Android can take it at once (androidsys.js androidLaunchGate): starting or
+  // waking it is refused to an agent's input, so nothing is started, held or waited for
+  if (androidLaunchGate() !== 'go') return false;
   if (pkg && pending.has(pkg)) return pending.get(pkg);
   noteAndroidLaunch(pkg);
   const st = refreshAndroidSys();

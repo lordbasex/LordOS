@@ -1020,6 +1020,121 @@ static void marks(void) {
 }
 
 
+/* An isolated app's boxes (handsmark.h hands_boxes → BOP_HANDS_MARKS → brokerhands_point): handsDeny is the subtree's.
+ * The session sees only the window; what the app's person-only place holds outside its own box (a list that hangs
+ * below its anchor in Mail's settings) must be refused to an agent's click by coordinates too. */
+static void box(Node *n, float x, float y, float w, float h) { n->ax = x; n->ay = y; n->w = w; n->h = h; }
+static int boxes_said(const Node *root, int cw, int ch, BrokerHandsWin *wins) {
+    int16_t b[BH_BOXES][4];
+    uint8_t k[BH_BOXES];
+    int n = hands_boxes(root, (float)cw, (float)ch, b, k, BH_BOXES);
+    char msg[1280];
+    int o = snprintf(msg, sizeof msg, "0 %d %d %d", cw, ch, n < 0 ? 1 : n);
+    if (n < 0) o += snprintf(msg + o, sizeof msg - (size_t)o, " 3 0 0 %d %d", cw, ch);      /* as appclient.c: the whole window */
+    for (int i = 0; i < n; i++) o += snprintf(msg + o, sizeof msg - (size_t)o, " %d %d %d %d %d", k[i], b[i][0], b[i][1], b[i][2], b[i][3]);
+    BrokerHandsWin w;
+    memset(wins, 0, sizeof(BrokerHandsWin) * BH_WINS);
+    if (brokerhands_parse(msg, (size_t)o, &w) || brokerhands_store(wins, BH_WINS, &w)) return -2;
+    return n;
+}
+static void boxes(void) {
+    static BrokerHandsWin wins[BH_WINS];
+    for (int i = 0; i < 1200; i++) { memset(&nodes[i], 0, sizeof nodes[i]); nodes[i].id = i; }
+    Node *root = &nodes[1], *page = &nodes[2], *host = &nodes[3];
+    box(root, 0, 0, 1000, 700);
+    add(root, page);  box(page, 0, 0, 1000, 700);
+    add(root, host);  box(host, 0, 0, 1000, 700);                   /* the window's overlay host */
+    Node *rules = &nodes[4], *btn = &nodes[5], *free_row = &nodes[6];
+    add(page, rules); box(rules, 200, 100, 600, 200); rules->hands_deny = 1;    /* Settings → Rules: person-only */
+    add(rules, btn);  box(btn, 220, 120, 200, 30);
+    add(page, free_row); box(free_row, 200, 320, 600, 300);                     /* the agent's */
+    brokerhands_open(0);
+    CHECK(boxes_said(root, 1000, 700, wins) == 1 && brokerhands_point(wins, BH_WINS, 300, 150) == 1 && brokerhands_point(wins, BH_WINS, 300, 400) == 0,
+          "a person-only section: one box, the rest of the window is the agent's");
+    /* the person opens the section's Dropdown: Overlay's node (the anchor's rect, handsDeny from the section's scope) in
+     * the overlay host, the list an absolute child below it, over the free rows */
+    Node *ov = &nodes[7], *list = &nodes[8], *item = &nodes[9];
+    add(host, ov);    box(ov, 220, 120, 200, 30); ov->hands_deny = 1;
+    add(ov, list);    box(list, 220, 154, 260, 240);
+    add(list, item);  box(item, 220, 330, 260, 30);
+    int n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 2, "the list has a box of its own; its items and the anchor (inside the section) don't: %d", n);
+    CHECK(brokerhands_point(wins, BH_WINS, 300, 340) == 1, "an agent's click on the list's item, below the section: person-only");
+    CHECK(brokerhands_point(wins, BH_WINS, 479, 393) == 1 && brokerhands_point(wins, BH_WINS, 481, 340) == 0 && brokerhands_point(wins, BH_WINS, 300, 395) == 0,
+          "and only the list: the rows beside and below it stay the agent's");
+    CHECK(brokerhands_keys(wins, BH_WINS) == 1, "keys: refused while it shows");
+    brokerhands_open(1);
+    CHECK(brokerhands_point(wins, BH_WINS, 300, 340) == 0, "level full opens a person-only list");
+    brokerhands_open(0);
+    /* the anchor has no size (a pop-up opened at a point): the node itself has no box, what it holds has */
+    box(ov, 500, 400, 0, 0);
+    box(list, 500, 404, 200, 120);
+    box(item, 500, 404, 200, 30);
+    box(rules, 0, 0, 0, 0);                         /* and the section itself is out of sight */
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 2 && brokerhands_point(wins, BH_WINS, 230, 130) == 1 && brokerhands_point(wins, BH_WINS, 550, 420) == 1 && brokerhands_keys(wins, BH_WINS) == 1, "a node of no size: what it holds is still person-only (%d)", n);
+    /* 'never': the list is never too, at every level (it used to stop at the node's own box) */
+    box(rules, 200, 100, 600, 200);
+    box(ov, 220, 120, 200, 30); box(list, 220, 154, 260, 240); box(item, 220, 330, 260, 30);
+    rules->hands_deny = 3; ov->hands_deny = 3;
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n == 2 && brokerhands_point(wins, BH_WINS, 300, 340) == 3 && brokerhands_point(wins, BH_WINS, 300, 150) == 3, "never: the list too, at full (%d)", n);
+    brokerhands_open(0);
+    CHECK(brokerhands_point(wins, BH_WINS, 300, 340) == 1, "never below full: refused");
+    /* a never node inside a person-only one keeps a box of its own (full opens the one, not the other); a protected
+     * node inside too */
+    rules->hands_deny = 1; ov->hands_deny = 1;
+    item->hands_deny = 3;
+    btn->protect = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n == 4 && brokerhands_point(wins, BH_WINS, 300, 340) == 3 && brokerhands_point(wins, BH_WINS, 300, 200) == 0 && brokerhands_point(wins, BH_WINS, 230, 130) == 2,
+          "full: the list opens, the never item and the protected button don't (%d)", n);
+    brokerhands_open(0);
+    item->hands_deny = 0; btn->protect = 0;
+    /* a protected node alone: its own box, as before (protection is not this rule) */
+    Node *pw = &nodes[10], *pwkid = &nodes[11];
+    add(free_row, pw); box(pw, 220, 340, 100, 30); pw->protect = 1;
+    add(pw, pwkid);    box(pwkid, 220, 500, 100, 30);
+    ov->s.display_none = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 2 && brokerhands_point(wins, BH_WINS, 230, 350) == 2 && brokerhands_point(wins, BH_WINS, 230, 510) == 0, "a protected node: its own box (%d)", n);
+    pw->protect = 0;
+    ov->s.display_none = 0;
+    /* what an overflow-hidden parent clips away is not on the screen: no box there; a hidden list: none */
+    Node *clip = &nodes[12], *deny2 = &nodes[13], *far = &nodes[14];
+    add(free_row, clip); box(clip, 600, 330, 150, 100); clip->s.overflow_hidden = 1;
+    add(clip, deny2);    box(deny2, 600, 330, 150, 40); deny2->hands_deny = 1;
+    add(deny2, far);     box(far, 600, 380, 150, 200);                           /* 380..580, cut at 430 */
+    ov->s.display_none = 1;
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 3 && brokerhands_point(wins, BH_WINS, 610, 420) == 1 && brokerhands_point(wins, BH_WINS, 610, 440) == 0 && brokerhands_point(wins, BH_WINS, 300, 340) == 0,
+          "clipped to what shows; a hidden list has no box (%d)", n);
+    deny2->hands_deny = 0;
+    ov->s.display_none = 0;
+    /* a list out of the window: cut to the window; whole outside: no box */
+    box(list, 900, 600, 300, 300);
+    box(item, 1100, 800, 50, 50);
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 2 && brokerhands_point(wins, BH_WINS, 999, 699) == 1, "cut to the window (%d)", n);
+    /* more boxes than the message holds: the whole window, never (fail closed) */
+    box(list, 220, 154, 260, 240);
+    for (int i = 0; i < 40; i++) { Node *x = &nodes[100 + i]; add(rules, x); box(x, 10 + 20 * (float)i, 650, 10, 10); }
+    n = boxes_said(root, 1000, 700, wins);
+    brokerhands_open(1);
+    CHECK(n == -1 && brokerhands_point(wins, BH_WINS, 5, 5) == 3 && brokerhands_keys(wins, BH_WINS) == 3, "too many boxes: the whole window is closed, at full too (%d)", n);
+    brokerhands_open(0);
+    CHECK(hands_boxes(NULL, 100, 100, NULL, NULL, 0) == -1 && hands_boxes(root, 0, 100, (int16_t[1][4]){ { 0 } }, (uint8_t[1]){ 0 }, 1) == -1, "no tree, no size: -1");
+    /* many items inside one list: still two boxes (what is inside a said box needs none) */
+    for (int i = 0; i < 40; i++) box(&nodes[100 + i], 230, 160 + 5 * (float)i, 100, 5);
+    for (int i = 0; i < 40; i++) nodes[100 + i].parent = NULL;
+    rules->first = btn; rules->last = btn; btn->next = NULL;
+    for (int i = 0; i < 40; i++) { nodes[100 + i].next = nodes[100 + i].prev = NULL; add(list, &nodes[100 + i]); }
+    n = boxes_said(root, 1000, 700, wins);
+    CHECK(n == 2, "forty items in the list: two boxes (%d)", n);
+}
+
 /* lordos-mcp's pure parts: the tools, the errors' sentences, a screenshot's points, base64, the GIF */
 /* F1, F5 and the rest: the security-state natives an agent's input never sets off */
 /* Screenshot's maxdim: 64..2560, or HANDS_SHOT_NATIVE (lordos-mcp's save: the capture at its own size, maxdim 0) */
@@ -4495,6 +4610,7 @@ int main(void) {
     on_bus();
     pidfds();
     marks();
+    boxes();
     app_tree_tests();
     mcp();
     native_guard();
