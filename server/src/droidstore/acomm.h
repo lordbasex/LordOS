@@ -36,7 +36,8 @@
  * lineage's last certificate (a current one) up to the signer verified, or, with lineage null, every link from a current
  * certificate (the original is one then) up to the signer verified: a new rotation extends from a current certificate,
  * never from a retired original or an unrelated certificate; versionCode ≥ version_code_floor and ≥ the installed one;
- * minSdk ≤ 36; no native code or x86_64 among its ABIs; its size ≤ max_size; its SHA-256 not revoked for that package. */
+ * minSdk ≤ 36; no native code, or this machine's ABI among its ABIs (x86_64 on amd64, arm64-v8a on arm64: abis_ok);
+ * its size ≤ max_size; its SHA-256 not revoked for that package. */
 #ifndef LORD_DROIDSTORE_ACOMM_H
 #define LORD_DROIDSTORE_ACOMM_H
 

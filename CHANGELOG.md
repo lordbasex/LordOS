@@ -50,7 +50,7 @@ In development (the latest release is 0.8.10.1-beta).
     current certificate). A rotation never forks from the retired original (found in the security review: with current
     B, original A and lineage A, B, a new key X with a verified link A→X was accepted), and an unverified DSA link never
     hands over; versionCode ≥ the list's floor and ≥ the installed one; minSdk ≤ 36; no native code
-    or x86_64; size ≤ `max_size`; not revoked. The file's size and times must be unchanged between its hash and the
+    or this machine's ABI among its ABIs; size ≤ `max_size`; not revoked. The file's size and times must be unchanged between its hash and the
     verification; then the unchanged `android-app-install` (sealed memfd, re-hash) does the rest. Errors
     `android.noUpdateInfo`, `android.revoked`, `android.tooOld` and `android.otherOrigin` are new.
   - **C8 `lord.android.store`:** `repos()` has a `commercial` row (with `expired`), `catalog()` its rows (vendor,
