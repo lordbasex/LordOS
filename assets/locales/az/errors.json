@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Bu tətbiq Android-in bir hissəsidir və silinə bilməz.",
   "android.busy": "Başqa bir Android tətbiqi quraşdırılır və ya silinir. Bitəndə yenidən cəhd edin.",
   "android.microgFailed": "microG ayarı dəyişdirilə bilmədi",
+  "android.leftovers": "Eyni nömrəli əvvəlki hesabın qoyduğu Android məlumatları hələ silinə bilmədi; o vaxta qədər Android söndürülü qalır",
   "android.microgUnavailable": "microG hələ bu LordOS-a quraşdırıla bilməz",
   "android.microgGapps": "Android-də Google Play quraşdırılı olduğu müddətdə microG istifadə edilə bilməz"
 }

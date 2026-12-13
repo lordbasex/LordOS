@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Den här appen är en del av Android och kan inte tas bort.",
   "android.busy": "En annan Android-app installeras eller tas bort. Försök igen när det är klart.",
   "android.microgFailed": "Inställningen för microG kunde inte ändras",
+  "android.leftovers": "Android-data som ett tidigare konto med samma nummer lämnat kunde inte tas bort än; Android förblir avstängt tills dess",
   "android.microgUnavailable": "microG kan inte installeras på det här LordOS ännu",
   "android.microgGapps": "microG kan inte användas medan Google Play är installerat i Android"
 }

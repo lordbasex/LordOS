@@ -1104,6 +1104,7 @@
   "android.removeRefused": "هذا التطبيق جزء من Android ولا يمكن إزالته.",
   "android.busy": "يجري تثبيت تطبيق Android آخر أو إزالته. حاول مجددًا عند انتهائه.",
   "android.microgFailed": "تعذّر تغيير إعداد microG",
+  "android.leftovers": "تعذّر حتى الآن حذف بيانات Android التي تركها حساب سابق بالرقم نفسه؛ يبقى Android متوقفًا حتى يتم ذلك",
   "android.microgUnavailable": "لا يمكن تثبيت microG على LordOS هذا بعد",
   "android.microgGapps": "لا يمكن استخدام microG ما دام Google Play مثبّتًا في Android"
 }

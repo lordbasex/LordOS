@@ -701,12 +701,16 @@ static int uid_lock(uid_t uid) {
     return fd;
 }
 
+static int leftover_clear_locked(uid_t uid);      /* below, with the account sweep */
+
 static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     char render[16];
     int mic = 0;
     if (droida_start_arg(arg, len, render, &mic)) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
     if (!prog_ok()) { admin_err("android.notInstalled", NULL); return; }
+    /* an earlier account's Android with this uid wasn't all removed: the sweep again, or nothing starts */
+    if (leftover_clear_locked(r->uid)) { admin_err("android.leftovers", NULL); return; }
     int frozen = 0;
     if (droida_running(r->uid, &frozen)) {
         if (frozen && systemctl("thaw", r->uid)) { admin_err("android.startFailed", NULL); return; }
@@ -821,6 +825,7 @@ static void microg_locked(const AdminReq *r, const char *arg, size_t len) {
     if (!person_ok(r)) return;
     char n[32], tmp[40];
     if (droida_microg_name(r->uid, n, sizeof n)) { admin_err("android.badPerson", NULL); return; }
+    if (on && leftover_clear_locked(r->uid)) { admin_err("android.leftovers", NULL); return; }
     snprintf(tmp, sizeof tmp, "%s.new", n);
     int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
@@ -896,13 +901,9 @@ void droid_act_remove(const AdminReq *r, const char *arg, size_t len) {
  * LordOS). The choice goes first, then Android is stopped and its data removed (links never followed, one file system),
  * under the person's lock (its file is kept). Nothing is asked: fixed paths, the uid from passwd, never an argument. 0, or -1 when
  * something stayed (logged) */
-int droid_user_gone(uid_t uid) {
-    if (!droida_uid_ok(uid)) return 0;
-    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (vfd < 0) return errno == ENOENT ? 0 : -1;
-    struct stat st;
-    if (fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { close(vfd); return -1; }
-    int lk = uid_lock(uid), bad = 0;
+/* The sweep itself, under the person's lock, in root's DROIDA_VAR (vfd, its stat vst): 0 everything gone, -1 not */
+static int sweep_locked(int vfd, const struct stat *vst, uid_t uid) {
+    int bad = 0;
     char mg[32], u[16];
     if (droida_microg_name(uid, mg, sizeof mg) == 0 && unlinkat(vfd, mg, 0) && errno != ENOENT) bad = 1;
     fsync(vfd);
@@ -910,10 +911,75 @@ int droid_user_gone(uid_t uid) {
     if (droida_running(uid, NULL)) bad = 1;
     snprintf(u, sizeof u, "%u", (unsigned)uid);
     struct stat ds;
-    if (!bad && !fstatat(vfd, u, &ds, AT_SYMLINK_NOFOLLOW) && droida_rm_tree(vfd, u, st.st_dev, droida_mnt_of(vfd, ""), 0)) bad = 1;
+    if (!bad && !fstatat(vfd, u, &ds, AT_SYMLINK_NOFOLLOW) && droida_rm_tree(vfd, u, vst->st_dev, droida_mnt_of(vfd, ""), 0)) bad = 1;
+    return bad ? -1 : 0;
+}
+
+/* Fail closed (security review of PR #418): a sweep that didn't finish leaves root's marker DROIDA_VAR/.<uid>.leftover
+ * (0600), and while it is there nothing of that uid's Android runs or changes: android-start and android-microg on try
+ * the sweep again first (and go on only when it finishes), the Store's install and removal refuse. */
+int droida_leftover_name(uid_t uid, char *out, size_t n) {
+    if (!droida_uid_ok(uid)) return -1;
+    int w = snprintf(out, n, ".%u.leftover", (unsigned)uid);
+    return w < 0 || (size_t)w >= n ? -1 : 0;
+}
+static int leftover_at(int vfd, uid_t uid) {
+    char n[32];
+    struct stat st;
+    if (droida_leftover_name(uid, n, sizeof n)) return 1;
+    if (!fstatat(vfd, n, &st, AT_SYMLINK_NOFOLLOW)) return 1;   /* any kind of entry there counts */
+    return errno == ENOENT ? 0 : 1;
+}
+static int leftover_set(int vfd, uid_t uid, int on) {
+    char n[32];
+    if (droida_leftover_name(uid, n, sizeof n)) return -1;
+    if (!on) { int r = unlinkat(vfd, n, 0) && errno != ENOENT ? -1 : 0; fsync(vfd); return r; }
+    int fd = openat(vfd, n, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int r = fchmod(fd, 0600) || fsync(fd) ? -1 : 0;
+    close(fd);
+    fsync(vfd);
+    return r;
+}
+/* 1 when the uid's marker is there (or DROIDA_VAR can't be read: fail closed), 0 when not, or when there's no DROIDA_VAR */
+int droida_leftover(uid_t uid) {
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) return errno == ENOENT ? 0 : 1;
+    struct stat st;
+    int r = fstat(vfd, &st) || !DROIDA_ROOT_OK(st) ? 1 : leftover_at(vfd, uid);
+    close(vfd);
+    return r;
+}
+/* under the person's lock: the marker there → the sweep again; 0 when nothing is left (marker gone), -1 still left */
+static int leftover_clear_locked(uid_t uid) {
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) return errno == ENOENT ? 0 : -1;
+    struct stat st;
+    int r = -1;
+    if (!fstat(vfd, &st) && DROIDA_ROOT_OK(st)) {
+        if (!leftover_at(vfd, uid)) r = 0;
+        else if (!sweep_locked(vfd, &st, uid) && !leftover_set(vfd, uid, 0)) {
+            r = 0;
+            fprintf(stderr, "admin: the Android data left by an earlier account with uid %u is now removed\n", (unsigned)uid);
+        }
+    }
+    close(vfd);
+    return r;
+}
+
+int droid_user_gone(uid_t uid) {
+    if (!droida_uid_ok(uid)) return 0;
+    int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (vfd < 0) return errno == ENOENT ? 0 : -1;
+    struct stat st;
+    if (fstat(vfd, &st) || !DROIDA_ROOT_OK(st)) { close(vfd); return -1; }
+    int lk = uid_lock(uid);
+    int bad = lk < 0 || sweep_locked(vfd, &st, uid);
+    /* fail closed: the marker stays until a sweep finishes (android-start and android-microg try again) */
+    if (leftover_set(vfd, uid, bad) && !bad) bad = 1;
     if (lk >= 0) close(lk);                     /* the lock file stays: unlinking it would split later lockers */
     close(vfd);
-    if (bad) fprintf(stderr, "admin: the Android data of uid %u could not all be removed\n", (unsigned)uid);
+    if (bad) fprintf(stderr, "admin: the Android data of uid %u could not all be removed (marked; nothing of it runs until it is)\n", (unsigned)uid);
     return bad ? -1 : 0;
 }
 
@@ -1262,6 +1328,7 @@ static const char *app_install_locked(const AdminReq *r, const char *pkg, long l
     char name[DROIDA_APP_PKG_MAX + 32], code_s[24], size_s[24], u[16];
     *ok = 0;
     if (!droida_uid_ok(r->uid)) return "android.badPerson";
+    if (droida_leftover(r->uid)) return "android.leftovers";
     int frozen = 0;
     if (!droida_running(r->uid, &frozen) || frozen) return "android.notRunning";
     struct stat fst;
@@ -1394,6 +1461,7 @@ static const char *app_remove_locked(const AdminReq *r, const char *pkg, int *ok
     char u[16];
     *ok = 0;
     if (!droida_uid_ok(r->uid)) return "android.badPerson";
+    if (droida_leftover(r->uid)) return "android.leftovers";
     int frozen = 0;
     if (!droida_running(r->uid, &frozen) || frozen) return "android.notRunning";
     if (!prog_ok()) return "android.helperMissing";

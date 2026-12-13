@@ -1099,6 +1099,7 @@
   "android.removeRefused": "Ứng dụng này là một phần của Android và không thể gỡ.",
   "android.busy": "Một ứng dụng Android khác đang được cài đặt hoặc gỡ. Hãy thử lại khi xong.",
   "android.microgFailed": "Không thể thay đổi cài đặt microG",
+  "android.leftovers": "Chưa thể xóa dữ liệu Android mà một tài khoản trước có cùng số để lại; Android vẫn tắt cho đến khi xóa được",
   "android.microgUnavailable": "Chưa thể cài microG trên LordOS này",
   "android.microgGapps": "Không thể dùng microG khi Google Play đang được cài trong Android"
 }

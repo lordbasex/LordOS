@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Tämä sovellus kuuluu Androidiin, eikä sitä voi poistaa.",
   "android.busy": "Toista Android-sovellusta asennetaan tai poistetaan parhaillaan. Yritä uudelleen, kun se on valmis.",
   "android.microgFailed": "microG-asetusta ei voitu muuttaa",
+  "android.leftovers": "Aiemman samanumeroisen tilin jättämiä Android-tietoja ei vielä voitu poistaa; Android pysyy siihen asti pois päältä",
   "android.microgUnavailable": "microG:tä ei voi vielä asentaa tähän LordOSiin",
   "android.microgGapps": "microG:tä ei voi käyttää, kun Google Play on asennettu Androidiin"
 }

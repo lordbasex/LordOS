@@ -1100,6 +1100,7 @@
   "android.removeRefused": "Bahagi ng Android ang app na ito at hindi ito maaaring alisin.",
   "android.busy": "May ibang Android app na ini-install o inaalis. Subukan ulit kapag tapos na ito.",
   "android.microgFailed": "Hindi mabago ang setting ng microG",
+  "android.leftovers": "Hindi pa naaalis ang Android data na iniwan ng naunang account na may parehong numero; nananatiling naka-off ang Android hanggang doon",
   "android.microgUnavailable": "Hindi pa mai-install ang microG sa LordOS na ito",
   "android.microgGapps": "Hindi magagamit ang microG habang naka-install ang Google Play sa Android"
 }

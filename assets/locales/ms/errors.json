@@ -1099,6 +1099,7 @@
   "android.removeRefused": "Apl ini sebahagian daripada Android dan tidak boleh dialih keluar.",
   "android.busy": "Apl Android lain sedang dipasang atau dialih keluar. Cuba lagi apabila selesai.",
   "android.microgFailed": "Tetapan microG tidak dapat diubah",
+  "android.leftovers": "Data Android yang ditinggalkan akaun terdahulu dengan nombor yang sama belum dapat dibuang; Android kekal mati sehingga itu",
   "android.microgUnavailable": "microG belum boleh dipasang pada LordOS ini",
   "android.microgGapps": "microG tidak boleh digunakan semasa Google Play dipasang dalam Android"
 }
