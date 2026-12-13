@@ -513,6 +513,13 @@ t('a row of another origin than the one the app came from: "Installed from", Ope
   assert.equal(M.actionOf(comm[0], recF, { kind: 'install' }, true).id, 'busy');
   assert.equal(M.actionOf(comm[0], recF, null, false).id, 'turn-on');
   assert.equal(M.otherOrigin(null, recF), '');
+  // F-Droid and IzzyOnDroid (lord-server lets one update the other): under the F-Droid chip an app IzzyOnDroid installed
+  // says so with Open, as before it offered nothing from F-Droid; the All card still updates it from IzzyOnDroid
+  const fi = M.storeList([fdRow('org.ex.izzy', 5), { ...fdRow('org.ex.izzy', 6), repo: 'izzyondroid' }], M.DEVICE, null);
+  const recI = { versionCode: 4, repo: 'izzyondroid', at: 1 };
+  assert.equal(M.actionOf(M.originRows(fi, 'fdroid')[0], recI, null, true).from, 'izzyondroid');
+  assert.equal(M.actionOf(fi[0], recI, null, true).id, 'update');
+  assert.equal(M.updateTarget(fi[0], recI).repo, 'izzyondroid');
   // its text in every language, with the origin's name
   for (const l of readdirSync(new URL('../../assets/locales/', import.meta.url))) {
     const s = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/android.json`, import.meta.url), 'utf8'))['action.installedFrom'];

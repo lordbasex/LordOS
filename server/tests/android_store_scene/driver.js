@@ -189,8 +189,22 @@
     if (fer) await press(fer);
     await sleep(1200);
     step('Ferry\'s page: no Install or Update', !allText(sdk.t('android.action.install')).length && !allText(sdk.t('android.action.update')).length);
+    // F-Droid off: Harbor's only row is the commercial one; its card (All) and its page say where it came from
     await openStore({ page: 'src:android' });
     await chipOf(sdk.t('android.store.originAll'));
+    A.setRepo('fdroid', false);
+    await sleep(800);
+    step('F-Droid off: Harbor\'s card says it was installed from F-Droid, Open only', !!inCard('Harbor', fromLine('F-Droid'))
+      && !!inCard('Harbor', sdk.t('android.action.open')) && noBuy('Harbor'));
+    const har = shownText('Harbor');
+    if (har) await press(har);
+    await sleep(1200);
+    step('F-Droid off: Harbor\'s page says it too, no Install or Update', !!shownText(fromLine('F-Droid'))
+      && !allText(sdk.t('android.action.install')).length && !allText(sdk.t('android.action.update')).length);
+    await shot('page-installed-elsewhere');
+    A.setRepo('fdroid', true);
+    await sleep(800);
+    await openStore({ page: 'src:android' });
 
     // Vulnr: a known vulnerability asks first
     await openStore({ page: 'src:android' });

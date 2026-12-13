@@ -79,7 +79,7 @@ In development (the latest release is 0.8.10.1-beta).
     rule and over the GitHub hop, a hop elsewhere refused, downgrade, unrelated signer, update checks, the icon),
     `build/acomm-fetch-test` (the exchange over a plain socket and `lord-fetch`'s refusals), `android_model_test`, and
     the Store's headless scene with a made-up commercial list (en and ar; Ferry and Harbor, each installed from one
-    origin and seen under the other's chip). The 28-entry list itself is built and signed
+    origin and seen under the other's chip; with F-Droid off, Harbor's card and page). The 28-entry list itself is built and signed
     outside this change; not yet tried end to end.
 
 - **microG through the Android store (in development; X10+, X11+ and M2 of LordOS-bridge `docs/proto/microg-eval.md`,
