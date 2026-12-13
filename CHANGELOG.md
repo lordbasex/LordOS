@@ -71,6 +71,29 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Wayland: an app that rebuilds one `wl_region` on every frame is no longer disconnected (`wl_display` error 2, "no
+  memory").** lord-server keeps a `wl_region` as the list of its add and subtract requests (`server/src/wl/wlregion.h`),
+  at most 16384 of them, and ended the connection at the next one. A client may keep one region for its whole life and
+  empty and fill it again on every frame (`subtract(0, 0, INT_MAX, INT_MAX)`, then the frame's rectangles), which is what
+  Android's composer does: with an Android app that repaints all the time the connection was lost about every 75
+  seconds. Now the list stays short without changing which points are inside: a subtract that holds every rectangle
+  added so far empties it, one that touches none of them is not stored, an add that holds them all replaces it; and a
+  list that grows anyway (from 256 entries on, then at twice what the last attempt left) is compacted: lord-server works
+  out the rectangles the region really is and keeps those when they are at most half as many. Only a region still at
+  16384 entries after that is refused, as before. For a client that tries to make it expensive: the limit is the same,
+  one compaction stops after 128 steps per entry (or as soon as the result is too long) and they are at least half a
+  list apart, so a request costs a bounded amount whatever is sent; a region that would take longer to work out is
+  treated as one that cannot be made smaller. All edge arithmetic is 64-bit (a rectangle's far edge goes up to twice
+  `INT_MAX`), and what cannot be said as adds (a piece that starts beyond `INT_MAX`) is left as it was. A blur region
+  (`ext-background-effect-v1`) of more than 64 requests can get its exact rectangles instead of its bounding box when
+  compaction brings it under that, and its clipping (`bgregion.h`) no longer adds a client's `x + width` as 32-bit.
+  Tests: `build/wlregion-test` (10359 checks: 100000 frames of empty-and-refill, the same past a rectangle the subtract
+  does not reach, 1500 random request sequences compared point by point with a reference that keeps every request,
+  shapes with known rectangles, the ends of `int`, and seven clients that only make it grow, each refused at the limit
+  or kept short within the step bound) and `tests/hitregion_headless.sh` (on the wire: the window's input region is one
+  rebuilt for 100000 frames and the pointer checks still hold; a second connection with 16384 single pixels is accepted
+  and refused with `no_memory` at the next one).
+
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
     `~/Android` folder was no longer shared but LordOS went on showing it as shared: vold's reset unmounts its copy of
