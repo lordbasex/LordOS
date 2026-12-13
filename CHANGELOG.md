@@ -71,6 +71,15 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Tests: the Hands end-to-end check "the agent's cursor on the display again after the switch" failed now and then
+  with the cursor in plain sight.** It counted violet pixels on the whole display in one frame taken 0.15 s into the
+  agent's hover and compared them with a frame from before it. When the new shell had already drawn the cursor where
+  it was left, moving it added none ("-4 more violet pixels"), and on a busy machine 0.15 s came before the cursor
+  moved at all (it reaches the point about 0.7 s in). It failed 2 runs in 4 on the commit before the isolated-apps
+  change and 1 in 4 after it, so it was the test, not that change. The check now looks for the cursor where the hover
+  takes it, in every frame from the call's start until a little after its end (`tests/hands_e2e.py`
+  `theme_switch_cursor`; 4 runs in 4 pass with the machine's load over 120).
+
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
     `~/Android` folder was no longer shared but LordOS went on showing it as shared: vold's reset unmounts its copy of
