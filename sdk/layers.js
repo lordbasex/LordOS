@@ -74,9 +74,10 @@ function SheetBox({ win, scope, children }) {
   return h(View, { ref: box, handsWin: win, ...scopeProps(scope), style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } }, children);
 }
 // what a person-only surface draws in a shell layer is person-only too (sdk/handsscope.js): a box of the layer's size
-// that takes no click itself carries the surface's handsDeny, and the window it belongs to (handsWin: lent with that
-// window when the person lends it, as an Overlay's list is)
-const ScopeBox = ({ scope, win, children }) => h(View, { handsWin: win || undefined, ...scopeProps(scope), style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } }, children);
+// that takes no click itself carries the surface's handsDeny. (No handsWin: the box is the layer's size, and a window's
+// handsWin surfaces are measured into an agent's screenshot of that window. So what a person-only surface draws through
+// <Layer> is not lent with its window; its lists, menus and sheets go through Overlay and WindowSheet, which are.)
+const ScopeBox = ({ scope, children }) => h(View, { ...scopeProps(scope), style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } }, children);
 
 export function Layer({ name, children }) {
   const z = LAYERS[name];
@@ -85,7 +86,7 @@ export function Layer({ name, children }) {
   const scope = useHandsDenyScope();
   const c = shell ? layerContainer(z) : null;
   if (!c) return h(Fragment, null, children);
-  return createPortal(name === 'modal' && win?.id ? h(SheetBox, { win: win.id, scope }, children) : scope ? h(ScopeBox, { scope, win: win?.id }, children) : children, c);
+  return createPortal(name === 'modal' && win?.id ? h(SheetBox, { win: win.id, scope }, children) : scope ? h(ScopeBox, { scope }, children) : children, c);
 }
 
 // <Portal host={view}>…</Portal>: draws its children inside another View of the same window (a page's sheet over the

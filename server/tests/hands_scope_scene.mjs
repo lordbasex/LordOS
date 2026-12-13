@@ -13,6 +13,7 @@ import { ConfirmDialog, ChoiceDialog, Dropdown } from '../../sdk/controls.jsx';
 import { WindowSheet } from '../../sdk/layers.js';
 import { registerBuiltinApp, wm } from '../../sdk/windows.js';
 import { DenyView, HandsDenyScope, scopeOf, strongerDeny, scopeProps } from '../../sdk/handsscope.js';
+import { reachUp } from '../../sdk/handsmodel.js';
 
 const { texts, removed, parents } = globalThis.__lordTest;
 const h = React.createElement;
@@ -30,7 +31,7 @@ function Demo() {
   const [drop, setDrop] = useState('x');
   show = setAsk;
   got.drop = drop;
-  return h(rt.View, { lordWin: 'demo', ref: (n) => { root = n; }, style: { width: 900, height: 700 } },
+  return h(rt.View, { ref: (n) => { root = n; }, style: { width: 900, height: 700 } },
     // a person-only page, as apps/settings/index.jsx draws Settings → Android
     h(DenyView, { handsDeny: true, handsSurface: 'settings:android' },
       h(rt.Text, null, 'page'),
@@ -39,13 +40,18 @@ function Demo() {
         onOk: () => { got.ok++; setAsk(null); }, onCancel: () => { got.cancel++; setAsk(null); } })) : null,
       ask === 'choice' ? h(WindowSheet, null, (area) => h(ChoiceDialog, { area, title: 'Which?', detail: 'detail', choices: [{ id: 'a', label: 'Aye' }, { id: 'b', label: 'Bee' }], dflt: 'a',
         cancelLabel: 'Cancel', onChoose: (id) => { got.chose = id; setAsk(null); }, onCancel: () => { got.cancel++; setAsk(null); } })) : null),
+    // a page the person may lend (handsDeny 'person', as Settings → Network): its sheet is lent with it, and only with it
+    h(DenyView, { handsDeny: 'person', handsSurface: 'settings:network' },
+      h(rt.Text, null, 'lendable page'),
+      ask === 'lend' ? h(WindowSheet, null, () => h(rt.View, null, h(rt.Text, null, 'Sheet of the lendable page'))) : null),
     // outside any person-only surface: an ordinary confirmation
     ask === 'plain' ? h(WindowSheet, null, (area) => h(ConfirmDialog, { area, title: 'Plain?', okLabel: 'Yes', cancelLabel: 'No',
       onOk: () => { got.plainOk++; setAsk(null); }, onCancel: () => setAsk(null) })) : null);
 }
 registerBuiltinApp({ id: 'demo', Component: Demo });
 wm.open('demo');
-rt.render(h(AppHost, { id: 'demo', focused: true }));
+// the window's frame (lordWin: the root lord-server lends, sdk/windowshell.jsx) around the app and its overlay host
+rt.render(h(rt.View, { lordWin: 'demo' }, h(AppHost, { id: 'demo', focused: true })));
 await flush();
 await new Promise((res) => setTimeout(res, 80));
 await flush();
@@ -114,6 +120,21 @@ at = denyAt('Why');
 check('the page\'s list is drawn out of place', at.found);
 check('… and is person-only too', !!at.deny && at.surface === 'settings:android', JSON.stringify(at));
 await key('Escape');
+
+// ---- a lendable page's sheet: closed like the page, lent with the page, never with another page's grant ----
+show('lend');
+await flush();
+{
+  const inst = instOf(textNode('Sheet of the lendable page'));
+  at = denyAt('Sheet of the lendable page');
+  check('a lendable page\'s sheet carries handsDeny person and the page\'s key', at.deny === 'person' && at.surface === 'settings:network', JSON.stringify(at));
+  check('not lent: out of an agent\'s reach', !!inst && reachUp(inst, null, '').reach === 'never');
+  check('the window lent with that page: reachable', !!inst && reachUp(inst, 'demo', 'settings:network').reach !== 'never', inst ? reachUp(inst, 'demo', 'settings:network').reach : '');
+  check('the window lent with another page: still out of reach', !!inst && reachUp(inst, 'demo', 'settings:sharing').reach === 'never');
+  check('another window lent: out of reach', !!inst && reachUp(inst, 'other', 'settings:network').reach === 'never');
+}
+show(null);
+await flush();
 
 // ---- outside a person-only surface nothing changes ----
 show('plain');
