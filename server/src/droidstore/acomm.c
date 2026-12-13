@@ -396,6 +396,7 @@ void ac_free(AcList *l) {
 }
 
 int ac_accept(uint32_t seq, const char *sha, uint32_t prev_seq, const char *prev_sha) {
+    if (seq < AC_SEQUENCE_MIN) return -1;
     if (!prev_seq) return 0;
     if (seq < prev_seq) return -1;
     if (seq == prev_seq && (!sha || !prev_sha || strcmp(sha, prev_sha))) return -2;

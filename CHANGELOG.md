@@ -21,10 +21,13 @@ In development (the latest release is 0.8.10.1-beta).
   - **The signed list** (`https://lordos.org/android/commercial-<arch>.json` + `.json.sig`, `<arch>` `amd64` now): base64
     Ed25519 over the exact bytes with the release key, checked in C before a byte is parsed (`droidstore/acomm.c`); then
     `format` 1, `kind` `lordos-android-commercial`, `arch` this machine's, `sdk` 36, every field's grammar (hosts
-    without ports or addresses, their last label letters only so no numeric form such as `0x7f.1` passes, paths without `.`/`..` segments or encoded dots and slashes, texts without control,
-    bidi or invisible characters (line/paragraph separators, zero-width and word joiners, BOM, tags, Hangul fillers), summaries in en/es/pt at least and only ever read in a language LordOS knows (`zh-Hans` falls back to English,
-    never to an unchecked `zh` key), icons ≤ 16 KiB PNG, microG's two packages refused), github entries
-    tied to their own repository; the sequence must grow (a replay is refused, `android.replay`) and an expired list is
+    without ports or addresses, their last label letters only so no numeric form such as `0x7f.1` passes; paths without
+    `.`/`..` segments or encoded dots and slashes; texts without control, bidi or invisible characters (line and
+    paragraph separators, zero-width and word joiners, BOM, tags, Hangul fillers); summaries in en/es/pt at least, only
+    ever read in a language LordOS knows (`zh-Hans` falls back to English, never to an unchecked `zh` key); icons
+    ≤ 16 KiB PNG; microG's two packages refused), github entries tied to their own repository; the sequence must grow
+    (a replay is refused, `android.replay`; with the state file gone or corrupt the floor is the cached list's own
+    sequence when it still verifies, and a compiled minimum, `AC_SEQUENCE_MIN`, always holds) and an expired list is
     still used but marked out of date. Kept in `~/.local/share/lordos/android/store/commercial/` and checked again in
     full whenever it is read. Fields LordOS doesn't know (the list tool's citations) are ignored; unknown values of known
     fields are refused.

@@ -979,6 +979,20 @@ static void comm_reload(int store) {
     comm_metas_reload(store);
 }
 
+/* the cached list.json + .sig alone (no state): when they verify, its sequence and SHA-256 (else *seq untouched) */
+static void comm_cached_floor(int cd, uint32_t *seq, char sha[65]) {
+    size_t n = 0, sn = 0;
+    char *text = as_read_small(cd, "list.json", AC_LIST_MAX, &n), *sig = as_read_small(cd, "list.json.sig", AC_SIG_MAX, &sn), why[160];
+    AcList *l = text && sig ? comm_check(text, n, sig, sn, why, sizeof why) : NULL;
+    if (l) {
+        *seq = l->sequence;
+        memcpy(sha, l->sha256, 65);
+        comm_free(l);
+    }
+    free(text);
+    free(sig);
+}
+
 /* the list and its signature from lordos.org, checked, kept: 0, or -1 with err (android.net, android.signature,
  * android.replay, android.noSpace) */
 static int comm_refresh(int store, char err[ASJ_ERR_MAX]) {
@@ -1013,7 +1027,13 @@ static int comm_refresh(int store, char err[ASJ_ERR_MAX]) {
     char *st = as_read_small(cd, "state", 256, &tn), psha[65] = "";
     uint32_t pseq = 0;
     long long pchk = 0;
-    if (st && ac_state_parse(st, tn, &pseq, psha, &pchk)) pseq = 0;
+    if (!st || ac_state_parse(st, tn, &pseq, psha, &pchk)) {
+        /* no state (deleted, corrupt): the floor is the cached list's own sequence when it still verifies, never 0 */
+        pseq = 0;
+        psha[0] = 0;
+        comm_cached_floor(cd, &pseq, psha);
+        if (pseq) fprintf(stderr, "android store: commercial: no valid state; the cached list's sequence %u is the floor\n", pseq);
+    }
     free(st);
     int acc = ac_accept(l->sequence, l->sha256, pseq, psha);
     if (acc) {

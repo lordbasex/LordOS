@@ -279,6 +279,7 @@ static void test_list(void) {
     CHECK(ac_accept(2, SA, 3, SB) == -1, "older (a replay) refused");
     CHECK(ac_accept(3, SA, 3, SB) == -2, "same sequence, other bytes refused");
     CHECK(ac_accept(3, SA, 3, SA) == 0, "same bytes again");
+    CHECK(ac_accept(0, SA, 0, NULL) == -1 && ac_accept(AC_SEQUENCE_MIN, SA, 0, NULL) == 0, "the compiled floor (AC_SEQUENCE_MIN)");
     uint32_t sq;
     char sh64[65];
     long long ck;
@@ -762,13 +763,59 @@ static void test_jobs(void) {
     sign(list_text, list_sig);
     job = asj_refresh();
     CHECK(!err_of(job)[0], "seq 5: %s", err_of(job));
+    /* the state file gone or corrupt (security review L2): the floor is the cached list's own sequence, never 0 */
+    {
+        char s5[65536], s5sig[100], sp[800];
+        memcpy(s5, list_text, sizeof s5);
+        memcpy(s5sig, list_sig, sizeof s5sig);
+        snprintf(sp, sizeof sp, "%s/.local/share/lordos/android/store/commercial/state", home);
+        for (int round = 0; round < 2; round++) {
+            if (round == 0) unlink(sp);
+            else { FILE *x = fopen(sp, "w"); if (x) { fputs("garbage\n", x); fclose(x); } }
+            make_list(list_text, sizeof list_text, "amd64", round ? 4 : 3, "2027-03-08T00:00:00Z", ALL, "");
+            sign(list_text, list_sig);
+            job = asj_refresh();
+            err_of(job);
+            asj_repo(AS_REPO_COMM, &rp);
+            CHECK(!strcmp(rp.error, "android.replay"), "state %s: an older signed list refused: %s", round ? "corrupt" : "deleted", rp.error);
+            memcpy(list_text, s5, sizeof s5);
+            memcpy(list_sig, s5sig, sizeof s5sig);
+            job = asj_refresh();
+            CHECK(!err_of(job)[0], "state %s: the same list again accepted: %s", round ? "corrupt" : "deleted", err_of(job));
+            FILE *x = fopen(sp, "r");
+            char line[200] = "";
+            if (x) { if (!fgets(line, sizeof line, x)) line[0] = 0; fclose(x); }
+            CHECK(!strncmp(line, "5 ", 2), "state %s: written again: %s", round ? "corrupt" : "deleted", line);
+        }
+        /* the state gone and the cached list tampered with too: nothing verifies, the compiled floor still holds */
+        unlink(sp);
+        snprintf(sp, sizeof sp, "%s/.local/share/lordos/android/store/commercial/list.json.sig", home);
+        unlink(sp);
+        char s6[65536], s6sig[100];
+        make_list(s6, sizeof s6, "amd64", 6, "2027-03-08T00:00:00Z", ALL, ",\"revoked\":[{\"package\":\"org.example.fixed\",\"sha256\":\"" SX "\"}]");
+        sign(s6, s6sig);
+        memcpy(list_text, s6, sizeof s6);
+        memcpy(list_sig, s6sig, sizeof s6sig);
+        job = asj_refresh();
+        CHECK(!err_of(job)[0], "no state, no verifiable cache: a newer list accepted: %s", err_of(job));
+        memcpy(list_text, s5, sizeof s5);
+        memcpy(list_sig, s5sig, sizeof s5sig);
+        job = asj_refresh();
+        err_of(job);
+        asj_repo(AS_REPO_COMM, &rp);
+        CHECK(!strcmp(rp.error, "android.replay"), "then seq 5 is older: %s", rp.error);
+        memcpy(list_text, s6, sizeof s6);                /* what the rest serves */
+        memcpy(list_sig, s6sig, sizeof s6sig);
+        job = asj_refresh();
+        CHECK(!err_of(job)[0], "seq 6 again: %s", err_of(job));
+    }
     /* the cache read again after a reset (checked in full) */
     asj_reset();
     CHECK(asj_init(&cfg) == 0, "init again");
     job = asj_ensure_loaded();
     CHECK(job > 0 && !err_of(job)[0], "load");
     asj_lock();
-    CHECK(asj_comm_list() && asj_comm_list()->sequence == 5, "the cached list, checked again");
+    CHECK(asj_comm_list() && asj_comm_list()->sequence == 6, "the cached list, checked again");
     asj_unlock();
     /* the cache tampered with: not used */
     {

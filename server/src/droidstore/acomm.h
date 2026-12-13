@@ -59,6 +59,9 @@
 #define AC_SDK 36
 #define AC_VERIFY_LINEAGE_MAX 8
 #define AC_VERIFY_OUT_MAX 4096
+/* the absolute rollback floor, compiled in: no list below it is ever accepted, even with nothing accepted before (a
+ * lost state file). Raise it at a release to the sequence published then. */
+#define AC_SEQUENCE_MIN 1u
 
 enum { AC_GMS_NONE = 0, AC_GMS_PUSH = 1, AC_GMS_REQUIRED = 2 };
 enum { AC_SRC_BODY = 0, AC_SRC_LOCATION = 1 };
@@ -111,8 +114,8 @@ int ac_sig_verify(const uint8_t *text, size_t n, const char *sig, size_t sn, con
 int ac_parse(const char *text, size_t n, const char *arch, AcList *out, char *why, size_t why_n);
 void ac_free(AcList *l);
 
-/* the rollback guard: 0 accept; -1 an older list (lower sequence); -2 the same sequence with other bytes. prev_seq 0:
- * nothing accepted yet. */
+/* the rollback guard: 0 accept; -1 an older list (lower sequence, or below AC_SEQUENCE_MIN); -2 the same sequence with
+ * other bytes. prev_seq 0: nothing accepted yet (the caller's floor is then the cached list's sequence, if one verifies). */
 int ac_accept(uint32_t seq, const char *sha, uint32_t prev_seq, const char *prev_sha);
 /* "<sequence> <sha256> <checked unix time>" → 0 */
 int ac_state_parse(const char *s, size_t n, uint32_t *seq, char sha[65], long long *checked);
