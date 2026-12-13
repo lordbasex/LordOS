@@ -12,7 +12,7 @@ import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
-  ANDROID_IDLE_CHOICES, microgAvailable, setMicrog, restartAndroid,
+  ANDROID_IDLE_CHOICES, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
@@ -34,6 +34,8 @@ export function AndroidSettings() {
   const [msg, setMsg] = useState(null);
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
+  const [mgMsg, setMgMsg] = useState(null);      // the switch's outcome, said in its own card (QA: failures were silent)
+  const [mgLeft, setMgLeft] = useState(() => microgLeftoversNow());
   const launcher = useLauncherApps({ all: true });
   const apps = launcher.filter((a) => String(a.id || '').startsWith('desktop:waydroid.'))
     .map((a) => ({ pkg: String(a.id).slice('desktop:waydroid.'.length), name: a.name, Icon: a.Icon,
@@ -63,15 +65,17 @@ export function AndroidSettings() {
       setMsg({ ok: false, text: errorText(e) });
     } finally { setStep(null); }
   };
-  const microg = async (v) => {
+  // mode: 'on' | 'off' | 'update' | 'remove' — called in the click itself (setMicrog issues the store job before any await)
+  const microg = async (mode) => {
     setAsk(null);
-    setMsg(null);
-    try {
-      await setMicrog(v, setMgStep);
-      setMsg({ ok: true, text: tr(v ? 'android.microg.onDone' : 'android.microg.offDone') });
-    } catch (e) {
-      setMsg({ ok: false, text: errorText(e) });
-    } finally { setMgStep(null); }
+    setMgMsg(null);
+    let o;
+    try { o = await setMicrog(mode, setMgStep); } catch (e) { o = { ok: false, key: 'android.microg.failed', code: (e && e.code) || '' }; }
+    setMgStep(null);
+    setMgLeft(microgLeftoversNow());
+    const why = o.code ? errorText(o.code) : '';
+    const names = (o.leftovers || []).map((p) => tr(p === 'com.android.vending' ? 'android.microg.companion' : 'android.microg.services')).join(', ');
+    setMgMsg({ ok: !!o.ok, text: tr(o.key, { apps: names }) + (why && !o.ok ? ` (${why})` : '') });
   };
   const remove = async () => {
     const all = ask === 'all';
@@ -172,6 +176,13 @@ export function AndroidSettings() {
               onChange={(v) => setAsk(v ? 'microgOn' : 'microgOff')} />
           </SettingRow>
           {mgStep ? <Note>{tr(`android.microg.step.${mgStep}`)}</Note> : null}
+          {mgMsg ? <Message msg={mgMsg} /> : null}
+          {!st.microg && mgLeft.length && !mgStep ? (
+            <SettingRow label={tr('android.microg.leftTitle')}
+              hint={mgLeft.map((p) => tr(p === 'com.android.vending' ? 'android.microg.companion' : 'android.microg.services')).join(', ')}>
+              <Button small destructive handsDeny="never" label={tr('android.microg.removeLeft')} disabled={busy} onClick={() => microg('remove')} />
+            </SettingRow>
+          ) : null}
           {st.microg ? (
             <SettingRow label={tr('android.microg.push')}
               hint={st.running && st.memoryMiB ? tr('android.microg.pushHint', { mb: String(st.memoryMiB) }) : tr('android.microg.pushHintIdle')}>
@@ -181,7 +192,7 @@ export function AndroidSettings() {
           {st.microg ? (
             <Actions style={{ paddingVertical: spacing.s }}>
               {microgAvailable() ? <Button small handsDeny="never" label={tr('android.microg.update')} disabled={busy || !!mgStep}
-                onClick={() => microg(true)} /> : null}
+                onClick={() => microg('update')} /> : null}
               {st.running ? <Button small label={tr('android.microg.restart')} disabled={busy || !!mgStep}
                 onClick={() => restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} /> : null}
             </Actions>
@@ -214,7 +225,7 @@ export function AndroidSettings() {
           <ConfirmDialog area={area} destructive={ask === 'microgOff'} title={tr(ask === 'microgOn' ? 'android.microg.onTitle' : 'android.microg.offTitle')}
             detail={tr(ask === 'microgOn' ? 'android.microg.onDetail' : 'android.microg.offDetail')}
             okLabel={tr(ask === 'microgOn' ? 'android.microg.onOk' : 'android.microg.offOk')} cancelLabel={tr('android.settings.cancel')}
-            onOk={() => microg(ask === 'microgOn')} onCancel={() => setAsk(null)} />
+            onOk={() => microg(ask === 'microgOn' ? 'on' : 'off')} onCancel={() => setAsk(null)} />
         )}</WindowSheet>
       ) : null}
       {ask === 'data' || ask === 'all' ? (

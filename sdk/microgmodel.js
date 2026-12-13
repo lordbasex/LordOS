@@ -65,6 +65,29 @@ export function microgPlan(st, on, opts = {}) {
   return { steps };
 }
 
+// What the Store installed from microG's repository and still has (lord.android.store.installed(): { pkg: { versionCode,
+// repo } }) → the package names, Services first. After "off" this is the card's honest list (QA M-3): anything here is
+// still installed, and its Remove tries again.
+export function microgLeftovers(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return MICROG_PACKAGES.filter((p) => r[p] && typeof r[p] === 'object' && r[p].repo === MICROG_SOURCE);
+}
+
+// The end of a switch, for the card: { ok, key, params } — what is true now, said plainly. on: whether it was "on";
+// error: the code the step that failed answered ('' none); leftovers: microgLeftovers after it; phase: the job's last
+// phase ('uptodate' for an update with nothing newer).
+export function microgOutcome({ mode, error = '', leftovers = [], phase = '' } = {}) {
+  const left = Array.isArray(leftovers) ? leftovers : [];
+  if (mode === 'update') {
+    if (error) return { ok: false, key: 'android.microg.updateFailed', code: error };
+    return { ok: true, key: phase === 'uptodate' ? 'android.microg.upToDate' : 'android.microg.updated' };
+  }
+  if (mode === 'on') return error ? { ok: false, key: 'android.microg.onFailed', code: error } : { ok: true, key: 'android.microg.onDone' };
+  if (left.length) return { ok: false, key: 'android.microg.offLeft', code: error, leftovers: left };
+  if (error) return { ok: false, key: 'android.microg.offFailed', code: error };
+  return { ok: true, key: 'android.microg.offDone' };
+}
+
 // M5: Android stays running in the background for an app the person allowed, or for microG's push while microG is on
 // and the person kept "Keep Android running for notifications" on
 export function keepsAndroidRunning(prefs, microgOn) {

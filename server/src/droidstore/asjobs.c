@@ -798,7 +798,22 @@ static void do_microg(Job *j) {
             snprintf(plan[i].signer, sizeof plan[i].signer, "%s", AS_MICROG_CERT);
         }
         as_catalog_free(&c);
+        /* update (j->n == 2): only what is older than microG's newest; nothing to do says so (QA M-2) */
+        int skip[2] = { 0, 0 };
+        if (j->n == 2) {
+            AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
+            int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : 0;
+            for (int i = 0; i < 2; i++) skip[i] = as_microg_current(all, k, plan[i].pkg, plan[i].code);
+            free(all);
+            if (skip[0] && skip[1]) {
+                microg_sub(j, 0);
+                ev(j, 0, "uptodate", -1, NULL, NULL);
+                ok = 1;
+                goto end;
+            }
+        }
         for (int i = 0; i < 2; i++) {
+            if (skip[i]) continue;
             pthread_mutex_lock(&mu);
             snprintf(j->pkg, sizeof j->pkg, "%s", plan[i].pkg);
             j->repo = plan[i].repo; j->code = plan[i].code; j->size = plan[i].size;
@@ -814,8 +829,11 @@ static void do_microg(Job *j) {
         AsInst *all = calloc(AS_INSTALLED_MAX, sizeof *all);
         int k = all ? as_installed_load(store, all, AS_INSTALLED_MAX) : -1;
         if (k < 0) { free(all); goto end; }
+        /* each of the two is tried, whatever the other gave (QA M-3: a refused Companion left Services behind); the
+         * first failure is the job's error, and what is still installed stays in installed.tsv for the card to list */
         ok = 1;
-        for (int i = 1; i >= 0 && ok; i--) {
+        char first[ASJ_ERR_MAX] = "";
+        for (int i = 1; i >= 0; i--) {
             int have = 0;
             for (int x = 0; x < k; x++) if (!strcmp(all[x].pkg, order[i]) && !strcmp(all[x].repo, "microg")) have = 1;
             if (!have) continue;
@@ -824,8 +842,10 @@ static void do_microg(Job *j) {
             j->repo = AS_REPO_MICROG;
             j->akind = ASJ_REMOVE;
             pthread_mutex_unlock(&mu);
-            ok = remove_one(j, err);
+            char e1[ASJ_ERR_MAX];
+            if (!remove_one(j, e1)) { ok = 0; if (!first[0]) snprintf(first, sizeof first, "%s", e1); }
         }
+        if (!ok) snprintf(err, ASJ_ERR_MAX, "%s", first);
         free(all);
     }
 end:
@@ -1501,7 +1521,7 @@ int asj_microg(int on, char err[ASJ_ERR_MAX]) {
     if (!inited) { snprintf(err, ASJ_ERR_MAX, "android.incompatible"); return 0; }
     struct stat st;
     if (on && (stat(fdroid_bin, &st) || !S_ISREG(st.st_mode))) { snprintf(err, ASJ_ERR_MAX, "android.helperMissing"); return 0; }
-    Job j = { .kind = ASJ_MICROG, .repo = AS_REPO_MICROG, .n = !!on };
+    Job j = { .kind = ASJ_MICROG, .repo = AS_REPO_MICROG, .n = on == 2 ? 2 : !!on };     /* 2: update */
     snprintf(j.pkg, sizeof j.pkg, "com.google.android.gms");
     int id = 0;
     pthread_mutex_lock(&mu);

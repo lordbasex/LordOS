@@ -40,6 +40,26 @@ eq('off without the store: the choice and the restart', M.microgPlan(st, false).
 eq('off without Android installed still clears', M.microgPlan({ installed: false, images: false }, false).steps, [{ step: 'save', on: false }, { step: 'restart' }]);
 eq('the first step of on talks to the store (issued in the click)', M.microgPlan(st, true, S).steps[0].step, 'install');
 
+// QA ws239 M-3: what "off" left, and the card's outcome (never silent, always the true state)
+const rec = { 'com.google.android.gms': { versionCode: 1, repo: 'microg' }, 'com.android.vending': { versionCode: 2, repo: 'microg' },
+  'org.fdroid.fdroid': { versionCode: 3, repo: 'fdroid' } };
+eq('leftovers: microG\'s two from microG\'s repository', M.microgLeftovers(rec), ['com.google.android.gms', 'com.android.vending']);
+eq('leftovers: one left', M.microgLeftovers({ 'com.android.vending': { repo: 'microg' } }), ['com.android.vending']);
+eq('leftovers: the same names from another repository are not microG\'s', M.microgLeftovers({ 'com.android.vending': { repo: 'fdroid' } }), []);
+eq('leftovers: garbage', [M.microgLeftovers(null), M.microgLeftovers([]), M.microgLeftovers('x')], [[], [], []]);
+eq('off, all removed', M.microgOutcome({ mode: 'off' }), { ok: true, key: 'android.microg.offDone' });
+eq('off, Companion refused: said, listed', M.microgOutcome({ mode: 'off', error: 'android.removeRefused', leftovers: ['com.android.vending'] }),
+  { ok: false, key: 'android.microg.offLeft', code: 'android.removeRefused', leftovers: ['com.android.vending'] });
+eq('off, leftovers without an error are still said', M.microgOutcome({ mode: 'off', leftovers: ['com.google.android.gms'] }).ok, false);
+eq('off, the restart failed', M.microgOutcome({ mode: 'off', error: 'android.startFailed' }), { ok: false, key: 'android.microg.offFailed', code: 'android.startFailed' });
+eq('on failed: off, said', M.microgOutcome({ mode: 'on', error: 'android.notRunning' }), { ok: false, key: 'android.microg.onFailed', code: 'android.notRunning' });
+eq('on', M.microgOutcome({ mode: 'on' }), { ok: true, key: 'android.microg.onDone' });
+// QA M-2: an update with nothing newer says so; a failed one is said
+eq('update: up to date', M.microgOutcome({ mode: 'update', phase: 'uptodate' }), { ok: true, key: 'android.microg.upToDate' });
+eq('update: updated', M.microgOutcome({ mode: 'update' }), { ok: true, key: 'android.microg.updated' });
+eq('update: unconfirmed is said', M.microgOutcome({ mode: 'update', error: 'android.installUnconfirmed' }),
+  { ok: false, key: 'android.microg.updateFailed', code: 'android.installUnconfirmed' });
+
 // M5
 eq('no reason', M.keepsAndroidRunning({ background: [], microgPush: false }, true), false);
 eq('an app allowed', M.keepsAndroidRunning({ background: ['org.x.y'] }, false), true);

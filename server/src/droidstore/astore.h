@@ -129,6 +129,8 @@ int as_installed_load(int store, AsInst *out, int max);
 /* set (code > 0) or delete (code 0) one package's line; 0 ok */
 int as_installed_set(int store, const char *pkg, long long code, const char *repo, long long at);
 int as_installed_parse(const char *txt, size_t n, AsInst *out, int max);
+/* microG's update (QA M-2): 1 when the Store installed pkg from microG's repository at code or newer (nothing to do) */
+int as_microg_current(const AsInst *all, int n, const char *pkg, long long code);
 
 /* the asset's cached name: "<sha256>" + ".png" / ".jpg" / ".webp" from the catalog path's extension ("" otherwise) */
 int as_asset_name(const char *sha, const char *path, char *out, size_t n);

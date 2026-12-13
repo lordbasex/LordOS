@@ -14,6 +14,20 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **microG's switch, from QA's real clicks on VM 156 (ws239).**
+  - **Off removes microG or says it didn't (M-3):** the job now tries both removals whatever the first gave; Android is
+    restarted after the choice goes off whatever the removal gave (the gate goes to 0 at once); the card says what is
+    true in its own place ("microG is off: no app trusts it any more. Still installed: …") and lists what is left with
+    Remove, which runs the removal again. The card is offered only when the installed lord-droid says it can remove
+    microG Companion (its new `lord-droid-caps:` line; lordos-bridge-android with the removal, LordOS-bridge `b902134`).
+  - **A microG job no longer stalls (M-1):** it holds Android busy for its whole run (the lifecycle froze Android ~10 s
+    into the download when no Android window was open); a failure is said in the card.
+  - **Update microG (M-2)** installs only what is older than microG's newest and says "microG is up to date" otherwise;
+    a failed update (`installUnconfirmed` included) is said.
+  - Tests: `astore-test` (both removals tried, the up-to-date check), `android_microg_model_test.mjs` (what is left, each
+    outcome), `android_sys_model_test.mjs` (microG's job keeps Android from freezing), and the scene
+    `settings_microg_scene`. New strings in all 35 languages.
+
 - **An account's Android sweep fails closed (automated security review of PR #418).** When removing a user, or creating
   one whose uid was used before, can't remove all of that uid's old Android (its unit won't stop, a folder can't go),
   the admin helper leaves root's marker `/var/lib/lordos/android/.<uid>.leftover` (0600). While it is there,
