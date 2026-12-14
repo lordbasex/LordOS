@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #endif
 #include "acomm.h"
+#include "apk.h"
 #include "fdindex.h"
 #include "../pkg/crypto.h"
 
@@ -10,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+/* the list's SDK is the one whose signer lord-fdroid --apk-verify reads: they move together */
+_Static_assert(AC_SDK == APK_SDK, "acomm.h AC_SDK and apk.h APK_SDK differ");
 
 #define WHY(...) do { if (why && why_n) snprintf(why, why_n, __VA_ARGS__); } while (0)
 

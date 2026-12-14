@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, bfcd64c; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.h, e6132b9; keep the two in step.) */
 /* apk.h — an APK's identity: its package name, versionCode, minSdkVersion and the SHA-256 of its signer's certificate.
  * Untrusted input, read only inside the sandboxed helper (lordos-bridge-fdroid --apk; LordOS lord-fdroid --apk), so
  * the caller can compare the three against the verified index's V line before the APK goes anywhere near Android.
@@ -10,12 +10,13 @@
  *    checked after inflating. Two central entries named AndroidManifest.xml are refused.
  *  - the APK Signing Block ("APK Sig Block 42") right before the central directory: both size fields equal, every
  *    ID-value pair inside it, no v2 / v3 / v3.1 ID twice unless both values are the same bytes (Android reads the first;
- *    WhatsApp ships its v3.1 entry twice). The signer is the one Android 16 (SDK APK_SDK) verifies: the v3.1 scheme's
+ *    WhatsApp ships its v3.1 entry twice). The signer is the one Android 17 (SDK APK_SDK) verifies: the v3.1 scheme's
  *    (0x1b93ad61, key rotation for SDK 33+) signer whose [minSdk, maxSdk] contains APK_SDK, else the v3 scheme's
  *    (0xf05368c0) one, else v2's (0x7109871a), else v1. v3 / v3.1 lists hold one signer per SDK range (at most
  *    APK_SIGNERS_MAX, every one checked; the signed and unsigned ranges must be equal; two covering APK_SDK refused);
  *    v2 exactly one signer. A signer's certificate list (at most APK_CERTS_MAX scanned): the first certificate's DER
- *    is hashed. If the magic is there but the block is malformed, the APK is refused (never a fall back to v1).
+ *    is hashed. If the magic is there but the block is malformed, the APK is refused (never a fall back to v1). A v3.2
+ *    entry (0x70e1c89f, the hybrid ML-DSA scheme Android 17 verifies before v3.1) is refused: its signer can't be read.
  *  - the chosen v3 / v3.1 signer's proof-of-rotation attribute (0x3ba06f8c), if any (apk_lineage): the certificates
  *    the app was signed with before, oldest first. Each link (node i signed by node i-1's key) is verified when it uses
  *    RSA PKCS#1 v1.5 with SHA-256 or SHA-512 (Android IDs 0x0103, 0x0104, 0x0421); a link with another algorithm
@@ -62,7 +63,8 @@
 #define APK_PKG_MAX       255
 #define APK_SIGNERS_MAX   8                /* signers in one v3 / v3.1 list */
 #define APK_LINEAGE_MAX   8                /* certificates older than the signer in a proof-of-rotation */
-#define APK_SDK           36               /* Android 16: the SDK whose signer is read */
+#define APK_SDK           37               /* Android 17 (LineageOS 24.0, the only image LordOS ships): the SDK
+                                              * whose signer is read; 36 (Android 16) until 2026-12-14 */
 #define APK_ATTR_LINEAGE  0x3ba06f8cu      /* the proof-of-rotation attribute of a v3 / v3.1 signer */
 
 /* where the bytes come from: read_at fills buf with exactly n bytes at off → 0, or -1 */

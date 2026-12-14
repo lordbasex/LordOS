@@ -18,6 +18,9 @@
 /* Block device name as the kernel gives it: sda, sda1, nvme0n1p2, mmcblk0p1, vdb, loop3
  * (lowercase letters and digits, starts with a letter, up to 31). */
 int  disk_valid_name(const char *name);
+/* a loop device backed by one of Android's images (lord-droid's system.img, vendor.img): the system's, never a disk to
+ * offer (QA Round 7, M-1: Files' sidebar listed "vendor" and "/" while Android ran) */
+int  disk_loop_hidden(const char *backing_file);
 /* 1 if it is a partition (/sys/class/block/<n>/partition exists); its disk goes in disk. */
 int  disk_parent(const char *name, char *disk, size_t n);
 /* 1 if the (whole) disk holds something of the system: /, /usr, /var, /home, /boot, /boot/efi, the

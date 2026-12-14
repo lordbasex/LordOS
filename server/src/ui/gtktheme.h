@@ -82,10 +82,10 @@ static inline void gtk4_css_text(char *out, size_t n, const char *sheet, int hav
     else snprintf(out, n, "%s", GTK4_CSS_HEAD);
 }
 
-/* 1 when the file whose text is old (oldlen bytes; "" when there is none) may be replaced by want: missing, empty or
- * LordOS's, and different */
-static inline int gtk4_css_should_write(const char *old, size_t oldlen, const char *want) {
-    size_t ml = sizeof GTK4_CSS_MARK - 1, wl = strlen(want);
+/* 1 when the file whose text is old (oldlen bytes; "" when there is none) may be replaced by want (wl bytes, not
+ * NUL-terminated: bgsave hands over its own copy of the text): missing, empty or LordOS's, and different */
+static inline int gtk4_css_should_write(const char *old, size_t oldlen, const char *want, size_t wl) {
+    size_t ml = sizeof GTK4_CSS_MARK - 1;
     if (oldlen && (oldlen < ml || memcmp(old, GTK4_CSS_MARK, ml))) return 0;     /* the person's own */
     return !(oldlen == wl && !memcmp(old, want, wl));
 }

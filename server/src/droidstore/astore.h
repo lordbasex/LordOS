@@ -33,7 +33,7 @@
 #define AS_REPO_COMM 3
 #define AS_ORIGINS 4
 #define AS_MICROG_CERT "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165"
-#define AS_SDK 36                                /* the image is Android 16 */
+#define AS_SDK 37                                /* the image is Android 17 (LineageOS 24.0); 36 until 2026-12-14 */
 #define AS_APK_MAX (2LL << 30)
 #define AS_PKG_MAX 200                           /* the admin helper's and droidicon_pkg_ok's limit */
 #define AS_ASSETS_MAX (256LL << 20)              /* the icon and screenshot cache, oldest out first */
