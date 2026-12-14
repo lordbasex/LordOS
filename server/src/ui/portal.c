@@ -2866,7 +2866,7 @@ static void keyfile_write(void) {
  * it didn't read (a link, a FIFO, one too big or not readable): what is there now must be nothing, or the regular file
  * of the size read (gtk4_css_may_replace), or a person's file would be replaced by the rename. */
 static char *gtk4css_edit(const char *dst, const char *old, size_t oldlen, const char *data, size_t len, size_t *outlen) {
-    if (!gtk4_css_should_write(old, oldlen, data)) return NULL;
+    if (!gtk4_css_should_write(old, oldlen, data, len)) return NULL;
     struct stat st;
     int exists = !lstat(dst, &st);
     if (!exists && errno != ENOENT) return NULL;        /* can't tell (the folder is a file, no access): left alone */

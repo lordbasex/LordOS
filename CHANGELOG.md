@@ -144,6 +144,36 @@ In development (the latest release is 0.8.10.1-beta).
   text refused, then the person's Down and Return put the file back; 9 checks fail without the rule, where the
   person's keys landed two rows further).
 
+- **The Store's Android "Vendor apps" list and its APK checks now target Android 17 (in development; with
+  LordOS-bridge `feat/commercial-sdk37`).** The maintainer chose LineageOS 24.0 (Android 17) as the only Android image
+  LordOS ships, and 23.2 (Android 16) is frozen. The 24.0 TEST image's `build.prop` says
+  `ro.build.version.sdk=37`. Two things depended on the SDK. APK Signature Scheme v3.1 can bind a different signing
+  certificate per SDK range, so the pinned `signer.current` of the signed list is "the certificate the image's SDK
+  binds". Android 17 also brings a new scheme.
+  - `server/src/droidstore/acomm.h` `AC_SDK` is 37, and the list must say exactly `"sdk": 37`. **Only 37 is
+    accepted**: the 36 lists were never published (lordos.org/android/commercial-amd64.json was a 404 on
+    2026-12-14), and a list for another SDK pins other signers. The install decision's minSdk limit follows
+    (`minSdk ≤ 37`). A `_Static_assert` in `acomm.c` keeps `AC_SDK` equal to `APK_SDK`.
+  - `lord-fdroid` (`server/src/droidstore/apk.c` / `apk.h`, kept in step with LordOS-bridge `store/fdroid/apk.c`):
+    `APK_SDK` is 37, so `--apk` and `--apk-verify` read the signer SDK 37 binds. That is the v3.1 signer whose
+    `[minSdk, maxSdk]` contains 37, else v3, else v2. The F-Droid / IzzyOnDroid path's index match uses the same
+    signer.
+  - **A v3.2 entry (`0x70e1c89f`, the hybrid classical + ML-DSA scheme) is refused** in both modes. Android 17's
+    `ApkSignatureSchemeV3Verifier` (24.0 tree) verifies v3.2 before v3.1 when the flag `apk_pqc_hybrid_signing` is on,
+    and it is `ENABLED`, read-only, in the `cp2a` release our image is built from. Android would then bind a signer
+    this reader doesn't read or verify, so the signer checked here might not be the one Android binds. Fail closed
+    until ML-DSA verification is added. None of the list's 28 APKs carries one.
+  - The F-Droid compatibility level (`astore.h` `AS_SDK`, "the image is Android 17") and the Store model's fallback
+    device (`sdk/androidmodel.js` `DEVICE`) are 37, so minSdk 37 apps are offered and 38 is "too new".
+  - Site deploy: `tools/web/deploy.sh` never uploads or deletes `android/commercial-*`. Before this, its
+    `--delete` sync would have removed a published list on the next site deploy. New
+    `tools/release/publish-android-commercial.sh` publishes a signed list and its `.sig`. Before uploading, it
+    checks the signature with the release key and the list's kind, arch and sdk against `AC_SDK`. It then checks
+    the bytes the site serves.
+  - Tests: `tests/acomm_test.c` (sdk 36 and 38 refused, 37 taken; minSdk 37 accepted, 38 incompatible), new
+    synthetic fixtures copied from LordOS-bridge (`tests/fixtures/fdroid/apks`: a v3.1 split at 36/37 and a
+    descendant from 38; `vapks/v31-split-37.apk`, `v32-hybrid.apk` in both) that fail at SDK 36 and pass at 37,
+    `tests/android_model_test.mjs`.
 - **lord-sessiond's cgroup placement child no longer dies at every start (QA 2026-12-14, B-1).** Since 0.8.10-beta the
   kernel log of every boot carried `lord-sessiond[…]: segfault at 10 … in libc.so.6`, a fraction of a second after the
   first session started, with nothing visible on the desktop. Cause: `main` forked the placement child (`cgsup.c`, the
@@ -165,6 +195,56 @@ In development (the latest release is 0.8.10.1-beta).
   order of the start in `main`; without the checks in `cgsup.c` 4 fail, one with SIGSEGV). Checked on the test VM with the rebuilt lord-sessiond: no segfault line at boot or
   after `systemctl restart lordos` with a session open, one "root-owned scopes" line per start, the compositors keep
   their score.
+- **Wayland: one app can no longer take all of lord-server's open files.** Every file an app sends over its Wayland
+  connection is an open file of lord-server from the moment the socket is read, whether or not a request ever takes
+  it, and every file lord-server sends an app stays open here until the app reads. libwayland keeps both in buffers as
+  large as the client's data buffer, with no limit of their own: 1024 files each with its default, 65536 since the
+  buffer was raised to 256 KiB for apps that keep committing across a stall, and 65536 is every file lord-server may
+  open. Measured with a headless lord-server (`tests/wlfds_headless.sh`, `tests/wlfds_client.c`), before this change:
+  with the 65536 files of a session, a client that sends 28 files with every byte of a request it never finishes took
+  the whole table and lord-server answered nobody any more; linux-dmabuf parameter sets that are never made into a
+  buffer took 65505 files (they never had a limit, with any buffer size); keymaps asked for and never read, 8163
+  before the 256 KiB of events closed that client. With 4096 files allowed, which is how the test runs, each of
+  those, the dmabuf format tables and the selections never read took between 2630 files and all of them, and with the
+  table full lord-server logged "failed to accept: Too many open files" in a loop and no other app could connect.
+  Now lord-server counts each client's files itself (`src/wl/wlfds.c`). libwayland does not say how many it holds,
+  so they are counted where they pass: lord-server defines `recvmsg()` and `sendmsg()`, which take the place of
+  libc's for the whole process (libwayland calls them; on any socket that is not a Wayland client's, and on any other
+  thread, they only call libc's), and a protocol logger sees every request and event that carries a file. A client is
+  disconnected, with a `wl_display` error and a line in the log, when more than a sixteenth of the files lord-server
+  may open (4096 of 65536; libwayland's default held 1024) wait for a request to take them or for the app to read
+  them; the files of the read that goes over are closed before libwayland stores them. Bounded per client as well:
+  the dmabuf planes kept in parameter sets and buffers (a quarter of the table, 16384), and the shm pools: lord-server
+  keeps no file of a pool but a mapping, and a process has 65530 of those (measured: the client that reached that
+  number got "failed mmap: Cannot allocate memory" and was closed; what the other apps and lord-server's own memory
+  get while one client sits just under it was not run, and nothing bounded it). Every mapped pool is now counted,
+  from its request until the client has let go of the pool and of every buffer made from it; a client with more than
+  an eighth of the mappings (8191) is disconnected at the request that goes over, and when all clients together have
+  more than half of them (32765), the client with the most pools is the one disconnected, whoever asked: six
+  connections of 8127 pools each leave four connected, a window opens beside them, and after they leave lord-server
+  has the mappings it started with. The selection reads that wait for an app that never answers are 16 at most
+  (the oldest is given up; each held a pipe for good before: that is the selections flood above), and so are the
+  clipboard writes that wait for an app that never reads (from reading the code, which had the same shape; there is
+  no flood of those in the test, which would need the keyboard focus).
+  And the last sixteenth of the table is never given to a client's file or to a new connection, so lord-server's own
+  files still open when many clients together fill it. That last rule protects lord-server, not the other apps: the
+  bounds are per client and the table is one, so enough connections that each stay under their bound still fill it
+  (15 of them now, 60 with libwayland's default), and then the client that sends next is the one disconnected and no
+  new app connects until files are freed. An app that is not flooding is not touched: three quarters of the bound in
+  shm pools sent at once to a stopped lord-server is accepted, and after each flood a second client opens a window.
+  Xwayland, which holds the pools of every X app, is never the one picked when all clients' pools are too many (only
+  its own bound applies to it): connections that each keep a little fewer pools than it would otherwise end every X
+  app at once. A child lord-server forks gets libc's `recvmsg()` and `sendmsg()` alone. A client's count is found by
+  its socket's number (one array index), never by walking a list, and no client is ended while one is being
+  dispatched: one told to go is ended after the dispatch, before the flush. The whole test also runs with a
+  lord-server built with ASan and UBSan, with no report (every mode passes, the shm pools of all clients included,
+  where the client ended is not the one whose request went over).
+- **GTK 4 style sheet: a read past the text to write.** The check that decides whether `~/.config/gtk-4.0/gtk.css`
+  is LordOS's to replace measured the new text with `strlen()`, on bgsave's copy of it, which has no NUL after it:
+  a read of one byte or more past the copy on bgsave's thread at every change of the window buttons' look (found
+  by ASan while running the test above). The length is now passed with the text (`tests/gtktheme_test.c` has the
+  case, an exact copy with nothing after it).
+
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
@@ -226,6 +306,13 @@ In development (the latest release is 0.8.10.1-beta).
   lord-server answers one word, "off", for stopped and for paused; the sheet and the drop's notice now say "Android is
   paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),
   in every language.
+- **Files' sidebar no longer lists Android's images while Android runs (QA 2026-12-14, Round 7 M-1).** With Android
+  started, the sidebar showed two extra places to mount, "vendor" and "/": the loop devices lord-droid backs with
+  `/var/lib/lordos/android/images/vendor.img` and `system.img`, whose file systems are mounted only inside Android's
+  namespace, so to the desktop they looked like free partitions. `lord.disks.list` (`server/src/disk/disk.c`
+  `skip_disk`) now leaves out a loop whose backing file is under lord-droid's or Waydroid's folder
+  (`disk_loop_hidden`); a loop backed by a person's own image is listed as before. Test: `build/disk-test`.
+
 - **Android apps: an app that closes as it opens now says so (QA ws248, C-1, with LordOS-bridge round 15i).** VLC
   opened a window that lived 30 ms and then closed with the app. That was enough for LordOS to count the launch as
   opened: the loading window closed, the launch stopped holding Android awake, and Android paused. Nothing on screen
