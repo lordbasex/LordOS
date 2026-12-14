@@ -22,6 +22,16 @@ import { View, Text, Layer, ScrollView, addListener, takeTextFocus, releaseTextF
   selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, SUB_DELAY, menuWidth } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
+// Hands (LordOS's AI agents): this menu takes the keys with no node focused, so it says so (handsPopup) and lord-server
+// asks its rows before an agent's key: a row that is the person's (handsDeny 'never', final) refuses every key while
+// the menu shows. A row that opens a submenu holding such a row carries a never mark of no size, so the key that would
+// open the submenu is refused too (a submenu that is not a list yet counts as holding one). rowDeny is the one test for
+// both: any handsDeny a row carries ('never', true) is marked on the row itself. Kept here, not imported:
+// the theme also runs on a LordOS whose SDK has no such helper.
+const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
+  : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+const SUBMENU_MARK_STYLE = { position: 'absolute', left: 0, top: 0, width: 0, height: 0 };
 const SEP = 9, HEAD = 22;
 // the width a row asks for: the check, the label, the hint and the submenu's arrow, with the paddings and gaps
 const measure = (s, size) => (typeof lord !== 'undefined' && lord.measureText ? lord.measureText(String(s), size, 400) : String(s).length * size * 0.55);
@@ -134,7 +144,7 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
     const on = lit && accentLit ? (t.onAccent || '#ffffff') : null;      // the text on the accent fill
     return (
       <View key={i} onMouseEnter={() => hover(i, it)} onClick={() => pick(i, it)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
-        handsFinal={it.final === true ? true : undefined}
+        handsFinal={it.final === true ? true : undefined} handsDeny={rowDeny(it)}
         style={{ flexDirection: 'row', alignItems: 'center', height: ROW, paddingHorizontal: 10, gap: 8, borderRadius: t.menuItemRadius,
           backgroundColor: lit ? (accentLit ? t.accent : t.hover) : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
         <Text style={{ width: 14, fontSize: 12, color: on || t.accent }}>{it.checked ? '✓' : ''}</Text>
@@ -143,12 +153,13 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
         <Text style={{ flex: 1, fontSize: 13, color: on || (it.destructive || it.danger ? t.closeHover : t.text), whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.label}</Text>
         {it.hint ? <Text style={{ fontSize: 11, color: on || t.textDim, whiteSpace: 'nowrap' }}>{it.hint}</Text> : null}
         {nested && it.submenu ? <Text style={{ fontSize: 13, color: on || t.textDim }}>{arrow}</Text> : null}
+        {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
       </View>
     );
   });
   return (
     <Layer name="popover">
-      <View ref={(n) => { ref.current = n; if (n) chain.add(n); if (boxRef) boxRef.current = n; }} onMouseDown={keep} onMouseEnter={onEnter}
+      <View ref={(n) => { ref.current = n; if (n) chain.add(n); if (boxRef) boxRef.current = n; }} handsPopup onMouseDown={keep} onMouseEnter={onEnter}
         style={{ position: 'absolute', left, top, width, padding: 5, borderRadius: t.menuRadius,
           backgroundColor: t.panelBg, backdropFilter: t.blur ? `blur(${t.blur}px)` : undefined, border: `1px solid ${t.windowBorder}`, boxShadow: t.shadow }}>
         {H > maxH ? <ScrollView style={{ height: maxH - 10 }}>{rows}</ScrollView> : rows}

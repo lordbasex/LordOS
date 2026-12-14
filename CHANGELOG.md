@@ -52,8 +52,10 @@ In development (the latest release is 0.8.10.1-beta).
   the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
   surface. The mark is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
   one classified falsely. The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
-  (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
-  marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
+  (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus carry their
+  marks from LordOS-themes-official@ae02691a829d on (`handsPopup`, a row's `handsDeny` from the same `rowDeny` test,
+  the submenu's mark, in Flow's, Cube's and Classic's `Menu.jsx`; Luna and Workspaces use Classic's): with one open an
+  agent's keys go into ordinary rows again, and "Empty Trash…" answers `final-action`. An
   agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried
   `handsFinal`). Settings →
   Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps

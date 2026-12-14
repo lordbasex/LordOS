@@ -9,6 +9,16 @@ import { View, Text, addListener, useTheme, screen, direction, ScrollView, takeT
   SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, menuWidth, useBarHold } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
+// Hands (LordOS's AI agents): this menu takes the keys with no node focused, so it says so (handsPopup) and lord-server
+// asks its rows before an agent's key: a row that is the person's (handsDeny 'never', final) refuses every key while
+// the menu shows. A row that opens a submenu holding such a row carries a never mark of no size, so the key that would
+// open the submenu is refused too (a submenu that is not a list yet counts as holding one). rowDeny is the one test for
+// both: any handsDeny a row carries ('never', true) is marked on the row itself. Kept here, not imported:
+// the theme also runs on a LordOS whose SDK has no such helper.
+const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
+  : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+const SUBMENU_MARK_STYLE = { position: 'absolute', left: 0, top: 0, width: 0, height: 0 };
 const ROW = 24, SEP_H = 9, HEAD_H = 22;
 const inside = (inst, ref) => {
   for (let n = inst; n; n = n.parent) if (n === ref?.current) return true;
@@ -32,7 +42,7 @@ function Item({ item, onPick, active, onEnter }) {
   const off = item.disabled;
   const lit = active && !off;
   return (
-    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined}
+    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined} handsDeny={rowDeny(item)}
       cubeTrigger={item.cubeTrigger && !off ? (lit ? 'key' : true) : undefined}
       style={{ height: ROW, paddingHorizontal: 10, marginHorizontal: 5, borderRadius: 5, flexDirection: 'row', alignItems: 'center',
         backgroundColor: lit ? t.accent : 'transparent' }}>
@@ -42,6 +52,7 @@ function Item({ item, onPick, active, onEnter }) {
       <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : off ? t.textDim : item.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{item.label}</Text>
       {item.hint ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>{item.hint}</Text> : null}
       {item.submenu ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>›</Text> : null}
+      {item.submenu && holdsPersonRow(item.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
     </View>
   );
 }
@@ -194,7 +205,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   ));
   const body = (
     <>
-    <View ref={ref} onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
+    <View ref={ref} handsPopup onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
       position: 'absolute', left: x, top: y, width, height: scrolls ? height : undefined, paddingVertical: scrolls ? 0 : 5, borderRadius: 9,
       backgroundColor: t.panelBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}`,
       boxShadow: '0 12px 32px rgba(0,0,0,0.35)', overflow: 'hidden',
