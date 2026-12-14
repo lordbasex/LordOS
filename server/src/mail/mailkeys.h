@@ -28,8 +28,8 @@ int  mail_op_sends(const char *op);
  *    "contact-" prefixes, a later one included) is sent on marked: mail_agent_mark gives the request with "hands":true
  *    as its first key (malloc'd; NULL for any other request). The guests are the stored item's, which only lord-maild
  *    knows, so pim.c judges the item that is written over or removed, in every instance of it (master and overrides)
- *    and whichever request does it: with guests, or of the other kind (a reminder request on an event and the
- *    reverse), it answers "hands.refused"; anything else is done as always. The app can't take the mark off: a
+ *    and whichever request does it: with guests, it answers "hands.refused"; anything else is done as always
+ *    (a reminder request never reaches an event at all, nor the reverse: pim.c item_other_kind). The app can't take the mark off: a
  *    request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild. */
 int  mail_notify_gate(const char *json, size_t len, int agent_input);
 char *mail_agent_mark(const char *json, size_t len, size_t *out_len);

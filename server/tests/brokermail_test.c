@@ -160,6 +160,13 @@ int main(void) {
     check(req(1, "{\"op\":\"ev-list\"}", NULL, 0) == BST_OK && owner_mask[req_owner] == MAIL_EV_PIM, "Calendar: ev-list (PIM events only)");
     check(req(1, "{\"op\":\"contact-list\"}", NULL, 0) == BST_DENIED, "Calendar cannot read contacts");
     check(req(2, "{\"op\":\"todo-save\"}", NULL, 0) == BST_OK, "Reminders: todo-save");
+    check(req(1, "{\"op\":\"todo-save\"}", NULL, 0) == BST_DENIED && req(1, "{\"op\":\"todo-delete\"}", NULL, 0) == BST_DENIED && req(1, "{\"op\":\"todo-list\"}", NULL, 0) == BST_DENIED,
+          "Calendar has no reminder requests (its window shows none)");
+    check(req(2, "{\"op\":\"ev-save\"}", NULL, 0) == BST_DENIED && req(2, "{\"op\":\"ev-delete\"}", NULL, 0) == BST_DENIED && req(2, "{\"op\":\"ev-import\"}", NULL, 0) == BST_DENIED,
+          "Reminders has no event requests");
+    check(req(2, "{\"op\":\"cal-list\"}", NULL, 0) == BST_OK && req(1, "{\"op\":\"cal-list\"}", NULL, 0) == BST_OK && req(3, "{\"op\":\"cal-list\"}", NULL, 0) == BST_DENIED
+          && req(1, "{\"op\":\"book-list\"}", NULL, 0) == BST_DENIED && req(2, "{\"op\":\"contact-delete\"}", NULL, 0) == BST_DENIED,
+          "the lists of calendars are Calendar's and Reminders', never Contacts'; address books are Contacts' only");
     check(req(2, "{\"op\":\"ev-list\"}", NULL, 0) == BST_DENIED, "Reminders cannot read events");
     check(req(3, "{\"op\":\"contact-list\"}", NULL, 0) == BST_OK && req(3, "{\"op\":\"autocomplete\",\"q\":\"a\"}", NULL, 0) == BST_OK, "Contacts: contact-list, autocomplete");
     check(req(3, "{\"op\":\"thread\"}", NULL, 0) == BST_DENIED, "Contacts cannot read threads");

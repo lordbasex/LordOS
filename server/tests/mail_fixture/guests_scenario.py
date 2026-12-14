@@ -98,9 +98,9 @@ try:
               {'op': 'contact-delete', 'book': CAL, 'uid': kept},
               {'hands': True, 'op': 'cal-delete', 'id': CAL},
               {'hands': True, 'op': 'todo-save', 'list': CAL, 'todo': {'uid': todo, 'title': 'a reminder, renamed'}})
-    check(refused(r[0]), f'an agent\'s input: a reminder saved over the event with guests is refused ({r[0]})')
-    check(refused(r[1]), f'an agent\'s input: a reminder delete of the event with guests is refused ({r[1]})')
-    check(refused(r[2]) and refused(r[3]), f'an agent\'s input: an event request on a reminder is refused, save and delete ({r[2]}, {r[3]})')
+    check(r[0][0] == 'err', f'a reminder saved over the event with guests is refused, as for everyone ({r[0]})')
+    check(r[1][0] == 'err', f'a reminder delete of the event with guests is refused, as for everyone ({r[1]})')
+    check(r[2][0] == 'err' and r[3][0] == 'err', f'an event request on a reminder is refused, save and delete, as for everyone ({r[2]}, {r[3]})')
     check(r[4][0] == 'err' and r[5][0] == 'err', f'a contact delete never reaches a calendar\'s item, an agent\'s or the person\'s ({r[4]}, {r[5]})')
     check(refused(r[6]), f'an agent\'s input: removing a calendar that holds an event with guests is refused ({r[6]})')
     check(r[7][0] == 'done', f'an agent\'s input: a reminder is still changed as a reminder ({r[7]})')
@@ -150,7 +150,7 @@ try:
     check('series, one day with a guest' in titles, f'lord-maild reads the override with its guest ({titles})')
     names = ['a change to the series', 'deleting one occurrence', 'deleting the series', 'a reminder delete', 'a move to another calendar']
     for what, x in zip(names, r):
-        check(refused(x), f'an agent\'s input, guests only in one occurrence: {what} is refused ({x})')
+        check(refused(x) or (what == 'a reminder delete' and x[0] == 'err'), f'an agent\'s input, guests only in one occurrence: {what} is refused ({x})')
     check(r[5][0] == 'done' and r[5][1].get('added') == 0, f'an agent\'s input, guests only in one occurrence: an import over it is skipped ({r[5]})')
     check('series' in titles and 'series, renamed' not in titles and 'series, moved' not in titles and 'imported over the series' not in titles, f'the series is as it was ({titles})')
     r = maild({'op': 'ev-delete', 'cal': CAL, 'uid': series, 'all': True})
