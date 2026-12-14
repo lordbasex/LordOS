@@ -31,7 +31,7 @@ In development (the latest release is 0.8.10.1-beta).
   made-up account on the fixture's servers: the agent's click on Send by ref and by coordinate and its Ctrl+Return are
   refused, nothing at the SMTP fixture, the message still in its window; the person's own click goes on).
   **Calendar too** (security review of the above): Calendar sends no mail itself, but an event with guests saved
-  to or deleted from a server that schedules (Microsoft Graph, a CalDAV server with implicit scheduling) has that
+  to or deleted from a server that schedules (Graph, a CalDAV server with implicit scheduling) has that
   server write to every guest: an invitation, an update, a cancellation. While an agent owns the input, a request that
   names guests (`ev-save` with a non-empty `att`) is refused at the broker and in `lord.mail.request`
   (`mail_notify_gate`), for every role; and every request the calendar and contacts code takes (the `ev-`, `todo-`,
