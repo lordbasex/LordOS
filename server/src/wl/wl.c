@@ -2922,10 +2922,8 @@ static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
-static void paste_client_gone(struct wl_client *c);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
-    paste_client_gone(data);
     dnd_client_gone(data);
     droid_client_gone(data);
     wl_list_remove(&l->link);
@@ -3181,6 +3179,14 @@ static void files_adopt(ClipFiles *f) {
     memset(f, 0, sizeof *f);
 }
 
+/* the app behind a connection, for its share of the reads and writes that wait (fifoshare.h): its sandbox's app id
+ * (security context), else its process */
+static pid_t client_pid(struct wl_client *c);
+static uint64_t paste_key(struct wl_client *c) {
+    const SecMeta *m = secctx_of(c);
+    return fifo_key(m ? m->engine : NULL, m ? m->app_id : NULL, (long)client_pid(c), (uintptr_t)c);
+}
+
 /* reading an app's selection into LordOS (files: 1 its text/uri-list, 2 its gnome-copied-files) */
 typedef struct {
     int fd, image, sensitive, primary, html, html_only, files, files_only, full /* cut short */, from /* URIL_FROM_* */;
@@ -3190,7 +3196,7 @@ typedef struct {
     char *buf;
     size_t len, cap;
     char origin[128], name[256];    /* name: the app's app_id or window title, for Files' question ("" if none) */
-    struct wl_client *owner;        /* the app read (only compared: READERS_EACH; NULL once it is gone) */
+    uint64_t owner;                 /* the app read (fifo_key: READERS_EACH); kept after its connection goes */
 } Reader;
 static void prim_store(const char *t, size_t n, pid_t pid);
 static unsigned prim_req;           /* bumped by each new primary selection: a slower, older read is dropped */
@@ -3199,9 +3205,10 @@ static unsigned prim_req;           /* bumped by each new primary selection: a s
  * selection for one, each through a pipe. An app that never answers and never closes its end kept every one of those
  * pipes open here, one to three more for each selection it set: enough selections and lord-server had no file left
  * (tests/wlfds_headless.sh selection). Past READERS_MAX the oldest read is given up: it is of a selection replaced
- * several times since, and what it brought would be dropped on arrival anyway. And one app has READERS_EACH of them
- * at most: past that its own oldest is given up, never another app's (fifoshare.h), so an app that sets selection
- * after selection it never answers can't end the read of another app's primary selection, say. */
+ * several times since, and what it brought would be dropped on arrival anyway. And one app (not one connection: its
+ * process, or its sandbox's app id) has READERS_EACH of them at most: past that its own oldest is given up, never
+ * another app's (fifoshare.h), so an app that sets selection after selection it never answers can't end the read of
+ * another app's primary selection, say. */
 #define READERS_MAX 16
 #define READERS_EACH 4
 static Reader *readers[READERS_MAX];
@@ -3323,7 +3330,7 @@ static int reader_ready(int fd, uint32_t mask, void *data) {
 }
 /* rd (its fd set) is read when its app writes. 0 if it can't be watched: rd is freed and its pipe closed. */
 static int reader_watch(Reader *rd) {
-    const void *owners[READERS_MAX];
+    uint64_t owners[READERS_MAX];
     for (int i = 0; i < nreaders; i++) owners[i] = readers[i]->owner;
     int v = fifo_victim(owners, nreaders, READERS_MAX, rd->owner, READERS_EACH);
     if (v >= 0) reader_free(readers[v]);
@@ -3390,7 +3397,7 @@ static void read_selection(Source *s) {
     for (int i = 0; i < MAX_SURF && !rd->name[0]; i++)
         if (surfs[i] && surfs[i]->client == cl && surfs[i]->title[0]) snprintf(rd->name, sizeof rd->name, "%s", surfs[i]->title);
     rd->from = client_from(cl);
-    rd->owner = cl;
+    rd->owner = paste_key(cl);
     for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) rd->sensitive = 1;
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
@@ -3405,12 +3412,12 @@ static void read_selection(Source *s) {
 }
 
 /* writing to an app, without blocking the server if the app reads slowly */
-typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; struct wl_client *owner; } Writer;
+typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; uint64_t owner; } Writer;
 /* The writes still waiting for their app, oldest first. An app that asks for the clipboard with a pipe it never
  * empties (or that is full already) kept the pipe and a copy of the clipboard here for good, one more for every
  * time it asked. Past WRITERS_MAX the oldest is given up, and past WRITERS_EACH for one app its own oldest, as with
- * the reads (READERS_MAX, READERS_EACH): an app that asks again and again never cuts short another app's paste
- * (tests/wlfds_headless.sh writers). */
+ * the reads (READERS_MAX, READERS_EACH; one share per app, however many connections it opens): an app that asks
+ * again and again never cuts short another app's paste (tests/wlfds_headless.sh writers). */
 #define WRITERS_MAX 16
 #define WRITERS_EACH 4
 static Writer *writers[WRITERS_MAX];
@@ -3438,30 +3445,25 @@ static int writer_ready(int fd, uint32_t mask, void *data) {
     return 0;
 }
 
-/* to: the app that asked (NULL: an X app's, through the X window manager) */
+/* to: the app that asked (NULL: an X app's, through the X window manager, which has no share of its own) */
 static void send_bytes_to(struct wl_client *to, int fd, const void *data, size_t n) {
     Writer *w = calloc(1, sizeof *w);
     if (!w || !(w->buf = malloc(n ? n : 1))) { free(w); close(fd); return; }
     memcpy(w->buf, data, n);
     w->len = n;
     w->fd = fd;
-    w->owner = to;
+    w->owner = to ? paste_key(to) : 0;
     int fl = fcntl(fd, F_GETFL);
     if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
-    const void *owners[WRITERS_MAX];
+    uint64_t owners[WRITERS_MAX];
     for (int i = 0; i < nwriters; i++) owners[i] = writers[i]->owner;
-    int v = fifo_victim(owners, nwriters, WRITERS_MAX, to, WRITERS_EACH);
+    int v = fifo_victim(owners, nwriters, WRITERS_MAX, w->owner, WRITERS_EACH);
     if (v >= 0) writer_free(writers[v]);
     w->ev = wl_event_loop_add_fd(loop, fd, WL_EVENT_WRITABLE, writer_ready, w);
     if (!w->ev) { writer_free(w); return; }
     writers[nwriters++] = w;
 }
 static void send_bytes(int fd, const void *data, size_t n) { send_bytes_to(NULL, fd, data, n); }
-/* an app is gone: its reads and writes go on (a selection it set is still read to the end), owned by nobody */
-static void paste_client_gone(struct wl_client *c) {
-    for (int i = 0; i < nreaders; i++) if (readers[i]->owner == c) readers[i]->owner = NULL;
-    for (int i = 0; i < nwriters; i++) if (writers[i]->owner == c) writers[i]->owner = NULL;
-}
 
 /* offers: from another app (forwarded) or from the LordOS clipboard (written) */
 static void ofr_accept(struct wl_client *c, struct wl_resource *r, uint32_t serial, const char *mime) {
@@ -3844,7 +3846,7 @@ static void pdev_set_selection(struct wl_client *c, struct wl_resource *r, struc
     rd->primary = 1;
     rd->offer = prim_req;
     rd->pid = client_pid(c);
-    rd->owner = c;
+    rd->owner = paste_key(c);
     reader_watch(rd);
 }
 static const struct zwp_primary_selection_device_v1_interface pdev_impl = { .set_selection = pdev_set_selection, .destroy = res_release };

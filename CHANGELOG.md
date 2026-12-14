@@ -69,10 +69,12 @@ In development (the latest release is 0.8.10.1-beta).
   Follow-up to the bounds below. The selection reads and clipboard writes that wait for an app were 16 each for all
   apps together, the oldest given up first: an app with the keyboard that asked for the clipboard again and again into
   pipes it never read, or set selection after selection it never answered, gave up another app's paste that was still
-  being written (that app got the first 4 KiB of a 16 KiB paste and then the end). Now each connection has 4 of the 16
-  at most, and past that its own oldest is the one given up; when all 16 are taken, the one given up is the oldest of
-  the connection with the most, so an app that opens several connections to fill them loses its own first
-  (`src/wl/fifoshare.h`, `build/fifoshare-test`;
+  being written (that app got the first 4 KiB of a 16 KiB paste and then the end). Now each app has 4 of the 16 at
+  most, and past that its own oldest is the one given up. An app is its sandbox's app id when it connected through a
+  security context, else its process, so one that opens many connections still has one share, and its jobs keep
+  that owner after a connection closes (never counted as the X window manager's, whose jobs have no share). When all
+  16 are taken, the one given up is the oldest of the app with the most, and of apps with as many, of the one that
+  came last, so a paste that has waited long is the last to go (`src/wl/fifoshare.h`, `build/fifoshare-test`;
   `tests/wlfds_headless.sh writers`: 40 selections never answered and 40 pastes never read by one app, the other app's
   16 KiB arrive whole). A dmabuf's planes were counted against its app only until the app destroyed its `wl_buffer`,
   though a surface showing it or the screen keeps its files open longer: they now count until `lord-server` frees the
