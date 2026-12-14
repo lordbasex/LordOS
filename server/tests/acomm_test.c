@@ -96,7 +96,7 @@ static void sign(const char *text, char sig[100]) {
 
 static char list_text[65536], list_sig[100];
 static void make_list(char *out, size_t n, const char *arch, unsigned seq, const char *expires, const char *entries, const char *extra) {
-    snprintf(out, n, "{\"format\":1,\"kind\":\"lordos-android-commercial\",\"arch\":\"%s\",\"sdk\":36,\"sequence\":%u,"
+    snprintf(out, n, "{\"format\":1,\"kind\":\"lordos-android-commercial\",\"arch\":\"%s\",\"sdk\":37,\"sequence\":%u,"
                      "\"updated\":\"2026-12-08T00:00:00Z\",\"expires\":\"%s\",\"status\":\"x\",\"entries\":[%s]%s}",
              arch, seq, expires, entries, extra);
 }
@@ -189,9 +189,13 @@ static void test_list(void) {
         at[9] = '2';
         CHECK(!parses(k, why, sizeof why), "format 2 refused");
         make_list(k, sizeof k, "amd64", 1, "2027-03-08T00:00:00Z", E_FIXED, "");
-        at = strstr(k, "\"sdk\":36");
-        at[7] = '5';
-        CHECK(!parses(k, why, sizeof why), "sdk 35 refused");
+        at = strstr(k, "\"sdk\":37");
+        at[7] = '6';
+        CHECK(!parses(k, why, sizeof why) && strstr(why, "sdk"), "sdk 36 refused (Android 16 is frozen; its signer may differ): %s", why);
+        at[7] = '8';
+        CHECK(!parses(k, why, sizeof why) && strstr(why, "sdk"), "sdk 38 refused: %s", why);
+        at[7] = '7';
+        CHECK(parses(k, why, sizeof why), "sdk 37 (Android 17) taken: %s", why);
     }
     /* field variants */
     CHECK(entry_variant_ok("\"gms\":\"none\"", "\"gms\":\"push\"") == 1, "gms push");
@@ -488,7 +492,8 @@ static void test_decide(void) {
     CHECK(!verify_of("P\torg.example.signal\t99\t" SB "\t23\t\nA\t\nE\tverified\t3\t0103\n", &v) && !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.tooOld"), "below the floor");
     CHECK(!verify_of("P\torg.example.signal\t150\t" SB "\t23\t\nA\t\nE\tverified\t3\t0103\n", &v) && !strcmp(ac_decide(&l, s, &v, 1000, SC, 200), "android.tooOld"), "a downgrade refused");
     CHECK(ac_decide(&l, s, &v, 1000, SC, 150) == NULL, "the same version again");
-    CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t37\t\nA\t\nE\tverified\t3\t0103\n", &v) && !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.incompatible"), "minSdk 37");
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t38\t\nA\t\nE\tverified\t3\t0103\n", &v) && !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.incompatible"), "minSdk 38");
+    CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t37\t\nA\t\nE\tverified\t3\t0103\n", &v) && ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "minSdk 37 (Android 17) accepted");
     CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t-1\t\nA\tarm64-v8a\nE\tverified\t3\t0103\n", &v) && !strcmp(ac_decide(&l, s, &v, 1000, SC, 0), "android.incompatible"), "ARM only");
     CHECK(!verify_of("P\torg.example.signal\t200\t" SB "\t-1\t\nA\t\nE\tverified\t2\t0103\n", &v) && ac_decide(&l, s, &v, 1000, SC, 0) == NULL, "no native code");
     CHECK(!strcmp(ac_decide(&l, s, &v, 1048577, SC, 0), "android.tooBig"), "over max_size");

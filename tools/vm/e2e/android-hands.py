@@ -25,7 +25,9 @@ if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+', PKG):
 SHARE = '--share' in sys.argv
 UID = os.getuid()
 STATE = '/run/lordos-android/%d/state' % UID
-FREEZE = '/sys/fs/cgroup/system.slice/lordos-android-%d.service/cgroup.freeze' % UID
+UNIT_CG = '/sys/fs/cgroup/system.slice/lordos-android-%d.service' % UID
+# paused: Android's own cgroup frozen (android-freeze), or the whole unit (an earlier LordOS)
+FREEZES = (UNIT_CG + '/android/cgroup.freeze', UNIT_CG + '/cgroup.freeze')
 bad = 0
 
 def say(kind, case, detail=''):
@@ -40,10 +42,13 @@ def state():
         return {}
 
 def frozen():
-    try:
-        return open(FREEZE).read().strip() == '1'
-    except OSError:
-        return False
+    for f in FREEZES:
+        try:
+            if open(f).read().strip() == '1':
+                return True
+        except OSError:
+            pass
+    return False
 
 class Hands:
     def __init__(self):

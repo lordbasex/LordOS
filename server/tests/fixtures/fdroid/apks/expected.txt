@@ -23,7 +23,7 @@ v31-only-37.apk ok org.example.rotated 10 5ab47540eadbe810efbffed42a2ee2ac0849d5
 v3-rotated.apk ok org.example.rotated 10 9773e692ded941c40a15c413edb9dce6f61e6b76389c3e7d6a22860b8054ab06 23 5ab47540eadbe810efbffed42a2ee2ac0849d589a4e46af384683523f59bbe4a
 v3-not-36.apk ok org.example.rotated 10 5ab47540eadbe810efbffed42a2ee2ac0849d589a4e46af384683523f59bbe4a 23 -
 v31-rotated-v1.apk ok org.example.rotated 10 9773e692ded941c40a15c413edb9dce6f61e6b76389c3e7d6a22860b8054ab06 23 5ab47540eadbe810efbffed42a2ee2ac0849d589a4e46af384683523f59bbe4a
-v31-ranges-lineage.apk ok org.example.rotated 10 9773e692ded941c40a15c413edb9dce6f61e6b76389c3e7d6a22860b8054ab06 23 5ab47540eadbe810efbffed42a2ee2ac0849d589a4e46af384683523f59bbe4a
+v31-ranges-lineage.apk ok org.example.rotated 10 82630819b82ce42cd0a9606f3387b50328c5107c819e742d3b53afdbd5401951 23 f97886afe1115201dde869a3aca7dac0a12002ff7522ce1d20c68c4f25eb20b9
 v31-twice-same.apk ok org.example.rotated 10 9773e692ded941c40a15c413edb9dce6f61e6b76389c3e7d6a22860b8054ab06 23 5ab47540eadbe810efbffed42a2ee2ac0849d589a4e46af384683523f59bbe4a
 v2-unrelated-v3.apk refuse-signers
 v3-ranges-unrelated.apk refuse-signers
@@ -34,7 +34,8 @@ v1-broken-with-block.apk refuse
 v2-chosen-v3-unrelated.apk refuse-signers
 v31-range-unrelated.apk refuse-signers
 v3-own-lineage.apk refuse-signers
-v31-excludes-36.apk refuse-signers
+v31-excludes-37.apk refuse-signers
+v32-hybrid.apk refuse
 v31-no-lineage.apk refuse-signers
 v31-unverified.apk refuse-signers
 v31-link-alg-unknown.apk refuse

@@ -115,6 +115,7 @@
 #include "../ui/ui.h"
 #include "../sec/broker.h"
 #include "wlregion.h"
+#include "wlfds.h"
 #include "wlshell.h"
 #include "urilist.h"
 
@@ -285,10 +286,11 @@ static unsigned hole_sig(const Surf *s) {
  * big for buffer", "error in client communication"; the app sees "Connection reset by peer" and no protocol error).
  * tests/wlstall_headless.sh.
  * The bound, for a client that tries to use it: at most 256 KiB of events it does not read, then it is closed as before;
- * at most 256 KiB of its requests read in one go (the socket holds about as much anyway), and 65536 file descriptors
- * it sent with no request to take them (1024 before; lord-server's own limit of open files is what ends that, as it
- * does for many connections). Four buffers of 256 KiB per connection at the very most (requests, events, and the
- * descriptors of each), where one surface's picture is megabytes. */
+ * at most 256 KiB of its requests read in one go (the socket holds about as much anyway). Four buffers of 256 KiB per
+ * connection at the very most (requests, events, and the file descriptors of each), where one surface's picture is
+ * megabytes. The two buffers of file descriptors would hold 65536 each, which is every file lord-server may open:
+ * libwayland has no separate limit for them, so lord-server counts a client's files itself and closes the client
+ * long before (wlfds.h; tests/wlfds_headless.sh). */
 #define WL_CLIENT_BUFFER_MAX (256 * 1024)
 
 #define MAX_SURF 256
@@ -2929,6 +2931,7 @@ static void client_destroyed(struct wl_listener *l, void *data) {
 }
 static void on_client_created(struct wl_listener *l, void *data) {
     (void)l;
+    wlfds_client(data);
     ClientInfo *ci = calloc(1, sizeof *ci);
     if (!ci) return;
     ci->sandboxed = dndg_pid_sandboxed((int)client_pid(data));
@@ -3189,6 +3192,23 @@ typedef struct {
 static void prim_store(const char *t, size_t n, pid_t pid);
 static unsigned prim_req;           /* bumped by each new primary selection: a slower, older read is dropped */
 
+/* The reads still waiting for their app, oldest first. A selection asks its app for up to three formats and a primary
+ * selection for one, each through a pipe. An app that never answers and never closes its end kept every one of those
+ * pipes open here, one to three more for each selection it set: enough selections and lord-server had no file left
+ * (tests/wlfds_headless.sh selection). Past READERS_MAX the oldest read is given up: it is of a selection replaced
+ * several times since, and what it brought would be dropped on arrival anyway. */
+#define READERS_MAX 16
+static Reader *readers[READERS_MAX];
+static int nreaders;
+static void reader_free(Reader *rd) {
+    for (int i = 0; i < nreaders; i++)
+        if (readers[i] == rd) { memmove(readers + i, readers + i + 1, (size_t)(nreaders - i - 1) * sizeof *readers); nreaders--; break; }
+    if (rd->ev) wl_event_source_remove(rd->ev);
+    close(rd->fd);
+    free(rd->buf);
+    free(rd);
+}
+
 static int reader_ready(int fd, uint32_t mask, void *data) {
     Reader *rd = data;
     (void)mask;
@@ -3292,11 +3312,16 @@ static int reader_ready(int fd, uint32_t mask, void *data) {
             else { free(clip_files_pend.list); memset(&clip_files_pend, 0, sizeof clip_files_pend); }
         }
     }
-    wl_event_source_remove(rd->ev);
-    close(rd->fd);
-    free(rd->buf);
-    free(rd);
+    reader_free(rd);
     return 0;
+}
+/* rd (its fd set) is read when its app writes. 0 if it can't be watched: rd is freed and its pipe closed. */
+static int reader_watch(Reader *rd) {
+    if (nreaders == READERS_MAX) reader_free(readers[0]);
+    rd->ev = wl_event_loop_add_fd(loop, rd->fd, WL_EVENT_READABLE, reader_ready, rd);
+    if (!rd->ev) { reader_free(rd); return 0; }
+    readers[nreaders++] = rd;
+    return 1;
 }
 
 /* a second format of the same selection (files: 0 its HTML, else the kind of file list), kept with its text;
@@ -3315,8 +3340,7 @@ static void read_beside(Source *s, const char *mime, int files, const Reader *ma
     snprintf(rd->name, sizeof rd->name, "%s", main->name);
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
-    rd->ev = wl_event_loop_add_fd(loop, p[0], WL_EVENT_READABLE, reader_ready, rd);
-    if (!rd->ev) { close(p[0]); free(rd); }
+    reader_watch(rd);
 }
 
 static void read_selection(Source *s) {
@@ -3359,8 +3383,7 @@ static void read_selection(Source *s) {
     for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) rd->sensitive = 1;
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
-    rd->ev = wl_event_loop_add_fd(loop, p[0], WL_EVENT_READABLE, reader_ready, rd);
-    if (!rd->ev) { close(p[0]); free(rd); return; }
+    if (!reader_watch(rd)) return;
     /* rich text and files: their text/html and file list too, beside the text (not for an image, nor a secret) */
     if (image || html_only || files_only || rd->sensitive) return;
     int has_html = 0;
@@ -3372,6 +3395,21 @@ static void read_selection(Source *s) {
 
 /* writing to an app, without blocking the server if the app reads slowly */
 typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; } Writer;
+/* The writes still waiting for their app, oldest first. An app that asks for the clipboard with a pipe it never
+ * empties (or that is full already) kept the pipe and a copy of the clipboard here for good, one more for every
+ * time it asked. Past WRITERS_MAX the oldest is given up, as with the reads (READERS_MAX). */
+#define WRITERS_MAX 16
+static Writer *writers[WRITERS_MAX];
+static int nwriters;
+static void writer_free(Writer *w) {
+    for (int i = 0; i < nwriters; i++)
+        if (writers[i] == w) { memmove(writers + i, writers + i + 1, (size_t)(nwriters - i - 1) * sizeof *writers); nwriters--; break; }
+    if (w->ev) wl_event_source_remove(w->ev);
+    close(w->fd);
+    explicit_bzero(w->buf, w->len);       /* may be a password copied from Passwords */
+    free(w->buf);
+    free(w);
+}
 
 static int writer_ready(int fd, uint32_t mask, void *data) {
     Writer *w = data;
@@ -3382,11 +3420,7 @@ static int writer_ready(int fd, uint32_t mask, void *data) {
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
         break;
     }
-    wl_event_source_remove(w->ev);
-    close(w->fd);
-    explicit_bzero(w->buf, w->len);       /* may be a password copied from Passwords */
-    free(w->buf);
-    free(w);
+    writer_free(w);
     return 0;
 }
 
@@ -3398,8 +3432,10 @@ static void send_bytes(int fd, const void *data, size_t n) {
     w->fd = fd;
     int fl = fcntl(fd, F_GETFL);
     if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    if (nwriters == WRITERS_MAX) writer_free(writers[0]);
     w->ev = wl_event_loop_add_fd(loop, fd, WL_EVENT_WRITABLE, writer_ready, w);
-    if (!w->ev) { close(fd); free(w->buf); free(w); }
+    if (!w->ev) { writer_free(w); return; }
+    writers[nwriters++] = w;
 }
 
 /* offers: from another app (forwarded) or from the LordOS clipboard (written) */
@@ -3783,8 +3819,7 @@ static void pdev_set_selection(struct wl_client *c, struct wl_resource *r, struc
     rd->primary = 1;
     rd->offer = prim_req;
     rd->pid = client_pid(c);
-    rd->ev = wl_event_loop_add_fd(loop, p[0], WL_EVENT_READABLE, reader_ready, rd);
-    if (!rd->ev) { close(p[0]); free(rd); }
+    reader_watch(rd);
 }
 static const struct zwp_primary_selection_device_v1_interface pdev_impl = { .set_selection = pdev_set_selection, .destroy = res_release };
 
@@ -7539,6 +7574,7 @@ static void dmabuf_buffer_destroy(struct wl_client *c, struct wl_resource *r) { 
 static const struct wl_buffer_interface dmabuf_buffer_impl = { .destroy = dmabuf_buffer_destroy };
 static void dmabuf_buffer_gone(struct wl_resource *r) {
     Dmabuf *d = wl_resource_get_user_data(r);
+    if (d) wlfds_dmabuf_release(wl_resource_get_client(r), d->d.nplanes);
     if (!d) return;
     d->res = NULL;
     dm_unref(d);
@@ -7548,13 +7584,12 @@ static void params_destroy(struct wl_client *c, struct wl_resource *r) { (void)c
 static void params_gone(struct wl_resource *r) {
     Params *p = wl_resource_get_user_data(r);
     if (!p) return;
-    for (int i = 0; i < 4; i++) if (p->set[i]) close(p->fd[i]);
+    for (int i = 0; i < 4; i++) if (p->set[i]) { close(p->fd[i]); wlfds_dmabuf_release(wl_resource_get_client(r), 1); }
     free(p);
 }
 
 static void params_add(struct wl_client *c, struct wl_resource *r, int32_t fd, uint32_t idx, uint32_t off, uint32_t stride,
                        uint32_t mod_hi, uint32_t mod_lo) {
-    (void)c;
     Params *p = wl_resource_get_user_data(r);
     if (p->used) { close(fd); wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_ALREADY_USED, "already used"); return; }
     if (idx >= 4) { close(fd); wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_PLANE_IDX, "invalid plane"); return; }
@@ -7566,6 +7601,8 @@ static void params_add(struct wl_client *c, struct wl_resource *r, int32_t fd, u
         wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_FORMAT, "planes with different modifiers");
         return;
     }
+    /* the planes a client holds, in parameter sets and in buffers, are bounded (wlfds.h) */
+    if (wlfds_dmabuf_hold(c, 1)) { close(fd); wl_client_post_no_memory(c); return; }
     p->nset++;
     p->fd[idx] = fd;
     p->off[idx] = off;
@@ -7655,12 +7692,13 @@ static void params_create_common(struct wl_client *c, struct wl_resource *r, uin
     if (flags || !dmabuf_usable(d)) {
         if (!flags && !gpu_active()) import_refused_cpu(&d->d);
         dm_unref(d);
+        wlfds_dmabuf_release(c, n);
         if (buffer_id) wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_WL_BUFFER, "could not import");
         else zwp_linux_buffer_params_v1_send_failed(r);
         return;
     }
     struct wl_resource *b = wl_resource_create(c, &wl_buffer_interface, 1, buffer_id);
-    if (!b) { dm_unref(d); wl_client_post_no_memory(c); return; }
+    if (!b) { dm_unref(d); wlfds_dmabuf_release(c, n); wl_client_post_no_memory(c); return; }
     d->res = b;
     wl_resource_set_implementation(b, &dmabuf_buffer_impl, d, dmabuf_buffer_gone);
     if (!buffer_id) zwp_linux_buffer_params_v1_send_created(r, b);
@@ -8529,6 +8567,7 @@ int wl_start(void) {
     dpy = wl_display_create();
     if (!dpy) return -1;
     wl_display_set_default_max_buffer_size(dpy, WL_CLIENT_BUFFER_MAX);
+    wlfds_init(dpy);                            /* and what a client's files may cost (wlfds.h) */
     const char *name = wl_display_add_socket_auto(dpy);
     if (!name) { wl_display_destroy(dpy); dpy = NULL; fprintf(stderr, "wayland: could not create the socket\n"); return -1; }
     snprintf(socket_name, sizeof socket_name, "%s", name);
@@ -8623,7 +8662,15 @@ void wl_stop(void) {
 int wl_fd(void) { return dpy ? wl_event_loop_get_fd(loop) : -1; }
 const char *wl_socket(void) { return dpy ? socket_name : ""; }
 
-void wl_dispatch(void) { if (dpy) wl_event_loop_dispatch(loop, 0); }
+/* (wlfds_check ends clients: never while one is being dispatched. Both are only called from the main loop and from
+ * wl_close_all; the count is for whoever calls them from a handler one day.) */
+static int wl_dispatching;
+void wl_dispatch(void) {
+    if (!dpy) return;
+    wl_dispatching++;
+    wl_event_loop_dispatch(loop, 0);
+    if (!--wl_dispatching) wlfds_check();
+}
 
 void wl_flush(void) {
     if (!dpy) return;
@@ -8638,6 +8685,7 @@ void wl_flush(void) {
         offer_to_focus();
     }
     xwm_tick();                         /* X11: clipboard changes, pending requests */
+    if (!wl_dispatching) wlfds_check();     /* a client told to go outside its own dispatch (wlfds.h) */
     wl_display_flush_clients(dpy);
     if (keylag_enabled) keylag_flushed();
 }

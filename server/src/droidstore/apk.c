@@ -1,4 +1,4 @@
-/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, bfcd64c; keep the two in step.) */
+/* (LordOS copy of LordOS-bridge store/fdroid/apk.c, e6132b9; keep the two in step.) */
 /* apk.c — see apk.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -562,6 +562,9 @@ static int same_bytes(const ApkSrc *src, uint64_t a, uint64_t b, uint64_t n) {
 #define SIG_V2  0x7109871au
 #define SIG_V3  0xf05368c0u
 #define SIG_V31 0x1b93ad61u
+/* v3.2, the hybrid (classical + ML-DSA) scheme: Android 17 verifies it before v3.1 (apk_pqc_hybrid_signing, enabled
+ * read-only in our 24.0 image's cp2a release) and would bind its signer, which this reader can't verify: refused */
+#define SIG_V32 0x70e1c89fu
 static const char SIG_MAGIC[16] = { 'A', 'P', 'K', ' ', 'S', 'i', 'g', ' ', 'B', 'l', 'o', 'c', 'k', ' ', '4', '2' };
 
 /* → 1 signer found (id->signer, id->scheme, id->lineage), 0 no block or no usable v2/v3/v3.1 signer in it, -1
@@ -592,6 +595,7 @@ static int sig_block(const ApkSrc *src, uint64_t cdoff, uint64_t *start, ApkId *
         uint64_t len = le64(ph);
         uint32_t idv = le32(ph + 8);
         if (len < 4 || len > end - p - 8) WHY("a signing block entry's length runs past the block");
+        if (idv == SIG_V32) WHY("a v3.2 (hybrid ML-DSA) entry, which SDK %d verifies before v3.1: not read here", APK_SDK);
         for (int i = 0; i < 3; i++)
             if (idv == IDS[i]) {
                 /* Android reads the first entry of an ID; a repeat is taken only when it is the same bytes (WhatsApp
@@ -847,7 +851,7 @@ static int apk_read(const ApkSrc *src, ApkId *id, Ver *ver, char *why, size_t wh
 
     if (!sb && !nv1) WHY("not signed (no v2/v3 block, no v1 signature)");
     if (nv1) {
-        /* also beside a v2 / v3 block: Android 16 doesn't read v1 then, but its signer must still be the same key */
+        /* also beside a v2 / v3 block: Android doesn't read v1 then, but its signer must still be the same key */
         if (nv1 > 1) WHY("%d v1 signature files (exactly one allowed)", nv1);
         char nm[256];
         if (v1.nlen >= sizeof nm) WHY("a v1 signature name over 255 bytes");
