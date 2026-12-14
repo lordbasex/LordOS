@@ -12,6 +12,7 @@
 #   5. the Android app of case 1 again: still no place of its own (LordOS didn't save where it put it);
 #   6. the app switcher open over two windows of an app with the theme's frame (its live cards are <Surface>s of the
 #      frame's size): neither window is configured to another size, painted (LORD_HEADLESS_DRAW=1) or not.
+#   9. two Android apps opened while the count of open windows is the same: the second is cascaded, not on the first.
 # Run from server/. Exit 77 when something it needs is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server-test ] && [ -x build/droidplace-client ] || { echo "skipped: needs build/lord-server-test and build/droidplace-client"; exit 77; }
@@ -134,6 +135,29 @@ for mode in ('drawn', 'unseen2'):
     wrong = [x for c in sizes for x in c if x != (600, 400)]
     if wrong: fail(f'6 ({mode}): a window configured to another size while the switcher showed it: {sizes}')
     else: print(f'ok: 6. ({mode}) the app switcher\'s live cards never changed their windows\' size: every configure 600x400')
+    if servers[-1].poll() is not None: fail('lord-server died')
+    stop()
+
+# 9. two Android apps opened while the count of open windows is the same (a window came and went in between, as an
+#    Android app's loading window does): the second is not put exactly on the first (QA 2026-12-13, O-2)
+start('cascade9', False)
+if not ready(): fail('9: the scene never got ready'); stop()
+else:
+    env = socket_env()
+    def bg(app, hold): return subprocess.Popen(['./build/droidplace-client', app, '921', '576', str(hold)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    gone = bg('org.example.passing', 1500); time.sleep(0.7)
+    one = bg('waydroid.org.example.first', 6000); gone.communicate(timeout=30); time.sleep(0.6)
+    two = bg('waydroid.org.example.second', 2500); two.communicate(timeout=30); time.sleep(0.3)
+    L = logs()
+    def last(app):
+        r = re.findall(r'SCENE win \S+ app=%s t=\d+ rect=(-?\d+),(-?\d+),(\d+),(\d+)' % re.escape(app), L)
+        return tuple(map(int, r[-1])) if r else None
+    a, b = last('waydroid.org.example.first'), last('waydroid.org.example.second')
+    one.kill(); one.communicate()
+    if not a or not b: fail(f'9: both windows must show: {a} {b}')
+    elif abs(a[0] - b[0]) < 8 and abs(a[1] - b[1]) < 8: fail(f'9: the second Android window opened exactly on the first: {a} {b}')
+    elif not (ax <= b[0] and ay <= b[1] and b[0] + b[2] <= ax + aw and b[1] + b[3] <= ay + ah): fail(f'9: the second window passes the work area: {b}')
+    else: print(f'ok: 9. a second Android window opened with the same count of windows is cascaded: {a[:2]} then {b[:2]}')
     if servers[-1].poll() is not None: fail('lord-server died')
     stop()
 sys.exit(1 if bad else 0)

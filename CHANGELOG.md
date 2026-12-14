@@ -71,6 +71,14 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **A second Android window no longer opens exactly on top of the first (QA 2026-12-13, O-2).** A new Linux or
+  Android window was cascaded by the count of open windows alone, so two windows opened while that count was the same
+  (an Android app's loading window comes and goes in between) got the very same place. The cascade now also skips a
+  step where a window that shows already has its corner (`sdk/desktopmodel.js` `cascadeSpot`, used by
+  `sdk/wayland.js` for every Linux and Android window, in every theme; a remembered or restored place still comes
+  first). Tests: `tests/desktop_model_test.mjs` (QA's own frames, three work areas) and case 9 of
+  `tests/droidplace_headless.sh` against a headless lord-server.
+
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
   that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
