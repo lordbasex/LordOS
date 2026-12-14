@@ -109,6 +109,117 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
+  N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
+  work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
+  LordOS: when an app changed its own size after it showed, the frame followed it with the theme's title bar and
+  borders added and no limit (`sdk/wayland.js`, `geometry`), so it became 1922x1013 and its bottom, with VLC's
+  buttons, lay under the Dock (the oversized Catima window of that QA pass has the same size, so probably the same
+  cause). The frame now never grows past the work area of its display (`sdk/desktopmodel.js` `ownSizeFrame`): on an
+  axis where the app asks for the area's whole side or more it takes that side and, when its size there changes with
+  it, starts at the area's edge; an axis that stays keeps its place. Nothing else of the window changes (`wm.fit`: a
+  snapped window stays snapped, a locked one as it is). This is in the SDK, so every theme and every Linux window gets
+  it; a size that fits is still the app's own, where the window is. The app is told the size that fits, and an
+  Android app's task is resized to it (hook N2). In lord-server (`wl/wl.c`), the frame's size and the app's now differ
+  when the app keeps its own, and the size was asked again at every frame: an app that answers each configure with a
+  commit went round with it at the display's rate (210 configures in 3.5 s in the test) and, since each one pushed the
+  Android resize's wait back, that resize never left. A size the app refused three times in a row is no longer asked
+  for until another one is (`size_refused`; this also ends the same loop a maximized or locked window had with such an
+  app), and the same Android resize asked again keeps its time. A window whose app will not go below the work area
+  shows cut at its frame. Tests: `tests/desktop_model_test.mjs` (work areas of Flow with the Dock on each side or
+  hidden, Classic with the taskbar at the top or the bottom, a second display; three frames; an axis that stays),
+  `tests/own_size_scene.mjs` in the real tree of the default, classic and workspaces themes through the SDK's own
+  Wayland handler (4 of 9 checks fail on the old handler, with QA's very 1922x1013), and case 7 of
+  `tests/droidplace_headless.sh` against a headless lord-server with a client that keeps its size (frame inside the
+  work area, at most a few configures, none after 2 s; painted and not).
+  Second round (QA with real Android, and the Wayland conformance run): the frame now ends above the Dock (verified by
+  QA with VLC on Android 16, and LordOS asks Android for the size that fits, 1918x927). Android refuses that resize
+  for VLC (`resizeTask not allowed`: its task is fullscreen, not freeform, because desktop mode takes its transparent
+  start activity for an incompatible launch), so VLC's bottom is still cut at the frame until the Android image is
+  fixed; that is the image's side.
+  `make wl-conformance` showed one item dropped by this change, `icccm.wm_normal_hints` `max_size`: an X window that
+  asked for 900x900 before its new maximum (500x400) was read got clamped by its hints and then asked by the theme's
+  frame for the work area's 900x647, which came last. The theme's size for an X window is now kept within its
+  `WM_NORMAL_HINTS` (`xwm_resize`, not for a maximized or fullscreen window); the run is back to main's table (48
+  protocols 100 %, X11 100 %). `tests/droidplace_headless.sh` case 8: ordinary Linux apps that keep a size of their
+  own against a remembered 800x500, a dialog that keeps its 400x300 and a terminal with size increments (9x17
+  cells: 792x493): the frame follows the size they keep, 2 configures (at most 4 allowed), none after 2 s. An X
+  window already at its limit answers nothing to a size past it, so that size is told to the theme where it is asked
+  (`x_limits_note`) and the frame follows it (review). The X side is covered by the conformance run only, which is
+  not part of `make test`.
+- **Store: an id typed fast in the search no longer loses characters (QA ws246 S-2, 2026-12-13).** QA typed
+  "org.videolan.vlc" with keys about 60 ms apart and got "org.v", three times out of three. The field doesn't redraw
+  from a debounced value. The cause was that every key redrew the whole Store, results included, in the key's own turn.
+  On Discover that redraw took 2–4 s; lord-server's watchdog logged "the main loop has not been back in poll() for
+  2.2 s" in `createInstance`. Meanwhile the kernel's key queue for the keyboard filled up and dropped keys before
+  lord-server read them. On VM 154, 46 characters typed at 20 ms became "on.eolanideolan".
+  Now the Store's field is a `SearchField` with `defer`:
+  - What is typed shows at once.
+  - The Store gets the value once the keys pause for 150 ms, inside a React transition, so the list is drawn after the
+    typing and in slices.
+  - The value it gives back later is matched to what was sent (`textfieldmodel.js` `deferProp`), so a late value never
+    takes characters back.
+  - Only a value from outside (a search opened from elsewhere) replaces the text; another page (`resetKey`) drops what
+    was typed and not sent yet. An empty value (Escape, the clear button) is sent at once, and Enter sends what is
+    pending first.
+  - The field keeps its state only from committed renders, so a transition's render that React throws away can't clear
+    the typed text (independent review).
+
+  An earlier version sent every key's value into a transition. In 4 runs of 9, one key's own turn still committed the
+  list (139–169 nodes): React renders a transition as blocking when an external store changes during it. With the pause,
+  no Store render runs while keys are coming.
+
+  Tests:
+  - `textfield-defer-test` types QA's 16 characters and 46 characters at 30 and 20 ms, against answers that come 0 ms
+    to 5 s late, step by step, only at pauses, after a Backspace, or never. It also checks that a value from outside
+    still replaces the text.
+  - `android_store_scene` types `org.example.jotter` (18 characters) at 30 ms into the section's search. It checks that
+    every character is in the field, that no key's own turn makes the list's nodes, and that the list then shows the
+    search. Before the fix, single key turns made 150 and 180 nodes; with it, 6 at most.
+- **Android apps: a removed app's launcher entry goes within seconds, not after the next 20 s pass (QA ws246 R-2).**
+  The Store asks lord-droid-wm to sync right after Android confirms a removal. Android's own app list usually still has
+  the app at that moment, so the entry stayed until `androidsys.js`'s 20 s pass. On VM 154 that was 21–34 s, and QA
+  still saw it at 3, 10 and 30 s.
+  - Now, while a removed app's entry is still listed, the Store asks again every 2 s for up to a minute
+    (`androidmodel.js` `goneAskDue`), so the entry goes a moment after Android's list drops the app. It only asks
+    while Android runs and isn't paused. No new verb. An app installed again outside the Store within that minute
+    shows again about 65 s after the removal instead of about 25 s.
+  - lord-droid-wm (LordOS-bridge) also sweeps its entries for apps no longer listed when the list is unchanged since
+    the last sync. Before, it returned before the sweep, so such an entry was never removed. Syncs now run one at a
+    time per person (a lock file), and the sweep removes only a validly named entry marked for that same package. It
+    never runs on an empty list or on one cut at the 2048-app limit.
+  - New `android-model-test` group; the bridge's `share_cli_test.sh` has the unchanged-list sweep.
+- **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
+  main loop was away long enough (QA ws246 S-2: the Store redrawing for seconds per key), the kernel dropped the device's queued events and sent
+  `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
+  drivers):
+  - the events up to the next `SYN_REPORT` are skipped;
+  - the kernel is asked which keys are down (`EVIOCGKEY`);
+  - every key or button that lord-server had delivered as down and that is up now gets its release;
+  - from then on, a release or repeat of a key never delivered down goes no further (its press was dropped, or its
+    release was already made up).
+
+  The keys counted as held are only those actually delivered (after the brightness-echo and system-keys filters).
+
+  A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
+  kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
+  `input_resync_releases`).
+  The key events read in the same batch after the drop are older than the kernel's answer and are not used either: a
+  press among them could have had its release flushed. Secure-attention keys can't be reached through this: nothing
+  made up is ever a press, and zap, the VT switch, Hands' panic key and the cube all need a press.
+  A device that floods events (a uinput one) is read at most 4 batches of 64 at a time, so it can't hold the main loop
+  while the real keyboard's queue overflows.
+  New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
+  up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
+- **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
+  the kernel which keys were down (`EVIOCGKEY`). The kernel then drops that client's queued key events
+  (`evdev_handle_get_val` → `__evdev_flush_queue`, checked in Linux 6.12), so a Backspace, Ctrl or Alt release still
+  queued was lost and the key stayed down. Both now read the keys `input.c` delivered from each keyboard
+  (`InputDevice.held`), which are reset whenever a device is opened again (another console, a keyboard that slept or
+  reconnected). That keeps the old guarantee: a stale modifier never ends the session on a lone Backspace or turns
+  clicks into window drags.
+
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
   that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
@@ -201,6 +312,20 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: the independent review of the ws243 fixes (#433, #434).** Store → Installed left out every launcher
+  entry under a system prefix (`com.android.*`, `org.lineageos.*`…), which would also have hidden a person's own app
+  installed outside the Store with such an id (F-Droid has `com.android.keepass`). It now leaves out only the image's
+  own apps by exact id (`androidmodel.js imageApp`, the same list lord-droid-wm names or hides); `androidx.*`,
+  `com.androidfoo.*` and `com.android.keepass` stay listed, and an app the Store itself installed always keeps its row.
+  The loading window says "Android apps couldn't start" when the bridge reports Android failed even if its container is
+  still up, and reads whether Android runs from the live store (refreshed the moment the wait fails, and following a
+  later stop). Tests in
+  `android_model_test.mjs` (system-like ids, the bridge's failure, ties and id prefixes in the ranking).
+- **Tests: `vm-list-cache` no longer fails because the machine is busy.** Its one allowed slow `vm.list` call (the cold
+  first read) was told apart by a 150 ms wall-clock bound, and with `make test` beside other builds (load 80 on 20 CPUs)
+  that read took 283 ms. It is now recognised by its time (never more than the scene's own cold read, less by at most
+  2 ms or 10 %), within 150 ms on a quiet machine as before and 3 s on a busy one (1-minute load over the CPU count);
+  any other stall line on a busy machine runs the check once more, and only a second one fails.
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then

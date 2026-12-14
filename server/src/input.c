@@ -9,12 +9,14 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
 #define LONG_BITS (8 * sizeof(long))
 #define NLONGS(n) (((n) + LONG_BITS - 1) / LONG_BITS)
 #include "inputkind.h"
+_Static_assert(sizeof(((InputDevice *)0)->held) == IK_HELD_LONGS * sizeof(unsigned long), "held is KEY_CNT bits");
 #define HAS(bits, n) (((bits)[(n) / LONG_BITS] >> ((n) % LONG_BITS)) & 1UL)
 
 /* Adds the device if it is a keyboard, mouse or tablet (and grabs it), or a device of system keys (not grabbed,
@@ -138,13 +140,52 @@ void input_close(Input *in) {
     in->count = 0;
 }
 
+/* after SYN_DROPPED: a release for every key we delivered down that the kernel says is up now, each with its SYN */
+static void resync_keys(InputDevice *d, InputHandler cb, void *ud) {
+    unsigned long now[sizeof d->held / sizeof d->held[0]];
+    memset(now, 0, sizeof now);
+    if (ioctl(d->fd, EVIOCGKEY(sizeof now), now) < 0) memset(now, 0, sizeof now);   /* unknown: everything goes up */
+    int codes[64], n;
+    while ((n = input_resync_releases(d->held, now, codes, 64)) > 0)
+        for (int k = 0; k < n; k++) {
+            struct input_event up = { .type = EV_KEY, .code = (unsigned short)codes[k], .value = 0 };
+            gettimeofday(&up.time, NULL);                  /* keylag.c measures from it */
+            struct input_event syn = { .type = EV_SYN, .code = SYN_REPORT, .time = up.time };
+            cb(ud, d, &up);
+            cb(ud, d, &syn);
+        }
+}
+
 void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
     InputDevice *d = &in->dev[idx];
     struct input_event evs[64];
-    for (;;) {
+    /* at most 4 reads per call: a device that floods (a uinput one) must not hold the loop while the real keyboard's
+     * queue overflows; poll() brings the rest at once. The handler must never close or reopen input (d stays valid). */
+    for (int reads = 0; reads < 4; reads++) {
         ssize_t n = read(d->fd, evs, sizeof evs);
         if (n <= 0) break;
+        int before_snapshot = 0;            /* a resync in this batch: its later key events are older than EVIOCGKEY */
         for (size_t i = 0; i < (size_t)n / sizeof evs[0]; i++) {
+            /* the kernel's queue overflowed (the main loop was away): a touchpad's and a tablet's own drivers skip to
+             * the next report; a keyboard's or a mouse's keys are resynced here, so no key-up is lost (inputkind.h) */
+            if (!d->tp && !d->tab) {
+                if (evs[i].type == EV_SYN && evs[i].code == SYN_DROPPED) {
+                    if (!d->dropped) fprintf(stderr, "input: %s: the kernel's event queue overflowed; keys resynced\n", d->name);
+                    d->dropped = 1;
+                    continue;
+                }
+                if (d->dropped) {
+                    if (evs[i].type != EV_SYN || evs[i].code != SYN_REPORT) continue;
+                    d->dropped = 0;
+                    d->resynced = 1;
+                    resync_keys(d, cb, ud);
+                    before_snapshot = 1;
+                    continue;
+                }
+                /* read before the kernel's answer, which already counts them (and EVIOCGKEY flushed the key events
+                 * still queued in the kernel): a press here could have its release flushed, so none of them is used */
+                if (before_snapshot && evs[i].type == EV_KEY) continue;
+            }
             if (d->syskeys && !input_syskeys_event(evs[i].type, evs[i].code)) continue;
             if (evs[i].type == EV_KEY && (evs[i].code == KEY_BRIGHTNESSUP || evs[i].code == KEY_BRIGHTNESSDOWN)) {
                 /* the keyboard and the Video Bus both reporting one press: the second is dropped, with its release */
@@ -164,6 +205,12 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
                 }
             }
             if (d->keyboard && evs[i].type == EV_KEY && evs[i].value == 1 && evs[i].code >= KEY_Q && evs[i].code <= KEY_M) d->typed = 1;
+            if (!d->tp && !d->tab && evs[i].type == EV_KEY) {
+                /* after a resync, a release or repeat of a key never delivered down (its press was in what the kernel
+                 * dropped, or the release was already made up from EVIOCGKEY) goes no further */
+                if (!input_held_pass(d->held, d->resynced, evs[i].code, evs[i].value)) continue;
+                input_held_note(d->held, evs[i].code, evs[i].value);
+            }
             cb(ud, d, &evs[i]);
         }
     }

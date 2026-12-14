@@ -849,6 +849,7 @@ EOF
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
+    if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
     # a field's caret by grapheme cluster and on screen in mixed directions (sdk/textfieldmodel.js, lord.text.carets)
     if have node; then run "textfield-cluster-test (sdk/textfieldmodel.js)" node tests/textfield_cluster_test.mjs
     else skip "textfield-cluster-test" "node"; fi
@@ -1719,6 +1720,12 @@ EOF
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, N-2) an app that takes a size of its own (an Android app at its display's size) stays in the work area
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
+        done
+    else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do

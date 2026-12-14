@@ -176,7 +176,9 @@ export function loadingStep(state, ev, { timeoutMs = BOOT.timeoutMs } = {}) {
 // The loading window's failure texts: Android running (lord.android.state()'s running, or the bridge's phase), its window
 // never came (QA ws243), says the app didn't open; otherwise Android apps couldn't start. → { title, hint } shell.json keys.
 export function failedKeys(running, phase) {
-  return running === true || bootPhase(phase) === 'running'
+  const p = bootPhase(phase);
+  // the bridge saying Android failed wins over a container still up
+  return p !== 'failed' && (running === true || p === 'running')
     ? { title: 'shell.android.appNotOpened', hint: 'shell.android.appNotOpenedHint' }
     : { title: 'shell.android.loadingFailed', hint: 'shell.android.loadingFailedHint' };
 }
@@ -436,7 +438,7 @@ export function searchApps(list, query) {
 }
 
 // The search's results in the order to show them (QA ws243: "org.schabi.newpipe" listed LocalTube before NewPipe): an
-// exact package id or name first, then names that start with the query, then the rest in the order given (stable).
+// exact package id or name first, then names or ids that start with the query, then the rest in the order given (stable).
 export function rankSearch(list, query) {
   const q = String(query || '').trim().toLowerCase();
   const all = Array.isArray(list) ? list : [];
@@ -553,9 +555,18 @@ export function sourceLink(url) {
 // What Android itself refuses to remove (lord-droid app remove: its system packages and these prefixes); the Store
 // offers Remove only for the apps it installed.
 const SYSTEM_PREFIXES = ['com.android.', 'org.lineageos.', 'org.lordos.', 'android.'];
-// Part of Android itself (its Settings, Files, browser…), never an app the person installed
+// Under the prefixes Android refuses to remove (lord-droid; asjobs.c system_pkg): the Store never offers Remove for them
 export const systemPkg = (pkg) => pkg === 'android' || SYSTEM_PREFIXES.some((p) => String(pkg || '').startsWith(p));
 export const removable = (pkg, record) => packageOk(pkg) && !systemPkg(pkg) && !!(record && record[pkg]);
+// The apps of LordOS's Android image itself that have a launcher entry: exact ids, never a prefix (a person's own app may
+// be named com.android.keepass), the same as LordOS-bridge's lord-droid-wm names or hides (android/wm/droidwm.c named[]
+// and dw_pkg_hidden: keep both lists the same; an image app missing here shows as installed outside the Store). Store →
+// Installed never lists them as installed apps.
+const IMAGE_APPS = new Set(['com.android.settings', 'com.android.calculator2', 'com.android.camera2', 'com.android.contacts',
+  'com.android.deskclock', 'com.android.documentsui', 'com.android.email', 'com.android.gallery3d', 'com.android.inputmethod.latin',
+  'com.android.privatespace', 'com.google.android.gms', 'org.lineageos.aperture', 'org.lineageos.eleven', 'org.lineageos.etar',
+  'org.lineageos.jelly', 'org.lineageos.recorder']);
+export const imageApp = (pkg) => IMAGE_APPS.has(pkg);
 
 // The Store's record of what it installed (lord.android.store.installed(): { pkg: { versionCode, repo, at } }), checked.
 export function installedRecord(raw) {
@@ -584,13 +595,14 @@ export function updatesOf(list, record) {
   return (Array.isArray(list) ? list : []).filter((a) => rec[a.id] && hasUpdate(a, rec[a.id]));
 }
 
-// The Installed list: one row per installed Android app, the Store's own and the launcher's, by name. Android's own
-// apps the launcher lists (its Settings: QA ws243 counted "Android settings" as an installed app) are left out.
+// The Installed list: one row per installed Android app, the Store's own and the launcher's, by name. The image's own
+// apps the launcher lists (its Settings: QA ws243 counted "Android settings" as an installed app) are left out, by
+// exact id (imageApp); one the Store installed keeps its row.
 //   launcher: [{ pkg, name, desktopId }], byId: Map of the catalog's cards
 export function installedRows(record, launcher, byId, collate, labels = null) {
   const rows = new Map();
   for (const e of Array.isArray(launcher) ? launcher : []) {
-    if (!e || !packageOk(e.pkg) || systemPkg(e.pkg)) continue;
+    if (!e || !packageOk(e.pkg) || imageApp(e.pkg)) continue;
     rows.set(e.pkg, { pkg: e.pkg, name: e.name || e.pkg, desktopId: e.desktopId || '', store: false, versionCode: null, repo: '' });
   }
   for (const [pkg, r] of Object.entries(record || {})) {
@@ -695,6 +707,18 @@ export function goneAfter(gone, launcherPkgs, now, syncs = []) {
   return keep.length === list.length ? list : keep;
 }
 export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
+// R-2 (2026-12-13): a removal's own ask (right after Android confirmed it) usually finds Android's app list not updated
+// yet, and the entry then waited for androidsys.js's 20 s pass (QA: still there at 3, 10 and 30 s). So while a removed
+// app's entry is still listed, lord-droid-wm is asked again every GONE_ASK_MS, for at most GONE_ASK_FOR_MS after the
+// removal. launcherPkgs: what the launcher lists now (the removed ones' too); lastAsk: when this last asked (0 never).
+// These asks count for goneSettled too, so an app installed again outside the Store within that minute shows again
+// about 65 s after the removal (GONE_ASK_FOR_MS + GONE_SETTLE_MS) instead of about 25 s.
+export const GONE_ASK_MS = 2000;
+export const GONE_ASK_FOR_MS = 60000;
+export function goneAskDue(gone, launcherPkgs, lastAsk, now) {
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  return (gone || []).some((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_ASK_FOR_MS) && num(now) - num(lastAsk) >= GONE_ASK_MS;
+}
 
 // Installed by the Store, its launcher entry not written yet (lord-droid-wm writes it a moment after Android installed
 // the app; ws240 e2e: Android stopped 6 s after an install, and the entry, with the Store's Open, came only at the next

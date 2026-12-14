@@ -322,6 +322,38 @@
     for (let i = 0; i < 24 && A.state.get().names.Multimedia !== `Multimedia (${other})`; i++) await sleep(250);
     step('another language: the catalog read again in it', A.state.get().names.Multimedia === `Multimedia (${other})`, A.state.get().names.Multimedia);
 
+    // S-2 (2026-12-13): an id typed 30 ms apart in the section's search keeps every character, and no key waits for the
+    // list: the key's own turn draws only the field (SearchField's defer); the list comes once the keys pause, in a
+    // transition (with the list in a transition per key, 4 runs of 9 had one key turn commit it, 139–169 nodes)
+    await openStore({ page: 'src:android' });
+    const field = shownText(sdk.t('store.search.in.android'));
+    step('search: the section\'s field', !!field);
+    if (field) {
+      await press(field);
+      let ops = 0;
+      const counted = ['createNode', 'appendChild', 'insertBefore', 'removeChild', 'destroy'].map((name) => {
+        const real = lord[name];
+        lord[name] = (...a) => { ops++; return real(...a); };
+        return () => { lord[name] = real; };
+      });
+      const word = 'org.example.jotter';
+      const perKey = [];
+      for (const ch of word) {
+        const before = ops, t0 = performance.now();
+        globalThis.__lordKey(30, 1, ch, ch, ch, 0);
+        await null; await null;                      // the key's own update is flushed in a microtask before this goes on
+        globalThis.__lordKey(30, 0, ch, ch, ch, 0);
+        perKey.push(`${ops - before}/${Math.round(performance.now() - t0)}ms`);
+        await sleep(30);
+      }
+      counted.forEach((undo) => undo());
+      await sleep(1500);
+      step(`search: ${word.length} characters 30 ms apart, every one in the field`, !!shownText(word));
+      step('search: no key waits for the list (its nodes come after the key)', Math.max(...perKey.map((x) => parseInt(x, 10))) <= 12, `nodes/time per key ${perKey.join(',')}`);
+      step('search: then the list is the search\'s', !!shownText('Jotter') && !shownText('Melody'));
+      await shot('search-typed');
+    }
+
     log('done');
   })();
 })();

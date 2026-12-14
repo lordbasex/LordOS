@@ -159,6 +159,8 @@ struct Surf {
     unsigned title_ms;              /* when its last title event went */
     int maximized, fullscreen, activated, csd;
     int max_req;                    /* set_maximized before the window mapped: in its configures until then (xdg-shell) */
+    int ref_w, ref_h, ref_n;        /* a size of ours the app answered with another of its own, ref_n times in a row
+                                     * (size_refused): not asked for again and again */
     int tiled;                      /* snapped by the theme: the edges against its work area (1 left, 2 right, 4 top, 8 bottom) */
     int min_w, min_h, max_w, max_h;             /* xdg_toplevel: its size limits */
     /* the window it belongs to: xdg_toplevel.set_parent, or xdg-foreign's set_parent_of (owner_by =
@@ -718,7 +720,7 @@ static void x_configure(Surf *s) {
         fs_rect(&fx, &fy, &fw, &fh);
         xwm_place(s->xw, (int)fx, (int)fy);
     }
-    if (s->conf_w > 0 && s->conf_h > 0) xwm_resize(s->xw, s->conf_w, s->conf_h);
+    if (s->conf_w > 0 && s->conf_h > 0) xwm_resize(s->xw, s->conf_w, s->conf_h, !s->maximized && !s->fullscreen);
     xwm_set_state(s->xw, s->maximized, s->fullscreen, s->xmin);
     s->sent_configure = 1;
 }
@@ -739,7 +741,35 @@ static uint32_t xdg_configure(Surf *s) {
 }
 
 static void work_bounds(Surf *s, int *w, int *h);
+/* The theme's frame decides a window's size and the app is asked for it (wl_paint, wl_sync_sizes); an app that acks and
+ * then commits another size has that size told to the theme ("geometry"), whose frame follows it. When the frame does
+ * not follow (it would pass the work area, sdk/desktopmodel.js ownSizeFrame; a maximized or locked window), the frame's
+ * size differs from the app's for good: asked again at every frame, an app that answers each configure with a commit
+ * of its own size kept the two going round with nothing on screen changing, and an Android app's resize (hook N2,
+ * debounced) never left. So a size the app refused SIZE_REFUSED_MAX times in a row is not asked for again until another
+ * size is (a transient commit of the old size, once or twice, still gets it again). */
+#define SIZE_REFUSED_MAX 3
+static int size_refused(const Surf *s, int w, int h) { return s->ref_n >= SIZE_REFUSED_MAX && s->ref_w == w && s->ref_h == h; }
+static void size_refusal(Surf *s, int w, int h) {
+    if (s->ref_n > 0 && s->ref_w == w && s->ref_h == h) { if (s->ref_n < SIZE_REFUSED_MAX) s->ref_n++; }
+    else { s->ref_w = w; s->ref_h = h; s->ref_n = 1; }
+}
+/* The frame asked an X11 window for a size its WM_NORMAL_HINTS do not allow (xwm_resize keeps it within them): the
+ * window may already be at its limit and answer nothing, so the size it has is told to the theme here, as an app's own
+ * size is at its commit, and the frame follows it (a frame dragged past the maximum, a remembered place larger than
+ * it). Counted as a refusal: a frame that does not follow is not asked again and again. Only where the frame's size
+ * is asked (wl_paint, wl_sync_sizes), not at a change of state, whose size is still the old one. */
+static void x_limits_note(Surf *s) {
+    if (!s->xw || !s->mapped || s->maximized || s->fullscreen) return;
+    int w = s->conf_w, h = s->conf_h;
+    if (!xwm_limits(s->xw, &w, &h) || (w == s->conf_w && h == s->conf_h)) return;
+    size_refusal(s, s->conf_w, s->conf_h);
+    s->conf_w = w;
+    s->conf_h = h;
+    emit(s, "geometry", "{\"width\":%d,\"height\":%d}", w, h);
+}
 static void send_toplevel_configure(Surf *s) {
+    if (s->conf_w != s->ref_w || s->conf_h != s->ref_h) s->ref_n = 0;       /* another size is asked for: a new count */
     if (s->xw) { x_configure(s); return; }
     if (!s->top || !s->xdg) return;
     struct wl_array states;
@@ -4691,6 +4721,7 @@ static void surface_commit_role(Surf *s) {
             /* a commit made before the app read our last configure is its old size on the way out, not a
              * resize of its own: taken as one, the window kept the size of a maximize just undone */
             emit(s, "geometry", "{\"width\":%d,\"height\":%d}", w, h);
+            size_refusal(s, s->conf_w, s->conf_h);
             s->conf_w = w;
             s->conf_h = h;
         }
@@ -5012,11 +5043,12 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     if (!preview) s->node = node;
     int iw = (int)(w + 0.5f), ih = (int)(h + 0.5f);
     /* the theme's frame decides the size: if it changed, the app is asked (except in fullscreen) */
-    if (!preview && s->mapped && s != fs_surf && iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
+    if (!preview && s->mapped && s != fs_surf && iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h) && !size_refused(s, iw, ih)) {
         s->conf_w = iw;
         s->conf_h = ih;
         send_toplevel_configure(s);
         droid_resize_note(s);
+        x_limits_note(s);
     }
     if (!preview && s->xw && s->mapped && s != fs_surf && !paint_capture_mode) xwm_place(s->xw, (int)lroundf(x), (int)lroundf(y));   /* X routes the pointer by it */
     if (s == fs_surf) return;                   /* presented by the compositor, on top of everything */
@@ -5062,11 +5094,12 @@ void wl_sync_sizes(Node *root) {
         float w, h;
         surface_box(n, &w, &h);
         int iw = (int)(w + 0.5f), ih = (int)(h + 0.5f);
-        if (iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h)) {
+        if (iw > 16 && ih > 16 && (iw != s->conf_w || ih != s->conf_h) && !size_refused(s, iw, ih)) {
             s->conf_w = iw;
             s->conf_h = ih;
             send_toplevel_configure(s);
             droid_resize_note(s);
+            x_limits_note(s);
         }
     }
 }
@@ -6357,6 +6390,9 @@ static void droid_resize_note(Surf *s) {
     if (k < 0.5 || k > 4) k = 1.0;
     int w = (int)lround(s->conf_w * k), h = (int)lround(s->conf_h * k);
     if (w < DSH_DIM_MIN || h < DSH_DIM_MIN || w > DSH_DIM_MAX || h > DSH_DIM_MAX) return;
+    /* the same resize asked again while it waits (the window repainted): its time stays, or an app that draws all the
+     * time would push it away for ever */
+    if (droid_rs.due > 0 && droid_rs.w == w && droid_rs.h == h && !strcmp(droid_rs.pkg, pkg)) return;
     /* one pending resize at a time: a newer one (of any app) replaces it, never sends it early */
     snprintf(droid_rs.pkg, sizeof droid_rs.pkg, "%s", pkg);
     droid_rs.w = w;
