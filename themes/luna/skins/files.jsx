@@ -5,8 +5,9 @@
 //
 // The skin only draws and asks: everything it does is a call to model.actions, and Files does it with its own checks
 // (read-only folders, lord.fs's protected folders, confirmations, the Trash). It reads nothing from the disk itself.
-import { View, Text, ScrollView, TextInput, addListener, useTheme, useThemeFont, PackIcon, formatBytes, formatDate, formatTime, direction, t as tr } from '@lordos/sdk';
-import { useEffect, useState } from 'react';
+import { View, Text, ScrollView, TextInput, useTheme, useThemeFont, PackIcon, formatBytes, formatDate, formatTime, direction, t as tr,
+  takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from '@lordos/sdk';
+import { useEffect, useRef, useState } from 'react';
 import { RoundArrow, Folder } from '../glyphs.jsx';
 
 // a modification date as Files' own list shows it (sdk/fileparts.jsx when): the skin's mtime is in milliseconds. Until
@@ -99,10 +100,11 @@ function PaneBox({ t, font, title, children, first }) {
   );
 }
 
-function Task({ t, font, icon, label, onClick }) {
+// final: a task only the person does (Empty Trash): an AI agent's click on it is refused by LordOS Hands, with a reason
+function Task({ t, font, icon, label, onClick, final }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 18 }}>
+    <View onClick={onClick} handsFinal={final === true ? true : undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 18 }}>
       <View style={{ width: 16, alignItems: 'center' }}>{icon}</View>
       <View style={{ flexShrink: 1 }}>
         <Text style={{ fontSize: 12, color: hover ? t.accent : t.paneLink, textAlign: 'start', ...fontOf(font) }}>{label}</Text>
@@ -128,7 +130,7 @@ export function TaskPane({ model }) {
       <ScrollView style={{ flex: 1 }}>
         <View style={{ paddingBottom: 14 }}>
           <PaneBox t={t} font={font} first title={tr('files.skin.tasks')}>
-            {model.location.type === 'trash' ? <Task t={t} font={font} icon={dot('#c8302a')} label={tr('files.menu.emptyTrash')} onClick={a.emptyTrash} /> : null}
+            {model.location.type === 'trash' ? <Task t={t} font={font} icon={dot('#c8302a')} label={tr('files.menu.emptyTrash')} onClick={a.emptyTrash} final /> : null}
             {w ? <Task t={t} font={font} icon={<Folder size={16} />} label={tr('files.menu.newFolder')} onClick={a.newFolder} /> : null}
             {any ? <Task t={t} font={font} icon={dot('#3a74c9')} label={tr('files.menu.open')} onClick={a.openSelection} /> : null}
             {one && w ? <Task t={t} font={font} icon={dot('#e0a020')} label={tr('files.menu.rename')} onClick={() => a.rename()} /> : null}
@@ -262,7 +264,18 @@ export function StatusBar({ model }) {
 
 // ---- context menu ----
 
-function MenuRow({ t, font, it, onDone }) {
+// Hands (LordOS's AI agents): the menu says what it is (handsPopup on its box) and each row passes its own mark, so
+// lord-server refuses an agent's click or key on a row only the person chooses (Files' "Share with an Android app",
+// handsDeny 'never'; "Empty Trash", "Delete Immediately", final) and lets the ordinary rows through. A row whose submenu
+// holds such a row carries a never mark of no size. The same helper as Flow's, Cube's and Classic's Menu.jsx, kept
+// here (no SDK import): the theme also runs on a LordOS whose SDK has no such helper. ContextMenu.handsMarks says to
+// LordOS that this skin carries the marks (else LordOS marks the whole menu as its strongest row: sdk/appskins.jsx).
+const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
+  : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+const SUBMENU_MARK_STYLE = { position: 'absolute', left: 0, top: 0, width: 0, height: 0 };
+
+function MenuRow({ t, font, it, onDone, active, subActive, subOpen, onHover }) {
   const [hover, setHover] = useState(false);
   if (it === '-') return <View style={{ height: 1, marginVertical: 3, marginHorizontal: 2, backgroundColor: t.separator }} />;
   if (it.header) return <Text style={{ fontSize: 11, fontWeight: 700, color: t.textDim, paddingHorizontal: 22, paddingVertical: 3, textAlign: 'start', ...fontOf(font) }}>{it.header}</Text>;
@@ -274,44 +287,101 @@ function MenuRow({ t, font, it, onDone }) {
       </View>
     );
   }
-  const lit = hover && !it.disabled;
+  const lit = (hover || active) && !it.disabled;
   const sub = Array.isArray(it.submenu) ? it.submenu : null;
   return (
-    <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      onClick={() => { if (it.disabled || sub) return; onDone(); it.onClick?.(); }}
+    <View onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
+      onClick={() => { if (it.disabled || sub) return; onDone(); it.onClick?.(); }} handsFinal={it.final === true ? true : undefined} handsDeny={rowDeny(it)}
       style={{ height: 22, flexDirection: 'row', alignItems: 'center', paddingStart: 22, paddingEnd: 10, gap: 12, backgroundColor: lit ? t.accent : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
       {it.checked ? <Text style={{ position: 'absolute', left: 7, fontSize: 11, color: lit ? '#fff' : t.text }}>✓</Text> : null}
       <Text style={{ flex: 1, fontSize: 12, color: lit ? '#ffffff' : it.danger ? '#c8302a' : t.text, whiteSpace: 'nowrap', textAlign: 'start', ...fontOf(font) }}>{it.label}</Text>
       {sub ? <Text style={{ fontSize: 9, color: lit ? '#fff' : t.text }}>▶</Text> : it.hint ? <Text style={{ fontSize: 11, color: lit ? '#fff' : t.textDim, ...fontOf(font) }}>{it.hint}</Text> : null}
-      {sub && hover ? (
-        <View style={{ position: 'absolute', insetInlineStart: 186, top: -3 }}><MenuBox t={t} font={font} items={sub} onDone={onDone} /></View>
+      {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
+      {sub && (hover || subOpen) ? (
+        <View style={{ position: 'absolute', insetInlineStart: 186, top: -3 }}><MenuBox t={t} font={font} items={sub} onDone={onDone} active={subOpen ? subActive : -1} /></View>
       ) : null}
     </View>
   );
 }
 
-function MenuBox({ t, font, items, onDone }) {
+function MenuBox({ t, font, items, onDone, active = -1, subActive = -1, subOpen = false, onHover }) {
   return (
-    <View style={{ minWidth: 190, paddingVertical: 2, backgroundColor: t.popupBg, border: '1px solid #868686', boxShadow: '2px 2px 3px rgba(0,0,0,0.3)' }}>
-      {items.map((it, i) => <MenuRow key={i} t={t} font={font} it={it} onDone={onDone} />)}
+    <View handsPopup style={{ minWidth: 190, paddingVertical: 2, backgroundColor: t.popupBg, border: '1px solid #868686', boxShadow: '2px 2px 3px rgba(0,0,0,0.3)' }}>
+      {items.map((it, i) => <MenuRow key={i} t={t} font={font} it={it} onDone={onDone} active={i === active} subOpen={i === active && subOpen} subActive={subActive}
+        onHover={onHover ? () => onHover(i) : undefined} />)}
     </View>
   );
 }
 
+// a row the keyboard stops on: not a separator, header, note, colour row or a disabled one
+const keyRow = (it) => !!it && typeof it === 'object' && !it.header && !it.note && !it.swatches && !it.disabled;
+const stepRow = (list, from, d) => {
+  const n = list.length;
+  for (let k = 1; k <= n; k++) { const i = (((from < 0 ? (d > 0 ? -1 : 0) : from) + d * k) % n + n) % n; if (keyRow(list[i])) return i; }
+  return -1;
+};
+// fail closed: a LordOS that can't say whose key it is (no lord.hands.injecting, or it throws) counts as an agent's here,
+// so a person's row is chosen by a click only there (lord-server refuses the agent's key first; this is the second check)
+const agentKey = () => { try { return typeof lord?.hands?.injecting !== 'function' || lord.hands.injecting() !== false; } catch (e) { return true; } };
+
+// The keyboard (LordOS QA Round 7, K-1): ↑/↓ move (and wrap, skipping separators, headers and disabled rows), Home/End
+// jump, Enter or Space choose, → (← in Arabic and Hebrew) opens a submenu and ← closes it, Escape closes one level.
+// The menu holds the keys while it is open (takeTextFocus), as LordOS's own context menu does, and gives them back.
 export function ContextMenu({ model }) {
   const t = useTheme();
   const font = useThemeFont();
-  useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape') model.close(); }), [model.close]);
+  const [active, setActive] = useState(-1);
+  const [sub, setSub] = useState(null);           // { row, active } while a submenu is open from the keyboard
+  const st = { items: model.items, active, sub, close: model.close };
+  const ref = useRef(st);
+  ref.current = st;
+  useEffect(() => {
+    const prev = focusToken();
+    const tok = {};
+    const onKey = (e) => {
+      const { items, active: a0, sub: s, close } = ref.current;
+      const rtl = direction() === 'rtl';
+      const fwd = rtl ? 'ArrowLeft' : 'ArrowRight', back = rtl ? 'ArrowRight' : 'ArrowLeft';
+      const list = s ? items[s.row].submenu : items, a = s ? s.active : a0;
+      const set = (i) => { if (i < 0) return; if (s) setSub({ ...s, active: i }); else setActive(i); };
+      const it = list[a];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') set(stepRow(list, a, e.key === 'ArrowDown' ? 1 : -1));
+      else if (e.key === 'Home' || e.key === 'End') set(stepRow(list, e.key === 'Home' ? -1 : 0, e.key === 'Home' ? 1 : -1));
+      else if (e.key === fwd) { if (!s && keyRow(it) && Array.isArray(it.submenu)) setSub({ row: a, active: stepRow(it.submenu, -1, 1) }); }
+      else if (e.key === back) { if (s) setSub(null); }
+      else if (e.key === 'Escape') { if (s) setSub(null); else close(); }
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Space') {
+        if (!keyRow(it)) return true;
+        // a row only the person chooses (LordOS Hands): never chosen by an AI agent's key (lord-server refuses those keys
+        // while this menu shows; this is the second check)
+        if ((rowDeny(it) !== undefined || it.final === true) && agentKey()) return true;
+        if (!s && Array.isArray(it.submenu)) { setSub({ row: a, active: stepRow(it.submenu, -1, 1) }); return true; }
+        if (it.submenu) return true;
+        close();
+        it.onClick?.();
+      }
+      return true;
+    };
+    takeTextFocus(tok, onKey);
+    return () => {
+      const mine = textFocusOwner() === tok;
+      releaseTextFocus(tok);
+      if (mine) restoreFocus(prev);
+    };
+  }, []);
   const b = model.bounds || { w: 800, h: 600 };
   const rows = model.items.reduce((h, it) => h + (it === '-' ? 7 : it.swatches ? 22 : 22), 6);
   const x = Math.max(0, Math.min(model.x, b.w - 200)), y = Math.max(0, Math.min(model.y, b.h - rows));
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} onMouseDown={model.close} onContextMenu={model.close}>
       <View style={{ position: 'absolute', left: x, top: y }} onMouseDown={(ev) => ev.stopPropagation()}>
-        <MenuBox t={t} font={font} items={model.items} onDone={model.close} />
+        <MenuBox t={t} font={font} items={model.items} onDone={model.close} active={sub ? sub.row : active} subOpen={!!sub} subActive={sub ? sub.active : -1}
+          onHover={(i) => { setSub(null); setActive(keyRow(model.items[i]) ? i : -1); }} />
       </View>
     </View>
   );
 }
+
+ContextMenu.handsMarks = true;     // the rows carry their own marks (above): LordOS doesn't mark the menu whole
 
 export const filesSkin = { toolbar: Toolbar, addressBar: AddressBar, sidebar: TaskPane, itemView: ItemView, statusBar: StatusBar, contextMenu: ContextMenu };
