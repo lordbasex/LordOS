@@ -1620,11 +1620,16 @@ def theme_menus():
             t2 = a.text('read_window', window_id='desktop')
             rows = t2.count('menuitem "') + t2.count('clickable "') - (t.count('menuitem "') + t.count('clickable "'))
             check(rows >= 3, f'{theme}: the window menu is open ({rows} rows more)')
-            for key in ('Down', 'Return', 'space'):
-                k = a.text('computer', action='key', text=key)
-                check(k.startswith('ERROR') and ('hidden-from-agent' in k or 'final-action' in k) if not marked else True, f'{theme}: the theme\'s menu is open, {"classified" if marked else "unclassified"}: key {key} ({k[:70]})')
-            ty = a.text('computer', action='type', text='q')
-            check((ty.startswith('ERROR') and 'hidden-from-agent' in ty) if not marked else True, f'{theme}: and text ({ty[:70]})')
+            if marked:
+                # classified, ordinary rows: the agent's key goes in (only Down: Return would choose a row, which it may)
+                k = a.text('computer', action='key', text='Down')
+                check(not k.startswith('ERROR'), f'{theme}: the theme\'s menu is open, classified, ordinary rows: the agent\'s Down goes in ({k[:60]})')
+            else:
+                for key in ('Down', 'Return', 'space'):
+                    k = a.text('computer', action='key', text=key)
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'{theme}: the theme\'s menu is open, unclassified: key {key} is refused ({k[:70]})')
+                ty = a.text('computer', action='type', text='q')
+                check(ty.startswith('ERROR') and 'hidden-from-agent' in ty, f'{theme}: and text ({ty[:70]})')
             check(re.search(r'window id=files ', a.text('read_window', window_id='desktop')) is not None, f'{theme}: Files is still open')
             time.sleep(4.2)
             person_key(a, 1)                                   # the person's Escape closes it
