@@ -228,6 +228,22 @@ int droida_unit(uid_t uid, char *out, size_t n) {
     return k > 0 && (size_t)k < n ? 0 : -1;
 }
 
+/* 1 when <unit cgroup><sub>/cgroup.freeze says 1 (sub: "" the unit's own, "/android" Android's child) */
+static int freeze_says(const char *unit, const char *sub) {
+    char p[512], c = 0;
+    snprintf(p, sizeof p, "%s/%s%s/cgroup.freeze", DROIDA_CGROUP, unit, sub);
+    /* O_NONBLOCK and a regular file only: nothing that owns android/ could make root wait on a FIFO there */
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return 0;
+    struct stat st;
+    int r = !fstat(fd, &st) && S_ISREG(st.st_mode) && read(fd, &c, 1) == 1 && c == '1';
+    close(fd);
+    return r;
+}
+
+/* Paused is Android's own child cgroup frozen (<unit>/android, lord-droid's; the supervisor beside it stays awake, so a
+ * stop systemd itself asks for at shutdown thaws Android and shuts it down) or, from an earlier LordOS, the whole
+ * unit frozen with systemctl freeze (which systemd refuses to stop: "Cannot stop frozen unit", ~90 s at reboot). */
 int droida_running(uid_t uid, int *frozen) {
     char unit[64], p[512];
     if (frozen) *frozen = 0;
@@ -235,12 +251,7 @@ int droida_running(uid_t uid, int *frozen) {
     snprintf(p, sizeof p, "%s/%s", DROIDA_CGROUP, unit);
     struct stat st;
     if (lstat(p, &st) || !S_ISDIR(st.st_mode)) return 0;
-    if (frozen) {
-        snprintf(p, sizeof p, "%s/%s/cgroup.freeze", DROIDA_CGROUP, unit);
-        int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-        char c = 0;
-        if (fd >= 0) { if (read(fd, &c, 1) == 1 && c == '1') *frozen = 1; close(fd); }
-    }
+    if (frozen) *frozen = freeze_says(unit, "") || freeze_says(unit, "/android");
     return 1;
 }
 
@@ -846,6 +857,7 @@ static int uid_lock(uid_t uid) {
 }
 
 static int leftover_clear_locked(uid_t uid);      /* below, with the account sweep */
+static int thaw_uid(uid_t uid);                   /* below, with the stop */
 
 static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     DroidaStart st;
@@ -856,7 +868,7 @@ static void start_locked(const AdminReq *r, const char *arg, size_t len) {
     if (leftover_clear_locked(r->uid)) { admin_err("android.leftovers", NULL); return; }
     int frozen = 0;
     if (droida_running(r->uid, &frozen)) {
-        if (frozen && systemctl("thaw", r->uid)) { admin_err("android.startFailed", NULL); return; }
+        if (frozen && thaw_uid(r->uid)) { admin_err("android.startFailed", NULL); return; }
         admin_ok("android.running", NULL);
         return;
     }
@@ -883,11 +895,40 @@ static int install_busy(uid_t uid) {
     return busy[0] != 0;
 }
 
-/* thaw (a frozen service can't shut down), then lord-droid stop; 0 or -1 */
+/* Android's child cgroup frozen (1) or thawed (0): its cgroup.freeze written by root, the fixed path under the unit's
+ * cgroup (the directory is delegated to the container's root, the file stays root's; never a link); 0 or -1 */
+static int child_freeze(uid_t uid, int on) {
+    char unit[64], p[512];
+    if (droida_unit(uid, unit, sizeof unit)) return -1;
+    snprintf(p, sizeof p, "%s/%s/android", DROIDA_CGROUP, unit);
+    /* the directory opened once (never a link), the file under that fd: no window between the look and the write;
+     * O_NONBLOCK and a regular file only (a FIFO planted there off cgroupfs never holds root) */
+    int dfd = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dfd < 0) return -1;
+    int fd = openat(dfd, "cgroup.freeze", O_WRONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    close(dfd);
+    if (fd < 0) return -1;
+    struct stat st;
+    int ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && write(fd, on ? "1" : "0", 1) == 1;
+    close(fd);
+    return ok ? 0 : -1;
+}
+
+/* every pause undone: Android's child, and a whole unit frozen by an earlier LordOS (systemctl thaw); 0 or -1 */
+static int thaw_uid(uid_t uid) {
+    char unit[64];
+    if (droida_unit(uid, unit, sizeof unit)) return -1;
+    int bad = 0;
+    if (freeze_says(unit, "") && systemctl("thaw", uid)) bad = 1;
+    if (freeze_says(unit, "/android") && child_freeze(uid, 0)) bad = 1;
+    return bad ? -1 : 0;
+}
+
+/* thaw (a frozen Android can't shut down), then lord-droid stop; 0 or -1 */
 static int stop_uid(uid_t uid) {
     int frozen = 0;
     if (!droida_running(uid, &frozen)) return 0;
-    if (frozen) systemctl("thaw", uid);
+    if (frozen) thaw_uid(uid);
     /* the launcher's own stop; without it (the package went away under a running Android) the unit itself */
     int rc = prog_ok() ? lord_droid("stop", uid, NULL, 0) : systemctl("stop", uid);
     return rc ? -1 : 0;
@@ -911,7 +952,9 @@ void droid_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     int frozen = 0;
     if (!droida_running(r->uid, &frozen)) { admin_err("android.notRunning", NULL); return; }
     if (on && !frozen && install_busy(r->uid)) { admin_err("android.busy", NULL); return; }     /* thawing is never refused */
-    if (frozen != on && systemctl(on ? "freeze" : "thaw", r->uid)) { admin_err("android.freezeFailed", NULL); return; }
+    /* Android's own child only (never systemctl freeze of the unit: systemd won't stop a frozen unit, so a reboot or
+     * logout with Android paused waited ~90 s for the final kill, ws244 e2e) */
+    if (frozen != on && (on ? child_freeze(r->uid, 1) : thaw_uid(r->uid))) { admin_err("android.freezeFailed", NULL); return; }
     admin_ok(on ? "android.frozen" : "android.thawed", NULL);
 }
 
