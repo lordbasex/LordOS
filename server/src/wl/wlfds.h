@@ -27,9 +27,12 @@
  *   - more dmabuf planes in one client's parameter sets and buffers (each a file kept open) than a quarter of the
  *     files lord-server may open, and never more than WLFDS_DMABUF_MAX (wlfds_dmabufs: 16384 of 65536): the plane is
  *     refused ("no memory", which disconnects it).
- *   - more than WLFDS_SHM_MAX shm pools and shm buffers alive (each pool is a mapping here, and a process has only
- *     vm.max_map_count of them, 65530: past that nobody's pool can be mapped, nor lord-server's own memory), looked
- *     at every WLFDS_SHM_EVERY pools the client creates: disconnected.
+ *   - shm pools: lord-server keeps no file of one but a mapping, and a process has only vm.max_map_count of them
+ *     (65530): past that nobody's pool can be mapped, nor lord-server's own memory. Every pool mapped is counted, per
+ *     client and in all, from its request until the client has let go of the pool and of every buffer made from it
+ *     (which is when libwayland unmaps it). A client with more than an eighth of the mappings (WLFDS_SHM_MAX at the
+ *     most) is disconnected at the request that goes over; and when all clients together have more than half of
+ *     them, the client with the most pools is disconnected, whoever asked: the other half stays lord-server's.
  * lord-server's log says who was disconnected and why. */
 #ifndef LORD_WLFDS_H
 #define LORD_WLFDS_H
@@ -39,8 +42,9 @@
 #define WLFDS_PART 16               /* a sixteenth of the open files allowed: a client's bound, and the reserve */
 #define WLFDS_PENDING_MAX 4096      /* files waiting for a request to take them, or for the client to read them */
 #define WLFDS_RESERVE_MAX 4096      /* numbers that are never a client's */
-#define WLFDS_SHM_MAX 8192          /* shm pools and shm buffers of one client (an eighth of the mappings of a process) */
-#define WLFDS_SHM_EVERY 1024        /* counted again after this many new pools */
+#define WLFDS_SHM_PART 8            /* an eighth of the mappings of a process, */
+#define WLFDS_SHM_MAX 8192          /* or this: the shm pools of one client that are mapped */
+#define WLFDS_SHM_ALL_PART 2        /* half of the mappings: every client's shm pools together */
 #define WLFDS_DMABUF_PART 4         /* a quarter of the open files allowed, */
 #define WLFDS_DMABUF_MAX 16384      /* or this: the planes of one client's dmabuf parameter sets and buffers */
 
@@ -59,5 +63,8 @@ void wlfds_dmabuf_release(struct wl_client *c, int n);
 int wlfds_ceiling(unsigned long long limit);
 int wlfds_pending(unsigned long long limit);
 int wlfds_dmabufs(unsigned long long limit);
+/* and from vm.max_map_count: the pools of one client, and of all */
+int wlfds_shm(long maps);
+int wlfds_shm_all(long maps);
 
 #endif

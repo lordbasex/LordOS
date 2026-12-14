@@ -7,8 +7,11 @@
 #   park sync              files no request takes: closed at the bound (a sixteenth of the limit), the log says so
 #   dmabuf                 parameter sets with a plane each: refused at a quarter of the limit
 #   keymap feedback selection   files lord-server sends that are never read: closed (by the files or by the bytes)
-#   pools                  shm pools: lord-server keeps no file of them, but a mapping of each: closed past
-#                          WLFDS_SHM_MAX (and WLFDS_SHM_EVERY more), the log says so
+#   pools                  shm pools: lord-server keeps no file of them, but a mapping of each: closed at an eighth
+#                          of the mappings a process may have, the log says so
+#   poolcrowd              connections that each stay under that, more than half of the mappings together: the one
+#                          with the most is closed, a window opens with the others still there, and after they
+#                          leave nothing stays mapped or counted (a second round ends as the first)
 #   burst                  three quarters of the bound in shm pools, sent at once to a stopped lord-server (SIGSTOP and
 #                          SIGCONT, only to the server started here): an app that is not flooding stays
 #   crowd                  connections that each stay under the bound, more than the limit together: the last sixteenth
@@ -33,6 +36,13 @@ DMABUFS=$(sed -n 's/^#define WLFDS_DMABUF_MAX \([0-9]*\) .*/\1/p' src/wl/wlfds.h
 [ $((LIMIT / PART)) -lt "$PENDING" ] && PENDING=$((LIMIT / PART))       # wlfds_pending()
 [ $((LIMIT / PART)) -lt "$RESERVE" ] && RESERVE=$((LIMIT / PART))       # wlfds_ceiling()
 [ $((LIMIT / DPART)) -lt "$DMABUFS" ] && DMABUFS=$((LIMIT / DPART))     # wlfds_dmabufs()
+MAPS=$(cat /proc/sys/vm/max_map_count 2>/dev/null)
+[ -n "$MAPS" ] && [ "$MAPS" -ge 1024 ] || MAPS=65530
+SPART=$(sed -n 's/^#define WLFDS_SHM_PART \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
+APART=$(sed -n 's/^#define WLFDS_SHM_ALL_PART \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
+[ -n "$SPART" ] && [ -n "$APART" ] || { echo "src/wl/wlfds.h has not the bounds this test reads"; exit 1; }
+[ $((MAPS / SPART)) -lt "$SHM" ] && SHM=$((MAPS / SPART))               # wlfds_shm()
+SHMALL=$((MAPS / APART))                                                # wlfds_shm_all()
 D=$(mktemp -d "${TMPDIR:-/tmp}/lfd.XXXXXX") || exit 1
 P=''
 trap '[ -n "$P" ] && { kill -CONT $P 2>/dev/null; kill $P 2>/dev/null; }; rm -rf "$D"' EXIT
@@ -56,7 +66,7 @@ sleep 2                                     # the theme is up (the trap ends lor
 grep -q "Max open files  *$LIMIT " /proc/$P/limits 2>/dev/null || { echo "lord-server's limit of open files is not $LIMIT"; exit 77; }
 LOGS="$D/server.log $D/home/.cache/lordos/compositor.log"
 R=0
-[ $# -gt 0 ] || set -- park sync dmabuf keymap feedback selection pools burst crowd
+[ $# -gt 0 ] || set -- park sync dmabuf keymap feedback selection pools burst crowd poolcrowd
 for MODE in "$@"; do
     BEFORE=$(cat $LOGS 2>/dev/null | grep -c "wayland: client disconnected")
     N=$((LIMIT * 3))
@@ -64,9 +74,28 @@ for MODE in "$@"; do
     [ "$MODE" = burst ] && N=$((PENDING * 3 / 4))
     [ "$MODE" = pools ] && N=$((SHM * 2))
     [ "$MODE" = crowd ] && { EACH=$((PENDING - 28)); N=$((LIMIT / EACH + 4)); }
+    [ "$MODE" = poolcrowd ] && { EACH=$((SHM - 64)); N=$((SHMALL / EACH + 2)); }
     XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" "$CLIENT" "$MODE" $P $N $EACH >"$D/client.out" 2>"$D/client.err"
     C=$?
     kill -CONT $P 2>/dev/null
+    if [ "$MODE" = poolcrowd ]; then
+        [ $C -eq 77 ] && { echo "skip poolcrowd: lord-server's mappings can't be counted here"; continue; }
+        set -- $(sed -n 's/^held //p' "$D/client.out") x x; H1=$1 H2=$2
+        set -- $(sed -n 's/^maps //p' "$D/client.out") x x x; MOST=$1 A1=$2 A2=$3
+        WINDOW=$(sed -n 's/^window //p' "$D/client.out")
+        BAD=''
+        [ "$H1" -ge 1 ] 2>/dev/null && [ "$H1" -lt $N ] || BAD="$BAD; $H1 of $N connections stayed (some must, not all: $N x $EACH pools are more than the $SHMALL of all clients)"
+        [ "$H1" = "$H2" ] || BAD="$BAD; $H2 connections stayed the second time, $H1 the first: something of the first round is still counted"
+        [ "$MOST" -le $((SHMALL + 512)) ] 2>/dev/null || BAD="$BAD; lord-server had $MOST more mappings (at most $SHMALL and a little)"
+        [ "$A1" -le 512 ] 2>/dev/null && [ "$A2" -le 512 ] 2>/dev/null || BAD="$BAD; $A1 and $A2 mappings were left after the crowd had gone"
+        [ "$WINDOW" = 1 ] || BAD="$BAD; no window opens beside the crowd"
+        cat $LOGS 2>/dev/null | grep -q "too many shm pools in all" || BAD="$BAD; lord-server's log does not say \"too many shm pools in all\""
+        kill -0 $P 2>/dev/null || BAD="$BAD; lord-server is gone"
+        if [ -z "$BAD" ]; then echo "ok   poolcrowd: $N connections of $EACH pools, $H1 stay each time; lord-server's mappings up by $MOST at most, by $A1 and $A2 after they left; a window opens beside them"
+        else echo "FAIL poolcrowd${BAD#;}"; cat "$D/client.out" "$D/client.err"; R=1; fi
+        kill -0 $P 2>/dev/null || break
+        continue
+    fi
     if [ "$MODE" = crowd ]; then
         TOP=$(sed -n 's/^top //p' "$D/client.out")
         WINDOW=$(sed -n 's/^window //p' "$D/client.out")

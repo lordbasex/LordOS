@@ -24,7 +24,7 @@ typedef struct {
      * it and files its socket took */
     uint64_t in_read, in_taken, out_queued, out_sent;
     int dmabufs;
-    int pools;                      /* wl_shm.create_pool requests since its pools were last counted */
+    int maps;                       /* its shm pools that are mapped here */
     const char *kill;               /* why it is disconnected; the error is posted once (told) */
     int told;
 } Slot;
@@ -33,11 +33,13 @@ static struct wl_list slots;
 static Slot **by_fd;                /* a client's socket → its slot */
 static int by_fd_n;
 static int inited, ceiling, pending_max, dmabuf_max, dirty;
+static int shm_max, shm_all_max, shm_all;      /* pools mapped: one client's most, every client's most, and now */
 static pthread_t wl_thread;
 
 static const char WHY_IN[] = "too many files sent that no request takes";
 static const char WHY_OUT[] = "too many files waiting to be read";
 static const char WHY_SHM[] = "too many shm pools";
+static const char WHY_SHM_ALL[] = "too many shm pools in all, and this client has the most";
 static const char WHY_FULL[] = "the compositor's open files are nearly all in use";
 
 int wlfds_ceiling(unsigned long long limit) {
@@ -49,6 +51,14 @@ int wlfds_ceiling(unsigned long long limit) {
 int wlfds_dmabufs(unsigned long long limit) {
     unsigned long long n = limit / WLFDS_DMABUF_PART;
     return n > WLFDS_DMABUF_MAX ? WLFDS_DMABUF_MAX : (int)n;
+}
+int wlfds_shm_all(long maps) {
+    long n = maps / WLFDS_SHM_ALL_PART;
+    return n > (1 << 28) ? 1 << 28 : (int)n;
+}
+int wlfds_shm(long maps) {
+    long n = maps / WLFDS_SHM_PART;
+    return n > WLFDS_SHM_MAX ? WLFDS_SHM_MAX : (int)n;
 }
 int wlfds_pending(unsigned long long limit) {
     unsigned long long n = limit / WLFDS_PART;
@@ -114,35 +124,103 @@ static void tell(Slot *s) {
     wl_client_post_implementation_error(s->c, "%s", s->kill);
 }
 
-static enum wl_iterator_result shm_object(struct wl_resource *r, void *data) {
-    const char *k = wl_resource_get_class(r);
-    if (!strcmp(k, "wl_shm_pool") || (!strcmp(k, "wl_buffer") && wl_shm_buffer_get(r))) ++*(int *)data;
-    return WL_ITERATOR_CONTINUE;
+/* ---- shm pools: lord-server keeps no file of one (libwayland maps it and closes the file) but the mapping, and a
+ * process has only vm.max_map_count mappings. libwayland keeps a pool mapped while the client holds the pool or one
+ * of its buffers, and tells nobody; the same is followed here with destroy listeners on those objects. ---- */
+
+typedef struct { struct wl_listener gone; struct wl_client *c; int refs; } Pool;
+typedef struct { struct wl_listener gone; Pool *pool; } PoolBuf;
+/* the request whose new object exists only once its handler has run: looked for at the next message, or at the check */
+static struct { Slot *s; uint32_t id; Pool *pool; } pend;
+
+static Slot *slot_of(struct wl_client *c);
+static void pool_unref(Pool *p) {
+    if (--p->refs > 0) return;
+    Slot *s = slot_of(p->c);            /* none while its client is being destroyed: slot_gone took them all off */
+    if (s) { s->maps--; shm_all--; }
+    free(p);
+}
+static void pool_gone(struct wl_listener *l, void *data) {
+    (void)data;
+    Pool *p = wl_container_of(l, p, gone);
+    wl_list_remove(&l->link);
+    pool_unref(p);
+}
+static void poolbuf_gone(struct wl_listener *l, void *data) {
+    (void)data;
+    PoolBuf *b = wl_container_of(l, b, gone);
+    wl_list_remove(&l->link);
+    pool_unref(b->pool);
+    free(b);
+}
+static void pend_resolve(void) {
+    Slot *s = pend.s;
+    if (!s) return;
+    pend.s = NULL;
+    struct wl_resource *r = wl_client_get_object(s->c, pend.id);
+    const char *k = r ? wl_resource_get_class(r) : "";
+    if (pend.pool) {                    /* wl_shm_pool.create_buffer: one more holder of its pool */
+        if (!r || strcmp(k, "wl_buffer") || !wl_shm_buffer_get(r) || wl_resource_get_destroy_listener(r, poolbuf_gone)) return;
+        PoolBuf *b = calloc(1, sizeof *b);
+        if (!b) { if (!s->kill) s->kill = "no memory"; dirty = 1; return; }
+        b->pool = pend.pool;
+        b->pool->refs++;
+        b->gone.notify = poolbuf_gone;
+        wl_resource_add_destroy_listener(r, &b->gone);
+        return;
+    }
+    /* wl_shm.create_pool, counted when it was asked for: not made (an error), or the number is an older object's */
+    Pool *p = r && !strcmp(k, "wl_shm_pool") && !wl_resource_get_destroy_listener(r, pool_gone) ? calloc(1, sizeof *p) : NULL;
+    if (!p) { s->maps--; shm_all--; return; }
+    p->c = s->c;
+    p->refs = 1;
+    p->gone.notify = pool_gone;
+    wl_resource_add_destroy_listener(r, &p->gone);
+}
+static void tell(Slot *s);
+/* A request for a new pool, or for a buffer of one, before its handler. */
+static void shm_request(Slot *s, const struct wl_protocol_logger_message *m) {
+    const char *k = wl_resource_get_class(m->resource);
+    if (m->arguments_count < 1) return;
+    if (!strcmp(k, "wl_shm_pool") && !strcmp(m->message->name, "create_buffer")) {
+        struct wl_listener *l = wl_resource_get_destroy_listener(m->resource, pool_gone);
+        if (l) { pend.s = s; pend.id = m->arguments[0].n; pend.pool = wl_container_of(l, (Pool *)NULL, gone); }
+        return;
+    }
+    if (strcmp(k, "wl_shm") || strcmp(m->message->name, "create_pool")) return;
+    pend.s = s;
+    pend.id = m->arguments[0].n;
+    pend.pool = NULL;
+    s->maps++;
+    shm_all++;
+    if (s->maps > shm_max && !s->kill) { s->kill = WHY_SHM; tell(s); }
+    if (shm_all <= shm_all_max) return;
+    /* every client's pools together are too many: the one with the most goes (this one, or another at the check) */
+    Slot *o, *most = NULL;
+    int leaving = 0;                    /* of clients already told to go, which the check ends after this dispatch */
+    wl_list_for_each(o, &slots, link) {
+        if (o->kill) leaving += o->maps;
+        else if (!most || o->maps > most->maps) most = o;
+    }
+    if (!most || shm_all - leaving <= shm_all_max) return;
+    most->kill = WHY_SHM_ALL;
+    dirty = 1;
+    if (most == s) tell(s);
 }
 
 /* every request before its handler and every event as it is queued: the files it carries */
 static void on_message(void *data, enum wl_protocol_logger_type dir, const struct wl_protocol_logger_message *m) {
     (void)data;
     if (!m->message || !m->message->signature || !m->resource) return;
+    pend_resolve();
     Slot *s = slot_of_fd(wl_client_get_fd(wl_resource_get_client(m->resource)));
     if (!s) return;
     if (s->kill && !s->told) { tell(s); return; }      /* its read went over: no more of its requests run after this one */
+    if (dir == WL_PROTOCOL_LOGGER_REQUEST) shm_request(s, m);
     int files = 0;
     for (const char *p = m->message->signature; *p; p++) files += *p == 'h';
     if (!files) return;
-    if (dir == WL_PROTOCOL_LOGGER_REQUEST) {
-        s->in_taken += (uint64_t)files;
-        /* a shm pool: libwayland maps it and closes the file, so it is not one of ours for long, but the mapping is
-         * (a process has vm.max_map_count of them, 65530). Counted every WLFDS_SHM_EVERY pools, among the client's
-         * objects: a pool lives while the client holds it or one of its buffers. */
-        if (!strcmp(wl_resource_get_class(m->resource), "wl_shm") && ++s->pools >= WLFDS_SHM_EVERY) {
-            int n = 0;
-            s->pools = 0;
-            wl_client_for_each_resource(s->c, shm_object, &n);
-            if (n > WLFDS_SHM_MAX && !s->kill) { s->kill = WHY_SHM; tell(s); }
-        }
-        return;
-    }
+    if (dir == WL_PROTOCOL_LOGGER_REQUEST) { s->in_taken += (uint64_t)files; return; }
     s->out_queued += (uint64_t)files;
     if (!s->kill && waiting(s->out_queued, s->out_sent) > (uint64_t)pending_max) { s->kill = WHY_OUT; tell(s); }
 }
@@ -155,8 +233,11 @@ static void slot_gone(struct wl_listener *l, void *data) {
         wl_client_get_credentials(s->c, &pid, NULL, NULL);
         fprintf(stderr, "wayland: client disconnected (pid %d): %s (%llu not taken, %llu not read)\n", (int)pid, s->kill,
                 (unsigned long long)waiting(s->in_read, s->in_taken), (unsigned long long)waiting(s->out_queued, s->out_sent));
+        if (s->kill == WHY_SHM || s->kill == WHY_SHM_ALL) fprintf(stderr, "wayland: it had %d shm pools mapped of %d in all\n", s->maps, shm_all);
     }
     if (s->fd >= 0 && s->fd < by_fd_n && by_fd[s->fd] == s) by_fd[s->fd] = NULL;
+    if (pend.s == s) pend.s = NULL;
+    shm_all -= s->maps;             /* its pools go with it (their listeners find no slot) */
     wl_list_remove(&s->link);
     wl_list_remove(&s->gone.link);
     free(s);
@@ -172,6 +253,14 @@ void wlfds_init(struct wl_display *dpy) {
     ceiling = wlfds_ceiling(limit);
     pending_max = wlfds_pending(limit);
     dmabuf_max = wlfds_dmabufs(limit);
+    long maps = 0;
+    FILE *f = fopen("/proc/sys/vm/max_map_count", "r");
+    if (!f || fscanf(f, "%ld", &maps) != 1 || maps < 1024) maps = 65530;      /* the kernel's default */
+    if (f) fclose(f);
+    shm_all_max = wlfds_shm_all(maps);
+    shm_max = wlfds_shm(maps);
+    shm_all = 0;
+    pend.s = NULL;
     wl_list_init(&slots);
     wl_thread = pthread_self();
     wl_display_add_protocol_logger(dpy, on_message, NULL);
@@ -202,7 +291,9 @@ void wlfds_client(struct wl_client *c) {
 }
 
 void wlfds_check(void) {
-    if (!inited || !dirty) return;
+    if (!inited) return;
+    pend_resolve();
+    if (!dirty) return;
     dirty = 0;
     /* one at a time, looking again after each: a client's end tells others (a selection cancelled, a focus that
      * moves), which may put one of those over its own bound */

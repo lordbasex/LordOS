@@ -22,6 +22,11 @@
  *              single one is over its bound, together they are more than lord-server may open. Its last numbers must
  *              stay free for lord-server itself ("top": the most files it had open); the window is opened once the
  *              crowd has left, since nobody can connect while it holds the table
+ *   poolcrowd  count connections that each keep as many shm pools as the third number (under one client's bound;
+ *              together more than all clients may have), twice over. "held": how many were still connected at the end
+ *              of each round (the same both times: nothing is left counted from the first); "maps": lord-server's
+ *              mappings at the most, after each round's connections have left, and before. The window is opened in
+ *              the second round with the crowd still there
  *   window     only the window
  * count: how many times at most (default: enough for 65536 files). No clock: a flood ends when the connection is
  * gone or at the count. (An alarm ends a client that hangs, which is a failure: a lord-server with no file left
@@ -75,6 +80,16 @@ static int server_files(void) {
     struct dirent *e;
     while ((e = readdir(d))) if (e->d_name[0] != '.') n++;
     closedir(d);
+    return n;
+}
+static int server_maps(void) {
+    char p[64], line[512];
+    snprintf(p, sizeof p, "/proc/%ld/maps", server_pid);
+    FILE *f = fopen(p, "r");
+    if (!f) return -1;
+    int n = 0;
+    while (fgets(line, sizeof line, f)) n += strchr(line, '\n') != NULL;
+    fclose(f);
     return n;
 }
 static void sample(void) {
@@ -257,8 +272,9 @@ static int flood_objects(Conn *c, const char *mode, int count, int *closed) {
             wl_data_source_offer(s, "text/html");
             wl_data_device_set_selection(dev, s, 0);
         } else {
+            /* every other pool is let go of at once, with a buffer made from it: that one stays mapped too */
             struct wl_shm_pool *p = wl_shm_create_pool(c->shm, file, 4096);
-            (void)p;
+            if (!burst && i % 2) { wl_shm_pool_create_buffer(p, 0, 1, 1, 4, WL_SHM_FORMAT_XRGB8888); wl_shm_pool_destroy(p); }
         }
         if (burst) continue;
         /* the two that ask for nothing back wait for lord-server now and then, as an app does: the files of requests
@@ -289,6 +305,38 @@ int main(int argc, char **argv) {
     if (base_files < 0) { printf("lord-server's open files can't be counted (/proc/%ld/fd)\n", server_pid); return 77; }
     int closed = 0, raw = -1, burst = !strcmp(mode, "burst"), pools = burst || !strcmp(mode, "pools");
     Conn c = { 0 };
+    if (!strcmp(mode, "poolcrowd")) {
+        int each = argc > 4 ? atoi(argv[4]) : 1, held[2] = { 0, 0 }, after[2] = { 0, 0 }, most = 0, w = 0;
+        int base = server_maps(), file = memfd_create("wlfds", MFD_CLOEXEC);
+        Conn *cs = calloc((size_t)(count > 0 ? count : 1), sizeof *cs), ask;
+        if (base < 0) { printf("lord-server's mappings can't be counted\n"); return 77; }
+        if (!cs || file < 0 || ftruncate(file, 4096) || conn_open(&ask)) { printf("no connection\n"); return 1; }
+        for (int round = 0; round < 2; round++) {
+            for (int i = 0; i < count; i++) {
+                if (conn_open(&cs[i])) continue;
+                for (int k = 0; k < each; k++) {
+                    wl_shm_create_pool(cs[i].shm, file, 4096);
+                    if (k % PACE == PACE - 1 && wl_display_roundtrip(cs[i].dpy) < 0) break;
+                }
+                wl_display_roundtrip(cs[i].dpy);
+                int n = server_maps();
+                if (n > most) most = n;
+                alarm(HANG_S);
+            }
+            /* an app opens a window with the crowd still there */
+            if (round) w = window();
+            for (int i = 0; i < count; i++) {
+                if (!cs[i].dpy) continue;
+                held[round] += wl_display_roundtrip(cs[i].dpy) >= 0;
+                wl_display_disconnect(cs[i].dpy);
+                cs[i].dpy = NULL;
+            }
+            if (wl_display_roundtrip(ask.dpy) < 0 || wl_display_roundtrip(ask.dpy) < 0) { printf("lord-server stopped answering\n"); return 1; }
+            after[round] = server_maps();
+        }
+        printf("held %d %d\nmaps %d %d %d %d\nwindow %d\n", held[0], held[1], most - base, after[0] - base, after[1] - base, base, w);
+        return !w;
+    }
     if (!strcmp(mode, "crowd")) {
         /* a connection that lord-server refuses or closes is what should happen once the table is nearly full */
         int each = argc > 4 ? atoi(argv[4]) / PER_MSG : 1, made = 0, shut = 0;

@@ -33,10 +33,15 @@ In development (the latest release is 0.8.10.1-beta).
   disconnected, with a `wl_display` error and a line in the log, when more than a sixteenth of the files lord-server
   may open (4096 of 65536; libwayland's default held 1024) wait for a request to take them or for the app to read
   them; the files of the read that goes over are closed before libwayland stores them. Bounded per client as well:
-  the dmabuf planes kept in parameter sets and buffers (a quarter of the table, 16384) and the shm pools and buffers
-  alive (8192, counted every 1024 new pools: lord-server keeps no file of a pool but a mapping, and a process has
-  65530 of those; a client that made more was the only one refused, but while it stayed just under, nobody else's
-  pool could be mapped). The selection reads that wait for an app that never answers, and the clipboard writes that
+  the dmabuf planes kept in parameter sets and buffers (a quarter of the table, 16384), and the shm pools: lord-server
+  keeps no file of a pool but a mapping, and a process has 65530 of those (a client that made more was the only one
+  refused, but while it stayed just under, nobody else's pool could be mapped). Every mapped pool is now counted,
+  from its request until the client has let go of the pool and of every buffer made from it; a client with more than
+  an eighth of the mappings (8191) is disconnected at the request that goes over, and when all clients together have
+  more than half of them (32765), the client with the most pools is the one disconnected, whoever asked: six
+  connections of 8127 pools each leave four connected, a window opens beside them, and after they leave lord-server
+  has the mappings it started with. The selection reads that wait for an app that never answers, and the clipboard
+  writes that
   wait for an app that never reads, are 16 each at most (the oldest is given up; each held a pipe for good before).
   And the last sixteenth of the table is never given to a client's file or to a new connection, so lord-server's own
   files still open when many clients together fill it. That last rule protects lord-server, not the other apps: the
