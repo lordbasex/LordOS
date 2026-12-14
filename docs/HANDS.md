@@ -1388,6 +1388,13 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   set only inside the shell's asks), so it falls back to the person-only list: at `full` the agent's click on the
   Store's, Backups' or Disks' tile is refused (`hidden-from-agent`) where `open_app` would open them. It fails closed;
   the agent can use `open_app`.
+  QA round 8 (13 December 2026) added two: a minimized window of an app only the person opens is no longer brought back
+  by the agent's input (its Dock icon, its minimized tile, the switcher, opening it again: `windows.js`
+  `agentRestoreRefused`, the launch gate asked for it), while one that already shows is raised as before; and a
+  launcher's tile, Classic's app rows and every Search result of such an app or Settings page say the reason `open_app`
+  gives (`person-only` for a never app or page, `hidden-from-agent` for one the person may lend) instead of
+  `final-action`: the new prop `handsFinalWhy` (SDK `appPersonOnlyWhy`, Search's `finalWhy`) changes only the reason
+  `lord-server` reports for a final control, never whether it is final.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the

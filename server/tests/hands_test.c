@@ -194,6 +194,7 @@ static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
 static Node *menu_scene_final(int on);
 static void menu_lent(int on);
+static void search_final_why(int w);
 static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
@@ -696,6 +697,13 @@ static void policy(void) {
             int rc = call(":1.1", &nl, &why);
             CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0 && typed == t0 + 9, "search: typed text ending in a newline: the words go in, the Enter is refused (rc %d, why %d, typed %d)", rc, why, typed - t0);
             CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: with a final result lit the agent still types and moves");
+            /* (QA round 8, A-3) the lit result opens an app only the person opens: its row says the reason open_app gives */
+            search_final_why(2);
+            n0 = keys;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "search: a person-only app's result: Enter refused as hidden-from-agent (why %d)", why);
+            search_final_why(1);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && keys == n0, "search: a never app's result: Enter refused as person-only (why %d)", why);
+            search_final_why(0);
             pop_root = search_scene(SS_LIT | SS_DENY);
             CHECK(call(":1.1", &dn, &why) == HANDS_E_REFUSED, "search: a person-only result refuses every key, as any row of the person's there");
             pop_root = search_scene(SS_LIT | SS_INNER);
@@ -1312,6 +1320,8 @@ static Node *menu_scene(int row_deny) {
 }
 /* the menu's window lent to the agent (popup_lent) or not */
 static void menu_lent(int on) { pnodes[5].hands_grant = (uint8_t)!!on; }
+/* the search scene's result row: the reason its final mark says (handsFinalWhy) */
+static void search_final_why(int w) { pnodes[10].hands_final_why = (uint8_t)w; }
 /* the same menu, its second row final (Empty Trash, Delete Immediately; 1), 'auto' (a danger row; 2) or not */
 static Node *menu_scene_final(int on) {
     Node *root = menu_scene(0);
@@ -2901,6 +2911,12 @@ static void grants(void) {
     CHECK(call(":5.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a right click too");
     HandsReq bare = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 120, .y = 110 };
     CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a bare point over it too");
+    /* (QA round 8, A-3) a launcher's tile of an app only the person opens says the reason open_app gives */
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_WHY_HIDDEN;
+    CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "final with its reason: hidden-from-agent (why %d)", why);
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_WHY_NEVER;
+    CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && buttons == b0, "final with its reason: person-only (why %d)", why);
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_LENT;
     cl.action = HANDS_P_HOVER;
     CHECK(call(":5.1", &cl, &why) == HANDS_OK, "final: hovering it is fine (a menu item shown to the person)");
     HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "x", .text_len = 1 };

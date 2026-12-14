@@ -2339,6 +2339,8 @@ typedef struct {
 
 /* HANDS_NF_* of a node through the host (0 without one) */
 static int nflags(int node) { return node > 0 && S.h && S.h->node_flags ? S.h->node_flags(node) : 0; }
+/* a final control's refusal: its own reason when it says one (a launcher's row of an app only the person opens) */
+static int nf_final_why(int fl) { return fl & HANDS_NF_WHY_NEVER ? HANDS_WHY_NEVER : fl & HANDS_NF_WHY_HIDDEN ? HANDS_WHY_DENIED_NODE : HANDS_WHY_FINAL; }
 /* the request activates what is under it (a click, a drag's start, set_value), unlike a hover or a scroll */
 static int activates(const HandsReq *r) {
     return r->call == HANDS_C_SETVALUE || (r->call == HANDS_C_POINTER && r->action != HANDS_P_HOVER);
@@ -2447,7 +2449,7 @@ static int gate(int kind, Gate *g, int *why) {
         if (dialog) { *why = HANDS_WHY_DIALOG; return HANDS_E_REFUSED; }
         /* a final control with the keys, a person-only surface: the person's below `full`; at `full` reached, and danger */
         if ((fl | dfl) & HANDS_NF_FINAL) {
-            if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+            if (!hands_open_now()) { *why = nf_final_why(fl | dfl); return HANDS_E_REFUSED; }
             S.tr |= HANDS_TR_FINAL;
         }
         /* (only where the level opened it: a window the person lent is theirs to have lent, as before levels) */
@@ -2478,7 +2480,7 @@ static int gate(int kind, Gate *g, int *why) {
     int fl = nflags(g->ref_node) | nflags(g->node);
     if (fl & HANDS_NF_LENT) S.via_grant = 1;
     if (g->act && ((fl & HANDS_NF_FINAL) || g->ref_final)) {
-        if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+        if (!hands_open_now()) { *why = (fl & HANDS_NF_FINAL) ? nf_final_why(fl) : HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
         S.tr |= HANDS_TR_FINAL;             /* at `full` the final step is the agent's too: danger, and in the log */
     }
     if ((fl & HANDS_NF_PERSON) && hands_open_now() && !(fl & HANDS_NF_LENT)) S.tr |= HANDS_TR_PERSON;

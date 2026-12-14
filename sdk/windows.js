@@ -615,6 +615,13 @@ export function setOpenGate(fn) { openGate = typeof fn === 'function' ? fn : nul
 let agentLaunchGate = null;
 export function setAgentLaunchGate(fn) { agentLaunchGate = typeof fn === 'function' ? fn : null; }
 export const agentLaunchRefused = (id, args) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id), args && typeof args === 'object' ? args : null); } catch (e) { return true; } };
+// (QA round 8, HL-3) a minimized window brought back (the Dock's icon, its minimized tile, the switcher) is an opening as
+// far as an agent's input goes: an app only the person opens isn't restored for it, as open_app and a launch refuse it.
+// A window that already shows is raised as before.
+const agentRestoreRefused = (id) => {
+  const w = windows.get().find((x) => x.id === id);
+  return !!w && !!w.minimized && agentLaunchRefused(String(id).split('#')[0], null);
+};
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 
 export const wm = {
@@ -650,6 +657,7 @@ export const wm = {
     // the gate one section and the app another)
     const given = opts.args && typeof opts.args === 'object' ? { ...opts.args } : opts.args ? {} : null;
     if ((given || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId, given)) return null;
+    if (!given && agentRestoreRefused(id)) return null;   // the exact window, but minimized: brought back is an opening
     if (opts.new && !opts.instance) seq++;
     const args = given ? { ...given, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());
@@ -684,13 +692,14 @@ export const wm = {
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    if (agentRestoreRefused(id)) return;
     focusAsked.set(focusAsked.get() + 1);
     setDesktopFocus(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));
   },
   // To the front of its own desktop, whichever is showing.
-  raise: (id) => windows.set((ws) => raiseUnlessTop(ws, id)),
+  raise: (id) => { if (!agentRestoreRefused(id)) windows.set((ws) => raiseUnlessTop(ws, id)); },
   // To another desktop: the window leaves, and the desktop in view stays.
   // A transient desktop takes no other window: sent there, the window goes to that desktop's home.
   moveToDesktop(id, desktop) {

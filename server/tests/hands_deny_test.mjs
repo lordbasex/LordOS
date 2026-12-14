@@ -423,11 +423,11 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // (Store results, the optional apps' Store pages, an app or page of sdk/handsdeny.js), from the lists, not a copy
   yes('Search: the Lock screen result is final', /id: 'lock', name: t\('shell\.menu\.lock'\), final: true/.test(sp));
   yes('Search: personOpens uses the deny lists', /export const personOpens = \(kind, id\) => \(kind === 'app' \? appDenied\(id\) : kind === 'settings' \? settingsPageDenied\(id\) : false\)/.test(sp)
-    && /import \{ appDenied, settingsPageDenied \} from '\.\/handsdeny\.js'/.test(sp));
-  yes('Search: an app result is final when the app is person-only', /final: personOpens\('app', a\.id\), run: \(\) => launchApp\(a\.id\)/.test(sp));
-  yes('Search: a Settings result is final when the page is person-only', /final: personOpens\('settings', x\.id\), run: \(\) => wm\.open\('settings'/.test(sp));
+    && /import \{ appDenied, settingsPageDenied, appPersonOnlyWhy, settingsPageWhy \} from '\.\/handsdeny\.js'/.test(sp));
+  yes('Search: an app result is final when the app is person-only', /final: personOpens\('app', a\.id\), finalWhy: personOpensWhy\('app', a\.id\), run: \(\) => launchApp\(a\.id\)/.test(sp));
+  yes('Search: a Settings result is final when the page is person-only', /final: personOpens\('settings', x\.id\), finalWhy: personOpensWhy\('settings', x\.id\), run: \(\) => wm\.open\('settings'/.test(sp));
   yes('Search: every result that opens the Store is final', (sp.match(/wm\.open\('store'|openStorePage\(/g) || []).length === 2
-    && /final: true, run: \(\) => openStorePage\(a\.id\)/.test(sp) && /final: true, run: \(\) => wm\.open\('store', \{ args: \{ search: query/.test(sp));
+    && /final: true, finalWhy: personOpensWhy\('app', 'store'\), run: \(\) => openStorePage\(a\.id\)/.test(sp) && /final: true, finalWhy: personOpensWhy\('app', 'store'\), run: \(\) => wm\.open\('store', \{ args: \{ search: query/.test(sp));
   yes('Search: both runs refuse a final result for an agent\'s input before the timer', (sp.match(/if \(item\.final && agentInput\(\)\) \{ console\.log\('hands: final result refused'\); return; \}/g) || []).length === 2);
   yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
   // Enter in a search surface runs the lit result, which no key gate could ask: the surface says which row that is
@@ -570,6 +570,23 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const st = readFileSync(`${root}apps/settings/index.jsx`, 'utf8');
   yes('Settings: its sidebar, search, back/forward and a skin\'s open do not pick a never page for an agent (the call says person-only; a throw counts as an agent)',
     /const pick = \(id\) => \{ if \(agentPicksNever\(id\)\) return;/.test(st) && /const \[s, sp\] = splitPlace\(p\); if \(agentPicksNever\(s\)\) return;/.test(st) && /sectionShown\(id, hasPad, pi5, gpus\) && !agentPicksNever\(id\)\) setSection\(id\)/.test(st) && /if \(!settingsPageNever\(id\)\) return false;\s*let agent = false;\s*try \{ agent = [^\n]*injecting\?\.\(\); \} catch \(e\) \{ agent = true; \}\s*if \(agent\) \{ try \{ lord\.hands\?\.refuseInput\?\.\('person-only'\);/.test(st));
+}
+// (QA round 8) A-3: a launcher's row of a person-only app says open_app's reason (handsFinalWhy), never makes anything
+// less final; HL-3: a minimized person-only window isn't restored for an agent's input (sdk/windows.js)
+{
+  const d = await import('../../sdk/handsdeny.js');
+  yes('reason: a never app person-only, a lendable one hidden-from-agent, an ordinary one none',
+    d.appPersonOnlyWhy('passwords') === 'person-only' && d.appPersonOnlyWhy('store') === 'hidden-from-agent' && d.appPersonOnlyWhy('notes') === undefined && d.appPersonOnlyWhy('store#2') === 'hidden-from-agent');
+  yes('reason: Settings pages', d.settingsPageWhy('privacy') === 'person-only' && d.settingsPageWhy('network') === 'hidden-from-agent' && d.settingsPageWhy('appearance') === undefined);
+  const sp = readFileSync(`${root}sdk/spotlight.js`, 'utf8'), rt = readFileSync(`${root}runtime/index.js`, 'utf8'), js = readFileSync(`${root}server/src/ui/js.c`, 'utf8');
+  yes('Search: each person-only result carries its reason, the row says it only with its final mark',
+    (sp.match(/finalWhy: personOpensWhy\(/g) || []).length === 4 && /handsFinal: it\.final === true \? true : undefined, handsFinalWhy: it\.final === true \? it\.finalWhy : undefined/.test(sp));
+  yes('runtime: handsFinalWhy goes to lord-server, two words only', /const hw = \(v\) => \(v === 'person-only' \|\| v === 'hidden-from-agent' \? v : ''\);/.test(rt));
+  yes('lord-server: handsFinalWhy sets only the reason', /!strcmp\(key, "handsFinalWhy"\)\) \{[\s\S]{0,500}?if \(n\) n->hands_final_why = \(uint8_t\)w;\s*\}/.test(js) && !/handsFinalWhy[\s\S]{0,500}?hands_final = /.test(js.slice(js.indexOf('"handsFinalWhy"'), js.indexOf('"handsFinalWhy"') + 600)));
+  const w = readFileSync(`${root}sdk/windows.js`, 'utf8');
+  yes('HL-3: focus, raise and opening the exact minimized window ask the launch gate',
+    /const agentRestoreRefused = \(id\) => \{\s*const w = windows\.get\(\)\.find\(\(x\) => x\.id === id\);\s*return !!w && !!w\.minimized && agentLaunchRefused\(String\(id\)\.split\('#'\)\[0\], null\);/.test(w)
+    && /focus\(id\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /raise: \(id\) => \{ if \(!agentRestoreRefused\(id\)\)/.test(w) && /if \(!given && agentRestoreRefused\(id\)\) return null;/.test(w));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

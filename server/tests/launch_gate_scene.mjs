@@ -35,6 +35,26 @@ check('agent: a new instance of it is refused', wm.open('vault', { new: true }) 
 check('agent: a named instance is refused', wm.open('vault', { instance: 'two' }) === null && count('vault') === 1);
 check('agent: the open window given arguments (a deep link) is refused', wm.open('vault', { args: { page: 'export' } }) === null);
 check('agent: each refusal said why', said.length === 3 && said.every((w) => w === 'person-only'), said.join());
+// (QA round 8, HL-3) a minimized person-only window: the agent's Dock click (wm.focus), wm.raise or wm.open doesn't bring
+// it back; one that shows is raised as before; the person's own click restores it
+said.length = 0;
+const vmin = () => windows.get().find((w) => w.id === 'vault')?.minimized;
+windows.set((ws) => ws.map((w) => (w.id === 'vault' ? { ...w, minimized: true } : w)));
+wm.focus('vault');
+wm.raise('vault');
+check('agent: a minimized person-only window is not restored (focus, raise)', vmin() === true);
+check('agent: nor by opening it again', wm.open('vault') === null && vmin() === true);
+check('agent: each said person-only', said.length === 3 && said.every((w) => w === 'person-only'), said.join());
+windows.set((ws) => ws.map((w) => (w.id === 'notes' ? { ...w, minimized: true } : w)));
+wm.focus('notes');
+check('agent: another app\'s minimized window is restored', windows.get().find((w) => w.id === 'notes')?.minimized === false);
+agent = false;
+wm.focus('vault');
+check('person: the person-only window is restored', vmin() === false);
+agent = true;
+said.length = 0;
+wm.focus('vault');
+check('agent: once it shows, it is raised as before (no refusal)', vmin() === false && said.length === 0);
 // a test that throws refuses
 setAgentLaunchGate(() => { throw new Error('x'); });
 check('a gate that throws refuses', wm.open('notes', { new: true }) === null);

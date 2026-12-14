@@ -30,7 +30,13 @@ In development (the latest release is 0.8.10.1-beta).
   export `appPersonOnly`). Luna's Files menu lights one row when the keyboard drives it. docs/HANDS.md now states that
   the launch gate is stricter than `open_app` at level `full` (fail closed). Tests: `hands-test` (a scroll and typed
   text whose effect the shell refused answer it), `hands_deny_test`, `launch_gate_scene`; themes `menu-marks-test`,
-  `session-rows-test`.
+  `session-rows-test`. From QA round 8 (Android 17 test build): the agent's click on the Dock icon of a minimized
+  Store (Flow, Cube) restored it although `open_app` refused it; a minimized window of an app only the person opens is
+  now brought back only by the person (the Dock, its minimized tile, the switcher, opening it again; one that shows is
+  raised as before). And an agent's Enter or click on such an app in Search (every theme), Classic's Start or a
+  launcher's tile said `final-action`; it now says what `open_app` says (`person-only` or `hidden-from-agent`), through
+  the new `handsFinalWhy` prop, which changes only the reason (`build/hands-test`, `launch_gate_scene`,
+  `hands_deny_test`, themes `session-rows-test`).
 
 - **Mail: sending is the person's own, whatever asked for it (2026-12-14).** The compose window's Send button
   carried no final mark (a primary button is final only inside a person-only surface) and the broker passed a plain

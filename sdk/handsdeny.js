@@ -55,4 +55,8 @@ export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (settingsPageN
 export const CAPTURE_APPS = Object.freeze(['camera', 'studio', 'recorder']);
 export const NEVER_APPS = Object.freeze(['passwords', ...CAPTURE_APPS]);
 export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[0]);
+// (QA round 8, A-3) the reason an agent's press of a launcher's row or tile of such an app is refused with: what open_app
+// says (the launch gate's word in sdk/hands.jsx), not the final step's own
+export const appPersonOnlyWhy = (id) => (appDenied(id) ? (appNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
+export const settingsPageWhy = (id) => (settingsPageDenied(id) ? (settingsPageNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
 export const appDeny = (id) => (appDenied(id) ? (appNever(id) ? 'never' : appLendable(id) ? 'person' : true) : undefined);
