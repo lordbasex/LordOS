@@ -16,6 +16,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 import { PowerGlyph, Chevron, FolderGlyph, PageGlyph, GearGlyph, SearchGlyph } from '../glyphs.jsx';
 import { BAR_H, BAR_W } from './Taskbar.jsx';
+import * as SDK from '@lordos/sdk';
+// (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
+// older LordOS without appPersonOnly marks nothing)
+const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
 
 export const START_DEFAULT = ['files', 'terminal', 'editor', 'calculator', 'notes', 'photos', 'player', 'mail', 'calendar',
   'contacts', 'store', 'settings', 'monitor', 'clock', 'help', 'about'];
@@ -35,7 +39,7 @@ export function pinToStart(id, on) {
 function Tile({ t, a, onOpen, onMenu, onDrag }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={() => { if (!dockDragJustEnded()) onOpen(); }} onContextMenu={onMenu} onMouseDown={onDrag}
+    <View onClick={() => { if (!dockDragJustEnded()) onOpen(); }} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={personOnly(a.id) || undefined}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: 92, height: 82, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 6, paddingHorizontal: 4,
         backgroundColor: hover ? t.hover : 'transparent' }}>
@@ -238,7 +242,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
     const rowProps = (i) => ({ selected: i === kSel, onHover: () => setKSel(i) });
     const appRow = (a, i, indent) => (
       <View key={`${indent ? 'g' : 'a'}:${a.id}`} ref={i === kSel ? selRow : undefined} style={indent ? { paddingInlineStart: 28 } : undefined}>
-        <Row t={t} Icon={a.Icon} title={a.name} {...rowProps(i)} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
+        <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} {...rowProps(i)} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
       </View>
     );
     body = (
@@ -287,7 +291,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {recent.map((a) => (
                 <View key={a.id} style={{ width: '50%' }}>
-                  <Row t={t} Icon={a.Icon} title={a.name} subtitle={tr('shell.classic.recentHint')} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
+                  <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} subtitle={tr('shell.classic.recentHint')} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
                 </View>
               ))}
             </View>

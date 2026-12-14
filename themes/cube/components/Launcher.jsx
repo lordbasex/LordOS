@@ -4,6 +4,10 @@
 import { View, Text, TextInput, ScrollView, t as tr, appName, refreshApps, APP_CATEGORIES, appCategory, dock, dockIdOf, useStore, settings } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Menu } from './Menu.jsx';
+import * as SDK from '@lordos/sdk';
+// (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
+// older LordOS without appPersonOnly marks nothing)
+const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
 
 const CELL = 124, BUBBLE = 84, ICON = 56;
 
@@ -49,7 +53,7 @@ export function Launcher({ t, apps, onOpen, onClose, area }) {
           {rows.map((row, r) => (
             <View key={r} style={{ flexDirection: 'row' }}>
               {row.map((a) => (
-                <View key={a.id} handsSelected={!!list[0] && list[0].id === a.id} onClick={(e) => { e.stopPropagation(); open(a.id); }}
+                <View key={a.id} handsSelected={!!list[0] && list[0].id === a.id} handsFinal={personOnly(a.id) || undefined} onClick={(e) => { e.stopPropagation(); open(a.id); }}
                   onContextMenu={(e) => { e.stopPropagation(); setCtx({ app: a, x: e.x, y: e.y }); }}
                   style={{ width: CELL, alignItems: 'center', gap: 8 }}>
                   <View style={{ width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center',

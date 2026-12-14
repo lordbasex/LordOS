@@ -6,6 +6,10 @@ import { View, Text, TextInput, ScrollView, screen, t as tr, appName, refreshApp
   beginDockDrag, dockDragJustEnded, launcherSections } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
+import * as SDK from '@lordos/sdk';
+// (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
+// older LordOS without appPersonOnly marks nothing)
+const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
 
 const COLS = 6, CELL = 130, ICON = 72;
 const chunk = (l) => { const out = []; for (let i = 0; i < l.length; i += COLS) out.push(l.slice(i, i + COLS)); return out; };
@@ -57,7 +61,7 @@ export function Launchpad({ t, apps, onOpen, onClose, area = { x: 0, y: 0, w: sc
           : (
           <View key={`${part}${r}`} style={{ flexDirection: 'row' }}>
             {row.map((a) => (
-              <View key={a.id} handsSelected={!!list[0] && list[0].id === a.id} onClick={(e) => { e.stopPropagation(); if (!dockDragJustEnded()) open(a.id); }}
+              <View key={a.id} handsSelected={!!list[0] && list[0].id === a.id} handsFinal={personOnly(a.id) || undefined} onClick={(e) => { e.stopPropagation(); if (!dockDragJustEnded()) open(a.id); }}
                 onMouseDown={(e) => { if (!e.button && dockIdOf(a)) beginDockDrag({ id: dockIdOf(a), Icon: a.Icon, x: e.x, y: e.y, source: 'launcher', onStart: onClose }); }}
                 onContextMenu={(e) => { e.stopPropagation(); setCtx({ app: a, x: e.x, y: e.y }); }}
                 style={{ width: CELL, alignItems: 'center', gap: 10 }}>

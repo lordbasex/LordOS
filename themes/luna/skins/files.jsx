@@ -290,7 +290,10 @@ function MenuRow({ t, font, it, onDone, active, subActive, subOpen, onHover }) {
       </View>
     );
   }
-  const lit = (hover || active) && !it.disabled;
+  // a menu the keyboard drives too (onHover: the pointer moves its active row): one row lit, the active one, so the
+  // pointer's last row doesn't stay lit beside the keyboard's (and only that row's submenu shows)
+  const steered = typeof onHover === 'function';
+  const lit = (steered ? active : hover || active) && !it.disabled;
   const sub = Array.isArray(it.submenu) ? it.submenu : null;
   return (
     <View onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
@@ -300,7 +303,7 @@ function MenuRow({ t, font, it, onDone, active, subActive, subOpen, onHover }) {
       <Text style={{ flex: 1, fontSize: 12, color: lit ? '#ffffff' : it.danger ? '#c8302a' : t.text, whiteSpace: 'nowrap', textAlign: 'start', ...fontOf(font) }}>{it.label}</Text>
       {sub ? <Text style={{ fontSize: 9, color: lit ? '#fff' : t.text }}>▶</Text> : it.hint ? <Text style={{ fontSize: 11, color: lit ? '#fff' : t.textDim, ...fontOf(font) }}>{it.hint}</Text> : null}
       {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
-      {sub && (hover || subOpen) ? (
+      {sub && (steered ? subOpen || (active && hover) : hover || subOpen) ? (
         <View style={{ position: 'absolute', insetInlineStart: 186, top: -3 }}><MenuBox t={t} font={font} items={sub} onDone={onDone} active={subOpen ? subActive : -1} /></View>
       ) : null}
     </View>

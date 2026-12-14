@@ -16,6 +16,10 @@ import { Surface } from './Surface.jsx';
 import { ActivityIcon, FolderGlyph, PageGlyph, SearchGlyph } from '../glyphs.jsx';
 import { activities, noteLaunch } from '../state.js';
 import { tween, EASE } from '../motion.js';
+import * as SDK from '@lordos/sdk';
+// (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
+// older LordOS without appPersonOnly marks nothing)
+const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
 
 const W = 680;
 const ROW = 44;
@@ -45,7 +49,7 @@ const Row = memo(function Row({ t, it, sec, selected, onPick, onHover }) {
 const AppTile = memo(function AppTile({ t, a, selected, onPick, onMenu }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={(e) => onPick(a, e)} handsSelected={!!selected} onContextMenu={(e) => onMenu(a, e)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={(e) => onPick(a, e)} handsSelected={!!selected} handsFinal={personOnly(a.id) || undefined} onContextMenu={(e) => onMenu(a, e)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: 98, height: 86, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, paddingHorizontal: 4,
         backgroundColor: selected ? t.accent : hover ? t.hover : 'transparent' }}>
       <a.Icon size={36} />

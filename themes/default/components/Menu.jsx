@@ -72,7 +72,9 @@ const SUB_W = 160;
 // parent, whose ← or Escape closes it. onEnter: the pointer came into this submenu (its parent keeps it open).
 // Every menu is drawn in the shell's popover layer (sdk/layers.js), above the Dock, the menu bar and
 // the windows wherever it is rendered from; its submenus go in the same layer, beside it.
-export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, above = false, sub = false, nodeRef, side = null, centered = false, onBack, keys = false, onStep, onEnter }) {
+// win: the window an app's menu belongs to (the menu bar's menus of the focused window): LordOS Hands records a click
+// in it as that app's, and treats it as that window's (handsWin), not as the shell's own surface
+export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, above = false, sub = false, nodeRef, side = null, centered = false, onBack, keys = false, onStep, onEnter, win }) {
   useBarHold();     // a menu of the shell is open: a bar that hides stays in view until it closes (sdk/barreveal.js)
   // while it shows, its keys are the menu's: Escape closes it and never reaches the app or machine behind (runtime holdKeyboard)
   useEffect(() => (sub ? undefined : holdKeyboard()), []);
@@ -204,7 +206,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   ));
   const body = (
     <>
-    <View ref={ref} handsPopup onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
+    <View ref={ref} handsPopup handsWin={typeof win === 'string' && win ? win : undefined} onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
       position: 'absolute', left: x, top: y, width, height: scrolls ? height : undefined, paddingVertical: scrolls ? 0 : 5, borderRadius: 9,
       backgroundColor: t.panelBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}`,
       boxShadow: '0 12px 32px rgba(0,0,0,0.35)', overflow: 'hidden',

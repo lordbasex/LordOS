@@ -259,7 +259,7 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
     <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
       {watch ? <BarCovered area={area} height={height} onChange={setCovered} /> : null}
       {clip ? <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height, overflow: 'hidden', display: away ? 'none' : 'flex' }}>{strip}</View> : strip}
-      {cur && <Menu key={open.name} x={open.x} y={area.y + height + 2} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} />}
+      {cur && <Menu key={open.name} x={open.x} y={area.y + height + 2} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} win={open.name !== 'logo' && focused ? focused : undefined} />}
     </View>
   );
 }
