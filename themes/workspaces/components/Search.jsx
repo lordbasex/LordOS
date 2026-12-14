@@ -31,7 +31,7 @@ function resultGlyph(t, it, sec) {
 
 const Row = memo(function Row({ t, it, sec, selected, onPick, onHover }) {
   return (
-    <View onClick={() => onPick(it)} onMouseEnter={onHover}
+    <View onClick={() => onPick(it)} onMouseEnter={onHover} handsFinal={it.final === true ? true : undefined}
       style={{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 10, backgroundColor: selected ? t.accent : 'transparent' }}>
       <View style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>{resultGlyph(t, it, sec)}</View>
       <View style={{ flex: 1, minWidth: 0 }}>

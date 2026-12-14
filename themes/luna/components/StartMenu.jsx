@@ -50,10 +50,11 @@ function PlaceMark({ kind }) {
   );
 }
 
+// final: logging out and shutting down are the person's own, never an AI agent's click (LordOS Hands)
 function FootButton({ t, font, label, color, onClick }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, height: 30 }}>
+    <View handsFinal onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, height: 30 }}>
       <View style={{ width: 22, height: 22, borderRadius: 4, background: color, border: '1px solid rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', opacity: hover ? 0.85 : 1 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: '#ffffff' }} />
       </View>

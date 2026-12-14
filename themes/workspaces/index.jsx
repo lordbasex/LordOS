@@ -345,8 +345,8 @@ function App() {
     // as Flow's menu: an app that doesn't answer is ended from here (❖⌥Esc)
     ...(getApp('forcequit') ? [{ label: tr('shell.menu.forceQuit'), hint: '❖⌥Esc', onClick: () => openHere('forcequit') }, '-'] : []),
     ...(session.managed() ? [{ label: tr('shell.menu.lock'), onClick: () => session.lock() }, { label: tr('shell.menu.switchUser'), onClick: () => session.switchUser() }] : []),
-    { label: tr('shell.menu.logout'), onClick: () => session.quit() },
-    ...(session.canPower() ? ['-', { label: tr('shell.menu.restart'), onClick: () => session.restart() }, { label: tr('shell.menu.shutdown'), onClick: () => session.shutdown() }] : []),
+    { label: tr('shell.menu.logout'), final: true, onClick: () => session.quit() },
+    ...(session.canPower() ? ['-', { label: tr('shell.menu.restart'), final: true, onClick: () => session.restart() }, { label: tr('shell.menu.shutdown'), final: true, onClick: () => session.shutdown() }] : []),
   ];
 
   return (
