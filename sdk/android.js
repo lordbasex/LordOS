@@ -8,6 +8,9 @@
 //   launchAndroidEntry(desktopId, launch)   runs an Android app's entry (launch()) once Android can take it: started or
 //                                thawed first, then its launcher up; tried again while its window doesn't map
 //   relaunchAndroidApp(desktopId)   the loading window's Try Again
+//   raiseAndroidWindow(desktopId)   an Android app already showing a window: that window to the front (QA Round 8 L-1)
+//   lastAndroidLaunch()          { pkg, at } of the last Android app launched (sdk/wayland.js drops Android's late raises
+//                                of another app's window meanwhile: androidmodel.js androidRaiseDropped, Z-1)
 //   androidInstall(app) / androidLaunch(pkg)   the Store's buttons, through the source
 //
 // The source is the bridge's side of LordOS: { phase(): 'off'|'starting'|'running'|'failed', store(): { on, catalog,
@@ -17,8 +20,8 @@
 // shows while no Android window is on screen and closes when the app's own window maps). Without it the Store's
 // "Android apps" section stays "Soon". Some tests and headless scenes set a made-up source.
 import { createStore } from './store.js';
-import { wm, windows } from './windows.js';
-import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
+import { wm, windows, activeDesktop } from './windows.js';
+import { bootPhase, needsLoading, isAndroidAppId, androidWindowToRaise } from './androidmodel.js';
 import { storeJobsRunning } from './androidsysmodel.js';
 import { ensureAndroid, thawAndroid, androidLaunchGate, androidLaunchByAgent, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
 import { androidPackageOfDesktop, relaunchStep, windowSeen, launchFailedFor, LAUNCH_RETRY_MS, LAUNCH_HOLD_MS, LAUNCH_FAIL_WATCH_MS } from './androidsysmodel.js';
@@ -123,6 +126,21 @@ export function launchAndroidEntry(desktopId, launch, name) {
   return p;
 }
 const windowOf = (pkg) => windows.get().some((w) => (w.args?.appId || w.appId) === `waydroid.${pkg}`);
+// (QA Round 8 L-1, Android 17) opening an Android app whose window is already there, under a LordOS window: Android sees
+// its task as visible and focused already ("onActivityRestartAttempt ... wasVisible=true"), so its composer asks for no
+// raise and nothing came forward. LordOS brings that window forward itself, as the Dock's click does; the launch still
+// runs after it (the entry's own bookkeeping). Asked by launchApp only after its agent gate (sdk/windows.js
+// agentLaunchRefused: a person-only app is still refused to an agent here) and only while Android takes this launch.
+// → whether a window came forward.
+export function raiseAndroidWindow(desktopId) {
+  if (androidLaunchGate() !== 'go') return false;
+  const w = androidWindowToRaise(windows.get(), desktopId, activeDesktop.get());
+  if (!w) return false;
+  wm.focus(w.id);
+  return true;
+}
+let lastLaunch = null;            // { pkg, at }: the last Android app this session launched
+export const lastAndroidLaunch = () => lastLaunch;
 const watching = new Map();       // pkg → its watcher { stop(), seen() }: one per app, however many times it is clicked
 // launched already and its window not shown yet: its watcher tries again itself (checked once Android can take a launch,
 // so a click after Android stopped still starts it)
@@ -134,6 +152,7 @@ function launched(pkg, launch, info) {
   const ok = run();
   if (ok !== true) { endAndroidLaunch(pkg); return ok; }
   if (!pkg) { endAndroidLaunch(pkg); return true; }
+  lastLaunch = { pkg, at: t0 };
   // clicked again after its window showed (its watcher only looks for launch_failed now): that watcher takes this
   // launch over, its hold and its time, so the hold is ended by it and a failure of this launch is still seen
   if (watching.has(pkg)) { watching.get(pkg).renew(t0); return true; }

@@ -692,4 +692,72 @@ t("QA ws243: the loading window says the app didn't open while Android is runnin
   assert.equal(M.SHOWN_MIN_MS, 1000);
 });
 
+// ---- QA Round 8 (Android 17): which Android window comes to the front ----
+t('QA Round 8 L-1: opening an Android app again brings its open window forward', () => {
+  const settings = { id: 'settings', app: 'settings', desktop: 1 };
+  const markor = { id: 'linux#94', app: 'linux', desktop: 1, args: { surface: 94, appId: 'waydroid.net.gsantner.markor' } };
+  const rec = { id: 'linux#90', app: 'linux', desktop: 1, args: { surface: 90, appId: 'waydroid.org.fossify.voicerecorder' } };
+  // QA's repro: Markor open, then Settings in front of it; the launcher's Markor finds Markor's window, not the recorder's
+  assert.equal(M.androidWindowToRaise([rec, markor, settings], 'waydroid.net.gsantner.markor', 1)?.id, 'linux#94');
+  assert.equal(M.androidWindowToRaise([rec, markor, settings], 'waydroid.org.fossify.voicerecorder', 1)?.id, 'linux#90');
+  // not open: nothing to raise (the launch opens it); never a notice, a floating window, a native window or a stray id
+  assert.equal(M.androidWindowToRaise([rec, settings], 'waydroid.net.gsantner.markor', 1), null);
+  assert.equal(M.androidWindowToRaise([{ ...markor, args: { ...markor.args, notice: true } }], 'waydroid.net.gsantner.markor', 1), null);
+  assert.equal(M.androidWindowToRaise([{ ...markor, pip: { x: 0, y: 0, w: 1, h: 1 } }], 'waydroid.net.gsantner.markor', 1), null);
+  assert.equal(M.androidWindowToRaise([{ id: 'markor', app: 'markor', desktop: 1 }], 'waydroid.net.gsantner.markor', 1), null);
+  assert.equal(M.androidWindowToRaise([markor], 'waydroid.', 1), null);
+  assert.equal(M.androidWindowToRaise([markor], 'net.gsantner.markor', 1), null);
+  assert.equal(M.androidWindowToRaise(null, 'waydroid.net.gsantner.markor', 1), null);
+  // two windows of the app: the one on this desktop, a shown one before a minimized one (as the Dock)
+  const m2 = { ...markor, id: 'linux#95', args: { ...markor.args, surface: 95 }, desktop: 2 };
+  const mMin = { ...markor, id: 'linux#96', args: { ...markor.args, surface: 96 }, minimized: true };
+  assert.equal(M.androidWindowToRaise([markor, m2], 'waydroid.net.gsantner.markor', 1)?.id, 'linux#94');
+  assert.equal(M.androidWindowToRaise([markor, mMin], 'waydroid.net.gsantner.markor', 1)?.id, 'linux#94');
+  assert.equal(M.androidWindowToRaise([m2], 'waydroid.net.gsantner.markor', 1)?.id, 'linux#95');
+});
+
+t('QA Round 8 Z-1: a late raise of the previous Android window is dropped, any other raise goes on', () => {
+  const ff = { id: 'linux#33', args: { surface: 33, appId: 'waydroid.org.mozilla.firefox' } };
+  const rec = { id: 'linux#36', args: { surface: 36, appId: 'waydroid.org.fossify.voicerecorder' } };
+  const chromium = { id: 'linux#40', args: { surface: 40, appId: 'chromium' } };
+  const files = { id: 'files', app: 'files' };
+  // QA's log: the recorder's window showed at 57.099 and holds the front; "asking the host to raise 20" (Firefox) at 57.360
+  assert.equal(M.androidRaiseDropped(ff, { front: rec, frontMappedAt: 57099, now: 57360 }), true);
+  // Signal's case: 0.67 s after the map
+  assert.equal(M.androidRaiseDropped(ff, { front: rec, frontMappedAt: 11307, now: 11980 }), true);
+  // an older window of the same app (Firefox's second window just opened) too
+  const ff2 = { id: 'linux#50', args: { surface: 50, appId: 'waydroid.org.mozilla.firefox' } };
+  assert.equal(M.androidRaiseDropped(ff, { front: ff2, frontMappedAt: 1000, now: 1500 }), true);
+  // the new window itself is never dropped
+  assert.equal(M.androidRaiseDropped(rec, { front: rec, frontMappedAt: 57099, now: 57360 }), false);
+  // once the new window has been there a while: an Android app opening another app's task raises it as before
+  assert.equal(M.androidRaiseDropped(ff, { front: rec, frontMappedAt: 57099, now: 57099 + M.FRESH_WINDOW_MS }), false);
+  assert.equal(M.androidRaiseDropped(ff, { front: rec, frontMappedAt: 0, now: 57360 }), false);
+  // a LordOS or Linux window in front: no rule of Android's window applies
+  assert.equal(M.androidRaiseDropped(ff, { front: files, frontMappedAt: 57099, now: 57360 }), false);
+  assert.equal(M.androidRaiseDropped(ff, { front: chromium, frontMappedAt: 57099, now: 57360 }), false);
+  // a Linux app's raise is never dropped, whatever Android did
+  assert.equal(M.androidRaiseDropped(chromium, { front: rec, frontMappedAt: 57099, now: 57360, launch: { pkg: 'org.fossify.voicerecorder', at: 57000 } }), false);
+  assert.equal(M.androidRaiseDropped(null, { front: rec, frontMappedAt: 57099, now: 57360 }), false);
+  assert.equal(M.androidRaiseDropped(files, { front: rec, frontMappedAt: 57099, now: 57360 }), false);
+  // the person just opened the recorder and its window hasn't shown yet: Firefox's raise is the bounce
+  assert.equal(M.androidRaiseDropped(ff, { front: ff, frontMappedAt: 1, now: 56900, launch: { pkg: 'org.fossify.voicerecorder', at: 56000 } }), true);
+  // the launched app's own window is raised; after the quiet time anything goes on
+  assert.equal(M.androidRaiseDropped(rec, { front: ff, frontMappedAt: 1, now: 56900, launch: { pkg: 'org.fossify.voicerecorder', at: 56000 } }), false);
+  assert.equal(M.androidRaiseDropped(ff, { front: ff, frontMappedAt: 1, now: 56000 + M.LAUNCH_QUIET_MS, launch: { pkg: 'org.fossify.voicerecorder', at: 56000 } }), false);
+  // a clock that went back says nothing
+  assert.equal(M.androidRaiseDropped(ff, { front: rec, frontMappedAt: 60000, now: 57360 }), false);
+  assert.equal(M.androidRaiseDropped(ff, { front: ff, now: 50000, launch: { pkg: 'org.fossify.voicerecorder', at: 56000 } }), false);
+});
+
+t('QA Round 8 / hwc 0028: an app that crashed as it opened raises no other app', () => {
+  // CrashProbe launched by the person, its task gone at once; Android's focus falls back to Signal and its composer
+  // (if 0028 let it through) asks to raise Signal's window: dropped, the host picks its next window itself
+  const signal = { id: 'linux#22', args: { surface: 22, appId: 'waydroid.org.thoughtcrime.securesms' } };
+  const settings = { id: 'settings', app: 'settings' };
+  assert.equal(M.androidRaiseDropped(signal, { front: settings, frontMappedAt: 0, now: 3000, launch: { pkg: 'org.lordos.crashprobe', at: 1000 } }), true);
+  // nothing in LordOS raises a window for a launch that failed: only the window of the app opened is ever raised
+  assert.equal(M.androidWindowToRaise([signal, settings], 'waydroid.org.lordos.crashprobe', 1), null);
+});
+
 console.log(`android-model-test: ${n} groups ok`);

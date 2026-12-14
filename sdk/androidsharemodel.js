@@ -65,6 +65,11 @@ export function shareNotice(answer, appName, paused) {
   return { key: whyKey(answer.why, paused), vars: { app: String(appName || answer.pkg || '') } };
 }
 
+// (QA Round 8 Z-2) the app the person shared with, whose window then comes to the front: Android opens its share screen
+// inside a task that may already have Android's focus (the app open under Files), and then its composer asks for no
+// raise. Only for a share that went through (ok); null otherwise.
+export const shareRaises = (answer) => (answer && answer.ok === true && typeof answer.pkg === 'string' && answer.pkg ? answer.pkg : null);
+
 // ---- from Android: files an Android app shared with "LordOS" land in ~/Android/Received (lord-droid writes them as the
 // person, never overwriting); the shell tells the person once per batch, with "Show in Files" ----
 export const RECEIVED_DIR = 'Android/Received';

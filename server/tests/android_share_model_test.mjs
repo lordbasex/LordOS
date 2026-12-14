@@ -107,5 +107,12 @@ eq('a picture opens', Q.androidBlocks({ name: 'a.jpg', path: `${H}/Android/Recei
 eq('elsewhere opens', Q.androidBlocks({ name: 'setup.deb', path: `${H}/Downloads/setup.deb` }, H), false);
 eq('a folder opens', Q.androidBlocks({ name: 'x.deb', dir: true, path: `${H}/Android/x.deb` }, H), false);
 
+// ---- QA Round 8 Z-2: the app shared with comes to the front (only for a share that went through) ----
+eq('Z-2: shared with Markor: its window comes forward', M.shareRaises({ ok: true, pkg: 'net.gsantner.markor' }), 'net.gsantner.markor');
+eq('Z-2: a refused share raises nothing', M.shareRaises({ why: 'agent', pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: a failed share raises nothing', M.shareRaises({ ok: false, why: 'failed', pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: still copying raises nothing yet', M.shareRaises({ req: 4, pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: no package, nothing', M.shareRaises({ ok: true }), null);
+eq('Z-2: no answer, nothing', M.shareRaises(null), null);
 console.log(`android-share-model-test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

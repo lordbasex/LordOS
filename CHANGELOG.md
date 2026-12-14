@@ -341,6 +341,38 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android windows come to the front when the person asks for them (QA 2026-12-14, Round 8 on Android 17: L-1, Z-1,
+  Z-2, C-2).** Android's composer asks LordOS to raise a window only when Android's own focus moves to its task, and
+  that missed three cases. All of them are now decided on LordOS's side, with no change to the Android image:
+  - **L-1 (medium):** an Android app already open under a LordOS window, opened again from the launcher, Start or
+    Search, stayed behind (4 of 4 in Flow and Classic). Android saw its task as visible and focused, logged
+    `onActivityRestartAttempt ... wasVisible=true`, and asked for no raise. `launchApp` now brings that app's window
+    forward itself, as the Dock's click does (`sdk/android.js` `raiseAndroidWindow`, `sdk/androidmodel.js`
+    `androidWindowToRaise`), then runs the launch as before. It is asked after the Hands gate (`agentLaunchRefused`),
+    so an AI agent's launch of a person-only app is still refused, and only while Android takes the launch
+    (`androidLaunchGate`).
+  - **Z-2:** after Files' "Share with an Android app", the app shared with now comes to the front when the share went
+    through (`sdk/androidsharemodel.js` `shareRaises`). Before, Markor got the text and stayed behind Files.
+  - **Z-1:** when a new Android app opened, Android's focus bounced back to the previous task, and its composer's late
+    raise put the previous app's window over the new one (4 of 15 opens from the Store, the launcher and Search). An
+    xdg-activation raise of an Android window is now dropped in two cases: while a new Android window that showed
+    less than 1.5 s ago is in front, and for 4 s after the person opened another Android app (`androidRaiseDropped`,
+    `sdk/wayland.js`). The rule only ever drops a raise of Android's own windows. Any other app's raise, and an
+    Android app opening another app's task later, go on as before. Together with the image's hwc patch 0028, it also
+    keeps an app that crashed as it opened from bringing another app forward.
+  - **C-2 (low):** with every step of the cascade taken (five windows open), the sixth window landed exactly on the
+    fifth. `cascadeSpot` (`sdk/desktopmodel.js`) now starts the cascade again one step to the end side, for as many
+    rounds as it has steps. With all of those taken, it picks the spot farthest from every corner already there.
+    This applies to Linux, Android and LordOS windows.
+  Tests:
+  - `tests/android_model_test.mjs`: opening the app again raises its window, never a notice, a floating window or a
+    native window. The late raise is dropped after a new window or a launch and kept otherwise. A crashed launch
+    raises no other app.
+  - `tests/android_share_model_test.mjs`: only a share that went through raises the app.
+  - `tests/desktop_model_test.mjs`: QA's five windows plus a sixth that lands on none of their corners, and 30 windows
+    in three layouts with no two on one corner while the area has room.
+  - `tests/android_ux_scene`, headless: an Android window under Settings comes forward when it is opened again. A late
+    raise right after another Android app's launch is dropped, and the same raise later goes through.
 - **Files → Share with an Android app said "Android is off" while Android was only paused (QA 2026-12-13).**
   lord-server answers one word, "off", for stopped and for paused; the sheet and the drop's notice now say "Android is
   paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),

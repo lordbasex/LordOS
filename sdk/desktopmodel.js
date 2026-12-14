@@ -248,19 +248,34 @@ export function outOfSight(list, active, overview, ids, frameOf, opaqueOf) {
 // cascade, inside the work area. The step used to be the count of open windows alone, so two windows opened while that
 // count was the same landed on the very same spot (a second Android app: its loading window had come and gone, QA
 // 2026-12-13 O-2). It still starts at that count's step (`n`), and goes on to the next one while a window already
-// has its corner there. others: the frames of the windows that show ({ x, y }); all taken: the first one.
+// has its corner there. others: the frames of the windows that show ({ x, y }).
+// Every step of the cascade taken (a sixth Android window with five open: it landed exactly on the fifth, QA Round 8
+// C-2): the cascade starts again one step to the end side (`round` r moves it r steps right, a title bar's width of
+// each window under it still shows), as many rounds as it has steps. All of those taken too, or squeezed onto each
+// other by the work area: the spot farthest from every corner already there, so no two windows share one while the
+// area has room for another.
 export const CASCADE_STEP = 24, CASCADE_SLOTS = 5, CASCADE_NEAR = 8;
 // step, slots: the cascade's own (a Linux window's 24 px and 5 steps by default; a LordOS app's 30 and 6).
 export function cascadeSpot(base, n, others, area, step = CASCADE_STEP, slots = CASCADE_SLOTS) {
   const CASCADE_STEP_ = step > 0 ? step : CASCADE_STEP, CASCADE_SLOTS_ = slots >= 1 ? Math.trunc(slots) : CASCADE_SLOTS;
-  const at = (i) => {
-    const x = base.x + i * CASCADE_STEP_, y = base.y + i * CASCADE_STEP_;
+  const at = (i, round = 0) => {
+    const x = base.x + (i + round) * CASCADE_STEP_, y = base.y + i * CASCADE_STEP_;
     return { x: Math.round(Math.max(area.x, Math.min(x, area.x + area.w - base.w))), y: Math.round(Math.max(area.y, Math.min(y, area.y + area.h - base.h))) };
   };
-  const taken = (p) => (others || []).some((o) => o && Math.abs(o.x - p.x) < CASCADE_NEAR && Math.abs(o.y - p.y) < CASCADE_NEAR);
+  const list = (others || []).filter(Boolean);
+  const taken = (p) => list.some((o) => Math.abs(o.x - p.x) < CASCADE_NEAR && Math.abs(o.y - p.y) < CASCADE_NEAR);
   const first = ((Math.trunc(Number(n)) || 0) % CASCADE_SLOTS_ + CASCADE_SLOTS_) % CASCADE_SLOTS_;
-  for (let k = 0; k < CASCADE_SLOTS_; k++) { const p = at((first + k) % CASCADE_SLOTS_); if (!taken(p)) return p; }
-  return at(first);
+  let best = null, bestGap = -1;
+  for (let r = 0; r < CASCADE_SLOTS_; r++) {
+    for (let k = 0; k < CASCADE_SLOTS_; k++) {
+      const p = at((first + k) % CASCADE_SLOTS_, r);
+      if (!taken(p)) return p;
+      // how near its nearest corner is (the larger, the more of each window shows)
+      const gap = Math.min(...list.map((o) => Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y))));
+      if (gap > bestGap) { best = p; bestGap = gap; }
+    }
+  }
+  return best || at(first);
 }
 
 export const NOTICE_MAX_W = 480, NOTICE_MAX_H = 300;

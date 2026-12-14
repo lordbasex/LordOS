@@ -17,7 +17,8 @@ import { desktopOfSurface } from './desktops.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
 import { linuxAppFor, windowLinuxApp, windowPixelIcons, androidTitle } from './apps.js';
-import { isAndroidAppId } from './androidmodel.js';
+import { isAndroidAppId, androidRaiseDropped } from './androidmodel.js';
+import { lastAndroidLaunch } from './android.js';
 import { shortcutsWho } from './kbinhibitmodel.js';
 import { webOwnerOf } from './webapps.js';
 import { osk } from './osk.js';
@@ -378,6 +379,12 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
     // it, so this is the click the theme's window never got; it comes forward and takes the keys, as a click would
     case 'pressed': if (acceptsAppRequest(win, activeDesktop.get())) wm.focus(id); break;
     case 'activate': case 'attention': {
+      // (QA Round 8 Z-1) Android's focus bounced back to the task it had while a new Android app opened: its composer's
+      // late raise of the previous window is dropped (androidmodel.js androidRaiseDropped; only ever an Android window's)
+      if (win) {
+        const fid = wm.focused();
+        if (androidRaiseDropped(win, { front: wm.get(fid), frontMappedAt: mappedAt.get(fid)?.t, launch: lastAndroidLaunch(), now: Date.now() })) break;
+      }
       const how = activationOutcome(win, wm.focused(), type === 'activate');
       if (how === 'focus') wm.focus(id); else if (how === 'attention' && !win.attention) wm.setAttention(id, true);
       break;
