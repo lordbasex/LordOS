@@ -5,6 +5,7 @@
 #endif
 #include "droid_admin.h"
 #include "../imager/imgverify.h"
+#include "../media/droidiconchk.h"
 #include "../pkg/crypto.h"
 #include "../pkg/http.h"
 
@@ -298,6 +299,32 @@ const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n
     return out;
 }
 
+int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at) {
+    if (pkg && pn) pkg[0] = 0;
+    if (at) *at = 0;
+    if (!pkg || pn < 2 || !at) return 0;
+    size_t vl = 0;
+    const char *v = state_value(state, len, "launch_failed", &vl);
+    if (!v || !vl) return 0;
+    const char *sp = memchr(v, ' ', vl);
+    if (!sp) return 0;
+    size_t pl = (size_t)(sp - v), dl = vl - pl - 1;
+    if (!pl || pl > DROIDA_APP_PKG_MAX || pl >= pn || !dl || dl > 12 || v[pl + 1] == '0') return 0;
+    long long t = 0;
+    for (size_t i = 0; i < dl; i++) {
+        char ch = v[pl + 1 + i];
+        if (ch < '0' || ch > '9') return 0;
+        t = t * 10 + (ch - '0');
+    }
+    char p[DROIDA_APP_PKG_MAX + 1];
+    memcpy(p, v, pl);
+    p[pl] = 0;
+    if (!droidicon_pkg_ok(p)) return 0;
+    memcpy(pkg, p, pl + 1);
+    *at = t;
+    return 1;
+}
+
 /* the person's state file (DROIDA_RUN/<uid>/state, root's, regular, never through a link) into buf; its length or -1 */
 static ssize_t state_read(uid_t uid, char *buf, size_t n) {
     char p[512];
@@ -335,6 +362,14 @@ void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, si
     droida_shared_parse(buf, (size_t)k, shared, sn);
     droida_busy_parse(buf, (size_t)k, busy, bn);
     *ready = droida_ready_parse(buf, (size_t)k);
+}
+
+int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
+    char buf[4096];
+    if (pkg && pn) pkg[0] = 0;
+    if (at) *at = 0;
+    ssize_t k = state_read(uid, buf, sizeof buf);
+    return k > 0 ? droida_launchfail_parse(buf, (size_t)k, pkg, pn, at) : 0;
 }
 
 int droida_others_running(uid_t uid) {

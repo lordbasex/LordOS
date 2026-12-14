@@ -338,6 +338,36 @@ int main(void) {
     CHECK(!strcmp(droida_busy_parse("pid=1\nbusy=install\n", 20, bz, sizeof bz), "install"), "busy install");
     static const char *const notbusy[] = { "busy=\n", "busy=installs\n", "busy=install \n", "busy=rm -rf\n", "xbusy=install\n", "pid=1\n", NULL };
     for (int i = 0; notbusy[i]; i++) CHECK(!droida_busy_parse(notbusy[i], strlen(notbusy[i]), bz, sizeof bz)[0], "busy not taken: %s", notbusy[i]);
+    /* ---- launch_failed=<package> <unix seconds> (C-1): that exact grammar only ---- */
+    {
+        char lp[DROIDA_APP_PKG_MAX + 1];
+        long long lt = -1;
+        const char *okst = "pid=9\nlaunch_failed=org.videolan.vlc 1797223713\nbusy=install\n";
+        CHECK(droida_launchfail_parse(okst, strlen(okst), lp, sizeof lp, &lt) && !strcmp(lp, "org.videolan.vlc") && lt == 1797223713LL,
+              "launch_failed taken");
+        CHECK(droida_launchfail_parse("launch_failed=a.b 5", 19, lp, sizeof lp, &lt) && lt == 5, "no final newline");
+        static const char *const badlf[] = { "launch_failed=\n", "launch_failed=org.a.b\n", "launch_failed=org.a.b \n",
+            "launch_failed= 5\n", "launch_failed=org.a.b  5\n", "launch_failed=org.a.b 5 \n", "launch_failed=org.a.b 05\n",
+            "launch_failed=org.a.b -5\n", "launch_failed=org.a.b 5x\n", "launch_failed=org.a.b 1234567890123\n",
+            "launch_failed=org.a.b 5\r\n", "launch_failed=org.a/b 5\n", "launch_failed=../x 5\n", "launch_failed=org.a b 5\n",
+            "launch_failed=.a 5\n", "xlaunch_failed=org.a.b 5\n", "launch_failed =org.a.b 5\n", "pid=1\n", NULL };
+        for (int i = 0; badlf[i]; i++) {
+            lt = -1;
+            strcpy(lp, "x");
+            CHECK(!droida_launchfail_parse(badlf[i], strlen(badlf[i]), lp, sizeof lp, &lt) && !lp[0] && lt == 0, "launch_failed refused: %s", badlf[i]);
+        }
+        char longpkg[300] = "launch_failed=a.";
+        for (int i = 0; i < 210; i++) strcat(longpkg, "b");
+        strcat(longpkg, " 5\n");
+        CHECK(!droida_launchfail_parse(longpkg, strlen(longpkg), lp, sizeof lp, &lt), "launch_failed: a package past the limit");
+        char small[4];
+        CHECK(!droida_launchfail_parse(okst, strlen(okst), small, sizeof small, &lt) && !small[0], "launch_failed: no room");
+        sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlaunch_failed=org.a.b 77\\n' > " D "/run/1000/state");
+        CHECK(droida_launchfail(1000, lp, sizeof lp, &lt) && !strcmp(lp, "org.a.b") && lt == 77, "launch_failed from the state file");
+        CHECK(!droida_launchfail(1001, lp, sizeof lp, &lt) && !lp[0], "launch_failed: no file");
+        sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
+        CHECK(!droida_launchfail(1000, lp, sizeof lp, &lt), "launch_failed: a link is never followed");
+    }
     int rdy = 1;
     sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=12.50\\nshared=on\\nbusy=install\\n' > " D "/run/1000/state");
     droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);

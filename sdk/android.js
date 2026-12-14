@@ -20,8 +20,8 @@ import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
 import { storeJobsRunning } from './androidsysmodel.js';
-import { ensureAndroid, androidLaunchGate, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
-import { androidPackageOfDesktop, relaunchStep, LAUNCH_RETRY_MS } from './androidsysmodel.js';
+import { ensureAndroid, androidLaunchGate, androidLaunchByAgent, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
+import { androidPackageOfDesktop, relaunchStep, windowSeen, launchFailedFor, LAUNCH_RETRY_MS, LAUNCH_HOLD_MS, LAUNCH_FAIL_WATCH_MS } from './androidsysmodel.js';
 
 export const LOADING_APP = 'androidstart';
 
@@ -88,63 +88,112 @@ export function openAndroidApp(entry, run) {
 
 // An Android app's launcher entry (desktopId "waydroid.<package>") run by launch() (true when it started) only once
 // Android can take it (androidsysmodel.js launchWait): started or thawed on demand, then its launcher up; Android isn't
-// frozen meanwhile (noteAndroidLaunch). LAUNCH_RETRY_MS after each launch whose window hasn't mapped, it runs again
-// (relaunchStep). lord.apps.launch only says that lord-droid-wm started, not that it reached Android: an early one
-// exits with "Android is not running (or paused)" and nobody sees it, so a missing window is the only sign.
+// frozen meanwhile (noteAndroidLaunch). Then its watcher (launched below) follows it every WATCH_TICK_MS:
+//   - its window counts as shown only after SHOWN_MIN_MS on screen (an app that closes as it opens showed one for 30 ms);
+//   - lord-droid-wm's launch_failed for this launch (lord.android.state().launchFailed) ends it at once: the loading
+//     window (opened for it if there was none) says the app didn't open, with Try Again;
+//   - LAUNCH_RETRY_MS after each launch with no window, the entry runs again (relaunchStep); Android paused meanwhile is
+//     woken first for the person's own launch, never a reason to give up.
+// lord.apps.launch only says that lord-droid-wm started, not that it reached Android: an early one exits with
+// "Android is not running (or paused)" and nobody sees it, so a missing window is the only sign besides launch_failed.
 // One launch per app at a time: clicked again while it waits for Android, the same promise (no second launch, no second
-// wait); clicked again while its window hasn't mapped yet, nothing more runs (its watcher tries again itself).
+// wait); clicked again while its window hasn't shown yet, nothing more runs (its watcher tries again itself).
+// name: the app's name, for a loading window opened only to say it didn't open.
 // → true, false, or a promise of either (rejected when Android couldn't be started: the admin action's error).
 const pending = new Map();        // pkg → the promise of its launch while it waits for Android
-export function launchAndroidEntry(desktopId, launch) {
+export function launchAndroidEntry(desktopId, launch, name) {
   const pkg = androidPackageOfDesktop(desktopId);
   // an AI agent's launch runs only while Android can take it at once (androidsys.js androidLaunchGate): starting or
   // waking it is refused to an agent's input, so nothing is started, held or waited for
   if (androidLaunchGate() !== 'go') return false;
   if (pkg && pending.has(pkg)) return pending.get(pkg);
+  const info = { desktopId: String(desktopId || ''), name: typeof name === 'string' ? name : '', agent: androidLaunchByAgent() };
   noteAndroidLaunch(pkg);
   const st = refreshAndroidSys();
-  if (st.running && !st.frozen && st.ready) return waiting(pkg) ? true : launched(pkg, launch, launch(), 1);
+  if (st.running && !st.frozen && st.ready) return waiting(pkg) ? true : launched(pkg, launch, info);
   const first = st.running && !st.frozen ? Promise.resolve() : ensureAndroid();
   const p = first.then(() => whenAndroidReady()).then((verdict) => {
     if (pkg) pending.delete(pkg);
     // stopped meanwhile (the person did, or it failed): the loading window says it couldn't start
     if (verdict === 'stopped') { endAndroidLaunch(pkg); return false; }
     // 'ready', or 'timeout' (an image that never says its launcher is up): the entry runs
-    return waiting(pkg) ? true : launched(pkg, launch, launch(), 1);
+    return waiting(pkg) ? true : launched(pkg, launch, info);
   }, (e) => { if (pkg) pending.delete(pkg); endAndroidLaunch(pkg); throw e; });
   if (pkg) pending.set(pkg, p);
   return p;
 }
 const windowOf = (pkg) => windows.get().some((w) => (w.args?.appId || w.appId) === `waydroid.${pkg}`);
 const watching = new Map();       // pkg → its watcher { stop(), seen() }: one per app, however many times it is clicked
-// launched already and its window not seen yet: its watcher tries again itself (checked once Android can take a launch,
+// launched already and its window not shown yet: its watcher tries again itself (checked once Android can take a launch,
 // so a click after Android stopped still starts it)
 const waiting = (pkg) => !!pkg && watching.has(pkg) && !watching.get(pkg).seen();
-function launched(pkg, launch, ok, tries) {
+export const WATCH_TICK_MS = 1000;
+function launched(pkg, launch, info) {
+  const run = () => { try { return launch(); } catch (e) { return false; } };
+  const t0 = Date.now();
+  const ok = run();
   if (ok !== true) { endAndroidLaunch(pkg); return ok; }
   if (!pkg) { endAndroidLaunch(pkg); return true; }
   if (watching.has(pkg)) return true;
-  // its window mapped at any time since the launch counts (closed again before the check: never launched again)
-  let seen = windowOf(pkg);
-  const unsub = windows.subscribe(() => { if (!seen && windowOf(pkg)) seen = true; });
-  // ends this app's launch hold only (another app's pending launch keeps its own)
-  const stop = () => { unsub(); watching.delete(pkg); endAndroidLaunch(pkg); };
-  watching.set(pkg, { stop, seen: () => seen || windowOf(pkg) });
-  const check = (n) => setTimeout(() => {
-    const step = relaunchStep({ shown: seen || windowOf(pkg), tries: n, st: refreshAndroidSys() });
-    if (step === 'done') { stop(); return; }
-    // no window after every try (an app whose first screen is Android's own dialog): the loading window says so now,
-    // not when its own wait runs out (a window that maps later still closes it)
-    if (step === 'give-up') { stop(); loadingFailed(pkg); return; }
-    let again = true;
-    if (step === 'again') { try { again = launch() === true; } catch (e) { again = false; } }
-    if (again) check(n + 1); else { stop(); loadingFailed(pkg); }
-  }, LAUNCH_RETRY_MS);
-  check(tries);
+  let at = t0;                    // the last launch: a launch_failed older than it is about an earlier one
+  let tries = 1;
+  let next = t0 + LAUNCH_RETRY_MS;
+  let wokeAt = 0;
+  let held = true;                // this launch still holds Android awake (noteAndroidLaunch)
+  // its window as watched: shown once it stayed SHOWN_MIN_MS (also when it closed again before a check)
+  let win = windowSeen(null, windowOf(pkg), t0);
+  const look = () => { win = windowSeen(win, windowOf(pkg), Date.now()); };
+  const unsub = windows.subscribe(look);
+  const release = () => { if (held) { held = false; endAndroidLaunch(pkg); } };
+  let timer = 0;
+  const stop = () => { clearTimeout(timer); unsub(); watching.delete(pkg); release(); };
+  watching.set(pkg, { stop, seen: () => { look(); return win.seen; } });
+  const tick = () => {
+    const now = Date.now();
+    look();
+    const st = refreshAndroidSys();
+    const failed = launchFailedFor(st.launchFailed, pkg, at);
+    // shown: the hold ends (Android may idle again), but lord-droid-wm's verdict is still looked for a moment
+    if (win.seen && !failed) {
+      release();
+      if (now - win.since >= LAUNCH_FAIL_WATCH_MS || now - t0 >= LAUNCH_HOLD_MS) { stop(); return; }
+      timer = setTimeout(tick, WATCH_TICK_MS);
+      return;
+    }
+    const step = failed || now >= next ? relaunchStep({ shown: false, young: win.since > 0, failed, tries, st }) : 'tick';
+    // the whole watch never outlasts the launch's hold; a pause met by an AI agent's launch is not woken
+    if (step === 'failed' || step === 'give-up' || (step !== 'tick' && now - t0 >= LAUNCH_HOLD_MS) || (step === 'wake' && info.agent)) {
+      stop();
+      loadingFailed(pkg, info, step === 'failed');
+      return;
+    }
+    if (step === 'wake') {
+      // paused meanwhile: woken (at most once per LAUNCH_RETRY_MS); the entry runs again once Android can take it
+      if (!wokeAt || now - wokeAt >= LAUNCH_RETRY_MS) { wokeAt = now; Promise.resolve().then(() => ensureAndroid()).catch(() => {}); }
+      next = now + WATCH_TICK_MS;
+    } else if (step === 'again') {
+      at = now;
+      tries++;
+      if (run() !== true) { stop(); loadingFailed(pkg, info, false); return; }
+      next = now + LAUNCH_RETRY_MS;
+    } else if (step === 'wait') {
+      tries++;
+      next = now + LAUNCH_RETRY_MS;
+    }
+    timer = setTimeout(tick, WATCH_TICK_MS);
+  };
+  timer = setTimeout(tick, WATCH_TICK_MS);
   return true;
 }
-function loadingFailed(pkg) {
-  for (const w of windows.get()) if (w.app === LOADING_APP && w.args?.pkg === pkg) wm.setArgs(w.id, { launchFailed: true });
+// the loading window of pkg says the app didn't open (Try Again); open: lord-droid-wm saw it close as it opened, which the
+// window says, and one is opened for it when there is none (Android was already up, so no loading window was shown)
+function loadingFailed(pkg, info, open) {
+  let found = false;
+  const args = { launchFailed: true, launchClosed: !!open };
+  for (const w of windows.get()) if (w.app === LOADING_APP && w.args?.pkg === pkg) { found = true; wm.setArgs(w.id, args); }
+  if (!found && open && info) {
+    wm.open(LOADING_APP, { instance: pkg, args: { pkg, name: info.name || pkg, desktopId: info.desktopId || `waydroid.${pkg}`, startedAt: Date.now(), ...args } });
+  }
 }
 
 export function relaunchAndroidApp(desktopId) {

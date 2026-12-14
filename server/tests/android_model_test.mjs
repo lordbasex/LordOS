@@ -684,6 +684,11 @@ t("QA ws243: the loading window says the app didn't open while Android is runnin
   assert.equal(M.failedKeys(undefined, undefined).hint, 'shell.android.loadingFailedHint');
   // the bridge's "failed" wins over a container still running (review of #433)
   assert.equal(M.failedKeys(true, 'failed').title, 'shell.android.loadingFailed');
+  // C-1: lord-droid-wm saw the app close as it opened: the same title, the hint says so; never when Android itself is down
+  assert.deepEqual(M.failedKeys(true, 'unknown', true), { title: 'shell.android.appNotOpened', hint: 'shell.android.appClosedHint' });
+  assert.equal(M.failedKeys(false, 'off', true).hint, 'shell.android.loadingFailedHint');
+  assert.equal(M.failedKeys(true, 'unknown', 'yes').hint, 'shell.android.appNotOpenedHint');
+  assert.equal(M.SHOWN_MIN_MS, 1000);
 });
 
 console.log(`android-model-test: ${n} groups ok`);

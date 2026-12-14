@@ -203,10 +203,14 @@ eq('x86_64 ok', M.androidArchOk('x86_64'), true);
   r = run(awake, [{ type: 'open', now: T }, { type: 'launch', now: T }, { type: 'sync', running: true, ready: true, now: T + 1000 },
     { type: 'tick', now: T + 5000, idleMinutes: 10 }, { type: 'tick', now: T + 10000, idleMinutes: 10 }, { type: 'tick', now: T + 60000, idleMinutes: 10 }]);
   eq('launch pending: thawed, never frozen under it', r.acts, ['thaw', null, null, null, null, null]);
-  // its window maps: done; closed again: the usual grace
-  const w = run(r.s, [{ type: 'windows', count: 1, now: T + 61000 }, { type: 'windows', count: 0, now: T + 90000 },
+  // a window mapping doesn't end it (QA ws248, C-1: VLC's window lived 30 ms, the launch ended as opened and Android
+  // paused): only its watcher's launch-end does, once the app's window stayed SHOWN_MIN_MS; then the usual grace
+  const w = run(r.s, [{ type: 'windows', count: 1, now: T + 61000 }, { type: 'windows', count: 0, now: T + 61030 },
+    { type: 'tick', now: T + 61030 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('launch: a window that came and went keeps the hold', [w.acts, Object.keys(w.s.launches)], [[null, null, null], ['p:']]);
+  const w2 = run(r.s, [{ type: 'windows', count: 1, now: T + 61000 }, { type: 'launch-end', now: T + 62000 }, { type: 'windows', count: 0, now: T + 90000 },
     { type: 'tick', now: T + 90000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
-  eq('launch: its window ends it', [w.acts, w.s.launches], [[null, null, 'freeze'], {}]);
+  eq('launch: its watcher ends it', [w2.acts, w2.s.launches], [[null, null, null, 'freeze'], {}]);
   // the launch gave up (Android stopped, refused): the hold ends
   const f = run(r.s, [{ type: 'launch-end', now: T + 61000 }, { type: 'tick', now: T + 62000, idleMinutes: 10 }, { type: 'tick', now: T + 62000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
   eq('launch-end: idles again', f.acts, [null, null, 'freeze']);
@@ -222,8 +226,8 @@ eq('x86_64 ok', M.androidArchOk('x86_64'), true);
   r = run({ phase: 'running', windows: 0, idleSince: T - 60000, readySince: T - 600000, runningSince: T - 700000 },
     [{ type: 'launch', now: T }, { type: 'tick', now: T + 5000 }, { type: 'tick', now: T + 10000 }]);
   eq('warm launch: not frozen under it', r.acts, [null, null, null]);
-  // a second window while another Android app is on screen: the count going up ends it
-  eq('another window mapped ends it', M.step({ phase: 'running', windows: 1, launches: { 'p:a': 5 } }, { type: 'windows', count: 2, now: 9 }).state.launches, {});
+  // a second window while another Android app is on screen: whose it is isn't known, so the hold stays
+  eq('another window mapped keeps it', M.step({ phase: 'running', windows: 1, launches: { 'p:a': 5 } }, { type: 'windows', count: 2, now: 9 }).state.launches, { 'p:a': 5 });
   // two apps opened at once (security review L1): each launch is held on its own; one ending (its window mapped, its
   // watcher stopped) never ends the other's hold, which would let Android freeze under B's unmapped window
   const two = run(awake, [{ type: 'open', now: T }, { type: 'launch', pkg: 'org.a', now: T }, { type: 'launch', pkg: 'org.b', now: T + 2000 },
@@ -269,6 +273,32 @@ eq('x86_64 ok', M.androidArchOk('x86_64'), true);
   eq('relaunch: no window, Android not ready: counted, no launch', M.relaunchStep({ shown: false, tries: 1, st: booting }), 'wait');
   eq('relaunch: Android stopped: give up', M.relaunchStep({ shown: false, tries: 1, st: off }), 'give-up');
   eq('relaunch: at most LAUNCH_TRIES launches', M.relaunchStep({ shown: false, tries: M.LAUNCH_TRIES, st: up }), 'give-up');
+  // C-1: lord-droid-wm's launch_failed ends it; a window on screen less than SHOWN_MIN_MS is looked at again, no try
+  // counted; Android paused meanwhile is woken, never a reason to give up (QA ws248: VLC)
+  const paused = { running: true, frozen: true, ready: true };
+  eq('relaunch: launch_failed', M.relaunchStep({ shown: false, failed: true, tries: 1, st: up }), 'failed');
+  eq('relaunch: launch_failed wins over a window', M.relaunchStep({ shown: true, failed: true, tries: 1, st: up }), 'failed');
+  eq('relaunch: a young window', M.relaunchStep({ shown: false, young: true, tries: M.LAUNCH_TRIES, st: up }), 'soon');
+  eq('relaunch: paused meanwhile: woken', M.relaunchStep({ shown: false, tries: 1, st: paused }), 'wake');
+  eq('relaunch: paused, tries left or not, a stop still gives up', [M.relaunchStep({ shown: false, tries: M.LAUNCH_TRIES, st: paused }),
+    M.relaunchStep({ shown: false, tries: 1, st: { running: false, frozen: true } })], ['give-up', 'give-up']);
+  // a window counts as shown after SHOWN_MIN_MS on screen, also when it closed after that; 30 ms is not shown
+  let ws = M.windowSeen(null, true, 1000);
+  eq('window: just mapped', ws, { since: 1000, seen: false });
+  eq('window: 30 ms and gone', M.windowSeen(M.windowSeen(ws, true, 1030), false, 1030), { since: 0, seen: false });
+  eq('window: on screen SHOWN_MIN_MS', M.windowSeen(ws, true, 1000 + M.SHOWN_MIN_MS).seen, true);
+  eq('window: gone after SHOWN_MIN_MS still counts', M.windowSeen(ws, false, 1000 + M.SHOWN_MIN_MS + 5).seen, true);
+  eq('window: seen stays seen', M.windowSeen({ since: 0, seen: true }, false, 5).seen, true);
+  eq('window: back again starts over', M.windowSeen(M.windowSeen(M.windowSeen(ws, false, 1500), true, 2000), true, 2500), { since: 2000, seen: false });
+  // lord.android.state().launchFailed: checked, and about this launch only (its whole second, not before)
+  eq('launchFailedOf: taken', M.launchFailedOf({ pkg: 'org.videolan.vlc', at: 1797223713 }), { pkg: 'org.videolan.vlc', at: 1797223713 });
+  for (const bad of [null, 'org.a 5', { pkg: 'org.a' }, { pkg: 'x', at: 5 }, { pkg: '../a.b', at: 5 }, { pkg: 'org.a', at: 0 }, { pkg: 'org.a', at: -3 },
+    { pkg: 'org.a', at: 1.5 }, { pkg: 'org.a', at: '5' }, { pkg: 'a.'.repeat(120) + 'b', at: 5 }, [1, 2]]) eq(`launchFailedOf refuses ${JSON.stringify(bad)}`, M.launchFailedOf(bad), null);
+  eq('launchFailedFor: this launch', M.launchFailedFor({ pkg: 'org.a', at: 1000 }, 'org.a', 1000500), true);
+  eq('launchFailedFor: same second counts', M.launchFailedFor({ pkg: 'org.a', at: 1000 }, 'org.a', 1000999), true);
+  eq('launchFailedFor: an earlier launch\'s', M.launchFailedFor({ pkg: 'org.a', at: 999 }, 'org.a', 1000000), false);
+  eq('launchFailedFor: another app\'s', M.launchFailedFor({ pkg: 'org.b', at: 2000 }, 'org.a', 1000000), false);
+  eq('launchFailedFor: none', M.launchFailedFor(null, 'org.a', 1), false);
 }
 
 eq('arm64 refused', [M.androidArchOk('aarch64'), M.androidArchOk('arm64'), M.androidArchOk('armv7l')], [false, false, false]);

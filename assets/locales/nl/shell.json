@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Probeer het zo opnieuw of herstart de computer.",
   "android.appNotOpened": "De app is niet geopend",
   "android.appNotOpenedHint": "Android draait, maar het venster van de app verscheen niet. Probeer het zo meteen opnieuw.",
+  "android.appClosedHint": "De app sloot meteen na het openen. Probeer het opnieuw; blijft hij sluiten, dan werkt hij misschien niet op deze computer.",
   "android.retry": "Probeer opnieuw",
   "android.close": "Sluit",
   "category.Android": "Android-apps"

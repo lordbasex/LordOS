@@ -354,6 +354,30 @@
       await shot('search-typed');
     }
 
+    // C-1 (2026-12-14): lord-droid-wm saw the launched app close as it opened (the state file's launch_failed=). An older
+    // one (before this launch) is not about it; one for this launch makes the loading window say the app closed as it
+    // opened, with Try Again, within a couple of the watcher's ticks
+    const loadingOf = (pkg) => sdk.windows.get().find((w) => w.app === 'androidstart' && w.args?.pkg === pkg);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.stuck', at: Math.floor(Date.now() / 1000) - 30 };
+    const t0 = Date.now();
+    const launchedOk = sdk.launchApp('desktop:waydroid.org.example.stuck');
+    await sleep(2500);
+    step('launch_failed: an older one is not about this launch', launchedOk === true && !loadingOf('org.example.stuck')?.args?.launchFailed);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.other', at: Math.floor(Date.now() / 1000) };
+    await sleep(1500);
+    step('launch_failed: another app\'s is not about this one', !loadingOf('org.example.stuck')?.args?.launchFailed);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.stuck', at: Math.floor(Date.now() / 1000) };
+    let lw = null;
+    for (let i = 0; i < 16 && !(lw = loadingOf('org.example.stuck'))?.args?.launchFailed; i++) await sleep(250);
+    step('launch_failed: the loading window says it failed, closed as it opened', !!lw && lw.args.launchFailed === true && lw.args.launchClosed === true,
+      `after ${Date.now() - t0} ms`);
+    await sleep(600);
+    step('launch_failed: "the app didn\'t open", its hint and Try Again', !!shownText(sdk.t('shell.android.appNotOpened'))
+      && !!shownText(sdk.t('shell.android.appClosedHint')) && !!shownText(sdk.t('shell.android.retry')));
+    await shot('launch-failed');
+    globalThis.__sceneLaunchFailed = null;
+    if (lw) sdk.wm.close(lw.id, true);
+
     log('done');
   })();
 })();

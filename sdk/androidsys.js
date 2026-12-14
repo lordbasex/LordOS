@@ -31,7 +31,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -53,7 +53,9 @@ export function refreshAndroidSys() {
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
-    microg: st.microg === true, microgSupported: st.microgSupported === true };
+    microg: st.microg === true, microgSupported: st.microgSupported === true,
+    // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
+    launchFailed: launchFailedOf(st.launchFailed) };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
@@ -177,6 +179,9 @@ function start() {
 let agentTurns = 0;
 export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
 const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+// whether the input being handled now is an AI agent's (a launch's watcher remembers it: a pause met later is woken
+// only for the person's own launch, since waking Android is an administrator action refused to an agent)
+export const androidLaunchByAgent = () => agentInput();
 let freezeAt = 0;         // when the lifecycle's last pause was ordered, 0 once it was answered
 // 'go', or 'android-off': the launch being asked now is an AI agent's and Android is stopped, paused or being paused
 // (androidsysmodel.js launchGate). Read and answered in one turn; sdk/android.js asks it before anything is opened.
