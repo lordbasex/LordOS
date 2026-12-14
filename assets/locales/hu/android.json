@@ -26,6 +26,7 @@
   },
   "settings.backgroundTitle": "Futás a háttérben",
   "settings.backgroundFooter": "Az itt bekapcsolt alkalmazások az ablakaik bezárása után is futva tartják az Androidot, például értesítésekhez. Ez több memóriát és akkut fogyaszt.",
+  "settings.backgroundStop": "A többi Android-alkalmazás leáll, amikor bezárja az utolsó ablakát, így semmi sem szól vagy fut tovább észrevétlenül.",
   "settings.noApps": "A telepített Android-alkalmazások itt jelennek meg.",
   "settings.privacyTitle": "Adatvédelem",
   "settings.mic": "Mikrofon",

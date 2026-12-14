@@ -1,7 +1,7 @@
 // Settings → Android (LordOS-bridge docs/ANDROID.md §2, docs/PHASES.md A1 item 7 and "Android lifecycle", approved
 // 2026-12-07; sdk/androidsys.js): the "Turn on Android apps" switch (the lordos-bridge-android package, the binder
 // modules and LordOS's own Android images, each a closed admin action), what Android is doing now, when it stops by
-// itself, the apps allowed to keep it running in the background, the microphone (off by default; person-only), the
+// itself, the apps allowed to keep running in the background (the others are stopped when their last window closes), the microphone (off by default; person-only), the
 // shared folder ~/Android, the space it takes and "Remove Android": its data deleted (it can't go to the Trash: it
 // belongs to Android's own users), the person's ~/Android folder to the Trash, and for an administrator the images too.
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
@@ -152,6 +152,8 @@ export function AndroidSettings() {
       ) : null}
       {on ? (
         <Section title={tr('android.settings.backgroundTitle')} footer={tr('android.settings.backgroundFooter')}>
+          {/* the rest are force-stopped by lord-server when their last window is closed (wl.c droid_stop_tick) */}
+          <Note>{tr('android.settings.backgroundStop')}</Note>
           {apps.length ? apps.map((a) => (
             <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}>
               <Toggle small on={prefs.background.includes(a.pkg)} onChange={(v) => toggleBackground(a.pkg, v)} />

@@ -5,6 +5,7 @@
 #endif
 #include "droidshare.h"
 #include "../fsops.h"
+#include "../sec/json.h"
 #ifndef DROIDSHARE_TEST
 #include "../fsasync.h"
 #endif
@@ -970,6 +971,7 @@ int dsh_verb_ok(const char *words) {
     if (!strcmp(w[0], "info")) return k == 2 && dsh_pkg_ok(w[1]) && droidshare_installed(w[1], NULL);
     if (!strcmp(w[0], "resize"))
         return k == 4 && dsh_pkg_ok(w[1]) && droidshare_installed(w[1], NULL) && dsh_dim_ok(w[2]) && dsh_dim_ok(w[3]);
+    if (!strcmp(w[0], "stop")) return k == 2 && dsh_pkg_ok(w[1]) && dsh_stop_pkg_ok(w[1]) && droidshare_installed(w[1], NULL);
     if (!strcmp(w[0], "apply-settings")) {
         if (k < 2 || k > 5) return 0;
         unsigned seen = 0;
@@ -990,6 +992,11 @@ static char *verb_job(const char *words) {
     char *j = malloc(96);
     if (!j) return NULL;
     if (k < 1) { snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_APP)); return j; }
+    /* stop: the person's background list read here, just before (listed, or a list that can't be read: nothing run) */
+    if (!strcmp(w[0], "stop") && (k != 2 || dsh_bg_listed_home(w[1]) != 0)) {
+        snprintf(j, 96, "{\"ok\":false,\"why\":\"background\"}");
+        return j;
+    }
     const char *argv[VERB_WORDS + 2];
     argv[0] = prog_path;
     for (int i = 0; i < k; i++) argv[i + 1] = w[i];
@@ -1014,4 +1021,117 @@ int droidshare_verb(const char *words, int *why) {
 #endif
     if (req <= 0) { *why = DSH_E_BUSY; return -1; }
     return req;
+}
+
+/* ---- stopping an app when its last window is closed (droidshare.h) ---- */
+
+int dsh_stop_pkg_ok(const char *pkg) {
+    static const char *const core[] = { "android", "com.android.systemui", "com.android.launcher3", "com.android.phone",
+                                        "com.android.shell", NULL };
+    if (!pkg || !pkg[0] || !strncmp(pkg, "org.lordos.", 11)) return 0;
+    for (int i = 0; core[i]; i++) if (!strcmp(pkg, core[i])) return 0;
+    return 1;
+}
+
+int dsh_bg_listed(const char *json, size_t n, const char *pkg) {
+    if (!json || !n) return 0;
+    JDoc d = { 0 };
+    if (json_parse(json, n, &d, NULL, 0) || !d.root || d.root->type != J_OBJ) { json_free(&d); return -1; }
+    int r = 0;
+    const JVal *a = json_get(d.root, "android");
+    const JVal *bg = a && a->type == J_OBJ ? json_get(a, "background") : NULL;
+    if (a && a->type != J_OBJ) r = -1;
+    else if (bg && bg->type != J_ARR && bg->type != J_NULL) r = -1;
+    else if (bg && bg->type == J_ARR)
+        for (const JVal *v = bg->kid; v && !r; v = v->next) if (v->type == J_STR && pkg && !strcmp(v->str, pkg)) r = 1;
+    json_free(&d);
+    return r;
+}
+
+#define DSH_SETTINGS_MAX (4u << 20)
+int dsh_bg_listed_home(const char *pkg) {
+    if (home_dir[0] != '/') return -1;
+    char p[PATH_MAX];
+    if (snprintf(p, sizeof p, "%s/.config/lordos/settings.json", home_dir) >= (int)sizeof p) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return errno == ENOENT ? 0 : -1;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || (size_t)st.st_size > DSH_SETTINGS_MAX) { close(fd); return -1; }
+    size_t n = (size_t)st.st_size, got = 0;
+    char *t = malloc(n + 1);
+    while (t && got < n) {
+        ssize_t r = read(fd, t + got, n - got);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    close(fd);
+    if (!t || got != n) { free(t); return -1; }
+    t[n] = 0;
+    int r = dsh_bg_listed(t, n, pkg);
+    free(t);
+    return r;
+}
+
+/* main thread only (wl.c): the closes asked and the stops pending, DSH_STOP_SLOTS of each (the oldest replaced) */
+typedef struct { char pkg[DSH_PKG_MAX + 1]; double at; } StopSlot;
+static StopSlot close_asked[DSH_STOP_SLOTS], stop_due[DSH_STOP_SLOTS];
+
+/* pkg's slot in a; else, when take, the free or oldest one; else -1 */
+static int slot_of(StopSlot *a, const char *pkg, int take) {
+    int old = 0;
+    for (int i = 0; i < DSH_STOP_SLOTS; i++) {
+        if (a[i].at > 0 && !strcmp(a[i].pkg, pkg)) return i;
+        if (a[i].at < a[old].at) old = i;
+    }
+    return take ? old : -1;
+}
+
+void dsh_stop_close_asked(const char *pkg, double now_ms) {
+    if (!dsh_pkg_ok(pkg)) return;
+    int i = slot_of(close_asked, pkg, 1);
+    snprintf(close_asked[i].pkg, sizeof close_asked[i].pkg, "%s", pkg);
+    close_asked[i].at = now_ms > 0 ? now_ms : 1;
+}
+
+int dsh_stop_last_gone(const char *pkg, double now_ms) {
+    if (!dsh_pkg_ok(pkg)) return 0;
+    int i = slot_of(close_asked, pkg, 0);
+    if (i < 0) return 0;
+    int recent = now_ms - close_asked[i].at <= DSH_CLOSE_ASK_MS && now_ms >= close_asked[i].at;
+    close_asked[i].at = 0;
+    if (!recent || !dsh_stop_pkg_ok(pkg)) return 0;
+    int k = slot_of(stop_due, pkg, 1);
+    snprintf(stop_due[k].pkg, sizeof stop_due[k].pkg, "%s", pkg);
+    stop_due[k].at = now_ms + DSH_STOP_DELAY_MS;
+    return 1;
+}
+
+void dsh_stop_cancel(const char *pkg) {
+    int i = pkg ? slot_of(stop_due, pkg, 0) : -1;
+    if (i >= 0) stop_due[i].at = 0;
+}
+
+int dsh_stop_due(double now_ms, char *pkg, size_t n, double *wait) {
+    double next = -1;
+    for (int i = 0; i < DSH_STOP_SLOTS; i++) {
+        if (stop_due[i].at <= 0) continue;
+        if (stop_due[i].at <= now_ms) {
+            snprintf(pkg, n, "%s", stop_due[i].pkg);
+            stop_due[i].at = 0;
+            if (wait) *wait = 0;
+            return 1;
+        }
+        double w = stop_due[i].at - now_ms;
+        if (next < 0 || w < next) next = w;
+    }
+    if (wait) *wait = next;
+    return 0;
+}
+
+int droidshare_app_stop(const char *pkg, int *why) {
+    char words[DSH_PKG_MAX + 8];
+    *why = DSH_E_APP;
+    if (!dsh_pkg_ok(pkg)) return -1;
+    snprintf(words, sizeof words, "stop %s", pkg);
+    return droidshare_verb(words, why);
 }

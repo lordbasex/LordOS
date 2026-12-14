@@ -30,6 +30,7 @@
   },
   "settings.backgroundTitle": "التشغيل في الخلفية",
   "settings.backgroundFooter": "التطبيقات المفعّلة هنا تُبقي Android يعمل بعد إغلاق نوافذها، مثلًا لتلقي الإشعارات. هذا يستهلك ذاكرة وبطارية أكثر.",
+  "settings.backgroundStop": "تُوقَف تطبيقات Android الأخرى عند إغلاق آخر نافذة لها، حتى لا يستمر شيء في التشغيل دون أن تراه.",
   "settings.noApps": "تظهر هنا تطبيقات Android التي تثبّتها.",
   "settings.privacyTitle": "الخصوصية",
   "settings.mic": "الميكروفون",

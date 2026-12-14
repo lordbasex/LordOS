@@ -25,6 +25,7 @@
   },
   "settings.backgroundTitle": "Jalankan di latar belakang",
   "settings.backgroundFooter": "Apl yang dihidupkan di sini mengekalkan Android berjalan selepas tetingkapnya ditutup, contohnya untuk menerima pemberitahuan. Ini menggunakan lebih banyak memori dan bateri.",
+  "settings.backgroundStop": "Apl Android lain dihentikan apabila anda menutup tetingkap terakhirnya, supaya tiada apa yang terus dimainkan atau berjalan tanpa anda sedari.",
   "settings.noApps": "Apl Android yang anda pasang muncul di sini.",
   "settings.privacyTitle": "Privasi",
   "settings.mic": "Mikrofon",

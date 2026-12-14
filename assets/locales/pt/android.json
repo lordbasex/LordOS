@@ -26,6 +26,7 @@
   },
   "settings.backgroundTitle": "Rodar em segundo plano",
   "settings.backgroundFooter": "Os apps ativados aqui mantêm o Android rodando depois que as janelas fecham, por exemplo para receber notificações. Usa mais memória e bateria.",
+  "settings.backgroundStop": "Os outros apps Android são parados quando você fecha a última janela deles, para que nada continue tocando ou rodando sem você ver.",
   "settings.noApps": "Os apps Android que você instalar aparecem aqui.",
   "settings.privacyTitle": "Privacidade",
   "settings.mic": "Microfone",

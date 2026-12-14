@@ -25,6 +25,7 @@
   },
   "settings.backgroundTitle": "バックグラウンドで実行",
   "settings.backgroundFooter": "ここでオンにしたアプリは、ウインドウを閉じた後も Android を動かし続けます（通知の受信など）。メモリとバッテリーを多く使います。",
+  "settings.backgroundStop": "ほかの Android アプリは最後のウインドウを閉じると停止するため、見えないところで再生や動作が続くことはありません。",
   "settings.noApps": "インストールした Android アプリがここに表示されます。",
   "settings.privacyTitle": "プライバシー",
   "settings.mic": "マイク",

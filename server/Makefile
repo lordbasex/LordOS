@@ -1143,8 +1143,8 @@ build/fonts-cache-test: tests/fonts_cache_test.c src/ui/fonts.c src/ui/fonts.h
 build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -o $@ tests/fsasync_test.c src/fsasync.c src/fsops.c -lpthread
 # files from LordOS to Android apps (S1, S2, S4, S6): the drop gate, the checks, the name cleaner (fuzzed), the copy, the clean-up
-build/droidshare-test: tests/droidshare_test.c src/droid/droidshare.c src/droid/droidshare.h src/fsops.c src/fsops.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DDROIDSHARE_TEST -o $@ tests/droidshare_test.c src/droid/droidshare.c src/fsops.c -lpthread
+build/droidshare-test: tests/droidshare_test.c src/droid/droidshare.c src/droid/droidshare.h src/fsops.c src/fsops.h src/sec/json.c src/sec/json.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DDROIDSHARE_TEST -o $@ tests/droidshare_test.c src/droid/droidshare.c src/fsops.c src/sec/json.c -lpthread
 # lord.fs.watch / unwatch (desktop icons, Files): coalesced, name-free folder changes, the limit and the refusals
 build/fswatch-test: tests/fswatch_test.c src/fswatch.c src/fswatch.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSWATCH_TEST -o $@ tests/fswatch_test.c src/fswatch.c src/fsops.c -lpthread

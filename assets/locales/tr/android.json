@@ -26,6 +26,7 @@
   },
   "settings.backgroundTitle": "Arka planda çalış",
   "settings.backgroundFooter": "Burada açılan uygulamalar, pencereleri kapandıktan sonra da Android'i çalışır tutar, örneğin bildirim almak için. Daha çok bellek ve pil kullanır.",
+  "settings.backgroundStop": "Diğer Android uygulamaları son pencerelerini kapattığınızda durdurulur; böylece hiçbir şey siz görmeden çalmaya veya çalışmaya devam etmez.",
   "settings.noApps": "Kurduğunuz Android uygulamaları burada görünür.",
   "settings.privacyTitle": "Gizlilik",
   "settings.mic": "Mikrofon",

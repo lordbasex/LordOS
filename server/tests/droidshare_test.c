@@ -26,6 +26,15 @@ static void put(const char *path, const char *text) {
     if (f) { fputs(text, f); fclose(f); }
 }
 static int exists(const char *p) { struct stat st; return lstat(p, &st) == 0; }
+/* the whole file is exactly want */
+static int file_has(const char *p, const char *want) {
+    char b[256];
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, b, sizeof b - 1);
+    close(fd);
+    return n >= 0 && (size_t)n == strlen(want) && !memcmp(b, want, (size_t)n);
+}
 static char *slurp(const char *p) {
     static char buf[8192];
     FILE *f = fopen(p, "r");
@@ -431,6 +440,7 @@ static void test_verb(void) {
               "case \"$1\" in\n"
               "share) case \"$2\" in com.ok.app) exit 0;; com.off.app) exit 3;; com.cant.app) exit 4;; com.slow.app) sleep 60;; esac; exit 1;;\n"
               "share-targets) echo 'lordos-share-targets 1'; echo com.ok.app; echo \"$#\"; exit 0;;\n"
+              "stop) echo \"$2 $#\" >> \"$HOME/stopped.log\"; exit 0;;\n"
               "esac\nexit 1\n");
     chmod(prog, 0755);
     setenv("LORD_DROID_PROG", "/bin/false", 1);
@@ -503,6 +513,108 @@ static void test_verb(void) {
     CHECK(!dsh_verb_ok("apply-settings dark=1 ") && !dsh_verb_ok("apply-settings locale=es-AR;reboot") && !dsh_verb_ok("info com.ok.app\n"));
     CHECK(droidshare_verb("info com.ok.app", &why) > 0 && why == DSH_OK);
     CHECK(droidshare_verb("info com.not.there", &why) == -1 && why == DSH_E_APP);
+
+    /* ---- stop <pkg> when its last window is closed (approved 2026-12-14) ---- */
+    CHECK(dsh_stop_pkg_ok("org.videolan.vlc") && dsh_stop_pkg_ok("com.android.settings") && dsh_stop_pkg_ok("org.lordosx.a"));
+    CHECK(!dsh_stop_pkg_ok("android") && !dsh_stop_pkg_ok("org.lordos.share") && !dsh_stop_pkg_ok("com.android.systemui"));
+    CHECK(!dsh_stop_pkg_ok("com.android.launcher3") && !dsh_stop_pkg_ok("com.android.phone") && !dsh_stop_pkg_ok("com.android.shell"));
+    CHECK(!dsh_stop_pkg_ok("") && !dsh_stop_pkg_ok(NULL));
+    snprintf(desk, sizeof desk, "%s/.local/share/applications/waydroid.org.lordos.share.desktop", H);
+    put(desk, "[Desktop Entry]\n");
+    CHECK(dsh_verb_ok("stop com.ok.app") && !dsh_verb_ok("stop com.not.there") && !dsh_verb_ok("stop org.lordos.share"));
+    CHECK(!dsh_verb_ok("stop") && !dsh_verb_ok("stop com.ok.app x") && !dsh_verb_ok("stop com.ok;app") && !dsh_verb_ok("stop  com.ok.app"));
+    CHECK(!dsh_verb_ok("stop com.ok.app ") && !dsh_verb_ok("stop ../x") && !dsh_verb_ok("stop com.ok.app\n") && !dsh_verb_ok("STOP com.ok.app"));
+    {   /* fuzz: whatever dsh_verb_ok takes for stop is "stop" and one installed, allowed package */
+        srand(11);
+        static const char alpha[] = "abcdefghijklmnopqrstuvwxyzABC.0123456789_ ;/\t\n";
+        char line[128];
+        int took = 0;
+        for (int it = 0; it < 200000; it++) {
+            int n = snprintf(line, sizeof line, "stop ");
+            int extra = rand() % 24;
+            for (int i = 0; i < extra && n < (int)sizeof line - 1; i++) line[n++] = alpha[rand() % (int)(sizeof alpha - 1)];
+            line[n] = 0;
+            if (!dsh_verb_ok(line)) continue;
+            took++;
+            if (strcmp(line, "stop com.ok.app") && strcmp(line, "stop com.off.app")) { CHECK(!"stop fuzz took a line"); break; }
+        }
+        (void)took;
+    }
+    /* the person's background list (settings.json android.background) */
+    const char *js0 = "{\"android\":{\"background\":[\"com.ok.app\"]}}";
+    CHECK(dsh_bg_listed(js0, strlen(js0), "com.ok.app") == 1);
+    const char *js1 = "{\"android\":{\"background\":[\"com.a.b\",\"com.ok.app\"],\"idleMinutes\":5},\"x\":1}";
+    CHECK(dsh_bg_listed(js1, strlen(js1), "com.ok.app") == 1 && dsh_bg_listed(js1, strlen(js1), "com.ok") == 0);
+    CHECK(dsh_bg_listed(js1, strlen(js1), "com.ok.appx") == 0 && dsh_bg_listed(js1, strlen(js1), "com.c.d") == 0);
+    const char *js2 = "{\"android\":{\"idleMinutes\":5}}", *js3 = "{\"theme\":\"default\"}", *js4 = "{\"android\":{\"background\":null}}";
+    CHECK(dsh_bg_listed(js2, strlen(js2), "com.ok.app") == 0 && dsh_bg_listed(js3, strlen(js3), "com.ok.app") == 0);
+    CHECK(dsh_bg_listed(js4, strlen(js4), "com.ok.app") == 0 && dsh_bg_listed("", 0, "com.ok.app") == 0);
+    const char *bad1 = "{\"android\":{\"background\":\"com.ok.app\"}}", *bad2 = "{\"android\":[]}", *bad3 = "{\"android\":{\"background\":[\"com.ok.app\"]";
+    CHECK(dsh_bg_listed(bad1, strlen(bad1), "com.ok.app") == -1 && dsh_bg_listed(bad2, strlen(bad2), "com.ok.app") == -1);
+    CHECK(dsh_bg_listed(bad3, strlen(bad3), "com.ok.app") == -1 && dsh_bg_listed("[]", 2, "com.ok.app") == -1);
+    const char *js5 = "{\"android\":{\"background\":[1,\"com.ok.app\"]}}";
+    CHECK(dsh_bg_listed(js5, strlen(js5), "com.ok.app") == 1);
+    /* the whole stop: listed, a list that can't be read or isn't JSON → nothing run; not listed or no file → run */
+    char sj[512], log[512], target[512];
+    snprintf(sj, sizeof sj, "%s/.config/lordos/settings.json", H);
+    snprintf(log, sizeof log, "%s/stopped.log", H);
+    unlink(sj); unlink(log);
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && why == DSH_OK);
+    CHECK(file_has(log, "com.ok.app 2\n"));                      /* one package, its own argument: `stop <pkg>` */
+    unlink(log);
+    put(sj, "{\"android\":{\"background\":[\"com.ok.app\"]}}");
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log));
+    CHECK(dsh_bg_listed_home("com.ok.app") == 1 && dsh_bg_listed_home("com.off.app") == 0);
+    put(sj, "{\"android\":{\"background\":[\"com.other.app\"]}}");
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && file_has(log, "com.ok.app 2\n"));
+    unlink(log);
+    put(sj, "{\"android\":{\"background\":[\"com.ok.app\"");
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log) && dsh_bg_listed_home("com.ok.app") == -1);
+    unlink(sj);
+    snprintf(target, sizeof target, "%s/elsewhere.json", OUT);
+    put(target, "{}");
+    CHECK(symlink(target, sj) == 0);
+    CHECK(dsh_bg_listed_home("com.ok.app") == -1 && droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log));
+    unlink(sj);
+    CHECK(droidshare_app_stop("com.not.there", &why) == -1 && why == DSH_E_APP && !exists(log));
+    CHECK(droidshare_app_stop("org.lordos.share", &why) == -1 && why == DSH_E_APP && !exists(log));
+    CHECK(droidshare_app_stop("x;y", &why) == -1 && !exists(log));
+    unlink(log);
+    /* settings.json is the person's own: lord.fs can't write it (Settings → Android is person-only for agents) */
+    CHECK(fsops_protected(sj));
+
+    /* the bookkeeping: only a window LordOS was asked to close, its last one, within DSH_CLOSE_ASK_MS; due later */
+    char pk[DSH_PKG_MAX + 1];
+    double wait = 0;
+    CHECK(dsh_stop_due(0, pk, sizeof pk, &wait) == 0 && wait == -1);
+    CHECK(dsh_stop_last_gone("com.ok.app", 1000) == 0);                       /* the app closed itself: no stop */
+    dsh_stop_close_asked("com.ok.app", 1000);
+    CHECK(dsh_stop_last_gone("com.ok.app", 1500) == 1);
+    CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS - 1, pk, sizeof pk, &wait) == 0 && wait == 1);
+    CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS, pk, sizeof pk, &wait) == 1 && !strcmp(pk, "com.ok.app"));
+    CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS, pk, sizeof pk, &wait) == 0 && wait == -1);   /* once */
+    CHECK(dsh_stop_last_gone("com.ok.app", 3000) == 0);                       /* the close was used up */
+    dsh_stop_close_asked("com.ok.app", 1000);
+    CHECK(dsh_stop_last_gone("com.ok.app", 1000 + DSH_CLOSE_ASK_MS + 1) == 0);  /* a close asked too long ago */
+    dsh_stop_close_asked("com.ok.app", 5000);
+    CHECK(dsh_stop_last_gone("com.ok.app", 4000) == 0);                       /* a clock that went back */
+    dsh_stop_close_asked("com.ok.app", 1000);
+    CHECK(dsh_stop_last_gone("com.ok.app", 1200) == 1);
+    dsh_stop_cancel("com.ok.app");                                            /* a window of it came back */
+    CHECK(dsh_stop_due(99999, pk, sizeof pk, &wait) == 0 && wait == -1);
+    dsh_stop_close_asked("org.lordos.share", 1000);
+    CHECK(dsh_stop_last_gone("org.lordos.share", 1100) == 0);                 /* never the image's own */
+    dsh_stop_close_asked("bad", 1000);
+    CHECK(dsh_stop_last_gone("bad", 1100) == 0);
+    for (int i = 0; i < DSH_STOP_SLOTS + 3; i++) {                            /* more apps than slots: the oldest replaced */
+        char nm[32];
+        snprintf(nm, sizeof nm, "com.app.n%d", i);
+        dsh_stop_close_asked(nm, 2000 + i);
+        CHECK(dsh_stop_last_gone(nm, 2100 + i) == 1);
+    }
+    int due = 0;
+    while (dsh_stop_due(1e9, pk, sizeof pk, &wait)) due++;
+    CHECK(due == DSH_STOP_SLOTS);
 }
 
 int main(void) {

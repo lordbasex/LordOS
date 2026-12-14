@@ -25,6 +25,7 @@
   },
   "settings.backgroundTitle": "Jalankan di latar belakang",
   "settings.backgroundFooter": "Aplikasi yang dinyalakan di sini membuat Android tetap berjalan setelah jendelanya ditutup, misalnya untuk menerima notifikasi. Ini memakai lebih banyak memori dan baterai.",
+  "settings.backgroundStop": "Aplikasi Android lain dihentikan saat Anda menutup jendela terakhirnya, agar tidak ada yang terus berbunyi atau berjalan tanpa terlihat.",
   "settings.noApps": "Aplikasi Android yang Anda pasang muncul di sini.",
   "settings.privacyTitle": "Privasi",
   "settings.mic": "Mikrofon",

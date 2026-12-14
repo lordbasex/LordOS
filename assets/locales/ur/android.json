@@ -26,6 +26,7 @@
   },
   "settings.backgroundTitle": "پس منظر میں چلائیں",
   "settings.backgroundFooter": "یہاں آن کی گئی ایپس ونڈوز بند ہونے کے بعد بھی Android کو چلتا رکھتی ہیں، مثلاً اطلاعات پانے کے لیے۔ اس میں زیادہ میموری اور بیٹری لگتی ہے۔",
+  "settings.backgroundStop": "دوسری Android ایپس ان کی آخری ونڈو بند کرنے پر روک دی جاتی ہیں، تاکہ آپ کے دیکھے بغیر کچھ بجتا یا چلتا نہ رہے۔",
   "settings.noApps": "آپ کی انسٹال کی گئی Android ایپس یہاں دکھیں گی۔",
   "settings.privacyTitle": "رازداری",
   "settings.mic": "مائیکروفون",

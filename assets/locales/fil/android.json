@@ -26,6 +26,7 @@
   },
   "settings.backgroundTitle": "Patakbuhin sa background",
   "settings.backgroundFooter": "Pinapanatiling tumatakbo ng mga app na naka-on dito ang Android kahit sarado ang mga window nila, halimbawa para sa mga notification. Mas maraming memory at baterya ang gamit.",
+  "settings.backgroundStop": "Ihihinto ang ibang Android app kapag isinara mo ang huling window nila, para walang patuloy na tumutugtog o tumatakbo nang hindi mo nakikita.",
   "settings.noApps": "Lalabas dito ang mga app ng Android na ini-install mo.",
   "settings.privacyTitle": "Privacy",
   "settings.mic": "Mikropono",

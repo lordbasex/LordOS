@@ -513,6 +513,24 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
+- **Android apps stop when their last window is closed, unless they may run in the background (approved by the
+  maintainer 2026-12-14).** Closing an Android app's window only removed its task, so its services kept running: VLC
+  kept playing audio with no window. Now, when the last window of an Android app is closed through LordOS (its close
+  button, a key, Hands' close), lord-server asks the app to stop one second later (`am force-stop`, under the 5 s
+  after which the lifecycle pauses Android), unless the app is on Settings → Android's "Run in the background" list,
+  which now says so. The list is the person's own: lord-server reads it from `settings.json` (protected from
+  `lord.fs`) on the worker just before asking, and a list it can't read stops nothing; Settings → Android is
+  person-only for agents. Only a window LordOS was asked to close counts (within 10 s): never an app that closed its
+  own window, a launch's splash, Android leaving or stopping, a paused Android or the session's end; a window of the
+  app that comes back cancels the stop. The stop is the control socket's new closed verb `stop <package>`
+  (LordOS-bridge `android/launcher/ctlproto.h`), run as root as `lord-droid app <uid> stop <package>` with a fixed
+  argv: the package by the strict grammar and in Android's own app list, never `android`, `org.lordos.*` or Android's
+  core, never into a paused or not-ready Android; LordOS sends it only when the installed lord-droid's caps line says
+  `app-stop`. The note in 35 languages. Tests: `droidshare-test` (the verb's grammar and a fuzz, a not-installed,
+  malformed or image-own package refused, the background list read and its refusals, a list that is malformed or a
+  link, the close/last-window bookkeeping and its delay), `hands-deny-test` (the page stays the person's),
+  LordOS-bridge `ctl-test`, `share-cli-test` and `droid-app-cli-test` (the argv, every refusal, paused). Not yet tried
+  end to end on the VM; no headless case (it needs a real Android Wayland client and Android's unit).
 - **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
   2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
   section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the

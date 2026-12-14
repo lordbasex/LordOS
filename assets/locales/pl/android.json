@@ -27,6 +27,7 @@
   },
   "settings.backgroundTitle": "Działanie w tle",
   "settings.backgroundFooter": "Aplikacje włączone tutaj utrzymują Androida w działaniu po zamknięciu ich okien, np. aby odbierać powiadomienia. Zużywa to więcej pamięci i baterii.",
+  "settings.backgroundStop": "Pozostałe aplikacje Android są zatrzymywane po zamknięciu ich ostatniego okna, aby nic nie grało ani nie działało niezauważenie.",
   "settings.noApps": "Tutaj pojawią się zainstalowane aplikacje Android.",
   "settings.privacyTitle": "Prywatność",
   "settings.mic": "Mikrofon",
