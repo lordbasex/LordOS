@@ -2,6 +2,8 @@
   "status.running": "Android körs",
   "status.runningMemory": "Android körs · {mb} MB",
   "status.paused": "Android är pausat",
+  "status.playing": "Android spelar upp ljud",
+  "status.noWindow": "Android körs utan något öppet fönster",
   "status.stop": "Stoppa Android",
   "status.settings": "Android-inställningar…",
   "settings.title": "Android-appar",

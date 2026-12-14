@@ -2,6 +2,8 @@
   "status.running": "Android çalışıyor",
   "status.runningMemory": "Android çalışıyor · {mb} MB",
   "status.paused": "Android duraklatıldı",
+  "status.playing": "Android ses çalıyor",
+  "status.noWindow": "Android açık pencere olmadan çalışıyor",
   "status.stop": "Android'i durdur",
   "status.settings": "Android Ayarları…",
   "settings.title": "Android uygulamaları",

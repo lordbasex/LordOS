@@ -209,9 +209,26 @@ export function relaunchStep({ shown, tries, st }) {
 }
 
 // The menu bar's item: shown while Android runs or is paused; its first line
-export function itemState(st) {
+// more: { windows, playing, quietMs, starting } — how many Android windows are open; whether a stream of Android's plays
+// in LordOS's own sound state (androidPlaying over sdk/sound.js soundState().inputs); for how long Android has run with
+// no window; whether an Android app's loading window is up. Android running, not paused, with no window open for
+// NO_WINDOW_NOTICE_MS: the person has nothing on screen to stop it from, so the item says so and asks to be seen
+// (`attention`): "Android is playing sound" when its stream plays (the sound relay's client is "Android"; nothing is
+// asked of Android), else "Android is running with no window open" (QA 2026-12-13 O-1: VLC went on playing after its
+// window closed). Not while it starts, stops, installs or an app is on its way, and not in the time Android takes to
+// pause by itself after its last window closes (FREEZE_GRACE_MS, a young run's 30 s, a tick): the notice is for an
+// Android that stays up.
+export const ANDROID_SOUND_APP = 'Android';
+export const NO_WINDOW_NOTICE_MS = 45000;
+export const androidPlaying = (inputs) => Array.isArray(inputs) && inputs.some((i) => !!i && i.app === ANDROID_SOUND_APP && i.corked !== true && i.mute !== true);
+export function itemState(st, more) {
   if (!st || !st.running) return { shown: false };
-  return { shown: true, key: st.frozen ? 'android.status.paused' : 'android.status.running', memoryMiB: Math.max(0, Number(st.memoryMiB) || 0) };
+  const memoryMiB = Math.max(0, Number(st.memoryMiB) || 0);
+  if (st.frozen) return { shown: true, key: 'android.status.paused', memoryMiB };
+  const quiet = !!more && Number(more.windows) === 0 && !more.starting && st.ready === true && !st.busy && !st.androidBusy
+    && Number(more.quietMs) >= NO_WINDOW_NOTICE_MS;
+  if (quiet) return { shown: true, key: more.playing === true ? 'android.status.playing' : 'android.status.noWindow', memoryMiB, attention: true };
+  return { shown: true, key: 'android.status.running', memoryMiB };
 }
 
 // ---- whether ~/Android is shared with Android (lord.android.state().shared, lord-droid's state file) ----

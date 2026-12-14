@@ -58,8 +58,7 @@ static const Grab workspaces_extra[] = {
 static const Grab classic[] = {
     { KG_ALT, 0, KEY_TAB, KG_HOLD },
     { KG_ALT | KG_SHIFT, 0, KEY_TAB, KG_HOLD },
-    { KG_ALT, 0, KEY_F4, KG_TAKE },
-    { KG_CTRL | KG_SHIFT, 0, KEY_ESC, KG_TAKE },
+    { KG_CTRL | KG_SHIFT, 0, KEY_ESC, KG_TAKE },      /* (⌥F4 is every table's: keygrab_match) */
     { KG_META, 'a', 0, KG_TAKE },
     { KG_META, 'n', 0, KG_TAKE },
     { KG_META, 'd', 0, KG_TAKE },
@@ -142,6 +141,11 @@ int keygrab_match(int code, char letter, unsigned mods) {
     /* ⌥Space, the window menu (0.8.9.6.3, sdk/windowmenu.js): in every table and with none, so it opens in every theme,
      * as it does on other desktops; an app holding the shortcuts (a machine, kbinhibit.c) still gets it */
     if (mods == KG_ALT && !letter && code == KEY_SPACE) return KG_TAKE;
+    /* ⌥F4, Close Window (QA 2026-12-14, K-1): the window menu shows it in every theme (sdk/windowmenu.js) but only the
+     * `classic` table kept it, so in Flow, the Cube and Workspaces it went to the Linux, Android or isolated LordOS app in
+     * front and closed nothing. Kept in every table and with none, as ⌥Space is (sdk/shortcuts.js BASE closes the window);
+     * an app holding the shortcuts (a machine, a remote desktop: kbinhibit.c) still gets it. */
+    if (mods == KG_ALT && !letter && code == KEY_F4) return KG_TAKE;
     for (size_t i = 0; i < count + extra_count; i++) {
         const Grab *g = i < count ? &table[i] : &extra[i - count];
         if (g->mods != mods) continue;

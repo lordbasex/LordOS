@@ -1660,6 +1660,13 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-14, K-1) Alt+F4 closes the window in front in every theme: the window menu's Close showed it everywhere,
+    # only Classic and Luna had the key (sdk/shortcuts.js BASE closeWindow; lord-server's half is build/keygrab-test)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
+        done
+    else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
     # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
     # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -1726,6 +1733,12 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "cascade-scene-$th (sdk/desktopmodel.js cascadeSpot, sdk/wayland.js and sdk/windows.js over themes/$th)" node tests/workspaces_test.mjs cascade_scene.mjs "$th"
+        done
+    else skip "cascade-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do
@@ -1933,5 +1946,10 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# a calendar's requests only reach calendars and an address book's only address books (mail/pim.c coll_of; the real
+# lord-maild, local collections in a temporary home, no network)
+if ! have python3; then skip "mail kinds scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail kinds scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail kinds scenario (each request reaches its own kind of collection)" python3 -I tests/mail_fixture/kinds_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

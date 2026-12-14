@@ -2,6 +2,8 @@
   "status.running": "Android работи",
   "status.runningMemory": "Android работи · {mb} МБ",
   "status.paused": "Android е на пауза",
+  "status.playing": "Android възпроизвежда звук",
+  "status.noWindow": "Android работи без отворен прозорец",
   "status.stop": "Спри Android",
   "status.settings": "Настройки на Android…",
   "settings.title": "Приложения за Android",
