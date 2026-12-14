@@ -30,6 +30,7 @@
 #include "wl.h"
 #include "../sec/cgroup.h"
 #include "../lordlog.h"
+#include "wlfds.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -352,6 +353,7 @@ static void spawn(void) {
         XW.gone.notify = client_gone;
         wl_client_add_destroy_listener(XW.client, &XW.gone);
         wlx_set_client(XW.client);
+        wlfds_shared(XW.client);                            /* every X app's pools (wlfds.h) */
         if (xwm_start(wmp[0], XW.loop)) kill(pid, SIGTERM);
     }
     XW.pidfd = (int)syscall(SYS_pidfd_open, pid, 0);
