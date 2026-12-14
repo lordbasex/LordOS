@@ -413,6 +413,22 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     let threw = false; try { old('a'); } catch (e) { threw = true; }
     yes('markField: a lord-server without the native: no mark, no throw', !threw);
   }
+  // Log out, Restart and Shut Down are final wherever a menu or panel offers them (maintainer's rule, 2026-12-14). The
+  // SDK's own: Search's "Log out" result and the row that draws it, the power dialog's confirm button.
+  const sp = src('sdk/spotlight.js');
+  yes('Search: the Log out result is final and its row says so', /id: 'logout', name: t\('shell\.menu\.logout'\), final: true/.test(sp) && /handsFinal: it\.final === true \? true : undefined/.test(sp));
+  yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
+  // The themes: every place that calls session.quit / restart / shutdown from a row or a button marks it. The
+  // official themes are a pinned snapshot: asked once the snapshot carries the marks (its Menu says handsPopup).
+  if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
+    const offers = walk('themes').filter((f) => /\.jsx$/.test(f) && !f.startsWith('themes/greeter/')).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]))
+      .filter(([, , l]) => /session\.(quit|restart|shutdown|suspend)\(\)/.test(l) && !/^\s*(\/\/|\*)/.test(l));
+    const bare = offers.filter(([f, , l]) => !/final: true|handsFinal/.test(l) && !(f === 'themes/luna/components/StartMenu.jsx' && /<FootButton /.test(l)));
+    yes(`the themes offer them in ${offers.length} places, each final (${bare.map(([f, n]) => `${f}:${n}`)})`, offers.length >= 14 && bare.length === 0);
+    yes('Luna\'s footer buttons (Log Out, Shut Down) are final', /<View handsFinal onClick=\{onClick\}/.test(src('themes/luna/components/StartMenu.jsx')));
+    yes('Classic\'s power menu keeps final when it wraps the rows', /powerItems\.map\(\(it\) => \(it === '-' \? it : \{ \.\.\.it, onClick/.test(src('themes/classic/components/StartMenu.jsx')));
+    yes('Search results carry final to their rows (Classic, Workspaces)', /final=\{it\.final\}/.test(src('themes/classic/components/StartMenu.jsx')) && /handsFinal=\{it\.final === true \? true : undefined\}/.test(src('themes/workspaces/components/Search.jsx')));
+  }
   // The themes' own menus (themes/<id>/components/Menu.jsx) are a pinned snapshot of LordOS-themes-official
   // (tools/themes-sync.mjs). Unmarked, lord-server refuses an agent's keys in them whole. Marked (handsPopup), every
   // part must be there: the row's own mark from the same test the submenu's mark uses, and the submenu's mark.

@@ -55,7 +55,11 @@ In development (the latest release is 0.8.10.1-beta).
   so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
   the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
   surface. `handsPopup` is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
-  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
+  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) Log out, Restart and Shut Down are final wherever the SDK offers them (the maintainer's rule; the
+  themes' rows get the same mark in LordOS-themes-official): Search's "Log out" result and its row, and the power
+  dialog's Restart / Shut Down button, which was the person's by `handsDeny` and is now final in a lent window too
+  (logging out already refused an agent's input in `logOut`, and a restart an agent's input asked for never
+  confirmed by itself). The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
   (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
   marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
   agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried
