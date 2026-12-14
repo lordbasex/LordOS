@@ -14,6 +14,10 @@
  *   - a click on A's subsurface outside the region is the subsurface's;
  *   - a click outside the region, over B, reaches B and B is never left without the press;
  *   - a click outside the region and outside B goes to neither window (the desktop's).
+ * The window's region is one that was emptied and filled again for 100000 frames first (Android's composer keeps one
+ * wl_region and rebuilds it on every frame; lord-server kept every request and disconnected the app at the 16384th), so
+ * the checks above are also about what such a region ends up as; and a second connection whose region only grows is
+ * still refused at the limit ("no memory") without this one or lord-server noticing.
  * "ssd" as first argument asks for server-side decorations (xdg-decoration): the theme's title bar and border are a
  * frame up to 64 px bigger than A's surface, which lets the point through too.
  * Prints ok/FAIL per check; exit 1 on a failure, 77 without the test hooks. */
@@ -230,6 +234,27 @@ static void click(int x, int y) {
     pump(300);
 }
 
+/* frames of subtract(everything) + the frame's rectangles on one wl_region; the last frame adds (x, y, w, h) alone.
+ * 0, or the connection's error. */
+static int refill(struct wl_region *rg, int x, int y, int w, int h) {
+    for (int f = 0; f < 100000; f++) {
+        wl_region_subtract(rg, 0, 0, INT32_MAX, INT32_MAX);
+        if (f == 99999) wl_region_add(rg, x, y, w, h);
+        else {
+            wl_region_add(rg, f % 300, (f * 7) % 200, 40 + f % 90, 30 + f % 50);
+            wl_region_add(rg, (f * 3) % 500, f % 400, 25, 60);
+        }
+        if (f % 500 == 499 && wl_display_roundtrip(dpy) < 0) return wl_display_get_error(dpy) ? wl_display_get_error(dpy) : -1;
+    }
+    if (wl_display_roundtrip(dpy) < 0) return wl_display_get_error(dpy) ? wl_display_get_error(dpy) : -1;
+    return 0;
+}
+static void reg2_global(void *d, struct wl_registry *r, uint32_t name, const char *iface, uint32_t ver) {
+    (void)ver;
+    if (!strcmp(iface, wl_compositor_interface.name)) *(struct wl_compositor **)d = wl_registry_bind(r, name, &wl_compositor_interface, 4);
+}
+static const struct wl_registry_listener reg2_l = { reg2_global, reg_remove };
+
 int main(int argc, char **argv) {
     int ssd = argc > 1 && !strcmp(argv[1], "ssd");
     dpy = wl_display_connect(NULL);
@@ -270,8 +295,20 @@ int main(int argc, char **argv) {
     /* the region: 120 × 80 over B's top left corner (20 px in); the subsurface: 60 × 40 over B's bottom right part */
     const int rx = bx + 20 - ax, ry = by + 20 - ay, rw = 120, rh = 80;
     const int sx = bx + wb.w - 100 - ax, sy = by + wb.h - 70 - ay;
+    /* A wl_region kept for the window's whole life and rebuilt on every frame, as Android's composer does it: subtract
+     * everything, add the frame's rectangles. Every request used to stay in lord-server's list, and the app was
+     * disconnected ("no memory") at the 16384th. First one the subtract empties, then the window's: with a rectangle
+     * the subtract does not reach (off the surface), so its list is compacted again and again. The last frame adds the
+     * region the checks below are about. */
+    struct wl_region *scratch = wl_compositor_create_region(comp);
+    int lost = refill(scratch, rx, ry, rw, rh);
+    wl_region_destroy(scratch);
+    check("a region emptied and filled again 100000 times: still connected", !lost, "protocol error %d", lost);
     struct wl_region *rg = wl_compositor_create_region(comp);
-    wl_region_add(rg, rx, ry, rw, rh);
+    wl_region_add(rg, -60, -60, 8, 8);
+    lost = refill(rg, rx, ry, rw, rh);
+    check("a region it cannot empty, filled again 100000 times: still connected", !lost, "protocol error %d", lost);
+    if (lost) { printf("%d checks, %d failed\n", checks, fails); return 1; }
     wl_surface_set_input_region(wa.surf, rg);
     wl_region_destroy(rg);
     sub_surf = wl_compositor_create_surface(comp);
@@ -304,6 +341,30 @@ int main(int argc, char **argv) {
     click(bmx, bmy);
     check("outside the region, over B: B's (the click reaches the window below)", ptr_on == wb.surf && presses_b == 1 && presses_a == 0,
           "A %d, B %d presses, pointer on %s", presses_a, presses_b, ptr_on == wa.surf ? "A" : ptr_on == wb.surf ? "B" : "neither");
+
+    /* a client that only makes a region grow (single pixels on a diagonal, nothing to compact) is still refused at the
+     * limit, on a connection of its own; this one and lord-server go on */
+    {
+        struct wl_display *d2 = wl_display_connect(NULL);
+        struct wl_compositor *comp2 = NULL;
+        struct wl_registry *reg2 = d2 ? wl_display_get_registry(d2) : NULL;
+        if (reg2) wl_registry_add_listener(reg2, &reg2_l, &comp2);
+        if (d2) wl_display_roundtrip(d2);
+        check("a second connection", d2 && comp2, "no display or no wl_compositor");
+        if (d2 && comp2) {
+            struct wl_region *big = wl_compositor_create_region(comp2);
+            int at_limit = -1;
+            for (int i = 0; i < 16384; i++) {
+                wl_region_add(big, 2 * i, 2 * i, 1, 1);
+                if (i % 2048 == 2047 && wl_display_roundtrip(d2) < 0) { at_limit = i; break; }
+            }
+            check("16384 rectangles that cannot be joined: accepted", at_limit < 0 && wl_display_get_error(d2) == 0, "lost after %d, error %d", at_limit, wl_display_get_error(d2));
+            wl_region_add(big, -5, -5, 1, 1);
+            int r = wl_display_roundtrip(d2);
+            check("one more: refused with \"no memory\"", r < 0 && wl_display_get_error(d2) == ENOMEM, "roundtrip %d, error %d", r, wl_display_get_error(d2));
+        }
+        if (d2) wl_display_disconnect(d2);
+    }
 
     wl_display_roundtrip(dpy);
     check("still connected at the end", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));

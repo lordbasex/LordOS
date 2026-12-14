@@ -22,6 +22,9 @@ static inline int bgr_uniq(int *v, int n) {
     return k;
 }
 
+/* a rectangle's edge, which is the client's (its far one goes past INT_MAX), inside lo .. hi */
+static inline int bgr_clamp(long long v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : (int)v; }
+
 /* r clipped to the geometry (gx, gy, gw × gh): at most max rectangles (x, y, w, h, relative to gx, gy) in out. */
 static inline int bgr_rects(const WlRgn *r, int gx, int gy, int gw, int gh, int (*out)[4], int max) {
     if (!r || !r->n || gw <= 0 || gh <= 0 || max <= 0) return 0;
@@ -32,8 +35,8 @@ static inline int bgr_rects(const WlRgn *r, int gx, int gy, int gw, int gh, int 
         xs[nx++] = x0; xs[nx++] = x1; ys[ny++] = y0; ys[ny++] = y1;
         for (int i = 0; i < r->n; i++) {
             const WlRgnOp *o = &r->op[i];
-            int a = o->x < x0 ? x0 : o->x > x1 ? x1 : o->x, b = o->x + o->w < x0 ? x0 : o->x + o->w > x1 ? x1 : o->x + o->w;
-            int c = o->y < y0 ? y0 : o->y > y1 ? y1 : o->y, d = o->y + o->h < y0 ? y0 : o->y + o->h > y1 ? y1 : o->y + o->h;
+            int a = bgr_clamp(o->x, x0, x1), b = bgr_clamp((long long)o->x + o->w, x0, x1);
+            int c = bgr_clamp(o->y, y0, y1), d = bgr_clamp((long long)o->y + o->h, y0, y1);
             xs[nx++] = a; xs[nx++] = b; ys[ny++] = c; ys[ny++] = d;
         }
         nx = bgr_uniq(xs, nx);
@@ -71,15 +74,13 @@ bbox:;
     for (int i = 0; i < r->n; i++) {
         const WlRgnOp *o = &r->op[i];
         if (o->sub) continue;
-        if (o->x < bx0) bx0 = o->x;
-        if (o->y < by0) by0 = o->y;
-        if (o->x + o->w > bx1) bx1 = o->x + o->w;
-        if (o->y + o->h > by1) by1 = o->y + o->h;
+        int a = bgr_clamp(o->x, x0, x1), b = bgr_clamp((long long)o->x + o->w, x0, x1);
+        int c = bgr_clamp(o->y, y0, y1), d = bgr_clamp((long long)o->y + o->h, y0, y1);
+        if (a < bx0) bx0 = a;
+        if (c < by0) by0 = c;
+        if (b > bx1) bx1 = b;
+        if (d > by1) by1 = d;
     }
-    if (bx0 < x0) bx0 = x0;
-    if (by0 < y0) by0 = y0;
-    if (bx1 > x1) bx1 = x1;
-    if (by1 > y1) by1 = y1;
     if (bx1 <= bx0 || by1 <= by0) return 0;
     out[0][0] = bx0 - gx; out[0][1] = by0 - gy; out[0][2] = bx1 - bx0; out[0][3] = by1 - by0;
     return 1;

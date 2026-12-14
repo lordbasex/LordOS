@@ -11,7 +11,7 @@ const S = await import(path.join(here, '../../sdk/sessionmodel.js'));
 const {
   onDesktop, windowHidden, visibleOn, mountedOn, focusedOn, keyboardSurface, acceptsAppRequest, activationOutcome, surfaceState, pickWindow, addDesktop, removeDesktop,
   nextDesktop, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, gridLayout, stripLayout, hitRect, overviewPlaceholder, MAX_DESKTOPS,
-  cleanName, cleanNames, namesByPosition, withName, moveDesktopTo, stripSlot, MAX_NAME, isNoticeWindow, noticeFrame, NOTICE_MARGIN,
+  cleanName, cleanNames, namesByPosition, withName, moveDesktopTo, stripSlot, MAX_NAME, isNoticeWindow, noticeFrame, NOTICE_MARGIN, ownSizeFrame,
 } = M;
 
 let n = 0, bad = 0;
@@ -382,6 +382,47 @@ eq('notice: not a window with an app id, a title, a parent, a dialog or X11', [
   eq('sight: one apps mode window shown is enough', out([{ ...vm, minimized: true }, N('g1', 10, 10, 50, 50)], ['vm', 'g1']), false);
   eq('sight: every apps mode window hidden', out([{ ...vm, minimized: true }, N('g1', 10, 10, 50, 50, { minimized: true })], ['vm', 'g1']), true);
   eq('sight: no window asked for', out([vm], []), true);
+}
+
+// An app that changes its own size after it showed (QA 2026-12-13, N-2): never past the work area, whatever the theme's
+// frame adds and wherever its Dock or taskbar is.
+{
+  // the work areas of the themes: Flow (bar 28 on top, Dock 82 at the bottom, left or right, or hidden), Classic (a
+  // taskbar 44 at the bottom or the top), a theme with nothing reserved
+  const areas = {
+    'flow, Dock at the bottom': { x: 0, y: 28, w: 1920, h: 970 }, 'flow, Dock on the left': { x: 82, y: 28, w: 1838, h: 1052 },
+    'flow, Dock on the right': { x: 0, y: 28, w: 1838, h: 1052 }, 'flow, Dock hidden': { x: 0, y: 28, w: 1920, h: 1052 },
+    'classic, taskbar at the bottom': { x: 0, y: 0, w: 1920, h: 1036 }, 'classic, taskbar at the top': { x: 0, y: 44, w: 1920, h: 1036 },
+    'no bars': { x: 0, y: 0, w: 1920, h: 1080 }, 'a second display': { x: 1920, y: 0, w: 2560, h: 1440 },
+  };
+  const chromes = { flow: { w: 2, h: 43 }, classic: { w: 8, h: 34 }, bare: { w: 0, h: 0 } };
+  const inside = (f, a) => f.x >= a.x && f.y >= a.y && f.x + f.w <= a.x + a.w && f.y + f.h <= a.y + a.h;
+  for (const [an, a] of Object.entries(areas)) for (const [cn, c] of Object.entries(chromes)) {
+    // the app's surface is the size of the whole work area (Android's display is), the window somewhere in the middle
+    const at = { x: a.x + 370, y: a.y + 187, w: 600, h: 400 };
+    const f = ownSizeFrame(at, { w: a.w + c.w, h: a.h + c.h }, a);
+    eq(`own size: ${an}, ${cn} frame: the whole work area, none of it under a bar`, f, { x: a.x, y: a.y, w: a.w, h: a.h });
+    eq(`own size: ${an}, ${cn} frame: inside`, inside(f, a), true);
+    // only taller than the area: its place across stays
+    const t = ownSizeFrame(at, { w: 800, h: a.h + c.h + 300 }, a);
+    eq(`own size: ${an}, ${cn} frame: too tall only`, t, { x: at.x, y: a.y, w: 800, h: a.h });
+    const wd = ownSizeFrame(at, { w: a.w + 500, h: 300 }, a);
+    eq(`own size: ${an}, ${cn} frame: too wide only`, wd, { x: a.x, y: at.y, w: a.w, h: 300 });
+  }
+  const a = areas['flow, Dock at the bottom'];
+  // QA's very case: VLC's surface 1920x970 in Flow's frame was 1922x1013 at the top of the work area, down to y 1041
+  eq('own size: VLC as QA saw it', ownSizeFrame({ x: 0, y: 28, w: 1920, h: 970 }, { w: 1922, h: 1013 }, a), null);
+  // as tall as the area and dragged down by the person; the app changes its width only (a terminal's font): not brought back up
+  eq('own size: an axis that stays keeps its place', ownSizeFrame({ x: 300, y: 400, w: 600, h: 970 }, { w: 640, h: 970 }, a), { x: 300, y: 400, w: 640, h: 970 });
+  eq('own size: and the same across', ownSizeFrame({ x: 500, y: 100, w: 1920, h: 400 }, { w: 1925, h: 460 }, a), { x: 500, y: 100, w: 1920, h: 460 });
+  eq('own size: one axis within a pixel keeps its own size', ownSizeFrame({ x: 300, y: 200, w: 600, h: 400 }, { w: 601, h: 500 }, a), { x: 300, y: 200, w: 600, h: 500 });
+  eq('own size: Catima as QA saw it (1922x1013 at 370,215) comes back', ownSizeFrame({ x: 370, y: 215, w: 1062, h: 577 }, { w: 1922, h: 1013 }, a), { x: 0, y: 28, w: 1920, h: 970 });
+  eq('own size: a size that fits is the app\'s, where the window is', ownSizeFrame({ x: 300, y: 200, w: 600, h: 400 }, { w: 900, h: 640 }, a), { x: 300, y: 200, w: 900, h: 640 });
+  eq('own size: partly off the screen by the person, a size that fits: not moved', ownSizeFrame({ x: 1700, y: 800, w: 600, h: 400 }, { w: 640, h: 420 }, a), { x: 1700, y: 800, w: 640, h: 420 });
+  eq('own size: within a pixel: nothing', ownSizeFrame({ x: 300, y: 200, w: 600, h: 400 }, { w: 601, h: 399 }, a), null);
+  eq('own size: fractions round', ownSizeFrame({ x: 300, y: 200, w: 600, h: 400 }, { w: 700.4, h: 500.6 }, a), { x: 300, y: 200, w: 700, h: 501 });
+  eq('own size: no area known: the app\'s size', ownSizeFrame({ x: 5, y: 5, w: 10, h: 10 }, { w: 3000, h: 2000 }, null), { x: 5, y: 5, w: 3000, h: 2000 });
+  eq('own size: nonsense: nothing', [ownSizeFrame(null, { w: 1, h: 1 }, a), ownSizeFrame({ x: 0, y: 0, w: 1, h: 1 }, { w: 0, h: 5 }, a), ownSizeFrame({ x: 0, y: 0, w: 1, h: 1 }, { w: NaN, h: 5 }, a), ownSizeFrame({ x: 0, y: 0, w: 1, h: 1 }, null, a)], [null, null, null, null]);
 }
 
 if (bad) { console.error(`desktop-model-test: ${bad} of ${n} failed`); process.exit(1); }
