@@ -189,6 +189,7 @@ static int keys_place(void) {
 }
 static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
+static Node *menu_scene_final(int on);
 static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
@@ -554,6 +555,19 @@ static void policy(void) {
         }
         pop_root = menu_scene(0);
         CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same menu with only free rows: the agent's keys go in");
+        /* (QA Round 7, K-1/HL-1) Luna's Files menu, drawn in place by the skin with a final row (Empty Trash, Delete
+         * Immediately): lord-server refuses the agent's Return, space and Down from the marks alone; the theme's own JS
+         * check (agentKey) is never asked here, it is a second layer */
+        pop_root = menu_scene_final(1);
+        {
+            static const char *const seq[] = { "Return", "space", "Down", "KP_Enter" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in place with a final row: key %s refused in C, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+        }
+        pop_root = menu_scene_final(0);
         /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
         pop_root = unmarked_scene(0, 0, 0);
         {
@@ -1209,6 +1223,12 @@ static Node *menu_scene(int row_deny) {
     add(&pnodes[5], &pnodes[14]); box(&pnodes[14], 320, 240, 220, 120); pnodes[14].hands_popup = 1;
     add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24);
     add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
+    return root;
+}
+/* the same menu, its second row final (Empty Trash, Delete Immediately) or not */
+static Node *menu_scene_final(int on) {
+    Node *root = menu_scene(0);
+    pnodes[16].hands_final = (uint8_t)!!on;
     return root;
 }
 /* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */

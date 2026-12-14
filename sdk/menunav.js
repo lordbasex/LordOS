@@ -150,4 +150,7 @@ export function menuWidth(items, { min = 0, max = MENU_MAX_W, area = 0, row } = 
 export const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
 export const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
   : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+// A row's handsFinal, one test for LordOS's own menus and a skin's (appskinmodel.js skinMenuMark): final true; a danger
+// or destructive row 'auto' (final inside a person-only surface or the lent window), unless it says final: false
+export const rowFinal = (it) => (!it || typeof it !== 'object' ? undefined : it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined);
 export const SUBMENU_MARK_STYLE = Object.freeze({ position: 'absolute', left: 0, top: 0, width: 0, height: 0 });

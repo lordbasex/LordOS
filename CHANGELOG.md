@@ -14,6 +14,28 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Hands: Round 7 of the QA of the pop-up key rules (QA 2026-12-14; not in any release).** (HL-2) Search offers
+  "Lock screen", and an agent's Return on it locked the screen: it is final now, like "Log out". (O-1) `open_app store`
+  is refused, but an agent's Return on a Store result in Search brought the person-only Store to the front; every
+  Search result that opens a person-only app or Settings page (`sdk/handsdeny.js`: the Store's results, the optional
+  apps' Store pages, an app or page on the lists) is final for Search (`personOpens`), at every level: each theme's row
+  says `handsFinal`, lord-server refuses the agent's click and its Enter on the lit row, and both runs refuse it for an
+  agent's input. With a person-only app in front, every agent key was refused as "(password)", global shortcuts too;
+  the shell's answer now tells a password or protected field apart from a person-only surface (`passwordPlace`), and
+  the reason is `hidden-from-agent`. (HL-1) With Luna, an agent's click on Files' "Share with an Android app" was not
+  refused by Hands (the app's own check stopped it), and its click on the task pane's "Empty Trash" link answered
+  "done" while nothing happened: Luna's skin drew the menu and the task without the rows' marks. Luna's skin now
+  carries them (LordOS-themes-official), and LordOS no longer depends on a skin doing so: a skin's context menu that
+  doesn't say `handsMarks` is marked as its strongest row while it holds a row only the person chooses
+  (`sdk/appskinmodel.js` `skinMenuMark`; `appskin_test`). Luna's Files menu also has a keyboard now (K-1). (R-1)
+  The audit had `admin android-stop origin=callback` refused while an agent typed, ten minutes after Android's last
+  window closed: the idle stop ran as a callback's run, and the lifecycle took Android for stopped and waited the idle
+  minutes again. Its tick is now one interval set at the desktop's start (a timer keeps the origin of the run that set
+  it), and a pause or stop Hands refuses is asked again at the next tick (`androidsysmodel.js` `refused`). (A-1, A-2)
+  The audit's `key` records carry their mode now, and keys into Search's field or clicks on a shell surface that is no
+  window's are recorded as `win_kind: "shell"` with the layer's name, not as the window behind (the Return that locked
+  the screen was recorded against Notes). `build/hands-test`, `hands_deny_test`, `hands_model_test`,
+  `android_sys_model_test`, `appskin_test`, LordOS-themes-official `tools/menu-marks-test.mjs`.
 - **Hands: an open list on a person-only page took an agent's keys (QA 2026-12-13, H-1; not in any release).** With
   the "Stop when idle" list open on Settings → Android, an agent's `key Down` was accepted and moved the highlighted
   row, and Return, space and `type` answered "done" (they chose nothing, but the person's own Return then chose the
