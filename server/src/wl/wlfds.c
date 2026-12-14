@@ -170,8 +170,9 @@ static void pend_resolve(void) {
         return;
     }
     /* wl_shm.create_pool, counted when it was asked for: not made (an error), or the number is an older object's */
-    Pool *p = r && !strcmp(k, "wl_shm_pool") && !wl_resource_get_destroy_listener(r, pool_gone) ? calloc(1, sizeof *p) : NULL;
-    if (!p) { s->maps--; shm_all--; return; }
+    if (!r || strcmp(k, "wl_shm_pool") || wl_resource_get_destroy_listener(r, pool_gone)) { s->maps--; shm_all--; return; }
+    Pool *p = calloc(1, sizeof *p);
+    if (!p) { if (!s->kill) s->kill = "no memory"; dirty = 1; return; }     /* it stays counted until its client is gone */
     p->c = s->c;
     p->refs = 1;
     p->gone.notify = pool_gone;
