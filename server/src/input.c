@@ -16,6 +16,7 @@
 #define LONG_BITS (8 * sizeof(long))
 #define NLONGS(n) (((n) + LONG_BITS - 1) / LONG_BITS)
 #include "inputkind.h"
+_Static_assert(sizeof(((InputDevice *)0)->held) == IK_HELD_LONGS * sizeof(unsigned long), "held is KEY_CNT bits");
 #define HAS(bits, n) (((bits)[(n) / LONG_BITS] >> ((n) % LONG_BITS)) & 1UL)
 
 /* Adds the device if it is a keyboard, mouse or tablet (and grabs it), or a device of system keys (not grabbed,
@@ -158,7 +159,9 @@ static void resync_keys(InputDevice *d, InputHandler cb, void *ud) {
 void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
     InputDevice *d = &in->dev[idx];
     struct input_event evs[64];
-    for (;;) {
+    /* at most 4 reads per call: a device that floods (a uinput one) must not hold the loop while the real keyboard's
+     * queue overflows; poll() brings the rest at once. The handler must never close or reopen input (d stays valid). */
+    for (int reads = 0; reads < 4; reads++) {
         ssize_t n = read(d->fd, evs, sizeof evs);
         if (n <= 0) break;
         int before_snapshot = 0;            /* a resync in this batch: its later key events are older than EVIOCGKEY */

@@ -58,6 +58,22 @@ int main(void) {
     run();
     CHECK(keys_got(KEY_R, 0) == 0 && keys_got(KEY_V, 0) == 0 && keys_got(KEY_V, 2) == 0);
     CHECK(keys_got(KEY_L, 1) == 1 && keys_got(KEY_L, 2) == 1 && keys_got(KEY_L, 0) == 1);
+    /* a drop whose SYN_REPORT comes in a later read (more than one batch): still skipped up to it, then resynced */
+    struct input_event d1[] = { E(EV_KEY, KEY_K, 1), E(EV_SYN, SYN_REPORT, 0), E(EV_SYN, SYN_DROPPED, 0), E(EV_KEY, KEY_J, 1) };
+    put(d1, 4);
+    run();
+    CHECK(keys_got(KEY_K, 1) == 1 && keys_got(KEY_J, 1) == 0 && keys_got(KEY_K, 0) == 0);
+    struct input_event d2[] = { E(EV_KEY, KEY_J, 0), E(EV_SYN, SYN_REPORT, 0), E(EV_KEY, KEY_M, 1), E(EV_SYN, SYN_REPORT, 0) };
+    put(d2, 4);
+    run();
+    CHECK(keys_got(KEY_K, 0) == 1 && keys_got(KEY_J, 0) == 0 && keys_got(KEY_M, 1) == 0 && presses_of_kind(1) == 0);
+    /* a flood: one call reads at most 4 batches of 64, the rest at the next */
+    struct input_event fl[600];
+    for (int i = 0; i < 600; i++) fl[i] = E(EV_REL, REL_X, 1);
+    put(fl, 600);
+    run();
+    CHECK(ngot == 256);
+    run(); run();
     /* the device gone in the middle (read fails, the ioctl fails): nothing more, nothing made up twice */
     close(p[1]);
     run();

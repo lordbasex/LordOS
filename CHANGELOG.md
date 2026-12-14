@@ -128,6 +128,8 @@ In development (the latest release is 0.8.10.1-beta).
   The key events read in the same batch after the drop are older than the kernel's answer and are not used either: a
   press among them could have had its release flushed. Secure-attention keys can't be reached through this: nothing
   made up is ever a press, and zap, the VT switch, Hands' panic key and the cube all need a press.
+  A device that floods events (a uinput one) is read at most 4 batches of 64 at a time, so it can't hold the main loop
+  while the real keyboard's queue overflows.
   New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
   up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
 - **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
