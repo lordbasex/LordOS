@@ -5,6 +5,7 @@
  * 10 ... in libc.so.6" in the kernel log at every start of the service). Checked here:
  *   - without the shared state sd_cgroup_keep() answers -1 (no sweep) instead of locking through a NULL pointer;
  *   - sd_cgroup_start() forks nothing before the shared state exists;
+ *   - lord-sessiond's main() starts the child after the mapping and after the live sessions are listed (from the source);
  *   - with it, the kept pids are the sessions' and the login screen's lord-server, never pid 0 or 1.
  * rd_lock here is lord-sessiond's own (sessiond.c), so the NULL case is the real crash when the check is missing.
  *   make -C server build/cgsup-test */
@@ -67,10 +68,29 @@ int main(void) {
         pid_t w = waitpid(-1, NULL, 0);
         CHECK(w == -1 && errno == ECHILD, "sd_cgroup_start() forked a child (pid %d) before rd_shared existed", (int)w);
         CHECK(strstr(last_log, "shared state") != NULL, "sd_cgroup_start() without rd_shared said nothing: \"%s\"", last_log);
-        sd_cgroup_tick();                        /* nothing was started, so nothing is restarted */
+        sd_cgroup_tick();                        /* the start is tried again later, and refused again while there is none */
         errno = 0;
         w = waitpid(-1, NULL, 0);
         CHECK(w == -1 && errno == ECHILD, "sd_cgroup_tick() started the service without rd_shared");
+    }
+
+    /* 2b. lord-sessiond's main() starts the child only after it mapped the shared state and listed the sessions that
+     * stayed alive (the order that was wrong); read from the source, run from server/ */
+    {
+        static char src[400000];
+        FILE *f = fopen("src/remote/sessiond.c", "r");
+        size_t len = f ? fread(src, 1, sizeof src - 1, f) : 0;
+        if (f) fclose(f);
+        src[len] = 0;
+        const char *map = strstr(src, "rd_shared = mmap("), *init = strstr(src, "pthread_mutex_init(&rd_shared->lock");
+        const char *adopt = strstr(src, "session is still open"), *start = strstr(src, "sd_cgroup_start();");
+        CHECK(len > 0 && len < sizeof src - 1, "src/remote/sessiond.c not read (run from server/)");
+        CHECK(map && init && adopt && start, "sessiond.c: the marks of the start order were not found");
+        if (map && init && adopt && start) {
+            CHECK(start > map && start > init, "main() starts the cgroup child before rd_shared is mapped and its lock made (B-1)");
+            CHECK(start > adopt, "main() starts the cgroup child before the sessions that stayed alive are listed");
+            CHECK(!strstr(start + 1, "sd_cgroup_start();"), "main() starts the cgroup child twice");
+        }
     }
 
     /* 3. with the shared state, as lord-sessiond makes it */

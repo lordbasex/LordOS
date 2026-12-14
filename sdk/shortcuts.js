@@ -79,6 +79,9 @@ const canLock = () => typeof lord.session !== 'undefined' && lord.session.manage
 const toggleSearch = () => spotlight.toggle();
 const nextKeyboard = () => keyboard.next();
 const severalKeyboards = () => keyboard.configured().length > 1;
+// only while that window has the keyboard: with Search or another surface of the shell holding it, the key is not the
+// window's behind it
+const frontWindowHasKeys = () => { const id = wm.focused(); return !!id && !!wm.get(id) && wm.hasKeyboard(id); };
 const closeFrontWindow = () => { const id = wm.focused(); if (id && wm.get(id)) wm.close(id); };
 const quickClipboard = () => toggleClipboardPanel('quick');
 const fullClipboard = () => toggleClipboardPanel('full');
@@ -124,7 +127,7 @@ export const BASE = [
   // ⌥F4 closes the window in front, in every theme (QA 2026-12-14, K-1): the window menu's Close shows it everywhere
   // (sdk/windowmenu.js), but only Classic and Luna had the key. lord-server keeps it from a Linux, Android or isolated
   // LordOS app in front (server/src/wl/keygrab.c); a machine holding the shortcuts still gets it (sdk/kbinhibit.js).
-  { id: 'closeWindow', keys: ['Alt+F4'], run: closeFrontWindow, when: () => !!wm.get(wm.focused()), label: 'shell.shortcuts.closeWindow', group: 'windows' },
+  { id: 'closeWindow', keys: ['Alt+F4'], run: closeFrontWindow, when: frontWindowHasKeys, label: 'shell.shortcuts.closeWindow', group: 'windows' },
   // (0.8.10) ❖⌃F, macOS's ⌃⌘F: the window in front enters or leaves full screen (wm.toggleFullScreen, the Window menu's
   // Enter Full Screen); a LordOS app's window only, so with a Linux app in front the key is that app's
   { id: 'fullScreen', keys: ['Meta+Ctrl+F'], run: () => wm.toggleFullScreen(wm.focused()), when: () => canFullScreen(wm.get(wm.focused())), label: 'shell.shortcuts.fullScreen', group: 'apps' },

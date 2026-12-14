@@ -254,7 +254,11 @@ static void serve(void) {
 
 /* Only once rd_shared exists: the child inherits the pointer at the fork and locks it at every sweep. */
 void sd_cgroup_start(void) {
-    if (!rd_shared) { sd_log("cgroup: the placement service is not started before the shared state exists"); return; }
+    if (!rd_shared) {                            /* tried again every second (sd_cgroup_tick): never left off for good */
+        sd_log("cgroup: the placement service is not started before the shared state exists");
+        cg_restart_at = rd_now() + 1;
+        return;
+    }
     pid_t p = fork();
     if (p < 0) { cg_restart_at = rd_now() + 1; return; }
     if (p == 0) { serve(); _exit(0); }
