@@ -71,6 +71,18 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **A calendar's requests only reach calendars, and an address book's only address books.** lord-maild's calendar and
+  contacts code names a collection by its id, and several requests took any collection's: `contact-delete` deleted an
+  event or a reminder when given a calendar's id (on a synced calendar the server would then cancel the event to its
+  guests), `ev-delete` and `todo-delete` deleted a contact, an `ev-save` move (`from`) took a contact out of its address
+  book, `ev-import` wrote events into an address book, and `cal-update`/`cal-delete`/`book-update`/`book-delete`
+  renamed or removed the other kind (local collections only, for the removal). The apps never asked for that; it
+  mattered because the broker gives each isolated app its own requests (Contacts `book-*`/`contact-*`, Calendar
+  `cal-*`/`ev-*`, Reminders `cal-*`/`todo-*`), not its own collections, so one app reached another's data. Each
+  request now only finds a collection of its own kind (`coll_of`); an import naming an address book goes to the
+  default calendar, as one naming none does. Found in the security review of the Hands calendar rules, 2026-12-14.
+  Test: `tests/mail_fixture/kinds_scenario.py` (the real lord-maild, in `make test`; 23 checks, 14 of them fail on the
+  code before).
 - **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
   N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in

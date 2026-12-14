@@ -650,6 +650,13 @@ static int valid_color(const char *c) {
     return 1;
 }
 
+/* A request names its collection by id, and a calendar's requests and an address book's are different apps' (the
+ * broker gives each role its own prefixes, sec/brokermail.c): each only reaches its own kind of collection. */
+static Coll *coll_of(const char *id, char kind) {
+    Coll *c = coll_get(id);
+    return c && c->kind == kind ? c : NULL;
+}
+
 static void save_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_get(json_str(args, todo ? "list" : "cal"));
     const JVal *e = json_get(args, todo ? "todo" : "event");
@@ -659,7 +666,7 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
     if (u && *u && strlen(u) < 200) scopy(uid, sizeof uid, u); else new_uid(uid, sizeof uid);
     /* moved from another calendar */
     const char *from = json_str(args, "from");
-    Coll *fc = from && strcmp(from, c->id) ? coll_get(from) : NULL;
+    Coll *fc = from && strcmp(from, c->id) ? coll_of(from, 'c') : NULL;
     Item *old = item_get(fc ? fc : c, uid);
     const IcEvent *prev = old && old->nev ? &old->ev[0] : NULL;
     for (int i = 0; old && i < old->nev; i++) if (!old->ev[i].recurrence_id) prev = &old->ev[i];
@@ -731,7 +738,7 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
 }
 
 static void delete_event(uint32_t id, const JVal *args, int todo) {
-    Coll *c = coll_get(json_str(args, todo ? "list" : "cal"));
+    Coll *c = coll_of(json_str(args, todo ? "list" : "cal"), 'c');
     Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
     if (!it) { reply_err(id, "not-found", ""); return; }
     int64_t occ = ms_arg(args, "occ");
@@ -925,7 +932,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
         return;
     }
     if (!strcmp(op, "cal-update") || !strcmp(op, "book-update")) {
-        Coll *c = coll_get(json_str(args, "id"));
+        Coll *c = coll_of(json_str(args, "id"), op[0] == 'c' ? 'c' : 'b');
         if (!c) { pthread_mutex_unlock(&G); reply_err(id, "not-found", ""); return; }
         const char *name = json_str(args, "name"), *color = json_str(args, "color");
         if (name && *name && strlen(name) <= 150) scopy(c->name, sizeof c->name, name);
@@ -938,7 +945,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
         return;
     }
     if (!strcmp(op, "cal-delete") || !strcmp(op, "book-delete")) {
-        Coll *c = coll_get(json_str(args, "id"));
+        Coll *c = coll_of(json_str(args, "id"), op[0] == 'c' ? 'c' : 'b');
         if (!c || c->acct[0]) { pthread_mutex_unlock(&G); reply_err(id, c ? "synced" : "not-found", "remove the account to remove its calendars"); return; }
         coll_remove(c);
         save_colls();
@@ -963,7 +970,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
     if (!strcmp(op, "ev-delete") || !strcmp(op, "todo-delete")) { delete_event(id, args, op[0] == 't'); pthread_mutex_unlock(&G); jb_free(&b); return; }
     if (!strcmp(op, "ev-import")) {
         /* an .ics file (fd) into a calendar */
-        Coll *c = coll_get(json_str(args, "cal"));
+        Coll *c = coll_of(json_str(args, "cal"), 'c');
         if (!c || c->off) c = default_calendar();
         off_t sz = nfds > 0 ? lseek(fds[0], 0, SEEK_END) : -1;
         char *t = sz > 0 && sz < (off_t)(32 << 20) ? malloc((size_t)sz + 1) : NULL;
@@ -1010,7 +1017,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
     if (!strcmp(op, "contact-save")) { save_contact(id, args, fds, nfds); pthread_mutex_unlock(&G); jb_free(&b); return; }
     if (!strcmp(op, "contact-import")) { import_contacts(id, args, fds, nfds); pthread_mutex_unlock(&G); jb_free(&b); return; }
     if (!strcmp(op, "contact-delete")) {
-        Coll *c = coll_get(json_str(args, "book"));
+        Coll *c = coll_of(json_str(args, "book"), 'b');
         Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
         if (!it) { pthread_mutex_unlock(&G); reply_err(id, "not-found", ""); return; }
         if (c->acct[0] && it->href[0]) { it->dirty = DIRTY_DEL; save_meta(c); }
@@ -1022,7 +1029,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
         return;
     }
     if (!strcmp(op, "contact-photo")) {
-        Coll *c = coll_get(json_str(args, "book"));
+        Coll *c = coll_of(json_str(args, "book"), 'b');
         Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
         char rel[200] = "";
         if (it) coll_dir(c, it->file, rel, sizeof rel);

@@ -1925,5 +1925,10 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# a calendar's requests only reach calendars and an address book's only address books (mail/pim.c coll_of; the real
+# lord-maild, local collections in a temporary home, no network)
+if ! have python3; then skip "mail kinds scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail kinds scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail kinds scenario (each request reaches its own kind of collection)" python3 -I tests/mail_fixture/kinds_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }
