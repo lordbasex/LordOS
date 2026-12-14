@@ -23,7 +23,10 @@ typedef struct {
     unsigned echoed;              /* brightness up (1) / down (2) pressed here as another device's echo: dropped */
     unsigned long held[(KEY_CNT + 8 * sizeof(unsigned long) - 1) / (8 * sizeof(unsigned long))];  /* keys down as delivered */
     int dropped;                  /* SYN_DROPPED seen: skipping to the next SYN_REPORT, then a resync (inputkind.h) */
-    int resynced;                 /* a resync happened: a release of a key not held goes no further */
+    /* keys the kernel had down at the last resync whose press we never delivered: their release or repeat goes no
+     * further (input_held_pass); resynced: some are left, 0 once the device is consistent again */
+    unsigned long undelivered[(KEY_CNT + 8 * sizeof(unsigned long) - 1) / (8 * sizeof(unsigned long))];
+    int resynced;
 } InputDevice;
 
 typedef struct {

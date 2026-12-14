@@ -154,8 +154,7 @@ In development (the latest release is 0.8.10.1-beta).
 - **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
   main loop was away long enough (QA ws246 S-2: the Store redrawing for seconds per key), the kernel dropped the device's queued events and sent
   `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
-  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
-  drivers):
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets: see below):
   - the events up to the next `SYN_REPORT` are skipped;
   - the kernel is asked which keys are down (`EVIOCGKEY`);
   - every key or button that lord-server had delivered as down and that is up now gets its release;
@@ -174,6 +173,26 @@ In development (the latest release is 0.8.10.1-beta).
   while the real keyboard's queue overflows.
   New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
   up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
+- **Touchpads and graphics tablets also get their buttons back after the kernel's event queue overflows.** Their own
+  drivers resynced only the contacts and the axes after `SYN_DROPPED`, not the buttons. So a clickpad's click, a
+  touchpad's button, a pen's tip or stylus button, or a pad button released while the main loop was away stayed down,
+  leaving a drag going. They now take the same path as keyboards and mice:
+  - their drivers still see the drop and its `SYN_REPORT` (the touchpad rereads its contacts there);
+  - then every button they had delivered as down that the kernel says is up gets its release, so the click goes up,
+    the tip lifts and the pen leaves proximity.
+- **After a resync, the release filter ends once the device is consistent again.** Until now `InputDevice.resynced`
+  stayed set for good after one overflow. What it guards: a release or repeat of a key the kernel had down at the
+  resync but lord-server never delivered down (its press was dropped). Without the filter, that release would reach
+  the app or the desktop unmatched. The keys in that state are now kept (`InputDevice.undelivered`); each one is
+  settled by its press or its release, and once none is left the filter is off. When the kernel's answer is unknown
+  (the device is going away) it stays on.
+  - Tests: `input-resync-test` has a tablet pen and a clickpad (tip up, button up, out of proximity, the click's button
+    up).
+  - `inputkind-test` covers the undelivered keys.
+  - New `input-uinput-test` runs a real overflow on a grabbed uinput keyboard, the path where `EVIOCGKEY` answers. A
+    key held through the drop gets no release, a key pressed inside it gets no press and its release is dropped, and
+    after that the device is consistent again. It prints "skipped: needs /dev/uinput" without a writable
+    `/dev/uinput`; it passed as root on the test VM.
 - **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
   the kernel which keys were down (`EVIOCGKEY`). The kernel then drops that client's queued key events
   (`evdev_handle_get_val` → `__evdev_flush_queue`, checked in Linux 6.12), so a Backspace, Ctrl or Alt release still

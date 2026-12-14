@@ -134,11 +134,29 @@ static inline void input_held_note(unsigned long *held, int code, int value) {
     if (value) held[code / (sizeof(unsigned long) * CHAR_BIT)] |= bit;
     else held[code / (sizeof(unsigned long) * CHAR_BIT)] &= ~bit;
 }
-/* whether an EV_KEY goes on: a press always; once the device was resynced, a release or a repeat only for a key held
- * (one never delivered down would reach the app or the desktop unmatched); before any resync, everything as before */
-static inline int input_held_pass(const unsigned long *held, int resynced, int code, int value) {
-    if (value == 1 || !resynced || code < 0 || code >= KEY_CNT) return 1;
-    return (int)IK_BIT(held, code);
+/* the keys the kernel had down at a resync that we never delivered down (their press was in what it dropped):
+ * undelivered = now & ~held, or every key when the kernel's answer is unknown (the device is going away); whether any */
+static inline int input_resync_undelivered(unsigned long *undelivered, const unsigned long *now, const unsigned long *held) {
+    int any = 0;
+    for (size_t i = 0; i < IK_HELD_LONGS; i++) {
+        undelivered[i] = now ? now[i] & ~held[i] : ~0UL;
+        any |= undelivered[i] != 0;
+    }
+    return any;
+}
+/* whether an EV_KEY goes on while a device is resynced (some key the kernel had down at the resync was never
+ * delivered down): a press always; a release or a repeat only of a key held (one never delivered down would reach the
+ * app or the desktop unmatched). A pending key's press or release settles it (it went up in what was dropped, or
+ * goes up now). *left: whether pending keys remain; 0: the device is consistent again and nothing is filtered. */
+static inline int input_held_pass(const unsigned long *held, unsigned long *undelivered, int code, int value, int *left) {
+    if (code < 0 || code >= KEY_CNT) return 1;
+    if (IK_BIT(undelivered, code) && value != 2) {
+        undelivered[code / (sizeof(unsigned long) * CHAR_BIT)] &= ~(1UL << (code % (sizeof(unsigned long) * CHAR_BIT)));
+        int any = 0;
+        for (size_t i = 0; i < IK_HELD_LONGS; i++) any |= undelivered[i] != 0;
+        *left = any;
+    }
+    return value == 1 || IK_BIT(held, code);
 }
 /* the keys to release after a resync (held but not down in now, EVIOCGKEY's answer), at most max of them into codes,
  * each cleared from held; their count */
