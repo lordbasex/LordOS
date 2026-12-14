@@ -590,6 +590,14 @@ static Coll *coll_of(const char *id, char kind) {
     return c && c->kind == kind ? c : NULL;
 }
 
+/* A calendar keeps events and reminders, and a collection may keep both; the requests for one ("ev-") and for the
+ * other ("todo-") are different apps' too (Reminders has no "ev-", Calendar no "todo-"). So the rule is per item: a
+ * request for one kind never writes over, moves or removes a stored item that holds the other. */
+static int item_other_kind(const Item *it, int todo) {
+    for (int i = 0; it && i < it->nev; i++) if (!it->ev[i].is_todo != !todo) return 1;
+    return 0;
+}
+
 static Coll *default_calendar(void) {
     for (int i = 0; i < ncolls; i++) if (colls[i]->kind == 'c' && colls[i]->events && !colls[i]->hidden && !colls[i]->off) return colls[i];
     return NULL;
@@ -628,7 +636,8 @@ int pim_add_invite(const char *calid, const char *ics, size_t len, const char *p
     int r = -1;
     if (text) {
         Item *it = item_get(c, e->uid);
-        if (!it) it = item_new(c, e->uid);
+        if (item_other_kind(it, 0)) it = NULL;           /* an invitation is an event: never over a reminder */
+        else if (!it) it = item_new(c, e->uid);
         if (it) r = item_write(c, it, text, ol, 1);
         free(text);
     }
@@ -668,6 +677,8 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
     const char *from = json_str(args, "from");
     Coll *fc = from && strcmp(from, c->id) ? coll_of(from, 'c') : NULL;
     Item *old = item_get(fc ? fc : c, uid);
+    /* neither the item this is saved over (here) nor the one a move takes out of the other calendar is of the other kind */
+    if (item_other_kind(old, todo) || item_other_kind(item_get(c, uid), todo)) { reply_err(id, "bad-args", ""); return; }
     const IcEvent *prev = old && old->nev ? &old->ev[0] : NULL;
     for (int i = 0; old && i < old->nev; i++) if (!old->ev[i].recurrence_id) prev = &old->ev[i];
     IcBuild b = { 0 };
@@ -740,7 +751,7 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
 static void delete_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_of(json_str(args, todo ? "list" : "cal"), 'c');
     Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
-    if (!it) { reply_err(id, "not-found", ""); return; }
+    if (!it || item_other_kind(it, todo)) { reply_err(id, "not-found", ""); return; }
     int64_t occ = ms_arg(args, "occ");
     if (!todo && occ && it->nev && it->ev[0].rrule[0] && !json_bool(args, "all", 0)) {
         /* one occurrence of a series: EXDATE */
@@ -994,6 +1005,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
                 char *text = ical_build(&bb, &ol);
                 if (!text) continue;
                 Item *it = item_get(c, bb.uid);
+                if (item_other_kind(it, e->is_todo) || item_other_kind(it, 0)) { free(text); continue; }   /* an event request: never over a reminder */
                 if (!it) it = item_new(c, bb.uid);
                 if (it && !item_write(c, it, text, ol, 1)) added++;
                 free(text);

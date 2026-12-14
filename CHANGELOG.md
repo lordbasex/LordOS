@@ -83,9 +83,22 @@ In development (the latest release is 0.8.10.1-beta).
   default calendar, as one naming none does, and so does an invitation answered from Mail (`invite-respond` with a
   `calendar` that is an address book wrote the event into it; Mail's own window never names one). Found in the
   security review of the Hands calendar rules, 2026-12-14. Test: `tests/mail_fixture/kinds_scenario.py` (the real
-  lord-maild, 27 checks, 14 of them failing on the code before; `make test` now builds `build/maild-cli`, a test tool
+  lord-maild; 14 of its first checks fail on the code before; `make test` now builds `build/maild-cli`, a test tool
   that is never installed, wherever lord-maild is built, so the scenario runs there instead of being skipped). Not
   covered by a test: the invitation case (it needs a message in the cache).
+- **Reminders' requests never reach an event, nor Calendar's a reminder.** A calendar may keep both events and
+  reminders, and the request for one kind took an item of the other: Reminders (`todo-*`) could delete an event, save a
+  reminder over it or move it away, and on a synced calendar the server would cancel the event to its guests. The rule
+  is per item, so collections that keep both go on working: `todo-save`/`todo-delete` are refused on a stored item
+  that holds an event, `ev-save`/`ev-delete` on one that holds a reminder (the item saved over and the one a move takes
+  out), an `ev-import` skips an entry whose uid is a stored item of the other kind, and an invitation is never written
+  over a reminder (`item_other_kind`, `mail/pim.c`). At the broker, Calendar loses the `todo-*` requests it never
+  used (its window shows no reminders; the alarms' "Done" is the desktop's). Each role is left with: Mail everything;
+  Calendar `cal-*`, `ev-*`, `alarms`; Reminders `cal-*`, `todo-*`, `alarms`; Contacts `book-*`, `contact-*`,
+  `autocomplete`. Still shared, as before: `cal-*` (Calendar and Reminders both list, create, rename and remove
+  calendars, whichever kind they keep) and `alarms` (both read the alarms of events and reminders). Tests:
+  `kinds_scenario.py` (38 checks: Reminders deleting, overwriting and moving an event, the reverse, an import, and
+  what the two apps do in a collection with both), `build/brokermail-test` (134).
 - **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
   N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in

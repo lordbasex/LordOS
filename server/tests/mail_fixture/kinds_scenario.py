@@ -115,6 +115,45 @@ try:
     r = maild({'op': 'ev-save', 'cal': cal, 'from': other, 'event': {'uid': ev, 'title': 'meeting', 'start': T0, 'end': T1}},
               {'op': 'todo-save', 'list': cal, 'from': other, 'todo': {'uid': todo, 'title': 'buy bread'}}, {'op': 'cal-delete', 'id': other})
     check(all(x[0] == 'done' for x in r) and state() == before, f'and back ({state()})')
+    # per item: a reminder request never reaches a stored event, nor an event request a stored reminder, in a collection
+    # that keeps both (the requests Reminders has are "todo-", the ones Calendar has are "ev-")
+    ics_over = os.path.join(home, 'over.ics')
+    with open(ics_over, 'w') as f:
+        f.write('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//scenario//EN\r\n'
+                f'BEGIN:VEVENT\r\nUID:{todo}\r\nSUMMARY:an event over the reminder\r\nDTSTART:20261211T144500Z\r\nDTEND:20261211T150000Z\r\nEND:VEVENT\r\n'
+                f'BEGIN:VTODO\r\nUID:{ev}\r\nSUMMARY:a reminder over the event\r\nEND:VTODO\r\nEND:VCALENDAR\r\n')
+    r = maild({'op': 'cal-create', 'name': 'Elsewhere', 'todos': True, 'events': True})
+    else_ = r[0][1].get('uid')
+    r = maild({'op': 'todo-delete', 'list': cal, 'uid': ev},
+              {'op': 'todo-save', 'list': cal, 'todo': {'uid': ev, 'title': 'over the event'}},
+              {'op': 'todo-save', 'list': else_, 'from': cal, 'todo': {'uid': ev, 'title': 'the event, moved away'}},
+              {'op': 'ev-delete', 'cal': cal, 'uid': todo},
+              {'op': 'ev-save', 'cal': cal, 'event': {'uid': todo, 'title': 'over the reminder', 'start': T0, 'end': T1}},
+              {'op': 'ev-save', 'cal': else_, 'from': cal, 'event': {'uid': todo, 'title': 'the reminder, moved away', 'start': T0, 'end': T1}},
+              (ics_over, {'op': 'ev-import', 'cal': cal}))
+    names = ['Reminders deletes an event', 'Reminders saves over an event', 'Reminders moves an event away', 'Calendar deletes a reminder', 'Calendar saves over a reminder', 'Calendar moves a reminder away']
+    for what, x in zip(names, r):
+        check(err(x), f'refused: {what} ({x})')
+    check(r[6][0] == 'done' and r[6][1].get('added') == 0, f'an import brings nothing over an item of the other kind ({r[6]})')
+    check(state()[:3] == before[:3], f'the event and the reminder are as they were ({state()[:3]})')
+    # what the apps do, in that collection with both: Reminders (apps/reminders: save, done, rename, delete) and
+    # Calendar (apps/calendar: save, change, delete)
+    r = maild({'op': 'todo-save', 'list': cal, 'todo': {'title': 'second reminder'}})
+    t2 = r[0][1].get('uid')
+    r2 = maild({'op': 'todo-save', 'list': cal, 'todo': {'uid': t2, 'title': 'second reminder, renamed', 'done': True}},
+               {'op': 'todo-list', 'lists': [cal]},
+               {'op': 'todo-delete', 'list': cal, 'uid': t2},
+               {'op': 'ev-save', 'cal': cal, 'event': {'title': 'second event', 'start': T0, 'end': T1}})
+    e2 = r2[3][1].get('uid')
+    r3 = maild({'op': 'ev-save', 'cal': cal, 'event': {'uid': e2, 'title': 'second event, renamed', 'start': T0, 'end': T1}},
+               {'op': 'ev-list', 'from': T0 - 1000, 'to': T1 + 1000, 'cals': [cal]},
+               {'op': 'ev-delete', 'cal': cal, 'uid': e2}, {'op': 'cal-delete', 'id': else_})
+    done2 = [x for x in r2[1][1].get('todos', []) if x.get('uid') == t2]
+    check(r[0][0] == 'done' and all(x[0] == 'done' for x in r2) and len(done2) == 1 and done2[0].get('title') == 'second reminder, renamed' and bool(done2[0].get('done')),
+          f'a collection with both: a reminder is saved, changed, completed and deleted by reminder requests ({done2})')
+    check(all(x[0] == 'done' for x in r3) and sorted(e.get('title') for e in r3[1][1].get('events', [])) == ['meeting', 'second event, renamed'],
+          f'a collection with both: an event is saved, changed and deleted by event requests ({r3[1]})')
+    check(state() == before, f'and the first two are as they were ({state()})')
     # an import that names an address book goes to the default calendar, as one that names none does
     r = maild((ics, {'op': 'ev-import', 'cal': book}), {'op': 'contact-list'})
     check(r[0][0] == 'done' and sorted(c.get('fn', '') for c in r[1][1].get('contacts', [])) == before[2], f'an event import naming an address book puts nothing in it: it goes to the default calendar ({r[0]})')
