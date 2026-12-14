@@ -14,6 +14,27 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **lord-sessiond's cgroup placement child no longer dies at every start (QA 2026-12-14, B-1).** Since 0.8.10-beta the
+  kernel log of every boot carried `lord-sessiond[…]: segfault at 10 … in libc.so.6`, a fraction of a second after the
+  first session started, with nothing visible on the desktop. Cause: `main` forked the placement child (`cgsup.c`, the
+  root process behind `/run/lordos/cgroup.sock`) right after `cgroup_service_init()` and only then mapped `rd_shared`,
+  the state lord-sessiond's processes share. The child kept a NULL `rd_shared`; the OOM-score sweep added in 0.8.10
+  (`oom_sweep`, which reads the sessions' and the login screen's lord-server pids under the shared lock) then called
+  `pthread_mutex_lock(NULL)` after its first request, or after one second: `pthread_mutex_lock` ← `rd_lock`
+  (sessiond.c:86) ← `oom_sweep` (cgsup.c:57) ← `serve` (cgsup.c:241), with `rd_shared = 0x0` in the core. lord-sessiond
+  restarted the child one second later, by then with the mapping, which is why it went unseen. What was lost at every
+  start of the service: the placement service was down for about a second right after it answered its first request
+  (the callers of a managed session retry for 3 s, and the logs of the test machine show no app left without its scope),
+  and the sweep that takes the compositor's OOM score off its children did not run until the restart. Nothing a user
+  controls reaches the crash: it took no file, environment, PAM data or request content, only the order of two
+  statements, and a read of address 0x10 in a child that is restarted is not a way in. Fixed: the child is started
+  after the shared state exists and after the sessions that stayed alive from before a restart are listed in it (so its
+  first sweep already knows which compositors keep their score); `sd_cgroup_start()` refuses to fork without the shared
+  state, `sd_cgroup_keep()` answers "nothing to sweep" instead of locking through a NULL pointer, and a failed `fork`
+  is tried again a second later instead of leaving the service off. `build/cgsup-test` (17 checks, one of them the
+  order of the start in `main`; without the checks in `cgsup.c` 4 fail, one with SIGSEGV). Checked on the test VM with the rebuilt lord-sessiond: no segfault line at boot or
+  after `systemctl restart lordos` with a session open, one "root-owned scopes" line per start, the compositors keep
+  their score.
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
@@ -71,6 +92,29 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Alt+F4 closes the window in front in every desktop (QA 2026-12-14, K-1).** The window menu's Close shows "Alt+F4" in
+  every theme (`sdk/windowmenu.js`), but the key existed only in Classic and Luna: Flow, the Cube and Workspaces had no
+  entry for it, and lord-server kept it from apps only in the `classic` key table, so with a Linux, Android or isolated
+  LordOS app in front (the Calculator) it went to the app and closed nothing, and with a window of the session in front
+  nobody took it. (F4 alone, Flow's launcher, and ❖Q, Quit, worked, which is what QA saw.) Now `closeWindow` is one of
+  the keys every theme shares (`BASE` in `sdk/shortcuts.js`: `wm.close` of the focused window, the menu's own call;
+  only while that window has the keyboard, so not with Search open over it; listed once in Settings → Keyboard), and `keygrab_match` keeps ⌥F4 in every table and with none, as it does ⌥Space.
+  A machine or a remote desktop holding the shortcuts still receives it (its guest's Alt+F4), other modifiers with F4
+  stay the app's, and plain F4 is unchanged. Tests: `tests/close_key_scene.mjs` over the whole of each theme (default,
+  classic, workspaces, cube, luna: 10 checks each, with the keys as lord-server sends them; 6 fail on the old SDK in Flow
+  and the Cube), `build/keygrab-test` (every table and none, exact modifiers). Not yet pressed on a test VM: the key path
+  is covered by those two tests only.
+- **Hands: keys refused with a person-only app in front are no longer labelled "password" (QA 2026-12-14).** With the
+  Store in front, `key` and `type` were refused as `password` though nothing there is a password field: the shell's
+  `focus` answer folded "a person-only app is in front", "the window is protected" and "a secret field has the keys"
+  into one `secure` flag, and lord-server's gate turned that flag into the word `password` (`hands.c`; the same for a
+  ref and for `set_value`). The shell now also says whether it is a secret field (`field`, `sdk/hands.jsx`
+  `secretField`): `password` only then (and for a protected node with the keys, checked natively as before), and
+  `hidden-from-agent` for the rest, the word a click in the same place already got. Every one of those calls is refused
+  exactly as before, the refusal's kind (the person's own: hand the turn over) and what the audit trail keeps are the
+  same for both words, and a shell that doesn't send `field` gets the stricter word. `build/hands-test` (1456 checks,
+  9 new: keys, typing, a click by ref and set-value in each case, nothing delivered), `tests/hands_deny_test.mjs`
+  (6 new, the shell's side).
 - **A calendar's requests only reach calendars, and an address book's only address books.** lord-maild's calendar and
   contacts code names a collection by its id, and several requests took any collection's: `contact-delete` deleted an
   event or a reminder when given a calendar's id (on a synced calendar the server would then cancel the event to its

@@ -46,6 +46,11 @@ Alt+Space (0.8.9.6.3, every theme) opens the window menu of the window in front 
 its first row lit (`openFocusedWindowMenu`, docs/WINDOWS.md "The window menu"). lord-server keeps it from a Linux app
 in every key table and with none (`keygrab_match`), as other desktops do; the Terminal keeps it for its programs.
 
+Alt+F4 (every theme since 0.8.10.2; before, Classic and Luna only, while the window menu's Close showed it in all of
+them) closes the window in front: `closeWindow` in `BASE`, `wm.close` of the focused window, the same call as the window
+menu's Close. lord-server keeps it from a Linux, Android or isolated LordOS app in every key table and with none
+(`keygrab_match`); a machine or remote desktop holding the shortcuts gets it instead (its guest's Alt+F4).
+
 F10, or the left ⌥ pressed and released alone, opens the menu bar from the keyboard: Flow's bar on the
 focused window's display, Classic's menu strip under the focused window's title bar. Each bar registers with
 `addMenuBarKeys({ can, run })` and the first whose `can()` says yes opens its first menu with the first row
@@ -69,7 +74,11 @@ so a theme that asks for none keeps none.
 |---|---|
 | `flow` | ❖Tab, ❖⇧Tab (hold), ❖M, ❖H, ❖⌥H, ❖⌥D, ❖,, ❖⌃← ❖⌃→ |
 | `flow-desktops` | The same plus ⌃ ← → ↑ ↓: Flow with Settings → Keyboard's Desktops arrows on |
-| `classic` | ⌥Tab, ⌥⇧Tab (hold), ⌥F4, ⌃⇧Esc, ❖A, N, D, E, I, R, ❖⇧S, ❖ arrows, ❖1…9, ❖⌃D, ❖⌃F4, ❖⌃← ❖⌃→ |
+| `classic` | ⌥Tab, ⌥⇧Tab (hold), ⌃⇧Esc, ❖A, N, D, E, I, R, ❖⇧S, ❖ arrows, ❖1…9, ❖⌃D, ❖⌃F4, ❖⌃← ❖⌃→ |
+
+⌥Space (the window menu) and ⌥F4 (Close Window) are kept in every table and with none (`keygrab_match`), so they
+work over a Linux, Android or isolated LordOS app in every theme; an app holding the shortcuts (a machine, a remote
+desktop) still gets them.
 
 A Linux app never gets a ❖ combination, so for ❖ the table matters to isolated LordOS apps: without it those
 would receive the key and the theme would act as well. `system_meta_key` in `wl.c` still lists the ❖ keys
