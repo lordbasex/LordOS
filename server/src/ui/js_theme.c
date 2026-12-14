@@ -161,6 +161,9 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
     { "apps.launchFlatpak", 0, JST_ALLOW },
     /* (0.8.9.6.3, approved on 2026-11-28) read-only: whether the input being handled is an AI agent's (Hands) */
     { "hands.injecting", 0, JST_ALLOW },
+    /* the SDK's focus code saying which text field has the keys: with the theme's code on the stack it only ever
+     * clears (js_hands.c f_text_field), and the clear must never be refused */
+    { "hands.textField", 0, JST_ALLOW },
     /* (2026-12-06, the maintainer's decision: the desktop cube is open to community themes) what the SDK's facade reaches
      * through openCube, closeCube, cubeState and switchDesktop. lord-server is the protection, not this list: lord.cube.open
      * opens only right after the person's own key, click or gesture, checked in C (cube/gate.c), and at a limited rate;
@@ -208,8 +211,7 @@ int jst_policy(const char *name) {
 static int prop_blocked(JSContext *c, JSValueConst key) {
     const char *k = JS_ToCString(c, key);
     int bad = !k || !strcmp(k, "session") || !strcmp(k, "surface") || !strcmp(k, "media") || !strcmp(k, "crop") ||
-              !strcmp(k, "pixels") || !strcmp(k, "wave") ||
-              !strcmp(k, "handsField");     /* the one Hands mark that gives (ui.h hands_field): the SDK's focus code only */
+              !strcmp(k, "pixels") || !strcmp(k, "wave");
     if (k) JS_FreeCString(c, k);
     return bad;
 }

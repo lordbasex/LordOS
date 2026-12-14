@@ -1712,6 +1712,19 @@ def theme_menus():
                 t = a.text('read_window', window_id='desktop', filter='interactive')
                 check(not k.startswith('ERROR') and re.search(r'textfield "[^"\n]*" \[ref_\d+\] value="calc" \{[^}\n]*focused', t) is not None,
                       f'{theme}: the launcher is open, its search field has the keys: the agent\'s text goes in ({k[:50]})')
+                # the field has the keys; then a menu of the theme takes them (the person's right click on a result):
+                # lord-server holds "which field", the menu's token says none, so the refusal is at once, nothing stale
+                calc = re.search(r'clickable "Calculator[^"\n]*" \[ref_\d+\]' + box, t)
+                check(calc is not None, f'{theme}: a result to open the menu of')
+                if calc and not marked:
+                    time.sleep(4.2)
+                    person_at(a, *mid(calc), button=2)
+                    time.sleep(0.25)
+                    k = a.text('computer', action='key', text='Down')
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'{theme}: a field had the keys, the theme\'s menu takes them: the agent\'s key is refused at once ({k[:70]})')
+                    k = a.text('computer', action='type', text='x')
+                    t = a.text('read_window', window_id='desktop', filter='interactive')
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k and 'value="calcx"' not in t, f'{theme}: and its text, nothing typed ({k[:70]})')
         finally:
             a.close()
             shutil.rmtree(seed, ignore_errors=True)

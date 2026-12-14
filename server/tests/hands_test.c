@@ -1096,6 +1096,7 @@ static void box(Node *n, float x, float y, float w, float h) { n->ax = x; n->ay 
 static Node pnodes[24];
 static Node *popup_scene(int list_open, int deny) {
     for (int i = 0; i < 24; i++) { memset(&pnodes[i], 0, sizeof pnodes[i]); pnodes[i].id = 2000 + i; }
+    hands_field_set(NULL);
     Node *root = &pnodes[0], *theme = &pnodes[1], *dock = &pnodes[2], *pop = &pnodes[3], *tip = &pnodes[4];
     Node *side = &pnodes[5], *page = &pnodes[6], *btn = &pnodes[7];
     box(root, 0, 0, 1920, 1080);
@@ -1125,8 +1126,9 @@ static Node *menu_scene(int row_deny) {
 /* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */
 static Node *unmarked_scene(int field, int row_deny, int protect) {
     Node *root = popup_scene(1, 0);
+    hands_field_set(NULL);
     pnodes[9].hands_popup = 0; pnodes[9].protect = (uint8_t)protect; pnodes[10].hands_deny = (uint8_t)row_deny;
-    if (field) { add(&pnodes[9], &pnodes[18]); box(&pnodes[18], 905, 460, 180, 24); pnodes[18].hands_field = 1; }
+    if (field) { add(&pnodes[9], &pnodes[18]); box(&pnodes[18], 905, 460, 180, 24); hands_field_set(&pnodes[18]); }
     return root;
 }
 static void popups(void) {
@@ -1181,14 +1183,22 @@ static void popups(void) {
     pnodes[3].s.z_index = 60;
     CHECK(hands_popup_why(root) == 0, "unclassified: the modal layer is not asked (the dialog check's)");
     pnodes[3].s.z_index = 50;
-    pnodes[7].hands_field = 1;
+    hands_field_set(&pnodes[7]);
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a text field with the keys elsewhere (a window behind) lifts nothing");
-    pnodes[7].hands_field = 0;
+    hands_field_set(NULL);
     Node *fld = &pnodes[18];
-    add(&pnodes[9], fld); box(fld, 905, 460, 180, 24); fld->hands_field = 1;
+    add(&pnodes[9], fld); box(fld, 905, 460, 180, 24); hands_field_set(fld);
     CHECK(hands_popup_why(root) == 0, "unclassified: the text field with the keys inside it: the agent's keys go in");
     pnodes[10].hands_final = 1;
     CHECK(hands_popup_why(root) == 0, "unclassified: a sheet's final button beside that field is asked at its press, not here");
+    /* the holder is one: the text focus goes to a menu's token ("none") and the surface is refused at once; nothing
+     * is left on the field's node. A node that took the field's freed id is not the field */
+    hands_field_set(NULL);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field: a menu takes the keys from the field (none has them): refused at once");
+    hands_field_set(fld); fld->serial = 77;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field: a new node with the field's old id is not the field");
+    hands_field_set(fld);
+    CHECK(hands_popup_why(root) == 0, "field: said again, it is");
     /* the field mark gives, so it must lift that rule alone */
     pnodes[10].hands_final = 0; pnodes[10].hands_deny = 3;
     CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "field mark: a never row is still never");
@@ -1206,16 +1216,15 @@ static void popups(void) {
     pnodes[19].s.display_none = 1;
     CHECK(hands_popup_why(root) == 0, "unclassified: not while it is display none");
     /* a mark that is not shown neither excuses nor classifies */
-    pnodes[19].s.display_none = 0; fld->s.display_none = 1;
+    fld->s.display_none = 1;
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field that is display none excuses nothing");
-    fld->s.display_none = 0; fld->hands_field = 0; fld->hands_popup = 1; fld->s.display_none = 1;
+    fld->s.display_none = 0; hands_field_set(NULL); fld->hands_popup = 1; fld->s.display_none = 1;
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a handsPopup that is display none classifies nothing");
-    fld->hands_popup = 0; fld->hands_field = 1; fld->s.display_none = 0; pnodes[19].s.display_none = 1;
+    fld->hands_popup = 0; hands_field_set(fld); fld->s.display_none = 0; pnodes[19].s.display_none = 1;
     /* the field in a sibling surface excuses its own surface only (asked above); in another layer, nothing */
-    fld->hands_field = 0; pnodes[13].hands_field = 1; add(&pnodes[4], &pnodes[13]); box(&pnodes[13], 10, 10, 100, 20);
+    hands_field_set(&pnodes[13]); add(&pnodes[4], &pnodes[13]); box(&pnodes[13], 10, 10, 100, 20);
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field in another layer (a tooltip's) excuses nothing");
-    pnodes[13].hands_field = 0;
-    fld->hands_field = 0; fld->s.display_none = 1; pnodes[9].s.display_none = 1;
+    hands_field_set(NULL); fld->s.display_none = 1; pnodes[9].s.display_none = 1;
     /* a theme's keeper of a layer, a point: nothing once laid out; before the layout every box counts */
     pnodes[19].s.display_none = 0; box(&pnodes[19], 0, 0, 1, 1); pnodes[3].layout_ok = 1;
     CHECK(hands_popup_why(root) == 0, "unclassified: a box of one point in a laid-out layer is no surface");

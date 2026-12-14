@@ -43,18 +43,19 @@ In development (the latest release is 0.8.10.1-beta).
   of the `overlay` or `popover` layer that shows and holds no `handsPopup` refuses every agent key and text
   (`hidden-from-agent`), whatever its rows are; `handsPopup` there now also means "this surface has been classified",
   and a classified one is asked for its rows as before. One thing lifts that rule, and only that rule: the text field
-  that has the keys is inside that very surface (the launcher's and Search's field). The SDK's focus code says so
-  on the field's box (`handsField`, `ui.h` `hands_field`; set in `sdk/components.jsx` `setFocus`, never a React prop
-  and never for a token alone, which is how a menu takes the keys). That mark gives, so it is asked last: with it set a
+  that has the keys is inside that very surface (the launcher's and Search's field). Which field that is, is held in lord-server
+  itself (one holder, `handsmark.c` `hands_field_set`; no node prop): the SDK's focus code says it at every change
+  of the text focus (`lord.hands.textField`, a new native of the desktop's own process: the field's box, or 0 for a
+  token alone, which is how a menu takes the keys). The next word replaces the last, so nothing is left to clear and
+  nothing stale can stay (Claude Security on the first version, which marked the node with a prop whose clear could
+  be refused): a field focused, then a theme's menu taking the keys, is refused at once. The call is never refused,
+  and with a community theme's code on the stack it only ever clears. It gives, so it is asked last: a
   person-only surface, a never or person-only row, a protected field, a secret field and a marked menu's final row are
   refused exactly as before (`build/hands-test` holds each). A field with the keys in a window behind lifts nothing,
   so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
   the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
   surface. `handsPopup` is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
-  one classified falsely. `handsField` is never a theme's to set (`js_theme.c` `prop_blocked`), and a clear of it
-  that lord-server refuses (a community theme's own call on the stack) is kept and tried again, so it cannot stay
-  on a field while the theme's menu has the keys (independent review of this change; `tests/hands_deny_test.mjs` runs
-  `markField` with a refusing `setProp`). The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
+  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
   (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
   marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
   agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried

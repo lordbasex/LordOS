@@ -1305,9 +1305,13 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   "this surface has been classified". A surface there that shows and holds no `handsPopup` (a theme's own menu,
   `themes/<id>/components/Menu.jsx`, which takes the keys with a token and no node; a theme's panel) refuses every
   agent key and text, `hidden-from-agent`, whatever its rows are: lord-server does not depend on a theme marking
-  anything. A classified one is asked for its rows as above. `handsField` is the one prop here that GIVES: the SDK's
-  focus code (`sdk/components.jsx` `setFocus`) sets it on the box of the text field that has the keys (a `TextInput`,
-  a `TextArea`, the password field; never for a token alone, never as a React prop), and an unclassified surface that
+  anything. A classified one is asked for its rows as above. One thing here GIVES: the text field that has the keys. Which
+  one that is, is held in lord-server itself (one holder, `handsmark.c` `hands_field_set`), not on a node: the SDK's
+  focus code (`sdk/components.jsx` `setFocus`) says it at every change of the text focus with `lord.hands.textField`
+  (the box of a `TextInput`, a `TextArea` or the password field; 0 for a token alone, which is how a menu takes the
+  keys, and for no focus). The next word replaces the last, so there is nothing to clear and nothing stale can stay:
+  a field focused, then a theme's menu taking the keys, is refused at once. The call is never refused, and with a
+  community theme's code on the stack it only ever clears. An unclassified surface that
   holds that box keeps the agent's keys (the launcher's and Search's field). It lifts that one rule and no other: it
   is asked after everything else, so a person-only surface, a never or person-only row, a protected or secret field
   and a marked menu's final row are refused with it set, and a field in a window behind lifts nothing
@@ -1315,9 +1319,8 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   and no field of its own has the keys, an agent's keys are refused; it clicks, or closes the panel. A box of one
   point (a theme's keeper of a layer) is no surface; before the layer is laid out every box counts. The trust limit:
   `handsPopup` is the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
-  classified falsely (a community theme can set `handsPopup` on its own nodes; it cannot set `handsField`, which is
-  no React prop and is refused to a theme's `setProp`, `js_theme.c` `prop_blocked`; it gets it only by drawing an SDK
-  text field that has the keys). With the field excused, that surface's own key handlers see the agent's keys as
+  classified falsely (a community theme can set `handsPopup` on its own nodes; it cannot say which field has the
+  keys, it gets that only by drawing an SDK text field the person or the agent put the keys in). With the field excused, that surface's own key handlers see the agent's keys as
   before this rule (the launcher's arrows and Enter open what a click on a result opens): the surface is as open as
   it was, not row-checked. Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
   counted: its Enter runs bar controls an agent may click anyway, none final. Hover pop-ups and SDK popovers that

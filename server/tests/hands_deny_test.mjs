@@ -391,36 +391,28 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // needs no mark to be safe; and the field mark that lifts it is set by the SDK's focus code only, for a field's box
   const hm = src('server/src/hands/handsmark.c');
   yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 0\) && !popup_has\(c, 0, 1\) && popup_shows\(c, 0, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm));
-  const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /handsField/.test(src(f)));
-  yes(`handsField is set in one place, the SDK's focus code (${users})`, users.length === 1 && users[0] === 'sdk/components.jsx');
-  yes('a community theme cannot set handsField', /!strcmp\(k, "handsField"\)/.test(src('server/src/ui/js_theme.c')));
+  // which field has the keys is one holder in lord-server (hands_field_set), said by the SDK's focus code only; no node
+  // prop exists for it, so nothing can be left set on a node, and a community theme's code on the stack only clears
+  const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /hands\??\.textField|handsField/.test(src(f)));
+  yes(`lord.hands.textField is called in one place, the SDK's focus code (${users})`, users.length === 1 && users[0] === 'sdk/components.jsx');
+  yes('no handsField prop is left anywhere in lord-server', !/handsField|hands_field;/.test(src('server/src/ui/js.c') + src('server/src/ui/ui.h') + src('server/src/ui/js_theme.c')));
+  yes('with a community theme\'s code on the stack the native only clears', /hands_field_set\(jst_on_stack\(c\) \? NULL : n\);/.test(src('server/src/ui/js_hands.c')));
+  yes('and is never refused there (a refused clear would leave the last field standing)', /\{ "hands\.textField", 0, JST_ALLOW \}/.test(src('server/src/ui/js_theme.c')));
+  yes('the holder is an id and a serial (a node that took a freed id is not the field)', /n->id == field_id && n->serial == field_serial/.test(hm));
   {
-    // markField's life, with the real code: a refused clear (a community theme's frame) is kept and tried again
+    // markField with the real code: every change of the text focus says the box, or 0; a menu's token says 0
     const cj = src('sdk/components.jsx');
-    const code = cj.slice(cj.indexOf('let fieldBox = null;'), cj.indexOf('const setFocus = (tok) => {'));
-    const calls = []; let refuse = false; const timers = [];
-    const lordStub = { setProp(id, k, v) { if (refuse) throw new Error('theme.notAllowed'); calls.push([id, k, v]); } };
-    const boxes = new Map([['a', { current: { id: 7 } }], ['b', { current: { id: 9 } }], ['gone', { current: { id: 5, deleted: true } }]]);
-    const markField = new Function('lord', 'boxes', 'setTimeout', `${code}; return markField;`)(lordStub, boxes, (fn) => { timers.push(fn); return timers.length; });
-    const marked = () => { const m = new Map(); for (const [id, , v] of calls) m.set(id, v); return [...m].filter(([, v]) => v).map(([id]) => id); };
-    markField('a');
-    yes('markField: the field with the keys is marked', String(marked()) === '7');
-    markField('b');
-    yes('markField: focus moves: the old box is cleared, the new one marked', String(marked()) === '9');
-    markField('menu-token');
-    yes('markField: a token with no box (a menu) clears the mark and sets none', marked().length === 0);
-    markField('gone');
-    yes('markField: a deleted box gets no mark', marked().length === 0);
-    markField('a'); refuse = true; markField('menu-token');
-    yes('markField: a refused clear is not forgotten', String(marked()) === '7' && timers.length === 1);
-    refuse = false; timers.shift()();
-    yes('markField: and goes through at the retry, out of the theme\'s call', marked().length === 0);
-    markField('a'); refuse = true; markField('menu-token'); refuse = false; markField('b');
-    yes('markField: or at the next change of focus', String(marked()) === '9');
-    markField('b');
-    yes('markField: the same id is set again (a new node may have taken a freed id)', calls.slice(-1)[0].join() === '9,handsField,true');
+    const code = cj.slice(cj.indexOf('const markField = (tok) => {'), cj.indexOf('const setFocus = (tok) => {'));
+    const said = [];
+    const boxes = new Map([['a', { current: { id: 7 } }], ['b', { current: { id: 9 } }], ['gone', { current: { id: 5, deleted: true } }], ['unmounted', { current: null }]]);
+    const markField = new Function('lord', 'boxes', `${code}; return markField;`)({ hands: { textField: (id) => said.push(id) } }, boxes);
+    for (const tok of ['a', 'b', 'menu-token', 'a', null, 'gone', 'unmounted', 'a', 'a']) markField(tok);
+    yes(`markField: the field's box, or 0 for a menu's token, no focus, a deleted or unmounted box; said every time (${said})`, said.join() === '7,9,0,7,0,0,0,7,7');
+    yes('setFocus says it before anything else runs', /const setFocus = \(tok\) => \{\n  focused = tok;\n  markField\(tok\);/.test(cj));
+    const old = new Function('lord', 'boxes', `${code}; return markField;`)({}, boxes);
+    let threw = false; try { old('a'); } catch (e) { threw = true; }
+    yes('markField: a lord-server without the native: no mark, no throw', !threw);
   }
-  yes('and only for the box of a text field (a token alone, as a menu takes the keys, says nothing)', /const n = tok !== null \? boxes\.get\(tok\)\?\.current : null;/.test(src('sdk/components.jsx')));
   // The themes' own menus (themes/<id>/components/Menu.jsx) are a pinned snapshot of LordOS-themes-official
   // (tools/themes-sync.mjs). Unmarked, lord-server refuses an agent's keys in them whole. Marked (handsPopup), every
   // part must be there: the row's own mark from the same test the submenu's mark uses, and the submenu's mark.

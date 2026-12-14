@@ -57,13 +57,17 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * Fail closed: in those two layers the mark also says "this surface has been classified". A surface there that shows
  * and holds no handsPopup (a theme's menu or panel that nothing marked) answers DENIED_NODE whatever it holds, since a
  * menu takes the keys with a token and no node, and its rows cannot be known. One thing lifts that, and only that:
- * the text field that has the keys sits inside that very surface (ui.h hands_field, set by the SDK's focus code: the
- * launcher's and Search's field). handsField GIVES, so it is asked last: a person-only surface, a protected one, a
- * never or final row are refused above with it set. handsPopup is the theme's or the SDK's own declaration: the rule
- * catches a surface nobody classified, not one classified falsely. handsField is never a theme's to set
- * (js_theme.c prop_blocked). */
+ * the text field that has the keys sits inside that very surface (the launcher's and Search's field). Which field
+ * that is, is held here (hands_field_set), not on a node: the SDK's focus code says it at every change of the text
+ * focus (lord.hands.textField, js_hands.c), a menu's token says "none", and the next word replaces the last, so
+ * nothing stale can stay. It GIVES, so it is asked last: a person-only surface, a protected one, a never or final
+ * row are refused above whatever it holds. handsPopup is the theme's or the SDK's own declaration: the rule catches
+ * a surface nobody classified, not one classified falsely. A community theme's code on the stack can only clear the
+ * holder. */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
 int  hands_popup_why(const Node *root);
+/* the text field with the keys now (its box), or NULL for none */
+void hands_field_set(const Node *n);
 
 #endif
