@@ -207,7 +207,17 @@ static void hiber(void) {
     close(dfd);
 }
 
+/* (QA Round 7, M-1) Android's images behind loop devices are never a disk to offer */
+static void android_loops(void) {
+    CHECK(disk_loop_hidden("/var/lib/lordos/android/images/vendor.img"), "lord-droid's vendor.img hidden");
+    CHECK(disk_loop_hidden("/var/lib/lordos/android/images/system.img"), "lord-droid's system.img hidden");
+    CHECK(disk_loop_hidden("/var/lib/waydroid/images/system.img"), "Waydroid's own images hidden");
+    CHECK(!disk_loop_hidden("/home/ana/Descargas/debian.iso"), "a person's image still listed");
+    CHECK(!disk_loop_hidden("/var/lib/lordos/androidx.img") && !disk_loop_hidden("") && !disk_loop_hidden(NULL), "only those folders");
+}
+
 int main(void) {
+    android_loops();
     types();
     tree();
     uses();

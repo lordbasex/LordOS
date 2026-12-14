@@ -92,6 +92,13 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Files' sidebar no longer lists Android's images while Android runs (QA 2026-12-14, Round 7 M-1).** With Android
+  started, the sidebar showed two extra places to mount, "vendor" and "/": the loop devices lord-droid backs with
+  `/var/lib/lordos/android/images/vendor.img` and `system.img`, whose file systems are mounted only inside Android's
+  namespace, so to the desktop they looked like free partitions. `lord.disks.list` (`server/src/disk/disk.c`
+  `skip_disk`) now leaves out a loop whose backing file is under lord-droid's or Waydroid's folder
+  (`disk_loop_hidden`); a loop backed by a person's own image is listed as before. Test: `build/disk-test`.
+
 - **Android apps: an app that closes as it opens now says so (QA ws248, C-1, with LordOS-bridge round 15i).** VLC
   opened a window that lived 30 ms and then closed with the app. That was enough for LordOS to count the launch as
   opened: the loading window closed, the launch stopped holding Android awake, and Android paused. Nothing on screen
