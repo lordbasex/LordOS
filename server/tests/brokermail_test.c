@@ -326,7 +326,19 @@ int main(void) {
                 check(req(1, guests, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "Calendar, an agent's input: saving an event that names guests is refused, nothing goes to lord-maild");
                 check(req(1, alone, NULL, 0) == BST_OK && req_count == n0 + 1 && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-save\"", 28), "Calendar, an agent's input: an event without guests goes on, marked for lord-maild");
                 check(req(1, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-delete\"", 30), "Calendar, an agent's input: a delete goes on marked (lord-maild knows the stored event's guests)");
-                check(req(1, "{\"op\":\"ev-list\",\"from\":1,\"to\":2}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Calendar, an agent's input: a read is not marked");
+                /* every request the calendar and contacts code takes is marked, not a list of the ones known to write */
+                check(req(2, "{\"op\":\"todo-save\",\"list\":\"c1\",\"todo\":{\"uid\":\"u1\",\"title\":\"x\"}}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"todo-save\"", 30),
+                      "Reminders, an agent's input: a reminder saved goes on marked (it could be saved over an event with guests)");
+                check(req(2, "{\"op\":\"todo-delete\",\"list\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"todo-delete\"", 32), "Reminders, an agent's input: a delete goes on marked");
+                n0 = req_count;
+                check(req(2, "{\"op\":\"todo-save\",\"list\":\"c1\",\"todo\":{\"title\":\"x\",\"att\":[{\"email\":\"g@p.example\"}]}}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0,
+                      "Reminders, an agent's input: a reminder that names guests is refused");
+                check(req(2, "{\"op\":\"todo-delete\",\"hands\":false,\"list\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "Reminders: \"hands\" is not the app's word");
+                check(req(1, "{\"op\":\"cal-delete\",\"id\":\"c1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"cal-delete\"", 31), "Calendar, an agent's input: removing a calendar goes on marked");
+                check(req(3, "{\"op\":\"contact-delete\",\"book\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"contact-delete\"", 35), "Contacts, an agent's input: marked too");
+                check(req(3, "{\"op\":\"contact-delete\",\"hands\":true,\"book\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Contacts: \"hands\" is not the app's word");
+                check(req(1, "{\"op\":\"ev-list\",\"from\":1,\"to\":2}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Calendar, an agent's input: a read is marked as well (lord-maild does nothing with it)");
+                check(req(0, "{\"op\":\"list\",\"acct\":\"w\",\"folder\":\"INBOX\"}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Mail's own requests are not marked");
                 check(req(1, forged, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Calendar: a request that brings its own \"hands\" is refused");
                 check(req(0, guests, NULL, 0) == BST_ERROR && req(0, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Mail's own calendar requests: the same");
                 agent_owns = 0;
@@ -338,7 +350,19 @@ int main(void) {
                 char *m = mail_agent_mark(raw, strlen(raw), &ml);
                 check(m && !strcmp(m, "{\"hands\":true,\"op\":\"ev-delete\",\"uid\":\"u\"}") && ml == strlen(m), "the mark: the first key, after leading blanks");
                 free(m);
-                check(!mail_agent_mark("{\"op\":\"ev-list\"}", 16, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the requests that can write to guests, only an object");
+                check(!mail_agent_mark("{\"op\":\"list\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"send\"}", 13, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the calendar and contacts requests, only an object");
+                static const char *const pim[] = { "ev-save", "ev-delete", "ev-import", "ev-list", "ev-anything-new", "todo-save", "todo-delete", "todo-list", "cal-create", "cal-update", "cal-delete", "book-delete", "contact-save", "contact-delete", "contact-import" };
+                int all = 1;
+                for (size_t i = 0; i < sizeof pim / sizeof pim[0]; i++) {
+                    char q[80];
+                    int ql = snprintf(q, sizeof q, "{\"op\":\"%s\"}", pim[i]);
+                    char *mm = mail_agent_mark(q, (size_t)ql, &ml);
+                    if (!mm) all = 0;
+                    free(mm);
+                    snprintf(q, sizeof q, "{\"op\":\"%s\",\"hands\":0}", pim[i]);
+                    if (mail_notify_gate(q, strlen(q), 0) != -1) all = 0;
+                }
+                check(all, "the mark: every request with a calendar or contacts prefix, one not written yet included; none may bring its own");
             }
             check(mail_op_sends("send") && !mail_op_sends("outbox-cancel") && !mail_op_sends(NULL) && !mail_send_gate("{\"op\":\"send\"}", 13, 0) && mail_send_gate("{\"op\":\"send\"}", 13, 1) == -1 && !mail_send_gate("not json", 8, 1),
                   "the gate itself: only the ops that send, only for an agent's input");

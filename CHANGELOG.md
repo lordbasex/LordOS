@@ -34,18 +34,24 @@ In development (the latest release is 0.8.10.1-beta).
   to or deleted from a server that schedules (Microsoft Graph, a CalDAV server with implicit scheduling) has that
   server write to every guest: an invitation, an update, a cancellation. While an agent owns the input, a request that
   names guests (`ev-save` with a non-empty `att`) is refused at the broker and in `lord.mail.request`
-  (`mail_notify_gate`), for every role; and `ev-save`, `ev-delete` and `ev-import` go on to lord-maild marked
-  (`mail_agent_mark`: `"hands":true` as the request's first key), where the calendar code refuses the change when the
-  stored event has guests ("hands.refused"; an import skips the events with guests). An event without guests is
-  saved, changed and deleted by an agent as before. `"hands"` is lord-server's word: a request that brings its own is
+  (`mail_notify_gate`), for every role; and every request the calendar and contacts code takes (the `ev-`, `todo-`,
+  `cal-`, `book-` and `contact-` prefixes, so one added later is covered) goes on to lord-maild marked
+  (`mail_agent_mark`: `"hands":true` as the request's first key). There the rule is about the stored item that is
+  written over or removed, whichever request does it: one with guests in any of its instances (the master or an
+  override), or of the other kind (a reminder request on an event and the reverse), is left alone ("hands.refused").
+  That covers a reminder saved over or deleting an event, a move between calendars (both the item taken out and the
+  one with the same uid it is saved over), an import (events with guests, and events whose uid is a stored one with
+  guests, are skipped) and removing a local calendar that holds one. For everyone, not only an agent: an event or
+  reminder delete now only reaches a calendar's item and a contact delete only a contact (they took any collection's
+  id). An event without guests is saved, changed and deleted by an agent as before. `"hands"` is lord-server's word: a request that brings its own is
   refused, and a duplicate key is no JSON to lord-maild. Checked and found closed already: Mail's rules never forward
   or reply; no other app sends (Contacts, Notes, Files and the share sheet open Mail's compose window, whose Send is
   gated); the Graph automatic replies and server rules were the person's already; lord-maild's own automatic
   replies (IMAP accounts) are turned on only through the accounts file (`autoReply`), which an agent's input cannot
   change (the broker's `save` passes display fields only, `brokermail_cfg_guarded`; the desktop's
   `lord.mail.saveConfig` is in `hands_native_guard`): no code changed there, a broker test now says it. Tests:
-  `build/brokermail-test` (164: the Calendar role, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
-  `make test`; an import under an agent's input skips the event with guests), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
+  `build/brokermail-test` (173: the Calendar, Reminders and Contacts roles, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
+  `make test`; 30 checks: reminders over events, moves, imports, a calendar removed), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
   a guest refused, its Save on an event without guests and the person's own Save go on).
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`

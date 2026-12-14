@@ -23,12 +23,14 @@ int  mail_op_sends(const char *op);
 /* Calendar makes mail leave too, without sending any itself: an event with guests, saved to or deleted from a server
  * that schedules (Microsoft Graph, a CalDAV server with implicit scheduling), has the server write to every guest (an
  * invitation, an update, a cancellation). While an AI agent owns the input:
- *  - a request that itself names guests ("ev-save" whose event has a non-empty "att") is refused here: -1;
- *  - "ev-save", "ev-delete" and "ev-import" of an event whose guests only lord-maild knows (the stored event's) are
- *    sent on marked: mail_agent_mark gives the request with "hands":true as its first key (malloc'd; NULL when the
- *    request is not one of those), and lord-maild's calendar code (pim.c) refuses the change when the event has
- *    guests ("hands.refused"); an event with none is saved or deleted as always. The app can't take the mark off:
- *    a request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild. */
+ *  - a request that itself names guests (an "event" or "todo" with a non-empty "att") is refused here: -1;
+ *  - every request lord-maild's calendar and contacts code takes (pim.c: the "ev-", "todo-", "cal-", "book-" and
+ *    "contact-" prefixes, a later one included) is sent on marked: mail_agent_mark gives the request with "hands":true
+ *    as its first key (malloc'd; NULL for any other request). The guests are the stored item's, which only lord-maild
+ *    knows, so pim.c judges the item that is written over or removed, in every instance of it (master and overrides)
+ *    and whichever request does it: with guests, or of the other kind (a reminder request on an event and the
+ *    reverse), it answers "hands.refused"; anything else is done as always. The app can't take the mark off: a
+ *    request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild. */
 int  mail_notify_gate(const char *json, size_t len, int agent_input);
 char *mail_agent_mark(const char *json, size_t len, size_t *out_len);
 

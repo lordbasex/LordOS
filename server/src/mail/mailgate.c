@@ -60,7 +60,17 @@ int mail_send_gate(const char *json, size_t len, int agent_input) {
     return r;
 }
 
-static int op_notifies(const char *op) { return op && (!strcmp(op, "ev-save") || !strcmp(op, "ev-delete") || !strcmp(op, "ev-import")); }
+/* every request lord-maild's calendar and contacts code (pim.c) takes, by its prefix: all of them carry the mark, so a
+ * request added there later is marked without a list here to forget it in */
+static int op_notifies(const char *op) {
+    static const char *const pre[] = { "ev-", "todo-", "cal-", "book-", "contact-" };
+    for (size_t i = 0; op && i < sizeof pre / sizeof pre[0]; i++) if (!strncmp(op, pre[i], strlen(pre[i]))) return 1;
+    return 0;
+}
+static int has_guests(const JVal *o) {
+    const JVal *att = o && o->type == J_OBJ ? json_get(o, "att") : NULL;
+    return att && att->type == J_ARR && att->kid;
+}
 int mail_notify_gate(const char *json, size_t len, int agent_input) {
     JDoc d;
     if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
@@ -69,8 +79,7 @@ int mail_notify_gate(const char *json, size_t len, int agent_input) {
     if (op_notifies(op)) {
         /* "hands" is lord-server's own word on these requests: never the app's, whoever has the input */
         if (json_get(d.root, "hands")) r = -1;
-        const JVal *e = json_get(d.root, "event"), *att = e && e->type == J_OBJ ? json_get(e, "att") : NULL;
-        if (agent_input && !strcmp(op, "ev-save") && att && att->type == J_ARR && att->kid) r = -1;
+        if (agent_input && (has_guests(json_get(d.root, "event")) || has_guests(json_get(d.root, "todo")))) r = -1;
     }
     json_free(&d);
     return r;

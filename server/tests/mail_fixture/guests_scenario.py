@@ -80,6 +80,50 @@ try:
     r = maild((ics, {'op': 'ev-import', 'cal': CAL}), {'op': 'ev-list', 'from': J0, 'to': J1})
     titles = sorted(e.get('title', '') for e in r[1][1].get('events', []))
     check(r[0][0] == 'done' and titles == ['imported alone', 'imported with guests'], f'the person\'s own import brings both ({r[0]}; {titles})')
+    # the security review of 2026-12-14: the rule is about the stored item that is written over or removed, whichever
+    # request does it, and wherever it is
+    r = maild({'op': 'ev-save', 'cal': CAL, 'event': ev('kept, guests', att=GUESTS, orgEmail='ana@fixture.example')},
+              {'op': 'todo-save', 'list': CAL, 'todo': {'title': 'a reminder'}},
+              {'op': 'cal-create', 'name': 'Second'},
+              {'op': 'ev-save', 'cal': CAL, 'event': ev('to move')})
+    kept, todo, second, mover = r[0][1].get('uid'), r[1][1].get('uid'), r[2][1].get('uid') or r[2][1].get('id'), r[3][1].get('uid')
+    check(all(x[0] == 'done' for x in r) and bool(kept and todo and second and mover), f'the person: an event with guests, a reminder, a second calendar, an event to move ({r[2]})')
+    listed = lambda: sorted(e.get('title', '') for e in maild({'op': 'ev-list', 'from': T0 - 1000, 'to': T1 + 1000})[0][1].get('events', []))
+    before = listed()
+    r = maild({'hands': True, 'op': 'todo-save', 'list': CAL, 'todo': {'uid': kept, 'title': 'over it'}},
+              {'hands': True, 'op': 'todo-delete', 'list': CAL, 'uid': kept},
+              {'hands': True, 'op': 'ev-save', 'cal': CAL, 'event': ev('an event now', uid=todo)},
+              {'hands': True, 'op': 'ev-delete', 'cal': CAL, 'uid': todo},
+              {'hands': True, 'op': 'contact-delete', 'book': CAL, 'uid': kept},
+              {'op': 'contact-delete', 'book': CAL, 'uid': kept},
+              {'hands': True, 'op': 'cal-delete', 'id': CAL},
+              {'hands': True, 'op': 'todo-save', 'list': CAL, 'todo': {'uid': todo, 'title': 'a reminder, renamed'}})
+    check(refused(r[0]), f'an agent\'s input: a reminder saved over the event with guests is refused ({r[0]})')
+    check(refused(r[1]), f'an agent\'s input: a reminder delete of the event with guests is refused ({r[1]})')
+    check(refused(r[2]) and refused(r[3]), f'an agent\'s input: an event request on a reminder is refused, save and delete ({r[2]}, {r[3]})')
+    check(r[4][0] == 'err' and r[5][0] == 'err', f'a contact delete never reaches a calendar\'s item, an agent\'s or the person\'s ({r[4]}, {r[5]})')
+    check(refused(r[6]), f'an agent\'s input: removing a calendar that holds an event with guests is refused ({r[6]})')
+    check(r[7][0] == 'done', f'an agent\'s input: a reminder is still changed as a reminder ({r[7]})')
+    check(listed() == before and 'kept, guests' in before, f'the events are as they were ({listed()})')
+    # a move: the guests are in the calendar it is saved into (the same uid there), not in the one it comes from
+    r = maild({'op': 'ev-save', 'cal': second, 'event': ev('target, guests', uid=mover, att=GUESTS, orgEmail='ana@fixture.example')})
+    check(r[0][0] == 'done', f'the person: an event with guests and the same uid in the second calendar ({r[0]})')
+    r = maild({'hands': True, 'op': 'ev-save', 'cal': second, 'from': CAL, 'event': ev('moved over it', uid=mover)},
+              {'hands': True, 'op': 'ev-save', 'cal': CAL, 'from': second, 'event': ev('moved out', uid=mover)})
+    check(refused(r[0]), f'an agent\'s input: a move over an event with guests in the calendar it goes to is refused ({r[0]})')
+    check(refused(r[1]), f'an agent\'s input: a move that takes the event with guests out of its calendar is refused ({r[1]})')
+    now = listed()
+    check('target, guests' in now and 'to move' in now and 'moved over it' not in now and 'moved out' not in now, f'both are as they were ({now})')
+    # an import with the uid of a stored event with guests, itself naming none
+    ics2 = os.path.join(home, 'over.ics')
+    with open(ics2, 'w') as f:
+        f.write('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//scenario//EN\r\n'
+                f'BEGIN:VEVENT\r\nUID:{kept}\r\nSUMMARY:imported over it\r\nDTSTART:20261207T100000Z\r\nDTEND:20261207T110000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')
+    r = maild((ics2, {'hands': True, 'op': 'ev-import', 'cal': CAL}))
+    now = listed()
+    check(r[0][0] == 'done' and r[0][1].get('added') == 0 and 'kept, guests' in now, f'an agent\'s input: an import with the uid of a stored event with guests is skipped ({r[0]}; {now})')
+    r = maild({'op': 'cal-delete', 'id': second}, {'op': 'ev-delete', 'cal': CAL, 'uid': kept})
+    check(r[0][0] == 'done' and r[1][0] == 'done', f'the person: the second calendar and the event with guests are removed ({r})')
 finally:
     shutil.rmtree(home, ignore_errors=True)
 print('mail-guests-scenario: ' + ('FAILED' if fails else 'passed'))
