@@ -126,9 +126,12 @@ In development (the latest release is 0.8.10.1-beta).
   stoppable and lord-droid's supervisor stays awake: on any stop, the one systemd sends at shutdown included, it thaws
   Android and shuts it down. Thawing, `android-start`, `android-stop` and the logout sweep undo either pause (a unit an
   earlier LordOS froze whole is still thawed with `systemctl thaw`). While paused, lord-droid asks the frozen Android
-  nothing (the share's bind, its route, its outbox) and lord-droid-wm reads either freeze (LordOS-bridge). Tests in
-  `droid-admin-test` (the child frozen and thawed with nothing run, an old whole-unit freeze read and thawed, a linked
-  child never frozen).
+  nothing (the share's bind, its route, its outbox) and lord-droid-wm reads either freeze (LordOS-bridge; with an older
+  lordos-bridge-android, a stop of a paused Android waits for lord-droid's 15 s SIGKILL instead of thawing it, still
+  never the ~90 s hang). Tests in `droid-admin-test` (the child frozen and thawed with nothing run, the child thawed
+  before lord-droid stop runs, an old whole-unit freeze read and thawed, a missing or linked child never frozen);
+  `tools/vm/e2e/android-hands.py` reads either freeze. Checked on the VM: paused, then reboot (Android stopped in
+  4 s, back in 20 s), `systemctl stop` (3.7 s, clean), Stop Android (under 1 s) and log out (4 s).
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then

@@ -29,7 +29,8 @@
  *                                     the image's spoofing gate, M1); takes effect at the next start; android-remove
  *                                     clears it first. Never an argument of android-start  (person-only)    anyone, fork
  *   android-stop                 X3   thaws, then lord-droid stop <uid>                                   anyone, fork
- *   android-freeze on|off        lifecycle: systemctl freeze|thaw lordos-android-<uid>.service           anyone, fork
+ *   android-freeze on|off        lifecycle: <unit>/android/cgroup.freeze 1|0 (Android's own cgroup; off  anyone, fork
+ *                                     also thaws a unit an earlier LordOS froze whole)
  *   android-remove data|all      X5   stops the person's Android, deletes /var/lib/lordos/android/<uid> (links never
  *                                     followed, that file system only); "all" also the images, refused while another
  *                                     person's Android runs                               data: anyone; all: admin, fork
