@@ -115,6 +115,55 @@ In development (the latest release is 0.8.10.1-beta).
   same for both words, and a shell that doesn't send `field` gets the stricter word. `build/hands-test` (1456 checks,
   9 new: keys, typing, a click by ref and set-value in each case, nothing delivered), `tests/hands_deny_test.mjs`
   (6 new, the shell's side).
+- **A calendar's requests only reach calendars, and an address book's only address books.** lord-maild's calendar and
+  contacts code names a collection by its id, and several requests took any collection's: `contact-delete` deleted an
+  event or a reminder when given a calendar's id (on a synced calendar the server would then cancel the event to its
+  guests), `ev-delete` and `todo-delete` deleted a contact, an `ev-save` move (`from`) took a contact out of its address
+  book, `ev-import` wrote events into an address book, and `cal-update`/`cal-delete`/`book-update`/`book-delete`
+  renamed or removed the other kind (local collections only, for the removal). The apps never asked for that; it
+  mattered because the broker gives each isolated app its own requests (Contacts `book-*`/`contact-*`, Calendar
+  `cal-*`/`ev-*`, Reminders `cal-*`/`todo-*`), not its own collections, so one app reached another's data. Each
+  request now only finds a collection of its own kind (`coll_of`); an import naming an address book goes to the
+  default calendar, as one naming none does, and so does an invitation answered from Mail (`invite-respond` with a
+  `calendar` that is an address book wrote the event into it; Mail's own window never names one). Found in the
+  security review of the Hands calendar rules, 2026-12-14. Test: `tests/mail_fixture/kinds_scenario.py` (the real
+  lord-maild; 14 of its first checks fail on the code before; `make test` now builds `build/maild-cli`, a test tool
+  that is never installed, wherever lord-maild is built, so the scenario runs there instead of being skipped). Not
+  covered by a test: the invitation case (it needs a message in the cache).
+- **Reminders' requests never reach an event, nor Calendar's a reminder.** A calendar may keep both events and
+  reminders, and the request for one kind took an item of the other: Reminders (`todo-*`) could delete an event, save a
+  reminder over it or move it away, and on a synced calendar the server would cancel the event to its guests. The rule
+  is per item, so collections that keep both go on working: `todo-save`/`todo-delete` are refused on a stored item
+  that holds an event, `ev-save`/`ev-delete` on one that holds a reminder (the item saved over and the one a move takes
+  out), an `ev-import` skips an entry whose uid is a stored item of the other kind, and an invitation is never written
+  over a reminder (`item_other_kind`, `mail/pim.c`). At the broker, Calendar loses the `todo-*` requests it never
+  used (its window shows no reminders; the alarms' "Done" is the desktop's). Each role is left with: Mail everything;
+  Calendar `cal-*`, `ev-*`, `alarms`; Reminders `cal-*`, `todo-*`, `alarms`; Contacts `book-*`, `contact-*`,
+  `autocomplete`. Still shared, as before: `cal-*` (Calendar and Reminders both list, create, rename and remove
+  calendars, whichever kind they keep) and `alarms` (both read the alarms of events and reminders). Tests:
+  `kinds_scenario.py` (38 checks: Reminders deleting, overwriting and moving an event, the reverse, an import, and
+  what the two apps do in a collection with both), `build/brokermail-test` (134).
+- **A second Android window no longer opens exactly on top of the first (QA 2026-12-13, O-2).** A new Linux or
+  Android window was cascaded by the count of open windows alone, so two windows opened while that count was the same
+  (an Android app's loading window comes and goes in between) got the very same place. The cascade now also skips a
+  step where a window that shows already has its corner (when every step is taken, or the window has a remembered
+  place, it still goes where it went before) (`sdk/desktopmodel.js` `cascadeSpot`, used by
+  `sdk/wayland.js` for every Linux and Android window and by `sdk/windows.js` for LordOS's own apps, which had the
+  same rule by count; in every theme; a remembered or restored place still comes first). Tests:
+  `tests/desktop_model_test.mjs` (QA's own frames, three work areas), `tests/cascade_scene.mjs` in the real tree of
+  the default, classic and workspaces themes (2 of 7 checks fail without the rule: the second window at the first's
+  very x,y, for an Android window and for a LordOS app), and case 9 of `tests/droidplace_headless.sh` against a
+  headless lord-server.
+- **Android's item by the clock says when Android runs with no window open (QA 2026-12-13, O-1).** VLC went on
+  playing after its window was closed, and nothing on screen said so or offered a stop. While Android runs, is not
+  paused and has had no window open for 45 seconds (longer than it takes to pause by itself; not while it starts,
+  stops, installs or an app is opening), the item shows a dot and its menu's first line reads "Android is playing sound"
+  when LordOS's own sound state has a stream of Android's that plays (the sound relay's client, "Android"; nothing is
+  asked of Android), or "Android is running with no window open" otherwise; "Stop Android" is the same row as before
+  (the person's own). Both lines in every language. `sdk/androidsysmodel.js` `itemState`, `androidPlaying`;
+  `tests/android_sys_model_test.mjs`. Not verified with Android yet. Stopping one app alone is not possible without
+  a new root-side verb, which is not built.
+
 - **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
   N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
@@ -153,6 +202,100 @@ In development (the latest release is 0.8.10.1-beta).
   window already at its limit answers nothing to a size past it, so that size is told to the theme where it is asked
   (`x_limits_note`) and the frame follows it (review). The X side is covered by the conformance run only, which is
   not part of `make test`.
+- **Store: an id typed fast in the search no longer loses characters (QA ws246 S-2, 2026-12-13).** QA typed
+  "org.videolan.vlc" with keys about 60 ms apart and got "org.v", three times out of three. The field doesn't redraw
+  from a debounced value. The cause was that every key redrew the whole Store, results included, in the key's own turn.
+  On Discover that redraw took 2–4 s; lord-server's watchdog logged "the main loop has not been back in poll() for
+  2.2 s" in `createInstance`. Meanwhile the kernel's key queue for the keyboard filled up and dropped keys before
+  lord-server read them. On VM 154, 46 characters typed at 20 ms became "on.eolanideolan".
+  Now the Store's field is a `SearchField` with `defer`:
+  - What is typed shows at once.
+  - The Store gets the value once the keys pause for 150 ms, inside a React transition, so the list is drawn after the
+    typing and in slices.
+  - The value it gives back later is matched to what was sent (`textfieldmodel.js` `deferProp`), so a late value never
+    takes characters back.
+  - Only a value from outside (a search opened from elsewhere) replaces the text; another page (`resetKey`) drops what
+    was typed and not sent yet. An empty value (Escape, the clear button) is sent at once, and Enter sends what is
+    pending first.
+  - The field keeps its state only from committed renders, so a transition's render that React throws away can't clear
+    the typed text (independent review).
+
+  An earlier version sent every key's value into a transition. In 4 runs of 9, one key's own turn still committed the
+  list (139–169 nodes): React renders a transition as blocking when an external store changes during it. With the pause,
+  no Store render runs while keys are coming.
+
+  Tests:
+  - `textfield-defer-test` types QA's 16 characters and 46 characters at 30 and 20 ms, against answers that come 0 ms
+    to 5 s late, step by step, only at pauses, after a Backspace, or never. It also checks that a value from outside
+    still replaces the text.
+  - `android_store_scene` types `org.example.jotter` (18 characters) at 30 ms into the section's search. It checks that
+    every character is in the field, that no key's own turn makes the list's nodes, and that the list then shows the
+    search. Before the fix, single key turns made 150 and 180 nodes; with it, 6 at most.
+- **Android apps: a removed app's launcher entry goes within seconds, not after the next 20 s pass (QA ws246 R-2).**
+  The Store asks lord-droid-wm to sync right after Android confirms a removal. Android's own app list usually still has
+  the app at that moment, so the entry stayed until `androidsys.js`'s 20 s pass. On VM 154 that was 21–34 s, and QA
+  still saw it at 3, 10 and 30 s.
+  - Now, while a removed app's entry is still listed, the Store asks again every 2 s for up to a minute
+    (`androidmodel.js` `goneAskDue`), so the entry goes a moment after Android's list drops the app. It only asks
+    while Android runs and isn't paused. No new verb. An app installed again outside the Store within that minute
+    shows again about 65 s after the removal instead of about 25 s.
+  - lord-droid-wm (LordOS-bridge) also sweeps its entries for apps no longer listed when the list is unchanged since
+    the last sync. Before, it returned before the sweep, so such an entry was never removed. Syncs now run one at a
+    time per person (a lock file), and the sweep removes only a validly named entry marked for that same package. It
+    never runs on an empty list or on one cut at the 2048-app limit.
+  - New `android-model-test` group; the bridge's `share_cli_test.sh` has the unchanged-list sweep.
+- **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
+  main loop was away long enough (QA ws246 S-2: the Store redrawing for seconds per key), the kernel dropped the device's queued events and sent
+  `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets: see below):
+  - the events up to the next `SYN_REPORT` are skipped;
+  - the kernel is asked which keys are down (`EVIOCGKEY`);
+  - every key or button that lord-server had delivered as down and that is up now gets its release;
+  - from then on, a release or repeat of a key never delivered down goes no further (its press was dropped, or its
+    release was already made up).
+
+  The keys counted as held are only those actually delivered (after the brightness-echo and system-keys filters).
+
+  A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
+  kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
+  `input_resync_releases`).
+  The key events read in the same batch after the drop are older than the kernel's answer and are not used either: a
+  press among them could have had its release flushed. Secure-attention keys can't be reached through this: nothing
+  made up is ever a press, and zap, the VT switch, Hands' panic key and the cube all need a press.
+  A device that floods events (a uinput one) is read at most 4 batches of 64 at a time, so it can't hold the main loop
+  while the real keyboard's queue overflows.
+  New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
+  up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
+- **Touchpads and graphics tablets also get their buttons back after the kernel's event queue overflows.** Their own
+  drivers resynced only the contacts and the axes after `SYN_DROPPED`, not the buttons. So a clickpad's click, a
+  touchpad's button, a pen's tip or stylus button, or a pad button released while the main loop was away stayed down,
+  leaving a drag going. They now take the same path as keyboards and mice:
+  - their drivers still see the drop and its `SYN_REPORT` (the touchpad rereads its contacts there);
+  - then every button they had delivered as down that the kernel says is up gets its release, so the click goes up,
+    the tip lifts and the pen leaves proximity;
+  - as for keyboards, their key and button events read in the same batch after the drop are older than the kernel's
+    answer and are not used. A pen coming into proximity or touching, or a click, at that very moment is missed
+    (lift or click again), rather than delivered from a stale state.
+- **After a resync, the release filter ends once the device is consistent again.** Until now `InputDevice.resynced`
+  stayed set for good after one overflow. What it guards: a release or repeat of a key the kernel had down at the
+  resync but lord-server never delivered down (its press was dropped). Without the filter, that release would reach
+  the app or the desktop unmatched. The keys in that state are now kept (`InputDevice.undelivered`); each one is
+  settled by its press or its release, and once none is left the filter is off. When the kernel's answer is unknown
+  (the device is going away) it stays on.
+  - Tests: `input-resync-test` has a tablet pen and a clickpad (tip up, button up, out of proximity, the click's button
+    up).
+  - `inputkind-test` covers the undelivered keys.
+  - New `input-uinput-test` runs a real overflow on a grabbed uinput keyboard, the path where `EVIOCGKEY` answers. A
+    key held through the drop gets no release, a key pressed inside it gets no press and its release is dropped, and
+    after that the device is consistent again. It prints "skipped: needs /dev/uinput" without a writable
+    `/dev/uinput`; it passed as root on the test VM.
+- **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
+  the kernel which keys were down (`EVIOCGKEY`). The kernel then drops that client's queued key events
+  (`evdev_handle_get_val` → `__evdev_flush_queue`, checked in Linux 6.12), so a Backspace, Ctrl or Alt release still
+  queued was lost and the key stayed down. Both now read the keys `input.c` delivered from each keyboard
+  (`InputDevice.held`), which are reset whenever a device is opened again (another console, a keyboard that slept or
+  reconnected). That keeps the old guarantee: a stale modifier never ends the session on a lone Backspace or turns
+  clicks into window drags.
 
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
@@ -246,6 +389,20 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: the independent review of the ws243 fixes (#433, #434).** Store → Installed left out every launcher
+  entry under a system prefix (`com.android.*`, `org.lineageos.*`…), which would also have hidden a person's own app
+  installed outside the Store with such an id (F-Droid has `com.android.keepass`). It now leaves out only the image's
+  own apps by exact id (`androidmodel.js imageApp`, the same list lord-droid-wm names or hides); `androidx.*`,
+  `com.androidfoo.*` and `com.android.keepass` stay listed, and an app the Store itself installed always keeps its row.
+  The loading window says "Android apps couldn't start" when the bridge reports Android failed even if its container is
+  still up, and reads whether Android runs from the live store (refreshed the moment the wait fails, and following a
+  later stop). Tests in
+  `android_model_test.mjs` (system-like ids, the bridge's failure, ties and id prefixes in the ranking).
+- **Tests: `vm-list-cache` no longer fails because the machine is busy.** Its one allowed slow `vm.list` call (the cold
+  first read) was told apart by a 150 ms wall-clock bound, and with `make test` beside other builds (load 80 on 20 CPUs)
+  that read took 283 ms. It is now recognised by its time (never more than the scene's own cold read, less by at most
+  2 ms or 10 %), within 150 ms on a quiet machine as before and 3 s on a busy one (1-minute load over the CPU count);
+  any other stall line on a busy machine runs the check once more, and only a second one fails.
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then

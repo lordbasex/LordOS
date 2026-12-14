@@ -1158,6 +1158,18 @@ build/osk-test: tests/osk_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/osk_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
 	./$@ || (rm -f $@; exit 1)
 
+# a keyboard's and a mouse's keys after the kernel's queue overflowed (SYN_DROPPED): only releases made up (input.c)
+test: build/input-resync-test
+build/input-resync-test: tests/input_resync_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_resync_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
+# the same on a real uinput keyboard, where EVIOCGKEY answers; "skipped: needs /dev/uinput" without a writable one
+test: build/input-uinput-test
+build/input-uinput-test: tests/input_uinput_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_uinput_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
 build/ime-test: tests/ime_test.c src/ime.c src/ime.h src/keyboard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/ime_test.c src/ime.c
 build/bidi-test: tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/grapheme.c src/ui/caret.c $(HDR)

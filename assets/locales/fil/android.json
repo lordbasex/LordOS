@@ -2,6 +2,8 @@
   "status.running": "Tumatakbo ang Android",
   "status.runningMemory": "Tumatakbo ang Android · {mb} MB",
   "status.paused": "Naka-pause ang Android",
+  "status.playing": "Nagpapatugtog ng tunog ang Android",
+  "status.noWindow": "Tumatakbo ang Android nang walang bukas na window",
   "status.stop": "Ihinto ang Android",
   "status.settings": "Mga Setting ng Android…",
   "settings.title": "Mga app ng Android",

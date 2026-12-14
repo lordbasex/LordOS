@@ -2,6 +2,8 @@
   "status.running": "Android is running",
   "status.runningMemory": "Android is running · {mb} MB",
   "status.paused": "Android is paused",
+  "status.playing": "Android is playing sound",
+  "status.noWindow": "Android is running with no window open",
   "status.stop": "Stop Android",
   "status.settings": "Android Settings…",
   "settings.title": "Android apps",

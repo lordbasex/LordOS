@@ -350,6 +350,24 @@ t('an empty catalog while lord-server reads its cache (ws237: nothing after logi
   assert.equal(r.ended[0].ok, true);
 });
 
+t('a removed app\'s entry still listed: lord-droid-wm asked again every 2 s for a minute (R-2)', () => {
+  const g = M.goneAdd([], 'org.example.app', 10000);
+  const listed = ['org.example.app', 'org.example.other'];
+  assert.equal(M.goneAskDue(g, listed, 0, 10000), true);                               // never asked: at once
+  assert.equal(M.goneAskDue(g, listed, 10000, 10000 + M.GONE_ASK_MS - 1), false);      // not more often than every 2 s
+  assert.equal(M.goneAskDue(g, listed, 10000, 10000 + M.GONE_ASK_MS), true);
+  assert.equal(M.goneAskDue(g, ['org.example.other'], 0, 12000), false);               // its entry went: nothing to ask
+  assert.equal(M.goneAskDue(g, listed, 0, 10000 + M.GONE_ASK_FOR_MS), false);          // a minute after: the 20 s pass
+  assert.equal(M.goneAskDue([], listed, 0, 12000), false);
+  assert.equal(M.goneAskDue(undefined, undefined, 0, 12000), false);
+  // a removal at 0, its entry gone from Android's list at 7 s: the asks every 2 s find it by 8 s (QA: still there at 30 s)
+  let last = 0, asks = [], entry = true;
+  for (let now = 2000; now <= 30000 && entry; now += 2000) {
+    if (M.goneAskDue(M.goneAdd([], 'org.example.app', 1), entry ? ['org.example.app'] : [], last, now)) { last = now; asks.push(now); if (now >= 7000) entry = false; }
+  }
+  assert.deepEqual(asks, [2000, 4000, 6000, 8000]);
+});
+
 t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
   let g = M.goneAdd([], 'org.example.app', 1000);
   assert.deepEqual(g, [{ pkg: 'org.example.app', at: 1000 }]);
@@ -637,6 +655,11 @@ t('QA ws243: an exact package id or name ranks first in the search', () => {
   assert.deepEqual(ids('frontend'), ['org.localtube', 'org.schabi.newpipe']);
   assert.deepEqual(M.rankSearch(l, '').map((a) => a.id), l.map((a) => a.id));
   assert.deepEqual(M.rankSearch(null, 'x'), []);
+  // two apps with the same exact name keep their order; an id prefix outranks a match in the summary only
+  const d = [{ id: 'org.b.app', name: 'Notes', summary: '' }, { id: 'org.a.app', name: 'Notes', summary: '' },
+    { id: 'org.z', name: 'Z', summary: 'org.a is great' }, { id: 'org.a.tool', name: 'Tool', summary: '' }];
+  assert.deepEqual(M.rankSearch(d, 'notes').map((a) => a.id), ['org.b.app', 'org.a.app', 'org.z', 'org.a.tool']);
+  assert.deepEqual(M.rankSearch(d, 'org.a').map((a) => a.id), ['org.a.app', 'org.a.tool', 'org.b.app', 'org.z']);
 });
 
 t("QA ws243: Android's own apps (its Settings) are not counted as installed", () => {
@@ -644,8 +667,14 @@ t("QA ws243: Android's own apps (its Settings) are not counted as installed", ()
   const launcher = [{ pkg: 'com.android.settings', name: 'Android settings', desktopId: 'waydroid.com.android.settings' },
     { pkg: 'org.lineageos.jelly', name: 'Browser', desktopId: 'waydroid.org.lineageos.jelly' },
     { pkg: 'org.ex.a', name: 'Alpha', desktopId: 'waydroid.org.ex.a' }, { pkg: 'org.ex.out', name: 'Outside', desktopId: 'waydroid.org.ex.out' }];
-  assert.deepEqual(M.installedRows(rec, launcher, null).map((r) => r.pkg).sort(), ['org.ex.a', 'org.ex.out']);
-  assert.ok(M.systemPkg('com.android.settings') && M.systemPkg('android') && !M.systemPkg('org.schabi.newpipe'));
+  // org.lineageos.jelly is the image's browser; a person's app under a system-like prefix stays (review of #433)
+  const own = [...launcher, { pkg: 'com.android.keepass', name: 'KeePassDroid', desktopId: 'waydroid.com.android.keepass' },
+    { pkg: 'androidx.demo', name: 'Demo', desktopId: 'waydroid.androidx.demo' }, { pkg: 'com.androidfoo.app', name: 'Foo', desktopId: 'waydroid.com.androidfoo.app' }];
+  assert.deepEqual(M.installedRows(rec, own, null).map((r) => r.pkg).sort(), ['androidx.demo', 'com.android.keepass', 'com.androidfoo.app', 'org.ex.a', 'org.ex.out']);
+  // the Store's own record keeps its row even under an image id
+  assert.ok(M.installedRows({ 'com.android.settings': { versionCode: 1, repo: 'fdroid' } }, launcher, null).some((r) => r.pkg === 'com.android.settings'));
+  assert.ok(M.imageApp('com.android.settings') && !M.imageApp('com.android.keepass') && !M.imageApp('com.android'));
+  assert.ok(M.systemPkg('com.android.settings') && M.systemPkg('android') && !M.systemPkg('org.schabi.newpipe') && !M.systemPkg('androidx.demo'));
 });
 
 t("QA ws243: the loading window says the app didn't open while Android is running", () => {
@@ -653,6 +682,8 @@ t("QA ws243: the loading window says the app didn't open while Android is runnin
   assert.equal(M.failedKeys(false, 'running').title, 'shell.android.appNotOpened');
   for (const p of ['off', 'starting', 'failed', 'junk', undefined]) assert.equal(M.failedKeys(false, p).title, 'shell.android.loadingFailed', String(p));
   assert.equal(M.failedKeys(undefined, undefined).hint, 'shell.android.loadingFailedHint');
+  // the bridge's "failed" wins over a container still running (review of #433)
+  assert.equal(M.failedKeys(true, 'failed').title, 'shell.android.loadingFailed');
 });
 
 console.log(`android-model-test: ${n} groups ok`);

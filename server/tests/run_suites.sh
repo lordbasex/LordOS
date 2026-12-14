@@ -841,6 +841,7 @@ EOF
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
+    if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
     # a field's caret by grapheme cluster and on screen in mixed directions (sdk/textfieldmodel.js, lord.text.carets)
     if have node; then run "textfield-cluster-test (sdk/textfieldmodel.js)" node tests/textfield_cluster_test.mjs
     else skip "textfield-cluster-test" "node"; fi
@@ -1724,6 +1725,12 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "cascade-scene-$th (sdk/desktopmodel.js cascadeSpot, sdk/wayland.js and sdk/windows.js over themes/$th)" node tests/workspaces_test.mjs cascade_scene.mjs "$th"
+        done
+    else skip "cascade-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do
@@ -1931,5 +1938,10 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# a calendar's requests only reach calendars and an address book's only address books (mail/pim.c coll_of; the real
+# lord-maild, local collections in a temporary home, no network)
+if ! have python3; then skip "mail kinds scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail kinds scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail kinds scenario (each request reaches its own kind of collection)" python3 -I tests/mail_fixture/kinds_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

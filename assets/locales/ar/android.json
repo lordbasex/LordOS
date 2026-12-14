@@ -2,6 +2,8 @@
   "status.running": "Android قيد التشغيل",
   "status.runningMemory": "Android قيد التشغيل · {mb} م.ب",
   "status.paused": "Android متوقف مؤقتًا",
+  "status.playing": "Android يشغّل صوتًا",
+  "status.noWindow": "Android يعمل دون أي نافذة مفتوحة",
   "status.stop": "إيقاف Android",
   "status.settings": "إعدادات Android…",
   "settings.title": "تطبيقات Android",

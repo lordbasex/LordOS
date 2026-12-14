@@ -3,7 +3,7 @@
 // bar while Android starts, never Android's own boot screen. sdk/android.js opens it (args: pkg, name, desktopId,
 // startedAt, launchFailed) and it closes itself when the app's own window maps (app id "waydroid.<package>"). After
 // androidmodel.js BOOT.timeoutMs, a refused launch or the bridge's "failed" it says so, with Try Again.
-import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, refreshAndroidSys, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';
+import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, androidSys, refreshAndroidSys, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 export function Icon({ size }) {
@@ -23,9 +23,9 @@ export default function AndroidStart() {
   const [now, setNow] = useState(Date.now());
   const shown = useStore(windows, (ws) => ws.some((w) => w.args?.appId === appId));
   const phase = useStore(androidState, (s) => s.phase);
-  // Android itself up when the wait failed (lord.android.state() read then; paused counts as up: Android pauses itself
-  // a moment after a launch whose window never came, ws244 e2e): the app didn't open, Android did
-  const [sysUp, setSysUp] = useState(false);
+  // Android itself up (lord.android.state(); paused counts as up: Android pauses itself a moment after a launch whose
+  // window never came, ws244 e2e): the app didn't open, Android did. Read live, so the text follows a later stop.
+  const sysUp = useStore(androidSys, (s) => s.running);
   useEffect(() => { wm.setTitle(id, a.name || ''); }, [id, a.name]);
   // opened again (the Dock, the launcher): it waits again from then
   const first = useRef(true);
@@ -40,7 +40,8 @@ export default function AndroidStart() {
     return () => clearInterval(tm);
   }, [state.status]);
   const failed = state.status === 'failed';
-  useEffect(() => { if (failed) setSysUp(!!refreshAndroidSys().running); }, [failed, state.startedAt]);
+  // the store brought up to date the moment the wait fails (the launch's own checks keep it fresh until then)
+  useEffect(() => { if (failed) refreshAndroidSys(); }, [failed, state.startedAt]);
   const fk = androidModel.failedKeys(sysUp, phase);
   const p = androidModel.progressAt(state.startedAt, now);
   // Try Again: Android started or thawed again, the app once its launcher is up (an answer that comes later: a promise)
