@@ -2,6 +2,8 @@
   "status.running": "Android inafanya kazi",
   "status.runningMemory": "Android inafanya kazi · {mb} MB",
   "status.paused": "Android imesitishwa",
+  "status.playing": "Android inacheza sauti",
+  "status.noWindow": "Android inaendeshwa bila dirisha lililo wazi",
   "status.stop": "Simamisha Android",
   "status.settings": "Mipangilio ya Android…",
   "settings.title": "Programu za Android",

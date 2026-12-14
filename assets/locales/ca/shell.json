@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Torna-ho a provar d'aquí a un moment o reinicia l'ordinador.",
   "android.appNotOpened": "L'app no s'ha obert",
   "android.appNotOpenedHint": "Android funciona, però la finestra de l'app no ha aparegut. Torneu-ho a provar d'aquí a un moment.",
+  "android.appClosedHint": "L'app s'ha tancat tan bon punt s'ha obert. Torneu-ho a provar; si es continua tancant, potser no funciona en aquest ordinador.",
   "android.retry": "Torna-ho a provar",
   "android.close": "Tanca",
   "category.Android": "Apps d'Android"

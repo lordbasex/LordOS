@@ -2,6 +2,8 @@
   "status.running": "Android đang chạy",
   "status.runningMemory": "Android đang chạy · {mb} MB",
   "status.paused": "Android đang tạm dừng",
+  "status.playing": "Android đang phát âm thanh",
+  "status.noWindow": "Android đang chạy mà không có cửa sổ nào mở",
   "status.stop": "Dừng Android",
   "status.settings": "Cài đặt Android…",
   "settings.title": "Ứng dụng Android",

@@ -2,6 +2,8 @@
   "status.running": "Android rulează",
   "status.runningMemory": "Android rulează · {mb} MB",
   "status.paused": "Android este în pauză",
+  "status.playing": "Android redă sunet",
+  "status.noWindow": "Android rulează fără nicio fereastră deschisă",
   "status.stop": "Oprește Android",
   "status.settings": "Setări Android…",
   "settings.title": "Aplicații Android",

@@ -361,6 +361,12 @@ build/cgroup-restart-test: tests/cgroup_restart_test.c src/sec/cgroup.c src/sec/
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgroup_restart_test.c src/sec/cgroup.c
 	./$@ || { rm -f $@; exit 1; }
+# lord-sessiond's cgroup placement child and the shared state it reads (QA B-1: it was forked before rd_shared existed)
+test: build/cgsup-test
+build/cgsup-test: tests/cgsup_test.c src/remote/cgsup.c src/remote/sessiond.h src/sec/cgroup.c src/sec/cgroup.h src/sec/memguard.c src/sec/memguard.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgsup_test.c src/remote/cgsup.c src/sec/cgroup.c src/sec/memguard.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # color-management-v1's conversion: matrices and every converted pixel against a reference (src/wl/colorconv.c)
 test: build/colorconv-test
 build/colorconv-test: tests/colorconv_test.c src/wl/colorconv.c src/wl/colorconv.h
@@ -1150,6 +1156,18 @@ build/tp-test: tests/tp_test.c src/tp/tp.c src/tp/tp.h ../tests/touchpad-sim/ges
 test: build/osk-test
 build/osk-test: tests/osk_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/osk_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
+# a keyboard's and a mouse's keys after the kernel's queue overflowed (SYN_DROPPED): only releases made up (input.c)
+test: build/input-resync-test
+build/input-resync-test: tests/input_resync_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_resync_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
+# the same on a real uinput keyboard, where EVIOCGKEY answers; "skipped: needs /dev/uinput" without a writable one
+test: build/input-uinput-test
+build/input-uinput-test: tests/input_uinput_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_uinput_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
 	./$@ || (rm -f $@; exit 1)
 
 build/ime-test: tests/ime_test.c src/ime.c src/ime.h src/keyboard.h

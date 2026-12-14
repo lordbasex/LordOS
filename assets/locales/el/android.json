@@ -2,6 +2,8 @@
   "status.running": "Το Android εκτελείται",
   "status.runningMemory": "Το Android εκτελείται · {mb} MB",
   "status.paused": "Το Android είναι σε παύση",
+  "status.playing": "Το Android αναπαράγει ήχο",
+  "status.noWindow": "Το Android εκτελείται χωρίς ανοιχτό παράθυρο",
   "status.stop": "Διακοπή Android",
   "status.settings": "Ρυθμίσεις Android…",
   "settings.title": "Εφαρμογές Android",

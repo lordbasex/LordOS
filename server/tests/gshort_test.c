@@ -92,10 +92,15 @@ int main(void) {
     CHECK(kept("Up") == GS_TYPING);
     CHECK(kept("SHIFT+1") == GS_TYPING);
     CHECK(kept("Delete") == GS_TYPING);
-    /* the theme's table: Classic keeps ⌥F4, Flow with Desktops arrows ⌃← */
-    CHECK(kept("ALT+F4") == GS_FREE);
+    /* ⌥F4, Close Window, is the desktop's in every theme and with no table (QA 2026-12-14, K-1: keygrab_match keeps it as it
+     * does ⌥Space), so no app's global shortcut takes it; other modifiers with F4 stay free. The theme's own table:
+     * Flow with Desktops arrows keeps ⌃← */
+    CHECK(kept("ALT+F4") == GS_THEME);
+    CHECK(kept("ALT+SHIFT+F4") == GS_FREE);
     CHECK(kept("CTRL+Left") == GS_FREE);
     CHECK(keygrab_set("classic"));
+    CHECK(kept("ALT+F4") == GS_THEME);
+    CHECK(keygrab_set("flow"));
     CHECK(kept("ALT+F4") == GS_THEME);
     CHECK(keygrab_set("flow-desktops"));
     CHECK(kept("CTRL+Left") == GS_THEME);

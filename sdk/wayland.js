@@ -12,7 +12,7 @@ import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, opening
   transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked, personMoved } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
-import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, ownSizeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
+import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, ownSizeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName, cascadeSpot } from './desktopmodel.js';
 import { desktopOfSurface } from './desktops.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
@@ -210,7 +210,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       const w = Math.min(area.w, d.width + c.w), hh = Math.min(area.h, d.height + c.h);
       const n = windows.get().length;
       // cascaded, but always inside the work area (never under the Dock)
-      const x = Math.round(area.x + (area.w - w) / 2 + (n % 5) * 24), y = Math.round(area.y + Math.max(8, (area.h - hh) / 2 - 30) + (n % 5) * 24);
+      // (and never on the very spot of a window that shows: desktopmodel.js cascadeSpot)
+      const spot = cascadeSpot({ x: area.x + (area.w - w) / 2, y: area.y + Math.max(8, (area.h - hh) / 2 - 30), w, h: hh }, n,
+        windows.get().filter((o) => !o.minimized && !o.pip), area);
       // a dialog over the window it belongs to (sdk/dialogmodel.js), on that window's desktop
       const owner = d.parent ? wm.get(idOf(d.parent)) : null;
       const saved = owner ? null : placeLinuxWindow(dockIdOfWindow({ id, args }));   // session restore: the place it had
@@ -236,7 +238,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       wm.open('linux', {
         instance: String(sid),
         frame: owner ? overParent(wm.frame(owner), w, hh, workAreaOf(displayFor(owner)))
-          : restored?.frame || saved?.frame || (kept ? { x: kept.x, y: kept.y, w: kept.w, h: kept.h } : { w, h: hh, x: Math.max(area.x, Math.min(x, area.x + area.w - w)), y: Math.max(area.y, Math.min(y, area.y + area.h - hh)) }),
+          : restored?.frame || saved?.frame || (kept ? { x: kept.x, y: kept.y, w: kept.w, h: kept.h } : { w, h: hh, x: spot.x, y: spot.y }),
         args,
         desktop: owner ? owner.desktop : saved?.desktop ?? desktopOfSurface(sid),    // restored, or still open across a theme switch
       });

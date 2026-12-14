@@ -72,7 +72,7 @@ import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { desktopEvents } from './handseventsmodel.js';
 import { notifications } from './notify.js';
-import { windowSheetCount } from './layers.js';
+import { windowSheetCount, LAYERS } from './layers.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -319,6 +319,22 @@ function placeOf(inst) {
   }
   return { win, z };
 }
+// (the audit trail, QA Round 7 A-2) a node of a shell surface that is no window's (Search, the launcher, the Dock, the
+// menu bar, a shell menu or sheet): the layer's name, for the record to say win_kind "shell" and that name instead of the
+// window in front (the Return that locked the screen was written down as a key to Notes). A window's own menus and
+// sheets (lordWin, handsWin) and the desktop (layer 0) give null: the record names the window as before.
+const LAYER_WORD = new Map(Object.entries(LAYERS).map(([k, v]) => [v, k]));
+function shellPlace(inst) {
+  for (let n = inst, d = 0; n && d < 4096; d++) {
+    if (own(n.props, 'lordWin') || own(n.props, 'handsWin')) return null;
+    const up = n.parent || n.host || null;
+    if (!up) return null;
+    if (up.isContainer) return up.layer > 0 && up.layer < SYSTEM_Z ? LAYER_WORD.get(up.layer) || null : null;
+    n = up;
+  }
+  return null;
+}
+const shellRec = (word) => ({ wkind: 'shell', title: word });
 const appOfId = (id) => appOfWindow(wm.get(id) || { id });
 const frontWindow = () => { try { return wm.focused(); } catch (e) { return null; } };
 // what is at a host instance belongs to an allowed app: its window's, or for the menu bar, menus and sheets the window
@@ -339,6 +355,17 @@ const deniedOrProtected = (inst, lent, key) => {
     const st = own(n.props, 'accessibilityState');
     if (st && own(st, 'secure') === true) return true;
     if (n.isContainer) return (n.layer || 0) >= SYSTEM_Z;
+  }
+  return false;
+};
+// Is it a secret field (a password's), itself or by a node it is in? Only this is refused as "password"; every other
+// place deniedOrProtected names (a person-only app or surface, the system band, a protected window) is refused as
+// "hidden-from-agent": keys with the Store in front were answered "password" though nothing there is one (QA 2026-12-14).
+const secretField = (inst) => {
+  for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+    const st = own(n.props, 'accessibilityState');
+    if (st && own(st, 'secure') === true) return true;
+    if (n.isContainer) return false;
   }
   return false;
 };
@@ -443,7 +470,8 @@ const OPS = {
     if (!b) return { error: 'not-found' };
     const st = own(n.props, 'accessibilityState');
     const secure = deniedOrProtected(n, a.grant, a.grantKey) || !!(st && own(st, 'secure') === true);
-    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, final: reachUp(n, a.grant, a.grantKey).final };
+    // `field`: the refusal's word (hands.c gate): "password" for a secret field, "hidden-from-agent" for any other such place
+    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, field: secretField(n), final: reachUp(n, a.grant, a.grantKey).final };
   },
   target(a) {
     const inst = a.node ? instanceOf(a.node) : null;
@@ -456,8 +484,9 @@ const OPS = {
       out.app = recApp(f, a.allow);
       out.role = d.role;
       out.name = d.name;
-      // (the audit trail) the window it is in, and the control's own name and box
-      Object.assign(out, recWindow(f));
+      // (the audit trail) the window it is in (or the shell surface: shellPlace), and the control's own name and box
+      const sp = win ? null : shellPlace(inst);
+      Object.assign(out, sp ? { win: '', ...shellRec(sp) } : recWindow(f));
       out.label = d.label || '';
       const tb = d.node && !d.node.deleted ? boxOf(d.node) : null;
       if (tb) out.tbox = tb.slice(0, 4).map((v) => Math.round(v));
@@ -502,7 +531,12 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), win: f ? String(f) : '',
+    // (the audit trail) where the keys go: the shell surface that holds them (Search's field), or the window in front;
+    // "win" stays the window in front (the approval and the allowlist are decided by it)
+    const sp = held.length ? shellPlace(held[0]) : null;
+    // `field`: a secret field has the keys ("password"); else `secure` is a place that is the person's ("hidden-from-agent")
+    const field = held.some((n) => secretField(n));
+    return { secure, field, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app
@@ -524,7 +558,8 @@ const OPS = {
     }
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
-    if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };
+    if ((st && own(st, 'secure') === true) || secretField(n)) return { error: 'password' };
+    if (deniedOrProtected(n, a.grant, a.grantKey)) return { error: 'hidden-from-agent' };
     // the final step's control: the person's (at `full` the agent's too: hands.c's gate counted it as danger first)
     if (reachUp(n, a.grant, a.grantKey).final && !openLevel()) return { error: 'final-action' };
     const set = own(n.props, 'handsSetValue');

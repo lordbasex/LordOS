@@ -189,5 +189,26 @@ eq('notes: without a note only New', nm.bar.commands.map((c) => c.id), ['new']);
   }
 }
 
+// ---- (QA Round 7, HL-1) a skin's context menu that holds a person's row ----
+{
+  const share = { label: 'Share with an Android app', handsDeny: 'never', onClick: () => {} };
+  const trash = { label: 'Empty Trash', final: true, onClick: () => {} };
+  const plain = { label: 'Open', onClick: () => {} };
+  eq('no person row: nothing', M.skinMenuMark([plain, '-', { label: 'More', submenu: [plain] }], undefined), null);
+  eq('a never row: the whole menu never', M.skinMenuMark([plain, share], undefined), { handsDeny: 'never' });
+  eq('a final row: the whole menu final', M.skinMenuMark([trash, '-', plain], undefined), { handsFinal: true });
+  eq('a person row (true) in a submenu', M.skinMenuMark([{ label: 'More', submenu: [{ label: 'x', handsDeny: true }] }], undefined), { handsDeny: true });
+  eq('never wins over final and true', M.skinMenuMark([trash, { handsDeny: true, label: 'y' }, { label: 'z', submenu: [share] }], undefined), { handsDeny: 'never' });
+  eq('a submenu that is not a list yet: never', M.skinMenuMark([{ label: 'Open with', submenu: () => [] }], undefined), { handsDeny: 'never' });
+  eq('a danger row only: auto, as LordOS\'s own menus count it', M.skinMenuMark([plain, { label: 'Delete', danger: true }], undefined), { handsFinal: 'auto' });
+  eq('a destructive row in a submenu: auto', M.skinMenuMark([{ label: 'More', submenu: [{ label: 'Erase', destructive: true }] }], undefined), { handsFinal: 'auto' });
+  eq('a danger row that says final: false: nothing', M.skinMenuMark([{ label: 'Remove from list', danger: true, final: false }], undefined), null);
+  eq('final wins over auto', M.skinMenuMark([{ label: 'Delete', danger: true }, trash], undefined), { handsFinal: true });
+  eq('a skin that carries the marks itself: nothing', M.skinMenuMark([share, trash], true), null);
+  eq('only true counts as carrying them', M.skinMenuMark([share], 'yes'), { handsDeny: 'never' });
+  const src = fs.readFileSync(path.join(root, 'sdk/appskins.jsx'), 'utf8');
+  ok('SkinRegion marks a contextMenu skin by skinMenuMark', /region === 'contextMenu' \? skinMenuMark\(model && model\.items, C\.handsMarks\) : null/.test(src));
+}
+
 console.log(`appskin-test: ${n} checks, ${bad} failures`);
 process.exit(bad ? 1 : 0);

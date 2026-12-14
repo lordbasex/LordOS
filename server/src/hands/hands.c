@@ -1396,16 +1396,19 @@ static void rec_call(int kind, int level, int call, int action, int rc, int why,
     }
     int secret = why_secret(rc, why);
     if (acts) {
-        snprintf(r.app, sizeof r.app, "%s", S.t_app);
+        /* (QA Round 7, A-2) a shell surface that is no window's (Search, the launcher, a shell menu: the shell's wkind
+         * "shell", its layer's name as the title): no window and no app of the window behind it */
+        int shell = !strcmp(S.rw.wkind, "shell");
+        snprintf(r.app, sizeof r.app, "%s", shell ? "" : S.t_app);
         snprintf(r.role, sizeof r.role, "%s", S.t_role);
-        snprintf(r.win, sizeof r.win, "%s", S.rw.win[0] ? S.rw.win : S.t_win);
+        snprintf(r.win, sizeof r.win, "%s", shell ? "" : S.rw.win[0] ? S.rw.win : S.t_win);
         snprintf(r.wkind, sizeof r.wkind, "%s", S.rw.wkind);
         if (!secret) {
             snprintf(r.title, sizeof r.title, "%s", S.rw.title);
             snprintf(r.name, sizeof r.name, "%s", S.rw.name[0] ? S.rw.name : S.t_name);
         }
         if (S.rw.has_box) { r.has_box = 1; memcpy(r.box, S.rw.box, sizeof r.box); }
-        if (call != HANDS_C_KEY) r.mode = k ? mode_of(k->bus) : 0;
+        r.mode = k ? mode_of(k->bus) : 0;       /* keys too (QA Round 7, A-1): human mode pulses its cursor on the field */
     } else if (S.lw.win[0] || S.lw.app[0]) {
         snprintf(r.win, sizeof r.win, "%s", S.lw.win);
         snprintf(r.app, sizeof r.app, "%s", S.lw.app);
@@ -2208,7 +2211,9 @@ static int resolve(const char *ref, int *node, double *x, double *y, double box[
         return HANDS_OK;
     }
     *node = (int)json_num(d.root, "node", 0);
-    if (secure) *secure = json_bool(d.root, "secure", 0);
+    /* 1: a secret field ("password"); 2: another place that is the person's ("hidden-from-agent": the shell's `field`
+     * says which; a shell that doesn't say is taken at the stricter word, as before) */
+    if (secure) *secure = json_bool(d.root, "secure", 0) ? (json_bool(d.root, "field", 1) ? 1 : 2) : 0;
     double bx = json_num(d.root, "x", -1), by = json_num(d.root, "y", -1), bw = json_num(d.root, "w", 0), bh = json_num(d.root, "h", 0);
     json_free(&d);
     if (*node <= 0 || bw < 1 || bh < 1) return HANDS_E_NOTFOUND;
@@ -2304,7 +2309,7 @@ enum { GATE_POINT = 1, GATE_KEYS = 2 };
 typedef struct {
     double x, y;
     int ref_node;               /* 0: a bare point */
-    int secure;                 /* the ref is a secret field (the shell's resolve) */
+    int secure;                 /* the shell's resolve: 1 the ref is a secret field, 2 it is in another place no agent reaches */
     int pointer;                /* the pointer moves: refused while a pointer lock holds it */
     int node;                   /* out: the node hit */
     double bw, bh;              /* out: the ref's box (a glide's target size), 0 a bare point */
@@ -2381,6 +2386,10 @@ static int gate(int kind, Gate *g, int *why) {
         int r = ask("focus", &a, &d, why);
         if (r) return r;
         int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 0);    /* an answer that does not say so allows nothing */
+        /* `secure` refuses the keys either way; `field` only picks the word: a secret field has them ("password"), or the
+         * place is the person's for another reason, a person-only app in front, a protected window ("hidden-from-agent").
+         * QA 2026-12-14: keys with the Store in front were answered "password". A shell that doesn't say: "password". */
+        int field = json_bool(d.root, "field", 1);
         /* the keys go into a terminal: what is typed there runs (the call's risk becomes danger) */
         if (json_bool(d.root, "terminal", 0)) S.tr |= HANDS_TR_TERMINAL;
         take_word(d.root, "app", S.t_app, sizeof S.t_app);
@@ -2425,7 +2434,7 @@ static int gate(int kind, Gate *g, int *why) {
         /* (only where the level opened it: a window the person lent is theirs to have lent, as before levels) */
         if (((fl | dfl) & HANDS_NF_PERSON) && hands_open_now() && !S.k_lent) S.tr |= HANDS_TR_PERSON;
         if (nw) { *why = nw == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : nw; return HANDS_E_REFUSED; }
-        if (secure) { *why = HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; }
+        if (secure) { *why = field ? HANDS_WHY_PASSWORD : HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
         if (denied) { *why = HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
         if (!ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
         /* the person's yes was for the window that had the keys then: another one has them now (it closed, another came
@@ -2434,7 +2443,7 @@ static int gate(int kind, Gate *g, int *why) {
         return risk_gate(why);
     }
     if (g->pointer && S.h->pointer_locked && S.h->pointer_locked()) { *why = HANDS_WHY_POINTER_LOCK; return HANDS_E_REFUSED; }
-    if (g->secure) { *why = HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; }
+    if (g->secure) { *why = g->secure == 2 ? HANDS_WHY_DENIED_NODE : HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; }
     if (g->ref_node && S.h->node_place) {
         int w = S.h->node_place(g->ref_node);
         if (w) { *why = w; return HANDS_E_REFUSED; }

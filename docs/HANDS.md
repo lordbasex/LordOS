@@ -631,6 +631,7 @@ desktop, a busy shell) answers `app-settling` to `read_window`, `find` and its s
 (`sdk/handsmodel.js` `unframedWindow`): it is there, and the agent is told to wait and try again. Minimized or on a
 hidden desktop it has nothing to read: `not-found`, as before.
 | `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
+| `password` | a secret field has the keys or is the ref (the shell's `field`, or a protected node natively); a person-only app in front or a protected window with no such field answers `hidden-from-agent` (until 0.8.10.1 those said `password` too: the Store, QA 2026-12-14). Refused the same either way | hand the turn over |
 | `stopped`, `denied`, `off` | the person ended it (`denied`: they pressed Deny on the prompt; a connection lord-server merely forgot, after Resume, an unlock or its own restart, is never told `denied`: `lordos-mcp` says Hello again and makes the call once more) | stop and ask; `stopped`'s sentence says Hands is paused and that only the person resumes it (Resume on the notice at the top of their screen, or Settings > AI > Hands) |
 
 `tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
@@ -688,8 +689,8 @@ and must not expect any key but the first six.
 | `call`, `action`, `amount` | the call's word (`pointer`, `type`, `key`, `read`…); its action: a click's kind, a scroll's direction (and `amount`), a screenshot's target kind, a mode, a level, `lend` |
 | `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `resumed` (the person's Resume after a stop), `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
 | `risk` | `read`, `write` or `danger`, with what the call landed on |
-| `mode` | `human` or `machine` (pointer, scroll, type, set_value) |
-| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
+| `mode` | `human` or `machine` (pointer, scroll, type, key, set_value) |
+| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes; for keys into a shell surface that is no window's (Search's field, the launcher, a shell menu) and clicks on one, no `win` and no `app`, `win_kind` `shell` and its layer's name as `title` (`overlay`, `popover`, `modal`, `menubar`, `dock`: QA Round 7, A-2). **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
 | `role`, `name`, `ref`, `box` | the control the input landed on: its role, its accessible name cut to 80 bytes (any role's; none for a secret field), the ref the agent used, its box `[x, y, w, h]` in desktop points. **In an isolated app**, an action by ref names the control exactly as in a native window: the app's own engine says its role, its name and its box when it resolves the ref (`resolve`, "Isolated apps"), and lord-server checks them again (a role is a lowercase word and never `window` or `app`; a name is cleaned to one line; no name of a secret field or of a control in a person-only surface, which is flagged `person-only`). An action at a bare point there still says role `app` and the surface's box: the session sees one surface (asking the app what is at a point would be a fourth question to the app, not built) |
 | `x`, `y`, `x2`, `y2` | the point the agent gave (and a drag's end) |
 | `flags` | of `terminal` (what is typed there runs), `final`, `person-only`, `admin`, `lent` (through a lent window) |
@@ -1324,14 +1325,26 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   one exception, the key that acts: **Enter**. A launcher's or Search's Enter runs the lit result, which is no node
   a key could be asked for, so the surface says which row that is with `handsSelected` (a node prop on the lit row)
   and lord-server asks it before an agent's Return, KP_Enter or typed newline (`hands_popup_enter_why`, after the
-  key gate): a lit row that is final (`final-action`: "Log out", the only final result LordOS's search has today;
-  any result with `final: true`), never, person-only or protected refuses the Enter, counting what the row holds
+  key gate): a lit row that is final (`final-action`: "Log out" and "Lock screen", and since QA Round 7 every result
+  that opens a person-only app or Settings page, `sdk/spotlight.js` `personOpens` from `sdk/handsdeny.js`: a Store
+  result, an optional app's Store page, Passwords, Backups, Settings → Network…, as `open_app` refuses them; any result
+  with `final: true`), never, person-only or protected refuses the Enter, counting what the row holds
   and the boxes around it; a surface that holds the field and lights no row at all refuses it too
   (`hidden-from-agent`: it does not report what its Enter runs, an empty list included). Other keys and text go on,
   so the agent can still change the query. The SDK's Search panel marks its lit row; the official themes' launchers
   and searches do from the LordOS-themes-official commit that carries the marks (until then an agent's Enter in a
   theme's launcher is refused and it clicks the result, whose own mark is asked). Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
   counted, laid out or not (a box of a fixed 1 x 1): its Enter runs bar controls an agent may click anyway, none final.
+  **QA Round 7 (2026-12-14).** A person-only app in front refuses every agent key, global shortcuts included, with the
+  reason `hidden-from-agent` (the shell's focus answer says `field: false`; `password` only for a secret field). An app skin's context
+  menu (region `contextMenu`) draws the app's rows itself: one that doesn't say its component's `handsMarks` is marked
+  whole as its strongest row while it holds a row only the person chooses (`appskinmodel.js` `skinMenuMark`: handsDeny
+  `never` or true, or handsFinal true or `auto` for a danger row, the same test as LordOS's own menus,
+  `menunav.js` `rowFinal`); Luna's says it and marks each row, and its Empty Trash task is final. The trust limit is
+  `handsPopup`'s: a skin that says `handsMarks` and draws a row unmarked still meets the natives refused to an agent's
+  input (`android.share`, `fs.emptyTrash`). An action a skin's unmarked control sets off and the app then drops for an
+  agent's input (Files' `askEmpty`) answers the agent "done": no native turns a drop during delivery into a refusal,
+  so the mark is the only way to give the reason.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the

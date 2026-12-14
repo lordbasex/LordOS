@@ -52,6 +52,9 @@ uid_t hands_test_getuid(void) { return (uid_t)(syscall(SYS_getuid) + uid_delta);
 static double clock_ms = 100000;
 static int dialog_open, dialog_node_why, focus_secure_after, focus_calls;
 static int place_why, node_why, same, keys_why, focus_secure, region_inside, ref_secure, black_n;
+/* the shell's `field` next to `secure`: 0 not sent (an older shell), 1 "field":true, 2 "field":false */
+static int focus_field, ref_field;
+static const char *field_json(int f) { return f == 1 ? ",\"field\":true" : f == 2 ? ",\"field\":false" : ""; }
 static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
@@ -85,7 +88,8 @@ static int tgt_terminal, tgt_termact, tgt_code, focus_terminal, open_seen, open_
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
-static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
+static char focus_win[40] = "";
+static int focus_shell;            /* the keys are in a shell surface (Search): the answer says wkind "shell" */        /* the window with the keys, as the shell's focus answer says */
 static void audit_cb(const char *line) {
     audit_n++;
     snprintf(audit_last, sizeof audit_last, "%s", line);
@@ -137,12 +141,13 @@ static char *shell(const char *op, const char *json) {
     if (!strcmp(op, "apps")) { snprintf(b, sizeof b, "%s", apps_nodes); return strdup(b); }
     if ((!strcmp(op, "read") || !strcmp(op, "find")) && json) snprintf(read_args, sizeof read_args, "%s", json);
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
-    if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
+    if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s%s}", ref_secure ? "true" : "false", field_json(ref_field));
     else if (!strcmp(op, "focus") && focus_bare) snprintf(b, sizeof b, "{\"secure\":false}");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
-                                             focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
-                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"%s}",
+                                             focus_secure ? "true" : "false", field_json(focus_field), dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : (focus_shell ? "notes" : ""), focus_win,
+                                             focus_shell ? ",\"wkind\":\"shell\",\"title\":\"overlay\"" : "");
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s,"
                                               "\"win\":\"mail#2\",\"wkind\":\"native\",\"title\":\"%s\",\"label\":\"%s\",\"tbox\":[10,20,300,40]}",
                                               tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false", tgt_title, tgt_label);
@@ -187,6 +192,7 @@ static int keys_place(void) {
 }
 static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
+static Node *menu_scene_final(int on);
 static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
@@ -361,6 +367,21 @@ static void policy(void) {
     snprintf(sv.ref, sizeof sv.ref, "ref_3");
     ref_secure = 1;
     CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !setvalues, "set-value refuses a password field in C");
+    /* the word says what the place is (QA 2026-12-14: "password" for the Store): a secret field is "password", any other
+     * place the shell marks as the person's is "hidden-from-agent"; refused the same either way */
+    ref_field = 1;
+    CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !setvalues, "set-value: a secret field is \"password\"");
+    ref_field = 2;
+    CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !setvalues, "set-value: a person-only place that is no field is refused as hidden-from-agent, not password");
+    {
+        HandsReq ck = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+        snprintf(ck.ref, sizeof ck.ref, "ref_3");
+        int c0 = buttons;
+        CHECK(call(":1.1", &ck, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == c0, "a click by ref there: the same word, no click");
+        ref_field = 1;
+        CHECK(call(":1.1", &ck, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && buttons == c0, "a click by ref on a secret field: password, no click");
+    }
+    ref_field = 0;
     ref_secure = 0;
     node_why = HANDS_WHY_DENIED_NODE;
     CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !setvalues, "set-value refuses a handsDeny node");
@@ -374,7 +395,32 @@ static void policy(void) {
     HandsReq ty = { .call = HANDS_C_TYPE, .text = "secret", .text_len = 6 };
     focus_secure = 1;
     CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !typed, "typing into a password field refused");
+    focus_field = 1;
+    CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !typed, "typing: the shell names a secret field: password");
+    /* a person-only app in front (the Store) or a protected window, no secret field: still refused, and not as "password" */
+    focus_field = 2;
+    CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !typed && !keys, "typing with a person-only app in front: hidden-from-agent, nothing typed");
+    {
+        HandsReq ky = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+        CHECK(call(":1.1", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !keys, "a key there: hidden-from-agent, no key");
+        CHECK(!strcmp(hands_why_word(why), "hidden-from-agent") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, why), hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_PASSWORD)),
+              "the word changed, the kind of refusal (the person's own: hand off) did not");
+        /* a protected node with the keys is still a secret field's word, whatever the shell says */
+        node_why = HANDS_WHY_PROTECTED;
+        CHECK(call(":1.1", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !keys, "a key into a protected node: password");
+        node_why = 0;
+    }
+    focus_field = 0;
     focus_secure = 0;
+    /* (QA Round 7, O-1) a person-only app in front (the Store): every key refused, global shortcuts too, told as a
+     * person-only place (the shell's field: false), never as a password */
+    {
+        HandsReq gk = { .call = HANDS_C_KEY, .text = "super+space", .text_len = 11 };
+        int k0 = keys;
+        focus_secure = 1; focus_field = 2;
+        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == k0, "a person-only app in front: a global shortcut refused as hidden-from-agent");
+        focus_secure = 0; focus_field = 0;
+    }
     HandsReq ty2 = { .call = HANDS_C_TYPE, .text = "ab\tcd", .text_len = 5 };
     CHECK(call(":1.1", &ty2, &why) == HANDS_OK && typed == 4 && keys == 1, "a Tab typed as a key between the parts");
     /* the shell said nothing, but the node with the keyboard focus is in a handsDeny or protected node: refused natively */
@@ -540,6 +586,19 @@ static void policy(void) {
         }
         pop_root = menu_scene(0);
         CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same menu with only free rows: the agent's keys go in");
+        /* (QA Round 7, K-1/HL-1) Luna's Files menu, drawn in place by the skin with a final row (Empty Trash, Delete
+         * Immediately): lord-server refuses the agent's Return, space and Down from the marks alone; the theme's own JS
+         * check (agentKey) is never asked here, it is a second layer */
+        pop_root = menu_scene_final(1);
+        {
+            static const char *const seq[] = { "Return", "space", "Down", "KP_Enter" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in place with a final row: key %s refused in C, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+        }
+        pop_root = menu_scene_final(0);
         /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
         pop_root = unmarked_scene(0, 0, 0);
         {
@@ -1195,6 +1254,12 @@ static Node *menu_scene(int row_deny) {
     add(&pnodes[5], &pnodes[14]); box(&pnodes[14], 320, 240, 220, 120); pnodes[14].hands_popup = 1;
     add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24);
     add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
+    return root;
+}
+/* the same menu, its second row final (Empty Trash, Delete Immediately) or not */
+static Node *menu_scene_final(int on) {
+    Node *root = menu_scene(0);
+    pnodes[16].hands_final = (uint8_t)!!on;
     return root;
 }
 /* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */
@@ -4982,6 +5047,16 @@ static void audit_trail(void) {
     CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12}") && !strstr(rec_all, "s3cret"), "typed text: its length, not the text (the switch is off): %s", rec_last);
     HandsReq ky = { .call = HANDS_C_KEY, .text = "ctrl+s", .text_len = 6, .repeat = 3 };
     CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"keys\",\"len\":6,\"repeat\":3}") && !strstr(rec_last, "ctrl+s"), "keys the same: %s", rec_last);
+    /* (QA Round 7, A-1) a key's record says its mode, as a click's and typing's do */
+    CHECK(strstr(rec_last, "\"call\":\"key\",\"risk\":\"write\",\"mode\":\"machine\""), "a key's record has its mode: %s", rec_last);
+    /* (A-2) keys into Search's field over Notes: the record names the shell surface, never Notes */
+    focus_shell = 1;
+    snprintf(focus_win, sizeof focus_win, "notes");
+    HandsReq kr = { .call = HANDS_C_KEY, .text = "Down", .text_len = 4 };
+    CHECK(call(":8.1", &kr, &why) == HANDS_OK && strstr(rec_last, "\"win_kind\":\"shell\",\"title\":\"overlay\"") && !strstr(rec_last, "\"win\":") &&
+          !strstr(rec_last, "\"app\":\"notes\""), "keys into Search over Notes: recorded as the shell's overlay: %s", rec_last);
+    focus_shell = 0;
+    focus_win[0] = 0;
     HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "value-x", .text_len = 7 };
     snprintf(sv.ref, sizeof sv.ref, "ref_3");
     CHECK(call(":8.1", &sv, &why) == HANDS_OK && strstr(rec_last, "\"ref\":\"ref_3\"") && strstr(rec_last, "\"input\":{\"kind\":\"value\",\"len\":7}") && !strstr(rec_last, "value-x"), "a value the same: %s", rec_last);

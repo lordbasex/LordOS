@@ -31,7 +31,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -53,7 +53,9 @@ export function refreshAndroidSys() {
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
-    microg: st.microg === true, microgSupported: st.microgSupported === true };
+    microg: st.microg === true, microgSupported: st.microgSupported === true,
+    // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
+    launchFailed: launchFailedOf(st.launchFailed) };
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
@@ -137,7 +139,21 @@ function holdStop() {
 // an Android app opened while the Stop waited: the stop is dropped (it would close the app just opened)
 let opened = 0;
 
+// the lifecycle's own pause or stop refused (QA Round 7, R-1: Hands refused android-stop while an agent's input was the
+// last): the state before it comes back (androidsysmodel.js 'refused'), so the next tick asks again
+const refusedBy = (e) => !!e && typeof e === 'object' && e.code === 'hands.refused';
+let refusedSaid = '';
+function lifeRefused(action, idleSince) {
+  return (e) => {
+    if (!refusedBy(e)) return;
+    if (refusedSaid !== action) console.log(`android: the idle ${action} was refused (an AI agent's input was the last); asked again at each tick`);
+    refusedSaid = action;
+    life = step(life, { type: 'refused', action, idleSince }).state;
+  };
+}
+
 function apply(ev) {
+  const idleBefore = life ? life.idleSince : 0;
   const r = step(life, ev);
   life = r.state;
   if (r.action === 'start') return start();
@@ -145,9 +161,9 @@ function apply(ev) {
   if (r.action === 'freeze') {
     const at = Date.now();
     freezeAt = at;    // ordered and not in the state yet: an agent's launch must not take Android for running (launchGate)
-    return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
+    return admin.run('android-freeze', 'on', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('freeze', idleBefore)).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
   }
-  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('stop', idleBefore)).finally(refreshAndroidSys);
   return Promise.resolve();
 }
 
@@ -177,6 +193,9 @@ function start() {
 let agentTurns = 0;
 export function agentTurn(fn) { agentTurns++; try { return fn(); } finally { agentTurns--; } }
 const agentInput = () => { if (agentTurns > 0) return true; try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting() === true; } catch (e) { return false; } };
+// whether the input being handled now is an AI agent's (a launch's watcher remembers it: a pause met later is woken
+// only for the person's own launch, since waking Android is an administrator action refused to an agent)
+export const androidLaunchByAgent = () => agentInput();
 let freezeAt = 0;         // when the lifecycle's last pause was ordered, 0 once it was answered
 // 'go', or 'android-off': the launch being asked now is an AI agent's and Android is stopped, paused or being paused
 // (androidsysmodel.js launchGate). Read and answered in one turn; sdk/android.js asks it before anything is opened.
@@ -193,6 +212,15 @@ export function ensureAndroid() {
   opened++;
   const st = refreshAndroidSys();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
+  return apply({ type: 'open', now: Date.now() });
+}
+
+// a launch's watcher found Android paused (sdk/android.js): thawed, never started (stopped meanwhile: nothing); a promise
+export function thawAndroid() {
+  const st = refreshAndroidSys();
+  if (!st.running || !st.frozen) return Promise.resolve(false);
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
+  if (life.phase !== 'frozen') return Promise.resolve(false);
   return apply({ type: 'open', now: Date.now() });
 }
 
@@ -291,19 +319,26 @@ export function startAndroidSys(registerItem) {
     last = n;
     apply({ type: 'windows', count: n, now: Date.now() });
   });
-  // once every 5 s while Android runs: the grace before freezing, the idle minutes, the menu bar's memory figure
+  // once every 5 s while Android runs (30 s while it doesn't, 60 s while it isn't installed): the grace before freezing,
+  // the idle minutes, the menu bar's memory figure. One interval set here, at the desktop's start: its runs are the
+  // shell's own (js_prelude.h keeps a timer's origin from when it was set), whatever ran just before them; a chain of
+  // timeouts took the origin of each run that set the next (QA Round 7, R-1: the idle stop ran as a callback's and was
+  // refused while an agent typed). A refused pause or stop is asked again at the next tick (lifeRefused).
+  let nextAt = 0;
   const tick = () => {
+    const now = Date.now();
+    if (now < nextAt) return;
     const s = refreshAndroidSys();
-    if (!s.installed) { setTimeout(tick, 60000); return; }
+    if (!s.installed) { nextAt = now + 60000 - 500; return; }
     if (s.running || life.phase !== 'stopped') {
-      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now: Date.now() }).state;
+      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
+      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
     }
     follow(s);
-    setTimeout(tick, s.running ? 5000 : 30000);
+    nextAt = now + (s.running ? 5000 : 30000) - 500;
   };
-  setTimeout(tick, 5000);
+  setInterval(tick, 5000);
   // a change of language, region, mode or accent goes to Android at once (the time zone is read every tick)
   const changed = () => follow(androidSys.get());
   locale.subscribe(changed);

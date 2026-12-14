@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "請稍後再試，或重新啟動電腦。",
   "android.appNotOpened": "應用程式未開啟",
   "android.appNotOpenedHint": "Android 正在執行，但應用程式的視窗沒有出現。請稍後再試。",
+  "android.appClosedHint": "應用程式一開啟就關閉了。請再試一次；如果仍然關閉，它可能無法在這台電腦上執行。",
   "android.retry": "再試一次",
   "android.close": "關閉",
   "category.Android": "Android 應用程式"

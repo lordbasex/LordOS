@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "ลองอีกครั้งในอีกสักครู่ หรือรีสตาร์ตคอมพิวเตอร์",
   "android.appNotOpened": "แอปไม่เปิด",
   "android.appNotOpenedHint": "Android กำลังทำงาน แต่หน้าต่างของแอปไม่ปรากฏ ลองอีกครั้งในอีกสักครู่",
+  "android.appClosedHint": "แอปปิดลงทันทีที่เปิด ลองอีกครั้ง หากยังปิดอยู่เรื่อย ๆ แอปนี้อาจใช้งานบนคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "android.retry": "ลองอีกครั้ง",
   "android.close": "ปิด",
   "category.Android": "แอป Android"

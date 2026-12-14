@@ -417,6 +417,16 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // SDK's own: Search's "Log out" result and the row that draws it, the power dialog's confirm button.
   const sp = src('sdk/spotlight.js');
   yes('Search: the Log out result is final and its row says so', /id: 'logout', name: t\('shell\.menu\.logout'\), final: true/.test(sp) && /handsFinal: it\.final === true \? true : undefined/.test(sp));
+  // (QA Round 7) HL-2: Lock screen is final too; O-1: a result that opens a person-only app or Settings page is final
+  // (Store results, the optional apps' Store pages, an app or page of sdk/handsdeny.js), from the lists, not a copy
+  yes('Search: the Lock screen result is final', /id: 'lock', name: t\('shell\.menu\.lock'\), final: true/.test(sp));
+  yes('Search: personOpens uses the deny lists', /export const personOpens = \(kind, id\) => \(kind === 'app' \? appDenied\(id\) : kind === 'settings' \? settingsPageDenied\(id\) : false\)/.test(sp)
+    && /import \{ appDenied, settingsPageDenied \} from '\.\/handsdeny\.js'/.test(sp));
+  yes('Search: an app result is final when the app is person-only', /final: personOpens\('app', a\.id\), run: \(\) => launchApp\(a\.id\)/.test(sp));
+  yes('Search: a Settings result is final when the page is person-only', /final: personOpens\('settings', x\.id\), run: \(\) => wm\.open\('settings'/.test(sp));
+  yes('Search: every result that opens the Store is final', (sp.match(/wm\.open\('store'|openStorePage\(/g) || []).length === 2
+    && /final: true, run: \(\) => openStorePage\(a\.id\)/.test(sp) && /final: true, run: \(\) => wm\.open\('store', \{ args: \{ search: query/.test(sp));
+  yes('Search: both runs refuse a final result for an agent\'s input before the timer', (sp.match(/if \(item\.final && agentInput\(\)\) \{ console\.log\('hands: final result refused'\); return; \}/g) || []).length === 2);
   yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
   // Enter in a search surface runs the lit result, which no key gate could ask: the surface says which row that is
   // (handsSelected) and lord-server asks it before an agent's Enter; a surface that says nothing refuses the Enter.
@@ -500,6 +510,23 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     }
   }
   yes(`no Overlay of LordOS's own is left unclassified (${loose.join(' | ')})`, loose.length === 0);
+}
+
+// (QA 2026-12-14) the refusal's word: "password" only for a secret field; a person-only app in front, a protected window or
+// any other place deniedOrProtected names is "hidden-from-agent". The shell says which with `field`, next to `secure`
+// (which alone decides the refusal), and hands.c picks the word from it.
+{
+  const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8');
+  const hc = readFileSync(`${root}server/src/hands/hands.c`, 'utf8');
+  yes('secretField looks only at accessibilityState.secure, up to the container', /const secretField = \(inst\) => \{[\s\S]*?own\(st, 'secure'\) === true\) return true;\s*if \(n\.isContainer\) return false;[\s\S]*?return false;\n\};/.test(hj));
+  yes('focus: `secure` still counts the person-only app in front and the protected window', /const secure = held\.some\(\(n\) => deniedOrProtected\(n, a\.grant, a\.grantKey\)\) \|\| frontDenied \|\| !!\(f && wm\.get\(f\)\?\.protected\);/.test(hj));
+  yes('focus: `field` is the secret field alone, sent with `secure`', /const field = held\.some\(\(n\) => secretField\(n\)\);\s*return \{ secure, field, nodes,/.test(hj));
+  yes('resolve: `secure` as before, `field` next to it', /const secure = deniedOrProtected\(n, a\.grant, a\.grantKey\) \|\| !!\(st && own\(st, 'secure'\) === true\);\s*\/\/[^\n]*\n\s*return \{ node: n\.id,[^\n]*secure, field: secretField\(n\),/.test(hj));
+  yes('set-value: a secret field is "password", any other such place "hidden-from-agent", both before the setter',
+    /return \{ error: 'password' \};\s*if \(deniedOrProtected\(n, a\.grant, a\.grantKey\)\) return \{ error: 'hidden-from-agent' \};[\s\S]*?const set = own\(n\.props, 'handsSetValue'\);/.test(hj.split('  setvalue(a) {')[1].split('\n  },')[0]));
+  yes('hands.c: `secure` refuses, `field` only picks the word (a shell that says nothing: password)',
+    /int field = json_bool\(d\.root, "field", 1\);/.test(hc) && /if \(secure\) \{ \*why = field \? HANDS_WHY_PASSWORD : HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; \}/.test(hc)
+    && /if \(g->secure\) \{ \*why = g->secure == 2 \? HANDS_WHY_DENIED_NODE : HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; \}/.test(hc));
 }
 
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

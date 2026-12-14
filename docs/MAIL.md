@@ -1509,6 +1509,12 @@ file the person picked), `sig-image`, `sig-image-del` (stage 2), `recovery-put` 
 `recovery-del` `{slot}` (a draft's copy on this computer),
 `autocomplete`, `alarms`, and `cal-*`, `ev-*`, `todo-*`, `book-*`, `contact-*`.
 
+A request names its collection by id, and each only reaches its own kind: a `cal-*`, `ev-*` or `todo-*` request a
+calendar, a `book-*` or `contact-*` request an address book. Inside a calendar the rule is per item: a `todo-*` request
+never writes over, moves or removes a stored event, nor an `ev-*` request a stored reminder (a calendar may keep
+both). The isolated apps' requests (`sec/brokermail.c`): Mail all of them; Calendar `cal-*`, `ev-*`, `alarms`;
+Reminders `cal-*`, `todo-*`, `alarms`; Contacts `book-*`, `contact-*`, `autocomplete`.
+
 ## Tests
 
 `make -C server test` runs, among the rest:

@@ -2,6 +2,8 @@
   "status.running": "Android 실행 중",
   "status.runningMemory": "Android 실행 중 · {mb} MB",
   "status.paused": "Android 일시 정지됨",
+  "status.playing": "Android가 소리를 재생 중입니다",
+  "status.noWindow": "열린 창 없이 Android가 실행 중입니다",
   "status.stop": "Android 중지",
   "status.settings": "Android 설정…",
   "settings.title": "Android 앱",

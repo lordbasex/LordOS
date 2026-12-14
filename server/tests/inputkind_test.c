@@ -93,6 +93,55 @@ int main(void) {
     CHECK(input_vt_key(KEY_F11) == 11 && input_vt_key(KEY_F12) == 12);
     CHECK(input_vt_key(KEY_F13) == 0 && input_vt_key(KEY_A) == 0 && input_vt_key(KEY_ESC) == 0 && input_vt_key(KEY_NUMLOCK) == 0);
 
+    /* SYN_DROPPED (the main loop away and the kernel's queue full): every key we delivered down that is up now gets its
+     * release, once; a key still down keeps going; a key pressed meanwhile gets nothing */
+    {
+        unsigned long held[IK_HELD_LONGS] = {0}, now[IK_HELD_LONGS] = {0};
+        int codes[8], n;
+        input_held_note(held, KEY_LEFTSHIFT, 1); input_held_note(held, KEY_O, 1); input_held_note(held, KEY_O, 0);
+        input_held_note(held, KEY_R, 1); input_held_note(held, KEY_R, 2);       /* down, then its repeat */
+        input_held_note(held, BTN_LEFT, 1);                                      /* a drag going */
+        set(now, KEY_LEFTSHIFT); set(now, KEY_G);                                /* Shift still held, G pressed meanwhile */
+        n = input_resync_releases(held, now, codes, 8);
+        CHECK(n == 2 && codes[0] == KEY_R && codes[1] == BTN_LEFT);
+        CHECK(IK_BIT(held, KEY_LEFTSHIFT) && !IK_BIT(held, KEY_R) && !IK_BIT(held, BTN_LEFT) && !IK_BIT(held, KEY_G));
+        CHECK(input_resync_releases(held, now, codes, 8) == 0);                 /* once */
+        memset(now, 0, sizeof now);
+        n = input_resync_releases(held, now, codes, 8);                          /* nothing known (the ioctl failed) */
+        CHECK(n == 1 && codes[0] == KEY_LEFTSHIFT);
+        for (int c = 0; c < 20; c++) input_held_note(held, KEY_1 + c, 1);
+        n = input_resync_releases(held, now, codes, 8);                          /* more than fit: the rest next time */
+        CHECK(n == 8 && input_resync_releases(held, now, codes, 8) == 8 && input_resync_releases(held, now, codes, 8) == 4);
+        /* after a resync: A held and still down, B down in the kernel but never delivered (its press was dropped),
+         * C up everywhere. B's release and repeat go no further; A and C as ever; once B is settled, nothing is left */
+        memset(held, 0, sizeof held); memset(now, 0, sizeof now);
+        unsigned long und[IK_HELD_LONGS];
+        int left = -1;
+        input_held_note(held, KEY_A, 1);
+        set(now, KEY_A); set(now, KEY_B);
+        CHECK(input_resync_undelivered(und, now, held) == 1 && IK_BIT(und, KEY_B) && !IK_BIT(und, KEY_A));
+        CHECK(input_held_pass(held, und, KEY_A, 2, &left) && left == -1);   /* held: its repeat goes on */
+        CHECK(input_held_pass(held, und, KEY_C, 1, &left) && left == -1);   /* a new press goes on */
+        input_held_note(held, KEY_C, 1);
+        CHECK(input_held_pass(held, und, KEY_C, 0, &left) && left == -1);   /* and its release */
+        input_held_note(held, KEY_C, 0);
+        CHECK(!input_held_pass(held, und, KEY_E, 0, &left));                /* never down for us: no further */
+        CHECK(!input_held_pass(held, und, KEY_B, 2, &left) && left == -1);  /* a pending repeat: dropped, still pending */
+        CHECK(!input_held_pass(held, und, KEY_B, 0, &left) && left == 0);   /* its release: dropped, and settled */
+        /* a press of a pending key (it went up in what was dropped) goes on and settles it */
+        set(now, KEY_D); left = -1;
+        CHECK(input_resync_undelivered(und, now, held) == 1);
+        CHECK(input_held_pass(held, und, KEY_B, 1, &left) && left == 1 && input_held_pass(held, und, KEY_D, 1, &left) && left == 0);
+        /* nothing pending: consistent at once; unknown state (the ioctl failed): every key pending, for good */
+        memset(now, 0, sizeof now); set(now, KEY_A);
+        CHECK(input_resync_undelivered(und, now, held) == 0);
+        CHECK(input_resync_undelivered(und, NULL, held) == 1 && IK_BIT(und, KEY_A) && IK_BIT(und, KEY_Z));
+        CHECK(input_held_pass(held, und, -1, 0, &left) && input_held_pass(held, und, KEY_CNT, 0, &left));   /* out of range: on */
+        input_held_note(held, KEY_A, 0);
+        input_held_note(held, -1, 1); input_held_note(held, KEY_CNT, 1);         /* out of range: ignored */
+        CHECK(input_resync_releases(held, now, codes, 8) == 0);
+    }
+
     puts(fails ? "inputkind: FAILED" : "inputkind: ok");
     return fails != 0;
 }

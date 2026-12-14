@@ -14,7 +14,7 @@ import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 import { direction } from './i18n.js';
 import { takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from './components.jsx';
-import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, rowDeny, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
+import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, rowDeny, rowFinal, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
 
 const inside = (inst, ref) => { for (let n = inst; n; n = n.parent) if (n === ref?.current) return true; return false; };
 const ITEM_H = 24;
@@ -62,7 +62,7 @@ function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnt
         const on = active === i && !it.disabled;
         return (
           <View key={i} onMouseEnter={() => onRow(i)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
-            handsFinal={it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined}
+            handsFinal={rowFinal(it)}
             handsDeny={rowDeny(it)}
             onClick={() => { if (!it.disabled) onPick(i); }}
             style={{ height: ITEM_H, marginHorizontal: 5, paddingHorizontal: 9, borderRadius: 5, flexDirection: 'row', alignItems: 'center', backgroundColor: on ? t.accent : 'transparent' }}>

@@ -34,6 +34,10 @@
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
 //                                                          busy: Android is installing something
+//          { type: 'refused', action, idleSince }    the lifecycle's own freeze or stop was refused (Hands refused it
+//                                                          while an AI agent's input was the last: QA Round 7, R-1):
+//                                                          the phase and idle clock before it come back, so the next
+//                                                          tick asks again instead of waiting the idle minutes anew
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
 export const BOOT_LIMIT_MS = 600000;  
@@ -119,9 +123,8 @@ export function step(state, ev) {
   if (ev.type === 'windows') {
     const n = Math.max(0, Number(ev.count) || 0);
     if (n > 0) {
-      // a new window mapped: the launch that waited for it is done when only one was pending (the event doesn't say
-      // whose window it is; with more, each app's own launch-end ends its own)
-      if (n > (Number(s.windows) || 0) && Object.keys(launchesOf(s)).length === 1) s.launches = {};
+      // a window mapping doesn't end a launch: its watcher does once the app's own window stayed SHOWN_MIN_MS (an app
+      // that closes as it opens showed one for 30 ms, QA ws248), or gives up (launch-end)
       s.idleSince = 0;
       s.windows = n;
       if (s.phase === 'frozen') { s.phase = 'running'; return { state: s, action: 'thaw' }; }   // a window came back (Android woke it)
@@ -129,6 +132,12 @@ export function step(state, ev) {
     }
     if (s.windows > 0 || !s.idleSince) s.idleSince = Number(ev.now) || 0;
     s.windows = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'refused') {
+    // only over the state that action left (nothing else happened since): a stop or a freeze that didn't happen
+    if (ev.action === 'stop' && s.phase === 'stopped') { s.phase = 'frozen'; s.idleSince = Number(ev.idleSince) || 0; }
+    else if (ev.action === 'freeze' && s.phase === 'frozen') { s.phase = 'running'; s.idleSince = Number(ev.idleSince) || 0; }
     return { state: s, action: null };
   }
   if (ev.type === 'busy') {
@@ -197,21 +206,80 @@ export function launchWait(w, st, now, limitMs = LAUNCH_READY_MS) {
   if (t - s.since >= limitMs) return { w: s, verdict: 'timeout' };
   return { w: s, verdict: 'wait' };
 }
-// LAUNCH_RETRY_MS after each launch: its window is on screen ('done'), or the entry runs again while Android can take it
-// ('again'; the launch that came too early, or was lost in a restart of Android's framework), or the try is counted
-// without one ('wait'); after LAUNCH_TRIES launches, or with Android stopped, it gives up ('give-up').
+// ---- whether a launched app really opened (QA ws248, C-1) ----
+// An app's window counts as shown once it has been on screen SHOWN_MIN_MS: VLC's first window lived 30 ms and closed
+// with the app, which ended the launch as opened and let Android pause.
+export const SHOWN_MIN_MS = 1000;
+// after the window first showed, lord-droid-wm's launch_failed (the process gone within 3 s of it) is still looked for
+export const LAUNCH_FAIL_WATCH_MS = 6000;
+// An app's window as watched: { since: when it showed (0: not on screen), seen: on screen SHOWN_MIN_MS once }.
+// present: it is on screen now. A window that goes away before SHOWN_MIN_MS was never seen.
+export function windowSeen(w, present, now) {
+  const s = w && typeof w === 'object' ? w : { since: 0, seen: false };
+  if (s.seen) return s;
+  const t = Number(now) || 0;
+  if (!present) return { since: 0, seen: !!s.since && t - s.since >= SHOWN_MIN_MS };
+  const since = s.since || t;
+  return { since, seen: t - since >= SHOWN_MIN_MS };
+}
+// lord.android.state()'s launchFailed, checked: { pkg, at } with a package name (droidicon_pkg_ok's grammar: every part
+// starts with a letter) and a positive whole number, else null
+export function launchFailedOf(v) {
+  if (!v || typeof v !== 'object') return null;
+  const pkg = typeof v.pkg === 'string' ? v.pkg : '';
+  const at = typeof v.at === 'number' ? v.at : NaN;
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg) || pkg.length > 200 || !Number.isSafeInteger(at) || at <= 0) return null;
+  return { pkg, at };
+}
+// whether it is about this package's launch made at launchedAt (ms) or later: its time (whole seconds) is not before it
+export function launchFailedFor(lf, pkg, launchedAt) {
+  const v = launchFailedOf(lf);
+  return !!v && !!pkg && v.pkg === pkg && v.at >= Math.floor((Number(launchedAt) || 0) / 1000);
+}
+
+// What the watcher of a launch does next:
+//   'failed'   lord-droid-wm says the app closed as it opened (launch_failed for this launch): no more tries, the
+//              loading window says the app didn't open, with Try Again
+//   'done'     its window has been on screen SHOWN_MIN_MS
+//   'soon'     its window is on screen but younger than that: looked at again shortly, no try counted
+//   'give-up'  Android stopped, or LAUNCH_TRIES launches made
+//   'wake'     Android paused meanwhile: woken (only a pause is undone, never a stop), then the entry runs again; it
+//              counts as a try, so a pause that keeps coming back ends in 'give-up' (a pause is no reason to give up
+//              at once)
+//   'again'    the entry runs again (the launch came too early, or was lost in a restart of Android's framework)
+//   'wait'     Android still starting its launcher: the try is counted without a launch
 // tries: the launches made so far (1 after the first)
-export function relaunchStep({ shown, tries, st }) {
+export function relaunchStep({ shown, young, failed, tries, st }) {
+  if (failed) return 'failed';
   if (shown) return 'done';
+  if (young) return 'soon';
   const a = st || {};
   if (!a.running || (Number(tries) || 0) >= LAUNCH_TRIES) return 'give-up';
-  return !a.frozen && a.ready ? 'again' : 'wait';
+  if (a.frozen) return 'wake';
+  return a.ready ? 'again' : 'wait';
 }
 
 // The menu bar's item: shown while Android runs or is paused; its first line
-export function itemState(st) {
+// more: { windows, playing, quietMs, starting } — how many Android windows are open; whether a stream of Android's plays
+// in LordOS's own sound state (androidPlaying over sdk/sound.js soundState().inputs); for how long Android has run with
+// no window; whether an Android app's loading window is up. Android running, not paused, with no window open for
+// NO_WINDOW_NOTICE_MS: the person has nothing on screen to stop it from, so the item says so and asks to be seen
+// (`attention`): "Android is playing sound" when its stream plays (the sound relay's client is "Android"; nothing is
+// asked of Android), else "Android is running with no window open" (QA 2026-12-13 O-1: VLC went on playing after its
+// window closed). Not while it starts, stops, installs or an app is on its way, and not in the time Android takes to
+// pause by itself after its last window closes (FREEZE_GRACE_MS, a young run's 30 s, a tick): the notice is for an
+// Android that stays up.
+export const ANDROID_SOUND_APP = 'Android';
+export const NO_WINDOW_NOTICE_MS = 45000;
+export const androidPlaying = (inputs) => Array.isArray(inputs) && inputs.some((i) => !!i && i.app === ANDROID_SOUND_APP && i.corked !== true && i.mute !== true);
+export function itemState(st, more) {
   if (!st || !st.running) return { shown: false };
-  return { shown: true, key: st.frozen ? 'android.status.paused' : 'android.status.running', memoryMiB: Math.max(0, Number(st.memoryMiB) || 0) };
+  const memoryMiB = Math.max(0, Number(st.memoryMiB) || 0);
+  if (st.frozen) return { shown: true, key: 'android.status.paused', memoryMiB };
+  const quiet = !!more && Number(more.windows) === 0 && !more.starting && st.ready === true && !st.busy && !st.androidBusy
+    && Number(more.quietMs) >= NO_WINDOW_NOTICE_MS;
+  if (quiet) return { shown: true, key: more.playing === true ? 'android.status.playing' : 'android.status.noWindow', memoryMiB, attention: true };
+  return { shown: true, key: 'android.status.running', memoryMiB };
 }
 
 // ---- whether ~/Android is shared with Android (lord.android.state().shared, lord-droid's state file) ----

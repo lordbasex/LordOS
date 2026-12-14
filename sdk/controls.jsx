@@ -4,7 +4,7 @@
 // RadioGroup, Tabs, Popover, Tooltip and ProgressBar (their rules are in sdk/controlmodel.js; List
 // and Table are in sdk/lists.jsx). The spacing and type scale they follow is in docs/DESIGN.md.
 import { View, Text, addListener, displayAt } from '@lordos/runtime';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme, popupBg, stateBorder, bevelStyle } from './theme.js';
 import { PackIcon } from './appskins.jsx';
 import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus, finalOf, RowLabelContext } from './components.jsx';
@@ -19,8 +19,9 @@ import { useHandsDenyScope, strongerDeny } from './handsscope.js';
 import { menuStep, within } from './focusmodel.js';
 import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
-import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W, rowDeny } from './menunav.js';
+import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W, rowDeny, rowFinal } from './menunav.js';
 import { findChar } from './listmodel.js';
+import { deferInit, deferTyped, deferProp } from './textfieldmodel.js';
 
 // Design tokens (docs/DESIGN.md): an 8 px grid, desktop-standard type sizes and control heights.
 export const spacing = { xxs: 2, xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24, xxxl: 32 };
@@ -280,7 +281,7 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   const lit = (hover || keyed) && !it.disabled;
   const on = lit && t.menuHighlight !== 'subtle';     // 'subtle' (a theme token): a light fill, the text keeps its color
   return (
-    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
+    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={rowFinal(it)}
       handsDeny={rowDeny(it)}
       accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: it.detail ? 40 : 24, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -298,19 +299,54 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
 
 // Search field: a TextInput with a magnifier and a clear button. writing={false}: no ✨ writing menu (the login
 // screen's language search, sdk/langpicker.jsx).
-export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style, writing }) {
+// defer: for a search that redraws a long list (the Store's): what is typed shows at once; the app gets the value once
+// the keys pause for DEFER_PAUSE_MS (an empty one at once), inside a transition, so the list is drawn after the typing
+// and in slices, never in a key's own turn (S-2: a redraw of seconds per key filled the kernel's key queue and keys were
+// lost). The value given back later is matched to what was sent (textfieldmodel.js deferProp), and only a value from
+// outside replaces the text. resetKey: a new one (another page) drops what is typed and not sent yet and takes the
+// value as it is. The field's state is kept only from committed renders (a transition's render React throws away must
+// not take the text: review 2026-12-14). defer is fixed for the field's life.
+const DEFER_PAUSE_MS = 150;
+export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style, writing, defer = false, resetKey }) {
   const t = useTheme();
+  const live = useRef(null);
+  const timer = useRef(0);
+  const send = useRef(null);
+  const [, redraw] = useState(0);
+  const fresh = !live.current || live.current.key !== resetKey;
+  const view = defer ? { ...deferProp(fresh ? deferInit(value) : live.current, value), key: resetKey } : null;
+  useLayoutEffect(() => {
+    if (!defer) return;
+    if (fresh && timer.current) { clearTimeout(timer.current); timer.current = 0; }
+    live.current = view;
+  });
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const text = defer ? view.text : value;
+  send.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = 0; }
+    const v = live.current.text;
+    live.current = { ...deferTyped(live.current, v), key: live.current.key };
+    startTransition(() => onChange(v));
+  };
+  const change = !defer ? onChange : (v) => {
+    live.current = { ...(live.current || { ...deferInit(value), key: resetKey }), text: v };
+    redraw((n) => n + 1);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = v ? setTimeout(() => send.current(), DEFER_PAUSE_MS) : 0;
+    if (!v) send.current();
+  };
+  const submit = !defer || !onSubmit ? onSubmit : (v) => { if (timer.current) send.current(); onSubmit(v); };
   // the magnifier sits at the leading edge and the clear button at the trailing one
   const rtl = direction() === 'rtl';
   const lead = rtl ? 'right' : 'left', trail = rtl ? 'left' : 'right';
   return (
     <View style={[{ width, flexDirection: 'row', alignItems: 'center' }, style]}>
-      <TextInput spellCheck={false} writing={writing} value={value} onChange={onChange} placeholder={placeholder} onSubmit={onSubmit} onKeyDown={onKeyDown} autoFocus={autoFocus}
-        onCancel={() => { if (value) onChange(''); onCancel?.(); }}
-        style={{ flex: 1, [rtl ? 'paddingRight' : 'paddingLeft']: 26, [rtl ? 'paddingLeft' : 'paddingRight']: value ? 26 : 10 }} />
+      <TextInput spellCheck={false} writing={writing} value={text} onChange={change} placeholder={placeholder} onSubmit={submit} onKeyDown={onKeyDown} autoFocus={autoFocus}
+        onCancel={() => { if (text) change(''); onCancel?.(); }}
+        style={{ flex: 1, [rtl ? 'paddingRight' : 'paddingLeft']: 26, [rtl ? 'paddingLeft' : 'paddingRight']: text ? 26 : 10 }} />
       <Text style={{ position: 'absolute', [lead]: 9, top: 5, fontSize: 13, color: t.textDim, pointerEvents: 'none' }}>⌕</Text>
-      {value ? (
-        <View onClick={() => onChange('')} style={{ position: 'absolute', [trail]: 6, top: 6, width: 16, height: 16, borderRadius: 8,
+      {text ? (
+        <View onClick={() => change('')} style={{ position: 'absolute', [trail]: 6, top: 6, width: 16, height: 16, borderRadius: 8,
           alignItems: 'center', justifyContent: 'center', backgroundColor: t.textDim }}>
           <Text style={{ fontSize: 10, fontWeight: 700, color: t.mode === 'dark' ? '#1f1f23' : '#fff' }}>✕</Text>
         </View>

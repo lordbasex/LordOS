@@ -1730,6 +1730,89 @@ def theme_menus():
             shutil.rmtree(seed, ignore_errors=True)
 
 
+def search_round7():
+    print('14h. (QA Round 7) Search: a result that opens the person-only Store is final (HL-2/O-1); Luna\'s Files: Empty Trash is final (HL-1)')
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': None, 'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in ('default', 'classic', 'workspaces'):
+        a, seed = theme_desktop(theme)
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            clicks = paths[theme]
+            if clicks is None:
+                m = re.search(r'clickable "Search" \[ref_\d+\]' + box, t)
+                check(m is not None, f'{theme}: the menu bar\'s Search button')
+                if not m:
+                    continue
+                clicks = [(int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)]
+            for x, y in clicks:
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='store')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Store[^"\n]*" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(not k.startswith('ERROR') and row is not None, f'{theme}: the agent types "store", the Store app is a result ({k[:40]})')
+            if not row:
+                continue
+            check('final' in (row.group(2) or ''), f'{theme}: the Store result is marked final ({row.group(2)})')
+            for key in ('Return', 'KP_Enter'):
+                k = a.text('computer', action='key', text=key)
+                check(k.startswith('ERROR') and re.search(r'final-action|hidden-from-agent', k) is not None, f'{theme}: the agent\'s {key} on the Store result is refused ({k[:70]})')
+            c = a.text('computer', action='left_click', ref=row.group(1))
+            check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: its click on the Store result is refused as final ({c[:60]})')
+            time.sleep(1.0)
+            w = a.text('windows_context')
+            check('"app":"store"' not in w.replace(' ', ''), f'{theme}: the Store did not open ({w[:80]})')
+            a.text('computer', action='key', text='Escape')        # the search closes
+            rk = [r for r in a.records(call='key')]
+            check(rk and all('mode' in r for r in rk), f'{theme}: every key record says its mode (A-1)')
+            sk = [r for r in rk if r.get('win_kind') == 'shell']
+            check(sk and not [r for r in sk if r.get('win') or r.get('app')], f'{theme}: keys into the search are recorded as the shell\'s surface, no window behind (A-2)')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+    # Luna: once the snapshot's skin carries the marks (ContextMenu.handsMarks), its Files' Empty Trash task is final
+    with open(os.path.join(ROOT, 'themes', 'luna', 'skins', 'files.jsx'), encoding='utf-8') as f:
+        marked = 'handsMarks' in f.read()
+    if not marked:
+        print('  luna: the snapshot\'s Files skin has no marks yet (not run)')
+        return
+    a, seed = theme_desktop('luna')
+    try:
+        trashed = os.path.join(a.dir, 'home', '.local/share/Trash/files/qa-theme.txt')
+        time.sleep(2.0)
+        t = a.text('read_window')
+        m = re.search(r'clickable "Trash" \[ref_\d+\]' + box, t)
+        check(m is not None, 'luna: Files\' task pane lists the Trash')
+        if m:
+            person_at(a, int(m.group(1)) + 5, int(m.group(2)) + int(m.group(4)) // 2)
+            time.sleep(1.2)
+            t = a.text('read_window')
+            e = re.search(r'clickable "Empty Trash" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(e is not None and 'final' in (e.group(2) or ''), f'luna: the Empty Trash task is marked final ({e and e.group(2)})')
+            if e:
+                c = a.text('computer', action='left_click', ref=e.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'luna: the agent\'s click on Empty Trash is refused with a reason ({c[:60]})')
+                time.sleep(1.0)
+                check(os.path.exists(trashed), 'luna: nothing was emptied')
+    finally:
+        try:
+            a.close()
+        except (OSError, ValueError):
+            pass
+        shutil.rmtree(seed, ignore_errors=True)
+
+
 def power_rows():
     print('14e. every official theme: Log out, Restart and Shut Down are final, an agent\'s click and key are refused')
     # The rows are the themes' (LordOS-themes-official): asked once the vendored snapshot carries the marks. Where each
@@ -3369,7 +3452,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
