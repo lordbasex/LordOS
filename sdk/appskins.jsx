@@ -15,7 +15,7 @@ import { createElement, Component } from 'react';
 import { Image, View } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
-import { cleanSkins, cleanStylePack, skinFor, packIcon, packEffects, packParts, freezeModel, partOn, commandBar, pickCommand } from './appskinmodel.js';
+import { cleanSkins, cleanStylePack, skinFor, packIcon, packEffects, packParts, freezeModel, partOn, commandBar, pickCommand, skinMenuMark } from './appskinmodel.js';
 
 const skinStore = createStore({});
 const packStore = createStore(cleanStylePack(null));
@@ -120,7 +120,10 @@ export function SkinRegion({ app, region, model, children }) {
   const id = `${app}.${region}`;
   if (!C || broken.has(id)) return children === undefined ? null : children;
   const own = children === undefined ? null : children;
-  return createElement(SkinBoundary, { id, fallback: own }, createElement(C, { model: freezeModel(model) }));
+  const drawn = createElement(SkinBoundary, { id, fallback: own }, createElement(C, { model: freezeModel(model) }));
+  // a skin's context menu that doesn't carry the rows' marks: marked whole while it holds a person's row (skinMenuMark)
+  const mark = region === 'contextMenu' ? skinMenuMark(model && model.items, C.handsMarks) : null;
+  return mark ? createElement(View, { ...mark, style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } }, drawn) : drawn;
 }
 
 
