@@ -6,9 +6,10 @@
  * lord-server keeps every rule it applied when these apps ran in-process (js_mail.c):
  *
  *   - only a system package (brokersrv_conn_system) named mail, calendar, contacts or reminders;
- *   - each app may send only its own requests: Mail all of them, Calendar `cal-*`/`ev-*`/`todo-*`,
- *     Reminders `cal-*`/`todo-*`, Contacts `book-*`/`contact-*`/`autocomplete` (so a compromised
- *     Calendar cannot read mail);
+ *   - each app may send only its own requests: Mail all of them, Calendar `cal-*`/`ev-*`,
+ *     Reminders `cal-*`/`todo-*` (both also `alarms`), Contacts `book-*`/`contact-*`/`autocomplete` (so a
+ *     compromised Calendar cannot read mail, and neither it nor Reminders reaches the other's items: lord-maild
+ *     keeps an event request off a stored reminder and the reverse, mail/pim.c item_other_kind);
  *   - files reach lord-maild only as fds the app already holds (from the system file dialog), and
  *     only regular files of at most 64 MB, only for the requests that take files;
  *   - replies, decoded images and events belong to that app's owner queue in mailc.c; Calendar,
@@ -77,7 +78,7 @@ static int op_allowed(int role, const char *op) {
     if (!strcmp(op, "ping") || !strcmp(op, "status")) return 1;
     switch (role) {
     case ROLE_MAIL: return 1;
-    case ROLE_CALENDAR: return prefix(op, "cal-") || prefix(op, "ev-") || prefix(op, "todo-") || !strcmp(op, "alarms");
+    case ROLE_CALENDAR: return prefix(op, "cal-") || prefix(op, "ev-") || !strcmp(op, "alarms");    /* no "todo-": its window shows no reminders */
     case ROLE_REMINDERS: return prefix(op, "cal-") || prefix(op, "todo-") || !strcmp(op, "alarms");
     case ROLE_CONTACTS: return prefix(op, "book-") || prefix(op, "contact-") || !strcmp(op, "autocomplete");
     default: return 0;
