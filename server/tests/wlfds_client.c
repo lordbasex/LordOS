@@ -53,6 +53,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
 #include "client/linux-dmabuf-v1-client-protocol.h"
@@ -370,7 +371,8 @@ static int small_pipe(int p[2]) {
 }
 
 /* B copies PASTE_LEN bytes, LordOS's clipboard takes them, and B pastes them back into a pipe it does not read yet
- * (lord-server's write to it waits). Then A takes the keyboard and floods: count selections it never answers (reads
+ * (lord-server's write to it waits). Then A, a child process (one app's share is its process's), takes the keyboard
+ * and floods: count selections it never answers (reads
  * that wait) and count pastes into pipes it never reads (writes that wait). Then B reads its paste: every byte must be
  * there. Prints "focus <0|1>" (each got the keyboard), "paste <bytes> <of>", "peak", and the window line. */
 static int paste_flood(int count) {
@@ -394,30 +396,58 @@ static int paste_flood(int count) {
     close(bp[1]);
     wl_display_roundtrip(b.dpy);
     sample();
-    /* A */
-    if (conn_open(&a) || !map_window(&a) || !wait_for(&a, 1, -1)) { printf("focus 0\n"); return 1; }
-    struct wl_data_device *adev = wl_data_device_manager_get_data_device(a.ddm, a.seat);
-    wl_data_device_add_listener(adev, &dd_l, &a);
-    for (int i = 0; i < count; i++) {
-        struct wl_data_source *s = wl_data_device_manager_create_data_source(a.ddm);
-        wl_data_source_add_listener(s, &hsrc_l, NULL);
-        wl_data_source_offer(s, "text/plain;charset=utf-8");
-        wl_data_device_set_selection(adev, s, 0);
-        if (wl_display_roundtrip(a.dpy) < 0) break;
-        if (i % 8 == 7) sample();
+    /* A, another process (an app's share is per process: fifo_key), floods while B's paste waits */
+    int st[2], go[2];
+    if (pipe2(st, O_CLOEXEC) || pipe2(go, O_CLOEXEC)) return 1;
+    pid_t kid = fork();
+    if (kid < 0) return 1;
+    if (kid == 0) {
+        close(st[0]);
+        close(go[1]);
+        char r = 'F';
+        if (!conn_open(&a) && map_window(&a) && wait_for(&a, 1, -1)) {
+            struct wl_data_device *adev = wl_data_device_manager_get_data_device(a.ddm, a.seat);
+            wl_data_device_add_listener(adev, &dd_l, &a);
+            for (int i = 0; i < count; i++) {
+                struct wl_data_source *s = wl_data_device_manager_create_data_source(a.ddm);
+                wl_data_source_add_listener(s, &hsrc_l, NULL);
+                wl_data_source_offer(s, "text/plain;charset=utf-8");
+                wl_data_device_set_selection(adev, s, 0);
+                if (wl_display_roundtrip(a.dpy) < 0) break;
+            }
+            int seen2 = a.selections;
+            wl_data_device_set_selection(adev, NULL, 0);
+            r = 'O';
+            if (!wait_for(&a, 0, seen2)) r = 'N';
+            for (int i = 0; r == 'O' && i < count; i++) {
+                int p[2];
+                if (small_pipe(p)) break;
+                wl_data_offer_receive(a.offer, "text/plain;charset=utf-8", p[1]);
+                close(p[1]);                    /* the read end stays open, never read, until this process ends */
+                if (wl_display_roundtrip(a.dpy) < 0) break;
+            }
+        }
+        if (write(st[1], &r, 1) != 1) _exit(1);
+        char x;
+        while (read(go[0], &x, 1) > 0) {}       /* connected, its pipes open, until B is done */
+        _exit(0);
     }
-    seen = a.selections;
-    wl_data_device_set_selection(adev, NULL, 0);
-    if (!wait_for(&a, 0, seen)) { printf("paste: A got no clipboard offer\n"); return 1; }
-    int *keep = calloc((size_t)count + 1, sizeof *keep);
-    for (int i = 0; keep && i < count; i++) {
-        int p[2];
-        if (small_pipe(p)) break;
-        wl_data_offer_receive(a.offer, "text/plain;charset=utf-8", p[1]);
-        close(p[1]);
-        keep[i] = p[0];
-        if (wl_display_roundtrip(a.dpy) < 0) break;
-        if (i % 8 == 7) sample();
+    close(st[1]);
+    close(go[0]);
+    char r = 0;
+    for (;;) {
+        struct pollfd pf = { st[0], POLLIN, 0 };
+        int k = poll(&pf, 1, 200);
+        sample();
+        if (k > 0) { if (read(st[0], &r, 1) != 1) r = 0; break; }
+        if (k < 0 && errno != EINTR) break;
+    }
+    close(st[0]);
+    if (r != 'O') {
+        printf(r == 'F' ? "focus 0\n" : r == 'N' ? "paste: A got no clipboard offer\n" : "paste: A ended\n");
+        close(go[1]);
+        waitpid(kid, NULL, 0);
+        return 1;
     }
     sample();
     /* B reads its paste now */
@@ -437,10 +467,8 @@ static int paste_flood(int count) {
     int w = window();
     sample();
     printf("peak %d\nclosed 0\nwindow %d\n", peak_files - base_files, w);
-    for (int i = 0; keep && i < count; i++) if (keep[i] > 0) close(keep[i]);
-    free(keep);
-    for (int i = 0; i < nheld; i++) close(held_fds[i]);
-    wl_display_disconnect(a.dpy);
+    close(go[1]);
+    waitpid(kid, NULL, 0);
     wl_display_disconnect(b.dpy);
     return w && got == PASTE_LEN && same ? 0 : 1;
 }
