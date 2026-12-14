@@ -151,6 +151,36 @@ In development (the latest release is 0.8.10.1-beta).
     time per person (a lock file), and the sweep removes only a validly named entry marked for that same package. It
     never runs on an empty list or on one cut at the 2048-app limit.
   - New `android-model-test` group; the bridge's `share_cli_test.sh` has the unchanged-list sweep.
+- **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
+  main loop was away long enough (QA ws246 S-2: the Store redrawing for seconds per key), the kernel dropped the device's queued events and sent
+  `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
+  drivers):
+  - the events up to the next `SYN_REPORT` are skipped;
+  - the kernel is asked which keys are down (`EVIOCGKEY`);
+  - every key or button that lord-server had delivered as down and that is up now gets its release;
+  - from then on, a release or repeat of a key never delivered down goes no further (its press was dropped, or its
+    release was already made up).
+
+  The keys counted as held are only those actually delivered (after the brightness-echo and system-keys filters).
+
+  A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
+  kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
+  `input_resync_releases`).
+  The key events read in the same batch after the drop are older than the kernel's answer and are not used either: a
+  press among them could have had its release flushed. Secure-attention keys can't be reached through this: nothing
+  made up is ever a press, and zap, the VT switch, Hands' panic key and the cube all need a press.
+  A device that floods events (a uinput one) is read at most 4 batches of 64 at a time, so it can't hold the main loop
+  while the real keyboard's queue overflows.
+  New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
+  up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
+- **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
+  the kernel which keys were down (`EVIOCGKEY`). The kernel then drops that client's queued key events
+  (`evdev_handle_get_val` → `__evdev_flush_queue`, checked in Linux 6.12), so a Backspace, Ctrl or Alt release still
+  queued was lost and the key stayed down. Both now read the keys `input.c` delivered from each keyboard
+  (`InputDevice.held`), which are reset whenever a device is opened again (another console, a keyboard that slept or
+  reconnected). That keeps the old guarantee: a stale modifier never ends the session on a lone Backspace or turns
+  clicks into window drags.
 
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
