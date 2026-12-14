@@ -359,7 +359,11 @@ export function ContextMenu({ model }) {
         if (!keyRow(it)) return true;
         // a row only the person chooses (LordOS Hands): never chosen by an AI agent's key (lord-server refuses those keys
         // while this menu shows; this is the second check, and stricter: a danger or destructive row too)
-        if ((rowDeny(it) !== undefined || rowFinal(it) !== undefined) && agentKey()) return true;
+        if ((rowDeny(it) !== undefined || rowFinal(it) !== undefined) && agentKey()) {
+          // the agent's call says why (a LordOS without the native: refused all the same)
+          try { if (typeof lord?.hands?.refuseInput === 'function') lord.hands.refuseInput(rowDeny(it) === 'never' ? 'person-only' : 'hidden-from-agent'); } catch (e) { /* refused anyway */ }
+          return true;
+        }
         if (!s && Array.isArray(it.submenu)) { setSub({ row: a, active: stepRow(it.submenu, -1, 1) }); return true; }
         if (it.submenu) return true;
         close();
