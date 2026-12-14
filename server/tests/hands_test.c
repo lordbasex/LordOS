@@ -598,6 +598,21 @@ static void policy(void) {
                 CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in place with a final row: key %s refused in C, nothing sent (rc %d, why %d)", seq[i], rc, why);
             }
         }
+        /* (QA Round 7 review) a danger-only row (rowFinal 'auto', 2) in a skin's menu that says handsMarks: the same as
+         * LordOS's own menus, final in the window the person lent (refused from the marks alone) and an ordinary row
+         * elsewhere (Files' "Stop sharing": the agent may choose it, as it may click it) */
+        pop_root = menu_scene_final(2);
+        pnodes[5].hands_grant = 1;
+        {
+            static const char *const seq[] = { "Return", "space", "Down" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in the lent window with a danger-only row: key %s refused in C (rc %d, why %d)", seq[i], rc, why);
+            }
+        }
+        pnodes[5].hands_grant = 0;
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same danger-only row outside a lent window: an ordinary row, as in LordOS's menus");
         pop_root = menu_scene_final(0);
         /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
         pop_root = unmarked_scene(0, 0, 0);
@@ -1256,10 +1271,10 @@ static Node *menu_scene(int row_deny) {
     add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
     return root;
 }
-/* the same menu, its second row final (Empty Trash, Delete Immediately) or not */
+/* the same menu, its second row final (Empty Trash, Delete Immediately; 1), 'auto' (a danger row; 2) or not */
 static Node *menu_scene_final(int on) {
     Node *root = menu_scene(0);
-    pnodes[16].hands_final = (uint8_t)!!on;
+    pnodes[16].hands_final = (uint8_t)(on == 2 ? 2 : !!on);
     return root;
 }
 /* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */

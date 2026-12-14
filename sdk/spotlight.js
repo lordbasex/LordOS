@@ -391,7 +391,7 @@ function buildResults(raw, apps) {
   return sections.sort((a, b) => b.top - a.top);
 }
 
-const agentInput = () => { try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return false; } };
+const agentInput = () => { try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return true; } };
 // The same search for another surface (the Classic start menu): sections of results, the file index
 // built on first use, and run() that counts the choice like the search panel does.
 export const searchEverything = {

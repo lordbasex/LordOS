@@ -136,8 +136,10 @@ export function step(state, ev) {
   }
   if (ev.type === 'refused') {
     // only over the state that action left (nothing else happened since): a stop or a freeze that didn't happen
-    if (ev.action === 'stop' && s.phase === 'stopped') { s.phase = 'frozen'; s.idleSince = Number(ev.idleSince) || 0; }
-    else if (ev.action === 'freeze' && s.phase === 'frozen') { s.phase = 'running'; s.idleSince = Number(ev.idleSince) || 0; }
+    // the idle clock only if nothing restarted it since (a launch or a window zeroes it: a fresh idle period then)
+    const idle = () => { if (!s.idleSince && !s.windows && !Object.keys(s.launches || {}).length) s.idleSince = Number(ev.idleSince) || 0; };
+    if (ev.action === 'stop' && s.phase === 'stopped') { s.phase = 'frozen'; idle(); }
+    else if (ev.action === 'freeze' && s.phase === 'frozen') { s.phase = 'running'; idle(); }
     return { state: s, action: null };
   }
   if (ev.type === 'busy') {

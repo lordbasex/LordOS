@@ -54,6 +54,10 @@ eq('stopped at the end', r.s.phase, 'stopped');
   y = M.step(x.s, { type: 'refused', action: 'freeze', idleSince: idle });
   eq('refused freeze: running again', [y.state.phase, y.state.idleSince], ['running', idle]);
   eq('refused freeze: asked again', M.step(y.state, { type: 'tick', now: idle + M.FREEZE_GRACE_MS + 5000, idleMinutes: 10 }).action, 'freeze');
+  // a launch or a window since: the phase comes back but the idle clock stays as they left it (a fresh idle period)
+  const launching = { ...before, idleSince: 0, launches: { 'org.example': idle + 10 * 60000 + 100 } };
+  eq('refused stop over a launch since: the idle clock not put back', M.step(launching, { type: 'refused', action: 'stop', idleSince: idle }).state.idleSince, 0);
+  eq('refused stop over a window since: the idle clock not put back', M.step({ ...before, idleSince: 0, windows: 1 }, { type: 'refused', action: 'stop', idleSince: idle }).state.idleSince, 0);
   // something else happened since (a stop that did happen, then a start): the refusal changes nothing
   eq('refused over another state: nothing', M.step({ phase: 'running', windows: 1, idleSince: 0 }, { type: 'refused', action: 'stop', idleSince: 5 }).state.phase, 'running');
 }

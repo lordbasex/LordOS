@@ -24,7 +24,7 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
-import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer } from './windows.js';
+import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer, agentLaunchRefused } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
 import { launcherGrid } from './launchergridmodel.js';
@@ -248,6 +248,8 @@ export function appCategory(a) {
 }
 
 export function launchApp(id) {
+  // (QA Round 7 review) an app open_app refuses an AI agent: neither does its click on a tile, the Dock or an icon
+  if (agentLaunchRefused(id)) return false;
   // a machine's guest app: the Machines app starts the machine and opens it there
   if (isGuestAppId(id)) {
     const g = guestLauncherApps.get().find((a) => a.id === id);

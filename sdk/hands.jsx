@@ -49,7 +49,7 @@ import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListe
 import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
-import { windows, wm, getApp, listApps, windowTitle, appContentNodes, onActiveDesktop } from './windows.js';
+import { windows, wm, getApp, listApps, windowTitle, appContentNodes, onActiveDesktop, setAgentLaunchGate } from './windows.js';
 import { textFocusBox } from './components.jsx';
 import { SecretField, closeSecret, forgetSecret } from './secretfield.jsx';
 import { openFileWithApps } from './sysopen.js';
@@ -230,6 +230,15 @@ const terminalWindow = (id) => {
 };
 // a person-only app as the agent whose call is answered now sees it: at `full` only the ones no level opens
 const appClosed = (id) => (openLevel() ? appNever(id) : appDenied(id));
+// the same test for an app the agent's input would open from a launcher, the Dock or a desktop icon (apps.js launchApp):
+// only while an agent's input is being delivered; the person's own launches never ask
+setAgentLaunchGate((id) => {
+  let agent = false;
+  try { agent = typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { agent = true; }
+  if (!agent || !appClosed(id)) return false;
+  console.log(`hands: an agent's input does not open ${id} (person-only)`);
+  return true;
+});
 const logApp = (id) => { const b = String(id || '').split('#')[0]; return /^[A-Za-z0-9._:@+-]{1,128}$/.test(b) ? b : ''; };
 // the app a record names a window by: an isolated LordOS app's own id (lord-server's word, handsmodel.js shownApp), as
 // windows_context names it; before, a record said "linux" for Mail's window while its kind said "package" (QA ws219,

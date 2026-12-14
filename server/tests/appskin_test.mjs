@@ -207,7 +207,9 @@ eq('notes: without a note only New', nm.bar.commands.map((c) => c.id), ['new']);
   eq('a skin that carries the marks itself: nothing', M.skinMenuMark([share, trash], true), null);
   eq('only true counts as carrying them', M.skinMenuMark([share], 'yes'), { handsDeny: 'never' });
   const src = fs.readFileSync(path.join(root, 'sdk/appskins.jsx'), 'utf8');
-  ok('SkinRegion marks a contextMenu skin by skinMenuMark', /region === 'contextMenu' \? skinMenuMark\(model && model\.items, C\.handsMarks\) : null/.test(src));
+  ok('SkinRegion marks a contextMenu skin by skinMenuMark', /region === 'contextMenu' \? skinMenuMark\(model && model\.items, ownMarks\(C\)\) : null/.test(src));
+  ok('handsMarks counts only as an own, plain true (a getter or a throw: no)', /const ownMarks = \(C\) => \{ try \{ return Object\.getOwnPropertyDescriptor\(C, 'handsMarks'\)\?\.value === true; \} catch \(e\) \{ return false; \} \};/.test(src));
+  ok('the wrapper is a menu (handsPopup) holding a mark of no size, so keys are refused too', /\{ \.\.\.mark, handsPopup: true, style: \{[^}]*pointerEvents: 'box-none' \} \},\s*createElement\(View, \{ \.\.\.mark, style: \{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 \} \}\), drawn\)/.test(src));
 }
 
 console.log(`appskin-test: ${n} checks, ${bad} failures`);

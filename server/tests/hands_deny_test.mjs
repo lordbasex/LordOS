@@ -529,5 +529,19 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     && /if \(g->secure\) \{ \*why = g->secure == 2 \? HANDS_WHY_DENIED_NODE : HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; \}/.test(hc));
 }
 
+// (QA Round 7 review) a person-only app never opens from an agent's click on a tile, the Dock or an icon (as open_app),
+// the agent's ❖L doesn't lock, and Search's agent check fails closed
+{
+  const w = readFileSync(`${root}sdk/windows.js`, 'utf8'), ap = readFileSync(`${root}sdk/apps.js`, 'utf8');
+  const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), sc = readFileSync(`${root}sdk/shortcuts.js`, 'utf8'), sp = readFileSync(`${root}sdk/spotlight.js`, 'utf8');
+  yes('the launch gate refuses when its test throws', /export const agentLaunchRefused = \(id\) => \{ try \{ return !!agentLaunchGate && !!agentLaunchGate\(String\(id\)\); \} catch \(e\) \{ return true; \} \};/.test(w));
+  yes('wm.open asks it for a new window only', /if \(!windows\.get\(\)\.some\(\(w\) => w\.app === appId\) && agentLaunchRefused\(appId\)\) return null;/.test(w));
+  yes('launchApp asks it first', /export function launchApp\(id\) \{\s*\/\/[^\n]*\n\s*if \(agentLaunchRefused\(id\)\) return false;/.test(ap));
+  yes('hands.jsx registers open_app\'s own test (appClosed), only for an agent\'s input',
+    /setAgentLaunchGate\(\(id\) => \{\s*let agent = false;\s*try \{ agent = [^\n]*lord\.hands\.injecting\(\); \} catch \(e\) \{ agent = true; \}\s*if \(!agent \|\| !appClosed\(id\)\) return false;/.test(hj));
+  yes('❖L: an agent\'s key does not lock', /const lockScreen = \(\) => \{ if \(agentKeys\(\)\) \{[^}]*return; \}/.test(sc) && /const agentKeys = \(\) => \{ try \{[^}]*\} catch \(e\) \{ return true; \} \};/.test(sc));
+  yes('Search\'s agentInput fails closed', /const agentInput = \(\) => \{ try \{[^\n]*\} catch \(e\) \{ return true; \} \};/.test(sp));
+}
+
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
