@@ -332,10 +332,11 @@ function buildResults(raw, apps) {
     { id: 'dark', name: t('shell.spotlight.action.dark'), run: () => settings.set({ mode: settings.get().mode === 'dark' ? 'light' : 'dark' }) },
     { id: 'dnd', name: t('shell.classic.dnd'), run: () => settings.set((x) => ({ ...x, notifications: { ...notifyPrefs(x), dnd: !dndActive() } })) },
     ...(hasSession ? [{ id: 'lock', name: t('shell.menu.lock'), run: () => lord.session.lock() }] : []),
-    { id: 'logout', name: t('shell.menu.logout'), run: () => logOut() },
+    // final: logging out is the person's own, never an AI agent's click (docs/HANDS.md); the row that draws it says handsFinal
+    { id: 'logout', name: t('shell.menu.logout'), final: true, run: () => logOut() },
   ];
   add('actions', actions.map((x) => ({ ...x, s: best(q, x.name) })).filter((x) => x.s >= 40)
-    .map((x) => ({ key: `action:${x.id}`, score: x.s + 5, title: x.name, subtitle: t('shell.spotlight.action.hint'), glyph: '⏎', run: x.run })));
+    .map((x) => ({ key: `action:${x.id}`, score: x.s + 5, title: x.name, subtitle: t('shell.spotlight.action.hint'), glyph: '⏎', final: x.final === true, run: x.run })));
 
   // files
   const stem = (n) => n.replace(/\.[^.]+$/, '');
@@ -532,7 +533,7 @@ function Panel() {
             const mine = flat.indexOf(it);
             const active = it === cur;
             return h(View, {
-              key: it.key, onClick: () => run(it), onMouseEnter: () => setSel(mine),
+              key: it.key, onClick: () => run(it), handsFinal: it.final === true ? true : undefined, onMouseEnter: () => setSel(mine),
               style: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 6, paddingHorizontal: 8, height: 34, borderRadius: 7,
                 backgroundColor: active ? th.accent : 'transparent' },
             },
