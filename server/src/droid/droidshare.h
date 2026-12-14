@@ -127,11 +127,49 @@ int dsh_locale_ok(const char *s);           /* ll[l][-Scri][-RR|-999] */
 int dsh_tz_ok(const char *s);               /* Area[/Place[/Sub]]: letters, digits, _ + -; no dots; at most 64 bytes */
 int dsh_setting_ok(const char *kv);         /* locale=, tz=, dark=0|1, accent=<rrggbb> */
 int dsh_dim_ok(const char *s);              /* DSH_DIM_MIN..DSH_DIM_MAX, no leading zero */
-/* words: "info <pkg>" | "apply-settings <k=v>..." (each key once, 1..4) | "sync" | "resize <pkg> <w> <h>", one space
- * between words; pkg must be an installed Android app. 1 when the line is allowed. */
+/* words: "info <pkg>" | "apply-settings <k=v>..." (each key once, 1..4) | "sync" | "resize <pkg> <w> <h>" |
+ * "stop <pkg>" (dsh_stop_pkg_ok too), one space between words; pkg must be an installed Android app. 1 when the line
+ * is allowed. */
 int dsh_verb_ok(const char *words);
 /* runs `lord-droid-wm <words>` on an fsasync worker: a request id (its answer { ok: true, code } or { ok: false, why })
  * or -1 with *why (DSH_E_APP for anything dsh_verb_ok refuses, DSH_E_BUSY) */
 int droidshare_verb(const char *words, int *why);
+
+/* ---- stopping an app when its last window is closed (approved by the maintainer 2026-12-14; LordBridge ctlproto.h
+ * `stop <package>`, `am force-stop`). Android's removeTask leaves an app's services running (VLC's audio), so when the
+ * person (or anything going through LordOS's own close, wl_close) closed the last window of an Android app, lord-server
+ * asks `lord-droid-wm stop <pkg>` DSH_STOP_DELAY_MS later, but only for an app the person chose in Settings → Android's
+ * "Stop when its window closes" (settings.json android.stopOnClose: opt-in, so a messenger's notifications never end
+ * by surprise) and that isn't on "Run in the background" (android.background wins). Both lists are the person's own:
+ * Settings → Android is person-only for agents and settings.json is protected from lord.fs. Only a window LordOS was
+ * asked to close counts (within DSH_CLOSE_ASK_MS): never an app that closed its own window, Android leaving, a launch's
+ * splash, or anything once the session is ending (dsh_stop_session_end). ---- */
+#define DSH_CLOSE_ASK_MS  10000
+#define DSH_STOP_DELAY_MS 1000          /* under the lifecycle's 5 s freeze after the last window */
+#define DSH_STOP_SLOTS    8
+/* stop's package beyond the grammar (the same as the root side's ctl_stop_pkg_ok): never "android", org.lordos.*,
+ * Android's core (com.android.systemui, com.android.launcher3, com.android.phone, com.android.shell) or microG's own
+ * (com.google.android.gms, com.android.vending: stopped, every app's push would end) */
+int dsh_stop_pkg_ok(const char *pkg);
+/* settings.json's text: 1 when android.stopOnClose lists pkg and android.background doesn't, 2 when background lists
+ * it (it keeps running), 0 when stopOnClose doesn't (no text, no android, no list), -1 when the text isn't JSON or a
+ * list isn't an array (then nothing is stopped) */
+int dsh_stop_chosen(const char *json, size_t n, const char *pkg);
+/* the person's settings.json read (<home>/.config/lordos/settings.json, no link followed, at most 4 MiB): the same
+ * answers, a missing file 0, an unreadable one -1 */
+int dsh_stop_chosen_home(const char *pkg);
+/* the last window of pkg is gone; closed_ms: when LordOS asked that very window to close (wl_close), 0 never. 1 when a
+ * stop was scheduled (that close within DSH_CLOSE_ASK_MS), else 0 */
+int  dsh_stop_last_gone(const char *pkg, double now_ms, double closed_ms);
+/* a pending stop of pkg dropped (a window of it mapped, or the app was launched again) */
+void dsh_stop_cancel(const char *pkg);
+/* the session is ending (lord.quit, wl_close_all): pending stops dropped, none scheduled again in this process */
+void dsh_stop_session_end(void);
+/* the next stop due: 1 and its package copied (taken off the list); else 0 and *wait = ms to the next (-1 none) */
+int  dsh_stop_due(double now_ms, char *pkg, size_t n, double *wait);
+/* the stop on a worker: the person's choice read there (not chosen, background or unreadable: nothing run, a line in
+ * compositor.log says why), then `lord-droid-wm stop
+ * <pkg>`; a request id or -1 with *why */
+int  droidshare_app_stop(const char *pkg, int *why);
 
 #endif

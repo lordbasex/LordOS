@@ -26,6 +26,8 @@
   },
   "settings.backgroundTitle": "Kör i bakgrunden",
   "settings.backgroundFooter": "Appar som slås på här håller Android igång när deras fönster stängts, till exempel för aviseringar. Det använder mer minne och batteri.",
+  "settings.stopTitle": "Stoppa när fönstret stängs",
+  "settings.stopFooter": "Appar som slås på här stoppas helt när du stänger deras sista fönster, så att inget fortsätter spela eller köra utan att du ser det. De får inga aviseringar förrän du öppnar dem igen.",
   "settings.noApps": "Android-apparna du installerar visas här.",
   "settings.privacyTitle": "Integritet",
   "settings.mic": "Mikrofon",

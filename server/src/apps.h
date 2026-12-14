@@ -21,6 +21,8 @@ typedef struct {
     int terminal;                       /* Terminal=true: it runs in a Terminal tab (apps_launch_terminal) */
     int comment_l10n;                   /* (0.8.9.6) the Comment is in the language asked for (Comment[lang]) */
     long long android_version;          /* X-LordOS-Android-Version (lord-droid-wm: Android's versionCode), -1 none */
+    signed char android_notify;         /* X-LordOS-Android-Notifications granted 1, denied 0, -1 none (may notify) */
+    signed char android_push;           /* X-LordOS-Android-Push yes 1, no 0, -1 none */
 } DesktopApp;
 
 /* startwarm.c's thread: reads what apps_list will (the .desktop files, their icons) into the caches; home: $HOME */

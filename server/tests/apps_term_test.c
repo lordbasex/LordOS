@@ -153,8 +153,22 @@ int main(void) {
     if (f) { fputs("#!/bin/sh\n", f); fclose(f); chmod(path, 0755); }
     desktop("lord-mytool", "Name=Mine\nTerminal=true\nExec=lord-mytool --flag\n");
 
+    desktop("waydroid.org.sig.app", "Name=Sig\nExec=/usr/bin/printf x\nX-LordOS-Android=org.sig.app\n"
+            "X-LordOS-Android-Notifications=granted\nX-LordOS-Android-Push=yes\n");
+    desktop("waydroid.org.vlc.app", "Name=V\nExec=/usr/bin/printf x\nX-LordOS-Android-Notifications=denied\nX-LordOS-Android-Push=no\n");
+    desktop("waydroid.org.odd.app", "Name=O\nExec=/usr/bin/printf x\nX-LordOS-Android-Notifications=Granted\nX-LordOS-Android-Push=1\n");
+    desktop("waydroid.org.old.app", "Name=Old\nExec=/usr/bin/printf x\n");
+
     const DesktopApp *a = listed("lord-top");
     CHECK("a terminal app is listed", a != NULL);
+    const DesktopApp *d = listed("waydroid.org.sig.app");
+    CHECK("Android: notifications granted, push yes", d && d->android_notify == 1 && d->android_push == 1);
+    d = listed("waydroid.org.vlc.app");
+    CHECK("Android: notifications denied, push no", d && d->android_notify == 0 && d->android_push == 0);
+    d = listed("waydroid.org.odd.app");
+    CHECK("Android: other words are none", d && d->android_notify == -1 && d->android_push == -1);
+    d = listed("waydroid.org.old.app");
+    CHECK("Android: an older entry says nothing (may notify)", d && d->android_notify == -1 && d->android_push == -1);
     CHECK("with terminal = 1", a && a->terminal == 1);
     a = listed("lord-gui");
     CHECK("a normal app has terminal = 0", a && a->terminal == 0);

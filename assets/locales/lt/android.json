@@ -27,6 +27,8 @@
   },
   "settings.backgroundTitle": "Veikti fone",
   "settings.backgroundFooter": "Čia įjungtos programos laiko Android veikiantį ir uždarius jų langus, pvz., pranešimams gauti. Tai naudoja daugiau atminties ir baterijos.",
+  "settings.stopTitle": "Sustabdyti uždarius langą",
+  "settings.stopFooter": "Čia įjungtos programos visiškai sustabdomos, kai uždarote paskutinį jų langą, kad niekas nepastebimai negrotų ir neveiktų. Kol jų vėl neatidarysite, jos negauna pranešimų.",
   "settings.noApps": "Čia atsiras jūsų įdiegtos Android programos.",
   "settings.privacyTitle": "Privatumas",
   "settings.mic": "Mikrofonas",
