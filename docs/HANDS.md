@@ -1320,9 +1320,17 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   point (a theme's keeper of a layer) is no surface; before the layer is laid out every box counts. The trust limit:
   `handsPopup` is the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
   classified falsely (a community theme can set `handsPopup` on its own nodes; it cannot say which field has the
-  keys, it gets that only by drawing an SDK text field the person or the agent put the keys in). With the field excused, that surface's own key handlers see the agent's keys as
-  before this rule (the launcher's arrows and Enter open what a click on a result opens): the surface is as open as
-  it was, not row-checked. Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
+  keys, it gets that only by drawing an SDK text field the person or the agent put the keys in). With the field excused, that surface's own key handlers see the agent's keys (its arrows move the lit result), with
+  one exception, the key that acts: **Enter**. A launcher's or Search's Enter runs the lit result, which is no node
+  a key could be asked for, so the surface says which row that is with `handsSelected` (a node prop on the lit row)
+  and lord-server asks it before an agent's Return, KP_Enter or typed newline (`hands_popup_enter_why`, after the
+  key gate): a lit row that is final (`final-action`: "Log out", the only final result LordOS's search has today;
+  any result with `final: true`), never, person-only or protected refuses the Enter, counting what the row holds
+  and the boxes around it; a surface that holds the field and lights no row at all refuses it too
+  (`hidden-from-agent`: it does not report what its Enter runs, an empty list included). Other keys and text go on,
+  so the agent can still change the query. The SDK's Search panel marks its lit row; the official themes' launchers
+  and searches do from the LordOS-themes-official commit that carries the marks (until then an agent's Enter in a
+  theme's launcher is refused and it clicks the result, whose own mark is asked). Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
   counted: its Enter runs bar controls an agent may click anyway, none final. Hover pop-ups and SDK popovers that
   nothing marked (a snap-layout flyout, a peek, a status panel) refuse the agent's keys while they show. The official themes' `Menu.jsx` carry the
   marks in LordOS-themes-official from the commit after the pinned one; a row's own mark and the submenu's come from

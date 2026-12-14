@@ -1151,6 +1151,8 @@ static int hands_keys_place(void) {
     }
     return 0;
 }
+/* an agent's Enter: the lit result of a launcher or Search whose field has the keys (handsmark.h) */
+static int hands_enter_place(void) { return hands_popup_enter_why(ui.root); }
 static void hands_size(int *w, int *h) { *w = remote_server->W; *h = remote_server->H; }
 static int hands_pointer_locked(void) { return ptrlock_active() || wl_pointer_locked(); }
 static void hands_move(double x, double y) {
@@ -1349,7 +1351,7 @@ static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
-    NULL, hands_record, js_hands_alma_busy,
+    NULL, hands_record, js_hands_alma_busy, hands_enter_place,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */

@@ -487,6 +487,9 @@ typedef struct {
     void (*record)(int cls, const char *body);
     /* Alma (below): the model job of the order being served is queued or running (llm/engine.h). May be NULL. */
     int  (*alma_busy)(void);
+    /* 0, or HANDS_WHY_* when an Enter now would run something the agent never runs: the lit result of a search surface
+     * (handsmark.h hands_popup_enter_why). Asked after keys_place, for Return, KP_Enter and a typed newline. May be NULL. */
+    int  (*enter_place)(void);
 } HandsHost;
 
 void hands_init(const HandsHost *h);

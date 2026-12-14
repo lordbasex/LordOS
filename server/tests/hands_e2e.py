@@ -1786,6 +1786,93 @@ def power_rows():
             shutil.rmtree(seed, ignore_errors=True)
 
 
+def search_enter():
+    print('14f. every official theme\'s search: the agent types a final action and presses Enter, refused; the person\'s Enter runs it')
+    # Enter in a search runs the lit result. "Log out" is the final action LordOS's search finds. Flow and Cube: the
+    # SDK's Search panel (the menu bar's Search button), whose lit row is marked: final-action. Classic's start menu
+    # and Workspaces' Search are the themes' own: marked once the snapshot carries handsSelected (final-action), and
+    # until then a surface that does not say what its Enter runs is refused (hidden-from-agent). Luna has no search
+    # field of its own (its start menu is buttons).
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': None, 'cube': None, 'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in OFFICIAL_THEMES:
+        a, seed = theme_desktop(theme)
+        gone = False
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            if theme == 'luna':
+                person_at(a, 50, 783)
+                time.sleep(1.2)
+                t = a.text('read_window', window_id='desktop')
+                check('textfield' not in t.split('window id=')[0] and re.search(r'"Log Out" \[ref_\d+\]', t) is not None, 'luna: its start menu has no search field (Log Out there is a button, asked in power_rows)')
+                continue
+            clicks = paths[theme]
+            if clicks is None:
+                m = re.search(r'clickable "Search" \[ref_\d+\]' + box, t)
+                check(m is not None, f'{theme}: the menu bar\'s Search button')
+                if not m:
+                    continue
+                clicks = [(int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)]
+            for x, y in clicks:                              # the person opens the search
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='log out')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(not k.startswith('ERROR') and 'value="log out"' in t and row is not None, f'{theme}: the search is open, the agent types "log out", the result is there ({k[:40]})')
+            if not row:
+                continue
+            lit = 'final' in (row.group(2) or '')
+            for key in ('Return', 'KP_Enter'):
+                k = a.text('computer', action='key', text=key)
+                got = re.search(r'final-action|hidden-from-agent', k)
+                check(k.startswith('ERROR') and got is not None, f'{theme}: the agent\'s {key} on the lit "Log out" is refused ({k[:70]})')
+                check(got is not None and (got.group(0) == 'final-action') == lit, f'{theme}: with the word of a {"marked final result" if lit else "surface that does not say what its Enter runs"} ({got and got.group(0)})')
+            k = a.text('computer', action='type', text='\n')
+            check(k.startswith('ERROR'), f'{theme}: a typed newline is refused the same ({k[:60]})')
+            k = a.text('computer', action='type', text='x')
+            time.sleep(0.5)
+            t = a.text('read_window', window_id='desktop')
+            check(not k.startswith('ERROR') and 'value="log outx"' in t, f'{theme}: other text still goes in: the agent can change the query ({k[:40]})')
+            a.text('computer', action='key', text='BackSpace')
+            time.sleep(0.8)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\]' + box, t)
+            check(a.p.poll() is None and 'value="log out"' in t and row is not None, f'{theme}: nothing ran: the session goes on, the search as it was')
+            if lit and row:
+                c = a.text('computer', action='left_click', ref=row.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: the agent\'s click on the result is refused as final ({c[:60]})')
+            check(len(a.records(call='key', result='refused')) >= 2 and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'KP_Enter')], f'{theme}: the trail has the Enters as refused')
+            # the person's own Enter logs out: the QA session ends
+            time.sleep(4.2)
+            try:
+                person_key(a, 28)
+            except OSError:
+                gone = True
+            for _ in range(40):
+                if gone:
+                    break
+                time.sleep(0.25)
+                try:
+                    gone = a.text('windows_context').startswith('ERROR')
+                except (OSError, ValueError):
+                    gone = True
+            check(gone, f'{theme}: the person\'s Enter runs it: the session is logged out')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+
+
 def isolated_tree():
     print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
     link = os.path.join(SERVER, 'assets')
@@ -3185,7 +3272,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

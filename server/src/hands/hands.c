@@ -2537,6 +2537,14 @@ static int do_scroll(const HandsReq *r, int *why) {
 /* a lent window's keys (docs/HANDS.md "Preparing a window"): typing, moving, deleting, Tab, Escape, select all, copy, cut,
  * paste, undo and redo; never Enter (it submits a form: the final step is the person's) nor another shortcut (Ctrl+S,
  * Ctrl+Delete…); a dialog of the lent window that has the keyboard: only Escape and Tab (Space and Enter answer it) */
+/* an Enter that would run what the agent never runs (HandsHost.enter_place: the lit result of a search surface) */
+static int enter_refused(const HandsChord *c, int *why) {
+    if (!c || (c->code != KEY_ENTER && c->code != KEY_KPENTER) || !S.h || !S.h->enter_place) return 0;
+    int w = S.h->enter_place();
+    if (!w) return 0;
+    *why = w;
+    return 1;
+}
 int hands_lent_chord_ok(const HandsChord *c, int dialog) {
     if (!c) return 0;
     if (dialog) return !c->ch[0] && (c->code == KEY_ESC || c->code == KEY_TAB) && !(c->mods & ~(unsigned)HANDS_M_SHIFT);
@@ -2568,6 +2576,7 @@ static int do_key(const HandsReq *r, int *why) {
             if ((rc = gate(GATE_KEYS, NULL, why))) break;
             /* the lent window: no Enter (a form's submit), no shortcut; a dialog of it: only Escape and Tab */
             if (S.k_lent && !hands_lent_chord_ok(&c[i], S.k_dialog)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
+            if (enter_refused(&c[i], why)) { rc = HANDS_E_REFUSED; break; }
             pulse();
             if (hands_paste_chord(&c[i]) && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; break; }
             S.injecting = 1;
@@ -2619,6 +2628,7 @@ static int do_type(const HandsReq *r, int *why) {
             if (!lent_text_ok(t + end, 1)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
             HandsChord c = { 0 };
             c.code = t[end] == '\n' ? KEY_ENTER : KEY_TAB;
+            if (enter_refused(&c, why)) { rc = HANDS_E_REFUSED; break; }
             S.injecting = 1;
             S.h->key(&c);
             S.injecting = 0;
@@ -3631,6 +3641,7 @@ static void plan_step(void) {
          * lent window looked at again (the last character may have switched it to a page the person didn't lend) */
         if ((rc = grant_recheck(S.P.bus, &why)) || (rc = gate(GATE_KEYS, NULL, &why))) { plan_end(rc, why, NULL, 1); return; }
         if (!lent_text_ok(s + off, 1)) { plan_end(HANDS_E_REFUSED, HANDS_WHY_GRANT_KEY, NULL, 1); return; }
+        if (s[off] == '\n') { HandsChord e = { 0 }; e.code = KEY_ENTER; if (enter_refused(&e, &why)) { plan_end(HANDS_E_REFUSED, why, NULL, 1); return; } }
         pulse();
         size_t l = 1;
         while (off + l < n && ((unsigned char)s[off + l] & 0xc0) == 0x80) l++;
