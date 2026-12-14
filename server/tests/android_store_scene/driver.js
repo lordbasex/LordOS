@@ -365,10 +365,10 @@
     step('launch_failed: an older one is not about this launch', launchedOk === true && !loadingOf('org.example.stuck')?.args?.launchFailed);
     // the app's window for 30 ms (VLC, QA ws248): not shown, the loading window stays and the launch goes on
     const lw0 = loadingOf('org.example.stuck');
-    const fake = { id: 'scene-brief', app: 'linux', appId: 'waydroid.org.example.stuck', args: { appId: 'waydroid.org.example.stuck' }, title: 'Stuck' };
-    sdk.windows.set((ws) => [...ws, fake]);
+    // as sdk/wayland.js maps a Linux window (a surface that doesn't exist: nothing to draw), then closed 30 ms later
+    const brief = sdk.wm.open('linux', { instance: '999999', frame: { x: 200, y: 200, w: 300, h: 200 }, args: { surface: 999999, appId: 'waydroid.org.example.stuck' } });
     await sleep(30);
-    sdk.windows.set((ws) => ws.filter((w) => w.id !== 'scene-brief'));
+    sdk.wm.close(brief || 'linux#999999', true);
     await sleep(1500);
     step('a window of 30 ms is not the app shown: the loading window stays', !!lw0 && !!loadingOf('org.example.stuck') && loadingOf('org.example.stuck').id === lw0.id);
     globalThis.__sceneLaunchFailed = { pkg: 'org.example.other', at: Math.floor(Date.now() / 1000) };
