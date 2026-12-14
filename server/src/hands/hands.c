@@ -1256,9 +1256,17 @@ static int deliver_why;
 void hands_refuse_delivery(int why) { if (S.injecting && why > HANDS_WHY_NONE && why < HANDS_WHY_COUNT && !deliver_why) deliver_why = why; }
 /* after a delivery: the reason the shell gave, once */
 static int delivery_refused(int *why) { int w = deliver_why; deliver_why = 0; if (w && why) *why = w; return w ? HANDS_E_REFUSED : 0; }
-/* every delivery of the agent's input: its reason, if the shell gave one, never left for another call */
-static void inject_begin(void) { deliver_why = 0; S.injecting = 1; }
-static int inject_end(int *why) { S.injecting = 0; return delivery_refused(why); }
+/* every delivery of the agent's input: its reason, if the shell gave one, never left for another call. Nested (a shell
+ * callback run by a delivery ends the plan, and plan_end lets the button go): the inner one leaves the flag and the
+ * reason to the outer delivery, which answers for both */
+static int inject_depth;
+static void inject_begin(void) { if (inject_depth++ == 0) deliver_why = 0; S.injecting = 1; }
+static int inject_end(int *why) {
+    if (inject_depth > 0 && --inject_depth > 0) return 0;
+    inject_depth = 0;
+    S.injecting = 0;
+    return delivery_refused(why);
+}
 int hands_origin_refused(int origin) {
     if (hands_delivering() || origin >= HANDS_ORIGIN_AGENT) return 1;
     if (origin == HANDS_ORIGIN_SHELL) return 0;
@@ -2519,8 +2527,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     if (rc) return rc;
     if (r->action == HANDS_P_DRAG && (rc = gate_end(r->x2, r->y2, &e, why))) return rc;
     double x = g.x, y = g.y;
-    deliver_why = 0;
-    S.injecting = 1;
+    inject_begin();
     S.h->move(x, y);
     int n = 1;
     switch (r->action) {
@@ -2538,11 +2545,11 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
         n = 1 + 2 * times;
     }
     }
-    S.injecting = 0;
+    rc = inject_end(why);
     S.last_agent = now();
     S.agent_seq = ++S.seq;
     S.events += (unsigned long)n;
-    if ((rc = delivery_refused(why))) return rc;
+    if (rc) return rc;
     /* what the person sees: in human mode a ripple where it clicks (the cursor is already there), in machine mode a
      * flash where it landed */
     if (r->action == HANDS_P_DRAG) cur(S.P.on ? HANDS_CUR_MOVE : HANDS_CUR_FLASH, r->x2, r->y2, 0, 0);
@@ -2623,13 +2630,12 @@ static int do_key(const HandsReq *r, int *why) {
             if (enter_refused(&c[i], why)) { rc = HANDS_E_REFUSED; break; }
             pulse();
             if (hands_paste_chord(&c[i]) && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; break; }
-            deliver_why = 0;
-            S.injecting = 1;
+            inject_begin();
             int kr = S.h->key(&c[i]);
-            S.injecting = 0;
+            int dr = inject_end(why);
             if (kr == -2) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; }
             else if (kr) rc = HANDS_E_ARGS;
-            else rc = delivery_refused(why);
+            else rc = dr;
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events += 2;
@@ -2676,14 +2682,13 @@ static int do_type(const HandsReq *r, int *why) {
             HandsChord c = { 0 };
             c.code = t[end] == '\n' ? KEY_ENTER : KEY_TAB;
             if (enter_refused(&c, why)) { rc = HANDS_E_REFUSED; break; }
-            deliver_why = 0;
-            S.injecting = 1;
+            inject_begin();
             S.h->key(&c);
-            S.injecting = 0;
+            int dr = inject_end(why);
             S.last_agent = now();
-    S.agent_seq = ++S.seq;
+            S.agent_seq = ++S.seq;
             S.events++;
-            if ((rc = delivery_refused(why))) break;
+            if ((rc = dr)) break;
         }
         off = end + 1;
         if (end < n && off < n) rc = gate(GATE_KEYS, NULL, why);
@@ -2728,8 +2733,8 @@ static int do_setvalue(const HandsReq *r, int *why) {
         }
     }
     {
-        int dr = inject_end(why);
-        if (!rc && dr) { json_free(&d); rc = dr; }
+        int dw = 0, dr = inject_end(&dw);
+        if (!rc && dr) { json_free(&d); rc = dr; *why = dw; }
     }
     S.last_agent = now();
     S.agent_seq = ++S.seq;
@@ -2865,6 +2870,9 @@ static void plan_end(int rc, int why, const char *out, int reply) {
     if (!S.P.on) return;
     if (S.P.held) {
         inject_begin();
+        /* (review) a drag refused on the way (a move, the press, the drop's place): the pointer is over what the shell
+         * refused, a place never gated, so it lets go where the drag began (allowed when it began) */
+        if (rc == HANDS_E_REFUSED && S.P.r.call == HANDS_C_POINTER && S.P.r.action == HANDS_P_DRAG) S.h->move(S.P.tx, S.P.ty);
         S.h->button(0, 0);
         int dw = 0;
         if (inject_end(&dw) && !rc) { rc = HANDS_E_REFUSED; why = dw; out = NULL; }   /* the drop set off what the shell refused */
@@ -2967,13 +2975,15 @@ static void plan_act(double t) {
     case HANDS_C_POINTER:
         if (S.P.r.action == HANDS_P_DRAG) {
             if ((rc = regate(1, &g, &why)) || (rc = gate_end(S.P.r.x2, S.P.r.y2, &e, &why))) { plan_end(rc, why, NULL, 1); return; }
+            S.P.tx = g.x;                       /* where it began: a drop refused goes back there */
+            S.P.ty = g.y;
+            S.P.held = 1;                       /* first: a plan ended by the press itself still lets the button go */
             inject_begin();
             S.h->move(g.x, g.y);
             S.h->button(0, 1);
-            S.P.held = 1;
-            if ((rc = inject_end(&why))) { plan_end(rc, why, NULL, 1); return; }   /* (plan_end lets the button go) */
-            S.P.tx = g.x;                       /* where it began: a drop the end refuses goes back there */
-            S.P.ty = g.y;
+            rc = inject_end(&why);
+            if (!S.P.on) return;                /* ended (and released) while the press was delivered */
+            if (rc) { plan_end(rc, why, NULL, 1); return; }   /* (plan_end lets the button go) */
             S.last_agent = now();
             S.agent_seq = ++S.seq;
             S.events += 2;
@@ -3652,8 +3662,9 @@ static void plan_step(void) {
         inject_begin();
         S.h->move(x, y);
         {
-            int dw = 0;
-            if (inject_end(&dw) && !rc) { plan_end(HANDS_E_REFUSED, dw, NULL, 1); return; }
+            int dw = 0, dr = inject_end(&dw);
+            if (!S.P.on) return;                /* ended (and released) while the move was delivered */
+            if (dr && !rc) { plan_end(HANDS_E_REFUSED, dw, NULL, 1); return; }
         }
         S.last_agent = now();
         S.agent_seq = ++S.seq;

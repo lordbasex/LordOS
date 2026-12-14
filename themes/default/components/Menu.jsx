@@ -215,7 +215,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
         ? <ScrollView scrollRef={scrollRef} style={{ height }}><View style={{ paddingVertical: 5 }}>{rows}</View></ScrollView>
         : rows}
     </View>
-    {subMenu && <Menu key={subMenu.row} sub nodeRef={subRef} x={subMenu.x} y={subMenu.y} side="right" items={subMenu.items} onClose={onClose} width={SUB_W}
+    {subMenu && <Menu key={subMenu.row} sub win={win} nodeRef={subRef} x={subMenu.x} y={subMenu.y} side="right" items={subMenu.items} onClose={onClose} width={SUB_W}
       keys={subMenu.keys} onStep={onStep} onEnter={enterSub} onBack={subMenu.keys ? () => setSubMenu(null) : undefined} />}
     </>
   );

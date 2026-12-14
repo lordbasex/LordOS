@@ -539,7 +539,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const w = readFileSync(`${root}sdk/windows.js`, 'utf8'), ap = readFileSync(`${root}sdk/apps.js`, 'utf8');
   const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), sc = readFileSync(`${root}sdk/shortcuts.js`, 'utf8'), sp = readFileSync(`${root}sdk/spotlight.js`, 'utf8');
   yes('the launch gate refuses when its test throws', /export const agentLaunchRefused = \(id, args\) => \{ try \{ return !!agentLaunchGate && !!agentLaunchGate\(String\(id\), [^;]*\); \} catch \(e\) \{ return true; \} \};/.test(w));
-  yes('wm.open asks it unless the exact window is open and no arguments are given', /if \(\(opts\.args \|\| !windows\.get\(\)\.some\(\(w\) => w\.id === id\)\) && agentLaunchRefused\(appId, opts\.args\)\) return null;/.test(w));
+  yes('wm.open asks it unless the exact window is open and no arguments are given', /if \(\(given \|\| !windows\.get\(\)\.some\(\(w\) => w\.id === id\)\) && agentLaunchRefused\(appId, given\)\) return null;/.test(w));
   yes('launchApp asks it first, unless that exact window is open (raised)', /export function launchApp\(id\) \{\s*\/\/[^\n]*\n\s*if \(!windows\.get\(\)\.some\(\(w\) => w\.id === id\) && agentLaunchRefused\(id\)\) return false;/.test(ap));
   yes('the refusal reaches the agent\'s call with its reason', /lord\.hands\.refuseInput\(word\)/.test(hj) && /const word = neverPage \|\| appNever\(id\) \? 'person-only' : 'hidden-from-agent';/.test(hj));
   yes('hands.jsx registers open_app\'s own test (appClosed), only for an agent\'s input',
@@ -565,7 +565,11 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('deep link: a section that is not a plain string refused', deepLinkNever('settings', { section: ['privacy'] }) && deepLinkNever('settings', { section: { toString: () => 'x' } }));
   yes('deep link: another app, or an instance of Settings', !deepLinkNever('notes', { section: 'privacy' }) && deepLinkNever('settings#2', { section: 'privacy' }));
   const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), w = readFileSync(`${root}sdk/windows.js`, 'utf8');
-  yes('the gate asks it with the arguments wm.open was given', /const neverPage = deepLinkNever\(id, args\);/.test(hj) && /agentLaunchRefused\(appId, opts\.args\)/.test(w));
+  yes('the gate asks it with the arguments wm.open was given', /const neverPage = deepLinkNever\(id, args\);/.test(hj) && /agentLaunchRefused\(appId, given\)/.test(w));
+  yes('wm.open reads the arguments once: the gate and the window get the same copy', /const given = opts\.args && typeof opts\.args === 'object' \? \{ \.\.\.opts\.args \} : opts\.args \? \{\} : null;/.test(w) && /const args = given \? \{ \.\.\.given, nonce: seq\+\+ \} : null;/.test(w));
+  const st = readFileSync(`${root}apps/settings/index.jsx`, 'utf8');
+  yes('Settings: its sidebar and search do not pick a never page for an agent (the call says person-only; a throw counts as an agent)',
+    /const pick = \(id\) => \{ if \(agentPicksNever\(id\)\) return;/.test(st) && /if \(!settingsPageNever\(id\)\) return false;\s*let agent = false;\s*try \{ agent = [^\n]*injecting\?\.\(\); \} catch \(e\) \{ agent = true; \}\s*if \(agent\) \{ try \{ lord\.hands\?\.refuseInput\?\.\('person-only'\);/.test(st));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

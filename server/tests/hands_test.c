@@ -198,8 +198,12 @@ static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
+static int refuse_on_move;                          /* the shell refusing a move made while the button is down */
+static double last_mx, last_my;
 static void move(double x, double y) {
-    (void)x; (void)y; moves++; move_delivering |= hands_delivering();
+    moves++; move_delivering |= hands_delivering();
+    last_mx = x; last_my = y;
+    if (refuse_on_move && (buttons & 1)) hands_refuse_delivery(refuse_on_move);
     if (move_hide) move_hide_rc = hands_cursor_hide();
 }
 /* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
@@ -2348,6 +2352,16 @@ static void human_mode(void) {
     CHECK(buttons == 1 && hands_acting(), "its button down, the cursor carrying it");
     hands_person_input();
     CHECK(done_n == 1 && done_rc == HANDS_E_ACTIVE && buttons == 2, "interrupted: the button released");
+    /* (review) a drag the shell refuses on the way: the call says so and the button is let go where the drag began, not
+     * over what was refused */
+    clock_ms += 10000;
+    done_n = 0; buttons = 0;
+    CHECK(hands_call(":2.1", &dg, &out, NULL, NULL, &why) == HANDS_E_PENDING, "another drag");
+    for (int i = 0; i < 400 && buttons < 1; i++) { clock_ms += 8; hands_tick(); }
+    refuse_on_move = HANDS_WHY_NEVER;
+    CHECK(run_until_done(3000) && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_NEVER && buttons == 2, "a move the shell refused: refused, person-only, the button released (rc %d, why %d)", done_rc, done_why);
+    refuse_on_move = 0;
+    CHECK(last_mx == 200 && last_my == 200, "and let go where it began (%.0f, %.0f)", last_mx, last_my);
     /* typing at a person's pace, gated before each character */
     clock_ms += 10000;
     done_n = 0; typed = 0;

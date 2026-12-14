@@ -73,8 +73,8 @@
     },
     {
      "path": "components/Menu.jsx",
-     "size": 15036,
-     "sha256": "ac322c17227d258c848d9ebd1efce18f44ac289097a12f728791c1b440b2140c"
+     "size": 15046,
+     "sha256": "45d8c215dc26e86b4c99e159df7b7923bec0e59acce2d80bd977afdfeb268110"
     },
     {
      "path": "components/MenuBar.jsx",
@@ -1203,8 +1203,8 @@
     },
     {
      "path": "components/Menu.jsx",
-     "size": 15419,
-     "sha256": "bfabcd973862b8c2a57029163331c60ecb3d9daf4799b74a7027b0a4db1af83a"
+     "size": 15429,
+     "sha256": "b4ae118645c832f007ce4a2f09f1274582530d65b7047f967b05b4a6d00048f3"
     },
     {
      "path": "components/NotificationCenter.jsx",

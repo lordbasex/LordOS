@@ -646,9 +646,12 @@ export const wm = {
     const id = opts.instance ? `${appId}#${opts.instance}` : opts.new ? `${appId}#${seq}` : appId;
     // only the exact window already open, raised without arguments, needs no asking (a new instance, or arguments that
     // take an open one elsewhere, a deep link to another page or action, are an opening)
-    if ((opts.args || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId, opts.args)) return null;
+    // one copy of the arguments, read once: the gate is asked about the very values the window gets (a getter can't answer
+    // the gate one section and the app another)
+    const given = opts.args && typeof opts.args === 'object' ? { ...opts.args } : opts.args ? {} : null;
+    if ((given || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId, given)) return null;
     if (opts.new && !opts.instance) seq++;
-    const args = opts.args ? { ...opts.args, nonce: seq++ } : null;
+    const args = given ? { ...given, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());
     // a transient desktop holds its full-screen window only: a window opened while it shows goes to its home desktop
     const desktop = desktopList.get().includes(opts.desktop) ? opts.desktop : homeDesktop(activeDesktop.get());

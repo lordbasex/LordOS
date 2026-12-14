@@ -1373,7 +1373,11 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   set (`hands.c` `inject_begin`/`inject_end`); open_app, open_path and close keep their own answers. A Settings deep
   link (`wm.open('settings', { args: { section } })`) to a page no level opens (Privacy, Sharing), or with a section
   that isn't a plain string, is refused as a launch is (`handsdeny.js` `deepLinkNever`, asked by the same gate; a
-  person-only page that is lendable still opens, its page is handsDeny). Files' Empty Trash and Delete in the Trash
+  person-only page that is lendable still opens, its page is handsDeny); inside an open Settings window the agent's
+  click on such a page's sidebar row, or its Enter in the search, doesn't pick it and is answered `person-only` too.
+  The window can still show one by other ways (the person's last section when it opens, back and forward), and there
+  the page stays `handsDeny 'never'`: nothing in it is read or reached. A drag the shell refuses on the way is let go
+  where it began, never over what was refused; a menu-bar menu's submenu carries its menu's window. Files' Empty Trash and Delete in the Trash
   dropped for an agent's input tell its call `person-only`. The menus the focused app adds to the menu bar (Flow, Cube;
   `app0`…) carry that window (`handsWin`), so a click there is recorded as the app's, not the shell's. The shell's menus
   (LordOS, the app menu, Window with the open windows, Help) carry none: a lent or allowlisted window's scope never takes
