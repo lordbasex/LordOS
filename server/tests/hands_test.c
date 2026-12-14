@@ -88,7 +88,8 @@ static int tgt_terminal, tgt_termact, tgt_code, focus_terminal, open_seen, open_
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
-static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
+static char focus_win[40] = "";
+static int focus_shell;            /* the keys are in a shell surface (Search): the answer says wkind "shell" */        /* the window with the keys, as the shell's focus answer says */
 static void audit_cb(const char *line) {
     audit_n++;
     snprintf(audit_last, sizeof audit_last, "%s", line);
@@ -107,6 +108,7 @@ static void record_cb(int cls, const char *body) {
     size_t k = strlen(rec_all);
     if (k + strlen(body) + 2 < sizeof rec_all) snprintf(rec_all + k, sizeof rec_all - k, "%s\n", body);
 }
+static int focus_bare;          /* the shell's answer about the focus says nothing of "allowed" */
 static char *shell(const char *op, const char *json) {
     if (!strcmp(op, "winfo")) { winfo_n++; return strdup("{\"win\":\"notes\",\"app\":\"notes\",\"kind\":\"native\",\"wkind\":\"native\",\"title\":\"Shopping list\\u202e \\n Notes\"}"); }
     if (json && strstr(json, "\"open\":true")) open_args++;
@@ -140,10 +142,12 @@ static char *shell(const char *op, const char *json) {
     if ((!strcmp(op, "read") || !strcmp(op, "find")) && json) snprintf(read_args, sizeof read_args, "%s", json);
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s%s}", ref_secure ? "true" : "false", field_json(ref_field));
+    else if (!strcmp(op, "focus") && focus_bare) snprintf(b, sizeof b, "{\"secure\":false}");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"%s}",
                                              focus_secure ? "true" : "false", field_json(focus_field), dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
-                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : (focus_shell ? "notes" : ""), focus_win,
+                                             focus_shell ? ",\"wkind\":\"shell\",\"title\":\"overlay\"" : "");
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s,"
                                               "\"win\":\"mail#2\",\"wkind\":\"native\",\"title\":\"%s\",\"label\":\"%s\",\"tbox\":[10,20,300,40]}",
                                               tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false", tgt_title, tgt_label);
@@ -178,20 +182,36 @@ static int plocked(void) { return 0; }
 static int place(double x, double y, int *node) { (void)x; open_seen |= hands_open_now(); *node = y < 30 ? 99 : 7; return y < 30 ? HANDS_WHY_SYSTEM : place_why; }
 static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
-static int keys_place(void) { return keys_why; }
+/* the desktop's own tree, when a test builds one: the real rule for the open pop-ups (handsmark.c), as main.c asks it */
+static const Node *pop_root;
+static int enter_place(void) { return hands_popup_enter_why(pop_root); }
+static int keys_place(void) {
+    if (keys_why) return keys_why;
+    int w = hands_popup_why(pop_root);
+    return w == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : w;
+}
+static Node *popup_scene(int list_open, int deny);
+static Node *menu_scene(int row_deny);
+static Node *menu_scene_final(int on);
+static void menu_lent(int on);
+static Node *unmarked_scene(int field, int row_deny, int protect);
+enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
+static Node *search_scene(int f);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
 static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
     if (move_hide) move_hide_rc = hands_cursor_hide();
 }
-static void button(int b, int d) { (void)b; (void)d; buttons++; }
+/* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
+static int refuse_on_press;
+static void button(int b, int d) { (void)b; buttons++; if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; }
 static int key_refuse;
 /* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
  * many keys or typed bytes the shell's "grant" look says settings:users (0: never) */
 static int page_switch_keys, page_switch_typed;
 static void page_switch(int n, int at) { if (at && n >= at) snprintf(grant_key, sizeof grant_key, "settings:users"); }
-static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; page_switch(keys, page_switch_keys); return 0; }
+static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(keys, page_switch_keys); return 0; }
 static int type(const char *t, size_t n) { (void)t; typed += (int)n; page_switch(typed, page_switch_typed); return 0; }
 static double shot_x, shot_y, shot_w, shot_h;
 static int shot_nalso, shot_also0;
@@ -235,7 +255,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
 static int alma_busy;                            /* Alma's model job is queued or running (HandsHost.alma_busy) */
 static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -334,6 +354,23 @@ static void policy(void) {
     clock_ms += 4000;
     same = 1;
     CHECK(call(":1.1", &p, &why) == HANDS_OK && buttons == 2, "a click: %d", buttons);
+    /* (QA Round 7 review, M2) the click set off an opening the shell refused (lord.hands.refuseInput): the call answers
+     * that refusal and its reason, not "done"; the next click is its own again; outside a delivery it changes nothing */
+    refuse_on_press = HANDS_WHY_NEVER;
+    CHECK(call(":1.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a click whose opening the shell refused: refused, person-only (why %d)", why);
+    refuse_on_press = 0;
+    CHECK(call(":1.1", &p, &why) == HANDS_OK, "the next click: done again (the reason is used once)");
+    hands_refuse_delivery(HANDS_WHY_NEVER);
+    CHECK(call(":1.1", &p, &why) == HANDS_OK, "a refusal said outside the agent's delivery: nothing");
+    {
+        HandsReq ek = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+        int k0 = keys;
+        refuse_on_press = HANDS_WHY_DENIED_NODE;
+        CHECK(call(":1.1", &ek, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "an Enter whose opening the shell refused: refused, hidden-from-agent (why %d)", why);
+        refuse_on_press = 0;
+        keys = k0;
+    }
+    buttons = 2;
     p.y = 10;
     CHECK(call(":1.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SYSTEM, "the system layer refused (a permission prompt)");
     p.y = 200;
@@ -395,6 +432,15 @@ static void policy(void) {
     }
     focus_field = 0;
     focus_secure = 0;
+    /* (QA Round 7, O-1) a person-only app in front (the Store): every key refused, global shortcuts too, told as a
+     * person-only place (the shell's field: false), never as a password */
+    {
+        HandsReq gk = { .call = HANDS_C_KEY, .text = "super+space", .text_len = 11 };
+        int k0 = keys;
+        focus_secure = 1; focus_field = 2;
+        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == k0, "a person-only app in front: a global shortcut refused as hidden-from-agent");
+        focus_secure = 0; focus_field = 0;
+    }
     HandsReq ty2 = { .call = HANDS_C_TYPE, .text = "ab\tcd", .text_len = 5 };
     CHECK(call(":1.1", &ty2, &why) == HANDS_OK && typed == 4 && keys == 1, "a Tab typed as a key between the parts");
     /* the shell said nothing, but the node with the keyboard focus is in a handsDeny or protected node: refused natively */
@@ -526,6 +572,161 @@ static void policy(void) {
     keys_why = HANDS_WHY_PROMPT;
     CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PROMPT, "an authentication prompt takes no agent keys");
     keys_why = 0;
+
+    /* QA 2026-12-13, H-1: Settings → Android (a person-only page), its "Stop when idle" list opened by the person's
+     * pointer. No node has the keyboard focus (the shell's "focus" answer names none), the list takes the keys as a
+     * listener: lord-server finds it in the popover layer and refuses every key and text; the answer is the refusal */
+    {
+        static const char *const names[] = { "Down", "Up", "Return", "space", "KP_Enter", "Escape", "Tab", "a" };
+        pop_root = popup_scene(0, 1);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "a person-only page with no list open: keys and text go to what has the focus (the sidebar's field)");
+        pop_root = popup_scene(1, 1);
+        for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+            HandsReq k = { .call = HANDS_C_KEY, .text = (char *)names[i], .text_len = strlen(names[i]) };
+            int n0 = keys, rc = call(":1.1", &k, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "a person-only page's list is open: key %s refused, nothing sent (rc %d, why %d)", names[i], rc, why);
+        }
+        int n0 = typed, rc = call(":1.1", &ty, &why);
+        CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        pop_root = popup_scene(1, 0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "a free page's list: the agent's keys go in");
+        pop_root = popup_scene(1, 3);
+        CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a never page's list: refused as never");
+        /* QA's sequence on Files' context menu, opened by the person, with a never row: Down x3, Return, then text */
+        pop_root = menu_scene(3);
+        {
+            static const char *const seq[] = { "Down", "Down", "Down", "Return", "Up", "space", "F2" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && keys == n0, "a menu drawn in place with a never row is open: key %s refused, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+            int n0 = typed, rc = call(":1.1", &ty, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        }
+        pop_root = menu_scene(0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same menu with only free rows: the agent's keys go in");
+        /* (QA Round 7, K-1/HL-1) Luna's Files menu, drawn in place by the skin with a final row (Empty Trash, Delete
+         * Immediately): lord-server refuses the agent's Return, space and Down from the marks alone; the theme's own JS
+         * check (agentKey) is never asked here, it is a second layer */
+        pop_root = menu_scene_final(1);
+        {
+            static const char *const seq[] = { "Return", "space", "Down", "KP_Enter" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in place with a final row: key %s refused in C, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+        }
+        /* (QA Round 7 review) a danger-only row (rowFinal 'auto', 2) in a skin's menu that says handsMarks: the same as
+         * LordOS's own menus, final in the window the person lent (refused from the marks alone) and an ordinary row
+         * elsewhere (Files' "Stop sharing": the agent may choose it, as it may click it) */
+        pop_root = menu_scene_final(2);
+        menu_lent(1);
+        {
+            static const char *const seq[] = { "Return", "space", "Down" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in the lent window with a danger-only row: key %s refused in C (rc %d, why %d)", seq[i], rc, why);
+            }
+        }
+        menu_lent(0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same danger-only row outside a lent window: an ordinary row, as in LordOS's menus");
+        pop_root = menu_scene_final(0);
+        /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
+        pop_root = unmarked_scene(0, 0, 0);
+        {
+            static const char *const seq[] = { "Down", "Return", "space", "a" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "an unmarked menu of a theme is open: key %s refused, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+            int n0 = typed, rc = call(":1.1", &ty, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        }
+        /* the text field with the keys inside that surface (the launcher's search field): the one thing that lifts it */
+        pop_root = unmarked_scene(1, 0, 0);
+        {
+            HandsReq dn = { .call = HANDS_C_KEY, .text = (char *)"Down", .text_len = 4 };
+            CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "an unmarked surface whose own text field has the keys: keys and text go in");
+        }
+        pop_root = unmarked_scene(1, 3, 0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "the field mark lifts nothing else: a never row there still refuses (why %d)", why);
+        pop_root = unmarked_scene(1, 0, 1);
+        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "nor a protected surface (why %d)", why);
+        pop_root = unmarked_scene(1, 0, 0); keys_why = HANDS_WHY_PASSWORD;
+        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "nor a secret field's own refusal (why %d)", why);
+        keys_why = 0;
+        /* Enter in a search surface whose field has the keys: it runs the lit result, so the surface says which row
+         * that is (handsSelected) and lord-server asks it; other keys and text go on */
+        {
+            HandsReq dn = { .call = HANDS_C_KEY, .text = (char *)"Down", .text_len = 4 };
+            HandsReq kp = { .call = HANDS_C_KEY, .text = (char *)"KP_Enter", .text_len = 8 };
+            HandsReq nl = { .call = HANDS_C_TYPE, .text = (char *)"shut down\n", .text_len = 10 };
+            pop_root = search_scene(0);
+            int n0 = keys;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "search: the surface reports no lit row: the agent's Enter is refused, nothing sent (why %d)", why);
+            CHECK(call(":1.1", &kp, &why) == HANDS_E_REFUSED && call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: KP_Enter too; Down and text go on");
+            pop_root = search_scene(SS_LIT);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: the lit result is an ordinary one: the agent's Enter goes in");
+            pop_root = search_scene(SS_LIT | SS_FINAL);
+            n0 = keys; int t0 = typed;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "search: the lit result is final (Log out, Shut Down): Enter refused, nothing sent (why %d)", why);
+            int rc = call(":1.1", &nl, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0 && typed == t0 + 9, "search: typed text ending in a newline: the words go in, the Enter is refused (rc %d, why %d, typed %d)", rc, why, typed - t0);
+            CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: with a final result lit the agent still types and moves");
+            pop_root = search_scene(SS_LIT | SS_DENY);
+            CHECK(call(":1.1", &dn, &why) == HANDS_E_REFUSED, "search: a person-only result refuses every key, as any row of the person's there");
+            pop_root = search_scene(SS_LIT | SS_INNER);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "search: a final control inside the lit row counts");
+            pop_root = search_scene(SS_LIT | SS_BOX);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "search: a final box around the lit row counts");
+            pop_root = search_scene(SS_LIT | SS_HIDDEN);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "search: a lit row that is not shown reports nothing");
+            /* a classified menu and a window's own field are not this rule's */
+            pop_root = menu_scene(0);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: a classified menu of free rows keeps the agent's Enter");
+            pop_root = popup_scene(0, 0);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: nothing open, a window's field: Enter goes in");
+        }
+        {
+            pop_root = popup_scene(0, 0);
+            focus_bare = 1;
+            int n0 = typed, rc = call(":1.1", &ty, &why);
+            CHECK(rc == HANDS_E_REFUSED && typed == n0, "the key gate: an answer about the focus that does not say it is allowed allows nothing (rc %d, why %d)", rc, why);
+            focus_bare = 0;
+            CHECK(call(":1.1", &ty, &why) == HANDS_OK, "the key gate: and with it, the text goes in");
+        }
+        /* the person's own Enter on what an agent lit (review 2026-12-14): held back while the last input was the
+         * agent's and the lit result is one its own Enter is refused; any other key or click of theirs frees it */
+        {
+            HandsReq dn = { .call = HANDS_C_KEY, .text = (char *)"Down", .text_len = 4 };
+            pop_root = search_scene(SS_LIT | SS_FINAL);
+            hands_person_press();
+            CHECK(!hands_person_enter_held(KEY_ENTER, 1) && !hands_person_enter_held(KEY_ENTER, 0), "person's Enter: their own input was the last: a final result lit runs for them");
+            CHECK(call(":1.1", &dn, &why) == HANDS_OK, "person's Enter: the agent moves the selection");
+            CHECK(hands_person_enter_held(KEY_ENTER, 1) && hands_person_enter_held(KEY_ENTER, 2) && hands_person_enter_held(KEY_ENTER, 0), "person's Enter: after the agent's key, on a final result: held back, with its repeat and its release");
+            CHECK(hands_person_enter_held(KEY_KPENTER, 1) && hands_person_enter_held(KEY_KPENTER, 0), "person's Enter: a held Enter is not their input: the next is held too (the keypad's as well)");
+            CHECK(!hands_person_enter_held(KEY_DOWN, 1) && !hands_person_enter_held(KEY_A, 1), "person's Enter: no other key is held");
+            hands_person_press();
+            CHECK(!hands_person_enter_held(KEY_ENTER, 1) && !hands_person_enter_held(KEY_ENTER, 0), "person's Enter: after another key or a click of theirs it is theirs again");
+            CHECK(call(":1.1", &ty, &why) == HANDS_OK && hands_person_enter_held(KEY_ENTER, 1), "person's Enter: the agent types again: held again");
+            hands_person_enter_held(KEY_ENTER, 0);
+            pop_root = search_scene(SS_LIT);
+            CHECK(!hands_person_enter_held(KEY_ENTER, 1) && !hands_person_enter_held(KEY_ENTER, 0), "person's Enter: an ordinary result the agent lit runs at their Enter");
+            pop_root = search_scene(0);
+            CHECK(hands_person_enter_held(KEY_ENTER, 1) && hands_person_enter_held(KEY_ENTER, 0), "person's Enter: a surface that does not say what is lit: held (fail closed)");
+            pop_root = search_scene(SS_LIT | SS_FINAL);
+            CHECK(hands_person_enter_held(KEY_ENTER, 1), "person's Enter: held at the press");
+            pop_root = popup_scene(0, 0);
+            CHECK(hands_person_enter_held(KEY_ENTER, 0) && !hands_person_enter_held(KEY_ENTER, 1), "person's Enter: the release follows its press whatever changed; with no search open nothing is held");
+            hands_person_enter_held(KEY_ENTER, 0);
+            hands_person_press();
+        }
+        pop_root = NULL;
+    }
 
     /* an allowlisted screenshot */
     const char *allow[] = { "notes" };
@@ -1058,6 +1259,272 @@ static void marks(void) {
  * The session sees only the window; what the app's person-only place holds outside its own box (a list that hangs
  * below its anchor in Mail's settings) must be refused to an agent's click by coordinates too. */
 static void box(Node *n, float x, float y, float w, float h) { n->ax = x; n->ay = y; n->w = w; n->h = h; }
+/* the desktop's own tree: the theme (a Settings window: a free sidebar, a page that is deny), the Dock's layer, the popover
+ * layer with the page's list in Overlay's box (the anchor's rect, the page's handsDeny on it), a tooltip layer */
+static Node pnodes[24];
+static Node *popup_scene(int list_open, int deny) {
+    for (int i = 0; i < 24; i++) { memset(&pnodes[i], 0, sizeof pnodes[i]); pnodes[i].id = 2000 + i; }
+    hands_field_set(NULL);
+    Node *root = &pnodes[0], *theme = &pnodes[1], *dock = &pnodes[2], *pop = &pnodes[3], *tip = &pnodes[4];
+    Node *side = &pnodes[5], *page = &pnodes[6], *btn = &pnodes[7];
+    box(root, 0, 0, 1920, 1080);
+    add(root, theme); box(theme, 0, 0, 1920, 1080);
+    add(root, dock);  box(dock, 0, 0, 1920, 1080); dock->s.z_index = 10;
+    add(root, pop);   box(pop, 0, 0, 1920, 1080);  pop->s.z_index = 50;
+    add(root, tip);   box(tip, 0, 0, 1920, 1080);  tip->s.z_index = 80;
+    add(theme, side); box(side, 300, 200, 200, 600);
+    add(theme, page); box(page, 500, 200, 700, 600); page->hands_deny = (uint8_t)deny;
+    add(page, btn);   box(btn, 900, 400, 190, 24);
+    if (list_open) {
+        Node *ov = &pnodes[8], *list = &pnodes[9], *row = &pnodes[10];
+        add(pop, ov);   box(ov, 900, 400, 190, 24); ov->hands_deny = (uint8_t)deny; ov->s.pointer_none = POINTER_BOX_NONE;
+        add(ov, list);  box(list, 900, 428, 190, 132); list->hands_popup = 1;     /* as the SDK's lists say (controls.jsx) */
+        add(list, row); box(row, 905, 433, 180, 24);
+    }
+    return root;
+}
+/* Files' window (free) with its context menu drawn in place (handsPopup), its second row's handsDeny as given */
+static Node *menu_scene(int row_deny) {
+    Node *root = popup_scene(0, 0);
+    add(&pnodes[5], &pnodes[14]); box(&pnodes[14], 320, 240, 220, 120); pnodes[14].hands_popup = 1;
+    add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24);
+    add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
+    return root;
+}
+/* the menu's window lent to the agent (popup_lent) or not */
+static void menu_lent(int on) { pnodes[5].hands_grant = (uint8_t)!!on; }
+/* the same menu, its second row final (Empty Trash, Delete Immediately; 1), 'auto' (a danger row; 2) or not */
+static Node *menu_scene_final(int on) {
+    Node *root = menu_scene(0);
+    pnodes[16].hands_final = (uint8_t)(on == 2 ? 2 : !!on);
+    return root;
+}
+/* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */
+static Node *unmarked_scene(int field, int row_deny, int protect) {
+    Node *root = popup_scene(1, 0);
+    hands_field_set(NULL);
+    pnodes[9].hands_popup = 0; pnodes[9].protect = (uint8_t)protect; pnodes[10].hands_deny = (uint8_t)row_deny;
+    if (field) { add(&pnodes[9], &pnodes[18]); box(&pnodes[18], 905, 460, 180, 24); hands_field_set(&pnodes[18]); }
+    return root;
+}
+/* a launcher: an unclassified surface whose own field has the keys, a result row lit or not (SS_*) */
+static Node *search_scene(int f) {
+    Node *root = unmarked_scene(1, f & SS_DENY ? 1 : 0, 0);
+    pnodes[10].hands_selected = f & SS_LIT ? 1 : 0;
+    pnodes[10].hands_final = f & SS_FINAL ? 1 : 0;
+    pnodes[10].s.display_none = f & SS_HIDDEN ? 1 : 0;
+    pnodes[9].hands_final = f & SS_BOX ? 1 : 0;
+    if (f & SS_INNER) { add(&pnodes[10], &pnodes[20]); box(&pnodes[20], 1040, 436, 40, 18); pnodes[20].hands_final = 1; }
+    return root;
+}
+/* review 2026-12-14: classification is per subtree, the layer's band is a float's, the field is a field's box */
+static void popups_review(void) {
+    /* a marked box and, beside it in the same surface, something nothing classified */
+    Node *root = popup_scene(1, 0);
+    Node *ov = &pnodes[8], *loose = &pnodes[11], *in = &pnodes[12], *field = &pnodes[18];
+    add(ov, loose); box(loose, 900, 570, 190, 24);
+    CHECK(hands_popup_why(root) == 0, "per subtree: a plain box beside the classified menu (a backdrop, a frame) is nothing");
+    loose->type = NODE_TEXT;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: a text outside the classified box is unclassified: refused");
+    loose->type = NODE_IMAGE;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: a picture too");
+    loose->s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "per subtree: not when it is not shown");
+    loose->s.display_none = 0; loose->type = NODE_VIEW;
+    add(loose, in); box(in, 905, 572, 100, 18); in->type = NODE_TEXT;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: a row of an unmarked menu beside the marked one (a box with a text)");
+    loose->hands_popup = 1;
+    CHECK(hands_popup_why(root) == 0, "per subtree: each box that says it is a menu is classified, and asked for its rows");
+    in->hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "per subtree: its final row counts");
+    in->hands_final = 0; loose->hands_popup = 0;
+    /* the field with the keys in that surface: the loose part is excused, and then its Enter is asked */
+    add(loose, field); box(field, 905, 592, 180, 20); hands_field_set(field);
+    CHECK(hands_popup_why(root) == 0 && hands_popup_enter_why(root) == HANDS_WHY_DENIED_NODE, "per subtree: with the field in it the keys go in, and Enter is asked: no lit row, refused (it used to be skipped: the surface had a mark)");
+    in->hands_selected = 1;
+    CHECK(hands_popup_enter_why(root) == 0, "per subtree: an ordinary lit row: Enter goes in");
+    in->hands_final = 1;
+    CHECK(hands_popup_enter_why(root) == HANDS_WHY_FINAL, "per subtree: a final lit row: refused");
+    hands_field_set(NULL);
+    /* the band of a layer whose zIndex is no number an int holds */
+    root = unmarked_scene(0, 0, 0);
+    Node *pop = &pnodes[3];
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "band: the popover layer, an unmarked menu: refused");
+    pop->s.z_index = NAN;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "band: NaN is asked as a pop-up layer (the strictest)");
+    pop->s.z_index = 59.5f;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "band: 59.5 is still the pop-up band");
+    pop->s.z_index = 39.5f;
+    CHECK(hands_popup_why(root) == 0, "band: 39.5 is below it (in place: only marked menus are asked)");
+    pop->s.z_index = 60;
+    CHECK(hands_popup_why(root) == 0, "band: 60 is above it");
+    pop->s.z_index = 1e30f;
+    CHECK(hands_popup_why(root) == 0 && hands_popup_enter_why(root) == 0, "band: a huge value is the system band, without a cast");
+    pop->s.z_index = INFINITY;
+    CHECK(hands_popup_why(root) == 0, "band: infinity too");
+    pop->s.z_index = -INFINITY;
+    CHECK(hands_popup_why(root) == 0, "band: and minus infinity is in place");
+    /* a theme's 1 x 1 keeper of a layer: nothing, laid out or not */
+    root = unmarked_scene(0, 0, 0);
+    pnodes[8].first = pnodes[8].last = NULL;                 /* the surface alone, a box of its own */
+    pnodes[8].s.pointer_none = 0;
+    pnodes[8].s.width = (Dim){ 1, UNIT_PX }; pnodes[8].s.height = (Dim){ 1, UNIT_PX };
+    pnodes[8].w = pnodes[8].h = 0; pop->layout_ok = 0;
+    CHECK(hands_popup_why(root) == 0, "keeper: a fixed 1 x 1 box before the layer is laid out: nothing");
+    pnodes[8].w = pnodes[8].h = 1; pop->layout_ok = 1;
+    CHECK(hands_popup_why(root) == 0, "keeper: and after");
+    pnodes[8].s.width = (Dim){ 0, UNIT_AUTO }; pop->layout_ok = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "keeper: any other box counts until its size is known");
+    /* lord.hands.textField takes a field's box only */
+    root = unmarked_scene(1, 0, 0);
+    CHECK(hands_field_node_ok(&pnodes[18], root), "field node: a plain box inside a surface");
+    CHECK(!hands_field_node_ok(root, root) && !hands_field_node_ok(&pnodes[3], root) && !hands_field_node_ok(&pnodes[8], root) && !hands_field_node_ok(&pnodes[1], root),
+          "field node: never the root, a layer, the theme's tree or a surface itself");
+    pnodes[18].type = NODE_TEXT;
+    CHECK(!hands_field_node_ok(&pnodes[18], root), "field node: not a text");
+    pnodes[18].type = NODE_VIEW; pnodes[18].s.pointer_none = POINTER_BOX_NONE;
+    CHECK(!hands_field_node_ok(&pnodes[18], root) && !hands_field_node_ok(NULL, root) && !hands_field_node_ok(&pnodes[18], NULL), "field node: not a box-none scope, nor nothing");
+    hands_field_set(NULL);
+}
+static void popups(void) {
+    popups_review();
+    Node *root = popup_scene(0, 1);
+    CHECK(hands_popup_why(root) == 0 && hands_popup_why(NULL) == 0, "pop-ups: a person-only page alone, or no tree: nothing open");
+    root = popup_scene(1, 1);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "pop-ups: a person-only page's list: the person's");
+    pnodes[8].hands_deny = 2;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "pop-ups: a lendable page's list, not lent: the person's");
+    pnodes[8].hands_grant = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE && hands_node_why(&pnodes[10], root, 0) == 0, "pop-ups: the lent window's own list: its rows are clicked, its keys are still the person's");
+    pnodes[10].hands_deny = 3;
+    pnodes[8].hands_deny = 0; pnodes[8].hands_grant = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a never row inside a free list: never");
+    root = popup_scene(1, 0);
+    CHECK(hands_popup_why(root) == 0, "pop-ups: a free page's list: the agent's");
+    pnodes[9].protect = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_PROTECTED, "pop-ups: a protected list: at every level");
+    pnodes[9].protect = 0;
+    /* only the scope's mark, nothing open in it (Layer's box of a person-only surface that shows no menu now) */
+    Node *empty = &pnodes[11];
+    add(&pnodes[3], empty); box(empty, 0, 0, 1920, 1080); empty->hands_deny = 1; empty->s.pointer_none = POINTER_BOX_NONE;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: a scope box that holds nothing is no pop-up");
+    Node *menu = &pnodes[12];
+    add(empty, menu); box(menu, 100, 100, 200, 300);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "pop-ups: a menu in it is");
+    menu->s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: not while it is display none");
+    /* the other layers: a tooltip of a person-only control takes no key; the theme's own tree is the focus's matter */
+    root = popup_scene(0, 1);
+    Node *tt = &pnodes[13];
+    add(&pnodes[4], tt); box(tt, 900, 380, 80, 22); tt->hands_deny = 1;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: a person-only control's tooltip is not one");
+    pnodes[4].s.z_index = 40;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "pop-ups: the overlay layer counts as the popover layer does");
+    pnodes[4].s.z_index = 60;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: the modal layer is the dialog check's (its own word)");
+    /* too deep to ask: never */
+    root = popup_scene(1, 0);
+    static Node deep[4200];
+    Node *at = &pnodes[10];
+    for (int i = 0; i < 4200; i++) { memset(&deep[i], 0, sizeof deep[i]); deep[i].id = 9000 + i; add(at, &deep[i]); at = &deep[i]; }
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a tree too deep to ask: never (fail closed)");
+    /* a final control in a layer: a sheet's button does not close the agent's text (its press is asked for itself); a
+     * row of a menu that says it takes the keys (handsPopup) does */
+    root = popup_scene(1, 0);
+    /* fail closed: a surface of these layers that nothing classified (no handsPopup: a theme's menu, a panel) */
+    pnodes[9].hands_popup = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a surface with no mark is refused, free rows or not");
+    pnodes[3].s.z_index = 40;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: in the overlay layer too");
+    pnodes[3].s.z_index = 60;
+    CHECK(hands_popup_why(root) == 0, "unclassified: the modal layer is not asked (the dialog check's)");
+    pnodes[3].s.z_index = 50;
+    hands_field_set(&pnodes[7]);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a text field with the keys elsewhere (a window behind) lifts nothing");
+    hands_field_set(NULL);
+    Node *fld = &pnodes[18];
+    add(&pnodes[9], fld); box(fld, 905, 460, 180, 24); hands_field_set(fld);
+    CHECK(hands_popup_why(root) == 0, "unclassified: the text field with the keys inside it: the agent's keys go in");
+    pnodes[10].hands_final = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: a sheet's final button beside that field is asked at its press, not here");
+    /* the holder is one: the text focus goes to a menu's token ("none") and the surface is refused at once; nothing
+     * is left on the field's node. A node that took the field's freed id is not the field */
+    hands_field_set(NULL);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field: a menu takes the keys from the field (none has them): refused at once");
+    hands_field_set(fld); fld->serial = 77;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field: a new node with the field's old id is not the field");
+    hands_field_set(fld);
+    CHECK(hands_popup_why(root) == 0, "field: said again, it is");
+    /* the field mark gives, so it must lift that rule alone */
+    pnodes[10].hands_final = 0; pnodes[10].hands_deny = 3;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "field mark: a never row is still never");
+    pnodes[10].hands_deny = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a person-only row is still the person's");
+    pnodes[10].hands_deny = 0; pnodes[8].hands_deny = 2;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a lendable surface, not lent, is still the person's");
+    pnodes[8].hands_deny = 0; fld->protect = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_PROTECTED, "field mark: a protected field is still protected");
+    fld->protect = 0; pnodes[9].hands_popup = 1; pnodes[10].hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "field mark: a marked menu's final row is still final");
+    pnodes[9].hands_popup = 0; pnodes[10].hands_final = 0;
+    add(&pnodes[3], &pnodes[19]); box(&pnodes[19], 100, 100, 200, 300);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: another unclassified surface beside the field's is still refused");
+    pnodes[19].s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: not while it is display none");
+    /* a mark that is not shown neither excuses nor classifies */
+    fld->s.display_none = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field that is display none excuses nothing");
+    fld->s.display_none = 0; hands_field_set(NULL); fld->hands_popup = 1; fld->s.display_none = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a handsPopup that is display none classifies nothing");
+    fld->hands_popup = 0; hands_field_set(fld); fld->s.display_none = 0; pnodes[19].s.display_none = 1;
+    /* the field in a sibling surface excuses its own surface only (asked above); in another layer, nothing */
+    hands_field_set(&pnodes[13]); add(&pnodes[4], &pnodes[13]); box(&pnodes[13], 10, 10, 100, 20);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field in another layer (a tooltip's) excuses nothing");
+    hands_field_set(NULL); fld->s.display_none = 1; pnodes[9].s.display_none = 1;
+    /* a theme's keeper of a layer, a point: nothing once laid out; before the layout every box counts */
+    pnodes[19].s.display_none = 0; box(&pnodes[19], 0, 0, 1, 1); pnodes[3].layout_ok = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: a box of one point in a laid-out layer is no surface");
+    pnodes[3].layout_ok = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: before the layer is laid out every box counts (fail closed)");
+    root = popup_scene(1, 0);
+    pnodes[10].hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row of a menu in a layer (a theme's menu with Empty Trash)");
+    pnodes[10].hands_final = 2;
+    CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
+    /* a row that opens a submenu holding a person's row carries a never mark of no size (sdk/menunav.js holdsPersonRow) */
+    add(&pnodes[10], &pnodes[16]); box(&pnodes[16], 0, 0, 0, 0); pnodes[16].hands_deny = 3; pnodes[9].hands_popup = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a menu row marked for its submenu's person row: the keys are refused before the submenu opens");
+    pnodes[16].hands_deny = 0;
+    pnodes[5].hands_grant = 1; add(&pnodes[5], &pnodes[14]); pnodes[14].hands_popup = 1; box(&pnodes[14], 320, 240, 220, 60);
+    add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24); pnodes[15].hands_final = 2;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: an 'auto' final row of a menu in the window the person lent is final, as its click is");
+    pnodes[5].hands_grant = 0;
+    CHECK(hands_popup_why(root) == 0, "in place: the same row in a window that is nobody's to lend is not");
+    /* a menu drawn in place (handsPopup), in a free window of the theme's own tree: Files' context menu */
+    root = popup_scene(0, 0);
+    Node *cm = &pnodes[14], *r1 = &pnodes[15], *r2 = &pnodes[16], *r3 = &pnodes[17];
+    add(&pnodes[5], cm); box(cm, 320, 240, 220, 120); cm->hands_popup = 1;
+    add(cm, r1); box(r1, 325, 245, 210, 24);
+    add(cm, r2); box(r2, 325, 269, 210, 24);
+    add(cm, r3); box(r3, 325, 293, 210, 24);
+    CHECK(hands_popup_why(root) == 0, "in place: a menu of free rows: the agent's keys go in");
+    r3->hands_deny = 3;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "in place: a menu with a never row (Share with an Android app): every key refused");
+    r3->hands_deny = 0; r2->hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: a menu with a final row (Delete Immediately)");
+    r2->hands_final = 0; r1->hands_deny = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "in place: a menu with a person-only row");
+    r1->hands_deny = 0; r1->protect = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_PROTECTED, "in place: a protected row");
+    r1->protect = 0; r3->hands_deny = 3; cm->s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "in place: not while the menu is display none");
+    cm->s.display_none = 0; cm->hands_popup = 0;
+    CHECK(hands_popup_why(root) == 0, "in place: a never row that is no menu's (a button of the page) is the focus's matter, as before");
+    cm->hands_popup = 1; pnodes[1].s.z_index = HANDS_SYSTEM_Z;
+    CHECK(hands_popup_why(root) == 0, "in place: the system band is not asked here (its own check refuses)");
+    pnodes[1].s.z_index = 0;
+    CHECK(hands_node_why(&pnodes[7], popup_scene(0, 2), 0) == HANDS_WHY_DENIED_NODE && hands_node_why(&pnodes[5], &pnodes[0], 0) == 0, "a node's place: the page's button the person's, the sidebar the agent's");
+}
 static int boxes_said(const Node *root, int cw, int ch, BrokerHandsWin *wins) {
     int16_t b[BH_BOXES][4];
     uint8_t k[BH_BOXES];
@@ -4617,6 +5084,16 @@ static void audit_trail(void) {
     CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12}") && !strstr(rec_all, "s3cret"), "typed text: its length, not the text (the switch is off): %s", rec_last);
     HandsReq ky = { .call = HANDS_C_KEY, .text = "ctrl+s", .text_len = 6, .repeat = 3 };
     CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"keys\",\"len\":6,\"repeat\":3}") && !strstr(rec_last, "ctrl+s"), "keys the same: %s", rec_last);
+    /* (QA Round 7, A-1) a key's record says its mode, as a click's and typing's do */
+    CHECK(strstr(rec_last, "\"call\":\"key\",\"risk\":\"write\",\"mode\":\"machine\""), "a key's record has its mode: %s", rec_last);
+    /* (A-2) keys into Search's field over Notes: the record names the shell surface, never Notes */
+    focus_shell = 1;
+    snprintf(focus_win, sizeof focus_win, "notes");
+    HandsReq kr = { .call = HANDS_C_KEY, .text = "Down", .text_len = 4 };
+    CHECK(call(":8.1", &kr, &why) == HANDS_OK && strstr(rec_last, "\"win_kind\":\"shell\",\"title\":\"overlay\"") && !strstr(rec_last, "\"win\":") &&
+          !strstr(rec_last, "\"app\":\"notes\""), "keys into Search over Notes: recorded as the shell's overlay: %s", rec_last);
+    focus_shell = 0;
+    focus_win[0] = 0;
     HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "value-x", .text_len = 7 };
     snprintf(sv.ref, sizeof sv.ref, "ref_3");
     CHECK(call(":8.1", &sv, &why) == HANDS_OK && strstr(rec_last, "\"ref\":\"ref_3\"") && strstr(rec_last, "\"input\":{\"kind\":\"value\",\"len\":7}") && !strstr(rec_last, "value-x"), "a value the same: %s", rec_last);
@@ -4754,6 +5231,7 @@ int main(void) {
     pidfds();
     marks();
     boxes();
+    popups();
     app_tree_tests();
     mcp();
     native_guard();

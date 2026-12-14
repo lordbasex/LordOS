@@ -398,6 +398,7 @@
   "androidShare.why.changed": "コピー中にファイルが変更されました。もう一度お試しください。",
   "androidShare.why.app": "そのAndroidアプリはインストールされていません。",
   "androidShare.why.off": "Androidがオフです。先にAndroidアプリを開いてから、もう一度お試しください。",
+  "androidShare.why.paused": "Androidは一時停止中です。先にAndroidアプリを開いてから、もう一度お試しください。",
   "androidShare.why.cant": "{app}はこれらのファイルを受け取れません。",
   "androidShare.why.busy": "別の共有をまだコピー中です。しばらくしてからもう一度お試しください。",
   "androidShare.why.failed": "これらのファイルを共有できませんでした。",

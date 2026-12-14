@@ -5,7 +5,7 @@
  * The list: https://lordos.org/android/commercial-<arch>.json and .json.sig (base64 of the Ed25519 signature over the
  * exact bytes, LordOS release key, as the desktop styles catalog), one per architecture (amd64, arm64). Checked here, in
  * this order, before anything reads it: the signature (ac_sig_verify), the format (ac_parse: "format" 1, "kind"
- * "lordos-android-commercial", "arch" this machine's, "sdk" 36, every field's grammar and every rule's dialect), the
+ * "lordos-android-commercial", "arch" this machine's, "sdk" AC_SDK, every field's grammar and every rule's dialect), the
  * rollback guard (ac_accept: the sequence higher than the highest accepted, or equal with the same bytes). "expires"
  * passed: still used, marked out of date (ac_expired). A field this LordOS doesn't know is ignored (the draft's
  * observed/proof/notes, a citation), never handed on; an unknown value of a field it knows is refused.
@@ -31,12 +31,12 @@
  *   icon             null, or base64 of a PNG of at most AC_ICON_MAX bytes (taken from the APK at list-build time)
  *
  * The install decision (ac_decide, decision (a)): the APK verified by lord-fdroid --apk-verify (its P, L, A and E lines,
- * ac_parse_verify) is accepted only when its package is the entry's; its SDK-36 signer is one of signer.current, or else
+ * ac_parse_verify) is accepted only when its package is the entry's; its SDK-37 signer is one of signer.current, or else
  * (a rotation newer than the list) its proof-of-rotation starts with the list's whole lineage and every link from that
  * lineage's last certificate (a current one) up to the signer verified, or, with lineage null, every link from a current
  * certificate (the original is one then) up to the signer verified: a new rotation extends from a current certificate,
  * never from a retired original or an unrelated certificate; versionCode ≥ version_code_floor and ≥ the installed one;
- * minSdk ≤ 36; no native code, or this machine's ABI among its ABIs (x86_64 on amd64, arm64-v8a on arm64: abis_ok);
+ * minSdk ≤ AC_SDK; no native code, or this machine's ABI among its ABIs (x86_64 on amd64, arm64-v8a on arm64: abis_ok);
  * its size ≤ max_size; its SHA-256 not revoked for that package. */
 #ifndef LORD_DROIDSTORE_ACOMM_H
 #define LORD_DROIDSTORE_ACOMM_H
@@ -57,7 +57,11 @@
 #define AC_ICON_MAX (16u << 10)
 #define AC_PAGE_MAX (1u << 20)
 #define AC_APK_MAX (2LL << 30)
-#define AC_SDK 36
+/* the SDK of the only Android image LordOS ships: LineageOS 24.0, Android 17 (ro.build.version.sdk=37). A list must say
+ * exactly this: Android 16 (SDK 36, LineageOS 23.2) is frozen and its lists were never published, so a list built for
+ * another SDK, whose signer.current names the certificates that SDK binds (v3.1 can bind a different signer per SDK
+ * range), is refused rather than matched against the signer apk.h reads for APK_SDK (equal by a static assert in acomm.c) */
+#define AC_SDK 37
 #define AC_VERIFY_LINEAGE_MAX 8
 #define AC_VERIFY_OUT_MAX 4096
 /* the absolute rollback floor, compiled in: no list below it is ever accepted, even with nothing accepted before (a
@@ -137,7 +141,7 @@ int ac_build_path(const char *tmpl, const char *const *caps, int ncaps, char *ou
 
 /* lord-fdroid --apk-verify's answer (LordOS-bridge store/fdroid/apk.h apk_vlines; store-commercial-design.md §4.2), every
  * line '\n'-ended, fields tab-separated, in this order, nothing after E:
- *   P\t<package>\t<versionCode>\t<SDK-36 signer sha256>\t<minSdk or -1>\t<lineage,…>   exactly --apk's P line
+ *   P\t<package>\t<versionCode>\t<SDK-37 signer sha256>\t<minSdk or -1>\t<lineage,…>   exactly --apk's P line
  *   L\t<i>\t<sha256>\t<0|1>   one per certificate older than the signer in its proof-of-rotation, oldest first, i = 0..;
  *                             1 when every link from it up to the signer verified (those are P's lineage field, in
  *                             order: the L lines' flag-1 tail), 0 when a link on the way isn't verified (DSA, ECDSA, PSS)

@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Egy fájl megváltozott másolás közben. Próbáld újra.",
   "androidShare.why.app": "Ez az Android-alkalmazás nincs telepítve.",
   "androidShare.why.off": "Az Android ki van kapcsolva. Előbb nyiss meg egy Android-alkalmazást, majd próbáld újra.",
+  "androidShare.why.paused": "Az Android szünetel. Előbb nyiss meg egy Android-alkalmazást, majd próbáld újra.",
   "androidShare.why.cant": "A(z) {app} nem tudja fogadni ezeket a fájlokat.",
   "androidShare.why.busy": "Egy másik megosztás másolása még tart. Próbáld újra egy pillanat múlva.",
   "androidShare.why.failed": "A fájlokat nem sikerült megosztani.",

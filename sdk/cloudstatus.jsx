@@ -137,7 +137,7 @@ function CloudItem({ height, color }) {
     g.badge != null ? h(View, { style: { position: 'absolute', top: 1, insetInlineEnd: 0, minWidth: 12, height: 12, borderRadius: 6, paddingHorizontal: 3,
       backgroundColor: g.badge === '!' ? '#ff9f0a' : '#ff453a', alignItems: 'center', justifyContent: 'center' } },
     h(Text, { style: { fontSize: 8, fontWeight: 700, color: '#fff' } }, String(g.badge === '!' ? '!' : g.badge > 99 ? '99+' : g.badge))) : null,
-    open ? h(Overlay, { anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Panel, { st, onClose: () => setOpen(false), only, setOnly, room: statusPanelRoom(btn) }))) : null);
+    open ? h(Overlay, { panel: true, anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Panel, { st, onClose: () => setOpen(false), only, setOnly, room: statusPanelRoom(btn) }))) : null);
 }
 
 // ---- notifications ----

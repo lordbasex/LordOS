@@ -120,7 +120,7 @@ function CardMenu({ at, root, rl, items, onClose }) {
   const b = menuBounds(d, area);
   const w = Math.min(popMenuWidth(items), Math.max(160, b.w - 16)), spot = menuSpot(at, w, popMenuHeight(items), b);
   return (
-    <Overlay anchor={root}>
+    <Overlay panel anchor={root}>
       <View style={{ position: 'absolute', left: spot.left - rl[0], top: spot.top - rl[1], width: w }}>
         <PopMenu x={0} y={0} width={w} items={items} onClose={onClose} />
       </View>

@@ -8,7 +8,7 @@
 //   targetRows(packages, apps, cmp)   Android's answer (packages whose SEND handlers take the files) joined with them,
 //                                     sorted by name; a package that isn't installed is left out
 //   whyKey(why)                       the message key of lord-server's refusal word
-//   shareNotice(answer, appName)      what to tell after a share or a drop: null (the app's share screen opened), or
+//   shareNotice(answer, appName, paused)   (paused: Android is frozen, so "off" reads "paused") what to tell after a share or a drop: null (the app's share screen opened), or
 //                                     { key, vars }
 
 export const MAX_FILES = 20;              // as lord-server's DSH_MAX_FILES
@@ -55,13 +55,14 @@ export function targetRows(packages, apps, cmp = (a, b) => (a < b ? -1 : a > b ?
 }
 
 export const WHY = ['agent', 'source', 'none', 'count', 'folder', 'place', 'size', 'space', 'changed', 'app', 'off', 'cant', 'busy', 'failed'];
-export const whyKey = (why) => `files.androidShare.why.${WHY.includes(why) ? why : 'failed'}`;
+// paused: Android is frozen, not stopped (lord-server's word for both is "off"): the message says which
+export const whyKey = (why, paused) => `files.androidShare.why.${why === 'off' && paused ? 'paused' : WHY.includes(why) ? why : 'failed'}`;
 
 // answer: lord-server's ({ ok, why, pkg } from the worker, or { why, pkg } at once)
-export function shareNotice(answer, appName) {
+export function shareNotice(answer, appName, paused) {
   if (!answer || answer.ok === true) return null;
   if (answer.req && !answer.why) return null;            // still copying: the worker answers later
-  return { key: whyKey(answer.why), vars: { app: String(appName || answer.pkg || '') } };
+  return { key: whyKey(answer.why, paused), vars: { app: String(appName || answer.pkg || '') } };
 }
 
 // ---- from Android: files an Android app shared with "LordOS" land in ~/Android/Received (lord-droid writes them as the

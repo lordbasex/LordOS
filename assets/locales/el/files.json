@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Ένα αρχείο άλλαξε κατά την αντιγραφή. Δοκιμάστε ξανά.",
   "androidShare.why.app": "Αυτή η εφαρμογή Android δεν είναι εγκατεστημένη.",
   "androidShare.why.off": "Το Android είναι απενεργοποιημένο. Ανοίξτε πρώτα μια εφαρμογή Android και δοκιμάστε ξανά.",
+  "androidShare.why.paused": "Το Android είναι σε παύση. Ανοίξτε πρώτα μια εφαρμογή Android και δοκιμάστε ξανά.",
   "androidShare.why.cant": "Η εφαρμογή {app} δεν μπορεί να λάβει αυτά τα αρχεία.",
   "androidShare.why.busy": "Μια άλλη κοινή χρήση αντιγράφεται ακόμη. Δοκιμάστε ξανά σε λίγο.",
   "androidShare.why.failed": "Δεν ήταν δυνατή η κοινή χρήση των αρχείων.",

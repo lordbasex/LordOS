@@ -96,7 +96,7 @@ def sign(key, data, alg):
     return subprocess.run(args, input=data, capture_output=True, check=True).stdout
 
 LINEAGE, ROTMIN = 0x3ba06f8c, 0x559f8b02
-V2, V3, V31 = 0x7109871a, 0xf05368c0, 0x1b93ad61
+V2, V3, V31, V32 = 0x7109871a, 0xf05368c0, 0x1b93ad61, 0x70e1c89f
 
 def lineage(nodes):
     """nodes: (key, the algorithm it signs the next node with), oldest first"""
@@ -217,6 +217,9 @@ wa = lineage([("c", 0x0201), ("b", 0)])
 ok("v31-unverified-link.apk", apk([(V2, [S("c", [0x0201])]), (V3, [S("c", [0x0201], sdk=(24, 32), attrs=[(ROTMIN, struct.pack("<I", 33))])]),
                                    (V31, [S("b", sdk=(33, 0x7fffffff), attrs=[(LINEAGE, wa)])])], files()),
    31, 0x0103, "b", "c", (0,))
+# v3.1 split at Android 17: a for 33-36 (Android 16's signer), b for 37+ (a → b): SDK 37 binds and verifies b
+ok("v31-split-37.apk", apk([(V2, [S("a")]), (V31, [S("a", sdk=(33, 36)), S("b", sdk=(37, 0x7fffffff), attrs=[(LINEAGE, rot)])])], files()),
+   31, 0x0103, "b", "a", (1,))
 # Wire: the rotation on v3 (SDK 28+)
 ok("v3-rotated.apk", apk([(V2, [S("a")]), (V3, [S("b", sdk=(28, 0x7fffffff), attrs=[(LINEAGE, rot)])])], files()),
    3, 0x0103, "b", "a", (1,))
@@ -254,6 +257,8 @@ refuse("unknown-alg.apk", apk([(V2, [S("a", [0x0999])])], files()), "supports")
 # the v3.1 block removed from a Signal-like APK whose v3 signer still announces it (rotation-min-SDK)
 refuse("stripped-v31.apk", apk(signal_like[:2], files()), "stripped")
 refuse("stripped-v3-36.apk", apk([(V2, [S("a")]), (V3, [S("a", sdk=(28, 0x7fffffff), attrs=[(ROTMIN, struct.pack("<I", 33))])])], files()), "stripped")
+# a v3.2 entry (hybrid ML-DSA, which Android 17 verifies before v3.1) beside a good Signal-like rotation
+refuse("v32-hybrid.apk", apk(signal_like + [(V32, [S("b", sdk=(37, 0x7fffffff))])], files()), "v3.2")
 refuse("v1-only.apk", apk([], files(("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\n\r\n", 8),
                                     ("META-INF/CERT.SF", b"Signature-Version: 1.0\r\n\r\n", 8), ("META-INF/CERT.RSA", p7a, 8))), "")
 refuse("v31-not-36-v2-other.apk", apk([(V2, [S("d")]), (V31, [S("b", sdk=(33, 0x7fffffff), attrs=[(LINEAGE, rot)])])], files()), "lineage")

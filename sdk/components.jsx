@@ -473,8 +473,19 @@ export function FormFields({ children }) {
 }
 const focusSubs = new Set();
 const carets = new Map();    // token → where its caret is (also for password fields, off the input method)
+// Which text field has the keys is said to lord-server at every change (lord.hands.textField, js_hands.c): a
+// surface of the overlay or popover layer that nothing classified (handsPopup) refuses an AI agent's keys, unless the
+// text field with the keys is inside it (the launcher's search field). Only a field with a box counts (TextInput,
+// TextArea, the password field): a token alone (takeTextFocus: a theme's menu takes the keys that way) says "none".
+// lord-server holds the one answer, so there is no mark on a node to clear and none can be left behind; the call is
+// never refused, and with a community theme's code on the stack it can only clear. It lifts that one rule only.
+const markField = (tok) => {
+  const n = tok !== null ? boxes.get(tok)?.current : null;
+  lord.hands?.textField?.(n && !n.deleted && n.id > 0 ? n.id : 0);
+};
 const setFocus = (tok) => {
   focused = tok;
+  markField(tok);
   for (const fn of focusSubs) fn();
   noteTextField('input', tok !== null ? () => carets.get(tok)?.() || null : null);
 };
@@ -601,7 +612,7 @@ function FieldMenu({ anchor, at, items, onClose }) {
   const win = useContext(AppWindowContext);
   const bounds = fieldBounds(anchor, win);
   return (
-    <Overlay anchor={anchor}>
+    <Overlay panel anchor={anchor}>
       <View keepFocus style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
         <ContextMenu x={at.x} y={at.y} items={items} onClose={onClose} bounds={bounds} />
       </View>

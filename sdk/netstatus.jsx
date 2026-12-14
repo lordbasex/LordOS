@@ -212,7 +212,7 @@ function NetStatusItem({ color, height }) {
         <Text style={{ fontSize: 9, lineHeight: 1.05, color, fontFamily: 'monospace', textAlign: 'end' }}>{`↓${st.rx}`}</Text>
       </View>
       {open && (
-        <Overlay anchor={btn}>
+        <Overlay panel anchor={btn}>
           <View ref={panel} style={{ ...statusPanelAt(btn), borderRadius: th.menuRadius || 10, backgroundColor: popupBg(th),
             border: `1px solid ${th.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             <Panel onClose={() => setOpen(false)} />

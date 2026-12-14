@@ -414,6 +414,7 @@
   "androidShare.why.changed": "Файл змінився під час копіювання. Спробуйте ще раз.",
   "androidShare.why.app": "Цей застосунок Android не встановлено.",
   "androidShare.why.off": "Android вимкнено. Спершу відкрийте застосунок Android, потім спробуйте ще раз.",
+  "androidShare.why.paused": "Android призупинено. Спершу відкрийте застосунок Android, потім спробуйте ще раз.",
   "androidShare.why.cant": "{app} не може прийняти ці файли.",
   "androidShare.why.busy": "Інше надсилання ще копіюється. Спробуйте трохи згодом.",
   "androidShare.why.failed": "Не вдалося поділитися цими файлами.",

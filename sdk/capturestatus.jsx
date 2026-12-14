@@ -314,7 +314,7 @@ export function PrivacyIndicators({ height = 22 }) {
       <Handshake />
       <Pill glyph={glyph} />
       {open ? (
-        <Overlay anchor={btn} onClose={() => openAt.set(() => null)}>
+        <Overlay panel anchor={btn} onClose={() => openAt.set(() => null)}>
           <View style={{ ...statusPanelAt(btn), borderRadius: th.menuRadius || 10, backgroundColor: popupBg(th), border: `1px solid ${th.separator}`,
             boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {studio === 'video' ? <StudioPanel th={th} room={statusPanelRoom(btn)} onBack={() => setStudio(null)} onOpenApp={() => { close(); openStudioApp(); }} />

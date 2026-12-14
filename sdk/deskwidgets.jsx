@@ -1320,7 +1320,7 @@ function CityPicker({ w, onClose }) {
   );
   return (
     <Layer name="overlay">
-      <View style={{ position: 'absolute', left: d.x + Math.round((d.w - W) / 2), top: d.y + Math.round((d.h - H) / 2), width: W, height: H, padding: 16, gap: 10,
+      <View handsPopup="panel" style={{ position: 'absolute', left: d.x + Math.round((d.w - W) / 2), top: d.y + Math.round((d.h - H) / 2), width: W, height: H, padding: 16, gap: 10,
         borderRadius: 18, backgroundColor: th.windowBg || '#1e1b26', border: `1px solid ${th.separator || 'rgba(255,255,255,0.1)'}`, boxShadow: '0 24px 70px rgba(0,0,0,0.45)' }}>
         <Text style={{ fontSize: 16, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t('shell.widgets.weather.locationTitle')}</Text>
         <SearchField value={q} onChange={setQ} autoFocus placeholder={t('shell.widgets.weather.locationSearch')} onCancel={() => { if (!q) onClose(); }} style={{ height: 34 }} />

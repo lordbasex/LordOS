@@ -169,7 +169,7 @@ def block(pairs, size_lie=0, tail_lie=0):
     size = len(body) + 8 + 16
     return struct.pack("<Q", size + size_lie) + body + struct.pack("<Q", size + tail_lie) + b"APK Sig Block 42"
 
-V2, V3, V31 = 0x7109871a, 0xf05368c0, 0x1b93ad61
+V2, V3, V31, V32 = 0x7109871a, 0xf05368c0, 0x1b93ad61, 0x70e1c89f
 PAD = (0x42726577, b"\0" * 64)
 
 # ---- ZIP ----
@@ -236,7 +236,7 @@ write("sdk-string.apk", apk(manifest("org.example.sdkstr", 8, "19", sdk_kind="st
       ok("org.example.sdkstr", 8, sha["a"], 19))
 
 # ---- v3 signer per SDK range, v3.1, proof-of-rotation ----
-# v3 lists hold one signer per SDK range: Android 16 (36) takes b, whose lineage holds a (the 28-32 signer)
+# v3 lists hold one signer per SDK range: Android 17 (37) takes b, whose lineage holds a (the 28-32 signer)
 write("two-signers-v3.apk", apk(m_hello, block([(V3, v_value([v3_signer([der["a"]], 28, 32),
                                                               v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
       ok("org.example.hello", 3, sha["b"], 21, "a"))
@@ -257,7 +257,6 @@ write("v31-verity-link.apk", apk(m_rot, rotated(lineage([("a", 0x0421), ("b", 0)
 # and the older signers (v2, v3) are a, in the verified part
 write("v31-ec-link.apk", apk(m_rot, rotated(lineage([("c", 0x0201), ("a", 0x0103), ("b", 0)]))),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
-# v3.1 for SDK 37+ only: Android 16 takes v3's a, with v2 a too
 # WhatsApp's shape: the original key (here EC c, WhatsApp's is DSA) signs v2 / v3 and its link to b isn't verified
 # here; Android verifies it at install. c passes the every-signer check (it is in b's proof-of-rotation) but isn't in
 # the lineage field, so an index naming c doesn't match
@@ -277,10 +276,10 @@ write("v3-not-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
 # the original key a also signs v1 (Signal, AnyDesk): in the lineage
 write("v31-rotated-v1.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0)])), extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8)]),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
-# another v3.1 range (33-35) signed by the lineage's a, b for 36+
+# another v3.1 range (33-36: Android 16) signed by the lineage's a, b for 37+: Android 17 takes b (Android 16 took a)
 write("v31-ranges-lineage.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
-                                                  (V31, v_value([v3_signer([der["a"]], 33, 35),
-                                                                 v3_signer([der["b"]], 36, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
+                                                  (V31, v_value([v3_signer([der["a"]], 33, 36),
+                                                                 v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])),
       ok("org.example.rotated", 10, sha["b"], 23, "a"))
 
 # the same v3.1 entry twice, as WhatsApp 2.26 ships it: Android reads the first, and both are the same bytes
@@ -292,7 +291,7 @@ R = "refuse"
 RS = "refuse-signers"                   # refused because another signer's key isn't the signer's or in its lineage
 good_v2 = block([(V2, v_value([v2_signer([der["a"]])]))])
 # ---- every signer must be the chosen one's key or in its verified lineage ----
-# v2 and v3 by unrelated keys (Android 16 would take a, older Androids b)
+# v2 and v3 by unrelated keys (Android 17 would take a, older Androids b)
 write("v2-unrelated-v3.apk", apk(manifest("org.example.three", 7, 24),
                                  block([(V2, v_value([v2_signer([der["b"]])])), (V3, v_value([v3_signer([der["a"]])]))])), RS)
 # v3 ranges by unrelated keys, no lineage
@@ -305,20 +304,25 @@ write("v31-v1-unrelated.apk", apk(m_rot, rotated(lineage([("a", 0x0103), ("b", 0
 write("two-v1-with-block.apk", apk(m_hello, good_v2,
                                    extra=v1files + [("META-INF/CERT.RSA", p7["a"], 8), ("META-INF/OTHER.RSA", p7["a"], 8)]), R)
 write("v1-broken-with-block.apk", apk(m_hello, good_v2, extra=v1files + [("META-INF/CERT.RSA", b"\x30\x03\x02\x01\x00", 8)]), R)
-# v2 chosen (no v3 range covers 36), a v3 signer of 24-32 by another key
+# v2 chosen (no v3 range covers 37), a v3 signer of 24-32 by another key
 write("v2-chosen-v3-unrelated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["d"]])])), (V3, v_value([v3_signer([der["a"]], 24, 32)]))])), RS)
-# another v3.1 range (33-35) by a key outside the lineage
+# another v3.1 range (33-36) by a key outside the lineage
 write("v31-range-unrelated.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
-                                                   (V31, v_value([v3_signer([der["d"]], 33, 35),
-                                                                  v3_signer([der["b"]], 36, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+                                                   (V31, v_value([v3_signer([der["d"]], 33, 36),
+                                                                  v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
 # a v3 signer whose own lineage reaches a doesn't count: only the chosen signer's lineage does
 write("v3-own-lineage.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
                                               (V3, v_value([v3_signer([der["d"]], 24, 32, attrs=[(LINEAGE, lineage([("a", 0x0103), ("d", 0)]))])])),
                                               (V31, v_value([v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
-# a descendant of the chosen signer: v3.1 for 37+ by b (a → b), Android 16 takes v3's a, whose lineage is empty
-write("v31-excludes-36.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+# a descendant of the chosen signer: v3.1 for 38+ by b (a → b), Android 17 takes v3's a, whose lineage is empty
+write("v31-excludes-37.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
                                                (V3, v_value([v3_signer([der["a"]], 24)])),
-                                               (V31, v_value([v3_signer([der["b"]], 37, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+                                               (V31, v_value([v3_signer([der["b"]], 38, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])]))])), RS)
+# a v3.2 entry (hybrid ML-DSA: Android 17 verifies it before v3.1) beside a good rotation: refused, its signer unread
+write("v32-hybrid.apk", apk(m_rot, block([(V2, v_value([v2_signer([der["a"]])])),
+                                         (V3, v_value([v3_signer([der["a"]], 24, 32, attrs=[(ROTMIN, struct.pack("<I", 33))])])),
+                                         (V31, v_value([v3_signer([der["b"]], 33, attrs=[(LINEAGE, lineage([("a", 0x0103), ("b", 0)]))])])),
+                                         (V32, v_value([v3_signer([der["b"]], 37)])), PAD])), R)
 # v3.1 without a lineage beside v2 / v3 by a: two unrelated keys
 write("v31-no-lineage.apk", apk(m_rot, rotated(None)), RS)
 # the older signers (a) not in the lineage at all (c → b by ECDSA)

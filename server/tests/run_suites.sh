@@ -501,6 +501,14 @@ EOF
         77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
         *) bad "wlstall (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
     esac
+    # one client can't take lord-server's open files: files no request takes, dmabuf planes, keymaps, format tables and
+    # selections never read; every time a second client opens a window, and a client that is not flooding stays
+    sh tests/wlfds_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "wlfds (tests/wlfds_client.c, headless lord-server with 4096 open files allowed: eight floods of files, a window opens after each)" ;;
+        77) skip "wlfds" "build/lord-server, build/wlfds-client, the default theme (make, npm run build) and a limit of open files that can be lowered" ;;
+        *) bad "wlfds (tests/wlfds_client.c, headless lord-server)"; cat "$T/out" ;;
+    esac
     # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
     sh tests/fskbd_headless.sh >"$T/out" 2>&1
     case $? in
@@ -1414,6 +1422,7 @@ EOF
     # (security scan 0.8.9.6.3, F1/F2) in a lent window, an agent's keys never change a final Segmented, Settings pop-up,
     # Dropdown or menu item (the mark on the focusable node; a list opened by the person's pointer never chooses its key)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "launch-gate-scene (sdk/windows.js agentLaunchRefused: a person-only app never opens from an agent's input)" node tests/focus_scene_test.mjs launch_gate_scene.mjs
         run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
         run "hands-scope-scene (sdk/handsscope.js: a person-only surface's sheets, dialogs and lists are person-only too; QA 2026-12-13)" node tests/focus_scene_test.mjs hands_scope_scene.mjs
     else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi

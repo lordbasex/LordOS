@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Un fichier a changé pendant la copie. Réessayez.",
   "androidShare.why.app": "Cette app Android n’est pas installée.",
   "androidShare.why.off": "Android est éteint. Ouvrez d’abord une app Android, puis réessayez.",
+  "androidShare.why.paused": "Android est en pause. Ouvrez d’abord une app Android, puis réessayez.",
   "androidShare.why.cant": "{app} ne peut pas recevoir ces fichiers.",
   "androidShare.why.busy": "Un autre partage est encore en cours de copie. Réessayez dans un instant.",
   "androidShare.why.failed": "Impossible de partager ces fichiers.",

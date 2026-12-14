@@ -20,6 +20,7 @@ import { logOut } from './sessionrestore.jsx';
 import { dndActive, notifyPrefs } from './notify.js';
 import { TextInput, focusToken, restoreFocus } from './components.jsx';
 import * as fs from './fs.js';
+import { appDenied, settingsPageDenied } from './handsdeny.js';
 
 export const spotlightOpen = createStore(false);
 let prevFocus = null;
@@ -273,6 +274,12 @@ function loadNotes() {
 // registerSpotlightSource('help', (q, query, { fold, best }) => [{ key, score, title, subtitle, glyph, preview, run }])
 // q is the normalized query (lowercase, no accents). The section title is
 // t('shell.spotlight.section.<id>').
+// a result that opens a person-only app or Settings page (sdk/handsdeny.js: the Store, Passwords, Backups…; Network,
+// Users…) is final for Search (QA Round 7, O-1): Hands' open_app refuses those to an agent, and an agent's Enter or click
+// on such a result brought the Store to the front. Marked final, each theme's row says handsFinal, lord-server refuses
+// the agent's click and Enter (its lit row), and both runs refuse it for an agent's input. At every level (fail closed):
+// the person's own press, or a handoff with app:, opens them for an agent.
+export const personOpens = (kind, id) => (kind === 'app' ? appDenied(id) : kind === 'settings' ? settingsPageDenied(id) : false);
 const sources = new Map();
 export function registerSpotlightSource(id, fn) { sources.set(id, fn); return () => sources.delete(id); }
 
@@ -312,30 +319,32 @@ function buildResults(raw, apps) {
   add('apps', apps.map((a) => ({ a, s: best(q, a.name, a.genericName, a.keywords, tOptional(`shell.spotlight.keywords.${a.id}`), a.id, a.comment) }))
     .filter((x) => x.s > 0).map((x) => ({ ...x, s: x.s + usageBoost(`app:${x.a.id}`) })).sort((x, y) => y.s - x.s).slice(0, 6)
     .map(({ a, s }) => ({ key: `app:${a.id}`, score: s, title: a.name, subtitle: a.comment || a.genericName || t(`store.kind.${a.kind}`),
-      Icon: a.Icon, preview: { kind: 'app', app: a }, run: () => launchApp(a.id) })));
+      Icon: a.Icon, preview: { kind: 'app', app: a }, final: personOpens('app', a.id), run: () => launchApp(a.id) })));
   // optional LordOS apps whose package isn't installed (Machines, Databases; sdk/optionalapps.js): their Store page, first
   // among the Store's results
   const install = installableApps().map((a) => ({ a, name: appName(a) })).map((x) => ({ ...x, s: best(q, x.name, tOptional(`shell.spotlight.keywords.${x.a.id}`), x.a.id) }))
     .filter((x) => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 2)
     .map(({ a, name, s }) => ({ key: `install:${a.id}`, score: s * 0.9, title: name, subtitle: t('shell.optional.searchHint'),
-      Icon: a.Icon, run: () => openStorePage(a.id) }));
+      Icon: a.Icon, final: true, run: () => openStorePage(a.id) }));       // the Store: person-only (personOpens)
 
   // settings
   add('settings', SETTINGS.map((id) => ({ id, name: tOptional(`settings.section.${id}`), kw: tOptional(`settings.keywords.${id}`) }))
     .filter((x) => x.name).map((x) => ({ ...x, s: best(q, x.name, x.kw) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 4)
     .map((x) => ({ key: `settings:${x.id}`, score: x.s + usageBoost(`settings:${x.id}`), title: x.name, subtitle: t('shell.spotlight.inSettings'), glyph: '⚙',
-      run: () => wm.open('settings', { args: { section: x.id } }) })));
+      final: personOpens('settings', x.id), run: () => wm.open('settings', { args: { section: x.id } }) })));
 
   // system actions: only safe ones (they change a preference or ask first), never a command
   const hasSession = typeof lord !== 'undefined' && typeof lord.session !== 'undefined' && lord.session.managed();
   const actions = [
     { id: 'dark', name: t('shell.spotlight.action.dark'), run: () => settings.set({ mode: settings.get().mode === 'dark' ? 'light' : 'dark' }) },
     { id: 'dnd', name: t('shell.classic.dnd'), run: () => settings.set((x) => ({ ...x, notifications: { ...notifyPrefs(x), dnd: !dndActive() } })) },
-    ...(hasSession ? [{ id: 'lock', name: t('shell.menu.lock'), run: () => lord.session.lock() }] : []),
-    { id: 'logout', name: t('shell.menu.logout'), run: () => logOut() },
+    // final as well (QA Round 7, HL-2): locking the screen ends what the person sees and is theirs to do, never an agent's
+    ...(hasSession ? [{ id: 'lock', name: t('shell.menu.lock'), final: true, run: () => lord.session.lock() }] : []),
+    // final: logging out is the person's own, never an AI agent's click (docs/HANDS.md); the row that draws it says handsFinal
+    { id: 'logout', name: t('shell.menu.logout'), final: true, run: () => logOut() },
   ];
   add('actions', actions.map((x) => ({ ...x, s: best(q, x.name) })).filter((x) => x.s >= 40)
-    .map((x) => ({ key: `action:${x.id}`, score: x.s + 5, title: x.name, subtitle: t('shell.spotlight.action.hint'), glyph: '⏎', run: x.run })));
+    .map((x) => ({ key: `action:${x.id}`, score: x.s + 5, title: x.name, subtitle: t('shell.spotlight.action.hint'), glyph: '⏎', final: x.final === true, run: x.run })));
 
   // files
   const stem = (n) => n.replace(/\.[^.]+$/, '');
@@ -375,13 +384,14 @@ function buildResults(raw, apps) {
     let res = [];
     try { res = lord.pkg.search(query, { limit: 20, every: true, lang: locale.get().lang.split('-')[0] }).filter((r) => r.app && !r.installed).slice(0, 5); } catch (e) { res = []; }
     install.push(...res.map((r) => ({ key: `store:${r.name}`, score: 10, title: r.app.name, subtitle: r.app.summary || r.summary, image: r.app.icon,
-      preview: { kind: 'pkg', pkg: r }, run: () => wm.open('store', { args: { search: query, package: r.name } }) })));
+      preview: { kind: 'pkg', pkg: r }, final: true, run: () => wm.open('store', { args: { search: query, package: r.name } }) })));
   }
   add('store', install);
   // sections are ordered by their best result (the calculator always on top)
   return sections.sort((a, b) => b.top - a.top);
 }
 
+const agentInput = () => { try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return true; } };
 // The same search for another surface (the Classic start menu): sections of results, the file index
 // built on first use, and run() that counts the choice like the search panel does.
 export const searchEverything = {
@@ -390,6 +400,10 @@ export const searchEverything = {
   version: () => resultsVersion,
   run(item, reveal = false) {
     if (!item) return;
+    // a final result (Log out) is the person's own: never run for an AI agent's click or key, whatever the surface that
+    // drew the row marked (asked here, before the timer: injecting() is only true while the event is delivered;
+    // lord-server refuses the action itself in the deferred run as well, by its origin)
+    if (item.final && agentInput()) { console.log('hands: final result refused'); return; }
     noteUse(item.key);
     setTimeout(() => (reveal && item.reveal ? item.reveal() : item.run()), 0);
   },
@@ -493,6 +507,7 @@ function Panel() {
   useEffect(() => { buildFileIndex(); }, []);
   const run = (item, reveal = false) => {
     if (!item) return;
+    if (item.final && agentInput()) { console.log('hands: final result refused'); return; }   // as searchEverything.run
     noteUse(item.key);
     spotlight.close();
     setTimeout(() => (reveal && item.reveal ? item.reveal() : item.run()), 0);
@@ -508,7 +523,7 @@ function Panel() {
   const W = Math.min(720, box.width - 40);
   const listW = cur && query.trim() ? W - 260 : W;
   const showList = !!query.trim() || flat.length > 0;      // with nothing typed: the recent files, when there are any
-  return h(View, { onClick: () => spotlight.close(), style: { position: 'absolute', ...box } },
+  return h(View, { handsPopup: 'panel', onClick: () => spotlight.close(), style: { position: 'absolute', ...box } },
     h(View, {
       onClick: (e) => e.stopPropagation(),
       style: {
@@ -532,7 +547,8 @@ function Panel() {
             const mine = flat.indexOf(it);
             const active = it === cur;
             return h(View, {
-              key: it.key, onClick: () => run(it), onMouseEnter: () => setSel(mine),
+              key: it.key, onClick: () => run(it), handsFinal: it.final === true ? true : undefined, onMouseEnter: () => setSel(mine),
+              handsSelected: active,                 // the row Enter runs: lord-server asks it before an agent's Enter (docs/HANDS.md)
               style: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 6, paddingHorizontal: 8, height: 34, borderRadius: 7,
                 backgroundColor: active ? th.accent : 'transparent' },
             },

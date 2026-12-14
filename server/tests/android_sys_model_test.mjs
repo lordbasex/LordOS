@@ -32,6 +32,36 @@ r = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'sync', running: true, 
 eq('lifecycle actions', r.acts, ['start', null, null, null, null, 'freeze', null, 'stop']);
 eq('stopped at the end', r.s.phase, 'stopped');
 
+// (QA Round 7, R-1) the idle stop refused (Hands, while an agent's input was the last): the next tick asks again at once,
+// not after the idle minutes anew; a refused freeze the same
+{
+  const idle = t0 + 60000;
+  let x = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'sync', running: true, ready: true, now: t0 + 10000 }, { type: 'windows', count: 1, now: t0 + 40000 }, { type: 'windows', count: 0, now: idle },
+    { type: 'tick', now: idle + 1, idleMinutes: 10 }, { type: 'tick', now: idle + M.FREEZE_GRACE_MS, idleMinutes: 10 }, { type: 'tick', now: idle + 10 * 60000, idleMinutes: 10 }]);
+  eq('the stop is asked', x.acts.slice(-1), ['stop']);
+  const before = x.s;
+  let y = M.step(before, { type: 'refused', action: 'stop', idleSince: idle });
+  eq('refused stop: frozen again, the idle clock kept', [y.state.phase, y.state.idleSince], ['frozen', idle]);
+  y = M.step(M.step(y.state, { type: 'sync', running: true, frozen: true, ready: true, now: idle + 10 * 60000 + 5000 }).state, { type: 'tick', now: idle + 10 * 60000 + 5000, idleMinutes: 10 });
+  eq('refused stop: the next tick asks again', y.action, 'stop');
+  // without the refused event (as before): the sync that follows restarts the idle minutes
+  let z = M.step(M.step(before, { type: 'sync', running: true, frozen: true, ready: true, now: idle + 10 * 60000 + 5000 }).state, { type: 'tick', now: idle + 10 * 60000 + 5000, idleMinutes: 10 });
+  eq('(before: a refused stop waited the idle minutes again)', z.action, null);
+  // a refused freeze: running again, frozen at the next tick
+  x = run(M.initial(), [{ type: 'open', now: t0 }, { type: 'sync', running: true, ready: true, now: t0 + 10000 }, { type: 'windows', count: 1, now: t0 + 40000 }, { type: 'windows', count: 0, now: idle },
+    { type: 'tick', now: idle + 1, idleMinutes: 10 }, { type: 'tick', now: idle + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('the freeze is asked', x.acts.slice(-1), ['freeze']);
+  y = M.step(x.s, { type: 'refused', action: 'freeze', idleSince: idle });
+  eq('refused freeze: running again', [y.state.phase, y.state.idleSince], ['running', idle]);
+  eq('refused freeze: asked again', M.step(y.state, { type: 'tick', now: idle + M.FREEZE_GRACE_MS + 5000, idleMinutes: 10 }).action, 'freeze');
+  // a launch or a window since: the phase comes back but the idle clock stays as they left it (a fresh idle period)
+  const launching = { ...before, idleSince: 0, launches: { 'org.example': idle + 10 * 60000 + 100 } };
+  eq('refused stop over a launch since: the idle clock not put back', M.step(launching, { type: 'refused', action: 'stop', idleSince: idle }).state.idleSince, 0);
+  eq('refused stop over a window since: the idle clock not put back', M.step({ ...before, idleSince: 0, windows: 1 }, { type: 'refused', action: 'stop', idleSince: idle }).state.idleSince, 0);
+  // something else happened since (a stop that did happen, then a start): the refusal changes nothing
+  eq('refused over another state: nothing', M.step({ phase: 'running', windows: 1, idleSince: 0 }, { type: 'refused', action: 'stop', idleSince: 5 }).state.phase, 'running');
+}
+
 // a window closed and opened again within the grace: never frozen
 r = run({ phase: 'running', windows: 1, idleSince: 0, readySince: 1 }, [{ type: 'windows', count: 0, now: 100 }, { type: 'windows', count: 1, now: 2000 },
   { type: 'tick', now: 100 + M.FREEZE_GRACE_MS + 10 }]);
@@ -337,5 +367,12 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
   let acts = [];
   for (let t = 60000; t <= 600000; t += 5000) { const r = M.step(st, { type: 'tick', now: t, idleMinutes: 10, busy: M.storeJobsRunning({ jobs: {}, busy: true }) }); st = r.state; acts.push(r.action); }
   eq('busy microG job: never frozen in 9 minutes', acts.filter(Boolean), []);
+}
+// (R-1) the lifecycle's tick is one interval set at the start (its origin the shell's), and a refused pause or stop
+// goes back to the model ('refused'), in sdk/androidsys.js
+{
+  const src = (await import('node:fs')).readFileSync(path.join(here, '../../sdk/androidsys.js'), 'utf8');
+  eq('the tick is one interval, never a chain of timeouts', /setInterval\(tick, 5000\);/.test(src) && !/setTimeout\(tick,/.test(src), true);
+  eq('a refused stop and freeze go back to the model', /lifeRefused\('stop', idleBefore\)/.test(src) && /lifeRefused\('freeze', idleBefore\)/.test(src) && /e\.code === 'hands\.refused'/.test(src), true);
 }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

@@ -414,6 +414,7 @@
   "androidShare.why.changed": "Plik zmienił się podczas kopiowania. Spróbuj ponownie.",
   "androidShare.why.app": "Ta aplikacja Android nie jest zainstalowana.",
   "androidShare.why.off": "Android jest wyłączony. Najpierw otwórz aplikację Android, a potem spróbuj ponownie.",
+  "androidShare.why.paused": "Android jest wstrzymany. Najpierw otwórz aplikację Android, a potem spróbuj ponownie.",
   "androidShare.why.cant": "{app} nie może odebrać tych plików.",
   "androidShare.why.busy": "Inne udostępnianie jest jeszcze kopiowane. Spróbuj za chwilę.",
   "androidShare.why.failed": "Nie udało się udostępnić tych plików.",

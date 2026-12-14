@@ -53,6 +53,166 @@ In development (the latest release is 0.8.10.1-beta).
   `build/brokermail-test` (173: the Calendar, Reminders and Contacts roles, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
   `make test`; 37 checks: reminders over events, moves, imports, a calendar removed, guests only in a recurrence override), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
   a guest refused, its Save on an event without guests and the person's own Save go on).
+- **Hands: Round 7 of the QA of the pop-up key rules (QA 2026-12-14; not in any release).** (HL-2) Search offers
+  "Lock screen", and an agent's Return on it locked the screen: it is final now, like "Log out". (O-1) `open_app store`
+  is refused, but an agent's Return on a Store result in Search brought the person-only Store to the front; every
+  Search result that opens a person-only app or Settings page (`sdk/handsdeny.js`: the Store's results, the optional
+  apps' Store pages, an app or page on the lists) is final for Search (`personOpens`), at every level: each theme's row
+  says `handsFinal`, lord-server refuses the agent's click and its Enter on the lit row, and both runs refuse it for an
+  agent's input. With a person-only app in front, every agent key was refused as "(password)", global shortcuts too;
+  the reason is `hidden-from-agent` now (the shell's `field`, from the fix on main; a test for a global shortcut). (HL-1) With Luna, an agent's click on Files' "Share with an Android app" was not
+  refused by Hands (the app's own check stopped it), and its click on the task pane's "Empty Trash" link answered
+  "done" while nothing happened: Luna's skin drew the menu and the task without the rows' marks. Luna's skin now
+  carries them (LordOS-themes-official), and LordOS no longer depends on a skin doing so: a skin's context menu that
+  doesn't say `handsMarks` is marked as its strongest row while it holds a row only the person chooses
+  (`sdk/appskinmodel.js` `skinMenuMark`; `appskin_test`). Luna's Files menu also has a keyboard now (K-1). (R-1)
+  The audit had `admin android-stop origin=callback` refused while an agent typed, ten minutes after Android's last
+  window closed: the idle stop ran as a callback's run, and the lifecycle took Android for stopped and waited the idle
+  minutes again. Its tick is now one interval set at the desktop's start (a timer keeps the origin of the run that set
+  it), and a pause or stop Hands refuses is asked again at the next tick (`androidsysmodel.js` `refused`). (A-1, A-2)
+  The audit's `key` records carry their mode now, and keys into Search's field or clicks on a shell surface that is no
+  window's are recorded as `win_kind: "shell"` with the layer's name, not as the window behind (the Return that locked
+  the screen was recorded against Notes). `build/hands-test`, `hands_deny_test`, `hands_model_test`,
+  `android_sys_model_test`, `appskin_test`, LordOS-themes-official `tools/menu-marks-test.mjs`.
+  After the independent review of the round: a person-only app (the Store, Passwords, Backups…) no longer opens from an
+  AI agent's click or Enter on a launcher's tile, the Dock, a desktop icon or a deep link, the rule `open_app` already
+  had (`windows.js` `agentLaunchRefused`, asked by `launchApp` and `wm.open` for a new window, a new instance or one
+  given arguments), and the agent's call answers the refusal with its reason instead of "done" (new
+  `lord.hands.refuseInput`, which only refuses: `hands.c` `hands_refuse_delivery`); Lock screen and Switch user
+  are final in every official theme's menu, the agent's ❖L doesn't lock, and `lord.session.lock`/`switchUser` refuse the
+  agent's input or a run it started in C (not the sticky rule, so the idle lock still locks after an agent's turn); an app skin's context menu marked whole
+  refuses the agent's keys too (a `handsPopup` wrapper), and its `handsMarks` counts only as a plain own `true`; a
+  danger or destructive row is `auto`-final in every official theme's menu and in Luna's skin (`rowFinal`, as LordOS's
+  own menus); Search's agent check fails closed; a refused Android stop no longer puts back an idle clock a launch or a
+  window restarted. Tests: `hands-test` (a danger-only row in a skin's menu: refused in the lent window, ordinary
+  elsewhere; a click or an Enter whose opening the shell refused answers that refusal), `launch_gate_scene.mjs`, `hands_deny_test`, `appskin_test`, `android_sys_model_test`; themes `session-rows-test`, `menu-marks-test`.
+- **Hands: an open list on a person-only page took an agent's keys (QA 2026-12-13, H-1; not in any release).** With
+  the "Stop when idle" list open on Settings → Android, an agent's `key Down` was accepted and moved the highlighted
+  row, and Return, space and `type` answered "done" (they chose nothing, but the person's own Return then chose the
+  row the agent had moved to). A list the person opens with the pointer takes the keys as a listener, with no node
+  holding the keyboard focus, and the key gate asked only about the focused node and a dialog that owns the keyboard.
+  lord-server now walks its own `overlay` and `popover` layers before every agent key and text
+  (`hands/handsmark.c` `hands_popup_why`, from `hands_keys_place`) with the same rule as a click on what is there
+  (`hands_node_why`, the one copy of the rule `main.c` had), and refuses while a list, menu or popover of a person-only,
+  never or protected surface is open, whatever has the focus: the answer is `hidden-from-agent` (or `person-only`,
+  `password`), never "done", and nothing is sent. This holds at every level and in a lent window too: the keys into
+  a list have no node, so what a click on a row is checked for (final, the lent window's keys, the action's risk)
+  could not be asked, and an agent that may reach the list clicks its rows. Tooltips and scope boxes with nothing in
+  them don't count. The context menu is drawn in place, in no layer, so the walk did not see it: with Files' menu
+  open on a file, an agent's Down moved the highlight onto "Share with an Android app" (a never row) and the person's
+  own Return then opened it (QA, on the first test build). A menu now says it takes the keys with a new node prop,
+  `handsPopup` (`ui.h` `hands_popup`; the SDK's context menu, `MenuButton`'s
+  and `Dropdown`'s lists; a row whose submenu
+  holds a never or final row is marked as well, so the key that would open that submenu is refused; one test,
+  `sdk/menunav.js` `rowDeny`, decides a row's own mark and the submenu's, so a row with `handsDeny: true` is marked on
+  the row too), and lord-server asks what such a menu holds wherever it shows in its own tree: one with a never,
+  final (`final-action`: Delete Immediately, Empty Trash, Stop Android), person-only or protected row refuses every
+  agent key and text while it is open, Escape included. A sheet's final button does not close its fields.
+  **Fail closed for what nothing classified** (Claude Security on this change): a theme's own menu (the Dock's, the
+  taskbar's, a window's menu; `themes/<id>/components/Menu.jsx`) takes the keys with a token and no node and carried
+  no mark, so with one open an agent's Return on a lit "Empty Trash…" opened the Trash's confirmation, and its Down
+  moved the highlight for the person's next Return. lord-server no longer depends on a theme saying anything: a surface
+  of the `overlay` or `popover` layer that shows and holds no `handsPopup` refuses every agent key and text
+  (`hidden-from-agent`), whatever its rows are; `handsPopup` there now also means "this surface has been classified",
+  and a classified one is asked for its rows as before. One thing lifts that rule, and only that rule: the text field
+  that has the keys is inside that very surface (the launcher's and Search's field). Which field that is, is held in lord-server
+  itself (one holder, `handsmark.c` `hands_field_set`; no node prop): the SDK's focus code says it at every change
+  of the text focus (`lord.hands.textField`, a new native of the desktop's own process: the field's box, or 0 for a
+  token alone, which is how a menu takes the keys). The next word replaces the last, so nothing is left to clear and
+  nothing stale can stay (Claude Security on the first version, which marked the node with a prop whose clear could
+  be refused): a field focused, then a theme's menu taking the keys, is refused at once. The call is never refused,
+  and with a community theme's code on the stack it only ever clears. It gives, so it is asked last: a
+  person-only surface, a never or person-only row, a protected field, a secret field and a marked menu's final row are
+  refused exactly as before (`build/hands-test` holds each). A field with the keys in a window behind lifts nothing,
+  so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
+  the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
+  surface. `handsPopup` is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
+  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) **Enter in a launcher or Search** (Claude Security): with the search field excused, an agent could type the
+  name of a final action and press Enter, which runs the lit result; a result's `handsFinal` only covered its click.
+  The surface now says which row its Enter runs (`handsSelected`, a node prop on the lit row; the SDK's Search panel
+  sets it) and lord-server asks that row before an agent's Return, KP_Enter or typed newline
+  (`hands_popup_enter_why`; `HandsHost.enter_place`): final, never, person-only or protected refuses it, and a
+  surface that lights no row refuses it as well (fail closed), while other keys and text go on. "Log out" is the one
+  final result LordOS's search has (its results: a calculation, apps, Settings pages, the actions dark mode, Do Not
+  Disturb, Lock and Log out, files, recent files, notes, clipboard entries, Help, Store pages, virtual machines,
+  Workspaces' activities and windows; no Restart, Shut Down or Empty Trash result exists). Log out, Restart and Shut Down are final wherever the SDK offers them (the maintainer's rule; the
+  themes' rows get the same mark in LordOS-themes-official): Search's "Log out" result and its row, and the power
+  dialog's Restart / Shut Down button, which was the person's by `handsDeny` and is now final in a lent window too
+  (logging out already refused an agent's input in `logOut`, and a restart an agent's input asked for never
+  confirmed by itself). The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
+  (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus carry their
+  marks from the pinned LordOS-themes-official commit on (`handsPopup`, a row's `handsDeny` from the same `rowDeny`
+  test, the submenu's mark, in Flow's, Cube's and Classic's `Menu.jsx`; Luna and Workspaces use Classic's): with one
+  open an agent's keys go into ordinary rows again, and "Empty Trash…" answers `final-action`. Their Log out, Restart
+  and Shut Down rows and buttons are final (the system menu of Flow, Cube and Workspaces, Classic's power menu,
+  Luna's footer, Control Center's Log Out, Search's result rows). An
+  agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried
+  `handsFinal`).
+  **Independent review of this change (2026-12-14), fixed.** (1) An agent's click on a theme-drawn "Log out" search
+  result with no mark (Classic's start menu, Workspaces' Search) logged out: the shared search run defers the action
+  with a timer, where `lord.hands.injecting()` is already false, and `lord.quit` asked nothing. `lord.quit` now
+  refuses a run whose origin is an agent's (the origin a timer, a frame and a promise job keep), `logOut` asks it
+  before it touches the session's saving, a refused quit no longer stays marked as the theme's, and both search runs
+  refuse a final result for an agent's input before the timer. (2) The person's own Enter on a result an agent's
+  typing lit, when that result is one the agent's Enter is refused (or the surface does not say what is lit), is held
+  back in lord-server until the person does something else (`hands_person_enter_held`). (3) A `handsPopup` box
+  classifies itself and what it holds, not the whole surface: a text or a picture outside it is still unclassified,
+  and the Enter rule is asked of every surface that holds the field. (4) The layers' band is compared as a float
+  (NaN: the strictest; no cast of a huge value). (5) `lord.hands.textField` takes a field's box only; the limit of
+  the tainted-stack rule is stated exactly in docs/HANDS.md. (6) LordOS's own surfaces that are no menu say
+  `handsPopup="panel"` (`<Overlay panel>` in every Overlay of the SDK and the native apps; Search, Live Speech, the
+  emoji and clipboard panels, the app switcher, the overview, the maximize menu), so an agent's keys work in them
+  as before the fail-closed rule; `panel` is never a community theme's node's. Settings' select list says it is a
+  menu. A theme's 1 x 1 keeper of a layer is nothing before the layout too. The key gate allows nothing when the
+  shell's answer does not say `allowed`. Tests: `build/hands-test` (1576), `tests/hands_deny_test.mjs` (214),
+  `tests/hands_e2e.py` `search_click` (the agent types "log out" and clicks the row in Classic and Workspaces: the
+  session stays; the person's Enter is held; their click logs out). Settings →
+  Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps
+  already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
+  `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17
+  checks that fail without the walk), `tests/hands_e2e.py` `popup_keys` on a private desktop (Settings → Session's
+  list opened by the person's click: 9 checks fail on the old gate, where the person's Return then chose "Ask") and
+  `theme_menus` (on the real bundles of the five official themes, each on a private desktop of its own: nothing open,
+  the agent's key goes in; the window's menu, the theme's own, opened by the person: Down, Return, space and text
+  refused, Files still open; the Trash's menu from the Dock, the desktop icon, the Classic taskbar or Files' sidebar
+  with the person's pointer on "Empty Trash…": the agent's Return, KP_Enter, space, Down, Up and text refused, its
+  click by ref and by coordinate refused as final, nothing emptied and no confirmation, the trail refused; the
+  person's own Return then opens the confirmation, itself the person's, and their Escape leaves the file; 136
+  checks) and
+  `menu_keys` (QA's sequence on the Trash's menu, which has a final row: the agent's Down x3, Return, Up, space and
+  text refused, then the person's Down and Return put the file back; 9 checks fail without the rule, where the
+  person's keys landed two rows further).
+
+- **The Store's Android "Vendor apps" list and its APK checks now target Android 17 (in development; with
+  LordOS-bridge `feat/commercial-sdk37`).** The maintainer chose LineageOS 24.0 (Android 17) as the only Android image
+  LordOS ships, and 23.2 (Android 16) is frozen. The 24.0 TEST image's `build.prop` says
+  `ro.build.version.sdk=37`. Two things depended on the SDK. APK Signature Scheme v3.1 can bind a different signing
+  certificate per SDK range, so the pinned `signer.current` of the signed list is "the certificate the image's SDK
+  binds". Android 17 also brings a new scheme.
+  - `server/src/droidstore/acomm.h` `AC_SDK` is 37, and the list must say exactly `"sdk": 37`. **Only 37 is
+    accepted**: the 36 lists were never published (lordos.org/android/commercial-amd64.json was a 404 on
+    2026-12-14), and a list for another SDK pins other signers. The install decision's minSdk limit follows
+    (`minSdk ≤ 37`). A `_Static_assert` in `acomm.c` keeps `AC_SDK` equal to `APK_SDK`.
+  - `lord-fdroid` (`server/src/droidstore/apk.c` / `apk.h`, kept in step with LordOS-bridge `store/fdroid/apk.c`):
+    `APK_SDK` is 37, so `--apk` and `--apk-verify` read the signer SDK 37 binds. That is the v3.1 signer whose
+    `[minSdk, maxSdk]` contains 37, else v3, else v2. The F-Droid / IzzyOnDroid path's index match uses the same
+    signer.
+  - **A v3.2 entry (`0x70e1c89f`, the hybrid classical + ML-DSA scheme) is refused** in both modes. Android 17's
+    `ApkSignatureSchemeV3Verifier` (24.0 tree) verifies v3.2 before v3.1 when the flag `apk_pqc_hybrid_signing` is on,
+    and it is `ENABLED`, read-only, in the `cp2a` release our image is built from. Android would then bind a signer
+    this reader doesn't read or verify, so the signer checked here might not be the one Android binds. Fail closed
+    until ML-DSA verification is added. None of the list's 28 APKs carries one.
+  - The F-Droid compatibility level (`astore.h` `AS_SDK`, "the image is Android 17") and the Store model's fallback
+    device (`sdk/androidmodel.js` `DEVICE`) are 37, so minSdk 37 apps are offered and 38 is "too new".
+  - Site deploy: `tools/web/deploy.sh` never uploads or deletes `android/commercial-*`. Before this, its
+    `--delete` sync would have removed a published list on the next site deploy. New
+    `tools/release/publish-android-commercial.sh` publishes a signed list and its `.sig`. Before uploading, it
+    checks the signature with the release key and the list's kind, arch and sdk against `AC_SDK`. It then checks
+    the bytes the site serves.
+  - Tests: `tests/acomm_test.c` (sdk 36 and 38 refused, 37 taken; minSdk 37 accepted, 38 incompatible), new
+    synthetic fixtures copied from LordOS-bridge (`tests/fixtures/fdroid/apks`: a v3.1 split at 36/37 and a
+    descendant from 38; `vapks/v31-split-37.apk`, `v32-hybrid.apk` in both) that fail at SDK 36 and pass at 37,
+    `tests/android_model_test.mjs`.
 - **lord-sessiond's cgroup placement child no longer dies at every start (QA 2026-12-14, B-1).** Since 0.8.10-beta the
   kernel log of every boot carried `lord-sessiond[…]: segfault at 10 … in libc.so.6`, a fraction of a second after the
   first session started, with nothing visible on the desktop. Cause: `main` forked the placement child (`cgsup.c`, the
@@ -74,6 +234,56 @@ In development (the latest release is 0.8.10.1-beta).
   order of the start in `main`; without the checks in `cgsup.c` 4 fail, one with SIGSEGV). Checked on the test VM with the rebuilt lord-sessiond: no segfault line at boot or
   after `systemctl restart lordos` with a session open, one "root-owned scopes" line per start, the compositors keep
   their score.
+- **Wayland: one app can no longer take all of lord-server's open files.** Every file an app sends over its Wayland
+  connection is an open file of lord-server from the moment the socket is read, whether or not a request ever takes
+  it, and every file lord-server sends an app stays open here until the app reads. libwayland keeps both in buffers as
+  large as the client's data buffer, with no limit of their own: 1024 files each with its default, 65536 since the
+  buffer was raised to 256 KiB for apps that keep committing across a stall, and 65536 is every file lord-server may
+  open. Measured with a headless lord-server (`tests/wlfds_headless.sh`, `tests/wlfds_client.c`), before this change:
+  with the 65536 files of a session, a client that sends 28 files with every byte of a request it never finishes took
+  the whole table and lord-server answered nobody any more; linux-dmabuf parameter sets that are never made into a
+  buffer took 65505 files (they never had a limit, with any buffer size); keymaps asked for and never read, 8163
+  before the 256 KiB of events closed that client. With 4096 files allowed, which is how the test runs, each of
+  those, the dmabuf format tables and the selections never read took between 2630 files and all of them, and with the
+  table full lord-server logged "failed to accept: Too many open files" in a loop and no other app could connect.
+  Now lord-server counts each client's files itself (`src/wl/wlfds.c`). libwayland does not say how many it holds,
+  so they are counted where they pass: lord-server defines `recvmsg()` and `sendmsg()`, which take the place of
+  libc's for the whole process (libwayland calls them; on any socket that is not a Wayland client's, and on any other
+  thread, they only call libc's), and a protocol logger sees every request and event that carries a file. A client is
+  disconnected, with a `wl_display` error and a line in the log, when more than a sixteenth of the files lord-server
+  may open (4096 of 65536; libwayland's default held 1024) wait for a request to take them or for the app to read
+  them; the files of the read that goes over are closed before libwayland stores them. Bounded per client as well:
+  the dmabuf planes kept in parameter sets and buffers (a quarter of the table, 16384), and the shm pools: lord-server
+  keeps no file of a pool but a mapping, and a process has 65530 of those (measured: the client that reached that
+  number got "failed mmap: Cannot allocate memory" and was closed; what the other apps and lord-server's own memory
+  get while one client sits just under it was not run, and nothing bounded it). Every mapped pool is now counted,
+  from its request until the client has let go of the pool and of every buffer made from it; a client with more than
+  an eighth of the mappings (8191) is disconnected at the request that goes over, and when all clients together have
+  more than half of them (32765), the client with the most pools is the one disconnected, whoever asked: six
+  connections of 8127 pools each leave four connected, a window opens beside them, and after they leave lord-server
+  has the mappings it started with. The selection reads that wait for an app that never answers are 16 at most
+  (the oldest is given up; each held a pipe for good before: that is the selections flood above), and so are the
+  clipboard writes that wait for an app that never reads (from reading the code, which had the same shape; there is
+  no flood of those in the test, which would need the keyboard focus).
+  And the last sixteenth of the table is never given to a client's file or to a new connection, so lord-server's own
+  files still open when many clients together fill it. That last rule protects lord-server, not the other apps: the
+  bounds are per client and the table is one, so enough connections that each stay under their bound still fill it
+  (15 of them now, 60 with libwayland's default), and then the client that sends next is the one disconnected and no
+  new app connects until files are freed. An app that is not flooding is not touched: three quarters of the bound in
+  shm pools sent at once to a stopped lord-server is accepted, and after each flood a second client opens a window.
+  Xwayland, which holds the pools of every X app, is never the one picked when all clients' pools are too many (only
+  its own bound applies to it): connections that each keep a little fewer pools than it would otherwise end every X
+  app at once. A child lord-server forks gets libc's `recvmsg()` and `sendmsg()` alone. A client's count is found by
+  its socket's number (one array index), never by walking a list, and no client is ended while one is being
+  dispatched: one told to go is ended after the dispatch, before the flush. The whole test also runs with a
+  lord-server built with ASan and UBSan, with no report (every mode passes, the shm pools of all clients included,
+  where the client ended is not the one whose request went over).
+- **GTK 4 style sheet: a read past the text to write.** The check that decides whether `~/.config/gtk-4.0/gtk.css`
+  is LordOS's to replace measured the new text with `strlen()`, on bgsave's copy of it, which has no NUL after it:
+  a read of one byte or more past the copy on bgsave's thread at every change of the window buttons' look (found
+  by ASan while running the test above). The length is now passed with the text (`tests/gtktheme_test.c` has the
+  case, an exact copy with nothing after it).
+
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
@@ -130,6 +340,17 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+
+- **Files → Share with an Android app said "Android is off" while Android was only paused (QA 2026-12-13).**
+  lord-server answers one word, "off", for stopped and for paused; the sheet and the drop's notice now say "Android is
+  paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),
+  in every language.
+- **Files' sidebar no longer lists Android's images while Android runs (QA 2026-12-14, Round 7 M-1).** With Android
+  started, the sidebar showed two extra places to mount, "vendor" and "/": the loop devices lord-droid backs with
+  `/var/lib/lordos/android/images/vendor.img` and `system.img`, whose file systems are mounted only inside Android's
+  namespace, so to the desktop they looked like free partitions. `lord.disks.list` (`server/src/disk/disk.c`
+  `skip_disk`) now leaves out a loop whose backing file is under lord-droid's or Waydroid's folder
+  (`disk_loop_hidden`); a loop backed by a person's own image is listed as before. Test: `build/disk-test`.
 
 - **Android apps: an app that closes as it opens now says so (QA ws248, C-1, with LordOS-bridge round 15i).** VLC
   opened a window that lived 30 ms and then closed with the app. That was enough for LordOS to count the launch as

@@ -140,3 +140,17 @@ export function menuWidth(items, { min = 0, max = MENU_MAX_W, area = 0, row } = 
   const cap = Math.max(0, area > 0 ? Math.min(max, area - 16) : max);
   return Math.ceil(Math.min(Math.max(w, Math.min(min, cap)), cap));
 }
+
+// A submenu, at any depth, holds a row only the person chooses (never, final). The row that opens it then carries a
+// mark of no size (handsDeny never), so lord-server refuses an agent's keys while the parent menu is open: the key that
+// would open the submenu is asked before the submenu is on the screen (docs/HANDS.md, handsPopup). A submenu that is
+// not a list yet (made when opened) counts as holding one.
+// What a row says to its own node (handsDeny): 'never', true for any other handsDeny it carries, else undefined. One
+// test for the row's mark and for the submenu's (holdsPersonRow), so a row the helper counts is always marked itself.
+export const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+export const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
+  : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+// A row's handsFinal, one test for LordOS's own menus and a skin's (appskinmodel.js skinMenuMark): final true; a danger
+// or destructive row 'auto' (final inside a person-only surface or the lent window), unless it says final: false
+export const rowFinal = (it) => (!it || typeof it !== 'object' ? undefined : it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined);
+export const SUBMENU_MARK_STYLE = Object.freeze({ position: 'absolute', left: 0, top: 0, width: 0, height: 0 });

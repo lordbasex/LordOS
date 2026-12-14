@@ -37,7 +37,7 @@ function Panel() {
   const box = mainBox();
   const W = Math.min(640, box.width - 40);
   return (
-    <View onClick={() => open.set(false)} style={{ position: 'absolute', ...box }}>
+    <View handsPopup="panel" onClick={() => open.set(false)} style={{ position: 'absolute', ...box }}>
       <View onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', left: Math.round((box.width - W) / 2), top: Math.round(box.height * 0.16),
         width: W, borderRadius: 14, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 24px 60px rgba(0,0,0,0.5)', overflow: 'hidden' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 }}>

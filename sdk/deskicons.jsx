@@ -738,7 +738,8 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
     const files = group.filter((x) => isFileKey(x.key) && x.path);
     const open = { label: t('files.menu.open'), onClick: () => group.slice(0, 16).forEach(openItem) };
     if (it.place === 'trash') {
-      return [open, '-', { label: t('shell.trash.empty'), disabled: !trash.full, onClick: () => setAskEmpty(true) }];
+      // final, as the Dock's and Files' "Empty Trash…" is (sdk/trashmenumodel.js): never an AI agent's click or key
+      return [open, '-', { label: t('shell.trash.empty'), final: true, disabled: !trash.full, onClick: () => setAskEmpty(true) }];
     }
     if (it.place === 'home') return [open];
     if (it.place === 'drive' || it.place === 'network') {

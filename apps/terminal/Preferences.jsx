@@ -144,7 +144,7 @@ function Picker({ t, value, options, onChange, width = 240, placeholder = '—' 
         </View>
       </View>
       {open && (
-        <Overlay anchor={btn} onClose={() => setOpen(false)}>
+        <Overlay panel anchor={btn} onClose={() => setOpen(false)}>
         <View style={{ position: 'absolute', top: 28, left: 0, right: 0, height: Math.min(250, options.length * 24 + 10), borderRadius: 8, border: `1px solid ${t.separator}`,
           backgroundColor: t.mode === 'dark' ? '#2c2c31' : '#ffffff', boxShadow: '0 6px 18px rgba(0,0,0,0.25)' }}>
           <ScrollView style={{ padding: 4 }}>
