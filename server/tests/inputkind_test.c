@@ -112,12 +112,31 @@ int main(void) {
         for (int c = 0; c < 20; c++) input_held_note(held, KEY_1 + c, 1);
         n = input_resync_releases(held, now, codes, 8);                          /* more than fit: the rest next time */
         CHECK(n == 8 && input_resync_releases(held, now, codes, 8) == 8 && input_resync_releases(held, now, codes, 8) == 4);
-        /* after a resync, the real release of a key already released (or never pressed for us) goes no further */
-        memset(held, 0, sizeof held);
+        /* after a resync: A held and still down, B down in the kernel but never delivered (its press was dropped),
+         * C up everywhere. B's release and repeat go no further; A and C as ever; once B is settled, nothing is left */
+        memset(held, 0, sizeof held); memset(now, 0, sizeof now);
+        unsigned long und[IK_HELD_LONGS];
+        int left = -1;
         input_held_note(held, KEY_A, 1);
-        CHECK(input_held_pass(held, 1, KEY_A, 0) && input_held_pass(held, 1, KEY_A, 2));
-        CHECK(!input_held_pass(held, 1, KEY_B, 0) && !input_held_pass(held, 1, KEY_B, 2) && input_held_pass(held, 1, KEY_B, 1));
-        CHECK(input_held_pass(held, 0, KEY_B, 0));                               /* never resynced: as before */
+        set(now, KEY_A); set(now, KEY_B);
+        CHECK(input_resync_undelivered(und, now, held) == 1 && IK_BIT(und, KEY_B) && !IK_BIT(und, KEY_A));
+        CHECK(input_held_pass(held, und, KEY_A, 2, &left) && left == -1);   /* held: its repeat goes on */
+        CHECK(input_held_pass(held, und, KEY_C, 1, &left) && left == -1);   /* a new press goes on */
+        input_held_note(held, KEY_C, 1);
+        CHECK(input_held_pass(held, und, KEY_C, 0, &left) && left == -1);   /* and its release */
+        input_held_note(held, KEY_C, 0);
+        CHECK(!input_held_pass(held, und, KEY_E, 0, &left));                /* never down for us: no further */
+        CHECK(!input_held_pass(held, und, KEY_B, 2, &left) && left == -1);  /* a pending repeat: dropped, still pending */
+        CHECK(!input_held_pass(held, und, KEY_B, 0, &left) && left == 0);   /* its release: dropped, and settled */
+        /* a press of a pending key (it went up in what was dropped) goes on and settles it */
+        set(now, KEY_D); left = -1;
+        CHECK(input_resync_undelivered(und, now, held) == 1);
+        CHECK(input_held_pass(held, und, KEY_B, 1, &left) && left == 1 && input_held_pass(held, und, KEY_D, 1, &left) && left == 0);
+        /* nothing pending: consistent at once; unknown state (the ioctl failed): every key pending, for good */
+        memset(now, 0, sizeof now); set(now, KEY_A);
+        CHECK(input_resync_undelivered(und, now, held) == 0);
+        CHECK(input_resync_undelivered(und, NULL, held) == 1 && IK_BIT(und, KEY_A) && IK_BIT(und, KEY_Z));
+        CHECK(input_held_pass(held, und, -1, 0, &left) && input_held_pass(held, und, KEY_CNT, 0, &left));   /* out of range: on */
         input_held_note(held, KEY_A, 0);
         input_held_note(held, -1, 1); input_held_note(held, KEY_CNT, 1);         /* out of range: ignored */
         CHECK(input_resync_releases(held, now, codes, 8) == 0);
