@@ -599,17 +599,16 @@ static int out_at_pointer(const Server *s);
 /* The window drag modifier's state came from the remote desktop or the test hooks (remote_key), not a keyboard here. */
 static int mods_injected;
 /* ❖ and Alt are tracked from every keyboard and a release can be lost (another console, a keyboard that sleeps or is
- * unplugged with the key down): before a press becomes a window drag, the kernel is asked whether one of this
- * computer's keyboards really holds the modifier (EVIOCGKEY), so a stale state never turns every click into a move.
- * What the remote desktop injected is taken as it is. */
+ * unplugged with the key down): before a press becomes a window drag, one of this computer's keyboards must really
+ * hold the modifier, by the keys input.c delivered from each (InputDevice.held, reset when a device is opened again),
+ * so a stale state never turns every click into a move. Not EVIOCGKEY: it drops the keyboard's queued key events
+ * (evdev_handle_get_val), releases included. What the remote desktop injected is taken as it is. */
 static int drag_mod_really_held(Server *s) {
     if (mods_injected) return 1;
     int key1 = grab_mod() == GRAB_MOD_SUPER ? KEY_LEFTMETA : KEY_LEFTALT, key2 = grab_mod() == GRAB_MOD_SUPER ? KEY_RIGHTMETA : KEY_RIGHTALT;
     for (int i = 0; i < s->input.count; i++) {
-        unsigned char keys[KEY_MAX / 8 + 1];
-        memset(keys, 0, sizeof keys);
-        if (s->input.dev[i].fd < 0 || ioctl(s->input.dev[i].fd, EVIOCGKEY(sizeof keys), keys) < 0) continue;
-        if (((keys[key1 / 8] >> (key1 % 8)) & 1) || ((keys[key2 / 8] >> (key2 % 8)) & 1)) return 1;
+        const InputDevice *d = &s->input.dev[i];
+        if (d->fd >= 0 && (IK_BIT(d->held, key1) || IK_BIT(d->held, key2))) return 1;
     }
     if (grab_mod() == GRAB_MOD_SUPER) s->meta = 0; else s->alt = 0;
     return 0;
@@ -1792,18 +1791,17 @@ static void vt_signal(Server *s) {
     }
 }
 
-/* Ctrl and Alt as the kernel has them on one keyboard right now (EVIOCGKEY); 0 when it can't be asked */
 /* the community themes' watchdog (community_watch, below): Ctrl+Alt+Shift+Backspace sets rescue */
 static struct { double since; int healthy; volatile int rescue; char prev[1024]; } cw;
 
-static int zap_held(int fd, int *ctrl, int *alt) {
-    unsigned char keys[KEY_MAX / 8 + 1];
-    memset(keys, 0, sizeof keys);
-    if (fd < 0 || ioctl(fd, EVIOCGKEY(sizeof keys), keys) < 0) return 0;
-#define HELD(k) ((keys[(k) / 8] >> ((k) % 8)) & 1)
-    *ctrl = HELD(KEY_LEFTCTRL) || HELD(KEY_RIGHTCTRL);
-    *alt = HELD(KEY_LEFTALT) || HELD(KEY_RIGHTALT);
-#undef HELD
+/* Ctrl and Alt really held on this keyboard, from the keys input.c delivered from it (InputDevice.held, kept per device
+ * and reset when it is opened again: another console, a keyboard that slept or reconnected). Not EVIOCGKEY: the kernel
+ * drops this client's queued key events when asked (evdev_handle_get_val → __evdev_flush_queue), so asking lost the
+ * releases still queued (Backspace's, Ctrl's) and left keys down. A device that isn't a real one (fd < 0): never. */
+static int zap_held(const InputDevice *d, int *ctrl, int *alt) {
+    if (!d || d->fd < 0) return 0;
+    *ctrl = IK_BIT(d->held, KEY_LEFTCTRL) || IK_BIT(d->held, KEY_RIGHTCTRL);
+    *alt = IK_BIT(d->held, KEY_LEFTALT) || IK_BIT(d->held, KEY_RIGHTALT);
     return 1;
 }
 
@@ -1886,13 +1884,13 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         if (ev->code == KEY_LEFTMETA || ev->code == KEY_RIGHTMETA) s->meta = ev->value != 0;
         if (ev->code == KEY_LEFTMETA || ev->code == KEY_RIGHTMETA || ev->code == KEY_LEFTALT || ev->code == KEY_RIGHTALT) mods_injected = 0;
         /* Ctrl+Alt+Backspace ends the session at once. The modifiers are tracked from every keyboard and a release can
-         * be lost (another console, a keyboard that sleeps or reconnects), so the kernel is asked whether Ctrl and Alt
-         * are really held on this keyboard: a stale state must never end a session on a lone Backspace. */
+         * be lost (another console, a keyboard that sleeps or reconnects), so Ctrl and Alt must really be held on this
+         * keyboard (zap_held): a stale state must never end a session on a lone Backspace. */
         /* Ctrl+Alt+Shift+Backspace: back to Flow, whatever theme runs (a community theme can't take this key: it is
          * handled here, before any JavaScript; community_watch does the switch) */
         if (ev->code == KEY_BACKSPACE && ev->value == 1 && s->ctrl && s->alt && s->shift && !s->greeter) {
             int ctrl = 0, alt = 0;
-            if (zap_held(d->fd, &ctrl, &alt) && ctrl && alt) {
+            if (zap_held(d, &ctrl, &alt) && ctrl && alt) {
                 fprintf(stderr, "lord-server: Ctrl+Alt+Shift+Backspace on %s: restoring Flow\n", d->name);
                 cw.rescue = 1;
             }
@@ -1900,7 +1898,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         }
         if (ev->code == KEY_BACKSPACE && ev->value == 1 && s->ctrl && s->alt) {
             int ctrl = 0, alt = 0;
-            if (zap_held(d->fd, &ctrl, &alt) && ctrl && alt) {
+            if (zap_held(d, &ctrl, &alt) && ctrl && alt) {
                 fprintf(stderr, "lord-server: Ctrl+Alt+Backspace on %s: ending the session\n", d->name);
                 s->quit = 1;
             } else {
@@ -1912,7 +1910,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
          * physical keyboard, before any JavaScript; nothing an agent injects passes through on_input */
         if (ev->code == KEY_ESC && ev->value == 1 && s->ctrl && s->alt && !s->shift) {
             int ctrl = 0, alt = 0;
-            if (zap_held(d->fd, &ctrl, &alt) && ctrl && alt) {
+            if (zap_held(d, &ctrl, &alt) && ctrl && alt) {
                 fprintf(stderr, "lord-server: Ctrl+Alt+Esc on %s: every AI agent stopped (Hands)\n", d->name);
                 hands_panic();
                 break;

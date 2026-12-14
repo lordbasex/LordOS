@@ -3,18 +3,19 @@
 // person's Android runs or is paused. A still glyph, no timer of its own (androidsys.js already reads the state every
 // few seconds while Android runs). Its menu: "Android is running · 812 MB" or "Android is paused", Stop Android (the
 // person's own: an AI agent never presses it, handsFinal) and Android Settings.
-import { createElement as h, useRef, useState } from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, displayAt } from '@lordos/runtime';
 import { useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t, formatNumber } from './i18n.js';
-import { wm } from './windows.js';
+import { wm, windows } from './windows.js';
 import { Overlay } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { registerStatusItem } from './statusitems.js';
 import { trayMenuAt } from './traymodel.js';
 import { androidSys, stopAndroid } from './androidsys.js';
-import { itemState } from './androidsysmodel.js';
+import { itemState, isAndroidWindowId, androidPlaying, NO_WINDOW_NOTICE_MS } from './androidsysmodel.js';
+import { soundState } from './sound.js';
 
 const boxOf = (ref) => { try { return ref.current ? lord.getLayout(ref.current.id) : null; } catch (e) { return null; } };
 
@@ -35,11 +36,26 @@ function AndroidItem({ height, color }) {
   const st = useStore(androidSys);
   const [menu, setMenu] = useState(false);
   const btn = useRef(null), closed = useRef(0);
-  const it = itemState(st);
+  // Android up with no window open for a while: the item says so, or that Android is playing sound (LordOS's own
+  // sound state). Each store is read through a selector, so the item is drawn again only when one of these changes.
+  const open = useStore(windows, (ws) => ws.filter((w) => isAndroidWindowId(w.args?.appId)).length);
+  const starting = useStore(windows, (ws) => ws.some((w) => w.app === 'androidstart'));
+  const playing = useStore(soundState, (s) => androidPlaying(s?.inputs));
+  const alone = !!st.running && !st.frozen && open === 0 && !starting;
+  const since = useRef(0);
+  const [, again] = useState(0);
+  if (!alone) since.current = 0; else if (!since.current) since.current = Date.now();
+  useEffect(() => {
+    if (!alone) return undefined;
+    const id = setTimeout(() => again((n) => n + 1), Math.max(0, since.current + NO_WINDOW_NOTICE_MS - Date.now()) + 50);
+    return () => clearTimeout(id);
+  }, [alone]);
+  const it = itemState(st, { windows: open, playing, starting, quietMs: since.current ? Date.now() - since.current : 0 });
   if (!it.shown) return null;
   const fg = color || th.text;
   const line = it.key === 'android.status.running' && it.memoryMiB
     ? t('android.status.runningMemory', { mb: formatNumber(it.memoryMiB, 0) }) : t(it.key);
+  const dot = it.attention ? h(View, { style: { position: 'absolute', right: 2, top: Math.max(0, height / 2 - 10), width: 6, height: 6, borderRadius: 3, backgroundColor: th.accent } }) : null;
   const onClick = (e) => { e?.stopPropagation?.(); if (Date.now() - closed.current > 300) setMenu(true); };
   const box = menu ? boxOf(btn) : null;
   const d = box ? displayAt(box[0] + box[2] / 2, box[1] + box[3] / 2) : null;
@@ -55,7 +71,7 @@ function AndroidItem({ height, color }) {
     ref: btn, onClick, focusable: true, title: line, accessibilityLabel: line, accessibilityRole: 'button',
     style: { height, width: 24, alignItems: 'center', justifyContent: 'center', opacity: st.frozen ? 0.55 : 1 },
   },
-  h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }),
+  h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }), dot,
   at ? h(Overlay, { panel: true, anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
 }
 

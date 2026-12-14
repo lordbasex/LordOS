@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "تھوڑی دیر بعد دوبارہ کوشش کریں، یا کمپیوٹر ری اسٹارٹ کریں۔",
   "android.appNotOpened": "ایپ نہیں کھلی",
   "android.appNotOpenedHint": "اینڈرائیڈ چل رہا ہے، لیکن ایپ کی ونڈو ظاہر نہیں ہوئی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+  "android.appClosedHint": "ایپ کھلتے ہی بند ہو گئی۔ دوبارہ کوشش کریں؛ اگر یہ بار بار بند ہو تو شاید یہ اس کمپیوٹر پر کام نہیں کرتی۔",
   "android.retry": "دوبارہ کوشش کریں",
   "android.close": "بند کریں",
   "category.Android": "Android ایپس"

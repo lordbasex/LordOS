@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "Cuba lagi sebentar lagi, atau mulakan semula komputer.",
   "android.appNotOpened": "Apl tidak dibuka",
   "android.appNotOpenedHint": "Android sedang berjalan, tetapi tetingkap apl tidak muncul. Cuba lagi sebentar lagi.",
+  "android.appClosedHint": "Apl tertutup sebaik sahaja dibuka. Cuba lagi; jika ia terus tertutup, ia mungkin tidak berfungsi pada komputer ini.",
   "android.retry": "Cuba Lagi",
   "android.close": "Tutup",
   "category.Android": "Apl Android"

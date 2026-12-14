@@ -322,6 +322,70 @@
     for (let i = 0; i < 24 && A.state.get().names.Multimedia !== `Multimedia (${other})`; i++) await sleep(250);
     step('another language: the catalog read again in it', A.state.get().names.Multimedia === `Multimedia (${other})`, A.state.get().names.Multimedia);
 
+    // S-2 (2026-12-13): an id typed 30 ms apart in the section's search keeps every character, and no key waits for the
+    // list: the key's own turn draws only the field (SearchField's defer); the list comes once the keys pause, in a
+    // transition (with the list in a transition per key, 4 runs of 9 had one key turn commit it, 139–169 nodes)
+    await openStore({ page: 'src:android' });
+    const field = shownText(sdk.t('store.search.in.android'));
+    step('search: the section\'s field', !!field);
+    if (field) {
+      await press(field);
+      let ops = 0;
+      const counted = ['createNode', 'appendChild', 'insertBefore', 'removeChild', 'destroy'].map((name) => {
+        const real = lord[name];
+        lord[name] = (...a) => { ops++; return real(...a); };
+        return () => { lord[name] = real; };
+      });
+      const word = 'org.example.jotter';
+      const perKey = [];
+      for (const ch of word) {
+        const before = ops, t0 = performance.now();
+        globalThis.__lordKey(30, 1, ch, ch, ch, 0);
+        await null; await null;                      // the key's own update is flushed in a microtask before this goes on
+        globalThis.__lordKey(30, 0, ch, ch, ch, 0);
+        perKey.push(`${ops - before}/${Math.round(performance.now() - t0)}ms`);
+        await sleep(30);
+      }
+      counted.forEach((undo) => undo());
+      await sleep(1500);
+      step(`search: ${word.length} characters 30 ms apart, every one in the field`, !!shownText(word));
+      step('search: no key waits for the list (its nodes come after the key)', Math.max(...perKey.map((x) => parseInt(x, 10))) <= 12, `nodes/time per key ${perKey.join(',')}`);
+      step('search: then the list is the search\'s', !!shownText('Jotter') && !shownText('Melody'));
+      await shot('search-typed');
+    }
+
+    // C-1 (2026-12-14): lord-droid-wm saw the launched app close as it opened (the state file's launch_failed=). An older
+    // one (before this launch) is not about it; one for this launch makes the loading window say the app closed as it
+    // opened, with Try Again, within a couple of the watcher's ticks
+    const loadingOf = (pkg) => sdk.windows.get().find((w) => w.app === 'androidstart' && w.args?.pkg === pkg);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.stuck', at: Math.floor(Date.now() / 1000) - 30 };
+    const t0 = Date.now();
+    const launchedOk = sdk.launchApp('desktop:waydroid.org.example.stuck');
+    await sleep(2500);
+    step('launch_failed: an older one is not about this launch', launchedOk === true && !loadingOf('org.example.stuck')?.args?.launchFailed);
+    // the app's window for 30 ms (VLC, QA ws248): not shown, the loading window stays and the launch goes on
+    const lw0 = loadingOf('org.example.stuck');
+    // as sdk/wayland.js maps a Linux window (a surface that doesn't exist: nothing to draw), then closed 30 ms later
+    const brief = sdk.wm.open('linux', { instance: '999999', frame: { x: 200, y: 200, w: 300, h: 200 }, args: { surface: 999999, appId: 'waydroid.org.example.stuck' } });
+    await sleep(30);
+    sdk.wm.close(brief || 'linux#999999', true);
+    await sleep(1500);
+    step('a window of 30 ms is not the app shown: the loading window stays', !!lw0 && !!loadingOf('org.example.stuck') && loadingOf('org.example.stuck').id === lw0.id);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.other', at: Math.floor(Date.now() / 1000) };
+    await sleep(1500);
+    step('launch_failed: another app\'s is not about this one', !loadingOf('org.example.stuck')?.args?.launchFailed);
+    globalThis.__sceneLaunchFailed = { pkg: 'org.example.stuck', at: Math.floor(Date.now() / 1000) };
+    let lw = null;
+    for (let i = 0; i < 16 && !(lw = loadingOf('org.example.stuck'))?.args?.launchFailed; i++) await sleep(250);
+    step('launch_failed: the loading window says it failed, closed as it opened', !!lw && lw.args.launchFailed === true && lw.args.launchClosed === true,
+      `after ${Date.now() - t0} ms`);
+    await sleep(600);
+    step('launch_failed: "the app didn\'t open", its hint and Try Again', !!shownText(sdk.t('shell.android.appNotOpened'))
+      && !!shownText(sdk.t('shell.android.appClosedHint')) && !!shownText(sdk.t('shell.android.retry')));
+    await shot('launch-failed');
+    globalThis.__sceneLaunchFailed = null;
+    if (lw) sdk.wm.close(lw.id, true);
+
     log('done');
   })();
 })();

@@ -631,6 +631,7 @@ desktop, a busy shell) answers `app-settling` to `read_window`, `find` and its s
 (`sdk/handsmodel.js` `unframedWindow`): it is there, and the agent is told to wait and try again. Minimized or on a
 hidden desktop it has nothing to read: `not-found`, as before.
 | `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
+| `password` | a secret field has the keys or is the ref (the shell's `field`, or a protected node natively); a person-only app in front or a protected window with no such field answers `hidden-from-agent` (until 0.8.10.1 those said `password` too: the Store, QA 2026-12-14). Refused the same either way | hand the turn over |
 | `stopped`, `denied`, `off` | the person ended it (`denied`: they pressed Deny on the prompt; a connection lord-server merely forgot, after Resume, an unlock or its own restart, is never told `denied`: `lordos-mcp` says Hello again and makes the call once more) | stop and ask; `stopped`'s sentence says Hands is paused and that only the person resumes it (Resume on the notice at the top of their screen, or Settings > AI > Hands) |
 
 `tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
@@ -1335,8 +1336,7 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   theme's launcher is refused and it clicks the result, whose own mark is asked). Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
   counted, laid out or not (a box of a fixed 1 x 1): its Enter runs bar controls an agent may click anyway, none final.
   **QA Round 7 (2026-12-14).** A person-only app in front refuses every agent key, global shortcuts included, with the
-  reason `hidden-from-agent` (the shell's focus answer says `denied`; `secure`, told as `password`, is only a protected
-  or secure field, a protected window or the system band: `handsmodel.js` `passwordPlace`). An app skin's context
+  reason `hidden-from-agent` (the shell's focus answer says `field: false`; `password` only for a secret field). An app skin's context
   menu (region `contextMenu`) draws the app's rows itself: one that doesn't say its component's `handsMarks` is marked
   whole as its strongest row while it holds a row only the person chooses (`appskinmodel.js` `skinMenuMark`: handsDeny
   `never` or true, or handsFinal true or `auto` for a danger row, the same test as LordOS's own menus,

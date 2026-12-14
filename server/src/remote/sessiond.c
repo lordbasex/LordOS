@@ -1691,10 +1691,8 @@ int main(int argc, char **argv) {
     mkdir("/run/lordos", 0755);
     /* delegated cgroup (Delegate=yes): sessiond moves into the "supervisor" leaf and each session gets
      * its own subtree (cgroup_delegate_session in sess.c). Without delegation it works as before. */
-    if (!cgroup_service_init()) {
-        sd_log("cgroup: delegated service; each session will get its own subtree");
-        sd_cgroup_start();          /* app scopes are root's: placed on request (cgsup.c) */
-    }
+    int delegated = !cgroup_service_init();
+    if (delegated) sd_log("cgroup: delegated service; each session will get its own subtree");
 
     rd_shared = mmap(NULL, sizeof *rd_shared, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (rd_shared == MAP_FAILED) return 1;
@@ -1727,6 +1725,11 @@ int main(int argc, char **argv) {
         }
         close(fd);
     }
+    /* app scopes are root's: placed on request (cgsup.c). Started only here: its child reads rd_shared (which
+     * lord-server pids keep the low OOM score), so the shared state must exist and already list the sessions that
+     * stayed alive. Forked before the mmap (0.8.10-beta to 0.8.10.1), the child had rd_shared NULL and died in
+     * pthread_mutex_lock at its first sweep, at every start of the service; the restart a second later hid it. */
+    if (delegated) sd_cgroup_start();
 
     /* session GPU: lordos.gpu=0 on the kernel command line (safe mode) or the service's LORD_GPU;
      * otherwise each session uses it while it's on the monitor */

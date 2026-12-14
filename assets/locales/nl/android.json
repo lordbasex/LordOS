@@ -2,6 +2,8 @@
   "status.running": "Android draait",
   "status.runningMemory": "Android draait · {mb} MB",
   "status.paused": "Android is gepauzeerd",
+  "status.playing": "Android speelt geluid af",
+  "status.noWindow": "Android is actief zonder open venster",
   "status.stop": "Android stoppen",
   "status.settings": "Android-instellingen…",
   "settings.title": "Android-apps",

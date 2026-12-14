@@ -51,7 +51,10 @@ uid_t hands_test_getuid(void) { return (uid_t)(syscall(SYS_getuid) + uid_delta);
 
 static double clock_ms = 100000;
 static int dialog_open, dialog_node_why, focus_secure_after, focus_calls;
-static int place_why, node_why, same, keys_why, focus_secure, focus_denied, region_inside, ref_secure, black_n;
+static int place_why, node_why, same, keys_why, focus_secure, region_inside, ref_secure, black_n;
+/* the shell's `field` next to `secure`: 0 not sent (an older shell), 1 "field":true, 2 "field":false */
+static int focus_field, ref_field;
+static const char *field_json(int f) { return f == 1 ? ",\"field\":true" : f == 2 ? ",\"field\":false" : ""; }
 static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
@@ -138,11 +141,11 @@ static char *shell(const char *op, const char *json) {
     if (!strcmp(op, "apps")) { snprintf(b, sizeof b, "%s", apps_nodes); return strdup(b); }
     if ((!strcmp(op, "read") || !strcmp(op, "find")) && json) snprintf(read_args, sizeof read_args, "%s", json);
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
-    if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
+    if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s%s}", ref_secure ? "true" : "false", field_json(ref_field));
     else if (!strcmp(op, "focus") && focus_bare) snprintf(b, sizeof b, "{\"secure\":false}");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"denied\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"%s}",
-                                             focus_secure ? "true" : "false", focus_denied ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"%s}",
+                                             focus_secure ? "true" : "false", field_json(focus_field), dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
                                              focus_terminal ? "true" : "false", focus_terminal ? "terminal" : (focus_shell ? "notes" : ""), focus_win,
                                              focus_shell ? ",\"wkind\":\"shell\",\"title\":\"overlay\"" : "");
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s,"
@@ -364,6 +367,21 @@ static void policy(void) {
     snprintf(sv.ref, sizeof sv.ref, "ref_3");
     ref_secure = 1;
     CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !setvalues, "set-value refuses a password field in C");
+    /* the word says what the place is (QA 2026-12-14: "password" for the Store): a secret field is "password", any other
+     * place the shell marks as the person's is "hidden-from-agent"; refused the same either way */
+    ref_field = 1;
+    CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !setvalues, "set-value: a secret field is \"password\"");
+    ref_field = 2;
+    CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !setvalues, "set-value: a person-only place that is no field is refused as hidden-from-agent, not password");
+    {
+        HandsReq ck = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+        snprintf(ck.ref, sizeof ck.ref, "ref_3");
+        int c0 = buttons;
+        CHECK(call(":1.1", &ck, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == c0, "a click by ref there: the same word, no click");
+        ref_field = 1;
+        CHECK(call(":1.1", &ck, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && buttons == c0, "a click by ref on a secret field: password, no click");
+    }
+    ref_field = 0;
     ref_secure = 0;
     node_why = HANDS_WHY_DENIED_NODE;
     CHECK(call(":1.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !setvalues, "set-value refuses a handsDeny node");
@@ -377,18 +395,31 @@ static void policy(void) {
     HandsReq ty = { .call = HANDS_C_TYPE, .text = "secret", .text_len = 6 };
     focus_secure = 1;
     CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !typed, "typing into a password field refused");
+    focus_field = 1;
+    CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !typed, "typing: the shell names a secret field: password");
+    /* a person-only app in front (the Store) or a protected window, no secret field: still refused, and not as "password" */
+    focus_field = 2;
+    CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !typed && !keys, "typing with a person-only app in front: hidden-from-agent, nothing typed");
+    {
+        HandsReq ky = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+        CHECK(call(":1.1", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !keys, "a key there: hidden-from-agent, no key");
+        CHECK(!strcmp(hands_why_word(why), "hidden-from-agent") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, why), hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_PASSWORD)),
+              "the word changed, the kind of refusal (the person's own: hand off) did not");
+        /* a protected node with the keys is still a secret field's word, whatever the shell says */
+        node_why = HANDS_WHY_PROTECTED;
+        CHECK(call(":1.1", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !keys, "a key into a protected node: password");
+        node_why = 0;
+    }
+    focus_field = 0;
     focus_secure = 0;
-    /* (QA Round 7, O-1) a person-only app in front (the Store): every key refused, told as a person-only surface, never
-     * as a password; a password field wins when both */
+    /* (QA Round 7, O-1) a person-only app in front (the Store): every key refused, global shortcuts too, told as a
+     * person-only place (the shell's field: false), never as a password */
     {
         HandsReq gk = { .call = HANDS_C_KEY, .text = "super+space", .text_len = 11 };
         int k0 = keys;
-        focus_denied = 1;
-        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == k0, "a person-only app in front: a key refused as hidden-from-agent");
-        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !typed, "a person-only app in front: text refused as hidden-from-agent");
-        focus_secure = 1;
-        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "a password field and a person-only app: told as password");
-        focus_secure = focus_denied = 0;
+        focus_secure = 1; focus_field = 2;
+        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == k0, "a person-only app in front: a global shortcut refused as hidden-from-agent");
+        focus_secure = 0; focus_field = 0;
     }
     HandsReq ty2 = { .call = HANDS_C_TYPE, .text = "ab\tcd", .text_len = 5 };
     CHECK(call(":1.1", &ty2, &why) == HANDS_OK && typed == 4 && keys == 1, "a Tab typed as a key between the parts");

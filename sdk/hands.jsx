@@ -57,7 +57,7 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, passwordPlace, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
@@ -358,6 +358,17 @@ const deniedOrProtected = (inst, lent, key) => {
   }
   return false;
 };
+// Is it a secret field (a password's), itself or by a node it is in? Only this is refused as "password"; every other
+// place deniedOrProtected names (a person-only app or surface, the system band, a protected window) is refused as
+// "hidden-from-agent": keys with the Store in front were answered "password" though nothing there is one (QA 2026-12-14).
+const secretField = (inst) => {
+  for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+    const st = own(n.props, 'accessibilityState');
+    if (st && own(st, 'secure') === true) return true;
+    if (n.isContainer) return false;
+  }
+  return false;
+};
 const frameInst = (id) => { const node = wm.frameNode(id); return node ? instanceOf(node) : null; };
 // the window is listed but has no frame in the tree (handsmodel.js unframedWindow): settling when it should be showing
 const noFrame = (id) => { const w = wm.get(id); let shown = false; try { shown = !!w && onActiveDesktop(w); } catch (e) { shown = false; } return unframedWindow(w, shown); };
@@ -459,7 +470,8 @@ const OPS = {
     if (!b) return { error: 'not-found' };
     const st = own(n.props, 'accessibilityState');
     const secure = deniedOrProtected(n, a.grant, a.grantKey) || !!(st && own(st, 'secure') === true);
-    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, final: reachUp(n, a.grant, a.grantKey).final };
+    // `field`: the refusal's word (hands.c gate): "password" for a secret field, "hidden-from-agent" for any other such place
+    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, field: secretField(n), final: reachUp(n, a.grant, a.grantKey).final };
   },
   target(a) {
     const inst = a.node ? instanceOf(a.node) : null;
@@ -507,11 +519,7 @@ const OPS = {
     // the keys would go into a terminal (what is typed there runs): the call's risk is danger (hands.c gate)
     // (an embedded terminal view has them; or the window is a terminal's, a Linux app's or a machine's: codeWindow)
     const terminal = held.some((n) => n.type === 'terminal') || (!!f && codeWindow(f));
-    // secure: a password or protected field, or a protected window, has the keys ("password"); denied: a person-only app
-    // or surface is in front (QA Round 7, O-1: that was told as "password" too, for every key, global shortcuts included).
-    // Both refuse every key (hands.c GATE_KEYS); only the reason differs.
-    const secure = held.some((n) => passwordPlace(n)) || !!(f && wm.get(f)?.protected);
-    const denied = !secure && (frontDenied || held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)));
+    const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
     // band), or one whose root isn't known, refuses every key (fail closed)
@@ -526,7 +534,9 @@ const OPS = {
     // (the audit trail) where the keys go: the shell surface that holds them (Search's field), or the window in front;
     // "win" stays the window in front (the approval and the allowlist are decided by it)
     const sp = held.length ? shellPlace(held[0]) : null;
-    return { secure, denied, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
+    // `field`: a secret field has the keys ("password"); else `secure` is a place that is the person's ("hidden-from-agent")
+    const field = held.some((n) => secretField(n));
+    return { secure, field, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app
@@ -548,7 +558,8 @@ const OPS = {
     }
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
-    if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };
+    if ((st && own(st, 'secure') === true) || secretField(n)) return { error: 'password' };
+    if (deniedOrProtected(n, a.grant, a.grantKey)) return { error: 'hidden-from-agent' };
     // the final step's control: the person's (at `full` the agent's too: hands.c's gate counted it as danger first)
     if (reachUp(n, a.grant, a.grantKey).final && !openLevel()) return { error: 'final-action' };
     const set = own(n.props, 'handsSetValue');

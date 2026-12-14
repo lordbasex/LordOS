@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Försök igen om en stund, eller starta om datorn.",
   "android.appNotOpened": "Appen öppnades inte",
   "android.appNotOpenedHint": "Android körs, men appens fönster visades inte. Försök igen om en stund.",
+  "android.appClosedHint": "Appen stängdes direkt när den öppnades. Försök igen; om den fortsätter att stängas fungerar den kanske inte på den här datorn.",
   "android.retry": "Försök igen",
   "android.close": "Stäng",
   "category.Android": "Android-appar"

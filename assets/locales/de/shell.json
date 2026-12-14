@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Versuche es gleich noch einmal oder starte den Computer neu.",
   "android.appNotOpened": "Die App wurde nicht geöffnet",
   "android.appNotOpenedHint": "Android läuft, aber das Fenster der App ist nicht erschienen. Versuche es gleich noch einmal.",
+  "android.appClosedHint": "Die App hat sich gleich nach dem Öffnen geschlossen. Versuche es noch einmal; schließt sie sich weiter, läuft sie auf diesem Computer vielleicht nicht.",
   "android.retry": "Erneut versuchen",
   "android.close": "Schließen",
   "category.Android": "Android-Apps"
