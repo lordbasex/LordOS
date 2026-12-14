@@ -78,8 +78,8 @@
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 22626,
-     "sha256": "047352c0b563dae496785699a53cf37925db6d932598d16cba69e746fd0ccaad"
+     "size": 22873,
+     "sha256": "8d5d8b4d9d840266e225c29d0a7f7a6162aa91ea2346bcb1b376f81ff2386951"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -1218,8 +1218,8 @@
     },
     {
      "path": "components/TideBar.jsx",
-     "size": 18926,
-     "sha256": "20c6eecb447f5bdd7d73ea37bfcab361e582b9a691516e94ce49581996326487"
+     "size": 19173,
+     "sha256": "704c26f1b6d557cf4dc36b8a4981b34294bce7a23b77295c276766a8ecb04a5e"
     },
     {
      "path": "components/Window.jsx",

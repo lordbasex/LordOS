@@ -20,8 +20,10 @@ In development (the latest release is 0.8.10.1-beta).
   click and a key did). A Settings deep link to a page no level opens (Privacy, Sharing), or with a section that isn't a
   plain string, is refused to the agent's input as a launch is (`handsdeny.js` `deepLinkNever`, asked by the launch
   gate in `windows.js`). Files' Empty Trash and Delete in the Trash, dropped for an agent's input, tell its call
-  `person-only`. The menu bar's menus of the focused window in Flow and Cube carry that window (`handsWin`), so the
-  audit records a click there as the app's, not the shell's. The official launchers (Flow's Launchpad, Cube's
+  `person-only`. The app's own menus in Flow's and Cube's menu bar (the ones the focused app
+  adds) carry that window (`handsWin`), so the audit records a click there as the app's, not the shell's; the shell's
+  menus (LordOS, the app menu, Window with the open windows, Help) stay untied, so a lent or allowlisted window's
+  scope never takes in the other-window rows (`hands_model_test`). The official launchers (Flow's Launchpad, Cube's
   launcher, Workspaces' Apps view, Classic's start menu) mark an app only the person opens final on its tile (new SDK
   export `appPersonOnly`). Luna's Files menu lights one row when the keyboard drives it. docs/HANDS.md now states that
   the launch gate is stricter than `open_app` at level `full` (fail closed). Tests: `hands-test` (a scroll and typed

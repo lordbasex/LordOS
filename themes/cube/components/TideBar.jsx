@@ -206,6 +206,8 @@ export function TideBar({ t: t0, focused, onLaunchpad, onControlCenter, controlC
   };
   extra.forEach((m, i) => { menus[`app${i}`] = { items: m.items }; });
 
+  // (LordOS Hands) only the app's own menus (app0…: its menus and their providers' rows) are tied to its window; the
+  // shell's (the LordOS menu, the app menu, Window with the open windows, Help) stay the shell's, never a lent window's
   const cur = open && menus[open.name];
   const anchor = open && refOf(open.name);
   const clip = hides || full;
@@ -262,7 +264,7 @@ export function TideBar({ t: t0, focused, onLaunchpad, onControlCenter, controlC
     <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
       {watch ? <BarCovered area={area} height={height} onChange={setCovered} /> : null}
       {clip ? <View style={{ position: 'absolute', left: area.x, top: area.y, width: area.w, height, overflow: 'hidden', display: away ? 'none' : 'flex', pointerEvents: 'box-none' }}>{strip}</View> : strip}
-      {cur && <Menu key={open.name} x={open.x} y={area.y + PILL_TOP + PILL_H + 4} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} win={open.name !== 'logo' && focused ? focused : undefined} />}
+      {cur && <Menu key={open.name} x={open.x} y={area.y + PILL_TOP + PILL_H + 4} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} win={/^app\d+$/.test(open.name) && focused ? focused : undefined} />}
     </View>
   );
 }

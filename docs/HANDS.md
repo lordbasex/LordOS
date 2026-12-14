@@ -1374,8 +1374,10 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   link (`wm.open('settings', { args: { section } })`) to a page no level opens (Privacy, Sharing), or with a section
   that isn't a plain string, is refused as a launch is (`handsdeny.js` `deepLinkNever`, asked by the same gate; a
   person-only page that is lendable still opens, its page is handsDeny). Files' Empty Trash and Delete in the Trash
-  dropped for an agent's input tell its call `person-only`. The menu bar's menus of the focused window (Flow, Cube)
-  carry that window (`handsWin`), so a click there is recorded as the app's, not the shell's. The official launchers
+  dropped for an agent's input tell its call `person-only`. The menus the focused app adds to the menu bar (Flow, Cube;
+  `app0`…) carry that window (`handsWin`), so a click there is recorded as the app's, not the shell's. The shell's menus
+  (LordOS, the app menu, Window with the open windows, Help) carry none: a lent or allowlisted window's scope never takes
+  in the other-window rows. The official launchers
   mark an app only the person opens final on its tile (SDK `appPersonOnly`). Known and kept: the launch gate is
   stricter than `open_app` at level `full`. During the agent's input the level isn't known to the gate (`openLevel` is
   set only inside the shell's asks), so it falls back to the person-only list: at `full` the agent's click on the
