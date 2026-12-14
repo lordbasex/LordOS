@@ -541,6 +541,12 @@ In development (the latest release is 0.8.10.1-beta).
   session's end), `hands-deny-test` (the page stays the person's), LordOS-bridge `ctl-test`, `share-cli-test` and
   `droid-app-cli-test` (the argv, every refusal, paused). Not yet tried end to end on the VM; no headless case (it
   needs a real Android Wayland client and Android's unit).
+  Groundwork for a later default (plan A): LordOS reads `X-LordOS-Android-Notifications` (granted/denied) and
+  `X-LordOS-Android-Push` (yes/no) from an Android app's launcher entry (`androidNotifications`, `androidPush` in
+  `lord.apps.list()`; `mayNotify` in `sdk/androidsysmodel.js`, where an entry without them may notify). The words come
+  from LordOSIconExport in a later Android image (POST_NOTIFICATIONS, a receiver for FCM's c2dm RECEIVE) through
+  lord-droid-wm; nothing uses them yet. Tests: `apps-term-test`, `android-sys-model-test`, LordOS-bridge
+  `droidwm-test`.
 - **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
   2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
   section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the

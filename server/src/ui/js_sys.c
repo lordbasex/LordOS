@@ -2404,6 +2404,8 @@ static JSValue f_apps_linux(JSContext *c, JSValueConst this_val, int argc, JSVal
         JS_SetPropertyStr(c, o, "user", JS_NewBool(c, a->user));
         JS_SetPropertyStr(c, o, "terminal", JS_NewBool(c, a->terminal));
         if (a->android_version >= 0) JS_SetPropertyStr(c, o, "androidVersion", JS_NewFloat64(c, (double)a->android_version));
+        if (a->android_notify >= 0) JS_SetPropertyStr(c, o, "androidNotifications", JS_NewString(c, a->android_notify ? "granted" : "denied"));
+        if (a->android_push >= 0) JS_SetPropertyStr(c, o, "androidPush", JS_NewBool(c, a->android_push));
         JS_SetPropertyUint32(c, arr, (uint32_t)i, o);
     }
     return arr;

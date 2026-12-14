@@ -73,6 +73,15 @@ export function androidPackageOfDesktop(desktopId) {
   return p.length <= 200 && PKG.test(p) ? p : null;
 }
 
+// Whether an Android app may notify (plan A, 2026-12-14): LordOSIconExport's "notifications:" and "push:" words, read
+// by lord-droid-wm into the launcher entry (androidNotifications 'granted'|'denied', androidPush true|false). Only an
+// app that says both "denied" and no push is known not to notify; an entry without the words (an older image) may.
+// Used once the default flips to "stop unless it notifies" (a separate change, not yet confirmed).
+export function mayNotify(app) {
+  const a = app || {};
+  return !(a.androidNotifications === 'denied' && a.androidPush === false);
+}
+
 // the background exception list, cleaned: grammar-checked packages, no repeats, at most 64
 export function backgroundList(v) {
   const out = [];

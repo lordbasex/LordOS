@@ -138,6 +138,11 @@ eq('desktop package', M.androidPackageOfDesktop('waydroid.org.fdroid.fdroid'), '
 eq('desktop junk', ['waydroid.', 'waydroid.x', 'waydroid.a b.c', 'waydroid.1a.b', 'firefox', 'waydroid.' + 'a.'.repeat(120) + 'b'].map(M.androidPackageOfDesktop), [null, null, null, null, null, null]);
 eq('background list', M.backgroundList(['org.a.b', 'org.a.b', 'bad', 5, 'com.x.y']), ['org.a.b', 'com.x.y']);
 eq('background not an array', M.backgroundList('org.a.b'), []);
+// plan A: may an app notify (absent words: yes)
+eq('may notify: granted', M.mayNotify({ androidNotifications: 'granted', androidPush: false }), true);
+eq('may notify: push', M.mayNotify({ androidNotifications: 'denied', androidPush: true }), true);
+eq('may notify: denied, no push', M.mayNotify({ androidNotifications: 'denied', androidPush: false }), false);
+eq('may notify: older entry', [M.mayNotify({}), M.mayNotify(null), M.mayNotify({ androidNotifications: 'denied' })], [true, true, true]);
 
 // the menu bar item
 eq('item hidden', M.itemState({ running: false }), { shown: false });
