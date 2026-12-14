@@ -122,6 +122,39 @@ try:
     r = maild((ics2, {'hands': True, 'op': 'ev-import', 'cal': CAL}))
     now = listed()
     check(r[0][0] == 'done' and r[0][1].get('added') == 0 and 'kept, guests' in now, f'an agent\'s input: an import with the uid of a stored event with guests is skipped ({r[0]}; {now})')
+    # guests only in one occurrence (a recurrence override). No request of ours writes such an item, it comes from a
+    # server: the item is written into the store as a sync leaves it (the stored file of a series, with the override added)
+    r = maild({'op': 'ev-save', 'cal': CAL, 'event': ev('series', rrule='FREQ=DAILY;COUNT=5')})
+    series = r[0][1].get('uid')
+    store = os.path.join(home, '.local', 'share', 'lordos', 'mail', 'pim', CAL)
+    path = next((os.path.join(store, l.split('\t')[0]) for l in open(os.path.join(store, 'meta')) if l.split('\t')[1:2] == [series]), None)
+    check(bool(series and path and os.path.exists(path)), f'the person: a series, and its file in the store ({series})')
+    text = open(path).read()
+    override = ('BEGIN:VEVENT\r\n' f'UID:{series}\r\n' 'RECURRENCE-ID:20261212T144000Z\r\nDTSTART:20261212T150000Z\r\nDTEND:20261212T160000Z\r\nSUMMARY:series, one day with a guest\r\n'
+                'ORGANIZER:mailto:ana@fixture.example\r\nATTENDEE;RSVP=TRUE:mailto:guest@partner.example\r\nEND:VEVENT\r\n')
+    nl = '\r\n' if '\r\n' in text else '\n'
+    with open(path, 'w', newline='') as f:
+        f.write(text.replace('END:VCALENDAR', override.replace('\r\n', nl) + 'END:VCALENDAR'))
+    ics3 = os.path.join(home, 'series.ics')
+    with open(ics3, 'w') as f:
+        f.write('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//scenario//EN\r\n'
+                f'BEGIN:VEVENT\r\nUID:{series}\r\nSUMMARY:imported over the series\r\nDTSTART:20261211T144000Z\r\nDTEND:20261211T154000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')
+    r = maild({'hands': True, 'op': 'ev-save', 'cal': CAL, 'event': ev('series, renamed', uid=series, rrule='FREQ=DAILY;COUNT=5')},
+              {'hands': True, 'op': 'ev-delete', 'cal': CAL, 'uid': series, 'occ': T0},
+              {'hands': True, 'op': 'ev-delete', 'cal': CAL, 'uid': series, 'all': True},
+              {'hands': True, 'op': 'todo-delete', 'list': CAL, 'uid': series},
+              {'hands': True, 'op': 'ev-save', 'cal': second, 'from': CAL, 'event': ev('series, moved', uid=series)},
+              (ics3, {'hands': True, 'op': 'ev-import', 'cal': CAL}),
+              {'op': 'ev-list', 'from': T0 - 1000, 'to': T0 + 5 * 86400000})
+    titles = sorted(set(e.get('title', '') for e in r[6][1].get('events', [])))
+    check('series, one day with a guest' in titles, f'lord-maild reads the override with its guest ({titles})')
+    names = ['a change to the series', 'deleting one occurrence', 'deleting the series', 'a reminder delete', 'a move to another calendar']
+    for what, x in zip(names, r):
+        check(refused(x), f'an agent\'s input, guests only in one occurrence: {what} is refused ({x})')
+    check(r[5][0] == 'done' and r[5][1].get('added') == 0, f'an agent\'s input, guests only in one occurrence: an import over it is skipped ({r[5]})')
+    check('series' in titles and 'series, renamed' not in titles and 'series, moved' not in titles and 'imported over the series' not in titles, f'the series is as it was ({titles})')
+    r = maild({'op': 'ev-delete', 'cal': CAL, 'uid': series, 'all': True})
+    check(r[0][0] == 'done', f'the person: the series is deleted ({r[0]})')
     r = maild({'op': 'cal-delete', 'id': second}, {'op': 'ev-delete', 'cal': CAL, 'uid': kept})
     check(r[0][0] == 'done' and r[1][0] == 'done', f'the person: the second calendar and the event with guests are removed ({r})')
 finally:
