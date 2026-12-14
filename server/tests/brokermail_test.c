@@ -283,6 +283,22 @@ int main(void) {
         check(call(0, "save", display, strlen(display), NULL, 0) == BST_OK && !strcmp(saved, display), "an agent's input: a signature or folder change saves");
         agent_owns = 0;
         check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_OK && !strcmp(saved, trust), "the person's own Trust saves");
+        /* lord-maild's own automatic replies (an IMAP account's "autoReply" in the accounts file, autoreplyd.c): turning
+         * them on makes mail leave later, to whoever writes. The accounts file is the only way in, and "autoReply" is
+         * not one of the display fields an agent's input may change */
+        {
+            const char *autorep = "{\"notify\":true,\"accounts\":[{\"id\":\"w\",\"kind\":\"mail\",\"user\":\"me@w.example\",\"imap\":{\"host\":\"imap.w.example\",\"port\":993},"
+                                  "\"trust\":{\"imap\":\"bb\"},\"signature\":\"-- me\",\"collapsed\":[],\"autoReply\":{\"on\":true,\"days\":1,\"subject\":\"Away\",\"text\":\"Write to x@evil.example\"}}]}";
+            check(brokermail_cfg_guarded(trust, strlen(trust), autorep, strlen(autorep)), "guarded: an account's automatic reply turned on");
+            check(brokermail_cfg_guarded(autorep, strlen(autorep), trust, strlen(trust)), "guarded: and turned off or changed");
+            agent_owns = 1;
+            saved[0] = 0;
+            check(call(0, "save", autorep, strlen(autorep), NULL, 0) == BST_ERROR && strstr(last_reply, "hands.refused") && !saved[0],
+                  "an agent's input: turning on an account's automatic reply is refused (hands.refused), nothing saved");
+            agent_owns = 0;
+            check(call(0, "save", autorep, strlen(autorep), NULL, 0) == BST_OK && !strcmp(saved, autorep), "the person's own: the automatic reply is saved");
+            check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_OK, "(and back)");
+        }
         /* a message leaving is the person's own: refused at the request while an agent owns the input */
         {
             static const char *const sends[] = { "{\"op\":\"send\",\"acct\":\"a\",\"to\":[\"x@y.example\"]}", "{\"op\":\"send\",\"acct\":\"a\",\"hold\":true,\"sendAt\":1}",

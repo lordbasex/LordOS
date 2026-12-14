@@ -25,7 +25,10 @@ def check(ok, what):
 def maild(*reqs):
     """the answers of lord-maild to these requests, in order: ('done' | 'err', data)"""
     env = {'HOME': home, 'PATH': os.environ.get('PATH', ''), 'LANG': 'C.UTF-8'}
-    p = subprocess.run([CLI, *[json.dumps(r) for r in reqs], '--wait', '1'], env=env, cwd=SERVER, capture_output=True, text=True, timeout=60)
+    args = []
+    for r in reqs:                                      # (path, request): the request with that file attached
+        args += ['--file', r[0], json.dumps(r[1])] if isinstance(r, tuple) else [json.dumps(r)]
+    p = subprocess.run([CLI, *args, '--wait', '1'], env=env, cwd=SERVER, capture_output=True, text=True, timeout=60)
     out = {}
     for line in p.stdout.split('\n'):
         m = re.match(r'\[[^\]]*\] (\[.*\])$', line)
@@ -63,6 +66,20 @@ try:
     check(r[1][0] == 'done', 'the person: deleting the event with guests goes on')
     titles = sorted(e.get('title', '') for e in r[2][1].get('events', []))
     check(titles == ['agent, new, alone'], f'both are gone ({titles})')
+    # an .ics with one event that has a guest and one that has none
+    ics = os.path.join(home, 'in.ics')
+    with open(ics, 'w') as f:
+        f.write('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//scenario//EN\r\n'
+                'BEGIN:VEVENT\r\nUID:imp-guests@scenario.example\r\nSUMMARY:imported with guests\r\nDTSTART:20270115T100000Z\r\nDTEND:20270115T110000Z\r\n'
+                'ORGANIZER:mailto:ana@fixture.example\r\nATTENDEE;RSVP=TRUE:mailto:guest@partner.example\r\nEND:VEVENT\r\n'
+                'BEGIN:VEVENT\r\nUID:imp-alone@scenario.example\r\nSUMMARY:imported alone\r\nDTSTART:20270115T120000Z\r\nDTEND:20270115T130000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')
+    J0, J1 = 1799971200000, 1800057600000              # 2027-01-15, the whole day (UTC)
+    r = maild((ics, {'hands': True, 'op': 'ev-import', 'cal': CAL}), {'op': 'ev-list', 'from': J0, 'to': J1})
+    titles = sorted(e.get('title', '') for e in r[1][1].get('events', []))
+    check(r[0][0] == 'done' and r[0][1].get('added') == 1 and titles == ['imported alone'], f'an agent\'s input: an import brings the event without guests and skips the one with guests ({r[0]}; {titles})')
+    r = maild((ics, {'op': 'ev-import', 'cal': CAL}), {'op': 'ev-list', 'from': J0, 'to': J1})
+    titles = sorted(e.get('title', '') for e in r[1][1].get('events', []))
+    check(r[0][0] == 'done' and titles == ['imported alone', 'imported with guests'], f'the person\'s own import brings both ({r[0]}; {titles})')
 finally:
     shutil.rmtree(home, ignore_errors=True)
 print('mail-guests-scenario: ' + ('FAILED' if fails else 'passed'))
