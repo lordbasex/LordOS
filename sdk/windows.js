@@ -620,15 +620,37 @@ export const agentLaunchRefused = (id, args) => { try { return !!agentLaunchGate
 // far as an agent's input goes: an app only the person opens isn't restored for it, as open_app and a launch refuse it.
 // A window that already shows is raised as before.
 // The app is the window record's own: an isolated app's window is linux#N, its app in args.own (sdk/wayland.js), never the
-// id. A modal dialog brings its parent back too (dialogmodel.js followParents): the parent's app is asked as well.
+// id. A modal dialog brings its parent back too, and a parent its dialogs (dialogmodel.js followParents, at any depth):
+// every minimized window of that family, up the args.parent chain and down to the dialogs of dialogs, is asked; a cycle
+// or a family past 64 windows refuses (fail closed).
 const windowAppOf = (w) => (w.args?.surface && typeof w.args.own === 'string' && w.args.own) || w.app || String(w.id).split('#')[0];
+export function restoreFamily(ws, id, max = 64) {
+  const byId = new Map(ws.map((w) => [w.id, w]));
+  const parentOf = (w) => (typeof w?.args?.parent === 'string' ? byId.get(w.args.parent) : null);
+  const seen = new Set();
+  let root = byId.get(id);
+  if (!root) return [];
+  for (let p = parentOf(root); p; p = parentOf(p)) { if (seen.has(p.id) || seen.size >= max) return null; seen.add(p.id); root = p; }
+  seen.clear();
+  const out = [], todo = [root];
+  while (todo.length) {
+    const w = todo.pop();
+    if (seen.has(w.id)) continue;
+    if (seen.size >= max) return null;
+    seen.add(w.id);
+    out.push(w);
+    for (const c of ws) if (c.args?.parent === w.id && !seen.has(c.id)) todo.push(c);
+  }
+  return out;
+}
 const agentRestoreRefused = (id) => {
   const ws = windows.get();
   const w = ws.find((x) => x.id === id);
   if (!w || !w.minimized) return false;
   if (agentLaunchRefused(windowAppOf(w), null)) return true;
-  const parent = w.args?.parent ? ws.find((x) => x.id === w.args.parent) : null;
-  return !!parent && !!parent.minimized && agentLaunchRefused(windowAppOf(parent), null);
+  const fam = restoreFamily(ws, id);
+  if (fam === null) { try { return typeof lord !== 'undefined' && !!lord.hands?.injecting?.(); } catch (e) { return true; } }
+  return fam.some((x) => x.id !== id && x.minimized && agentLaunchRefused(windowAppOf(x), null));
 };
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 

@@ -1395,8 +1395,8 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   gives (`person-only` for a never app or page, `hidden-from-agent` for one the person may lend) instead of
   `final-action`: the new prop `handsFinalWhy` (SDK `appPersonOnlyWhy`, Search's `finalWhy`) changes only the reason
   `lord-server` reports for a final control, never whether it is final. The restore check takes the app from the window
-  record (an isolated app's window, `linux#N`, is its `args.own`: Passwords too), asks for a modal dialog's parent as
-  well, and also covers snapping, Maximize and full screen of a minimized window. Known and kept: a theme that puts
+  record (an isolated app's window, `linux#N`, is its `args.own`: Passwords too), asks for every minimized window that
+  comes back with it (a modal dialog's parents and the dialogs of dialogs, at any depth; a cycle fails closed), and also covers snapping, Maximize and full screen of a minimized window. Known and kept: a theme that puts
   `handsFinalWhy` on its own final controls makes those refusals say `person-only` or `hidden-from-agent`, which the
   audit trail records as a secret place (less about the target) and which hints `grant` instead of `point_ref`; nothing
   becomes reachable. And at level `full` a final Search result of the Store still refuses the agent's Enter (final rows

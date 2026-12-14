@@ -587,6 +587,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('HL-3: focus, raise, opening, snapping and full screen of a minimized window ask the launch gate, for its own app',
     /const windowAppOf = \(w\) => \(w\.args\?\.surface && typeof w\.args\.own === 'string' && w\.args\.own\) \|\| w\.app \|\| /.test(w)
     && /if \(!w \|\| !w\.minimized\) return false;\s*if \(agentLaunchRefused\(windowAppOf\(w\), null\)\) return true;/.test(w)
+    && /return fam\.some\(\(x\) => x\.id !== id && x\.minimized && agentLaunchRefused\(windowAppOf\(x\), null\)\);/.test(w)
     && /function snapTo\(id, zone, display\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /if \(on && agentRestoreRefused\(id\)\) return;/.test(w)
     && /focus\(id\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /raise: \(id\) => \{ if \(!agentRestoreRefused\(id\)\)/.test(w) && /if \(!given && agentRestoreRefused\(id\)\) return null;/.test(w));
 }

@@ -65,6 +65,21 @@ windows.set((ws) => ws.map((w) => (w.id === 'vault' ? { ...w, minimized: true } 
 windows.set((ws) => [...ws, { id: 'notes#dlg', app: 'notes', title: 'Export', args: { parent: 'vault', modal: true }, minimized: true, x: 0, y: 0, w: 200, h: 100 }]);
 wm.focus('notes#dlg');
 check('agent: a dialog whose minimized parent is person-only is not restored', windows.get().find((w) => w.id === 'notes#dlg')?.minimized === true);
+// two levels: a dialog of a dialog of the minimized person-only window
+windows.set((ws) => [...ws, { id: 'notes#dlg2', app: 'notes', title: 'Confirm', args: { parent: 'notes#dlg', modal: true }, minimized: true, x: 0, y: 0, w: 200, h: 100 }]);
+said.length = 0;
+wm.focus('notes#dlg2');
+check('agent: a dialog of a dialog of the minimized person-only window is not restored', windows.get().find((w) => w.id === 'notes#dlg2')?.minimized === true && said.join() === 'person-only', said.join());
+// the other way: a person-only dialog of an ordinary minimized window is not brought back with its parent
+windows.set((ws) => [...ws, { id: 'notes#3', app: 'notes', title: 'N', minimized: true, x: 0, y: 0, w: 200, h: 100 },
+  { id: 'vault#dlg', app: 'vault', title: 'Unlock', args: { parent: 'notes#3', modal: true }, minimized: true, x: 0, y: 0, w: 200, h: 100 }]);
+wm.focus('notes#3');
+check('agent: an ordinary window whose minimized dialog is person-only is not restored', windows.get().find((w) => w.id === 'notes#3')?.minimized === true);
+// a cycle in args.parent (never made by LordOS): refused for the agent
+windows.set((ws) => [...ws, { id: 'notes#c1', app: 'notes', args: { parent: 'notes#c2' }, minimized: true, x: 0, y: 0, w: 10, h: 10 },
+  { id: 'notes#c2', app: 'notes', args: { parent: 'notes#c1' }, minimized: true, x: 0, y: 0, w: 10, h: 10 }]);
+wm.focus('notes#c1');
+check('agent: a parent cycle fails closed', windows.get().find((w) => w.id === 'notes#c1')?.minimized === true);
 wm.snap('vault', 'max');
 wm.setFullscreen('vault', true);
 check('agent: nor a snap (Maximize) or full screen of the minimized person-only window', vmin() === true);
@@ -77,4 +92,4 @@ setAgentLaunchGate(() => { throw new Error('x'); });
 check('a gate that throws refuses', wm.open('notes', { new: true }) === null);
 setAgentLaunchGate(null);
 agent = false;
-check('person: a new instance opens', !!wm.open('vault', { new: true }) && count('vault') === 2);
+{ const n = count('vault'); check('person: a new instance opens', !!wm.open('vault', { new: true }) && count('vault') === n + 1); }
