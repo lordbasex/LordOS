@@ -48,7 +48,7 @@ function Tile({ t, a, onOpen, onMenu, onDrag }) {
 function Row({ t, Icon, glyph, title, subtitle, selected, onClick, onMenu, onDrag, onHover, final }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={final === true ? true : undefined}
+    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={final === true ? true : undefined} handsSelected={!!selected}
       onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 6,
         backgroundColor: selected ? t.hover : hover ? t.hover : 'transparent' }}>
@@ -83,7 +83,7 @@ function Header({ t, title, action, onAction, back, children }) {
 function GroupRow({ t, label, count, open, selected, onClick, onHover }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
+    <View onClick={onClick} handsSelected={!!selected} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 40, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 6,
         backgroundColor: selected || hover ? t.hover : 'transparent' }}>
       {selected ? <View style={{ position: 'absolute', insetInlineStart: 0, top: 12, width: 3, height: 16, borderRadius: 2, backgroundColor: t.accent }} /> : null}
