@@ -118,6 +118,11 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Tests: `vm-list-cache` no longer fails because the machine is busy.** Its one allowed slow `vm.list` call (the cold
+  first read) was told apart by a 150 ms wall-clock bound, and with `make test` beside other builds (load 80 on 20 CPUs)
+  that read took 283 ms. It is now recognised by its time matching the scene's own cold read (within 1 ms), with a
+  3 s sanity ceiling; any other stall line on a busy machine (load over the CPU count) runs the check once more, and only
+  a second one fails. On a quiet machine the check is as strict as before.
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
