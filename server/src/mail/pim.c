@@ -697,6 +697,9 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
         att[natt].rsvp = 1;
         natt++;
     }
+    /* lord-server's mark on a request an AI agent's input set off (mailkeys.h mail_agent_mark): an event with guests is
+     * not changed then, since the server it is kept on would write to them (an invitation, an update) */
+    if (json_bool(args, "hands", 0) && (natt || (prev && prev->natt))) { reply_err(id, "hands.refused", ""); return; }
     if (natt) { b.att = att; b.natt = natt; b.organizer = json_str(e, "orgEmail"); b.organizer_name = json_str(e, "orgName"); }
     else if (prev) { b.att = prev->att; b.natt = prev->natt; b.organizer = prev->organizer; b.organizer_name = prev->organizer_name; }
     b.sequence = prev ? prev->sequence + 1 : 0;
@@ -734,6 +737,8 @@ static void delete_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_get(json_str(args, todo ? "list" : "cal"));
     Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
     if (!it) { reply_err(id, "not-found", ""); return; }
+    /* an AI agent's input (lord-server's mark): an event with guests is not deleted, its server would cancel it to them */
+    if (json_bool(args, "hands", 0)) for (int i = 0; i < it->nev; i++) if (it->ev[i].natt) { reply_err(id, "hands.refused", ""); return; }
     int64_t occ = ms_arg(args, "occ");
     if (!todo && occ && it->nev && it->ev[0].rrule[0] && !json_bool(args, "all", 0)) {
         /* one occurrence of a series: EXDATE */
@@ -976,6 +981,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
             for (int i = 0; i < n; i++) {
                 IcEvent *e = &ev[i];
                 if (e->recurrence_id) continue;
+                if (e->natt && json_bool(args, "hands", 0)) continue;    /* an agent's input: no event with guests comes in */
                 IcBuild bb = { 0 };
                 bb.is_todo = e->is_todo; bb.uid = e->uid[0] ? e->uid : NULL; bb.summary = e->summary; bb.location = e->location; bb.description = e->description;
                 bb.start = e->start; bb.end = e->end; bb.allday = e->allday; bb.tzid = e->tzid; bb.rrule = e->rrule; bb.alarms = e->alarms; bb.nalarms = e->nalarms;

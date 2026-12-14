@@ -20,6 +20,17 @@ int  mailkeys_gate(const char *json, size_t len, int agent_input, const char **c
  * "outbox-cancel" is not one: it stops a message. */
 int  mail_send_gate(const char *json, size_t len, int agent_input);
 int  mail_op_sends(const char *op);
+/* Calendar makes mail leave too, without sending any itself: an event with guests, saved to or deleted from a server
+ * that schedules (Microsoft Graph, a CalDAV server with implicit scheduling), has the server write to every guest (an
+ * invitation, an update, a cancellation). While an AI agent owns the input:
+ *  - a request that itself names guests ("ev-save" whose event has a non-empty "att") is refused here: -1;
+ *  - "ev-save", "ev-delete" and "ev-import" of an event whose guests only lord-maild knows (the stored event's) are
+ *    sent on marked: mail_agent_mark gives the request with "hands":true as its first key (malloc'd; NULL when the
+ *    request is not one of those), and lord-maild's calendar code (pim.c) refuses the change when the event has
+ *    guests ("hands.refused"); an event with none is saved or deleted as always. The app can't take the mark off:
+ *    a request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild. */
+int  mail_notify_gate(const char *json, size_t len, int agent_input);
+char *mail_agent_mark(const char *json, size_t len, size_t *out_len);
 
 enum { MAILKEYS_G_SIGN = 1, MAILKEYS_G_ENCRYPT = 2, MAILKEYS_G_DECRYPT = 4, MAILKEYS_G_CREATE = 8 };
 /* uses one grant of acct for what (one MAILKEYS_G_*): 1 when there was one (mailgate.c) */

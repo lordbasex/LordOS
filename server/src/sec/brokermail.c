@@ -292,6 +292,18 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
             fprintf(stderr, "broker[%s]: mail request '%s' refused (an AI agent's input, Hands: sending is the person's)\n", app, op);
             free(mem); close_fds(fds, nfds); reply_code(fd, reqid, "hands.refused"); return;
         }
+        /* Calendar's way of making mail leave (mailkeys.h mail_notify_gate): an event with guests on a server that
+         * writes to them. A request that names guests is refused here; one whose stored event may have them goes on
+         * marked, and lord-maild refuses it if it does */
+        if (mail_notify_gate(j, jl, brokersrv_hands_owns())) {
+            fprintf(stderr, "broker[%s]: mail request '%s' refused (an AI agent's input, Hands: it would write to the event's guests)\n", app, op);
+            free(mem); close_fds(fds, nfds); reply_code(fd, reqid, "hands.refused"); return;
+        }
+        if (brokersrv_hands_owns()) {
+            size_t ml = 0;
+            char *marked = mail_agent_mark(j, jl, &ml);
+            if (marked) { free(mem); mem = marked; j = marked; jl = ml; }
+        }
         /* Mail's keys (mail/mailkeys.c): Send signed or encrypted, Decrypt and Create Key are the person's own actions; they
          * give the one-job grants lord-mailpriv's jobs need, and an AI agent's input gives none */
         const char *kcode = NULL;

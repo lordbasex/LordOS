@@ -1925,5 +1925,11 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# Calendar's events with guests under an AI agent's input (mail/mailkeys.h mail_agent_mark; the real lord-maild, a local
+# calendar in a temporary home, no network)
+if ! have python3; then skip "mail guests scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail guests scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail guests scenario (events with guests are the person's)" python3 -I tests/mail_fixture/guests_scenario.py; fi
+
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

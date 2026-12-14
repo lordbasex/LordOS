@@ -6,6 +6,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -57,6 +58,40 @@ int mail_send_gate(const char *json, size_t len, int agent_input) {
     int r = mail_op_sends(json_str(d.root, "op")) ? -1 : 0;
     json_free(&d);
     return r;
+}
+
+static int op_notifies(const char *op) { return op && (!strcmp(op, "ev-save") || !strcmp(op, "ev-delete") || !strcmp(op, "ev-import")); }
+int mail_notify_gate(const char *json, size_t len, int agent_input) {
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
+    int r = 0;
+    const char *op = json_str(d.root, "op");
+    if (op_notifies(op)) {
+        /* "hands" is lord-server's own word on these requests: never the app's, whoever has the input */
+        if (json_get(d.root, "hands")) r = -1;
+        const JVal *e = json_get(d.root, "event"), *att = e && e->type == J_OBJ ? json_get(e, "att") : NULL;
+        if (agent_input && !strcmp(op, "ev-save") && att && att->type == J_ARR && att->kid) r = -1;
+    }
+    json_free(&d);
+    return r;
+}
+char *mail_agent_mark(const char *json, size_t len, size_t *out_len) {
+    static const char mark[] = "{\"hands\":true,";
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return NULL;
+    int ours = d.root && d.root->type == J_OBJ && op_notifies(json_str(d.root, "op"));
+    json_free(&d);
+    size_t at = 0;
+    while (at < len && (json[at] == ' ' || json[at] == '\t' || json[at] == '\n' || json[at] == '\r')) at++;
+    if (!ours || at >= len || json[at] != '{') return NULL;
+    size_t ml = sizeof mark - 1, n = ml + (len - at - 1);
+    char *out = malloc(n + 1);
+    if (!out) return NULL;
+    memcpy(out, mark, ml);
+    memcpy(out + ml, json + at + 1, len - at - 1);
+    out[n] = 0;
+    *out_len = n;
+    return out;
 }
 
 int mailkeys_gate(const char *json, size_t len, int agent_input, const char **code) {

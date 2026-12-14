@@ -441,7 +441,9 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
   Mail's Send is refused below the controls too: every request that makes a message leave (`send`,
   `outbox-send-now`, `outbox-reschedule`, `invite-respond`) is refused at the broker while an agent owns the input, at
   every level (`mail/mailkeys.h` `mail_send_gate`; `tests/hands_e2e.py` `mail_send`). An agent writes the message;
-  the person sends it.
+  the person sends it. Calendar's events with guests are the same: their server would write to the guests, so an agent's
+  input neither saves, changes nor deletes one (`mail_notify_gate`, `mail_agent_mark`, lord-maild's `pim.c`;
+  `tests/hands_e2e.py` `calendar_guests`); an event without guests is the agent's to change.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
   Machines image list): `danger`.
 

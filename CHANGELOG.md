@@ -30,6 +30,21 @@ In development (the latest release is 0.8.10.1-beta).
   nothing reaching lord-maild; cancel, draft and list go on), `tests/hands_e2e.py` `mail_send` (the real Mail with a
   made-up account on the fixture's servers: the agent's click on Send by ref and by coordinate and its Ctrl+Return are
   refused, nothing at the SMTP fixture, the message still in its window; the person's own click goes on).
+  **Calendar too** (security review of the above): Calendar sends no mail itself, but an event with guests saved
+  to or deleted from a server that schedules (Microsoft Graph, a CalDAV server with implicit scheduling) has that
+  server write to every guest: an invitation, an update, a cancellation. While an agent owns the input, a request that
+  names guests (`ev-save` with a non-empty `att`) is refused at the broker and in `lord.mail.request`
+  (`mail_notify_gate`), for every role; and `ev-save`, `ev-delete` and `ev-import` go on to lord-maild marked
+  (`mail_agent_mark`: `"hands":true` as the request's first key), where the calendar code refuses the change when the
+  stored event has guests ("hands.refused"; an import skips the events with guests). An event without guests is
+  saved, changed and deleted by an agent as before. `"hands"` is lord-server's word: a request that brings its own is
+  refused, and a duplicate key is no JSON to lord-maild. Checked and found closed already: Mail's rules never forward
+  or reply; no other app sends (Contacts, Notes, Files and the share sheet open Mail's compose window, whose Send is
+  gated); the Graph automatic replies and server rules were the person's already. Not traced: turning on lord-maild's
+  own automatic replies (IMAP accounts) from a request; its settings section is person-only by its marks. Tests:
+  `build/brokermail-test` (159: the Calendar role), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
+  `make test`), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
+  a guest refused, its Save on an event without guests and the person's own Save go on).
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on

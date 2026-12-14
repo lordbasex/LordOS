@@ -184,7 +184,17 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         JS_FreeCString(c, j);
         return js_throw_code(c, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument", NULL);
     }
-    int id = mail_request(j, len, fds, nfds);
+    /* Calendar's way of making mail leave: an event with guests on a server that writes to them (mailkeys.h) */
+    int agent = hands_agent_owns_input() || js_run_origin() >= HANDS_ORIGIN_AGENT;
+    if (mail_notify_gate(j, len, agent)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
+    size_t ml = 0;
+    char *marked = agent ? mail_agent_mark(j, len, &ml) : NULL;
+    int id = marked ? mail_request(marked, ml, fds, nfds) : mail_request(j, len, fds, nfds);
+    free(marked);
     JS_FreeCString(c, j);
     return JS_NewInt32(c, id);
 }

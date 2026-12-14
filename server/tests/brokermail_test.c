@@ -299,6 +299,31 @@ int main(void) {
             agent_owns = 1;
             for (size_t i = 0; i < sizeof keeps / sizeof keeps[0]; i++) check(req(0, keeps[i], NULL, 0) == BST_OK, "an agent's input: cancelling a send, a draft, a list go on");
             agent_owns = 0;
+            /* Calendar: an event with guests on a server that writes to them (mail_notify_gate, mail_agent_mark) */
+            {
+                const char *guests = "{\"op\":\"ev-save\",\"cal\":\"c1\",\"event\":{\"title\":\"x\",\"att\":[{\"email\":\"g@p.example\"}]}}";
+                const char *alone = "{\"op\":\"ev-save\",\"cal\":\"c1\",\"event\":{\"title\":\"x\",\"att\":[]}}";
+                const char *del = "{\"op\":\"ev-delete\",\"cal\":\"c1\",\"uid\":\"u1\"}";
+                const char *forged = "{\"op\":\"ev-delete\",\"hands\":false,\"cal\":\"c1\",\"uid\":\"u1\"}";
+                agent_owns = 1;
+                int n0 = req_count;
+                check(req(1, guests, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "Calendar, an agent's input: saving an event that names guests is refused, nothing goes to lord-maild");
+                check(req(1, alone, NULL, 0) == BST_OK && req_count == n0 + 1 && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-save\"", 28), "Calendar, an agent's input: an event without guests goes on, marked for lord-maild");
+                check(req(1, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-delete\"", 30), "Calendar, an agent's input: a delete goes on marked (lord-maild knows the stored event's guests)");
+                check(req(1, "{\"op\":\"ev-list\",\"from\":1,\"to\":2}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Calendar, an agent's input: a read is not marked");
+                check(req(1, forged, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Calendar: a request that brings its own \"hands\" is refused");
+                check(req(0, guests, NULL, 0) == BST_ERROR && req(0, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Mail's own calendar requests: the same");
+                agent_owns = 0;
+                check(req(1, guests, NULL, 0) == BST_OK && !strcmp(req_json, guests), "Calendar, the person's own: an event with guests is saved, unmarked");
+                check(req(1, del, NULL, 0) == BST_OK && !strcmp(req_json, del), "Calendar, the person's own: a delete, unmarked");
+                check(req(1, forged, NULL, 0) == BST_ERROR, "Calendar, the person's own: \"hands\" is still not the app's word");
+                size_t ml = 0;
+                const char *raw = "  {\"op\":\"ev-delete\",\"uid\":\"u\"}";
+                char *m = mail_agent_mark(raw, strlen(raw), &ml);
+                check(m && !strcmp(m, "{\"hands\":true,\"op\":\"ev-delete\",\"uid\":\"u\"}") && ml == strlen(m), "the mark: the first key, after leading blanks");
+                free(m);
+                check(!mail_agent_mark("{\"op\":\"ev-list\"}", 16, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the requests that can write to guests, only an object");
+            }
             check(mail_op_sends("send") && !mail_op_sends("outbox-cancel") && !mail_op_sends(NULL) && !mail_send_gate("{\"op\":\"send\"}", 13, 0) && mail_send_gate("{\"op\":\"send\"}", 13, 1) == -1 && !mail_send_gate("not json", 8, 1),
                   "the gate itself: only the ops that send, only for an agent's input");
         }

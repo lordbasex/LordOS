@@ -1682,6 +1682,122 @@ def mail_send():
             os.unlink(link)
 
 
+def calendar_guests():
+    print('15c. Calendar: an event with guests is the person\'s to change or delete; one without guests is the agent\'s too')
+    # (2026-12-14) Saving or deleting an event with guests on a server that schedules has the server write to them.
+    # While an agent owns the input lord-server marks the request and lord-maild refuses it when the event has guests
+    # (mail/mailkeys.h mail_agent_mark; pim.c). A local calendar seeded through build/maild-cli: no account, no network.
+    cli = os.path.join(SERVER, 'build', 'maild-cli')
+    if not os.path.exists(cli):
+        print('  skipped: needs build/maild-cli (make -C server build/maild-cli)')
+        return
+    root = tempfile.mkdtemp(prefix='hands-e2e-cal-')
+    seed = os.path.join(root, 'seed')
+    os.makedirs(seed)
+    now = int(time.time())
+    t0 = (now - now % 86400 + 15 * 3600) * 1000
+    reqs = [{'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA with guests', 'start': t0, 'end': t0 + 3600000, 'att': [{'email': 'guest@partner.example', 'name': 'Guest'}], 'orgEmail': 'ana@fixture.example'}},
+            {'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA alone', 'start': t0 + 7200000, 'end': t0 + 10800000}}]
+    subprocess.run([cli, *[json.dumps(r) for r in reqs], '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+        a.text('open_app', app='calendar')
+        win = None
+        for _ in range(40):
+            time.sleep(0.5)
+            m = re.search(r'\{"id":"(linux#\d+)","app":"calendar"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+        time.sleep(3.0)
+        box = r' @(\d+),(\d+) (\d+)x(\d+)'
+
+        def tree():
+            return a.text('read_window', window_id=win)
+
+        def events():
+            return sorted(set(re.findall(r'clickable "(QA [^"]*?) \d+:\d+ [AP]M" \[ref_\d+\]', tree())))
+
+        def editor(title):
+            """opens the event's editor (the agent's click): the title field, Save, Delete, Cancel with their boxes"""
+            m = re.search(r'clickable "%s \d+:\d+ [AP]M" \[(ref_\d+)\]' % re.escape(title), tree())
+            if not m:
+                return None
+            a.text('computer', action='left_click', ref=m.group(1))
+            time.sleep(1.5)
+            t = tree()
+            out = {'title': re.search(r'textfield "New event" \[(ref_\d+)\]', t)}
+            for name in ('Save', 'Delete', 'Cancel'):
+                out[name] = re.search(r'button "%s" \[(ref_\d+)\](?: \{[^}]*\})?' % name + box, t)
+            return out if all(out.values()) else None
+
+        def close_editor():
+            c = re.search(r'button "Cancel" \[(ref_\d+)\]', tree())
+            if c:
+                a.text('computer', action='left_click', ref=c.group(1))
+                time.sleep(1.0)
+
+        check(win is not None and events() == ['QA alone', 'QA with guests'], f'Calendar runs isolated with the two seeded events ({events() if win else None})')
+        if not win or events() != ['QA alone', 'QA with guests']:
+            return
+        # the agent changes the event with guests and presses Save
+        e = editor('QA with guests')
+        check(e is not None, 'the agent opens the event with guests: its editor, with Save and Delete')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by agent')
+            c = a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA with guests' in events() and 'QA moved by agent' not in events(), f'the agent\'s Save on an event with guests: refused, the event is as it was ({c[:40]}; {events()})')
+        e = editor('QA with guests')
+        if e:
+            a.text('computer', action='left_click', ref=e['Delete'].group(1))
+            time.sleep(1.5)
+            t = tree()
+            yes = re.search(r'button "(?:Delete|Delete Event|OK)" \[(ref_\d+)\]', t.split('button "Cancel"')[-1]) if 'QA with guests' not in '|'.join(events()) else None
+            if yes:
+                a.text('computer', action='left_click', ref=yes.group(1))
+                time.sleep(1.5)
+            time.sleep(1.0)
+            close_editor()
+            check('QA with guests' in events(), f'the agent\'s Delete on it: refused, the event stays ({events()})')
+        # the event without guests is the agent's to change
+        e = editor('QA alone')
+        check(e is not None, 'the agent opens the event without guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA alone moved')
+            a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA alone moved' in events() and 'QA alone' not in events(), f'the agent\'s Save on an event without guests goes on ({events()})')
+        # the person's own Save on the event with guests
+        e = editor('QA with guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by the person')
+            time.sleep(4.2)
+            person_at(a, int(e['Save'].group(2)) + int(e['Save'].group(4)) // 2, int(e['Save'].group(3)) + int(e['Save'].group(5)) // 2)
+            time.sleep(2.5)
+            close_editor()
+            check('QA moved by the person' in events(), f'the person\'s own click on Save: the event with guests is changed ({events()})')
+        check(a.p.poll() is None, 'the session goes on')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
 def levels():
     print('16. risk and levels: readonly, safe, approve, full; the refusals\' kinds; the action log')
     secret = 'echo zq-typed-secret-91'
@@ -2960,7 +3076,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, mail_send, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
