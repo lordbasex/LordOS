@@ -71,6 +71,51 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
+  seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
+  that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
+  lord-server is stopped (Android's composer, several windows on every frame) gets all its answers at once when
+  lord-server is back (frame callbacks, buffer releases, a `delete_id` for every callback, buffer and region); if it is
+  still writing its own backlog and reads them a little later, they do not fit beside what the socket holds and
+  libwayland closes the client: "Data too big for buffer (4096 + 12 > 4096)" and "error in client communication" in
+  lord-server's log, "Connection reset by peer" or "Broken pipe" and no protocol error on the app's side. Reproduced
+  with `tests/wlstall_client.c`: lord-server stopped (SIGSTOP) for 2 s four times, 8 windows at 120 frames a second
+  that read nothing for 300 ms after each stop were closed at the first stop; so were 6 windows at 60 frames a second
+  that read nothing for 2 s. lord-server now sets the limit to 256 KiB per client (`WL_CLIENT_BUFFER_MAX` in
+  `server/src/wl/wl.c`, `wl_display_set_default_max_buffer_size`, libwayland 1.23, the version of Debian 13; the
+  buffers shrink again as they empty). It stays a limit: a client that never reads is closed at 256 KiB of events, as
+  before at 4096 bytes, and per connection libwayland can hold at most four buffers of that size (requests, events and
+  the file descriptors of each; up to 65536 descriptors a client sent with no request to take them, 1024 before, which
+  lord-server's limit of open files ends as it does for many connections). Not checked with the Android image itself:
+  the mechanism is proven with the test client, that it is what closed the composer there is the likely reading of
+  "Connection reset by peer" with no `wl_display` error. Tests: `tests/wlstall_headless.sh` in `run_suites.sh` (the 8
+  windows stay connected over four stops and libwayland says nothing; with `flood`, 8 windows that send frames and never read
+  are closed at 262144 bytes, after about 9000 window frames, and lord-server goes on).
+- **Wayland: an app that rebuilds one `wl_region` on every frame is no longer disconnected (`wl_display` error 2, "no
+  memory").** lord-server keeps a `wl_region` as the list of its add and subtract requests (`server/src/wl/wlregion.h`),
+  at most 16384 of them, and ended the connection at the next one. A client may keep one region for its whole life and
+  empty and fill it again on every frame (`subtract(0, 0, INT_MAX, INT_MAX)`, then the frame's rectangles), which is what
+  Android's composer does: with an Android app that repaints all the time the connection was lost about every 75
+  seconds. Now the list stays short without changing which points are inside: a subtract that holds every rectangle
+  added so far empties it, one that touches none of them is not stored, an add that holds them all replaces it; and a
+  list that grows anyway (from 256 entries on, then at twice what the last attempt left) is compacted: the entries that
+  lie inside a later one go (they decide no point: with a rectangle the subtract does not reach, such as a shadow at
+  negative coordinates, that leaves the rectangles that stay, the last subtract and the last frame), then lord-server
+  works out the rectangles the region really is and keeps those when they are at most half as many, or else the
+  entries that are left when those are. Only a region still at
+  16384 entries after that is refused, as before. For a client that tries to make it expensive: the limit is the same,
+  one compaction stops after 128 steps per entry (or as soon as the result is too long) and they are at least half a
+  list apart, so a request costs a bounded amount whatever is sent; a region that would take longer to work out is
+  treated as one that cannot be made smaller. All edge arithmetic is 64-bit (a rectangle's far edge goes up to twice
+  `INT_MAX`), and what cannot be said as adds (a piece that starts beyond `INT_MAX`) is left as it was. A blur region
+  (`ext-background-effect-v1`) of more than 64 requests can get its exact rectangles instead of its bounding box when
+  compaction brings it under that, and its clipping (`bgregion.h`) no longer adds a client's `x + width` as 32-bit.
+  Tests: `build/wlregion-test` (10372 checks: 100000 frames of empty-and-refill, the same past rectangles the subtract
+  does not reach (also with a window's worth of edges, which is what the wire test sends), 1500 random request sequences compared point by point with a reference that keeps every request,
+  shapes with known rectangles, the ends of `int`, and seven clients that only make it grow, each refused at the limit
+  or kept short within the step bound) and `tests/hitregion_headless.sh` (on the wire: the window's input region is one
+  rebuilt for 100000 frames and the pointer checks still hold; a second connection with 16384 single pixels is accepted
+  and refused with `no_memory` at the next one).
 - **Tests: the Hands end-to-end check "the agent's cursor on the display again after the switch" failed now and then
   with the cursor in plain sight.** It counted violet pixels on the whole display in one frame taken 0.15 s into the
   agent's hover and compared them with a frame from before it. When the new shell had already drawn the cursor where
