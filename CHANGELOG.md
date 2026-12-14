@@ -71,7 +71,26 @@ In development (the latest release is 0.8.10.1-beta).
   (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
   marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
   agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried
-  `handsFinal`). Settings →
+  `handsFinal`).
+  **Independent review of this change (2026-12-14), fixed.** (1) An agent's click on a theme-drawn "Log out" search
+  result with no mark (Classic's start menu, Workspaces' Search) logged out: the shared search run defers the action
+  with a timer, where `lord.hands.injecting()` is already false, and `lord.quit` asked nothing. `lord.quit` now
+  refuses a run whose origin is an agent's (the origin a timer, a frame and a promise job keep), `logOut` asks it
+  before it touches the session's saving, a refused quit no longer stays marked as the theme's, and both search runs
+  refuse a final result for an agent's input before the timer. (2) The person's own Enter on a result an agent's
+  typing lit, when that result is one the agent's Enter is refused (or the surface does not say what is lit), is held
+  back in lord-server until the person does something else (`hands_person_enter_held`). (3) A `handsPopup` box
+  classifies itself and what it holds, not the whole surface: a text or a picture outside it is still unclassified,
+  and the Enter rule is asked of every surface that holds the field. (4) The layers' band is compared as a float
+  (NaN: the strictest; no cast of a huge value). (5) `lord.hands.textField` takes a field's box only; the limit of
+  the tainted-stack rule is stated exactly in docs/HANDS.md. (6) LordOS's own surfaces that are no menu say
+  `handsPopup="panel"` (`<Overlay panel>` in every Overlay of the SDK and the native apps; Search, Live Speech, the
+  emoji and clipboard panels, the app switcher, the overview, the maximize menu), so an agent's keys work in them
+  as before the fail-closed rule; `panel` is never a community theme's node's. Settings' select list says it is a
+  menu. A theme's 1 x 1 keeper of a layer is nothing before the layout too. The key gate allows nothing when the
+  shell's answer does not say `allowed`. Tests: `build/hands-test` (1576), `tests/hands_deny_test.mjs` (214),
+  `tests/hands_e2e.py` `search_click` (the agent types "log out" and clicks the row in Classic and Workspaces: the
+  session stays; the person's Enter is held; their click logs out). Settings →
   Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps
   already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
   `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17

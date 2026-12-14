@@ -383,6 +383,7 @@ function buildResults(raw, apps) {
   return sections.sort((a, b) => b.top - a.top);
 }
 
+const agentInput = () => { try { return typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return false; } };
 // The same search for another surface (the Classic start menu): sections of results, the file index
 // built on first use, and run() that counts the choice like the search panel does.
 export const searchEverything = {
@@ -391,6 +392,10 @@ export const searchEverything = {
   version: () => resultsVersion,
   run(item, reveal = false) {
     if (!item) return;
+    // a final result (Log out) is the person's own: never run for an AI agent's click or key, whatever the surface that
+    // drew the row marked (asked here, before the timer: injecting() is only true while the event is delivered;
+    // lord-server refuses the action itself in the deferred run as well, by its origin)
+    if (item.final && agentInput()) { console.log('hands: final result refused'); return; }
     noteUse(item.key);
     setTimeout(() => (reveal && item.reveal ? item.reveal() : item.run()), 0);
   },
@@ -494,6 +499,7 @@ function Panel() {
   useEffect(() => { buildFileIndex(); }, []);
   const run = (item, reveal = false) => {
     if (!item) return;
+    if (item.final && agentInput()) { console.log('hands: final result refused'); return; }   // as searchEverything.run
     noteUse(item.key);
     spotlight.close();
     setTimeout(() => (reveal && item.reveal ? item.reveal() : item.run()), 0);
@@ -509,7 +515,7 @@ function Panel() {
   const W = Math.min(720, box.width - 40);
   const listW = cur && query.trim() ? W - 260 : W;
   const showList = !!query.trim() || flat.length > 0;      // with nothing typed: the recent files, when there are any
-  return h(View, { onClick: () => spotlight.close(), style: { position: 'absolute', ...box } },
+  return h(View, { handsPopup: 'panel', onClick: () => spotlight.close(), style: { position: 'absolute', ...box } },
     h(View, {
       onClick: (e) => e.stopPropagation(),
       style: {

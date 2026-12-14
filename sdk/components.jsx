@@ -612,7 +612,7 @@ function FieldMenu({ anchor, at, items, onClose }) {
   const win = useContext(AppWindowContext);
   const bounds = fieldBounds(anchor, win);
   return (
-    <Overlay anchor={anchor}>
+    <Overlay panel anchor={anchor}>
       <View keepFocus style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
         <ContextMenu x={at.x} y={at.y} items={items} onClose={onClose} bounds={bounds} />
       </View>

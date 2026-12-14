@@ -107,7 +107,7 @@ export function ViewButton({ view, setView, extra, tr }) {
           </View>}
       </View>
       {open && (
-        <Overlay anchor={btn}>
+        <Overlay panel anchor={btn}>
           <View ref={menu} style={{ position: 'absolute', top: 28, [direction() === 'rtl' ? 'right' : 'left']: 0, width: 420, paddingVertical: 6, paddingHorizontal: 5,
             borderRadius: t.menuRadius, backgroundColor: t.popupBg || (t.mode === 'dark' ? '#2c2c31' : '#ffffff'), border: `1px solid ${t.separator}`,
             boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>

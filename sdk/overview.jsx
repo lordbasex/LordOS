@@ -387,7 +387,7 @@ export function OverviewChrome() {
   if (!o) return null;
   return [
     h(Layer, { key: 'chrome', name: 'overlay' },
-      h(View, { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } },
+      h(View, { handsPopup: 'panel', style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } },
         o.strip ? h(Strip, { o, th }) : null,
         h(Labels, { o, th }),
         h(CardMenu, { th }))),

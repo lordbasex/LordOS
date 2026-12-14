@@ -862,6 +862,7 @@ static void remote_key(int code, int value) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
+    if (hands_person_enter_held(code, value)) return;     /* an Enter on what an agent lit (hands.h) */
     if (value == 1) hands_person_press();
     if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
     if (value == 1 && code >= KEY_Q && code <= KEY_M && !remote_typed) { remote_typed = 1; keyboards_check(s); }
@@ -1129,8 +1130,8 @@ static int hands_same_target(int hit, int ref) {
 /* a system prompt or Screenshots' selection shows (they take the keyboard): an agent's key would go there */
 static int hands_prompt_up(void) {
     for (const Node *n = ui.root ? ui.root->first : NULL; n; n = n->next) {
-        int z = (int)n->s.z_index;
-        if ((z == 100 || z == 120) && n->first) return 1;
+        float z = n->s.z_index;             /* compared as a float: no cast of a NaN or a huge value */
+        if (((z >= 100 && z < 101) || (z >= 120 && z < 121)) && n->first) return 1;
     }
     return 0;
 }
@@ -1812,6 +1813,8 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
     if (ev->type == EV_KEY || ev->type == EV_REL || ev->type == EV_ABS) {
         display_input(now_ms());
         hands_person_input();               /* the person's own input wins: an agent waits (hands.h) */
+        /* their Enter on a result an agent's typing lit, and that an agent never runs: held back, not theirs yet */
+        if (ev->type == EV_KEY && hands_person_enter_held(ev->code, ev->value)) return;
         if (ev->type == EV_KEY && ev->value == 1) hands_person_press();   /* a real click or key: theirs again (not motion) */
         if (ev->type == EV_KEY && ev->value == 1) cube_guard_person_press(now_ms());   /* a snapshot may follow (cube/guard.h) */
         /* their pointer, back where they left it (after hands_person_input: an agent's drag let go where it was) */

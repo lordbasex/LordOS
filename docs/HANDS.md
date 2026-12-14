@@ -1331,8 +1331,56 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   so the agent can still change the query. The SDK's Search panel marks its lit row; the official themes' launchers
   and searches do from the LordOS-themes-official commit that carries the marks (until then an agent's Enter in a
   theme's launcher is refused and it clicks the result, whose own mark is asked). Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
-  counted: its Enter runs bar controls an agent may click anyway, none final. Hover pop-ups and SDK popovers that
-  nothing marked (a snap-layout flyout, a peek, a status panel) refuse the agent's keys while they show. The official themes' `Menu.jsx` carry the
+  counted, laid out or not (a box of a fixed 1 x 1): its Enter runs bar controls an agent may click anyway, none final.
+  **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
+  inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
+  plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the
+  Enter rule is asked of every surface that holds the field, classified or not. A plain box beside the menu (a
+  backdrop that closes it, a frame) is nothing a key could choose; the stated limit is a row drawn with no text and no
+  picture at all. LordOS's own surfaces that are no menu say `handsPopup="panel"` (`<Overlay panel>`, which every
+  Overlay of the SDK and the native apps passes, and the roots of Search, Live Speech, the emoji and clipboard panels,
+  the app switcher, the overview's chrome, the maximize menu, the key-move hint and the weather location sheet): a
+  panel is classified but not a menu, so it is asked for its marks as any surface was before this rule (never,
+  person-only, protected; a final control at its press), and an agent's keys keep working in it: Enter in Live
+  Speech and in the emoji search, the fields of a status panel. Settings' own select list takes the keys and says
+  `handsPopup` (a menu). `panel` is never a community theme's node's (`js.c`: a `theme_own` node keeps 0) and the
+  community facade's Overlay does not pass it; an official theme's Overlay does not either, so a theme's menu or
+  panel stays unclassified until the theme says what it is. Still refused while they show, and documented as such:
+  a theme's own panels and hover pop-ups with no mark (Classic's snap-layout flyout, Workspaces' window peek and
+  top-bar pop-ups, Control Center, the start menu without a field): the agent moves its pointer off a hover pop-up or
+  closes the panel, and the LordOS-themes-official commits mark them. `lord.wayland.shortcut` (a Linux app's
+  menu-row shortcut) asks the same rule, so one sent for an agent's click is dropped while such a surface is still
+  mounted. **The layers' band.** The rules above are those of zIndex 40 to below 60 (the `overlay` and `popover`
+  layers), compared as the float it is (no cast: NaN is asked as a pop-up layer, the strictest; a huge value or
+  infinity is the system band). Outside the band nothing is refused for being unclassified: below 40 (the theme's
+  tree, the Dock, the bars, floating windows) and from 60 to below 100 (`modal`, `tooltip`, `drag`,
+  `notification`) only a box that says `handsPopup` is asked; a sheet of the `modal` layer is refused by the shell's
+  own answer about the focus (`protected-dialog`), and 100 and above is the system band, never an agent's. So a theme
+  that drew a key-taking menu in its own tree or in the `dock`, `menubar`, `modal`, `tooltip` or `drag` layer
+  without marking it would not be refused: no official theme does (their menus are `Menu.jsx`, in `popover`), and it
+  is a limit of this rule, not something it covers. **The field's excuse, exactly.** `lord.hands.textField` takes a
+  field's box only (a plain box that takes the pointer, below a surface: never the root, a layer, a surface itself,
+  a text, a picture or a box-none scope) and only clears with a community theme's code on the stack. That does not
+  stop a community theme from getting the excuse for its own surface: it draws an SDK `<TextInput autoFocus>` in
+  it, and the focus is taken in React's commit, which is LordOS's code; and it can set `handsSelected` on any of its
+  own nodes, so what it reports as lit is its word. What the excuse can never lift stays as above (person-only,
+  never, protected, secret, a marked final row), and what a community theme can run is bounded by its own policy
+  (`js_theme.c`) and by the natives that ask the run's origin. **The person's Enter.** An agent may type in a search
+  and so light a result, and wait for the person's Enter. While the last click or key was an agent's and the lit
+  result is one the agent's own Enter is refused (or the surface does not say what is lit), the person's Enter is
+  held back in lord-server before it reaches the shell (`hands_person_enter_held`: not delivered, and not counted as
+  their input, so a second Enter is held too); any other key or a click of theirs makes Enter theirs again. Chosen
+  over refusing the agent's keys that put the selection there because lord-server learns the lit row only after the
+  theme drew it: a key could only be refused after it had landed, while here nothing runs in between. An ordinary
+  result the agent lit runs at the person's Enter as before. **The action behind a result survives a deferral.** The
+  shared search run (`sdk/spotlight.js` `searchEverything.run`, used by Classic's start menu and Workspaces' Search,
+  and the panel's own) runs the result in a timer, where `lord.hands.injecting()` is already false: an agent's click
+  on a theme-drawn "Log out" row with no mark logged out. Both runs now refuse a final result for an agent's input
+  before the timer, and `lord.quit` itself refuses a run whose origin is the agent's (`hands_origin_refused` of the
+  run's origin, which a timer, an animation frame and a promise job keep; `lord.quit` is installed without
+  `prof_call`, so `hands_native_guard`'s list never reached it). `logOut` asks it first, so a refusal leaves the
+  session's saving untouched. The key gate's answer from the shell allows nothing when it does not say `allowed`.
+  The official themes' `Menu.jsx` carry the
   marks in LordOS-themes-official from the commit after the pinned one; a row's own mark and the submenu's come from
   one test (`rowDeny`: 'never' stays never, any other `handsDeny` is marked too). `tests/hands_e2e.py` `theme_menus`
   runs the five official themes' real bundles: a theme's menu refused, Empty Trash… lit and the agent's Return, its

@@ -725,7 +725,19 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
         if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "handsPopup")) {
         /* a menu or list drawn in place that takes the keys while it shows (handsmark.h hands_popup_why) */
-        n->hands_popup = JS_ToBool(c, argv[2]) ? 1 : 0;
+        /* 'panel': a surface of LordOS's own that is no menu (a status item's panel, the app switcher): classified, asked
+         * for its marks as any surface, its final controls at their press (2) */
+        int panel = 0;
+        if (JS_IsString(argv[2])) {
+            const char *v = JS_ToCString(c, argv[2]);
+            panel = v && !strcmp(v, "panel");
+            if (v) JS_FreeCString(c, v);
+            n = arg_node(c, argv[0]);
+        }
+        /* never a community theme's own node: 'panel' is LordOS's word for its own surfaces; a theme's stays what it
+         * was without it, unclassified (it may say handsPopup true: a menu, asked for its rows) */
+        if (n && panel && n->theme_own) n->hands_popup = 0;
+        else if (n) n->hands_popup = panel ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "handsSelected")) {
         /* the row a search surface's Enter runs (handsmark.h hands_popup_enter_why) */
         n->hands_selected = JS_ToBool(c, argv[2]) ? 1 : 0;
