@@ -118,6 +118,14 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: the independent review of the ws243 fixes (#433, #434).** Store → Installed left out every launcher
+  entry under a system prefix (`com.android.*`, `org.lineageos.*`…), which would also have hidden a person's own app
+  installed outside the Store with such an id (F-Droid has `com.android.keepass`). It now leaves out only the image's
+  own apps by exact id (`androidmodel.js imageApp`, the same list lord-droid-wm names or hides); `androidx.*`,
+  `com.androidfoo.*` and `com.android.keepass` stay listed, and an app the Store itself installed always keeps its row.
+  The loading window says "Android apps couldn't start" when the bridge reports Android failed even if its container is
+  still up, and reads whether Android runs live (no stale text for a frame, and it follows a later stop). Tests in
+  `android_model_test.mjs` (system-like ids, the bridge's failure, ties and id prefixes in the ranking).
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
