@@ -40,7 +40,8 @@ In development (the latest release is 0.8.10.1-beta).
   had (`windows.js` `agentLaunchRefused`, asked by `launchApp` and `wm.open` for a new window, a new instance or one
   given arguments), and the agent's call answers the refusal with its reason instead of "done" (new
   `lord.hands.refuseInput`, which only refuses: `hands.c` `hands_refuse_delivery`); Lock screen and Switch user
-  are final in every official theme's menu and the agent's ❖L doesn't lock; an app skin's context menu marked whole
+  are final in every official theme's menu, the agent's ❖L doesn't lock, and `lord.session.lock`/`switchUser` refuse the
+  agent's input or a run it started in C (not the sticky rule, so the idle lock still locks after an agent's turn); an app skin's context menu marked whole
   refuses the agent's keys too (a `handsPopup` wrapper), and its `handsMarks` counts only as a plain own `true`; a
   danger or destructive row is `auto`-final in every official theme's menu and in Luna's skin (`rowFinal`, as LordOS's
   own menus); Search's agent check fails closed; a refused Android stop no longer puts back an idle clock a launch or a

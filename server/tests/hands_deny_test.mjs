@@ -544,5 +544,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Search\'s agentInput fails closed', /const agentInput = \(\) => \{ try \{[^\n]*\} catch \(e\) \{ return true; \} \};/.test(sp));
 }
 
+// (QA Round 7 review) Lock and Switch user refused natively to the agent's input or its own run (not the sticky rule:
+// the idle lock runs from callbacks), and a community theme's lock asks before its job
+{
+  const js = readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8'), ta = readFileSync(`${root}sdk/themeapi.js`, 'utf8');
+  yes('session_agent: the delivery or an agent-origin run only, and the call told why', /static int session_agent\(void\) \{\s*if \(!hands_delivering\(\) && js_run_origin\(\) < HANDS_ORIGIN_AGENT\) return 0;\s*hands_refuse_delivery\(HANDS_WHY_FINAL\);/.test(js));
+  yes('lord.session.lock and switchUser ask it first', (js.match(/\{\s*\(void\)this_val; \(void\)argc; \(void\)argv;\s*if \(session_agent\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/g) || []).length === 2);
+  yes('a community theme\'s lock asks before its job', /lock: \(\) => \{ if \(agentNow\(\)\) \{ try \{ lord\.hands\.refuseInput\?\.\('person-only'\); \} catch \(e\) \{ \/\* refused anyway \*\/ \} return; \} Promise\.resolve\(\)\.then\(lockForTheme\); \}/.test(ta));
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
