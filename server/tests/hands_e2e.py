@@ -1844,7 +1844,7 @@ def search_enter():
             a.text('computer', action='key', text='BackSpace')
             time.sleep(0.8)
             t = a.text('read_window', window_id='desktop')
-            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\]' + box, t)
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{[^}\n]*\})?' + box, t)
             check(a.p.poll() is None and 'value="log out"' in t and row is not None, f'{theme}: nothing ran: the session goes on, the search as it was')
             if lit and row:
                 c = a.text('computer', action='left_click', ref=row.group(1))
