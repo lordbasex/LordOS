@@ -36,12 +36,26 @@ int main(void) {
     CHECK(n == 5 && count(o, n, A) == 4 && count(o, n, B) == 1 && o[0] == B);
     /* A's oldest is the one given up, not B's (B is older) */
     CHECK(fifo_victim(o, n, 16, A, 4) == 1);
-    /* many clients, each within its share: the bound for all gives up the oldest of all */
+    /* many clients, each within its share, as many each: the bound for all gives up the oldest of all */
     n = 0;
     int k[8];
     for (int i = 0; i < 8; i++) { push(o, &n, 16, &k[i], 4); push(o, &n, 16, &k[i], 4); }
     CHECK(n == 16);
     CHECK(push(o, &n, 16, C, 4) == 0 && n == 16 && o[15] == C && count(o, n, &k[0]) == 1);
+    /* one app's four connections fill the places after B's paste: a fifth connection of it takes the place of one of
+     * its own, never B's */
+    n = 0;
+    push(o, &n, 16, B, 4);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) push(o, &n, 16, &k[i], 4);
+    CHECK(n == 16 && count(o, n, B) == 1);
+    for (int i = 0; i < 50; i++) push(o, &n, 16, &k[4 + i % 4], 4);
+    CHECK(n == 16 && count(o, n, B) == 1 && o[0] == B);
+    /* the owner with the most loses first, at its oldest */
+    n = 0;
+    const void *mix[16] = { A, B, B, C, B, A, C, C, C, B, A, C, A, B, C, A };
+    for (int i = 0; i < 16; i++) o[i] = mix[i];
+    n = 16;
+    CHECK(fifo_victim(o, n, 16, &k[0], 4) == 3);     /* C has 6, its oldest at 3 */
     /* jobs of no client count only against the bound for all */
     n = 0;
     for (int i = 0; i < 10; i++) push(o, &n, 16, NULL, 4);
