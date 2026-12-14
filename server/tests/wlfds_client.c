@@ -13,8 +13,8 @@
  *   keymap     wl_seat.get_keyboard over and over: a keymap (a file) is sent for each, and never read
  *   feedback   zwp_linux_dmabuf_v1.get_default_feedback over and over: a format table (a file) for each, never read
  *   selection  a new selection over and over: lord-server asks each for its text with a pipe, never read
- *   pools      wl_shm pools that are kept, waited for in the same way (lord-server maps each and closes the file):
- *              nothing to refuse, they must work
+ *   pools      wl_shm pools that are kept, waited for in the same way: lord-server maps each and closes the file, so
+ *              its open files stay as they were, but a process has only so many mappings
  *   burst      count wl_shm pools sent at once while lord-server is stopped (SIGSTOP, then SIGCONT: an app that went
  *              on while its compositor was stalled). Their files reach lord-server before their requests do; under
  *              the bound, that client must stay
@@ -28,7 +28,7 @@
  * accepts no connection and answers nothing.) The pid is the headless server tests/wlfds_headless.sh started, never a
  * session's.
  * Prints "peak <n>" (lord-server's open files over what it had), "closed <0|1>" and "window <0|1>"; exit 0 when the
- * window worked (and, for pools, the client is still connected), 1 otherwise, 77 if the server has no such protocol. */
+ * window worked (and, for burst, the client is still connected), 1 otherwise, 77 if the server has no such protocol. */
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -287,7 +287,7 @@ int main(int argc, char **argv) {
     alarm(HANG_S);
     base_files = peak_files = server_files();
     if (base_files < 0) { printf("lord-server's open files can't be counted (/proc/%ld/fd)\n", server_pid); return 77; }
-    int closed = 0, raw = -1, pools = !strcmp(mode, "pools") || !strcmp(mode, "burst");
+    int closed = 0, raw = -1, burst = !strcmp(mode, "burst"), pools = burst || !strcmp(mode, "pools");
     Conn c = { 0 };
     if (!strcmp(mode, "crowd")) {
         /* a connection that lord-server refuses or closes is what should happen once the table is nearly full */
@@ -334,7 +334,7 @@ int main(int argc, char **argv) {
     int w = window();
     sample();
     int alive = 1;
-    if (pools) alive = wl_display_roundtrip(c.dpy) >= 0;
+    if (pools) alive = !closed && wl_display_roundtrip(c.dpy) >= 0;
     else if (!closed && raw >= 0) {
         /* closed without our noticing in a write? One more byte tells. */
         struct pollfd p = { raw, POLLIN, 0 };
@@ -343,5 +343,5 @@ int main(int argc, char **argv) {
     printf("peak %d\nclosed %d\nwindow %d\n", peak_files - base_files, pools ? !alive : closed, w);
     if (raw >= 0) close(raw);
     if (c.dpy) wl_display_disconnect(c.dpy);
-    return w && alive ? 0 : 1;
+    return w && (alive || !burst) ? 0 : 1;
 }

@@ -7,7 +7,8 @@
 #   park sync              files no request takes: closed at the bound (a sixteenth of the limit), the log says so
 #   dmabuf                 parameter sets with a plane each: refused at a quarter of the limit
 #   keymap feedback selection   files lord-server sends that are never read: closed (by the files or by the bytes)
-#   pools                  shm pools: lord-server keeps no file of them; the client stays
+#   pools                  shm pools: lord-server keeps no file of them, but a mapping of each: closed past
+#                          WLFDS_SHM_MAX (and WLFDS_SHM_EVERY more), the log says so
 #   burst                  three quarters of the bound in shm pools, sent at once to a stopped lord-server (SIGSTOP and
 #                          SIGCONT, only to the server started here): an app that is not flooding stays
 #   crowd                  connections that each stay under the bound, more than the limit together: the last sixteenth
@@ -26,8 +27,9 @@ PART=$(sed -n 's/^#define WLFDS_PART \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
 PENDING=$(sed -n 's/^#define WLFDS_PENDING_MAX \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
 RESERVE=$(sed -n 's/^#define WLFDS_RESERVE_MAX \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
 DPART=$(sed -n 's/^#define WLFDS_DMABUF_PART \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
+SHM=$(sed -n 's/^#define WLFDS_SHM_MAX \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
 DMABUFS=$(sed -n 's/^#define WLFDS_DMABUF_MAX \([0-9]*\) .*/\1/p' src/wl/wlfds.h)
-[ -n "$PART" ] && [ -n "$PENDING" ] && [ -n "$RESERVE" ] && [ -n "$DPART" ] && [ -n "$DMABUFS" ] || { echo "src/wl/wlfds.h has not the bounds this test reads"; exit 1; }
+[ -n "$PART" ] && [ -n "$PENDING" ] && [ -n "$RESERVE" ] && [ -n "$DPART" ] && [ -n "$DMABUFS" ] && [ -n "$SHM" ] || { echo "src/wl/wlfds.h has not the bounds this test reads"; exit 1; }
 [ $((LIMIT / PART)) -lt "$PENDING" ] && PENDING=$((LIMIT / PART))       # wlfds_pending()
 [ $((LIMIT / PART)) -lt "$RESERVE" ] && RESERVE=$((LIMIT / PART))       # wlfds_ceiling()
 [ $((LIMIT / DPART)) -lt "$DMABUFS" ] && DMABUFS=$((LIMIT / DPART))     # wlfds_dmabufs()
@@ -41,7 +43,7 @@ echo '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "en
 ( ulimit -n "$LIMIT" || exit 77
   exec env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
       XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LORD_HEADLESS_DRAW=1 \
-      "$SERVER" --headless 1280x800 --theme "$THEME" --timeout 120 >"$D/server.log" 2>&1 ) &
+      "$SERVER" --headless 1280x800 --theme "$THEME" --timeout 3600 >"$D/server.log" 2>&1 ) &
 P=$!
 i=0 S=''
 while [ $i -lt 120 ] && [ -z "$S" ]; do
@@ -50,7 +52,7 @@ while [ $i -lt 120 ] && [ -z "$S" ]; do
     i=$((i + 1))
 done
 [ -n "$S" ] || { echo "lord-server made no Wayland socket"; tail -20 "$D/server.log"; exit 1; }
-sleep 2                                     # the theme is up
+sleep 2                                     # the theme is up (the trap ends lord-server, not its --timeout)
 grep -q "Max open files  *$LIMIT " /proc/$P/limits 2>/dev/null || { echo "lord-server's limit of open files is not $LIMIT"; exit 77; }
 LOGS="$D/server.log $D/home/.cache/lordos/compositor.log"
 R=0
@@ -60,6 +62,7 @@ for MODE in "$@"; do
     N=$((LIMIT * 3))
     EACH=''
     [ "$MODE" = burst ] && N=$((PENDING * 3 / 4))
+    [ "$MODE" = pools ] && N=$((SHM * 2))
     [ "$MODE" = crowd ] && { EACH=$((PENDING - 28)); N=$((LIMIT / EACH + 4)); }
     XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" "$CLIENT" "$MODE" $P $N $EACH >"$D/client.out" 2>"$D/client.err"
     C=$?
@@ -86,7 +89,8 @@ for MODE in "$@"; do
     WHY=''
     case $MODE in
         park|sync) WANT=1 WHY="too many files sent that no request takes" ;;
-        pools|burst) WANT=0 ;;
+        pools) WANT=1 WHY="too many shm pools" ;;
+        burst) WANT=0 ;;
         *) WANT=1 ;;
     esac
     BAD=''

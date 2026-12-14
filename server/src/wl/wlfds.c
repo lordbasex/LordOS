@@ -24,6 +24,7 @@ typedef struct {
      * it and files its socket took */
     uint64_t in_read, in_taken, out_queued, out_sent;
     int dmabufs;
+    int pools;                      /* wl_shm.create_pool requests since its pools were last counted */
     const char *kill;               /* why it is disconnected; the error is posted once (told) */
     int told;
 } Slot;
@@ -36,6 +37,7 @@ static pthread_t wl_thread;
 
 static const char WHY_IN[] = "too many files sent that no request takes";
 static const char WHY_OUT[] = "too many files waiting to be read";
+static const char WHY_SHM[] = "too many shm pools";
 static const char WHY_FULL[] = "the compositor's open files are nearly all in use";
 
 int wlfds_ceiling(unsigned long long limit) {
@@ -112,6 +114,12 @@ static void tell(Slot *s) {
     wl_client_post_implementation_error(s->c, "%s", s->kill);
 }
 
+static enum wl_iterator_result shm_object(struct wl_resource *r, void *data) {
+    const char *k = wl_resource_get_class(r);
+    if (!strcmp(k, "wl_shm_pool") || (!strcmp(k, "wl_buffer") && wl_shm_buffer_get(r))) ++*(int *)data;
+    return WL_ITERATOR_CONTINUE;
+}
+
 /* every request before its handler and every event as it is queued: the files it carries */
 static void on_message(void *data, enum wl_protocol_logger_type dir, const struct wl_protocol_logger_message *m) {
     (void)data;
@@ -122,7 +130,19 @@ static void on_message(void *data, enum wl_protocol_logger_type dir, const struc
     int files = 0;
     for (const char *p = m->message->signature; *p; p++) files += *p == 'h';
     if (!files) return;
-    if (dir == WL_PROTOCOL_LOGGER_REQUEST) { s->in_taken += (uint64_t)files; return; }
+    if (dir == WL_PROTOCOL_LOGGER_REQUEST) {
+        s->in_taken += (uint64_t)files;
+        /* a shm pool: libwayland maps it and closes the file, so it is not one of ours for long, but the mapping is
+         * (a process has vm.max_map_count of them, 65530). Counted every WLFDS_SHM_EVERY pools, among the client's
+         * objects: a pool lives while the client holds it or one of its buffers. */
+        if (!strcmp(wl_resource_get_class(m->resource), "wl_shm") && ++s->pools >= WLFDS_SHM_EVERY) {
+            int n = 0;
+            s->pools = 0;
+            wl_client_for_each_resource(s->c, shm_object, &n);
+            if (n > WLFDS_SHM_MAX && !s->kill) { s->kill = WHY_SHM; tell(s); }
+        }
+        return;
+    }
     s->out_queued += (uint64_t)files;
     if (!s->kill && waiting(s->out_queued, s->out_sent) > (uint64_t)pending_max) { s->kill = WHY_OUT; tell(s); }
 }

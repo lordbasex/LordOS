@@ -3362,6 +3362,21 @@ static void read_selection(Source *s) {
 
 /* writing to an app, without blocking the server if the app reads slowly */
 typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; } Writer;
+/* The writes still waiting for their app, oldest first. An app that asks for the clipboard with a pipe it never
+ * empties (or that is full already) kept the pipe and a copy of the clipboard here for good, one more for every
+ * time it asked. Past WRITERS_MAX the oldest is given up, as with the reads (READERS_MAX). */
+#define WRITERS_MAX 16
+static Writer *writers[WRITERS_MAX];
+static int nwriters;
+static void writer_free(Writer *w) {
+    for (int i = 0; i < nwriters; i++)
+        if (writers[i] == w) { memmove(writers + i, writers + i + 1, (size_t)(nwriters - i - 1) * sizeof *writers); nwriters--; break; }
+    if (w->ev) wl_event_source_remove(w->ev);
+    close(w->fd);
+    explicit_bzero(w->buf, w->len);       /* may be a password copied from Passwords */
+    free(w->buf);
+    free(w);
+}
 
 static int writer_ready(int fd, uint32_t mask, void *data) {
     Writer *w = data;
@@ -3372,11 +3387,7 @@ static int writer_ready(int fd, uint32_t mask, void *data) {
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) return 0;
         break;
     }
-    wl_event_source_remove(w->ev);
-    close(w->fd);
-    explicit_bzero(w->buf, w->len);       /* may be a password copied from Passwords */
-    free(w->buf);
-    free(w);
+    writer_free(w);
     return 0;
 }
 
@@ -3388,8 +3399,10 @@ static void send_bytes(int fd, const void *data, size_t n) {
     w->fd = fd;
     int fl = fcntl(fd, F_GETFL);
     if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
+    if (nwriters == WRITERS_MAX) writer_free(writers[0]);
     w->ev = wl_event_loop_add_fd(loop, fd, WL_EVENT_WRITABLE, writer_ready, w);
-    if (!w->ev) { close(fd); free(w->buf); free(w); }
+    if (!w->ev) { writer_free(w); return; }
+    writers[nwriters++] = w;
 }
 
 /* offers: from another app (forwarded) or from the LordOS clipboard (written) */
