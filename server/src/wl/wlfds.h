@@ -26,7 +26,8 @@
  *     that each stay under their bound still fill it, as they always could.)
  *   - more dmabuf planes in one client's parameter sets and buffers (each a file kept open) than a quarter of the
  *     files lord-server may open, and never more than WLFDS_DMABUF_MAX (wlfds_dmabufs: 16384 of 65536): the plane is
- *     refused ("no memory", which disconnects it).
+ *     refused ("no memory", which disconnects it). A buffer's planes count until lord-server frees the buffer, not
+ *     until the client destroys its wl_buffer: a surface showing it, or the screen, may keep its files open longer.
  *   - shm pools: lord-server keeps no file of one but a mapping, and a process has only vm.max_map_count of them
  *     (65530): past that nobody's pool can be mapped, nor lord-server's own memory. Every pool mapped is counted, per
  *     client and in all, from its request until the client has let go of the pool and of every buffer made from it
@@ -51,6 +52,8 @@
 
 /* once, after wl_display_create (the limit of open files is the one in force now) */
 void wlfds_init(struct wl_display *dpy);
+/* after every client is gone, before wl_display_destroy */
+void wlfds_fini(void);
 /* a client connected: counted from now on */
 void wlfds_client(struct wl_client *c);
 /* after the clients' requests were dispatched, and before flushing: the clients over a bound are destroyed (the ones
@@ -62,6 +65,12 @@ void wlfds_shared(struct wl_client *c);
 /* n more dmabuf planes kept open for the client (-1: it has too many, none is counted), n fewer */
 int wlfds_dmabuf_hold(struct wl_client *c, int n);
 void wlfds_dmabuf_release(struct wl_client *c, int n);
+/* a buffer made of planes already held: they stay counted, against the client that sent them, until the buffer itself
+ * is freed (wlfds_dmabuf_drop with its number of planes), whether or not the client still holds its wl_buffer or is
+ * still connected; a surface or the screen may keep it longer. NULL: not counted (drop does nothing). */
+typedef struct WlfdsPlanes WlfdsPlanes;
+WlfdsPlanes *wlfds_dmabuf_keep(struct wl_client *c);
+void wlfds_dmabuf_drop(WlfdsPlanes *p, int n);
 /* pure, from the limit of open files: the first number a client's file may not get, and how many of a client's files
  * may wait in one direction */
 int wlfds_ceiling(unsigned long long limit);

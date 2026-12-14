@@ -1306,6 +1306,18 @@ test: build/wlstall-client
 build/wlfds-client: tests/wlfds_client.c $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlfds_client.c build/gen/client/xdg-shell-protocol.c build/gen/client/linux-dmabuf-v1-protocol.c -lwayland-client
 test: build/wlfds-client
+# a client's dmabuf planes counted until lord-server frees the buffer, in process (src/wl/wlfds.c; ASan + UBSan)
+build/wlfds-test: tests/wlfds_test.c src/wl/wlfds.c src/wl/wlfds.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/wlfds_test.c src/wl/wlfds.c -lwayland-server -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/wlfds-test
+# the share of each client in the selection reads and clipboard writes that wait (src/wl/fifoshare.h)
+build/fifoshare-test: tests/fifoshare_test.c src/wl/fifoshare.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fifoshare_test.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/fifoshare-test
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
 test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11

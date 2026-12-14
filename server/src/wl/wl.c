@@ -115,6 +115,7 @@
 #include "../sec/broker.h"
 #include "wlregion.h"
 #include "wlfds.h"
+#include "fifoshare.h"
 #include "wlshell.h"
 #include "urilist.h"
 
@@ -131,6 +132,7 @@ typedef struct Dmabuf {
     /* explicit sync: release points of commits that showed it, waiting for its direct scanout to end (scanout_done) */
     SobjPoint srel[4];
     int nsrel;
+    WlfdsPlanes *planes;                /* its planes stay counted against the app that sent them until it is freed */
 } Dmabuf;
 
 /* A commit's double-buffered state (Surf's p_* fields), moved out of the surface while the commit waits for its
@@ -895,6 +897,7 @@ static void dm_unref(Dmabuf *d) {
     for (int i = 0; i < d->nsrel; i++) sobj_release_after(&d->srel[i], d->d.fd[0]);
     gpu_tex_free(d->tex);
     for (int i = 0; i < d->d.nplanes; i++) if (d->d.fd[i] >= 0) close(d->d.fd[i]);
+    wlfds_dmabuf_drop(d->planes, d->d.nplanes);
     free(d);
 }
 
@@ -2919,8 +2922,10 @@ static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
+static void paste_client_gone(struct wl_client *c);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
+    paste_client_gone(data);
     dnd_client_gone(data);
     droid_client_gone(data);
     wl_list_remove(&l->link);
@@ -3185,6 +3190,7 @@ typedef struct {
     char *buf;
     size_t len, cap;
     char origin[128], name[256];    /* name: the app's app_id or window title, for Files' question ("" if none) */
+    struct wl_client *owner;        /* the app read (only compared: READERS_EACH; NULL once it is gone) */
 } Reader;
 static void prim_store(const char *t, size_t n, pid_t pid);
 static unsigned prim_req;           /* bumped by each new primary selection: a slower, older read is dropped */
@@ -3193,8 +3199,11 @@ static unsigned prim_req;           /* bumped by each new primary selection: a s
  * selection for one, each through a pipe. An app that never answers and never closes its end kept every one of those
  * pipes open here, one to three more for each selection it set: enough selections and lord-server had no file left
  * (tests/wlfds_headless.sh selection). Past READERS_MAX the oldest read is given up: it is of a selection replaced
- * several times since, and what it brought would be dropped on arrival anyway. */
+ * several times since, and what it brought would be dropped on arrival anyway. And one app has READERS_EACH of them
+ * at most: past that its own oldest is given up, never another app's (fifoshare.h), so an app that sets selection
+ * after selection it never answers can't end the read of another app's primary selection, say. */
 #define READERS_MAX 16
+#define READERS_EACH 4
 static Reader *readers[READERS_MAX];
 static int nreaders;
 static void reader_free(Reader *rd) {
@@ -3314,7 +3323,10 @@ static int reader_ready(int fd, uint32_t mask, void *data) {
 }
 /* rd (its fd set) is read when its app writes. 0 if it can't be watched: rd is freed and its pipe closed. */
 static int reader_watch(Reader *rd) {
-    if (nreaders == READERS_MAX) reader_free(readers[0]);
+    const void *owners[READERS_MAX];
+    for (int i = 0; i < nreaders; i++) owners[i] = readers[i]->owner;
+    int v = fifo_victim(owners, nreaders, READERS_MAX, rd->owner, READERS_EACH);
+    if (v >= 0) reader_free(readers[v]);
     rd->ev = wl_event_loop_add_fd(loop, rd->fd, WL_EVENT_READABLE, reader_ready, rd);
     if (!rd->ev) { reader_free(rd); return 0; }
     readers[nreaders++] = rd;
@@ -3334,6 +3346,7 @@ static void read_beside(Source *s, const char *mime, int files, const Reader *ma
     rd->html = !files;
     rd->files = files;
     rd->from = main->from;
+    rd->owner = main->owner;
     snprintf(rd->name, sizeof rd->name, "%s", main->name);
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
@@ -3377,6 +3390,7 @@ static void read_selection(Source *s) {
     for (int i = 0; i < MAX_SURF && !rd->name[0]; i++)
         if (surfs[i] && surfs[i]->client == cl && surfs[i]->title[0]) snprintf(rd->name, sizeof rd->name, "%s", surfs[i]->title);
     rd->from = client_from(cl);
+    rd->owner = cl;
     for (int i = 0; i < s->nmimes; i++) if (!strcmp(s->mimes[i], "x-kde-passwordManagerHint")) rd->sensitive = 1;
     rd->offer = clip_offer_gen;
     rd->sel = clip_sel_gen;
@@ -3391,11 +3405,14 @@ static void read_selection(Source *s) {
 }
 
 /* writing to an app, without blocking the server if the app reads slowly */
-typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; } Writer;
+typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; struct wl_client *owner; } Writer;
 /* The writes still waiting for their app, oldest first. An app that asks for the clipboard with a pipe it never
  * empties (or that is full already) kept the pipe and a copy of the clipboard here for good, one more for every
- * time it asked. Past WRITERS_MAX the oldest is given up, as with the reads (READERS_MAX). */
+ * time it asked. Past WRITERS_MAX the oldest is given up, and past WRITERS_EACH for one app its own oldest, as with
+ * the reads (READERS_MAX, READERS_EACH): an app that asks again and again never cuts short another app's paste
+ * (tests/wlfds_headless.sh writers). */
 #define WRITERS_MAX 16
+#define WRITERS_EACH 4
 static Writer *writers[WRITERS_MAX];
 static int nwriters;
 static void writer_free(Writer *w) {
@@ -3421,18 +3438,29 @@ static int writer_ready(int fd, uint32_t mask, void *data) {
     return 0;
 }
 
-static void send_bytes(int fd, const void *data, size_t n) {
+/* to: the app that asked (NULL: an X app's, through the X window manager) */
+static void send_bytes_to(struct wl_client *to, int fd, const void *data, size_t n) {
     Writer *w = calloc(1, sizeof *w);
     if (!w || !(w->buf = malloc(n ? n : 1))) { free(w); close(fd); return; }
     memcpy(w->buf, data, n);
     w->len = n;
     w->fd = fd;
+    w->owner = to;
     int fl = fcntl(fd, F_GETFL);
     if (fl >= 0) fcntl(fd, F_SETFL, fl | O_NONBLOCK);
-    if (nwriters == WRITERS_MAX) writer_free(writers[0]);
+    const void *owners[WRITERS_MAX];
+    for (int i = 0; i < nwriters; i++) owners[i] = writers[i]->owner;
+    int v = fifo_victim(owners, nwriters, WRITERS_MAX, to, WRITERS_EACH);
+    if (v >= 0) writer_free(writers[v]);
     w->ev = wl_event_loop_add_fd(loop, fd, WL_EVENT_WRITABLE, writer_ready, w);
     if (!w->ev) { writer_free(w); return; }
     writers[nwriters++] = w;
+}
+static void send_bytes(int fd, const void *data, size_t n) { send_bytes_to(NULL, fd, data, n); }
+/* an app is gone: its reads and writes go on (a selection it set is still read to the end), owned by nobody */
+static void paste_client_gone(struct wl_client *c) {
+    for (int i = 0; i < nreaders; i++) if (readers[i]->owner == c) readers[i]->owner = NULL;
+    for (int i = 0; i < nwriters; i++) if (writers[i]->owner == c) writers[i]->owner = NULL;
 }
 
 /* offers: from another app (forwarded) or from the LordOS clipboard (written) */
@@ -3447,16 +3475,16 @@ static void ofr_receive(struct wl_client *c, struct wl_resource *r, const char *
     if (!src && term_clipboard_sensitive() && hands_active()) { close(fd); return; }
     if (ref->nofiles && dndg_file_mime(mime)) { close(fd); return; }
     if (src && src == selection) { wl_data_source_send_send(src->res, mime, fd); close(fd); return; }
-    if (!src && clip_is_image && clip_png && !strcmp(mime, "image/png")) { send_bytes(fd, clip_png, clip_png_len); return; }
-    if (!src && !clip_is_image && text_mime(mime)) { const char *t = term_clipboard(); send_bytes(fd, t, strlen(t)); return; }
+    if (!src && clip_is_image && clip_png && !strcmp(mime, "image/png")) { send_bytes_to(c, fd, clip_png, clip_png_len); return; }
+    if (!src && !clip_is_image && text_mime(mime)) { const char *t = term_clipboard(); send_bytes_to(c, fd, t, strlen(t)); return; }
     size_t hn = 0;
     const char *html = !src ? wl_clip_html(&hn) : NULL;
-    if (html && !strcmp(mime, "text/html")) { send_bytes(fd, html, hn); return; }
+    if (html && !strcmp(mime, "text/html")) { send_bytes_to(c, fd, html, hn); return; }
     int gnome = !strcmp(mime, MIME_GNOME_FILES);
     char *files = !src && (gnome || !strcmp(mime, MIME_URIS)) ? wl_clip_files_as(gnome ? URIL_GNOME : URIL_URI_LIST, &hn) : NULL;
-    if (files) { send_bytes(fd, files, hn); free(files); return; }
+    if (files) { send_bytes_to(c, fd, files, hn); free(files); return; }
     /* KDE/GNOME convention: clipboard managers skip an offer carrying this hint */
-    if (!src && !clip_is_image && !strcmp(mime, "x-kde-passwordManagerHint") && term_clipboard_sensitive()) { send_bytes(fd, "secret", 6); return; }
+    if (!src && !clip_is_image && !strcmp(mime, "x-kde-passwordManagerHint") && term_clipboard_sensitive()) { send_bytes_to(c, fd, "secret", 6); return; }
     close(fd);
 }
 static void ofr_destroy(struct wl_client *c, struct wl_resource *r) { (void)c; wl_resource_destroy(r); }
@@ -3775,7 +3803,7 @@ static void psrc_gone(struct wl_resource *r) {
  * its client has the keyboard. */
 static void poffer_receive(struct wl_client *c, struct wl_resource *r, const char *mime, int32_t fd) {
     unsigned *gen = wl_resource_get_user_data(r);
-    if (gen && *gen == prim_gen && prim_paste && key_focus && key_focus->client == c && prim_text && prim_rank(mime)) { send_bytes(fd, prim_text, prim_len); return; }
+    if (gen && *gen == prim_gen && prim_paste && key_focus && key_focus->client == c && prim_text && prim_rank(mime)) { send_bytes_to(c, fd, prim_text, prim_len); return; }
     close(fd);
 }
 static const struct zwp_primary_selection_offer_v1_interface poffer_impl = { .receive = poffer_receive, .destroy = res_release };
@@ -3816,6 +3844,7 @@ static void pdev_set_selection(struct wl_client *c, struct wl_resource *r, struc
     rd->primary = 1;
     rd->offer = prim_req;
     rd->pid = client_pid(c);
+    rd->owner = c;
     reader_watch(rd);
 }
 static const struct zwp_primary_selection_device_v1_interface pdev_impl = { .set_selection = pdev_set_selection, .destroy = res_release };
@@ -5959,14 +5988,13 @@ static void dnd_accept(struct wl_client *c, struct wl_resource *r, uint32_t seri
     if (o->x) xwm_xdrag_status(o->accepted, o->action);
 }
 static void dnd_receive(struct wl_client *c, struct wl_resource *r, const char *mime, int32_t fd) {
-    (void)c;
     DOffer *o = wl_resource_get_user_data(r);
     /* only the offer under the pointer, or the dropped one until it finishes, and only for a type it offered */
     if (!o || (o != drag.offer && !o->dropped) || o->finished || !dnd_offers(o, mime) || ++o->receives > DND_RECEIVES) { close(fd); return; }
     if (o->src) { wl_data_source_send_send(o->src->res, mime, fd); close(fd); return; }
     if (o->x) { xwm_xdrag_receive(mime, fd); return; }     /* read from the X app (xwm.c) */
-    if (!strcmp(mime, "text/uri-list")) send_bytes(fd, lord_uris, lord_uris_len);
-    else send_bytes(fd, lord_text, lord_text_len);
+    if (!strcmp(mime, "text/uri-list")) send_bytes_to(c, fd, lord_uris, lord_uris_len);
+    else send_bytes_to(c, fd, lord_text, lord_text_len);
 }
 static void dnd_finish(struct wl_client *c, struct wl_resource *r) {
     (void)c;
@@ -7526,7 +7554,6 @@ static void dmabuf_buffer_destroy(struct wl_client *c, struct wl_resource *r) { 
 static const struct wl_buffer_interface dmabuf_buffer_impl = { .destroy = dmabuf_buffer_destroy };
 static void dmabuf_buffer_gone(struct wl_resource *r) {
     Dmabuf *d = wl_resource_get_user_data(r);
-    if (d) wlfds_dmabuf_release(wl_resource_get_client(r), d->d.nplanes);
     if (!d) return;
     d->res = NULL;
     dm_unref(d);
@@ -7641,16 +7668,16 @@ static void params_create_common(struct wl_client *c, struct wl_resource *r, uin
         p->set[i] = 0;                          /* now they belong to the Dmabuf */
     }
     d->refs = 1;
+    d->planes = wlfds_dmabuf_keep(c);           /* counted since params_add, until dm_unref frees it */
     if (flags || !dmabuf_usable(d)) {
         if (!flags && !gpu_active()) import_refused_cpu(&d->d);
         dm_unref(d);
-        wlfds_dmabuf_release(c, n);
         if (buffer_id) wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_WL_BUFFER, "could not import");
         else zwp_linux_buffer_params_v1_send_failed(r);
         return;
     }
     struct wl_resource *b = wl_resource_create(c, &wl_buffer_interface, 1, buffer_id);
-    if (!b) { dm_unref(d); wlfds_dmabuf_release(c, n); wl_client_post_no_memory(c); return; }
+    if (!b) { dm_unref(d); wl_client_post_no_memory(c); return; }
     d->res = b;
     wl_resource_set_implementation(b, &dmabuf_buffer_impl, d, dmabuf_buffer_gone);
     if (!buffer_id) zwp_linux_buffer_params_v1_send_created(r, b);
@@ -8602,6 +8629,7 @@ void wl_stop(void) {
     paint_surface_takes = NULL;
     xwl_stop();
     wl_display_destroy_clients(dpy);
+    wlfds_fini();
     wl_display_destroy(dpy);
     dpy = NULL;
 }
