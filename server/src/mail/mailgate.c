@@ -47,6 +47,18 @@ int mailkeys_acct_ok(const char *a) {
     return 1;
 }
 
+int mail_op_sends(const char *op) {
+    return op && (!strcmp(op, "send") || !strcmp(op, "outbox-send-now") || !strcmp(op, "outbox-reschedule") || !strcmp(op, "invite-respond"));
+}
+int mail_send_gate(const char *json, size_t len, int agent_input) {
+    if (!agent_input) return 0;
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
+    int r = mail_op_sends(json_str(d.root, "op")) ? -1 : 0;
+    json_free(&d);
+    return r;
+}
+
 int mailkeys_gate(const char *json, size_t len, int agent_input, const char **code) {
     *code = NULL;
     JDoc d;

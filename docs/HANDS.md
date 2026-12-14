@@ -438,6 +438,10 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
   `write`.
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
+  Mail's Send is refused below the controls too: every request that makes a message leave (`send`,
+  `outbox-send-now`, `outbox-reschedule`, `invite-respond`) is refused at the broker while an agent owns the input, at
+  every level (`mail/mailkeys.h` `mail_send_gate`; `tests/hands_e2e.py` `mail_send`). An agent writes the message;
+  the person sends it.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
   Machines image list): `danger`.
 

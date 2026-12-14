@@ -283,6 +283,25 @@ int main(void) {
         check(call(0, "save", display, strlen(display), NULL, 0) == BST_OK && !strcmp(saved, display), "an agent's input: a signature or folder change saves");
         agent_owns = 0;
         check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_OK && !strcmp(saved, trust), "the person's own Trust saves");
+        /* a message leaving is the person's own: refused at the request while an agent owns the input */
+        {
+            static const char *const sends[] = { "{\"op\":\"send\",\"acct\":\"a\",\"to\":[\"x@y.example\"]}", "{\"op\":\"send\",\"acct\":\"a\",\"hold\":true,\"sendAt\":1}",
+                "{\"op\":\"send\",\"acct\":\"a\",\"test\":true}", "{\"op\":\"outbox-send-now\",\"id\":\"1\"}", "{\"op\":\"outbox-reschedule\",\"id\":\"1\",\"sendAt\":2}",
+                "{\"op\":\"invite-respond\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":1,\"partstat\":\"ACCEPTED\"}" };
+            static const char *const keeps[] = { "{\"op\":\"outbox-cancel\",\"id\":\"1\"}", "{\"op\":\"draft\",\"acct\":\"a\"}", "{\"op\":\"list\",\"acct\":\"a\"}", "{\"op\":\"outbox\"}" };
+            for (size_t i = 0; i < sizeof sends / sizeof sends[0]; i++) {
+                agent_owns = 1;
+                int n0 = req_count;
+                check(req(0, sends[i], NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "an agent's input: a request that makes a message leave is refused, nothing goes to lord-maild");
+                agent_owns = 0;
+                check(req(0, sends[i], NULL, 0) == BST_OK && req_count == n0 + 1, "the person's own: it goes on");
+            }
+            agent_owns = 1;
+            for (size_t i = 0; i < sizeof keeps / sizeof keeps[0]; i++) check(req(0, keeps[i], NULL, 0) == BST_OK, "an agent's input: cancelling a send, a draft, a list go on");
+            agent_owns = 0;
+            check(mail_op_sends("send") && !mail_op_sends("outbox-cancel") && !mail_op_sends(NULL) && !mail_send_gate("{\"op\":\"send\"}", 13, 0) && mail_send_gate("{\"op\":\"send\"}", 13, 1) == -1 && !mail_send_gate("not json", 8, 1),
+                  "the gate itself: only the ops that send, only for an agent's input");
+        }
     }
     check(call(2, "images", "https://a.example/x.png\0", 24, NULL, 0) == BST_DENIED, "Reminders cannot open image hosts");
     images_n = 0;
@@ -394,7 +413,7 @@ int main(void) {
         check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) != BST_OK, "Hands: Decrypt refused");
         check(req(0, "{\"op\":\"crypto-create\",\"acct\":\"a1\"}", NULL, 0) != BST_OK, "Hands: Create Key refused");
         check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT), "Hands: and no grant was given");
-        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: a plain send still goes (its own rules apply)");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) != BST_OK && req_count == before2, "Hands: a plain send is refused too: a message leaving is the person's own (2026-12-14)");
         agent_owns = 0;
         check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\",\"encrypt\":true}}", NULL, 0) == BST_OK, "the person's signed and encrypted send");
         check(mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "gives one signing and one encrypting grant");

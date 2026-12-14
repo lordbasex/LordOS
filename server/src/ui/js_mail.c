@@ -35,6 +35,7 @@
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
 #include "../hands/hands.h"
+#include "js.h"
 #include "../mail/unsubgate.h"
 #include "../mail/mailkeys.h"
 #include "../sec/json.h"
@@ -162,6 +163,13 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
             JS_FreeCString(c, j);
             return js_throw_code(c, "hands.refused", NULL);
         }
+    }
+    /* a message leaving is the person's own (mailkeys.h mail_send_gate): never on an AI agent's input, nor in a run whose
+     * origin is the agent's (a timer or a promise its click set) */
+    if (mail_send_gate(j, len, hands_agent_owns_input() || js_run_origin() >= HANDS_ORIGIN_AGENT)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, "hands.refused", NULL);
     }
     /* Mail's keys (mail/mailkeys.c): the person's Send signed / encrypted, Decrypt and Create Key give one-job grants */
     const char *kcode = NULL;

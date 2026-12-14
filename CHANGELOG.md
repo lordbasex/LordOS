@@ -14,6 +14,22 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Mail: sending is the person's own, whatever asked for it (2026-12-14).** The compose window's Send button
+  carried no final mark (a primary button is final only inside a person-only surface) and the broker passed a plain
+  `send` whatever input set it off: an AI agent's click on Send, or its Ctrl+Return, gave the message to lord-maild
+  (only a signed or encrypted send, Decrypt, Create Key, unsubscribe and the Graph settings were refused to an
+  agent's input). Now every request that makes a message leave is refused while an agent owns the input
+  (`mail/mailkeys.h` `mail_send_gate`: `send`, now, held for Undo send, scheduled or a test message;
+  `outbox-send-now`; `outbox-reschedule`; `invite-respond`, the answer to an invitation), at the broker for the
+  isolated Mail (`sec/brokermail.c`, "hands.refused") and in `lord.mail.request` for the desktop's own process, where
+  a run whose origin is the agent's (a timer or a promise its click set) is refused as well. Asked at the request, so
+  it holds for the button, the shortcut, a menu row and any await in the app; the agent's input stays the agent's
+  until the person's next click or key. `outbox-cancel` (it stops a message), drafts and reading go on: an agent may
+  write the message, the person sends it. Alma's mail commands already never send (`commandmodel.js` `NEVER`).
+  Tests: `build/brokermail-test` (the six requests refused for an agent's input and passed for the person's, with
+  nothing reaching lord-maild; cancel, draft and list go on), `tests/hands_e2e.py` `mail_send` (the real Mail with a
+  made-up account on the fixture's servers: the agent's click on Send by ref and by coordinate and its Ctrl+Return are
+  refused, nothing at the SMTP fixture, the message still in its window; the person's own click goes on).
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
