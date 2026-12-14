@@ -666,6 +666,20 @@ static int valid_color(const char *c) {
     return 1;
 }
 
+/* lord-server's mark on a request an AI agent's input set off (mailkeys.h mail_agent_mark, on every request that comes
+ * here). The rule is about the stored item that is written over or removed, whichever request does it: one with guests
+ * in any of its instances (the master or an override) is left alone, since the server it is kept on would write to
+ * them (an invitation, an update, a cancellation). */
+static int by_agent(const JVal *args) { return json_bool(args, "hands", 0); }
+static int item_guests(const Item *it) {
+    for (int i = 0; it && i < it->nev; i++) if (it->ev[i].natt) return 1;
+    return 0;
+}
+static int coll_guests(const Coll *c) {
+    for (int i = 0; c && i < c->n; i++) if (item_guests(&c->items[i])) return 1;
+    return 0;
+}
+
 static void save_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_get(json_str(args, todo ? "list" : "cal"));
     const JVal *e = json_get(args, todo ? "todo" : "event");
@@ -715,6 +729,9 @@ static void save_event(uint32_t id, const JVal *args, int todo) {
         att[natt].rsvp = 1;
         natt++;
     }
+    /* an AI agent's input: no guests come in, and neither the item this is saved over (in this calendar) nor the one
+     * a move takes out of the other calendar has any */
+    if (by_agent(args) && (natt || item_guests(old) || item_guests(item_get(c, uid)))) { reply_err(id, "hands.refused", ""); return; }
     if (natt) { b.att = att; b.natt = natt; b.organizer = json_str(e, "orgEmail"); b.organizer_name = json_str(e, "orgName"); }
     else if (prev) { b.att = prev->att; b.natt = prev->natt; b.organizer = prev->organizer; b.organizer_name = prev->organizer_name; }
     b.sequence = prev ? prev->sequence + 1 : 0;
@@ -752,6 +769,8 @@ static void delete_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_of(json_str(args, todo ? "list" : "cal"), 'c');
     Item *it = c ? item_get(c, json_str(args, "uid")) : NULL;
     if (!it || item_other_kind(it, todo)) { reply_err(id, "not-found", ""); return; }
+    /* an AI agent's input: an event with guests is not deleted, its server would cancel it to them */
+    if (by_agent(args) && item_guests(it)) { reply_err(id, "hands.refused", ""); return; }
     int64_t occ = ms_arg(args, "occ");
     if (!todo && occ && it->nev && it->ev[0].rrule[0] && !json_bool(args, "all", 0)) {
         /* one occurrence of a series: EXDATE */
@@ -958,6 +977,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
     if (!strcmp(op, "cal-delete") || !strcmp(op, "book-delete")) {
         Coll *c = coll_of(json_str(args, "id"), op[0] == 'c' ? 'c' : 'b');
         if (!c || c->acct[0]) { pthread_mutex_unlock(&G); reply_err(id, c ? "synced" : "not-found", "remove the account to remove its calendars"); return; }
+        if (by_agent(args) && coll_guests(c)) { pthread_mutex_unlock(&G); reply_err(id, "hands.refused", ""); return; }
         coll_remove(c);
         save_colls();
         pthread_mutex_unlock(&G);
@@ -994,6 +1014,8 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
             for (int i = 0; i < n; i++) {
                 IcEvent *e = &ev[i];
                 if (e->recurrence_id) continue;
+                /* an agent's input: no event with guests comes in, and none is written over one stored with guests */
+                if (by_agent(args) && (e->natt || (e->uid[0] && item_guests(item_get(c, e->uid))))) continue;
                 IcBuild bb = { 0 };
                 bb.is_todo = e->is_todo; bb.uid = e->uid[0] ? e->uid : NULL; bb.summary = e->summary; bb.location = e->location; bb.description = e->description;
                 bb.start = e->start; bb.end = e->end; bb.allday = e->allday; bb.tzid = e->tzid; bb.rrule = e->rrule; bb.alarms = e->alarms; bb.nalarms = e->nalarms;

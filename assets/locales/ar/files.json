@@ -438,6 +438,7 @@
   "androidShare.why.changed": "تغيّر ملف أثناء نسخه. حاول مرة أخرى.",
   "androidShare.why.app": "تطبيق Android هذا غير مثبَّت.",
   "androidShare.why.off": "Android متوقف. افتح تطبيق Android أولًا ثم حاول مرة أخرى.",
+  "androidShare.why.paused": "Android متوقف مؤقتًا. افتح تطبيق Android أولًا ثم حاول مرة أخرى.",
   "androidShare.why.cant": "لا يمكن لـ {app} تلقي هذه الملفات.",
   "androidShare.why.busy": "ما زالت مشاركة أخرى قيد النسخ. حاول بعد لحظة.",
   "androidShare.why.failed": "تعذّرت مشاركة هذه الملفات.",

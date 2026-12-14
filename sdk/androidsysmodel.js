@@ -34,6 +34,10 @@
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
 //                                                          busy: Android is installing something
+//          { type: 'refused', action, idleSince }    the lifecycle's own freeze or stop was refused (Hands refused it
+//                                                          while an AI agent's input was the last: QA Round 7, R-1):
+//                                                          the phase and idle clock before it come back, so the next
+//                                                          tick asks again instead of waiting the idle minutes anew
 export const FREEZE_GRACE_MS = 5000;
 export const START_GRACE_MS = 30000;     // after the launcher is up, before Android may be frozen
 export const BOOT_LIMIT_MS = 600000;  
@@ -137,6 +141,14 @@ export function step(state, ev) {
     }
     if (s.windows > 0 || !s.idleSince) s.idleSince = Number(ev.now) || 0;
     s.windows = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'refused') {
+    // only over the state that action left (nothing else happened since): a stop or a freeze that didn't happen
+    // the idle clock only if nothing restarted it since (a launch or a window zeroes it: a fresh idle period then)
+    const idle = () => { if (!s.idleSince && !s.windows && !Object.keys(s.launches || {}).length) s.idleSince = Number(ev.idleSince) || 0; };
+    if (ev.action === 'stop' && s.phase === 'stopped') { s.phase = 'frozen'; idle(); }
+    else if (ev.action === 'freeze' && s.phase === 'frozen') { s.phase = 'running'; idle(); }
     return { state: s, action: null };
   }
   if (ev.type === 'busy') {

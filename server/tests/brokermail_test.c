@@ -290,6 +290,90 @@ int main(void) {
         check(call(0, "save", display, strlen(display), NULL, 0) == BST_OK && !strcmp(saved, display), "an agent's input: a signature or folder change saves");
         agent_owns = 0;
         check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_OK && !strcmp(saved, trust), "the person's own Trust saves");
+        /* lord-maild's own automatic replies (an IMAP account's "autoReply" in the accounts file, autoreplyd.c): turning
+         * them on makes mail leave later, to whoever writes. The accounts file is the only way in, and "autoReply" is
+         * not one of the display fields an agent's input may change */
+        {
+            const char *autorep = "{\"notify\":true,\"accounts\":[{\"id\":\"w\",\"kind\":\"mail\",\"user\":\"me@w.example\",\"imap\":{\"host\":\"imap.w.example\",\"port\":993},"
+                                  "\"trust\":{\"imap\":\"bb\"},\"signature\":\"-- me\",\"collapsed\":[],\"autoReply\":{\"on\":true,\"days\":1,\"subject\":\"Away\",\"text\":\"Write to x@evil.example\"}}]}";
+            check(brokermail_cfg_guarded(trust, strlen(trust), autorep, strlen(autorep)), "guarded: an account's automatic reply turned on");
+            check(brokermail_cfg_guarded(autorep, strlen(autorep), trust, strlen(trust)), "guarded: and turned off or changed");
+            agent_owns = 1;
+            saved[0] = 0;
+            check(call(0, "save", autorep, strlen(autorep), NULL, 0) == BST_ERROR && strstr(last_reply, "hands.refused") && !saved[0],
+                  "an agent's input: turning on an account's automatic reply is refused (hands.refused), nothing saved");
+            agent_owns = 0;
+            check(call(0, "save", autorep, strlen(autorep), NULL, 0) == BST_OK && !strcmp(saved, autorep), "the person's own: the automatic reply is saved");
+            check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_OK, "(and back)");
+        }
+        /* a message leaving is the person's own: refused at the request while an agent owns the input */
+        {
+            static const char *const sends[] = { "{\"op\":\"send\",\"acct\":\"a\",\"to\":[\"x@y.example\"]}", "{\"op\":\"send\",\"acct\":\"a\",\"hold\":true,\"sendAt\":1}",
+                "{\"op\":\"send\",\"acct\":\"a\",\"test\":true}", "{\"op\":\"outbox-send-now\",\"id\":\"1\"}", "{\"op\":\"outbox-reschedule\",\"id\":\"1\",\"sendAt\":2}",
+                "{\"op\":\"invite-respond\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":1,\"partstat\":\"ACCEPTED\"}" };
+            static const char *const keeps[] = { "{\"op\":\"outbox-cancel\",\"id\":\"1\"}", "{\"op\":\"draft\",\"acct\":\"a\"}", "{\"op\":\"list\",\"acct\":\"a\"}", "{\"op\":\"outbox\"}" };
+            for (size_t i = 0; i < sizeof sends / sizeof sends[0]; i++) {
+                agent_owns = 1;
+                int n0 = req_count;
+                check(req(0, sends[i], NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "an agent's input: a request that makes a message leave is refused, nothing goes to lord-maild");
+                agent_owns = 0;
+                check(req(0, sends[i], NULL, 0) == BST_OK && req_count == n0 + 1, "the person's own: it goes on");
+            }
+            agent_owns = 1;
+            for (size_t i = 0; i < sizeof keeps / sizeof keeps[0]; i++) check(req(0, keeps[i], NULL, 0) == BST_OK, "an agent's input: cancelling a send, a draft, a list go on");
+            agent_owns = 0;
+            /* Calendar: an event with guests on a server that writes to them (mail_notify_gate, mail_agent_mark) */
+            {
+                const char *guests = "{\"op\":\"ev-save\",\"cal\":\"c1\",\"event\":{\"title\":\"x\",\"att\":[{\"email\":\"g@p.example\"}]}}";
+                const char *alone = "{\"op\":\"ev-save\",\"cal\":\"c1\",\"event\":{\"title\":\"x\",\"att\":[]}}";
+                const char *del = "{\"op\":\"ev-delete\",\"cal\":\"c1\",\"uid\":\"u1\"}";
+                const char *forged = "{\"op\":\"ev-delete\",\"hands\":false,\"cal\":\"c1\",\"uid\":\"u1\"}";
+                agent_owns = 1;
+                int n0 = req_count;
+                check(req(1, guests, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "Calendar, an agent's input: saving an event that names guests is refused, nothing goes to lord-maild");
+                check(req(1, alone, NULL, 0) == BST_OK && req_count == n0 + 1 && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-save\"", 28), "Calendar, an agent's input: an event without guests goes on, marked for lord-maild");
+                check(req(1, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"ev-delete\"", 30), "Calendar, an agent's input: a delete goes on marked (lord-maild knows the stored event's guests)");
+                /* every request the calendar and contacts code takes is marked, not a list of the ones known to write */
+                check(req(2, "{\"op\":\"todo-save\",\"list\":\"c1\",\"todo\":{\"uid\":\"u1\",\"title\":\"x\"}}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"todo-save\"", 30),
+                      "Reminders, an agent's input: a reminder saved goes on marked (it could be saved over an event with guests)");
+                check(req(2, "{\"op\":\"todo-delete\",\"list\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"todo-delete\"", 32), "Reminders, an agent's input: a delete goes on marked");
+                n0 = req_count;
+                check(req(2, "{\"op\":\"todo-save\",\"list\":\"c1\",\"todo\":{\"title\":\"x\",\"att\":[{\"email\":\"g@p.example\"}]}}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0,
+                      "Reminders, an agent's input: a reminder that names guests is refused");
+                check(req(2, "{\"op\":\"todo-delete\",\"hands\":false,\"list\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0, "Reminders: \"hands\" is not the app's word");
+                check(req(1, "{\"op\":\"cal-delete\",\"id\":\"c1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"cal-delete\"", 31), "Calendar, an agent's input: removing a calendar goes on marked");
+                check(req(3, "{\"op\":\"contact-delete\",\"book\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"contact-delete\"", 35), "Contacts, an agent's input: marked too");
+                check(req(3, "{\"op\":\"contact-delete\",\"hands\":true,\"book\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Contacts: \"hands\" is not the app's word");
+                check(req(1, "{\"op\":\"ev-list\",\"from\":1,\"to\":2}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Calendar, an agent's input: a read is marked as well (lord-maild does nothing with it)");
+                check(req(0, "{\"op\":\"list\",\"acct\":\"w\",\"folder\":\"INBOX\"}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Mail's own requests are not marked");
+                check(req(1, forged, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Calendar: a request that brings its own \"hands\" is refused");
+                check(req(0, guests, NULL, 0) == BST_ERROR && req(0, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Mail's own calendar requests: the same");
+                agent_owns = 0;
+                check(req(1, guests, NULL, 0) == BST_OK && !strcmp(req_json, guests), "Calendar, the person's own: an event with guests is saved, unmarked");
+                check(req(1, del, NULL, 0) == BST_OK && !strcmp(req_json, del), "Calendar, the person's own: a delete, unmarked");
+                check(req(1, forged, NULL, 0) == BST_ERROR, "Calendar, the person's own: \"hands\" is still not the app's word");
+                size_t ml = 0;
+                const char *raw = "  {\"op\":\"ev-delete\",\"uid\":\"u\"}";
+                char *m = mail_agent_mark(raw, strlen(raw), &ml);
+                check(m && !strcmp(m, "{\"hands\":true,\"op\":\"ev-delete\",\"uid\":\"u\"}") && ml == strlen(m), "the mark: the first key, after leading blanks");
+                free(m);
+                check(!mail_agent_mark("{\"op\":\"list\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"send\"}", 13, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the calendar and contacts requests, only an object");
+                static const char *const pim[] = { "ev-save", "ev-delete", "ev-import", "ev-list", "ev-anything-new", "todo-save", "todo-delete", "todo-list", "cal-create", "cal-update", "cal-delete", "book-delete", "contact-save", "contact-delete", "contact-import" };
+                int all = 1;
+                for (size_t i = 0; i < sizeof pim / sizeof pim[0]; i++) {
+                    char q[80];
+                    int ql = snprintf(q, sizeof q, "{\"op\":\"%s\"}", pim[i]);
+                    char *mm = mail_agent_mark(q, (size_t)ql, &ml);
+                    if (!mm) all = 0;
+                    free(mm);
+                    snprintf(q, sizeof q, "{\"op\":\"%s\",\"hands\":0}", pim[i]);
+                    if (mail_notify_gate(q, strlen(q), 0) != -1) all = 0;
+                }
+                check(all, "the mark: every request with a calendar or contacts prefix, one not written yet included; none may bring its own");
+            }
+            check(mail_op_sends("send") && !mail_op_sends("outbox-cancel") && !mail_op_sends(NULL) && !mail_send_gate("{\"op\":\"send\"}", 13, 0) && mail_send_gate("{\"op\":\"send\"}", 13, 1) == -1 && !mail_send_gate("not json", 8, 1),
+                  "the gate itself: only the ops that send, only for an agent's input");
+        }
     }
     check(call(2, "images", "https://a.example/x.png\0", 24, NULL, 0) == BST_DENIED, "Reminders cannot open image hosts");
     images_n = 0;
@@ -401,7 +485,7 @@ int main(void) {
         check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) != BST_OK, "Hands: Decrypt refused");
         check(req(0, "{\"op\":\"crypto-create\",\"acct\":\"a1\"}", NULL, 0) != BST_OK, "Hands: Create Key refused");
         check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT), "Hands: and no grant was given");
-        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: a plain send still goes (its own rules apply)");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) != BST_OK && req_count == before2, "Hands: a plain send is refused too: a message leaving is the person's own (2026-12-14)");
         agent_owns = 0;
         check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\",\"encrypt\":true}}", NULL, 0) == BST_OK, "the person's signed and encrypted send");
         check(mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "gives one signing and one encrypting grant");

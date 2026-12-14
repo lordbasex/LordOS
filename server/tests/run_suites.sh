@@ -1422,6 +1422,7 @@ EOF
     # (security scan 0.8.9.6.3, F1/F2) in a lent window, an agent's keys never change a final Segmented, Settings pop-up,
     # Dropdown or menu item (the mark on the focusable node; a list opened by the person's pointer never chooses its key)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "launch-gate-scene (sdk/windows.js agentLaunchRefused: a person-only app never opens from an agent's input)" node tests/focus_scene_test.mjs launch_gate_scene.mjs
         run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
         run "hands-scope-scene (sdk/handsscope.js: a person-only surface's sheets, dialogs and lists are person-only too; QA 2026-12-13)" node tests/focus_scene_test.mjs hands_scope_scene.mjs
     else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi
@@ -1946,6 +1947,12 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# Calendar's events with guests under an AI agent's input (mail/mailkeys.h mail_agent_mark; the real lord-maild, a local
+# calendar in a temporary home, no network)
+if ! have python3; then skip "mail guests scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail guests scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail guests scenario (events with guests are the person's)" python3 -I tests/mail_fixture/guests_scenario.py; fi
+
 # a calendar's requests only reach calendars and an address book's only address books (mail/pim.c coll_of; the real
 # lord-maild, local collections in a temporary home, no network)
 if ! have python3; then skip "mail kinds scenario" "python3"

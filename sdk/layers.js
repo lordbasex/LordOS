@@ -155,7 +155,10 @@ const insideOf = (inst, ref) => {
 };
 const boxOf = (inst) => { try { return inst ? lord.getLayout(inst.id) : null; } catch (e) { return null; } };
 
-export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
+// panel: the surface is LordOS's own and no menu (a status item's panel, a picker): it says so to lord-server
+// (handsPopup 'panel'), which then asks its marks as any surface's instead of refusing an AI agent's keys while a
+// surface nothing classified is open (docs/HANDS.md "Fail closed"). A theme's Overlay does not say it.
+export function Overlay({ anchor, children, onClose, layer = 'popover', panel = false }) {
   const win = useContext(AppWindowContext);
   const ctx = useHandsDenyScope();
   const box = useRef(null);
@@ -189,6 +192,7 @@ export function Overlay({ anchor, children, onClose, layer = 'popover' }) {
     ref: box,
     protected: !!win?.protected,         // a protected window's list stays the protected fill in screenshots
     handsWin: win?.id || undefined,      // the window it belongs to (Hands' allowlisted screenshots)
+    handsPopup: panel ? 'panel' : undefined,
     ...scopeProps(scope),                // a person-only surface's list or menu is person-only too (sdk/handsscope.js)
     style: { position: 'absolute', left: r[0] - o[0], top: r[1] - o[1], width: r[2], height: r[3], pointerEvents: 'box-none', direction: direction() },
   }, scope && scope !== ctx ? h(HandsDenyScope, { deny: scope.deny, surface: scope.surface }, children) : children), target);

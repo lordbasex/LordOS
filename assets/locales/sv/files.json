@@ -406,6 +406,7 @@
   "androidShare.why.changed": "En fil ändrades medan den kopierades. Försök igen.",
   "androidShare.why.app": "Den Android-appen är inte installerad.",
   "androidShare.why.off": "Android är avstängt. Öppna först en Android-app och försök sedan igen.",
+  "androidShare.why.paused": "Android är pausat. Öppna först en Android-app och försök sedan igen.",
   "androidShare.why.cant": "{app} kan inte ta emot de här filerna.",
   "androidShare.why.busy": "En annan delning kopieras fortfarande. Försök igen om en stund.",
   "androidShare.why.failed": "Filerna kunde inte delas.",

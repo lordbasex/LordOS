@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Fayl kopyalanarkən dəyişdi. Yenidən cəhd edin.",
   "androidShare.why.app": "Bu Android tətbiqi quraşdırılmayıb.",
   "androidShare.why.off": "Android söndürülüb. Əvvəlcə Android tətbiqi açın, sonra yenidən cəhd edin.",
+  "androidShare.why.paused": "Android fasilədədir. Əvvəlcə Android tətbiqi açın, sonra yenidən cəhd edin.",
   "androidShare.why.cant": "{app} bu faylları qəbul edə bilmir.",
   "androidShare.why.busy": "Başqa paylaşım hələ kopyalanır. Bir azdan yenidən cəhd edin.",
   "androidShare.why.failed": "Bu fayllar paylaşıla bilmədi.",

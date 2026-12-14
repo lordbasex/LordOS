@@ -487,6 +487,9 @@ typedef struct {
     void (*record)(int cls, const char *body);
     /* Alma (below): the model job of the order being served is queued or running (llm/engine.h). May be NULL. */
     int  (*alma_busy)(void);
+    /* 0, or HANDS_WHY_* when an Enter now would run something the agent never runs: the lit result of a search surface
+     * (handsmark.h hands_popup_enter_why). Asked after keys_place, for Return, KP_Enter and a typed newline. May be NULL. */
+    int  (*enter_place)(void);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
@@ -591,7 +594,11 @@ int  hands_active(void);                     /* a Hands client is granted and co
  * The agent's input being delivered refuses whatever the origin says. */
 enum { HANDS_ORIGIN_SHELL = 0, HANDS_ORIGIN_OTHER = 1, HANDS_ORIGIN_AGENT = 2 };
 int  hands_delivering(void);                 /* the agent's input is delivered, or a shell call for it runs, now */
+void hands_refuse_delivery(int why);            /* the shell refused what the agent's delivered event set off: the call answers that reason (refuses only) */
 int  hands_origin_refused(int origin);
+/* the person's Enter is held back (not delivered, not counted as theirs): the last input was an agent's and the lit result
+ * of a search surface is one an agent never runs. value: 1 down, 2 repeat, 0 up (the decision is the down's) */
+int  hands_person_enter_held(int code, int value);
 void hands_person_press(void);               /* a real click or key (on_input, a remote viewer): the person's own again */
 /* what a lord.<ns>.<fn> native is to an agent's input: HANDS_G_REFUSE (a security-state change), HANDS_G_CLIP
  * (lord.clipboard.get: "" while the clipboard holds a secret) or HANDS_G_NONE (js.c prof_call) */

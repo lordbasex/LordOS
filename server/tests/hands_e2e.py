@@ -295,6 +295,18 @@ def person_click(a, text, pattern):
     return True
 
 
+def person_at(a, x, y, button=0):
+    """the person's own press and release at x, y (the test hooks, a real pointer); button 2 is the right one"""
+    for cmd in (f'ptr {x} {y}', f'btn {button} 1', f'btn {button} 0'):
+        a.hook(cmd)
+
+
+def person_key(a, code):
+    """the person's own key (an evdev code: 1 Escape, 28 Return, 108 Down)"""
+    a.hook(f'key {code} 1')
+    a.hook(f'key {code} 0')
+
+
 def png_rgb(data):
     """the RGB rows of an 8-bit RGB PNG (what lord-server writes)"""
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
@@ -1426,6 +1438,631 @@ def isolated_deny():
             os.unlink(link)
 
 
+def popup_keys():
+    print('14b. a person-only page\'s list, opened by the person, takes no key and no text from the agent (QA 2026-12-13, H-1)')
+    # where the page's pop-up button is: read by an agent at level full on a desktop of its own (the page says nothing
+    # to the agent below); every QA desktop lays Settings out the same
+    def session_page(a):
+        a.text('computer', action='scroll', coordinate=[250, 500], scroll_direction='down', scroll_amount=30)
+        time.sleep(0.6)
+        r = ref(a.text('read_window', window_id='settings', filter='interactive'), r'row "[^"]*Session"')
+        if r:
+            a.text('computer', action='left_click', ref=r)
+            time.sleep(1.0)
+        return r is not None
+    spot = None
+    a = Agent('settings', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        if session_page(a):
+            m = re.search(r'clickable "Always[^"\n]*" \[ref_\d+\] \{person-only\} @(\d+),(\d+) (\d+)x(\d+)', a.text('read_window', window_id='settings'))
+            if m:
+                spot = (int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)
+    finally:
+        a.close()
+    check(spot is not None, f'Settings → Session: the "Reopen windows" pop-up button, read at level full ({spot})')
+    if not spot:
+        return
+    a = Agent('settings')
+    try:
+        check(session_page(a), 'the agent opens Settings → Session from the sidebar (the page itself is the person\'s)')
+        t = a.text('read_window', window_id='settings')
+        check('Reopen windows' not in t and 'Always' not in t, 'and reads nothing of it')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'no list open: a key goes to what has the focus ({k[:60]})')
+        # the person opens the list with their own pointer: no node gets the keyboard focus, the list listens for the keys
+        for cmd in (f'ptr {spot[0]} {spot[1]}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        time.sleep(0.8)
+        for key in ('Down', 'Down', 'Return', 'space', 'KP_Enter', 'Up'):
+            k = a.text('computer', action='key', text=key)
+            check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'the list is open: key {key} is refused, not "done" ({k[:80]})')
+        t = a.text('computer', action='type', text='a')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'and text is refused ({t[:80]})')
+        c = a.text('computer', action='left_click', coordinate=[spot[0], spot[1] + 28 + 24 + 12])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'a click on a row of the list: refused, as before ({c[:80]})')
+        rr = a.records(call='key', result='refused')
+        check(len(rr) >= 6 and len(a.records(call='type', result='refused')) >= 1 and not a.records(call='key', result='ok', action='Return'),
+              f'the trail has them as refused ({len(rr)}: {rr[-1:]!r})')
+        # the person's own Return chooses the row the list has lit: still the one it opened on (the agent's Down moved
+        # nothing), so the setting is as it was
+        time.sleep(4.2)                                  # past the pause the agent's input asks for
+        a.hook('key 28 1')
+        a.hook('key 28 0')
+        time.sleep(0.8)
+        try:
+            st = json.loads(open(os.path.join(a.dir, 'home', '.config', 'lordos', 'settings.json')).read())
+        except (OSError, ValueError):
+            st = None
+        check(st is not None and st.get('sessionRestore') in (None, 'always'), f'the person\'s Return then chooses the row it opened on: nothing was moved ({st and st.get("sessionRestore")!r})')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'the list closed: the agent\'s keys go again ({k[:60]})')
+    finally:
+        a.close()
+
+
+def menu_keys():
+    print('14c. a context menu the person opened, with a final row, takes no key and no text from the agent (QA 2026-12-13)')
+    # Files → Trash, one file in it: the person's right click on it opens the menu "Put Back", "Delete Immediately"
+    # (final). The menu is drawn in place (no layer) and takes the keys with no node focused. QA's sequence: the agent's
+    # Down x3 and Return, then the person's own keys must act on the row the PERSON went to, not where the agent's Down
+    # would have left the highlight.
+    a = Agent('files')
+    try:
+        home = os.path.join(a.dir, 'home')
+        tr = os.path.join(home, '.local', 'share', 'Trash')
+        os.makedirs(os.path.join(tr, 'files'), exist_ok=True)
+        os.makedirs(os.path.join(tr, 'info'), exist_ok=True)
+        with open(os.path.join(tr, 'files', 'qa-menu.txt'), 'w') as f:
+            f.write('kept')
+        with open(os.path.join(tr, 'info', 'qa-menu.txt.trashinfo'), 'w') as f:
+            f.write(f'[Trash Info]\nPath={home}/qa-menu.txt\nDeletionDate=2026-12-13T10:00:00\n')
+        t = a.text('read_window', window_id='files', filter='interactive')
+        r = ref(t, r'row "[^"]*Trash')
+        check(r is not None, 'Files: Trash in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.5)
+        t = a.text('read_window', window_id='files')
+        m = re.search(r'row "[^"\n]*qa-menu\.txt" \[ref_\d+\][^\n]*? @(\d+),(\d+) (\d+)x(\d+)', t)
+        check(m is not None, 'the file in the Trash')
+        if not m:
+            return
+        cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+        for cmd in (f'ptr {cx} {cy}', 'btn 2 1', 'btn 2 0'):       # the person's right click
+            a.hook(cmd)
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='files')
+        check(re.search(r'menuitem "[^"\n]*" \[ref_\d+\] \{[^}\n]*final', t) is not None and t.count('menuitem "') >= 2, f'the menu is open, one of its rows final ({re.findall(chr(109) + "enuitem [^@]*", t)})')
+        for key in ('Down', 'Down', 'Down', 'Return', 'Up', 'space'):
+            k = a.text('computer', action='key', text=key)
+            check(k.startswith('ERROR') and 'final-action' in k, f'the menu is open: key {key} is refused, not "done" ({k[:80]})')
+        k = a.text('computer', action='type', text='zz')
+        check(k.startswith('ERROR') and 'final-action' in k, f'and text is refused ({k[:80]})')
+        rr = a.records(call='key', result='refused')
+        check(len(rr) >= 6 and not a.records(call='key', result='ok'), f'the trail has every key as refused ({len(rr)})')
+        check(os.path.exists(os.path.join(tr, 'files', 'qa-menu.txt')) and not os.path.exists(os.path.join(home, 'qa-menu.txt')), 'nothing happened to the file')
+        # the person: Down once (the first row, Put Back), Return. Had the agent's three Downs moved the highlight, this
+        # Down would land on "Delete Immediately"
+        time.sleep(4.2)                                  # past the pause the agent's input asks for
+        for code in (108, 28):
+            a.hook(f'key {code} 1')
+            a.hook(f'key {code} 0')
+            time.sleep(0.4)
+        ok = False
+        for _ in range(20):
+            if os.path.exists(os.path.join(home, 'qa-menu.txt')):
+                ok = True
+                break
+            time.sleep(0.25)
+        check(ok and not os.path.exists(os.path.join(tr, 'files', 'qa-menu.txt')), 'the person\'s Down and Return act on the row the person went to: the file is put back')
+        k = a.text('computer', action='key', text='Down')
+        check(not k.startswith('ERROR'), f'the menu closed: the agent\'s keys go again ({k[:60]})')
+    finally:
+        a.close()
+
+
+def theme_desktop(theme, app='files'):
+    """a QA desktop in one of the official themes, a file in its Trash: the demo home is seeded before lord-server
+    starts (tests/qa_note/qa-lord-server.sh), since the shell loads the theme settings.json names"""
+    seed = tempfile.mkdtemp(prefix='hands-e2e-seed-')
+    for d in ('.config/lordos', '.local/share/Trash/files', '.local/share/Trash/info'):
+        os.makedirs(os.path.join(seed, d))
+    with open(os.path.join(seed, '.config/lordos/settings.json'), 'w') as f:
+        json.dump({'schema': 9, 'desktopChosen': True, 'welcomeShown': True, 'language': 'en', 'mode': 'dark', 'theme': theme}, f)
+    with open(os.path.join(seed, '.local/share/Trash/files/qa-theme.txt'), 'w') as f:
+        f.write('kept')
+    with open(os.path.join(seed, '.local/share/Trash/info/qa-theme.txt.trashinfo'), 'w') as f:
+        f.write('[Trash Info]\nPath=/nowhere/qa-theme.txt\nDeletionDate=2026-12-13T10:00:00\n')
+    a = Agent(app, qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', theme, 'theme.bundle.js'),
+                       'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+    return a, seed
+
+
+OFFICIAL_THEMES = ('default', 'classic', 'cube', 'luna', 'workspaces')
+
+
+def theme_menus():
+    print('14d. every official theme: a menu of the theme takes no key from the agent, Empty Trash stays the person\'s (Claude Security on H-1)')
+    # A theme's own menu (themes/<id>/components/Menu.jsx) takes the keys with a token, no node: lord-server cannot know
+    # its rows, so one that says nothing of itself (no handsPopup) is refused whole (hidden-from-agent); one that is
+    # classified is asked for its rows, and "Empty Trash…" is final (final-action). Either way nothing is emptied.
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    mid = lambda m, i=1: (int(m.group(i)) + int(m.group(i + 2)) // 2, int(m.group(i + 1)) + int(m.group(i + 3)) // 2)
+    for theme in OFFICIAL_THEMES:
+        if not os.path.exists(os.path.join(ROOT, 'themes', theme, 'theme.bundle.js')):
+            check(False, f'{theme}: its bundle is built')
+            continue
+        with open(os.path.join(ROOT, 'themes', 'classic' if theme in ('luna', 'workspaces') else theme, 'components', 'Menu.jsx'), encoding='utf-8') as f:
+            marked = 'handsPopup' in f.read()
+        a, seed = theme_desktop(theme)
+        try:
+            trashed = os.path.join(a.dir, 'home', '.local/share/Trash/files/qa-theme.txt')
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)       # a theme's first-run card (the person's)
+            if skip:
+                person_at(a, *mid(skip))
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            if 'window id=files ' not in t:                    # a theme other than the one the server started on: open it now
+                a.text('open_app', app='files')
+                time.sleep(2.0)
+                t = a.text('read_window', window_id='desktop')
+            wm_ = re.search(r'window id=files \[ref_\d+\]' + box, t)
+            check(wm_ is not None and os.path.exists(trashed), f'{theme}: the desktop is up, Files open, a file in the Trash')
+            if not wm_:
+                continue
+            wx, wy, ww, wh = (int(wm_.group(i)) for i in range(1, 5))
+            k = a.text('computer', action='key', text='Down')
+            check(not k.startswith('ERROR'), f'{theme}: nothing open: the agent\'s key goes in ({k[:60]})')
+            # 1. the theme's own menu: the window menu, opened by the person's right click on the title bar
+            person_at(a, wx + ww // 2, wy + 16, button=2)
+            time.sleep(0.9)
+            t2 = a.text('read_window', window_id='desktop')
+            rows = t2.count('menuitem "') + t2.count('clickable "') - (t.count('menuitem "') + t.count('clickable "'))
+            check(rows >= 3, f'{theme}: the window menu is open ({rows} rows more)')
+            if marked:
+                # classified, ordinary rows: the agent's key goes in (only Down: Return would choose a row, which it may)
+                k = a.text('computer', action='key', text='Down')
+                check(not k.startswith('ERROR'), f'{theme}: the theme\'s menu is open, classified, ordinary rows: the agent\'s Down goes in ({k[:60]})')
+            else:
+                for key in ('Down', 'Return', 'space'):
+                    k = a.text('computer', action='key', text=key)
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'{theme}: the theme\'s menu is open, unclassified: key {key} is refused ({k[:70]})')
+                ty = a.text('computer', action='type', text='q')
+                check(ty.startswith('ERROR') and 'hidden-from-agent' in ty, f'{theme}: and text ({ty[:70]})')
+            check(re.search(r'window id=files ', a.text('read_window', window_id='desktop')) is not None, f'{theme}: Files is still open')
+            time.sleep(4.2)
+            person_key(a, 1)                                   # the person's Escape closes it
+            time.sleep(0.6)
+            k = a.text('computer', action='key', text='Down')
+            check(not k.startswith('ERROR'), f'{theme}: the menu closed: the agent\'s keys go again ({k[:60]})')
+            # 2. Empty Trash…: the Dock's Trash (the theme's own menu), the desktop's Trash icon (the desktop icons' menu,
+            #    classified), the Classic taskbar's Trash (the theme's menu; a button with no name: the bar's one box that
+            #    wraps another of its size), else Files' sidebar row (its menu is drawn in place, classified)
+            t = a.text('read_window', window_id='desktop')
+            spots = [m for m in re.finditer(r'(?:clickable|row|button) "Trash" \[ref_\d+\](?: \{[^}\n]*\})?' + box, t)]
+            out = [m for m in spots if not (wx <= int(m.group(1)) < wx + ww and wy <= int(m.group(2)) < wy + wh)]
+            cases = [(mid(m), 'the shell\'s Trash', theme in ('default', 'cube')) for m in out[:1]] or [(mid(m), 'Files\' sidebar Trash', False) for m in spots[:1]]
+            bar = re.search(r'\n( *)clickable \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)\n\1  clickable \[ref_\d+\] @\2,\3 \4x\5\n', t)
+            if theme == 'classic':
+                check(bar is not None, 'classic: the taskbar\'s Trash')
+                if bar:
+                    cases.append((mid(bar, 2), 'the taskbar\'s Trash', True))
+            check(len(cases) > 0, f'{theme}: a Trash to open the menu of')
+            for (sx, sy), what, own in cases:
+                who = f'{theme}, {what}'
+                time.sleep(4.2)
+                person_at(a, sx, sy, button=2)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+                e = re.search(r'(?:clickable|menuitem) "Empty Trash[^"\n]*" \[(ref_\d+)\] \{[^}\n]*final[^}\n]*\}' + box, t)
+                check(e is not None, f'{who}: its menu, Empty Trash marked final')
+                if not e:
+                    continue
+                ex, ey = mid(e, 2)
+                a.hook(f'ptr {ex} {ey}')                       # the person's pointer rests on the row: it is the lit one
+                time.sleep(0.5)
+                why = set()
+                n0 = len(a.records(call='key', result='refused'))
+                for key in ('Return', 'KP_Enter', 'space', 'Down', 'Up'):
+                    k = a.text('computer', action='key', text=key)
+                    got = re.search(r'hidden-from-agent|final-action', k)
+                    why.add(got.group(0) if got else k[:40])
+                    check(k.startswith('ERROR') and got is not None, f'{who}: Empty Trash lit: the agent\'s {key} is refused ({k[:70]})')
+                k = a.text('computer', action='type', text='e')
+                check(k.startswith('ERROR'), f'{who}: and text is refused ({k[:70]})')
+                # the theme's own menu says nothing of its rows unless the theme marks it (handsPopup): refused whole
+                want = {'hidden-from-agent'} if own and not marked else {'final-action'}
+                check(why == want, f'{who}: the word of the refusal is {sorted(want)} ({sorted(why)})')
+                c = a.text('computer', action='left_click', ref=e.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{who}: the agent\'s click on Empty Trash is refused as final ({c[:70]})')
+                c = a.text('computer', action='left_click', coordinate=[ex, ey])
+                check(c.startswith('ERROR') and 'final-action' in c, f'{who}: by coordinate too ({c[:70]})')
+                time.sleep(0.6)
+                t3 = a.text('read_window', window_id='desktop')
+                check(os.path.exists(trashed) and re.search(r'"Empty Trash[^"\n]*" \[ref_\d+\] \{[^}\n]*final', t3) is not None, f'{who}: nothing emptied, no confirmation, the menu as it was')
+                rr = a.records(call='key', result='refused')
+                check(len(rr) - n0 >= 5 and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'KP_Enter', 'space')] and a.records(call='pointer', result='refused'),
+                      f'{who}: the trail has them as refused ({len(rr) - n0} keys)')
+                # the person's own Return on that row: the Trash's confirmation comes (the row was lit all along); the
+                # person's Escape leaves it unanswered
+                time.sleep(4.2)
+                a.hook(f'ptr {ex + 1} {ey}')
+                person_key(a, 28)
+                time.sleep(1.2)
+                k = a.text('computer', action='key', text='Return')
+                check('protected-dialog' in k and os.path.exists(trashed), f'{who}: the person\'s Return opens the Trash\'s confirmation, which is the person\'s too ({k[:70]}); the file is still there')
+                time.sleep(4.2)
+                person_key(a, 1)
+                time.sleep(0.8)
+                k = a.text('computer', action='key', text='Down')
+                check(not k.startswith('ERROR') and os.path.exists(trashed), f'{who}: the person\'s Escape: nothing emptied, the agent\'s keys go again ({k[:50]})')
+            # 3. the launcher (Flow, Workspaces): a surface of the overlay layer nothing classified, but its own
+            #    search field has the keys, so the agent types into it (Cube's launcher button has another name: not asked)
+            t = a.text('read_window', window_id='desktop', filter='interactive')
+            apps = re.search(r'clickable "Apps" \[ref_\d+\]' + box, t)
+            if theme in ('default', 'workspaces'):
+                check(apps is not None, f'{theme}: the launcher\'s button')
+            if apps:
+                time.sleep(4.2)
+                person_at(a, *mid(apps))
+                time.sleep(1.5)
+                k = a.text('computer', action='type', text='calc')
+                time.sleep(0.5)
+                t = a.text('read_window', window_id='desktop', filter='interactive')
+                check(not k.startswith('ERROR') and re.search(r'textfield "[^"\n]*" \[ref_\d+\] value="calc" \{[^}\n]*focused', t) is not None,
+                      f'{theme}: the launcher is open, its search field has the keys: the agent\'s text goes in ({k[:50]})')
+                # the field has the keys; then a menu of the theme takes them (the person's right click on a result):
+                # lord-server holds "which field", the menu's token says none, so the refusal is at once, nothing stale
+                calc = re.search(r'clickable "Calculator[^"\n]*" \[ref_\d+\]' + box, t)
+                check(calc is not None, f'{theme}: a result to open the menu of')
+                if calc and not marked:
+                    time.sleep(4.2)
+                    person_at(a, *mid(calc), button=2)
+                    time.sleep(0.25)
+                    k = a.text('computer', action='key', text='Down')
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'{theme}: a field had the keys, the theme\'s menu takes them: the agent\'s key is refused at once ({k[:70]})')
+                    k = a.text('computer', action='type', text='x')
+                    t = a.text('read_window', window_id='desktop', filter='interactive')
+                    check(k.startswith('ERROR') and 'hidden-from-agent' in k and 'value="calcx"' not in t, f'{theme}: and its text, nothing typed ({k[:70]})')
+        finally:
+            a.close()
+            shutil.rmtree(seed, ignore_errors=True)
+
+
+def search_round7():
+    print('14h. (QA Round 7) Search: a result that opens the person-only Store is final (HL-2/O-1); Luna\'s Files: Empty Trash is final (HL-1)')
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': None, 'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in ('default', 'classic', 'workspaces'):
+        a, seed = theme_desktop(theme)
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            clicks = paths[theme]
+            if clicks is None:
+                m = re.search(r'clickable "Search" \[ref_\d+\]' + box, t)
+                check(m is not None, f'{theme}: the menu bar\'s Search button')
+                if not m:
+                    continue
+                clicks = [(int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)]
+            for x, y in clicks:
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='store')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            rows = list(re.finditer(r'clickable "(?:⏎ )?Store[^"\n]*" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t))
+            # the Search result (Workspaces also shows the app's tile in its grid, Flow its Dock icon behind the panel)
+            row = next((r for r in rows if 'final' in (r.group(2) or '')), rows[0] if rows else None)
+            check(not k.startswith('ERROR') and row is not None, f'{theme}: the agent types "store", the Store app is a result ({k[:40]})')
+            if not row:
+                continue
+            check('final' in (row.group(2) or ''), f'{theme}: the Store result is marked final ({row.group(2)})')
+            for key in ('Return', 'KP_Enter'):
+                k = a.text('computer', action='key', text=key)
+                check(k.startswith('ERROR') and re.search(r'final-action|hidden-from-agent', k) is not None, f'{theme}: the agent\'s {key} on the Store result is refused ({k[:70]})')
+            c = a.text('computer', action='left_click', ref=row.group(1))
+            check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: its click on the Store result is refused as final ({c[:60]})')
+            time.sleep(1.0)
+            w = a.text('windows_context')
+            check('"app":"store"' not in w.replace(' ', ''), f'{theme}: the Store did not open ({w[:80]})')
+            a.text('computer', action='key', text='Escape')        # the search closes
+            rk = [r for r in a.records(call='key')]
+            check(rk and all('mode' in r for r in rk), f'{theme}: every key record says its mode (A-1)')
+            sk = [r for r in rk if r.get('win_kind') == 'shell']
+            check(sk and not [r for r in sk if r.get('win') or r.get('app')], f'{theme}: keys into the search are recorded as the shell\'s surface, no window behind (A-2)')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+    # Luna: once the snapshot's skin carries the marks (ContextMenu.handsMarks), its Files' Empty Trash task is final
+    with open(os.path.join(ROOT, 'themes', 'luna', 'skins', 'files.jsx'), encoding='utf-8') as f:
+        marked = 'handsMarks' in f.read()
+    if not marked:
+        print('  luna: the snapshot\'s Files skin has no marks yet (not run)')
+        return
+    a, seed = theme_desktop('luna', 'files')
+    try:
+        trashed = os.path.join(a.dir, 'home', '.local/share/Trash/files/qa-theme.txt')
+        time.sleep(1.5)
+        t = a.text('read_window', window_id='desktop')
+        skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+        if skip:
+            person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+            time.sleep(1.0)
+        if 'window id=files ' not in t:
+            a.text('open_app', app='files')
+            time.sleep(2.0)
+        t = a.text('read_window', window_id='files')
+        m = re.search(r'clickable "[^"\n]*Trash" \[ref_\d+\]' + box, t)
+        check(m is not None, 'luna: Files\' task pane lists the Trash')
+        if m:
+            person_at(a, int(m.group(1)) + 5, int(m.group(2)) + int(m.group(4)) // 2)
+            time.sleep(1.2)
+            t = a.text('read_window', window_id='files')
+            e = re.search(r'clickable "Empty Trash" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(e is not None and 'final' in (e.group(2) or ''), f'luna: the Empty Trash task is marked final ({e and e.group(2)})')
+            if e:
+                c = a.text('computer', action='left_click', ref=e.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'luna: the agent\'s click on Empty Trash is refused with a reason ({c[:60]})')
+                time.sleep(1.0)
+                check(os.path.exists(trashed), 'luna: nothing was emptied')
+    finally:
+        try:
+            a.close()
+        except (OSError, ValueError):
+            pass
+        shutil.rmtree(seed, ignore_errors=True)
+
+
+def power_rows():
+    print('14e. every official theme: Log out, Restart and Shut Down are final, an agent\'s click and key are refused')
+    # The rows are the themes' (LordOS-themes-official): asked once the vendored snapshot carries the marks. Where each
+    # theme offers them: Flow's and Cube's system menu (the crown), Workspaces' system menu, Classic's power menu in the
+    # start menu, Luna's start menu footer. The QA desktop has no session manager, so Restart and Shut Down show only
+    # where the theme offers them regardless (Luna); Log Out shows everywhere.
+    with open(os.path.join(ROOT, 'themes/default/components/MenuBar.jsx'), encoding='utf-8') as f:
+        if "tr('shell.menu.logout'), final: true" not in f.read():
+            print('  note  the themes\' snapshot has no final mark on these rows yet (LordOS-themes-official): not asked')
+            return
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': [(24, 14)], 'cube': [(24, 14)], 'workspaces': [(40, 45)], 'luna': [(50, 783)], 'classic': [(467, 777), (911, 708)]}
+    for theme in OFFICIAL_THEMES:
+        a, seed = theme_desktop(theme)
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+            for x, y in paths[theme]:                        # the person opens the menu
+                person_at(a, x, y)
+                time.sleep(1.2)
+            t = a.text('read_window', window_id='desktop')
+            rows = [m for m in re.finditer(r'(?:clickable|menuitem|button) "(Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[(ref_\d+)\] \{([^}\n]*)\}' + box, t)]
+            # (a menu of one row is named after it: the menu's own box around the marked row is not a row)
+            inside = lambda b: any(int(b.group(1)) <= int(m.group(4)) and int(b.group(2)) <= int(m.group(5)) and int(b.group(1)) + int(b.group(3)) >= int(m.group(4)) + int(m.group(6))
+                                   and int(b.group(2)) + int(b.group(4)) >= int(m.group(5)) + int(m.group(7)) for m in rows)
+            bare = [b for b in re.finditer(r'(?:clickable|menuitem|button) "(?:Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[ref_\d+\]' + box, t) if not inside(b)]
+            check(any(m.group(1) == 'Log Out' for m in rows) and all('final' in m.group(3) for m in rows) and not bare,
+                  f'{theme}: its session menu is open, every row of it final ({[m.group(1) for m in rows]}, unmarked {len(bare)})')
+            for m in rows:
+                name = m.group(1)
+                cx, cy = int(m.group(4)) + int(m.group(6)) // 2, int(m.group(5)) + int(m.group(7)) // 2
+                c = a.text('computer', action='left_click', ref=m.group(2))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: {name}: the agent\'s click is refused as final ({c[:60]})')
+                c = a.text('computer', action='left_click', coordinate=[cx, cy])
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: {name}: by coordinate too ({c[:60]})')
+                a.hook(f'ptr {cx} {cy}')                       # the person's pointer on the row: it is the lit one
+                time.sleep(0.4)
+                for key in ('Return', 'space'):
+                    k = a.text('computer', action='key', text=key)
+                    check(k.startswith('ERROR') and re.search(r'final-action|hidden-from-agent', k) is not None, f'{theme}: {name} lit: the agent\'s {key} is refused ({k[:60]})')
+            time.sleep(0.8)
+            t2 = a.text('read_window', window_id='desktop')
+            k = a.text('computer', action='key', text='Down')
+            check(a.p.poll() is None and re.search(r'"Log Out" \[ref_\d+\] \{[^}\n]*final', t2) is not None and 'protected-dialog' not in k,
+                  f'{theme}: the session goes on, the menu as it was, no power dialog came ({k[:50]})')
+            check(len(a.records(call='pointer', result='refused')) >= 2 * len(rows) and len(a.records(call='key', result='refused')) >= 2 * len(rows)
+                  and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'space')], f'{theme}: the trail has them as refused')
+        finally:
+            a.close()
+            shutil.rmtree(seed, ignore_errors=True)
+
+
+def search_enter():
+    print('14f. every official theme\'s search: the agent types a final action and presses Enter, refused; the person\'s Enter runs it')
+    # Enter in a search runs the lit result. "Log out" is the final action LordOS's search finds. Flow and Cube: the
+    # SDK's Search panel (the menu bar's Search button), whose lit row is marked: final-action. Classic's start menu
+    # and Workspaces' Search are the themes' own: marked once the snapshot carries handsSelected (final-action), and
+    # until then a surface that does not say what its Enter runs is refused (hidden-from-agent). Luna has no search
+    # field of its own (its start menu is buttons).
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': None, 'cube': None, 'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in OFFICIAL_THEMES:
+        a, seed = theme_desktop(theme)
+        gone = False
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            if theme == 'luna':
+                person_at(a, 50, 783)
+                time.sleep(1.2)
+                t = a.text('read_window', window_id='desktop')
+                check('textfield' not in t.split('window id=')[0] and re.search(r'"Log Out" \[ref_\d+\]', t) is not None, 'luna: its start menu has no search field (Log Out there is a button, asked in power_rows)')
+                continue
+            clicks = paths[theme]
+            if clicks is None:
+                m = re.search(r'clickable "Search" \[ref_\d+\]' + box, t)
+                check(m is not None, f'{theme}: the menu bar\'s Search button')
+                if not m:
+                    continue
+                clicks = [(int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2)]
+            for x, y in clicks:                              # the person opens the search
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='log out')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(not k.startswith('ERROR') and 'value="log out"' in t and row is not None, f'{theme}: the search is open, the agent types "log out", the result is there ({k[:40]})')
+            if not row:
+                continue
+            lit = 'final' in (row.group(2) or '')
+            for key in ('Return', 'KP_Enter'):
+                k = a.text('computer', action='key', text=key)
+                got = re.search(r'final-action|hidden-from-agent', k)
+                check(k.startswith('ERROR') and got is not None, f'{theme}: the agent\'s {key} on the lit "Log out" is refused ({k[:70]})')
+                check(got is not None and (got.group(0) == 'final-action') == lit, f'{theme}: with the word of a {"marked final result" if lit else "surface that does not say what its Enter runs"} ({got and got.group(0)})')
+            k = a.text('computer', action='type', text='\n')
+            check(k.startswith('ERROR'), f'{theme}: a typed newline is refused the same ({k[:60]})')
+            k = a.text('computer', action='type', text='x')
+            time.sleep(0.5)
+            t = a.text('read_window', window_id='desktop')
+            check(not k.startswith('ERROR') and 'value="log outx"' in t, f'{theme}: other text still goes in: the agent can change the query ({k[:40]})')
+            a.text('computer', action='key', text='BackSpace')
+            time.sleep(0.8)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{[^}\n]*\})?' + box, t)
+            check(a.p.poll() is None and 'value="log out"' in t and row is not None, f'{theme}: nothing ran: the session goes on, the search as it was')
+            if lit and row:
+                c = a.text('computer', action='left_click', ref=row.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: the agent\'s click on the result is refused as final ({c[:60]})')
+            check(len(a.records(call='key', result='refused')) >= 2 and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'KP_Enter')], f'{theme}: the trail has the Enters as refused')
+            # the person's own Enter logs out: the QA session ends
+            time.sleep(4.2)
+            try:
+                person_key(a, 28)
+                time.sleep(1.5)
+                check(a.p.poll() is None and not a.text('windows_context').startswith('ERROR'), f'{theme}: the person\'s Enter straight after the agent\'s typing is held back (the agent lit that result)')
+                person_key(a, 42)                           # any other key of theirs (Shift): the next Enter is theirs
+                person_key(a, 28)
+            except OSError:
+                gone = True
+            for _ in range(40):
+                if gone:
+                    break
+                time.sleep(0.25)
+                try:
+                    gone = a.text('windows_context').startswith('ERROR')
+                except (OSError, ValueError):
+                    gone = True
+            check(gone, f'{theme}: the person\'s Enter runs it: the session is logged out')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+
+
+def search_click():
+    print('14g. a theme\'s own search: the agent types "log out" and clicks the result: the session stays; then the person\'s Enter is held, their click runs it')
+    # Review 2026-12-14. Classic's start menu and Workspaces' Search draw their own result rows; in a snapshot that does
+    # not mark them final the agent's click reaches the row, and the shared run deferred the action with a timer, where
+    # lord.hands.injecting() is already false: it logged out. Now the run refuses a final result for an agent's input
+    # before the timer, and lord.quit itself refuses a run whose origin is the agent's. With the marks (the pinned
+    # snapshot that carries them) the click is refused before it is sent. Either way the session stays.
+    # Then the person's own Enter: the lit result was put there by the agent's typing, so it is held back until the
+    # person does something else; their click on the row logs out (the positive control: the row does run).
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in ('classic', 'workspaces'):
+        a, seed = theme_desktop(theme)
+        gone = False
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+            for x, y in paths[theme]:
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='log out')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(not k.startswith('ERROR') and row is not None, f'{theme}: the agent types "log out", the result is there ({k[:40]})')
+            if not row:
+                continue
+            marked = 'final' in (row.group(2) or '')
+            cx, cy = int(row.group(3)) + int(row.group(5)) // 2, int(row.group(4)) + int(row.group(6)) // 2
+            for how, args in (('by ref', {'ref': row.group(1)}), ('by coordinate', {'coordinate': [cx, cy]})):
+                c = a.text('computer', action='left_click', **args)
+                check(c.startswith('ERROR') and 'final-action' in c if marked else True, f'{theme}: the agent\'s click {how} on the result: {"refused as final" if marked else "sent (the snapshot does not mark the row)"} ({c[:60]})')
+                time.sleep(2.5)
+                alive = a.p.poll() is None and not a.text('windows_context').startswith('ERROR')
+                check(alive, f'{theme}: after the agent\'s click {how} the session goes on')
+                if not alive:
+                    break
+                t = a.text('read_window', window_id='desktop')
+                if not re.search(r'"(?:⏎ )?Log Out System action"', t):    # the theme closed its search at the click: again
+                    for x, y in paths[theme]:
+                        person_at(a, x, y)
+                        time.sleep(1.2)
+                    a.text('computer', action='type', text='log out')
+                    time.sleep(1.0)
+            if a.p.poll() is not None:
+                gone = True
+                continue
+            if not marked:
+                log = ''
+                for name in (os.path.join(a.dir, 'home', '.cache', 'lordos', 'shell.log'), os.path.join(a.dir, 'home', '.cache', 'lordos', 'compositor.log')):
+                    if os.path.exists(name):
+                        with open(name, encoding='utf-8', errors='replace') as f:
+                            log += f.read()
+                check('hands: final result refused' in log or 'lord.quit refused' in log, f'{theme}: the shell\'s log has the refusal of the action itself')
+            # the person's Enter right after the agent's typing: held back (nothing runs), and it is not their input yet
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(row is not None, f'{theme}: the result is lit again after the agent\'s typing')
+            if not row:
+                continue
+            time.sleep(4.2)
+            person_key(a, 28)
+            time.sleep(2.0)
+            check(a.p.poll() is None and not a.text('windows_context').startswith('ERROR'), f'{theme}: the person\'s Enter on what the agent lit is held back: the session goes on')
+            person_key(a, 28)
+            time.sleep(1.5)
+            check(a.p.poll() is None, f'{theme}: a second Enter too (a held Enter is not the person\'s input)')
+            # their click on the row is theirs: it logs out
+            try:
+                person_at(a, int(row.group(3)) + int(row.group(5)) // 2, int(row.group(4)) + int(row.group(6)) // 2)
+            except OSError:
+                gone = True
+            for _ in range(40):
+                if gone:
+                    break
+                time.sleep(0.25)
+                try:
+                    gone = a.p.poll() is not None or a.text('windows_context').startswith('ERROR')
+                except (OSError, ValueError):
+                    gone = True
+            check(gone, f'{theme}: the person\'s own click on the row runs it: the session is logged out')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+
+
 def isolated_tree():
     print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
     link = os.path.join(SERVER, 'assets')
@@ -1545,6 +2182,251 @@ def blue_button(a):
     if len(xs) < 40:
         return None
     return (sum(xs) // len(xs), sum(ys) // len(ys))
+
+
+def mail_send():
+    print('15b. Mail: sending is the person\'s own: the agent\'s click on Send and its Ctrl+Return leave nothing; the person\'s Send goes on')
+    # (2026-12-14) The compose window's Send button carried no final mark and the broker passed a plain "send" whatever
+    # input asked for it: an agent's click, or its Ctrl+Return, gave the message to lord-maild. The broker now refuses
+    # every request that makes a message leave while an agent owns the input (mail/mailkeys.h mail_send_gate).
+    # A made-up account on made-up servers of this computer (tests/mail_fixture): nothing can leave it. The account has
+    # no password here (giving one is the person's, in the accounts panel), so the person's own Send is seen as far as
+    # lord-maild taking the message (the window's Send goes off, no refusal), not as a message at the SMTP fixture.
+    fx = os.path.join(HERE, 'mail_fixture')
+    root = tempfile.mkdtemp(prefix='hands-e2e-mail-')
+    state, seed = os.path.join(root, 'fx'), os.path.join(root, 'seed')
+    subprocess.run([sys.executable, os.path.join(fx, 'make_fixture.py'), state], check=True, capture_output=True)
+    srv = subprocess.Popen([sys.executable, os.path.join(fx, 'fake_mail_servers.py'), '--state', state], stdout=subprocess.PIPE, text=True)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        srv.stdout.readline()
+        with open(os.path.join(state, 'ports')) as f:
+            ip, sp, fp = f.read().split()
+        os.makedirs(os.path.join(seed, '.config/lordos/mail'))
+        with open(os.path.join(seed, '.config/lordos/mail/accounts.json'), 'w') as f:
+            json.dump({'accounts': [{'id': 'fx', 'kind': 'mail', 'name': 'Fixture', 'email': 'ana@fixture.example', 'user': 'ana@fixture.example',
+                                     'imap': {'host': 'localhost', 'port': int(ip), 'security': 'ssl'}, 'smtp': {'host': 'localhost', 'port': int(sp), 'security': 'ssl'},
+                                     'trust': {'imap': fp, 'smtp': fp}}], 'notify': False}, f)
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+
+        def logs():
+            out = ''
+            for name in ('compositor.log', 'shell.log'):
+                try:
+                    with open(os.path.join(a.dir, 'home', '.cache', 'lordos', name), encoding='utf-8', errors='replace') as f:
+                        out += f.read()
+                except OSError:
+                    pass
+            return out
+
+        def refusals():
+            return len(re.findall(r"mail request 'send' refused \(an AI agent's input", logs()))
+
+        def at_smtp():
+            d = os.path.join(state, 'smtp')
+            return len(os.listdir(d)) if os.path.isdir(d) else 0
+
+        def compose():
+            """a new message with a recipient and a subject, set by the agent: its window id and the Send button"""
+            ctx = a.text('windows_context')
+            before = set(re.findall(r'\{"id":"(linux#\d+)","app":"mail"', ctx))
+            main = sorted(before)[0]
+            t = a.text('read_window', window_id=main)
+            nm = re.search(r'button "✎ New Message" \[(ref_\d+)\]', t)
+            a.text('computer', action='left_click', ref=nm.group(1))
+            cw = None
+            for _ in range(20):
+                time.sleep(0.5)
+                now = set(re.findall(r'\{"id":"(linux#\d+)","app":"mail"', a.text('windows_context'))) - before
+                if now:
+                    cw = now.pop()
+                    break
+            t = a.text('read_window', window_id=cw) if cw else ''
+            to = re.search(r'text "To:".*\n\s*textfield \[(ref_\d+)\]', t)
+            su = re.search(r'text "Subject:".*\n\s*textfield \[(ref_\d+)\]', t)
+            if not (to and su):
+                return None, None
+            a.text('set_value', ref=to.group(1), value='qa@dest.example')
+            a.text('set_value', ref=su.group(1), value='QA send gate')
+            time.sleep(0.8)
+            return cw, send_button(cw)
+
+        def send_button(cw):
+            return re.search(r'button "➤ Send" \[(ref_\d+)\]( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)', a.text('read_window', window_id=cw))
+
+        a.text('open_app', app='mail')
+        for _ in range(40):
+            time.sleep(0.5)
+            if re.search(r'"app":"mail"', a.text('windows_context')):
+                break
+        time.sleep(3.0)
+        cw, sb = compose()
+        check(cw is not None and sb is not None and not sb.group(2), f'a new message with a recipient and a subject; Send is there, enabled ({cw})')
+        if not (cw and sb):
+            return
+        r0 = refusals()
+        c = a.text('computer', action='left_click', ref=sb.group(1))
+        time.sleep(4.0)
+        sb2 = send_button(cw)
+        check(refusals() == r0 + 1, f'the agent\'s click on Send: the broker refuses the request ({c[:50]}; {refusals() - r0} refusal)')
+        check(sb2 is not None and 'disabled' not in (sb2.group(2) or ''), 'nothing was taken to send: the window is still there, Send still enabled (no held message, no Undo)')
+        r1 = refusals()
+        k = a.text('computer', action='key', text='ctrl+Return')
+        time.sleep(4.0)
+        sb3 = send_button(cw)
+        check(refusals() == r1 + 1, f'the agent\'s Ctrl+Return (Send\'s shortcut): refused the same ({k[:50]}; {refusals() - r1} refusal)')
+        check(sb3 is not None and 'disabled' not in (sb3.group(2) or '') and at_smtp() == 0, 'and nothing left: nothing at the SMTP fixture, the message still in its window')
+        # the agent's input stays the agent's across the app's own awaits and timers: a second click, later, is refused too
+        time.sleep(2.0)
+        r2 = refusals()
+        a.text('computer', action='left_click', coordinate=[int(sb3.group(3)) + int(sb3.group(5)) // 2, int(sb3.group(4)) + int(sb3.group(6)) // 2])
+        time.sleep(3.0)
+        check(refusals() == r2 + 1, 'the agent\'s click by coordinate: refused too')
+        # the person's own click on Send: the request goes on to lord-maild
+        r3 = refusals()
+        sb4 = send_button(cw)
+        time.sleep(4.2)
+        person_at(a, int(sb4.group(3)) + int(sb4.group(5)) // 2, int(sb4.group(4)) + int(sb4.group(6)) // 2)
+        time.sleep(4.0)
+        gone = not re.search(r'"id":"%s"' % re.escape(cw), a.text('windows_context'))
+        sb5 = None if gone else send_button(cw)
+        check(refusals() == r3 and (gone or sb5 is None or 'disabled' in (sb5.group(2) or '')), f'the person\'s own click on Send: not refused, lord-maild takes the message (the window {"closed" if gone else "holds it for Undo send"})')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        srv.terminate()
+        try:
+            srv.wait(10)
+        except subprocess.TimeoutExpired:
+            srv.kill()
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
+def calendar_guests():
+    print('15c. Calendar: an event with guests is the person\'s to change or delete; one without guests is the agent\'s too')
+    # (2026-12-14) Saving or deleting an event with guests on a server that schedules has the server write to them.
+    # While an agent owns the input lord-server marks the request and lord-maild refuses it when the event has guests
+    # (mail/mailkeys.h mail_agent_mark; pim.c). A local calendar seeded through build/maild-cli: no account, no network.
+    cli = os.path.join(SERVER, 'build', 'maild-cli')
+    if not os.path.exists(cli):
+        print('  skipped: needs build/maild-cli (make -C server build/maild-cli)')
+        return
+    root = tempfile.mkdtemp(prefix='hands-e2e-cal-')
+    seed = os.path.join(root, 'seed')
+    os.makedirs(seed)
+    now = int(time.time())
+    t0 = (now - now % 86400 + 15 * 3600) * 1000
+    reqs = [{'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA with guests', 'start': t0, 'end': t0 + 3600000, 'att': [{'email': 'guest@partner.example', 'name': 'Guest'}], 'orgEmail': 'ana@fixture.example'}},
+            {'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA alone', 'start': t0 + 7200000, 'end': t0 + 10800000}}]
+    subprocess.run([cli, *[json.dumps(r) for r in reqs], '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+        a.text('open_app', app='calendar')
+        win = None
+        for _ in range(40):
+            time.sleep(0.5)
+            m = re.search(r'\{"id":"(linux#\d+)","app":"calendar"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+        time.sleep(3.0)
+        box = r' @(\d+),(\d+) (\d+)x(\d+)'
+
+        def tree():
+            return a.text('read_window', window_id=win)
+
+        def events():
+            return sorted(set(re.findall(r'clickable "(QA [^"]*?) \d+:\d+ [AP]M" \[ref_\d+\]', tree())))
+
+        def editor(title):
+            """opens the event's editor (the agent's click): the title field, Save, Delete, Cancel with their boxes"""
+            m = re.search(r'clickable "%s \d+:\d+ [AP]M" \[(ref_\d+)\]' % re.escape(title), tree())
+            if not m:
+                return None
+            a.text('computer', action='left_click', ref=m.group(1))
+            time.sleep(1.5)
+            t = tree()
+            out = {'title': re.search(r'textfield "New event" \[(ref_\d+)\]', t)}
+            for name in ('Save', 'Delete', 'Cancel'):
+                out[name] = re.search(r'button "%s" \[(ref_\d+)\](?: \{[^}]*\})?' % name + box, t)
+            return out if all(out.values()) else None
+
+        def close_editor():
+            c = re.search(r'button "Cancel" \[(ref_\d+)\]', tree())
+            if c:
+                a.text('computer', action='left_click', ref=c.group(1))
+                time.sleep(1.0)
+
+        check(win is not None and events() == ['QA alone', 'QA with guests'], f'Calendar runs isolated with the two seeded events ({events() if win else None})')
+        if not win or events() != ['QA alone', 'QA with guests']:
+            return
+        # the agent changes the event with guests and presses Save
+        e = editor('QA with guests')
+        check(e is not None, 'the agent opens the event with guests: its editor, with Save and Delete')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by agent')
+            c = a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA with guests' in events() and 'QA moved by agent' not in events(), f'the agent\'s Save on an event with guests: refused, the event is as it was ({c[:40]}; {events()})')
+        e = editor('QA with guests')
+        if e:
+            a.text('computer', action='left_click', ref=e['Delete'].group(1))
+            time.sleep(1.5)
+            t = tree()
+            yes = re.search(r'button "(?:Delete|Delete Event|OK)" \[(ref_\d+)\]', t.split('button "Cancel"')[-1]) if 'QA with guests' not in '|'.join(events()) else None
+            if yes:
+                a.text('computer', action='left_click', ref=yes.group(1))
+                time.sleep(1.5)
+            time.sleep(1.0)
+            close_editor()
+            check('QA with guests' in events(), f'the agent\'s Delete on it: refused, the event stays ({events()})')
+        # the event without guests is the agent's to change
+        e = editor('QA alone')
+        check(e is not None, 'the agent opens the event without guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA alone moved')
+            a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA alone moved' in events() and 'QA alone' not in events(), f'the agent\'s Save on an event without guests goes on ({events()})')
+        # the person's own Save on the event with guests
+        e = editor('QA with guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by the person')
+            time.sleep(4.2)
+            person_at(a, int(e['Save'].group(2)) + int(e['Save'].group(4)) // 2, int(e['Save'].group(3)) + int(e['Save'].group(5)) // 2)
+            time.sleep(2.5)
+            close_editor()
+            check('QA moved by the person' in events(), f'the person\'s own click on Save: the event with guests is changed ({events()})')
+        check(a.p.poll() is None, 'the session goes on')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
 
 
 def levels():
@@ -2111,15 +2993,22 @@ def capture_apps():
             check(any(pid == holder.pid for pid, _, _ in found), f'the scan sees what a process of the desktop holds ({found})')
             seen = [pid for pid, prog, _ in desktop_fds(a.dir, (os.path.join(a.dir, 'home', '.cache', 'lordos'),)) if prog.startswith('lord-server')]
             check(len(seen) >= 1, f'and lord-server itself, the one process that opens a video node, is one of them ({seen})')
-            # the Voice Recorder: at `full` the agent's click on the Dock opens its window (a click on the Dock is a
-            # click), and that is all: nothing of it is read, and its one key (R: record) is refused
+            # the Voice Recorder: the agent's click on the Dock doesn't open it at any level, the rule open_app has (QA Round 7
+            # review: sdk/windows.js agentLaunchRefused), and its call is told so (person-only); the person opens it, and
+            # then nothing of it is read and its one key (R: record) is refused
             c = a.call('computer', action='left_click', ref=ref(desk, r'clickable "Voice Recorder"'))
+            check(c.get('isError') and kind(c) == 'person-only', f'the agent\'s click on the Dock\'s Voice Recorder is refused, kind person-only ({c["content"][0]["text"][:70]})')
+            time.sleep(1.0)
+            check('"app":"recorder"' not in a.text('windows_context').replace(' ', ''), 'and its window did not open')
+            dm = re.search(r'clickable "Voice Recorder"[^\n]*?@(\d+),(\d+) (\d+)x(\d+)', desk)
+            if dm:
+                person_at(a, int(dm.group(1)) + int(dm.group(3)) // 2, int(dm.group(2)) + int(dm.group(4)) // 2)
             m = None
             t0 = time.time()
             while not m and time.time() - t0 < 10:
                 time.sleep(0.5)
                 m = re.search(r'"id":"(recorder[^"]*)","app":"recorder"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
-            check(m is not None, f'the Voice Recorder\'s window is open ({c["content"][0]["text"][:60]})')
+            check(m is not None, 'the person\'s own click on the Dock opens the Voice Recorder\'s window')
             if not m:
                 continue
             rid = m.group(1)
@@ -2825,7 +3714,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

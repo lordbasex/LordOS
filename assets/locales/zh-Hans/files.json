@@ -398,6 +398,7 @@
   "androidShare.why.changed": "复制时有文件发生了变化。请重试。",
   "androidShare.why.app": "该 Android 应用未安装。",
   "androidShare.why.off": "Android 已关闭。请先打开一个 Android 应用，然后重试。",
+  "androidShare.why.paused": "Android 已暂停。请先打开一个 Android 应用，然后重试。",
   "androidShare.why.cant": "{app} 无法接收这些文件。",
   "androidShare.why.busy": "另一个共享仍在复制中。请稍后重试。",
   "androidShare.why.failed": "无法共享这些文件。",

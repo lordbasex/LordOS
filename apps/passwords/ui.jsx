@@ -273,7 +273,7 @@ export function Choice({ value, options, onChange, width = 200 }) {
       </View>
       {/* the list goes in the window's overlay layer (sdk/layers.js), above every field of the form */}
       {open && (
-        <Overlay anchor={btn} onClose={() => setOpen(false)}>
+        <Overlay panel anchor={btn} onClose={() => setOpen(false)}>
           <View style={{ position: 'absolute', top: 32, insetInlineStart: 0, width, borderRadius: 8, padding: 5,
             backgroundColor: th.mode === 'dark' ? '#2c2c31' : '#ffffff', border: `1px solid ${th.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {options.map(([v, label]) => <ChoiceRow key={String(v)} label={label} on={v === value} onClick={() => { setOpen(false); onChange(v); }} />)}

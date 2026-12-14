@@ -256,9 +256,13 @@ yes('the prompt says a program of the account asked', /program running on your a
 // menu tied to the lent window (handsWin) is final; the same menu of a window that isn't lent is not
 {
   const src = readFileSync(new URL('../../sdk/controls.jsx', import.meta.url), 'utf8');
-  yes('MenuRow: a destructive item is auto-final', /handsFinal=\{finalOf\(it\.final, it\.danger \|\| it\.destructive\)\}/.test(src));
+  // one predicate for both and for a skin's menu (menunav.js rowFinal; QA Round 7 review)
+  yes('MenuRow: a destructive item is auto-final', /handsFinal=\{rowFinal\(it\)\}/.test(src));
   const ctx = readFileSync(new URL('../../sdk/contextmenu.jsx', import.meta.url), 'utf8');
-  yes('ContextMenu: a destructive item is auto-final', /it\.danger \|\| it\.destructive \? 'auto'/.test(ctx));
+  yes('ContextMenu: a destructive item is auto-final', /handsFinal=\{rowFinal\(it\)\}/.test(ctx));
+  const nav = await import(new URL('../../sdk/menunav.js', import.meta.url));
+  yes('rowFinal: final true, danger or destructive auto, final false nothing', nav.rowFinal({ final: true }) === true && nav.rowFinal({ danger: true }) === 'auto'
+    && nav.rowFinal({ destructive: true }) === 'auto' && nav.rowFinal({ danger: true, final: false }) === undefined && nav.rowFinal({ label: 'a' }) === undefined && nav.rowFinal('-') === undefined);
   const item = node('view', { accessibilityRole: 'menuitem', onClick: noop, handsFinal: 'auto' }, [text('Remove account')], [300, 300, 160, 24]);
   const keep = node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text('Rename')], [300, 324, 160, 24]);
   const pop = node('view', { handsWin: 'settings' }, [item, keep], [300, 300, 160, 48]);

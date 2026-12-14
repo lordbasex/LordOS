@@ -318,7 +318,7 @@ export function ControlCenter({ t, top, onClose, area = null, at = null }) {
           </Tile>
           {p.ccLogout ? (
             <Tile t={t} style={{ flex: 1, alignItems: 'center' }}>
-              <View onClick={() => session.quit()}><Text style={{ fontSize: 12, fontWeight: 600, color: '#ff5f57' }}>{tr('shell.menu.logout')}</Text></View>
+              <View handsFinal onClick={() => session.quit()}><Text style={{ fontSize: 12, fontWeight: 600, color: '#ff5f57' }}>{tr('shell.menu.logout')}</Text></View>
             </Tile>
           ) : null}
         </View>

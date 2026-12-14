@@ -64,7 +64,7 @@ function AgentButton({ ctl }) {
     <View ref={ref}>
       <IconBtn sym="agent" badge={TONE[tone]} dot={old ? '#0a84ff' : null} label={old ? `${label} · ${tr('machines.agent.toolsUpdate')}` : label} on={open} onClick={() => setOpen(!open)} />
       {open ? (
-        <Overlay anchor={ref}>
+        <Overlay panel anchor={ref}>
           <View style={{ position: 'absolute', top: 30, left: -12, width: 340 }}>
             <AgentPop ctl={ctl} onClose={() => setOpen(false)} />
           </View>
