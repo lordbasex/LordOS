@@ -80,9 +80,12 @@ In development (the latest release is 0.8.10.1-beta).
   mattered because the broker gives each isolated app its own requests (Contacts `book-*`/`contact-*`, Calendar
   `cal-*`/`ev-*`, Reminders `cal-*`/`todo-*`), not its own collections, so one app reached another's data. Each
   request now only finds a collection of its own kind (`coll_of`); an import naming an address book goes to the
-  default calendar, as one naming none does. Found in the security review of the Hands calendar rules, 2026-12-14.
-  Test: `tests/mail_fixture/kinds_scenario.py` (the real lord-maild, in `make test`; 23 checks, 14 of them fail on the
-  code before).
+  default calendar, as one naming none does, and so does an invitation answered from Mail (`invite-respond` with a
+  `calendar` that is an address book wrote the event into it; Mail's own window never names one). Found in the
+  security review of the Hands calendar rules, 2026-12-14. Test: `tests/mail_fixture/kinds_scenario.py` (the real
+  lord-maild, 27 checks, 14 of them failing on the code before; `make test` now builds `build/maild-cli`, a test tool
+  that is never installed, wherever lord-maild is built, so the scenario runs there instead of being skipped). Not
+  covered by a test: the invitation case (it needs a message in the cache).
 - **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
   N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in

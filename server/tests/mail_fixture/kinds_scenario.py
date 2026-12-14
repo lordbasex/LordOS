@@ -97,6 +97,24 @@ try:
     now = state()
     check(now[2] == before[2], f'a move that names an address book as where it comes from leaves the contact ({r[0]}; {now[2]})')
     r = maild({'op': 'ev-delete', 'cal': cal, 'uid': person})
+    r = maild({'op': 'todo-save', 'list': cal, 'from': book, 'todo': {'uid': person, 'title': 'moved out of the book'}})
+    check(state()[2] == before[2], f'nor does a reminder moved from it ({r[0]})')
+    r = maild({'op': 'todo-delete', 'list': cal, 'uid': person})
+    # reading: a list that names the other kind is empty
+    r = maild({'op': 'contact-list', 'book': cal}, {'op': 'ev-list', 'from': T0 - 1000, 'to': T1 + 1000, 'cals': [book]}, {'op': 'todo-list', 'lists': [book]})
+    check(r[0][1].get('contacts') == [] and r[1][1].get('events') == [] and r[2][1].get('todos') == [], f'a list that names the other kind of collection is empty ({r})')
+    # a real move, between two calendars, still takes the item out of the one it comes from
+    r = maild({'op': 'cal-create', 'name': 'Other', 'todos': True, 'events': True})
+    other = r[0][1].get('uid')
+    r = maild({'op': 'ev-save', 'cal': other, 'from': cal, 'event': {'uid': ev, 'title': 'meeting', 'start': T0, 'end': T1}},
+              {'op': 'todo-save', 'list': other, 'from': cal, 'todo': {'uid': todo, 'title': 'buy bread'}},
+              {'op': 'ev-list', 'from': T0 - 1000, 'to': T1 + 1000, 'cals': [cal]}, {'op': 'ev-list', 'from': T0 - 1000, 'to': T1 + 1000, 'cals': [other]},
+              {'op': 'todo-list', 'lists': [cal]}, {'op': 'todo-list', 'lists': [other]})
+    check(r[0][0] == 'done' and r[1][0] == 'done' and r[2][1].get('events') == [] and len(r[3][1].get('events', [])) == 1 and r[4][1].get('todos') == [] and len(r[5][1].get('todos', [])) == 1,
+          f'a move between two calendars takes the event and the reminder out of the first ({r[0]}, {r[1]})')
+    r = maild({'op': 'ev-save', 'cal': cal, 'from': other, 'event': {'uid': ev, 'title': 'meeting', 'start': T0, 'end': T1}},
+              {'op': 'todo-save', 'list': cal, 'from': other, 'todo': {'uid': todo, 'title': 'buy bread'}}, {'op': 'cal-delete', 'id': other})
+    check(all(x[0] == 'done' for x in r) and state() == before, f'and back ({state()})')
     # an import that names an address book goes to the default calendar, as one that names none does
     r = maild((ics, {'op': 'ev-import', 'cal': book}), {'op': 'contact-list'})
     check(r[0][0] == 'done' and sorted(c.get('fn', '') for c in r[1][1].get('contacts', [])) == before[2], f'an event import naming an address book puts nothing in it: it goes to the default calendar ({r[0]})')

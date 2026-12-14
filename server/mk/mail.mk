@@ -64,7 +64,9 @@ build/lord-maild: $(LMD_SRC) build/obj/mail/mimg.o $(MAIL_HDR) src/sec/sandbox.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(LMD_SRC) build/obj/mail/mimg.o $(shell pkg-config --libs openssl) -lpthread -lm
 	chmod g-w $@
-# manual driver for lord-maild (not in `make test`): build/maild-cli '{"op":"status"}' --wait 5
+# driver for lord-maild, a test tool (never installed): build/maild-cli '{"op":"status"}' --wait 5. `make test` builds it
+# where lord-maild is built, for the scenarios that ask the real lord-maild (tests/mail_fixture/*_scenario.py)
+test: $(if $(filter build/lord-maild,$(ALL)),build/lord-maild build/maild-cli)
 build/maild-cli: tests/maild_cli.c src/mail/mailc.c src/mail/oauth.c src/mail/rdap.c src/mail/mailsigc.c src/mail/mailsigp.c src/mail/unsubgate.c src/mail/unsub.c src/doc/wire.c src/sec/json.c src/mail/mailc.h src/mail/mailimpc.c src/mail/mailimpp.c $(NETCONN_SRC)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/maild_cli.c src/mail/mailc.c src/mail/oauth.c src/mail/rdap.c src/mail/mailsigc.c src/mail/mailsigp.c src/mail/unsubgate.c src/mail/unsub.c src/doc/wire.c src/sec/json.c src/mail/mailimpc.c src/mail/mailimpp.c $(NETCONN_SRC) -lpthread -lm

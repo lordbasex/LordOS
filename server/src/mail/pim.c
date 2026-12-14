@@ -583,6 +583,13 @@ int pim_has_event(const char *uid, char *cal, size_t cap, char *ps, size_t pcap,
     return 0;
 }
 
+/* A request names its collection by id, and a calendar's requests and an address book's are different apps' (the
+ * broker gives each role its own prefixes, sec/brokermail.c): each only reaches its own kind of collection. */
+static Coll *coll_of(const char *id, char kind) {
+    Coll *c = coll_get(id);
+    return c && c->kind == kind ? c : NULL;
+}
+
 static Coll *default_calendar(void) {
     for (int i = 0; i < ncolls; i++) if (colls[i]->kind == 'c' && colls[i]->events && !colls[i]->hidden && !colls[i]->off) return colls[i];
     return NULL;
@@ -594,9 +601,9 @@ int pim_add_invite(const char *calid, const char *ics, size_t len, const char *p
     char method[24];
     int n = ical_events(ics, len, &ev, method, sizeof method);
     if (n <= 0) { scopy(err, ecap, "bad invitation"); return -1; }
-    Coll *c = coll_get(calid);
+    Coll *c = coll_of(calid, 'c');
     if (c && c->off) c = NULL;
-    if (!c || c->kind != 'c') {
+    if (!c) {
         /* an existing copy keeps its calendar */
         for (int i = 0; i < ncolls && !c; i++) if (colls[i]->kind == 'c' && !colls[i]->off && item_get(colls[i], ev[0].uid)) c = colls[i];
         if (!c) c = default_calendar();
@@ -648,13 +655,6 @@ static int valid_color(const char *c) {
     if (!c || c[0] != '#' || strlen(c) != 7) return 0;
     for (int i = 1; i < 7; i++) if (!isxdigit((unsigned char)c[i])) return 0;
     return 1;
-}
-
-/* A request names its collection by id, and a calendar's requests and an address book's are different apps' (the
- * broker gives each role its own prefixes, sec/brokermail.c): each only reaches its own kind of collection. */
-static Coll *coll_of(const char *id, char kind) {
-    Coll *c = coll_get(id);
-    return c && c->kind == kind ? c : NULL;
 }
 
 static void save_event(uint32_t id, const JVal *args, int todo) {
