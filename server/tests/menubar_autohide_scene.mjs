@@ -184,7 +184,10 @@ check('Overview closed: hidden again', bars(), 1);
 
 // a window on another desktop changes nothing on this one
 windows.set((ws) => ws.map((w) => (w.id === 'files' ? { ...w, desktop: 2 } : w)));
-await wait(20);
+// the bar slides back over animation frames (16 ms each here): wait for it to be in view, not for a fixed 20 ms, which
+// one late frame on a busy machine outran ("got [[],1], want [[],2]" in a full suite run; with 24 ms frames it failed
+// every time)
+for (let i = 0; i < 100 && bars() !== 2; i++) await wait(20);
 check('on another desktop: the bar is back', [hiddenBarIds(), bars()], [[], 2]);
 windows.set((ws) => ws.map((w) => (w.id === 'files' ? { ...w, desktop: 1 } : w)));
 await wait(700);     // it slides away a moment after a window is maximized under it
