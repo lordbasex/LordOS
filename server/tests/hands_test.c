@@ -193,6 +193,7 @@ static int keys_place(void) {
 static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
 static Node *menu_scene_final(int on);
+static void menu_lent(int on);
 static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
@@ -201,14 +202,16 @@ static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
     if (move_hide) move_hide_rc = hands_cursor_hide();
 }
-static void button(int b, int d) { (void)b; (void)d; buttons++; }
+/* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
+static int refuse_on_press;
+static void button(int b, int d) { (void)b; buttons++; if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; }
 static int key_refuse;
 /* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
  * many keys or typed bytes the shell's "grant" look says settings:users (0: never) */
 static int page_switch_keys, page_switch_typed;
 static void page_switch(int n, int at) { if (at && n >= at) snprintf(grant_key, sizeof grant_key, "settings:users"); }
-static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; page_switch(keys, page_switch_keys); return 0; }
+static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(keys, page_switch_keys); return 0; }
 static int type(const char *t, size_t n) { (void)t; typed += (int)n; page_switch(typed, page_switch_typed); return 0; }
 static double shot_x, shot_y, shot_w, shot_h;
 static int shot_nalso, shot_also0;
@@ -351,6 +354,23 @@ static void policy(void) {
     clock_ms += 4000;
     same = 1;
     CHECK(call(":1.1", &p, &why) == HANDS_OK && buttons == 2, "a click: %d", buttons);
+    /* (QA Round 7 review, M2) the click set off an opening the shell refused (lord.hands.refuseInput): the call answers
+     * that refusal and its reason, not "done"; the next click is its own again; outside a delivery it changes nothing */
+    refuse_on_press = HANDS_WHY_NEVER;
+    CHECK(call(":1.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a click whose opening the shell refused: refused, person-only (why %d)", why);
+    refuse_on_press = 0;
+    CHECK(call(":1.1", &p, &why) == HANDS_OK, "the next click: done again (the reason is used once)");
+    hands_refuse_delivery(HANDS_WHY_NEVER);
+    CHECK(call(":1.1", &p, &why) == HANDS_OK, "a refusal said outside the agent's delivery: nothing");
+    {
+        HandsReq ek = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+        int k0 = keys;
+        refuse_on_press = HANDS_WHY_DENIED_NODE;
+        CHECK(call(":1.1", &ek, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "an Enter whose opening the shell refused: refused, hidden-from-agent (why %d)", why);
+        refuse_on_press = 0;
+        keys = k0;
+    }
+    buttons = 2;
     p.y = 10;
     CHECK(call(":1.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SYSTEM, "the system layer refused (a permission prompt)");
     p.y = 200;
@@ -602,7 +622,7 @@ static void policy(void) {
          * LordOS's own menus, final in the window the person lent (refused from the marks alone) and an ordinary row
          * elsewhere (Files' "Stop sharing": the agent may choose it, as it may click it) */
         pop_root = menu_scene_final(2);
-        pnodes[5].hands_grant = 1;
+        menu_lent(1);
         {
             static const char *const seq[] = { "Return", "space", "Down" };
             for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
@@ -611,7 +631,7 @@ static void policy(void) {
                 CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "a skin's menu in the lent window with a danger-only row: key %s refused in C (rc %d, why %d)", seq[i], rc, why);
             }
         }
-        pnodes[5].hands_grant = 0;
+        menu_lent(0);
         CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same danger-only row outside a lent window: an ordinary row, as in LordOS's menus");
         pop_root = menu_scene_final(0);
         /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
@@ -1271,6 +1291,8 @@ static Node *menu_scene(int row_deny) {
     add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
     return root;
 }
+/* the menu's window lent to the agent (popup_lent) or not */
+static void menu_lent(int on) { pnodes[5].hands_grant = (uint8_t)!!on; }
 /* the same menu, its second row final (Empty Trash, Delete Immediately; 1), 'auto' (a danger row; 2) or not */
 static Node *menu_scene_final(int on) {
     Node *root = menu_scene(0);

@@ -1414,6 +1414,7 @@ EOF
     # (security scan 0.8.9.6.3, F1/F2) in a lent window, an agent's keys never change a final Segmented, Settings pop-up,
     # Dropdown or menu item (the mark on the focusable node; a list opened by the person's pointer never chooses its key)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "launch-gate-scene (sdk/windows.js agentLaunchRefused: a person-only app never opens from an agent's input)" node tests/focus_scene_test.mjs launch_gate_scene.mjs
         run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
         run "hands-scope-scene (sdk/handsscope.js: a person-only surface's sheets, dialogs and lists are person-only too; QA 2026-12-13)" node tests/focus_scene_test.mjs hands_scope_scene.mjs
     else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi

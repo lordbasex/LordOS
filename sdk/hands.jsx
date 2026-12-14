@@ -236,7 +236,10 @@ setAgentLaunchGate((id) => {
   let agent = false;
   try { agent = typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { agent = true; }
   if (!agent || !appClosed(id)) return false;
-  console.log(`hands: an agent's input does not open ${id} (person-only)`);
+  // the agent's call answers this refusal and its reason, as open_app's (hands.c hands_refuse_delivery)
+  const word = appNever(id) ? 'person-only' : 'hidden-from-agent';
+  try { if (typeof lord.hands?.refuseInput === 'function') lord.hands.refuseInput(word); } catch (e) { /* refused anyway */ }
+  console.log(`hands: an agent's input does not open ${id} (${word})`);
   return true;
 });
 const logApp = (id) => { const b = String(id || '').split('#')[0]; return /^[A-Za-z0-9._:@+-]{1,128}$/.test(b) ? b : ''; };

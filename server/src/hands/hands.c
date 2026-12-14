@@ -1248,6 +1248,14 @@ int hands_capture_on_refused(int was_on, int now_on, int origin) {
 }
 
 int hands_delivering(void) { return S.injecting || S.shell_depth > 0; }
+/* (QA Round 7 review) the shell refused what the agent's own event set off (a person-only app a launcher's tile, the Dock
+ * or an icon would open: sdk/windows.js agentLaunchRefused): the call answers that refusal, with its reason, instead of
+ * "done", so the agent doesn't try again blindly. Only while an event of the agent is being delivered (S.injecting), the
+ * first reason only; it refuses, it never gives. */
+static int deliver_why;
+void hands_refuse_delivery(int why) { if (S.injecting && why > HANDS_WHY_NONE && why < HANDS_WHY_COUNT && !deliver_why) deliver_why = why; }
+/* after a delivery: the reason the shell gave, once */
+static int delivery_refused(int *why) { int w = deliver_why; deliver_why = 0; if (w && why) *why = w; return w ? HANDS_E_REFUSED : 0; }
 int hands_origin_refused(int origin) {
     if (hands_delivering() || origin >= HANDS_ORIGIN_AGENT) return 1;
     if (origin == HANDS_ORIGIN_SHELL) return 0;
@@ -2508,6 +2516,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     if (rc) return rc;
     if (r->action == HANDS_P_DRAG && (rc = gate_end(r->x2, r->y2, &e, why))) return rc;
     double x = g.x, y = g.y;
+    deliver_why = 0;
     S.injecting = 1;
     S.h->move(x, y);
     int n = 1;
@@ -2530,6 +2539,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     S.last_agent = now();
     S.agent_seq = ++S.seq;
     S.events += (unsigned long)n;
+    if ((rc = delivery_refused(why))) return rc;
     /* what the person sees: in human mode a ripple where it clicks (the cursor is already there), in machine mode a
      * flash where it landed */
     if (r->action == HANDS_P_DRAG) cur(S.P.on ? HANDS_CUR_MOVE : HANDS_CUR_FLASH, r->x2, r->y2, 0, 0);
@@ -2609,11 +2619,13 @@ static int do_key(const HandsReq *r, int *why) {
             if (enter_refused(&c[i], why)) { rc = HANDS_E_REFUSED; break; }
             pulse();
             if (hands_paste_chord(&c[i]) && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; break; }
+            deliver_why = 0;
             S.injecting = 1;
             int kr = S.h->key(&c[i]);
             S.injecting = 0;
             if (kr == -2) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; }
             else if (kr) rc = HANDS_E_ARGS;
+            else rc = delivery_refused(why);
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events += 2;
@@ -2659,12 +2671,14 @@ static int do_type(const HandsReq *r, int *why) {
             HandsChord c = { 0 };
             c.code = t[end] == '\n' ? KEY_ENTER : KEY_TAB;
             if (enter_refused(&c, why)) { rc = HANDS_E_REFUSED; break; }
+            deliver_why = 0;
             S.injecting = 1;
             S.h->key(&c);
             S.injecting = 0;
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events++;
+            if ((rc = delivery_refused(why))) break;
         }
         off = end + 1;
         if (end < n && off < n) rc = gate(GATE_KEYS, NULL, why);

@@ -249,7 +249,7 @@ export function appCategory(a) {
 
 export function launchApp(id) {
   // (QA Round 7 review) an app open_app refuses an AI agent: neither does its click on a tile, the Dock or an icon
-  if (agentLaunchRefused(id)) return false;
+  if (!windows.get().some((w) => w.id === id) && agentLaunchRefused(id)) return false;
   // a machine's guest app: the Machines app starts the machine and opens it there
   if (isGuestAppId(id)) {
     const g = guestLauncherApps.get().find((a) => a.id === id);

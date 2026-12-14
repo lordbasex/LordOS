@@ -208,6 +208,9 @@ eq('notes: without a note only New', nm.bar.commands.map((c) => c.id), ['new']);
   eq('only true counts as carrying them', M.skinMenuMark([share], 'yes'), { handsDeny: 'never' });
   const src = fs.readFileSync(path.join(root, 'sdk/appskins.jsx'), 'utf8');
   ok('SkinRegion marks a contextMenu skin by skinMenuMark', /region === 'contextMenu' \? skinMenuMark\(model && model\.items, ownMarks\(C\)\) : null/.test(src));
+  // (QA Round 7 review, L3) only an official theme (bundled, code-signed) can say handsMarks: app skins are never a
+  // community theme's (sdk/themeapi.js gives it no registerAppSkins, and no list of names reaches it)
+  ok('a community theme gets no registerAppSkins', !/registerAppSkins/.test(fs.readFileSync(path.join(root, 'sdk/themeapi.js'), 'utf8')));
   ok('handsMarks counts only as an own, plain true (a getter or a throw: no)', /const ownMarks = \(C\) => \{ try \{ return Object\.getOwnPropertyDescriptor\(C, 'handsMarks'\)\?\.value === true; \} catch \(e\) \{ return false; \} \};/.test(src));
   ok('the wrapper is a menu (handsPopup) holding a mark of no size, so keys are refused too', /\{ \.\.\.mark, handsPopup: true, style: \{[^}]*pointerEvents: 'box-none' \} \},\s*createElement\(View, \{ \.\.\.mark, style: \{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 \} \}\), drawn\)/.test(src));
 }
