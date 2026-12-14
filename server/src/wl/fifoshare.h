@@ -39,7 +39,7 @@ static inline int fifo_victim(const uint64_t *keys, int n, int max_all, uint64_t
         int mine = 0, first = -1;
         for (int i = 0; i < n; i++)
             if (keys[i] == owner) { if (first < 0) first = i; mine++; }
-        if (mine >= max_each) return first;
+        if (mine >= max_each && first >= 0) return first;     /* (a share of 0: the bound for all only) */
     }
     if (n < max_all) return -1;
     int best = -1, most = 0;
