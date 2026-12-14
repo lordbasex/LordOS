@@ -19,7 +19,7 @@ import { packAppIcon } from './appskins.jsx';
 import { hiddenBars, withBarStrip, fullscreenBars } from './menubarmodel.js';
 import { runningTheme } from './runningtheme.js';
 import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight,
-  isTransient, nextTransientId, homeOf, stripOrder, rehome, setTransientViews, MAX_TRANSIENT } from './desktopmodel.js';
+  isTransient, nextTransientId, homeOf, stripOrder, rehome, setTransientViews, MAX_TRANSIENT, cascadeSpot } from './desktopmodel.js';
 
 export { SNAP_ZONES, snapRect };
 
@@ -361,23 +361,19 @@ const availableHere = (a) => { if (typeof a.available !== 'function') return tru
 export const listApps = () => [...registry.values()].filter((a) => !a.builtin && !a.hidden && (!a.live || isLiveSystem()) && availableHere(a));
 export const workArea = (d) => workAreaOf(d);
 
-function place(appId, count, frame) {
+// others: the windows that show now (a new window is never put exactly on one of them: desktopmodel.js cascadeSpot)
+function place(appId, count, frame, others) {
   if (frame) return { ...frame, ownSize: true, minimized: false, maximized: false };
   const kept = memory && appId !== 'linux' ? memory(appId) : null;
   if (kept) return { ...kept, minimized: false };
   const [sw, sh] = registry.get(appId)?.size || [640, 420];
-  const offset = (count % 6) * 30;
   const area = openingArea(appId);                 // its assigned display, or where the pointer is (docs/DISPLAYS.md)
   // the whole window stays inside the work area: a cascaded window must not slide under the
   // Dock, which would cover (and take the clicks of) its bottom edge
   const w = Math.min(sw, area.w), h = Math.min(sh, area.h);
-  const x = Math.round(area.x + (area.w - w) / 2 - 60 + offset);
-  const y = Math.round(Math.max(area.y + 16, area.y + (area.h - h) / 2 - 40 + offset));
-  return {
-    w, h, minimized: false, maximized: false,
-    x: Math.max(area.x, Math.min(x, area.x + area.w - w)),
-    y: Math.max(area.y, Math.min(y, area.y + area.h - h)),
-  };
+  const spot = cascadeSpot({ x: area.x + (area.w - w) / 2 - 60, y: Math.max(area.y + 16, area.y + (area.h - h) / 2 - 40), w, h }, count,
+    (others || []).filter((o) => !o.minimized && !o.pip), area, 30, 6);
+  return { w, h, minimized: false, maximized: false, x: spot.x, y: spot.y };
 }
 
 const raise = (ws, id) => {
@@ -649,7 +645,7 @@ export const wm = {
     const app = registry.get(appId);
     windows.set((ws) => (ws.some((w) => w.id === id)
       ? raise(ws, id).map((w) => (w.id !== id ? w : { ...w, ...(args ? { args } : null), ...protectOnReopen(w, opts, app) }))
-      : [...ws, { id, app: appId, title: null, args, desktop, ...place(appId, ws.length, opts.frame), ...(opts.pip ? { pip: { ...opts.pip } } : null),
+      : [...ws, { id, app: appId, title: null, args, desktop, ...place(appId, ws.length, opts.frame, ws), ...(opts.pip ? { pip: { ...opts.pip } } : null),
         ...protectOnOpen(opts, app) }]));
     // opened from a full-screen desktop: shown where it went, unless it is in view there already (another display)
     if (opts.desktop == null && isTransient(activeDesktop.get())) showDesktopOf(id);
@@ -738,6 +734,9 @@ export const wm = {
   },
   move: (id, x, y) => isWindowLocked(id) || patch(id, { x: Math.round(x), y: Math.round(Math.max(workAreaOf(displayAt(x, y)).y, y)), maximized: false, snapped: null, restore: null, oskFrame: null }),
   resize: (id, w, h) => isWindowLocked(id) || patch(id, { w: Math.round(w), h: Math.round(h) }),
+  // a new size and place together, with nothing else touched (snapped, restore and the keyboard's lift stay): an app's
+  // own size that had to be fitted into the work area (sdk/wayland.js 'geometry'). A locked window stays as it is.
+  fit: (id, f) => isWindowLocked(id) || patch(id, { x: Math.round(f.x), y: Math.round(f.y), w: Math.round(f.w), h: Math.round(f.h) }),
   setFrame: (id, f) => patch(id, { ...f, maximized: false, snapped: null, restore: null, oskFrame: null }),
   // The on-screen keyboard moves the window with the field out of its way, and puts it back as it was
   // (sdk/osk.js). A window the person moves meanwhile stays where they left it.

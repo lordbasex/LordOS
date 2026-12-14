@@ -361,6 +361,12 @@ build/cgroup-restart-test: tests/cgroup_restart_test.c src/sec/cgroup.c src/sec/
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgroup_restart_test.c src/sec/cgroup.c
 	./$@ || { rm -f $@; exit 1; }
+# lord-sessiond's cgroup placement child and the shared state it reads (QA B-1: it was forked before rd_shared existed)
+test: build/cgsup-test
+build/cgsup-test: tests/cgsup_test.c src/remote/cgsup.c src/remote/sessiond.h src/sec/cgroup.c src/sec/cgroup.h src/sec/memguard.c src/sec/memguard.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgsup_test.c src/remote/cgsup.c src/sec/cgroup.c src/sec/memguard.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # color-management-v1's conversion: matrices and every converted pixel against a reference (src/wl/colorconv.c)
 test: build/colorconv-test
 build/colorconv-test: tests/colorconv_test.c src/wl/colorconv.c src/wl/colorconv.h
@@ -731,7 +737,7 @@ build/portal-gs-test: tests/portal_gs_test.c src/ui/portal.c src/ui/portal.h src
 test: build/wlregion-test
 build/wlregion-test: tests/wlregion_test.c src/wl/wlregion.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -Isrc -o $@ tests/wlregion_test.c
+	$(CC) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/wlregion_test.c
 	./$@
 # the seat's buttons for drag and drop: a drag ends at its button's release (src/wl/seatbtn.h, issues #176 and #177)
 test: build/seatbtn-test
@@ -1152,6 +1158,18 @@ build/osk-test: tests/osk_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/osk_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
 	./$@ || (rm -f $@; exit 1)
 
+# a keyboard's and a mouse's keys after the kernel's queue overflowed (SYN_DROPPED): only releases made up (input.c)
+test: build/input-resync-test
+build/input-resync-test: tests/input_resync_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_resync_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
+# the same on a real uinput keyboard, where EVIOCGKEY answers; "skipped: needs /dev/uinput" without a writable one
+test: build/input-uinput-test
+build/input-uinput-test: tests/input_uinput_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/inputkind.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/input_uinput_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
+	./$@ || (rm -f $@; exit 1)
+
 build/ime-test: tests/ime_test.c src/ime.c src/ime.h src/keyboard.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/ime_test.c src/ime.c
 build/bidi-test: tests/bidi_test.c src/ui/bidi.c src/ui/unicode.c src/ui/grapheme.c src/ui/caret.c $(HDR)
@@ -1278,6 +1296,11 @@ build/fskbd-x11: tests/fskbd_x11.c
 build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 test: build/fskbd-client build/hitregion-client
+# a busy client across a lord-server that is stopped for 2 s: libwayland's buffer for one client (WL_CLIENT_BUFFER_MAX in
+# src/wl/wl.c; tests/wlstall_headless.sh stops and continues only the headless lord-server it starts)
+build/wlstall-client: tests/wlstall_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlstall_client.c build/gen/client/xdg-shell-protocol.c -lwayland-client
+test: build/wlstall-client
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
 test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11

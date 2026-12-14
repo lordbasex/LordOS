@@ -30,7 +30,7 @@ import { createStore } from './store.js';
 import { settings } from './settings.js';
 import { wm } from './windows.js';
 import { setAndroidSource, refreshAndroid } from './android.js';
-import { androidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
+import { androidSys, refreshAndroidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
 import { launchApp, launcherAppsNow } from './apps.js';
 import { locale } from './i18n.js';
 import * as M from './androidmodel.js';
@@ -244,18 +244,19 @@ function openWhenListed(pkg) {
   setOpening(pkg, true);
   // a launch for the lifecycle: Android isn't frozen under the wait (launchApp below holds it again for the app itself)
   noteAndroidLaunch(pkg);
-  let p, stopped = false;
+  let p, stopped = false, launched = false;
   try { p = Promise.resolve(ensureAndroid()); } catch (err) { p = Promise.resolve(); }
   p.catch(() => {}).then(() => whenAndroidReady()).then((v) => { stopped = v === 'stopped'; return stopped ? null : entryOf(pkg, OPEN_ENTRY_MS); })
     .then((e) => {
-      if (e) { launchApp(`desktop:${e.desktopId}`); return; }
+      // the launch holds Android itself (its watcher ends that hold): this wait's hold is not ended under it
+      if (e) { launched = launchApp(`desktop:${e.desktopId}`) !== false; return; }
       // stopped meanwhile: says so (and goes once Android runs again); else the entry never came: the general message
       const code = stopped ? 'android.notRunning' : 'android.noLauncherEntry';
       // never over another action's message that came meanwhile
       const cur = state.get().msg;
       if (!cur || cur.pkg === pkg) patch({ msg: { pkg, ok: false, key: M.errorKey(code), code } });
     })
-    .catch(() => {}).finally(() => { setOpening(pkg, false); endAndroidLaunch(pkg); });
+    .catch(() => {}).finally(() => { setOpening(pkg, false); if (!launched) endAndroidLaunch(pkg); });
 }
 
 // Before the person's Stop: the apps installed a moment ago get their launcher entries (androidsys.js holdStop; the
@@ -350,17 +351,23 @@ export function requestAsset(repo, pkg, kind, n = 0, { page = false } = {}) {
 let timer = 0;
 function pumpOn() { if (!timer) timer = setInterval(pump, 250); }
 const relaunch = [];
-let goneTimer = 0;
-// while a removed app's launcher entry is still listed: read the entries again every 5 s (sdk/apps.js re-reads the
-// .desktop files only when their folder changed: cheap), until it goes or GONE_MS passes
+let goneTimer = 0, goneAsked = 0;
+// while a removed app's launcher entry is still listed: read the entries again (sdk/apps.js re-reads the .desktop files
+// only when their folder changed: cheap) every 2 s in the first minute, then every 5 s, until it goes or GONE_MS passes;
+// in that first minute lord-droid-wm is asked again every 2 s too (androidmodel.js goneAskDue: R-2, the removal's own
+// ask comes before Android's list drops the app)
 function watchGone() {
   if (goneTimer) return;
   const again = () => {
     goneTimer = 0;
     syncLauncher();
-    if (state.get().gone.length) goneTimer = setTimeout(again, 5000);
+    const s = state.get(), now = Date.now();
+    // only to an Android that can answer (a paused one would only make lord-droid-wm wait)
+    const sys = refreshAndroidSys();
+    if (sys.running && sys.ready && !sys.frozen && M.goneAskDue(s.gone, allPkgs, goneAsked, now)) { goneAsked = now; askSync(); }
+    if (s.gone.length) goneTimer = setTimeout(again, s.gone.some((g) => now - g.at < M.GONE_ASK_FOR_MS) ? M.GONE_ASK_MS : 5000);
   };
-  goneTimer = setTimeout(again, 5000);
+  goneTimer = setTimeout(again, M.GONE_ASK_MS);
 }
 // Android's launcher entries brought up to date now (lord.android.sync: lord-droid-wm sync over the person's control
 // socket, PR #389; asynchronous: watchGone and recheck read the entries again), as well as by androidsys.js's 20 s pass

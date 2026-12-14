@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "একটু পরে আবার চেষ্টা করুন, অথবা কম্পিউটার রিস্টার্ট করুন।",
   "android.appNotOpened": "অ্যাপটি খোলেনি",
   "android.appNotOpenedHint": "Android চলছে, কিন্তু অ্যাপের উইন্ডো দেখা যায়নি। একটু পরে আবার চেষ্টা করুন।",
+  "android.appClosedHint": "অ্যাপটি খোলার সঙ্গে সঙ্গেই বন্ধ হয়ে গেছে। আবার চেষ্টা করুন; বারবার বন্ধ হলে এটি হয়তো এই কম্পিউটারে চলে না।",
   "android.retry": "আবার চেষ্টা করুন",
   "android.close": "বন্ধ করুন",
   "category.Android": "Android অ্যাপ"

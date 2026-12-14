@@ -2,6 +2,8 @@
   "status.running": "Android চলছে",
   "status.runningMemory": "Android চলছে · {mb} MB",
   "status.paused": "Android বিরতিতে আছে",
+  "status.playing": "Android শব্দ বাজাচ্ছে",
+  "status.noWindow": "কোনো উইন্ডো খোলা ছাড়াই Android চলছে",
   "status.stop": "Android বন্ধ করুন",
   "status.settings": "Android সেটিংস…",
   "settings.title": "Android অ্যাপ",

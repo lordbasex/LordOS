@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "Coba lagi sebentar lagi, atau mulai ulang komputer.",
   "android.appNotOpened": "Aplikasi tidak terbuka",
   "android.appNotOpenedHint": "Android berjalan, tetapi jendela aplikasi tidak muncul. Coba lagi sebentar lagi.",
+  "android.appClosedHint": "Aplikasi tertutup begitu dibuka. Coba lagi; jika terus tertutup, aplikasi ini mungkin tidak berjalan di komputer ini.",
   "android.retry": "Coba Lagi",
   "android.close": "Tutup",
   "category.Android": "Aplikasi Android"

@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Biraz sonra yeniden deneyin veya bilgisayarı yeniden başlatın.",
   "android.appNotOpened": "Uygulama açılmadı",
   "android.appNotOpenedHint": "Android çalışıyor ama uygulamanın penceresi görünmedi. Biraz sonra yeniden deneyin.",
+  "android.appClosedHint": "Uygulama açılır açılmaz kapandı. Yeniden deneyin; kapanmaya devam ederse bu bilgisayarda çalışmıyor olabilir.",
   "android.retry": "Yeniden Dene",
   "android.close": "Kapat",
   "category.Android": "Android uygulamaları"

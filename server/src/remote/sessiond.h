@@ -126,7 +126,8 @@ int  sd_netd_reaped(pid_t pid, int status);         /* 1 if the child was lord-n
 void sd_netd_tick(void);                            /* restarts it when due */
 
 /* ---- cgsup.c: root-owned app scopes (/run/lordos/cgroup.sock, docs/PRIVACY.md) ---- */
-void sd_cgroup_start(void);                         /* after cgroup_service_init */
+void sd_cgroup_start(void);                         /* after cgroup_service_init and after rd_shared exists and lists the live sessions */
+int  sd_cgroup_keep(pid_t *keep);                   /* the lord-server pids that keep the low OOM score; -1 without rd_shared */
 int  sd_cgroup_reaped(pid_t pid, int status);       /* 1 if the child was the cgroup service */
 void sd_cgroup_tick(void);                          /* restarts it if it died */
 

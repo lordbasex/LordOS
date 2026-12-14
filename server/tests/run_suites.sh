@@ -488,6 +488,19 @@ EOF
         77) skip "hitregion" "build/lord-server-test, build/hitregion-client and the default theme (make, npm run build)" ;;
         *) bad "hitregion (tests/hitregion_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
+    # a client that goes on committing while lord-server is stopped for 2 s, four times, and reads its answers late: it
+    # stays connected (libwayland's 4096-byte buffer per client closed it); one that never reads is closed at our limit
+    sh tests/wlstall_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) sh tests/wlstall_headless.sh flood >"$T/out" 2>&1
+           case $? in
+               0) ok "wlstall (tests/wlstall_client.c, headless lord-server stopped for 2 s four times: 8 busy windows stay connected; a client that sends and never reads is closed at the limit)" ;;
+               77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
+               *) bad "wlstall flood (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
+           esac ;;
+        77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
+        *) bad "wlstall (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
+    esac
     # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
     sh tests/fskbd_headless.sh >"$T/out" 2>&1
     case $? in
@@ -828,6 +841,7 @@ EOF
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
+    if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
     # a field's caret by grapheme cluster and on screen in mixed directions (sdk/textfieldmodel.js, lord.text.carets)
     if have node; then run "textfield-cluster-test (sdk/textfieldmodel.js)" node tests/textfield_cluster_test.mjs
     else skip "textfield-cluster-test" "node"; fi
@@ -1638,6 +1652,13 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-14, K-1) Alt+F4 closes the window in front in every theme: the window menu's Close showed it everywhere,
+    # only Classic and Luna had the key (sdk/shortcuts.js BASE closeWindow; lord-server's half is build/keygrab-test)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
+        done
+    else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
     # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
     # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -1698,6 +1719,18 @@ EOF
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, N-2) an app that takes a size of its own (an Android app at its display's size) stays in the work area
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
+        done
+    else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "cascade-scene-$th (sdk/desktopmodel.js cascadeSpot, sdk/wayland.js and sdk/windows.js over themes/$th)" node tests/workspaces_test.mjs cascade_scene.mjs "$th"
+        done
+    else skip "cascade-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do
@@ -1905,5 +1938,10 @@ case $mode in
     full) full ;;
     *) echo "usage: sh tests/run_suites.sh [full]" >&2; exit 2 ;;
 esac
+# a calendar's requests only reach calendars and an address book's only address books (mail/pim.c coll_of; the real
+# lord-maild, local collections in a temporary home, no network)
+if ! have python3; then skip "mail kinds scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail kinds scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail kinds scenario (each request reaches its own kind of collection)" python3 -I tests/mail_fixture/kinds_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

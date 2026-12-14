@@ -271,11 +271,11 @@ export function launchApp(id) {
     // through its .desktop like any Linux app.
     if (androidPackageOfDesktop(desktopId)) {
       // once Android can take it: started or thawed, its launcher up, tried again while no window maps (android.js)
+      const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
       const run = () => {
-        const r = launchAndroidEntry(desktopId, () => launchLinux(desktopId));
+        const r = launchAndroidEntry(desktopId, () => launchLinux(desktopId), droid?.name);
         return r && typeof r.then === 'function' ? r.catch((e) => { notify({ app: 'settings', title: errorText(e) }); return false; }) : r;
       };
-      const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
       if (droid) return openAndroidApp(droid, run);
       const ok = run();
       return ok === true || !!(ok && typeof ok.then === 'function');

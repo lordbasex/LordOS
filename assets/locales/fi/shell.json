@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Yritä hetken päästä uudelleen tai käynnistä tietokone uudelleen.",
   "android.appNotOpened": "Sovellus ei avautunut",
   "android.appNotOpenedHint": "Android on käynnissä, mutta sovelluksen ikkuna ei tullut näkyviin. Yritä hetken kuluttua uudelleen.",
+  "android.appClosedHint": "Sovellus sulkeutui heti auettuaan. Yritä uudelleen; jos se sulkeutuu yhä, se ei ehkä toimi tällä tietokoneella.",
   "android.retry": "Yritä uudelleen",
   "android.close": "Sulje",
   "category.Android": "Android-sovellukset"
