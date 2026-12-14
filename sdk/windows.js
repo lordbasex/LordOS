@@ -614,7 +614,7 @@ export function setOpenGate(fn) { openGate = typeof fn === 'function' ? fn : nul
 // person lent among them, still comes forward without them). A test that throws refuses.
 let agentLaunchGate = null;
 export function setAgentLaunchGate(fn) { agentLaunchGate = typeof fn === 'function' ? fn : null; }
-export const agentLaunchRefused = (id) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id)); } catch (e) { return true; } };
+export const agentLaunchRefused = (id, args) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id), args && typeof args === 'object' ? args : null); } catch (e) { return true; } };
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 
 export const wm = {
@@ -646,7 +646,7 @@ export const wm = {
     const id = opts.instance ? `${appId}#${opts.instance}` : opts.new ? `${appId}#${seq}` : appId;
     // only the exact window already open, raised without arguments, needs no asking (a new instance, or arguments that
     // take an open one elsewhere, a deep link to another page or action, are an opening)
-    if ((opts.args || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId)) return null;
+    if ((opts.args || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId, opts.args)) return null;
     if (opts.new && !opts.instance) seq++;
     const args = opts.args ? { ...opts.args, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());

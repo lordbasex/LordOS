@@ -205,14 +205,14 @@ static void move(double x, double y) {
 /* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
 static int refuse_on_press;
 static void button(int b, int d) { (void)b; buttons++; if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
-static void wheel(int dx, int dy) { (void)dx; (void)dy; }
+static void wheel(int dx, int dy) { (void)dx; (void)dy; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static int key_refuse;
 /* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
  * many keys or typed bytes the shell's "grant" look says settings:users (0: never) */
 static int page_switch_keys, page_switch_typed;
 static void page_switch(int n, int at) { if (at && n >= at) snprintf(grant_key, sizeof grant_key, "settings:users"); }
 static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(keys, page_switch_keys); return 0; }
-static int type(const char *t, size_t n) { (void)t; typed += (int)n; page_switch(typed, page_switch_typed); return 0; }
+static int type(const char *t, size_t n) { (void)t; typed += (int)n; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(typed, page_switch_typed); return 0; }
 static double shot_x, shot_y, shot_w, shot_h;
 static int shot_nalso, shot_also0;
 static uint8_t *shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
@@ -362,6 +362,21 @@ static void policy(void) {
     CHECK(call(":1.1", &p, &why) == HANDS_OK, "the next click: done again (the reason is used once)");
     hands_refuse_delivery(HANDS_WHY_NEVER);
     CHECK(call(":1.1", &p, &why) == HANDS_OK, "a refusal said outside the agent's delivery: nothing");
+    /* (follow-up) every other delivery answers the shell's refusal too: a scroll, typed text */
+    {
+        HandsReq sc = { .call = HANDS_C_SCROLL, .x = 200, .y = 200, .dir = HANDS_DIR_DOWN, .amount = 2 };
+        refuse_on_press = HANDS_WHY_NEVER;
+        CHECK(call(":1.1", &sc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a scroll whose effect the shell refused: refused, person-only (why %d)", why);
+        refuse_on_press = 0;
+        CHECK(call(":1.1", &sc, &why) == HANDS_OK, "the next scroll: done");
+        HandsReq tx = { .call = HANDS_C_TYPE, .text = "ab", .text_len = 2 };
+        int t0 = typed;
+        refuse_on_press = HANDS_WHY_DENIED_NODE;
+        int trc = call(":1.1", &tx, &why);
+        refuse_on_press = 0;
+        CHECK(trc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "typed text whose effect the shell refused: refused, hidden-from-agent (rc %d, why %d)", trc, why);
+        typed = t0;
+    }
     {
         HandsReq ek = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
         int k0 = keys;

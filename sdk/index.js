@@ -214,6 +214,8 @@ export { clipboard, clipboardHistory, clipboardPanel, openClipboardPanel, clipbo
 export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from './sessionrestore.jsx';
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
 export { registerSpotlightSource, searchEverything } from './spotlight.js';
+// (Hands) an app only the person opens (sdk/handsdeny.js): official themes mark its launcher tile final
+export { appDenied as appPersonOnly } from './handsdeny.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
 export { notify, dismissNotification, updateNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
 export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';

@@ -344,7 +344,9 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('FilePicker: an agent never picks with finalPick, its Choose is final', /finalPick && [^\n]*lord\.hands\.injecting\(\)\) return;/.test(rd('sdk/filepicker.jsx')) &&
     /<Button primary final=\{finalPick \|\| undefined\}/.test(rd('sdk/filepicker.jsx')));
   const files = rd('apps/files/index.jsx');
-  yes('Files: Delete in the Trash and Empty Trash never on an agent\'s input', (files.match(/lord\.hands\?\.injecting\?\.\(\)\) return;/g) || []).length >= 2);
+  yes('Files: Delete in the Trash and Empty Trash never on an agent\'s input', (files.match(/if \(agentRefused\(\)\) return;/g) || []).length >= 2);
+  // (follow-up) and the agent's call is told why instead of "done"
+  yes('Files: the drop tells the agent\'s call (refuseInput), and a throw counts as an agent', /const agentRefused = \(\) => \{\s*let agent = false;\s*try \{ agent = [^\n]*injecting\?\.\(\); \} catch \(e\) \{ agent = true; \}\s*if \(agent\) \{ try \{ lord\.hands\?\.refuseInput\?\.\('person-only'\);/.test(files));
   yes('Backups: Pause/Resume final', /<Button final label=\{st\.userPause/.test(rd('apps/backup/index.jsx')));
   yes('Network: VPN sign-in Cancel final', /<Button final label=\{tr\('network\.cancel'\)\} onClick=\{onCancel\}/.test(rd('apps/settings/Network.jsx')));
   yes('Cloud and Web apps: the colour pickers final', /onClick=\{\(\) => pick\(c\)\} handsFinal/.test(rd('apps/settings/Cloud.jsx')) && /onClick=\{\(\) => onPick\(id\)\} handsFinal/.test(rd('apps/settings/WebApps.jsx')));
@@ -536,12 +538,12 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
 {
   const w = readFileSync(`${root}sdk/windows.js`, 'utf8'), ap = readFileSync(`${root}sdk/apps.js`, 'utf8');
   const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), sc = readFileSync(`${root}sdk/shortcuts.js`, 'utf8'), sp = readFileSync(`${root}sdk/spotlight.js`, 'utf8');
-  yes('the launch gate refuses when its test throws', /export const agentLaunchRefused = \(id\) => \{ try \{ return !!agentLaunchGate && !!agentLaunchGate\(String\(id\)\); \} catch \(e\) \{ return true; \} \};/.test(w));
-  yes('wm.open asks it unless the exact window is open and no arguments are given', /if \(\(opts\.args \|\| !windows\.get\(\)\.some\(\(w\) => w\.id === id\)\) && agentLaunchRefused\(appId\)\) return null;/.test(w));
+  yes('the launch gate refuses when its test throws', /export const agentLaunchRefused = \(id, args\) => \{ try \{ return !!agentLaunchGate && !!agentLaunchGate\(String\(id\), [^;]*\); \} catch \(e\) \{ return true; \} \};/.test(w));
+  yes('wm.open asks it unless the exact window is open and no arguments are given', /if \(\(opts\.args \|\| !windows\.get\(\)\.some\(\(w\) => w\.id === id\)\) && agentLaunchRefused\(appId, opts\.args\)\) return null;/.test(w));
   yes('launchApp asks it first, unless that exact window is open (raised)', /export function launchApp\(id\) \{\s*\/\/[^\n]*\n\s*if \(!windows\.get\(\)\.some\(\(w\) => w\.id === id\) && agentLaunchRefused\(id\)\) return false;/.test(ap));
-  yes('the refusal reaches the agent\'s call with its reason', /lord\.hands\.refuseInput\(word\)/.test(hj) && /const word = appNever\(id\) \? 'person-only' : 'hidden-from-agent';/.test(hj));
+  yes('the refusal reaches the agent\'s call with its reason', /lord\.hands\.refuseInput\(word\)/.test(hj) && /const word = neverPage \|\| appNever\(id\) \? 'person-only' : 'hidden-from-agent';/.test(hj));
   yes('hands.jsx registers open_app\'s own test (appClosed), only for an agent\'s input',
-    /setAgentLaunchGate\(\(id\) => \{\s*let agent = false;\s*try \{ agent = [^\n]*lord\.hands\.injecting\(\); \} catch \(e\) \{ agent = true; \}\s*if \(!agent \|\| !appClosed\(id\)\) return false;/.test(hj));
+    /setAgentLaunchGate\(\(id, args\) => \{\s*let agent = false;\s*try \{ agent = [^\n]*lord\.hands\.injecting\(\); \} catch \(e\) \{ agent = true; \}\s*if \(!agent\) return false;[\s\S]{0,300}?if \(!neverPage && !appClosed\(id\)\) return false;/.test(hj));
   yes('❖L: an agent\'s key does not lock', /const lockScreen = \(\) => \{ if \(agentKeys\(\)\) \{[^}]*return; \}/.test(sc) && /const agentKeys = \(\) => \{ try \{[^}]*\} catch \(e\) \{ return true; \} \};/.test(sc));
   yes('Search\'s agentInput fails closed', /const agentInput = \(\) => \{ try \{[^\n]*\} catch \(e\) \{ return true; \} \};/.test(sp));
 }
@@ -553,6 +555,17 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('session_agent: the delivery or an agent-origin run only, and the call told why', /static int session_agent\(void\) \{\s*if \(!hands_delivering\(\) && js_run_origin\(\) < HANDS_ORIGIN_AGENT\) return 0;\s*hands_refuse_delivery\(HANDS_WHY_FINAL\);/.test(js));
   yes('lord.session.lock and switchUser ask it first', (js.match(/\{\s*\(void\)this_val; \(void\)argc; \(void\)argv;\s*if \(session_agent\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/g) || []).length === 2);
   yes('a community theme\'s lock asks before its job', /lock: \(\) => \{ if \(agentNow\(\)\) \{ try \{ lord\.hands\.refuseInput\?\.\('person-only'\); \} catch \(e\) \{ \/\* refused anyway \*\/ \} return; \} Promise\.resolve\(\)\.then\(lockForTheme\); \}/.test(ta));
+}
+// (follow-up) a Settings deep link to a page no level opens is refused to an agent's input, as a launch is
+{
+  const { deepLinkNever } = await import('../../sdk/handsdeny.js');
+  yes('deep link: Privacy and Sharing refused', deepLinkNever('settings', { section: 'privacy' }) && deepLinkNever('settings', { section: 'sharing', nonce: 1 }));
+  yes('deep link: an ordinary page, a person-only one (its page is handsDeny) and no section: not by this rule',
+    !deepLinkNever('settings', { section: 'appearance' }) && !deepLinkNever('settings', { section: 'network' }) && !deepLinkNever('settings', {}) && !deepLinkNever('settings', null));
+  yes('deep link: a section that is not a plain string refused', deepLinkNever('settings', { section: ['privacy'] }) && deepLinkNever('settings', { section: { toString: () => 'x' } }));
+  yes('deep link: another app, or an instance of Settings', !deepLinkNever('notes', { section: 'privacy' }) && deepLinkNever('settings#2', { section: 'privacy' }));
+  const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), w = readFileSync(`${root}sdk/windows.js`, 'utf8');
+  yes('the gate asks it with the arguments wm.open was given', /const neverPage = deepLinkNever\(id, args\);/.test(hj) && /agentLaunchRefused\(appId, opts\.args\)/.test(w));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

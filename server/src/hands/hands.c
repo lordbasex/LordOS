@@ -1256,6 +1256,9 @@ static int deliver_why;
 void hands_refuse_delivery(int why) { if (S.injecting && why > HANDS_WHY_NONE && why < HANDS_WHY_COUNT && !deliver_why) deliver_why = why; }
 /* after a delivery: the reason the shell gave, once */
 static int delivery_refused(int *why) { int w = deliver_why; deliver_why = 0; if (w && why) *why = w; return w ? HANDS_E_REFUSED : 0; }
+/* every delivery of the agent's input: its reason, if the shell gave one, never left for another call */
+static void inject_begin(void) { deliver_why = 0; S.injecting = 1; }
+static int inject_end(int *why) { S.injecting = 0; return delivery_refused(why); }
 int hands_origin_refused(int origin) {
     if (hands_delivering() || origin >= HANDS_ORIGIN_AGENT) return 1;
     if (origin == HANDS_ORIGIN_SHELL) return 0;
@@ -2561,15 +2564,16 @@ static int do_scroll(const HandsReq *r, int *why) {
     if (rc) return rc;
     double x = g.x, y = g.y;
     int k = r->amount < 1 ? 3 : r->amount;
-    S.injecting = 1;
+    inject_begin();
     S.h->move(x, y);
     int dx = r->dir == HANDS_DIR_LEFT ? -k : r->dir == HANDS_DIR_RIGHT ? k : 0;
     int dy = r->dir == HANDS_DIR_UP ? k : r->dir == HANDS_DIR_DOWN ? -k : 0;
     S.h->wheel(dx, dy);
-    S.injecting = 0;
+    rc = inject_end(why);
     S.last_agent = now();
     S.agent_seq = ++S.seq;
     S.events += 2;
+    if (rc) return rc;
     cur(S.P.on ? HANDS_CUR_MOVE : HANDS_CUR_FLASH, x, y, 0, 0);
     return HANDS_OK;
 }
@@ -2656,9 +2660,10 @@ static int do_type(const HandsReq *r, int *why) {
     for (size_t off = 0; off < n && !rc;) {
         size_t end = off;
         while (end < n && t[end] != '\n' && t[end] != '\t') end++;
-        S.injecting = 1;
+        inject_begin();
         int w = end > off ? S.h->type(t + off, end - off) : 0;
-        S.injecting = 0;
+        int dw = 0;
+        if (inject_end(&dw) && !w) w = dw;
         S.last_agent = now();
     S.agent_seq = ++S.seq;
         S.events += end - off;
@@ -2699,7 +2704,7 @@ static int do_setvalue(const HandsReq *r, int *why) {
     allow_json(&a);
     jb_s(&a, "}");
     JDoc d;
-    S.injecting = 1;
+    inject_begin();
     rc = ask("setvalue", &a, &d, why);
     if (!rc) {
         const JVal *app = json_get(d.root, "app");
@@ -2722,7 +2727,10 @@ static int do_setvalue(const HandsReq *r, int *why) {
             }
         }
     }
-    S.injecting = 0;
+    {
+        int dr = inject_end(why);
+        if (!rc && dr) { json_free(&d); rc = dr; }
+    }
     S.last_agent = now();
     S.agent_seq = ++S.seq;
     if (rc) return rc;
@@ -2856,9 +2864,10 @@ static void plan_glide(double tx, double ty, double width) {
 static void plan_end(int rc, int why, const char *out, int reply) {
     if (!S.P.on) return;
     if (S.P.held) {
-        S.injecting = 1;
+        inject_begin();
         S.h->button(0, 0);
-        S.injecting = 0;
+        int dw = 0;
+        if (inject_end(&dw) && !rc) { rc = HANDS_E_REFUSED; why = dw; out = NULL; }   /* the drop set off what the shell refused */
         S.P.held = 0;
         S.last_agent = now();
         S.agent_seq = ++S.seq;
@@ -2958,11 +2967,11 @@ static void plan_act(double t) {
     case HANDS_C_POINTER:
         if (S.P.r.action == HANDS_P_DRAG) {
             if ((rc = regate(1, &g, &why)) || (rc = gate_end(S.P.r.x2, S.P.r.y2, &e, &why))) { plan_end(rc, why, NULL, 1); return; }
-            S.injecting = 1;
+            inject_begin();
             S.h->move(g.x, g.y);
             S.h->button(0, 1);
-            S.injecting = 0;
             S.P.held = 1;
+            if ((rc = inject_end(&why))) { plan_end(rc, why, NULL, 1); return; }   /* (plan_end lets the button go) */
             S.P.tx = g.x;                       /* where it began: a drop the end refuses goes back there */
             S.P.ty = g.y;
             S.last_agent = now();
@@ -3612,12 +3621,13 @@ static void plan_step(void) {
         /* the pointer over the target (a person's hover: its highlight shows), gated, then a short pause */
         if (S.P.r.call != HANDS_C_SETVALUE) {
             if ((rc = regate(1, &g, &why))) { plan_end(rc, why, NULL, 1); return; }
-            S.injecting = 1;
+            inject_begin();
             S.h->move(g.x, g.y);
-            S.injecting = 0;
+            rc = inject_end(&why);
             S.last_agent = now();
             S.agent_seq = ++S.seq;
             S.events++;
+            if (rc) { plan_end(rc, why, NULL, 1); return; }
         }
         if (S.P.r.call == HANDS_C_POINTER && S.P.r.action == HANDS_P_HOVER) {
             char *out = NULL;
@@ -3639,9 +3649,12 @@ static void plan_step(void) {
             x = S.P.tx;
             y = S.P.ty;
         } else rc = 0;
-        S.injecting = 1;
+        inject_begin();
         S.h->move(x, y);
-        S.injecting = 0;
+        {
+            int dw = 0;
+            if (inject_end(&dw) && !rc) { plan_end(HANDS_E_REFUSED, dw, NULL, 1); return; }
+        }
         S.last_agent = now();
         S.agent_seq = ++S.seq;
         S.events++;
@@ -3657,13 +3670,14 @@ static void plan_step(void) {
         if ((rc = regate(1, &g, &why))) { plan_end(rc, why, NULL, 1); return; }
         int dx, dy;
         wheel_of(S.P.r.dir, S.P.steps[S.P.step], &dx, &dy);
-        S.injecting = 1;
+        inject_begin();
         S.h->move(g.x, g.y);
         S.h->wheel(dx, dy);
-        S.injecting = 0;
+        rc = inject_end(&why);
         S.last_agent = now();
         S.agent_seq = ++S.seq;
         S.events += 2;
+        if (rc) { plan_end(rc, why, NULL, 1); return; }
         if (++S.P.step >= S.P.nsteps) { plan_end(HANDS_OK, 0, NULL, 1); return; }
         S.P.next = t + (S.reduce ? 30 : HANDS_SCROLL_STEP);
         return;
@@ -3689,14 +3703,14 @@ static void plan_step(void) {
         pulse();
         size_t l = 1;
         while (off + l < n && ((unsigned char)s[off + l] & 0xc0) == 0x80) l++;
-        int w = 0;
-        S.injecting = 1;
+        int w = 0, dw = 0;
+        inject_begin();
         if (s[off] == '\n' || s[off] == '\t') {
             HandsChord c = { 0 };
             c.code = s[off] == '\n' ? KEY_ENTER : KEY_TAB;
             S.h->key(&c);
         } else w = S.h->type(s + off, l);
-        S.injecting = 0;
+        if (inject_end(&dw) && !w) w = dw;
         S.last_agent = now();
         S.agent_seq = ++S.seq;
         S.events++;
@@ -3927,9 +3941,9 @@ static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **pn
         jb_s(&a, ",");
         allow_json(&a);
         jb_s(&a, "}");
-        S.injecting = 1;
+        inject_begin();
         rc = shell_pass("open", &a, out, why);
-        S.injecting = 0;
+        inject_end(NULL);                       /* its own answer says what happened */
         if (!rc && *out && S.h->record) {
             /* for its record: the app that name was taken for, and the window */
             JDoc od;
@@ -3948,9 +3962,9 @@ static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **pn
         jb_s(&a, ",");
         allow_json(&a);
         jb_s(&a, "}");
-        S.injecting = 1;
+        inject_begin();
         rc = shell_pass("openPath", &a, out, why);
-        S.injecting = 0;
+        inject_end(NULL);                       /* its own answer says what happened */
     S.last_agent = now();
     S.agent_seq = ++S.seq;
         break;
@@ -3960,9 +3974,9 @@ static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **pn
         jb_s(&a, ",");
         allow_json(&a);
         jb_s(&a, "}");
-        S.injecting = 1;
+        inject_begin();
         rc = shell_pass("close", &a, out, why);
-        S.injecting = 0;
+        inject_end(NULL);                       /* its own answer says what happened */
     S.last_agent = now();
     S.agent_seq = ++S.seq;
         if (!rc && wait_start(bus, r, *out)) { free(*out); *out = NULL; free(a.p); return HANDS_E_PENDING; }

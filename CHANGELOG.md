@@ -14,6 +14,20 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Hands: the follow-ups of QA Round 7 (not in any release).** Every delivery of an AI agent's input now answers the
+  shell's refusal with its reason instead of "done": a scroll, typed text and its Enter or Tab (machine and human
+  mode), a drag's press, moves and drop, a hover and a value set (`hands.c` `inject_begin`/`inject_end`; before, only a
+  click and a key did). A Settings deep link to a page no level opens (Privacy, Sharing), or with a section that isn't a
+  plain string, is refused to the agent's input as a launch is (`handsdeny.js` `deepLinkNever`, asked by the launch
+  gate in `windows.js`). Files' Empty Trash and Delete in the Trash, dropped for an agent's input, tell its call
+  `person-only`. The menu bar's menus of the focused window in Flow and Cube carry that window (`handsWin`), so the
+  audit records a click there as the app's, not the shell's. The official launchers (Flow's Launchpad, Cube's
+  launcher, Workspaces' Apps view, Classic's start menu) mark an app only the person opens final on its tile (new SDK
+  export `appPersonOnly`). Luna's Files menu lights one row when the keyboard drives it. docs/HANDS.md now states that
+  the launch gate is stricter than `open_app` at level `full` (fail closed). Tests: `hands-test` (a scroll and typed
+  text whose effect the shell refused answer it), `hands_deny_test`, `launch_gate_scene`; themes `menu-marks-test`,
+  `session-rows-test`.
+
 - **Mail: sending is the person's own, whatever asked for it (2026-12-14).** The compose window's Send button
   carried no final mark (a primary button is final only inside a person-only surface) and the broker passed a plain
   `send` whatever input set it off: an AI agent's click on Send, or its Ctrl+Return, gave the message to lord-maild

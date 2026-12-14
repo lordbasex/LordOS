@@ -560,10 +560,18 @@ export default function Files() {
   // at that moment, or the right-clicked item if it was not selected)
   const askDelete = (paths = selPaths) => setConfirm({ text: tr('files.confirm.delete', { count: paths.length }), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.deleteNow'), destructive: true,
     run: () => { for (const p of paths) { try { fs.removeFromTrash(p); } catch (err) { report(err); } } bump(); } });
+  // an AI agent's input (Hands): dropped, and its call told why (lord.hands.refuseInput, person-only) instead of
+  // "done"; a LordOS without the native drops it all the same
+  const agentRefused = () => {
+    let agent = false;
+    try { agent = typeof lord !== 'undefined' && !!lord.hands?.injecting?.(); } catch (e) { agent = true; }
+    if (agent) { try { lord.hands?.refuseInput?.('person-only'); } catch (e) { /* dropped anyway */ } }
+    return agent;
+  };
   const askEmpty = () => {
     // emptying the Trash is the person's own (Hands: the skin's button and the menu included; fs.emptyTrash is refused
     // natively to an agent's input too)
-    if (typeof lord !== 'undefined' && lord.hands?.injecting?.()) return;
+    if (agentRefused()) return;
     const run = () => { fs.emptyTrash(); bump(); };
     if (!prefs.warnEmptyTrash) { run(); return; }
     setConfirm({ text: tr('files.confirm.empty'), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.emptyTrash'), destructive: true, run });
@@ -621,7 +629,7 @@ export default function Files() {
     if (!paths.length || readOnly || loc.type === 'network') return;
     // deleting from the Trash for good is the person's own: never an AI agent's key or click (Hands; lord-server also
     // refuses fs.removeFromTrash to an agent's input)
-    if (loc.type === 'trash') { if (typeof lord !== 'undefined' && lord.hands?.injecting?.()) return; askDelete(paths); return; }
+    if (loc.type === 'trash') { if (agentRefused()) return; askDelete(paths); return; }
     // Cloud (docs/CLOUD.md 17.2): what is in a cloud account is deleted there, after asking, and never moved into a
     // .Trash folder inside the cloud; it goes to the provider's own trash where it has one, so Restore isn't offered
     const split = cloudModel.splitTrash(paths, cf.accounts);

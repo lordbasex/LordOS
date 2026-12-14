@@ -1368,6 +1368,19 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   and a run it started (`js_sys.c` `session_agent`: `hands_delivering()` or origin `agent`, the call told `final-action`);
   deliberately not the guarded-native sticky rule: the idle lock and the lock before sleep run from callbacks, and that
   rule would keep the screen unlocked after an agent's turn. A community theme's `session.lock` asks before its job.
+  **Round 7 follow-ups.** Every delivery of the agent's input answers the shell's refusal, not only a click and a key:
+  a scroll, typed text and its Enter or Tab (machine and human mode), a drag's press, moves and drop, a hover, a value
+  set (`hands.c` `inject_begin`/`inject_end`); open_app, open_path and close keep their own answers. A Settings deep
+  link (`wm.open('settings', { args: { section } })`) to a page no level opens (Privacy, Sharing), or with a section
+  that isn't a plain string, is refused as a launch is (`handsdeny.js` `deepLinkNever`, asked by the same gate; a
+  person-only page that is lendable still opens, its page is handsDeny). Files' Empty Trash and Delete in the Trash
+  dropped for an agent's input tell its call `person-only`. The menu bar's menus of the focused window (Flow, Cube)
+  carry that window (`handsWin`), so a click there is recorded as the app's, not the shell's. The official launchers
+  mark an app only the person opens final on its tile (SDK `appPersonOnly`). Known and kept: the launch gate is
+  stricter than `open_app` at level `full`. During the agent's input the level isn't known to the gate (`openLevel` is
+  set only inside the shell's asks), so it falls back to the person-only list: at `full` the agent's click on the
+  Store's, Backups' or Disks' tile is refused (`hidden-from-agent`) where `open_app` would open them. It fails closed;
+  the agent can use `open_app`.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the
