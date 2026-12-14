@@ -124,7 +124,8 @@ In development (the latest release is 0.8.10.1-beta).
   own apps by exact id (`androidmodel.js imageApp`, the same list lord-droid-wm names or hides); `androidx.*`,
   `com.androidfoo.*` and `com.android.keepass` stay listed, and an app the Store itself installed always keeps its row.
   The loading window says "Android apps couldn't start" when the bridge reports Android failed even if its container is
-  still up, and reads whether Android runs live (no stale text for a frame, and it follows a later stop). Tests in
+  still up, and reads whether Android runs from the live store (refreshed the moment the wait fails, and following a
+  later stop). Tests in
   `android_model_test.mjs` (system-like ids, the bridge's failure, ties and id prefixes in the ranking).
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.

@@ -560,7 +560,8 @@ export const systemPkg = (pkg) => pkg === 'android' || SYSTEM_PREFIXES.some((p) 
 export const removable = (pkg, record) => packageOk(pkg) && !systemPkg(pkg) && !!(record && record[pkg]);
 // The apps of LordOS's Android image itself that have a launcher entry: exact ids, never a prefix (a person's own app may
 // be named com.android.keepass), the same as LordOS-bridge's lord-droid-wm names or hides (android/wm/droidwm.c named[]
-// and dw_pkg_hidden). Store → Installed never lists them as installed apps.
+// and dw_pkg_hidden: keep both lists the same; an image app missing here shows as installed outside the Store). Store →
+// Installed never lists them as installed apps.
 const IMAGE_APPS = new Set(['com.android.settings', 'com.android.calculator2', 'com.android.camera2', 'com.android.contacts',
   'com.android.deskclock', 'com.android.documentsui', 'com.android.email', 'com.android.gallery3d', 'com.android.inputmethod.latin',
   'com.android.privatespace', 'com.google.android.gms', 'org.lineageos.aperture', 'org.lineageos.eleven', 'org.lineageos.etar',
