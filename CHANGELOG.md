@@ -35,6 +35,15 @@ In development (the latest release is 0.8.10.1-beta).
   window's are recorded as `win_kind: "shell"` with the layer's name, not as the window behind (the Return that locked
   the screen was recorded against Notes). `build/hands-test`, `hands_deny_test`, `hands_model_test`,
   `android_sys_model_test`, `appskin_test`, LordOS-themes-official `tools/menu-marks-test.mjs`.
+  After the independent review of the round: a person-only app (the Store, Passwords, Backups…) no longer opens from an
+  AI agent's click or Enter on a launcher's tile, the Dock or a desktop icon, the rule `open_app` already had
+  (`windows.js` `agentLaunchRefused`, asked by `launchApp` and `wm.open` for a new window); Lock screen and Switch user
+  are final in every official theme's menu and the agent's ❖L doesn't lock; an app skin's context menu marked whole
+  refuses the agent's keys too (a `handsPopup` wrapper), and its `handsMarks` counts only as a plain own `true`; a
+  danger or destructive row is `auto`-final in every official theme's menu and in Luna's skin (`rowFinal`, as LordOS's
+  own menus); Search's agent check fails closed; a refused Android stop no longer puts back an idle clock a launch or a
+  window restarted. Tests: `hands-test` (a danger-only row in a skin's menu: refused in the lent window, ordinary
+  elsewhere), `hands_deny_test`, `appskin_test`, `android_sys_model_test`; themes `session-rows-test`, `menu-marks-test`.
 - **Hands: an open list on a person-only page took an agent's keys (QA 2026-12-13, H-1; not in any release).** With
   the "Stop when idle" list open on Settings → Android, an agent's `key Down` was accepted and moved the highlighted
   row, and Return, space and `type` answered "done" (they chose nothing, but the person's own Return then chose the

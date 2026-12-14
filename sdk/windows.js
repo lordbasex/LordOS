@@ -608,6 +608,13 @@ export const openedAt = new Map();
 // (appsoffactions.js startAppsOff: deactivated apps); null in an isolated app's process.
 let openGate = null;
 export function setOpenGate(fn) { openGate = typeof fn === 'function' ? fn : null; }
+// (QA Round 7 review) an AI agent's click or key on a launcher's tile, the Dock, a desktop icon or a menu never opens an
+// app that open_app refuses it (a person-only app, by the Hands level): sdk/hands.jsx registers that same test. Asked by
+// apps.js launchApp and here for a new window only (a window already open, the one the person lent among them, comes
+// forward as before). A test that throws refuses.
+let agentLaunchGate = null;
+export function setAgentLaunchGate(fn) { agentLaunchGate = typeof fn === 'function' ? fn : null; }
+export const agentLaunchRefused = (id) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id)); } catch (e) { return true; } };
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 
 export const wm = {
@@ -636,6 +643,7 @@ export const wm = {
     }
     // a deactivated built-in app (sdk/appsoffactions.js) doesn't open: the gate shows its notice
     if (openGate && !openGate(appId, opts)) return null;
+    if (!windows.get().some((w) => w.app === appId) && agentLaunchRefused(appId)) return null;
     const id = opts.instance ? `${appId}#${opts.instance}` : opts.new ? `${appId}#${seq++}` : appId;
     const args = opts.args ? { ...opts.args, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());

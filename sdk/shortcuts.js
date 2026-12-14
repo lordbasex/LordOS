@@ -74,7 +74,9 @@ function parseCombo(combo) {
 
 // ---- the base every theme shares ----
 
-const lockScreen = () => { if (typeof lord.session !== 'undefined' && lord.session.managed()) lord.session.lock(); };
+// (QA Round 7 review) locking is the person's (final in Search and every theme's menu): an AI agent's ❖L doesn't lock
+const agentKeys = () => { try { return typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return true; } };
+const lockScreen = () => { if (agentKeys()) { console.log('hands: an agent\'s key does not lock the screen'); return; } if (typeof lord.session !== 'undefined' && lord.session.managed()) lord.session.lock(); };
 const canLock = () => typeof lord.session !== 'undefined' && lord.session.managed();
 const toggleSearch = () => spotlight.toggle();
 const nextKeyboard = () => keyboard.next();
