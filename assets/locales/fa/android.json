@@ -2,6 +2,8 @@
   "status.running": "Android در حال اجراست",
   "status.runningMemory": "Android در حال اجراست · {mb} مگابایت",
   "status.paused": "Android مکث شده است",
+  "status.playing": "Android در حال پخش صدا است",
+  "status.noWindow": "Android بدون هیچ پنجرهٔ بازی در حال اجراست",
   "status.stop": "توقف Android",
   "status.settings": "تنظیمات Android…",
   "settings.title": "برنامه‌های Android",

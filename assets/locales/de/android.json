@@ -2,6 +2,8 @@
   "status.running": "Android läuft",
   "status.runningMemory": "Android läuft · {mb} MB",
   "status.paused": "Android ist pausiert",
+  "status.playing": "Android gibt Ton wieder",
+  "status.noWindow": "Android läuft ohne geöffnetes Fenster",
   "status.stop": "Android beenden",
   "status.settings": "Android-Einstellungen …",
   "settings.title": "Android-Apps",

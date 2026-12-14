@@ -2,6 +2,8 @@
   "status.running": "Android 正在运行",
   "status.runningMemory": "Android 正在运行 · {mb} MB",
   "status.paused": "Android 已暂停",
+  "status.playing": "Android 正在播放声音",
+  "status.noWindow": "Android 正在运行，但没有打开任何窗口",
   "status.stop": "停止 Android",
   "status.settings": "Android 设置…",
   "settings.title": "Android 应用",

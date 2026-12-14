@@ -2,6 +2,8 @@
   "status.running": "Android veikia",
   "status.runningMemory": "Android veikia · {mb} MB",
   "status.paused": "Android pristabdytas",
+  "status.playing": "Android leidžia garsą",
+  "status.noWindow": "Android veikia be atidaryto lango",
   "status.stop": "Stabdyti Android",
   "status.settings": "Android nustatymai…",
   "settings.title": "Android programos",

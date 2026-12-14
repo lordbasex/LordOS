@@ -2,6 +2,8 @@
   "status.running": "Android on käynnissä",
   "status.runningMemory": "Android on käynnissä · {mb} Mt",
   "status.paused": "Android on tauolla",
+  "status.playing": "Android toistaa ääntä",
+  "status.noWindow": "Android on käynnissä ilman avointa ikkunaa",
   "status.stop": "Pysäytä Android",
   "status.settings": "Androidin asetukset…",
   "settings.title": "Android-sovellukset",
