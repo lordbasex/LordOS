@@ -5,7 +5,7 @@
  *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, microg }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
- *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
+ *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: Android is paused (droida_running: its child cgroup, or the unit, frozen)
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
  *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", "off firstboot" (a first start: the next one shares it), "off lost" (the bind went away

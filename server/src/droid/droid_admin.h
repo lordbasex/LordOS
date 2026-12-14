@@ -136,7 +136,8 @@ int  droida_microg(uid_t uid);
 int  droida_remove_arg(const char *arg, size_t len);
 /* "lordos-android-<uid>.service" */
 int  droida_unit(uid_t uid, char *out, size_t n);
-/* 1 while that uid's service has a cgroup (running); frozen (if not NULL): its cgroup.freeze says 1 */
+/* 1 while that uid's service has a cgroup (running); frozen (if not NULL): Android is paused, its child cgroup's
+ * cgroup.freeze (<unit>/android) or, frozen by an earlier LordOS, the unit's own says 1 */
 int  droida_running(uid_t uid, int *frozen);
 /* Whether the person's ~/Android is shared with Android: the shared= line of lord-droid's state file
  * (DROIDA_RUN/<uid>/state; LordBridge docs/proto/android-share-dnd.md §10): "on", "on readonly" (shared, but the

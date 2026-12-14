@@ -49,6 +49,15 @@ static void put(const char *path, const void *data, size_t n, mode_t mode) {
     chmod(path, mode);
 }
 static void sh(const char *cmd) { if (system(cmd)) printf("(%s failed)\n", cmd); }
+/* the file's first bytes are want */
+static int file_is(const char *path, const char *want) {
+    char b[16] = "";
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    ssize_t r = read(fd, b, sizeof b - 1);
+    close(fd);
+    return r >= (ssize_t)strlen(want) && !memcmp(b, want, strlen(want));
+}
 
 int admin_run(const char *const argv[]) {
     size_t o = strlen(ran);
@@ -59,7 +68,11 @@ int admin_run(const char *const argv[]) {
     if (!strcmp(p, DROIDA_MODPROBE) && modprobe_makes_nodes && !strcmp(argv[1], "binder_linux")) {
         put(D "/dev/binder", "", 0, 0600); put(D "/dev/hwbinder", "", 0, 0600); put(D "/dev/vndbinder", "", 0, 0600);
     }
-    if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "start")) mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+    if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "start")) {          /* lord-droid's cgroups: the unit, Android's child */
+        mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+        mkdir(D "/cgroup/lordos-android-1000.service/android", 0755);
+        put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "0\n", 2, 0644);
+    }
     if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "stop")) sh("rm -rf " D "/cgroup/lordos-android-1000.service");
     if (!strcmp(p, DROIDA_SYSTEMCTL) && (!strcmp(argv[1], "freeze") || !strcmp(argv[1], "thaw")))
         put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", !strcmp(argv[1], "freeze") ? "1\n" : "0\n", 2, 0644);
@@ -627,18 +640,40 @@ int main(void) {
     sh("rm -rf " D "/run/1000");
     clear();
     droid_act_freeze(&me, "on", 2);
-    CHECK(said_is("OK android.frozen") && !strcmp(ran, DROIDA_SYSTEMCTL " freeze lordos-android-1000.service\n"), "freeze: %s / %s", said, ran);
+    /* Android's own child cgroup, never systemctl freeze of the unit (systemd refuses to stop a frozen unit, ws244) */
+    CHECK(said_is("OK android.frozen") && !ran[0] && file_is(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "1"),
+          "freeze: %s / %s", said, ran);
+    { int fz = 0; CHECK(droida_running(1000, &fz) && fz, "paused reads as frozen"); }
     clear();
     droid_act_freeze(&me, "on", 2);
     CHECK(said_is("OK android.frozen") && !ran[0], "frozen twice runs nothing");
     clear();
     droid_act_start(&me, "", 0);
-    CHECK(said_is("OK android.running") && !strcmp(ran, DROIDA_SYSTEMCTL " thaw lordos-android-1000.service\n"), "a launch thaws: %s", ran);
+    CHECK(said_is("OK android.running") && !ran[0] && file_is(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "0"),
+          "a launch thaws: %s", ran);
     droid_act_freeze(&me, "on", 2);
     clear();
     droid_act_stop(&me, "", 0);
+    CHECK(said_is("OK android.stopped") && !strcmp(ran, DROIDA_PROG " stop 1000\n"), "stop thaws first: %s", ran);
+    /* a unit frozen whole by an earlier LordOS (systemctl freeze) still reads as paused and is thawed with systemctl */
+    droid_act_start(&me, "", 0);
+    put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", "1\n", 2, 0644);
+    { int fz = 0; CHECK(droida_running(1000, &fz) && fz, "an older whole-unit freeze reads as frozen"); }
+    clear();
+    droid_act_freeze(&me, "off", 3);
+    CHECK(said_is("OK android.thawed") && !strcmp(ran, DROIDA_SYSTEMCTL " thaw lordos-android-1000.service\n"), "old freeze thawed: %s", ran);
+    put(D "/cgroup/lordos-android-1000.service/cgroup.freeze", "1\n", 2, 0644);
+    clear();
+    droid_act_stop(&me, "", 0);
     CHECK(said_is("OK android.stopped") && !strcmp(ran, DROIDA_SYSTEMCTL " thaw lordos-android-1000.service\n" DROIDA_PROG " stop 1000\n"),
-          "stop thaws first: %s", ran);
+          "stop thaws an old freeze first: %s", ran);
+    /* Android's child a link (never followed): no freeze */
+    droid_act_start(&me, "", 0);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service/android && mkdir -p " D "/elsewhere && ln -s " D "/elsewhere " D "/cgroup/lordos-android-1000.service/android");
+    clear();
+    droid_act_freeze(&me, "on", 2);
+    CHECK(said_is("ERR android.freezeFailed") && !ran[0], "a linked child is never frozen: %s", said);
+    droid_act_stop(&me, "", 0);
     clear();
     droid_act_stop(&me, "", 0);
     CHECK(said_is("OK android.stopped") && !ran[0], "stopped twice runs nothing");

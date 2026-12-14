@@ -118,6 +118,17 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **A reboot or shutdown with Android paused no longer hangs ~90 s.** Android was paused with `systemctl freeze` of
+  its unit, and systemd 257 refuses to stop a frozen unit ("Cannot stop frozen unit lordos-android-<uid>.service"): at
+  reboot it skipped it, and the final kill waited about 90 s for its processes (ws244 e2e on the VM; the maintainer's PC
+  has had hung reboots). The admin action `android-freeze` now freezes only Android's own child cgroup
+  (`lordos-android-<uid>.service/android`, writing its `cgroup.freeze`, a fixed path, never a link), so the unit stays
+  stoppable and lord-droid's supervisor stays awake: on any stop, the one systemd sends at shutdown included, it thaws
+  Android and shuts it down. Thawing, `android-start`, `android-stop` and the logout sweep undo either pause (a unit an
+  earlier LordOS froze whole is still thawed with `systemctl thaw`). While paused, lord-droid asks the frozen Android
+  nothing (the share's bind, its route, its outbox) and lord-droid-wm reads either freeze (LordOS-bridge). Tests in
+  `droid-admin-test` (the child frozen and thawed with nothing run, an old whole-unit freeze read and thawed, a linked
+  child never frozen).
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
