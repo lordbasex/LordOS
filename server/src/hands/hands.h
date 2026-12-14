@@ -594,6 +594,7 @@ int  hands_active(void);                     /* a Hands client is granted and co
  * The agent's input being delivered refuses whatever the origin says. */
 enum { HANDS_ORIGIN_SHELL = 0, HANDS_ORIGIN_OTHER = 1, HANDS_ORIGIN_AGENT = 2 };
 int  hands_delivering(void);                 /* the agent's input is delivered, or a shell call for it runs, now */
+void hands_refuse_delivery(int why);            /* the shell refused what the agent's delivered event set off: the call answers that reason (refuses only) */
 int  hands_origin_refused(int origin);
 /* the person's Enter is held back (not delivered, not counted as theirs): the last input was an agent's and the lit result
  * of a search surface is one an agent never runs. value: 1 down, 2 repeat, 0 up (the decision is the down's) */

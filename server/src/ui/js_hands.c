@@ -260,6 +260,19 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return v;
 }
 
+/* lord.hands.refuseInput(word): what the agent's event being delivered set off was refused by the shell (a person-only
+ * app a launcher's tile, the Dock or an icon would open: sdk/windows.js agentLaunchRefused), so the agent's call answers
+ * that refusal and its reason, as open_app's does. Closed words: "person-only" or "hidden-from-agent". Only refuses (and
+ * only during the agent's own delivery, hands.c): any code calling it can't open or allow anything. */
+static JSValue f_refuse_input(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *w = argc >= 1 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int why = !w ? HANDS_WHY_DENIED_NODE : !strcmp(w, "person-only") ? HANDS_WHY_NEVER : HANDS_WHY_DENIED_NODE;
+    if (w) JS_FreeCString(c, w);
+    hands_refuse_delivery(why);
+    return JS_UNDEFINED;
+}
+
 static JSValue f_injecting(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)c; (void)t; (void)argc; (void)argv;
     return JS_NewBool(c, hands_injecting());
@@ -827,6 +840,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("turnPicture", 0, f_turn_picture),
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("injecting", 0, f_injecting),
+    JS_CFUNC_DEF("refuseInput", 1, f_refuse_input),
     JS_CFUNC_DEF("textField", 1, f_text_field),
 };
 

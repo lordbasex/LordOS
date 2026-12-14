@@ -1349,8 +1349,12 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   plain `true` (a getter, or one that throws: not said). After the independent review: an app `open_app` refuses an
   agent (a person-only app, by the level: `appClosed`) does not open from the agent's click or key on a launcher's
   tile, the Dock, a desktop icon or a menu either (`windows.js` `agentLaunchRefused`, asked by `launchApp` and by
-  `wm.open` for a new window; a window already open, the lent one among them, still comes forward); the agent is told
-  nothing but nothing opens. Lock screen and Switch user are final in every official theme's menu, and the agent's
+  `wm.open` for a new window, a new instance or one given arguments; the exact window already open, raised without
+  arguments, the lent one among them, still comes forward). The agent's click or key then answers that refusal and its
+  reason (`person-only` or `hidden-from-agent`, as `open_app`), not "done": the SDK says `lord.hands.refuseInput(word)`
+  while the agent's event is delivered (`hands.c` `hands_refuse_delivery`: only during the agent's own delivery, the
+  first reason, used once; it only refuses, so a community theme may call it too). App skins are never a community
+  theme's (`themeapi.js` has no `registerAppSkins`), so `handsMarks` is only ever said by an official, code-signed theme. Lock screen and Switch user are final in every official theme's menu, and the agent's
   ❖L does not lock (`shortcuts.js`). `session.lock` is deliberately not a guarded native: the idle lock and the lock
   before sleep run from callbacks, and the sticky rule would keep the screen unlocked after an agent's turn.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
