@@ -20,6 +20,8 @@ import * as SDK from '@lordos/sdk';
 // (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
 // older LordOS without appPersonOnly marks nothing)
 const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
+// and the reason LordOS gives the agent's press (what open_app says), not the final step's own
+const personOnlyWhy = (id) => { try { return typeof SDK.appPersonOnlyWhy === 'function' ? SDK.appPersonOnlyWhy(id) : undefined; } catch (e) { return undefined; } };
 
 export const START_DEFAULT = ['files', 'terminal', 'editor', 'calculator', 'notes', 'photos', 'player', 'mail', 'calendar',
   'contacts', 'store', 'settings', 'monitor', 'clock', 'help', 'about'];
@@ -39,7 +41,7 @@ export function pinToStart(id, on) {
 function Tile({ t, a, onOpen, onMenu, onDrag }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={() => { if (!dockDragJustEnded()) onOpen(); }} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={personOnly(a.id) || undefined}
+    <View onClick={() => { if (!dockDragJustEnded()) onOpen(); }} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={personOnly(a.id) || undefined} handsFinalWhy={personOnlyWhy(a.id)}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: 92, height: 82, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 6, paddingHorizontal: 4,
         backgroundColor: hover ? t.hover : 'transparent' }}>
@@ -49,10 +51,10 @@ function Tile({ t, a, onOpen, onMenu, onDrag }) {
   );
 }
 
-function Row({ t, Icon, glyph, title, subtitle, selected, onClick, onMenu, onDrag, onHover, final }) {
+function Row({ t, Icon, glyph, title, subtitle, selected, onClick, onMenu, onDrag, onHover, final, finalWhy }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={final === true ? true : undefined} handsSelected={!!selected}
+    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={final === true ? true : undefined} handsFinalWhy={final === true ? finalWhy : undefined} handsSelected={!!selected}
       onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 6,
         backgroundColor: selected ? t.hover : hover ? t.hover : 'transparent' }}>
@@ -225,7 +227,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
             {sec.items.map((it) => {
               const i = k++;
               return <Row key={it.key} t={t} Icon={it.Icon} glyph={resultGlyph(t, it, sec.id)} title={it.title} subtitle={it.subtitle}
-                selected={i === sel} onHover={() => setSel(i)} onClick={() => run(it)} final={it.final}
+                selected={i === sel} onHover={() => setSel(i)} onClick={() => run(it)} final={it.final} finalWhy={it.finalWhy}
                 onMenu={it.preview?.kind === 'app' ? menu(it.preview.app) : undefined} />;
             })}
           </View>
@@ -242,7 +244,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
     const rowProps = (i) => ({ selected: i === kSel, onHover: () => setKSel(i) });
     const appRow = (a, i, indent) => (
       <View key={`${indent ? 'g' : 'a'}:${a.id}`} ref={i === kSel ? selRow : undefined} style={indent ? { paddingInlineStart: 28 } : undefined}>
-        <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} {...rowProps(i)} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
+        <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} finalWhy={personOnlyWhy(a.id)} {...rowProps(i)} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
       </View>
     );
     body = (
@@ -291,7 +293,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {recent.map((a) => (
                 <View key={a.id} style={{ width: '50%' }}>
-                  <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} subtitle={tr('shell.classic.recentHint')} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
+                  <Row t={t} Icon={a.Icon} title={a.name} final={personOnly(a.id)} finalWhy={personOnlyWhy(a.id)} subtitle={tr('shell.classic.recentHint')} onClick={() => { if (!dockDragJustEnded()) open(a); }} onMenu={menu(a)} onDrag={drag(a)} />
                 </View>
               ))}
             </View>
