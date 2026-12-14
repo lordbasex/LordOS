@@ -8,10 +8,13 @@
  * wl.c raises the limit (WL_CLIENT_BUFFER_MAX).
  *
  * Usage: wlstall-client <lord-server's pid> [windows] [frames per second] [ms without reading after each stop]
+ *        wlstall-client <lord-server's pid> flood
  * The pid is the headless test server tests/wlstall_headless.sh started, never a session's. Four times: SIGSTOP, two
  * seconds of frames from every window (a new buffer, attach, damage, frame, a region set as the input region and
  * destroyed, commit, the old buffer destroyed) with nothing read, SIGCONT, then more frames while only writing, and only
- * then the events are read. Prints ok/FAIL per check; exit 1 on a failure. */
+ * then the events are read. With flood nothing is stopped: 8 windows send frames and never read, up to FLOOD_FRAMES of
+ * them (their delete_ids alone are several times the limit): the limit is still a limit, and lord-server must close
+ * this client. Prints ok/FAIL per check; exit 1 on a failure. */
 #include <errno.h>
 #include <poll.h>
 #include <signal.h>
@@ -26,6 +29,7 @@
 #include "client/xdg-shell-client-protocol.h"
 
 #define MAXWIN 16
+#define FLOOD_FRAMES 100000     /* window frames: 24 bytes of delete_id each at the least, 2.4 MB */
 #define SIDE 64
 
 static struct wl_display *dpy;
@@ -123,7 +127,8 @@ static void nap(double ms) {
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: wlstall-client <pid of the test lord-server> [windows] [fps] [ms without reading]\n"); return 2; }
     const pid_t server = (pid_t)atol(argv[1]);
-    int nwin = argc > 2 ? atoi(argv[2]) : 6, fps = argc > 3 ? atoi(argv[3]) : 60, blind = argc > 4 ? atoi(argv[4]) : 300;
+    const int flood = argc > 2 && !strcmp(argv[2], "flood");
+    int nwin = flood ? 8 : argc > 2 ? atoi(argv[2]) : 6, fps = argc > 3 ? atoi(argv[3]) : 60, blind = argc > 4 ? atoi(argv[4]) : 300;
     if (server <= 1 || nwin < 1 || nwin > MAXWIN || fps < 1 || fps > 2000 || blind < 0 || blind > 5000) { fprintf(stderr, "wlstall-client: bad arguments\n"); return 2; }
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "wlstall-client: no Wayland display\n"); return 2; }
@@ -160,6 +165,16 @@ int main(int argc, char **argv) {
 
     long sent = 0;
     int f = 0;
+    if (flood) {
+        while (sent < FLOOD_FRAMES && !lost) {
+            for (int i = 0; i < nwin; i++) frame(&win[i], ++f);
+            sent += nwin;
+            lost = flush_out(1);
+        }
+        check("a client that reads nothing is closed", lost, "%ld window frames sent and still connected", sent);
+        printf("closed after %ld window frames\n%d checks, %d failed\n", sent, checks, fails);
+        return fails ? 1 : 0;
+    }
     for (int round = 0; round < 4 && !lost; round++) {
         if (kill(server, SIGSTOP)) { perror("SIGSTOP"); return 2; }
         for (double end = now_ms() + 2000; now_ms() < end;) {       /* lord-server is stopped: what is sent waits */

@@ -89,8 +89,8 @@ In development (the latest release is 0.8.10.1-beta).
   lord-server's limit of open files ends as it does for many connections). Not checked with the Android image itself:
   the mechanism is proven with the test client, that it is what closed the composer there is the likely reading of
   "Connection reset by peer" with no `wl_display` error. Tests: `tests/wlstall_headless.sh` in `run_suites.sh` (the 8
-  windows stay connected over four stops and libwayland says nothing; with `flood`, 16 windows at 1000 frames a second
-  that read nothing for a second are closed at 262144 bytes and lord-server goes on).
+  windows stay connected over four stops and libwayland says nothing; with `flood`, 8 windows that send frames and never read
+  are closed at 262144 bytes, after about 9000 window frames, and lord-server goes on).
 - **Wayland: an app that rebuilds one `wl_region` on every frame is no longer disconnected (`wl_display` error 2, "no
   memory").** lord-server keeps a `wl_region` as the list of its add and subtract requests (`server/src/wl/wlregion.h`),
   at most 16384 of them, and ended the connection at the next one. A client may keep one region for its whole life and

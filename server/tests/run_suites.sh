@@ -494,7 +494,7 @@ EOF
     case $? in
         0) sh tests/wlstall_headless.sh flood >"$T/out" 2>&1
            case $? in
-               0) ok "wlstall (tests/wlstall_client.c, headless lord-server stopped for 2 s four times: 8 busy windows stay connected; a client that reads nothing is closed at the limit)" ;;
+               0) ok "wlstall (tests/wlstall_client.c, headless lord-server stopped for 2 s four times: 8 busy windows stay connected; a client that sends and never reads is closed at the limit)" ;;
                77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
                *) bad "wlstall flood (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
            esac ;;
