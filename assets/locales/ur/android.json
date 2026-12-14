@@ -55,6 +55,7 @@
   "action.install": "انسٹال کریں",
   "action.update": "اپ ڈیٹ کریں",
   "action.open": "کھولیں",
+  "action.opening": "کھل رہی ہے…",
   "action.installing": "انسٹال ہو رہا ہے…",
   "action.removing": "ہٹایا جا رہا ہے…",
   "action.installedFrom": "{origin} سے انسٹال شدہ",

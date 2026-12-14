@@ -731,7 +731,7 @@ build/portal-gs-test: tests/portal_gs_test.c src/ui/portal.c src/ui/portal.h src
 test: build/wlregion-test
 build/wlregion-test: tests/wlregion_test.c src/wl/wlregion.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -Isrc -o $@ tests/wlregion_test.c
+	$(CC) $(CFLAGS) $(WARN) -std=c11 -Isrc -o $@ tests/wlregion_test.c
 	./$@
 # the seat's buttons for drag and drop: a drag ends at its button's release (src/wl/seatbtn.h, issues #176 and #177)
 test: build/seatbtn-test
@@ -1278,6 +1278,11 @@ build/fskbd-x11: tests/fskbd_x11.c
 build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 test: build/fskbd-client build/hitregion-client
+# a busy client across a lord-server that is stopped for 2 s: libwayland's buffer for one client (WL_CLIENT_BUFFER_MAX in
+# src/wl/wl.c; tests/wlstall_headless.sh stops and continues only the headless lord-server it starts)
+build/wlstall-client: tests/wlstall_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlstall_client.c build/gen/client/xdg-shell-protocol.c -lwayland-client
+test: build/wlstall-client
 test: build/moddrag-client build/lord-server-test
 ifneq ($(wildcard /usr/include/xcb/xcb.h),)
 test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11

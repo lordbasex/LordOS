@@ -105,6 +105,60 @@ In development (the latest release is 0.8.10.1-beta).
   paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),
   in every language.
 
+- **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
+  seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
+  that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
+  lord-server is stopped (Android's composer, several windows on every frame) gets all its answers at once when
+  lord-server is back (frame callbacks, buffer releases, a `delete_id` for every callback, buffer and region); if it is
+  still writing its own backlog and reads them a little later, they do not fit beside what the socket holds and
+  libwayland closes the client: "Data too big for buffer (4096 + 12 > 4096)" and "error in client communication" in
+  lord-server's log, "Connection reset by peer" or "Broken pipe" and no protocol error on the app's side. Reproduced
+  with `tests/wlstall_client.c`: lord-server stopped (SIGSTOP) for 2 s four times, 8 windows at 120 frames a second
+  that read nothing for 300 ms after each stop were closed at the first stop; so were 6 windows at 60 frames a second
+  that read nothing for 2 s. lord-server now sets the limit to 256 KiB per client (`WL_CLIENT_BUFFER_MAX` in
+  `server/src/wl/wl.c`, `wl_display_set_default_max_buffer_size`, libwayland 1.23, the version of Debian 13; the
+  buffers shrink again as they empty). It stays a limit: a client that never reads is closed at 256 KiB of events, as
+  before at 4096 bytes, and per connection libwayland can hold at most four buffers of that size (requests, events and
+  the file descriptors of each; up to 65536 descriptors a client sent with no request to take them, 1024 before, which
+  lord-server's limit of open files ends as it does for many connections). Not checked with the Android image itself:
+  the mechanism is proven with the test client, that it is what closed the composer there is the likely reading of
+  "Connection reset by peer" with no `wl_display` error. Tests: `tests/wlstall_headless.sh` in `run_suites.sh` (the 8
+  windows stay connected over four stops and libwayland says nothing; with `flood`, 8 windows that send frames and never read
+  are closed at 262144 bytes, after about 9000 window frames, and lord-server goes on).
+- **Wayland: an app that rebuilds one `wl_region` on every frame is no longer disconnected (`wl_display` error 2, "no
+  memory").** lord-server keeps a `wl_region` as the list of its add and subtract requests (`server/src/wl/wlregion.h`),
+  at most 16384 of them, and ended the connection at the next one. A client may keep one region for its whole life and
+  empty and fill it again on every frame (`subtract(0, 0, INT_MAX, INT_MAX)`, then the frame's rectangles), which is what
+  Android's composer does: with an Android app that repaints all the time the connection was lost about every 75
+  seconds. Now the list stays short without changing which points are inside: a subtract that holds every rectangle
+  added so far empties it, one that touches none of them is not stored, an add that holds them all replaces it; and a
+  list that grows anyway (from 256 entries on, then at twice what the last attempt left) is compacted: the entries that
+  lie inside a later one go (they decide no point: with a rectangle the subtract does not reach, such as a shadow at
+  negative coordinates, that leaves the rectangles that stay, the last subtract and the last frame), then lord-server
+  works out the rectangles the region really is and keeps those when they are at most half as many, or else the
+  entries that are left when those are. Only a region still at
+  16384 entries after that is refused, as before. For a client that tries to make it expensive: the limit is the same,
+  one compaction stops after 128 steps per entry (or as soon as the result is too long) and they are at least half a
+  list apart, so a request costs a bounded amount whatever is sent; a region that would take longer to work out is
+  treated as one that cannot be made smaller. All edge arithmetic is 64-bit (a rectangle's far edge goes up to twice
+  `INT_MAX`), and what cannot be said as adds (a piece that starts beyond `INT_MAX`) is left as it was. A blur region
+  (`ext-background-effect-v1`) of more than 64 requests can get its exact rectangles instead of its bounding box when
+  compaction brings it under that, and its clipping (`bgregion.h`) no longer adds a client's `x + width` as 32-bit.
+  Tests: `build/wlregion-test` (10372 checks: 100000 frames of empty-and-refill, the same past rectangles the subtract
+  does not reach (also with a window's worth of edges, which is what the wire test sends), 1500 random request sequences compared point by point with a reference that keeps every request,
+  shapes with known rectangles, the ends of `int`, and seven clients that only make it grow, each refused at the limit
+  or kept short within the step bound) and `tests/hitregion_headless.sh` (on the wire: the window's input region is one
+  rebuilt for 100000 frames and the pointer checks still hold; a second connection with 16384 single pixels is accepted
+  and refused with `no_memory` at the next one).
+- **Tests: the Hands end-to-end check "the agent's cursor on the display again after the switch" failed now and then
+  with the cursor in plain sight.** It counted violet pixels on the whole display in one frame taken 0.15 s into the
+  agent's hover and compared them with a frame from before it. When the new shell had already drawn the cursor where
+  it was left, moving it added none ("-4 more violet pixels"), and on a busy machine 0.15 s came before the cursor
+  moved at all (it reaches the point about 0.7 s in). It failed 2 runs in 4 on the commit before the isolated-apps
+  change and 1 in 4 after it, so it was the test, not that change. The check now looks for the cursor where the hover
+  takes it, in every frame from the call's start until a little after its end (`tests/hands_e2e.py`
+  `theme_switch_cursor`; 4 runs in 4 pass with the machine's load over 120).
+
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
     `~/Android` folder was no longer shared but LordOS went on showing it as shared: vold's reset unmounts its copy of
@@ -143,6 +197,34 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
+  so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
+  Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
+  the rest in the order they had (`androidmodel.js rankSearch`, used by the section's search and by the Store's global
+  results). (2) "Android apps installed" said one more than the Store had installed (4 with 3 rows in `installed.tsv`):
+  the extra one was Android's own Settings ("Android settings", `com.android.settings`), whose launcher entry
+  lord-droid-wm writes like an app's (Android's Files has one too, hidden, so it never counted). Store → Installed and its
+  count now leave out Android's own packages (`com.android.*`, `org.lineageos.*`, `org.lordos.*`, `android.*`, the
+  prefixes Android already refuses to remove: `androidmodel.js systemPkg`); apps installed outside the Store still count.
+  (3) When Android was running but an app's window never appeared, the loading window said "Android apps couldn't
+  start". It now says "The app didn't open" ("Android is running, but the app's window didn't appear. Try again in a
+  moment."), in all 35 languages; the old text stays for when Android really isn't running (`androidmodel.js
+  failedKeys`, from `lord.android.state()` read when the wait fails, paused counting as running, and the bridge's
+  phase; on ws244 the first version still showed the old text because Android pauses itself a moment after such a launch,
+  re-checked on the VM). Tests in `android_model_test.mjs`.
+- **Android apps: two findings of QA round 2 (2026-12-13, main 54733ec10).**
+  - **Open right after an install no longer does nothing (N-1):** pressed within about 20 s of an install, before
+    Android's launcher entry for the app was written, the Store's Open did nothing and said nothing (4 of 7 first
+    clicks). It now waits for the entry (starting Android if needed) and opens the app through it; meanwhile the button
+    says "Opening…" and can't be pressed again. If the entry never comes, the card says so instead of staying silent.
+    New string `android.action.opening` in all 35 languages.
+  - **A file shared from Android to LordOS is announced:** the first file Android ever shared created
+    `~/Android/Received`, and the shell, which looked for that folder once a minute, took the files it found there as
+    old and said nothing. A folder that appears after the shell started now has only new files, announced as before
+    ("Show in Files", through the existing notification path), and the folder is looked for every 5 seconds.
+  - Tests: `android_share_model_test.mjs` (the first file in a new folder is told) and the scene `android_store_scene`
+    (Open before the entry says it is opening).
+
 - **Store → Android apps: the five small findings of the ws240 real-click run on VM 154.**
   - **"Android isn't running" no longer stays:** after an install failed because Android was stopped, the message stayed
     at the top of the Android pages (Installed too) after Android was started again, until the Store was restarted. It
@@ -153,12 +235,16 @@ In development (the latest release is 0.8.10.1-beta).
     (The lifecycle stops Android only after it has been paused, so it has nothing to wait for.) A Store install whose
     entry is still awaited shows Open in Installed and on its page anyway: Open starts Android, waits for the entry and
     opens the app through it, as the launcher does. An app with no launcher screen (a keyboard, a plugin) stops being
-    awaited after a minute.
+    awaited after a minute. Checked again on VM 154 with ws242: the Stop waits up to eight seconds and asks for the
+    entries every second (one ask right after the install found nothing yet); an app installed again right after the
+    Store removed it no longer takes the old entry, still listed for a moment, for its new one; and Open on the card or
+    the page of a Store install with no entry yet waits for the entry before opening the app (with ws242 it started
+    Android but the app didn't open).
   - **An app installed again outside the Store shows in Installed at once:** after the Store removed an app, its row
     stayed hidden for 10 minutes while a launcher entry with its package was listed, even when the entry was a new
     install's. The row is now hidden only until Android's launcher entries have been brought up to date twice since the
     removal (every 20 s while Android runs); an entry still listed after that is Android's own and is shown. While
-    Android is paused or stopped nothing changes.
+    Android is paused or stopped nothing changes. Its "was removed" message goes with it.
   - **One name per app:** the Store's messages, cards, the app's page and the Updates row used the catalog's name
     ("Bubble") while Installed and the launcher used Android's own label ("Nivel"). The Store now uses the installed
     app's own label (its launcher entry's, remembered for the session so "Nivel was removed" still says Nivel) and the

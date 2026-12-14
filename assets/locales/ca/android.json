@@ -55,6 +55,7 @@
   "action.install": "Instal·la",
   "action.update": "Actualitza",
   "action.open": "Obre",
+  "action.opening": "S’està obrint…",
   "action.installing": "S’està instal·lant…",
   "action.removing": "S’està suprimint…",
   "action.installedFrom": "Instal·lada des de {origin}",

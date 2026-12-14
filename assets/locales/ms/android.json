@@ -54,6 +54,7 @@
   "action.install": "Pasang",
   "action.update": "Kemas kini",
   "action.open": "Buka",
+  "action.opening": "Membuka…",
   "action.installing": "Memasang…",
   "action.removing": "Membuang…",
   "action.installedFrom": "Dipasang daripada {origin}",

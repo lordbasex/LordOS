@@ -838,10 +838,12 @@ def theme_switch_cursor():
         time.sleep(4.0)                                        # the new shell up
         a.hook('frame output')
         w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        # the agent's cursor (violet) around the point the agent hovers next
+        TX, TY, R = 200, 300, 48
         def violet():
             n = 0
-            for y in range(0, h, 2):
-                for x in range(0, w, 2):
+            for y in range(max(0, TY - R), min(h, TY + R)):
+                for x in range(max(0, TX - R), min(w, TX + R)):
                     p = d[(y * w + x) * 3:(y * w + x) * 3 + 3]
                     if 120 < p[0] < 165 and 70 < p[1] < 115 and p[2] > 215:
                         n += 1
@@ -849,15 +851,30 @@ def theme_switch_cursor():
         base = violet()
         import threading
         res = {}
-        th = threading.Thread(target=lambda: res.setdefault('c', a.text('computer', action='hover', coordinate=[200, 300])))
+        th = threading.Thread(target=lambda: res.setdefault('c', a.text('computer', action='hover', coordinate=[TX, TY])))
         th.start()
-        time.sleep(0.15)
-        a.hook('frame output')
+        # The cursor is looked for where the hover takes it, in every frame from the call's start until a little after
+        # its end. Before: violet pixels on the whole display, in one frame 0.15 s into the call, against a frame from
+        # before it. When the new shell had already drawn the cursor where it was left (it often has, 4 s after the
+        # switch), moving it added no violet pixel and the check failed with the cursor in plain sight ("-4 more violet
+        # pixels": 2 runs in 4 on a busy machine, with or without the change under test).
+        seen, t0, done_at = [], time.time(), None
+        while time.time() - t0 < 10.0:
+            a.hook('frame output')
+            w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            seen.append((round(time.time() - t0, 2), violet() - base))
+            if not th.is_alive():
+                if done_at is None:
+                    done_at = time.time()
+                elif time.time() - done_at > 0.6:
+                    break
+            time.sleep(0.05)
         th.join()
-        w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
-        mid = violet() - base
+        mid = max(v for _, v in seen)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print('  cursor samples', base, seen)
         check(not res.get('c', '').startswith('ERROR'), f'the next action runs ({res.get("c")})')
-        check(mid > 10, f'the agent\'s cursor on the display again after the switch ({mid} more violet pixels)')
+        check(mid > 10, f'the agent\'s cursor on the display again after the switch, where the agent points ({mid} more violet pixels there)')
         # the new shell's own start (its refreshes and timers) is the shell's, not the agent's, even though the agent's
         # click switched to it (BUG-10 of the 0.8.9.6.2 QA: "hands: claude admin other refused" in bursts after it)
         try:

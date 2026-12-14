@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Yalnızca açıldıktan sonraki ilk seferde · birkaç saniye",
   "android.loadingFailed": "Android uygulamaları başlatılamadı",
   "android.loadingFailedHint": "Biraz sonra yeniden deneyin veya bilgisayarı yeniden başlatın.",
+  "android.appNotOpened": "Uygulama açılmadı",
+  "android.appNotOpenedHint": "Android çalışıyor ama uygulamanın penceresi görünmedi. Biraz sonra yeniden deneyin.",
   "android.retry": "Yeniden Dene",
   "android.close": "Kapat",
   "category.Android": "Android uygulamaları"

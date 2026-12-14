@@ -55,6 +55,7 @@
   "action.install": "Installeer",
   "action.update": "Werk bij",
   "action.open": "Open",
+  "action.opening": "Openen…",
   "action.installing": "Installeren…",
   "action.removing": "Verwijderen…",
   "action.installedFrom": "Geïnstalleerd vanuit {origin}",

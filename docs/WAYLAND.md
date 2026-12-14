@@ -25,7 +25,7 @@ Apps that only speak X11 open through Xwayland, started on demand, with our own 
 
 | Protocol | Version | What it does |
 |---|---|---|
-| `wl_compositor`, `wl_region` | 6 | surfaces; the buffer is copied on commit (only its damage when the size stays, 0.8.9.5) and released right away; `set_buffer_transform` is applied; `set_input_region` is applied on commit and the pointer hit test obeys it (`wlregion.h`). A surface with an empty region takes no input and the pointer goes to what is below: Firefox's content is such a subsurface, and GTK only knows the toplevel below it. `set_opaque_region` is ignored |
+| `wl_compositor`, `wl_region` | 6 | surfaces; the buffer is copied on commit (only its damage when the size stays, 0.8.9.5) and released right away; `set_buffer_transform` is applied; `set_input_region` is applied on commit and the pointer hit test obeys it (`wlregion.h`). A surface with an empty region takes no input and the pointer goes to what is below: Firefox's content is such a subsurface, and GTK only knows the toplevel below it. A `wl_region` is kept as its add/subtract requests, at most 16384: a subtract that holds all that was added empties the list and a long list is compacted (entries inside a later one are dropped, then the rectangles the region really is are worked out; bounded work per request), so an app that rebuilds one region on every frame is never refused; only a region that still needs more than that gets `no_memory`. `set_opaque_region` is ignored |
 | `wl_shm` | (libwayland) | ARGB8888/XRGB8888 shared memory |
 | `wl_subcompositor` | 1 | subsurfaces (composited on top of their parent) |
 | `wl_output` | 4 | one per display: logical position, physical mode, scale rounded up, name and description (`DISPLAYS.md`) |
@@ -294,6 +294,14 @@ the home folder and survives reboots. Image previews are first stored in
    (`popup_done`).
 5. After each frame is presented, the apps' `frame` callbacks are answered (so they don't draw
    faster than the screen).
+6. What lord-server has to tell an app that is not reading right now waits in libwayland's buffer
+   for that client, up to 256 KiB (`WL_CLIENT_BUFFER_MAX` in `wl.c`,
+   `wl_display_set_default_max_buffer_size`; libwayland's default is 4096 bytes). With the default,
+   an app that went on committing while lord-server was stalled for a couple of seconds (Android's
+   composer, several windows on every frame) got all its answers at once when it came back, they
+   did not fit, and libwayland closed the connection ("Connection reset by peer" on the app's
+   side, no protocol error). A client that never reads is still closed, at 256 KiB
+   (`tests/wlstall_headless.sh`).
 
 ### Hidden windows (0.8.8.8)
 

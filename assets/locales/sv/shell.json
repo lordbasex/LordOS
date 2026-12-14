@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Bara första gången efter start · några sekunder",
   "android.loadingFailed": "Android-apparna kunde inte starta",
   "android.loadingFailedHint": "Försök igen om en stund, eller starta om datorn.",
+  "android.appNotOpened": "Appen öppnades inte",
+  "android.appNotOpenedHint": "Android körs, men appens fönster visades inte. Försök igen om en stund.",
   "android.retry": "Försök igen",
   "android.close": "Stäng",
   "category.Android": "Android-appar"
