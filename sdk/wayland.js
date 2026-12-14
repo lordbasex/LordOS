@@ -12,7 +12,7 @@ import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, opening
   transientDesktops, linuxFullscreenDesktop, setLinuxFullscreenExit, focusAsked, personMoved } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
-import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName, cascadeSpot } from './desktopmodel.js';
+import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, ownSizeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName, cascadeSpot } from './desktopmodel.js';
 import { desktopOfSurface } from './desktops.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
@@ -293,7 +293,10 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // the screen; what doesn't fit is cut off
       if (win.args?.notice && win.pip) { wm.setPip(id, { ...win.pip, w: Math.max(1, Math.min(Math.round(d.width) || 1, NOTICE_MAX_W)), h: Math.max(1, Math.min(Math.round(d.height) || 1, NOTICE_MAX_H)) }); break; }
       const c = frameInset(win);
-      if (Math.abs(win.w - (d.width + c.w)) > 1 || Math.abs(win.h - (d.height + c.h)) > 1) { wm.resize(id, d.width + c.w, d.height + c.h); noteOwnFrame(id, wm.get(id)); }
+      // never past the work area of its display (desktopmodel.js ownSizeFrame): an Android app that opens at the size of
+      // Android's whole display stays above the Dock, in every theme
+      const to = ownSizeFrame(win, { w: d.width + c.w, h: d.height + c.h }, workAreaOf(displayFor(win)));
+      if (to) { wm.fit(id, to); noteOwnFrame(id, wm.get(id)); }
       break;
     }
     // desde donde se apretó el botón (la app pide mover recién después de un umbral)

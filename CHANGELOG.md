@@ -79,6 +79,45 @@ In development (the latest release is 0.8.10.1-beta).
   first). Tests: `tests/desktop_model_test.mjs` (QA's own frames, three work areas) and case 9 of
   `tests/droidplace_headless.sh` against a headless lord-server.
 
+- **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
+  N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
+  work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
+  LordOS: when an app changed its own size after it showed, the frame followed it with the theme's title bar and
+  borders added and no limit (`sdk/wayland.js`, `geometry`), so it became 1922x1013 and its bottom, with VLC's
+  buttons, lay under the Dock (the oversized Catima window of that QA pass has the same size, so probably the same
+  cause). The frame now never grows past the work area of its display (`sdk/desktopmodel.js` `ownSizeFrame`): on an
+  axis where the app asks for the area's whole side or more it takes that side and, when its size there changes with
+  it, starts at the area's edge; an axis that stays keeps its place. Nothing else of the window changes (`wm.fit`: a
+  snapped window stays snapped, a locked one as it is). This is in the SDK, so every theme and every Linux window gets
+  it; a size that fits is still the app's own, where the window is. The app is told the size that fits, and an
+  Android app's task is resized to it (hook N2). In lord-server (`wl/wl.c`), the frame's size and the app's now differ
+  when the app keeps its own, and the size was asked again at every frame: an app that answers each configure with a
+  commit went round with it at the display's rate (210 configures in 3.5 s in the test) and, since each one pushed the
+  Android resize's wait back, that resize never left. A size the app refused three times in a row is no longer asked
+  for until another one is (`size_refused`; this also ends the same loop a maximized or locked window had with such an
+  app), and the same Android resize asked again keeps its time. A window whose app will not go below the work area
+  shows cut at its frame. Tests: `tests/desktop_model_test.mjs` (work areas of Flow with the Dock on each side or
+  hidden, Classic with the taskbar at the top or the bottom, a second display; three frames; an axis that stays),
+  `tests/own_size_scene.mjs` in the real tree of the default, classic and workspaces themes through the SDK's own
+  Wayland handler (4 of 9 checks fail on the old handler, with QA's very 1922x1013), and case 7 of
+  `tests/droidplace_headless.sh` against a headless lord-server with a client that keeps its size (frame inside the
+  work area, at most a few configures, none after 2 s; painted and not).
+  Second round (QA with real Android, and the Wayland conformance run): the frame now ends above the Dock (verified by
+  QA with VLC on Android 16, and LordOS asks Android for the size that fits, 1918x927). Android refuses that resize
+  for VLC (`resizeTask not allowed`: its task is fullscreen, not freeform, because desktop mode takes its transparent
+  start activity for an incompatible launch), so VLC's bottom is still cut at the frame until the Android image is
+  fixed; that is the image's side.
+  `make wl-conformance` showed one item dropped by this change, `icccm.wm_normal_hints` `max_size`: an X window that
+  asked for 900x900 before its new maximum (500x400) was read got clamped by its hints and then asked by the theme's
+  frame for the work area's 900x647, which came last. The theme's size for an X window is now kept within its
+  `WM_NORMAL_HINTS` (`xwm_resize`, not for a maximized or fullscreen window); the run is back to main's table (48
+  protocols 100 %, X11 100 %). `tests/droidplace_headless.sh` case 8: ordinary Linux apps that keep a size of their
+  own against a remembered 800x500, a dialog that keeps its 400x300 and a terminal with size increments (9x17
+  cells: 792x493): the frame follows the size they keep, 2 configures (at most 4 allowed), none after 2 s. An X
+  window already at its limit answers nothing to a size past it, so that size is told to the theme where it is asked
+  (`x_limits_note`) and the frame follows it (review). The X side is covered by the conformance run only, which is
+  not part of `make test`.
+
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for
   that client, and libwayland's default for it is 4096 bytes. An app that goes on committing by its own clock while
@@ -171,6 +210,20 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: the independent review of the ws243 fixes (#433, #434).** Store → Installed left out every launcher
+  entry under a system prefix (`com.android.*`, `org.lineageos.*`…), which would also have hidden a person's own app
+  installed outside the Store with such an id (F-Droid has `com.android.keepass`). It now leaves out only the image's
+  own apps by exact id (`androidmodel.js imageApp`, the same list lord-droid-wm names or hides); `androidx.*`,
+  `com.androidfoo.*` and `com.android.keepass` stay listed, and an app the Store itself installed always keeps its row.
+  The loading window says "Android apps couldn't start" when the bridge reports Android failed even if its container is
+  still up, and reads whether Android runs from the live store (refreshed the moment the wait fails, and following a
+  later stop). Tests in
+  `android_model_test.mjs` (system-like ids, the bridge's failure, ties and id prefixes in the ranking).
+- **Tests: `vm-list-cache` no longer fails because the machine is busy.** Its one allowed slow `vm.list` call (the cold
+  first read) was told apart by a 150 ms wall-clock bound, and with `make test` beside other builds (load 80 on 20 CPUs)
+  that read took 283 ms. It is now recognised by its time (never more than the scene's own cold read, less by at most
+  2 ms or 10 %), within 150 ms on a quiet machine as before and 3 s on a busy one (1-minute load over the CPU count);
+  any other stall line on a busy machine runs the check once more, and only a second one fails.
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
   so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
   Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
