@@ -1757,7 +1757,9 @@ def search_round7():
             k = a.text('computer', action='type', text='store')
             time.sleep(1.0)
             t = a.text('read_window', window_id='desktop')
-            row = re.search(r'clickable "(?:⏎ )?Store[^"\n]*" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            rows = list(re.finditer(r'clickable "(?:⏎ )?Store[^"\n]*" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t))
+            # the Search result (Workspaces also shows the app's tile in its grid, Flow its Dock icon behind the panel)
+            row = next((r for r in rows if 'final' in (r.group(2) or '')), rows[0] if rows else None)
             check(not k.startswith('ERROR') and row is not None, f'{theme}: the agent types "store", the Store app is a result ({k[:40]})')
             if not row:
                 continue
@@ -1787,17 +1789,25 @@ def search_round7():
     if not marked:
         print('  luna: the snapshot\'s Files skin has no marks yet (not run)')
         return
-    a, seed = theme_desktop('luna')
+    a, seed = theme_desktop('luna', 'files')
     try:
         trashed = os.path.join(a.dir, 'home', '.local/share/Trash/files/qa-theme.txt')
-        time.sleep(2.0)
-        t = a.text('read_window')
-        m = re.search(r'clickable "Trash" \[ref_\d+\]' + box, t)
+        time.sleep(1.5)
+        t = a.text('read_window', window_id='desktop')
+        skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+        if skip:
+            person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+            time.sleep(1.0)
+        if 'window id=files ' not in t:
+            a.text('open_app', app='files')
+            time.sleep(2.0)
+        t = a.text('read_window', window_id='files')
+        m = re.search(r'clickable "[^"\n]*Trash" \[ref_\d+\]' + box, t)
         check(m is not None, 'luna: Files\' task pane lists the Trash')
         if m:
             person_at(a, int(m.group(1)) + 5, int(m.group(2)) + int(m.group(4)) // 2)
             time.sleep(1.2)
-            t = a.text('read_window')
+            t = a.text('read_window', window_id='files')
             e = re.search(r'clickable "Empty Trash" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
             check(e is not None and 'final' in (e.group(2) or ''), f'luna: the Empty Trash task is marked final ({e and e.group(2)})')
             if e:
@@ -2738,15 +2748,22 @@ def capture_apps():
             check(any(pid == holder.pid for pid, _, _ in found), f'the scan sees what a process of the desktop holds ({found})')
             seen = [pid for pid, prog, _ in desktop_fds(a.dir, (os.path.join(a.dir, 'home', '.cache', 'lordos'),)) if prog.startswith('lord-server')]
             check(len(seen) >= 1, f'and lord-server itself, the one process that opens a video node, is one of them ({seen})')
-            # the Voice Recorder: at `full` the agent's click on the Dock opens its window (a click on the Dock is a
-            # click), and that is all: nothing of it is read, and its one key (R: record) is refused
+            # the Voice Recorder: the agent's click on the Dock doesn't open it at any level, the rule open_app has (QA Round 7
+            # review: sdk/windows.js agentLaunchRefused), and its call is told so (person-only); the person opens it, and
+            # then nothing of it is read and its one key (R: record) is refused
             c = a.call('computer', action='left_click', ref=ref(desk, r'clickable "Voice Recorder"'))
+            check(c.get('isError') and kind(c) == 'person-only', f'the agent\'s click on the Dock\'s Voice Recorder is refused, kind person-only ({c["content"][0]["text"][:70]})')
+            time.sleep(1.0)
+            check('"app":"recorder"' not in a.text('windows_context').replace(' ', ''), 'and its window did not open')
+            dm = re.search(r'clickable "Voice Recorder"[^\n]*?@(\d+),(\d+) (\d+)x(\d+)', desk)
+            if dm:
+                person_at(a, int(dm.group(1)) + int(dm.group(3)) // 2, int(dm.group(2)) + int(dm.group(4)) // 2)
             m = None
             t0 = time.time()
             while not m and time.time() - t0 < 10:
                 time.sleep(0.5)
                 m = re.search(r'"id":"(recorder[^"]*)","app":"recorder"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
-            check(m is not None, f'the Voice Recorder\'s window is open ({c["content"][0]["text"][:60]})')
+            check(m is not None, 'the person\'s own click on the Dock opens the Voice Recorder\'s window')
             if not m:
                 continue
             rid = m.group(1)
