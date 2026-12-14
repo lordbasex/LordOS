@@ -3270,8 +3270,19 @@ static JSValue f_session_managed(JSContext *c, JSValueConst this_val, int argc, 
 /* The lock carries this session's idle state for the login screen (docs/SETTINGS.md): "dark" when the
  * screen is already off after idle (the login screen then stays off until a key or the mouse), its
  * display-off and sleep timeouts and the seconds left until sleep, so the computer still sleeps while locked. */
+/* (QA Round 7 review) locking and switching user are the person's (final wherever they are offered): refused to the AI
+ * agent's input being delivered, or a run it started (a timer or a promise its click set). Not the sticky rule
+ * (hands_origin_refused's "callback" case): the idle lock and the lock before sleep run from callbacks and must still
+ * lock after an agent's turn. The agent's call answers the refusal (hands_refuse_delivery). */
+static int session_agent(void) {
+    if (!hands_delivering() && js_run_origin() < HANDS_ORIGIN_AGENT) return 0;
+    hands_refuse_delivery(HANDS_WHY_FINAL);
+    fprintf(stderr, "js: hands: lock or switch user refused (an AI agent's input)\n");
+    return 1;
+}
 static JSValue f_session_lock(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
+    if (session_agent()) return js_throw_code(c, "hands.refused", NULL);
     int dark, off, sleep, sleep_left;
     display_idle_state(&dark, &off, &sleep, &sleep_left);
     char j[128];
@@ -3288,6 +3299,7 @@ static JSValue f_session_lock(JSContext *c, JSValueConst this_val, int argc, JSV
 
 static JSValue f_session_switch(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
+    if (session_agent()) return js_throw_code(c, "hands.refused", NULL);
     mirror_session("{\"a\":\"switch\"}");
     return JS_NewBool(c, mirror_has_seat());
 }

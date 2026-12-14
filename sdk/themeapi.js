@@ -672,7 +672,10 @@ export function makeThemeSdk({ id, caps }) {
   // locking re-renders the shell (the lock screen replaces the desktop): done in a job of its own too, so the theme's
   // nodes it removes aren't removed while the theme's own code is still on the stack (refused there, js_theme.c)
   const lockForTheme = () => { SDK.session.lock(); };
-  sdk.session = Object.freeze({ lock: () => { Promise.resolve().then(lockForTheme); }, quit: () => { lord.themes.quitByTheme(); Promise.resolve().then(quitForTheme); }, canPower: () => SDK.session.canPower?.(),
+  // (QA Round 7 review) asked before the job: by then the agent's event is no longer being delivered, so its call could
+  // only be told "done" (lord-server refuses the job's lock too, by the run's origin)
+  const agentNow = () => { try { return typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { return true; } };
+  sdk.session = Object.freeze({ lock: () => { if (agentNow()) { try { lord.hands.refuseInput?.('person-only'); } catch (e) { /* refused anyway */ } return; } Promise.resolve().then(lockForTheme); }, quit: () => { lord.themes.quitByTheme(); Promise.resolve().then(quitForTheme); }, canPower: () => SDK.session.canPower?.(),
     // a countdown the theme starts never confirms by itself: only the person's real click or key does (powermodel.js)
     restart: () => SDK.session.restart({ byTheme: true }), shutdown: () => SDK.session.shutdown({ byTheme: true }), managed: () => SDK.session.managed() });
   sdk.spotlight = Object.freeze({ toggle: (d) => SDK.spotlight.toggle(sanitizeIn(d)), open: (d) => SDK.spotlight.open?.(sanitizeIn(d)), close: () => SDK.spotlight.close?.() });

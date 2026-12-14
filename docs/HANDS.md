@@ -1355,8 +1355,10 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   while the agent's event is delivered (`hands.c` `hands_refuse_delivery`: only during the agent's own delivery, the
   first reason, used once; it only refuses, so a community theme may call it too). App skins are never a community
   theme's (`themeapi.js` has no `registerAppSkins`), so `handsMarks` is only ever said by an official, code-signed theme. Lock screen and Switch user are final in every official theme's menu, and the agent's
-  ❖L does not lock (`shortcuts.js`). `session.lock` is deliberately not a guarded native: the idle lock and the lock
-  before sleep run from callbacks, and the sticky rule would keep the screen unlocked after an agent's turn.
+  ❖L does not lock (`shortcuts.js`). `lord.session.lock` and `switchUser` refuse in C the agent's input being delivered
+  and a run it started (`js_sys.c` `session_agent`: `hands_delivering()` or origin `agent`, the call told `final-action`);
+  deliberately not the guarded-native sticky rule: the idle lock and the lock before sleep run from callbacks, and that
+  rule would keep the screen unlocked after an agent's turn. A community theme's `session.lock` asks before its job.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the
