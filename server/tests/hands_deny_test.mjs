@@ -336,6 +336,8 @@ yes('Tab skips person-only controls for an agent', has('sdk/focus.js', /agentKey
 yes('a person-only control swallows an agent\'s key', has('sdk/focus.js', /if \(agentKey\(\) && deniedUp\(n\)\) return true;/));
 yes('a person-only app is never opened by an agent', has('sdk/hands.jsx', /if \(appClosed\(app\.id\)\) return \{ error: appNever\(app\.id\) \? 'person-only' : 'hidden-from-agent' \}/) &&
   has('sdk/hands.jsx', /const appClosed = \(id\) => \(openLevel\(\) \? appNever\(id\) : appDenied\(id\)\);/));
+yes('a person-only app in front: every key refused, told apart from a password (QA Round 7, O-1)', has('sdk/hands.jsx', /const denied = !secure && \(frontDenied \|\| held\.some\(\(n\) => deniedOrProtected\(n, a\.grant, a\.grantKey\)\)\)/)
+  && has('sdk/hands.jsx', /return \{ secure, denied, nodes,/) && /if \(denied\) \{ \*why = HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; \}/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')));
 yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /frontDenied = !!\(f && appClosed\(appOfId\(f\)\) && !lentFront\)/));
 // final steps outside a lent window (security review of handoff v2): Backups' pick saves at once, the Trash for good
 {
@@ -417,6 +419,16 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // SDK's own: Search's "Log out" result and the row that draws it, the power dialog's confirm button.
   const sp = src('sdk/spotlight.js');
   yes('Search: the Log out result is final and its row says so', /id: 'logout', name: t\('shell\.menu\.logout'\), final: true/.test(sp) && /handsFinal: it\.final === true \? true : undefined/.test(sp));
+  // (QA Round 7) HL-2: Lock screen is final too; O-1: a result that opens a person-only app or Settings page is final
+  // (Store results, the optional apps' Store pages, an app or page of sdk/handsdeny.js), from the lists, not a copy
+  yes('Search: the Lock screen result is final', /id: 'lock', name: t\('shell\.menu\.lock'\), final: true/.test(sp));
+  yes('Search: personOpens uses the deny lists', /export const personOpens = \(kind, id\) => \(kind === 'app' \? appDenied\(id\) : kind === 'settings' \? settingsPageDenied\(id\) : false\)/.test(sp)
+    && /import \{ appDenied, settingsPageDenied \} from '\.\/handsdeny\.js'/.test(sp));
+  yes('Search: an app result is final when the app is person-only', /final: personOpens\('app', a\.id\), run: \(\) => launchApp\(a\.id\)/.test(sp));
+  yes('Search: a Settings result is final when the page is person-only', /final: personOpens\('settings', x\.id\), run: \(\) => wm\.open\('settings'/.test(sp));
+  yes('Search: every result that opens the Store is final', (sp.match(/wm\.open\('store'|openStorePage\(/g) || []).length === 2
+    && /final: true, run: \(\) => openStorePage\(a\.id\)/.test(sp) && /final: true, run: \(\) => wm\.open\('store', \{ args: \{ search: query/.test(sp));
+  yes('Search: both runs refuse a final result for an agent\'s input before the timer', (sp.match(/if \(item\.final && agentInput\(\)\) \{ console\.log\('hands: final result refused'\); return; \}/g) || []).length === 2);
   yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
   // Enter in a search surface runs the lit result, which no key gate could ask: the surface says which row that is
   // (handsSelected) and lord-server asks it before an agent's Enter; a surface that says nothing refuses the Enter.
