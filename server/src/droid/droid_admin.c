@@ -232,9 +232,11 @@ int droida_unit(uid_t uid, char *out, size_t n) {
 static int freeze_says(const char *unit, const char *sub) {
     char p[512], c = 0;
     snprintf(p, sizeof p, "%s/%s%s/cgroup.freeze", DROIDA_CGROUP, unit, sub);
-    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    /* O_NONBLOCK and a regular file only: nothing that owns android/ could make root wait on a FIFO there */
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return 0;
-    int r = read(fd, &c, 1) == 1 && c == '1';
+    struct stat st;
+    int r = !fstat(fd, &st) && S_ISREG(st.st_mode) && read(fd, &c, 1) == 1 && c == '1';
     close(fd);
     return r;
 }
@@ -899,12 +901,15 @@ static int child_freeze(uid_t uid, int on) {
     char unit[64], p[512];
     if (droida_unit(uid, unit, sizeof unit)) return -1;
     snprintf(p, sizeof p, "%s/%s/android", DROIDA_CGROUP, unit);
-    struct stat st;
-    if (lstat(p, &st) || !S_ISDIR(st.st_mode)) return -1;
-    snprintf(p, sizeof p, "%s/%s/android/cgroup.freeze", DROIDA_CGROUP, unit);
-    int fd = open(p, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
+    /* the directory opened once (never a link), the file under that fd: no window between the look and the write;
+     * O_NONBLOCK and a regular file only (a FIFO planted there off cgroupfs never holds root) */
+    int dfd = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dfd < 0) return -1;
+    int fd = openat(dfd, "cgroup.freeze", O_WRONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    close(dfd);
     if (fd < 0) return -1;
-    int ok = write(fd, on ? "1" : "0", 1) == 1;
+    struct stat st;
+    int ok = !fstat(fd, &st) && S_ISREG(st.st_mode) && write(fd, on ? "1" : "0", 1) == 1;
     close(fd);
     return ok ? 0 : -1;
 }

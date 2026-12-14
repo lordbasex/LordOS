@@ -736,6 +736,20 @@ int main(void) {
     droid_act_freeze(&me, "on", 2);
     CHECK(said_is("ERR android.freezeFailed") && !ran[0], "a linked child is never frozen: %s", said);
     droid_act_stop(&me, "", 0);
+    /* a real child whose cgroup.freeze is a link: never written through; a FIFO there: refused at once, root never waits */
+    droid_act_start(&me, "", 0);
+    sh("rm -rf " D "/cgroup/lordos-android-1000.service/android && mkdir -p " D "/cgroup/lordos-android-1000.service/android && "
+       "printf 0 > " D "/elsewhere/target && ln -s " D "/elsewhere/target " D "/cgroup/lordos-android-1000.service/android/cgroup.freeze");
+    clear();
+    droid_act_freeze(&me, "on", 2);
+    CHECK(said_is("ERR android.freezeFailed") && !ran[0] && file_is(D "/elsewhere/target", "0"),
+          "a linked cgroup.freeze is never written through: %s", said);
+    sh("rm -f " D "/cgroup/lordos-android-1000.service/android/cgroup.freeze && mkfifo " D "/cgroup/lordos-android-1000.service/android/cgroup.freeze");
+    clear();
+    droid_act_freeze(&me, "on", 2);
+    CHECK(said_is("ERR android.freezeFailed") && !ran[0], "a FIFO for cgroup.freeze refused without waiting: %s", said);
+    { int fz = 1; CHECK(droida_running(1000, &fz) && !fz, "a FIFO never reads as paused"); }
+    droid_act_stop(&me, "", 0);
     clear();
     droid_act_stop(&me, "", 0);
     CHECK(said_is("OK android.stopped") && !ran[0], "stopped twice runs nothing");

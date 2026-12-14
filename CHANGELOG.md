@@ -440,7 +440,7 @@ In development (the latest release is 0.8.10.1-beta).
   nothing (the share's bind, its route, its outbox) and lord-droid-wm reads either freeze (LordOS-bridge; with an older
   lordos-bridge-android, a stop of a paused Android waits for lord-droid's 15 s SIGKILL instead of thawing it, still
   never the ~90 s hang). Tests in `droid-admin-test` (the child frozen and thawed with nothing run, the child thawed
-  before lord-droid stop runs, an old whole-unit freeze read and thawed, a missing or linked child never frozen);
+  before lord-droid stop runs, an old whole-unit freeze read and thawed, a missing or linked child never frozen, a linked `cgroup.freeze` never written through and a FIFO there refused at once: the child's directory is opened without following links and its `cgroup.freeze` under that descriptor, non-blocking and only as a regular file); `lord-droid stop` itself thaws a paused Android first (either pause), so a stop while paused never fails with "Cannot perform operation on frozen unit" (QA);
   `tools/vm/e2e/android-hands.py` reads either freeze. Checked on the VM: paused, then reboot (Android stopped in
   4 s, back in 20 s), `systemctl stop` (3.7 s, clean), Stop Android (under 1 s) and log out (4 s).
 - **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
