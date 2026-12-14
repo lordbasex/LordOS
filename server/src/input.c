@@ -173,7 +173,8 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
         for (size_t i = 0; i < (size_t)n / sizeof evs[0]; i++) {
             /* the kernel's queue overflowed (the main loop was away): the events up to the next SYN_REPORT are half
              * of what happened, then every key and button is resynced (inputkind.h). A touchpad's and a tablet's own
-             * drivers see the drop and its SYN_REPORT too: they skip to it and resync their contacts and axes. */
+             * drivers see the drop and its SYN_REPORT too: they skip to it (the touchpad rereads its contacts there;
+             * the tablet only waits for its next axis values). */
             if (evs[i].type == EV_SYN && evs[i].code == SYN_DROPPED) {
                 if (!d->dropped) fprintf(stderr, "input: %s: the kernel's event queue overflowed; keys resynced\n", d->name);
                 d->dropped = 1;
@@ -212,7 +213,9 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
             if (d->keyboard && evs[i].type == EV_KEY && evs[i].value == 1 && evs[i].code >= KEY_Q && evs[i].code <= KEY_M) d->typed = 1;
             if (evs[i].type == EV_KEY) {
                 /* after a resync, a release or repeat of a key never delivered down goes no further; once every key
-                 * the kernel had down for itself is settled, the device is consistent again and nothing is filtered */
+                 * the kernel had down for itself is settled, the device is consistent again and nothing is filtered.
+                 * A key dropped above for good (a system-keys device's other codes, a brightness echo) never settles
+                 * here: the filter then stays on, which only keeps dropping unmatched releases. */
                 if (d->resynced && !input_held_pass(d->held, d->undelivered, evs[i].code, evs[i].value, &d->resynced)) continue;
                 input_held_note(d->held, evs[i].code, evs[i].value);
             }

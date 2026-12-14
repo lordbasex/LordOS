@@ -179,7 +179,10 @@ In development (the latest release is 0.8.10.1-beta).
   leaving a drag going. They now take the same path as keyboards and mice:
   - their drivers still see the drop and its `SYN_REPORT` (the touchpad rereads its contacts there);
   - then every button they had delivered as down that the kernel says is up gets its release, so the click goes up,
-    the tip lifts and the pen leaves proximity.
+    the tip lifts and the pen leaves proximity;
+  - as for keyboards, their key and button events read in the same batch after the drop are older than the kernel's
+    answer and are not used. A pen coming into proximity or touching, or a click, at that very moment is missed
+    (lift or click again), rather than delivered from a stale state.
 - **After a resync, the release filter ends once the device is consistent again.** Until now `InputDevice.resynced`
   stayed set for good after one overflow. What it guards: a release or repeat of a key the kernel had down at the
   resync but lord-server never delivered down (its press was dropped). Without the filter, that release would reach

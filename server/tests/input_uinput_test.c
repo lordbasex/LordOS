@@ -7,6 +7,7 @@
  * Needs a writable /dev/uinput (root or a uinput group): otherwise "skipped: needs /dev/uinput". Its own device is
  * grabbed (EVIOCGRAB) as soon as it appears, and only F13–F24 are used, which nothing on a desktop acts on. */
 #include "../src/input.h"
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/uinput.h>
@@ -50,16 +51,28 @@ int main(void) {
         printf("input-uinput-test: skipped: needs /dev/uinput (could not create a device: %s)\n", strerror(errno));
         return 0;
     }
-    char sys[64] = "", path[160];
-    int efd = -1;
+    char sys[64] = "", path[300];
+    int efd = -1, denied = 0;
     if (ioctl(ufd, UI_GET_SYSNAME(sizeof sys), sys) >= 0) {
-        for (int tries = 0; tries < 100 && efd < 0; tries++, nap(20))
-            for (int n = 0; n < 64 && efd < 0; n++) {
-                snprintf(path, sizeof path, "/sys/devices/virtual/input/%s/event%d", sys, n);
-                if (access(path, F_OK)) continue;
-                snprintf(path, sizeof path, "/dev/input/event%d", n);
-                efd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-            }
+        char dir[128];
+        snprintf(dir, sizeof dir, "/sys/devices/virtual/input/%s", sys);
+        for (int tries = 0; tries < 100 && efd < 0 && !denied; tries++) {
+            DIR *dd = opendir(dir);
+            struct dirent *de;
+            while (dd && efd < 0 && (de = readdir(dd)))
+                if (!strncmp(de->d_name, "event", 5)) {
+                    snprintf(path, sizeof path, "/dev/input/%s", de->d_name);
+                    efd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+                    if (efd < 0 && errno == EACCES) denied = 1;
+                }
+            if (dd) closedir(dd);
+            if (efd < 0 && !denied) nap(20);
+        }
+    }
+    if (denied) {
+        printf("input-uinput-test: skipped: needs /dev/uinput and its event node readable (%s: permission denied)\n", path);
+        ioctl(ufd, UI_DEV_DESTROY);
+        return 0;
     }
     if (efd < 0) { printf("FAIL: the uinput device's event node did not appear\n"); ioctl(ufd, UI_DEV_DESTROY); return 1; }
     if (ioctl(efd, EVIOCGRAB, 1) < 0) printf("note: could not grab the test device (%s); going on\n", strerror(errno));
