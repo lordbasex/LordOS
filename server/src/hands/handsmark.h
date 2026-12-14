@@ -77,5 +77,8 @@ int  hands_popup_why(const Node *root);
 int  hands_popup_enter_why(const Node *root);
 /* the text field with the keys now (its box), or NULL for none */
 void hands_field_set(const Node *n);
+/* n can be a text field's box (lord.hands.textField takes nothing else): a plain box that takes the pointer, below a
+ * surface of a layer; not the root, a layer, a surface (a layer's child), a text, a picture or a box-none scope */
+int  hands_field_node_ok(const Node *n, const Node *root);
 
 #endif

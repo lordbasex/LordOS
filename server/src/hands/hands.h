@@ -595,6 +595,9 @@ int  hands_active(void);                     /* a Hands client is granted and co
 enum { HANDS_ORIGIN_SHELL = 0, HANDS_ORIGIN_OTHER = 1, HANDS_ORIGIN_AGENT = 2 };
 int  hands_delivering(void);                 /* the agent's input is delivered, or a shell call for it runs, now */
 int  hands_origin_refused(int origin);
+/* the person's Enter is held back (not delivered, not counted as theirs): the last input was an agent's and the lit result
+ * of a search surface is one an agent never runs. value: 1 down, 2 repeat, 0 up (the decision is the down's) */
+int  hands_person_enter_held(int code, int value);
 void hands_person_press(void);               /* a real click or key (on_input, a remote viewer): the person's own again */
 /* what a lord.<ns>.<fn> native is to an agent's input: HANDS_G_REFUSE (a security-state change), HANDS_G_CLIP
  * (lord.clipboard.get: "" while the clipboard holds a secret) or HANDS_G_NONE (js.c prof_call) */

@@ -390,7 +390,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // lord-server fails closed on a surface of the overlay or popover layer that nothing classified, so a theme's menu
   // needs no mark to be safe; and the field mark that lifts it is set by the SDK's focus code only, for a field's box
   const hm = src('server/src/hands/handsmark.c');
-  yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 0\) && !popup_has\(c, 0, 1\) && popup_shows\(c, 0, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm));
+  yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 1\) && popup_unclassified\(c, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm) && /return popup_has\(c, 0, 0\) \? popup_loose\(c, 0, laid\) : popup_shows\(c, 0, laid\);/.test(hm));
   // which field has the keys is one holder in lord-server (hands_field_set), said by the SDK's focus code only; no node
   // prop exists for it, so nothing can be left set on a node, and a community theme's code on the stack only clears
   const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /hands\??\.textField|handsField/.test(src(f)));
@@ -422,7 +422,7 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   // (handsSelected) and lord-server asks it before an agent's Enter; a surface that says nothing refuses the Enter.
   yes('Search (the SDK\'s panel): the lit row says handsSelected', /handsSelected: active,/.test(sp));
   yes('the runtime passes handsSelected to lord-server', /lord\.setProp\(inst\.id, 'handsSelected', !!next\.handsSelected\)/.test(src('runtime/index.js')));
-  yes('lord-server: no lit row in the excused surface refuses the Enter (fail closed)', /if \(!seen\) return HANDS_WHY_DENIED_NODE;/.test(hm));
+  yes('lord-server: no lit row in the excused surface refuses the Enter (fail closed)', /if \(!seen && popup_unclassified\(c, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE;/.test(hm));
   const hc = src('server/src/hands/hands.c');
   yes('the Enter is asked at each place an agent\'s Enter is sent (a key, typed text, the paced typing)', (hc.match(/enter_refused\(/g) || []).length === 4);
   if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
@@ -452,6 +452,54 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     yes(`${id}'s menu: a row whose submenu holds a person's row is marked`, /submenu && holdsPersonRow\((it|item)\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(m));
     yes(`${id}'s menu: a final row is marked`, /handsFinal=\{(it|item)\.final === true \? true : undefined\}/.test(m));
   }
+}
+
+// Review 2026-12-14: the action behind a final result survives a deferral, and LordOS's own panels say what they are
+{
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const sys = src('server/src/ui/js_sys.c'), sp = src('sdk/spotlight.js'), sr = src('sdk/sessionrestore.jsx'), js = src('server/src/ui/js.c');
+  const fq = sys.slice(sys.indexOf('static JSValue f_quit('), sys.indexOf('static JSValue f_measure_text('));
+  yes('lord.quit asks the run\'s origin (a timer an agent\'s click set is the agent\'s) before it ends anything',
+    /hands_origin_refused\(js_run_origin\(\)\)/.test(fq) && fq.indexOf('hands_origin_refused') < fq.indexOf('ui.quit_requested = 1') && /hands\.refused/.test(fq));
+  yes('a refused quit does not stay marked as the theme\'s', /ui\.quit_by_theme = 0;/.test(fq) && fq.indexOf('ui.quit_by_theme = 0') < fq.indexOf('ui.quit_requested = 1'));
+  const lo = sr.slice(sr.indexOf('export function logOut()'), sr.indexOf('export function resumeSession()'));
+  yes('logOut asks lord.quit first: a refusal leaves the session\'s saving as it was', lo.indexOf('lord.quit()') > 0 && lo.indexOf('lord.quit()') < lo.indexOf('flushSession(true)') && /try \{ lord\.quit\(\); \} catch/.test(lo));
+  yes('the shared search run and the panel\'s own refuse a final result for an agent\'s input before the timer',
+    (sp.match(/if \(item\.final && agentInput\(\)\)/g) || []).length === 2 && sp.split('if (item.final && agentInput())').slice(1).every((x) => x.indexOf('setTimeout') > 0));
+  // the real code, a fake lord: run() with the agent's input on, and off
+  {
+    const body = sp.slice(sp.indexOf('const agentInput ='), sp.indexOf('// The same search for another surface'));
+    const runSrc = sp.slice(sp.indexOf('  run(item, reveal = false) {'), sp.indexOf('};', sp.indexOf('  run(item, reveal = false) {')));
+    const mk = new Function('lord', 'noteUse', 'setTimeout', 'console', `${body}; return { ${runSrc.trim()} };`);
+    let inj = true, ran = 0, timers = 0;
+    const o = mk({ hands: { injecting: () => inj } }, () => {}, (f) => { timers++; f(); }, { log() {} });
+    o.run({ key: 'action:logout', final: true, run: () => { ran++; } });
+    yes('run: a final result under an agent\'s input neither runs nor sets a timer', ran === 0 && timers === 0);
+    o.run({ key: 'app:x', run: () => { ran++; } });
+    yes('run: an ordinary result under an agent\'s input runs', ran === 1 && timers === 1);
+    inj = false;
+    o.run({ key: 'action:logout', final: true, run: () => { ran++; } });
+    yes('run: the person\'s own choice of a final result runs', ran === 2);
+  }
+  yes('handsPopup "panel" is never a community theme\'s node', /if \(n && panel && n->theme_own\) n->hands_popup = 0;/.test(js));
+  yes('the community facade\'s Overlay passes no panel', /h\(SDK\.Overlay, \{ anchor: refFromTheme\(p\.anchor\), onClose: [^}]*, layer \}/.test(src('sdk/themeapi.js')));
+  yes('the runtime sends the panel word', /lord\.setProp\(inst\.id, 'handsPopup', now\)/.test(src('runtime/index.js')));
+  for (const [f, re] of [['sdk/spotlight.js', /handsPopup: 'panel', onClick: \(\) => spotlight\.close\(\)/], ['sdk/livespeech.jsx', /<View handsPopup="panel" onClick=/], ['sdk/emoji.jsx', /emojiPanel: true,\n\s*handsPopup: 'panel'/],
+    ['sdk/clipboard.js', /handsPopup: 'panel', onClick: close/], ['sdk/appswitcher.jsx', /handsPopup: 'panel'/], ['sdk/overview.jsx', /handsPopup: 'panel'/], ['sdk/maximizemenu.jsx', /handsPopup="panel"/],
+    ['sdk/windowmenuui.jsx', /handsPopup="panel"/], ['sdk/deskwidgets.jsx', /handsPopup="panel"/], ['sdk/layers.js', /handsPopup: panel \? 'panel' : undefined/]])
+    yes(`${f}: LordOS's own surface says it is a panel`, re.test(src(f)));
+  yes('Settings\' own select list, which takes the keys, says it is a menu', /<View ref=\{menu\} handsPopup style=/.test(src('apps/settings/ui.jsx')));
+  // every Overlay of the SDK and the apps in the pop-up layers is a panel (tooltips are another layer)
+  const loose = [];
+  for (const dir of ['sdk', ...readdirSync(`${root}apps`).map((a) => `apps/${a}`)]) {
+    let names = [];
+    try { names = readdirSync(`${root}${dir}`); } catch (e) { continue; }
+    for (const n of names.filter((x) => /\.jsx?$/.test(x) && !/bundle|layers\.js|videowidget|statusplace|statusitems|traymodel|^index\.js$/.test(x))) {
+      const t = src(`${dir}/${n}`);
+      for (const m of t.matchAll(/<Overlay (?!panel)[^>]*>|h\(Overlay, \{ (?!panel)[^}]*\}/g)) if (!/layer="tooltip"|index=\{/.test(m[0])) loose.push(`${dir}/${n}: ${m[0].slice(0, 60)}`);
+    }
+  }
+  yes(`no Overlay of LordOS's own is left unclassified (${loose.join(' | ')})`, loose.length === 0);
 }
 
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

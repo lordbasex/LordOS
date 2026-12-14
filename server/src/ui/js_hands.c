@@ -272,6 +272,9 @@ static JSValue f_text_field(JSContext *c, JSValueConst t, int argc, JSValueConst
     (void)t;
     int32_t id = 0;
     const Node *n = argc > 0 && JS_IsNumber(argv[0]) && !JS_ToInt32(c, &id, argv[0]) && id > 0 ? node_get(id) : NULL;
+    /* only what a field's box can be: a plain box that takes the pointer, inside a surface. Never the root, a layer or
+     * a surface itself (a child of a layer), nor a text or a picture: anything else clears, as 0 does */
+    if (n && !hands_field_node_ok(n, ui.root)) n = NULL;
     hands_field_set(jst_on_stack(c) ? NULL : n);
     return JS_UNDEFINED;
 }

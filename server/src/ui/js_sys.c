@@ -1135,6 +1135,15 @@ static JSValue f_time_reload(JSContext *c, JSValueConst this_val, int argc, JSVa
 
 static JSValue f_quit(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
+    /* logging out is the person's own (docs/HANDS.md): never on an AI agent's input, nor in a timer, an animation frame
+     * or a promise job that its click or key set (js_run_origin: the run's origin outlives the deferral, unlike
+     * lord.hands.injecting, which is only true while the event itself is delivered). lord.quit is installed without
+     * prof_call, so hands_native_guard's list never reached it: asked here */
+    if (hands_origin_refused(js_run_origin())) {
+        fprintf(stderr, "js: hands: lord.quit refused (an AI agent's input)\n");
+        ui.quit_by_theme = 0;               /* lord.themes.quitByTheme came first: nothing ended, nothing is the theme's */
+        return js_throw_code(c, "hands.refused", NULL);
+    }
     ui.quit_requested = 1;
     /* a community theme logging out by itself (its code on the stack, or a call made for it): its crash count stays
      * (main.c clears it only for ends the person caused outside the theme's reach) */

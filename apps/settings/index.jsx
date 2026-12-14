@@ -266,7 +266,7 @@ function PreferredLanguages({ langs, onPrimary }) {
           </View>
         </View>
         {adding ? (
-          <Overlay anchor={plus} onClose={() => { if (escCleared.current) { escCleared.current = false; return; } setAdding(null); }}>
+          <Overlay panel anchor={plus} onClose={() => { if (escCleared.current) { escCleared.current = false; return; } setAdding(null); }}>
             <AddLanguage langs={langs} have={list} all={adding === 'all'} count={count} onAdd={add} onPick={(id) => { setAdding(null); setSel(id); }} escCleared={escCleared} />
           </Overlay>
         ) : null}

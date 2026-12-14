@@ -153,6 +153,14 @@ int hands_node_why(const Node *n, const Node *root, int open) {
     }
     return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
 }
+/* A layer's band by its zIndex, compared as the float it is: a cast to int of a NaN or of a value outside an int's
+ * range is undefined in C. NaN says nothing of where the layer is drawn: the pop-up layers' rules, the strictest. */
+enum { BAND_PLACE, BAND_POPUP, BAND_SYSTEM };
+static int z_band(float z) {
+    if (z != z) return BAND_POPUP;
+    if (z >= (float)HANDS_SYSTEM_Z) return BAND_SYSTEM;
+    return z >= (float)HANDS_POPUP_Z0 && z < (float)HANDS_POPUP_Z1 ? BAND_POPUP : BAND_PLACE;
+}
 /* a person-only surface's, whatever opens it for a click: level `full`, the lent window's root */
 static int popup_persons(const Node *n) {
     for (const Node *a = n; a; a = a->parent) if (a->hands_deny) return 1;
@@ -166,7 +174,7 @@ static int popup_lent(const Node *n) {
 static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
     if (!n || n->s.display_none) return 0;
     if (depth > 4096) return HANDS_WHY_NEVER;
-    if (n->hands_popup) menu = 1;
+    if (n->hands_popup == 1) menu = 1;           /* (2, a panel of LordOS's own, is classified but no menu) */
     /* a box that takes no click itself (box-none: the layer's and Overlay's scope boxes) is no pop-up, what it holds is */
     if (n->s.pointer_none != POINTER_BOX_NONE) {
         int w = hands_node_why(n, root, 0);
@@ -185,7 +193,7 @@ static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
 static int inplace_walk(const Node *n, const Node *root, int depth) {
     if (!n || n->s.display_none) return 0;
     if (depth > 4096) return HANDS_WHY_NEVER;
-    if (n->hands_popup) return popup_walk(n, root, depth, 1);
+    if (n->hands_popup == 1) return popup_walk(n, root, depth, 1);
     for (const Node *c = n->first; c; c = c->next) { int w = inplace_walk(c, root, depth + 1); if (w) return w; }
     return 0;
 }
@@ -194,6 +202,11 @@ static int inplace_walk(const Node *n, const Node *root, int depth) {
  * to clear, so none can be left behind. id and serial: a node that took a freed id is not it. */
 static int field_id;
 static uint64_t field_serial;
+int hands_field_node_ok(const Node *n, const Node *root) {
+    if (!n || !root || n->type != NODE_VIEW || n->s.pointer_none == POINTER_BOX_NONE) return 0;
+    if (n == root || n->parent == root || (n->parent && n->parent->parent == root)) return 0;
+    return 1;
+}
 void hands_field_set(const Node *n) { field_id = n ? n->id : 0; field_serial = n ? n->serial : 0; }
 /* under n: the classified menu (handsPopup), or the text field with the keys */
 static int popup_has(const Node *n, int depth, int field) {
@@ -202,20 +215,42 @@ static int popup_has(const Node *n, int depth, int field) {
     for (const Node *c = n->first; c; c = c->next) if (popup_has(c, depth + 1, field)) return 1;
     return 0;
 }
-/* something of n shows: a box of its own (not box-none), bigger than a point once the layer is laid out (laid; a
- * theme's 1 x 1 keeper of a layer is nothing; before the layout every box counts) */
+/* n is bigger than a point: by its box once the layer is laid out (laid), before that by its style (a theme's keeper
+ * of a layer is a box of a fixed 1 x 1: nothing, laid out or not; any other box counts until its size is known) */
+static int bigger_than_point(const Node *n, int laid) {
+    if (laid) return n->w > 1 && n->h > 1;
+    return !(n->s.width.unit == UNIT_PX && n->s.width.v <= 1 && n->s.height.unit == UNIT_PX && n->s.height.v <= 1);
+}
+/* something of n shows: a box of its own (not box-none), bigger than a point */
 static int popup_shows(const Node *n, int depth, int laid) {
     if (!n || n->s.display_none) return 0;
     if (depth > 4096) return 1;
-    if (n->s.pointer_none != POINTER_BOX_NONE && (!laid || (n->w > 1 && n->h > 1))) return 1;
+    if (n->s.pointer_none != POINTER_BOX_NONE && bigger_than_point(n, laid)) return 1;
     for (const Node *c = n->first; c; c = c->next) if (popup_shows(c, depth + 1, laid)) return 1;
     return 0;
 }
+/* content of n that no handsPopup box holds: something drawn that is not a plain box (a text, a picture, a terminal, a
+ * window's surface…), outside every classified box. A plain box around or beside the menu (a backdrop that closes it, a
+ * frame, a spacer) is nothing a key could choose; a row is read by its text or its icon. */
+static int popup_loose(const Node *n, int depth, int laid) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return 1;
+    if (n->hands_popup) return 0;
+    if (n->type != NODE_VIEW && bigger_than_point(n, laid)) return 1;
+    for (const Node *c = n->first; c; c = c->next) if (popup_loose(c, depth + 1, laid)) return 1;
+    return 0;
+}
+/* the surface c of a pop-up layer holds something nothing classified. With no handsPopup box in it: whatever shows.
+ * With one: what is drawn outside it (security review 2026-12-14: one mark anywhere used to classify the whole
+ * surface, so a marked box beside an unmarked menu switched both rules off for it). */
+static int popup_unclassified(const Node *c, int laid) {
+    return popup_has(c, 0, 0) ? popup_loose(c, 0, laid) : popup_shows(c, 0, laid);
+}
 int hands_popup_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
-        int z = (int)l->s.z_index;
-        if (z >= HANDS_SYSTEM_Z) continue;                  /* the system band: hands_prompt_up, and never an agent's */
-        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) { int w = inplace_walk(l, root, 0); if (w) return w; continue; }
+        int band = z_band(l->s.z_index);
+        if (band == BAND_SYSTEM) continue;                  /* the system band: hands_prompt_up, and never an agent's */
+        if (band == BAND_PLACE) { int w = inplace_walk(l, root, 0); if (w) return w; continue; }
         /* the layer's own container is not a pop-up: what it holds is */
         for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0, 0); if (w) return w; }
     }
@@ -224,10 +259,9 @@ int hands_popup_why(const Node *root) {
      * refused whatever it holds. Asked after everything above, so the one thing that lifts it, the text field with the
      * keys inside that very surface (hands_field_set), lifts nothing else. */
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
-        int z = (int)l->s.z_index;
-        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        if (z_band(l->s.z_index) != BAND_POPUP) continue;
         for (const Node *c = l->first; c; c = c->next)
-            if (!popup_has(c, 0, 0) && !popup_has(c, 0, 1) && popup_shows(c, 0, l->layout_ok)) return HANDS_WHY_DENIED_NODE;
+            if (!popup_has(c, 0, 1) && popup_unclassified(c, l->layout_ok)) return HANDS_WHY_DENIED_NODE;
     }
     return 0;
 }
@@ -250,14 +284,16 @@ static int enter_walk(const Node *n, const Node *root, const Node *top, int dept
 }
 int hands_popup_enter_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
-        int z = (int)l->s.z_index;
-        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        if (z_band(l->s.z_index) != BAND_POPUP) continue;
         for (const Node *c = l->first; c; c = c->next) {
-            /* only the surface the field excuses: an unclassified one that shows and holds the field with the keys */
-            if (popup_has(c, 0, 0) || !popup_has(c, 0, 1) || !popup_shows(c, 0, l->layout_ok)) continue;
+            /* the surface that holds the field with the keys: its lit row is asked, classified or not (the SDK's own
+             * Search is a panel) */
+            if (!popup_has(c, 0, 1)) continue;
             int seen = 0, w = enter_walk(c, root, c, 0, &seen);
             if (w) return w == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : w;
-            if (!seen) return HANDS_WHY_DENIED_NODE;        /* it says nothing of what its Enter runs: fail closed */
+            /* nothing lit: one of LordOS's own (classified whole) has a field whose Enter is the field's (Live Speech,
+             * a form); one with anything unclassified says nothing of what its Enter runs: fail closed */
+            if (!seen && popup_unclassified(c, l->layout_ok)) return HANDS_WHY_DENIED_NODE;
         }
     }
     return 0;

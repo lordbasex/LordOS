@@ -48,7 +48,7 @@ function TrayMenu({ btn, item, layout, close }) {
   const head = trayHeader(item);
   const list = trayMenu(layout, (entry) => { try { lord.sni.clicked(item.id, entry); } catch (e) { /* the app left */ } });
   const all = [...(head ? [{ header: head }] : []), ...(list.length ? list : [{ label: t('shell.tray.noMenu'), disabled: true }])];
-  return h(Overlay, { anchor: btn },
+  return h(Overlay, { panel: true, anchor: btn },
     h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items: all, onClose: close })));
 }
 

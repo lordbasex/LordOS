@@ -131,7 +131,11 @@ function applyProps(inst, prev, next) {
   const hf = (v) => (v === 'auto' ? 'auto' : !!v);
   if (hf(prev.handsFinal) !== hf(next.handsFinal)) lord.setProp(inst.id, 'handsFinal', hf(next.handsFinal));
   // handsPopup: a menu that takes the keys while it shows, with no node focused (the context menu, drawn in place): lord-server asks what it holds, a final row too, before an agent's key or text (docs/HANDS.md)
-  if (!!prev.handsPopup !== !!next.handsPopup) lord.setProp(inst.id, 'handsPopup', !!next.handsPopup);
+  {
+    // 'panel': one of LordOS's own surfaces that is no menu (classified: asked for its marks, not refused whole)
+    const was = prev.handsPopup === 'panel' ? 'panel' : !!prev.handsPopup, now = next.handsPopup === 'panel' ? 'panel' : !!next.handsPopup;
+    if (was !== now) lord.setProp(inst.id, 'handsPopup', now);
+  }
   // handsSelected: the lit row of a search surface, the one its Enter runs: lord-server asks it before an agent's Enter
   if (!!prev.handsSelected !== !!next.handsSelected) lord.setProp(inst.id, 'handsSelected', !!next.handsSelected);
   // cubeTrigger: the shell's own control that opens the desktop cube (its pager, its cube button): a primary press of

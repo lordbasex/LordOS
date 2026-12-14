@@ -1854,6 +1854,10 @@ def search_enter():
             time.sleep(4.2)
             try:
                 person_key(a, 28)
+                time.sleep(1.5)
+                check(a.p.poll() is None and not a.text('windows_context').startswith('ERROR'), f'{theme}: the person\'s Enter straight after the agent\'s typing is held back (the agent lit that result)')
+                person_key(a, 42)                           # any other key of theirs (Shift): the next Enter is theirs
+                person_key(a, 28)
             except OSError:
                 gone = True
             for _ in range(40):
@@ -1865,6 +1869,99 @@ def search_enter():
                 except (OSError, ValueError):
                     gone = True
             check(gone, f'{theme}: the person\'s Enter runs it: the session is logged out')
+        finally:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(seed, ignore_errors=True)
+
+
+def search_click():
+    print('14g. a theme\'s own search: the agent types "log out" and clicks the result: the session stays; then the person\'s Enter is held, their click runs it')
+    # Review 2026-12-14. Classic's start menu and Workspaces' Search draw their own result rows; in a snapshot that does
+    # not mark them final the agent's click reaches the row, and the shared run deferred the action with a timer, where
+    # lord.hands.injecting() is already false: it logged out. Now the run refuses a final result for an agent's input
+    # before the timer, and lord.quit itself refuses a run whose origin is the agent's. With the marks (the pinned
+    # snapshot that carries them) the click is refused before it is sent. Either way the session stays.
+    # Then the person's own Enter: the lit result was put there by the agent's typing, so it is held back until the
+    # person does something else; their click on the row logs out (the positive control: the row does run).
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'classic': [(467, 777)], 'workspaces': [(40, 141)]}
+    for theme in ('classic', 'workspaces'):
+        a, seed = theme_desktop(theme)
+        gone = False
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+            for x, y in paths[theme]:
+                person_at(a, x, y)
+                time.sleep(1.2)
+            k = a.text('computer', action='type', text='log out')
+            time.sleep(1.0)
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(not k.startswith('ERROR') and row is not None, f'{theme}: the agent types "log out", the result is there ({k[:40]})')
+            if not row:
+                continue
+            marked = 'final' in (row.group(2) or '')
+            cx, cy = int(row.group(3)) + int(row.group(5)) // 2, int(row.group(4)) + int(row.group(6)) // 2
+            for how, args in (('by ref', {'ref': row.group(1)}), ('by coordinate', {'coordinate': [cx, cy]})):
+                c = a.text('computer', action='left_click', **args)
+                check(c.startswith('ERROR') and 'final-action' in c if marked else True, f'{theme}: the agent\'s click {how} on the result: {"refused as final" if marked else "sent (the snapshot does not mark the row)"} ({c[:60]})')
+                time.sleep(2.5)
+                alive = a.p.poll() is None and not a.text('windows_context').startswith('ERROR')
+                check(alive, f'{theme}: after the agent\'s click {how} the session goes on')
+                if not alive:
+                    break
+                t = a.text('read_window', window_id='desktop')
+                if not re.search(r'"(?:⏎ )?Log Out System action"', t):    # the theme closed its search at the click: again
+                    for x, y in paths[theme]:
+                        person_at(a, x, y)
+                        time.sleep(1.2)
+                    a.text('computer', action='type', text='log out')
+                    time.sleep(1.0)
+            if a.p.poll() is not None:
+                gone = True
+                continue
+            if not marked:
+                log = ''
+                for name in (os.path.join(a.dir, 'home', '.cache', 'lordos', 'shell.log'), os.path.join(a.dir, 'home', '.cache', 'lordos', 'compositor.log')):
+                    if os.path.exists(name):
+                        with open(name, encoding='utf-8', errors='replace') as f:
+                            log += f.read()
+                check('hands: final result refused' in log or 'lord.quit refused' in log, f'{theme}: the shell\'s log has the refusal of the action itself')
+            # the person's Enter right after the agent's typing: held back (nothing runs), and it is not their input yet
+            t = a.text('read_window', window_id='desktop')
+            row = re.search(r'clickable "(?:⏎ )?Log Out System action" \[(ref_\d+)\](?: \{([^}\n]*)\})?' + box, t)
+            check(row is not None, f'{theme}: the result is lit again after the agent\'s typing')
+            if not row:
+                continue
+            time.sleep(4.2)
+            person_key(a, 28)
+            time.sleep(2.0)
+            check(a.p.poll() is None and not a.text('windows_context').startswith('ERROR'), f'{theme}: the person\'s Enter on what the agent lit is held back: the session goes on')
+            person_key(a, 28)
+            time.sleep(1.5)
+            check(a.p.poll() is None, f'{theme}: a second Enter too (a held Enter is not the person\'s input)')
+            # their click on the row is theirs: it logs out
+            try:
+                person_at(a, int(row.group(3)) + int(row.group(5)) // 2, int(row.group(4)) + int(row.group(6)) // 2)
+            except OSError:
+                gone = True
+            for _ in range(40):
+                if gone:
+                    break
+                time.sleep(0.25)
+                try:
+                    gone = a.p.poll() is not None or a.text('windows_context').startswith('ERROR')
+                except (OSError, ValueError):
+                    gone = True
+            check(gone, f'{theme}: the person\'s own click on the row runs it: the session is logged out')
         finally:
             try:
                 a.close()
@@ -3272,7 +3369,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

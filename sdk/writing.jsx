@@ -164,5 +164,5 @@ export function WritingPanel({ anchor, at, bounds, job, onReplace, onClose }) {
       </View>
   );
   // no anchor: the caller's own layer (a web app's page menu, at screen coordinates); no onReplace: Copy only
-  return anchor ? <Overlay anchor={anchor}>{box}</Overlay> : box;
+  return anchor ? <Overlay panel anchor={anchor}>{box}</Overlay> : box;
 }

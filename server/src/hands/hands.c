@@ -1269,6 +1269,27 @@ void hands_person_press(void) {
 }
 unsigned long hands_ai_events(void) { return S.events; }
 
+/* The person's own Enter, asked by the host before the key counts as theirs (main.c on_input, remote_key). An agent may
+ * type in a search and so light a result, and then wait for the person's Enter to run it: while the last click or key
+ * was the agent's and the lit result of a search surface is one the agent's own Enter is refused (final, person-only, a
+ * password's; or a surface that does not say what its Enter runs: HandsHost.enter_place), the person's Enter is held
+ * back too, and does not count as their input. Any other key or click of theirs does: they move the selection, type or
+ * click the row, and Enter is theirs again. Decided when the key goes down; its repeats and its release follow.
+ * Why this and not refusing the agent's keys that put the selection there: lord-server only knows the lit row after
+ * the theme drew it, so a key could only be refused after it had already landed; here nothing runs in between. */
+int hands_person_enter_held(int code, int value) {
+    static unsigned char held[2];
+    int i = code == KEY_ENTER ? 0 : code == KEY_KPENTER ? 1 : -1;
+    if (i < 0) return 0;
+    if (value == 1) {
+        held[i] = !S.injecting && S.agent_seq && S.press_seq < S.agent_seq && S.h && S.h->enter_place && S.h->enter_place() != 0;
+        if (held[i]) fprintf(stderr, "hands: the person's Enter held back: the lit result was put there by an agent's input (press another key or click the row)\n");
+    }
+    int r = held[i];
+    if (value == 0) held[i] = 0;
+    return r;
+}
+
 
 /* ---- levels ---- */
 
@@ -2359,7 +2380,7 @@ static int gate(int kind, Gate *g, int *why) {
         JDoc d;
         int r = ask("focus", &a, &d, why);
         if (r) return r;
-        int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 1);
+        int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 0);    /* an answer that does not say so allows nothing */
         /* the keys go into a terminal: what is typed there runs (the call's risk becomes danger) */
         if (json_bool(d.root, "terminal", 0)) S.tr |= HANDS_TR_TERMINAL;
         take_word(d.root, "app", S.t_app, sizeof S.t_app);

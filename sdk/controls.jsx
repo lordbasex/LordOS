@@ -259,7 +259,7 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
       {trigger ? <View onClick={() => setOpen((o) => !o)} focusable onKeyDown={onKey}>{trigger(open)}</View>
         : <ToolbarButton icon={icon} label={label} title={open ? null : title} small={small} active={open} onClick={() => setOpen((o) => !o)} onKeyDown={onKey} />}
       {open && (
-        <Overlay anchor={btn}>
+        <Overlay panel anchor={btn}>
           <View ref={menu} handsPopup style={{ position: 'absolute', [up ? 'bottom' : 'top']: (trigger ? lord.getLayout(btn.current.id)[3] : small ? controlSize.small : controlSize.regular) + 4, [end ? 'right' : 'left']: 0,
             minWidth, maxWidth: Math.max(minWidth, MENU_MAX_W), paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
             border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
@@ -606,7 +606,7 @@ export function Popover({ anchor, onClose, width = 240, padding = 6, children, s
   const rtl = direction() === 'rtl';
   const x = Math.max(area.x + 8, Math.min(area.x + area.w - w - 8, rtl ? a.x + a.w - w : a.x));
   return (
-    <Overlay anchor={anchor}>
+    <Overlay panel anchor={anchor}>
       <View ref={box} style={[{ position: 'absolute', left: x - a.x, [up ? 'bottom' : 'top']: a.h + 4, width: w, ...(room ? { maxHeight: room } : null), padding,
         opacity: placed ? 1 : 0,
         borderRadius: t.menuRadius + 2, backgroundColor: popupBg(t), border: `1px solid ${t.separator}`, boxShadow: '0 12px 32px rgba(0,0,0,0.32)' }, style]}>
@@ -746,7 +746,7 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
         <Text style={{ fontSize: 9, color: t.textDim }}>▼</Text>
       </View>
       {open && (
-        <Overlay anchor={btn}>
+        <Overlay panel anchor={btn}>
           <View ref={list} handsPopup style={{ position: 'absolute', top: h + 4, [end ? 'right' : 'left']: 0, minWidth: Math.max(width, 160), padding: 5, borderRadius: t.menuRadius,
             backgroundColor: popupBg(t), border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {options.length > DROP_ROWS
