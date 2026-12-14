@@ -72,6 +72,18 @@ In development (the latest release is 0.8.10.1-beta).
   (15 of them now, 60 with libwayland's default), and then the client that sends next is the one disconnected and no
   new app connects until files are freed. An app that is not flooding is not touched: three quarters of the bound in
   shm pools sent at once to a stopped lord-server is accepted, and after each flood a second client opens a window.
+  Xwayland, which holds the pools of every X app, is never the one picked when all clients' pools are too many (only
+  its own bound applies to it): connections that each keep a little fewer pools than it would otherwise end every X
+  app at once. A child lord-server forks gets libc's `recvmsg()` and `sendmsg()` alone. A client's count is found by
+  its socket's number (one array index), never by walking a list, and no client is ended while one is being
+  dispatched: one told to go is ended after the dispatch, before the flush. The whole test also runs with a
+  lord-server built with ASan and UBSan, with no report (every mode passes, the shm pools of all clients included,
+  where the client ended is not the one whose request went over).
+- **GTK 4 style sheet: a read past the text to write.** The check that decides whether `~/.config/gtk-4.0/gtk.css`
+  is LordOS's to replace measured the new text with `strlen()`, on bgsave's copy of it, which has no NUL after it:
+  a read of one byte or more past the copy on bgsave's thread at every change of the window buttons' look (found
+  by ASan while running the test above). The length is now passed with the text (`tests/gtktheme_test.c` has the
+  case, an exact copy with nothing after it).
 
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`

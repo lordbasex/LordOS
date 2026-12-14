@@ -3,6 +3,7 @@
  *   make -C server build/gtktheme-test */
 #include "../src/ui/gtktheme.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int fails;
@@ -81,15 +82,26 @@ int main(void) {
     CHECK(strstr(round, "@import url(\"file:///usr/share/themes/LordOS/gtk-4.0/windowcontrols.css\");\n") != NULL);
     CHECK(strstr(flat, "Flat/gtk-4.0/windowcontrols.css") && !strstr(bare, "@import"));
     CHECK(strlen(round) < 400);
-    CHECK(gtk4_css_should_write("", 0, round));                          /* no file, or an empty one */
-    CHECK(gtk4_css_should_write(flat, strlen(flat), round));             /* LordOS's, another look */
-    CHECK(gtk4_css_should_write(bare, strlen(bare), round));             /* LordOS's, the sheet installed since */
-    CHECK(!gtk4_css_should_write(round, strlen(round), round));          /* already so */
+    CHECK(gtk4_css_should_write("", 0, round, strlen(round)));                          /* no file, or an empty one */
+    CHECK(gtk4_css_should_write(flat, strlen(flat), round, strlen(round)));             /* LordOS's, another look */
+    CHECK(gtk4_css_should_write(bare, strlen(bare), round, strlen(round)));             /* LordOS's, the sheet installed since */
+    CHECK(!gtk4_css_should_write(round, strlen(round), round, strlen(round)));          /* already so */
     static const char mine[] = "/* my own */\nwindow { background: red; }\n";
-    CHECK(!gtk4_css_should_write(mine, strlen(mine), round));
-    CHECK(!gtk4_css_should_write("/* LordOS", 9, round));                /* shorter than the mark: not ours */
-    CHECK(!gtk4_css_should_write(" " GTK4_CSS_MARK, strlen(GTK4_CSS_MARK) + 1, round));   /* not first */
-    CHECK(!gtk4_css_should_write("\n", 1, round));                       /* a blank line keeps LordOS out */
+    CHECK(!gtk4_css_should_write(mine, strlen(mine), round, strlen(round)));
+    CHECK(!gtk4_css_should_write("/* LordOS", 9, round, strlen(round)));                /* shorter than the mark: not ours */
+    CHECK(!gtk4_css_should_write(" " GTK4_CSS_MARK, strlen(GTK4_CSS_MARK) + 1, round, strlen(round)));   /* not first */
+    CHECK(!gtk4_css_should_write("\n", 1, round, strlen(round)));                       /* a blank line keeps LordOS out */
+    {   /* want as bgsave hands it over: its exact bytes, no NUL after them (read past them before; ASan) */
+        size_t wl = strlen(round);
+        char *exact = malloc(wl);
+        CHECK(exact != NULL);
+        if (exact) {
+            memcpy(exact, round, wl);
+            CHECK(gtk4_css_should_write(flat, strlen(flat), exact, wl));
+            CHECK(!gtk4_css_should_write(round, wl, exact, wl));
+            free(exact);
+        }
+    }
     /* what is there just before the rename: nothing, or the regular file of the size read; never a link (bgsave reads
      * "" through it), a FIFO, a file too big or not readable ("" read, bytes there), or one changed since the read */
     CHECK(gtk4_css_may_replace(0, 0, 0, 0));                             /* none */

@@ -32,7 +32,8 @@
  *     client and in all, from its request until the client has let go of the pool and of every buffer made from it
  *     (which is when libwayland unmaps it). A client with more than an eighth of the mappings (WLFDS_SHM_MAX at the
  *     most) is disconnected at the request that goes over; and when all clients together have more than half of
- *     them, the client with the most pools is disconnected, whoever asked: the other half stays lord-server's.
+ *     them, the client with the most pools (not Xwayland) is disconnected, whoever asked: the other half stays
+ *     lord-server's.
  * lord-server's log says who was disconnected and why. */
 #ifndef LORD_WLFDS_H
 #define LORD_WLFDS_H
@@ -55,6 +56,9 @@ void wlfds_client(struct wl_client *c);
 /* after the clients' requests were dispatched, and before flushing: the clients over a bound are destroyed (the ones
  * libwayland did not destroy already when it saw their error) */
 void wlfds_check(void);
+/* the client is Xwayland (the pools of every X app): never the one disconnected for all clients' pools together, only
+ * for its own bound */
+void wlfds_shared(struct wl_client *c);
 /* n more dmabuf planes kept open for the client (-1: it has too many, none is counted), n fewer */
 int wlfds_dmabuf_hold(struct wl_client *c, int n);
 void wlfds_dmabuf_release(struct wl_client *c, int n);

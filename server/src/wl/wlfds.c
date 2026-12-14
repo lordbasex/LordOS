@@ -27,6 +27,7 @@ typedef struct {
     int maps;                       /* its shm pools that are mapped here */
     const char *kill;               /* why it is disconnected; the error is posted once (told) */
     int told;
+    int shared;                     /* Xwayland: every X app's pools; never the one picked for all clients' pools */
 } Slot;
 
 static struct wl_list slots;
@@ -133,7 +134,11 @@ typedef struct { struct wl_listener gone; Pool *pool; } PoolBuf;
 /* the request whose new object exists only once its handler has run: looked for at the next message, or at the check */
 static struct { Slot *s; uint32_t id; Pool *pool; } pend;
 
-static Slot *slot_of(struct wl_client *c);
+/* a client's slot, by its socket (O(1)); none while it is being destroyed (slot_gone took it out) */
+static Slot *slot_of(struct wl_client *c) {
+    Slot *s = c ? slot_of_fd(wl_client_get_fd(c)) : NULL;
+    return s && s->c == c ? s : NULL;
+}
 static void pool_unref(Pool *p) {
     if (--p->refs > 0) return;
     Slot *s = slot_of(p->c);            /* none while its client is being destroyed: slot_gone took them all off */
@@ -196,11 +201,14 @@ static void shm_request(Slot *s, const struct wl_protocol_logger_message *m) {
     shm_all++;
     if (s->maps > shm_max && !s->kill) { s->kill = WHY_SHM; tell(s); }
     if (shm_all <= shm_all_max) return;
-    /* every client's pools together are too many: the one with the most goes (this one, or another at the check) */
+    /* every client's pools together are too many: the one with the most goes (this one, or another at the check).
+     * Not Xwayland, which holds the pools of every X app: connections that each keep a little fewer pools than it
+     * would otherwise pick it and end them all (its own bound above still holds). */
     Slot *o, *most = NULL;
     int leaving = 0;                    /* of clients already told to go, which the check ends after this dispatch */
     wl_list_for_each(o, &slots, link) {
         if (o->kill) leaving += o->maps;
+        else if (o->shared) continue;
         else if (!most || o->maps > most->maps) most = o;
     }
     if (!most || shm_all - leaving <= shm_all_max) return;
@@ -243,10 +251,10 @@ static void slot_gone(struct wl_listener *l, void *data) {
     wl_list_remove(&s->gone.link);
     free(s);
 }
-static Slot *slot_of(struct wl_client *c) {
-    struct wl_listener *l = c ? wl_client_get_destroy_listener(c, slot_gone) : NULL;
-    return l ? wl_container_of(l, (Slot *)NULL, gone) : NULL;
-}
+
+/* a child forked from lord-server (one that has not exec'd yet) has the same thread and the same table: there its
+ * recvmsg() and sendmsg() are libc's alone, whatever socket a number now names */
+static void forked(void) { inited = 0; }
 
 void wlfds_init(struct wl_display *dpy) {
     struct rlimit rl;
@@ -265,6 +273,8 @@ void wlfds_init(struct wl_display *dpy) {
     wl_list_init(&slots);
     wl_thread = pthread_self();
     wl_display_add_protocol_logger(dpy, on_message, NULL);
+    static int atfork;
+    if (!atfork) atfork = !pthread_atfork(NULL, NULL, forked);
     inited = 1;
 }
 
@@ -308,6 +318,11 @@ void wlfds_check(void) {
         wl_client_destroy(c);       /* frees its slot (slot_gone) and closes the files libwayland still held for it */
     }
     dirty = 0;
+}
+
+void wlfds_shared(struct wl_client *c) {
+    Slot *s = slot_of(c);
+    if (s) s->shared = 1;
 }
 
 int wlfds_dmabuf_hold(struct wl_client *c, int n) {
