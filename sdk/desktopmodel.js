@@ -244,6 +244,25 @@ export function outOfSight(list, active, overview, ids, frameOf, opaqueOf) {
 // that gets a title later goes back to being a normal window (sdk/wayland.js).
 // Only notification-sized: a nameless window bigger than this is a normal window, so no app can float a large
 // surface above everything (to cover the screen and take its clicks) by leaving its name empty.
+// Where a new window opens: `base` (its frame with no cascade, centred), moved down and right by a step of the
+// cascade, inside the work area. The step used to be the count of open windows alone, so two windows opened while that
+// count was the same landed on the very same spot (a second Android app: its loading window had come and gone, QA
+// 2026-12-13 O-2). It still starts at that count's step (`n`), and goes on to the next one while a window already
+// has its corner there. others: the frames of the windows that show ({ x, y }); all taken: the first one.
+export const CASCADE_STEP = 24, CASCADE_SLOTS = 5, CASCADE_NEAR = 8;
+// step, slots: the cascade's own (a Linux window's 24 px and 5 steps by default; a LordOS app's 30 and 6).
+export function cascadeSpot(base, n, others, area, step = CASCADE_STEP, slots = CASCADE_SLOTS) {
+  const CASCADE_STEP_ = step > 0 ? step : CASCADE_STEP, CASCADE_SLOTS_ = slots >= 1 ? Math.trunc(slots) : CASCADE_SLOTS;
+  const at = (i) => {
+    const x = base.x + i * CASCADE_STEP_, y = base.y + i * CASCADE_STEP_;
+    return { x: Math.round(Math.max(area.x, Math.min(x, area.x + area.w - base.w))), y: Math.round(Math.max(area.y, Math.min(y, area.y + area.h - base.h))) };
+  };
+  const taken = (p) => (others || []).some((o) => o && Math.abs(o.x - p.x) < CASCADE_NEAR && Math.abs(o.y - p.y) < CASCADE_NEAR);
+  const first = ((Math.trunc(Number(n)) || 0) % CASCADE_SLOTS_ + CASCADE_SLOTS_) % CASCADE_SLOTS_;
+  for (let k = 0; k < CASCADE_SLOTS_; k++) { const p = at((first + k) % CASCADE_SLOTS_); if (!taken(p)) return p; }
+  return at(first);
+}
+
 export const NOTICE_MAX_W = 480, NOTICE_MAX_H = 300;
 export const isNoticeWindow = (d) => !!d && !d.x11 && !d.appId && !d.title && !d.parent && !d.dialog && !d.modal &&
   (Math.round(d.width) || 0) <= NOTICE_MAX_W && (Math.round(d.height) || 0) <= NOTICE_MAX_H;

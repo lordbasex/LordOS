@@ -2,6 +2,8 @@
   "status.running": "Android sedang berjalan",
   "status.runningMemory": "Android sedang berjalan · {mb} MB",
   "status.paused": "Android dijeda",
+  "status.playing": "Android sedang memutar suara",
+  "status.noWindow": "Android berjalan tanpa jendela yang terbuka",
   "status.stop": "Hentikan Android",
   "status.settings": "Pengaturan Android…",
   "settings.title": "Aplikasi Android",

@@ -17,6 +17,7 @@
 #define NLONGS(n) (((n) + LONG_BITS - 1) / LONG_BITS)
 #include "inputkind.h"
 _Static_assert(sizeof(((InputDevice *)0)->held) == IK_HELD_LONGS * sizeof(unsigned long), "held is KEY_CNT bits");
+_Static_assert(sizeof(((InputDevice *)0)->undelivered) == IK_HELD_LONGS * sizeof(unsigned long), "undelivered is KEY_CNT bits");
 #define HAS(bits, n) (((bits)[(n) / LONG_BITS] >> ((n) % LONG_BITS)) & 1UL)
 
 /* Adds the device if it is a keyboard, mouse or tablet (and grabs it), or a device of system keys (not grabbed,
@@ -140,11 +141,14 @@ void input_close(Input *in) {
     in->count = 0;
 }
 
-/* after SYN_DROPPED: a release for every key we delivered down that the kernel says is up now, each with its SYN */
+/* after SYN_DROPPED: a release for every key or button we delivered down that the kernel says is up now, each with its
+ * SYN (a touchpad's or a tablet's driver turns them into a button up, a tip lifted, a tool out of proximity); then the
+ * keys the kernel has down that we never delivered are noted, so their release goes no further */
 static void resync_keys(InputDevice *d, InputHandler cb, void *ud) {
     unsigned long now[sizeof d->held / sizeof d->held[0]];
     memset(now, 0, sizeof now);
-    if (ioctl(d->fd, EVIOCGKEY(sizeof now), now) < 0) memset(now, 0, sizeof now);   /* unknown: everything goes up */
+    int known = ioctl(d->fd, EVIOCGKEY(sizeof now), now) >= 0;
+    if (!known) memset(now, 0, sizeof now);                /* unknown (the device is going away): everything goes up */
     int codes[64], n;
     while ((n = input_resync_releases(d->held, now, codes, 64)) > 0)
         for (int k = 0; k < n; k++) {
@@ -154,6 +158,7 @@ static void resync_keys(InputDevice *d, InputHandler cb, void *ud) {
             cb(ud, d, &up);
             cb(ud, d, &syn);
         }
+    d->resynced = input_resync_undelivered(d->undelivered, known ? now : NULL, d->held);
 }
 
 void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
@@ -166,26 +171,27 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
         if (n <= 0) break;
         int before_snapshot = 0;            /* a resync in this batch: its later key events are older than EVIOCGKEY */
         for (size_t i = 0; i < (size_t)n / sizeof evs[0]; i++) {
-            /* the kernel's queue overflowed (the main loop was away): a touchpad's and a tablet's own drivers skip to
-             * the next report; a keyboard's or a mouse's keys are resynced here, so no key-up is lost (inputkind.h) */
-            if (!d->tp && !d->tab) {
-                if (evs[i].type == EV_SYN && evs[i].code == SYN_DROPPED) {
-                    if (!d->dropped) fprintf(stderr, "input: %s: the kernel's event queue overflowed; keys resynced\n", d->name);
-                    d->dropped = 1;
-                    continue;
-                }
-                if (d->dropped) {
-                    if (evs[i].type != EV_SYN || evs[i].code != SYN_REPORT) continue;
-                    d->dropped = 0;
-                    d->resynced = 1;
-                    resync_keys(d, cb, ud);
-                    before_snapshot = 1;
-                    continue;
-                }
-                /* read before the kernel's answer, which already counts them (and EVIOCGKEY flushed the key events
-                 * still queued in the kernel): a press here could have its release flushed, so none of them is used */
-                if (before_snapshot && evs[i].type == EV_KEY) continue;
+            /* the kernel's queue overflowed (the main loop was away): the events up to the next SYN_REPORT are half
+             * of what happened, then every key and button is resynced (inputkind.h). A touchpad's and a tablet's own
+             * drivers see the drop and its SYN_REPORT too: they skip to it (the touchpad rereads its contacts there;
+             * the tablet only waits for its next axis values). */
+            if (evs[i].type == EV_SYN && evs[i].code == SYN_DROPPED) {
+                if (!d->dropped) fprintf(stderr, "input: %s: the kernel's event queue overflowed; keys resynced\n", d->name);
+                d->dropped = 1;
+                if (d->tp || d->tab) cb(ud, d, &evs[i]);
+                continue;
             }
+            if (d->dropped) {
+                if (evs[i].type != EV_SYN || evs[i].code != SYN_REPORT) continue;
+                if (d->tp || d->tab) cb(ud, d, &evs[i]);
+                d->dropped = 0;
+                resync_keys(d, cb, ud);
+                before_snapshot = 1;
+                continue;
+            }
+            /* read before the kernel's answer, which already counts them (and EVIOCGKEY flushed the key events
+             * still queued in the kernel): a press here could have its release flushed, so none of them is used */
+            if (before_snapshot && evs[i].type == EV_KEY) continue;
             if (d->syskeys && !input_syskeys_event(evs[i].type, evs[i].code)) continue;
             if (evs[i].type == EV_KEY && (evs[i].code == KEY_BRIGHTNESSUP || evs[i].code == KEY_BRIGHTNESSDOWN)) {
                 /* the keyboard and the Video Bus both reporting one press: the second is dropped, with its release */
@@ -205,10 +211,12 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
                 }
             }
             if (d->keyboard && evs[i].type == EV_KEY && evs[i].value == 1 && evs[i].code >= KEY_Q && evs[i].code <= KEY_M) d->typed = 1;
-            if (!d->tp && !d->tab && evs[i].type == EV_KEY) {
-                /* after a resync, a release or repeat of a key never delivered down (its press was in what the kernel
-                 * dropped, or the release was already made up from EVIOCGKEY) goes no further */
-                if (!input_held_pass(d->held, d->resynced, evs[i].code, evs[i].value)) continue;
+            if (evs[i].type == EV_KEY) {
+                /* after a resync, a release or repeat of a key never delivered down goes no further; once every key
+                 * the kernel had down for itself is settled, the device is consistent again and nothing is filtered.
+                 * A key dropped above for good (a system-keys device's other codes, a brightness echo) never settles
+                 * here: the filter then stays on, which only keeps dropping unmatched releases. */
+                if (d->resynced && !input_held_pass(d->held, d->undelivered, evs[i].code, evs[i].value, &d->resynced)) continue;
                 input_held_note(d->held, evs[i].code, evs[i].value);
             }
             cb(ud, d, &evs[i]);

@@ -2,6 +2,8 @@
   "status.running": "Android は実行中です",
   "status.runningMemory": "Android は実行中です · {mb} MB",
   "status.paused": "Android は一時停止中です",
+  "status.playing": "Androidが音を再生しています",
+  "status.noWindow": "ウインドウを開かずにAndroidが動作しています",
   "status.stop": "Android を停止",
   "status.settings": "Android の設定…",
   "settings.title": "Android アプリ",
