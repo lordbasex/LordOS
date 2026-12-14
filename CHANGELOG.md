@@ -130,7 +130,9 @@ In development (the latest release is 0.8.10.1-beta).
   (3) When Android was running but an app's window never appeared, the loading window said "Android apps couldn't
   start". It now says "The app didn't open" ("Android is running, but the app's window didn't appear. Try again in a
   moment."), in all 35 languages; the old text stays for when Android really isn't running (`androidmodel.js
-  failedKeys`, from `lord.android.state()` and the bridge's phase). Tests in `android_model_test.mjs`.
+  failedKeys`, from `lord.android.state()` read when the wait fails, paused counting as running, and the bridge's
+  phase; on ws244 the first version still showed the old text because Android pauses itself a moment after such a launch,
+  re-checked on the VM). Tests in `android_model_test.mjs`.
 - **Android apps: two findings of QA round 2 (2026-12-13, main 54733ec10).**
   - **Open right after an install no longer does nothing (N-1):** pressed within about 20 s of an install, before
     Android's launcher entry for the app was written, the Store's Open did nothing and said nothing (4 of 7 first
