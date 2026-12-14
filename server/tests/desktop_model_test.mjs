@@ -11,7 +11,7 @@ const S = await import(path.join(here, '../../sdk/sessionmodel.js'));
 const {
   onDesktop, windowHidden, visibleOn, mountedOn, focusedOn, keyboardSurface, acceptsAppRequest, activationOutcome, surfaceState, pickWindow, addDesktop, removeDesktop,
   nextDesktop, neighbor, arrowStep, swipeStep, cleanCount, cleanIndex, gridLayout, stripLayout, hitRect, overviewPlaceholder, MAX_DESKTOPS,
-  cleanName, cleanNames, namesByPosition, withName, moveDesktopTo, stripSlot, MAX_NAME, isNoticeWindow, noticeFrame, NOTICE_MARGIN, ownSizeFrame,
+  cleanName, cleanNames, namesByPosition, withName, moveDesktopTo, stripSlot, MAX_NAME, isNoticeWindow, noticeFrame, NOTICE_MARGIN, ownSizeFrame, cascadeSpot,
 } = M;
 
 let n = 0, bad = 0;
@@ -240,6 +240,33 @@ eq('notice: Chrome\'s popup', isNoticeWindow({ appId: '', title: '', width: 360,
 // a nameless window bigger than a notification is a normal window: it can't float over everything
 eq('notice: a big nameless window is not one', isNoticeWindow({ appId: '', title: '', width: 1280, height: 800 }), false);
 eq('notice: just over the height is not one', isNoticeWindow({ appId: '', title: '', width: 360, height: 301 }), false);
+// ---- where a new Linux or Android window opens (QA 2026-12-13 O-2: a second Android window exactly on the first) ----
+{
+  const A = { x: 0, y: 28, w: 1920, h: 970 };
+  const base = { x: 268, y: 113, w: 1384, h: 741 };            // QA's Android window, centred in that area
+  const j = (v) => JSON.stringify(v);
+  eq('cascade: QA\'s first window, one other window open', j(cascadeSpot(base, 1, [{ x: 100, y: 100 }], A)), j({ x: 292, y: 137 }));
+  eq('cascade: the second one, the count the same: not on the first', j(cascadeSpot(base, 1, [{ x: 100, y: 100 }, { x: 292, y: 137 }], A)), j({ x: 316, y: 161 }));
+  eq('cascade: a third', j(cascadeSpot(base, 1, [{ x: 292, y: 137 }, { x: 316, y: 161 }], A)), j({ x: 340, y: 185 }));
+  eq('cascade: nothing open: the count\'s step, as before', j([0, 1, 4, 5, 7].map((n) => cascadeSpot(base, n, [], A).x)), j([268, 292, 364, 268, 316]));
+  eq('cascade: wraps to the first step', j(cascadeSpot(base, 4, [{ x: 364, y: 209 }], A)), j({ x: 268, y: 113 }));
+  eq('cascade: a window a few pixels off counts as there', j(cascadeSpot(base, 0, [{ x: 271, y: 110 }], A)), j({ x: 292, y: 137 }));
+  eq('cascade: a window moved away frees its spot', j(cascadeSpot(base, 0, [{ x: 268, y: 400 }], A)), j({ x: 268, y: 113 }));
+  eq('cascade: every step taken: the count\'s own', j(cascadeSpot(base, 2, [0, 1, 2, 3, 4].map((i) => ({ x: 268 + i * 24, y: 113 + i * 24 })), A)), j({ x: 316, y: 161 }));
+  // always inside the work area, in each theme's (Flow's Dock below, Classic's bar on top, a second display)
+  for (const [name, area] of [['flow', A], ['classic top bar', { x: 0, y: 40, w: 1280, h: 680 }], ['second display', { x: 1920, y: 0, w: 1280, h: 1024 }]]) {
+    const b = { x: area.x + area.w - 600, y: area.y + area.h - 400, w: 640, h: 420 };
+    const all = [0, 1, 2, 3, 4].map((n) => cascadeSpot(b, n, [], area));
+    eq(`cascade: inside the work area (${name})`, all.every((p) => p.x >= area.x && p.y >= area.y && p.x + b.w <= area.x + area.w && p.y + b.h <= area.y + area.h), true);
+  }
+  eq('cascade: a window as large as the area has one spot', j(cascadeSpot({ x: 0, y: 28, w: 1920, h: 970 }, 3, [{ x: 0, y: 28 }], A)), j({ x: 0, y: 28 }));
+  // a LordOS app's cascade: 30 px, 6 steps (sdk/windows.js place)
+  const nb = { x: 580, y: 263, w: 640, h: 420 };
+  eq('cascade (LordOS app): the count\'s step, as before', j([0, 1, 5, 6].map((n) => cascadeSpot(nb, n, [], A, 30, 6).x)), j([580, 610, 730, 580]));
+  eq('cascade (LordOS app): not on a window that shows', j(cascadeSpot(nb, 1, [{ x: 610, y: 293 }], A, 30, 6)), j({ x: 640, y: 323 }));
+  eq('cascade: odd input', j([cascadeSpot(base, NaN, null, A), cascadeSpot(base, -1, undefined, A)]), j([{ x: 268, y: 113 }, { x: 364, y: 209 }]));
+}
+
 eq('notice: the frame never passes the cap', JSON.stringify((({ w, h }) => [w, h])(noticeFrame({ x: 0, y: 0, w: 1920, h: 1080 }, [], 2000, 2000))), '[480,300]');
 eq('notice: not a window with an app id, a title, a parent, a dialog or X11', [
   isNoticeWindow({ appId: 'google-chrome', title: '' }), isNoticeWindow({ appId: '', title: 'Picture in picture' }),

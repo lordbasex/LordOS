@@ -1718,6 +1718,12 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "cascade-scene-$th (sdk/desktopmodel.js cascadeSpot, sdk/wayland.js and sdk/windows.js over themes/$th)" node tests/workspaces_test.mjs cascade_scene.mjs "$th"
+        done
+    else skip "cascade-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10) the Small button size, Title bar height and the tiling menu on the maximize button, in every official theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces luna; do
