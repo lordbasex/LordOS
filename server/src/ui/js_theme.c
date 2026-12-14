@@ -208,7 +208,8 @@ int jst_policy(const char *name) {
 static int prop_blocked(JSContext *c, JSValueConst key) {
     const char *k = JS_ToCString(c, key);
     int bad = !k || !strcmp(k, "session") || !strcmp(k, "surface") || !strcmp(k, "media") || !strcmp(k, "crop") ||
-              !strcmp(k, "pixels") || !strcmp(k, "wave");
+              !strcmp(k, "pixels") || !strcmp(k, "wave") ||
+              !strcmp(k, "handsField");     /* the one Hands mark that gives (ui.h hands_field): the SDK's focus code only */
     if (k) JS_FreeCString(c, k);
     return bad;
 }

@@ -59,8 +59,9 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * menu takes the keys with a token and no node, and its rows cannot be known. One thing lifts that, and only that:
  * the text field that has the keys sits inside that very surface (ui.h hands_field, set by the SDK's focus code: the
  * launcher's and Search's field). handsField GIVES, so it is asked last: a person-only surface, a protected one, a
- * never or final row are refused above with it set. The mark is the theme's or the SDK's own declaration: the rule
- * catches a surface nobody classified, not one classified falsely. */
+ * never or final row are refused above with it set. handsPopup is the theme's or the SDK's own declaration: the rule
+ * catches a surface nobody classified, not one classified falsely. handsField is never a theme's to set
+ * (js_theme.c prop_blocked). */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
 int  hands_popup_why(const Node *root);

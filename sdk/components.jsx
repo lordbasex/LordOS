@@ -478,14 +478,28 @@ const carets = new Map();    // token → where its caret is (also for password 
 // the text field with the keys is inside it (the launcher's search field). Only a field with a box counts (TextInput,
 // TextArea, the password field): a token alone (takeTextFocus: a theme's menu takes the keys that way) says nothing.
 // Set here and not as a React prop, so it is never a render late. It lifts that one rule, no other refusal.
-let fieldBox = null;
+// A clear that lord-server refuses must not be forgotten: a community theme's own call (its takeTextFocus) reaches
+// here with the theme's code on the stack, where setProp on a node that is not the theme's is refused. The mark
+// would then stay on the field while the theme's menu has the keys. So the box is kept until its clear went through,
+// and tried again out of the theme's call (a timer) and at every later change of focus.
+let fieldBox = null;         // the node id that carries handsField now, as far as lord-server took it
+let fieldWant = null;        // the one that should
+let fieldRetry = 0;
+const syncField = () => {
+  if (fieldBox !== null && fieldBox !== fieldWant) {
+    try { lord.setProp(fieldBox, 'handsField', false); fieldBox = null; } catch (e) { /* refused: kept, tried again */ }
+  }
+  if (fieldBox === null && fieldWant !== null) {
+    try { lord.setProp(fieldWant, 'handsField', true); fieldBox = fieldWant; } catch (e) { /* no mark: refused to the agent */ }
+  }
+  if (fieldBox !== fieldWant && !fieldRetry) fieldRetry = setTimeout(() => { fieldRetry = 0; syncField(); }, 0);
+};
 const markField = (tok) => {
   const n = tok !== null ? boxes.get(tok)?.current : null;
-  const id = n && !n.deleted && n.id != null ? n.id : null;
-  if (id === fieldBox) return;
-  try { if (fieldBox !== null) lord.setProp(fieldBox, 'handsField', false); } catch (e) { /* the node is gone */ }
-  fieldBox = null;
-  try { if (id !== null) { lord.setProp(id, 'handsField', true); fieldBox = id; } } catch (e) { /* no mark: refused */ }
+  fieldWant = n && !n.deleted && n.id != null ? n.id : null;
+  // set again even for the same id: the node may be a new one that got a freed id (lord-server starts it unmarked)
+  if (fieldBox === fieldWant && fieldWant !== null) { try { lord.setProp(fieldWant, 'handsField', true); } catch (e) { fieldBox = null; } }
+  syncField();
 };
 const setFocus = (tok) => {
   focused = tok;

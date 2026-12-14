@@ -1314,8 +1314,14 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   (`build/hands-test` `popups`). So while a theme's panel (Control Center, notifications, the start menu) is open
   and no field of its own has the keys, an agent's keys are refused; it clicks, or closes the panel. A box of one
   point (a theme's keeper of a layer) is no surface; before the layer is laid out every box counts. The trust limit:
-  both marks are the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
-  classified falsely (a community theme can set either on its own nodes). The official themes' `Menu.jsx` carry the
+  `handsPopup` is the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
+  classified falsely (a community theme can set `handsPopup` on its own nodes; it cannot set `handsField`, which is
+  no React prop and is refused to a theme's `setProp`, `js_theme.c` `prop_blocked`; it gets it only by drawing an SDK
+  text field that has the keys). With the field excused, that surface's own key handlers see the agent's keys as
+  before this rule (the launcher's arrows and Enter open what a click on a result opens): the surface is as open as
+  it was, not row-checked. Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
+  counted: its Enter runs bar controls an agent may click anyway, none final. Hover pop-ups and SDK popovers that
+  nothing marked (a snap-layout flyout, a peek, a status panel) refuse the agent's keys while they show. The official themes' `Menu.jsx` carry the
   marks in LordOS-themes-official from the commit after the pinned one; a row's own mark and the submenu's come from
   one test (`rowDeny`: 'never' stays never, any other `handsDeny` is marked too). `tests/hands_e2e.py` `theme_menus`
   runs the five official themes' real bundles: a theme's menu refused, Empty Trash… lit and the agent's Return, its

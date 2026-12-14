@@ -393,6 +393,33 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 0\) && !popup_has\(c, 0, 1\) && popup_shows\(c, 0, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm));
   const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /handsField/.test(src(f)));
   yes(`handsField is set in one place, the SDK's focus code (${users})`, users.length === 1 && users[0] === 'sdk/components.jsx');
+  yes('a community theme cannot set handsField', /!strcmp\(k, "handsField"\)/.test(src('server/src/ui/js_theme.c')));
+  {
+    // markField's life, with the real code: a refused clear (a community theme's frame) is kept and tried again
+    const cj = src('sdk/components.jsx');
+    const code = cj.slice(cj.indexOf('let fieldBox = null;'), cj.indexOf('const setFocus = (tok) => {'));
+    const calls = []; let refuse = false; const timers = [];
+    const lordStub = { setProp(id, k, v) { if (refuse) throw new Error('theme.notAllowed'); calls.push([id, k, v]); } };
+    const boxes = new Map([['a', { current: { id: 7 } }], ['b', { current: { id: 9 } }], ['gone', { current: { id: 5, deleted: true } }]]);
+    const markField = new Function('lord', 'boxes', 'setTimeout', `${code}; return markField;`)(lordStub, boxes, (fn) => { timers.push(fn); return timers.length; });
+    const marked = () => { const m = new Map(); for (const [id, , v] of calls) m.set(id, v); return [...m].filter(([, v]) => v).map(([id]) => id); };
+    markField('a');
+    yes('markField: the field with the keys is marked', String(marked()) === '7');
+    markField('b');
+    yes('markField: focus moves: the old box is cleared, the new one marked', String(marked()) === '9');
+    markField('menu-token');
+    yes('markField: a token with no box (a menu) clears the mark and sets none', marked().length === 0);
+    markField('gone');
+    yes('markField: a deleted box gets no mark', marked().length === 0);
+    markField('a'); refuse = true; markField('menu-token');
+    yes('markField: a refused clear is not forgotten', String(marked()) === '7' && timers.length === 1);
+    refuse = false; timers.shift()();
+    yes('markField: and goes through at the retry, out of the theme\'s call', marked().length === 0);
+    markField('a'); refuse = true; markField('menu-token'); refuse = false; markField('b');
+    yes('markField: or at the next change of focus', String(marked()) === '9');
+    markField('b');
+    yes('markField: the same id is set again (a new node may have taken a freed id)', calls.slice(-1)[0].join() === '9,handsField,true');
+  }
   yes('and only for the box of a text field (a token alone, as a menu takes the keys, says nothing)', /const n = tok !== null \? boxes\.get\(tok\)\?\.current : null;/.test(src('sdk/components.jsx')));
   // The themes' own menus (themes/<id>/components/Menu.jsx) are a pinned snapshot of LordOS-themes-official
   // (tools/themes-sync.mjs). Unmarked, lord-server refuses an agent's keys in them whole. Marked (handsPopup), every

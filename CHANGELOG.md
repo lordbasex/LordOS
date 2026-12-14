@@ -50,8 +50,11 @@ In development (the latest release is 0.8.10.1-beta).
   refused exactly as before (`build/hands-test` holds each). A field with the keys in a window behind lifts nothing,
   so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
   the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
-  surface. The mark is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
-  one classified falsely. The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
+  surface. `handsPopup` is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
+  one classified falsely. `handsField` is never a theme's to set (`js_theme.c` `prop_blocked`), and a clear of it
+  that lord-server refuses (a community theme's own call on the stack) is kept and tried again, so it cannot stay
+  on a field while the theme's menu has the keys (independent review of this change; `tests/hands_deny_test.mjs` runs
+  `markField` with a refusing `setProp`). The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
   (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
   marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
   agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried

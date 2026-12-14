@@ -1205,6 +1205,16 @@ static void popups(void) {
     CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: another unclassified surface beside the field's is still refused");
     pnodes[19].s.display_none = 1;
     CHECK(hands_popup_why(root) == 0, "unclassified: not while it is display none");
+    /* a mark that is not shown neither excuses nor classifies */
+    pnodes[19].s.display_none = 0; fld->s.display_none = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field that is display none excuses nothing");
+    fld->s.display_none = 0; fld->hands_field = 0; fld->hands_popup = 1; fld->s.display_none = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a handsPopup that is display none classifies nothing");
+    fld->hands_popup = 0; fld->hands_field = 1; fld->s.display_none = 0; pnodes[19].s.display_none = 1;
+    /* the field in a sibling surface excuses its own surface only (asked above); in another layer, nothing */
+    fld->hands_field = 0; pnodes[13].hands_field = 1; add(&pnodes[4], &pnodes[13]); box(&pnodes[13], 10, 10, 100, 20);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a field in another layer (a tooltip's) excuses nothing");
+    pnodes[13].hands_field = 0;
     fld->hands_field = 0; fld->s.display_none = 1; pnodes[9].s.display_none = 1;
     /* a theme's keeper of a layer, a point: nothing once laid out; before the layout every box counts */
     pnodes[19].s.display_none = 0; box(&pnodes[19], 0, 0, 1, 1); pnodes[3].layout_ok = 1;
