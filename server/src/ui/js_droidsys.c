@@ -2,7 +2,7 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, microg }
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: its cgroup.freeze is 1
@@ -10,6 +10,8 @@
  *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
  *                 "off mapfail", "off firstboot" (a first start: the next one shares it), "off lost" (the bind went away
  *                 while Android runs), or "" (stopped, or not told)
+ *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
+ *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
  *                 by the admin helper's android-microg, M7; read here, never written)
@@ -92,6 +94,14 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "shared", JS_NewString(c, shared));
     JS_SetPropertyStr(c, o, "ready", JS_NewBool(c, running && ready));
     JS_SetPropertyStr(c, o, "busy", JS_NewString(c, busy));
+    char lfpkg[DROIDA_APP_PKG_MAX + 1];
+    long long lfat = 0;
+    if (running && droida_launchfail(uid, lfpkg, sizeof lfpkg, &lfat)) {
+        JSValue lf = JS_NewObject(c);
+        JS_SetPropertyStr(c, lf, "pkg", JS_NewString(c, lfpkg));
+        JS_SetPropertyStr(c, lf, "at", JS_NewInt64(c, lfat));
+        JS_SetPropertyStr(c, o, "launchFailed", lf);
+    } else JS_SetPropertyStr(c, o, "launchFailed", JS_NULL);
     JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
     JS_SetPropertyStr(c, o, "microgSupported", JS_NewBool(c, microg_supported()));
     return o;

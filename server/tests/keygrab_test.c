@@ -25,6 +25,26 @@ int main(void) {
     CHECK(keygrab_set("flow") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
     CHECK(keygrab_set("classic") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
     CHECK(keygrab_set("workspaces") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
+    /* ⌥F4, Close Window (QA K-1): the window menu shows it in every theme, so every table and none keeps it from the app
+     * in front (it was `classic` only: in Flow, the Cube and Workspaces it reached the app and closed nothing); exact
+     * modifiers, F4 only, and never through the Android/isolated-app table, which is plain F4's */
+    {
+        static const char *const all[] = { "", "flow", "flow-desktops", "flow+tab-alt", "classic", "classic+tab-meta", "workspaces", "workspaces-desktops" };
+        for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+            CHECK(keygrab_set(all[i]));
+            CHECK(keygrab_match(KEY_F4, 0, KG_ALT) == KG_TAKE);
+            CHECK(keygrab_match(KEY_F4, 0, KG_ALT | KG_SHIFT) == KG_PASS);
+            CHECK(keygrab_match(KEY_F4, 0, KG_ALT | KG_CTRL) == KG_PASS);
+            CHECK(keygrab_match(KEY_F4, 0, KG_ALT | KG_META) == KG_PASS);
+            CHECK(keygrab_match(KEY_F4, 0, KG_CTRL) == KG_PASS);
+            CHECK(keygrab_match(KEY_F4, 0, 0) == KG_PASS);                  /* plain F4 stays a Linux app's */
+            CHECK(keygrab_match(KEY_F3, 0, KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_F5, 0, KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_F, 'f', KG_ALT) == KG_PASS);
+            CHECK(keygrab_match_ours(KEY_F4, 0, KG_ALT, 1, 0) == KG_PASS);  /* (wl.c asks keygrab_match first) */
+        }
+        CHECK(keygrab_set(""));
+    }
     CHECK(keygrab_set(""));
 
     /* only the fixed names, and a refused name keeps the table */

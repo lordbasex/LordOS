@@ -13,7 +13,9 @@
 //   - the loading window shown while Android starts (needsLoading, loadingStep, progressAt),
 //   - the Store's "Android apps" cards (packageOk, parseAnswer, compatOf, actionOf, dedupe, storeCards; ported from
 //     LordOS-bridge store/js/androidstoremodel.js, whose answers have the same shapes).
-import { LAUNCH_READY_MS, LAUNCH_TRIES, LAUNCH_RETRY_MS } from './androidsysmodel.js';
+import { LAUNCH_READY_MS, LAUNCH_TRIES, LAUNCH_RETRY_MS, SHOWN_MIN_MS } from './androidsysmodel.js';
+// an app's window counts as shown after this long on screen (the loading window waits for it; androidsysmodel.js)
+export { SHOWN_MIN_MS };
 
 // ---- identity ----
 
@@ -155,7 +157,7 @@ export function needsLoading(phase, androidWindowOpen) {
 }
 
 // The loading window's state: { status: 'waiting' | 'done' | 'failed', startedAt }. Events:
-//   { type: 'window' }            the app's own window showed: done (the loading window closes), even after a failure
+//   { type: 'window' }            the app's own window stayed SHOWN_MIN_MS: done (the loading window closes), even after a failure
 //   { type: 'phase', phase }      the bridge's word: 'failed' fails; anything else keeps waiting for the window
 //   { type: 'launch-failed' }     lord.apps.launch refused: failed
 //   { type: 'tick', now }         past BOOT.timeoutMs: failed
@@ -174,13 +176,13 @@ export function loadingStep(state, ev, { timeoutMs = BOOT.timeoutMs } = {}) {
 }
 
 // The loading window's failure texts: Android running (lord.android.state()'s running, or the bridge's phase), its window
-// never came (QA ws243), says the app didn't open; otherwise Android apps couldn't start. → { title, hint } shell.json keys.
-export function failedKeys(running, phase) {
+// never came (QA ws243), says the app didn't open; closed: lord-droid-wm saw the app close as it opened (launch_failed,
+// C-1), which the hint says; otherwise Android apps couldn't start. → { title, hint } shell.json keys.
+export function failedKeys(running, phase, closed = false) {
   const p = bootPhase(phase);
   // the bridge saying Android failed wins over a container still up
-  return p !== 'failed' && (running === true || p === 'running')
-    ? { title: 'shell.android.appNotOpened', hint: 'shell.android.appNotOpenedHint' }
-    : { title: 'shell.android.loadingFailed', hint: 'shell.android.loadingFailedHint' };
+  if (p === 'failed' || !(running === true || p === 'running')) return { title: 'shell.android.loadingFailed', hint: 'shell.android.loadingFailedHint' };
+  return { title: 'shell.android.appNotOpened', hint: closed === true ? 'shell.android.appClosedHint' : 'shell.android.appNotOpenedHint' };
 }
 
 // The bar's fill (0…0.95): fast at first, slower as it nears the end, never full until the window comes.

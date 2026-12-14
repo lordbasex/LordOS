@@ -53,6 +53,27 @@ In development (the latest release is 0.8.10.1-beta).
   `build/brokermail-test` (173: the Calendar, Reminders and Contacts roles, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
   `make test`; 37 checks: reminders over events, moves, imports, a calendar removed, guests only in a recurrence override), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
   a guest refused, its Save on an event without guests and the person's own Save go on).
+- **lord-sessiond's cgroup placement child no longer dies at every start (QA 2026-12-14, B-1).** Since 0.8.10-beta the
+  kernel log of every boot carried `lord-sessiond[…]: segfault at 10 … in libc.so.6`, a fraction of a second after the
+  first session started, with nothing visible on the desktop. Cause: `main` forked the placement child (`cgsup.c`, the
+  root process behind `/run/lordos/cgroup.sock`) right after `cgroup_service_init()` and only then mapped `rd_shared`,
+  the state lord-sessiond's processes share. The child kept a NULL `rd_shared`; the OOM-score sweep added in 0.8.10
+  (`oom_sweep`, which reads the sessions' and the login screen's lord-server pids under the shared lock) then called
+  `pthread_mutex_lock(NULL)` after its first request, or after one second: `pthread_mutex_lock` ← `rd_lock`
+  (sessiond.c:86) ← `oom_sweep` (cgsup.c:57) ← `serve` (cgsup.c:241), with `rd_shared = 0x0` in the core. lord-sessiond
+  restarted the child one second later, by then with the mapping, which is why it went unseen. What was lost at every
+  start of the service: the placement service was down for about a second right after it answered its first request
+  (the callers of a managed session retry for 3 s, and the logs of the test machine show no app left without its scope),
+  and the sweep that takes the compositor's OOM score off its children did not run until the restart. Nothing a user
+  controls reaches the crash: it took no file, environment, PAM data or request content, only the order of two
+  statements, and a read of address 0x10 in a child that is restarted is not a way in. Fixed: the child is started
+  after the shared state exists and after the sessions that stayed alive from before a restart are listed in it (so its
+  first sweep already knows which compositors keep their score); `sd_cgroup_start()` refuses to fork without the shared
+  state, `sd_cgroup_keep()` answers "nothing to sweep" instead of locking through a NULL pointer, and a failed `fork`
+  is tried again a second later instead of leaving the service off. `build/cgsup-test` (17 checks, one of them the
+  order of the start in `main`; without the checks in `cgsup.c` 4 fail, one with SIGSEGV). Checked on the test VM with the rebuilt lord-sessiond: no segfault line at boot or
+  after `systemctl restart lordos` with a session open, one "root-owned scopes" line per start, the compositors keep
+  their score.
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on
@@ -110,6 +131,55 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android apps: an app that closes as it opens now says so (QA ws248, C-1, with LordOS-bridge round 15i).** VLC
+  opened a window that lived 30 ms and then closed with the app. That was enough for LordOS to count the launch as
+  opened: the loading window closed, the launch stopped holding Android awake, and Android paused. Nothing on screen
+  said what happened.
+  - lord-droid-wm now writes `launch_failed=<package> <unix seconds>` into lord-droid's state file when a launched app's
+    process dies within 3 s of its window being shown. The next launch clears it.
+  - `lord.android.state()` gives it as `launchFailed: { pkg, at }`, or null. The admin helper's parser
+    (`droida_launchfail_parse`) takes only that exact grammar: a valid package name, one space, 1–12 digits.
+  - The launch's watcher (`sdk/android.js`) now looks every second. A `launchFailed` for its package, no older than its
+    own launch, ends it at once. The loading window then says "The app didn't open" with a new hint, "The app closed
+    as soon as it opened…" (in every language), and Try Again. If no loading window was open (Android was already up),
+    one opens to say it.
+  - An app's window counts as shown only after it stayed one second on screen (`SHOWN_MIN_MS`), both for the watcher
+    and for the loading window.
+  - A window mapping no longer ends a pending launch's hold in the lifecycle (`androidsysmodel.js` `windows`); only
+    the watcher does.
+  - The relaunch every 15 s no longer gives up because Android paused meanwhile. For the person's own launch it wakes
+    Android first and tries again (`relaunchStep` `wake`). An AI agent's launch is not woken, since that is an
+    administrator action.
+  - Tests:
+    - `droid-admin-test` covers the grammar: 18 malformed lines, a package past the limit, a link, no file.
+    - `android-sys-model-test` covers `relaunchStep`'s failed, soon and wake; `windowSeen`; `launchFailedOf`;
+      `launchFailedFor`; and the hold kept across a 30 ms window.
+    - `android-model-test` covers the new hint.
+    - `android_store_scene` launches an app with a made-up state: an older `launch_failed` and another app's change
+      nothing, and this launch's turns the loading window into the closed-as-it-opened notice with Try Again.
+- **Alt+F4 closes the window in front in every desktop (QA 2026-12-14, K-1).** The window menu's Close shows "Alt+F4" in
+  every theme (`sdk/windowmenu.js`), but the key existed only in Classic and Luna: Flow, the Cube and Workspaces had no
+  entry for it, and lord-server kept it from apps only in the `classic` key table, so with a Linux, Android or isolated
+  LordOS app in front (the Calculator) it went to the app and closed nothing, and with a window of the session in front
+  nobody took it. (F4 alone, Flow's launcher, and ❖Q, Quit, worked, which is what QA saw.) Now `closeWindow` is one of
+  the keys every theme shares (`BASE` in `sdk/shortcuts.js`: `wm.close` of the focused window, the menu's own call;
+  only while that window has the keyboard, so not with Search open over it; listed once in Settings → Keyboard), and `keygrab_match` keeps ⌥F4 in every table and with none, as it does ⌥Space.
+  A machine or a remote desktop holding the shortcuts still receives it (its guest's Alt+F4), other modifiers with F4
+  stay the app's, and plain F4 is unchanged. Tests: `tests/close_key_scene.mjs` over the whole of each theme (default,
+  classic, workspaces, cube, luna: 10 checks each, with the keys as lord-server sends them; 6 fail on the old SDK in Flow
+  and the Cube), `build/keygrab-test` (every table and none, exact modifiers). Not yet pressed on a test VM: the key path
+  is covered by those two tests only.
+- **Hands: keys refused with a person-only app in front are no longer labelled "password" (QA 2026-12-14).** With the
+  Store in front, `key` and `type` were refused as `password` though nothing there is a password field: the shell's
+  `focus` answer folded "a person-only app is in front", "the window is protected" and "a secret field has the keys"
+  into one `secure` flag, and lord-server's gate turned that flag into the word `password` (`hands.c`; the same for a
+  ref and for `set_value`). The shell now also says whether it is a secret field (`field`, `sdk/hands.jsx`
+  `secretField`): `password` only then (and for a protected node with the keys, checked natively as before), and
+  `hidden-from-agent` for the rest, the word a click in the same place already got. Every one of those calls is refused
+  exactly as before, the refusal's kind (the person's own: hand the turn over) and what the audit trail keeps are the
+  same for both words, and a shell that doesn't send `field` gets the stricter word. `build/hands-test` (1456 checks,
+  9 new: keys, typing, a click by ref and set-value in each case, nothing delivered), `tests/hands_deny_test.mjs`
+  (6 new, the shell's side).
 - **A calendar's requests only reach calendars, and an address book's only address books.** lord-maild's calendar and
   contacts code names a collection by its id, and several requests took any collection's: `contact-delete` deleted an
   event or a reminder when given a calendar's id (on a synced calendar the server would then cancel the event to its
@@ -242,8 +312,7 @@ In development (the latest release is 0.8.10.1-beta).
 - **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
   main loop was away long enough (QA ws246 S-2: the Store redrawing for seconds per key), the kernel dropped the device's queued events and sent
   `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
-  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
-  drivers):
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets: see below):
   - the events up to the next `SYN_REPORT` are skipped;
   - the kernel is asked which keys are down (`EVIOCGKEY`);
   - every key or button that lord-server had delivered as down and that is up now gets its release;
@@ -262,6 +331,29 @@ In development (the latest release is 0.8.10.1-beta).
   while the real keyboard's queue overflows.
   New `input-resync-test` drives `input_dispatch` over a pipe through an overflow, checking that only releases are made
   up, that stale presses are dropped, that motion still passes, and that a device that goes away mid-way is handled.
+- **Touchpads and graphics tablets also get their buttons back after the kernel's event queue overflows.** Their own
+  drivers resynced only the contacts and the axes after `SYN_DROPPED`, not the buttons. So a clickpad's click, a
+  touchpad's button, a pen's tip or stylus button, or a pad button released while the main loop was away stayed down,
+  leaving a drag going. They now take the same path as keyboards and mice:
+  - their drivers still see the drop and its `SYN_REPORT` (the touchpad rereads its contacts there);
+  - then every button they had delivered as down that the kernel says is up gets its release, so the click goes up,
+    the tip lifts and the pen leaves proximity;
+  - as for keyboards, their key and button events read in the same batch after the drop are older than the kernel's
+    answer and are not used. A pen coming into proximity or touching, or a click, at that very moment is missed
+    (lift or click again), rather than delivered from a stale state.
+- **After a resync, the release filter ends once the device is consistent again.** Until now `InputDevice.resynced`
+  stayed set for good after one overflow. What it guards: a release or repeat of a key the kernel had down at the
+  resync but lord-server never delivered down (its press was dropped). Without the filter, that release would reach
+  the app or the desktop unmatched. The keys in that state are now kept (`InputDevice.undelivered`); each one is
+  settled by its press or its release, and once none is left the filter is off. When the kernel's answer is unknown
+  (the device is going away) it stays on.
+  - Tests: `input-resync-test` has a tablet pen and a clickpad (tip up, button up, out of proximity, the click's button
+    up).
+  - `inputkind-test` covers the undelivered keys.
+  - New `input-uinput-test` runs a real overflow on a grabbed uinput keyboard, the path where `EVIOCGKEY` answers. A
+    key held through the drop gets no release, a key pressed inside it gets no press and its release is dropped, and
+    after that the device is consistent again. It prints "skipped: needs /dev/uinput" without a writable
+    `/dev/uinput`; it passed as root on the test VM.
 - **Ctrl+Alt+Backspace's check and the window drag modifier's check no longer swallow queued key releases.** Both asked
   the kernel which keys were down (`EVIOCGKEY`). The kernel then drops that client's queued key events
   (`evdev_handle_get_val` → `__evdev_flush_queue`, checked in Linux 6.12), so a Backspace, Ctrl or Alt release still

@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "しばらくしてからもう一度試すか、コンピュータを再起動してください。",
   "android.appNotOpened": "アプリが開きませんでした",
   "android.appNotOpenedHint": "Android は動作していますが、アプリのウィンドウが表示されませんでした。少ししてからもう一度お試しください。",
+  "android.appClosedHint": "アプリは開いてすぐに閉じました。もう一度お試しください。閉じ続ける場合は、このコンピューターでは動作しない可能性があります。",
   "android.retry": "再試行",
   "android.close": "閉じる",
   "category.Android": "Android アプリ"
