@@ -1078,6 +1078,8 @@
   "android.loadingHint": "فقط بار اول پس از روشن شدن · چند ثانیه",
   "android.loadingFailed": "برنامه‌های Android راه‌اندازی نشدند",
   "android.loadingFailedHint": "کمی بعد دوباره امتحان کنید یا رایانه را دوباره راه‌اندازی کنید.",
+  "android.appNotOpened": "برنامه باز نشد",
+  "android.appNotOpenedHint": "اندروید در حال اجراست، اما پنجره برنامه نمایان نشد. کمی بعد دوباره امتحان کنید.",
   "android.retry": "تلاش دوباره",
   "android.close": "بستن",
   "category.Android": "برنامه‌های Android"

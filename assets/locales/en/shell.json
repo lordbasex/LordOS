@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Only the first time after power-on · a few seconds",
   "android.loadingFailed": "Android apps couldn't start",
   "android.loadingFailedHint": "Try again in a moment, or restart the computer.",
+  "android.appNotOpened": "The app didn't open",
+  "android.appNotOpenedHint": "Android is running, but the app's window didn't appear. Try again in a moment.",
   "android.retry": "Try Again",
   "android.close": "Close",
   "category.Android": "Android apps"

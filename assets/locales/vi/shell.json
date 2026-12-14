@@ -1071,6 +1071,8 @@
   "android.loadingHint": "Chỉ lần đầu sau khi bật máy · vài giây",
   "android.loadingFailed": "Không thể khởi động ứng dụng Android",
   "android.loadingFailedHint": "Hãy thử lại sau giây lát hoặc khởi động lại máy tính.",
+  "android.appNotOpened": "Ứng dụng không mở",
+  "android.appNotOpenedHint": "Android đang chạy, nhưng cửa sổ của ứng dụng không xuất hiện. Hãy thử lại sau giây lát.",
   "android.retry": "Thử lại",
   "android.close": "Đóng",
   "category.Android": "Ứng dụng Android"

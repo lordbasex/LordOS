@@ -1085,6 +1085,8 @@
   "android.loadingHint": "Doar prima dată după pornire · câteva secunde",
   "android.loadingFailed": "Aplicațiile Android nu au putut porni",
   "android.loadingFailedHint": "Încearcă din nou peste puțin timp sau repornește computerul.",
+  "android.appNotOpened": "Aplicația nu s-a deschis",
+  "android.appNotOpenedHint": "Android rulează, dar fereastra aplicației nu a apărut. Încercați din nou peste o clipă.",
   "android.retry": "Încearcă din nou",
   "android.close": "Închide",
   "category.Android": "Aplicații Android"

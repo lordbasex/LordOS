@@ -1085,6 +1085,8 @@
   "android.loadingHint": "Tik pirmą kartą po įjungimo · kelios sekundės",
   "android.loadingFailed": "Nepavyko paleisti Android programų",
   "android.loadingFailedHint": "Bandykite dar kartą po akimirkos arba paleiskite kompiuterį iš naujo.",
+  "android.appNotOpened": "Programėlė neatsidarė",
+  "android.appNotOpenedHint": "Android veikia, bet programėlės langas nepasirodė. Po akimirkos bandykite dar kartą.",
   "android.retry": "Bandyti dar kartą",
   "android.close": "Uždaryti",
   "category.Android": "Android programos"

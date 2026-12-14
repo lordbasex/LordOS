@@ -1071,6 +1071,8 @@
   "android.loadingHint": "仅在开机后第一次 · 几秒钟",
   "android.loadingFailed": "无法启动 Android 应用",
   "android.loadingFailedHint": "请稍后重试，或重新启动电脑。",
+  "android.appNotOpened": "应用未打开",
+  "android.appNotOpenedHint": "Android 正在运行，但应用的窗口没有出现。请稍后再试。",
   "android.retry": "重试",
   "android.close": "关闭",
   "category.Android": "Android 应用"

@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Només la primera vegada després d'engegar · uns segons",
   "android.loadingFailed": "No s'han pogut iniciar les aplicacions d'Android",
   "android.loadingFailedHint": "Torna-ho a provar d'aquí a un moment o reinicia l'ordinador.",
+  "android.appNotOpened": "L'app no s'ha obert",
+  "android.appNotOpenedHint": "Android funciona, però la finestra de l'app no ha aparegut. Torneu-ho a provar d'aquí a un moment.",
   "android.retry": "Torna-ho a provar",
   "android.close": "Tanca",
   "category.Android": "Apps d'Android"

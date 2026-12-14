@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Sa unang beses lang pagkatapos buksan · ilang segundo",
   "android.loadingFailed": "Hindi masimulan ang mga Android app",
   "android.loadingFailedHint": "Subukan muli maya-maya, o i-restart ang computer.",
+  "android.appNotOpened": "Hindi nagbukas ang app",
+  "android.appNotOpenedHint": "Tumatakbo ang Android, pero hindi lumabas ang window ng app. Subukan ulit mamaya.",
   "android.retry": "Subukang Muli",
   "android.close": "Isara",
   "category.Android": "Mga app ng Android"

@@ -1071,6 +1071,8 @@
   "android.loadingHint": "Hanya pertama kali setelah dinyalakan · beberapa detik",
   "android.loadingFailed": "Aplikasi Android tidak dapat dimulai",
   "android.loadingFailedHint": "Coba lagi sebentar lagi, atau mulai ulang komputer.",
+  "android.appNotOpened": "Aplikasi tidak terbuka",
+  "android.appNotOpenedHint": "Android berjalan, tetapi jendela aplikasi tidak muncul. Coba lagi sebentar lagi.",
   "android.retry": "Coba Lagi",
   "android.close": "Tutup",
   "category.Android": "Aplikasi Android"

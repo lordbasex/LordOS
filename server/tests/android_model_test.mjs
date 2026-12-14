@@ -624,4 +624,35 @@ t('one name for an app in the Store (ws240 e2e: Bubble and Nivel)', () => {
   assert.equal(rows2[0].name, 'Bubble');
 });
 
+t('QA ws243: an exact package id or name ranks first in the search', () => {
+  const l = [
+    { id: 'org.localtube', name: 'LocalTube', summary: 'A frontend like org.schabi.newpipe', author: '' },
+    { id: 'org.schabi.newpipe', name: 'NewPipe', summary: 'YouTube frontend', author: '' },
+    { id: 'org.schabi.newpipe.legacy', name: 'NewPipe Legacy', summary: '', author: '' },
+  ];
+  const ids = (q) => M.rankSearch(M.searchApps(l, q), q).map((a) => a.id);
+  assert.deepEqual(ids('org.schabi.newpipe'), ['org.schabi.newpipe', 'org.schabi.newpipe.legacy', 'org.localtube']);
+  assert.deepEqual(ids('  NEWPIPE '), ['org.schabi.newpipe', 'org.schabi.newpipe.legacy', 'org.localtube']);
+  // names that start with the query before the rest; otherwise the order given (stable)
+  assert.deepEqual(ids('frontend'), ['org.localtube', 'org.schabi.newpipe']);
+  assert.deepEqual(M.rankSearch(l, '').map((a) => a.id), l.map((a) => a.id));
+  assert.deepEqual(M.rankSearch(null, 'x'), []);
+});
+
+t("QA ws243: Android's own apps (its Settings) are not counted as installed", () => {
+  const rec = { 'org.ex.a': { versionCode: 1, repo: 'fdroid' } };
+  const launcher = [{ pkg: 'com.android.settings', name: 'Android settings', desktopId: 'waydroid.com.android.settings' },
+    { pkg: 'org.lineageos.jelly', name: 'Browser', desktopId: 'waydroid.org.lineageos.jelly' },
+    { pkg: 'org.ex.a', name: 'Alpha', desktopId: 'waydroid.org.ex.a' }, { pkg: 'org.ex.out', name: 'Outside', desktopId: 'waydroid.org.ex.out' }];
+  assert.deepEqual(M.installedRows(rec, launcher, null).map((r) => r.pkg).sort(), ['org.ex.a', 'org.ex.out']);
+  assert.ok(M.systemPkg('com.android.settings') && M.systemPkg('android') && !M.systemPkg('org.schabi.newpipe'));
+});
+
+t("QA ws243: the loading window says the app didn't open while Android is running", () => {
+  assert.deepEqual(M.failedKeys(true, 'unknown'), { title: 'shell.android.appNotOpened', hint: 'shell.android.appNotOpenedHint' });
+  assert.equal(M.failedKeys(false, 'running').title, 'shell.android.appNotOpened');
+  for (const p of ['off', 'starting', 'failed', 'junk', undefined]) assert.equal(M.failedKeys(false, p).title, 'shell.android.loadingFailed', String(p));
+  assert.equal(M.failedKeys(undefined, undefined).hint, 'shell.android.loadingFailedHint');
+});
+
 console.log(`android-model-test: ${n} groups ok`);

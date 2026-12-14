@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Csak az első alkalommal bekapcsolás után · néhány másodperc",
   "android.loadingFailed": "Az Android-alkalmazások nem tudtak elindulni",
   "android.loadingFailedHint": "Próbálja újra egy kis idő múlva, vagy indítsa újra a számítógépet.",
+  "android.appNotOpened": "Az alkalmazás nem nyílt meg",
+  "android.appNotOpenedHint": "Az Android fut, de az alkalmazás ablaka nem jelent meg. Próbálja újra egy pillanat múlva.",
   "android.retry": "Újra",
   "android.close": "Bezárás",
   "category.Android": "Android-appok"
