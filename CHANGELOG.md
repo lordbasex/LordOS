@@ -92,6 +92,32 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android apps: an app that closes as it opens now says so (QA ws248, C-1, with LordOS-bridge round 15i).** VLC
+  opened a window that lived 30 ms and then closed with the app. That was enough for LordOS to count the launch as
+  opened: the loading window closed, the launch stopped holding Android awake, and Android paused. Nothing on screen
+  said what happened.
+  - lord-droid-wm now writes `launch_failed=<package> <unix seconds>` into lord-droid's state file when a launched app's
+    process dies within 3 s of its window being shown. The next launch clears it.
+  - `lord.android.state()` gives it as `launchFailed: { pkg, at }`, or null. The admin helper's parser
+    (`droida_launchfail_parse`) takes only that exact grammar: a valid package name, one space, 1–12 digits.
+  - The launch's watcher (`sdk/android.js`) now looks every second. A `launchFailed` for its package, no older than its
+    own launch, ends it at once. The loading window then says "The app didn't open" with a new hint, "The app closed
+    as soon as it opened…" (in every language), and Try Again. If no loading window was open (Android was already up),
+    one opens to say it.
+  - An app's window counts as shown only after it stayed one second on screen (`SHOWN_MIN_MS`), both for the watcher
+    and for the loading window.
+  - A window mapping no longer ends a pending launch's hold in the lifecycle (`androidsysmodel.js` `windows`); only
+    the watcher does.
+  - The relaunch every 15 s no longer gives up because Android paused meanwhile. For the person's own launch it wakes
+    Android first and tries again (`relaunchStep` `wake`). An AI agent's launch is not woken, since that is an
+    administrator action.
+  - Tests:
+    - `droid-admin-test` covers the grammar: 18 malformed lines, a package past the limit, a link, no file.
+    - `android-sys-model-test` covers `relaunchStep`'s failed, soon and wake; `windowSeen`; `launchFailedOf`;
+      `launchFailedFor`; and the hold kept across a 30 ms window.
+    - `android-model-test` covers the new hint.
+    - `android_store_scene` launches an app with a made-up state: an older `launch_failed` and another app's change
+      nothing, and this launch's turns the loading window into the closed-as-it-opened notice with Try Again.
 - **Alt+F4 closes the window in front in every desktop (QA 2026-12-14, K-1).** The window menu's Close shows "Alt+F4" in
   every theme (`sdk/windowmenu.js`), but the key existed only in Classic and Luna: Flow, the Cube and Workspaces had no
   entry for it, and lord-server kept it from apps only in the `classic` key table, so with a Linux, Android or isolated

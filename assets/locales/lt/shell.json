@@ -1087,6 +1087,7 @@
   "android.loadingFailedHint": "Bandykite dar kartą po akimirkos arba paleiskite kompiuterį iš naujo.",
   "android.appNotOpened": "Programėlė neatsidarė",
   "android.appNotOpenedHint": "Android veikia, bet programėlės langas nepasirodė. Po akimirkos bandykite dar kartą.",
+  "android.appClosedHint": "Programėlė užsidarė vos atsidariusi. Bandykite dar kartą; jei ji vis užsidaro, ji gali neveikti šiame kompiuteryje.",
   "android.retry": "Bandyti dar kartą",
   "android.close": "Uždaryti",
   "category.Android": "Android programos"

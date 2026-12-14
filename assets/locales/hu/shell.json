@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Próbálja újra egy kis idő múlva, vagy indítsa újra a számítógépet.",
   "android.appNotOpened": "Az alkalmazás nem nyílt meg",
   "android.appNotOpenedHint": "Az Android fut, de az alkalmazás ablaka nem jelent meg. Próbálja újra egy pillanat múlva.",
+  "android.appClosedHint": "Az alkalmazás megnyitás után azonnal bezárult. Próbálja újra; ha továbbra is bezárul, lehet, hogy nem működik ezen a számítógépen.",
   "android.retry": "Újra",
   "android.close": "Bezárás",
   "category.Android": "Android-appok"

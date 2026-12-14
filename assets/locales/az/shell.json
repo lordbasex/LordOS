@@ -1080,6 +1080,7 @@
   "android.loadingFailedHint": "Bir azdan yenidən cəhd edin və ya kompüteri yenidən başladın.",
   "android.appNotOpened": "Tətbiq açılmadı",
   "android.appNotOpenedHint": "Android işləyir, amma tətbiqin pəncərəsi görünmədi. Bir azdan yenidən cəhd edin.",
+  "android.appClosedHint": "Tətbiq açılan kimi bağlandı. Yenidən cəhd edin; bağlanmağa davam edərsə, bu kompüterdə işləməyə bilər.",
   "android.retry": "Yenidən cəhd et",
   "android.close": "Bağla",
   "category.Android": "Android tətbiqləri"

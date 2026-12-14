@@ -1108,6 +1108,7 @@
   "android.loadingFailedHint": "حاول مجددًا بعد لحظة، أو أعد تشغيل الحاسوب.",
   "android.appNotOpened": "لم يُفتح التطبيق",
   "android.appNotOpenedHint": "أندرويد يعمل، لكن نافذة التطبيق لم تظهر. حاول مرة أخرى بعد قليل.",
+  "android.appClosedHint": "أُغلق التطبيق فور فتحه. حاول مرة أخرى؛ وإذا استمر في الإغلاق فقد لا يعمل على هذا الحاسوب.",
   "android.retry": "المحاولة مجددًا",
   "android.close": "إغلاق",
   "category.Android": "تطبيقات Android"

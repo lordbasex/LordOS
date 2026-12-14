@@ -1073,6 +1073,7 @@
   "android.loadingFailedHint": "Hãy thử lại sau giây lát hoặc khởi động lại máy tính.",
   "android.appNotOpened": "Ứng dụng không mở",
   "android.appNotOpenedHint": "Android đang chạy, nhưng cửa sổ của ứng dụng không xuất hiện. Hãy thử lại sau giây lát.",
+  "android.appClosedHint": "Ứng dụng đã đóng ngay khi vừa mở. Hãy thử lại; nếu nó vẫn tiếp tục đóng, có thể nó không chạy được trên máy tính này.",
   "android.retry": "Thử lại",
   "android.close": "Đóng",
   "category.Android": "Ứng dụng Android"
