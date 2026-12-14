@@ -283,3 +283,24 @@ export function lineAt(value, pos) {
   while (b < c.length && c[b] !== '\n') b++;
   return [a, b];
 }
+
+// A search field whose list is drawn later (SearchField's `defer`, S-2 2026-12-13): what was typed shows at once, and the
+// app gets each value inside a transition, so a long list redraws between keys instead of holding every key up (a
+// redraw of seconds left the kernel's key queue full and keys were lost). The value the app gives back comes later than
+// what was typed: a value it sent back (sent, in order) is the field's own catching up, never a change from outside;
+// only a value the field never sent (cleared by a page change, a search from elsewhere) replaces the text.
+//   { text, seen, sent } = deferInit(value); deferTyped(s, value) when a key changed it; deferProp(s, value) each render
+const DEFER_SENT_MAX = 256;
+export const deferInit = (value) => ({ text: value || '', seen: value || '', sent: [] });
+export function deferTyped(s, value) {
+  const sent = s.sent.length >= DEFER_SENT_MAX ? s.sent.slice(1 - DEFER_SENT_MAX) : s.sent.slice();
+  sent.push(value);
+  return { text: value, seen: s.seen, sent };
+}
+export function deferProp(s, value) {
+  const v = value || '';
+  if (v === s.seen) return s;                                   // the app's value didn't change: the text may be ahead
+  const i = s.sent.indexOf(v);
+  if (i >= 0) return { text: s.text, seen: v, sent: s.sent.slice(i + 1) };   // one of the field's own, arriving late
+  return { text: v, seen: v, sent: [] };                        // from outside
+}
