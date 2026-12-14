@@ -51,7 +51,7 @@ uid_t hands_test_getuid(void) { return (uid_t)(syscall(SYS_getuid) + uid_delta);
 
 static double clock_ms = 100000;
 static int dialog_open, dialog_node_why, focus_secure_after, focus_calls;
-static int place_why, node_why, same, keys_why, focus_secure, region_inside, ref_secure, black_n;
+static int place_why, node_why, same, keys_why, focus_secure, focus_denied, region_inside, ref_secure, black_n;
 static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
@@ -85,7 +85,8 @@ static int tgt_terminal, tgt_termact, tgt_code, focus_terminal, open_seen, open_
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
-static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
+static char focus_win[40] = "";
+static int focus_shell;            /* the keys are in a shell surface (Search): the answer says wkind "shell" */        /* the window with the keys, as the shell's focus answer says */
 static void audit_cb(const char *line) {
     audit_n++;
     snprintf(audit_last, sizeof audit_last, "%s", line);
@@ -140,9 +141,10 @@ static char *shell(const char *op, const char *json) {
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_bare) snprintf(b, sizeof b, "{\"secure\":false}");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
-                                             focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
-                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"denied\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"%s}",
+                                             focus_secure ? "true" : "false", focus_denied ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : (focus_shell ? "notes" : ""), focus_win,
+                                             focus_shell ? ",\"wkind\":\"shell\",\"title\":\"overlay\"" : "");
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s,"
                                               "\"win\":\"mail#2\",\"wkind\":\"native\",\"title\":\"%s\",\"label\":\"%s\",\"tbox\":[10,20,300,40]}",
                                               tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false", tgt_title, tgt_label);
@@ -375,6 +377,18 @@ static void policy(void) {
     focus_secure = 1;
     CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !typed, "typing into a password field refused");
     focus_secure = 0;
+    /* (QA Round 7, O-1) a person-only app in front (the Store): every key refused, told as a person-only surface, never
+     * as a password; a password field wins when both */
+    {
+        HandsReq gk = { .call = HANDS_C_KEY, .text = "super+space", .text_len = 11 };
+        int k0 = keys;
+        focus_denied = 1;
+        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == k0, "a person-only app in front: a key refused as hidden-from-agent");
+        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !typed, "a person-only app in front: text refused as hidden-from-agent");
+        focus_secure = 1;
+        CHECK(call(":1.1", &gk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "a password field and a person-only app: told as password");
+        focus_secure = focus_denied = 0;
+    }
     HandsReq ty2 = { .call = HANDS_C_TYPE, .text = "ab\tcd", .text_len = 5 };
     CHECK(call(":1.1", &ty2, &why) == HANDS_OK && typed == 4 && keys == 1, "a Tab typed as a key between the parts");
     /* the shell said nothing, but the node with the keyboard focus is in a handsDeny or protected node: refused natively */
@@ -4982,6 +4996,16 @@ static void audit_trail(void) {
     CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12}") && !strstr(rec_all, "s3cret"), "typed text: its length, not the text (the switch is off): %s", rec_last);
     HandsReq ky = { .call = HANDS_C_KEY, .text = "ctrl+s", .text_len = 6, .repeat = 3 };
     CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"keys\",\"len\":6,\"repeat\":3}") && !strstr(rec_last, "ctrl+s"), "keys the same: %s", rec_last);
+    /* (QA Round 7, A-1) a key's record says its mode, as a click's and typing's do */
+    CHECK(strstr(rec_last, "\"call\":\"key\",\"risk\":\"write\",\"mode\":\"machine\""), "a key's record has its mode: %s", rec_last);
+    /* (A-2) keys into Search's field over Notes: the record names the shell surface, never Notes */
+    focus_shell = 1;
+    snprintf(focus_win, sizeof focus_win, "notes");
+    HandsReq kr = { .call = HANDS_C_KEY, .text = "Down", .text_len = 4 };
+    CHECK(call(":8.1", &kr, &why) == HANDS_OK && strstr(rec_last, "\"win_kind\":\"shell\",\"title\":\"overlay\"") && !strstr(rec_last, "\"win\":") &&
+          !strstr(rec_last, "\"app\":\"notes\""), "keys into Search over Notes: recorded as the shell's overlay: %s", rec_last);
+    focus_shell = 0;
+    focus_win[0] = 0;
     HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "value-x", .text_len = 7 };
     snprintf(sv.ref, sizeof sv.ref, "ref_3");
     CHECK(call(":8.1", &sv, &why) == HANDS_OK && strstr(rec_last, "\"ref\":\"ref_3\"") && strstr(rec_last, "\"input\":{\"kind\":\"value\",\"len\":7}") && !strstr(rec_last, "value-x"), "a value the same: %s", rec_last);

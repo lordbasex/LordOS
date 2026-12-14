@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow, androidOpenStep, launchedWindow } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow, androidOpenStep, launchedWindow, passwordPlace } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -537,6 +537,19 @@ yes('the prompt says a program of the account asked', /program running on your a
   eq('roleOf "none"', roleOf(wrapper), '');
   eq('an editor\'s value is cut to 200 characters in the tree', [.../value="([^"]*)"/.exec(serializeTree([{ node: node('view', { accessibilityRole: 'textarea', accessibilityValue: editorValue('é'.repeat(900)) }, [], [0, 0, 9, 9]), z: 0 }], { box, refs: makeRefs() }).text)[1]].length, 200);
   eq('set_value\'s text: line ends as the editor keeps them', editorText('a\r\nb\rc'), 'a\nb\nc');
+}
+
+// (QA Round 7, O-1) a password place, told apart from a person-only one for a refused key's reason
+{
+  const layer = (z) => ({ isContainer: true, layer: z, props: {} });
+  const mk = (props, parent) => ({ props, parent });
+  const win = layer(0);
+  const store = mk({ handsDeny: true }, win), field = mk({}, store);
+  yes('a field in a person-only app is no password place', !passwordPlace(field));
+  yes('a protected node is one', passwordPlace(mk({}, mk({ protected: true }, win))));
+  yes('a secure field is one', passwordPlace(mk({ accessibilityState: { secure: true } }, store)));
+  yes('the system band is one', passwordPlace(mk({}, layer(100))));
+  yes('a plain field is none', !passwordPlace(mk({}, layer(40))));
 }
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);

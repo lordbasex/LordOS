@@ -85,6 +85,17 @@ function hidden(n) {
   return !!(st && st.display === 'none');
 }
 const isProtected = (n) => !!own(n.props, 'protected');
+// a password or protected place (QA Round 7, O-1: told apart from a person-only one for the reason of a refused key):
+// the node or one it is in is protected or says accessibilityState.secure, or it hangs from the system band
+export const passwordPlace = (inst) => {
+  for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+    if (isProtected(n)) return true;
+    const st = own(n.props, 'accessibilityState');
+    if (st && own(st, 'secure') === true) return true;
+    if (n.isContainer) return (n.layer || 0) >= SYSTEM_Z;
+  }
+  return false;
+};
 // handsDeny: true (or any other true value) never; 'person' a person-only surface the person may lend for one window
 export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
 export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };

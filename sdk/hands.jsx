@@ -57,7 +57,7 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
+  reachUp, passwordPlace, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
@@ -72,7 +72,7 @@ import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { LOADING_APP as ANDROID_LOADING } from './android.js';
 import { desktopEvents } from './handseventsmodel.js';
 import { notifications } from './notify.js';
-import { windowSheetCount } from './layers.js';
+import { windowSheetCount, LAYERS } from './layers.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -319,6 +319,22 @@ function placeOf(inst) {
   }
   return { win, z };
 }
+// (the audit trail, QA Round 7 A-2) a node of a shell surface that is no window's (Search, the launcher, the Dock, the
+// menu bar, a shell menu or sheet): the layer's name, for the record to say win_kind "shell" and that name instead of the
+// window in front (the Return that locked the screen was written down as a key to Notes). A window's own menus and
+// sheets (lordWin, handsWin) and the desktop (layer 0) give null: the record names the window as before.
+const LAYER_WORD = new Map(Object.entries(LAYERS).map(([k, v]) => [v, k]));
+function shellPlace(inst) {
+  for (let n = inst, d = 0; n && d < 4096; d++) {
+    if (own(n.props, 'lordWin') || own(n.props, 'handsWin')) return null;
+    const up = n.parent || n.host || null;
+    if (!up) return null;
+    if (up.isContainer) return up.layer > 0 && up.layer < SYSTEM_Z ? LAYER_WORD.get(up.layer) || null : null;
+    n = up;
+  }
+  return null;
+}
+const shellRec = (word) => ({ wkind: 'shell', title: word });
 const appOfId = (id) => appOfWindow(wm.get(id) || { id });
 const frontWindow = () => { try { return wm.focused(); } catch (e) { return null; } };
 // what is at a host instance belongs to an allowed app: its window's, or for the menu bar, menus and sheets the window
@@ -456,8 +472,9 @@ const OPS = {
       out.app = recApp(f, a.allow);
       out.role = d.role;
       out.name = d.name;
-      // (the audit trail) the window it is in, and the control's own name and box
-      Object.assign(out, recWindow(f));
+      // (the audit trail) the window it is in (or the shell surface: shellPlace), and the control's own name and box
+      const sp = win ? null : shellPlace(inst);
+      Object.assign(out, sp ? { win: '', ...shellRec(sp) } : recWindow(f));
       out.label = d.label || '';
       const tb = d.node && !d.node.deleted ? boxOf(d.node) : null;
       if (tb) out.tbox = tb.slice(0, 4).map((v) => Math.round(v));
@@ -490,7 +507,11 @@ const OPS = {
     // the keys would go into a terminal (what is typed there runs): the call's risk is danger (hands.c gate)
     // (an embedded terminal view has them; or the window is a terminal's, a Linux app's or a machine's: codeWindow)
     const terminal = held.some((n) => n.type === 'terminal') || (!!f && codeWindow(f));
-    const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
+    // secure: a password or protected field, or a protected window, has the keys ("password"); denied: a person-only app
+    // or surface is in front (QA Round 7, O-1: that was told as "password" too, for every key, global shortcuts included).
+    // Both refuse every key (hands.c GATE_KEYS); only the reason differs.
+    const secure = held.some((n) => passwordPlace(n)) || !!(f && wm.get(f)?.protected);
+    const denied = !secure && (frontDenied || held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)));
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
     // band), or one whose root isn't known, refuses every key (fail closed)
@@ -502,7 +523,10 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), win: f ? String(f) : '',
+    // (the audit trail) where the keys go: the shell surface that holds them (Search's field), or the window in front;
+    // "win" stays the window in front (the approval and the allowlist are decided by it)
+    const sp = held.length ? shellPlace(held[0]) : null;
+    return { secure, denied, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app

@@ -1396,16 +1396,19 @@ static void rec_call(int kind, int level, int call, int action, int rc, int why,
     }
     int secret = why_secret(rc, why);
     if (acts) {
-        snprintf(r.app, sizeof r.app, "%s", S.t_app);
+        /* (QA Round 7, A-2) a shell surface that is no window's (Search, the launcher, a shell menu: the shell's wkind
+         * "shell", its layer's name as the title): no window and no app of the window behind it */
+        int shell = !strcmp(S.rw.wkind, "shell");
+        snprintf(r.app, sizeof r.app, "%s", shell ? "" : S.t_app);
         snprintf(r.role, sizeof r.role, "%s", S.t_role);
-        snprintf(r.win, sizeof r.win, "%s", S.rw.win[0] ? S.rw.win : S.t_win);
+        snprintf(r.win, sizeof r.win, "%s", shell ? "" : S.rw.win[0] ? S.rw.win : S.t_win);
         snprintf(r.wkind, sizeof r.wkind, "%s", S.rw.wkind);
         if (!secret) {
             snprintf(r.title, sizeof r.title, "%s", S.rw.title);
             snprintf(r.name, sizeof r.name, "%s", S.rw.name[0] ? S.rw.name : S.t_name);
         }
         if (S.rw.has_box) { r.has_box = 1; memcpy(r.box, S.rw.box, sizeof r.box); }
-        if (call != HANDS_C_KEY) r.mode = k ? mode_of(k->bus) : 0;
+        r.mode = k ? mode_of(k->bus) : 0;       /* keys too (QA Round 7, A-1): human mode pulses its cursor on the field */
     } else if (S.lw.win[0] || S.lw.app[0]) {
         snprintf(r.win, sizeof r.win, "%s", S.lw.win);
         snprintf(r.app, sizeof r.app, "%s", S.lw.app);
