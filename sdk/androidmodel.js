@@ -277,8 +277,8 @@ export const COMMERCIAL = 'commercial';
 const GMS = ['none', 'push', 'required'];
 const HEX64 = /^[0-9a-f]{64}$/;
 export const repoOk = (r) => REPOS.includes(r);
-// what LordOS's Android image is when lord-server doesn't say (Android 16 on x86-64)
-export const DEVICE = Object.freeze({ arch: 'x86_64', sdk: 36 });
+// what LordOS's Android image is when lord-server doesn't say (Android 17, LineageOS 24.0, on x86-64)
+export const DEVICE = Object.freeze({ arch: 'x86_64', sdk: 37 });
 // the largest APK lord-fetch downloads (lord-server refuses a bigger one as android.tooBig)
 export const APK_MAX = 2 * 1024 * 1024 * 1024;
 // the catalog is fetched again when the last fetch is a day old

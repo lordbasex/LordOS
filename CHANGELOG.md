@@ -14,6 +14,36 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **The Store's Android "Vendor apps" list and its APK checks now target Android 17 (in development; with
+  LordOS-bridge `feat/commercial-sdk37`).** The maintainer chose LineageOS 24.0 (Android 17) as the only Android image
+  LordOS ships, and 23.2 (Android 16) is frozen. The 24.0 TEST image's `build.prop` says
+  `ro.build.version.sdk=37`. Two things depended on the SDK. APK Signature Scheme v3.1 can bind a different signing
+  certificate per SDK range, so the pinned `signer.current` of the signed list is "the certificate the image's SDK
+  binds". Android 17 also brings a new scheme.
+  - `server/src/droidstore/acomm.h` `AC_SDK` is 37, and the list must say exactly `"sdk": 37`. **Only 37 is
+    accepted**: the 36 lists were never published (lordos.org/android/commercial-amd64.json was a 404 on
+    2026-12-14), and a list for another SDK pins other signers. The install decision's minSdk limit follows
+    (`minSdk ≤ 37`). A `_Static_assert` in `acomm.c` keeps `AC_SDK` equal to `APK_SDK`.
+  - `lord-fdroid` (`server/src/droidstore/apk.c` / `apk.h`, kept in step with LordOS-bridge `store/fdroid/apk.c`):
+    `APK_SDK` is 37, so `--apk` and `--apk-verify` read the signer SDK 37 binds. That is the v3.1 signer whose
+    `[minSdk, maxSdk]` contains 37, else v3, else v2. The F-Droid / IzzyOnDroid path's index match uses the same
+    signer.
+  - **A v3.2 entry (`0x70e1c89f`, the hybrid classical + ML-DSA scheme) is refused** in both modes. Android 17's
+    `ApkSignatureSchemeV3Verifier` (24.0 tree) verifies v3.2 before v3.1 when the flag `apk_pqc_hybrid_signing` is on,
+    and it is `ENABLED`, read-only, in the `cp2a` release our image is built from. Android would then bind a signer
+    this reader doesn't read or verify, so the signer checked here might not be the one Android binds. Fail closed
+    until ML-DSA verification is added. None of the list's 28 APKs carries one.
+  - The F-Droid compatibility level (`astore.h` `AS_SDK`, "the image is Android 17") and the Store model's fallback
+    device (`sdk/androidmodel.js` `DEVICE`) are 37, so minSdk 37 apps are offered and 38 is "too new".
+  - Site deploy: `tools/web/deploy.sh` never uploads or deletes `android/commercial-*`. Before this, its
+    `--delete` sync would have removed a published list on the next site deploy. New
+    `tools/release/publish-android-commercial.sh` publishes a signed list and its `.sig`. Before uploading, it
+    checks the signature with the release key and the list's kind, arch and sdk against `AC_SDK`. It then checks
+    the bytes the site serves.
+  - Tests: `tests/acomm_test.c` (sdk 36 and 38 refused, 37 taken; minSdk 37 accepted, 38 incompatible), new
+    synthetic fixtures copied from LordOS-bridge (`tests/fixtures/fdroid/apks`: a v3.1 split at 36/37 and a
+    descendant from 38; `vapks/v31-split-37.apk`, `v32-hybrid.apk` in both) that fail at SDK 36 and pass at 37,
+    `tests/android_model_test.mjs`.
 - **lord-sessiond's cgroup placement child no longer dies at every start (QA 2026-12-14, B-1).** Since 0.8.10-beta the
   kernel log of every boot carried `lord-sessiond[…]: segfault at 10 … in libc.so.6`, a fraction of a second after the
   first session started, with nothing visible on the desktop. Cause: `main` forked the placement child (`cgsup.c`, the

@@ -161,19 +161,20 @@ t('icon state: only ok === true shows the re-encoded icon, anything else is the 
 const V = (code, o = {}) => ({ code, name: `1.${code}`, minSdk: 24, targetSdk: 34, abis: [], size: 5e6, added: code, anti: [], beta: false, permissions: [], ...o });
 const ROW = (id, repo, versions, o = {}) => ({ repo, id, name: id.split('.').pop(), summary: '', icon: true, categories: ['Multimedia'], license: 'GPL-3.0-only',
   author: 'Someone', added: 1, updated: 2, source: 'https://example.org/src', web: '', versions, ...o });
-const DEV = { arch: 'x86_64', sdk: 36 };
+const DEV = { arch: 'x86_64', sdk: 37 };
 
 t('compat per version: x86-64 or no native code, minSdk, 2 GiB', () => {
   assert.equal(M.versionCompat(V(1), DEV), 'native');
   assert.equal(M.versionCompat(V(1, { abis: ['x86_64', 'arm64-v8a'] }), DEV), 'native');
   assert.equal(M.versionCompat(V(1, { abis: ['arm64-v8a', 'armeabi-v7a'] }), DEV), 'wont-run');
   assert.equal(M.versionCompat(V(1, { abis: ['x86'] }), DEV), 'wont-run');          // 32-bit x86 only: not offered
-  assert.equal(M.versionCompat(V(1, { minSdk: 37 }), DEV), 'too-new');
+  assert.equal(M.versionCompat(V(1, { minSdk: 38 }), DEV), 'too-new');
+  assert.equal(M.versionCompat(V(1, { minSdk: 37 }), DEV), 'native');
   assert.equal(M.versionCompat(V(1, { size: M.APK_MAX + 1 }), DEV), 'too-big');
   assert.equal(M.versionCompat(V(1, { size: M.APK_MAX }), DEV), 'native');
   assert.equal(M.versionCompat(null, DEV), 'wont-run');
-  assert.deepEqual(M.deviceOf(null), { arch: 'x86_64', sdk: 36 });
-  assert.deepEqual(M.deviceOf({ arch: 'aarch64', sdk: 'x' }), { arch: 'aarch64', sdk: 36 });
+  assert.deepEqual(M.deviceOf(null), { arch: 'x86_64', sdk: 37 });
+  assert.deepEqual(M.deviceOf({ arch: 'aarch64', sdk: 'x' }), { arch: 'aarch64', sdk: 37 });
 });
 
 t('the offered version: newest compatible non-beta', () => {
