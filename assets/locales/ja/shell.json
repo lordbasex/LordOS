@@ -1071,6 +1071,8 @@
   "android.loadingHint": "電源を入れた後の初回だけ · 数秒",
   "android.loadingFailed": "Android アプリを起動できませんでした",
   "android.loadingFailedHint": "しばらくしてからもう一度試すか、コンピュータを再起動してください。",
+  "android.appNotOpened": "アプリが開きませんでした",
+  "android.appNotOpenedHint": "Android は動作していますが、アプリのウィンドウが表示されませんでした。少ししてからもう一度お試しください。",
   "android.retry": "再試行",
   "android.close": "閉じる",
   "category.Android": "Android アプリ"

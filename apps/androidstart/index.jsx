@@ -3,7 +3,7 @@
 // bar while Android starts, never Android's own boot screen. sdk/android.js opens it (args: pkg, name, desktopId,
 // startedAt, launchFailed) and it closes itself when the app's own window maps (app id "waydroid.<package>"). After
 // androidmodel.js BOOT.timeoutMs, a refused launch or the bridge's "failed" it says so, with Try Again.
-import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';
+import { View, Text, Image, Button, useTheme, useAppWindow, useStore, windows, wm, androidModel, androidState, androidSys, relaunchAndroidApp, typeScale, t as tr } from '@lordos/sdk';
 import { useEffect, useReducer, useRef, useState } from 'react';
 
 export function Icon({ size }) {
@@ -23,6 +23,8 @@ export default function AndroidStart() {
   const [now, setNow] = useState(Date.now());
   const shown = useStore(windows, (ws) => ws.some((w) => w.args?.appId === appId));
   const phase = useStore(androidState, (s) => s.phase);
+  // Android itself up (lord.android.state(), refreshed by the launch's own checks): the app didn't open, Android did
+  const sysUp = useStore(androidSys, (s) => s.running && !s.frozen);
   useEffect(() => { wm.setTitle(id, a.name || ''); }, [id, a.name]);
   // opened again (the Dock, the launcher): it waits again from then
   const first = useRef(true);
@@ -37,6 +39,7 @@ export default function AndroidStart() {
     return () => clearInterval(tm);
   }, [state.status]);
   const failed = state.status === 'failed';
+  const fk = androidModel.failedKeys(sysUp, phase);
   const p = androidModel.progressAt(state.startedAt, now);
   // Try Again: Android started or thawed again, the app once its launcher is up (an answer that comes later: a promise)
   const retry = () => {
@@ -51,7 +54,7 @@ export default function AndroidStart() {
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 22, padding: 32, background: `linear-gradient(180deg, ${t.windowBg}, #0e0e12)` }}>
       <Image src="asset:icons/lordos-crown-512.png" style={{ width: 132, height: 132, objectFit: 'contain' }} />
       <Text style={{ fontSize: typeScale.largeTitle, fontWeight: 700, color: t.text, textAlign: 'center' }}>
-        {failed ? tr('shell.android.loadingFailed') : tr('shell.android.loading')}
+        {failed ? tr(fk.title) : tr('shell.android.loading')}
       </Text>
       {failed ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -65,7 +68,7 @@ export default function AndroidStart() {
         </View>
       )}
       <Text style={{ fontSize: typeScale.body, color: t.textDim, textAlign: 'center' }}>
-        {failed ? tr('shell.android.loadingFailedHint') : tr('shell.android.loadingHint')}
+        {failed ? tr(fk.hint) : tr('shell.android.loadingHint')}
       </Text>
     </View>
   );

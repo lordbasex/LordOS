@@ -116,6 +116,14 @@ In development (the latest release is 0.8.10.1-beta).
   or kept short within the step bound) and `tests/hitregion_headless.sh` (on the wire: the window's input region is one
   rebuilt for 100000 frames and the pointer checks still hold; a second connection with 16384 single pixels is accepted
   and refused with `no_memory` at the next one).
+- **Tests: the Hands end-to-end check "the agent's cursor on the display again after the switch" failed now and then
+  with the cursor in plain sight.** It counted violet pixels on the whole display in one frame taken 0.15 s into the
+  agent's hover and compared them with a frame from before it. When the new shell had already drawn the cursor where
+  it was left, moving it added none ("-4 more violet pixels"), and on a busy machine 0.15 s came before the cursor
+  moved at all (it reaches the point about 0.7 s in). It failed 2 runs in 4 on the commit before the isolated-apps
+  change and 1 in 4 after it, so it was the test, not that change. The check now looks for the cursor where the hover
+  takes it, in every frame from the call's start until a little after its end (`tests/hands_e2e.py`
+  `theme_switch_cursor`; 4 runs in 4 pass with the machine's load over 120).
 
 - **Android apps: what the QA run of 2026-12-13 found on LordOS's side (Android 16 image r15, VM without a GPU).**
   - *The Android folder's notice (B3, B4).* After Android restarted its own system services (a composer crash), the
@@ -155,6 +163,19 @@ In development (the latest release is 0.8.10.1-beta).
     either reconnects, creating every window again under another id, or stays deaf to close, resize and new windows.
     Reported to the image's side with the logs; nothing changed here.
 
+- **Android apps: three small findings of QA on ws243 (2026-12-13).** (1) The Store's search kept its alphabetical order,
+  so typing the exact package id `org.schabi.newpipe` listed LocalTube (whose description names NewPipe) before NewPipe.
+  Now an exact match of the package id or of the name ranks first, then names or ids that start with what was typed, then
+  the rest in the order they had (`androidmodel.js rankSearch`, used by the section's search and by the Store's global
+  results). (2) "Android apps installed" said one more than the Store had installed (4 with 3 rows in `installed.tsv`):
+  the extra one was Android's own Settings ("Android settings", `com.android.settings`), whose launcher entry
+  lord-droid-wm writes like an app's (Android's Files has one too, hidden, so it never counted). Store → Installed and its
+  count now leave out Android's own packages (`com.android.*`, `org.lineageos.*`, `org.lordos.*`, `android.*`, the
+  prefixes Android already refuses to remove: `androidmodel.js systemPkg`); apps installed outside the Store still count.
+  (3) When Android was running but an app's window never appeared, the loading window said "Android apps couldn't
+  start". It now says "The app didn't open" ("Android is running, but the app's window didn't appear. Try again in a
+  moment."), in all 35 languages; the old text stays for when Android really isn't running (`androidmodel.js
+  failedKeys`, from `lord.android.state()` and the bridge's phase). Tests in `android_model_test.mjs`.
 - **Android apps: two findings of QA round 2 (2026-12-13, main 54733ec10).**
   - **Open right after an install no longer does nothing (N-1):** pressed within about 20 s of an install, before
     Android's launcher entry for the app was written, the Store's Open did nothing and said nothing (4 of 7 first
