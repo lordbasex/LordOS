@@ -271,6 +271,9 @@ export function StatusBar({ model }) {
 // here (no SDK import): the theme also runs on a LordOS whose SDK has no such helper. ContextMenu.handsMarks says to
 // LordOS that this skin carries the marks (else LordOS marks the whole menu as its strongest row: sdk/appskins.jsx).
 const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+// a row's handsFinal, the same test as LordOS's own menus (sdk/menunav.js rowFinal): final true; a danger or destructive
+// row 'auto' (final inside a person-only surface or the window the person lent), unless it says final: false
+const rowFinal = (it) => (!it || typeof it !== 'object' ? undefined : it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined);
 const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
   : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
 const SUBMENU_MARK_STYLE = { position: 'absolute', left: 0, top: 0, width: 0, height: 0 };
@@ -291,7 +294,7 @@ function MenuRow({ t, font, it, onDone, active, subActive, subOpen, onHover }) {
   const sub = Array.isArray(it.submenu) ? it.submenu : null;
   return (
     <View onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
-      onClick={() => { if (it.disabled || sub) return; onDone(); it.onClick?.(); }} handsFinal={it.final === true ? true : undefined} handsDeny={rowDeny(it)}
+      onClick={() => { if (it.disabled || sub) return; onDone(); it.onClick?.(); }} handsFinal={rowFinal(it)} handsDeny={rowDeny(it)}
       style={{ height: 22, flexDirection: 'row', alignItems: 'center', paddingStart: 22, paddingEnd: 10, gap: 12, backgroundColor: lit ? t.accent : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
       {it.checked ? <Text style={{ position: 'absolute', left: 7, fontSize: 11, color: lit ? '#fff' : t.text }}>✓</Text> : null}
       <Text style={{ flex: 1, fontSize: 12, color: lit ? '#ffffff' : it.danger ? '#c8302a' : t.text, whiteSpace: 'nowrap', textAlign: 'start', ...fontOf(font) }}>{it.label}</Text>
@@ -342,6 +345,8 @@ export function ContextMenu({ model }) {
       const { items, active: a0, sub: s, close } = ref.current;
       const rtl = direction() === 'rtl';
       const fwd = rtl ? 'ArrowLeft' : 'ArrowRight', back = rtl ? 'ArrowRight' : 'ArrowLeft';
+      // the items changed under an open submenu (the model is new): back to the menu itself
+      if (s && !Array.isArray(items[s.row]?.submenu)) { setSub(null); return true; }
       const list = s ? items[s.row].submenu : items, a = s ? s.active : a0;
       const set = (i) => { if (i < 0) return; if (s) setSub({ ...s, active: i }); else setActive(i); };
       const it = list[a];
@@ -353,8 +358,8 @@ export function ContextMenu({ model }) {
       else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Space') {
         if (!keyRow(it)) return true;
         // a row only the person chooses (LordOS Hands): never chosen by an AI agent's key (lord-server refuses those keys
-        // while this menu shows; this is the second check)
-        if ((rowDeny(it) !== undefined || it.final === true) && agentKey()) return true;
+        // while this menu shows; this is the second check, and stricter: a danger or destructive row too)
+        if ((rowDeny(it) !== undefined || rowFinal(it) !== undefined) && agentKey()) return true;
         if (!s && Array.isArray(it.submenu)) { setSub({ row: a, active: stepRow(it.submenu, -1, 1) }); return true; }
         if (it.submenu) return true;
         close();

@@ -29,6 +29,9 @@ import { useEffect, useRef, useState } from 'react';
 // both: any handsDeny a row carries ('never', true) is marked on the row itself. Kept here, not imported:
 // the theme also runs on a LordOS whose SDK has no such helper.
 const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
+// a row's handsFinal, the same test as LordOS's own menus (sdk/menunav.js rowFinal): final true; a danger or destructive
+// row 'auto' (final inside a person-only surface or the window the person lent), unless it says final: false
+const rowFinal = (it) => (!it || typeof it !== 'object' ? undefined : it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined);
 const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
   : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
 const SUBMENU_MARK_STYLE = { position: 'absolute', left: 0, top: 0, width: 0, height: 0 };
@@ -144,7 +147,7 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
     const on = lit && accentLit ? (t.onAccent || '#ffffff') : null;      // the text on the accent fill
     return (
       <View key={i} onMouseEnter={() => hover(i, it)} onClick={() => pick(i, it)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
-        handsFinal={it.final === true ? true : undefined} handsDeny={rowDeny(it)}
+        handsFinal={rowFinal(it)} handsDeny={rowDeny(it)}
         style={{ flexDirection: 'row', alignItems: 'center', height: ROW, paddingHorizontal: 10, gap: 8, borderRadius: t.menuItemRadius,
           backgroundColor: lit ? (accentLit ? t.accent : t.hover) : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
         <Text style={{ width: 14, fontSize: 12, color: on || t.accent }}>{it.checked ? '✓' : ''}</Text>

@@ -73,13 +73,13 @@
     },
     {
      "path": "components/Menu.jsx",
-     "size": 14365,
-     "sha256": "f39354dd74e1a2bf02aaf8f7ce82289b17f38e42a305d0acd92e7d499da0db90"
+     "size": 14754,
+     "sha256": "2cd983747524c37ee06d8c8f1bd7f1b4779f14576c6f0bb05ae2549c61f2f9e5"
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 22540,
-     "sha256": "8d21a2fdba3f592e44a97b2f3e4768b7ee03c76475466f79b61714b12a60abc7"
+     "size": 22566,
+     "sha256": "a55d504a309f97c24430c6dc924e7248c4c47a1f4be2ec493189699a4f48cba8"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -233,8 +233,8 @@
    "files": [
     {
      "path": "components/Menu.jsx",
-     "size": 12646,
-     "sha256": "17d40956185233b8a118082fbc1001fa747ca9d6df1e41aa01b5689adff8cf11"
+     "size": 13035,
+     "sha256": "65d4e470b291d68c04b609c47c3f8e5f91ac159d1fdee0e580a4da9a59bbcb3c"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -248,8 +248,8 @@
     },
     {
      "path": "components/StartMenu.jsx",
-     "size": 22425,
-     "sha256": "675d01e4020301009498a4e9221d7215eee211572c3ef7ee6b8257dab4993d21"
+     "size": 22451,
+     "sha256": "bb97bb07d56eefd11ede0fa25f51ca484b1b2b38d11b262ecd51260725963733"
     },
     {
      "path": "components/Taskbar.jsx",
@@ -438,8 +438,8 @@
     },
     {
      "path": "components/ControlCenter.jsx",
-     "size": 25439,
-     "sha256": "ecf5b962d6598ff7f9d64ef7bd624b8dbb519e659ef4536c55862e496b8c2917"
+     "size": 25450,
+     "sha256": "7924b88e9dfdbd34cc669410101ff65d131bc89b60c1d95248479db4c913c337"
     },
     {
      "path": "components/GroupFrame.jsx",
@@ -493,8 +493,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 32526,
-     "sha256": "8766203ad55d64944a3c4c49afb5a52006c00e27c59cd14d8a6792afd71b5aa3"
+     "size": 32552,
+     "sha256": "aba0840ee4be72720288e81371525b2475f00eaf9081a5740d5552b7872f95ba"
     },
     {
      "path": "magnet.js",
@@ -738,8 +738,8 @@
     },
     {
      "path": "skins/files.jsx",
-     "size": 25699,
-     "sha256": "7a2de812d5154b98b22c6af96901eb8e81aa337f54c4fc5684b8451e9503a902"
+     "size": 26322,
+     "sha256": "4f26ff1422384574b83ecc6d9a9618bf9ec1381a9f85f219984caaf29bbf727a"
     },
     {
      "path": "skins/settings.jsx",
@@ -1203,8 +1203,8 @@
     },
     {
      "path": "components/Menu.jsx",
-     "size": 14748,
-     "sha256": "6e39b671cec2bbabf5a3d4b584b603307cbe5d19115b7f2332f242ce8bda7b8b"
+     "size": 15137,
+     "sha256": "f2803e4cf498146b610bfc678a1752ab77669a34a379421f985b91ae950a1808"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -1218,8 +1218,8 @@
     },
     {
      "path": "components/TideBar.jsx",
-     "size": 18840,
-     "sha256": "4a1630df4fa336245ead92b1b5080363eb7c00c190037712730e0f2644d2821b"
+     "size": 18866,
+     "sha256": "b3d5f7b7dae703d39705d8ba390c4750fe972dc08614d29cd151581b9dc123a6"
     },
     {
      "path": "components/Window.jsx",

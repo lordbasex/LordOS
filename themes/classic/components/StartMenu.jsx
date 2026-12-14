@@ -308,7 +308,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
       : { label: tr('shell.dock.pin'), onClick: () => dock.pin(ctx.app) }] : []),
   ] : [];
   const powerItems = [
-    ...(session.managed() ? [{ label: tr('shell.menu.lock'), onClick: () => session.lock() }, { label: tr('shell.menu.switchUser'), onClick: () => session.switchUser() }] : []),
+    ...(session.managed() ? [{ label: tr('shell.menu.lock'), final: true, onClick: () => session.lock() }, { label: tr('shell.menu.switchUser'), final: true, onClick: () => session.switchUser() }] : []),
     { label: tr('shell.menu.logout'), final: true, onClick: () => session.quit() },
     ...(session.canPower() ? ['-', { label: tr('shell.menu.restart'), final: true, onClick: () => session.restart() }, { label: tr('shell.menu.shutdown'), final: true, onClick: () => session.shutdown() }] : []),
   ];

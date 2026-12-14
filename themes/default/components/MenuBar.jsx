@@ -187,8 +187,8 @@ export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, 
       '-',
       ...(getApp('forcequit') ? [{ label: tr('shell.menu.forceQuit'), hint: '❖⌥Esc', onClick: () => wm.open('forcequit') }, '-'] : []),
       ...(session.managed() ? [
-        { label: tr('shell.menu.lock'), hint: '❖L', onClick: () => session.lock() },
-        { label: tr('shell.menu.switchUser'), onClick: () => session.switchUser() },
+        { label: tr('shell.menu.lock'), hint: '❖L', final: true, onClick: () => session.lock() },
+        { label: tr('shell.menu.switchUser'), final: true, onClick: () => session.switchUser() },
       ] : []),
       { label: tr('shell.menu.logout'), final: true, onClick: () => session.quit() },
       ...(session.canPower() ? [
