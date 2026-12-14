@@ -75,7 +75,7 @@ int admin_run(const char *const argv[]) {
         put(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", "0\n", 2, 0644);
     }
     if (!strcmp(p, DROIDA_PROG) && !strcmp(argv[1], "stop")) {      /* what Android's child said when the stop ran */
-        int fd = open(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", O_RDONLY);
+        int fd = open(D "/cgroup/lordos-android-1000.service/android/cgroup.freeze", O_RDONLY | O_NONBLOCK);   /* a FIFO case too */
         child_at_stop = '-';
         if (fd >= 0) { if (read(fd, &child_at_stop, 1) != 1) child_at_stop = '?'; close(fd); }
         sh("rm -rf " D "/cgroup/lordos-android-1000.service");
