@@ -500,6 +500,7 @@ export function snapZoneAt(x, y) {
 }
 // Snaps window `id` to `zone` in the work area of its display (or of `display`).
 function snapTo(id, zone, display) {
+  if (agentRestoreRefused(id)) return;   // (QA round 8 review) a snap or Maximize brings a minimized window back too
   windows.set((ws) => ws.map((w) => {
     if (w.id !== id) return w;
     const restore = w.snapped ? w.restore : { x: w.x, y: w.y, w: w.w, h: w.h };
@@ -618,9 +619,16 @@ export const agentLaunchRefused = (id, args) => { try { return !!agentLaunchGate
 // (QA round 8, HL-3) a minimized window brought back (the Dock's icon, its minimized tile, the switcher) is an opening as
 // far as an agent's input goes: an app only the person opens isn't restored for it, as open_app and a launch refuse it.
 // A window that already shows is raised as before.
+// The app is the window record's own: an isolated app's window is linux#N, its app in args.own (sdk/wayland.js), never the
+// id. A modal dialog brings its parent back too (dialogmodel.js followParents): the parent's app is asked as well.
+const windowAppOf = (w) => (w.args?.surface && typeof w.args.own === 'string' && w.args.own) || w.app || String(w.id).split('#')[0];
 const agentRestoreRefused = (id) => {
-  const w = windows.get().find((x) => x.id === id);
-  return !!w && !!w.minimized && agentLaunchRefused(String(id).split('#')[0], null);
+  const ws = windows.get();
+  const w = ws.find((x) => x.id === id);
+  if (!w || !w.minimized) return false;
+  if (agentLaunchRefused(windowAppOf(w), null)) return true;
+  const parent = w.args?.parent ? ws.find((x) => x.id === w.args.parent) : null;
+  return !!parent && !!parent.minimized && agentLaunchRefused(windowAppOf(parent), null);
 };
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 
@@ -827,6 +835,7 @@ export const wm = {
   // that desktop comes into view; leaving full screen (or closing the window) removes it and the window is back on its
   // desktop with its frame. Without it, or for a capture, full screen is in place as before.
   setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => {
+    if (on && agentRestoreRefused(id)) return;      // full screen brings a minimized window back too
     const w = windows.get().find((x) => x.id === id);
     const rec = transientDesktops.get().find((r) => r.win === id);
     if (!on && rec) { if (rec.linux && linuxExit) linuxExit(id); dissolveTransient(rec); return; }

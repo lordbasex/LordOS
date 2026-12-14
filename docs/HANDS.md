@@ -1394,7 +1394,13 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   launcher's tile, Classic's app rows and every Search result of such an app or Settings page say the reason `open_app`
   gives (`person-only` for a never app or page, `hidden-from-agent` for one the person may lend) instead of
   `final-action`: the new prop `handsFinalWhy` (SDK `appPersonOnlyWhy`, Search's `finalWhy`) changes only the reason
-  `lord-server` reports for a final control, never whether it is final.
+  `lord-server` reports for a final control, never whether it is final. The restore check takes the app from the window
+  record (an isolated app's window, `linux#N`, is its `args.own`: Passwords too), asks for a modal dialog's parent as
+  well, and also covers snapping, Maximize and full screen of a minimized window. Known and kept: a theme that puts
+  `handsFinalWhy` on its own final controls makes those refusals say `person-only` or `hidden-from-agent`, which the
+  audit trail records as a secret place (less about the target) and which hints `grant` instead of `point_ref`; nothing
+  becomes reachable. And at level `full` a final Search result of the Store still refuses the agent's Enter (final rows
+  are refused at every level in a pop-up) with `hidden-from-agent`, where `open_app` would open it.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the

@@ -55,6 +55,23 @@ agent = true;
 said.length = 0;
 wm.focus('vault');
 check('agent: once it shows, it is raised as before (no refusal)', vmin() === false && said.length === 0);
+// (review) an isolated app's window (linux#N, its app in args.own) and a modal dialog of a person-only window; a snap and
+// full screen of a minimized one
+said.length = 0;
+windows.set((ws) => [...ws, { id: 'linux#7', app: 'linux', title: 'Passwords', args: { surface: 7, own: 'vault' }, minimized: true, x: 0, y: 0, w: 400, h: 300 }]);
+wm.focus('linux#7');
+check('agent: an isolated person-only app\'s minimized window is not restored (its app is args.own)', windows.get().find((w) => w.id === 'linux#7')?.minimized === true && said.join() === 'person-only', said.join());
+windows.set((ws) => ws.map((w) => (w.id === 'vault' ? { ...w, minimized: true } : w)));
+windows.set((ws) => [...ws, { id: 'notes#dlg', app: 'notes', title: 'Export', args: { parent: 'vault', modal: true }, minimized: true, x: 0, y: 0, w: 200, h: 100 }]);
+wm.focus('notes#dlg');
+check('agent: a dialog whose minimized parent is person-only is not restored', windows.get().find((w) => w.id === 'notes#dlg')?.minimized === true);
+wm.snap('vault', 'max');
+wm.setFullscreen('vault', true);
+check('agent: nor a snap (Maximize) or full screen of the minimized person-only window', vmin() === true);
+agent = false;
+wm.focus('linux#7');
+check('person: the isolated window is restored', windows.get().find((w) => w.id === 'linux#7')?.minimized === false);
+agent = true;
 // a test that throws refuses
 setAgentLaunchGate(() => { throw new Error('x'); });
 check('a gate that throws refuses', wm.open('notes', { new: true }) === null);

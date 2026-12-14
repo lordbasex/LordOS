@@ -584,8 +584,10 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('runtime: handsFinalWhy goes to lord-server, two words only', /const hw = \(v\) => \(v === 'person-only' \|\| v === 'hidden-from-agent' \? v : ''\);/.test(rt));
   yes('lord-server: handsFinalWhy sets only the reason', /!strcmp\(key, "handsFinalWhy"\)\) \{[\s\S]{0,500}?if \(n\) n->hands_final_why = \(uint8_t\)w;\s*\}/.test(js) && !/handsFinalWhy[\s\S]{0,500}?hands_final = /.test(js.slice(js.indexOf('"handsFinalWhy"'), js.indexOf('"handsFinalWhy"') + 600)));
   const w = readFileSync(`${root}sdk/windows.js`, 'utf8');
-  yes('HL-3: focus, raise and opening the exact minimized window ask the launch gate',
-    /const agentRestoreRefused = \(id\) => \{\s*const w = windows\.get\(\)\.find\(\(x\) => x\.id === id\);\s*return !!w && !!w\.minimized && agentLaunchRefused\(String\(id\)\.split\('#'\)\[0\], null\);/.test(w)
+  yes('HL-3: focus, raise, opening, snapping and full screen of a minimized window ask the launch gate, for its own app',
+    /const windowAppOf = \(w\) => \(w\.args\?\.surface && typeof w\.args\.own === 'string' && w\.args\.own\) \|\| w\.app \|\| /.test(w)
+    && /if \(!w \|\| !w\.minimized\) return false;\s*if \(agentLaunchRefused\(windowAppOf\(w\), null\)\) return true;/.test(w)
+    && /function snapTo\(id, zone, display\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /if \(on && agentRestoreRefused\(id\)\) return;/.test(w)
     && /focus\(id\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /raise: \(id\) => \{ if \(!agentRestoreRefused\(id\)\)/.test(w) && /if \(!given && agentRestoreRefused\(id\)\) return null;/.test(w));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

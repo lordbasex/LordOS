@@ -1073,7 +1073,7 @@ static int hands_node_flags(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
     int fin = 0, aut = 0, soft = 0, lent = 0, root = 0, person = 0, fwhy = 0;
     for (const Node *a = n; a; a = a->parent) {
-        if (a->hands_final == 1 && !fin) { fin = 1; fwhy = a->hands_final_why; }   /* the innermost final node's reason */
+        if (a->hands_final == 1) { if (!fin) fwhy = a->hands_final_why; fin = 1; }   /* the innermost final node's reason */
         else if (a->hands_final) aut = 1;
         if (a->hands_deny == 2) soft = 1;
         if (a->hands_deny == 1 || a->hands_deny == 2) person = 1;
