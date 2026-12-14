@@ -51,7 +51,7 @@ In development (the latest release is 0.8.10.1-beta).
   change (the broker's `save` passes display fields only, `brokermail_cfg_guarded`; the desktop's
   `lord.mail.saveConfig` is in `hands_native_guard`): no code changed there, a broker test now says it. Tests:
   `build/brokermail-test` (173: the Calendar, Reminders and Contacts roles, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
-  `make test`; 30 checks: reminders over events, moves, imports, a calendar removed), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
+  `make test`; 27 checks: reminders over events, moves, imports, a calendar removed), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
   a guest refused, its Save on an event without guests and the person's own Save go on).
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
