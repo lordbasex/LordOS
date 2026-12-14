@@ -460,7 +460,9 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     yes(`${id}'s menu: the row's handsDeny comes from rowDeny`, /handsDeny=\{rowDeny\((it|item)\)\}/.test(m) && !/handsDeny === 'never' \? 'never' : undefined/.test(m));
     yes(`${id}'s menu: holdsPersonRow asks the same rowDeny`, /const rowDeny = /.test(m) && /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(m));
     yes(`${id}'s menu: a row whose submenu holds a person's row is marked`, /submenu && holdsPersonRow\((it|item)\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(m));
-    yes(`${id}'s menu: a final row is marked`, /handsFinal=\{(it|item)\.final === true \? true : undefined\}/.test(m));
+    // (QA Round 7 review) LordOS's own rule (sdk/menunav.js rowFinal): final true; a danger or destructive row 'auto'
+    yes(`${id}'s menu: a final row is marked, a danger row auto (rowFinal)`, /handsFinal=\{rowFinal\((it|item)\)\}/.test(m)
+      && /const rowFinal = \(it\) => \(!it \|\| typeof it !== 'object' \? undefined : it\.final === true \? true : it\.final === false \? undefined : it\.danger \|\| it\.destructive \? 'auto' : undefined\);/.test(m));
   }
 }
 
