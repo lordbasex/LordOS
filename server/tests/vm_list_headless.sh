@@ -66,12 +66,15 @@ R=0
 seen done || { echo "FAIL: the scene did not finish"; R=1; }
 grep -aqs 'VMLIST FAIL' "$LOG" "$D/out.log" && R=1
 # The cold first list reads every folder and hashes the firmware once (14-32 ms on a quiet machine): past lord-server's
-# 20 ms slow-call line it may log one "call vm.list". It is told apart by its time, the same as the scene's own cold
-# read (within 1 ms), not by a wall-clock bound: on a busy machine (load 80, make test beside other builds) the same read
-# took 283 ms. COLD_MS is only a sanity ceiling (a cold list of 12 machines never takes seconds, whatever the load). Every
+# 20 ms slow-call line it may log one "call vm.list". It is told apart by its time: never more than the scene's own cold
+# read (timed around the call in JS), and less by at most 2 ms or 10 %: on a busy machine (load 80, make test beside other builds) the same read
+# took 283 ms. COLD_MS bounds it: 150 ms on a quiet machine (as before), 3 s on a busy one (1-minute load over the CPU
+# count), as a sanity ceiling: a cold list of 12 machines never takes seconds, whatever the load. Every
 # other list (cached, or the re-read after a change) must never log one; a stall line there on a busy machine (1-minute
 # load over the CPU count: a cached call preempted for 20 ms) runs the whole check once more, and only a second one fails.
-COLD_MS=${VMLIST_COLD_MS:-3000}
+BUSY=0
+awk -v n="$(nproc)" '{ exit !($1 > n) }' /proc/loadavg && BUSY=1
+if [ $BUSY -eq 1 ]; then COLD_MS=${VMLIST_COLD_MS:-3000}; else COLD_MS=${VMLIST_COLD_MS:-150}; fi
 STALL_ONLY=0
 grep -aho 'stall: [0-9.]* ms call vm\.list.*' "$D/home/.cache/lordos/compositor.log" "$D/out.log" 2>/dev/null | sort -u >"$D/stalls"
 COLD=$(grep -aho 'VMLIST cold [0-9.]* ms' "$LOG" "$D/out.log" 2>/dev/null | head -1 | sed 's/VMLIST cold \([0-9.]*\) ms/\1/')
@@ -79,14 +82,13 @@ NS=$(wc -l <"$D/stalls")
 if [ "$NS" -gt 0 ]; then
     first=$(head -1 "$D/stalls" | sed -n 's/.*stall: \([0-9.]*\) ms.*/\1/p')
     if [ "$NS" -eq 1 ] && [ -n "$COLD" ] && [ -n "$first" ] &&
-       awk -v c="$COLD" -v f="$first" -v m="$COLD_MS" 'BEGIN { d = f - c; if (d < 0) d = -d; exit !(c >= 20 && c <= m && d <= 1) }'; then
+       awk -v c="$COLD" -v f="$first" -v m="$COLD_MS" 'BEGIN { t = 0.1 * c; if (t < 2) t = 2; exit !(c >= 20 && c <= m && f <= c + 0.1 && c - f <= t) }'; then
         echo " the cold read (${COLD} ms) logged its one slow call"
     else
         echo "FAIL: stall lines:"; head -5 "$D/stalls"; [ $R -eq 0 ] && STALL_ONLY=1; R=1
     fi
 fi
-if [ $R -ne 0 ] && [ $STALL_ONLY -eq 1 ] && [ -z "$VMLIST_RETRY" ] &&
-   awk -v n="$(nproc)" '{ exit !($1 > n) }' /proc/loadavg; then
+if [ $R -ne 0 ] && [ $STALL_ONLY -eq 1 ] && [ -z "$VMLIST_RETRY" ] && [ $BUSY -eq 1 ]; then
     echo " busy machine (load $(cut -d' ' -f1 /proc/loadavg) on $(nproc) CPUs): the check once more"
     cleanup; trap - EXIT
     VMLIST_RETRY=1 exec sh "$SELF" "$@"
