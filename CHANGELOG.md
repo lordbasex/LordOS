@@ -520,17 +520,21 @@ In development (the latest release is 0.8.10.1-beta).
   after which the lifecycle pauses Android), unless the app is on Settings → Android's "Run in the background" list,
   which now says so. The list is the person's own: lord-server reads it from `settings.json` (protected from
   `lord.fs`) on the worker just before asking, and a list it can't read stops nothing; Settings → Android is
-  person-only for agents. Only a window LordOS was asked to close counts (within 10 s): never an app that closed its
-  own window, a launch's splash, Android leaving or stopping, a paused Android or the session's end; a window of the
-  app that comes back cancels the stop. The stop is the control socket's new closed verb `stop <package>`
-  (LordOS-bridge `android/launcher/ctlproto.h`), run as root as `lord-droid app <uid> stop <package>` with a fixed
-  argv: the package by the strict grammar and in Android's own app list, never `android`, `org.lordos.*` or Android's
-  core, never into a paused or not-ready Android; LordOS sends it only when the installed lord-droid's caps line says
-  `app-stop`. The note in 35 languages. Tests: `droidshare-test` (the verb's grammar and a fuzz, a not-installed,
-  malformed or image-own package refused, the background list read and its refusals, a list that is malformed or a
-  link, the close/last-window bookkeeping and its delay), `hands-deny-test` (the page stays the person's),
-  LordOS-bridge `ctl-test`, `share-cli-test` and `droid-app-cli-test` (the argv, every refusal, paused). Not yet tried
-  end to end on the VM; no headless case (it needs a real Android Wayland client and Android's unit).
+  person-only for agents. Only the last window itself counts, and only when LordOS asked that window to close (within
+  10 s): never an app that closed its own window, a launch's splash, Android leaving or stopping, a paused Android or
+  the session's end; a window of the app that maps again, or the app opened again, cancels the stop. microG's own
+  packages (`com.google.android.gms`, `com.android.vending`) are never stopped (every app's push would end); an app
+  that must keep receiving pushes while its window is closed goes on the background list. The stop is the control
+  socket's new closed verb `stop <package>` (LordOS-bridge `android/launcher/ctlproto.h`), run as root as `lord-droid
+  app <uid> stop <package>` with a fixed argv: the package by the strict grammar and in Android's own app list, never
+  `android`, `org.lordos.*`, Android's core or microG's own, never into a paused or not-ready Android, and a timed-out
+  command's whole process group killed (an `am` waiting on a frozen Android never runs later); LordOS sends it only
+  when the installed lord-droid's caps line says `app-stop`. The note in 35 languages. Tests: `droidshare-test` (the
+  verb's grammar and a fuzz, a not-installed, malformed or image-own package refused, the background list read and its
+  refusals, a list that is malformed or a link, the close/last-window bookkeeping and its delay), `hands-deny-test`
+  (the page stays the person's), LordOS-bridge `ctl-test`, `share-cli-test` and `droid-app-cli-test` (the argv, every
+  refusal, paused). Not yet tried end to end on the VM; no headless case (it needs a real Android Wayland client and
+  Android's unit).
 - **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
   2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
   section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the

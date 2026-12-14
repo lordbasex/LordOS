@@ -1027,7 +1027,7 @@ int droidshare_verb(const char *words, int *why) {
 
 int dsh_stop_pkg_ok(const char *pkg) {
     static const char *const core[] = { "android", "com.android.systemui", "com.android.launcher3", "com.android.phone",
-                                        "com.android.shell", NULL };
+                                        "com.android.shell", "com.google.android.gms", "com.android.vending", NULL };
     if (!pkg || !pkg[0] || !strncmp(pkg, "org.lordos.", 11)) return 0;
     for (int i = 0; core[i]; i++) if (!strcmp(pkg, core[i])) return 0;
     return 1;
@@ -1072,9 +1072,9 @@ int dsh_bg_listed_home(const char *pkg) {
     return r;
 }
 
-/* main thread only (wl.c): the closes asked and the stops pending, DSH_STOP_SLOTS of each (the oldest replaced) */
+/* main thread only (wl.c, js_sys.c): the stops pending, DSH_STOP_SLOTS (the oldest replaced) */
 typedef struct { char pkg[DSH_PKG_MAX + 1]; double at; } StopSlot;
-static StopSlot close_asked[DSH_STOP_SLOTS], stop_due[DSH_STOP_SLOTS];
+static StopSlot stop_due[DSH_STOP_SLOTS];
 
 /* pkg's slot in a; else, when take, the free or oldest one; else -1 */
 static int slot_of(StopSlot *a, const char *pkg, int take) {
@@ -1086,20 +1086,9 @@ static int slot_of(StopSlot *a, const char *pkg, int take) {
     return take ? old : -1;
 }
 
-void dsh_stop_close_asked(const char *pkg, double now_ms) {
-    if (!dsh_pkg_ok(pkg)) return;
-    int i = slot_of(close_asked, pkg, 1);
-    snprintf(close_asked[i].pkg, sizeof close_asked[i].pkg, "%s", pkg);
-    close_asked[i].at = now_ms > 0 ? now_ms : 1;
-}
-
-int dsh_stop_last_gone(const char *pkg, double now_ms) {
-    if (!dsh_pkg_ok(pkg)) return 0;
-    int i = slot_of(close_asked, pkg, 0);
-    if (i < 0) return 0;
-    int recent = now_ms - close_asked[i].at <= DSH_CLOSE_ASK_MS && now_ms >= close_asked[i].at;
-    close_asked[i].at = 0;
-    if (!recent || !dsh_stop_pkg_ok(pkg)) return 0;
+int dsh_stop_last_gone(const char *pkg, double now_ms, double closed_ms) {
+    if (!dsh_pkg_ok(pkg) || !dsh_stop_pkg_ok(pkg) || closed_ms <= 0) return 0;
+    if (now_ms < closed_ms || now_ms - closed_ms > DSH_CLOSE_ASK_MS) return 0;
     int k = slot_of(stop_due, pkg, 1);
     snprintf(stop_due[k].pkg, sizeof stop_due[k].pkg, "%s", pkg);
     stop_due[k].at = now_ms + DSH_STOP_DELAY_MS;

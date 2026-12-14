@@ -145,8 +145,9 @@ int droidshare_verb(const char *words, int *why);
 #define DSH_CLOSE_ASK_MS  10000
 #define DSH_STOP_DELAY_MS 1000          /* under the lifecycle's 5 s freeze after the last window */
 #define DSH_STOP_SLOTS    8
-/* stop's package beyond the grammar (the same as the root side's ctl_stop_pkg_ok): never "android", org.lordos.* or
- * Android's core (com.android.systemui, com.android.launcher3, com.android.phone, com.android.shell) */
+/* stop's package beyond the grammar (the same as the root side's ctl_stop_pkg_ok): never "android", org.lordos.*,
+ * Android's core (com.android.systemui, com.android.launcher3, com.android.phone, com.android.shell) or microG's own
+ * (com.google.android.gms, com.android.vending: stopped, every app's push would end) */
 int dsh_stop_pkg_ok(const char *pkg);
 /* settings.json's text: 1 when android.background lists pkg, 0 when it doesn't (no text, no android, no list),
  * -1 when the text isn't JSON or the list isn't an array (then nothing is stopped) */
@@ -154,11 +155,10 @@ int dsh_bg_listed(const char *json, size_t n, const char *pkg);
 /* the person's settings.json read (<home>/.config/lordos/settings.json, no link followed, at most 4 MiB): the same
  * answers, a missing file 0, an unreadable one -1 */
 int dsh_bg_listed_home(const char *pkg);
-/* LordOS asked a window of pkg to close (wl_close) */
-void dsh_stop_close_asked(const char *pkg, double now_ms);
-/* the last window of pkg is gone: 1 when a stop was scheduled (a close was asked within DSH_CLOSE_ASK_MS), else 0 */
-int  dsh_stop_last_gone(const char *pkg, double now_ms);
-/* a pending stop of pkg dropped (a window of it came back) */
+/* the last window of pkg is gone; closed_ms: when LordOS asked that very window to close (wl_close), 0 never. 1 when a
+ * stop was scheduled (that close within DSH_CLOSE_ASK_MS), else 0 */
+int  dsh_stop_last_gone(const char *pkg, double now_ms, double closed_ms);
+/* a pending stop of pkg dropped (a window of it mapped, or the app was launched again) */
 void dsh_stop_cancel(const char *pkg);
 /* the next stop due: 1 and its package copied (taken off the list); else 0 and *wait = ms to the next (-1 none) */
 int  dsh_stop_due(double now_ms, char *pkg, size_t n, double *wait);

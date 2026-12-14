@@ -583,34 +583,32 @@ static void test_verb(void) {
     /* settings.json is the person's own: lord.fs can't write it (Settings → Android is person-only for agents) */
     CHECK(fsops_protected(sj));
 
-    /* the bookkeeping: only a window LordOS was asked to close, its last one, within DSH_CLOSE_ASK_MS; due later */
+    /* the bookkeeping: only the window LordOS was asked to close, the app's last, within DSH_CLOSE_ASK_MS; due later */
+    CHECK(!dsh_stop_pkg_ok("com.google.android.gms") && !dsh_stop_pkg_ok("com.android.vending"));   /* microG: push */
     char pk[DSH_PKG_MAX + 1];
     double wait = 0;
     CHECK(dsh_stop_due(0, pk, sizeof pk, &wait) == 0 && wait == -1);
-    CHECK(dsh_stop_last_gone("com.ok.app", 1000) == 0);                       /* the app closed itself: no stop */
-    dsh_stop_close_asked("com.ok.app", 1000);
-    CHECK(dsh_stop_last_gone("com.ok.app", 1500) == 1);
+    CHECK(dsh_stop_last_gone("com.ok.app", 1000, 0) == 0);                    /* the app closed itself: no stop */
+    CHECK(dsh_stop_last_gone("com.ok.app", 1500, 1000) == 1);
     CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS - 1, pk, sizeof pk, &wait) == 0 && wait == 1);
     CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS, pk, sizeof pk, &wait) == 1 && !strcmp(pk, "com.ok.app"));
     CHECK(dsh_stop_due(1500 + DSH_STOP_DELAY_MS, pk, sizeof pk, &wait) == 0 && wait == -1);   /* once */
-    CHECK(dsh_stop_last_gone("com.ok.app", 3000) == 0);                       /* the close was used up */
-    dsh_stop_close_asked("com.ok.app", 1000);
-    CHECK(dsh_stop_last_gone("com.ok.app", 1000 + DSH_CLOSE_ASK_MS + 1) == 0);  /* a close asked too long ago */
-    dsh_stop_close_asked("com.ok.app", 5000);
-    CHECK(dsh_stop_last_gone("com.ok.app", 4000) == 0);                       /* a clock that went back */
-    dsh_stop_close_asked("com.ok.app", 1000);
-    CHECK(dsh_stop_last_gone("com.ok.app", 1200) == 1);
-    dsh_stop_cancel("com.ok.app");                                            /* a window of it came back */
+    CHECK(dsh_stop_last_gone("com.ok.app", 1000 + DSH_CLOSE_ASK_MS + 1, 1000) == 0);  /* a close asked too long ago */
+    CHECK(dsh_stop_last_gone("com.ok.app", 4000, 5000) == 0);                 /* a clock that went back */
+    CHECK(dsh_stop_last_gone("com.ok.app", 1200, 1000) == 1);
+    dsh_stop_cancel("com.ok.app");                                            /* a window mapped, or launched again */
     CHECK(dsh_stop_due(99999, pk, sizeof pk, &wait) == 0 && wait == -1);
-    dsh_stop_close_asked("org.lordos.share", 1000);
-    CHECK(dsh_stop_last_gone("org.lordos.share", 1100) == 0);                 /* never the image's own */
-    dsh_stop_close_asked("bad", 1000);
-    CHECK(dsh_stop_last_gone("bad", 1100) == 0);
+    dsh_stop_cancel("com.never.pending");
+    CHECK(dsh_stop_last_gone("org.lordos.share", 1100, 1000) == 0);           /* never the image's own */
+    CHECK(dsh_stop_last_gone("com.google.android.gms", 1100, 1000) == 0);
+    CHECK(dsh_stop_last_gone("bad", 1100, 1000) == 0 && dsh_stop_last_gone(NULL, 1100, 1000) == 0);
+    CHECK(dsh_stop_last_gone("com.a.b", 1100, 1000) == 1 && dsh_stop_last_gone("com.a.b", 1300, 1250) == 1);
+    CHECK(dsh_stop_due(1300 + DSH_STOP_DELAY_MS - 1, pk, sizeof pk, &wait) == 0);   /* the newer close moved it */
+    CHECK(dsh_stop_due(1300 + DSH_STOP_DELAY_MS, pk, sizeof pk, &wait) == 1 && !strcmp(pk, "com.a.b"));
     for (int i = 0; i < DSH_STOP_SLOTS + 3; i++) {                            /* more apps than slots: the oldest replaced */
         char nm[32];
         snprintf(nm, sizeof nm, "com.app.n%d", i);
-        dsh_stop_close_asked(nm, 2000 + i);
-        CHECK(dsh_stop_last_gone(nm, 2100 + i) == 1);
+        CHECK(dsh_stop_last_gone(nm, 2100 + i, 2000 + i) == 1);
     }
     int due = 0;
     while (dsh_stop_due(1e9, pk, sizeof pk, &wait)) due++;

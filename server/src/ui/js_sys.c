@@ -90,6 +90,7 @@
 #include <sys/utsname.h>
 #include <langinfo.h>
 #include <locale.h>
+#include "../droid/droidshare.h"
 #include <time.h>
 #include <unistd.h>
 static int demo_identity;               /* Hands' QA desktop: a demo identity (js_sys_set_demo_identity) */
@@ -2425,6 +2426,9 @@ static JSValue f_apps_launch(JSContext *c, JSValueConst this_val, int argc, JSVa
         explicit_bzero(token, sizeof token);
         return o;
     }
+    /* an Android app opened again: a stop still pending from closing its last window is dropped (a cold launch can take
+     * longer than the stop's delay) */
+    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
     int ok = apps_launch(id) == 0;
     JS_FreeCString(c, id);
     return JS_NewBool(c, ok);

@@ -139,6 +139,7 @@ typedef struct Pend Pend;
 
 typedef struct Surf Surf;
 struct Surf {
+    double droid_close_ms;              /* an Android window: when LordOS asked it to close (wl_close), 0 never */
     struct wl_resource *res;
     struct wl_client *client;
     int id;
@@ -2918,6 +2919,7 @@ static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
+static int droid_pkg(Surf *t, char *pkg, size_t n);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
     dnd_client_gone(data);
@@ -4179,6 +4181,7 @@ static void top_gone(struct wl_resource *r) {
     Surf *s = wl_resource_get_user_data(r);
     if (!s || s->top != r) return;
     droid_window_gone(s);
+    s->droid_close_ms = 0;
     role_reset(s);
     if (s->mapped) emit(s, "unmap", "{}");
     s->mapped = 0;
@@ -4614,6 +4617,10 @@ static void emit_map(Surf *s, int w, int h) {
         emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"gtkSheet\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
              t, a, fp, own, client_toolkit(s->client), client_gtk_sheet(s->client, !!fp[0]), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
+        {   /* an Android app's window mapped: a stop pending from closing its last one is dropped */
+            char dpkg[DSH_PKG_MAX + 1];
+            if (!droid_pkg(s, dpkg, sizeof dpkg)) dsh_stop_cancel(dpkg);
+        }
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */
 }
@@ -6461,9 +6468,11 @@ static void droid_window_gone(Surf *s) {
         if (surfs[i] && surfs[i] != s && surfs[i]->top && surfs[i]->client == s->client &&
             !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return;
     droidshare_app_closed(pkg);
-    /* closed through LordOS (wl_close) a moment ago: the app is stopped DSH_STOP_DELAY_MS later unless the person lets
+    /* this window closed through LordOS (wl_close) a moment ago: the app is stopped DSH_STOP_DELAY_MS later unless the person lets
      * it run in the background (approved 2026-12-14; droidshare.h) */
-    if (dsh_stop_last_gone(pkg, droid_mono_ms()) && getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: android %s: stop due\n", pkg);
+    double closed = s->droid_close_ms;
+    s->droid_close_ms = 0;
+    if (dsh_stop_last_gone(pkg, droid_mono_ms(), closed) && getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: android %s: stop due\n", pkg);
 }
 /* a toplevel of that package is up (a window came back: its pending stop is dropped) */
 static int droid_pkg_open(const char *pkg) {
@@ -8252,7 +8261,7 @@ void wl_close(int id) {
     char pkg[DSH_PKG_MAX + 1];
     /* an Android app's window LordOS closes (the person's close, a key, Hands): its app may be stopped once its last
      * window is gone (droid_window_gone) */
-    if (s && s->top && !droid_pkg(s, pkg, sizeof pkg)) dsh_stop_close_asked(pkg, droid_mono_ms());
+    if (s && s->top && !droid_pkg(s, pkg, sizeof pkg)) s->droid_close_ms = droid_mono_ms();
     if (s && s->top) xdg_toplevel_send_close(s->top);
     else if (s && s->xw) xwm_close(s->xw);
     if (dpy) wl_display_flush_clients(dpy);
