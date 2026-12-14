@@ -122,4 +122,30 @@ static inline unsigned input_evdev_button(int dom) {
     static const unsigned code[5] = { BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_SIDE, BTN_EXTRA };
     return dom >= 0 && dom < 5 ? code[dom] : BTN_LEFT;
 }
+/* A key queue that overflowed (SYN_DROPPED: the main loop was away too long and the kernel dropped events): the events
+ * up to the next SYN_REPORT are skipped, then every key or button this device has down for us that the kernel says is
+ * up now gets its release (a lost key-up would leave a key repeating, a modifier held or a drag going). A key pressed
+ * meanwhile gets no press: a key that is lost is better than one typed twice or one never asked for.
+ *   held: the keys down on this device as far as we delivered them (KEY_CNT bits); input_held_note after each EV_KEY */
+#define IK_HELD_LONGS ((KEY_CNT + sizeof(unsigned long) * CHAR_BIT - 1) / (sizeof(unsigned long) * CHAR_BIT))
+static inline void input_held_note(unsigned long *held, int code, int value) {
+    if (code < 0 || code >= KEY_CNT) return;
+    unsigned long bit = 1UL << (code % (sizeof(unsigned long) * CHAR_BIT));
+    if (value) held[code / (sizeof(unsigned long) * CHAR_BIT)] |= bit;
+    else held[code / (sizeof(unsigned long) * CHAR_BIT)] &= ~bit;
+}
+/* whether an EV_KEY goes on: a press always; once the device was resynced, a release or a repeat only for a key held
+ * (one never delivered down would reach the app or the desktop unmatched); before any resync, everything as before */
+static inline int input_held_pass(const unsigned long *held, int resynced, int code, int value) {
+    if (value == 1 || !resynced || code < 0 || code >= KEY_CNT) return 1;
+    return (int)IK_BIT(held, code);
+}
+/* the keys to release after a resync (held but not down in now, EVIOCGKEY's answer), at most max of them into codes,
+ * each cleared from held; their count */
+static inline int input_resync_releases(unsigned long *held, const unsigned long *now, int *codes, int max) {
+    int n = 0;
+    for (int c = 0; c < KEY_CNT && n < max; c++)
+        if (IK_BIT(held, c) && !IK_BIT(now, c)) { codes[n++] = c; input_held_note(held, c, 0); }
+    return n;
+}
 #endif
