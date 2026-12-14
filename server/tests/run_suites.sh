@@ -1651,6 +1651,13 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 2026-12-14, K-1) Alt+F4 closes the window in front in every theme: the window menu's Close showed it everywhere,
+    # only Classic and Luna had the key (sdk/shortcuts.js BASE closeWindow; lord-server's half is build/keygrab-test)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
+        done
+    else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
     # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
     # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

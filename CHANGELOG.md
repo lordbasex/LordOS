@@ -92,6 +92,28 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Alt+F4 closes the window in front in every desktop (QA 2026-12-14, K-1).** The window menu's Close shows "Alt+F4" in
+  every theme (`sdk/windowmenu.js`), but the key existed only in Classic and Luna: Flow, the Cube and Workspaces had no
+  entry for it, and lord-server kept it from apps only in the `classic` key table, so with a Linux, Android or isolated
+  LordOS app in front (the Calculator) it went to the app and closed nothing, and with a window of the session in front
+  nobody took it. (F4 alone, Flow's launcher, and ❖Q, Quit, worked, which is what QA saw.) Now `closeWindow` is one of
+  the keys every theme shares (`BASE` in `sdk/shortcuts.js`: `wm.close` of the focused window, the menu's own call;
+  listed once in Settings → Keyboard), and `keygrab_match` keeps ⌥F4 in every table and with none, as it does ⌥Space.
+  A machine or a remote desktop holding the shortcuts still receives it (its guest's Alt+F4), other modifiers with F4
+  stay the app's, and plain F4 is unchanged. Tests: `tests/close_key_scene.mjs` over the whole of each theme (default,
+  classic, workspaces, cube, luna: 10 checks each, with the keys as lord-server sends them; 6 fail on the old SDK in Flow
+  and the Cube), `build/keygrab-test` (every table and none, exact modifiers). Not yet pressed on a test VM: the key path
+  is covered by those two tests only.
+- **Hands: keys refused with a person-only app in front are no longer labelled "password" (QA 2026-12-14).** With the
+  Store in front, `key` and `type` were refused as `password` though nothing there is a password field: the shell's
+  `focus` answer folded "a person-only app is in front", "the window is protected" and "a secret field has the keys"
+  into one `secure` flag, and lord-server's gate turned that flag into the word `password` (`hands.c`; the same for a
+  ref and for `set_value`). The shell now also says whether it is a secret field (`field`, `sdk/hands.jsx`
+  `secretField`): `password` only then (and for a protected node with the keys, checked natively as before), and
+  `hidden-from-agent` for the rest, the word a click in the same place already got. Every one of those calls is refused
+  exactly as before, the refusal's kind (the person's own: hand the turn over) and what the audit trail keeps are the
+  same for both words, and a shell that doesn't send `field` gets the stricter word. `build/hands-test` (1456 checks,
+  9 new: keys, typing, a click by ref and set-value in each case, nothing delivered).
 - **An Android app that opens at the size of Android's whole display no longer reaches under the Dock (QA 2026-12-13,
   N-2; the frame verified by QA with VLC on Android 16).** VLC opens that way: its surface is as large as Android's display, which is the
   work area (1920x970 on the test display), and Android doesn't shrink it by itself. The window was never maximized in
