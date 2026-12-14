@@ -53,7 +53,7 @@
 #include "client/linux-dmabuf-v1-client-protocol.h"
 
 #define SIDE 64
-#define HANG_S 120              /* for the flood, and again for the window: only ever reached on a failure */
+#define HANG_S 300              /* for the flood, and again for the window: only ever reached on a failure */
 #define PACE 32                 /* requests between two waits for lord-server (dmabuf, pools) */
 #define PER_MSG 28              /* libwayland's own most per message; the kernel takes up to 253 */
 

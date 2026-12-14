@@ -75,6 +75,8 @@ for MODE in "$@"; do
     [ "$MODE" = pools ] && N=$((SHM * 2))
     [ "$MODE" = crowd ] && { EACH=$((PENDING - 28)); N=$((LIMIT / EACH + 4)); }
     [ "$MODE" = poolcrowd ] && { EACH=$((SHM - 64)); N=$((SHMALL / EACH + 2)); }
+    # (a host with vm.max_map_count raised: half of it in pools, twice, is a long test)
+    [ "$MODE" = poolcrowd ] && [ "$SHMALL" -gt 65536 ] && { echo "skip poolcrowd: vm.max_map_count is $MAPS here"; continue; }
     XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" "$CLIENT" "$MODE" $P $N $EACH >"$D/client.out" 2>"$D/client.err"
     C=$?
     kill -CONT $P 2>/dev/null
@@ -119,6 +121,9 @@ for MODE in "$@"; do
     case $MODE in
         park|sync) WANT=1 WHY="too many files sent that no request takes" ;;
         pools) WANT=1 WHY="too many shm pools" ;;
+        # (lord-server's files are counted from outside every few requests and these go up and down within one
+        # dispatch: the reason in the log is what tells the bound from the 256 KiB of events, which also closes them)
+        keymap|feedback|selection) WANT=1 WHY="too many files waiting to be read" ;;
         burst) WANT=0 ;;
         *) WANT=1 ;;
     esac

@@ -34,15 +34,17 @@ In development (the latest release is 0.8.10.1-beta).
   may open (4096 of 65536; libwayland's default held 1024) wait for a request to take them or for the app to read
   them; the files of the read that goes over are closed before libwayland stores them. Bounded per client as well:
   the dmabuf planes kept in parameter sets and buffers (a quarter of the table, 16384), and the shm pools: lord-server
-  keeps no file of a pool but a mapping, and a process has 65530 of those (a client that made more was the only one
-  refused, but while it stayed just under, nobody else's pool could be mapped). Every mapped pool is now counted,
+  keeps no file of a pool but a mapping, and a process has 65530 of those (measured: the client that reached that
+  number got "failed mmap: Cannot allocate memory" and was closed; what the other apps and lord-server's own memory
+  get while one client sits just under it was not run, and nothing bounded it). Every mapped pool is now counted,
   from its request until the client has let go of the pool and of every buffer made from it; a client with more than
   an eighth of the mappings (8191) is disconnected at the request that goes over, and when all clients together have
   more than half of them (32765), the client with the most pools is the one disconnected, whoever asked: six
   connections of 8127 pools each leave four connected, a window opens beside them, and after they leave lord-server
-  has the mappings it started with. The selection reads that wait for an app that never answers, and the clipboard
-  writes that
-  wait for an app that never reads, are 16 each at most (the oldest is given up; each held a pipe for good before).
+  has the mappings it started with. The selection reads that wait for an app that never answers are 16 at most
+  (the oldest is given up; each held a pipe for good before: that is the selections flood above), and so are the
+  clipboard writes that wait for an app that never reads (from reading the code, which had the same shape; there is
+  no flood of those in the test, which would need the keyboard focus).
   And the last sixteenth of the table is never given to a client's file or to a new connection, so lord-server's own
   files still open when many clients together fill it. That last rule protects lord-server, not the other apps: the
   bounds are per client and the table is one, so enough connections that each stay under their bound still fill it

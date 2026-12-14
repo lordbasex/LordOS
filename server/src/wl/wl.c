@@ -8573,10 +8573,14 @@ void wl_stop(void) {
 int wl_fd(void) { return dpy ? wl_event_loop_get_fd(loop) : -1; }
 const char *wl_socket(void) { return dpy ? socket_name : ""; }
 
+/* (wlfds_check ends clients: never while one is being dispatched. Both are only called from the main loop and from
+ * wl_close_all; the count is for whoever calls them from a handler one day.) */
+static int wl_dispatching;
 void wl_dispatch(void) {
     if (!dpy) return;
+    wl_dispatching++;
     wl_event_loop_dispatch(loop, 0);
-    wlfds_check();
+    if (!--wl_dispatching) wlfds_check();
 }
 
 void wl_flush(void) {
@@ -8592,7 +8596,7 @@ void wl_flush(void) {
         offer_to_focus();
     }
     xwm_tick();                         /* X11: clipboard changes, pending requests */
-    wlfds_check();                      /* a client told to go outside its own dispatch (wlfds.h) */
+    if (!wl_dispatching) wlfds_check();     /* a client told to go outside its own dispatch (wlfds.h) */
     wl_display_flush_clients(dpy);
     if (keylag_enabled) keylag_flushed();
 }
