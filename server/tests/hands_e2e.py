@@ -1756,7 +1756,10 @@ def power_rows():
                 time.sleep(1.2)
             t = a.text('read_window', window_id='desktop')
             rows = [m for m in re.finditer(r'(?:clickable|menuitem|button) "(Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[(ref_\d+)\] \{([^}\n]*)\}' + box, t)]
-            bare = re.findall(r'(?:clickable|menuitem|button) "(?:Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[ref_\d+\] @', t)
+            # (a menu of one row is named after it: the menu's own box around the marked row is not a row)
+            inside = lambda b: any(int(b.group(1)) <= int(m.group(4)) and int(b.group(2)) <= int(m.group(5)) and int(b.group(1)) + int(b.group(3)) >= int(m.group(4)) + int(m.group(6))
+                                   and int(b.group(2)) + int(b.group(4)) >= int(m.group(5)) + int(m.group(7)) for m in rows)
+            bare = [b for b in re.finditer(r'(?:clickable|menuitem|button) "(?:Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[ref_\d+\]' + box, t) if not inside(b)]
             check(any(m.group(1) == 'Log Out' for m in rows) and all('final' in m.group(3) for m in rows) and not bare,
                   f'{theme}: its session menu is open, every row of it final ({[m.group(1) for m in rows]}, unmarked {len(bare)})')
             for m in rows:
