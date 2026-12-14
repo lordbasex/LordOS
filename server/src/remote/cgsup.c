@@ -51,13 +51,23 @@ static int exe_is(pid_t pid, const char *a, const char *b) {
     return (a[0] && !strcmp(exe, a)) || (b[0] && !strcmp(exe, b));
 }
 
-static void oom_sweep(const char *server_exe, const char *self_exe) {
-    pid_t keep[SD_MAX_SESSIONS + 1];
+/* The lord-server pids lord-sessiond started (the sessions and the login screen), into keep[SD_MAX_SESSIONS + 1].
+ * -1 without the shared state: nothing may be swept then, since with nobody to keep the sweep would take the low
+ * score from every compositor. */
+int sd_cgroup_keep(pid_t *keep) {
+    if (!rd_shared) return -1;
     int n = 0;
     rd_lock();
     for (int i = 0; i < SD_MAX_SESSIONS; i++) if (rd_shared->sessions[i].pid > 1) keep[n++] = rd_shared->sessions[i].pid;
     if (rd_shared->greeter_pid > 1) keep[n++] = rd_shared->greeter_pid;
     rd_unlock();
+    return n;
+}
+
+static void oom_sweep(const char *server_exe, const char *self_exe) {
+    pid_t keep[SD_MAX_SESSIONS + 1];
+    int n = sd_cgroup_keep(keep);
+    if (n < 0) return;
     int m = 0;
     for (int i = 0; i < n; i++) if (exe_is(keep[i], server_exe, self_exe)) keep[m++] = keep[i];
     int put = cgroup_oom_sweep(keep, m);
@@ -242,8 +252,11 @@ static void serve(void) {
     }
 }
 
+/* Only once rd_shared exists: the child inherits the pointer at the fork and locks it at every sweep. */
 void sd_cgroup_start(void) {
+    if (!rd_shared) { sd_log("cgroup: the placement service is not started before the shared state exists"); return; }
     pid_t p = fork();
+    if (p < 0) { cg_restart_at = rd_now() + 1; return; }
     if (p == 0) { serve(); _exit(0); }
     cg_pid = p;
 }

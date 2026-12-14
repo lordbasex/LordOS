@@ -361,6 +361,12 @@ build/cgroup-restart-test: tests/cgroup_restart_test.c src/sec/cgroup.c src/sec/
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgroup_restart_test.c src/sec/cgroup.c
 	./$@ || { rm -f $@; exit 1; }
+# lord-sessiond's cgroup placement child and the shared state it reads (QA B-1: it was forked before rd_shared existed)
+test: build/cgsup-test
+build/cgsup-test: tests/cgsup_test.c src/remote/cgsup.c src/remote/sessiond.h src/sec/cgroup.c src/sec/cgroup.h src/sec/memguard.c src/sec/memguard.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -o $@ tests/cgsup_test.c src/remote/cgsup.c src/sec/cgroup.c src/sec/memguard.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
 # color-management-v1's conversion: matrices and every converted pixel against a reference (src/wl/colorconv.c)
 test: build/colorconv-test
 build/colorconv-test: tests/colorconv_test.c src/wl/colorconv.c src/wl/colorconv.h
