@@ -231,3 +231,34 @@ int hands_popup_why(const Node *root) {
     }
     return 0;
 }
+
+/* the lit rows (handsSelected) under n: *seen counts them; → the HANDS_WHY_* of the first that is the person's */
+static int enter_walk(const Node *n, const Node *root, const Node *top, int depth, int *seen) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return HANDS_WHY_NEVER;
+    if (n->hands_selected) {
+        (*seen)++;
+        /* the row and what it holds, as a menu's row is asked (never, person-only, protected, final) */
+        int w = popup_walk(n, root, depth, 1);
+        if (w) return w;
+        /* and what it is drawn in, up to the surface: a final box around the row */
+        for (const Node *a = n->parent; a && a != top->parent; a = a->parent)
+            if (a->hands_final == 1 || (a->hands_final == 2 && popup_lent(a))) return HANDS_WHY_FINAL;
+    }
+    for (const Node *c = n->first; c; c = c->next) { int w = enter_walk(c, root, top, depth + 1, seen); if (w) return w; }
+    return 0;
+}
+int hands_popup_enter_why(const Node *root) {
+    for (const Node *l = root ? root->first : NULL; l; l = l->next) {
+        int z = (int)l->s.z_index;
+        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        for (const Node *c = l->first; c; c = c->next) {
+            /* only the surface the field excuses: an unclassified one that shows and holds the field with the keys */
+            if (popup_has(c, 0, 0) || !popup_has(c, 0, 1) || !popup_shows(c, 0, l->layout_ok)) continue;
+            int seen = 0, w = enter_walk(c, root, c, 0, &seen);
+            if (w) return w == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : w;
+            if (!seen) return HANDS_WHY_DENIED_NODE;        /* it says nothing of what its Enter runs: fail closed */
+        }
+    }
+    return 0;
+}

@@ -67,6 +67,14 @@ int  hands_node_why(const Node *n, const Node *root, int open);
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
 int  hands_popup_why(const Node *root);
+/* An agent's Enter (Return, KP_Enter, a newline in typed text) where the field excuses a surface: a launcher's or
+ * Search's Enter runs the lit result, which is no node the key gate could ask. The surface says which row that is
+ * (handsSelected, ui.h hands_selected). → 0, or: the HANDS_WHY_* of a lit row that is the person's (never,
+ * person-only, protected → PASSWORD, final → FINAL: "Log out", a power action, anything final a search finds);
+ * DENIED_NODE when the surface holds the field with the keys and no lit row at all (it does not report what its Enter
+ * runs: fail closed, an empty list too). Other keys and text are not asked here: the agent goes on typing. Not asked
+ * for a classified surface (handsPopup: its rows refuse every key already) nor outside the pop-up layers. */
+int  hands_popup_enter_why(const Node *root);
 /* the text field with the keys now (its box), or NULL for none */
 void hands_field_set(const Node *n);
 

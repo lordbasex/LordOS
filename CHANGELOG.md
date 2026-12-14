@@ -55,7 +55,15 @@ In development (the latest release is 0.8.10.1-beta).
   so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
   the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
   surface. `handsPopup` is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
-  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) Log out, Restart and Shut Down are final wherever the SDK offers them (the maintainer's rule; the
+  one classified falsely. (`tests/hands_deny_test.mjs` runs `markField` and holds the native's two rules.) **Enter in a launcher or Search** (Claude Security): with the search field excused, an agent could type the
+  name of a final action and press Enter, which runs the lit result; a result's `handsFinal` only covered its click.
+  The surface now says which row its Enter runs (`handsSelected`, a node prop on the lit row; the SDK's Search panel
+  sets it) and lord-server asks that row before an agent's Return, KP_Enter or typed newline
+  (`hands_popup_enter_why`; `HandsHost.enter_place`): final, never, person-only or protected refuses it, and a
+  surface that lights no row refuses it as well (fail closed), while other keys and text go on. "Log out" is the one
+  final result LordOS's search has (its results: a calculation, apps, Settings pages, the actions dark mode, Do Not
+  Disturb, Lock and Log out, files, recent files, notes, clipboard entries, Help, Store pages, virtual machines,
+  Workspaces' activities and windows; no Restart, Shut Down or Empty Trash result exists). Log out, Restart and Shut Down are final wherever the SDK offers them (the maintainer's rule; the
   themes' rows get the same mark in LordOS-themes-official): Search's "Log out" result and its row, and the power
   dialog's Restart / Shut Down button, which was the person's by `handsDeny` and is now final in a lent window too
   (logging out already refused an agent's input in `logOut`, and a restart an agent's input asked for never

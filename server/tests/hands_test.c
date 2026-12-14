@@ -177,6 +177,7 @@ static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
 /* the desktop's own tree, when a test builds one: the real rule for the open pop-ups (handsmark.c), as main.c asks it */
 static const Node *pop_root;
+static int enter_place(void) { return hands_popup_enter_why(pop_root); }
 static int keys_place(void) {
     if (keys_why) return keys_why;
     int w = hands_popup_why(pop_root);
@@ -185,6 +186,8 @@ static int keys_place(void) {
 static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
 static Node *unmarked_scene(int field, int row_deny, int protect);
+enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
+static Node *search_scene(int f);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
 static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
@@ -241,7 +244,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
 static int alma_busy;                            /* Alma's model job is queued or running (HandsHost.alma_busy) */
 static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -549,7 +552,10 @@ static void policy(void) {
         }
         /* the text field with the keys inside that surface (the launcher's search field): the one thing that lifts it */
         pop_root = unmarked_scene(1, 0, 0);
-        CHECK(call(":1.1", &enter, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "an unmarked surface whose own text field has the keys: keys and text go in");
+        {
+            HandsReq dn = { .call = HANDS_C_KEY, .text = (char *)"Down", .text_len = 4 };
+            CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "an unmarked surface whose own text field has the keys: keys and text go in");
+        }
         pop_root = unmarked_scene(1, 3, 0);
         CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "the field mark lifts nothing else: a never row there still refuses (why %d)", why);
         pop_root = unmarked_scene(1, 0, 1);
@@ -557,6 +563,38 @@ static void policy(void) {
         pop_root = unmarked_scene(1, 0, 0); keys_why = HANDS_WHY_PASSWORD;
         CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "nor a secret field's own refusal (why %d)", why);
         keys_why = 0;
+        /* Enter in a search surface whose field has the keys: it runs the lit result, so the surface says which row
+         * that is (handsSelected) and lord-server asks it; other keys and text go on */
+        {
+            HandsReq dn = { .call = HANDS_C_KEY, .text = (char *)"Down", .text_len = 4 };
+            HandsReq kp = { .call = HANDS_C_KEY, .text = (char *)"KP_Enter", .text_len = 8 };
+            HandsReq nl = { .call = HANDS_C_TYPE, .text = (char *)"shut down\n", .text_len = 10 };
+            pop_root = search_scene(0);
+            int n0 = keys;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "search: the surface reports no lit row: the agent's Enter is refused, nothing sent (why %d)", why);
+            CHECK(call(":1.1", &kp, &why) == HANDS_E_REFUSED && call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: KP_Enter too; Down and text go on");
+            pop_root = search_scene(SS_LIT);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: the lit result is an ordinary one: the agent's Enter goes in");
+            pop_root = search_scene(SS_LIT | SS_FINAL);
+            n0 = keys; int t0 = typed;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0, "search: the lit result is final (Log out, Shut Down): Enter refused, nothing sent (why %d)", why);
+            int rc = call(":1.1", &nl, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0 && typed == t0 + 9, "search: typed text ending in a newline: the words go in, the Enter is refused (rc %d, why %d, typed %d)", rc, why, typed - t0);
+            CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: with a final result lit the agent still types and moves");
+            pop_root = search_scene(SS_LIT | SS_DENY);
+            CHECK(call(":1.1", &dn, &why) == HANDS_E_REFUSED, "search: a person-only result refuses every key, as any row of the person's there");
+            pop_root = search_scene(SS_LIT | SS_INNER);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "search: a final control inside the lit row counts");
+            pop_root = search_scene(SS_LIT | SS_BOX);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "search: a final box around the lit row counts");
+            pop_root = search_scene(SS_LIT | SS_HIDDEN);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "search: a lit row that is not shown reports nothing");
+            /* a classified menu and a window's own field are not this rule's */
+            pop_root = menu_scene(0);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: a classified menu of free rows keeps the agent's Enter");
+            pop_root = popup_scene(0, 0);
+            CHECK(call(":1.1", &enter, &why) == HANDS_OK, "search: nothing open, a window's field: Enter goes in");
+        }
         pop_root = NULL;
     }
 
@@ -1129,6 +1167,16 @@ static Node *unmarked_scene(int field, int row_deny, int protect) {
     hands_field_set(NULL);
     pnodes[9].hands_popup = 0; pnodes[9].protect = (uint8_t)protect; pnodes[10].hands_deny = (uint8_t)row_deny;
     if (field) { add(&pnodes[9], &pnodes[18]); box(&pnodes[18], 905, 460, 180, 24); hands_field_set(&pnodes[18]); }
+    return root;
+}
+/* a launcher: an unclassified surface whose own field has the keys, a result row lit or not (SS_*) */
+static Node *search_scene(int f) {
+    Node *root = unmarked_scene(1, f & SS_DENY ? 1 : 0, 0);
+    pnodes[10].hands_selected = f & SS_LIT ? 1 : 0;
+    pnodes[10].hands_final = f & SS_FINAL ? 1 : 0;
+    pnodes[10].s.display_none = f & SS_HIDDEN ? 1 : 0;
+    pnodes[9].hands_final = f & SS_BOX ? 1 : 0;
+    if (f & SS_INNER) { add(&pnodes[10], &pnodes[20]); box(&pnodes[20], 1040, 436, 40, 18); pnodes[20].hands_final = 1; }
     return root;
 }
 static void popups(void) {

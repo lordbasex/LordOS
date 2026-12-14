@@ -534,6 +534,7 @@ function Panel() {
             const active = it === cur;
             return h(View, {
               key: it.key, onClick: () => run(it), handsFinal: it.final === true ? true : undefined, onMouseEnter: () => setSel(mine),
+              handsSelected: active,                 // the row Enter runs: lord-server asks it before an agent's Enter (docs/HANDS.md)
               style: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 6, paddingHorizontal: 8, height: 34, borderRadius: 7,
                 backgroundColor: active ? th.accent : 'transparent' },
             },

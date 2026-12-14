@@ -122,6 +122,8 @@ typedef struct Node {
                                  * too, before an agent's key or text (hands/handsmark.h hands_popup_why). In the
                                  * overlay and popover layers it also says the surface has been classified: one with
                                  * no mark refuses an agent's keys. */
+    uint8_t hands_selected;     /* handsSelected: the lit row of a search surface, the one its Enter runs (a launcher's
+                                 * results): asked before an agent's Enter (handsmark.h hands_popup_enter_why) */
     uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
                                  * cube/trigger.h) */
     uint8_t surface_preview;    /* NODE_SURFACE <Surface preview>: a live picture of the window elsewhere (the app switcher's

@@ -418,6 +418,18 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const sp = src('sdk/spotlight.js');
   yes('Search: the Log out result is final and its row says so', /id: 'logout', name: t\('shell\.menu\.logout'\), final: true/.test(sp) && /handsFinal: it\.final === true \? true : undefined/.test(sp));
   yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
+  // Enter in a search surface runs the lit result, which no key gate could ask: the surface says which row that is
+  // (handsSelected) and lord-server asks it before an agent's Enter; a surface that says nothing refuses the Enter.
+  yes('Search (the SDK\'s panel): the lit row says handsSelected', /handsSelected: active,/.test(sp));
+  yes('the runtime passes handsSelected to lord-server', /lord\.setProp\(inst\.id, 'handsSelected', !!next\.handsSelected\)/.test(src('runtime/index.js')));
+  yes('lord-server: no lit row in the excused surface refuses the Enter (fail closed)', /if \(!seen\) return HANDS_WHY_DENIED_NODE;/.test(hm));
+  const hc = src('server/src/hands/hands.c');
+  yes('the Enter is asked at each place an agent\'s Enter is sent (a key, typed text, the paced typing)', (hc.match(/enter_refused\(/g) || []).length === 4);
+  if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
+    yes('Flow\'s and Cube\'s launchers light the app Enter opens', ['themes/default/components/Launchpad.jsx', 'themes/cube/components/Launcher.jsx'].every((f) => /handsSelected=\{!!list\[0\] && list\[0\]\.id === a\.id\}/.test(src(f)) && /onSubmit=\{\(\) => list\[0\] && open\(list\[0\]\.id\)\}/.test(src(f))));
+    yes('Classic\'s start menu lights its selected row and group', (src('themes/classic/components/StartMenu.jsx').match(/handsSelected=\{!!selected\}/g) || []).length === 2);
+    yes('Workspaces\' Search lights its selected result and app', (src('themes/workspaces/components/Search.jsx').match(/handsSelected=\{!!selected\}/g) || []).length === 2);
+  }
   // The themes: every place that calls session.quit / restart / shutdown from a row or a button marks it. The
   // official themes are a pinned snapshot: asked once the snapshot carries the marks (its Menu says handsPopup).
   if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
