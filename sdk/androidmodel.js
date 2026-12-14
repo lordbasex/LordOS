@@ -707,6 +707,16 @@ export function goneAfter(gone, launcherPkgs, now, syncs = []) {
   return keep.length === list.length ? list : keep;
 }
 export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
+// R-2 (2026-12-13): a removal's own ask (right after Android confirmed it) usually finds Android's app list not updated
+// yet, and the entry then waited for androidsys.js's 20 s pass (QA: still there at 3, 10 and 30 s). So while a removed
+// app's entry is still listed, lord-droid-wm is asked again every GONE_ASK_MS, for at most GONE_ASK_FOR_MS after the
+// removal. launcherPkgs: what the launcher lists now (the removed ones' too); lastAsk: when this last asked (0 never)
+export const GONE_ASK_MS = 2000;
+export const GONE_ASK_FOR_MS = 60000;
+export function goneAskDue(gone, launcherPkgs, lastAsk, now) {
+  const listed = new Set(Array.isArray(launcherPkgs) ? launcherPkgs : []);
+  return (gone || []).some((g) => listed.has(g.pkg) && num(now) - num(g.at) < GONE_ASK_FOR_MS) && num(now) - num(lastAsk) >= GONE_ASK_MS;
+}
 
 // Installed by the Store, its launcher entry not written yet (lord-droid-wm writes it a moment after Android installed
 // the app; ws240 e2e: Android stopped 6 s after an install, and the entry, with the Store's Open, came only at the next

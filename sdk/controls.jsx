@@ -4,7 +4,7 @@
 // RadioGroup, Tabs, Popover, Tooltip and ProgressBar (their rules are in sdk/controlmodel.js; List
 // and Table are in sdk/lists.jsx). The spacing and type scale they follow is in docs/DESIGN.md.
 import { View, Text, addListener, displayAt } from '@lordos/runtime';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { useTheme, popupBg, stateBorder, bevelStyle } from './theme.js';
 import { PackIcon } from './appskins.jsx';
 import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus, finalOf, RowLabelContext } from './components.jsx';
@@ -21,6 +21,7 @@ import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } 
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
 import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W } from './menunav.js';
 import { findChar } from './listmodel.js';
+import { deferInit, deferTyped, deferProp } from './textfieldmodel.js';
 
 // Design tokens (docs/DESIGN.md): an 8 px grid, desktop-standard type sizes and control heights.
 export const spacing = { xxs: 2, xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24, xxxl: 32 };
@@ -298,19 +299,45 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
 
 // Search field: a TextInput with a magnifier and a clear button. writing={false}: no ✨ writing menu (the login
 // screen's language search, sdk/langpicker.jsx).
-export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style, writing }) {
+// defer: for a search that redraws a long list (the Store's): what is typed shows at once; the app gets the value once
+// the keys pause for DEFER_PAUSE_MS, inside a transition, so the list is drawn after the typing and in slices, never in a
+// key's own turn (S-2: a redraw of seconds per key filled the kernel's key queue and keys were lost). The value given
+// back later is matched to what was sent (textfieldmodel.js deferProp), and only a value from outside (a page change
+// clearing it) replaces the text.
+const DEFER_PAUSE_MS = 150;
+export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, width, style, writing, defer = false }) {
   const t = useTheme();
+  const live = useRef(null);
+  const timer = useRef(0);
+  const send = useRef(null);
+  const [, redraw] = useState(0);
+  if (defer) live.current = deferProp(live.current || deferInit(value), value);
+  const text = defer ? live.current.text : value;
+  send.current = () => {
+    timer.current = 0;
+    const v = live.current.text;
+    live.current = deferTyped(live.current, v);
+    startTransition(() => onChange(v));
+  };
+  // what was typed last reaches the app even when the field goes before the pause ends
+  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); send.current(); } }, []);
+  const change = !defer ? onChange : (v) => {
+    live.current = { ...(live.current || deferInit(value)), text: v };
+    redraw((n) => n + 1);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => send.current(), DEFER_PAUSE_MS);
+  };
   // the magnifier sits at the leading edge and the clear button at the trailing one
   const rtl = direction() === 'rtl';
   const lead = rtl ? 'right' : 'left', trail = rtl ? 'left' : 'right';
   return (
     <View style={[{ width, flexDirection: 'row', alignItems: 'center' }, style]}>
-      <TextInput spellCheck={false} writing={writing} value={value} onChange={onChange} placeholder={placeholder} onSubmit={onSubmit} onKeyDown={onKeyDown} autoFocus={autoFocus}
-        onCancel={() => { if (value) onChange(''); onCancel?.(); }}
-        style={{ flex: 1, [rtl ? 'paddingRight' : 'paddingLeft']: 26, [rtl ? 'paddingLeft' : 'paddingRight']: value ? 26 : 10 }} />
+      <TextInput spellCheck={false} writing={writing} value={text} onChange={change} placeholder={placeholder} onSubmit={onSubmit} onKeyDown={onKeyDown} autoFocus={autoFocus}
+        onCancel={() => { if (text) change(''); onCancel?.(); }}
+        style={{ flex: 1, [rtl ? 'paddingRight' : 'paddingLeft']: 26, [rtl ? 'paddingLeft' : 'paddingRight']: text ? 26 : 10 }} />
       <Text style={{ position: 'absolute', [lead]: 9, top: 5, fontSize: 13, color: t.textDim, pointerEvents: 'none' }}>⌕</Text>
-      {value ? (
-        <View onClick={() => onChange('')} style={{ position: 'absolute', [trail]: 6, top: 6, width: 16, height: 16, borderRadius: 8,
+      {text ? (
+        <View onClick={() => change('')} style={{ position: 'absolute', [trail]: 6, top: 6, width: 16, height: 16, borderRadius: 8,
           alignItems: 'center', justifyContent: 'center', backgroundColor: t.textDim }}>
           <Text style={{ fontSize: 10, fontWeight: 700, color: t.mode === 'dark' ? '#1f1f23' : '#fff' }}>✕</Text>
         </View>

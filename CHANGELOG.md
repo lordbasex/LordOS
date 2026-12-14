@@ -109,6 +109,52 @@ In development (the latest release is 0.8.10.1-beta).
   window already at its limit answers nothing to a size past it, so that size is told to the theme where it is asked
   (`x_limits_note`) and the frame follows it (review). The X side is covered by the conformance run only, which is
   not part of `make test`.
+- **Store: an id typed fast in the search no longer loses characters (QA ws246 S-2, 2026-12-13).** QA typed
+  "org.videolan.vlc" with keys about 60 ms apart and got "org.v", three times out of three. The field doesn't redraw
+  from a debounced value. The cause was that every key redrew the whole Store, results included, in the key's own turn.
+  On Discover that redraw took 2–4 s; lord-server's watchdog logged "the main loop has not been back in poll() for
+  2.2 s" in `createInstance`. Meanwhile the kernel's key queue for the keyboard filled up and dropped keys before
+  lord-server read them. On VM 154, 46 characters typed at 20 ms became "on.eolanideolan".
+  Now the Store's field is a `SearchField` with `defer`:
+  - What is typed shows at once.
+  - The Store gets the value once the keys pause for 150 ms, inside a React transition, so the list is drawn after the
+    typing and in slices.
+  - The value it gives back later is matched to what was sent (`textfieldmodel.js` `deferProp`), so a late value never
+    takes characters back.
+  - Only a value from outside (a page change clearing it, a search opened from elsewhere) replaces the text.
+
+  An earlier version sent every key's value into a transition. In 4 runs of 9, one key's own turn still committed the
+  list (139–169 nodes): React renders a transition as blocking when an external store changes during it. With the pause,
+  no Store render runs while keys are coming.
+
+  Tests:
+  - `textfield-defer-test` types QA's 16 characters and 46 characters at 30 and 20 ms, against answers that come 0 ms
+    to 5 s late, step by step, only at pauses, after a Backspace, or never. It also checks that a value from outside
+    still replaces the text.
+  - `android_store_scene` types `org.example.jotter` (18 characters) at 30 ms into the section's search. It checks that
+    every character is in the field, that no key's own turn makes the list's nodes, and that the list then shows the
+    search. Before the fix, single key turns made 150 and 180 nodes; with it, 6 at most.
+- **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
+  main loop was away long enough (the S-2 stall above), the kernel dropped the device's queued events and sent
+  `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
+  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
+  drivers):
+  - the events up to the next `SYN_REPORT` are skipped;
+  - the kernel is asked which keys are down (`EVIOCGKEY`);
+  - every key or button that lord-server had delivered as down and that is up now gets its release.
+
+  A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
+  kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
+  `input_resync_releases`).
+- **Android apps: a removed app's launcher entry goes within seconds, not after the next 20 s pass (QA ws246 R-2).**
+  The Store asks lord-droid-wm to sync right after Android confirms a removal. Android's own app list usually still has
+  the app at that moment, so the entry stayed until `androidsys.js`'s 20 s pass. On VM 154 that was 21–34 s, and QA
+  still saw it at 3, 10 and 30 s.
+  - Now, while a removed app's entry is still listed, the Store asks again every 2 s for up to a minute
+    (`androidmodel.js` `goneAskDue`), so the entry goes a moment after Android's list drops the app. No new verb.
+  - lord-droid-wm (LordOS-bridge) also sweeps its entries for apps no longer listed when the list is unchanged since
+    the last sync. Before, it returned before the sweep, so such an entry was never removed.
+  - New `android-model-test` group; the bridge's `share_cli_test.sh` has the unchanged-list sweep.
 
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of
   seconds.** What lord-server has to tell an app that is not reading at that moment waits in libwayland's buffer for

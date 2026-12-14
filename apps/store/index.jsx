@@ -667,7 +667,7 @@ export default function Store() {
             <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{app ? appTitle : pageTitle}</Text>
           </View>
           {refresh ? <ToolbarButton icon={GLYPH.updates} small title={refresh.title} accessibilityLabel={refresh.title} disabled={refresh.busy} onClick={refresh.run} /> : null}
-          {!app ? <SearchField value={query} onChange={onSearch} placeholder={src ? tr(`store.search.in.${src}`) : tr('store.search')} width={side.narrow ? 150 : 200} /> : null}
+          {!app ? <SearchField defer value={query} onChange={onSearch} placeholder={src ? tr(`store.search.in.${src}`) : tr('store.search')} width={side.narrow ? 150 : 200} /> : null}
         </Toolbar>
         </SkinRegion>
         <EndsContext.Provider value={ends}>

@@ -350,6 +350,24 @@ t('an empty catalog while lord-server reads its cache (ws237: nothing after logi
   assert.equal(r.ended[0].ok, true);
 });
 
+t('a removed app\'s entry still listed: lord-droid-wm asked again every 2 s for a minute (R-2)', () => {
+  const g = M.goneAdd([], 'org.example.app', 10000);
+  const listed = ['org.example.app', 'org.example.other'];
+  assert.equal(M.goneAskDue(g, listed, 0, 10000), true);                               // never asked: at once
+  assert.equal(M.goneAskDue(g, listed, 10000, 10000 + M.GONE_ASK_MS - 1), false);      // not more often than every 2 s
+  assert.equal(M.goneAskDue(g, listed, 10000, 10000 + M.GONE_ASK_MS), true);
+  assert.equal(M.goneAskDue(g, ['org.example.other'], 0, 12000), false);               // its entry went: nothing to ask
+  assert.equal(M.goneAskDue(g, listed, 0, 10000 + M.GONE_ASK_FOR_MS), false);          // a minute after: the 20 s pass
+  assert.equal(M.goneAskDue([], listed, 0, 12000), false);
+  assert.equal(M.goneAskDue(undefined, undefined, 0, 12000), false);
+  // a removal at 0, its entry gone from Android's list at 7 s: the asks every 2 s find it by 8 s (QA: still there at 30 s)
+  let last = 0, asks = [], entry = true;
+  for (let now = 2000; now <= 30000 && entry; now += 2000) {
+    if (M.goneAskDue(M.goneAdd([], 'org.example.app', 1), entry ? ['org.example.app'] : [], last, now)) { last = now; asks.push(now); if (now >= 7000) entry = false; }
+  }
+  assert.deepEqual(asks, [2000, 4000, 6000, 8000]);
+});
+
 t('removed apps whose launcher entry is still listed (ws235 ghost row)', () => {
   let g = M.goneAdd([], 'org.example.app', 1000);
   assert.deepEqual(g, [{ pkg: 'org.example.app', at: 1000 }]);
