@@ -992,9 +992,14 @@ static char *verb_job(const char *words) {
     char *j = malloc(96);
     if (!j) return NULL;
     if (k < 1) { snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_APP)); return j; }
-    /* stop: the person's background list read here, just before (listed, or a list that can't be read: nothing run) */
-    if (!strcmp(w[0], "stop") && (k != 2 || dsh_bg_listed_home(w[1]) != 0)) {
-        snprintf(j, 96, "{\"ok\":false,\"why\":\"background\"}");
+    /* stop: the person's choice read here, just before (not chosen, on the background list, or a settings.json that
+     * can't be read: nothing run); every stop asked is one line of compositor.log (package, reason, result) */
+    int stop = !strcmp(w[0], "stop");
+    int c = stop && k == 2 ? dsh_stop_chosen_home(w[1]) : -1;
+    if (stop && c != 1) {
+        const char *r = c == 0 ? "notChosen" : c == 2 ? "background" : "settings";
+        if (k == 2) fprintf(stderr, "lord-server: android: %s: its last window closed: not stopped (%s)\n", w[1], r);
+        snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", r);
         return j;
     }
     const char *argv[VERB_WORDS + 2];
@@ -1005,6 +1010,9 @@ static char *verb_job(const char *words) {
     if (code < 0) snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_FAILED));
     else if (code == 3) snprintf(j, 96, "{\"ok\":false,\"why\":\"%s\"}", dsh_why_word(DSH_E_OFF));
     else snprintf(j, 96, "{\"ok\":%s,\"code\":%d}", code == 0 ? "true" : "false", code);
+    if (stop) fprintf(stderr, "lord-server: android: %s: its last window closed: %s (lord-droid %d)\n", w[1],
+                      code == 0 ? "stopped" : code == 3 ? "not stopped (Android paused)" : code == 2 ? "not stopped (Android not ready)"
+                      : "not stopped (refused or failed)", code);
     return j;
 }
 
@@ -1033,23 +1041,30 @@ int dsh_stop_pkg_ok(const char *pkg) {
     return 1;
 }
 
-int dsh_bg_listed(const char *json, size_t n, const char *pkg) {
+/* 1 when settings.json's android.<key> lists pkg, 0 when not, -1 when the text, android or the list is malformed */
+static int android_list_has(const JDoc *d, const char *key, const char *pkg) {
+    const JVal *a = json_get(d->root, "android");
+    if (!a) return 0;
+    if (a->type != J_OBJ) return -1;
+    const JVal *l = json_get(a, key);
+    if (!l || l->type == J_NULL) return 0;
+    if (l->type != J_ARR) return -1;
+    for (const JVal *v = l->kid; v; v = v->next) if (v->type == J_STR && pkg && !strcmp(v->str, pkg)) return 1;
+    return 0;
+}
+
+int dsh_stop_chosen(const char *json, size_t n, const char *pkg) {
     if (!json || !n) return 0;
     JDoc d = { 0 };
     if (json_parse(json, n, &d, NULL, 0) || !d.root || d.root->type != J_OBJ) { json_free(&d); return -1; }
-    int r = 0;
-    const JVal *a = json_get(d.root, "android");
-    const JVal *bg = a && a->type == J_OBJ ? json_get(a, "background") : NULL;
-    if (a && a->type != J_OBJ) r = -1;
-    else if (bg && bg->type != J_ARR && bg->type != J_NULL) r = -1;
-    else if (bg && bg->type == J_ARR)
-        for (const JVal *v = bg->kid; v && !r; v = v->next) if (v->type == J_STR && pkg && !strcmp(v->str, pkg)) r = 1;
+    int bg = android_list_has(&d, "background", pkg), st = android_list_has(&d, "stopOnClose", pkg);
     json_free(&d);
-    return r;
+    if (bg < 0 || st < 0) return -1;
+    return bg ? 2 : st;
 }
 
 #define DSH_SETTINGS_MAX (4u << 20)
-int dsh_bg_listed_home(const char *pkg) {
+int dsh_stop_chosen_home(const char *pkg) {
     if (home_dir[0] != '/') return -1;
     char p[PATH_MAX];
     if (snprintf(p, sizeof p, "%s/.config/lordos/settings.json", home_dir) >= (int)sizeof p) return -1;
@@ -1067,7 +1082,7 @@ int dsh_bg_listed_home(const char *pkg) {
     close(fd);
     if (!t || got != n) { free(t); return -1; }
     t[n] = 0;
-    int r = dsh_bg_listed(t, n, pkg);
+    int r = dsh_stop_chosen(t, n, pkg);
     free(t);
     return r;
 }
@@ -1075,6 +1090,7 @@ int dsh_bg_listed_home(const char *pkg) {
 /* main thread only (wl.c, js_sys.c): the stops pending, DSH_STOP_SLOTS (the oldest replaced) */
 typedef struct { char pkg[DSH_PKG_MAX + 1]; double at; } StopSlot;
 static StopSlot stop_due[DSH_STOP_SLOTS];
+static int session_ending;              /* dsh_stop_session_end: no stop from here on */
 
 /* pkg's slot in a; else, when take, the free or oldest one; else -1 */
 static int slot_of(StopSlot *a, const char *pkg, int take) {
@@ -1087,7 +1103,7 @@ static int slot_of(StopSlot *a, const char *pkg, int take) {
 }
 
 int dsh_stop_last_gone(const char *pkg, double now_ms, double closed_ms) {
-    if (!dsh_pkg_ok(pkg) || !dsh_stop_pkg_ok(pkg) || closed_ms <= 0) return 0;
+    if (session_ending || !dsh_pkg_ok(pkg) || !dsh_stop_pkg_ok(pkg) || closed_ms <= 0) return 0;
     if (now_ms < closed_ms || now_ms - closed_ms > DSH_CLOSE_ASK_MS) return 0;
     int k = slot_of(stop_due, pkg, 1);
     snprintf(stop_due[k].pkg, sizeof stop_due[k].pkg, "%s", pkg);
@@ -1098,6 +1114,11 @@ int dsh_stop_last_gone(const char *pkg, double now_ms, double closed_ms) {
 void dsh_stop_cancel(const char *pkg) {
     int i = pkg ? slot_of(stop_due, pkg, 0) : -1;
     if (i >= 0) stop_due[i].at = 0;
+}
+
+void dsh_stop_session_end(void) {
+    session_ending = 1;
+    memset(stop_due, 0, sizeof stop_due);
 }
 
 int dsh_stop_due(double now_ms, char *pkg, size_t n, double *wait) {

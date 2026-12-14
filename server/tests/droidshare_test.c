@@ -540,46 +540,69 @@ static void test_verb(void) {
         }
         (void)took;
     }
-    /* the person's background list (settings.json android.background) */
-    const char *js0 = "{\"android\":{\"background\":[\"com.ok.app\"]}}";
-    CHECK(dsh_bg_listed(js0, strlen(js0), "com.ok.app") == 1);
-    const char *js1 = "{\"android\":{\"background\":[\"com.a.b\",\"com.ok.app\"],\"idleMinutes\":5},\"x\":1}";
-    CHECK(dsh_bg_listed(js1, strlen(js1), "com.ok.app") == 1 && dsh_bg_listed(js1, strlen(js1), "com.ok") == 0);
-    CHECK(dsh_bg_listed(js1, strlen(js1), "com.ok.appx") == 0 && dsh_bg_listed(js1, strlen(js1), "com.c.d") == 0);
-    const char *js2 = "{\"android\":{\"idleMinutes\":5}}", *js3 = "{\"theme\":\"default\"}", *js4 = "{\"android\":{\"background\":null}}";
-    CHECK(dsh_bg_listed(js2, strlen(js2), "com.ok.app") == 0 && dsh_bg_listed(js3, strlen(js3), "com.ok.app") == 0);
-    CHECK(dsh_bg_listed(js4, strlen(js4), "com.ok.app") == 0 && dsh_bg_listed("", 0, "com.ok.app") == 0);
-    const char *bad1 = "{\"android\":{\"background\":\"com.ok.app\"}}", *bad2 = "{\"android\":[]}", *bad3 = "{\"android\":{\"background\":[\"com.ok.app\"]";
-    CHECK(dsh_bg_listed(bad1, strlen(bad1), "com.ok.app") == -1 && dsh_bg_listed(bad2, strlen(bad2), "com.ok.app") == -1);
-    CHECK(dsh_bg_listed(bad3, strlen(bad3), "com.ok.app") == -1 && dsh_bg_listed("[]", 2, "com.ok.app") == -1);
-    const char *js5 = "{\"android\":{\"background\":[1,\"com.ok.app\"]}}";
-    CHECK(dsh_bg_listed(js5, strlen(js5), "com.ok.app") == 1);
-    /* the whole stop: listed, a list that can't be read or isn't JSON → nothing run; not listed or no file → run */
+    /* the person's choice (opt-in android.stopOnClose; android.background wins) */
+    const char *js0 = "{\"android\":{\"stopOnClose\":[\"com.ok.app\"]}}";
+    CHECK(dsh_stop_chosen(js0, strlen(js0), "com.ok.app") == 1 && dsh_stop_chosen(js0, strlen(js0), "com.ok") == 0);
+    CHECK(dsh_stop_chosen(js0, strlen(js0), "com.ok.appx") == 0);
+    const char *js1 = "{\"android\":{\"stopOnClose\":[\"com.a.b\",\"com.ok.app\"],\"background\":[\"com.a.b\"],\"idleMinutes\":5},\"x\":1}";
+    CHECK(dsh_stop_chosen(js1, strlen(js1), "com.ok.app") == 1 && dsh_stop_chosen(js1, strlen(js1), "com.a.b") == 2);
+    const char *jsb = "{\"android\":{\"background\":[\"com.ok.app\"]}}";            /* background only: never stopped */
+    CHECK(dsh_stop_chosen(jsb, strlen(jsb), "com.ok.app") == 2 && dsh_stop_chosen(jsb, strlen(jsb), "com.c.d") == 0);
+    const char *js2 = "{\"android\":{\"idleMinutes\":5}}", *js3 = "{\"theme\":\"default\"}", *js4 = "{\"android\":{\"stopOnClose\":null}}";
+    CHECK(dsh_stop_chosen(js2, strlen(js2), "com.ok.app") == 0 && dsh_stop_chosen(js3, strlen(js3), "com.ok.app") == 0);
+    CHECK(dsh_stop_chosen(js4, strlen(js4), "com.ok.app") == 0 && dsh_stop_chosen("", 0, "com.ok.app") == 0);
+    const char *bad1 = "{\"android\":{\"stopOnClose\":\"com.ok.app\"}}", *bad2 = "{\"android\":[]}", *bad3 = "{\"android\":{\"stopOnClose\":[\"com.ok.app\"]";
+    const char *bad4 = "{\"android\":{\"stopOnClose\":[\"com.ok.app\"],\"background\":{}}}";
+    CHECK(dsh_stop_chosen(bad1, strlen(bad1), "com.ok.app") == -1 && dsh_stop_chosen(bad2, strlen(bad2), "com.ok.app") == -1);
+    CHECK(dsh_stop_chosen(bad3, strlen(bad3), "com.ok.app") == -1 && dsh_stop_chosen("[]", 2, "com.ok.app") == -1);
+    CHECK(dsh_stop_chosen(bad4, strlen(bad4), "com.ok.app") == -1);
+    const char *js5 = "{\"android\":{\"stopOnClose\":[1,\"com.ok.app\"]}}";
+    CHECK(dsh_stop_chosen(js5, strlen(js5), "com.ok.app") == 1);
+    /* the whole stop: run only when chosen; no file, not chosen, background, unreadable, not JSON or a link → nothing */
     char sj[512], log[512], target[512];
     snprintf(sj, sizeof sj, "%s/.config/lordos/settings.json", H);
     snprintf(log, sizeof log, "%s/stopped.log", H);
     unlink(sj); unlink(log);
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && why == DSH_OK && !exists(log));      /* the default: kept */
+    CHECK(dsh_stop_chosen_home("com.ok.app") == 0);
+    put(sj, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"]}}");
     CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && why == DSH_OK);
     CHECK(file_has(log, "com.ok.app 2\n"));                      /* one package, its own argument: `stop <pkg>` */
     unlink(log);
-    put(sj, "{\"android\":{\"background\":[\"com.ok.app\"]}}");
+    {   /* every stop asked leaves its line in compositor.log (lord-server's stderr): package, reason, result */
+        char cap[512];
+        snprintf(cap, sizeof cap, "%s/stderr.txt", OUT);
+        fflush(stderr);
+        int keep = dup(2), fd = open(cap, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        dup2(fd, 2); close(fd);
+        droidshare_app_stop("com.ok.app", &why);
+        put(sj, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"],\"background\":[\"com.ok.app\"]}}");
+        droidshare_app_stop("com.ok.app", &why);
+        put(sj, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"]}}");
+        fflush(stderr); dup2(keep, 2); close(keep);
+        const char *t = slurp(cap);
+        CHECK(t && strstr(t, "lord-server: android: com.ok.app: its last window closed: stopped (lord-droid 0)\n"));
+        CHECK(t && strstr(t, "lord-server: android: com.ok.app: its last window closed: not stopped (background)\n"));
+        unlink(log);
+    }
+    CHECK(dsh_stop_chosen_home("com.ok.app") == 1 && dsh_stop_chosen_home("com.off.app") == 0);
+    put(sj, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"],\"background\":[\"com.ok.app\"]}}");
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log) && dsh_stop_chosen_home("com.ok.app") == 2);
+    put(sj, "{\"android\":{\"stopOnClose\":[\"com.other.app\"]}}");
     CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log));
-    CHECK(dsh_bg_listed_home("com.ok.app") == 1 && dsh_bg_listed_home("com.off.app") == 0);
-    put(sj, "{\"android\":{\"background\":[\"com.other.app\"]}}");
-    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && file_has(log, "com.ok.app 2\n"));
-    unlink(log);
-    put(sj, "{\"android\":{\"background\":[\"com.ok.app\"");
-    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log) && dsh_bg_listed_home("com.ok.app") == -1);
+    put(sj, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"");
+    CHECK(droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log) && dsh_stop_chosen_home("com.ok.app") == -1);
     unlink(sj);
     snprintf(target, sizeof target, "%s/elsewhere.json", OUT);
-    put(target, "{}");
+    put(target, "{\"android\":{\"stopOnClose\":[\"com.ok.app\"]}}");
     CHECK(symlink(target, sj) == 0);
-    CHECK(dsh_bg_listed_home("com.ok.app") == -1 && droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log));
+    CHECK(dsh_stop_chosen_home("com.ok.app") == -1 && droidshare_app_stop("com.ok.app", &why) > 0 && !exists(log));
     unlink(sj);
+    put(sj, "{\"android\":{\"stopOnClose\":[\"com.not.there\",\"org.lordos.share\"]}}");
     CHECK(droidshare_app_stop("com.not.there", &why) == -1 && why == DSH_E_APP && !exists(log));
     CHECK(droidshare_app_stop("org.lordos.share", &why) == -1 && why == DSH_E_APP && !exists(log));
     CHECK(droidshare_app_stop("x;y", &why) == -1 && !exists(log));
-    unlink(log);
+    unlink(sj); unlink(log);
     /* settings.json is the person's own: lord.fs can't write it (Settings → Android is person-only for agents) */
     CHECK(fsops_protected(sj));
 
@@ -613,6 +636,12 @@ static void test_verb(void) {
     int due = 0;
     while (dsh_stop_due(1e9, pk, sizeof pk, &wait)) due++;
     CHECK(due == DSH_STOP_SLOTS);
+    /* the session ending (lord.quit, wl_close_all): what was pending is dropped, nothing is scheduled again */
+    CHECK(dsh_stop_last_gone("com.ok.app", 3100, 3000) == 1);
+    dsh_stop_session_end();
+    CHECK(dsh_stop_due(1e9, pk, sizeof pk, &wait) == 0 && wait == -1);
+    CHECK(dsh_stop_last_gone("com.ok.app", 3200, 3100) == 0 && dsh_stop_last_gone("com.a.b", 3200, 3150) == 0);
+    CHECK(dsh_stop_due(1e9, pk, sizeof pk, &wait) == 0 && wait == -1);
 }
 
 int main(void) {

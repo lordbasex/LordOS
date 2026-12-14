@@ -6468,8 +6468,8 @@ static void droid_window_gone(Surf *s) {
         if (surfs[i] && surfs[i] != s && surfs[i]->top && surfs[i]->client == s->client &&
             !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return;
     droidshare_app_closed(pkg);
-    /* this window closed through LordOS (wl_close) a moment ago: the app is stopped DSH_STOP_DELAY_MS later unless the person lets
-     * it run in the background (approved 2026-12-14; droidshare.h) */
+    /* this window closed through LordOS (wl_close) a moment ago: the app is stopped DSH_STOP_DELAY_MS later if the person
+     * chose "Stop when its window closes" for it (approved 2026-12-14; droidshare.h) */
     double closed = s->droid_close_ms;
     s->droid_close_ms = 0;
     if (dsh_stop_last_gone(pkg, droid_mono_ms(), closed) && getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: android %s: stop due\n", pkg);
@@ -6488,7 +6488,7 @@ static int droid_any_client(void) {
     return 0;
 }
 /* the stops that are due: only while Android is still connected, running and not paused, no window of the app is back,
- * and the installed lord-droid knows `stop` (its caps word app-stop); the background list is read on the worker */
+ * and the installed lord-droid knows `stop` (its caps word app-stop); the person's choice (stopOnClose, background) is read on the worker */
 static double droid_stop_tick(double now) {
     char pkg[DSH_PKG_MAX + 1];
     double wait = -1;
@@ -8271,6 +8271,7 @@ void wl_close(int id) {
  * ms to do it and leave. wl_stop() alone cuts their connection, which a browser records as a crash.
  * An app that asks something back ("Save changes?") or doesn't answer is cut by wl_stop() as before. */
 void wl_close_all(int ms) {
+    dsh_stop_session_end();                 /* the session's end never force-stops an Android app */
     if (!dpy) return;
     struct wl_client *apps[MAX_SURF];
     int napps = 0;

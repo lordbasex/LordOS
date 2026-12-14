@@ -23,7 +23,7 @@
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic, microgPush }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], mic, microgPush }
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
@@ -65,7 +65,7 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), mic: a.mic === true,
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose), mic: a.mic === true,
     microgPush: a.microgPush === true };
 }
 export function setAndroidPrefs(patch) {

@@ -90,7 +90,6 @@
 #include <sys/utsname.h>
 #include <langinfo.h>
 #include <locale.h>
-#include "../droid/droidshare.h"
 #include <time.h>
 #include <unistd.h>
 static int demo_identity;               /* Hands' QA desktop: a demo identity (js_sys_set_demo_identity) */
@@ -1137,6 +1136,7 @@ static JSValue f_time_reload(JSContext *c, JSValueConst this_val, int argc, JSVa
 static JSValue f_quit(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     ui.quit_requested = 1;
+    dsh_stop_session_end();             /* windows a theme closes while logging out never stop their Android apps */
     /* a community theme logging out by itself (its code on the stack, or a call made for it): its crash count stays
      * (main.c clears it only for ends the person caused outside the theme's reach) */
     if (jst_on_stack(c)) ui.quit_by_theme = 1;
