@@ -2184,6 +2184,251 @@ def blue_button(a):
     return (sum(xs) // len(xs), sum(ys) // len(ys))
 
 
+def mail_send():
+    print('15b. Mail: sending is the person\'s own: the agent\'s click on Send and its Ctrl+Return leave nothing; the person\'s Send goes on')
+    # (2026-12-14) The compose window's Send button carried no final mark and the broker passed a plain "send" whatever
+    # input asked for it: an agent's click, or its Ctrl+Return, gave the message to lord-maild. The broker now refuses
+    # every request that makes a message leave while an agent owns the input (mail/mailkeys.h mail_send_gate).
+    # A made-up account on made-up servers of this computer (tests/mail_fixture): nothing can leave it. The account has
+    # no password here (giving one is the person's, in the accounts panel), so the person's own Send is seen as far as
+    # lord-maild taking the message (the window's Send goes off, no refusal), not as a message at the SMTP fixture.
+    fx = os.path.join(HERE, 'mail_fixture')
+    root = tempfile.mkdtemp(prefix='hands-e2e-mail-')
+    state, seed = os.path.join(root, 'fx'), os.path.join(root, 'seed')
+    subprocess.run([sys.executable, os.path.join(fx, 'make_fixture.py'), state], check=True, capture_output=True)
+    srv = subprocess.Popen([sys.executable, os.path.join(fx, 'fake_mail_servers.py'), '--state', state], stdout=subprocess.PIPE, text=True)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        srv.stdout.readline()
+        with open(os.path.join(state, 'ports')) as f:
+            ip, sp, fp = f.read().split()
+        os.makedirs(os.path.join(seed, '.config/lordos/mail'))
+        with open(os.path.join(seed, '.config/lordos/mail/accounts.json'), 'w') as f:
+            json.dump({'accounts': [{'id': 'fx', 'kind': 'mail', 'name': 'Fixture', 'email': 'ana@fixture.example', 'user': 'ana@fixture.example',
+                                     'imap': {'host': 'localhost', 'port': int(ip), 'security': 'ssl'}, 'smtp': {'host': 'localhost', 'port': int(sp), 'security': 'ssl'},
+                                     'trust': {'imap': fp, 'smtp': fp}}], 'notify': False}, f)
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+
+        def logs():
+            out = ''
+            for name in ('compositor.log', 'shell.log'):
+                try:
+                    with open(os.path.join(a.dir, 'home', '.cache', 'lordos', name), encoding='utf-8', errors='replace') as f:
+                        out += f.read()
+                except OSError:
+                    pass
+            return out
+
+        def refusals():
+            return len(re.findall(r"mail request 'send' refused \(an AI agent's input", logs()))
+
+        def at_smtp():
+            d = os.path.join(state, 'smtp')
+            return len(os.listdir(d)) if os.path.isdir(d) else 0
+
+        def compose():
+            """a new message with a recipient and a subject, set by the agent: its window id and the Send button"""
+            ctx = a.text('windows_context')
+            before = set(re.findall(r'\{"id":"(linux#\d+)","app":"mail"', ctx))
+            main = sorted(before)[0]
+            t = a.text('read_window', window_id=main)
+            nm = re.search(r'button "✎ New Message" \[(ref_\d+)\]', t)
+            a.text('computer', action='left_click', ref=nm.group(1))
+            cw = None
+            for _ in range(20):
+                time.sleep(0.5)
+                now = set(re.findall(r'\{"id":"(linux#\d+)","app":"mail"', a.text('windows_context'))) - before
+                if now:
+                    cw = now.pop()
+                    break
+            t = a.text('read_window', window_id=cw) if cw else ''
+            to = re.search(r'text "To:".*\n\s*textfield \[(ref_\d+)\]', t)
+            su = re.search(r'text "Subject:".*\n\s*textfield \[(ref_\d+)\]', t)
+            if not (to and su):
+                return None, None
+            a.text('set_value', ref=to.group(1), value='qa@dest.example')
+            a.text('set_value', ref=su.group(1), value='QA send gate')
+            time.sleep(0.8)
+            return cw, send_button(cw)
+
+        def send_button(cw):
+            return re.search(r'button "➤ Send" \[(ref_\d+)\]( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)', a.text('read_window', window_id=cw))
+
+        a.text('open_app', app='mail')
+        for _ in range(40):
+            time.sleep(0.5)
+            if re.search(r'"app":"mail"', a.text('windows_context')):
+                break
+        time.sleep(3.0)
+        cw, sb = compose()
+        check(cw is not None and sb is not None and not sb.group(2), f'a new message with a recipient and a subject; Send is there, enabled ({cw})')
+        if not (cw and sb):
+            return
+        r0 = refusals()
+        c = a.text('computer', action='left_click', ref=sb.group(1))
+        time.sleep(4.0)
+        sb2 = send_button(cw)
+        check(refusals() == r0 + 1, f'the agent\'s click on Send: the broker refuses the request ({c[:50]}; {refusals() - r0} refusal)')
+        check(sb2 is not None and 'disabled' not in (sb2.group(2) or ''), 'nothing was taken to send: the window is still there, Send still enabled (no held message, no Undo)')
+        r1 = refusals()
+        k = a.text('computer', action='key', text='ctrl+Return')
+        time.sleep(4.0)
+        sb3 = send_button(cw)
+        check(refusals() == r1 + 1, f'the agent\'s Ctrl+Return (Send\'s shortcut): refused the same ({k[:50]}; {refusals() - r1} refusal)')
+        check(sb3 is not None and 'disabled' not in (sb3.group(2) or '') and at_smtp() == 0, 'and nothing left: nothing at the SMTP fixture, the message still in its window')
+        # the agent's input stays the agent's across the app's own awaits and timers: a second click, later, is refused too
+        time.sleep(2.0)
+        r2 = refusals()
+        a.text('computer', action='left_click', coordinate=[int(sb3.group(3)) + int(sb3.group(5)) // 2, int(sb3.group(4)) + int(sb3.group(6)) // 2])
+        time.sleep(3.0)
+        check(refusals() == r2 + 1, 'the agent\'s click by coordinate: refused too')
+        # the person's own click on Send: the request goes on to lord-maild
+        r3 = refusals()
+        sb4 = send_button(cw)
+        time.sleep(4.2)
+        person_at(a, int(sb4.group(3)) + int(sb4.group(5)) // 2, int(sb4.group(4)) + int(sb4.group(6)) // 2)
+        time.sleep(4.0)
+        gone = not re.search(r'"id":"%s"' % re.escape(cw), a.text('windows_context'))
+        sb5 = None if gone else send_button(cw)
+        check(refusals() == r3 and (gone or sb5 is None or 'disabled' in (sb5.group(2) or '')), f'the person\'s own click on Send: not refused, lord-maild takes the message (the window {"closed" if gone else "holds it for Undo send"})')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        srv.terminate()
+        try:
+            srv.wait(10)
+        except subprocess.TimeoutExpired:
+            srv.kill()
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
+def calendar_guests():
+    print('15c. Calendar: an event with guests is the person\'s to change or delete; one without guests is the agent\'s too')
+    # (2026-12-14) Saving or deleting an event with guests on a server that schedules has the server write to them.
+    # While an agent owns the input lord-server marks the request and lord-maild refuses it when the event has guests
+    # (mail/mailkeys.h mail_agent_mark; pim.c). A local calendar seeded through build/maild-cli: no account, no network.
+    cli = os.path.join(SERVER, 'build', 'maild-cli')
+    if not os.path.exists(cli):
+        print('  skipped: needs build/maild-cli (make -C server build/maild-cli)')
+        return
+    root = tempfile.mkdtemp(prefix='hands-e2e-cal-')
+    seed = os.path.join(root, 'seed')
+    os.makedirs(seed)
+    now = int(time.time())
+    t0 = (now - now % 86400 + 15 * 3600) * 1000
+    reqs = [{'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA with guests', 'start': t0, 'end': t0 + 3600000, 'att': [{'email': 'guest@partner.example', 'name': 'Guest'}], 'orgEmail': 'ana@fixture.example'}},
+            {'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA alone', 'start': t0 + 7200000, 'end': t0 + 10800000}}]
+    subprocess.run([cli, *[json.dumps(r) for r in reqs], '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+        a.text('open_app', app='calendar')
+        win = None
+        for _ in range(40):
+            time.sleep(0.5)
+            m = re.search(r'\{"id":"(linux#\d+)","app":"calendar"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+        time.sleep(3.0)
+        box = r' @(\d+),(\d+) (\d+)x(\d+)'
+
+        def tree():
+            return a.text('read_window', window_id=win)
+
+        def events():
+            return sorted(set(re.findall(r'clickable "(QA [^"]*?) \d+:\d+ [AP]M" \[ref_\d+\]', tree())))
+
+        def editor(title):
+            """opens the event's editor (the agent's click): the title field, Save, Delete, Cancel with their boxes"""
+            m = re.search(r'clickable "%s \d+:\d+ [AP]M" \[(ref_\d+)\]' % re.escape(title), tree())
+            if not m:
+                return None
+            a.text('computer', action='left_click', ref=m.group(1))
+            time.sleep(1.5)
+            t = tree()
+            out = {'title': re.search(r'textfield "New event" \[(ref_\d+)\]', t)}
+            for name in ('Save', 'Delete', 'Cancel'):
+                out[name] = re.search(r'button "%s" \[(ref_\d+)\](?: \{[^}]*\})?' % name + box, t)
+            return out if all(out.values()) else None
+
+        def close_editor():
+            c = re.search(r'button "Cancel" \[(ref_\d+)\]', tree())
+            if c:
+                a.text('computer', action='left_click', ref=c.group(1))
+                time.sleep(1.0)
+
+        check(win is not None and events() == ['QA alone', 'QA with guests'], f'Calendar runs isolated with the two seeded events ({events() if win else None})')
+        if not win or events() != ['QA alone', 'QA with guests']:
+            return
+        # the agent changes the event with guests and presses Save
+        e = editor('QA with guests')
+        check(e is not None, 'the agent opens the event with guests: its editor, with Save and Delete')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by agent')
+            c = a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA with guests' in events() and 'QA moved by agent' not in events(), f'the agent\'s Save on an event with guests: refused, the event is as it was ({c[:40]}; {events()})')
+        e = editor('QA with guests')
+        if e:
+            a.text('computer', action='left_click', ref=e['Delete'].group(1))
+            time.sleep(1.5)
+            t = tree()
+            yes = re.search(r'button "(?:Delete|Delete Event|OK)" \[(ref_\d+)\]', t.split('button "Cancel"')[-1]) if 'QA with guests' not in '|'.join(events()) else None
+            if yes:
+                a.text('computer', action='left_click', ref=yes.group(1))
+                time.sleep(1.5)
+            time.sleep(1.0)
+            close_editor()
+            check('QA with guests' in events(), f'the agent\'s Delete on it: refused, the event stays ({events()})')
+        # the event without guests is the agent's to change
+        e = editor('QA alone')
+        check(e is not None, 'the agent opens the event without guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA alone moved')
+            a.text('computer', action='left_click', ref=e['Save'].group(1))
+            time.sleep(2.5)
+            close_editor()
+            check('QA alone moved' in events() and 'QA alone' not in events(), f'the agent\'s Save on an event without guests goes on ({events()})')
+        # the person's own Save on the event with guests
+        e = editor('QA with guests')
+        if e:
+            a.text('set_value', ref=e['title'].group(1), value='QA moved by the person')
+            time.sleep(4.2)
+            person_at(a, int(e['Save'].group(2)) + int(e['Save'].group(4)) // 2, int(e['Save'].group(3)) + int(e['Save'].group(5)) // 2)
+            time.sleep(2.5)
+            close_editor()
+            check('QA moved by the person' in events(), f'the person\'s own click on Save: the event with guests is changed ({events()})')
+        check(a.p.poll() is None, 'the session goes on')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
 def levels():
     print('16. risk and levels: readonly, safe, approve, full; the refusals\' kinds; the action log')
     secret = 'echo zq-typed-secret-91'
@@ -3469,7 +3714,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

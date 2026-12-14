@@ -438,6 +438,15 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
   `write`.
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
+  Mail's Send is refused below the controls too: every request that makes a message leave (`send`,
+  `outbox-send-now`, `outbox-reschedule`, `invite-respond`) is refused at the broker while an agent owns the input, at
+  every level (`mail/mailkeys.h` `mail_send_gate`; `tests/hands_e2e.py` `mail_send`). An agent writes the message;
+  the person sends it. Calendar's events with guests are the same: their server would write to the guests, so an agent's
+  input neither saves, changes nor deletes one (`mail_notify_gate`, `mail_agent_mark`, lord-maild's `pim.c`;
+  `tests/hands_e2e.py` `calendar_guests`); an event without guests is the agent's to change. The rule is kept
+  where the event is stored (lord-maild, on lord-server's mark) and is about the item that is written over or removed,
+  whichever request does it: a reminder request, a move between calendars, an import or the removal of a calendar are
+  refused the same when that item has guests in any of its instances.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
   Machines image list): `danger`.
 

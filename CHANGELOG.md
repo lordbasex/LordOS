@@ -14,6 +14,45 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Mail: sending is the person's own, whatever asked for it (2026-12-14).** The compose window's Send button
+  carried no final mark (a primary button is final only inside a person-only surface) and the broker passed a plain
+  `send` whatever input set it off: an AI agent's click on Send, or its Ctrl+Return, gave the message to lord-maild
+  (only a signed or encrypted send, Decrypt, Create Key, unsubscribe and the Graph settings were refused to an
+  agent's input). Now every request that makes a message leave is refused while an agent owns the input
+  (`mail/mailkeys.h` `mail_send_gate`: `send`, now, held for Undo send, scheduled or a test message;
+  `outbox-send-now`; `outbox-reschedule`; `invite-respond`, the answer to an invitation), at the broker for the
+  isolated Mail (`sec/brokermail.c`, "hands.refused") and in `lord.mail.request` for the desktop's own process, where
+  a run whose origin is the agent's (a timer or a promise its click set) is refused as well. Asked at the request, so
+  it holds for the button, the shortcut, a menu row and any await in the app; the agent's input stays the agent's
+  until the person's next click or key. `outbox-cancel` (it stops a message), drafts and reading go on: an agent may
+  write the message, the person sends it. Alma's mail commands already never send (`commandmodel.js` `NEVER`).
+  Tests: `build/brokermail-test` (the six requests refused for an agent's input and passed for the person's, with
+  nothing reaching lord-maild; cancel, draft and list go on), `tests/hands_e2e.py` `mail_send` (the real Mail with a
+  made-up account on the fixture's servers: the agent's click on Send by ref and by coordinate and its Ctrl+Return are
+  refused, nothing at the SMTP fixture, the message still in its window; the person's own click goes on).
+  **Calendar too** (security review of the above): Calendar sends no mail itself, but an event with guests saved
+  to or deleted from a server that schedules (Graph, a CalDAV server with implicit scheduling) has that
+  server write to every guest: an invitation, an update, a cancellation. While an agent owns the input, a request that
+  names guests (`ev-save` with a non-empty `att`) is refused at the broker and in `lord.mail.request`
+  (`mail_notify_gate`), for every role; and every request the calendar and contacts code takes (the `ev-`, `todo-`,
+  `cal-`, `book-` and `contact-` prefixes, so one added later is covered) goes on to lord-maild marked
+  (`mail_agent_mark`: `"hands":true` as the request's first key). There the rule is about the stored item that is
+  written over or removed, whichever request does it: one with guests in any of its instances (the master or an
+  override) is left alone ("hands.refused").
+  That covers a reminder saved over or deleting an event, a move between calendars (both the item taken out and the
+  one with the same uid it is saved over), an import (events with guests, and events whose uid is a stored one with
+  guests, are skipped) and removing a local calendar that holds one. For everyone, not only an agent: an event or
+  reminder delete now only reaches a calendar's item and a contact delete only a contact (they took any collection's
+  id). An event without guests is saved, changed and deleted by an agent as before. `"hands"` is lord-server's word: a request that brings its own is
+  refused, and a duplicate key is no JSON to lord-maild. Checked and found closed already: Mail's rules never forward
+  or reply; no other app sends (Contacts, Notes, Files and the share sheet open Mail's compose window, whose Send is
+  gated); the Graph automatic replies and server rules were the person's already; lord-maild's own automatic
+  replies (IMAP accounts) are turned on only through the accounts file (`autoReply`), which an agent's input cannot
+  change (the broker's `save` passes display fields only, `brokermail_cfg_guarded`; the desktop's
+  `lord.mail.saveConfig` is in `hands_native_guard`): no code changed there, a broker test now says it. Tests:
+  `build/brokermail-test` (173: the Calendar, Reminders and Contacts roles, the automatic reply), `tests/mail_fixture/guests_scenario.py` (the real lord-maild, in
+  `make test`; 37 checks: reminders over events, moves, imports, a calendar removed, guests only in a recurrence override), `tests/hands_e2e.py` `calendar_guests` (the real Calendar: the agent's Save and Delete on an event with
+  a guest refused, its Save on an event without guests and the person's own Save go on).
 - **Hands: Round 7 of the QA of the pop-up key rules (QA 2026-12-14; not in any release).** (HL-2) Search offers
   "Lock screen", and an agent's Return on it locked the screen: it is final now, like "Log out". (O-1) `open_app store`
   is refused, but an agent's Return on a Store result in Search brought the person-only Store to the front; every

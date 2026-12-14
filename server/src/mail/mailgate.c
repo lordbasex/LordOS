@@ -6,6 +6,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -45,6 +46,61 @@ int mailkeys_acct_ok(const char *a) {
     if (!a || !*a || strlen(a) >= 40) return 0;
     for (const char *p = a; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_')) return 0;
     return 1;
+}
+
+int mail_op_sends(const char *op) {
+    return op && (!strcmp(op, "send") || !strcmp(op, "outbox-send-now") || !strcmp(op, "outbox-reschedule") || !strcmp(op, "invite-respond"));
+}
+int mail_send_gate(const char *json, size_t len, int agent_input) {
+    if (!agent_input) return 0;
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
+    int r = mail_op_sends(json_str(d.root, "op")) ? -1 : 0;
+    json_free(&d);
+    return r;
+}
+
+/* every request lord-maild's calendar and contacts code (pim.c) takes, by its prefix: all of them carry the mark, so a
+ * request added there later is marked without a list here to forget it in */
+static int op_notifies(const char *op) {
+    static const char *const pre[] = { "ev-", "todo-", "cal-", "book-", "contact-" };
+    for (size_t i = 0; op && i < sizeof pre / sizeof pre[0]; i++) if (!strncmp(op, pre[i], strlen(pre[i]))) return 1;
+    return 0;
+}
+static int has_guests(const JVal *o) {
+    const JVal *att = o && o->type == J_OBJ ? json_get(o, "att") : NULL;
+    return att && att->type == J_ARR && att->kid;
+}
+int mail_notify_gate(const char *json, size_t len, int agent_input) {
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
+    int r = 0;
+    const char *op = json_str(d.root, "op");
+    if (op_notifies(op)) {
+        /* "hands" is lord-server's own word on these requests: never the app's, whoever has the input */
+        if (json_get(d.root, "hands")) r = -1;
+        if (agent_input && (has_guests(json_get(d.root, "event")) || has_guests(json_get(d.root, "todo")))) r = -1;
+    }
+    json_free(&d);
+    return r;
+}
+char *mail_agent_mark(const char *json, size_t len, size_t *out_len) {
+    static const char mark[] = "{\"hands\":true,";
+    JDoc d;
+    if (!json || json_parse(json, len, &d, NULL, 0)) return NULL;
+    int ours = d.root && d.root->type == J_OBJ && op_notifies(json_str(d.root, "op"));
+    json_free(&d);
+    size_t at = 0;
+    while (at < len && (json[at] == ' ' || json[at] == '\t' || json[at] == '\n' || json[at] == '\r')) at++;
+    if (!ours || at >= len || json[at] != '{') return NULL;
+    size_t ml = sizeof mark - 1, n = ml + (len - at - 1);
+    char *out = malloc(n + 1);
+    if (!out) return NULL;
+    memcpy(out, mark, ml);
+    memcpy(out + ml, json + at + 1, len - at - 1);
+    out[n] = 0;
+    *out_len = n;
+    return out;
 }
 
 int mailkeys_gate(const char *json, size_t len, int agent_input, const char **code) {
