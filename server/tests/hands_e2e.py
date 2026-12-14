@@ -1692,6 +1692,21 @@ def theme_menus():
                 time.sleep(0.8)
                 k = a.text('computer', action='key', text='Down')
                 check(not k.startswith('ERROR') and os.path.exists(trashed), f'{who}: the person\'s Escape: nothing emptied, the agent\'s keys go again ({k[:50]})')
+            # 3. the launcher (Flow, Workspaces): a surface of the overlay layer nothing classified, but its own
+            #    search field has the keys, so the agent types into it (Cube's launcher button has another name: not asked)
+            t = a.text('read_window', window_id='desktop', filter='interactive')
+            apps = re.search(r'clickable "Apps" \[ref_\d+\]' + box, t)
+            if theme in ('default', 'workspaces'):
+                check(apps is not None, f'{theme}: the launcher\'s button')
+            if apps:
+                time.sleep(4.2)
+                person_at(a, *mid(apps))
+                time.sleep(1.5)
+                k = a.text('computer', action='type', text='calc')
+                time.sleep(0.5)
+                t = a.text('read_window', window_id='desktop', filter='interactive')
+                check(not k.startswith('ERROR') and re.search(r'textfield "[^"\n]*" \[ref_\d+\] value="calc" \{[^}\n]*focused', t) is not None,
+                      f'{theme}: the launcher is open, its search field has the keys: the agent\'s text goes in ({k[:50]})')
         finally:
             a.close()
             shutil.rmtree(seed, ignore_errors=True)
