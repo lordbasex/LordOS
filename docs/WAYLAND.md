@@ -302,6 +302,18 @@ the home folder and survives reboots. Image previews are first stored in
    did not fit, and libwayland closed the connection ("Connection reset by peer" on the app's
    side, no protocol error). A client that never reads is still closed, at 256 KiB
    (`tests/wlstall_headless.sh`).
+7. The files an app sends (a shm pool, a dmabuf's planes, the pipe of a paste) are open files of
+   lord-server as soon as its socket is read, and the files lord-server sends (a keymap, a format
+   table, a pipe) stay open until the app reads them. libwayland keeps both without a limit of
+   their own (as many as the buffer above has bytes, divided by four), so lord-server counts them
+   per client (`src/wl/wlfds.c`: its own `recvmsg()` and `sendmsg()`, which libwayland calls, and
+   a protocol logger). A client is disconnected with a `wl_display` error when more than a
+   sixteenth of the files lord-server may open (4096 of 65536) wait in either direction; one
+   client's dmabuf planes are at most a quarter of them (16384); a selection read that waits for
+   its app is one of 16 at most; and the last sixteenth of the table is never a client's
+   (`tests/wlfds_headless.sh`). The bounds are per client: many clients that each stay under
+   theirs can still fill the table, and then the one that sends next is disconnected and no new
+   app connects until files are freed.
 
 ### Hidden windows (0.8.8.8)
 

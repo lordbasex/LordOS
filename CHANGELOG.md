@@ -14,6 +14,28 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Wayland: one app can no longer take all of lord-server's open files.** Every file an app sends over its Wayland
+  connection is an open file of lord-server from the moment the socket is read, whether or not a request ever takes
+  it, and every file lord-server sends an app stays open here until the app reads. libwayland keeps both in buffers as
+  large as the client's data buffer, with no limit of their own: 1024 files each with its default, 65536 since the
+  buffer was raised to 256 KiB for apps that keep committing across a stall, and 65536 is every file lord-server may
+  open. Measured with a headless lord-server (`tests/wlfds_headless.sh`, `tests/wlfds_client.c`): a client that sends
+  28 files with every byte of a request it never finishes took the whole table; lord-server then logged "failed to
+  accept: Too many open files" in a loop and no other app could connect, and the files other apps sent were dropped
+  by the kernel. The same happened, by other roads, with linux-dmabuf parameter sets that are never made into a
+  buffer (no limit at all, with any buffer size), and with keymaps, dmabuf format tables and selections that are asked
+  for over and over and never read. Now lord-server counts each client's files itself (`src/wl/wlfds.c`: its own
+  `recvmsg()`/`sendmsg()`, which libwayland calls too, and a protocol logger), and a client is disconnected, with a
+  `wl_display` error and a line in the log, when more than a sixteenth of the files lord-server may open (4096 of
+  65536) wait for a request to take them or for the app to read them; the files of the read that goes over are closed
+  before libwayland stores them. The dmabuf planes one client keeps in parameter sets and buffers are bounded too (a
+  quarter of the table, 16384), the selection reads that wait for an app that never answers are at most 16 (the oldest
+  is given up; each held a pipe for good before), and the last sixteenth of the table is never given to a client's
+  file or to a new connection, so lord-server's own files still open when many clients together fill it (the client
+  that sends at that moment is the one disconnected, and no new app connects until files are freed: the bounds are per
+  client, the table is one). An app that is not flooding is not touched: three quarters of the bound in shm pools sent
+  at once to a stopped lord-server is accepted, and after each of the eight floods a second client opens a window.
+
 - **A person-only surface's sheets, confirmations, lists and menus are person-only too (QA of Android apps, 2026-12-13).**
   With Settings → Android in front and its "Use microG?" confirmation opened by the person, an AI agent's `key Return`
   through Hands was accepted and pressed the confirmation's default button. Nothing changed (lord-server's own guard on

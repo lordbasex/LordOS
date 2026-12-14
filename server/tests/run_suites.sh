@@ -501,6 +501,14 @@ EOF
         77) skip "wlstall" "build/lord-server, build/wlstall-client and the default theme (make, npm run build)" ;;
         *) bad "wlstall (tests/wlstall_client.c, headless lord-server)"; cat "$T/out" ;;
     esac
+    # one client can't take lord-server's open files: files no request takes, dmabuf planes, keymaps, format tables and
+    # selections never read; every time a second client opens a window, and a client that is not flooding stays
+    sh tests/wlfds_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "wlfds (tests/wlfds_client.c, headless lord-server with 4096 open files allowed: eight floods of files, a window opens after each)" ;;
+        77) skip "wlfds" "build/lord-server, build/wlfds-client, the default theme (make, npm run build) and a limit of open files that can be lowered" ;;
+        *) bad "wlfds (tests/wlfds_client.c, headless lord-server)"; cat "$T/out" ;;
+    esac
     # (0.8.10) a Linux window full screen on one of three displays: a click into a window on another display takes the keys
     sh tests/fskbd_headless.sh >"$T/out" 2>&1
     case $? in
