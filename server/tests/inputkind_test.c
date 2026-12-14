@@ -112,6 +112,13 @@ int main(void) {
         for (int c = 0; c < 20; c++) input_held_note(held, KEY_1 + c, 1);
         n = input_resync_releases(held, now, codes, 8);                          /* more than fit: the rest next time */
         CHECK(n == 8 && input_resync_releases(held, now, codes, 8) == 8 && input_resync_releases(held, now, codes, 8) == 4);
+        /* after a resync, the real release of a key already released (or never pressed for us) goes no further */
+        memset(held, 0, sizeof held);
+        input_held_note(held, KEY_A, 1);
+        CHECK(input_held_pass(held, 1, KEY_A, 0) && input_held_pass(held, 1, KEY_A, 2));
+        CHECK(!input_held_pass(held, 1, KEY_B, 0) && !input_held_pass(held, 1, KEY_B, 2) && input_held_pass(held, 1, KEY_B, 1));
+        CHECK(input_held_pass(held, 0, KEY_B, 0));                               /* never resynced: as before */
+        input_held_note(held, KEY_A, 0);
         input_held_note(held, -1, 1); input_held_note(held, KEY_CNT, 1);         /* out of range: ignored */
         CHECK(input_resync_releases(held, now, codes, 8) == 0);
     }

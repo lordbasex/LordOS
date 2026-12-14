@@ -710,7 +710,9 @@ export const isGone = (gone, pkg) => (gone || []).some((g) => g.pkg === pkg);
 // R-2 (2026-12-13): a removal's own ask (right after Android confirmed it) usually finds Android's app list not updated
 // yet, and the entry then waited for androidsys.js's 20 s pass (QA: still there at 3, 10 and 30 s). So while a removed
 // app's entry is still listed, lord-droid-wm is asked again every GONE_ASK_MS, for at most GONE_ASK_FOR_MS after the
-// removal. launcherPkgs: what the launcher lists now (the removed ones' too); lastAsk: when this last asked (0 never)
+// removal. launcherPkgs: what the launcher lists now (the removed ones' too); lastAsk: when this last asked (0 never).
+// These asks count for goneSettled too, so an app installed again outside the Store within that minute shows again
+// about 65 s after the removal (GONE_ASK_FOR_MS + GONE_SETTLE_MS) instead of about 25 s.
 export const GONE_ASK_MS = 2000;
 export const GONE_ASK_FOR_MS = 60000;
 export function goneAskDue(gone, launcherPkgs, lastAsk, now) {

@@ -121,7 +121,11 @@ In development (the latest release is 0.8.10.1-beta).
     typing and in slices.
   - The value it gives back later is matched to what was sent (`textfieldmodel.js` `deferProp`), so a late value never
     takes characters back.
-  - Only a value from outside (a page change clearing it, a search opened from elsewhere) replaces the text.
+  - Only a value from outside (a search opened from elsewhere) replaces the text; another page (`resetKey`) drops what
+    was typed and not sent yet. An empty value (Escape, the clear button) is sent at once, and Enter sends what is
+    pending first.
+  - The field keeps its state only from committed renders, so a transition's render that React throws away can't clear
+    the typed text (independent review).
 
   An earlier version sent every key's value into a transition. In 4 runs of 9, one key's own turn still committed the
   list (139–169 nodes): React renders a transition as blocking when an external store changes during it. With the pause,
@@ -141,7 +145,11 @@ In development (the latest release is 0.8.10.1-beta).
   drivers):
   - the events up to the next `SYN_REPORT` are skipped;
   - the kernel is asked which keys are down (`EVIOCGKEY`);
-  - every key or button that lord-server had delivered as down and that is up now gets its release.
+  - every key or button that lord-server had delivered as down and that is up now gets its release;
+  - from then on, a release or repeat of a key never delivered down goes no further (its press was dropped, or its
+    release was already made up).
+
+  The keys counted as held are only those actually delivered (after the brightness-echo and system-keys filters).
 
   A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
   kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
@@ -151,9 +159,13 @@ In development (the latest release is 0.8.10.1-beta).
   the app at that moment, so the entry stayed until `androidsys.js`'s 20 s pass. On VM 154 that was 21–34 s, and QA
   still saw it at 3, 10 and 30 s.
   - Now, while a removed app's entry is still listed, the Store asks again every 2 s for up to a minute
-    (`androidmodel.js` `goneAskDue`), so the entry goes a moment after Android's list drops the app. No new verb.
+    (`androidmodel.js` `goneAskDue`), so the entry goes a moment after Android's list drops the app. It only asks
+    while Android runs and isn't paused. No new verb. An app installed again outside the Store within that minute
+    shows again about 65 s after the removal instead of about 25 s.
   - lord-droid-wm (LordOS-bridge) also sweeps its entries for apps no longer listed when the list is unchanged since
-    the last sync. Before, it returned before the sweep, so such an entry was never removed.
+    the last sync. Before, it returned before the sweep, so such an entry was never removed. Syncs now run one at a
+    time per person (a lock file), and the sweep removes only a validly named entry marked for that same package. It
+    never runs on an empty list or on one cut at the 2048-app limit.
   - New `android-model-test` group; the bridge's `share_cli_test.sh` has the unchanged-list sweep.
 
 - **Wayland: a busy app is no longer dropped ("Connection reset by peer") after lord-server was stalled for a couple of

@@ -70,6 +70,14 @@ eq('paused sends: an earlier one arriving late', s.text, id);
 s = deferProp(s, id);
 eq('paused sends: settled', [s.text, s.sent], [id, []]);
 
+// why SearchField keeps only what a committed render made (review 2026-12-14): a transition's render that sees 'a' and
+// is then thrown away by the next key must not count, or the committed '' after it reads as a value from outside
+s = deferTyped({ ...deferInit(''), text: 'a' }, 'a');
+s = { ...s, text: 'ab' };                                       // "b" typed while the transition with 'a' was rendering
+eq('an abandoned render ignored: the committed old value keeps the text', deferProp(s, '').text, 'ab');
+eq('(applying the abandoned one would have cleared it)', deferProp(deferProp(s, 'a'), '').text, '');
+eq('then the sent value commits', deferProp(s, 'a').text, 'ab');
+
 // a field typed in for a long time without the app answering keeps a bounded list
 s = deferInit('');
 for (let i = 0; i < 1000; i++) s = deferTyped(s, `q${i}`);

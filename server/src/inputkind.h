@@ -134,6 +134,12 @@ static inline void input_held_note(unsigned long *held, int code, int value) {
     if (value) held[code / (sizeof(unsigned long) * CHAR_BIT)] |= bit;
     else held[code / (sizeof(unsigned long) * CHAR_BIT)] &= ~bit;
 }
+/* whether an EV_KEY goes on: a press always; once the device was resynced, a release or a repeat only for a key held
+ * (one never delivered down would reach the app or the desktop unmatched); before any resync, everything as before */
+static inline int input_held_pass(const unsigned long *held, int resynced, int code, int value) {
+    if (value == 1 || !resynced || code < 0 || code >= KEY_CNT) return 1;
+    return (int)IK_BIT(held, code);
+}
 /* the keys to release after a resync (held but not down in now, EVIOCGKEY's answer), at most max of them into codes,
  * each cleared from held; their count */
 static inline int input_resync_releases(unsigned long *held, const unsigned long *now, int *codes, int max) {

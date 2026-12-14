@@ -30,7 +30,7 @@ import { createStore } from './store.js';
 import { settings } from './settings.js';
 import { wm } from './windows.js';
 import { setAndroidSource, refreshAndroid } from './android.js';
-import { androidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
+import { androidSys, refreshAndroidSys, ensureAndroid, whenAndroidReady, syncAndroidNow, androidSyncs, setAndroidBeforeStop, noteAndroidLaunch, endAndroidLaunch } from './androidsys.js';
 import { launchApp, launcherAppsNow } from './apps.js';
 import { locale } from './i18n.js';
 import * as M from './androidmodel.js';
@@ -361,7 +361,9 @@ function watchGone() {
     goneTimer = 0;
     syncLauncher();
     const s = state.get(), now = Date.now();
-    if (M.goneAskDue(s.gone, allPkgs, goneAsked, now)) { goneAsked = now; askSync(); }
+    // only to an Android that can answer (a paused one would only make lord-droid-wm wait)
+    const sys = refreshAndroidSys();
+    if (sys.running && sys.ready && !sys.frozen && M.goneAskDue(s.gone, allPkgs, goneAsked, now)) { goneAsked = now; askSync(); }
     if (s.gone.length) goneTimer = setTimeout(again, s.gone.some((g) => now - g.at < M.GONE_ASK_FOR_MS) ? M.GONE_ASK_MS : 5000);
   };
   goneTimer = setTimeout(again, M.GONE_ASK_MS);
