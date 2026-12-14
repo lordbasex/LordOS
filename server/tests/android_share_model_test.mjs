@@ -70,7 +70,11 @@ eq('refused at once', shareNotice({ why: 'agent', pkg: 'com.whatsapp' }), { key:
 eq('nothing', shareNotice(null), null);
 
 // ---- from Android: ~/Android/Received ----
-const { receivedNames, receivedNew, receivedNotice, RECEIVED_DIR } = M;
+const { receivedNames, receivedNew, receivedNotice, RECEIVED_DIR, receivedBaseline } = M;
+// QA round 2: the folder that appears later (the first share ever) has only new files; at the shell's start, only old ones
+eq('baseline at start', [...receivedBaseline([{ name: 'old.txt' }], false)], ['old.txt']);
+eq('baseline when the folder appeared later', [...receivedBaseline([{ name: 'first.pdf' }], true)], []);
+eq('the first file is told', receivedNotice(receivedNew(receivedBaseline([], true), receivedNames([{ name: 'first.pdf' }]))).key, 'files.androidShare.received.one');
 eq('received dir', RECEIVED_DIR, 'Android/Received');
 const was = receivedNames([{ name: 'a.jpg' }, { name: '.tmp-x' }, { name: 'sub', dir: true }, { name: '' }, null, { name: 'b/c' }]);
 eq('names: files only, no temporaries', [...was], ['a.jpg']);

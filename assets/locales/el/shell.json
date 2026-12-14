@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Μόνο την πρώτη φορά μετά την ενεργοποίηση · λίγα δευτερόλεπτα",
   "android.loadingFailed": "Δεν ήταν δυνατή η εκκίνηση των εφαρμογών Android",
   "android.loadingFailedHint": "Δοκιμάστε ξανά σε λίγο ή επανεκκινήστε τον υπολογιστή.",
+  "android.appNotOpened": "Η εφαρμογή δεν άνοιξε",
+  "android.appNotOpenedHint": "Το Android εκτελείται, αλλά το παράθυρο της εφαρμογής δεν εμφανίστηκε. Δοκιμάστε ξανά σε λίγο.",
   "android.retry": "Δοκιμή ξανά",
   "android.close": "Κλείσιμο",
   "category.Android": "Εφαρμογές Android"

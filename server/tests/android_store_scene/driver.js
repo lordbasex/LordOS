@@ -114,6 +114,14 @@
     await sleep(600);
     step('install: done, the record read again', !!A.state.get().record['org.example.jotter']);
     step('install: the card says Open', !!inCard('Jotter', sdk.t('android.action.open')));
+    // QA round 2 N-1: Open right after an install, before the launcher entry is written, says it is opening (it used to
+    // do nothing and say nothing)
+    {
+      const ob = inCard('Jotter', sdk.t('android.action.open'));
+      if (ob) await press(ob);
+      await sleep(400);
+      step('Open before the launcher entry: the button says it is opening', !!inCard('Jotter', sdk.t('android.action.opening')) && A.state.get().opening.includes('org.example.jotter'));
+    }
 
     // ws237: Android stopped while an install waited for it: the card says why (not only the app's page), and so does
     // Store → Installed, where the app has no row

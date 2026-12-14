@@ -55,6 +55,7 @@
   "action.install": "نصب",
   "action.update": "به‌روزرسانی",
   "action.open": "باز کردن",
+  "action.opening": "در حال باز کردن…",
   "action.installing": "در حال نصب…",
   "action.removing": "در حال حذف…",
   "action.installedFrom": "نصب‌شده از {origin}",

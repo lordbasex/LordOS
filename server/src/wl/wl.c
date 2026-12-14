@@ -275,6 +275,20 @@ static unsigned hole_sig(const Surf *s) {
            (unsigned)(s->gw * 13 + s->gh) * 31u ^ (unsigned)(s->sx * 5 + s->sy) ^ (unsigned)s->content << 30;
 }
 
+/* What libwayland keeps for one client that is not reading (or writing) right now: each of a connection's buffers grows
+ * to this and no further (wl_display_set_default_max_buffer_size, libwayland 1.23; they shrink again as they empty).
+ * libwayland's default is 4096 bytes: when lord-server was stalled for a couple of seconds, an app that went on
+ * committing by its own clock (Android's composer, several windows on every frame) got all its answers at once (frame
+ * callbacks, releases, delete_ids), they did not fit beside what the socket holds, and libwayland closed it ("Data too
+ * big for buffer", "error in client communication"; the app sees "Connection reset by peer" and no protocol error).
+ * tests/wlstall_headless.sh.
+ * The bound, for a client that tries to use it: at most 256 KiB of events it does not read, then it is closed as before;
+ * at most 256 KiB of its requests read in one go (the socket holds about as much anyway), and 65536 file descriptors
+ * it sent with no request to take them (1024 before; lord-server's own limit of open files is what ends that, as it
+ * does for many connections). Four buffers of 256 KiB per connection at the very most (requests, events, and the
+ * descriptors of each), where one surface's picture is megabytes. */
+#define WL_CLIENT_BUFFER_MAX (256 * 1024)
+
 #define MAX_SURF 256
 static Surf *surfs[MAX_SURF];
 static int next_id = 1;
@@ -8461,6 +8475,7 @@ int wl_start(void) {
     wl_log_set_handler_server(nofile_wl_log);   /* as before, plus the open files when an app's file was lost (#251) */
     dpy = wl_display_create();
     if (!dpy) return -1;
+    wl_display_set_default_max_buffer_size(dpy, WL_CLIENT_BUFFER_MAX);
     const char *name = wl_display_add_socket_auto(dpy);
     if (!name) { wl_display_destroy(dpy); dpy = NULL; fprintf(stderr, "wayland: could not create the socket\n"); return -1; }
     snprintf(socket_name, sizeof socket_name, "%s", name);

@@ -1085,6 +1085,8 @@
   "android.loadingHint": "Только в первый раз после включения · несколько секунд",
   "android.loadingFailed": "Не удалось запустить приложения Android",
   "android.loadingFailedHint": "Повторите попытку чуть позже или перезагрузите компьютер.",
+  "android.appNotOpened": "Приложение не открылось",
+  "android.appNotOpenedHint": "Android работает, но окно приложения не появилось. Попробуйте ещё раз через минуту.",
   "android.retry": "Повторить",
   "android.close": "Закрыть",
   "category.Android": "Приложения Android"

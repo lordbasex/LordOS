@@ -1078,6 +1078,8 @@
   "android.loadingHint": "Seulement la première fois après l'allumage · quelques secondes",
   "android.loadingFailed": "Les applications Android n'ont pas pu démarrer",
   "android.loadingFailedHint": "Réessayez dans un instant ou redémarrez l'ordinateur.",
+  "android.appNotOpened": "L'app ne s'est pas ouverte",
+  "android.appNotOpenedHint": "Android fonctionne, mais la fenêtre de l'app n'est pas apparue. Réessayez dans un instant.",
   "android.retry": "Réessayer",
   "android.close": "Fermer",
   "category.Android": "Apps Android"

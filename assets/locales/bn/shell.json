@@ -1078,6 +1078,8 @@
   "android.loadingHint": "চালু করার পর শুধু প্রথমবার · কয়েক সেকেন্ড",
   "android.loadingFailed": "Android অ্যাপ চালু করা যায়নি",
   "android.loadingFailedHint": "একটু পরে আবার চেষ্টা করুন, অথবা কম্পিউটার রিস্টার্ট করুন।",
+  "android.appNotOpened": "অ্যাপটি খোলেনি",
+  "android.appNotOpenedHint": "Android চলছে, কিন্তু অ্যাপের উইন্ডো দেখা যায়নি। একটু পরে আবার চেষ্টা করুন।",
   "android.retry": "আবার চেষ্টা করুন",
   "android.close": "বন্ধ করুন",
   "category.Android": "Android অ্যাপ"

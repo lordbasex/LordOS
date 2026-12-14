@@ -584,6 +584,18 @@ t("an install's launcher entry awaited before Android stops (ws240 e2e)", () => 
   assert.deepEqual(M.pendingAfter(null, [], 0), []);
 });
 
+t('reinstalled while the old launcher entry is listed: not the new install\'s (ws242 e2e)', () => {
+  let st = ['org.example.app'];
+  assert.equal(M.staleAfter(st, ['org.example.app']), st);                       // still listed: still the old one
+  assert.deepEqual(M.freshPkgs(['org.example.app', 'org.other'], st), ['org.other']);
+  const p = M.pendingAdd([], 'org.example.app', 1000);
+  assert.equal(M.pendingAfter(p, M.freshPkgs(['org.example.app'], st), 2000), p);   // the old entry doesn't end the wait
+  st = M.staleAfter(st, []);                                                      // gone once: a listing counts again
+  assert.deepEqual(st, []);
+  assert.deepEqual(M.pendingAfter(p, M.freshPkgs(['org.example.app'], st), 3000), []);
+  assert.deepEqual(M.staleAfter(null, []), []);
+});
+
 t('"Android is not running" goes once Android runs again (ws240 e2e)', () => {
   const nr = { pkg: 'org.example.app', ok: false, key: 'android.err.notRunning', code: 'android.notRunning' };
   assert.equal(M.msgAfterStart(nr, true), null);
@@ -610,6 +622,37 @@ t('one name for an app in the Store (ws240 e2e: Bubble and Nivel)', () => {
   assert.equal(rows[0].name, 'Nivel');
   const rows2 = M.installedRows({ 'org.woheller69.level': { versionCode: 34, repo: 'fdroid' } }, [], new Map([['org.woheller69.level', app]]));
   assert.equal(rows2[0].name, 'Bubble');
+});
+
+t('QA ws243: an exact package id or name ranks first in the search', () => {
+  const l = [
+    { id: 'org.localtube', name: 'LocalTube', summary: 'A frontend like org.schabi.newpipe', author: '' },
+    { id: 'org.schabi.newpipe', name: 'NewPipe', summary: 'YouTube frontend', author: '' },
+    { id: 'org.schabi.newpipe.legacy', name: 'NewPipe Legacy', summary: '', author: '' },
+  ];
+  const ids = (q) => M.rankSearch(M.searchApps(l, q), q).map((a) => a.id);
+  assert.deepEqual(ids('org.schabi.newpipe'), ['org.schabi.newpipe', 'org.schabi.newpipe.legacy', 'org.localtube']);
+  assert.deepEqual(ids('  NEWPIPE '), ['org.schabi.newpipe', 'org.schabi.newpipe.legacy', 'org.localtube']);
+  // names that start with the query before the rest; otherwise the order given (stable)
+  assert.deepEqual(ids('frontend'), ['org.localtube', 'org.schabi.newpipe']);
+  assert.deepEqual(M.rankSearch(l, '').map((a) => a.id), l.map((a) => a.id));
+  assert.deepEqual(M.rankSearch(null, 'x'), []);
+});
+
+t("QA ws243: Android's own apps (its Settings) are not counted as installed", () => {
+  const rec = { 'org.ex.a': { versionCode: 1, repo: 'fdroid' } };
+  const launcher = [{ pkg: 'com.android.settings', name: 'Android settings', desktopId: 'waydroid.com.android.settings' },
+    { pkg: 'org.lineageos.jelly', name: 'Browser', desktopId: 'waydroid.org.lineageos.jelly' },
+    { pkg: 'org.ex.a', name: 'Alpha', desktopId: 'waydroid.org.ex.a' }, { pkg: 'org.ex.out', name: 'Outside', desktopId: 'waydroid.org.ex.out' }];
+  assert.deepEqual(M.installedRows(rec, launcher, null).map((r) => r.pkg).sort(), ['org.ex.a', 'org.ex.out']);
+  assert.ok(M.systemPkg('com.android.settings') && M.systemPkg('android') && !M.systemPkg('org.schabi.newpipe'));
+});
+
+t("QA ws243: the loading window says the app didn't open while Android is running", () => {
+  assert.deepEqual(M.failedKeys(true, 'unknown'), { title: 'shell.android.appNotOpened', hint: 'shell.android.appNotOpenedHint' });
+  assert.equal(M.failedKeys(false, 'running').title, 'shell.android.appNotOpened');
+  for (const p of ['off', 'starting', 'failed', 'junk', undefined]) assert.equal(M.failedKeys(false, p).title, 'shell.android.loadingFailed', String(p));
+  assert.equal(M.failedKeys(undefined, undefined).hint, 'shell.android.loadingFailedHint');
 });
 
 console.log(`android-model-test: ${n} groups ok`);

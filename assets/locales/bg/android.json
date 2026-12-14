@@ -55,6 +55,7 @@
   "action.install": "Инсталирай",
   "action.update": "Актуализирай",
   "action.open": "Отвори",
+  "action.opening": "Отваряне…",
   "action.installing": "Инсталиране…",
   "action.removing": "Премахване…",
   "action.installedFrom": "Инсталирано от {origin}",

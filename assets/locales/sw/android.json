@@ -55,6 +55,7 @@
   "action.install": "Sakinisha",
   "action.update": "Sasisha",
   "action.open": "Fungua",
+  "action.opening": "Inafungua…",
   "action.installing": "Inasakinisha…",
   "action.removing": "Inaondoa…",
   "action.installedFrom": "Imesakinishwa kutoka {origin}",

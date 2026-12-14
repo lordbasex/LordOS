@@ -44,6 +44,8 @@ const useOn = () => useStore(androidSys, (s) => !!s.installed);
 const useInstalled = (pkg) => useStore(A.state, (s) => (s.record[pkg] ? s.record[pkg] : s.launcher.some((e) => e.pkg === pkg) ? LAUNCHER_ONLY : null));
 const LAUNCHER_ONLY = Object.freeze({ versionCode: null });
 const useJob = (pkg) => useStore(A.state, (s) => s.jobs[pkg] || null);
+// Open waits for Android or for the app's launcher entry (androidstore.js openWhenListed): the button says so
+const useOpening = (pkg) => useStore(A.state, (s) => s.opening.includes(pkg));
 // the app's one name in the Store: its own label once installed (the launcher entry's), else the catalog's (shownName)
 const useName = (pkg, app) => useStore(A.state, (s) => M.shownName(pkg, s.labels, app || s.byId.get(pkg) || null));
 // "Installed from <origin>" when the app came from another origin than this row's (androidmodel.js otherOrigin), else ''
@@ -137,11 +139,13 @@ function Action({ app, onAsk, onOpen }) {
   const installed = useInstalled(app.id);
   const job = useJob(app.id);
   const isOn = useOn();
+  const opening = useOpening(app.id);
   const act = M.actionOf(app, installed, job, isOn);
   if (act.id === 'busy') return h(JobBar, { job, compact: true });
   if (act.id === 'unavailable') return h(Text, { style: { fontSize: 11.5, color: TONE[M.compatOf(app.compat).tone], textAlign: 'end', maxWidth: 130, numberOfLines: 2, overflow: 'hidden' } }, t(act.key));
   if (act.id === 'turn-on') return h(Solid, { label: t(act.key), dim: true, onClick: A.openSettings });
   // 'other': installed from another origin (its line is under the card's name or on the page): Open only
+  if ((act.id === 'open' || act.id === 'other') && opening) return h(Solid, { label: t('android.action.opening'), dim: true, onClick: () => {} });
   if (act.id === 'open' || act.id === 'other') return h(Solid, { label: t(act.key), onClick: () => A.open(app.id) });
   // install or update: the native call inside this click (an update from the origin the app came from)
   const target = act.id === 'update' ? M.updateTarget(app, installed) || app : app;
@@ -263,7 +267,7 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
   const list = useMemo(() => M.originRows(all, origin), [all, origin]);
   const q = String(query || '').trim();
   const mode = q ? 'search' : cat ? 'cat' : 'home';
-  const shown = useMemo(() => M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), [list, q, cat, mode]);
+  const shown = useMemo(() => M.rankSearch(M.byName(M.searchApps(M.inCategory(list, mode === 'home' ? null : cat), q), compareNames), q), [list, q, cat, mode]);
   const recent = useMemo(() => (mode === 'home' ? M.recentlyUpdated(list, 6) : []), [list, mode]);
   const { limit, more } = usePaged(shown.length, `android|${q}|${cat}`);
   return h(View, { style: { gap: spacing.xl } },
@@ -294,7 +298,7 @@ export function AndroidPage({ query = '', cat = null, onOpen, onCategory = () =>
 // Discover's search: the Android apps that match, as their own shelf (once the catalog was read).
 export function AndroidResults({ query, onOpen, onMore }) {
   const { list, names, loaded } = useAndroidData();
-  const hits = useMemo(() => (loaded ? M.searchApps(list, query) : []), [list, query, loaded]);
+  const hits = useMemo(() => (loaded ? M.rankSearch(M.searchApps(list, query), query) : []), [list, query, loaded]);
   if (!hits.length) return null;
   return h(Shelf, { title: t('store.src.android'), more: t('store.seeAll', { count: hits.length }), onMore },
     h(CardGrid, null, ...hits.slice(0, 6).map((a) => h(AndroidCard, { key: a.id, app: a, names, onOpen }))));
@@ -444,6 +448,7 @@ export function AndroidDetail({ id }) {
 export function AndroidRow({ row, onOpen, size = 40 }) {
   const th = useTheme();
   const job = useJob(row.pkg);
+  const opening = useOpening(row.pkg);
   const [asking, setAsking] = useState(false);
   const busy = !!job;
   if (asking && row.removable && !busy) return h(RemoveAsk, { name: row.name, onNo: () => setAsking(false), onYes: () => { setAsking(false); A.remove(row.pkg); } });
@@ -460,7 +465,7 @@ export function AndroidRow({ row, onOpen, size = 40 }) {
     !busy && row.update && row.target ? h(Button, { small: true, label: t('android.action.update'), handsDeny: 'never',
       onClick: () => { if (M.needsConfirm(row.target)) { if (onOpen) onOpen(row.pkg); return; } A.install(row.target); } }) : null,
     // a Store install whose launcher entry isn't written yet opens too (androidstore.js open: Android starts, the entry comes)
-    row.desktopId || row.pending ? h(Button, { small: true, label: t('store.open'), onClick: () => A.open(row.pkg) }) : null);
+    row.desktopId || row.pending ? h(Button, { small: true, disabled: opening, label: opening ? t('android.action.opening') : t('store.open'), onClick: () => A.open(row.pkg) }) : null);
 }
 
 // The rows of Store → Installed (every installed Android app) for a search

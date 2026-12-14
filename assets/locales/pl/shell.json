@@ -1085,6 +1085,8 @@
   "android.loadingHint": "Tylko za pierwszym razem po włączeniu · kilka sekund",
   "android.loadingFailed": "Nie udało się uruchomić aplikacji Android",
   "android.loadingFailedHint": "Spróbuj ponownie za chwilę lub uruchom ponownie komputer.",
+  "android.appNotOpened": "Aplikacja się nie otworzyła",
+  "android.appNotOpenedHint": "Android działa, ale okno aplikacji się nie pojawiło. Spróbuj ponownie za chwilę.",
   "android.retry": "Spróbuj ponownie",
   "android.close": "Zamknij",
   "category.Android": "Aplikacje Android"
