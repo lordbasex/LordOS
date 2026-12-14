@@ -568,8 +568,8 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('the gate asks it with the arguments wm.open was given', /const neverPage = deepLinkNever\(id, args\);/.test(hj) && /agentLaunchRefused\(appId, given\)/.test(w));
   yes('wm.open reads the arguments once: the gate and the window get the same copy', /const given = opts\.args && typeof opts\.args === 'object' \? \{ \.\.\.opts\.args \} : opts\.args \? \{\} : null;/.test(w) && /const args = given \? \{ \.\.\.given, nonce: seq\+\+ \} : null;/.test(w));
   const st = readFileSync(`${root}apps/settings/index.jsx`, 'utf8');
-  yes('Settings: its sidebar and search do not pick a never page for an agent (the call says person-only; a throw counts as an agent)',
-    /const pick = \(id\) => \{ if \(agentPicksNever\(id\)\) return;/.test(st) && /if \(!settingsPageNever\(id\)\) return false;\s*let agent = false;\s*try \{ agent = [^\n]*injecting\?\.\(\); \} catch \(e\) \{ agent = true; \}\s*if \(agent\) \{ try \{ lord\.hands\?\.refuseInput\?\.\('person-only'\);/.test(st));
+  yes('Settings: its sidebar, search, back/forward and a skin\'s open do not pick a never page for an agent (the call says person-only; a throw counts as an agent)',
+    /const pick = \(id\) => \{ if \(agentPicksNever\(id\)\) return;/.test(st) && /const \[s, sp\] = splitPlace\(p\); if \(agentPicksNever\(s\)\) return;/.test(st) && /sectionShown\(id, hasPad, pi5, gpus\) && !agentPicksNever\(id\)\) setSection\(id\)/.test(st) && /if \(!settingsPageNever\(id\)\) return false;\s*let agent = false;\s*try \{ agent = [^\n]*injecting\?\.\(\); \} catch \(e\) \{ agent = true; \}\s*if \(agent\) \{ try \{ lord\.hands\?\.refuseInput\?\.\('person-only'\);/.test(st));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

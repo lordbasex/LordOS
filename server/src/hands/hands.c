@@ -2634,8 +2634,8 @@ static int do_key(const HandsReq *r, int *why) {
             int kr = S.h->key(&c[i]);
             int dr = inject_end(why);
             if (kr == -2) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; }
+            else if (dr) rc = dr;                   /* the shell's refusal, with its reason */
             else if (kr) rc = HANDS_E_ARGS;
-            else rc = dr;
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events += 2;
@@ -2711,6 +2711,8 @@ static int do_setvalue(const HandsReq *r, int *why) {
     JDoc d;
     inject_begin();
     rc = ask("setvalue", &a, &d, why);
+    /* the plan's own request (human mode) ended while it was asked: its text is gone, nothing more is set */
+    if (!rc && r == &S.P.r && !S.P.on) { json_free(&d); rc = HANDS_E_STOPPED; }
     if (!rc) {
         const JVal *app = json_get(d.root, "app");
         if (app && app->type == J_OBJ) {
@@ -2869,10 +2871,18 @@ static void plan_glide(double tx, double ty, double width) {
 static void plan_end(int rc, int why, const char *out, int reply) {
     if (!S.P.on) return;
     if (S.P.held) {
-        inject_begin();
         /* (review) a drag refused on the way (a move, the press, the drop's place): the pointer is over what the shell
-         * refused, a place never gated, so it lets go where the drag began (allowed when it began) */
-        if (rc == HANDS_E_REFUSED && S.P.r.call == HANDS_C_POINTER && S.P.r.action == HANDS_P_DRAG) S.h->move(S.P.tx, S.P.ty);
+         * refused, a place never gated, so it lets go where the drag began, gated again now (time has passed); refused
+         * there too, it lets go where it is, and that release is the agent's input the shell refuses as any other */
+        int back = 0;
+        if (rc == HANDS_E_REFUSED && S.P.r.call == HANDS_C_POINTER && S.P.r.action == HANDS_P_DRAG) {
+            Gate bg;
+            int bw = 0;
+            back = gate_xy(S.P.tx, S.P.ty, 1, 1, &bg, &bw) == HANDS_OK;
+        }
+        if (!S.P.on) return;                    /* (the gate's look ended it, and let the button go) */
+        inject_begin();
+        if (back) S.h->move(S.P.tx, S.P.ty);
         S.h->button(0, 0);
         int dw = 0;
         if (inject_end(&dw) && !rc) { rc = HANDS_E_REFUSED; why = dw; out = NULL; }   /* the drop set off what the shell refused */
@@ -3637,6 +3647,7 @@ static void plan_step(void) {
             S.last_agent = now();
             S.agent_seq = ++S.seq;
             S.events++;
+            if (!S.P.on) return;                /* ended while the move was delivered */
             if (rc) { plan_end(rc, why, NULL, 1); return; }
         }
         if (S.P.r.call == HANDS_C_POINTER && S.P.r.action == HANDS_P_HOVER) {
@@ -3688,6 +3699,7 @@ static void plan_step(void) {
         S.last_agent = now();
         S.agent_seq = ++S.seq;
         S.events += 2;
+        if (!S.P.on) return;                    /* ended while the wheel was delivered */
         if (rc) { plan_end(rc, why, NULL, 1); return; }
         if (++S.P.step >= S.P.nsteps) { plan_end(HANDS_OK, 0, NULL, 1); return; }
         S.P.next = t + (S.reduce ? 30 : HANDS_SCROLL_STEP);
@@ -3715,6 +3727,7 @@ static void plan_step(void) {
         size_t l = 1;
         while (off + l < n && ((unsigned char)s[off + l] & 0xc0) == 0x80) l++;
         int w = 0, dw = 0;
+        unsigned char ch = (unsigned char)s[off];  /* the text is the plan's: freed if the delivery ends it */
         inject_begin();
         if (s[off] == '\n' || s[off] == '\t') {
             HandsChord c = { 0 };
@@ -3725,10 +3738,11 @@ static void plan_step(void) {
         S.last_agent = now();
         S.agent_seq = ++S.seq;
         S.events++;
+        if (!S.P.on) return;                    /* ended (its text freed) while the character was delivered */
         if (w) { plan_end(HANDS_E_REFUSED, w, NULL, 1); return; }
         S.P.off = off + l;
         if (S.P.off >= n) { plan_end(HANDS_OK, 0, NULL, 1); return; }
-        S.P.next = t + hands_type_ms((unsigned char)s[off], S.P.chars, &S.seed);
+        S.P.next = t + hands_type_ms(ch, S.P.chars, &S.seed);
         return;
     }
     }

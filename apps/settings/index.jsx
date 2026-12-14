@@ -636,7 +636,7 @@ export default function Settings() {
   const setSection = (s) => { lastSection = s; setSectionState(s); setAtHome(false); subPage.set(null); if (side.narrow) side.close(); };
   // the mouse's back and forward buttons (#234) walk sections and a section's sub-pages (subpage.js: Wallpaper's collections)
   const sub = useStore(subPage);
-  useVisitHistory(placeOf(section, sub), (p) => { const [s, sp] = splitPlace(p); lastSection = s; setSectionState(s); subPage.set(sp); });
+  useVisitHistory(placeOf(section, sub), (p) => { const [s, sp] = splitPlace(p); if (agentPicksNever(s)) return; lastSection = s; setSectionState(s); subPage.set(sp); });
   // 'themes' (the old Themes page, links from older help) now opens Appearance
   // (0.8.9.6.2) AI's pages are sub-pages: { section: 'ai', page: 'sentinela' } opens Sentinela's (set after setSection clears it)
   useEffect(() => {
@@ -691,7 +691,7 @@ export default function Settings() {
   const skinned = useSkinned('settings');
   const info = useSystemInfo(60000);
   const vm = skinned ? settingsViewModel({ atHome, section, query, groups, groupIndex, tr, SectionIcon, userName: info.fullName || info.user, admin: info.admin }, {
-    open: (id) => { if (SECTIONS.some(([x]) => x === id) && sectionShown(id, hasPad, pi5, gpus)) setSection(id); },
+    open: (id) => { if (SECTIONS.some(([x]) => x === id) && sectionShown(id, hasPad, pi5, gpus) && !agentPicksNever(id)) setSection(id); },
     home: () => { if (homeSkin) { setAtHome(true); subPage.set(null); } },
     search: (q) => setQuery(String(q || '')),
     users: () => setSection('users'),
