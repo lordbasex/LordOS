@@ -44,7 +44,7 @@ function AppItem({ app, height }) {
   return h(View, { ref: btn, onClick: () => setOpen((o) => !o), accessibilityRole: 'button', accessibilityLabel: name, style: { height, width: 26, alignItems: 'center', justifyContent: 'center' } },
     h(Image, { src: `${dir}/${spec.icon}`, style: { width: 16, height: 16, objectFit: 'contain' } }),
     spec.alert ? h(View, { style: { position: 'absolute', right: 3, top: 3, width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff453a' } }) : null,
-    open ? h(Overlay, { anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Menu, { app, spec, th, close: () => setOpen(false) }))) : null);
+    open ? h(Overlay, { panel: true, anchor: btn }, h(View, { ref: panel, style: statusPanelAt(btn) }, h(Menu, { app, spec, th, close: () => setOpen(false) }))) : null);
 }
 
 export function appStatusEvent(d) {

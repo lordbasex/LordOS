@@ -181,7 +181,7 @@ function SecurityTile({ t }) {
         </>
       ) : null}
       {managed ? (
-        <View onClick={() => session.lock()} style={{ height: 28, borderRadius: 8, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: t.control }}>
+        <View onClick={() => session.lock()} handsFinal style={{ height: 28, borderRadius: 8, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: t.control }}>
           <LockGlyph color={t.text} size={12} />
           <Text style={{ fontSize: 11.5, fontWeight: 600, color: t.text }}>{tr('shell.menu.lock')}</Text>
         </View>

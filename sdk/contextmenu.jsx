@@ -8,12 +8,13 @@
 // to it. A submenu opens on hover after a short pause, stays open while the pointer crosses other rows on its way
 // to it (the safe triangle) and opens on the side with room, the reading direction's first. The field that had
 // the keyboard gets it back when the menu closes.
+import { agentRefused } from './focus.js';
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 import { direction } from './i18n.js';
 import { takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from './components.jsx';
-import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
+import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, rowDeny, rowFinal, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
 
 const inside = (inst, ref) => { for (let n = inst; n; n = n.parent) if (n === ref?.current) return true; return false; };
 const ITEM_H = 24;
@@ -42,7 +43,7 @@ export const boxAt = (items, x, y, width, bounds) => ({
 function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnter, onDown, boxRef }) {
   const t = useTheme();
   return (
-    <View ref={boxRef} onMouseDown={onDown} onMouseMove={onMove} onMouseEnter={onEnter} style={{ position: 'absolute', left, top, width, paddingVertical: 5, borderRadius: 8, backgroundColor: t.mode === 'dark' ? '#2c2c31' : '#ffffff',
+    <View ref={boxRef} handsPopup onMouseDown={onDown} onMouseMove={onMove} onMouseEnter={onEnter} style={{ position: 'absolute', left, top, width, paddingVertical: 5, borderRadius: 8, backgroundColor: t.mode === 'dark' ? '#2c2c31' : '#ffffff',
       border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
       {items.map((it, i) => {
         if (it === '-') return <View key={i} style={{ height: 1, marginVertical: 4, marginHorizontal: 8, backgroundColor: t.separator }} />;
@@ -61,8 +62,8 @@ function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnt
         const on = active === i && !it.disabled;
         return (
           <View key={i} onMouseEnter={() => onRow(i)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
-            handsFinal={it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined}
-            handsDeny={it.handsDeny === 'never' ? 'never' : undefined}
+            handsFinal={rowFinal(it)}
+            handsDeny={rowDeny(it)}
             onClick={() => { if (!it.disabled) onPick(i); }}
             style={{ height: ITEM_H, marginHorizontal: 5, paddingHorizontal: 9, borderRadius: 5, flexDirection: 'row', alignItems: 'center', backgroundColor: on ? t.accent : 'transparent' }}>
             <Text style={{ width: 16, fontSize: 11, color: on ? '#fff' : t.text }}>{it.checked ? '✓' : ''}</Text>
@@ -70,6 +71,7 @@ function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnt
             <Text style={{ flex: 1, fontSize: 13, color: on ? '#fff' : it.disabled ? t.textDim : it.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</Text>
             {it.hint ? <Text style={{ fontSize: 11, color: on ? '#fff' : t.textDim, marginHorizontal: 4 }}>{it.hint}</Text> : null}
             {it.submenu ? <Text style={{ fontSize: 12, color: on ? '#fff' : t.textDim }}>›</Text> : null}
+            {it.submenu && holdsPersonRow(it.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
           </View>
         );
       })}
@@ -152,6 +154,9 @@ export function ContextMenu({ x, y, items, onClose, bounds = { w: 4000, h: 4000 
       const go = (i) => { if (i >= 0) set(i); };
       if (act === 'next' || act === 'prev') { if (s && !inSub) closeSub(); go(stepIndex(list, a, act === 'next' ? 1 : -1)); }
       else if (act === 'first' || act === 'last') { if (s && !inSub) closeSub(); go(edgeIndex(list, act === 'last')); }
+      // a row that is never an agent's (handsDeny 'never') or final: not chosen by an agent's key either (the menu takes
+      // the keys with no node focused, so the key gate has no row to ask; a click on the row is refused by lord-server)
+      else if (act === 'activate' && list[a] && (rowDeny(list[a]) !== undefined || list[a].final === true) && agentRefused(null)) { /* swallowed */ }
       else if (act === 'activate') { if (selectable(list[a])) { if (!inSub && list[a].submenu) openSub(a, true); else { close(); list[a].onClick?.(); } } }
       else if (act === 'open') { if (!inSub && selectable(list[a]) && list[a].submenu) openSub(a, true); }
       else if (act === 'back') { if (s) closeSub(); }

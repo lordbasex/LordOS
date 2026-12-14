@@ -414,6 +414,7 @@
   "androidShare.why.changed": "Failas pasikeitė kopijuojant. Bandykite dar kartą.",
   "androidShare.why.app": "Ši Android programa neįdiegta.",
   "androidShare.why.off": "Android išjungtas. Pirmiausia atidarykite Android programą ir bandykite dar kartą.",
+  "androidShare.why.paused": "Android pristabdytas. Pirmiausia atidarykite Android programą ir bandykite dar kartą.",
   "androidShare.why.cant": "{app} negali gauti šių failų.",
   "androidShare.why.busy": "Kitas bendrinimas dar kopijuojamas. Bandykite po akimirkos.",
   "androidShare.why.failed": "Šių failų nepavyko bendrinti.",

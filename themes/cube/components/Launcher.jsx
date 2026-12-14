@@ -49,7 +49,7 @@ export function Launcher({ t, apps, onOpen, onClose, area }) {
           {rows.map((row, r) => (
             <View key={r} style={{ flexDirection: 'row' }}>
               {row.map((a) => (
-                <View key={a.id} onClick={(e) => { e.stopPropagation(); open(a.id); }}
+                <View key={a.id} handsSelected={!!list[0] && list[0].id === a.id} onClick={(e) => { e.stopPropagation(); open(a.id); }}
                   onContextMenu={(e) => { e.stopPropagation(); setCtx({ app: a, x: e.x, y: e.y }); }}
                   style={{ width: CELL, alignItems: 'center', gap: 8 }}>
                   <View style={{ width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, alignItems: 'center', justifyContent: 'center',

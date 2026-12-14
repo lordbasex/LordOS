@@ -27,7 +27,7 @@ export function KeysBtn({ ctl }) {
       <IconBtn sym="keyboard" label={held ? `${tr('machines.keys.menu')} · ${tr('machines.keys.holding', { keys: held })}` : tr('machines.keys.menu')}
         on={open || !!held} disabled={!k.ok && !open} onClick={() => (open ? setOpen(false) : show())} />
       {open ? (
-        <Overlay anchor={ref}>
+        <Overlay panel anchor={ref}>
           <View style={{ position: 'absolute', top: 32, width: 330, ...(end ? { right: 0 } : { left: 0 }) }}>
             <KeysPanel k={k} onClose={() => setOpen(false)} />
           </View>

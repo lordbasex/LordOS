@@ -65,7 +65,7 @@ export function KeyMoveOverlay() {
   const f = wm.frame(w);
   const W = 360;
   return (
-    <View style={{ position: 'absolute', left: Math.round(f.x + f.w / 2 - W / 2), top: Math.round(f.y + f.h / 2 - 22), width: W, pointerEvents: 'none',
+    <View handsPopup="panel" style={{ position: 'absolute', left: Math.round(f.x + f.w / 2 - W / 2), top: Math.round(f.y + f.h / 2 - 22), width: W, pointerEvents: 'none',
       paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: th.mode === 'dark' ? 'rgba(30,30,34,0.92)' : 'rgba(255,255,255,0.95)',
       border: `1px solid ${th.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
       <Text style={{ fontSize: 12.5, color: th.text, textAlign: 'center' }}>{t(k.mode === 'size' ? 'shell.window.keySize' : 'shell.window.keyMove')}</Text>

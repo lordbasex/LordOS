@@ -205,7 +205,7 @@ export function IconMenuBtn({ glyph, icon, sym, label, items, disabled, on, colo
     <View ref={ref}>
       <IconBtn glyph={glyph} icon={icon} sym={sym} label={label} disabled={disabled} on={on || open} color={color} size={size} onClick={() => (open ? setOpen(false) : show())} />
       {open ? (
-        <Overlay anchor={ref}>
+        <Overlay panel anchor={ref}>
           <View style={{ position: 'absolute', top: 32, width: 260, ...(end ? { right: 0 } : { left: 0 }) }}>
             <PopMenu x={0} y={0} width={260} items={items} onClose={() => setOpen(false)} />
           </View>
@@ -322,7 +322,7 @@ export function MenuBtn({ label, items, primary, disabled }) {
     <View ref={ref}>
       <Btn label={`${label} ▾`} primary={primary} disabled={disabled} onClick={() => (open ? setOpen(false) : show())} style={{ height: 30 }} />
       {open ? (
-        <Overlay anchor={ref}>
+        <Overlay panel anchor={ref}>
           <View style={{ position: 'absolute', top: 34, width: 240, ...(end ? { right: 0 } : { left: 0 }) }}>
             <PopMenu x={0} y={0} width={240} items={items} onClose={() => setOpen(false)} />
           </View>

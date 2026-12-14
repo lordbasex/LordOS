@@ -414,6 +414,7 @@
   "androidShare.why.changed": "Un fișier s-a schimbat în timpul copierii. Încearcă din nou.",
   "androidShare.why.app": "Aplicația Android nu este instalată.",
   "androidShare.why.off": "Android este oprit. Deschide mai întâi o aplicație Android, apoi încearcă din nou.",
+  "androidShare.why.paused": "Android este în pauză. Deschide mai întâi o aplicație Android, apoi încearcă din nou.",
   "androidShare.why.cant": "{app} nu poate primi aceste fișiere.",
   "androidShare.why.busy": "O altă partajare încă se copiază. Încearcă din nou peste câteva clipe.",
   "androidShare.why.failed": "Aceste fișiere nu au putut fi partajate.",

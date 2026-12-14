@@ -1,0 +1,43 @@
+// launch_gate_scene.mjs — the scene of `node tests/focus_scene_test.mjs launch_gate_scene.mjs` (QA Round 7 review, M2):
+// an app open_app refuses an AI agent (a person-only app) doesn't open from the agent's input elsewhere either
+// (sdk/windows.js agentLaunchRefused, asked by wm.open and apps.js launchApp). While the agent's input is delivered: a
+// new window refused, a new instance of an open one refused, the open window given arguments (a deep link elsewhere)
+// refused, the exact open window raised without arguments; the person's own opens never asked. The refusal reaches the
+// agent's call with its reason (lord.hands.refuseInput). Prints one line per check: "ok <name>" or "FAIL <name> <detail>".
+import React from 'react';
+import { registerBuiltinApp, wm, windows, setAgentLaunchGate } from '../../sdk/windows.js';
+
+const h = React.createElement;
+const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
+let agent = false;
+const said = [];
+lord.hands = { injecting: () => agent, refuseInput: (w) => { said.push(w); } };
+// the test hands.jsx registers (appClosed by the level): here, 'vault' is person-only
+setAgentLaunchGate((id) => {
+  if (!lord.hands.injecting() || id !== 'vault') return false;
+  lord.hands.refuseInput('person-only');
+  return true;
+});
+registerBuiltinApp({ id: 'vault', Component: () => h('View', null) });
+registerBuiltinApp({ id: 'notes', Component: () => h('View', null) });
+const count = (app) => windows.get().filter((w) => w.app === app).length;
+
+agent = true;
+check('agent: a person-only app does not open', wm.open('vault') === null && count('vault') === 0);
+check('agent: the refusal gives its reason to the call', said.join() === 'person-only', said.join());
+check('agent: another app opens', !!wm.open('notes') && count('notes') === 1);
+agent = false;
+check('person: the person-only app opens', wm.open('vault') === 'vault' && count('vault') === 1);
+agent = true;
+said.length = 0;
+check('agent: the exact open window is raised without arguments', wm.open('vault') === 'vault' && count('vault') === 1 && said.length === 0);
+check('agent: a new instance of it is refused', wm.open('vault', { new: true }) === null && count('vault') === 1);
+check('agent: a named instance is refused', wm.open('vault', { instance: 'two' }) === null && count('vault') === 1);
+check('agent: the open window given arguments (a deep link) is refused', wm.open('vault', { args: { page: 'export' } }) === null);
+check('agent: each refusal said why', said.length === 3 && said.every((w) => w === 'person-only'), said.join());
+// a test that throws refuses
+setAgentLaunchGate(() => { throw new Error('x'); });
+check('a gate that throws refuses', wm.open('notes', { new: true }) === null);
+setAgentLaunchGate(null);
+agent = false;
+check('person: a new instance opens', !!wm.open('vault', { new: true }) && count('vault') === 2);

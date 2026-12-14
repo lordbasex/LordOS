@@ -240,7 +240,7 @@ static double bench(const char *prel) {
  * A fake lord.__origin / __originSet over one C variable (js.c's run_origin): 0 the shell's, 1 other, 2 the agent's. */
 static int cur_origin = 1;
 static int hot, hot_worst;                       /* js.c's call_hot: the jobs after a tick run as the worst callback's */
-static char seen[384];
+static char seen[1024];
 static JSValue f_origin(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewInt32(c, cur_origin);
@@ -278,7 +278,12 @@ static int origins(void) {
     cur_origin = 0;                              /* the prelude and the desktop's start: the shell's */
     if (!eval(c, prelude, "<prelude>")) exit(2);
     if (!eval(c, "seen(typeof lord.__origin + ',' + typeof lord.__originSet);"
-                 "setInterval(() => seen('interval'), 10);", "<start>")) exit(2);
+                 "setInterval(() => seen('interval'), 10);"
+                 /* (QA Round 7, R-1) Android's idle tick, as a chain of timeouts the start set, each setting the next:
+                  * the shell's at every link, also in the ticks where the agent's timers run */
+                 "const link = () => { seen('chain'); setTimeout(link, 7); }; setTimeout(link, 7);", "<start>")) exit(2);
+    cur_origin = 1;                              /* a native callback (a Wayland event, an fs or admin answer) */
+    if (!eval(c, "setTimeout(() => seen('callbackTimer'), 4);", "<callback>")) exit(2);
     cur_origin = 2;                              /* the agent's click: a timer, a timer it sets, a frame */
     if (!eval(c, "setTimeout(() => { seen('agentTimer'); setTimeout(() => seen('agentChained'), 1); }, 5);"
                  "requestAnimationFrame(() => seen('agentFrame'));"
@@ -301,6 +306,10 @@ static int origins(void) {
      * agent's, wherever they ran */
     if (strncmp(seen, "undefined,undefined=0", 21)) { printf("✗ the prelude left lord.__origin or __originSet: %s\n", seen); bad++; }
     if (!strstr(seen, "interval=0") || strstr(seen, "interval=1") || strstr(seen, "interval=2")) { printf("✗ the start's interval ran as another origin: %s\n", seen); bad++; }
+    /* (R-1) a timer is never the agent's for running while the agent works: the start's chain stays the shell's; only
+     * a timer a native callback set runs as other ("callback" in the audit: the sticky check) */
+    if (!strstr(seen, "chain=0") || strstr(seen, "chain=1") || strstr(seen, "chain=2")) { printf("✗ the start's chain of timeouts ran as another origin: %s\n", seen); bad++; }
+    if (!strstr(seen, "callbackTimer=1")) { printf("✗ a callback's timer did not run as other: %s\n", seen); bad++; }
     if (!strstr(seen, "agentAwait=2") || !strstr(seen, "agentAwait2=2")) { printf("✗ an async chain the agent started did not stay the agent's: %s\n", seen); bad++; }
     if (!strstr(seen, "agentTimer=2") || !strstr(seen, "agentChained=2") || !strstr(seen, "agentFrame=2")) { printf("✗ the agent's timers did not run as the agent's: %s\n", seen); bad++; }
     printf("timer-order-test origins: %s (%s)\n", bad ? "FAIL" : "ok", seen);

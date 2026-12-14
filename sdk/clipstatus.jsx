@@ -89,8 +89,8 @@ function ClipboardItem({ height, color }) {
   // the history is not being saved (memory only): a dot, the way a tray icon shows it needs attention
   st.saved ? null : h(View, { style: { position: 'absolute', right: 3, top: Math.max(1, (height - 16) / 2 - 1), width: 7, height: 7, borderRadius: 4,
     backgroundColor: '#ff9f0a', border: '1px solid rgba(0,0,0,0.35)' } }),
-  at ? h(Overlay, { anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => setMenu(false) }))) : null,
-  ask ? h(Overlay, { anchor: btn }, h(View, { ref: askBox, style: statusPanelAt(btn) }, h(ClearAsk, { th, onClose: () => setAsk(false) }))) : null);
+  at ? h(Overlay, { panel: true, anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => setMenu(false) }))) : null,
+  ask ? h(Overlay, { panel: true, anchor: btn }, h(View, { ref: askBox, style: statusPanelAt(btn) }, h(ClearAsk, { th, onClose: () => setAsk(false) }))) : null);
 }
 
 let started = false;

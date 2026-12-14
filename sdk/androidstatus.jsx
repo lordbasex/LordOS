@@ -72,7 +72,7 @@ function AndroidItem({ height, color }) {
     style: { height, width: 24, alignItems: 'center', justifyContent: 'center', opacity: st.frozen ? 0.55 : 1 },
   },
   h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }), dot,
-  at ? h(Overlay, { anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
+  at ? h(Overlay, { panel: true, anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
 }
 
 export function registerAndroidStatus() { registerStatusItem('android', AndroidItem, 4.4); }

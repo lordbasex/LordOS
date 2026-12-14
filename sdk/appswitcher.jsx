@@ -149,7 +149,7 @@ export function AppSwitcher() {
   const many = prefs.windows && current?.windows.length > 1;
   const choose = (index, pick) => { switcherState.set((x) => (x ? { ...x, index, pick } : x)); commit(); };
   return h(Layer, { name: 'overlay' },
-    h(View, { style: { position: 'absolute', left: a.x, top: a.y, width: a.w, height: a.h, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' } },
+    h(View, { handsPopup: 'panel', style: { position: 'absolute', left: a.x, top: a.y, width: a.w, height: a.h, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' } },
       h(View, { style: { alignItems: 'center', padding: 16, borderRadius: th.groupRadius ? th.groupRadius + 10 : 20, maxWidth: a.w - 48,
         backgroundColor: colors.bg, backdropFilter: colors.blur ? `blur(${colors.blur}px)` : undefined, border: `1px solid ${colors.border}`,
         boxShadow: '0 18px 48px rgba(0,0,0,0.45)' } },

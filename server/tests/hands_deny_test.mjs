@@ -366,6 +366,154 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Disks stays lendable and person-only', appDeny('disks') === 'person' && LENDABLE_APPS.includes('disks'));
 }
 
+// ---- menus that take the keys with no node focused say so (handsPopup): lord-server then asks what they hold before
+// an agent's key or text (handsmark.c hands_popup_why; QA 2026-12-13, Files' menu with a never row) ----
+{
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  yes('the context menu\'s box is marked handsPopup', /<View ref=\{boxRef\} handsPopup /.test(src('sdk/contextmenu.jsx')));
+  const c = src('sdk/controls.jsx');
+  yes('MenuButton\'s list is marked handsPopup', /<View ref=\{menu\} handsPopup /.test(c));
+  yes('Dropdown\'s list is marked handsPopup', /<View ref=\{list\} handsPopup /.test(c));
+  // a submenu's person rows are asked before the key that opens it: the row that opens it carries the mark
+  yes('the context menu: a row whose submenu holds a person\'s row is marked', /submenu && holdsPersonRow\(it\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(src('sdk/contextmenu.jsx')));
+  // Known limit (docs/HANDS.md): in an isolated app the session knows the app's never and person-only places
+  // (BOP_HANDS_MARKS), not its final rows, so a menu there with a final row would take an agent's Down and the
+  // person's Return would choose it. None has one today; this fails when one appears, so the mark kind is built first.
+  const isolated = readdirSync(`${root}apps`).filter((id) => { try { return JSON.parse(src(`apps/${id}/manifest.json`)).process === 'isolated'; } catch (e) { return false; } });
+  yes(`the isolated apps are found (${isolated})`, isolated.includes('mail') && isolated.includes('passwords') && isolated.length >= 5);
+  const walk = (dir) => readdirSync(`${root}${dir}`, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(jsx|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+  const finalRows = isolated.flatMap((id) => walk(`apps/${id}`).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /\{[^{}]*\blabel:[^{}]*\bfinal: true|\{[^{}]*\bfinal: true[^{}]*\blabel:/.test(l)).map(([f2, n]) => `${f2}:${n}`)));
+  yes(`no isolated app's menu has a final row (${finalRows})`, finalRows.length === 0);
+  // one test (sdk/menunav.js rowDeny) for a row's own mark and for the submenu's: a row holdsPersonRow counts is marked itself
+  yes('the SDK\'s menu rows take their handsDeny from rowDeny', /handsDeny=\{rowDeny\(it\)\}/.test(src('sdk/contextmenu.jsx')) && /handsDeny=\{rowDeny\(it\)\}/.test(c));
+  yes('holdsPersonRow asks rowDeny', /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(src('sdk/menunav.js')));
+  // lord-server fails closed on a surface of the overlay or popover layer that nothing classified, so a theme's menu
+  // needs no mark to be safe; and the field mark that lifts it is set by the SDK's focus code only, for a field's box
+  const hm = src('server/src/hands/handsmark.c');
+  yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 1\) && popup_unclassified\(c, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm) && /return popup_has\(c, 0, 0\) \? popup_loose\(c, 0, laid\) : popup_shows\(c, 0, laid\);/.test(hm));
+  // which field has the keys is one holder in lord-server (hands_field_set), said by the SDK's focus code only; no node
+  // prop exists for it, so nothing can be left set on a node, and a community theme's code on the stack only clears
+  const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /hands\??\.textField|handsField/.test(src(f)));
+  yes(`lord.hands.textField is called in one place, the SDK's focus code (${users})`, users.length === 1 && users[0] === 'sdk/components.jsx');
+  yes('no handsField prop is left anywhere in lord-server', !/handsField|hands_field;/.test(src('server/src/ui/js.c') + src('server/src/ui/ui.h') + src('server/src/ui/js_theme.c')));
+  yes('with a community theme\'s code on the stack the native only clears', /hands_field_set\(jst_on_stack\(c\) \? NULL : n\);/.test(src('server/src/ui/js_hands.c')));
+  yes('and is never refused there (a refused clear would leave the last field standing)', /\{ "hands\.textField", 0, JST_ALLOW \}/.test(src('server/src/ui/js_theme.c')));
+  yes('the holder is an id and a serial (a node that took a freed id is not the field)', /n->id == field_id && n->serial == field_serial/.test(hm));
+  {
+    // markField with the real code: every change of the text focus says the box, or 0; a menu's token says 0
+    const cj = src('sdk/components.jsx');
+    const code = cj.slice(cj.indexOf('const markField = (tok) => {'), cj.indexOf('const setFocus = (tok) => {'));
+    const said = [];
+    const boxes = new Map([['a', { current: { id: 7 } }], ['b', { current: { id: 9 } }], ['gone', { current: { id: 5, deleted: true } }], ['unmounted', { current: null }]]);
+    const markField = new Function('lord', 'boxes', `${code}; return markField;`)({ hands: { textField: (id) => said.push(id) } }, boxes);
+    for (const tok of ['a', 'b', 'menu-token', 'a', null, 'gone', 'unmounted', 'a', 'a']) markField(tok);
+    yes(`markField: the field's box, or 0 for a menu's token, no focus, a deleted or unmounted box; said every time (${said})`, said.join() === '7,9,0,7,0,0,0,7,7');
+    yes('setFocus says it before anything else runs', /const setFocus = \(tok\) => \{\n  focused = tok;\n  markField\(tok\);/.test(cj));
+    const old = new Function('lord', 'boxes', `${code}; return markField;`)({}, boxes);
+    let threw = false; try { old('a'); } catch (e) { threw = true; }
+    yes('markField: a lord-server without the native: no mark, no throw', !threw);
+  }
+  // Log out, Restart and Shut Down are final wherever a menu or panel offers them (maintainer's rule, 2026-12-14). The
+  // SDK's own: Search's "Log out" result and the row that draws it, the power dialog's confirm button.
+  const sp = src('sdk/spotlight.js');
+  yes('Search: the Log out result is final and its row says so', /id: 'logout', name: t\('shell\.menu\.logout'\), final: true/.test(sp) && /handsFinal: it\.final === true \? true : undefined/.test(sp));
+  // (QA Round 7) HL-2: Lock screen is final too; O-1: a result that opens a person-only app or Settings page is final
+  // (Store results, the optional apps' Store pages, an app or page of sdk/handsdeny.js), from the lists, not a copy
+  yes('Search: the Lock screen result is final', /id: 'lock', name: t\('shell\.menu\.lock'\), final: true/.test(sp));
+  yes('Search: personOpens uses the deny lists', /export const personOpens = \(kind, id\) => \(kind === 'app' \? appDenied\(id\) : kind === 'settings' \? settingsPageDenied\(id\) : false\)/.test(sp)
+    && /import \{ appDenied, settingsPageDenied \} from '\.\/handsdeny\.js'/.test(sp));
+  yes('Search: an app result is final when the app is person-only', /final: personOpens\('app', a\.id\), run: \(\) => launchApp\(a\.id\)/.test(sp));
+  yes('Search: a Settings result is final when the page is person-only', /final: personOpens\('settings', x\.id\), run: \(\) => wm\.open\('settings'/.test(sp));
+  yes('Search: every result that opens the Store is final', (sp.match(/wm\.open\('store'|openStorePage\(/g) || []).length === 2
+    && /final: true, run: \(\) => openStorePage\(a\.id\)/.test(sp) && /final: true, run: \(\) => wm\.open\('store', \{ args: \{ search: query/.test(sp));
+  yes('Search: both runs refuse a final result for an agent\'s input before the timer', (sp.match(/if \(item\.final && agentInput\(\)\) \{ console\.log\('hands: final result refused'\); return; \}/g) || []).length === 2);
+  yes('the power dialog\'s Restart / Shut Down button is final', /primary: true, final: true, label: t\(reboot \? 'shell\.power\.restart'/.test(src('sdk/power.jsx')) && /handsFinal: final === true \? true : undefined/.test(src('sdk/power.jsx')));
+  // Enter in a search surface runs the lit result, which no key gate could ask: the surface says which row that is
+  // (handsSelected) and lord-server asks it before an agent's Enter; a surface that says nothing refuses the Enter.
+  yes('Search (the SDK\'s panel): the lit row says handsSelected', /handsSelected: active,/.test(sp));
+  yes('the runtime passes handsSelected to lord-server', /lord\.setProp\(inst\.id, 'handsSelected', !!next\.handsSelected\)/.test(src('runtime/index.js')));
+  yes('lord-server: no lit row in the excused surface refuses the Enter (fail closed)', /if \(!seen && popup_unclassified\(c, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE;/.test(hm));
+  const hc = src('server/src/hands/hands.c');
+  yes('the Enter is asked at each place an agent\'s Enter is sent (a key, typed text, the paced typing)', (hc.match(/enter_refused\(/g) || []).length === 4);
+  if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
+    yes('Flow\'s and Cube\'s launchers light the app Enter opens', ['themes/default/components/Launchpad.jsx', 'themes/cube/components/Launcher.jsx'].every((f) => /handsSelected=\{!!list\[0\] && list\[0\]\.id === a\.id\}/.test(src(f)) && /onSubmit=\{\(\) => list\[0\] && open\(list\[0\]\.id\)\}/.test(src(f))));
+    yes('Classic\'s start menu lights its selected row and group', (src('themes/classic/components/StartMenu.jsx').match(/handsSelected=\{!!selected\}/g) || []).length === 2);
+    yes('Workspaces\' Search lights its selected result and app', (src('themes/workspaces/components/Search.jsx').match(/handsSelected=\{!!selected\}/g) || []).length === 2);
+  }
+  // The themes: every place that calls session.quit / restart / shutdown from a row or a button marks it. The
+  // official themes are a pinned snapshot: asked once the snapshot carries the marks (its Menu says handsPopup).
+  if (/handsPopup/.test(src('themes/default/components/Menu.jsx'))) {
+    const offers = walk('themes').filter((f) => /\.jsx$/.test(f) && !f.startsWith('themes/greeter/')).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]))
+      .filter(([, , l]) => /session\.(quit|restart|shutdown|suspend)\(\)/.test(l) && !/^\s*(\/\/|\*)/.test(l));
+    const bare = offers.filter(([f, , l]) => !/final: true|handsFinal/.test(l) && !(f === 'themes/luna/components/StartMenu.jsx' && /<FootButton /.test(l)));
+    yes(`the themes offer them in ${offers.length} places, each final (${bare.map(([f, n]) => `${f}:${n}`)})`, offers.length >= 14 && bare.length === 0);
+    yes('Luna\'s footer buttons (Log Out, Shut Down) are final', /<View handsFinal onClick=\{onClick\}/.test(src('themes/luna/components/StartMenu.jsx')));
+    yes('Classic\'s power menu keeps final when it wraps the rows', /powerItems\.map\(\(it\) => \(it === '-' \? it : \{ \.\.\.it, onClick/.test(src('themes/classic/components/StartMenu.jsx')));
+    yes('Search results carry final to their rows (Classic, Workspaces)', /final=\{it\.final\}/.test(src('themes/classic/components/StartMenu.jsx')) && /handsFinal=\{it\.final === true \? true : undefined\}/.test(src('themes/workspaces/components/Search.jsx')));
+  }
+  // The themes' own menus (themes/<id>/components/Menu.jsx) are a pinned snapshot of LordOS-themes-official
+  // (tools/themes-sync.mjs). Unmarked, lord-server refuses an agent's keys in them whole. Marked (handsPopup), every
+  // part must be there: the row's own mark from the same test the submenu's mark uses, and the submenu's mark.
+  for (const id of ['default', 'cube', 'classic']) {
+    const m = src(`themes/${id}/components/Menu.jsx`);
+    if (!/handsPopup/.test(m)) { yes(`${id}'s menu says nothing of itself: refused whole by lord-server`, !/holdsPersonRow|rowDeny/.test(m)); continue; }
+    yes(`${id}'s menu: the row's handsDeny comes from rowDeny`, /handsDeny=\{rowDeny\((it|item)\)\}/.test(m) && !/handsDeny === 'never' \? 'never' : undefined/.test(m));
+    yes(`${id}'s menu: holdsPersonRow asks the same rowDeny`, /const rowDeny = /.test(m) && /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(m));
+    yes(`${id}'s menu: a row whose submenu holds a person's row is marked`, /submenu && holdsPersonRow\((it|item)\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(m));
+    // (QA Round 7 review) LordOS's own rule (sdk/menunav.js rowFinal): final true; a danger or destructive row 'auto'
+    yes(`${id}'s menu: a final row is marked, a danger row auto (rowFinal)`, /handsFinal=\{rowFinal\((it|item)\)\}/.test(m)
+      && /const rowFinal = \(it\) => \(!it \|\| typeof it !== 'object' \? undefined : it\.final === true \? true : it\.final === false \? undefined : it\.danger \|\| it\.destructive \? 'auto' : undefined\);/.test(m));
+  }
+}
+
+// Review 2026-12-14: the action behind a final result survives a deferral, and LordOS's own panels say what they are
+{
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const sys = src('server/src/ui/js_sys.c'), sp = src('sdk/spotlight.js'), sr = src('sdk/sessionrestore.jsx'), js = src('server/src/ui/js.c');
+  const fq = sys.slice(sys.indexOf('static JSValue f_quit('), sys.indexOf('static JSValue f_measure_text('));
+  yes('lord.quit asks the run\'s origin (a timer an agent\'s click set is the agent\'s) before it ends anything',
+    /hands_origin_refused\(js_run_origin\(\)\)/.test(fq) && fq.indexOf('hands_origin_refused') < fq.indexOf('ui.quit_requested = 1') && /hands\.refused/.test(fq));
+  yes('a refused quit does not stay marked as the theme\'s', /ui\.quit_by_theme = 0;/.test(fq) && fq.indexOf('ui.quit_by_theme = 0') < fq.indexOf('ui.quit_requested = 1'));
+  const lo = sr.slice(sr.indexOf('export function logOut()'), sr.indexOf('export function resumeSession()'));
+  yes('logOut asks lord.quit first: a refusal leaves the session\'s saving as it was', lo.indexOf('lord.quit()') > 0 && lo.indexOf('lord.quit()') < lo.indexOf('flushSession(true)') && /try \{ lord\.quit\(\); \} catch/.test(lo));
+  yes('the shared search run and the panel\'s own refuse a final result for an agent\'s input before the timer',
+    (sp.match(/if \(item\.final && agentInput\(\)\)/g) || []).length === 2 && sp.split('if (item.final && agentInput())').slice(1).every((x) => x.indexOf('setTimeout') > 0));
+  // the real code, a fake lord: run() with the agent's input on, and off
+  {
+    const body = sp.slice(sp.indexOf('const agentInput ='), sp.indexOf('// The same search for another surface'));
+    const runSrc = sp.slice(sp.indexOf('  run(item, reveal = false) {'), sp.indexOf('};', sp.indexOf('  run(item, reveal = false) {')));
+    const mk = new Function('lord', 'noteUse', 'setTimeout', 'console', `${body}; return { ${runSrc.trim()} };`);
+    let inj = true, ran = 0, timers = 0;
+    const o = mk({ hands: { injecting: () => inj } }, () => {}, (f) => { timers++; f(); }, { log() {} });
+    o.run({ key: 'action:logout', final: true, run: () => { ran++; } });
+    yes('run: a final result under an agent\'s input neither runs nor sets a timer', ran === 0 && timers === 0);
+    o.run({ key: 'app:x', run: () => { ran++; } });
+    yes('run: an ordinary result under an agent\'s input runs', ran === 1 && timers === 1);
+    inj = false;
+    o.run({ key: 'action:logout', final: true, run: () => { ran++; } });
+    yes('run: the person\'s own choice of a final result runs', ran === 2);
+  }
+  yes('handsPopup "panel" is never a community theme\'s node', /if \(n && panel && n->theme_own\) n->hands_popup = 0;/.test(js));
+  yes('the community facade\'s Overlay passes no panel', /h\(SDK\.Overlay, \{ anchor: refFromTheme\(p\.anchor\), onClose: [^}]*, layer \}/.test(src('sdk/themeapi.js')));
+  yes('the runtime sends the panel word', /lord\.setProp\(inst\.id, 'handsPopup', now\)/.test(src('runtime/index.js')));
+  for (const [f, re] of [['sdk/spotlight.js', /handsPopup: 'panel', onClick: \(\) => spotlight\.close\(\)/], ['sdk/livespeech.jsx', /<View handsPopup="panel" onClick=/], ['sdk/emoji.jsx', /emojiPanel: true,\n\s*handsPopup: 'panel'/],
+    ['sdk/clipboard.js', /handsPopup: 'panel', onClick: close/], ['sdk/appswitcher.jsx', /handsPopup: 'panel'/], ['sdk/overview.jsx', /handsPopup: 'panel'/], ['sdk/maximizemenu.jsx', /handsPopup="panel"/],
+    ['sdk/windowmenuui.jsx', /handsPopup="panel"/], ['sdk/deskwidgets.jsx', /handsPopup="panel"/], ['sdk/layers.js', /handsPopup: panel \? 'panel' : undefined/]])
+    yes(`${f}: LordOS's own surface says it is a panel`, re.test(src(f)));
+  yes('Settings\' own select list, which takes the keys, says it is a menu', /<View ref=\{menu\} handsPopup style=/.test(src('apps/settings/ui.jsx')));
+  // every Overlay of the SDK and the apps in the pop-up layers is a panel (tooltips are another layer)
+  const loose = [];
+  for (const dir of ['sdk', ...readdirSync(`${root}apps`).map((a) => `apps/${a}`)]) {
+    let names = [];
+    try { names = readdirSync(`${root}${dir}`); } catch (e) { continue; }
+    for (const n of names.filter((x) => /\.jsx?$/.test(x) && !/bundle|layers\.js|videowidget|statusplace|statusitems|traymodel|^index\.js$/.test(x))) {
+      const t = src(`${dir}/${n}`);
+      for (const m of t.matchAll(/<Overlay (?!panel)[^>]*>|h\(Overlay, \{ (?!panel)[^}]*\}/g)) if (!/layer="tooltip"|index=\{/.test(m[0])) loose.push(`${dir}/${n}: ${m[0].slice(0, 60)}`);
+    }
+  }
+  yes(`no Overlay of LordOS's own is left unclassified (${loose.join(' | ')})`, loose.length === 0);
+}
+
 // (QA 2026-12-14) the refusal's word: "password" only for a secret field; a person-only app in front, a protected window or
 // any other place deniedOrProtected names is "hidden-from-agent". The shell says which with `field`, next to `secure`
 // (which alone decides the refusal), and hands.c picks the word from it.
@@ -383,5 +531,28 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     && /if \(g->secure\) \{ \*why = g->secure == 2 \? HANDS_WHY_DENIED_NODE : HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; \}/.test(hc));
 }
 
+// (QA Round 7 review) a person-only app never opens from an agent's click on a tile, the Dock or an icon (as open_app),
+// the agent's ❖L doesn't lock, and Search's agent check fails closed
+{
+  const w = readFileSync(`${root}sdk/windows.js`, 'utf8'), ap = readFileSync(`${root}sdk/apps.js`, 'utf8');
+  const hj = readFileSync(`${root}sdk/hands.jsx`, 'utf8'), sc = readFileSync(`${root}sdk/shortcuts.js`, 'utf8'), sp = readFileSync(`${root}sdk/spotlight.js`, 'utf8');
+  yes('the launch gate refuses when its test throws', /export const agentLaunchRefused = \(id\) => \{ try \{ return !!agentLaunchGate && !!agentLaunchGate\(String\(id\)\); \} catch \(e\) \{ return true; \} \};/.test(w));
+  yes('wm.open asks it unless the exact window is open and no arguments are given', /if \(\(opts\.args \|\| !windows\.get\(\)\.some\(\(w\) => w\.id === id\)\) && agentLaunchRefused\(appId\)\) return null;/.test(w));
+  yes('launchApp asks it first, unless that exact window is open (raised)', /export function launchApp\(id\) \{\s*\/\/[^\n]*\n\s*if \(!windows\.get\(\)\.some\(\(w\) => w\.id === id\) && agentLaunchRefused\(id\)\) return false;/.test(ap));
+  yes('the refusal reaches the agent\'s call with its reason', /lord\.hands\.refuseInput\(word\)/.test(hj) && /const word = appNever\(id\) \? 'person-only' : 'hidden-from-agent';/.test(hj));
+  yes('hands.jsx registers open_app\'s own test (appClosed), only for an agent\'s input',
+    /setAgentLaunchGate\(\(id\) => \{\s*let agent = false;\s*try \{ agent = [^\n]*lord\.hands\.injecting\(\); \} catch \(e\) \{ agent = true; \}\s*if \(!agent \|\| !appClosed\(id\)\) return false;/.test(hj));
+  yes('❖L: an agent\'s key does not lock', /const lockScreen = \(\) => \{ if \(agentKeys\(\)\) \{[^}]*return; \}/.test(sc) && /const agentKeys = \(\) => \{ try \{[^}]*\} catch \(e\) \{ return true; \} \};/.test(sc));
+  yes('Search\'s agentInput fails closed', /const agentInput = \(\) => \{ try \{[^\n]*\} catch \(e\) \{ return true; \} \};/.test(sp));
+}
+
+// (QA Round 7 review) Lock and Switch user refused natively to the agent's input or its own run (not the sticky rule:
+// the idle lock runs from callbacks), and a community theme's lock asks before its job
+{
+  const js = readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8'), ta = readFileSync(`${root}sdk/themeapi.js`, 'utf8');
+  yes('session_agent: the delivery or an agent-origin run only, and the call told why', /static int session_agent\(void\) \{\s*if \(!hands_delivering\(\) && js_run_origin\(\) < HANDS_ORIGIN_AGENT\) return 0;\s*hands_refuse_delivery\(HANDS_WHY_FINAL\);/.test(js));
+  yes('lord.session.lock and switchUser ask it first', (js.match(/\{\s*\(void\)this_val; \(void\)argc; \(void\)argv;\s*if \(session_agent\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/g) || []).length === 2);
+  yes('a community theme\'s lock asks before its job', /lock: \(\) => \{ if \(agentNow\(\)\) \{ try \{ lord\.hands\.refuseInput\?\.\('person-only'\); \} catch \(e\) \{ \/\* refused anyway \*\/ \} return; \} Promise\.resolve\(\)\.then\(lockForTheme\); \}/.test(ta));
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

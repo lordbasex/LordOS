@@ -406,6 +406,7 @@
   "androidShare.why.changed": "یک پرونده هنگام رونوشت تغییر کرد. دوباره امتحان کنید.",
   "androidShare.why.app": "آن برنامهٔ Android نصب نیست.",
   "androidShare.why.off": "Android خاموش است. اول یک برنامهٔ Android را باز کنید و دوباره امتحان کنید.",
+  "androidShare.why.paused": "Android در حالت مکث است. اول یک برنامهٔ Android را باز کنید و دوباره امتحان کنید.",
   "androidShare.why.cant": "{app} نمی‌تواند این پرونده‌ها را دریافت کند.",
   "androidShare.why.busy": "یک هم‌رسانی دیگر هنوز در حال رونوشت است. کمی بعد دوباره امتحان کنید.",
   "androidShare.why.failed": "هم‌رسانی این پرونده‌ها ممکن نشد.",
