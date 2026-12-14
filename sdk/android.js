@@ -20,7 +20,7 @@ import { createStore } from './store.js';
 import { wm, windows } from './windows.js';
 import { bootPhase, needsLoading, isAndroidAppId } from './androidmodel.js';
 import { storeJobsRunning } from './androidsysmodel.js';
-import { ensureAndroid, androidLaunchGate, androidLaunchByAgent, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
+import { ensureAndroid, thawAndroid, androidLaunchGate, androidLaunchByAgent, refreshAndroidSys, setAndroidJobsBusy, setAndroidJobsProbe, noteAndroidLaunch, endAndroidLaunch, whenAndroidReady } from './androidsys.js';
 import { androidPackageOfDesktop, relaunchStep, windowSeen, launchFailedFor, LAUNCH_RETRY_MS, LAUNCH_HOLD_MS, LAUNCH_FAIL_WATCH_MS } from './androidsysmodel.js';
 
 export const LOADING_APP = 'androidstart';
@@ -134,12 +134,15 @@ function launched(pkg, launch, info) {
   const ok = run();
   if (ok !== true) { endAndroidLaunch(pkg); return ok; }
   if (!pkg) { endAndroidLaunch(pkg); return true; }
-  if (watching.has(pkg)) return true;
+  // clicked again after its window showed (its watcher only looks for launch_failed now): that watcher takes this
+  // launch over, its hold and its time, so the hold is ended by it and a failure of this launch is still seen
+  if (watching.has(pkg)) { watching.get(pkg).renew(t0); return true; }
   let at = t0;                    // the last launch: a launch_failed older than it is about an earlier one
   let tries = 1;
   let next = t0 + LAUNCH_RETRY_MS;
   let wokeAt = 0;
   let held = true;                // this launch still holds Android awake (noteAndroidLaunch)
+  let failUntil = 0;              // once shown: launch_failed is looked for until then
   // its window as watched: shown once it stayed SHOWN_MIN_MS (also when it closed again before a check)
   let win = windowSeen(null, windowOf(pkg), t0);
   const look = () => { win = windowSeen(win, windowOf(pkg), Date.now()); };
@@ -147,7 +150,8 @@ function launched(pkg, launch, info) {
   const release = () => { if (held) { held = false; endAndroidLaunch(pkg); } };
   let timer = 0;
   const stop = () => { clearTimeout(timer); unsub(); watching.delete(pkg); release(); };
-  watching.set(pkg, { stop, seen: () => { look(); return win.seen; } });
+  const renew = (now) => { held = true; at = now; failUntil = Math.max(failUntil, now + LAUNCH_FAIL_WATCH_MS); };
+  watching.set(pkg, { stop, renew, seen: () => { look(); return win.seen; } });
   const tick = () => {
     const now = Date.now();
     look();
@@ -156,7 +160,8 @@ function launched(pkg, launch, info) {
     // shown: the hold ends (Android may idle again), but lord-droid-wm's verdict is still looked for a moment
     if (win.seen && !failed) {
       release();
-      if (now - win.since >= LAUNCH_FAIL_WATCH_MS || now - t0 >= LAUNCH_HOLD_MS) { stop(); return; }
+      if (!failUntil) failUntil = (win.since || now) + LAUNCH_FAIL_WATCH_MS;
+      if (now >= failUntil || now - t0 >= LAUNCH_HOLD_MS) { stop(); return; }
       timer = setTimeout(tick, WATCH_TICK_MS);
       return;
     }
@@ -168,8 +173,9 @@ function launched(pkg, launch, info) {
       return;
     }
     if (step === 'wake') {
-      // paused meanwhile: woken (at most once per LAUNCH_RETRY_MS); the entry runs again once Android can take it
-      if (!wokeAt || now - wokeAt >= LAUNCH_RETRY_MS) { wokeAt = now; Promise.resolve().then(() => ensureAndroid()).catch(() => {}); }
+      // paused meanwhile: thawed (never started: stopped meanwhile, nothing), counted as a try; the entry runs again
+      // once Android can take it
+      if (!wokeAt || now - wokeAt >= LAUNCH_RETRY_MS) { wokeAt = now; tries++; thawAndroid().catch(() => {}); }
       next = now + WATCH_TICK_MS;
     } else if (step === 'again') {
       at = now;

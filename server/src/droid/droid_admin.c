@@ -309,7 +309,7 @@ int droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn,
     const char *sp = memchr(v, ' ', vl);
     if (!sp) return 0;
     size_t pl = (size_t)(sp - v), dl = vl - pl - 1;
-    if (!pl || pl > DROIDA_APP_PKG_MAX || pl >= pn || !dl || dl > 12 || v[pl + 1] == '0') return 0;
+    if (!pl || pl > DROIDA_APP_PKG_MAX || pl >= pn || !dl || dl > 12 || v[pl + 1] == '0' || memchr(v, 0, pl)) return 0;
     long long t = 0;
     for (size_t i = 0; i < dl; i++) {
         char ch = v[pl + 1 + i];

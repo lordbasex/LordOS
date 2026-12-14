@@ -212,12 +212,13 @@ export function windowSeen(w, present, now) {
   const since = s.since || t;
   return { since, seen: t - since >= SHOWN_MIN_MS };
 }
-// lord.android.state()'s launchFailed, checked: { pkg, at } with a package name and a positive whole number, else null
+// lord.android.state()'s launchFailed, checked: { pkg, at } with a package name (droidicon_pkg_ok's grammar: every part
+// starts with a letter) and a positive whole number, else null
 export function launchFailedOf(v) {
   if (!v || typeof v !== 'object') return null;
   const pkg = typeof v.pkg === 'string' ? v.pkg : '';
   const at = typeof v.at === 'number' ? v.at : NaN;
-  if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(pkg) || pkg.length > 200 || !Number.isSafeInteger(at) || at <= 0) return null;
+  if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg) || pkg.length > 200 || !Number.isSafeInteger(at) || at <= 0) return null;
   return { pkg, at };
 }
 // whether it is about this package's launch made at launchedAt (ms) or later: its time (whole seconds) is not before it
@@ -232,7 +233,9 @@ export function launchFailedFor(lf, pkg, launchedAt) {
 //   'done'     its window has been on screen SHOWN_MIN_MS
 //   'soon'     its window is on screen but younger than that: looked at again shortly, no try counted
 //   'give-up'  Android stopped, or LAUNCH_TRIES launches made
-//   'wake'     Android paused meanwhile: woken, then the entry runs again (a pause is no reason to give up)
+//   'wake'     Android paused meanwhile: woken (only a pause is undone, never a stop), then the entry runs again; it
+//              counts as a try, so a pause that keeps coming back ends in 'give-up' (a pause is no reason to give up
+//              at once)
 //   'again'    the entry runs again (the launch came too early, or was lost in a restart of Android's framework)
 //   'wait'     Android still starting its launcher: the try is counted without a launch
 // tries: the launches made so far (1 after the first)

@@ -201,6 +201,15 @@ export function ensureAndroid() {
   return apply({ type: 'open', now: Date.now() });
 }
 
+// a launch's watcher found Android paused (sdk/android.js): thawed, never started (stopped meanwhile: nothing); a promise
+export function thawAndroid() {
+  const st = refreshAndroidSys();
+  if (!st.running || !st.frozen) return Promise.resolve(false);
+  life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
+  if (life.phase !== 'frozen') return Promise.resolve(false);
+  return apply({ type: 'open', now: Date.now() });
+}
+
 // an app's launch is pending until its window maps (the windows event), it gives up, or LAUNCH_HOLD_MS: the lifecycle
 // doesn't freeze Android under it (ws237 e2e: frozen 5 s after a thaw, the app's window not mapped yet)
 export function noteAndroidLaunch(pkg) { life = step(life, { type: 'launch', pkg, now: Date.now() }).state; }

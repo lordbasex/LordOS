@@ -360,6 +360,18 @@ int main(void) {
         for (int i = 0; i < 210; i++) strcat(longpkg, "b");
         strcat(longpkg, " 5\n");
         CHECK(!droida_launchfail_parse(longpkg, strlen(longpkg), lp, sizeof lp, &lt), "launch_failed: a package past the limit");
+        static const char nul[] = "launch_failed=com.a\0zz 5\n";
+        CHECK(!droida_launchfail_parse(nul, sizeof nul - 1, lp, sizeof lp, &lt) && !lp[0], "launch_failed: a NUL in the package");
+        /* a state file past the 4096 bytes read: a line cut there is refused or gives an earlier time (never junk) */
+        {
+            static char big[5000];
+            memset(big, 0, sizeof big);
+            size_t o = 0;
+            for (; o < 4070; o++) big[o] = (o % 60 == 59) ? '\n' : 'x';
+            const char *tail = "launch_failed=org.a.b 1797223713\n";
+            memcpy(big + o, tail, strlen(tail));
+            CHECK(!droida_launchfail_parse(big, 4096, lp, sizeof lp, &lt) || lt < 1797223713LL, "launch_failed: cut at the read's end");
+        }
         char small[4];
         CHECK(!droida_launchfail_parse(okst, strlen(okst), small, sizeof small, &lt) && !small[0], "launch_failed: no room");
         sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlaunch_failed=org.a.b 77\\n' > " D "/run/1000/state");
