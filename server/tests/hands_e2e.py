@@ -1730,6 +1730,59 @@ def theme_menus():
             shutil.rmtree(seed, ignore_errors=True)
 
 
+def power_rows():
+    print('14e. every official theme: Log out, Restart and Shut Down are final, an agent\'s click and key are refused')
+    # The rows are the themes' (LordOS-themes-official): asked once the vendored snapshot carries the marks. Where each
+    # theme offers them: Flow's and Cube's system menu (the crown), Workspaces' system menu, Classic's power menu in the
+    # start menu, Luna's start menu footer. The QA desktop has no session manager, so Restart and Shut Down show only
+    # where the theme offers them regardless (Luna); Log Out shows everywhere.
+    with open(os.path.join(ROOT, 'themes/default/components/MenuBar.jsx'), encoding='utf-8') as f:
+        if "tr('shell.menu.logout'), final: true" not in f.read():
+            print('  note  the themes\' snapshot has no final mark on these rows yet (LordOS-themes-official): not asked')
+            return
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    paths = {'default': [(24, 14)], 'cube': [(24, 14)], 'workspaces': [(40, 45)], 'luna': [(50, 783)], 'classic': [(467, 777), (911, 708)]}
+    for theme in OFFICIAL_THEMES:
+        a, seed = theme_desktop(theme)
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if skip:
+                person_at(a, int(skip.group(1)) + 5, int(skip.group(2)) + 5)
+                time.sleep(1.0)
+            for x, y in paths[theme]:                        # the person opens the menu
+                person_at(a, x, y)
+                time.sleep(1.2)
+            t = a.text('read_window', window_id='desktop')
+            rows = [m for m in re.finditer(r'(?:clickable|menuitem|button) "(Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[(ref_\d+)\] \{([^}\n]*)\}' + box, t)]
+            bare = re.findall(r'(?:clickable|menuitem|button) "(?:Log Out|Restart[^"\n]*|Shut Down[^"\n]*)" \[ref_\d+\] @', t)
+            check(any(m.group(1) == 'Log Out' for m in rows) and all('final' in m.group(3) for m in rows) and not bare,
+                  f'{theme}: its session menu is open, every row of it final ({[m.group(1) for m in rows]}, unmarked {len(bare)})')
+            for m in rows:
+                name = m.group(1)
+                cx, cy = int(m.group(4)) + int(m.group(6)) // 2, int(m.group(5)) + int(m.group(7)) // 2
+                c = a.text('computer', action='left_click', ref=m.group(2))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: {name}: the agent\'s click is refused as final ({c[:60]})')
+                c = a.text('computer', action='left_click', coordinate=[cx, cy])
+                check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: {name}: by coordinate too ({c[:60]})')
+                a.hook(f'ptr {cx} {cy}')                       # the person's pointer on the row: it is the lit one
+                time.sleep(0.4)
+                for key in ('Return', 'space'):
+                    k = a.text('computer', action='key', text=key)
+                    check(k.startswith('ERROR') and re.search(r'final-action|hidden-from-agent', k) is not None, f'{theme}: {name} lit: the agent\'s {key} is refused ({k[:60]})')
+            time.sleep(0.8)
+            t2 = a.text('read_window', window_id='desktop')
+            k = a.text('computer', action='key', text='Down')
+            check(a.p.poll() is None and re.search(r'"Log Out" \[ref_\d+\] \{[^}\n]*final', t2) is not None and 'protected-dialog' not in k,
+                  f'{theme}: the session goes on, the menu as it was, no power dialog came ({k[:50]})')
+            check(len(a.records(call='pointer', result='refused')) >= 2 * len(rows) and len(a.records(call='key', result='refused')) >= 2 * len(rows)
+                  and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'space')], f'{theme}: the trail has them as refused')
+        finally:
+            a.close()
+            shutil.rmtree(seed, ignore_errors=True)
+
+
 def isolated_tree():
     print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
     link = os.path.join(SERVER, 'assets')
@@ -3129,7 +3182,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
