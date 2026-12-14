@@ -130,8 +130,7 @@ function applyProps(inst, prev, next) {
   // 'auto' only inside a person-only surface
   const hf = (v) => (v === 'auto' ? 'auto' : !!v);
   if (hf(prev.handsFinal) !== hf(next.handsFinal)) lord.setProp(inst.id, 'handsFinal', hf(next.handsFinal));
-  // handsPopup: a menu that takes the keys while it shows, with no node focused (the context menu, drawn in place; the
-  // themes' menus): lord-server asks what it holds, a final row too, before an agent's key or text (docs/HANDS.md)
+  // handsPopup: a menu that takes the keys while it shows, with no node focused (the context menu, drawn in place): lord-server asks what it holds, a final row too, before an agent's key or text (docs/HANDS.md)
   if (!!prev.handsPopup !== !!next.handsPopup) lord.setProp(inst.id, 'handsPopup', !!next.handsPopup);
   // cubeTrigger: the shell's own control that opens the desktop cube (its pager, its cube button): a primary press of
   // the person's on it lets lord.cube.open follow (server/src/cube/trigger.h; lord-server checks the press, the node's

@@ -1294,15 +1294,17 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
   `tests/hands_e2e.py` `popup_keys`).
   A menu says it takes the keys with `handsPopup` (a node prop that only ever takes an agent's input away; the SDK's
-  context menu, the three themes' menus, `MenuButton`'s and `Dropdown`'s lists set it; `tests/hands_deny_test.mjs`
-  holds the marks). In such a menu a final row counts too (`handsFinal` true: Delete Immediately, Empty Trash, Stop
+  context menu, `MenuButton`'s and `Dropdown`'s lists set it; `tests/hands_deny_test.mjs` holds the marks). In such a menu a final row counts too (`handsFinal` true: Delete Immediately, Empty Trash, Stop
   Android; `'auto'` in the window the person lent, as for its click; `final-action`); a sheet's final button does not close its fields to the
   agent's text, its press is asked for itself. The context menu is drawn in place, in no layer: lord-server finds it
   by that mark wherever it shows in the desktop's own tree and asks what it holds the same way, so a menu with a
   never, final, person-only or protected row refuses every agent key and text while it is open, Escape included (the
   agent clicks a free row, or elsewhere to close it). The tree is asked before the key, and a key may open a submenu: a row whose
   submenu holds a never or final row at any depth carries a never mark of no size (`sdk/menunav.js`
-  `holdsPersonRow`), so the keys are refused while its parent menu is open. Known limit: in an isolated app the rule
+  `holdsPersonRow`), so the keys are refused while its parent menu is open. Known limit: the themes' own menus (the menu bar's and the Dock's, `themes/<id>/components/Menu.jsx`) are drawn
+  in the popover layer, so a never, person-only or protected row in one refuses the keys already, but they do not
+  carry `handsPopup` yet, so a final row in one (Empty Trash in the Dock's menu) does not: the themes are a pinned
+  snapshot of LordOS-themes-official and the mark is a change there. Known limit: in an isolated app the rule
   is the app's marks (`BOP_HANDS_MARKS`), which carry never and person-only places but not final rows. It becomes
   real the day an isolated app (Mail, Calendar, Contacts, Reminders, Passwords) gains a menu with a `final: true`
   row: an agent's Down would move the highlight and the person's Return would choose it. No such row exists today

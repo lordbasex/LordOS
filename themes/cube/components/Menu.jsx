@@ -6,7 +6,7 @@
 // on its way to it (the safe triangle); it opens on the side with room, the reading direction's first. A menu
 // taller than the screen scrolls (wheel or touchpad), and the keyboard keeps the highlighted item in view.
 import { View, Text, addListener, useTheme, screen, direction, ScrollView, takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner, Layer, displayAt, insideDisplay, holdKeyboard,
-  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, holdsPersonRow, SUBMENU_MARK_STYLE, typeAhead, matchIndex, subPlace, aiming, menuWidth, useBarHold } from '@lordos/sdk';
+  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, menuWidth, useBarHold } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
 const ROW = 24, SEP_H = 9, HEAD_H = 22;
@@ -32,7 +32,7 @@ function Item({ item, onPick, active, onEnter }) {
   const off = item.disabled;
   const lit = active && !off;
   return (
-    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined} handsDeny={item.handsDeny === 'never' ? 'never' : undefined}
+    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined}
       cubeTrigger={item.cubeTrigger && !off ? (lit ? 'key' : true) : undefined}
       style={{ height: ROW, paddingHorizontal: 10, marginHorizontal: 5, borderRadius: 5, flexDirection: 'row', alignItems: 'center',
         backgroundColor: lit ? t.accent : 'transparent' }}>
@@ -42,7 +42,6 @@ function Item({ item, onPick, active, onEnter }) {
       <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : off ? t.textDim : item.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{item.label}</Text>
       {item.hint ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>{item.hint}</Text> : null}
       {item.submenu ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>›</Text> : null}
-      {item.submenu && holdsPersonRow(item.submenu) ? <View handsDeny="never" style={SUBMENU_MARK_STYLE} /> : null}
     </View>
   );
 }
@@ -195,7 +194,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   ));
   const body = (
     <>
-    <View ref={ref} handsPopup onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
+    <View ref={ref} onMouseDown={keepKeys} onMouseMove={moved} onMouseEnter={onEnter} style={{
       position: 'absolute', left: x, top: y, width, height: scrolls ? height : undefined, paddingVertical: scrolls ? 0 : 5, borderRadius: 9,
       backgroundColor: t.panelBg, backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}`,
       boxShadow: '0 12px 32px rgba(0,0,0,0.35)', overflow: 'hidden',
