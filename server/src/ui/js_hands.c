@@ -89,8 +89,10 @@
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
 #include "js_hands.h"
+#include "js_theme.h"
 #include "../hands/hands.h"
 #include "../hands/handscur.h"
+#include "../hands/handsmark.h"
 #include "../hands/handslog.h"
 #include "../hands/handsaudit.h"
 #include "../hands/handsapp.h"
@@ -261,6 +263,17 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 static JSValue f_injecting(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)c; (void)t; (void)argc; (void)argv;
     return JS_NewBool(c, hands_injecting());
+}
+
+/* lord.hands.textField(id): the box of the text field that has the keys now, 0 for none (sdk/components.jsx setFocus,
+ * at every change of the text focus). The one thing here that gives (handsmark.h hands_popup_why): so a call with a
+ * community theme's code on the stack (its takeTextFocus through the SDK) only ever clears, and is never refused. */
+static JSValue f_text_field(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    const Node *n = argc > 0 && JS_IsNumber(argv[0]) && !JS_ToInt32(c, &id, argv[0]) && id > 0 ? node_get(id) : NULL;
+    hands_field_set(jst_on_stack(c) ? NULL : n);
+    return JS_UNDEFINED;
 }
 
 static JSValue f_motion(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -811,6 +824,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("turnPicture", 0, f_turn_picture),
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("injecting", 0, f_injecting),
+    JS_CFUNC_DEF("textField", 1, f_text_field),
 };
 
 void js_hands_register(JSContext *c, JSValue lord) {

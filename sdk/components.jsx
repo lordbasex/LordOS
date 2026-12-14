@@ -473,19 +473,15 @@ export function FormFields({ children }) {
 }
 const focusSubs = new Set();
 const carets = new Map();    // token → where its caret is (also for password fields, off the input method)
-// The box of the field that has the keys says so to lord-server (handsField, server/src/ui/ui.h hands_field): a
-// surface of the overlay or popover layer that nothing classified (handsPopup) refuses an AI agent's keys, unless
-// the text field with the keys is inside it (the launcher's search field). Only a field with a box counts (TextInput,
-// TextArea, the password field): a token alone (takeTextFocus: a theme's menu takes the keys that way) says nothing.
-// Set here and not as a React prop, so it is never a render late. It lifts that one rule, no other refusal.
-let fieldBox = null;
+// Which text field has the keys is said to lord-server at every change (lord.hands.textField, js_hands.c): a
+// surface of the overlay or popover layer that nothing classified (handsPopup) refuses an AI agent's keys, unless the
+// text field with the keys is inside it (the launcher's search field). Only a field with a box counts (TextInput,
+// TextArea, the password field): a token alone (takeTextFocus: a theme's menu takes the keys that way) says "none".
+// lord-server holds the one answer, so there is no mark on a node to clear and none can be left behind; the call is
+// never refused, and with a community theme's code on the stack it can only clear. It lifts that one rule only.
 const markField = (tok) => {
   const n = tok !== null ? boxes.get(tok)?.current : null;
-  const id = n && !n.deleted && n.id != null ? n.id : null;
-  if (id === fieldBox) return;
-  try { if (fieldBox !== null) lord.setProp(fieldBox, 'handsField', false); } catch (e) { /* the node is gone */ }
-  fieldBox = null;
-  try { if (id !== null) { lord.setProp(id, 'handsField', true); fieldBox = id; } } catch (e) { /* no mark: refused */ }
+  lord.hands?.textField?.(n && !n.deleted && n.id > 0 ? n.id : 0);
 };
 const setFocus = (tok) => {
   focused = tok;

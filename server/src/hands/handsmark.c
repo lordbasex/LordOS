@@ -189,10 +189,16 @@ static int inplace_walk(const Node *n, const Node *root, int depth) {
     for (const Node *c = n->first; c; c = c->next) { int w = inplace_walk(c, root, depth + 1); if (w) return w; }
     return 0;
 }
-/* a mark under n: the classified menu (handsPopup), or the text field with the keys (handsField) */
+/* The text field that has the keys now: one holder, here, said by the SDK's focus code at every change of the text
+ * focus (lord.hands.textField; hands_field_set). Saying the next one, or none, replaces it: there is no mark on a node
+ * to clear, so none can be left behind. id and serial: a node that took a freed id is not it. */
+static int field_id;
+static uint64_t field_serial;
+void hands_field_set(const Node *n) { field_id = n ? n->id : 0; field_serial = n ? n->serial : 0; }
+/* under n: the classified menu (handsPopup), or the text field with the keys */
 static int popup_has(const Node *n, int depth, int field) {
     if (!n || n->s.display_none || depth > 4096) return 0;
-    if (field ? n->hands_field : n->hands_popup) return 1;
+    if (field ? (field_id > 0 && n->id == field_id && n->serial == field_serial) : n->hands_popup) return 1;
     for (const Node *c = n->first; c; c = c->next) if (popup_has(c, depth + 1, field)) return 1;
     return 0;
 }
@@ -216,7 +222,7 @@ int hands_popup_why(const Node *root) {
     /* Fail closed (Claude Security on H-1, 2026-12-14): a surface of those layers that nothing classified. A theme's
      * menu takes the keys with a token, no node, and lord-server cannot know its rows: with no handsPopup in it, it is
      * refused whatever it holds. Asked after everything above, so the one thing that lifts it, the text field with the
-     * keys inside that very surface (handsField), lifts nothing else. */
+     * keys inside that very surface (hands_field_set), lifts nothing else. */
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
         int z = (int)l->s.z_index;
         if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;

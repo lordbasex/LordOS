@@ -122,11 +122,6 @@ typedef struct Node {
                                  * too, before an agent's key or text (hands/handsmark.h hands_popup_why). In the
                                  * overlay and popover layers it also says the surface has been classified: one with
                                  * no mark refuses an agent's keys. */
-    uint8_t hands_field;        /* handsField: the box of the text field that has the keys now (set by the SDK's focus
-                                 * code, sdk/components.jsx, never a React prop). It GIVES: an unclassified surface of
-                                 * the overlay or popover layer that holds it keeps an agent's keys (the launcher's
-                                 * search field). It lifts that one rule only, never another refusal
-                                 * (handsmark.h hands_popup_why). */
     uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
                                  * cube/trigger.h) */
     uint8_t surface_preview;    /* NODE_SURFACE <Surface preview>: a live picture of the window elsewhere (the app switcher's
