@@ -143,6 +143,20 @@ eq('background not an array', M.backgroundList('org.a.b'), []);
 eq('item hidden', M.itemState({ running: false }), { shown: false });
 eq('item running', M.itemState({ running: true, frozen: false, memoryMiB: 812 }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
 eq('item paused', M.itemState({ running: true, frozen: true }).key, 'android.status.paused');
+// running, not paused, no Android window open (QA O-1: VLC kept playing after its window closed)
+{
+  const run = { running: true, frozen: false, memoryMiB: 812 };
+  const vlc = { app: 'Android', corked: false, mute: false };
+  eq('item: a window open: running, as before', M.itemState(run, { windows: 1, inputs: [vlc] }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
+  eq('item: no window and Android\'s stream plays', M.itemState(run, { windows: 0, inputs: [{ app: 'Firefox', corked: false }, vlc] }), { shown: true, key: 'android.status.playing', memoryMiB: 812, attention: true });
+  eq('item: no window, its stream corked', M.itemState(run, { windows: 0, inputs: [{ ...vlc, corked: true }] }).key, 'android.status.noWindow');
+  eq('item: no window, its stream muted', M.itemState(run, { windows: 0, inputs: [{ ...vlc, mute: true }] }).key, 'android.status.noWindow');
+  eq('item: no window, another app plays', M.itemState(run, { windows: 0, inputs: [{ app: 'Firefox', corked: false }] }).key, 'android.status.noWindow');
+  eq('item: no window, no sound state', [M.itemState(run, { windows: 0 }).key, M.itemState(run, { windows: 0, inputs: null }).attention], ['android.status.noWindow', true]);
+  eq('item: paused wins, no attention', M.itemState({ running: true, frozen: true }, { windows: 0, inputs: [vlc] }), { shown: true, key: 'android.status.paused', memoryMiB: 0 });
+  eq('item: stopped', M.itemState({ running: false }, { windows: 0, inputs: [vlc] }), { shown: false });
+  eq('playing: odd input', [M.androidPlaying(undefined), M.androidPlaying([null, {}]), M.androidPlaying('Android')], [false, false, false]);
+}
 
 // whether ~/Android is shared (lord-droid's state file, through lord.android.state().shared)
 eq('why limit', M.sharedOffWhy('off limit'), 'limit');

@@ -8,13 +8,14 @@ import { View, displayAt } from '@lordos/runtime';
 import { useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t, formatNumber } from './i18n.js';
-import { wm } from './windows.js';
+import { wm, windows } from './windows.js';
 import { Overlay } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { registerStatusItem } from './statusitems.js';
 import { trayMenuAt } from './traymodel.js';
 import { androidSys, stopAndroid } from './androidsys.js';
-import { itemState } from './androidsysmodel.js';
+import { itemState, isAndroidWindowId } from './androidsysmodel.js';
+import { soundState } from './sound.js';
 
 const boxOf = (ref) => { try { return ref.current ? lord.getLayout(ref.current.id) : null; } catch (e) { return null; } };
 
@@ -35,11 +36,14 @@ function AndroidItem({ height, color }) {
   const st = useStore(androidSys);
   const [menu, setMenu] = useState(false);
   const btn = useRef(null), closed = useRef(0);
-  const it = itemState(st);
+  const ws = useStore(windows), snd = useStore(soundState);
+  // no Android window open while it runs: the item says so, or that Android is playing sound (LordOS's own sound state)
+  const it = itemState(st, { windows: ws.filter((w) => isAndroidWindowId(w.args?.appId)).length, inputs: snd?.inputs });
   if (!it.shown) return null;
   const fg = color || th.text;
   const line = it.key === 'android.status.running' && it.memoryMiB
     ? t('android.status.runningMemory', { mb: formatNumber(it.memoryMiB, 0) }) : t(it.key);
+  const dot = it.attention ? h(View, { style: { position: 'absolute', right: 2, top: Math.max(0, height / 2 - 10), width: 6, height: 6, borderRadius: 3, backgroundColor: th.accent } }) : null;
   const onClick = (e) => { e?.stopPropagation?.(); if (Date.now() - closed.current > 300) setMenu(true); };
   const box = menu ? boxOf(btn) : null;
   const d = box ? displayAt(box[0] + box[2] / 2, box[1] + box[3] / 2) : null;
@@ -55,7 +59,7 @@ function AndroidItem({ height, color }) {
     ref: btn, onClick, focusable: true, title: line, accessibilityLabel: line, accessibilityRole: 'button',
     style: { height, width: 24, alignItems: 'center', justifyContent: 'center', opacity: st.frozen ? 0.55 : 1 },
   },
-  h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }),
+  h(Glyph, { color: fg, dim: th.bar || th.bg || '#000' }), dot,
   at ? h(Overlay, { anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
 }
 

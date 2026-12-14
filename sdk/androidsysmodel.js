@@ -209,9 +209,21 @@ export function relaunchStep({ shown, tries, st }) {
 }
 
 // The menu bar's item: shown while Android runs or is paused; its first line
-export function itemState(st) {
+// more: { windows, inputs } — how many Android windows are open, and the sound state's apps playing (sdk/sound.js
+// soundState().inputs). Android running, not paused, with no window open: the person has nothing on screen to stop it
+// from, so the item says so and asks to be seen (`attention`): "Android is playing sound" when LordOS's own sound
+// state has a stream of Android's that plays (its sound relay's client is "Android"; nothing is asked of Android),
+// else "Android is running with no window open" (QA 2026-12-13 O-1: VLC went on playing after its window closed).
+export const ANDROID_SOUND_APP = 'Android';
+export const androidPlaying = (inputs) => Array.isArray(inputs) && inputs.some((i) => !!i && i.app === ANDROID_SOUND_APP && i.corked !== true && i.mute !== true);
+export function itemState(st, more) {
   if (!st || !st.running) return { shown: false };
-  return { shown: true, key: st.frozen ? 'android.status.paused' : 'android.status.running', memoryMiB: Math.max(0, Number(st.memoryMiB) || 0) };
+  const memoryMiB = Math.max(0, Number(st.memoryMiB) || 0);
+  if (st.frozen) return { shown: true, key: 'android.status.paused', memoryMiB };
+  if (more && Number(more.windows) === 0) {
+    return { shown: true, key: androidPlaying(more.inputs) ? 'android.status.playing' : 'android.status.noWindow', memoryMiB, attention: true };
+  }
+  return { shown: true, key: 'android.status.running', memoryMiB };
 }
 
 // ---- whether ~/Android is shared with Android (lord.android.state().shared, lord-droid's state file) ----

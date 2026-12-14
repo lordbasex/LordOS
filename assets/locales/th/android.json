@@ -2,6 +2,8 @@
   "status.running": "Android กำลังทำงาน",
   "status.runningMemory": "Android กำลังทำงาน · {mb} MB",
   "status.paused": "Android หยุดชั่วคราว",
+  "status.playing": "Android กำลังเล่นเสียง",
+  "status.noWindow": "Android กำลังทำงานโดยไม่มีหน้าต่างเปิดอยู่",
   "status.stop": "หยุด Android",
   "status.settings": "การตั้งค่า Android…",
   "settings.title": "แอป Android",

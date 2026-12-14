@@ -260,6 +260,10 @@ eq('notice: just over the height is not one', isNoticeWindow({ appId: '', title:
     eq(`cascade: inside the work area (${name})`, all.every((p) => p.x >= area.x && p.y >= area.y && p.x + b.w <= area.x + area.w && p.y + b.h <= area.y + area.h), true);
   }
   eq('cascade: a window as large as the area has one spot', j(cascadeSpot({ x: 0, y: 28, w: 1920, h: 970 }, 3, [{ x: 0, y: 28 }], A)), j({ x: 0, y: 28 }));
+  // a LordOS app's cascade: 30 px, 6 steps (sdk/windows.js place)
+  const nb = { x: 580, y: 263, w: 640, h: 420 };
+  eq('cascade (LordOS app): the count\'s step, as before', j([0, 1, 5, 6].map((n) => cascadeSpot(nb, n, [], A, 30, 6).x)), j([580, 610, 730, 580]));
+  eq('cascade (LordOS app): not on a window that shows', j(cascadeSpot(nb, 1, [{ x: 610, y: 293 }], A, 30, 6)), j({ x: 640, y: 323 }));
   eq('cascade: odd input', j([cascadeSpot(base, NaN, null, A), cascadeSpot(base, -1, undefined, A)]), j([{ x: 268, y: 113 }, { x: 364, y: 209 }]));
 }
 

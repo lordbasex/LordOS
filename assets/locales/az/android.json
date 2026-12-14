@@ -2,6 +2,8 @@
   "status.running": "Android işləyir",
   "status.runningMemory": "Android işləyir · {mb} MB",
   "status.paused": "Android fasilədədir",
+  "status.playing": "Android səs oxudur",
+  "status.noWindow": "Android açıq pəncərə olmadan işləyir",
   "status.stop": "Android-i dayandır",
   "status.settings": "Android ayarları…",
   "settings.title": "Android tətbiqləri",

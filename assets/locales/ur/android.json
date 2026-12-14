@@ -2,6 +2,8 @@
   "status.running": "Android چل رہا ہے",
   "status.runningMemory": "Android چل رہا ہے · {mb} MB",
   "status.paused": "Android رکا ہوا ہے",
+  "status.playing": "Android آواز چلا رہا ہے",
+  "status.noWindow": "Android کسی کھلی ونڈو کے بغیر چل رہا ہے",
   "status.stop": "Android بند کریں",
   "status.settings": "Android کی ترتیبات…",
   "settings.title": "Android ایپس",

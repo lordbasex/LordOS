@@ -2,6 +2,8 @@
   "status.running": "Az Android fut",
   "status.runningMemory": "Az Android fut · {mb} MB",
   "status.paused": "Az Android szünetel",
+  "status.playing": "Az Android hangot játszik le",
+  "status.noWindow": "Az Android nyitott ablak nélkül fut",
   "status.stop": "Android leállítása",
   "status.settings": "Android-beállítások…",
   "settings.title": "Android-alkalmazások",

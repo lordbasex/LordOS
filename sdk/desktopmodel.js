@@ -250,14 +250,16 @@ export function outOfSight(list, active, overview, ids, frameOf, opaqueOf) {
 // 2026-12-13 O-2). It still starts at that count's step (`n`), and goes on to the next one while a window already
 // has its corner there. others: the frames of the windows that show ({ x, y }); all taken: the first one.
 export const CASCADE_STEP = 24, CASCADE_SLOTS = 5, CASCADE_NEAR = 8;
-export function cascadeSpot(base, n, others, area) {
+// step, slots: the cascade's own (a Linux window's 24 px and 5 steps by default; a LordOS app's 30 and 6).
+export function cascadeSpot(base, n, others, area, step = CASCADE_STEP, slots = CASCADE_SLOTS) {
+  const CASCADE_STEP_ = step > 0 ? step : CASCADE_STEP, CASCADE_SLOTS_ = slots >= 1 ? Math.trunc(slots) : CASCADE_SLOTS;
   const at = (i) => {
-    const x = base.x + i * CASCADE_STEP, y = base.y + i * CASCADE_STEP;
+    const x = base.x + i * CASCADE_STEP_, y = base.y + i * CASCADE_STEP_;
     return { x: Math.round(Math.max(area.x, Math.min(x, area.x + area.w - base.w))), y: Math.round(Math.max(area.y, Math.min(y, area.y + area.h - base.h))) };
   };
   const taken = (p) => (others || []).some((o) => o && Math.abs(o.x - p.x) < CASCADE_NEAR && Math.abs(o.y - p.y) < CASCADE_NEAR);
-  const first = ((Math.trunc(Number(n)) || 0) % CASCADE_SLOTS + CASCADE_SLOTS) % CASCADE_SLOTS;
-  for (let k = 0; k < CASCADE_SLOTS; k++) { const p = at((first + k) % CASCADE_SLOTS); if (!taken(p)) return p; }
+  const first = ((Math.trunc(Number(n)) || 0) % CASCADE_SLOTS_ + CASCADE_SLOTS_) % CASCADE_SLOTS_;
+  for (let k = 0; k < CASCADE_SLOTS_; k++) { const p = at((first + k) % CASCADE_SLOTS_); if (!taken(p)) return p; }
   return at(first);
 }
 
