@@ -138,22 +138,6 @@ In development (the latest release is 0.8.10.1-beta).
   - `android_store_scene` types `org.example.jotter` (18 characters) at 30 ms into the section's search. It checks that
     every character is in the field, that no key's own turn makes the list's nodes, and that the list then shows the
     search. Before the fix, single key turns made 150 and 180 nodes; with it, 6 at most.
-- **Keyboard and mouse: a key or button release is no longer lost when the kernel's event queue overflows.** When the
-  main loop was away long enough (the S-2 stall above), the kernel dropped the device's queued events and sent
-  `SYN_DROPPED`, and `input.c` read on as if nothing had happened. A release lost that way left a key repeating, a
-  modifier held or a drag going. Now, for a keyboard or a mouse (touchpads and tablets already resynced in their own
-  drivers):
-  - the events up to the next `SYN_REPORT` are skipped;
-  - the kernel is asked which keys are down (`EVIOCGKEY`);
-  - every key or button that lord-server had delivered as down and that is up now gets its release;
-  - from then on, a release or repeat of a key never delivered down goes no further (its press was dropped, or its
-    release was already made up).
-
-  The keys counted as held are only those actually delivered (after the brightness-echo and system-keys filters).
-
-  A key pressed during the gap gets no press, because typing it late or twice would be worse. The log says "the
-  kernel's event queue overflowed; keys resynced". There are new `inputkind-test` cases (`input_held_note`,
-  `input_resync_releases`).
 - **Android apps: a removed app's launcher entry goes within seconds, not after the next 20 s pass (QA ws246 R-2).**
   The Store asks lord-droid-wm to sync right after Android confirms a removal. Android's own app list usually still has
   the app at that moment, so the entry stayed until `androidsys.js`'s 20 s pass. On VM 154 that was 21–34 s, and QA

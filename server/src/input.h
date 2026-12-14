@@ -21,9 +21,6 @@ typedef struct {
     int led_state;                /* the lights last written to it, -1 none yet */
     int syskeys;                  /* only system keys (a tablet's volume buttons): not grabbed, filtered (inputkind.h) */
     unsigned echoed;              /* brightness up (1) / down (2) pressed here as another device's echo: dropped */
-    unsigned long held[(KEY_CNT + 8 * sizeof(unsigned long) - 1) / (8 * sizeof(unsigned long))];  /* keys down as delivered */
-    int dropped;                  /* SYN_DROPPED seen: skipping to the next SYN_REPORT, then a resync (inputkind.h) */
-    int resynced;                 /* a resync happened: a release of a key not held goes no further */
 } InputDevice;
 
 typedef struct {
