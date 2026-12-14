@@ -841,6 +841,7 @@ EOF
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
+    if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
     # a field's caret by grapheme cluster and on screen in mixed directions (sdk/textfieldmodel.js, lord.text.carets)
     if have node; then run "textfield-cluster-test (sdk/textfieldmodel.js)" node tests/textfield_cluster_test.mjs
     else skip "textfield-cluster-test" "node"; fi
