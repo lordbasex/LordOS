@@ -738,6 +738,9 @@ export const wm = {
   },
   move: (id, x, y) => isWindowLocked(id) || patch(id, { x: Math.round(x), y: Math.round(Math.max(workAreaOf(displayAt(x, y)).y, y)), maximized: false, snapped: null, restore: null, oskFrame: null }),
   resize: (id, w, h) => isWindowLocked(id) || patch(id, { w: Math.round(w), h: Math.round(h) }),
+  // a new size and place together, with nothing else touched (snapped, restore and the keyboard's lift stay): an app's
+  // own size that had to be fitted into the work area (sdk/wayland.js 'geometry'). A locked window stays as it is.
+  fit: (id, f) => isWindowLocked(id) || patch(id, { x: Math.round(f.x), y: Math.round(f.y), w: Math.round(f.w), h: Math.round(f.h) }),
   setFrame: (id, f) => patch(id, { ...f, maximized: false, snapped: null, restore: null, oskFrame: null }),
   // The on-screen keyboard moves the window with the field out of its way, and puts it back as it was
   // (sdk/osk.js). A window the person moves meanwhile stays where they left it.
