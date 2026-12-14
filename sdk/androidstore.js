@@ -244,18 +244,19 @@ function openWhenListed(pkg) {
   setOpening(pkg, true);
   // a launch for the lifecycle: Android isn't frozen under the wait (launchApp below holds it again for the app itself)
   noteAndroidLaunch(pkg);
-  let p, stopped = false;
+  let p, stopped = false, launched = false;
   try { p = Promise.resolve(ensureAndroid()); } catch (err) { p = Promise.resolve(); }
   p.catch(() => {}).then(() => whenAndroidReady()).then((v) => { stopped = v === 'stopped'; return stopped ? null : entryOf(pkg, OPEN_ENTRY_MS); })
     .then((e) => {
-      if (e) { launchApp(`desktop:${e.desktopId}`); return; }
+      // the launch holds Android itself (its watcher ends that hold): this wait's hold is not ended under it
+      if (e) { launched = launchApp(`desktop:${e.desktopId}`) !== false; return; }
       // stopped meanwhile: says so (and goes once Android runs again); else the entry never came: the general message
       const code = stopped ? 'android.notRunning' : 'android.noLauncherEntry';
       // never over another action's message that came meanwhile
       const cur = state.get().msg;
       if (!cur || cur.pkg === pkg) patch({ msg: { pkg, ok: false, key: M.errorKey(code), code } });
     })
-    .catch(() => {}).finally(() => { setOpening(pkg, false); endAndroidLaunch(pkg); });
+    .catch(() => {}).finally(() => { setOpening(pkg, false); if (!launched) endAndroidLaunch(pkg); });
 }
 
 // Before the person's Stop: the apps installed a moment ago get their launcher entries (androidsys.js holdStop; the
