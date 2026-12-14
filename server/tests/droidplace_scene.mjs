@@ -39,8 +39,11 @@ import { windows, screenDisplays, workAreaOf } from ${P('sdk/index.js')};
 import { switcherState } from ${P('sdk/appswitcher.jsx')};
 const log = (s) => console.log('SCENE ' + s);
 const fr = (w) => [w.x, w.y, w.w, w.h].map(Math.round).join(',');
-let last = {};
+let last = {}, count = -1;
 windows.subscribe(() => {
+  // how many Linux windows are open, said at each change (case 9 waits for it instead of sleeping)
+  const n = windows.get().filter((w) => String(w.id).startsWith('linux')).length;
+  if (n !== count) { count = n; log('count ' + n); }
   for (const w of windows.get()) {
     if (!String(w.id).startsWith('linux')) continue;
     const k = fr(w) + ' max=' + (w.maximized ? 1 : 0);

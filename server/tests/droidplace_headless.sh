@@ -194,16 +194,31 @@ if not ready(): fail('9: the scene never got ready'); stop()
 else:
     env = socket_env()
     def bg(app, hold): return subprocess.Popen(['./build/droidplace-client', app, '921', '576', str(hold)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    gone = bg('org.example.passing', 1500); time.sleep(0.7)
-    one = bg('waydroid.org.example.first', 6000); gone.communicate(timeout=30); time.sleep(0.6)
-    two = bg('waydroid.org.example.second', 2500); two.communicate(timeout=30); time.sleep(0.3)
+    # each step waits for the scene to say the count of windows it expects (no sleeps: under load the order would not
+    # hold and the check would pass for nothing): passing 1, first 2, passing gone 1, second 2
+    def counts(): return [int(x) for x in re.findall(r'SCENE count (\d+)', logs())]
+    def wait_counts(want, secs=40):
+        t1 = time.time()
+        while time.time() - t1 < secs:
+            if counts()[-len(want):] == want: return True
+            time.sleep(0.1)
+        return False
+    base = len(counts())
+    gone = bg('org.example.passing', 600000); ok9 = wait_counts([1])
+    one = bg('waydroid.org.example.first', 600000); ok9 = ok9 and wait_counts([1, 2])
+    gone.kill(); gone.communicate(); ok9 = ok9 and wait_counts([1, 2, 1])
+    two = bg('waydroid.org.example.second', 600000); ok9 = ok9 and wait_counts([1, 2, 1, 2])
+    time.sleep(0.5)
+    seq = counts()[base:]
+    two.kill(); two.communicate()
     L = logs()
     def last(app):
         r = re.findall(r'SCENE win \S+ app=%s t=\d+ rect=(-?\d+),(-?\d+),(\d+),(\d+)' % re.escape(app), L)
         return tuple(map(int, r[-1])) if r else None
     a, b = last('waydroid.org.example.first'), last('waydroid.org.example.second')
     one.kill(); one.communicate()
-    if not a or not b: fail(f'9: both windows must show: {a} {b}')
+    if not ok9 or seq[-4:] != [1, 2, 1, 2]: fail(f'9: the windows did not open and close in the order the case needs (counts {seq})')
+    elif not a or not b: fail(f'9: both windows must show: {a} {b}')
     elif abs(a[0] - b[0]) < 8 and abs(a[1] - b[1]) < 8: fail(f'9: the second Android window opened exactly on the first: {a} {b}')
     elif not (ax <= b[0] and ay <= b[1] and b[0] + b[2] <= ax + aw and b[1] + b[3] <= ay + ah): fail(f'9: the second window passes the work area: {b}')
     else: print(f'ok: 9. a second Android window opened with the same count of windows is cascaded: {a[:2]} then {b[:2]}')

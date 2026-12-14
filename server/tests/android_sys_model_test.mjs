@@ -143,18 +143,25 @@ eq('background not an array', M.backgroundList('org.a.b'), []);
 eq('item hidden', M.itemState({ running: false }), { shown: false });
 eq('item running', M.itemState({ running: true, frozen: false, memoryMiB: 812 }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
 eq('item paused', M.itemState({ running: true, frozen: true }).key, 'android.status.paused');
-// running, not paused, no Android window open (QA O-1: VLC kept playing after its window closed)
+// running, not paused, no Android window open for a while (QA O-1: VLC kept playing after its window closed)
 {
-  const run = { running: true, frozen: false, memoryMiB: 812 };
+  const run = { running: true, frozen: false, ready: true, memoryMiB: 812 };
   const vlc = { app: 'Android', corked: false, mute: false };
-  eq('item: a window open: running, as before', M.itemState(run, { windows: 1, inputs: [vlc] }), { shown: true, key: 'android.status.running', memoryMiB: 812 });
-  eq('item: no window and Android\'s stream plays', M.itemState(run, { windows: 0, inputs: [{ app: 'Firefox', corked: false }, vlc] }), { shown: true, key: 'android.status.playing', memoryMiB: 812, attention: true });
-  eq('item: no window, its stream corked', M.itemState(run, { windows: 0, inputs: [{ ...vlc, corked: true }] }).key, 'android.status.noWindow');
-  eq('item: no window, its stream muted', M.itemState(run, { windows: 0, inputs: [{ ...vlc, mute: true }] }).key, 'android.status.noWindow');
-  eq('item: no window, another app plays', M.itemState(run, { windows: 0, inputs: [{ app: 'Firefox', corked: false }] }).key, 'android.status.noWindow');
-  eq('item: no window, no sound state', [M.itemState(run, { windows: 0 }).key, M.itemState(run, { windows: 0, inputs: null }).attention], ['android.status.noWindow', true]);
-  eq('item: paused wins, no attention', M.itemState({ running: true, frozen: true }, { windows: 0, inputs: [vlc] }), { shown: true, key: 'android.status.paused', memoryMiB: 0 });
-  eq('item: stopped', M.itemState({ running: false }, { windows: 0, inputs: [vlc] }), { shown: false });
+  const Q = M.NO_WINDOW_NOTICE_MS;
+  const plain = { shown: true, key: 'android.status.running', memoryMiB: 812 };
+  eq('item: a window open: running, as before', M.itemState(run, { windows: 1, playing: true, quietMs: Q * 2 }), plain);
+  eq('item: no window for a while and Android\'s stream plays', M.itemState(run, { windows: 0, playing: true, quietMs: Q }), { shown: true, key: 'android.status.playing', memoryMiB: 812, attention: true });
+  eq('item: no window for a while, no sound', M.itemState(run, { windows: 0, playing: false, quietMs: Q }), { shown: true, key: 'android.status.noWindow', memoryMiB: 812, attention: true });
+  eq('item: the last window just closed (Android pauses by itself in a moment): nothing yet', M.itemState(run, { windows: 0, playing: true, quietMs: Q - 1 }), plain);
+  eq('item: the notice waits longer than the pause does', Q > M.FREEZE_GRACE_MS + 30000 + 5000, true);
+  eq('item: starting (not ready yet)', M.itemState({ ...run, ready: false }, { windows: 0, playing: false, quietMs: Q }), plain);
+  eq('item: an app\'s loading window is up', M.itemState(run, { windows: 0, starting: true, quietMs: Q }), plain);
+  eq('item: stopping', M.itemState({ ...run, busy: 'stopping' }, { windows: 0, quietMs: Q }), plain);
+  eq('item: an install keeps Android up', M.itemState({ ...run, androidBusy: 'install' }, { windows: 0, quietMs: Q }), plain);
+  eq('item: no more given: as before', M.itemState(run), plain);
+  eq('item: paused wins, no attention', M.itemState({ running: true, frozen: true, ready: true }, { windows: 0, playing: true, quietMs: Q }), { shown: true, key: 'android.status.paused', memoryMiB: 0 });
+  eq('item: stopped', M.itemState({ running: false }, { windows: 0, playing: true, quietMs: Q }), { shown: false });
+  eq('playing: Android\'s stream', [M.androidPlaying([{ app: 'Firefox', corked: false }, vlc]), M.androidPlaying([{ ...vlc, corked: true }]), M.androidPlaying([{ ...vlc, mute: true }]), M.androidPlaying([{ app: 'Firefox' }])], [true, false, false, false]);
   eq('playing: odd input', [M.androidPlaying(undefined), M.androidPlaying([null, {}]), M.androidPlaying('Android')], [false, false, false]);
 }
 

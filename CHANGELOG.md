@@ -74,7 +74,8 @@ In development (the latest release is 0.8.10.1-beta).
 - **A second Android window no longer opens exactly on top of the first (QA 2026-12-13, O-2).** A new Linux or
   Android window was cascaded by the count of open windows alone, so two windows opened while that count was the same
   (an Android app's loading window comes and goes in between) got the very same place. The cascade now also skips a
-  step where a window that shows already has its corner (`sdk/desktopmodel.js` `cascadeSpot`, used by
+  step where a window that shows already has its corner (when every step is taken, or the window has a remembered
+  place, it still goes where it went before) (`sdk/desktopmodel.js` `cascadeSpot`, used by
   `sdk/wayland.js` for every Linux and Android window and by `sdk/windows.js` for LordOS's own apps, which had the
   same rule by count; in every theme; a remembered or restored place still comes first). Tests:
   `tests/desktop_model_test.mjs` (QA's own frames, three work areas), `tests/cascade_scene.mjs` in the real tree of
@@ -83,7 +84,8 @@ In development (the latest release is 0.8.10.1-beta).
   headless lord-server.
 - **Android's item by the clock says when Android runs with no window open (QA 2026-12-13, O-1).** VLC went on
   playing after its window was closed, and nothing on screen said so or offered a stop. While Android runs, is not
-  paused and has no window open, the item shows a dot and its menu's first line reads "Android is playing sound"
+  paused and has had no window open for 45 seconds (longer than it takes to pause by itself; not while it starts,
+  stops, installs or an app is opening), the item shows a dot and its menu's first line reads "Android is playing sound"
   when LordOS's own sound state has a stream of Android's that plays (the sound relay's client, "Android"; nothing is
   asked of Android), or "Android is running with no window open" otherwise; "Stop Android" is the same row as before
   (the person's own). Both lines in every language. `sdk/androidsysmodel.js` `itemState`, `androidPlaying`;
