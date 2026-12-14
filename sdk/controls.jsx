@@ -19,7 +19,7 @@ import { useHandsDenyScope, strongerDeny } from './handsscope.js';
 import { menuStep, within } from './focusmodel.js';
 import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
-import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W } from './menunav.js';
+import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W, rowDeny } from './menunav.js';
 import { findChar } from './listmodel.js';
 
 // Design tokens (docs/DESIGN.md): an 8 px grid, desktop-standard type sizes and control heights.
@@ -281,7 +281,7 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   const on = lit && t.menuHighlight !== 'subtle';     // 'subtle' (a theme token): a light fill, the text keeps its color
   return (
     <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
-      handsDeny={it.handsDeny === 'never' ? 'never' : undefined}
+      handsDeny={rowDeny(it)}
       accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: it.detail ? 40 : 24, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: on ? t.accent : lit ? t.hover : 'transparent', opacity: it.disabled ? 0.4 : 1 }}>

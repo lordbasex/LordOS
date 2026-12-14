@@ -14,7 +14,7 @@ import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 import { direction } from './i18n.js';
 import { takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from './components.jsx';
-import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
+import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, holdsPersonRow, rowDeny, SUBMENU_MARK_STYLE, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
 
 const inside = (inst, ref) => { for (let n = inst; n; n = n.parent) if (n === ref?.current) return true; return false; };
 const ITEM_H = 24;
@@ -63,7 +63,7 @@ function MenuBox({ items, left, top, width, active, onRow, onPick, onMove, onEnt
         return (
           <View key={i} onMouseEnter={() => onRow(i)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
             handsFinal={it.final === true ? true : it.final === false ? undefined : it.danger || it.destructive ? 'auto' : undefined}
-            handsDeny={it.handsDeny === 'never' ? 'never' : undefined}
+            handsDeny={rowDeny(it)}
             onClick={() => { if (!it.disabled) onPick(i); }}
             style={{ height: ITEM_H, marginHorizontal: 5, paddingHorizontal: 9, borderRadius: 5, flexDirection: 'row', alignItems: 'center', backgroundColor: on ? t.accent : 'transparent' }}>
             <Text style={{ width: 16, fontSize: 11, color: on ? '#fff' : t.text }}>{it.checked ? '✓' : ''}</Text>
@@ -156,7 +156,7 @@ export function ContextMenu({ x, y, items, onClose, bounds = { w: 4000, h: 4000 
       else if (act === 'first' || act === 'last') { if (s && !inSub) closeSub(); go(edgeIndex(list, act === 'last')); }
       // a row that is never an agent's (handsDeny 'never') or final: not chosen by an agent's key either (the menu takes
       // the keys with no node focused, so the key gate has no row to ask; a click on the row is refused by lord-server)
-      else if (act === 'activate' && list[a] && (list[a].handsDeny === 'never' || list[a].final === true) && agentRefused(null)) { /* swallowed */ }
+      else if (act === 'activate' && list[a] && (rowDeny(list[a]) !== undefined || list[a].final === true) && agentRefused(null)) { /* swallowed */ }
       else if (act === 'activate') { if (selectable(list[a])) { if (!inSub && list[a].submenu) openSub(a, true); else { close(); list[a].onClick?.(); } } }
       else if (act === 'open') { if (!inSub && selectable(list[a]) && list[a].submenu) openSub(a, true); }
       else if (act === 'back') { if (s) closeSub(); }

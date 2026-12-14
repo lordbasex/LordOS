@@ -384,8 +384,27 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const walk = (dir) => readdirSync(`${root}${dir}`, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(jsx|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
   const finalRows = isolated.flatMap((id) => walk(`apps/${id}`).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /\{[^{}]*\blabel:[^{}]*\bfinal: true|\{[^{}]*\bfinal: true[^{}]*\blabel:/.test(l)).map(([f2, n]) => `${f2}:${n}`)));
   yes(`no isolated app's menu has a final row (${finalRows})`, finalRows.length === 0);
+  // one test (sdk/menunav.js rowDeny) for a row's own mark and for the submenu's: a row holdsPersonRow counts is marked itself
+  yes('the SDK\'s menu rows take their handsDeny from rowDeny', /handsDeny=\{rowDeny\(it\)\}/.test(src('sdk/contextmenu.jsx')) && /handsDeny=\{rowDeny\(it\)\}/.test(c));
+  yes('holdsPersonRow asks rowDeny', /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(src('sdk/menunav.js')));
+  // lord-server fails closed on a surface of the overlay or popover layer that nothing classified, so a theme's menu
+  // needs no mark to be safe; and the field mark that lifts it is set by the SDK's focus code only, for a field's box
+  const hm = src('server/src/hands/handsmark.c');
+  yes('lord-server refuses an unclassified surface of the pop-up layers', /!popup_has\(c, 0, 0\) && !popup_has\(c, 0, 1\) && popup_shows\(c, 0, l->layout_ok\)\) return HANDS_WHY_DENIED_NODE/.test(hm));
+  const users = ['apps', 'sdk', 'themes', 'runtime'].flatMap((d) => walk(d)).filter((f) => !/\.bundle\.js$/.test(f) && /handsField/.test(src(f)));
+  yes(`handsField is set in one place, the SDK's focus code (${users})`, users.length === 1 && users[0] === 'sdk/components.jsx');
+  yes('and only for the box of a text field (a token alone, as a menu takes the keys, says nothing)', /const n = tok !== null \? boxes\.get\(tok\)\?\.current : null;/.test(src('sdk/components.jsx')));
   // The themes' own menus (themes/<id>/components/Menu.jsx) are a pinned snapshot of LordOS-themes-official
-  // (tools/themes-sync.mjs): their handsPopup mark comes with a change there, not here (docs/HANDS.md, known limits).
+  // (tools/themes-sync.mjs). Unmarked, lord-server refuses an agent's keys in them whole. Marked (handsPopup), every
+  // part must be there: the row's own mark from the same test the submenu's mark uses, and the submenu's mark.
+  for (const id of ['default', 'cube', 'classic']) {
+    const m = src(`themes/${id}/components/Menu.jsx`);
+    if (!/handsPopup/.test(m)) { yes(`${id}'s menu says nothing of itself: refused whole by lord-server`, !/holdsPersonRow|rowDeny/.test(m)); continue; }
+    yes(`${id}'s menu: the row's handsDeny comes from rowDeny`, /handsDeny=\{rowDeny\((it|item)\)\}/.test(m) && !/handsDeny === 'never' \? 'never' : undefined/.test(m));
+    yes(`${id}'s menu: holdsPersonRow asks the same rowDeny`, /const rowDeny = /.test(m) && /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(m));
+    yes(`${id}'s menu: a row whose submenu holds a person's row is marked`, /submenu && holdsPersonRow\((it|item)\.submenu\) \? <View handsDeny="never" style=\{SUBMENU_MARK_STYLE\} \/>/.test(m));
+    yes(`${id}'s menu: a final row is marked`, /handsFinal=\{(it|item)\.final === true \? true : undefined\}/.test(m));
+  }
 }
 
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

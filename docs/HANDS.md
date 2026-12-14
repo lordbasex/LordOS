@@ -1293,7 +1293,7 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   focused still reaches a person-only page's own listeners, if it has any; a menu with one never row refuses every
   agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
   `tests/hands_e2e.py` `popup_keys`).
-  A menu says it takes the keys with `handsPopup` (a node prop that only ever takes an agent's input away; the SDK's
+  A menu says it takes the keys with `handsPopup` (a node prop; the SDK's
   context menu, `MenuButton`'s and `Dropdown`'s lists set it; `tests/hands_deny_test.mjs` holds the marks). In such a menu a final row counts too (`handsFinal` true: Delete Immediately, Empty Trash, Stop
   Android; `'auto'` in the window the person lent, as for its click; `final-action`); a sheet's final button does not close its fields to the
   agent's text, its press is asked for itself. The context menu is drawn in place, in no layer: lord-server finds it
@@ -1301,10 +1301,25 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   never, final, person-only or protected row refuses every agent key and text while it is open, Escape included (the
   agent clicks a free row, or elsewhere to close it). The tree is asked before the key, and a key may open a submenu: a row whose
   submenu holds a never or final row at any depth carries a never mark of no size (`sdk/menunav.js`
-  `holdsPersonRow`), so the keys are refused while its parent menu is open. Known limit: the themes' own menus (the menu bar's and the Dock's, `themes/<id>/components/Menu.jsx`) are drawn
-  in the popover layer, so a never, person-only or protected row in one refuses the keys already, but they do not
-  carry `handsPopup` yet, so a final row in one (Empty Trash in the Dock's menu) does not: the themes are a pinned
-  snapshot of LordOS-themes-official and the mark is a change there. Known limit: in an isolated app the rule
+  `holdsPersonRow`), so the keys are refused while its parent menu is open. **Fail closed.** In the `overlay` and `popover` layers `handsPopup` also means
+  "this surface has been classified". A surface there that shows and holds no `handsPopup` (a theme's own menu,
+  `themes/<id>/components/Menu.jsx`, which takes the keys with a token and no node; a theme's panel) refuses every
+  agent key and text, `hidden-from-agent`, whatever its rows are: lord-server does not depend on a theme marking
+  anything. A classified one is asked for its rows as above. `handsField` is the one prop here that GIVES: the SDK's
+  focus code (`sdk/components.jsx` `setFocus`) sets it on the box of the text field that has the keys (a `TextInput`,
+  a `TextArea`, the password field; never for a token alone, never as a React prop), and an unclassified surface that
+  holds that box keeps the agent's keys (the launcher's and Search's field). It lifts that one rule and no other: it
+  is asked after everything else, so a person-only surface, a never or person-only row, a protected or secret field
+  and a marked menu's final row are refused with it set, and a field in a window behind lifts nothing
+  (`build/hands-test` `popups`). So while a theme's panel (Control Center, notifications, the start menu) is open
+  and no field of its own has the keys, an agent's keys are refused; it clicks, or closes the panel. A box of one
+  point (a theme's keeper of a layer) is no surface; before the layer is laid out every box counts. The trust limit:
+  both marks are the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
+  classified falsely (a community theme can set either on its own nodes). The official themes' `Menu.jsx` carry the
+  marks in LordOS-themes-official from the commit after the pinned one; a row's own mark and the submenu's come from
+  one test (`rowDeny`: 'never' stays never, any other `handsDeny` is marked too). `tests/hands_e2e.py` `theme_menus`
+  runs the five official themes' real bundles: a theme's menu refused, Empty Trash… lit and the agent's Return, its
+  click too, refused, nothing emptied. Known limit: in an isolated app the rule
   is the app's marks (`BOP_HANDS_MARKS`), which carry never and person-only places but not final rows. It becomes
   real the day an isolated app (Mail, Calendar, Contacts, Reminders, Passwords) gains a menu with a `final: true`
   row: an agent's Down would move the highlight and the person's Return would choose it. No such row exists today

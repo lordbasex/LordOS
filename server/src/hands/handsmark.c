@@ -189,6 +189,22 @@ static int inplace_walk(const Node *n, const Node *root, int depth) {
     for (const Node *c = n->first; c; c = c->next) { int w = inplace_walk(c, root, depth + 1); if (w) return w; }
     return 0;
 }
+/* a mark under n: the classified menu (handsPopup), or the text field with the keys (handsField) */
+static int popup_has(const Node *n, int depth, int field) {
+    if (!n || n->s.display_none || depth > 4096) return 0;
+    if (field ? n->hands_field : n->hands_popup) return 1;
+    for (const Node *c = n->first; c; c = c->next) if (popup_has(c, depth + 1, field)) return 1;
+    return 0;
+}
+/* something of n shows: a box of its own (not box-none), bigger than a point once the layer is laid out (laid; a
+ * theme's 1 x 1 keeper of a layer is nothing; before the layout every box counts) */
+static int popup_shows(const Node *n, int depth, int laid) {
+    if (!n || n->s.display_none) return 0;
+    if (depth > 4096) return 1;
+    if (n->s.pointer_none != POINTER_BOX_NONE && (!laid || (n->w > 1 && n->h > 1))) return 1;
+    for (const Node *c = n->first; c; c = c->next) if (popup_shows(c, depth + 1, laid)) return 1;
+    return 0;
+}
 int hands_popup_why(const Node *root) {
     for (const Node *l = root ? root->first : NULL; l; l = l->next) {
         int z = (int)l->s.z_index;
@@ -196,6 +212,16 @@ int hands_popup_why(const Node *root) {
         if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) { int w = inplace_walk(l, root, 0); if (w) return w; continue; }
         /* the layer's own container is not a pop-up: what it holds is */
         for (const Node *c = l->first; c; c = c->next) { int w = popup_walk(c, root, 0, 0); if (w) return w; }
+    }
+    /* Fail closed (Claude Security on H-1, 2026-12-14): a surface of those layers that nothing classified. A theme's
+     * menu takes the keys with a token, no node, and lord-server cannot know its rows: with no handsPopup in it, it is
+     * refused whatever it holds. Asked after everything above, so the one thing that lifts it, the text field with the
+     * keys inside that very surface (handsField), lifts nothing else. */
+    for (const Node *l = root ? root->first : NULL; l; l = l->next) {
+        int z = (int)l->s.z_index;
+        if (z < HANDS_POPUP_Z0 || z >= HANDS_POPUP_Z1) continue;
+        for (const Node *c = l->first; c; c = c->next)
+            if (!popup_has(c, 0, 0) && !popup_has(c, 0, 1) && popup_shows(c, 0, l->layout_ok)) return HANDS_WHY_DENIED_NODE;
     }
     return 0;
 }

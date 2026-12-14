@@ -29,17 +29,45 @@ In development (the latest release is 0.8.10.1-beta).
   them don't count. The context menu is drawn in place, in no layer, so the walk did not see it: with Files' menu
   open on a file, an agent's Down moved the highlight onto "Share with an Android app" (a never row) and the person's
   own Return then opened it (QA, on the first test build). A menu now says it takes the keys with a new node prop,
-  `handsPopup` (`ui.h` `hands_popup`; it only ever takes an agent's input away; the SDK's context menu, `MenuButton`'s
-  and `Dropdown`'s lists; the themes' own menus do not carry it yet, they are a snapshot of LordOS-themes-official, so
-  a final row of the menu bar's or the Dock's menus is not covered; a row whose submenu
-  holds a never or final row is marked as well, so the key that would open that submenu is refused), and lord-server asks what such a menu holds wherever it shows in its own tree: one with a never,
+  `handsPopup` (`ui.h` `hands_popup`; the SDK's context menu, `MenuButton`'s
+  and `Dropdown`'s lists; a row whose submenu
+  holds a never or final row is marked as well, so the key that would open that submenu is refused; one test,
+  `sdk/menunav.js` `rowDeny`, decides a row's own mark and the submenu's, so a row with `handsDeny: true` is marked on
+  the row too), and lord-server asks what such a menu holds wherever it shows in its own tree: one with a never,
   final (`final-action`: Delete Immediately, Empty Trash, Stop Android), person-only or protected row refuses every
-  agent key and text while it is open, Escape included. A sheet's final button does not close its fields. Settings →
+  agent key and text while it is open, Escape included. A sheet's final button does not close its fields.
+  **Fail closed for what nothing classified** (Claude Security on this change): a theme's own menu (the Dock's, the
+  taskbar's, a window's menu; `themes/<id>/components/Menu.jsx`) takes the keys with a token and no node and carried
+  no mark, so with one open an agent's Return on a lit "Empty Trash…" opened the Trash's confirmation, and its Down
+  moved the highlight for the person's next Return. lord-server no longer depends on a theme saying anything: a surface
+  of the `overlay` or `popover` layer that shows and holds no `handsPopup` refuses every agent key and text
+  (`hidden-from-agent`), whatever its rows are; `handsPopup` there now also means "this surface has been classified",
+  and a classified one is asked for its rows as before. One thing lifts that rule, and only that rule: the text field
+  that has the keys is inside that very surface (the launcher's and Search's field). The SDK's focus code says so
+  on the field's box (`handsField`, `ui.h` `hands_field`; set in `sdk/components.jsx` `setFocus`, never a React prop
+  and never for a token alone, which is how a menu takes the keys). That mark gives, so it is asked last: with it set a
+  person-only surface, a never or person-only row, a protected field, a secret field and a marked menu's final row are
+  refused exactly as before (`build/hands-test` holds each). A field with the keys in a window behind lifts nothing,
+  so while a theme's Control Center, notification panel or start menu is open and no field of its own has the keys,
+  the agent's keys are refused; it clicks, or closes the panel. A theme's one-point keeper of a layer is not a
+  surface. The mark is the theme's or the SDK's own declaration: the rule catches a surface nobody classified, not
+  one classified falsely. The desktop's Trash icon's "Empty Trash" row is `final` now, as the Dock's and Files' are
+  (an agent's click or key on it was the confirmation's to refuse before). The official themes' menus get their
+  marks in LordOS-themes-official (prepared, not published yet); until the pin moves they are refused whole. An
+  agent's click on a final row of a theme's menu was refused before and is (`final-action`; the rows carried
+  `handsFinal`). Settings →
   Cloud's radio keys, a listener with no node, ignore an agent's key. Isolated apps
   already refused this since the boxes of the entry below (the same case is in `build/hands-test` `boxes`). Tests:
   `build/hands-test` `popups` and the call path (Down, Up, Return, space, KP_Enter, Escape, Tab, a letter and text, 17
   checks that fail without the walk), `tests/hands_e2e.py` `popup_keys` on a private desktop (Settings → Session's
   list opened by the person's click: 9 checks fail on the old gate, where the person's Return then chose "Ask") and
+  `theme_menus` (on the real bundles of the five official themes, each on a private desktop of its own: nothing open,
+  the agent's key goes in; the window's menu, the theme's own, opened by the person: Down, Return, space and text
+  refused, Files still open; the Trash's menu from the Dock, the desktop icon, the Classic taskbar or Files' sidebar
+  with the person's pointer on "Empty Trash…": the agent's Return, KP_Enter, space, Down, Up and text refused, its
+  click by ref and by coordinate refused as final, nothing emptied and no confirmation, the trail refused; the
+  person's own Return then opens the confirmation, itself the person's, and their Escape leaves the file; 136
+  checks) and
   `menu_keys` (QA's sequence on the Trash's menu, which has a final row: the agent's Down x3, Return, Up, space and
   text refused, then the person's Down and Return put the file back; 9 checks fail without the rule, where the
   person's keys landed two rows further).

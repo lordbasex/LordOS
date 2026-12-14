@@ -295,6 +295,18 @@ def person_click(a, text, pattern):
     return True
 
 
+def person_at(a, x, y, button=0):
+    """the person's own press and release at x, y (the test hooks, a real pointer); button 2 is the right one"""
+    for cmd in (f'ptr {x} {y}', f'btn {button} 1', f'btn {button} 0'):
+        a.hook(cmd)
+
+
+def person_key(a, code):
+    """the person's own key (an evdev code: 1 Escape, 28 Return, 108 Down)"""
+    a.hook(f'key {code} 1')
+    a.hook(f'key {code} 0')
+
+
 def png_rgb(data):
     """the RGB rows of an 8-bit RGB PNG (what lord-server writes)"""
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
@@ -1546,6 +1558,143 @@ def menu_keys():
         check(not k.startswith('ERROR'), f'the menu closed: the agent\'s keys go again ({k[:60]})')
     finally:
         a.close()
+
+
+def theme_desktop(theme, app='files'):
+    """a QA desktop in one of the official themes, a file in its Trash: the demo home is seeded before lord-server
+    starts (tests/qa_note/qa-lord-server.sh), since the shell loads the theme settings.json names"""
+    seed = tempfile.mkdtemp(prefix='hands-e2e-seed-')
+    for d in ('.config/lordos', '.local/share/Trash/files', '.local/share/Trash/info'):
+        os.makedirs(os.path.join(seed, d))
+    with open(os.path.join(seed, '.config/lordos/settings.json'), 'w') as f:
+        json.dump({'schema': 9, 'desktopChosen': True, 'welcomeShown': True, 'language': 'en', 'mode': 'dark', 'theme': theme}, f)
+    with open(os.path.join(seed, '.local/share/Trash/files/qa-theme.txt'), 'w') as f:
+        f.write('kept')
+    with open(os.path.join(seed, '.local/share/Trash/info/qa-theme.txt.trashinfo'), 'w') as f:
+        f.write('[Trash Info]\nPath=/nowhere/qa-theme.txt\nDeletionDate=2026-12-13T10:00:00\n')
+    a = Agent(app, qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', theme, 'theme.bundle.js'),
+                       'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+    return a, seed
+
+
+OFFICIAL_THEMES = ('default', 'classic', 'cube', 'luna', 'workspaces')
+
+
+def theme_menus():
+    print('14d. every official theme: a menu of the theme takes no key from the agent, Empty Trash stays the person\'s (Claude Security on H-1)')
+    # A theme's own menu (themes/<id>/components/Menu.jsx) takes the keys with a token, no node: lord-server cannot know
+    # its rows, so one that says nothing of itself (no handsPopup) is refused whole (hidden-from-agent); one that is
+    # classified is asked for its rows, and "Empty Trash…" is final (final-action). Either way nothing is emptied.
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    mid = lambda m, i=1: (int(m.group(i)) + int(m.group(i + 2)) // 2, int(m.group(i + 1)) + int(m.group(i + 3)) // 2)
+    for theme in OFFICIAL_THEMES:
+        if not os.path.exists(os.path.join(ROOT, 'themes', theme, 'theme.bundle.js')):
+            check(False, f'{theme}: its bundle is built')
+            continue
+        with open(os.path.join(ROOT, 'themes', 'classic' if theme in ('luna', 'workspaces') else theme, 'components', 'Menu.jsx'), encoding='utf-8') as f:
+            marked = 'handsPopup' in f.read()
+        a, seed = theme_desktop(theme)
+        try:
+            trashed = os.path.join(a.dir, 'home', '.local/share/Trash/files/qa-theme.txt')
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            skip = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)       # a theme's first-run card (the person's)
+            if skip:
+                person_at(a, *mid(skip))
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+            if 'window id=files ' not in t:                    # a theme other than the one the server started on: open it now
+                a.text('open_app', app='files')
+                time.sleep(2.0)
+                t = a.text('read_window', window_id='desktop')
+            wm_ = re.search(r'window id=files \[ref_\d+\]' + box, t)
+            check(wm_ is not None and os.path.exists(trashed), f'{theme}: the desktop is up, Files open, a file in the Trash')
+            if not wm_:
+                continue
+            wx, wy, ww, wh = (int(wm_.group(i)) for i in range(1, 5))
+            k = a.text('computer', action='key', text='Down')
+            check(not k.startswith('ERROR'), f'{theme}: nothing open: the agent\'s key goes in ({k[:60]})')
+            # 1. the theme's own menu: the window menu, opened by the person's right click on the title bar
+            person_at(a, wx + ww // 2, wy + 16, button=2)
+            time.sleep(0.9)
+            t2 = a.text('read_window', window_id='desktop')
+            rows = t2.count('menuitem "') + t2.count('clickable "') - (t.count('menuitem "') + t.count('clickable "'))
+            check(rows >= 3, f'{theme}: the window menu is open ({rows} rows more)')
+            for key in ('Down', 'Return', 'space'):
+                k = a.text('computer', action='key', text=key)
+                check(k.startswith('ERROR') and ('hidden-from-agent' in k or 'final-action' in k) if not marked else True, f'{theme}: the theme\'s menu is open, {"classified" if marked else "unclassified"}: key {key} ({k[:70]})')
+            ty = a.text('computer', action='type', text='q')
+            check((ty.startswith('ERROR') and 'hidden-from-agent' in ty) if not marked else True, f'{theme}: and text ({ty[:70]})')
+            check(re.search(r'window id=files ', a.text('read_window', window_id='desktop')) is not None, f'{theme}: Files is still open')
+            time.sleep(4.2)
+            person_key(a, 1)                                   # the person's Escape closes it
+            time.sleep(0.6)
+            k = a.text('computer', action='key', text='Down')
+            check(not k.startswith('ERROR'), f'{theme}: the menu closed: the agent\'s keys go again ({k[:60]})')
+            # 2. Empty Trash…: the Dock's Trash (the theme's own menu), the desktop's Trash icon (the desktop icons' menu,
+            #    classified), the Classic taskbar's Trash (the theme's menu; a button with no name: the bar's one box that
+            #    wraps another of its size), else Files' sidebar row (its menu is drawn in place, classified)
+            t = a.text('read_window', window_id='desktop')
+            spots = [m for m in re.finditer(r'(?:clickable|row|button) "Trash" \[ref_\d+\](?: \{[^}\n]*\})?' + box, t)]
+            out = [m for m in spots if not (wx <= int(m.group(1)) < wx + ww and wy <= int(m.group(2)) < wy + wh)]
+            cases = [(mid(m), 'the shell\'s Trash', theme in ('default', 'cube')) for m in out[:1]] or [(mid(m), 'Files\' sidebar Trash', False) for m in spots[:1]]
+            bar = re.search(r'\n( *)clickable \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)\n\1  clickable \[ref_\d+\] @\2,\3 \4x\5\n', t)
+            if theme == 'classic':
+                check(bar is not None, 'classic: the taskbar\'s Trash')
+                if bar:
+                    cases.append((mid(bar, 2), 'the taskbar\'s Trash', True))
+            check(len(cases) > 0, f'{theme}: a Trash to open the menu of')
+            for (sx, sy), what, own in cases:
+                who = f'{theme}, {what}'
+                time.sleep(4.2)
+                person_at(a, sx, sy, button=2)
+                time.sleep(1.0)
+                t = a.text('read_window', window_id='desktop')
+                e = re.search(r'(?:clickable|menuitem) "Empty Trash[^"\n]*" \[(ref_\d+)\] \{[^}\n]*final[^}\n]*\}' + box, t)
+                check(e is not None, f'{who}: its menu, Empty Trash marked final')
+                if not e:
+                    continue
+                ex, ey = mid(e, 2)
+                a.hook(f'ptr {ex} {ey}')                       # the person's pointer rests on the row: it is the lit one
+                time.sleep(0.5)
+                why = set()
+                n0 = len(a.records(call='key', result='refused'))
+                for key in ('Return', 'KP_Enter', 'space', 'Down', 'Up'):
+                    k = a.text('computer', action='key', text=key)
+                    got = re.search(r'hidden-from-agent|final-action', k)
+                    why.add(got.group(0) if got else k[:40])
+                    check(k.startswith('ERROR') and got is not None, f'{who}: Empty Trash lit: the agent\'s {key} is refused ({k[:70]})')
+                k = a.text('computer', action='type', text='e')
+                check(k.startswith('ERROR'), f'{who}: and text is refused ({k[:70]})')
+                # the theme's own menu says nothing of its rows unless the theme marks it (handsPopup): refused whole
+                want = {'hidden-from-agent'} if own and not marked else {'final-action'}
+                check(why == want, f'{who}: the word of the refusal is {sorted(want)} ({sorted(why)})')
+                c = a.text('computer', action='left_click', ref=e.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'{who}: the agent\'s click on Empty Trash is refused as final ({c[:70]})')
+                c = a.text('computer', action='left_click', coordinate=[ex, ey])
+                check(c.startswith('ERROR') and 'final-action' in c, f'{who}: by coordinate too ({c[:70]})')
+                time.sleep(0.6)
+                t3 = a.text('read_window', window_id='desktop')
+                check(os.path.exists(trashed) and re.search(r'"Empty Trash[^"\n]*" \[ref_\d+\] \{[^}\n]*final', t3) is not None, f'{who}: nothing emptied, no confirmation, the menu as it was')
+                rr = a.records(call='key', result='refused')
+                check(len(rr) - n0 >= 5 and not [r for r in a.records(call='key', result='ok') if r.get('action') in ('Return', 'KP_Enter', 'space')] and a.records(call='pointer', result='refused'),
+                      f'{who}: the trail has them as refused ({len(rr) - n0} keys)')
+                # the person's own Return on that row: the Trash's confirmation comes (the row was lit all along); the
+                # person's Escape leaves it unanswered
+                time.sleep(4.2)
+                a.hook(f'ptr {ex + 1} {ey}')
+                person_key(a, 28)
+                time.sleep(1.2)
+                k = a.text('computer', action='key', text='Return')
+                check('protected-dialog' in k and os.path.exists(trashed), f'{who}: the person\'s Return opens the Trash\'s confirmation, which is the person\'s too ({k[:70]}); the file is still there')
+                time.sleep(4.2)
+                person_key(a, 1)
+                time.sleep(0.8)
+                k = a.text('computer', action='key', text='Down')
+                check(not k.startswith('ERROR') and os.path.exists(trashed), f'{who}: the person\'s Escape: nothing emptied, the agent\'s keys go again ({k[:50]})')
+        finally:
+            a.close()
+            shutil.rmtree(seed, ignore_errors=True)
 
 
 def isolated_tree():
@@ -2947,7 +3096,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, isolated_tree, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

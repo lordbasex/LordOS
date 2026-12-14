@@ -145,6 +145,9 @@ export function menuWidth(items, { min = 0, max = MENU_MAX_W, area = 0, row } = 
 // mark of no size (handsDeny never), so lord-server refuses an agent's keys while the parent menu is open: the key that
 // would open the submenu is asked before the submenu is on the screen (docs/HANDS.md, handsPopup). A submenu that is
 // not a list yet (made when opened) counts as holding one.
+// What a row says to its own node (handsDeny): 'never', true for any other handsDeny it carries, else undefined. One
+// test for the row's mark and for the submenu's (holdsPersonRow), so a row the helper counts is always marked itself.
+export const rowDeny = (it) => (!it || typeof it !== 'object' || !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true);
 export const holdsPersonRow = (items) => (!Array.isArray(items) ? !!items
-  : items.some((it) => !!it && typeof it === 'object' && (it.handsDeny === 'never' || it.handsDeny === true || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
+  : items.some((it) => !!it && typeof it === 'object' && (rowDeny(it) !== undefined || it.final === true || (!!it.submenu && holdsPersonRow(it.submenu)))));
 export const SUBMENU_MARK_STYLE = Object.freeze({ position: 'absolute', left: 0, top: 0, width: 0, height: 0 });

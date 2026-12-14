@@ -726,6 +726,9 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
     } else if (n && key && !strcmp(key, "handsPopup")) {
         /* a menu or list drawn in place that takes the keys while it shows (handsmark.h hands_popup_why) */
         n->hands_popup = JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "handsField")) {
+        /* the box of the text field with the keys (ui.h hands_field): lifts the unclassified pop-up rule, nothing else */
+        n->hands_field = JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "cubeTrigger")) {
         /* the shell's own control that opens the cube (cube/trigger.h): a community theme can set it only on its own
          * nodes (js_theme.c, setProp) */

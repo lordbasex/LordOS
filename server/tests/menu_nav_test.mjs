@@ -1,6 +1,6 @@
 // How a menu answers the keyboard and the pointer (sdk/menunav.js): the highlight's moves, the keys, type-ahead,
 // the submenu's side and the safe triangle. node server/tests/menu_nav_test.mjs
-import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS, MENU_MAX_W, menuWidth, holdsPersonRow } from '../../sdk/menunav.js';
+import { selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, TYPE_MS, MENU_MAX_W, menuWidth, rowDeny, holdsPersonRow } from '../../sdk/menunav.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -137,6 +137,13 @@ eq('hover: no title', barHover('logo', null), null);
   eq('holds: free rows', holdsPersonRow([{ label: 'a' }, '-', { label: 'b', danger: true }]), false);
   eq('holds: a never row', holdsPersonRow([{ label: 'a' }, { label: 'share', handsDeny: 'never' }]), true);
   eq('holds: a final row', holdsPersonRow([{ label: 'delete', final: true }]), true);
+  // one test for the row's own mark and the submenu's: whatever holdsPersonRow counts for its handsDeny is marked on the row
+  eq('row: never', rowDeny({ handsDeny: 'never' }), 'never');
+  eq('row: handsDeny true', rowDeny({ handsDeny: true }), true);
+  eq('row: person (lendable) is marked, the stricter way', rowDeny({ handsDeny: 'person' }), true);
+  eq('row: free, a separator, nothing', [rowDeny({ label: 'a' }), rowDeny('-'), rowDeny(null), rowDeny({ handsDeny: false })], [undefined, undefined, undefined, undefined]);
+  for (const d of ['never', true, 'person']) eq(`holds: a row with handsDeny ${d} is a row that marks itself`, [holdsPersonRow([{ handsDeny: d }]), rowDeny({ handsDeny: d }) !== undefined], [true, true]);
+  eq('holds: a handsDeny true row in a submenu', holdsPersonRow([{ label: 'more', submenu: [{ label: 'x', handsDeny: true }] }]), true);
   eq('holds: final false is not', holdsPersonRow([{ label: 'x', final: false, destructive: true }]), false);
   eq('holds: two levels down', holdsPersonRow([{ label: 'more', submenu: [{ label: 'again', submenu: [{ label: 'stop', final: true }] }] }]), true);
   eq('holds: nothing', [holdsPersonRow([]), holdsPersonRow(undefined), holdsPersonRow(null)], [false, false, false]);

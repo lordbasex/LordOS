@@ -53,7 +53,14 @@ int  hands_node_why(const Node *n, const Node *root, int open);
  * a final row (handsFinal true) counts as well: FINAL (not in a sheet, whose fields the agent may fill). And a menu
  * drawn in place, in no layer, is found by that mark wherever it shows in the tree, and what it holds is asked the
  * same way (QA 2026-12-13: Files' menu with "Share with an Android app", a never row, took an agent's Down, and the
- * person's Return then chose the row the agent had moved to). */
+ * person's Return then chose the row the agent had moved to).
+ * Fail closed: in those two layers the mark also says "this surface has been classified". A surface there that shows
+ * and holds no handsPopup (a theme's menu or panel that nothing marked) answers DENIED_NODE whatever it holds, since a
+ * menu takes the keys with a token and no node, and its rows cannot be known. One thing lifts that, and only that:
+ * the text field that has the keys sits inside that very surface (ui.h hands_field, set by the SDK's focus code: the
+ * launcher's and Search's field). handsField GIVES, so it is asked last: a person-only surface, a protected one, a
+ * never or final row are refused above with it set. The mark is the theme's or the SDK's own declaration: the rule
+ * catches a surface nobody classified, not one classified falsely. */
 #define HANDS_POPUP_Z0 40
 #define HANDS_POPUP_Z1 60
 int  hands_popup_why(const Node *root);

@@ -184,6 +184,7 @@ static int keys_place(void) {
 }
 static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
+static Node *unmarked_scene(int field, int row_deny, int protect);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
 static void move(double x, double y) {
     (void)x; (void)y; moves++; move_delivering |= hands_delivering();
@@ -534,6 +535,28 @@ static void policy(void) {
         }
         pop_root = menu_scene(0);
         CHECK(call(":1.1", &enter, &why) == HANDS_OK, "the same menu with only free rows: the agent's keys go in");
+        /* a theme's menu that nothing classified (no handsPopup), free rows only as far as anyone can tell: refused */
+        pop_root = unmarked_scene(0, 0, 0);
+        {
+            static const char *const seq[] = { "Down", "Return", "space", "a" };
+            for (size_t i = 0; i < sizeof seq / sizeof seq[0]; i++) {
+                HandsReq k = { .call = HANDS_C_KEY, .text = (char *)seq[i], .text_len = strlen(seq[i]) };
+                int n0 = keys, rc = call(":1.1", &k, &why);
+                CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "an unmarked menu of a theme is open: key %s refused, nothing sent (rc %d, why %d)", seq[i], rc, why);
+            }
+            int n0 = typed, rc = call(":1.1", &ty, &why);
+            CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && typed == n0, "and text: refused, nothing typed (rc %d, why %d)", rc, why);
+        }
+        /* the text field with the keys inside that surface (the launcher's search field): the one thing that lifts it */
+        pop_root = unmarked_scene(1, 0, 0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "an unmarked surface whose own text field has the keys: keys and text go in");
+        pop_root = unmarked_scene(1, 3, 0);
+        CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "the field mark lifts nothing else: a never row there still refuses (why %d)", why);
+        pop_root = unmarked_scene(1, 0, 1);
+        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "nor a protected surface (why %d)", why);
+        pop_root = unmarked_scene(1, 0, 0); keys_why = HANDS_WHY_PASSWORD;
+        CHECK(call(":1.1", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "nor a secret field's own refusal (why %d)", why);
+        keys_why = 0;
         pop_root = NULL;
     }
 
@@ -1086,7 +1109,7 @@ static Node *popup_scene(int list_open, int deny) {
     if (list_open) {
         Node *ov = &pnodes[8], *list = &pnodes[9], *row = &pnodes[10];
         add(pop, ov);   box(ov, 900, 400, 190, 24); ov->hands_deny = (uint8_t)deny; ov->s.pointer_none = POINTER_BOX_NONE;
-        add(ov, list);  box(list, 900, 428, 190, 132);
+        add(ov, list);  box(list, 900, 428, 190, 132); list->hands_popup = 1;     /* as the SDK's lists say (controls.jsx) */
         add(list, row); box(row, 905, 433, 180, 24);
     }
     return root;
@@ -1097,6 +1120,13 @@ static Node *menu_scene(int row_deny) {
     add(&pnodes[5], &pnodes[14]); box(&pnodes[14], 320, 240, 220, 120); pnodes[14].hands_popup = 1;
     add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24);
     add(&pnodes[14], &pnodes[16]); box(&pnodes[16], 325, 269, 210, 24); pnodes[16].hands_deny = (uint8_t)row_deny;
+    return root;
+}
+/* a theme's menu in the popover layer that nothing classified; field: a text field with the keys inside it */
+static Node *unmarked_scene(int field, int row_deny, int protect) {
+    Node *root = popup_scene(1, 0);
+    pnodes[9].hands_popup = 0; pnodes[9].protect = (uint8_t)protect; pnodes[10].hands_deny = (uint8_t)row_deny;
+    if (field) { add(&pnodes[9], &pnodes[18]); box(&pnodes[18], 905, 460, 180, 24); pnodes[18].hands_field = 1; }
     return root;
 }
 static void popups(void) {
@@ -1143,22 +1173,58 @@ static void popups(void) {
     /* a final control in a layer: a sheet's button does not close the agent's text (its press is asked for itself); a
      * row of a menu that says it takes the keys (handsPopup) does */
     root = popup_scene(1, 0);
+    /* fail closed: a surface of these layers that nothing classified (no handsPopup: a theme's menu, a panel) */
+    pnodes[9].hands_popup = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a surface with no mark is refused, free rows or not");
+    pnodes[3].s.z_index = 40;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: in the overlay layer too");
+    pnodes[3].s.z_index = 60;
+    CHECK(hands_popup_why(root) == 0, "unclassified: the modal layer is not asked (the dialog check's)");
+    pnodes[3].s.z_index = 50;
+    pnodes[7].hands_field = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: a text field with the keys elsewhere (a window behind) lifts nothing");
+    pnodes[7].hands_field = 0;
+    Node *fld = &pnodes[18];
+    add(&pnodes[9], fld); box(fld, 905, 460, 180, 24); fld->hands_field = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: the text field with the keys inside it: the agent's keys go in");
     pnodes[10].hands_final = 1;
-    CHECK(hands_popup_why(root) == 0, "pop-ups: a final control in a layer that is no menu: the agent's keys go in");
-    pnodes[9].hands_popup = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: a sheet's final button beside that field is asked at its press, not here");
+    /* the field mark gives, so it must lift that rule alone */
+    pnodes[10].hands_final = 0; pnodes[10].hands_deny = 3;
+    CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "field mark: a never row is still never");
+    pnodes[10].hands_deny = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a person-only row is still the person's");
+    pnodes[10].hands_deny = 0; pnodes[8].hands_deny = 2;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: a lendable surface, not lent, is still the person's");
+    pnodes[8].hands_deny = 0; fld->protect = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_PROTECTED, "field mark: a protected field is still protected");
+    fld->protect = 0; pnodes[9].hands_popup = 1; pnodes[10].hands_final = 1;
+    CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "field mark: a marked menu's final row is still final");
+    pnodes[9].hands_popup = 0; pnodes[10].hands_final = 0;
+    add(&pnodes[3], &pnodes[19]); box(&pnodes[19], 100, 100, 200, 300);
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "field mark: another unclassified surface beside the field's is still refused");
+    pnodes[19].s.display_none = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: not while it is display none");
+    fld->hands_field = 0; fld->s.display_none = 1; pnodes[9].s.display_none = 1;
+    /* a theme's keeper of a layer, a point: nothing once laid out; before the layout every box counts */
+    pnodes[19].s.display_none = 0; box(&pnodes[19], 0, 0, 1, 1); pnodes[3].layout_ok = 1;
+    CHECK(hands_popup_why(root) == 0, "unclassified: a box of one point in a laid-out layer is no surface");
+    pnodes[3].layout_ok = 0;
+    CHECK(hands_popup_why(root) == HANDS_WHY_DENIED_NODE, "unclassified: before the layer is laid out every box counts (fail closed)");
+    root = popup_scene(1, 0);
+    pnodes[10].hands_final = 1;
     CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "pop-ups: a final row of a menu in a layer (a theme's menu with Empty Trash)");
     pnodes[10].hands_final = 2;
     CHECK(hands_popup_why(root) == 0, "pop-ups: an 'auto' final row outside a person-only surface is not final");
     /* a row that opens a submenu holding a person's row carries a never mark of no size (sdk/menunav.js holdsPersonRow) */
     add(&pnodes[10], &pnodes[16]); box(&pnodes[16], 0, 0, 0, 0); pnodes[16].hands_deny = 3; pnodes[9].hands_popup = 1;
     CHECK(hands_popup_why(root) == HANDS_WHY_NEVER, "pop-ups: a menu row marked for its submenu's person row: the keys are refused before the submenu opens");
-    pnodes[16].hands_deny = 0; pnodes[9].hands_popup = 0;
+    pnodes[16].hands_deny = 0;
     pnodes[5].hands_grant = 1; add(&pnodes[5], &pnodes[14]); pnodes[14].hands_popup = 1; box(&pnodes[14], 320, 240, 220, 60);
     add(&pnodes[14], &pnodes[15]); box(&pnodes[15], 325, 245, 210, 24); pnodes[15].hands_final = 2;
     CHECK(hands_popup_why(root) == HANDS_WHY_FINAL, "in place: an 'auto' final row of a menu in the window the person lent is final, as its click is");
     pnodes[5].hands_grant = 0;
     CHECK(hands_popup_why(root) == 0, "in place: the same row in a window that is nobody's to lend is not");
-    pnodes[9].hands_popup = 0;
     /* a menu drawn in place (handsPopup), in a free window of the theme's own tree: Files' context menu */
     root = popup_scene(0, 0);
     Node *cm = &pnodes[14], *r1 = &pnodes[15], *r2 = &pnodes[16], *r3 = &pnodes[17];
