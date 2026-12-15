@@ -352,13 +352,16 @@ function Warnings({ app }) {
 
 function Permissions({ app }) {
   const th = useTheme();
-  const p = M.permissionGroups(app.permissions);
+  // (QA Round 9 ST-1) no group: the permissions themselves (named), so the box never shows a bare "and 1 more"
+  const p = M.permissionGroups(app.permissions, app.id);
+  const chip = (key, label, ltr) => h(View, { key, style: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: th.hover } },
+    h(Text, { style: { fontSize: 12, color: th.text, whiteSpace: 'nowrap', ...(ltr ? { direction: 'ltr' } : null) } }, label));
   return h(View, null,
     h(Header, { th }, t('android.store.permissions')),
-    h(GroupBox, null, p.groups.length || p.other
+    h(GroupBox, null, p.groups.length || p.named.length || p.other
       ? h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: spacing.s + 2 } },
-        ...p.groups.map((g) => h(View, { key: g.id, style: { height: 24, paddingHorizontal: 10, borderRadius: 12, justifyContent: 'center', backgroundColor: th.hover } },
-          h(Text, { style: { fontSize: 12, color: th.text, whiteSpace: 'nowrap' } }, t(g.key)))),
+        ...p.groups.map((g) => chip(g.id, t(g.key), false)),
+        ...p.named.map((n) => (n.key ? chip(n.id, t(n.key), false) : chip(n.id, n.text, true))),
         p.other ? h(View, { style: { height: 24, justifyContent: 'center' } }, h(Text, { style: { fontSize: 12, color: th.textDim, whiteSpace: 'nowrap' } }, t('android.perm.more', { n: p.other }))) : null)
       : h(View, { style: { paddingVertical: spacing.s + 2 } }, h(Line, { th, color: th.text }, t('android.perm.none')))));
 }

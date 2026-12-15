@@ -402,6 +402,8 @@
   "androidShare.why.cant": "{app} không thể nhận các tệp này.",
   "androidShare.why.busy": "Một lượt chia sẻ khác vẫn đang được sao chép. Hãy thử lại sau giây lát.",
   "androidShare.why.failed": "Không thể chia sẻ các tệp này.",
+  "androidShare.why.firstboot": "Đây là lần khởi động đầu tiên của Android: các ứng dụng của nó thấy thư mục Android của bạn từ lần sau. Hãy dừng Android rồi khởi động lại, sau đó chia sẻ.",
+  "androidShare.why.unshared": "Các ứng dụng Android hiện không thấy thư mục Android của bạn nên không thể chia sẻ tệp với chúng.",
   "androidShare.received.title": "Từ Android",
   "androidShare.received.one": "{name} nằm trong Android → Received.",
   "androidShare.received.many": "Tệp đã nhận: {count}, trong Android → Received.",

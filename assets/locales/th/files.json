@@ -402,6 +402,8 @@
   "androidShare.why.cant": "{app} รับไฟล์เหล่านี้ไม่ได้",
   "androidShare.why.busy": "การแชร์อื่นยังคัดลอกอยู่ โปรดลองอีกครั้งในอีกสักครู่",
   "androidShare.why.failed": "แชร์ไฟล์เหล่านี้ไม่ได้",
+  "androidShare.why.firstboot": "นี่คือการเริ่ม Android ครั้งแรก แอปของ Android จะเห็นโฟลเดอร์ Android ของคุณตั้งแต่ครั้งถัดไป หยุด Android แล้วเริ่มใหม่ จากนั้นจึงแชร์",
+  "androidShare.why.unshared": "แอป Android มองไม่เห็นโฟลเดอร์ Android ของคุณในตอนนี้ จึงแชร์ไฟล์ให้แอปเหล่านั้นไม่ได้",
   "androidShare.received.title": "จาก Android",
   "androidShare.received.one": "{name} อยู่ใน Android → Received",
   "androidShare.received.many": "ไฟล์ที่ได้รับ: {count} ใน Android → Received",

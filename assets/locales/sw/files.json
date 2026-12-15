@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} haiwezi kupokea faili hizi.",
   "androidShare.why.busy": "Ushiriki mwingine bado unanakiliwa. Jaribu tena baada ya muda mfupi.",
   "androidShare.why.failed": "Faili hizi hazikuweza kushirikiwa.",
+  "androidShare.why.firstboot": "Huu ni mwanzo wa kwanza wa Android: programu zake zinaona folda yako ya Android kuanzia mwanzo ujao. Simamisha Android na uianzishe tena, kisha ushiriki.",
+  "androidShare.why.unshared": "Programu za Android haziwezi kuona folda yako ya Android sasa hivi, kwa hiyo faili haziwezi kushirikiwa nazo.",
   "androidShare.received.title": "Kutoka Android",
   "androidShare.received.one": "{name} iko katika Android → Received.",
   "androidShare.received.many": "Faili zilizopokelewa: {count}, katika Android → Received.",

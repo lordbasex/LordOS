@@ -54,7 +54,10 @@ export function targetRows(packages, apps, cmp = (a, b) => (a < b ? -1 : a > b ?
   return rows.sort((a, b) => cmp(a.name, b.name) || (a.pkg < b.pkg ? -1 : a.pkg > b.pkg ? 1 : 0));
 }
 
-export const WHY = ['agent', 'source', 'none', 'count', 'folder', 'place', 'size', 'space', 'changed', 'app', 'off', 'cant', 'busy', 'failed'];
+// (QA Round 9 SH-1) firstboot: Android's first start runs without ~/Android (the next start shares it); unshared: it runs
+// without it for another reason (Settings → Android says which)
+export const WHY = ['agent', 'source', 'none', 'count', 'folder', 'place', 'size', 'space', 'changed', 'app', 'off', 'cant', 'busy', 'failed',
+  'firstboot', 'unshared'];
 // paused: Android is frozen, not stopped (lord-server's word for both is "off"): the message says which
 export const whyKey = (why, paused) => `files.androidShare.why.${why === 'off' && paused ? 'paused' : WHY.includes(why) ? why : 'failed'}`;
 

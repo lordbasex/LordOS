@@ -244,7 +244,39 @@ t('anti-features and permissions', () => {
     'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.WAKE_LOCK', 'android.permission.VIBRATE', 'android.permission.READ_MEDIA_IMAGES']);
   assert.deepEqual(p.groups.map((g) => g.id), ['camera', 'location', 'storage', 'network']);
   assert.equal(p.other, 2);
-  assert.deepEqual(M.permissionGroups(null), { groups: [], other: 0 });
+  assert.deepEqual(p.named, []);                     // with groups shown, the rest is only counted (as before)
+  assert.deepEqual(M.permissionGroups(null), { groups: [], named: [], other: 0 });
+});
+
+t('QA Round 9 ST-1: an app with no grouped permission names them instead of a bare "and 1 more"', () => {
+  // NadaMillas' kind: one permission outside every group
+  const one = M.permissionGroups(['com.devbaltasarq.nadamillas.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'], 'com.devbaltasarq.nadamillas');
+  assert.deepEqual(one, { groups: [], named: [{ id: 'own', key: 'android.perm.own' }], other: 0 });
+  assert.deepEqual(M.permissionGroups(['org.example.app.C2D'], 'org.example.app').named, [{ id: 'own', key: 'android.perm.own' }]);
+  // a common one in words, any other by its short name, the rest counted
+  const some = M.permissionGroups(['android.permission.WAKE_LOCK', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+    'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE'], 'org.x.y');
+  assert.deepEqual(some.named.map((n) => n.id), ['wakeLock', 'background', 'name:SCHEDULE_EXACT_ALARM']);
+  assert.equal(some.named[2].text, 'SCHEDULE_EXACT_ALARM');
+  assert.equal(some.other, 2);                       // POST_NOTIFICATIONS and VIBRATE: "and 2 more"
+  assert.equal(some.named.length, M.PERM_NAMED_MAX);
+  for (const id of ['notifications', 'wakeLock', 'vibrate', 'startAtBoot', 'background', 'networkState', 'own']) {
+    assert.ok(M.permissionGroups([{ notifications: 'android.permission.POST_NOTIFICATIONS', wakeLock: 'android.permission.WAKE_LOCK',
+      vibrate: 'android.permission.VIBRATE', startAtBoot: 'android.permission.RECEIVE_BOOT_COMPLETED', background: 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+      networkState: 'android.permission.ACCESS_WIFI_STATE', own: 'x.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' }[id]]).named.some((n) => n.key === `android.perm.${id}`), id);
+  }
+  // the catalog's strings are untrusted: a short name that isn't an identifier is counted, never shown
+  const odd = M.permissionGroups(['evil.perm.<b>hi</b>', 'x.' + 'A'.repeat(65), 'android.permission.\u202eRLO']);
+  assert.deepEqual(odd.named, []);
+  assert.equal(odd.other, 3);
+  // an unusable package never makes a permission "its own"
+  assert.deepEqual(M.permissionGroups(['org.a.PERM'], '').named.map((n) => n.id), ['name:PERM']);
+  assert.deepEqual(M.permissionGroups(['org.a.PERM'], 'org').named.map((n) => n.id), ['name:PERM']);
+  // every key it names has its message in English, Spanish and Portuguese (and the others, i18n-check)
+  for (const lang of ['en', 'es', 'pt']) {
+    const j = JSON.parse(readFileSync(new URL(`../../assets/locales/${lang}/android.json`, import.meta.url), 'utf8'));
+    for (const id of ['notifications', 'wakeLock', 'vibrate', 'startAtBoot', 'background', 'networkState', 'own']) assert.equal(typeof j[`perm.${id}`], 'string', `${lang} ${id}`);
+  }
 });
 
 t('description blocks and the source link (https only)', () => {

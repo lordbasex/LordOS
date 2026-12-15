@@ -402,6 +402,8 @@
   "androidShare.why.cant": "{app} 無法接收這些檔案。",
   "androidShare.why.busy": "另一項分享仍在拷貝中。請稍後再試。",
   "androidShare.why.failed": "無法分享這些檔案。",
+  "androidShare.why.firstboot": "這是 Android 的首次啟動：它的 App 從下次啟動起才能看到你的 Android 資料夾。請停止 Android 並重新啟動，然後再分享。",
+  "androidShare.why.unshared": "Android App 目前看不到你的 Android 資料夾，因此無法與它們分享檔案。",
   "androidShare.received.title": "來自 Android",
   "androidShare.received.one": "{name} 在 Android → Received 中。",
   "androidShare.received.many": "已接收檔案：{count} 個，在 Android → Received 中。",

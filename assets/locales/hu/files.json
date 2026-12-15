@@ -410,6 +410,8 @@
   "androidShare.why.cant": "A(z) {app} nem tudja fogadni ezeket a fájlokat.",
   "androidShare.why.busy": "Egy másik megosztás másolása még tart. Próbáld újra egy pillanat múlva.",
   "androidShare.why.failed": "A fájlokat nem sikerült megosztani.",
+  "androidShare.why.firstboot": "Ez az Android első indítása: az alkalmazásai a következőtől látják az Android mappádat. Állítsd le az Androidot, indítsd el újra, majd oszd meg.",
+  "androidShare.why.unshared": "Az Android-alkalmazások most nem látják az Android mappádat, ezért nem lehet fájlokat megosztani velük.",
   "androidShare.received.title": "Androidról",
   "androidShare.received.one": "{name} az Android → Received mappában van.",
   "androidShare.received.many": "Fogadott fájlok: {count}, az Android → Received mappában.",

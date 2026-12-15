@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} نمی‌تواند این پرونده‌ها را دریافت کند.",
   "androidShare.why.busy": "یک هم‌رسانی دیگر هنوز در حال رونوشت است. کمی بعد دوباره امتحان کنید.",
   "androidShare.why.failed": "هم‌رسانی این پرونده‌ها ممکن نشد.",
+  "androidShare.why.firstboot": "این اولین راه‌اندازی Android است: برنامه‌هایش از راه‌اندازی بعدی پوشهٔ Android شما را می‌بینند. Android را متوقف و دوباره راه‌اندازی کنید، بعد هم‌رسانی کنید.",
+  "androidShare.why.unshared": "برنامه‌های Android الان پوشهٔ Android شما را نمی‌بینند، پس نمی‌شود با آن‌ها فایل هم‌رسانی کرد.",
   "androidShare.received.title": "از Android",
   "androidShare.received.one": "{name} در Android → Received است.",
   "androidShare.received.many": "پرونده‌های دریافت‌شده: {count}، در Android → Received.",

@@ -418,6 +418,8 @@
   "androidShare.why.cant": "{app} nu poate primi aceste fișiere.",
   "androidShare.why.busy": "O altă partajare încă se copiază. Încearcă din nou peste câteva clipe.",
   "androidShare.why.failed": "Aceste fișiere nu au putut fi partajate.",
+  "androidShare.why.firstboot": "Aceasta este prima pornire a Android: aplicațiile lui văd dosarul tău Android de la următoarea. Oprește Android și pornește-l din nou, apoi partajează.",
+  "androidShare.why.unshared": "Aplicațiile Android nu văd acum dosarul tău Android, așa că nu se pot partaja fișiere cu ele.",
   "androidShare.received.title": "De pe Android",
   "androidShare.received.one": "{name} este în Android → Received.",
   "androidShare.received.many": "Fișiere primite: {count}, în Android → Received.",

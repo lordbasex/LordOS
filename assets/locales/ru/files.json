@@ -418,6 +418,8 @@
   "androidShare.why.cant": "{app} не может принять эти файлы.",
   "androidShare.why.busy": "Другая передача ещё копируется. Попробуйте чуть позже.",
   "androidShare.why.failed": "Не удалось поделиться этими файлами.",
+  "androidShare.why.firstboot": "Это первый запуск Android: его приложения увидят вашу папку Android со следующего запуска. Остановите Android, запустите его снова, а затем поделитесь.",
+  "androidShare.why.unshared": "Приложения Android сейчас не видят вашу папку Android, поэтому поделиться с ними файлами нельзя.",
   "androidShare.received.title": "Из Android",
   "androidShare.received.one": "{name} — в папке Android → Received.",
   "androidShare.received.many": "Получено файлов: {count}, в папке Android → Received.",
