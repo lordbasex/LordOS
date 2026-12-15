@@ -128,7 +128,10 @@ Not for isolated LordOS apps, which keep the ❖ keys `system_meta_key` lists.
 With the `flow` table, ❖C, V, X, A, Z, F, T, W, N, L, R, P and S with no other modifier reach the focused Linux
 app as Ctrl+key, or Ctrl+Shift+key if its `.desktop` lists the `TerminalEmulator` category (`sdk/wayland.js`
 passes that with `lord.wayland.focus`). `send_remapped` follows `wl_send_paste`: only that client, with
-Super taken out of the modifiers it sees, and the real press and release, so the app repeats on its own.
+Super taken out of the modifiers it sees, and the real press and release, so the app repeats on its own. Like
+`wl_send_paste`, it also sends Ctrl's own key, pressed with the first remapped key and released with the last one,
+unless the person holds a Ctrl. Android's windows follow Ctrl from the keys they are sent, not from
+`wl_keyboard.modifiers`, and got ❖C as a bare "c" before (E-2 follow-up, `server/tests/emojikbd_client.c`).
 `wl_key` returns 2, which the shell receives as `forwarded`: nothing runs, but ❖ no longer counts as pressed
 alone. So with a Linux app in front ❖L is that app's, and the screen locks with ❖⌃Q; ❖V pastes and the
 clipboard is ❖⇧V. Isolated LordOS apps keep their real ❖ keys.

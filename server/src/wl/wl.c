@@ -7046,12 +7046,15 @@ static void note_paste(int code, uint32_t mods) {
  * them from the keys it was sent (an isolated LordOS app, app/appclient.c k_mods; Android's windows) saw a bare V and
  * typed "v" (E-2, QA Round 9). When the person already holds a Ctrl the client has its press, and no second one is
  * sent (nor a release it would take as the person's). */
+/* Presses of Ctrl's own key sent to the client with the keyboard for ❖ → Ctrl remaps still held (send_remapped):
+ * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
+static int synth_ctrl;
 int wl_send_paste(void) {
     if (!dpy || !key_focus) return 0;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
-    int ctrl = !(d & (1u << 2));        /* 1: Ctrl's key is ours to press and release */
+    int ctrl = !(d & (1u << 2)) && !synth_ctrl;    /* 1: Ctrl's key is ours to press and release */
     struct wl_resource *kb;
     note_paste(KEY_V, d | (1u << 2));
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
@@ -7071,12 +7074,16 @@ static int node_protected(int node);
 static Surf *toplevel_of(Surf *s);
 
 /* A menu row's shortcut (hw/gtkmenu.h): like wl_send_paste, only to window id and only while it has the keyboard,
- * never to an isolated LordOS app or a protected window. The person's own modifiers are taken out for the key and given
- * back after it, so a held Shift doesn't turn Ctrl+W into Ctrl+Shift+W. */
+ * never to an isolated LordOS app, an Android window or a protected window. The person's own modifiers are taken out
+ * for the key and given back after it, so a held Shift doesn't turn Ctrl+W into Ctrl+Shift+W. The modifiers go only in
+ * wl_keyboard.modifiers, which is where GTK reads them; the two clients that follow modifiers from their keys instead (an
+ * isolated app, app/appclient.c, and Android's windows; E-2) are refused here, so a row's Ctrl+W never reaches them
+ * as a bare W. The rows are only for the GTK apps of gtkmenusmodel.js's map, by app id, and an Android window's app id
+ * is its package's own choice: refused by its client, not by its name. */
 int wl_send_shortcut(int id, unsigned mods, int code) {
     if (!dpy || !key_focus || code <= 0 || code >= 256) return 0;
     Surf *top = toplevel_of(key_focus);
-    if (!top || top->id != id || focus_is_lord_app() || node_protected(top->node)) return 0;
+    if (!top || top->id != id || focus_is_lord_app() || droid_client(key_focus->client) || node_protected(top->node)) return 0;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7172,22 +7179,39 @@ static int is_modifier_key(int code) {
 }
 
 /* Like wl_send_paste, for one key held down: the client repeats it on its own while Ctrl stays set.
- * Super (core modifier 6, Mod4) is taken out so the app sees plain Ctrl. */
+ * Super (core modifier 6, Mod4) is taken out so the app sees plain Ctrl. As in wl_send_paste, Ctrl's own key goes down
+ * with the first remapped key and up with the last one's release (synth_ctrl), for a client that follows Ctrl from its
+ * keys: Android's windows get the remap (an isolated LordOS app never does, wl_key), and saw ❖C as a bare C (E-2
+ * follow-up). Not when the person holds a Ctrl (the client has that press). remap_ctrl[code]: that key's press counted. */
+static unsigned char remap_ctrl[KEY_SLOTS];
+static int remap_ctrl_up(int code) {         /* the remapped key code is released: 1 when Ctrl's key goes up with it */
+    if (code < 0 || code >= KEY_SLOTS || !remap_ctrl[code]) return 0;
+    remap_ctrl[code] = 0;
+    return synth_ctrl > 0 && --synth_ctrl == 0;
+}
 static void send_remapped(int code, int press) {
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
     d &= ~(1u << 6);
     uint32_t held = d | 1u << 2 | (focus_terminal ? 1u : 0);
+    int ctrl_down = 0, ctrl_up = 0;
+    if (press && !(d & (1u << 2)) && code >= 0 && code < KEY_SLOTS && !remap_ctrl[code]) {
+        remap_ctrl[code] = 1;
+        ctrl_down = synth_ctrl++ == 0;
+    } else if (!press) ctrl_up = remap_ctrl_up(code);
+    uint32_t after = synth_ctrl ? held : d;  /* another remapped key still down: Ctrl stays */
     if (press) note_paste(code, held);
     struct wl_resource *kb;
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
+        if (ctrl_down) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
         if (press) wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), held, l, lk, g);
         wl_keyboard_send_key(kb, input_serial(key_focus->client), t, (uint32_t)code,
                              press ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
-        if (!press) wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
+        if (ctrl_up) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_RELEASED);
+        if (!press) wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), after, l, lk, g);
     }
-    mods_sent[0] = press ? held : d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
+    mods_sent[0] = press ? held : after; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
 }
 
 /* ---- zwp_keyboard_shortcuts_inhibitor_v1: VMs, remote desktops and games take LordOS's shortcuts (kbinhibit.h) ---- */
@@ -7573,6 +7597,7 @@ int wl_key(int code, int value, const KeyInfo *k) {
         if (value) return 1;                    /* apps repeat on their own (repeat_info) */
         *was_remapped = 0;
         if (key_focus) send_remapped(code, 0);
+        else remap_ctrl_up(code);               /* no window to tell: only the count */
         return 1;
     }
     if (was_to_app && *was_to_app) {

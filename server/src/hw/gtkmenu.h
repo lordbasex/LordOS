@@ -13,8 +13,8 @@
  *     sent to that owner's unique name. The action must be in
  *     GTKMENU_ACTIONS for that app id: never a parameter, never an action of another app, never a name from JS (the
  *     table's own string is sent). Never for an Xwayland, sandboxed (Flatpak), isolated LordOS or protected window.
- *   - a keyboard shortcut: one of GTKMENU_KEYS, sent only to the window that has the keyboard (wl.c
- *     wl_send_shortcut), the way Ctrl+V of the emoji panel (wl_send_paste) and Flow's ❖ → Ctrl already reach a Linux
+ *   - a keyboard shortcut: one of GTKMENU_KEYS, sent only to the window that has the keyboard and never to an Android
+ *     window (wl.c wl_send_shortcut), the way Ctrl+V of the emoji panel (wl_send_paste) and Flow's ❖ → Ctrl already reach a Linux
  *     app. The letter is looked up in the active layout first (keyboard.c kb_code_for), so Ctrl+R stays "R" on AZERTY;
  *     zoom uses the keypad's + and − (KP_Add, KP_Subtract), which every layout has and NumLock doesn't change. When an
  *     AI agent's input set the row off (Hands), the keys go only where its own keys could (js_sys.c: no password field,

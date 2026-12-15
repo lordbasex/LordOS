@@ -23,6 +23,8 @@
  *     "v"; Ctrl is up again both ways after it, and the selection the window is offered holds the pick;
  *   - a Qt-like field (zwp_text_input_v3 enabled, so the shell's input method has it as 'linux'): the emoji pick is
  *     pasted the same way (it went to the shell as a typed key before, and wasn't even copied: FeatherPad got nothing);
+ *   - Flow's ❖ → Ctrl (wl.c send_remapped), which Android's windows get too: ❖C is Ctrl+C for both kinds of client, and
+ *     ❖C held then ❖V presses Ctrl's key once, held until the last remapped key is released;
  *   - the control: the window closes, a LordOS window of the shell's own process is in front, and the panel still types
  *     the picked emoji into that window's field.
  * The shell's side (the panels' fields got "sol" and "hel", the LordOS window's field got the letter and the emoji) is
@@ -58,6 +60,7 @@
 #define KEY_LEFTSHIFT 42
 #define KEY_H 35
 #define KEY_U 22
+#define KEY_C 46
 #define KEY_N 49
 #define KEY_B 48
 #define KEY_DOT 52
@@ -161,6 +164,7 @@ static const struct xdg_wm_base_listener wm_l = { ping };
  * client of either kind only when its own Ctrl is held; otherwise that client types a bare "v". */
 static int has_keys, presses, v_presses, sol_presses;
 static int mods_ctrl, keys_ctrl, paste_mods, paste_keys, bare_v_mods, bare_v_keys;
+static int copy_mods, copy_keys, bare_c_keys, ctrl_key_presses;
 static void k_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd, uint32_t size) { (void)d; (void)k; (void)f; (void)size; close(fd); }
 static void k_enter(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s, struct wl_array *keys) {
     (void)d; (void)k; (void)serial; (void)keys;
@@ -170,7 +174,11 @@ static void k_enter(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_s
 static void k_leave(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s) { (void)d; (void)k; (void)serial; (void)s; has_keys = 0; keys_ctrl = 0; }
 static void k_key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t t, uint32_t key, uint32_t state) {
     (void)d; (void)k; (void)serial; (void)t;
-    if (key == KEY_LEFTCTRL || key == KEY_RIGHTCTRL) { keys_ctrl = state == WL_KEYBOARD_KEY_STATE_PRESSED; return; }
+    if (key == KEY_LEFTCTRL || key == KEY_RIGHTCTRL) {
+        keys_ctrl = state == WL_KEYBOARD_KEY_STATE_PRESSED;
+        if (keys_ctrl) ctrl_key_presses++;
+        return;
+    }
     if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
     presses++;
     if (key == KEY_V) {
@@ -179,6 +187,7 @@ static void k_key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t t, u
         if (keys_ctrl) paste_keys++; else bare_v_keys++;
     }
     if (key == KEY_S || key == KEY_O || key == KEY_L) sol_presses++;
+    if (key == KEY_C) { if (mods_ctrl) copy_mods++; if (keys_ctrl) copy_keys++; else bare_c_keys++; }
 }
 static void k_mods(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t a, uint32_t b, uint32_t c, uint32_t g) {
     (void)d; (void)k; (void)serial; (void)b; (void)c; (void)g;
@@ -434,6 +443,27 @@ int main(void) {
     check_paste("the Qt-like field's emoji pick", NULL);
     zwp_text_input_v3_destroy(ti);
     ti = NULL;
+
+    /* Flow's ❖ → Ctrl over a Linux window (wl.c send_remapped), which Android's windows get too: ❖C is Ctrl+C for both
+     * kinds of client, and ❖C then ❖V with ❖ held press Ctrl's key once, released with the last one (E-2 follow-up) */
+    reset_paste();
+    copy_mods = copy_keys = bare_c_keys = ctrl_key_presses = 0;
+    step("key %d 1", KEY_LEFTMETA);
+    tap(KEY_C);
+    pump(200);
+    check("❖C: a client reading wl_keyboard.modifiers gets Ctrl+C", copy_mods == 1, "%d", copy_mods);
+    check("❖C: a client following Ctrl's key gets Ctrl+C, not a bare \"c\"", copy_keys == 1 && bare_c_keys == 0, "%d Ctrl+C, %d bare", copy_keys, bare_c_keys);
+    check("❖C: Ctrl is up again both ways once C is released", !mods_ctrl && !keys_ctrl, "modifiers %d, keys %d", mods_ctrl, keys_ctrl);
+    step("key %d 1", KEY_C);
+    pump(100);
+    tap(KEY_V);
+    check("❖C held, then ❖V: a paste for both kinds of client", paste_mods == 1 && paste_keys == 1 && bare_v_keys == 0, "%d, %d, %d bare", paste_mods, paste_keys, bare_v_keys);
+    check("…and Ctrl still down while C is held", mods_ctrl && keys_ctrl, "modifiers %d, keys %d", mods_ctrl, keys_ctrl);
+    step("key %d 0", KEY_C);
+    step("key %d 0", KEY_LEFTMETA);
+    pump(300);
+    check("…Ctrl's key pressed once for the two, and up again both ways", ctrl_key_presses == 2 && !mods_ctrl && !keys_ctrl,
+          "%d presses of Ctrl in all, modifiers %d, keys %d", ctrl_key_presses, mods_ctrl, keys_ctrl);
 
     check("still connected", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
 

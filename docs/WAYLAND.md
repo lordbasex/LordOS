@@ -1049,7 +1049,8 @@ passes only a window id and a name (AGENTS.md "GTK apps' menus in the menu bar")
 - **Shortcut rows** (`lord.wayland.shortcut(surface, name)`): the shell gives the window the keyboard back, then
   lord-server sends that one key with only Shift, Control or Alt (`wl_send_shortcut`: a modifiers event and the key,
   which is enough for GTK, which reads its modifiers from that event; `wl_send_paste` also sends Ctrl's own key, see
-  E-2 in CHANGELOG), only while that window has the keyboard, never to an isolated LordOS app or a protected window;
+  E-2 in CHANGELOG), only while that window has the keyboard, never to an isolated LordOS app, an Android window (both follow Ctrl
+  from their keys, so a row's Ctrl+W would reach them as a bare W) or a protected window;
   the person's held modifiers are given back after it. The letter is the key that types it in the active layout
   (`keyboard.c` `kb_code_for`), so Ctrl+R is "R" on AZERTY; zoom uses the keypad's + and −, which every layout has.
 - **Hands**: an AI agent may click the rows (maintainer, 2026-12-06); the click is in the Hands audit trail like any
