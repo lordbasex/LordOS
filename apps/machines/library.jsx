@@ -900,8 +900,8 @@ export function Library() {
       { label: tr('machines.cmd.resume'), disabled: !a.resume, onClick: () => stop('resume') },
       { label: tr('machines.cmd.suspend'), disabled: !a.suspend || noSuspend(null, m.gpu), onClick: () => stop('suspend') },
       { label: tr('machines.cmd.shutdown'), disabled: !a.shutdown, onClick: () => stop('shutdown') },
-      { label: tr('machines.cmd.reset'), disabled: !a.reset, onClick: () => stop('reset') },
-      { label: tr('machines.cmd.poweroff'), destructive: true, disabled: !a.poweroff, onClick: () => stop('poweroff') },
+      { label: tr('machines.cmd.reset'), final: true, disabled: !a.reset, onClick: () => stop('reset') },
+      { label: tr('machines.cmd.poweroff'), destructive: true, final: true, disabled: !a.poweroff, onClick: () => stop('poweroff') },
       '-',
       { label: tr('machines.cmd.configure'), onClick: () => setCfg({ dir: m.dir }) },
       { label: tr('machines.cmd.snapshots'), onClick: () => openSnapshots(m) },
@@ -929,7 +929,7 @@ export function Library() {
     startGroup(item, (ws) => openMachine(ws), host).then((why) => { if (why) setError(why); refresh(); });
   };
   const groupMenuFor = (item) => groupMenu(item).map((x) => (x === '-' ? x : {
-    label: tr(`machines.group.menu.${x.k}`), disabled: x.disabled, destructive: x.destructive, final: x.k === 'delete' || undefined, checked: x.k === 'disposable' ? x.checked : undefined,
+    label: tr(`machines.group.menu.${x.k}`), disabled: x.disabled, destructive: x.destructive, final: x.k === 'delete' || x.k === 'poweroff' || undefined, checked: x.k === 'disposable' ? x.checked : undefined,
     onClick: () => {
       if (x.k === 'start') goGroup(item);
       else if (x.k === 'showWorkstation') openMachine(item.ws);

@@ -531,7 +531,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
     recorder: 'never an agent\'s: its one everyday action turns the microphone on (as Mail\'s Dictate)',
     databases: 'everything in it starts with a connection: a password field and a Connect that reaches a server',
     appabout: 'hidden: one app\'s About sheet, not in the launcher',
-    forcequit: 'hidden; its one action ends an app',
+    forcequit: 'person-only and hidden: its one action ends an app (QA Round 11, HF-1)',
     sysprobe: 'hidden: System Information\'s test app',
     androidstart: 'hidden: the window shown while Android starts, opened only by an Android app\'s launch',
   };

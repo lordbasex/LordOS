@@ -143,13 +143,13 @@ export function DescriptionPanel({ p, d, own }) {
               <Text style={{ fontSize: typeScale.caption, color: t.text, textAlign: 'start', lineHeight: 1.35 }}>{tr('monitor.desc.blockConfirm', { name: p.name })}</Text>
               <View style={{ flexDirection: 'row', gap: spacing.s }}>
                 <Button small label={tr('monitor.proc.cancel')} onClick={() => setConfirm(false)} />
-                <Button small destructive label={tr('monitor.desc.action.blocklist')} onClick={() => act('blocklist')} />
+                <Button small destructive final label={tr('monitor.desc.action.blocklist')} onClick={() => act('blocklist')} />
               </View>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', gap: spacing.s, flexWrap: 'wrap' }}>
               {['end', 'pause', 'block_network', 'blocklist'].map((a) => (
-                <Button key={a} small primary={inv.result.action === a} destructive={a === 'end' || a === 'blocklist'} label={tr(`monitor.desc.action.${a}`)}
+                <Button key={a} small primary={inv.result.action === a} destructive={a === 'end' || a === 'blocklist'} final={a === 'end' || a === 'blocklist' || undefined} label={tr(`monitor.desc.action.${a}`)}
                   disabled={a === 'block_network' && !p.app} onClick={() => act(a)} />
               ))}
             </View>

@@ -198,7 +198,7 @@ function AlertRow({ a, open, onToggle }) {
           {a.done ? <Text style={{ fontSize: typeScale.caption, color: tint.ok, textAlign: 'start' }}>{tr('sentinela.done', { action: sentinelaActionLabel(a.done) })}</Text> : null}
           {a.error ? <Text style={{ fontSize: typeScale.caption, color: tint.error, textAlign: 'start' }}>{tr(`errors.${a.error}`)}</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, marginTop: spacing.xs }}>
-            {acts.map((id) => <Button key={id} small primary={id === a.suggested} destructive={id === 'end_block' || id === 'vm_shutdown'} label={sentinelaActionLabel(id)}
+            {acts.map((id) => <Button key={id} small primary={id === a.suggested} destructive={id === 'end_block' || id === 'vm_shutdown'} final={id === 'end_block' || id === 'vm_shutdown' || undefined} label={sentinelaActionLabel(id)}
               onClick={() => runSentinelaAction(a, id)} />)}
           </View>
           <Text style={{ fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' }}>{tr('sentinela.youDecide')}</Text>

@@ -33,6 +33,7 @@ import * as fs from './fs.js';
 import { LANGUAGE_NAMES } from './langnames.js';
 import { ShieldGlyph } from './sentinelaglyph.js';
 import { admin } from './admin.js';
+import { agentInputBelowFull, refuseAgentInput } from './handsdeny.js';
 import { llmPackageOk } from './llmcatalog.js';
 import { brainBackend, brainThreads } from './aistore.js';
 import { vmAnyActive } from './vmlibrary.js';
@@ -199,7 +200,16 @@ function runVmAction(alert, id) {
   return !err;
 }
 
+// (QA Round 11, HF-1 sweep) ending the process (End and block) or shutting a machine down is the person's own step:
+// an AI agent's input below `full` never sets it off, from Settings → AI → Sentinela, the alert's notification or the
+// notification centre alike (the notification's buttons are drawn under the system band, where an agent's click lands)
+const AGENT_REFUSED = new Set(['end_block', 'vm_shutdown']);
 export async function runSentinelaAction(alert, id) {
+  if (AGENT_REFUSED.has(id) && agentInputBelowFull()) {
+    const err = refuseAgentInput();
+    if (alert && alert.id) patchAlert(alert.id, { error: err });
+    return false;
+  }
   if (alert && alert.kind === 'machine') return [...VM_ACTIONS, 'vm_resume'].includes(id) ? runVmAction(alert, id) : false;
   if (!alert || !['end_block', 'pause', 'resume', 'limit', 'monitor', 'ignore'].includes(id)) return false;
   if (id === 'monitor') { wm.open('monitor', { args: { tab: 'processes', nonce: Date.now() } }); return true; }
@@ -572,6 +582,8 @@ function cutNetwork(app) {
 // An investigation's action, from the person's click only: end, pause, block_network (the app's firewall) or blocklist
 // (on the list, ended now, the app's network off). Resolves { ok, error?, network? }.
 export async function runInvestigateAction(p, action) {
+  // (QA Round 11, HF-1 sweep) end and blocklist end the process: never on an AI agent's input below `full`
+  if ((action === 'end' || action === 'blocklist') && agentInputBelowFull()) return { ok: false, error: refuseAgentInput() };
   if (!p || !INVESTIGATE_ACTIONS.includes(action) || action === 'none') return { ok: false, error: 'sys.badArgument' };
   const sig = (kind) => { try { const r = lord.monitor.signal(p.pid, p.st, kind); return r ? { ok: false, error: r } : { ok: true }; } catch (e) { return { ok: false, error: e.code || 'proc.failed' }; } };
   if (action === 'end') return sig('TERM');
