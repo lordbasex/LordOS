@@ -276,6 +276,25 @@ In development (the latest release is 0.8.10.1-beta).
   order of the start in `main`; without the checks in `cgsup.c` 4 fail, one with SIGSEGV). Checked on the test VM with the rebuilt lord-sessiond: no segfault line at boot or
   after `systemctl restart lordos` with a session open, one "root-owned scopes" line per start, the compositors keep
   their score.
+- **Wayland: one app's flood no longer cuts short another app's paste, and a dmabuf counts until it is freed.**
+  Follow-up to the bounds below. The selection reads and clipboard writes that wait for an app were 16 each for all
+  apps together, the oldest given up first: an app with the keyboard that asked for the clipboard again and again into
+  pipes it never read, or set selection after selection it never answered, gave up another app's paste that was still
+  being written (that app got the first 4 KiB of a 16 KiB paste and then the end). Now each app has 4 of the 16 at
+  most, and past that its own oldest is the one given up. An app is its sandbox's app id when it connected through a
+  security context, else its process, so one that opens many connections still has one share, and its jobs keep
+  that owner after a connection closes (never counted as the X window manager's, whose jobs have no share). When all
+  16 are taken, the one given up is the oldest of the app with the most, and of apps with as many, of the one that
+  came last, so a paste that has waited long is the last to go (`src/wl/fifoshare.h`, `build/fifoshare-test`;
+  `tests/wlfds_headless.sh writers`: 40 selections never answered and 40 pastes never read by one app, the other app's
+  16 KiB arrive whole). A dmabuf's planes were counted against its app only until the app destroyed its `wl_buffer`,
+  though a surface showing it or the screen keeps its files open longer: they now count until `lord-server` frees the
+  buffer, against the app that sent them even after it has disconnected (`build/wlfds-test`, in process under ASan
+  and UBSan). New test cases: `writers` above, and `ctrunc`, 64 connections that each send 253 files with one message,
+  more than libwayland has room for (the kernel says MSG_CTRUNC): each is closed and none of the files stays open.
+  `lord-server` also lets go of its protocol logger before the display is destroyed. The paper's §6.2 has the bounds,
+  marked in development.
+
 - **Wayland: one app can no longer take all of lord-server's open files.** Every file an app sends over its Wayland
   connection is an open file of lord-server from the moment the socket is read, whether or not a request ever takes
   it, and every file lord-server sends an app stays open here until the app reads. libwayland keeps both in buffers as

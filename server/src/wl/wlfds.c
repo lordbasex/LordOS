@@ -15,6 +15,9 @@
 #include <sys/syscall.h>
 #include <sys/types.h>
 
+/* a client's dmabuf planes: held by its slot and by each of its buffers, which may outlive it (on screen) */
+struct WlfdsPlanes { int n, refs; };
+
 typedef struct {
     struct wl_listener gone;
     struct wl_list link;
@@ -23,7 +26,7 @@ typedef struct {
     /* files read from its socket and files its dispatched requests had as arguments; files in the events queued for
      * it and files its socket took */
     uint64_t in_read, in_taken, out_queued, out_sent;
-    int dmabufs;
+    WlfdsPlanes *planes;
     int maps;                       /* its shm pools that are mapped here */
     const char *kill;               /* why it is disconnected; the error is posted once (told) */
     int told;
@@ -36,6 +39,7 @@ static int by_fd_n;
 static int inited, ceiling, pending_max, dmabuf_max, dirty;
 static int shm_max, shm_all_max, shm_all;      /* pools mapped: one client's most, every client's most, and now */
 static pthread_t wl_thread;
+static struct wl_protocol_logger *logger;
 
 static const char WHY_IN[] = "too many files sent that no request takes";
 static const char WHY_OUT[] = "too many files waiting to be read";
@@ -247,6 +251,7 @@ static void slot_gone(struct wl_listener *l, void *data) {
     if (s->fd >= 0 && s->fd < by_fd_n && by_fd[s->fd] == s) by_fd[s->fd] = NULL;
     if (pend.s == s) pend.s = NULL;
     shm_all -= s->maps;             /* its pools go with it (their listeners find no slot) */
+    wlfds_dmabuf_drop(s->planes, 0);    /* its buffers still held keep the count until they are freed */
     wl_list_remove(&s->link);
     wl_list_remove(&s->gone.link);
     free(s);
@@ -272,10 +277,16 @@ void wlfds_init(struct wl_display *dpy) {
     pend.s = NULL;
     wl_list_init(&slots);
     wl_thread = pthread_self();
-    wl_display_add_protocol_logger(dpy, on_message, NULL);
+    logger = wl_display_add_protocol_logger(dpy, on_message, NULL);
     static int atfork;
     if (!atfork) atfork = !pthread_atfork(NULL, NULL, forked);
     inited = 1;
+}
+
+void wlfds_fini(void) {
+    if (logger) wl_protocol_logger_destroy(logger);
+    logger = NULL;
+    inited = 0;
 }
 
 void wlfds_client(struct wl_client *c) {
@@ -287,6 +298,9 @@ void wlfds_client(struct wl_client *c) {
     wl_list_insert(&slots, &s->link);
     s->gone.notify = slot_gone;
     wl_client_add_destroy_listener(c, &s->gone);
+    s->planes = calloc(1, sizeof *s->planes);
+    if (s->planes) s->planes->refs = 1;
+    else { s->kill = "no memory"; dirty = 1; return; }
     /* not destroyed here (whoever created it still holds it): at the next check */
     if (s->fd >= ceiling) { s->kill = WHY_FULL; dirty = 1; return; }
     if (s->fd >= by_fd_n) {
@@ -328,12 +342,24 @@ void wlfds_shared(struct wl_client *c) {
 int wlfds_dmabuf_hold(struct wl_client *c, int n) {
     Slot *s = slot_of(c);
     if (!s) return 0;
-    if (n < 0 || s->dmabufs > dmabuf_max - n) return -1;
-    s->dmabufs += n;
+    if (!s->planes) return 0;
+    if (n < 0 || s->planes->n > dmabuf_max - n) return -1;
+    s->planes->n += n;
     return 0;
 }
 /* (a client being destroyed has no slot any more: its resources go after its destroy listeners) */
 void wlfds_dmabuf_release(struct wl_client *c, int n) {
     Slot *s = slot_of(c);
-    if (s) s->dmabufs = s->dmabufs > n ? s->dmabufs - n : 0;
+    if (s && s->planes) s->planes->n = s->planes->n > n ? s->planes->n - n : 0;
+}
+WlfdsPlanes *wlfds_dmabuf_keep(struct wl_client *c) {
+    Slot *s = slot_of(c);
+    if (!s || !s->planes) return NULL;
+    s->planes->refs++;
+    return s->planes;
+}
+void wlfds_dmabuf_drop(WlfdsPlanes *p, int n) {
+    if (!p) return;
+    p->n = p->n > n ? p->n - n : 0;
+    if (--p->refs <= 0) free(p);
 }
