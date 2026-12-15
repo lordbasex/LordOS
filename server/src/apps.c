@@ -194,6 +194,7 @@ static int parse_desktop(const char *file, const char *lang, Entry *e) {
     if (!f) return -1;
     memset(e, 0, sizeof *e);
     e->a.android_version = -1;
+    e->a.android_notify = e->a.android_push = -1;
     /* a whole line however long: a fixed buffer would cut VLC's MimeType (2.4 KB) and read the rest
      * as a line of its own (GitHub #123) */
     char *line = NULL;
@@ -263,6 +264,10 @@ static int parse_desktop(const char *file, const char *lang, Entry *e) {
             }
             e->a.android_version = okv ? x : -1;
         }
+        /* LordOSIconExport's word, through lord-droid-wm: only the exact words count, anything else is "none" */
+        else if (!strcmp(k, "X-LordOS-Android-Notifications"))
+            e->a.android_notify = !strcmp(v, "granted") ? 1 : !strcmp(v, "denied") ? 0 : -1;
+        else if (!strcmp(k, "X-LordOS-Android-Push")) e->a.android_push = !strcmp(v, "yes") ? 1 : !strcmp(v, "no") ? 0 : -1;
     }
     free(line);
     fclose(f);
