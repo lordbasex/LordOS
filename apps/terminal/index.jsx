@@ -3,7 +3,7 @@
 // La emulación (xterm-256color, color directo, mouse, imágenes en línea, marcas del shell)
 // y el dibujo están en C (server/src/term); esta app arma pestañas, paneles divididos,
 // perfiles, buscador, barra de herramientas, atajos y la ventana desplegable.
-import { View, Text, useAppWindow, useKeyboard, useStore, useTheme, wm, pointerWorkArea, term, clipboard, addShortcuts, registerDockMenu, speechMenu, registerSelection, ContextMenu, t as tr, SkinRegion, useSkinned } from '@lordos/sdk';
+import { View, Text, useAppWindow, useKeyboard, useStore, useTheme, wm, pointerWorkArea, term, clipboard, addShortcuts, registerDockMenu, speechMenu, registerSelection, ContextMenu, t as tr, SkinRegion, useSkinned, agentInputBelowFull, refuseAgentInput } from '@lordos/sdk';
 import { terminalViewModel, skinCommand } from './skinmodel.js';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -397,7 +397,7 @@ function TerminalWindow() {
       if (e.key !== 'Escape' || e.meta || e.ctrl || e.alt || e.shift) { const c = comboOf(e); if (c) cap.onCombo(c); }
       return;
     }
-    if (cur.dialog) { if (e.key === 'Escape') patchWin(wid, () => ({ dialog: null })); if (e.key === 'Enter') { const fn = cur.dialog.onConfirm; patchWin(wid, () => ({ dialog: null })); fn(); } return; }
+    if (cur.dialog) { if (e.key === 'Escape') patchWin(wid, () => ({ dialog: null })); if (e.key === 'Enter') { if (agentInputBelowFull()) { refuseAgentInput(); return; } const fn = cur.dialog.onConfirm; patchWin(wid, () => ({ dialog: null })); fn(); } return; }
     if (popupKey(wid, cur, s, e)) return;
     if (cur.copyMode != null) {
       const k = e.char || (e.ctrl ? e.base : '') || e.key;

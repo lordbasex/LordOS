@@ -35,7 +35,9 @@ In development (the latest release is 0.8.10.1-beta).
   `runSentinelaAction` and `runInvestigateAction` themselves (`sdk/sentinela.js`), since the alert's notification draws
   them in layer 95, where an agent's click lands; Machines' Force Off and Reset in the library's menu, the window's
   power button and Actions menu (where Force Off wasn't even marked destructive) and the shutting-down card (Machines'
-  `Btn` ignores `danger`), and a group's Force Off Both; the Terminal's Close sheet when processes are running; the
+  `Btn` ignores `danger`), and a group's Force Off Both; Machines' own menus (`PopMenu`: the library's ··· and
+  right-click menus, the window's power button) now put their rows' Hands marks on them (`rowFinal`), so
+  these rows and a group's Delete, final before but unmarked there, are refused to an agent's click; the Terminal's Close sheet when processes are running (its Enter too); the
   Text Editor's Don't save (`tests/hands_e2e.py` 20 now has the agent refused and the person's own press closing it);
   Mail's Discard of a recovered unsent message; Databases' Discard of structure edits not applied, and its ↻ while
   there are some (its `Btn` and `IconBtn` take `final` now). The shared check is `sdk/handsdeny.js`

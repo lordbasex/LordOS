@@ -315,7 +315,9 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   Sentinela's End and block and a machine's shutdown (also refused in `runSentinelaAction` and `runInvestigateAction`,
   so the alert's notification, whose buttons are drawn under the system band, can't set them off either); Machines'
   Force Off and Reset (the library's menu, the window's power button and Actions menu, the shutting-down card) and a
-  group's Force Off Both; the Terminal's Close when processes are running; the Text Editor's Don't save; Mail's
+  group's Force Off Both (Machines' own menus now carry their rows' marks, `apps/machines/ui.jsx` `MenuItem`: before,
+  `final` on one of their rows, Delete included, marked nothing); the Terminal's Close when processes are running (and
+  its Enter, which the sheet takes as a listener); the Text Editor's Don't save; Mail's
   Discard of a recovered message; Databases' Discard of structure edits not applied (and ↻ while there are some). At
   `full` the agent reaches them, each action `danger` in the trail. Left as they are on purpose: graceful quits (the
   Dock's and the app menu's Quit, Machines' Shut Down: the app or the guest still asks), the AI writing panel's Discard

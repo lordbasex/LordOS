@@ -1,6 +1,6 @@
 // Pieces the Machines windows share: the state dot, the system marks, the three lights, bars, a context menu and the
 // surfaces of the Control Center (docs/VIRTUALIZATION.md, "The app"; the approved mocks, Main and Toolbar).
-import { View, Text, Image, Overlay, ScrollView, screen, addListener, useTheme, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, t as tr } from '@lordos/sdk';
+import { View, Text, Image, Overlay, ScrollView, screen, addListener, useTheme, errorText, admin, useSettings, useStore, createStore, fs, useAppWindow, LordOSLogo, rowFinal, t as tr } from '@lordos/sdk';
 import { logoFor } from './logos.js';
 import { storeRev } from './store.js';
 import { readMeta, writeMeta } from './meta.js';
@@ -297,8 +297,10 @@ function MenuItem({ it, onClose }) {
     );
   }
   const lit = hover && !it.disabled;
+  // (QA Round 11, HF-1 review) a row's Hands marks, as LordOS's own menus put them (sdk/menunav.js): final (Force Off,
+  // Reset, Delete) rows are refused to an AI agent's click
   return (
-    <View onClick={() => { if (it.disabled) return; onClose(); it.onClick?.(); }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={() => { if (it.disabled) return; onClose(); it.onClick?.(); }} handsFinal={rowFinal(it)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: lit ? p.accent : 'transparent', opacity: it.disabled ? 0.4 : 1 }}>
       <Text style={{ width: 12, fontSize: 11, color: lit ? '#fff' : p.text }}>{it.checked ? '✓' : ''}</Text>
       <Text style={{ flex: 1, fontSize: 13, paddingVertical: 6, textAlign: 'start', color: lit ? '#fff' : it.destructive ? '#ff453a' : p.text }}>{it.label}</Text>

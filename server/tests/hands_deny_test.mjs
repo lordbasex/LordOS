@@ -60,6 +60,10 @@ yes('and forceQuit refuses an agent\'s input below full whatever drew the button
   yes(`Machines: every Force Off and Reset row is final (${rows.length})`, rows.length >= 5 && rows.every((r) => /final: true/.test(r)));
   yes('Machines: the shutting-down card\'s Force Off and the group\'s Force Off Both are final', /<Btn key="f" danger final label=\{tr\('machines\.cmd\.poweroff'\)\}/.test(mach) && /final: x\.k === 'delete' \|\| x\.k === 'poweroff'/.test(mach));
   yes('Terminal: closing what has processes running is final', /<Button label=\{tr\('terminal\.dialog\.close'\)\} primary final /.test(src('apps/terminal/Chrome.jsx')));
+  yes('Terminal: and its Enter refuses an agent\'s input below full', /if \(e\.key === 'Enter'\) \{ if \(agentInputBelowFull\(\)\) \{ refuseAgentInput\(\); return; \}/.test(src('apps/terminal/index.jsx')));
+  // (review) the rows are drawn by Machines' own PopMenu (the library's ··· and right-click menus, the window's power
+  // button): its MenuItem must carry the rows' final marks, or a final: true there would mark nothing
+  yes('Machines: its own menus put the rows\' Hands marks on them', /handsFinal=\{rowFinal\(it\)\}/.test(src('apps/machines/ui.jsx')));
   yes('Text Editor: Don\'t save is final', /<Button final label=\{tr\('editor\.confirm\.discard'\)\}/.test(src('apps/editor/index.jsx')));
   yes('Mail: dropping a recovered message is final', /<Button small final label=\{sure === o\.slot/.test(src('apps/mail/Recovered.jsx')));
   yes('Databases: Discard (and ↻ while edits wait) is final', /<Btn small final label=\{tr\('databases\.discard'\)\}/.test(src('apps/databases/structure.jsx')) && /final=\{changes\.length > 0\}/.test(src('apps/databases/structure.jsx')));
