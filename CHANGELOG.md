@@ -448,6 +448,22 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **`build/acomm-test` no longer fails at random on a busy machine (2026-12-15).** The Store's "Comerciales" test
+  failed 6 to 16 of its checks in parallel test runs on the shared spinning disk (`371 passed / 16 failed` on a clean
+  `main`), and passed when run alone. No merge broke it and no fixture expired (the test lists expire 2027-03-08 and
+  `ac_expired` is checked with fixed times): the test waited a fixed 12 s for each job and 5 s for the queue, while every
+  job fsyncs the files it writes (the list, its signature, the anti-rollback state, the APK), and under that disk
+  load one fsync can take seconds. Once a job outlived the wait, the next steps raced the job still running and the
+  checks after it failed in a cascade. Reproduced with an `LD_PRELOAD` shim that slows each `fsync`: at 5 s the old
+  test failed the same lines as the reports (725, 730, 740, 763, 789, 805, 815, 839, 862, 883, 923, 935, 942, 943,
+  954), at 3 s only 883, 942 and 943; the new test passes with the same shim. That the slow fsyncs came from the disk
+  load of parallel runs is inferred (every failing run fell in one 50-minute window of heavy work), not measured. The waits are now a monotonic deadline of
+  180 s that returns as soon as the job ends (no cost on a fast machine), a queue that doesn't go idle is a failed
+  check of its own, a timeout says which job didn't end, and the first refresh's check now requires that the refresh
+  ended and succeeded (it used to accept "no end"). No code change: the fsyncs and every check of the list stay as
+  they are. The test was already part of `make -C server test` (`server/mk/androidstore.mk`), which is how it was
+  seen.
+
 - **Three low findings of QA Round 10 on Android 17 (2026-12-15): TS-1 again, SV-1, CI-1.** Checked with unit, model
   and headless tests (no VM in this piece of work); the next QA round checks them on screen.
   - **TS-1 (not fixed by Round 9's change): after a theme switch an Android window still ended in front with the

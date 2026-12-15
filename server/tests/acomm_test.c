@@ -670,10 +670,17 @@ static int admin_send(const char *action, const char *arg, size_t len) {
 }
 static const char *lang(void) { return "en"; }
 
+/* How long a job or the queue may take to end. Generous on purpose: every job fsyncs the files it writes (the list, its
+ * signature, the anti-rollback state, the APK), and under a parallel test run on a busy spinning disk one fsync can
+ * take seconds. A fixed 12 s wait once timed out there, the next jobs then raced the one still running, and up to 16
+ * checks failed at random. A wait returns as soon as the job ends, so a fast machine pays nothing for this. */
+#define JOB_WAIT_S 180
+static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec / 1e9; }
+
 static AsjEvent ends[64];
 static int nends;
 static const AsjEvent *end_of(int job) {
-    for (int t = 0; t < 600; t++) {
+    for (double end = mono_s() + JOB_WAIT_S; mono_s() < end;) {
         AsjEvent e[64];
         for (int k; (k = asj_take(e, 64)) > 0;)
             for (int i = 0; i < k; i++) if (e[i].state && nends < 64) ends[nends++] = e[i];
@@ -682,8 +689,10 @@ static const AsjEvent *end_of(int job) {
         if (sent) { sent = 0; asj_admin_reply(91, "OK", "android.installed"); }
         usleep(20000);
     }
+    printf("acomm-test: job %d didn't end within %d s\n", job, JOB_WAIT_S);
     return NULL;
 }
+static void wait_idle(void) { CHECK(asj_wait_idle(JOB_WAIT_S * 1000) == 0, "the job queue went idle within %d s", JOB_WAIT_S); }
 static const char *err_of(int job) { const AsjEvent *e = end_of(job); return !e ? "(no end)" : e->state > 0 ? "" : e->error; }
 
 static void set_verify(const char *out) {
@@ -710,7 +719,7 @@ static void test_jobs(void) {
     CHECK(asj_init(&cfg) == 0, "init");
     /* F-Droid and IzzyOnDroid off: their refresh would need the real helpers */
     CHECK(!asj_set_repo(0, 0) && !asj_set_repo(1, 0), "the two repositories off");
-    asj_wait_idle(5000);
+    wait_idle();
     char err[ASJ_ERR_MAX];
     /* nothing fetched yet */
     asj_lock();
@@ -719,7 +728,7 @@ static void test_jobs(void) {
     CHECK(asj_install(AS_REPO_COMM, "org.example.signal", 0, err) == 0 && !strcmp(err, "android.unknownApp"), "unknown before the list: %s", err);
     /* the refresh */
     int job = asj_refresh();
-    CHECK(job > 0 && !strcmp(err_of(job), "android.net") == 0, "refresh: %s", err_of(job));
+    CHECK(job > 0 && !err_of(job)[0], "refresh: %s", err_of(job));
     asj_lock();
     const AcList *l = asj_comm_list();
     CHECK(l && l->nentries == 3 && l->sequence == 3, "the list is in use");
@@ -949,7 +958,7 @@ static void test_jobs(void) {
     CHECK(asj_asset(AS_REPO_COMM, "org.example.signal", 1, 0, err) == 0, "no screenshots");
     /* the switch: off forgets the list */
     CHECK(!asj_set_repo(AS_REPO_COMM, 0), "off");
-    asj_wait_idle(5000);
+    wait_idle();
     asj_lock();
     CHECK(asj_comm_list() == NULL, "off: no list in use");
     asj_unlock();
@@ -958,8 +967,8 @@ static void test_jobs(void) {
     err_of(job);
     CHECK(requests[ACG_LIST] == before, "off: the refresh doesn't fetch it");
     CHECK(!asj_set_repo(AS_REPO_COMM, 1), "on again");
-    asj_wait_idle(5000);
-    asj_wait_idle(5000);
+    wait_idle();
+    wait_idle();
     asj_reset();
 }
 
