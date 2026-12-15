@@ -68,8 +68,10 @@ assert.deepEqual(blurBoxes([[10, 10, 100, 50], [0, 0, 0, 5], [1, 2, 3], 'x', [1.
 assert.equal(blurBoxes(Array.from({ length: 40 }, () => [0, 0, 1, 1])).length, 16);
 assert.deepEqual(blurBoxes(null), []);
 // the toolkit audit's windows are never remembered (BUG-12, BUG-24 of the ws170 QA); every other app is
-for (const k of ['linux:lordos-toolkit-audit', 'linux:lordos-toolkit-audit-qt6', 'desktop:lordos-toolkit-audit', 'linux:lordos-toolkit-audit-gtk3#main', 'linux:Lordos-toolkit-audit-gtk3']) assert.equal(remembersPlace(k), false, k);
-for (const k of ['linux:org.gnome.TextEditor', 'desktop:firefox-esr', 'linux:lordos-toolkit-auditor', 'linux:python3', 'linux:gtk3.py']) assert.equal(remembersPlace(k), true, k);
+for (const k of ['linux:lordos-toolkit-audit', 'linux:lordos-toolkit-audit-qt6', 'desktop:lordos-toolkit-audit', 'linux:lordos-toolkit-audit-gtk3#main', 'linux:Lordos-toolkit-audit-gtk3',
+  'linux:org.lordos.wlconformance', 'linux:org.lordos.wlconformance.sandboxed', 'linux:org.lordos.wlconformance#main',
+  'linux:Wlconf-X11', 'linux:wlconf-x11']) assert.equal(remembersPlace(k), false, k);
+for (const k of ['linux:org.gnome.TextEditor', 'desktop:firefox-esr', 'linux:lordos-toolkit-auditor', 'linux:python3', 'linux:gtk3.py', 'linux:org.lordos.wlconformancex', 'linux:wlconf-x111']) assert.equal(remembersPlace(k), true, k);
 assert.equal(remembersPlace(''), false);
 // a Linux window's fullscreen box from lord-server's event (BUG-30b of the ws170 QA)
 assert.deepEqual(fullscreenRectOf({ x: 1920, y: 0, w: 1920, h: 1080 }), { x: 1920, y: 0, w: 1920, h: 1080 });
