@@ -419,6 +419,43 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **A busy Wayland client that reads late is no longer closed by the answers to its own backlog (QA N-9, Android 17
+  Round 9).** At one desktop style switch in five (Flow -> Classic, Android running with four windows) lord-server's
+  `compositor.log` said "Data too big for buffer (262140 + 36 > 262144)" and "error in client communication":
+  libwayland had closed the Android composer's connection, and its four windows came back with new LordOS ids. The
+  switch itself sends little (the remap into the new theme gives each window a configure or two and a keyboard enter
+  and leave: about 50 events for four windows). What was reproduced is this mechanism, which ends in the same message:
+  the new theme's code loads for a second or more (1.9 s on the QA VM, about 4 s headless on the CPU path); a client
+  that commits by its own clock goes on meanwhile, and when lord-server is back it reads the backlog and answers every
+  request of it while the client is still writing and not reading. Android's composer is such a client: it asks for
+  presentation feedback for every layer of every commit (16 bytes; the answer, `sync_output`, `presented` and
+  `delete_id`, is 60, and `presented` is 36 bytes like the event that did not fit), and its reading thread's
+  `wl_display_dispatch` reads nothing until it has written its whole backlog (`hardware/waydroid/hwcomposer`). The
+  answers went past the 256 KiB libwayland keeps for one client (`WL_CLIENT_BUFFER_MAX`, the N-3 fix, also in
+  development) beside what its socket holds. Now lord-server applies back-pressure: its own `sendmsg()`
+  (`server/src/wl/wlfds.c`, which libwayland already calls for the file counts) notes when a send to a client did not
+  all fit in its socket (`wlfds_backed`), and while it is so, that client's frame callbacks and presentation feedback
+  wait in their surfaces' lists (`wl_frame_done`, `wl_presented`, and the hidden and unseen windows' ticks in
+  `server/src/wl/wl.c`); once it has read, the next frames send them, each loop stopping as soon as its socket is full
+  again. Its requests are still read, because a client blocked writing never reads (libwayland-client flushes before
+  it reads) and pausing them would hang it instead of closing it. Buffer releases and the `delete_id`s of what the
+  client destroys still go at once, so the margin is several times larger, not unbounded. Only the surfaces that
+  held something are looked at again, when their client has read, so a client that does not read brings no extra
+  frames. The limit is untouched: past 16384 frame callbacks and feedback waiting for one client (`FRAME_HOLD_MAX`,
+  all its surfaces) they are sent anyway, and a client that never reads is still closed at 256 KiB of events. Tests:
+  `tests/wlburst_headless.sh` in `run_suites.sh`, with `tests/wlburst_client.c` (`build/wlburst-client`) and a new
+  test hook, `theme PATH`, which asks for the same switch `lord.themes.use` does (`server/src/testhooks.c`, only in
+  `build/lord-server-test`): Flow -> Classic -> Flow on a headless `lord-server-test` while 8 windows commit 120
+  frames a second each, with a frame callback and presentation feedback, and read nothing for 6 s from each switch
+  on. Before the change the client was closed at the first switch, 3 runs out of 3, with the QA's own message ("Data
+  too big for buffer (262140 + 36 > 262144)"); now it stays connected over both switches, libwayland says nothing,
+  and all its 11,600 frame callbacks and feedbacks arrive. With `hold`, 4 windows that commit with only a frame
+  callback and feedback to answer and never read are still closed at 256 KiB (after about 23,750 window frames; never,
+  in 400,000, without the cap), and `tests/wlstall_headless.sh flood` still closes its client at the limit. Not
+  established for the Android image: at 4 windows and 60 frames a second the headless client was not closed even
+  before the change, so what more the composer does at that moment (more layers, a longer pause of its reading
+  thread) is not known; QA will check the switch with Android again.
+
 - **The emoji and clipboard panels' pick lands in the app in front (E-2, QA Round 9, 2026-12-15).** With the keyboard
   held since E-1 the search worked, but the pick itself did not arrive. Calendar (an isolated app) and Android's
   Settings got a bare "v" for each pick: the compositor's paste (`wl.c` `wl_send_paste`, a Ctrl+V for that window

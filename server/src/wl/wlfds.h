@@ -59,6 +59,10 @@ void wlfds_client(struct wl_client *c);
 /* after the clients' requests were dispatched, and before flushing: the clients over a bound are destroyed (the ones
  * libwayland did not destroy already when it saw their error) */
 void wlfds_check(void);
+/* libwayland's last send to the client's socket did not all fit (the client is not reading right now): its events wait in
+ * lord-server's buffer for it (wl.c's frame callbacks and presentation feedback wait too: "back-pressure"). Cleared by
+ * the next send that fits whole. */
+int wlfds_backed(struct wl_client *c);
 /* the client is Xwayland (the pools of every X app): never the one disconnected for all clients' pools together, only
  * for its own bound */
 void wlfds_shared(struct wl_client *c);

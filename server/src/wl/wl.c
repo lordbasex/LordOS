@@ -216,6 +216,7 @@ struct Surf {
     int p_vdw, p_vdh, vdw, vdh, p_vp;
     /* wp_presentation */
     struct wl_list p_feedback, feedback;
+    int bp_held;                /* its frame callbacks or feedback wait for its client to read (back-pressure) */
     int cursor_hx, cursor_hy, p_hx, p_hy;   /* cursor role: hotspot */
     int dnd_x, dnd_y, p_dnd_x, p_dnd_y;     /* drag icon role: where it goes from the pointer (attach and offset add up) */
     unsigned hole_sig;          /* GPU path: shape of the hole the UI left last time */
@@ -292,7 +293,9 @@ static unsigned hole_sig(const Surf *s) {
  * connection at the very most (requests, events, and the file descriptors of each), where one surface's picture is
  * megabytes. The two buffers of file descriptors would hold 65536 each, which is every file lord-server may open:
  * libwayland has no separate limit for them, so lord-server counts a client's files itself and closes the client
- * long before (wlfds.h; tests/wlfds_headless.sh). */
+ * long before (wlfds.h; tests/wlfds_headless.sh). What lord-server answers a client's frames with waits while the
+ * client is not reading (back-pressure, wl_frame_done; QA N-9), so a busy app that reads late is not closed by its own
+ * backlog's answers. */
 #define WL_CLIENT_BUFFER_MAX (256 * 1024)
 
 #define MAX_SURF 256
@@ -5527,6 +5530,60 @@ static int surf_hidden(Surf *s) {
     return top && (top->xmin || top->parked || top->covered);
 }
 
+/* Back-pressure (QA N-9). A client that is not reading right now (wlfds_backed: libwayland's last send to it did not
+ * fit) gets no more frame callbacks or presentation feedback until it reads: they stay in the surface's lists, and the
+ * next frame after it read sends them, as many as its socket takes. An app that goes on committing by its own clock
+ * and reads late (Android's composer asks for presentation feedback for every layer of every commit, and its reading
+ * thread's wl_display_dispatch reads nothing until it has written its whole backlog), after a stall of lord-server's
+ * own (a desktop style switch loads the new theme for a second or more) or of its own, got the whole backlog answered
+ * at once (60 bytes for each feedback it asked for with 16), past what libwayland keeps for one client
+ * (WL_CLIENT_BUFFER_MAX), and was disconnected. lord-server still reads its requests (a client blocked writing would
+ * never read: libwayland-client flushes before it reads), and only what a frame sends waits; buffer releases and
+ * delete_ids of what the client destroys do not, so the margin is several times larger, not unbounded.
+ * The bound for a client that never reads stays: past FRAME_HOLD_MAX waiting for one client, they go anyway, and the
+ * limit closes it as before (tests/wlburst_headless.sh hold; tests/wlstall_headless.sh flood). tests/wlburst_headless.sh. */
+#define FRAME_HOLD_MAX 16384
+static int bp_waiting;              /* some surface is bp_held (wl_dispatch looks when its client has read) */
+/* its client is not reading right now */
+static int client_backed(const Surf *s) { return s->client && wlfds_backed(s->client); }
+/* so many frame callbacks and feedback wait for its client already (all its surfaces) that they go anyway: the limit,
+ * not lord-server's memory, decides. Counted only while it does not read. */
+static int hold_full(const Surf *s) {
+    if (!client_backed(s)) return 0;
+    int n = 0;
+    for (int i = 0; i < MAX_SURF && n < FRAME_HOLD_MAX; i++) {
+        const Surf *o = surfs[i];
+        if (o && o->client == s->client)
+            n += wl_list_length(&o->frames) + wl_list_length(&o->feedback) + wl_list_length(&o->sent_feedback);
+    }
+    return n >= FRAME_HOLD_MAX;
+}
+static void bp_hold(Surf *s) { s->bp_held = 1; bp_waiting = 1; }
+/* the surface's frame callbacks done, while its client takes them; 0 when some still wait */
+static int frames_send(Surf *s, unsigned t) {
+    if (wl_list_empty(&s->frames)) return 1;
+    int force = hold_full(s);
+    struct wl_resource *cb, *tmp;
+    wl_resource_for_each_safe(cb, tmp, &s->frames) {
+        if (!force && client_backed(s)) { bp_hold(s); return 0; }
+        wl_callback_send_done(cb, t);
+        wl_resource_destroy(cb);
+    }
+    return 1;
+}
+/* the feedback of a list discarded, the same way; 0 when some still wait */
+static int feedback_discard(Surf *s, struct wl_list *list) {
+    if (wl_list_empty(list)) return 1;
+    int force = hold_full(s);
+    struct wl_resource *r, *tmp;
+    wl_resource_for_each_safe(r, tmp, list) {
+        if (!force && client_backed(s)) { bp_hold(s); return 0; }
+        wp_presentation_feedback_send_discarded(r);
+        wl_resource_destroy(r);
+    }
+    return 1;
+}
+
 void wl_frame_done(unsigned t, unsigned keys) {
     if (!dpy) return;
     need_frame = 0;
@@ -5552,11 +5609,7 @@ void wl_frame_done(unsigned t, unsigned keys) {
             if (waits_frame(s)) frames_held = 1;
             continue;
         }
-        struct wl_resource *cb, *tmp;
-        wl_resource_for_each_safe(cb, tmp, &s->frames) {
-            wl_callback_send_done(cb, t);
-            wl_resource_destroy(cb);
-        }
+        frames_send(s, t);              /* its client not reading: the rest once it has (back-pressure, wl_dispatch) */
         wl_list_insert_list(s->sent_feedback.prev, &s->feedback);
         wl_list_init(&s->feedback);
         /* its fifo barrier: the frame was latched (timing.h); what applies now is in the next frame, feedback too */
@@ -5583,9 +5636,7 @@ double wl_frame_hidden(unsigned t) {
         Surf *s = surfs[i];
         if (!s || !hidden_due(s, t, &wait)) continue;
         framegate_sent(&s->fgate, t);
-        struct wl_resource *r, *tmp;
-        wl_resource_for_each_safe(r, tmp, &s->frames) { wl_callback_send_done(r, t); wl_resource_destroy(r); }
-        wl_resource_for_each_safe(r, tmp, &s->feedback) { wp_presentation_feedback_send_discarded(r); wl_resource_destroy(r); }
+        if (frames_send(s, t)) feedback_discard(s, &s->feedback);      /* (back-pressure: the rest a second later) */
         timing_refreshed(s);
         sent = 1;
         if (wait > FRAMEGATE_HIDDEN_MS) wait = FRAMEGATE_HIDDEN_MS;
@@ -5600,12 +5651,11 @@ int wl_frame_unseen(unsigned t) {
     for (int i = 0; i < MAX_SURF; i++) {
         Surf *s = surfs[i];
         if (!s) continue;
-        struct wl_resource *r, *tmp;
-        wl_resource_for_each_safe(r, tmp, &s->frames) { wl_callback_send_done(r, t); wl_resource_destroy(r); waiting = 1; }
-        wl_resource_for_each_safe(r, tmp, &s->feedback) { wp_presentation_feedback_send_discarded(r); wl_resource_destroy(r); waiting = 1; }
-        wl_resource_for_each_safe(r, tmp, &s->sent_feedback) { wp_presentation_feedback_send_discarded(r); wl_resource_destroy(r); waiting = 1; }
+        if (!wl_list_empty(&s->frames) || !wl_list_empty(&s->feedback) || !wl_list_empty(&s->sent_feedback)) waiting = 1;
+        /* (back-pressure: what its client does not take now goes at the next tick) */
+        if (frames_send(s, t) && feedback_discard(s, &s->feedback)) feedback_discard(s, &s->sent_feedback);
         if (s->tm && (s->tm->barrier || s->sq.n)) { if (s->sq.n) waiting = 1; timing_refreshed(s); }   /* (fifo, timing.h) */
-        wl_resource_for_each_safe(r, tmp, &s->feedback) { wp_presentation_feedback_send_discarded(r); wl_resource_destroy(r); }
+        feedback_discard(s, &s->feedback);
     }
     need_frame = frames_held = 0;
     if (waiting) wl_display_flush_clients(dpy);
@@ -7970,8 +8020,11 @@ void wl_presented(int key, int main_key, uint64_t ns, unsigned seq, unsigned ref
     for (int i = 0; i < MAX_SURF; i++) {
         Surf *s = surfs[i];
         if (!s || wl_list_empty(&s->sent_feedback) || !outpick_presents(slot_key(s->fslot), key, main_key)) continue;
+        /* back-pressure (wl_frame_done): its client is not reading, so the rest is presented at a next flip */
+        int force = hold_full(s);
         struct wl_resource *fb, *tmp;
         wl_resource_for_each_safe(fb, tmp, &s->sent_feedback) {
+            if (!force && client_backed(s)) { bp_hold(s); break; }
             struct wl_resource *o;
             for (int k = 0; k < OUT_MAX; k++)          /* the displays it is on (the main one if none) */
                 if (oslots[k].used && ((s->outmask >> k & 1) || (!s->outmask && k == out_main)))
@@ -8708,6 +8761,19 @@ void wl_dispatch(void) {
     wl_dispatching++;
     wl_event_loop_dispatch(loop, 0);
     if (!--wl_dispatching) wlfds_check();
+    /* back-pressure (wl_frame_done): a client that read what waited for it gets the rest with the next frame. Never a
+     * frame per refresh while it does not read (one that never does would keep lord-server painting) */
+    if (bp_waiting) {
+        int left = 0;
+        for (int i = 0; i < MAX_SURF; i++) {
+            Surf *s = surfs[i];
+            if (!s || !s->bp_held) continue;
+            if (client_backed(s)) { left = 1; continue; }
+            s->bp_held = 0;
+            frames_held = 1;
+        }
+        bp_waiting = left;
+    }
 }
 
 void wl_flush(void) {

@@ -34,6 +34,9 @@
  *   painted             "ok N": the pixels of the UI repainted (its damage, summed over every frame) since the last
  *                       time it was asked. A fullscreen window's subsurface repaints its own box, not the window's
  *                       place (tests/fsub_headless.sh, GitHub #232)
+ *   theme PATH          the desktop style switches to the theme bundle at PATH (an absolute path to a readable file), as
+ *                       lord.themes.use asks it: the same switch_theme in main.c's loop, Linux windows remapped into the
+ *                       new theme (tests/wlburst_headless.sh)
  *
  * The answer is "ok" or "err <why>". Nothing here reaches a real device, card or another session. */
 #ifndef LORD_TESTHOOKS_H
@@ -54,6 +57,7 @@ typedef struct {
     long long (*painted)(void);                                  /* UI pixels repainted since the last call */
     void (*where)(int *x, int *y);                               /* where the person's pointer image is */
     int  (*displays)(int n);                                     /* 0 when the frame was split into n displays */
+    int  (*theme)(const char *bundle);                           /* 0 when the switch to that bundle was asked for */
 } TestHooks;
 
 int  testhooks_start(const TestHooks *h);   /* after dropping privileges; 0 when the socket listens */

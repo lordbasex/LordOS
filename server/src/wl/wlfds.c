@@ -4,6 +4,7 @@
 #include "wlfds.h"
 
 #include <dlfcn.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -31,6 +32,7 @@ typedef struct {
     const char *kill;               /* why it is disconnected; the error is posted once (told) */
     int told;
     int shared;                     /* Xwayland: every X app's pools; never the one picked for all clients' pools */
+    int backed;                     /* its socket took less than libwayland sent last time: its events wait (wlfds_backed) */
 } Slot;
 
 static struct wl_list slots;
@@ -114,11 +116,24 @@ ssize_t sendmsg(int fd, const struct msghdr *msg, int flags) {
     static ssize_t (*next)(int, const struct msghdr *, int);
     if (!next) next = (ssize_t (*)(int, const struct msghdr *, int))dlsym(RTLD_NEXT, "sendmsg");
     ssize_t n = next ? next(fd, msg, flags) : syscall(SYS_sendmsg, fd, msg, flags);
-    if (n < 0 || !inited || !msg || !msg->msg_control || !msg->msg_controllen || !pthread_equal(pthread_self(), wl_thread)) return n;
+    if (!inited || !msg || !pthread_equal(pthread_self(), wl_thread)) return n;
     Slot *s = slot_of_fd(fd);
-    if (s) s->out_sent += (uint64_t)cmsg_files((struct msghdr *)msg, NULL, 0);
+    if (!s) return n;
+    int err = errno;
+    /* libwayland sends all it holds for the client in one call (its flush): less taken, or nothing (EAGAIN), and the
+     * rest waits in its buffer until the client reads (wlfds_backed) */
+    if (n < 0) {
+        if (err == EAGAIN || err == EWOULDBLOCK) s->backed = 1;
+        return n;
+    }
+    size_t want = 0;
+    for (size_t i = 0; msg->msg_iov && i < msg->msg_iovlen; i++) want += msg->msg_iov[i].iov_len;
+    s->backed = (size_t)n < want;
+    if (msg->msg_control && msg->msg_controllen) s->out_sent += (uint64_t)cmsg_files((struct msghdr *)msg, NULL, 0);
+    errno = err;
     return n;
 }
+
 
 /* The client learns why (once). Called from inside libwayland's dispatch or from one of our handlers: the error only
  * marks the client, which libwayland destroys when its dispatch ends, or wlfds_check does. */
@@ -142,6 +157,10 @@ static struct { Slot *s; uint32_t id; Pool *pool; } pend;
 static Slot *slot_of(struct wl_client *c) {
     Slot *s = c ? slot_of_fd(wl_client_get_fd(c)) : NULL;
     return s && s->c == c ? s : NULL;
+}
+int wlfds_backed(struct wl_client *c) {
+    Slot *s = inited ? slot_of(c) : NULL;
+    return s && s->backed;
 }
 static void pool_unref(Pool *p) {
     if (--p->refs > 0) return;
