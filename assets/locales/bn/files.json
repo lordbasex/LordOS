@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} এই ফাইলগুলো নিতে পারে না।",
   "androidShare.why.busy": "আরেকটি শেয়ার এখনও কপি হচ্ছে। একটু পরে আবার চেষ্টা করুন।",
   "androidShare.why.failed": "এই ফাইলগুলো শেয়ার করা যায়নি।",
+  "androidShare.why.firstboot": "এটি Android-এর প্রথম চালু: এর অ্যাপগুলো পরের বার থেকে আপনার Android ফোল্ডার দেখতে পাবে। Android বন্ধ করে আবার চালু করুন, তারপর শেয়ার করুন।",
+  "androidShare.why.unshared": "Android অ্যাপগুলো এখন আপনার Android ফোল্ডার দেখতে পাচ্ছে না, তাই তাদের সাথে ফাইল শেয়ার করা যাবে না।",
   "androidShare.received.title": "Android থেকে",
   "androidShare.received.one": "{name} Android → Received-এ আছে।",
   "androidShare.received.many": "পাওয়া ফাইল: {count}, Android → Received-এ।",

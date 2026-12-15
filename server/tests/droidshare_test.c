@@ -432,6 +432,10 @@ static void test_sweep(void) {
 }
 
 /* a stand-in for lord-droid-wm: answers by the package it is given */
+/* (QA Round 9 SH-1) lord-droid's shared= word, as lord-server's reader gives it */
+static const char *fake_shared = "";
+static void fake_shared_reader(char *out, size_t n) { snprintf(out, n, "%s", fake_shared); }
+
 static void test_verb(void) {
     char prog[512];
     snprintf(prog, sizeof prog, "%s/lord-droid-wm", OUT);
@@ -497,6 +501,24 @@ static void test_verb(void) {
     CHECK(droidshare_start("com.off.app", paths, 1, &why) > 0);
     CHECK(count_dir(DROPS) == 0);
     CHECK(droidshare_targets(paths, 1, &why) > 0);
+    /* (QA Round 9 SH-1) Android runs without ~/Android (its first start): refused before anything is copied or asked */
+    CHECK(dsh_shared_why("") == DSH_OK && dsh_shared_why(NULL) == DSH_OK && dsh_shared_why("on") == DSH_OK && dsh_shared_why("on readonly") == DSH_OK);
+    CHECK(dsh_shared_why("off firstboot") == DSH_E_FIRSTBOOT && dsh_shared_why("off lost") == DSH_E_UNSHARED &&
+          dsh_shared_why("off mapfail") == DSH_E_UNSHARED && dsh_shared_why("off limit") == DSH_E_UNSHARED && dsh_shared_why("on lost") == DSH_E_UNSHARED);
+    CHECK(!strcmp(dsh_why_word(DSH_E_FIRSTBOOT), "firstboot") && !strcmp(dsh_why_word(DSH_E_UNSHARED), "unshared") && !strcmp(dsh_why_word(DSH_E_COUNT_ALL), "failed"));
+    fake_shared = "off firstboot";
+    droidshare_set_shared_reader(fake_shared_reader);
+    why = -1;
+    CHECK(droidshare_start("com.ok.app", paths, 1, &why) < 0 && why == DSH_E_FIRSTBOOT && count_dir(DROPS) == 0);
+    why = -1;
+    CHECK(droidshare_targets(paths, 1, &why) < 0 && why == DSH_E_FIRSTBOOT);
+    fake_shared = "off lost";
+    CHECK(droidshare_start("com.ok.app", paths, 1, &why) < 0 && why == DSH_E_UNSHARED && count_dir(DROPS) == 0);
+    CHECK(droidshare_start("com.notthere.app", paths, 1, &why) < 0 && why == DSH_E_APP);   /* the package is checked first */
+    fake_shared = "on";
+    CHECK(droidshare_start("com.ok.app", paths, 1, &why) > 0 && why == DSH_OK && count_dir(DROPS) == 1);
+    CHECK(droidshare_app_closed("com.ok.app") == 1 && count_dir(DROPS) == 0);
+    droidshare_set_shared_reader(NULL);
 
     /* decision B's other verbs (info, apply-settings, sync, resize): the grammar here, the same as the root side's */
     CHECK(dsh_locale_ok("es-AR") && dsh_locale_ok("zh-Hans-CN") && dsh_locale_ok("es-419") && dsh_locale_ok("fil") && dsh_locale_ok("pt"));

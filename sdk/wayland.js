@@ -14,6 +14,7 @@ import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, ownSizeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName, cascadeSpot } from './desktopmodel.js';
 import { desktopOfSurface } from './desktops.js';
+import { themeStackMapped } from './themestack.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
 import { linuxAppFor, windowLinuxApp, windowPixelIcons, androidTitle } from './apps.js';
@@ -259,6 +260,9 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });   // la app decide cuándo cierra
       windowOwnIcon(sid, id);
       if (d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)) setTimeout(() => applyAppMenus(d.appId), 0);   // menús de la app aislada (ya mapeada)
+      // (QA Round 9 TS-1) announced again after a theme switch: back to its place in the order it had, so the last one
+      // announced doesn't take the front and the keyboard from the window the person was using
+      themeStackMapped(wm.get(id));
       break;
     }
     case 'unmap': mappedAt.delete(id); if (win) wm.close(id, true); if (windowPixelIcons.get()[id]) windowOwnIcon(-1, id); break;

@@ -410,6 +410,8 @@
   "androidShare.why.cant": "Η εφαρμογή {app} δεν μπορεί να λάβει αυτά τα αρχεία.",
   "androidShare.why.busy": "Μια άλλη κοινή χρήση αντιγράφεται ακόμη. Δοκιμάστε ξανά σε λίγο.",
   "androidShare.why.failed": "Δεν ήταν δυνατή η κοινή χρήση των αρχείων.",
+  "androidShare.why.firstboot": "Αυτή είναι η πρώτη εκκίνηση του Android: οι εφαρμογές του βλέπουν τον φάκελο Android σας από την επόμενη. Σταματήστε το Android, ξεκινήστε το ξανά και μετά κάντε κοινή χρήση.",
+  "androidShare.why.unshared": "Οι εφαρμογές Android δεν βλέπουν τον φάκελο Android σας αυτή τη στιγμή, οπότε δεν μπορούν να μοιραστούν αρχεία μαζί τους.",
   "androidShare.received.title": "Από Android",
   "androidShare.received.one": "Το {name} βρίσκεται στο Android → Received.",
   "androidShare.received.many": "Αρχεία που λήφθηκαν: {count}, στο Android → Received.",

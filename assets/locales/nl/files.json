@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} kan deze bestanden niet ontvangen.",
   "androidShare.why.busy": "Een andere deling wordt nog gekopieerd. Probeer het zo opnieuw.",
   "androidShare.why.failed": "Deze bestanden konden niet worden gedeeld.",
+  "androidShare.why.firstboot": "Dit is de eerste start van Android: de apps zien je map Android vanaf de volgende. Stop Android, start het opnieuw en deel daarna.",
+  "androidShare.why.unshared": "Android-apps zien je map Android op dit moment niet, dus er kunnen geen bestanden mee gedeeld worden.",
   "androidShare.received.title": "Van Android",
   "androidShare.received.one": "{name} staat in Android → Received.",
   "androidShare.received.many": "Ontvangen bestanden: {count}, in Android → Received.",

@@ -13,6 +13,7 @@
  * lpk.c, nor to overwrite the settings. lord.settings only writes to ~/.config/lordos/settings.json;
  * lord.themes only accepts simple names. */
 #include "../droid/droidshare.h"
+#include "../droid/droid_admin.h"
 #include "../bgsave.h"
 #include "../hw/display.h"
 #include "../hw/hw_admin.h"
@@ -107,11 +108,20 @@ static void apply_locale_conf(void);
 static int lpk_reserved(const char *id);
 static char *lpk_read(const char *id, const char *rel, size_t max, size_t *len);
 
+/* (QA Round 9 SH-1) lord-droid's shared= word while Android runs ("" when it doesn't: the verb answers "off"), read
+ * without root from its state file, as lord.android.state() does (js_droidsys.c) */
+static void android_shared_now(char *out, size_t n) {
+    int frozen = 0;
+    if (n) out[0] = 0;
+    if (droida_running(getuid(), &frozen)) droida_shared(getuid(), out, n);
+}
+
 void js_sys_init(void) {
     const char *h = getenv("HOME");
     if (!h || !realpath(h, home)) snprintf(home, sizeof home, "/nonexistent");
     fsops_init(home, getenv("USER"));
     droidshare_init(home, DSH_PROG);  /* files shared with Android apps: the folder and its clean-up (S2) */
+    droidshare_set_shared_reader(android_shared_now);
     droidshare_sweep(1);              /* what an earlier session left there goes */
     termconf_init(home);              /* the Terminal's file and settings.json's family are protected from here on */
     perm_init(home);

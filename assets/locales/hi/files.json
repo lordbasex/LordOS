@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} ये फ़ाइलें नहीं ले सकता।",
   "androidShare.why.busy": "एक और साझाकरण अभी कॉपी हो रहा है। थोड़ी देर में फिर कोशिश करें।",
   "androidShare.why.failed": "ये फ़ाइलें साझा नहीं की जा सकीं।",
+  "androidShare.why.firstboot": "यह Android की पहली शुरुआत है: इसके ऐप अगली बार से आपका Android फ़ोल्डर देखेंगे। Android रोकें और फिर से शुरू करें, फिर साझा करें।",
+  "androidShare.why.unshared": "Android ऐप अभी आपका Android फ़ोल्डर नहीं देख सकते, इसलिए उनके साथ फ़ाइलें साझा नहीं की जा सकतीं।",
   "androidShare.received.title": "Android से",
   "androidShare.received.one": "{name} Android → Received में है।",
   "androidShare.received.many": "मिली फ़ाइलें: {count}, Android → Received में।",
