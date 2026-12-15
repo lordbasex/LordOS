@@ -1,4 +1,5 @@
-/* emojikbd_client.c — the emoji and clipboard panels over an isolated LordOS app take the keyboard (E-1, QA Round 7 and 8).
+/* emojikbd_client.c — the emoji and clipboard panels over an isolated LordOS app take the keyboard (E-1, QA Round 7 and 8),
+ * and their pick lands in it as a paste (E-2, QA Round 9).
  *
  * An isolated app (`lord-server --app <id>`) reaches the desktop as a Wayland window, the same as a Linux app. The emoji
  * panel (sdk/emoji.jsx) lives in the popover layer, which does not take the keys by itself, so with Calendar in front
@@ -17,6 +18,11 @@
  *     (Ctrl+V reaches it, so the keys were back before the paste was tried), and no letter of "sol" reached it;
  *   - the clipboard panel (❖⇧V) the same: the window loses the keys, gets none of "hel" and an arrow, has them back after
  *     Escape, and its pick of the latest item reaches the window as Ctrl+V with no letter of the search;
+ *   - each paste is a paste for both kinds of client (E-2): one that reads Ctrl from wl_keyboard.modifiers (GTK, Qt) and
+ *     one that follows Ctrl's own key (an isolated app, app/appclient.c; Android's windows), which saw a bare V and typed
+ *     "v"; Ctrl is up again both ways after it, and the selection the window is offered holds the pick;
+ *   - a Qt-like field (zwp_text_input_v3 enabled, so the shell's input method has it as 'linux'): the emoji pick is
+ *     pasted the same way (it went to the shell as a typed key before, and wasn't even copied: FeatherPad got nothing);
  *   - the control: the window closes, a LordOS window of the shell's own process is in front, and the panel still types
  *     the picked emoji into that window's field.
  * The shell's side (the panels' fields got "sol" and "hel", the LordOS window's field got the letter and the emoji) is
@@ -29,12 +35,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
+#include "client/text-input-unstable-v3-client-protocol.h"
 
 #define KEY_ESC 1
 #define KEY_BACKSPACE 14
@@ -49,17 +57,22 @@
 #define KEY_E 18
 #define KEY_LEFTSHIFT 42
 #define KEY_H 35
+#define KEY_U 22
+#define KEY_N 49
 #define KEY_B 48
 #define KEY_DOT 52
 #define KEY_SPACE 57
 #define KEY_DOWN 108
 #define KEY_LEFTMETA 125
+#define KEY_RIGHTCTRL 97
 
 static struct wl_display *dpy;
 static struct wl_compositor *comp;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wmbase;
 static struct wl_seat *seat;
+static struct wl_data_device_manager *ddm;
+static struct zwp_text_input_manager_v3 *tim;
 
 static int fails, checks;
 
@@ -141,21 +154,81 @@ static const struct xdg_toplevel_listener top_l = { top_configure, top_close, to
 static void ping(void *d, struct xdg_wm_base *b, uint32_t serial) { (void)d; xdg_wm_base_pong(b, serial); }
 static const struct xdg_wm_base_listener wm_l = { ping };
 
-/* ---- the keyboard, as the app sees it: every key pressed while it had the focus ---- */
+/* ---- the keyboard, as the app sees it: every key pressed while it had the focus ----
+ * Ctrl is followed the two ways clients do (E-2, QA Round 9): from wl_keyboard.modifiers, as GTK and Qt read it
+ * (mods_ctrl), and from Ctrl's own key events, as an isolated LordOS app does (app/appclient.c: "held modifiers come
+ * from the keys themselves", its state reset at each enter) and Android's windows (keys_ctrl). A V is a paste for a
+ * client of either kind only when its own Ctrl is held; otherwise that client types a bare "v". */
 static int has_keys, presses, v_presses, sol_presses;
+static int mods_ctrl, keys_ctrl, paste_mods, paste_keys, bare_v_mods, bare_v_keys;
 static void k_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd, uint32_t size) { (void)d; (void)k; (void)f; (void)size; close(fd); }
-static void k_enter(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s, struct wl_array *keys) { (void)d; (void)k; (void)serial; (void)keys; has_keys = s == surf; }
-static void k_leave(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s) { (void)d; (void)k; (void)serial; (void)s; has_keys = 0; }
+static void k_enter(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s, struct wl_array *keys) {
+    (void)d; (void)k; (void)serial; (void)keys;
+    has_keys = s == surf;
+    keys_ctrl = 0;                              /* as appclient.c k_enter: keys released meanwhile */
+}
+static void k_leave(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s) { (void)d; (void)k; (void)serial; (void)s; has_keys = 0; keys_ctrl = 0; }
 static void k_key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t t, uint32_t key, uint32_t state) {
     (void)d; (void)k; (void)serial; (void)t;
+    if (key == KEY_LEFTCTRL || key == KEY_RIGHTCTRL) { keys_ctrl = state == WL_KEYBOARD_KEY_STATE_PRESSED; return; }
     if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
     presses++;
-    if (key == KEY_V) v_presses++;
+    if (key == KEY_V) {
+        v_presses++;
+        if (mods_ctrl) paste_mods++; else bare_v_mods++;
+        if (keys_ctrl) paste_keys++; else bare_v_keys++;
+    }
     if (key == KEY_S || key == KEY_O || key == KEY_L) sol_presses++;
 }
-static void k_mods(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t a, uint32_t b, uint32_t c, uint32_t g) { (void)d; (void)k; (void)serial; (void)a; (void)b; (void)c; (void)g; }
+static void k_mods(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t a, uint32_t b, uint32_t c, uint32_t g) {
+    (void)d; (void)k; (void)serial; (void)b; (void)c; (void)g;
+    mods_ctrl = !!(a & (1u << 2));              /* the core modifiers: bit 2 is Control */
+}
 static void k_repeat(void *d, struct wl_keyboard *k, int32_t r, int32_t delay) { (void)d; (void)k; (void)r; (void)delay; }
 static const struct wl_keyboard_listener kb_l = { k_keymap, k_enter, k_leave, k_key, k_mods, k_repeat };
+
+/* ---- the clipboard, as the app sees it: the latest selection offered to it, read as text ---- */
+static struct wl_data_offer *sel_offer;
+static void o_offer(void *d, struct wl_data_offer *o, const char *mime) { (void)d; (void)o; (void)mime; }
+static void o_actions(void *d, struct wl_data_offer *o, uint32_t a) { (void)d; (void)o; (void)a; }
+static void o_action(void *d, struct wl_data_offer *o, uint32_t a) { (void)d; (void)o; (void)a; }
+static const struct wl_data_offer_listener offer_l = { o_offer, o_actions, o_action };
+static void dd_offer(void *d, struct wl_data_device *dd, struct wl_data_offer *o) { (void)d; (void)dd; wl_data_offer_add_listener(o, &offer_l, NULL); }
+static void dd_enter(void *d, struct wl_data_device *dd, uint32_t s, struct wl_surface *sf, wl_fixed_t x, wl_fixed_t y, struct wl_data_offer *o) {
+    (void)d; (void)dd; (void)s; (void)sf; (void)x; (void)y; if (o) wl_data_offer_destroy(o);
+}
+static void dd_leave(void *d, struct wl_data_device *dd) { (void)d; (void)dd; }
+static void dd_motion(void *d, struct wl_data_device *dd, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)dd; (void)t; (void)x; (void)y; }
+static void dd_drop(void *d, struct wl_data_device *dd) { (void)d; (void)dd; }
+static void dd_selection(void *d, struct wl_data_device *dd, struct wl_data_offer *o) {
+    (void)d; (void)dd;
+    if (sel_offer && sel_offer != o) wl_data_offer_destroy(sel_offer);
+    sel_offer = o;
+}
+static const struct wl_data_device_listener dd_l = { dd_offer, dd_enter, dd_leave, dd_motion, dd_drop, dd_selection };
+
+/* ---- a text field as Qt and GTK have one (zwp_text_input_v3): enabled at each enter, as those toolkits do; LordOS's
+ * shell then has it on its input method's stack as 'linux' (sdk/wayland.js linuxIme). commits: commit_string's text ---- */
+static struct zwp_text_input_v3 *ti;
+static int ti_on;
+static char ti_text[256];
+static void ti_enter(void *d, struct zwp_text_input_v3 *t, struct wl_surface *s) {
+    (void)d; (void)s;
+    zwp_text_input_v3_enable(t);
+    zwp_text_input_v3_set_content_type(t, ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE, ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL);
+    zwp_text_input_v3_set_cursor_rectangle(t, 40, 60, 2, 20);
+    zwp_text_input_v3_commit(t);
+    ti_on = 1;
+}
+static void ti_leave(void *d, struct zwp_text_input_v3 *t, struct wl_surface *s) { (void)d; (void)s; zwp_text_input_v3_disable(t); zwp_text_input_v3_commit(t); ti_on = 0; }
+static void ti_preedit(void *d, struct zwp_text_input_v3 *t, const char *text, int32_t b, int32_t e) { (void)d; (void)t; (void)text; (void)b; (void)e; }
+static void ti_commit_string(void *d, struct zwp_text_input_v3 *t, const char *text) {
+    (void)d; (void)t;
+    if (text && strlen(ti_text) + strlen(text) < sizeof ti_text) strcat(ti_text, text);
+}
+static void ti_delete(void *d, struct zwp_text_input_v3 *t, uint32_t b, uint32_t a) { (void)d; (void)t; (void)b; (void)a; }
+static void ti_done(void *d, struct zwp_text_input_v3 *t, uint32_t serial) { (void)d; (void)t; (void)serial; }
+static const struct zwp_text_input_v3_listener ti_l = { ti_enter, ti_leave, ti_preedit, ti_commit_string, ti_delete, ti_done };
 
 static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char *iface, uint32_t ver) {
     (void)d;
@@ -163,6 +236,8 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char
     else if (!strcmp(iface, wl_shm_interface.name)) shm = wl_registry_bind(r, name, &wl_shm_interface, 1);
     else if (!strcmp(iface, xdg_wm_base_interface.name)) wmbase = wl_registry_bind(r, name, &xdg_wm_base_interface, ver < 5 ? ver : 5);
     else if (!strcmp(iface, wl_seat_interface.name)) seat = wl_registry_bind(r, name, &wl_seat_interface, ver < 5 ? ver : 5);
+    else if (!strcmp(iface, wl_data_device_manager_interface.name)) ddm = wl_registry_bind(r, name, &wl_data_device_manager_interface, ver < 3 ? ver : 3);
+    else if (!strcmp(iface, zwp_text_input_manager_v3_interface.name)) tim = wl_registry_bind(r, name, &zwp_text_input_manager_v3_interface, 1);
 }
 static void reg_remove(void *d, struct wl_registry *r, uint32_t n) { (void)d; (void)r; (void)n; }
 static const struct wl_registry_listener reg_l = { reg_global, reg_remove };
@@ -203,6 +278,47 @@ static void chord(int m1, int m2, int code) {
 }
 static void type_sol(void) { tap(KEY_S); tap(KEY_O); tap(KEY_L); pump(400); }
 
+/* the selection the window was last offered, as text ("" none or unreadable) */
+static void read_selection(char *out, size_t n) {
+    out[0] = 0;
+    if (!sel_offer) return;
+    int p[2];
+    if (pipe2(p, O_CLOEXEC) < 0) return;
+    wl_data_offer_receive(sel_offer, "text/plain;charset=utf-8", p[1]);
+    close(p[1]);
+    wl_display_flush(dpy);
+    size_t got = 0;
+    double end = now_ms() + 2000;
+    while (got + 1 < n && now_ms() < end) {
+        struct pollfd q = { p[0], POLLIN, 0 };
+        pump(1);
+        if (poll(&q, 1, 30) <= 0) continue;
+        ssize_t r = read(p[0], out + got, n - 1 - got);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    out[got] = 0;
+    close(p[0]);
+}
+
+static void reset_paste(void) { presses = v_presses = sol_presses = paste_mods = paste_keys = bare_v_mods = bare_v_keys = 0; }
+/* what a pick must do in the window: one Ctrl+V for a client of either kind, no bare "v", Ctrl up again for both, and
+ * the clipboard it pastes holds want (NULL: anything but empty and ASCII, an emoji) */
+static void check_paste(const char *what, const char *want) {
+    char m[160];
+    snprintf(m, sizeof m, "%s: a client reading wl_keyboard.modifiers (GTK, Qt) gets one Ctrl+V", what);
+    check(m, paste_mods == 1 && bare_v_mods == 0, "%d pastes, %d bare V", paste_mods, bare_v_mods);
+    snprintf(m, sizeof m, "%s: a client following Ctrl's key (an isolated app, Android) gets Ctrl+V, not a bare \"v\"", what);
+    check(m, paste_keys == 1 && bare_v_keys == 0, "%d pastes, %d bare V", paste_keys, bare_v_keys);
+    snprintf(m, sizeof m, "%s: Ctrl is up again both ways", what);
+    check(m, !mods_ctrl && !keys_ctrl, "modifiers %d, keys %d", mods_ctrl, keys_ctrl);
+    char sel[256];
+    read_selection(sel, sizeof sel);
+    int ok = want ? !strcmp(sel, want) : (sel[0] && (unsigned char)sel[0] >= 0x80);
+    snprintf(m, sizeof m, "%s: the clipboard it pastes holds the pick", what);
+    check(m, ok, "\"%s\"", sel);
+}
+
 int main(void) {
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "emojikbd-client: no Wayland display\n"); return 2; }
@@ -214,6 +330,8 @@ int main(void) {
     xdg_wm_base_add_listener(wmbase, &wm_l, NULL);
     struct wl_keyboard *kb = wl_seat_get_keyboard(seat);
     wl_keyboard_add_listener(kb, &kb_l, NULL);
+    if (!ddm || !tim) { fprintf(stderr, "emojikbd-client: no wl_data_device_manager or zwp_text_input_manager_v3\n"); return 2; }
+    wl_data_device_add_listener(wl_data_device_manager_get_data_device(ddm, seat), &dd_l, NULL);
 
     surf = wl_compositor_create_surface(comp);
     xs = xdg_wm_base_get_xdg_surface(wmbase, surf);
@@ -258,13 +376,13 @@ int main(void) {
     /* opened again: "sol" and Return pick the first result, pasted into the window */
     chord(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_SPACE);
     check("the panel takes the keys once more", wait_until(&has_keys, 0, 2000), "the window kept them");
-    presses = v_presses = sol_presses = 0;
+    reset_paste();
     type_sol();
     tap(KEY_ENTER);
     check("Return picks an emoji: the window has the keys back", wait_until(&has_keys, 1, 2000), "no wl_keyboard.enter");
     pump(800);
-    check("the pick is pasted into the window (Ctrl+V reached it)", v_presses == 1, "%d V presses", v_presses);
     check("no letter of the search reached the window", sol_presses == 0, "%d of s, o, l", sol_presses);
+    check_paste("the emoji pick", NULL);
 
     /* the clipboard panel the same way: its search is LordOS's, its pick pasted into the window, Escape gives back. ❖⇧V,
      * its full panel: over a Linux window ❖V is that app's paste (Flow's ❖ → Ctrl, wl.c send_remapped); over an isolated
@@ -284,15 +402,38 @@ int main(void) {
     check("a letter reaches the window after the clipboard panel", presses == 1, "%d presses", presses);
     chord(KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_V);
     check("the clipboard panel takes the keys once more", wait_until(&has_keys, 0, 2000), "the window kept them");
-    presses = v_presses = 0;
+    reset_paste();
     tap(KEY_H); tap(KEY_E); tap(KEY_L);
     pump(300);
     int typed = presses;
     tap(KEY_ENTER);
     check("Return picks the item: the window has the keys back", wait_until(&has_keys, 1, 2000), "no wl_keyboard.enter");
     pump(800);
-    check("the item is pasted into the window (Ctrl+V reached it)", v_presses == 1, "%d V presses", v_presses);
     check("no letter of the clipboard search reached the window", typed == 0, "%d presses", typed);
+    check_paste("the clipboard pick", "hello-clip");
+
+    /* a Qt or GTK field (zwp_text_input_v3 enabled): the shell's input method has it on its stack, and the emoji pick
+     * went to the shell as a typed key instead, so FeatherPad got nothing and the emoji wasn't even copied (E-2). It is
+     * pasted the same way */
+    ti = zwp_text_input_manager_v3_get_text_input(tim, seat);
+    zwp_text_input_v3_add_listener(ti, &ti_l, NULL);
+    pump(200);
+    tap(KEY_B);                                 /* a key of its own: the field is in use */
+    pump(300);
+    check("the Qt-like field: the window's text input is enabled", ti_on, "no zwp_text_input_v3.enter");
+    chord(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_SPACE);
+    check("the Qt-like field: the panel takes the keys", wait_until(&has_keys, 0, 2000), "the window kept them");
+    reset_paste();
+    ti_text[0] = 0;
+    tap(KEY_L); tap(KEY_U); tap(KEY_N); tap(KEY_A);
+    pump(400);
+    tap(KEY_ENTER);
+    check("the Qt-like field: Return picks an emoji and the window has the keys back", wait_until(&has_keys, 1, 2000), "no wl_keyboard.enter");
+    pump(800);
+    check("the Qt-like field: nothing of the search reached it", presses == v_presses && !ti_text[0], "%d presses, commit \"%s\"", presses, ti_text);
+    check_paste("the Qt-like field's emoji pick", NULL);
+    zwp_text_input_v3_destroy(ti);
+    ti = NULL;
 
     check("still connected", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
 

@@ -44,6 +44,9 @@
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
 #      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
 #      too (the app says its boxes again after the agent's input, before the next action).
+#  14c. (QA Round 9, E-2) the panels' pick reaches an isolated app's field: the person clicks Mail's search field, picks
+#      an emoji (❖⌃Space "sol" Return) and the latest clipboard item (❖⇧V Return); the field holds the emoji twice and
+#      no bare "v" (the compositor's Ctrl+V now carries Ctrl's own key, which the app follows).
 #  15. (0.8.10) an isolated system app's own tree: Mail's window is read as a native one (its search field, its
 #      buttons, each with a ref, under the `app` line); set_value sets its search field and a new read shows the value
 #      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
@@ -1432,6 +1435,69 @@ def isolated_deny():
         check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'a key into the sheet is refused ({k[:90]})')
         c = a.text('computer', action='left_click', coordinate=[ax, ay])
         check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'Add Account under the sheet\'s backdrop: refused, not a silent no-op ({c[:90]})')
+    finally:
+        a.close()
+        if made:
+            os.unlink(link)
+
+
+def panel_pick_isolated():
+    print('14c. the emoji and clipboard panels\' pick lands in an isolated app\'s field (QA Round 9, E-2)')
+    # Mail (lord-server --app mail) follows Ctrl from the keys it is sent, not from wl_keyboard.modifiers
+    # (app/appclient.c): the panels' paste, a Ctrl+V the compositor makes, typed a bare "v" into its field. The person
+    # (the test hooks: real keys and a real pointer) clicks Mail's search field, picks with ❖⌃Space "sol" Return, then
+    # with ❖⇧V Return; the agent only reads the field's value
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    if not os.path.exists(link):
+        os.symlink('../assets', link)
+        made = True
+    a = Agent('notes')
+    try:
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated')
+        if not win:
+            return
+        time.sleep(1.5)
+        pat = r'textfield "Search" \[ref_\d+\] value="([^"]*)"[^\n]*? @(\d+),(\d+) (\d+)x(\d+)'
+        m = re.search(pat, a.text('read_window', window_id=win))
+        check(m is not None, 'Mail\'s search field, with its box')
+        if not m:
+            return
+        person_at(a, int(m[2]) + int(m[4]) // 2, int(m[3]) + int(m[5]) // 2)
+        time.sleep(0.6)
+
+        def chord(*codes):
+            for c in codes:
+                a.hook(f'key {c} 1')
+            for c in reversed(codes):
+                a.hook(f'key {c} 0')
+            time.sleep(0.9)
+
+        def value():
+            v = re.search(pat, a.text('read_window', window_id=win))
+            return v[1] if v else None
+        chord(125, 29, 57)                              # ❖⌃Space: the emoji panel
+        for c in (31, 24, 38):                          # "sol"
+            person_key(a, c)
+        time.sleep(0.5)
+        person_key(a, 28)                               # Return picks the first result
+        time.sleep(1.5)
+        v1 = value()
+        check(bool(v1) and 'v' not in v1 and not v1.isascii(), f'the emoji pick is pasted into Mail\'s field, not a bare "v" ({v1!r})')
+        chord(125, 42, 47)                              # ❖⇧V: the clipboard panel, the latest item (that emoji) first
+        time.sleep(0.4)
+        person_key(a, 28)
+        time.sleep(1.5)
+        v2 = value()
+        check(bool(v1) and 'v' not in v1 and not v1.isascii() and v2 == v1 + v1, f'the clipboard panel\'s pick is pasted after it ({v2!r})')
     finally:
         a.close()
         if made:
@@ -3715,7 +3781,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()
