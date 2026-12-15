@@ -57,6 +57,8 @@ enum {
     DSH_E_CANT,         /* the app can't receive these files */
     DSH_E_BUSY,         /* another share is being copied */
     DSH_E_FAILED,       /* anything else */
+    DSH_E_FIRSTBOOT,    /* (QA Round 9 SH-1) Android's first start: ~/Android isn't shared with it until its next start */
+    DSH_E_UNSHARED,     /* Android runs without ~/Android for another reason (lord-droid's shared=off limit|refused|mapfail|lost) */
     DSH_E_COUNT_ALL
 };
 const char *dsh_why_word(int why);          /* "agent", "source", … ("failed" for anything unknown) */
@@ -89,10 +91,18 @@ int dsh_limits(const uint64_t *sizes, int n, uint64_t free_bytes);
  * line; only grammar-checked packages that installed(pkg, ud) accepts, at most DSH_TARGETS_MAX, no repeats. Writes them
  * NUL-separated into out; their count, or -1 for a bad header. */
 int dsh_parse_targets(const char *txt, size_t len, int (*installed)(const char *pkg, void *ud), void *ud, char *out, size_t n);
+/* (QA Round 9 SH-1) lord-droid's shared= word (its state file, droid_admin.h droida_shared) as a why: DSH_OK for "on",
+ * "on readonly" and "" (stopped, or not told: the verb then answers), DSH_E_FIRSTBOOT for "off firstboot" (Android's first
+ * boot has no MediaProvider uid to idmap the bind to yet: by design, the next start shares it), DSH_E_UNSHARED for any
+ * other word. A drop copied while Android can't see ~/Android only failed later as a generic lstat ENOENT. */
+int dsh_shared_why(const char *shared);
 
 /* ---- the folder (main thread, and the worker for one drop) ---- */
 /* the home folder lord-server works in (fsops_home(); the tests: a scratch folder) and the verb's program */
 void droidshare_init(const char *home, const char *prog);
+/* where a share and a query read lord-droid's shared= word before anything is copied or asked (lord-server: the state file
+ * while Android runs, js_sys.c; the tests: a fake). NULL: not read (every share goes to the verb). */
+void droidshare_set_shared_reader(void (*fn)(char *out, size_t n));
 /* 1 when ~/.local/share/applications/waydroid.<pkg>.desktop is there (lord-droid-wm writes one per installed app) */
 int  droidshare_installed(const char *pkg, void *ud);
 /* Starts a share: checks the package (grammar, installed) and the count, makes a drop-id and runs the copy and the

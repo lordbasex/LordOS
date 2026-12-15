@@ -30,6 +30,7 @@
 
 static const char *const why_words[DSH_E_COUNT_ALL] = {
     "ok", "agent", "source", "none", "count", "folder", "place", "size", "space", "changed", "app", "off", "cant", "busy", "failed",
+    "firstboot", "unshared",
 };
 const char *dsh_why_word(int why) { return why >= 0 && why < DSH_E_COUNT_ALL ? why_words[why] : "failed"; }
 
@@ -320,6 +321,14 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 /* the drops lord-server made this session: when, and whether a worker is copying it */
 #define DROPS_MAX 64
 static struct Drop { char id[DSH_ID_LEN + 1]; char pkg[DSH_PKG_MAX + 1]; time_t at; int busy; char *paths; int n; int targets; } drops[DROPS_MAX];
+
+static void (*shared_reader)(char *out, size_t n);
+void droidshare_set_shared_reader(void (*fn)(char *out, size_t n)) { shared_reader = fn; }
+
+int dsh_shared_why(const char *shared) {
+    if (!shared || !shared[0] || !strcmp(shared, "on") || !strcmp(shared, "on readonly")) return DSH_OK;
+    return !strcmp(shared, "off firstboot") ? DSH_E_FIRSTBOOT : DSH_E_UNSHARED;
+}
 
 void droidshare_init(const char *home, const char *prog) {
     snprintf(home_dir, sizeof home_dir, "%s", home ? home : "");
@@ -842,6 +851,12 @@ static int submit(const char *pkg, const char *paths, int n, int targets, int *w
     if (!targets && (!dsh_pkg_ok(pkg) || !droidshare_installed(pkg, NULL))) { *why = DSH_E_APP; return -1; }
     if (n <= 0) { *why = DSH_E_NONE; return -1; }
     if (n > DSH_MAX_FILES) { *why = DSH_E_COUNT; return -1; }
+    if (shared_reader) {    /* (QA Round 9 SH-1) Android can't see ~/Android now: said before any copy or query */
+        char sh[32] = "";
+        shared_reader(sh, sizeof sh);
+        sh[sizeof sh - 1] = 0;
+        if ((*why = dsh_shared_why(sh)) != DSH_OK) return -1;
+    }
     size_t len = 0;
     const char *p = paths;
     for (int i = 0; i < n; i++) { size_t l = strlen(p) + 1; len += l; p += l; }

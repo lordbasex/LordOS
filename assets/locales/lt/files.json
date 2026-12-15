@@ -418,6 +418,8 @@
   "androidShare.why.cant": "{app} negali gauti šių failų.",
   "androidShare.why.busy": "Kitas bendrinimas dar kopijuojamas. Bandykite po akimirkos.",
   "androidShare.why.failed": "Šių failų nepavyko bendrinti.",
+  "androidShare.why.firstboot": "Tai pirmasis Android paleidimas: jo programos matys jūsų Android aplanką nuo kito paleidimo. Sustabdykite Android, paleiskite iš naujo ir tada bendrinkite.",
+  "androidShare.why.unshared": "Android programos šiuo metu nemato jūsų Android aplanko, todėl su jomis negalima bendrinti failų.",
   "androidShare.received.title": "Iš Android",
   "androidShare.received.one": "{name} yra aplanke Android → Received.",
   "androidShare.received.many": "Gauti failai: {count}, aplanke Android → Received.",

@@ -402,6 +402,8 @@
   "androidShare.why.cant": "{app}에서 이 파일을 받을 수 없습니다.",
   "androidShare.why.busy": "다른 공유를 아직 복사하는 중입니다. 잠시 후 다시 시도하세요.",
   "androidShare.why.failed": "이 파일을 공유할 수 없습니다.",
+  "androidShare.why.firstboot": "Android의 첫 시작입니다. 앱은 다음 시작부터 Android 폴더를 볼 수 있습니다. Android를 중지했다가 다시 시작한 뒤 공유하세요.",
+  "androidShare.why.unshared": "지금은 Android 앱이 Android 폴더를 볼 수 없어 파일을 공유할 수 없습니다.",
   "androidShare.received.title": "Android에서",
   "androidShare.received.one": "{name} 파일이 Android → Received에 있습니다.",
   "androidShare.received.many": "받은 파일: {count}개, Android → Received에 있습니다.",

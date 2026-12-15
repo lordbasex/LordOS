@@ -567,14 +567,45 @@ const PERM_GROUPS = [
   ['storage', /(EXTERNAL_STORAGE|READ_MEDIA_|MANAGE_EXTERNAL)/], ['network', /\.INTERNET$/], ['phone', /(CALL_PHONE|READ_PHONE|SMS)/],
   ['bluetooth', /BLUETOOTH/], ['install', /REQUEST_INSTALL_PACKAGES/],
 ];
-export function permissionGroups(perms) {
-  const got = new Set();
-  let other = 0;
+// (QA Round 9 ST-1) An app whose permissions are all outside those groups showed only "and 1 more": then the others are
+// named instead (at most PERM_NAMED_MAX; "and N more" counts only the rest). A few common ones in words; the app's own
+// (its package's, or the DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION AndroidX gives every app) as "its own"; any other by its
+// short name from the catalog, letters, digits and '_' only (shown as an identifier, left to right), else counted.
+export const PERM_NAMED_MAX = 3;
+const PERM_WORDS = [
+  ['notifications', /\.POST_NOTIFICATIONS$/], ['wakeLock', /\.WAKE_LOCK$/], ['vibrate', /\.VIBRATE$/],
+  ['startAtBoot', /\.RECEIVE_BOOT_COMPLETED$/], ['background', /\.FOREGROUND_SERVICE(_[A-Z_]+)?$/],
+  ['networkState', /\.(ACCESS|CHANGE)_(NETWORK|WIFI)_STATE$/],
+];
+function namedPermission(p, pkg) {
+  if (/\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$/.test(p) || (pkg && p.startsWith(`${pkg}.`))) return { id: 'own', key: 'android.perm.own' };
+  const w = PERM_WORDS.find(([, re]) => re.test(p));
+  if (w) return { id: w[0], key: `android.perm.${w[0]}` };
+  const short = p.slice(p.lastIndexOf('.') + 1);
+  return /^[A-Za-z0-9_]{1,64}$/.test(short) ? { id: `name:${short}`, text: short } : null;
+}
+export function permissionGroups(perms, pkg) {
+  const got = new Set(), rest = [];
   for (const p of new Set(strList(perms, 400))) {
     const g = PERM_GROUPS.find(([, re]) => re.test(p));
-    if (g) got.add(g[0]); else other++;
+    if (g) got.add(g[0]); else rest.push(p);
   }
-  return { groups: PERM_GROUPS.map(([id]) => id).filter((id) => got.has(id)).map((id) => ({ id, key: `android.perm.${id}` })), other };
+  const groups = PERM_GROUPS.map(([id]) => id).filter((id) => got.has(id)).map((id) => ({ id, key: `android.perm.${id}` }));
+  const named = [];
+  let other = rest.length;
+  if (!groups.length) {
+    const own = typeof pkg === 'string' && /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg) ? pkg : '';
+    for (const p of rest) {
+      const n = namedPermission(p, own);
+      if (!n) continue;
+      if (!named.some((x) => x.id === n.id)) {
+        if (named.length >= PERM_NAMED_MAX) continue;
+        named.push(n);
+      }
+      other--;
+    }
+  }
+  return { groups, named, other };
 }
 
 // A description (plain text from lord-server: paragraphs apart by an empty line, list items after "• ") → blocks.

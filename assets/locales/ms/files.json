@@ -402,6 +402,8 @@
   "androidShare.why.cant": "{app} tidak boleh menerima fail ini.",
   "androidShare.why.busy": "Perkongsian lain masih disalin. Cuba lagi sebentar nanti.",
   "androidShare.why.failed": "Fail ini tidak dapat dikongsi.",
+  "androidShare.why.firstboot": "Ini permulaan pertama Android: aplikasinya melihat folder Android anda mulai permulaan seterusnya. Hentikan Android dan mulakan semula, kemudian kongsi.",
+  "androidShare.why.unshared": "Aplikasi Android tidak dapat melihat folder Android anda sekarang, jadi fail tidak boleh dikongsi dengannya.",
   "androidShare.received.title": "Dari Android",
   "androidShare.received.one": "{name} ada dalam Android → Received.",
   "androidShare.received.many": "Fail diterima: {count}, dalam Android → Received.",

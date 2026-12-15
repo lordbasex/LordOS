@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} bu faylları qəbul edə bilmir.",
   "androidShare.why.busy": "Başqa paylaşım hələ kopyalanır. Bir azdan yenidən cəhd edin.",
   "androidShare.why.failed": "Bu fayllar paylaşıla bilmədi.",
+  "androidShare.why.firstboot": "Bu, Android-in ilk başlanğıcıdır: tətbiqləri Android qovluğunuzu növbəti başlanğıcdan görür. Android-i dayandırın və yenidən başladın, sonra paylaşın.",
+  "androidShare.why.unshared": "Android tətbiqləri hazırda Android qovluğunuzu görmür, ona görə də onlarla fayl paylaşmaq olmur.",
   "androidShare.received.title": "Android-dən",
   "androidShare.received.one": "{name} Android → Received qovluğundadır.",
   "androidShare.received.many": "Qəbul edilən fayllar: {count}, Android → Received qovluğunda.",

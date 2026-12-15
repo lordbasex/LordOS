@@ -410,6 +410,8 @@
   "androidShare.why.cant": "Hindi matatanggap ng {app} ang mga file na ito.",
   "androidShare.why.busy": "May isa pang pagbabahagi na kinokopya pa. Subukan ulit maya-maya.",
   "androidShare.why.failed": "Hindi naibahagi ang mga file na ito.",
+  "androidShare.why.firstboot": "Ito ang unang pagbukas ng Android: makikita ng mga app nito ang iyong Android folder simula sa susunod. Ihinto ang Android at buksan ulit, saka mag-share.",
+  "androidShare.why.unshared": "Hindi nakikita ng mga Android app ang iyong Android folder ngayon, kaya hindi maibabahagi sa kanila ang mga file.",
   "androidShare.received.title": "Mula sa Android",
   "androidShare.received.one": "Nasa Android → Received ang {name}.",
   "androidShare.received.many": "Mga natanggap na file: {count}, nasa Android → Received.",

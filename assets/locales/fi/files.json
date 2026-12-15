@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} ei voi vastaanottaa näitä tiedostoja.",
   "androidShare.why.busy": "Toista jakoa kopioidaan vielä. Yritä hetken päästä uudelleen.",
   "androidShare.why.failed": "Tiedostoja ei voitu jakaa.",
+  "androidShare.why.firstboot": "Tämä on Androidin ensimmäinen käynnistys: sen sovellukset näkevät Android-kansiosi seuraavasta alkaen. Pysäytä Android ja käynnistä se uudelleen, jaa sitten.",
+  "androidShare.why.unshared": "Android-sovellukset eivät näe Android-kansiotasi juuri nyt, joten niille ei voi jakaa tiedostoja.",
   "androidShare.received.title": "Androidista",
   "androidShare.received.one": "{name} on kansiossa Android → Received.",
   "androidShare.received.many": "Vastaanotetut tiedostot: {count}, kansiossa Android → Received.",
