@@ -359,6 +359,19 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **The Wayland conformance run is back to 100 % for all 48 protocols, deterministically.** `make wl-conformance`
+  gave `zwp_tablet_manager_v2` 92.4 %: every tablet event check failed (`proximity_in`, `proximity_out`, the axes,
+  `wheel`, `set_cursor`), while the tablet, pad and tool announcements passed. The cause was not `wl_tablet.c`: every
+  window of the conformance client has the app id `org.lordos.wlconformance`, so the theme remembered its place
+  (`sdk/windowmemory.js`, saved 800 ms after a window change). When one of the client's 100x80 windows (keyboard focus,
+  clipboard, primary selection) was still open as that timer fired, which depends on how loaded the machine is, the
+  800x600 tablet window opened later came back at 100x80 at (590, 303), and the pen, placed in the middle of the
+  screen, landed beside it. Run alone, or with a lighter load, the flow passed, which is why an old tree also failed
+  today and the same tree scored 100 % the day before. The client's windows are now never remembered nor placed from
+  memory (`remembersPlace` in `sdk/shellxmodel.js`, as the toolkit audit's already were), with keys added to
+  `server/tests/shellx_model_test.mjs`, and the `tablet.proximity_in` message now names the size the window was given.
+  `wltablet-test` and `tablet-test` could not catch it: they test the protocol and the evdev decoding without the theme.
+
 - **Android windows come to the front when the person asks for them (QA 2026-12-14, Round 8 on Android 17: L-1, Z-1,
   Z-2, C-2).** Android's composer asks LordOS to raise a window only when Android's own focus moves to its task, and
   that missed three cases. All of them are now decided on LordOS's side, with no change to the Android image:

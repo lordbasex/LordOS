@@ -37,7 +37,11 @@ export const placeKeyOf = (appKey, tag) => (appKey && tagKey(tag) ? `${appKey}#$
 // nor placed from memory: they ask for 600x400 and check that they get it. A size saved from one run (and, while the
 // harnesses shared an id, from another toolkit's window; any case: GTK's X class is "Lordos-toolkit-audit-gtk3") came back in every later run: qt5 and qt6 at 600x421, gtk3-x11
 // at 600x406, x11-xwayland back from fullscreen at its remembered size (BUG-12 and BUG-24 of the ws170 QA).
-export const remembersPlace = (key) => typeof key === 'string' && !!key && !/^(linux|desktop):lordos-toolkit-audit(?:$|[-#.])/i.test(key);
+// The Wayland conformance client's windows (server/tests/wl_conformance.c, app id org.lordos.wlconformance) likewise:
+// one of its 100x80 windows still open when the save timer fired came back as the 800x600 tablet window's size and
+// place, so the pen at the middle of the screen missed it and every tablet event flow failed, depending on load.
+export const remembersPlace = (key) => typeof key === 'string' && !!key &&
+  !/^(linux|desktop):(?:lordos-toolkit-audit|org\.lordos\.wlconformance)(?:$|[-#.])/i.test(key);
 // The description an app gave a window, as its name while it has no title (at most 120 characters).
 export const descriptionTitle = (d) => (typeof d === 'string' ? d.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
 

@@ -3185,7 +3185,8 @@ static void f_tablet(void) {
               "a pen with a serial and a Wacom id: tool_added %d, type %d, hardware_serial %d, hardware_id_wacom %d, %d capabilities (pressure, distance, tilt, rotation), done %d",
               te.tools - tools0, te.tool_type, te.tool_serial, te.tool_hwid, te.tool_caps, te.tool_done);
         check(item, "tablet.proximity_in", te.prox_in > prox0 && te.prox_surface == w.s, "zwp_tablet_tool_v2.proximity_in,zwp_tablet_tool_v2.frame",
-              "the pen over the window: proximity_in on its surface (%d)", te.prox_in - prox0);
+              "the pen over the window: proximity_in on its surface (%d; the window asked 800x600 in the middle, configured %dx%d, 0x0 = its own size)", te.prox_in - prox0,
+              w.cw, w.ch);
         pen(EV_KEY, BTN_TOUCH, 1);
         pen(EV_ABS, ABS_PRESSURE, 600);
         pen(EV_ABS, ABS_DISTANCE, 0);
