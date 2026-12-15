@@ -1305,6 +1305,11 @@ test: build/emojikbd-client
 build/wlstall-client: tests/wlstall_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlstall_client.c build/gen/client/xdg-shell-protocol.c -lwayland-client
 test: build/wlstall-client
+# Android's composer across a desktop style switch: a client whose events wait is not read until it reads them (QA N-9;
+# src/wl/wlfds.h "back-pressure", tests/wlburst_headless.sh with its own headless build/lord-server-test)
+build/wlburst-client: tests/wlburst_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlburst_client.c build/gen/client/xdg-shell-protocol.c build/gen/client/presentation-time-protocol.c -lwayland-client
+test: build/wlburst-client
 # a client that tries to take lord-server's open files (src/wl/wlfds.h; tests/wlfds_headless.sh, a headless lord-server
 # of its own with a low limit of open files)
 build/wlfds-client: tests/wlfds_client.c $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c

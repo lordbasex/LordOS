@@ -419,6 +419,38 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android's windows are no longer made again at a desktop style switch (QA N-9, Android 17 Round 9).** At one
+  theme switch in five (Flow -> Classic, Android running with four windows) lord-server's `compositor.log` said
+  "Data too big for buffer (262140 + 36 > 262144)" and "error in client communication": libwayland had closed the
+  Android composer's connection, and its four windows came back with new LordOS ids.
+  The cause is not a burst of configures from the switch (the remap into the new theme sends each window a configure
+  or two, a keyboard enter and leave: about 50 events for four windows). The 36-byte event is presentation feedback's
+  `presented`. The new theme's code loads for a second or more (1.9 s on the QA VM, about 4 s headless on the CPU
+  path); the composer goes on committing every window by its own clock meanwhile, each commit with a new buffer, a
+  frame callback and presentation feedback, and when lord-server is back it reads that backlog and answers every
+  request of it (`done` and `delete_id` for each callback; `sync_output`, `presented` and `delete_id` for each
+  feedback, 60 bytes for a request of 16; the old buffer's `release` and `delete_id`) while the composer is still
+  writing and not reading. Those answers went past the 256 KiB libwayland keeps for one client
+  (`WL_CLIENT_BUFFER_MAX`, the N-3 fix of 0.8.10.1) beside what its socket holds. Now lord-server applies
+  back-pressure: its own `sendmsg()` (`server/src/wl/wlfds.c`, which libwayland already calls for the file counts)
+  notes when a send to a client did not all fit in its socket (`wlfds_backed`), and while it is so, that client's
+  frame callbacks and presentation feedback wait in their surfaces' lists (`wl_frame_done`, `wl_presented`, and the
+  hidden and unseen windows' ticks in `server/src/wl/wl.c`); once it has read, the next frames send them, each loop
+  stopping as soon as the socket is full again. Its requests are still read, because a client blocked writing never
+  reads (libwayland-client flushes everything before it reads) and pausing them would hang it instead of closing it.
+  A client that does not read keeps no frame coming (lord-server looks again only when that client has read), and
+  the limit is untouched: past 4096 waiting on one surface (`FRAME_HOLD_MAX`) they are sent anyway, and a client
+  that never reads is still closed at 256 KiB of events (`tests/wlstall_headless.sh flood`, closed after about
+  12500 window frames). Test: `tests/wlburst_headless.sh` in `run_suites.sh`, with `tests/wlburst_client.c`
+  (`build/wlburst-client`) and a new test hook, `theme PATH`, which asks for the same switch `lord.themes.use` does
+  (`server/src/testhooks.c`, only in `build/lord-server-test`): Flow -> Classic -> Flow on a headless
+  `lord-server-test` while 8 windows commit 120 frames a second each, with a frame callback and presentation
+  feedback, and read nothing for 6 s from each switch on. Before the change the client was closed at the first
+  switch, 3 runs out of 3, with the QA's own words ("Data too big for buffer (262140 + 36 > 262144)"); now it stays
+  connected over both switches, libwayland says nothing, and all its 11,600 frame callbacks and feedbacks arrive.
+  Not checked with the Android image itself (QA will): the headless client reproduces the message and the size of
+  the event that did not fit.
+
 - **The Wayland conformance run is back to 100 % for all 48 protocols, deterministically.** `make wl-conformance`
   gave `zwp_tablet_manager_v2` 92.4 %: every tablet event check failed (`proximity_in`, `proximity_out`, the axes,
   `wheel`, `set_cursor`), while the tablet, pad and tool announcements passed. The cause was not `wl_tablet.c`: every

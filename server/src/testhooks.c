@@ -122,6 +122,10 @@ static void command(int fd, char *line) {
         reply(fd, host.displays((int)a) ? "err displays (headless only, each at least 320 px wide)" : "ok", -1);
         return;
     }
+    if (!strncmp(line, "theme /", 7) && host.theme) {
+        reply(fd, host.theme(line + 6) ? "err theme (no such file, or a switch is already asked for)" : "ok", -1);
+        return;
+    }
     if (!strcmp(line, "xwl")) {
         int f = host.xwl();
         if (f < 0) { reply(fd, "err xwl (Xwayland is running, or no Wayland)", -1); return; }
@@ -148,7 +152,7 @@ void testhooks_dispatch(const struct pollfd *p, int n) {
         }
         for (int k = 0; k < TH_CLIENTS; k++) {
             if (cl[k] != p[i].fd) continue;
-            char line[128];
+            char line[1100];                    /* "theme PATH" carries a path (ui.theme_request: 1024) */
             ssize_t r = recv(cl[k], line, sizeof line - 1, MSG_DONTWAIT);
             if (r <= 0) {
                 if (r < 0 && (errno == EAGAIN || errno == EINTR)) break;
