@@ -554,6 +554,10 @@ export const textFocusOwner = () => focused;
 // the box (host instance) of the TextInput or TextArea with the keys, null for none or an app's own field: Hands asks
 // whether the keys would go to a password field (sdk/hands.jsx)
 export const textFocusBox = () => (focused === null ? null : boxes.get(focused)?.current || null);
+// The field with the keys is a password field typed outside JavaScript (passwordfield.jsx SecretInput): only this
+// computer's keyboards reach it, so a key or a paste made from here (emoji.insert, the clipboard panel's pick) puts nothing
+// in it. Those panels copy instead and say so; the person's own Ctrl+V then pastes, through lord-server.
+export const secretFieldFocused = () => textFocusBox()?.props?.secretInput === true;
 // For panels that take the keyboard for a moment (Search, clipboard): remember the focused
 // field, give focus back on close and paste the clipboard into it as if it were Ctrl+V.
 export const focusToken = () => focused;

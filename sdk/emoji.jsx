@@ -17,7 +17,7 @@ import { settings } from './settings.js';
 import { useTheme } from './theme.js';
 import { t, locale } from './i18n.js';
 import { ime } from './ime.js';
-import { ScrollView, focusToken, restoreFocus } from './components.jsx';
+import { ScrollView, focusToken, restoreFocus, secretFieldFocused } from './components.jsx';
 import { SearchField } from './controls.jsx';
 import { clipboard, toast } from './clipboard.js';
 import { wm } from './windows.js';
@@ -101,6 +101,8 @@ export const emoji = {
     const tok = to?.text;
     if (tok) restoreFocus(tok);
     setTimeout(() => {
+      // a password field typed outside JavaScript takes no key from here: copied, and the person's Ctrl+V pastes it
+      if (to?.secret) { clipboard.set(text); toast.set(t('emoji.copied', { text })); return; }
       if (to?.text || to?.ime) {
         // same as what an input method commits (js.c ime_commit): a key with that text
         globalThis.__lordKey(0, 1, text, text, '', 0);
@@ -136,7 +138,7 @@ panel.subscribe(() => {
 });
 function openPanel() {
   const top = wm.focused();
-  target = { text: focusToken(), ime: ime.owner(), linux: !!(top && String(top).startsWith('linux#')), caret: ime.caret() };
+  target = { text: focusToken(), secret: secretFieldFocused(), ime: ime.owner(), linux: !!(top && String(top).startsWith('linux#')), caret: ime.caret() };
   panel.set(true);
 }
 // ❖. and ❖⌃Space: the keys are in sdk/shortcuts.js.

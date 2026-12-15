@@ -111,6 +111,11 @@ are secret fields all the same, **for the system apps only** (never a third-part
   typed into a field that has the keys is lord-server's own paste, as in the desktop. What is pasted follows the one
   rule of every field: a secret on the clipboard is pasted (a password copied to be typed), and nothing is while an AI
   agent is connected and the clipboard holds a secret. An app's field has no menu.
+- **The emoji and clipboard panels over a desktop's own secret field** (E-1, 2026-12-14): they type and paste from
+  JavaScript, which never reaches the field, so their pick used to vanish (the clipboard panel's even counted as
+  pasted). Now the pick is copied, a notice says to paste it with Ctrl+V, and the field has the keys back for that
+  Ctrl+V (`components.jsx` `secretFieldFocused`, the field's `secretInput` mark; `server/tests/panel_secret_scene.mjs`).
+  An isolated app's secret field is pasted into as before: the panel's Ctrl+V reaches its window.
 - **Every field of an app is wiped** when its connection closes, besides the usual (five minutes, the lock, a use).
 - **The one use is a verb of a closed table** (`secuse_app.c`): the verb, the one app that may use it, which field
   becomes which member of the request, and which plain members the app may add (each with a kind and a size;

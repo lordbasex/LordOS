@@ -519,7 +519,7 @@ EOF
     # (E-1) the emoji panel over an isolated app's window holds the keys: the app gets nothing typed into the panel
     sh tests/emojikbd_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji panel over an isolated app takes the keys)" ;;
+        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji and clipboard panels over an isolated app take the keys)" ;;
         77) skip "emojikbd" "build/lord-server-test, build/emojikbd-client and the default theme (make, npm run build)" ;;
         *) bad "emojikbd (tests/emojikbd_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
@@ -863,6 +863,10 @@ EOF
     # a password field's eye and its Caps Lock hint, shown and hidden (sdk/passwordfieldmodel.js)
     if have node; then run "password-field-test (sdk/passwordfieldmodel.js)" node tests/password_field_test.mjs
     else skip "password-field-test" "node"; fi
+    # (E-1) the emoji and clipboard panels over a password field typed outside JavaScript: the pick is copied and said,
+    # the field has the keys back for the person's own Ctrl+V
+    if have node && [ -d ../node_modules/esbuild ]; then run "panel-secret-scene (sdk/emoji.jsx, sdk/clipboard.js over sdk/passwordfield.jsx)" node tests/textfield_menu_test.mjs panel_secret_scene.mjs
+    else skip "panel-secret-scene" "node and node_modules (npm install)"; fi
     # the password fields typed outside JavaScript (docs/TEXT-INPUT-SECRET.md): Users, the keyring's prompt, Backups
     if have node && [ -d ../node_modules/esbuild ]; then run "secret-fields-scene (sdk/passwordfield.jsx, apps/settings/Users.jsx, sdk/vault.js KeyringPrompt, apps/backup)" node tests/textfield_menu_test.mjs secret_fields_scene.mjs
     else skip "secret-fields-scene" "node and npm install"; fi

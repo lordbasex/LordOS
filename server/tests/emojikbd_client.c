@@ -1,4 +1,4 @@
-/* emojikbd_client.c — the emoji panel over an isolated LordOS app takes the keyboard (E-1, QA Round 7 and 8).
+/* emojikbd_client.c — the emoji and clipboard panels over an isolated LordOS app take the keyboard (E-1, QA Round 7 and 8).
  *
  * An isolated app (`lord-server --app <id>`) reaches the desktop as a Wayland window, the same as a Linux app. The emoji
  * panel (sdk/emoji.jsx) lives in the popover layer, which does not take the keys by itself, so with Calendar in front
@@ -15,10 +15,13 @@
  *   - ❖. opens it again and ❖. closes it: the keys come back too;
  *   - opened again, "sol" and Return pick the first result: the panel closes and the emoji is pasted into the window
  *     (Ctrl+V reaches it, so the keys were back before the paste was tried), and no letter of "sol" reached it;
+ *   - the clipboard panel (❖⇧V) the same: the window loses the keys, gets none of "hel" and an arrow, has them back after
+ *     Escape, and its pick of the latest item reaches the window as Ctrl+V with no letter of the search;
  *   - the control: the window closes, a LordOS window of the shell's own process is in front, and the panel still types
  *     the picked emoji into that window's field.
- * The shell's side (the panel's field got "sol", the LordOS window's field got the letter and the emoji) is checked by
- * the script in shell.log.
+ * The shell's side (the panels' fields got "sol" and "hel", the LordOS window's field got the letter and the emoji) is
+ * checked by the script in shell.log. A password field typed outside JavaScript can't be had here (the hooks' keys are
+ * a remote desktop's, which never type into one): tests/panel_secret_scene.mjs covers the panels over it.
  * Prints ok/FAIL per check; exit 1 on a failure, 77 without the test hooks. */
 #include <poll.h>
 #include <stdarg.h>
@@ -43,6 +46,9 @@
 #define KEY_L 38
 #define KEY_V 47
 #define KEY_X 45
+#define KEY_E 18
+#define KEY_LEFTSHIFT 42
+#define KEY_H 35
 #define KEY_B 48
 #define KEY_DOT 52
 #define KEY_SPACE 57
@@ -260,6 +266,34 @@ int main(void) {
     check("the pick is pasted into the window (Ctrl+V reached it)", v_presses == 1, "%d V presses", v_presses);
     check("no letter of the search reached the window", sol_presses == 0, "%d of s, o, l", sol_presses);
 
+    /* the clipboard panel the same way: its search is LordOS's, its pick pasted into the window, Escape gives back. ❖⇧V,
+     * its full panel: over a Linux window ❖V is that app's paste (Flow's ❖ → Ctrl, wl.c send_remapped); over an isolated
+     * app ❖V opens the quick panel, which holds the keyboard the same way (sdk/clipboard.js) */
+    chord(KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_V);
+    check("the clipboard panel (❖⇧V) takes the keys from the window", wait_until(&has_keys, 0, 2000), "the window kept them");
+    presses = 0;
+    tap(KEY_H); tap(KEY_E); tap(KEY_L);
+    tap(KEY_DOWN);
+    pump(300);
+    check("nothing typed into the clipboard panel reaches the window", presses == 0, "%d presses reached it", presses);
+    tap(KEY_ESC);
+    check("Escape closes the clipboard panel and the window has the keys again", wait_until(&has_keys, 1, 2000), "no wl_keyboard.enter");
+    presses = 0;
+    tap(KEY_B);
+    pump(200);
+    check("a letter reaches the window after the clipboard panel", presses == 1, "%d presses", presses);
+    chord(KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_V);
+    check("the clipboard panel takes the keys once more", wait_until(&has_keys, 0, 2000), "the window kept them");
+    presses = v_presses = 0;
+    tap(KEY_H); tap(KEY_E); tap(KEY_L);
+    pump(300);
+    int typed = presses;
+    tap(KEY_ENTER);
+    check("Return picks the item: the window has the keys back", wait_until(&has_keys, 1, 2000), "no wl_keyboard.enter");
+    pump(800);
+    check("the item is pasted into the window (Ctrl+V reached it)", v_presses == 1, "%d V presses", v_presses);
+    check("no letter of the clipboard search reached the window", typed == 0, "%d presses", typed);
+
     check("still connected", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
 
     /* the control: the client's window closes and the LordOS window the test theme opened under it is in front; the
@@ -277,6 +311,7 @@ int main(void) {
     tap(KEY_ENTER);
     pump(800);
     check("with no window of the client, none of its keys arrive", presses == 0, "%d presses", presses);
+
 
     wl_display_roundtrip(dpy);
     check("still connected at the end", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
