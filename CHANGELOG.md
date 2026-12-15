@@ -419,6 +419,20 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Flow's ❖ → Ctrl reaches Android's windows as Ctrl, and menu shortcuts never go to them (E-2 follow-up,
+  2026-12-15).** `wl.c` `send_remapped` (❖C, ❖V, ❖X… as Ctrl+key over a Linux window) set Ctrl only in
+  `wl_keyboard.modifiers`, like the panels' paste before E-2. Android's windows get the remap and follow Ctrl from the
+  keys they are sent, so they saw ❖C as a bare "c". (An isolated LordOS app never gets the remap: it keeps its real ❖
+  keys.) Now Ctrl's own key goes down with the first remapped key and up with the last one's release, counted across
+  keys held together, so ❖C held then ❖V presses it once, and the modifiers keep Ctrl until the last of them is up
+  (before, releasing ❖V dropped it while ❖C was still held). No Ctrl key is sent when the person holds one, and the
+  panels' paste sends none while a remap holds it. `wl_send_shortcut` (a GTK app's menu row's shortcut) now refuses an
+  Android window by its client, as it already refused an isolated app: the rows are for the GTK apps of
+  `sdk/gtkmenusmodel.js`, chosen by app id, which an Android package picks itself, and their modifiers go only in the
+  event GTK reads. Tests: `tests/emojikbd_client.c` presses ❖C, then ❖C held with ❖V, over its window and checks both
+  client models (4 of its 44 checks fail on the code before). `docs/SHORTCUTS.md`, `docs/WAYLAND.md`,
+  `hw/gtkmenu.h` updated.
+
 - **The emoji and clipboard panels' pick lands in the app in front (E-2, QA Round 9, 2026-12-15).** With the keyboard
   held since E-1 the search worked, but the pick itself did not arrive. Calendar (an isolated app) and Android's
   Settings got a bare "v" for each pick: the compositor's paste (`wl.c` `wl_send_paste`, a Ctrl+V for that window
