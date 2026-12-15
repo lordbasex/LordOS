@@ -45,10 +45,10 @@ function Tile({ t, a, onOpen, onMenu, onDrag }) {
   );
 }
 
-function Row({ t, Icon, glyph, title, subtitle, selected, onClick, onMenu, onDrag, onHover }) {
+function Row({ t, Icon, glyph, title, subtitle, selected, onClick, onMenu, onDrag, onHover, final }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag}
+    <View onClick={onClick} onContextMenu={onMenu} onMouseDown={onDrag} handsFinal={final === true ? true : undefined} handsSelected={!!selected}
       onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 6,
         backgroundColor: selected ? t.hover : hover ? t.hover : 'transparent' }}>
@@ -83,7 +83,7 @@ function Header({ t, title, action, onAction, back, children }) {
 function GroupRow({ t, label, count, open, selected, onClick, onHover }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={onClick} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
+    <View onClick={onClick} handsSelected={!!selected} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 40, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 6,
         backgroundColor: selected || hover ? t.hover : 'transparent' }}>
       {selected ? <View style={{ position: 'absolute', insetInlineStart: 0, top: 12, width: 3, height: 16, borderRadius: 2, backgroundColor: t.accent }} /> : null}
@@ -221,7 +221,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
             {sec.items.map((it) => {
               const i = k++;
               return <Row key={it.key} t={t} Icon={it.Icon} glyph={resultGlyph(t, it, sec.id)} title={it.title} subtitle={it.subtitle}
-                selected={i === sel} onHover={() => setSel(i)} onClick={() => run(it)}
+                selected={i === sel} onHover={() => setSel(i)} onClick={() => run(it)} final={it.final}
                 onMenu={it.preview?.kind === 'app' ? menu(it.preview.app) : undefined} />;
             })}
           </View>
@@ -308,9 +308,9 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
       : { label: tr('shell.dock.pin'), onClick: () => dock.pin(ctx.app) }] : []),
   ] : [];
   const powerItems = [
-    ...(session.managed() ? [{ label: tr('shell.menu.lock'), onClick: () => session.lock() }, { label: tr('shell.menu.switchUser'), onClick: () => session.switchUser() }] : []),
-    { label: tr('shell.menu.logout'), onClick: () => session.quit() },
-    ...(session.canPower() ? ['-', { label: tr('shell.menu.restart'), onClick: () => session.restart() }, { label: tr('shell.menu.shutdown'), onClick: () => session.shutdown() }] : []),
+    ...(session.managed() ? [{ label: tr('shell.menu.lock'), final: true, onClick: () => session.lock() }, { label: tr('shell.menu.switchUser'), final: true, onClick: () => session.switchUser() }] : []),
+    { label: tr('shell.menu.logout'), final: true, onClick: () => session.quit() },
+    ...(session.canPower() ? ['-', { label: tr('shell.menu.restart'), final: true, onClick: () => session.restart() }, { label: tr('shell.menu.shutdown'), final: true, onClick: () => session.shutdown() }] : []),
   ];
   // the power glyph cuts its gap with the color behind it (opaque approximations of the footer)
   const footBg = t.mode === 'dark' ? '#232327' : '#efeff2';

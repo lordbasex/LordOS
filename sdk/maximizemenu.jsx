@@ -201,7 +201,7 @@ export function MaximizeMenu() {
     );
   };
   return (
-    <View accessibilityRole="menu" accessibilityLabel={t('shell.window.tiling')}
+    <View handsPopup="panel" accessibilityRole="menu" accessibilityLabel={t('shell.window.tiling')}
       onMouseEnter={cancelMaximizeMenuClose} onMouseLeave={() => closeMaximizeMenuSoon()} onMouseDown={() => { inside.current = true; }}
       style={{ position: 'absolute', left: at.left, top: at.top, width: size.w, padding: PAD, borderRadius: (th.menuRadius || 8) + 2,
         backgroundColor: th.panelBg || (dark ? 'rgba(30,30,34,0.96)' : 'rgba(255,255,255,0.97)'), backdropFilter: th.blur ? `blur(${th.blur}px)` : undefined,

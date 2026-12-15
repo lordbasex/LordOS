@@ -365,7 +365,7 @@ function QuickPanel() {
     if (/^[1-9]$/.test(e.char || '') && !q) { const it = shown[Number(e.char) - 1]; if (it) pick(it); return true; }
     return false;
   };
-  return h(View, { onClick: close, style: { position: 'absolute', ...panelBox() } },
+  return h(View, { handsPopup: 'panel', onClick: close, style: { position: 'absolute', ...panelBox() } },
     h(View, {
       onClick: (e) => e.stopPropagation(),
       style: { position: 'absolute', ...spot, width: W, padding: 10, gap: 4, borderRadius: 12,

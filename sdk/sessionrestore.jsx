@@ -121,9 +121,12 @@ export function flushSession(quitting = false) {
 export function logOut() {
   // never on an AI agent's click or key (Hands, docs/HANDS.md): logging out is the person's own
   if (typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) { console.log('hands: log out refused'); return; }
+  // lord-server has the last word, and it knows more: lord.quit refuses in a timer or a promise job that an agent's
+  // click set too (the run's origin), where injecting() is already false. Asked first, so a refusal leaves the session's
+  // saving as it was; the main loop only ends after this run, with the saves below queued.
+  try { lord.quit(); } catch (e) { console.log('hands: log out refused'); return; }
   flushSession(true);
   clipboard.beforeLogout();
-  lord.quit();
 }
 // lord-sessiond refused the Restart or Shut Down: the session goes on.
 export function resumeSession() {

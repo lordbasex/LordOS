@@ -345,6 +345,13 @@ static void fs_fields(Buf *b, const char *name) {
     else bput(b, "\"used\":null,\"avail\":null,\"fssize\":null,");
 }
 
+int disk_loop_hidden(const char *bf) {
+    static const char *const dirs[] = { "/var/lib/lordos/android/", "/var/lib/waydroid/" };
+    if (!bf) return 0;
+    for (size_t i = 0; i < sizeof dirs / sizeof *dirs; i++) if (!strncmp(bf, dirs[i], strlen(dirs[i]))) return 1;
+    return 0;
+}
+
 /* Optical drives (sr*) are listed only while they hold a disc (an empty drive has size 0) */
 static int skip_disk(const char *n) {
     static const char *const pre[] = { "ram", "zram", "dm-", "md", "fd", "nbd", "mtdblock", "zd" };
@@ -352,7 +359,10 @@ static int skip_disk(const char *n) {
     if (!strncmp(n, "loop", 4)) {      /* only loops backed by a file (tests, images) */
         char p[PATH_MAX];
         snprintf(p, sizeof p, "/sys/block/%s/loop/backing_file", n);
-        return access(p, F_OK) != 0;
+        if (access(p, F_OK) != 0) return 1;
+        char bf[PATH_MAX] = "";
+        read_small(p, bf, sizeof bf);
+        return disk_loop_hidden(bf);
     }
     return 0;
 }

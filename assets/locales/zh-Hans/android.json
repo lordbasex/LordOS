@@ -25,6 +25,8 @@
   },
   "settings.backgroundTitle": "在后台运行",
   "settings.backgroundFooter": "在此开启的应用会在窗口关闭后让 Android 继续运行，例如接收通知。这会占用更多内存和电量。",
+  "settings.stopTitle": "关闭窗口时停止",
+  "settings.stopFooter": "在此开启的应用会在你关闭其最后一个窗口时被完全停止，不会在你看不到的地方继续播放或运行。在你再次打开之前，它们不会收到通知。",
   "settings.noApps": "你安装的 Android 应用会显示在这里。",
   "settings.privacyTitle": "隐私",
   "settings.mic": "麦克风",

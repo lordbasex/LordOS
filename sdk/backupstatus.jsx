@@ -109,7 +109,7 @@ function BackupItem({ height, color }) {
   it.badge ? h(View, { style: { position: 'absolute', top: Math.max(0, (height - G) / 2 - 2), insetInlineEnd: 0, width: 10, height: 10, borderRadius: 5,
     backgroundColor: '#ff9f0a', border: '1px solid rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' } },
   h(Text, { style: { fontSize: 7, fontWeight: 700, color: '#fff' } }, '!')) : null,
-  at ? h(Overlay, { anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
+  at ? h(Overlay, { panel: true, anchor: btn }, h(View, { style: at.frame }, h(ContextMenu, { x: at.x, y: at.y, bounds: at.bounds, items, onClose: () => { closed.current = Date.now(); setMenu(false); } }))) : null);
 }
 
 let started = false;

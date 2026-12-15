@@ -438,6 +438,15 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
   `write`.
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
+  Mail's Send is refused below the controls too: every request that makes a message leave (`send`,
+  `outbox-send-now`, `outbox-reschedule`, `invite-respond`) is refused at the broker while an agent owns the input, at
+  every level (`mail/mailkeys.h` `mail_send_gate`; `tests/hands_e2e.py` `mail_send`). An agent writes the message;
+  the person sends it. Calendar's events with guests are the same: their server would write to the guests, so an agent's
+  input neither saves, changes nor deletes one (`mail_notify_gate`, `mail_agent_mark`, lord-maild's `pim.c`;
+  `tests/hands_e2e.py` `calendar_guests`); an event without guests is the agent's to change. The rule is kept
+  where the event is stored (lord-maild, on lord-server's mark) and is about the item that is written over or removed,
+  whichever request does it: a reminder request, a move between calendars, an import or the removal of a calendar are
+  refused the same when that item has guests in any of its instances.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
   Machines image list): `danger`.
 
@@ -689,8 +698,8 @@ and must not expect any key but the first six.
 | `call`, `action`, `amount` | the call's word (`pointer`, `type`, `key`, `read`…); its action: a click's kind, a scroll's direction (and `amount`), a screenshot's target kind, a mode, a level, `lend` |
 | `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `resumed` (the person's Resume after a stop), `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
 | `risk` | `read`, `write` or `danger`, with what the call landed on |
-| `mode` | `human` or `machine` (pointer, scroll, type, set_value) |
-| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
+| `mode` | `human` or `machine` (pointer, scroll, type, key, set_value) |
+| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes; for keys into a shell surface that is no window's (Search's field, the launcher, a shell menu) and clicks on one, no `win` and no `app`, `win_kind` `shell` and its layer's name as `title` (`overlay`, `popover`, `modal`, `menubar`, `dock`: QA Round 7, A-2). **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
 | `role`, `name`, `ref`, `box` | the control the input landed on: its role, its accessible name cut to 80 bytes (any role's; none for a secret field), the ref the agent used, its box `[x, y, w, h]` in desktop points. **In an isolated app**, an action by ref names the control exactly as in a native window: the app's own engine says its role, its name and its box when it resolves the ref (`resolve`, "Isolated apps"), and lord-server checks them again (a role is a lowercase word and never `window` or `app`; a name is cleaned to one line; no name of a secret field or of a control in a person-only surface, which is flagged `person-only`). An action at a bare point there still says role `app` and the surface's box: the session sees one surface (asking the app what is at a point would be a fourth question to the app, not built) |
 | `x`, `y`, `x2`, `y2` | the point the agent gave (and a drag's end) |
 | `flags` | of `terminal` (what is typed there runs), `final`, `person-only`, `admin`, `lent` (through a lent window) |
@@ -1278,6 +1287,146 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   draws in the scope, and no file but `sdk/layers.js` may call `createPortal` (`tests/hands_deny_test.mjs`).
   `WindowSheet` and `Layer` have no anchor: they follow the context alone, so a person-only container in an app is a
   `DenyView` (same test).
+  Open pop-ups in the desktop's own process (QA 2026-12-13, H-1): a list, a menu or a popover the person opened with
+  the pointer takes the keys as a listener, with no node holding the keyboard focus, so the focused node says nothing
+  of it. Before any agent key or text lord-server walks what is drawn in its `overlay` and `popover` layers
+  (`hands/handsmark.c` `hands_popup_why`, asked by `hands_keys_place`) and refuses while anything there
+  is a person-only surface's, protected or never, at every level and in a lent window too (the keys into a list have no
+  node, so what a click on a row is checked for, final, the lent window's keys, the action's risk, could not be asked:
+  an agent that may reach the list clicks its rows): `hidden-from-agent` for a person-only one, `person-only` for a never one, `password` for a protected
+  one, whatever has the focus, an app's window included. A box that takes no click itself (Layer's and Overlay's scope
+  boxes) is no pop-up; what it holds is. Not asked: the modal layer (a dialog that owns the keyboard is refused by its
+  root, `protected-dialog`), tooltips, drag images and notifications, which take no key. Limits: a list an app draws in
+  place inside a person-only page, with a listener of its own and no layer, is not seen (the SDK's lists, menus and
+  popovers go through `Overlay` or `Layer`; the context menu, drawn in place, says so with `handsPopup`, see below;
+  Settings → Cloud's radio keys ignore an agent's); a key with no list open and no node
+  focused still reaches a person-only page's own listeners, if it has any; a menu with one never row refuses every
+  agent key while it is open, Escape included (the agent clicks elsewhere to close it) (`build/hands-test` `popups`,
+  `tests/hands_e2e.py` `popup_keys`).
+  A menu says it takes the keys with `handsPopup` (a node prop; the SDK's
+  context menu, `MenuButton`'s and `Dropdown`'s lists set it; `tests/hands_deny_test.mjs` holds the marks). In such a menu a final row counts too (`handsFinal` true: Delete Immediately, Empty Trash, Stop
+  Android; `'auto'` in the window the person lent, as for its click; `final-action`); a sheet's final button does not close its fields to the
+  agent's text, its press is asked for itself. The context menu is drawn in place, in no layer: lord-server finds it
+  by that mark wherever it shows in the desktop's own tree and asks what it holds the same way, so a menu with a
+  never, final, person-only or protected row refuses every agent key and text while it is open, Escape included (the
+  agent clicks a free row, or elsewhere to close it). The tree is asked before the key, and a key may open a submenu: a row whose
+  submenu holds a never or final row at any depth carries a never mark of no size (`sdk/menunav.js`
+  `holdsPersonRow`), so the keys are refused while its parent menu is open. **Fail closed.** In the `overlay` and `popover` layers `handsPopup` also means
+  "this surface has been classified". A surface there that shows and holds no `handsPopup` (a theme's own menu,
+  `themes/<id>/components/Menu.jsx`, which takes the keys with a token and no node; a theme's panel) refuses every
+  agent key and text, `hidden-from-agent`, whatever its rows are: lord-server does not depend on a theme marking
+  anything. A classified one is asked for its rows as above. One thing here GIVES: the text field that has the keys. Which
+  one that is, is held in lord-server itself (one holder, `handsmark.c` `hands_field_set`), not on a node: the SDK's
+  focus code (`sdk/components.jsx` `setFocus`) says it at every change of the text focus with `lord.hands.textField`
+  (the box of a `TextInput`, a `TextArea` or the password field; 0 for a token alone, which is how a menu takes the
+  keys, and for no focus). The next word replaces the last, so there is nothing to clear and nothing stale can stay:
+  a field focused, then a theme's menu taking the keys, is refused at once. The call is never refused, and with a
+  community theme's code on the stack it only ever clears. An unclassified surface that
+  holds that box keeps the agent's keys (the launcher's and Search's field). It lifts that one rule and no other: it
+  is asked after everything else, so a person-only surface, a never or person-only row, a protected or secret field
+  and a marked menu's final row are refused with it set, and a field in a window behind lifts nothing
+  (`build/hands-test` `popups`). So while a theme's panel (Control Center, notifications, the start menu) is open
+  and no field of its own has the keys, an agent's keys are refused; it clicks, or closes the panel. A box of one
+  point (a theme's keeper of a layer) is no surface; before the layer is laid out every box counts. The trust limit:
+  `handsPopup` is the theme's or the SDK's own declaration, so the rule catches a surface nobody classified, not one
+  classified falsely (a community theme can set `handsPopup` on its own nodes; it cannot say which field has the
+  keys, it gets that only by drawing an SDK text field the person or the agent put the keys in). With the field excused, that surface's own key handlers see the agent's keys (its arrows move the lit result), with
+  one exception, the key that acts: **Enter**. A launcher's or Search's Enter runs the lit result, which is no node
+  a key could be asked for, so the surface says which row that is with `handsSelected` (a node prop on the lit row)
+  and lord-server asks it before an agent's Return, KP_Enter or typed newline (`hands_popup_enter_why`, after the
+  key gate): a lit row that is final (`final-action`: "Log out" and "Lock screen", and since QA Round 7 every result
+  that opens a person-only app or Settings page, `sdk/spotlight.js` `personOpens` from `sdk/handsdeny.js`: a Store
+  result, an optional app's Store page, Passwords, Backups, Settings → Network…, as `open_app` refuses them; any result
+  with `final: true`), never, person-only or protected refuses the Enter, counting what the row holds
+  and the boxes around it; a surface that holds the field and lights no row at all refuses it too
+  (`hidden-from-agent`: it does not report what its Enter runs, an empty list included). Other keys and text go on,
+  so the agent can still change the query. The SDK's Search panel marks its lit row; the official themes' launchers
+  and searches do from the LordOS-themes-official commit that carries the marks (until then an agent's Enter in a
+  theme's launcher is refused and it clicks the result, whose own mark is asked). Workspaces' bar-focus mode (⌃F2) keeps the keys with a box of one point, which is not
+  counted, laid out or not (a box of a fixed 1 x 1): its Enter runs bar controls an agent may click anyway, none final.
+  **QA Round 7 (2026-12-14).** A person-only app in front refuses every agent key, global shortcuts included, with the
+  reason `hidden-from-agent` (the shell's focus answer says `field: false`; `password` only for a secret field). An app skin's context
+  menu (region `contextMenu`) draws the app's rows itself: one that doesn't say its component's `handsMarks` is marked
+  whole as its strongest row while it holds a row only the person chooses (`appskinmodel.js` `skinMenuMark`: handsDeny
+  `never` or true, or handsFinal true or `auto` for a danger row, the same test as LordOS's own menus,
+  `menunav.js` `rowFinal`); Luna's says it and marks each row, and its Empty Trash task is final. The trust limit is
+  `handsPopup`'s: a skin that says `handsMarks` and draws a row unmarked still meets the natives refused to an agent's
+  input (`android.share`, `fs.emptyTrash`). An action a skin's unmarked control sets off and the app then drops for an
+  agent's input (Files' `askEmpty`) answers the agent "done": no native turns a drop during delivery into a refusal,
+  so the mark is the only way to give the reason. The whole-menu mark sits on a `handsPopup` wrapper with a mark of no
+  size inside, so it refuses the agent's keys too, not only its clicks; `handsMarks` counts only as the component's own
+  plain `true` (a getter, or one that throws: not said). After the independent review: an app `open_app` refuses an
+  agent (a person-only app, by the level: `appClosed`) does not open from the agent's click or key on a launcher's
+  tile, the Dock, a desktop icon or a menu either (`windows.js` `agentLaunchRefused`, asked by `launchApp` and by
+  `wm.open` for a new window, a new instance or one given arguments; the exact window already open, raised without
+  arguments, the lent one among them, still comes forward). The agent's click or key then answers that refusal and its
+  reason (`person-only` or `hidden-from-agent`, as `open_app`), not "done": the SDK says `lord.hands.refuseInput(word)`
+  while the agent's event is delivered (`hands.c` `hands_refuse_delivery`: only during the agent's own delivery, the
+  first reason, used once; it only refuses, so a community theme may call it too). App skins are never a community
+  theme's (`themeapi.js` has no `registerAppSkins`), so `handsMarks` is only ever said by an official, code-signed theme. Lock screen and Switch user are final in every official theme's menu, and the agent's
+  ❖L does not lock (`shortcuts.js`). `lord.session.lock` and `switchUser` refuse in C the agent's input being delivered
+  and a run it started (`js_sys.c` `session_agent`: `hands_delivering()` or origin `agent`, the call told `final-action`);
+  deliberately not the guarded-native sticky rule: the idle lock and the lock before sleep run from callbacks, and that
+  rule would keep the screen unlocked after an agent's turn. A community theme's `session.lock` asks before its job.
+  **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
+  inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
+  plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the
+  Enter rule is asked of every surface that holds the field, classified or not. A plain box beside the menu (a
+  backdrop that closes it, a frame) is nothing a key could choose; the stated limit is a row drawn with no text and no
+  picture at all. LordOS's own surfaces that are no menu say `handsPopup="panel"` (`<Overlay panel>`, which every
+  Overlay of the SDK and the native apps passes, and the roots of Search, Live Speech, the emoji and clipboard panels,
+  the app switcher, the overview's chrome, the maximize menu, the key-move hint and the weather location sheet): a
+  panel is classified but not a menu, so it is asked for its marks as any surface was before this rule (never,
+  person-only, protected; a final control at its press), and an agent's keys keep working in it: Enter in Live
+  Speech and in the emoji search, the fields of a status panel. Settings' own select list takes the keys and says
+  `handsPopup` (a menu). `panel` is never a community theme's node's (`js.c`: a `theme_own` node keeps 0) and the
+  community facade's Overlay does not pass it; an official theme's Overlay does not either, so a theme's menu or
+  panel stays unclassified until the theme says what it is. Still refused while they show, and documented as such:
+  a theme's own panels and hover pop-ups with no mark (Classic's snap-layout flyout, Workspaces' window peek and
+  top-bar pop-ups, Control Center, the start menu without a field): the agent moves its pointer off a hover pop-up or
+  closes the panel, and the LordOS-themes-official commits mark them. `lord.wayland.shortcut` (a Linux app's
+  menu-row shortcut) asks the same rule, so one sent for an agent's click is dropped while such a surface is still
+  mounted. **The layers' band.** The rules above are those of zIndex 40 to below 60 (the `overlay` and `popover`
+  layers), compared as the float it is (no cast: NaN is asked as a pop-up layer, the strictest; a huge value or
+  infinity is the system band). Outside the band nothing is refused for being unclassified: below 40 (the theme's
+  tree, the Dock, the bars, floating windows) and from 60 to below 100 (`modal`, `tooltip`, `drag`,
+  `notification`) only a box that says `handsPopup` is asked; a sheet of the `modal` layer is refused by the shell's
+  own answer about the focus (`protected-dialog`), and 100 and above is the system band, never an agent's. So a theme
+  that drew a key-taking menu in its own tree or in the `dock`, `menubar`, `modal`, `tooltip` or `drag` layer
+  without marking it would not be refused: no official theme does (their menus are `Menu.jsx`, in `popover`), and it
+  is a limit of this rule, not something it covers. **The field's excuse, exactly.** `lord.hands.textField` takes a
+  field's box only (a plain box that takes the pointer, below a surface: never the root, a layer, a surface itself,
+  a text, a picture or a box-none scope) and only clears with a community theme's code on the stack. That does not
+  stop a community theme from getting the excuse for its own surface: it draws an SDK `<TextInput autoFocus>` in
+  it, and the focus is taken in React's commit, which is LordOS's code; and it can set `handsSelected` on any of its
+  own nodes, so what it reports as lit is its word. What the excuse can never lift stays as above (person-only,
+  never, protected, secret, a marked final row), and what a community theme can run is bounded by its own policy
+  (`js_theme.c`) and by the natives that ask the run's origin. **The person's Enter.** An agent may type in a search
+  and so light a result, and wait for the person's Enter. While the last click or key was an agent's and the lit
+  result is one the agent's own Enter is refused (or the surface does not say what is lit), the person's Enter is
+  held back in lord-server before it reaches the shell (`hands_person_enter_held`: not delivered, and not counted as
+  their input, so a second Enter is held too); any other key or a click of theirs makes Enter theirs again. Chosen
+  over refusing the agent's keys that put the selection there because lord-server learns the lit row only after the
+  theme drew it: a key could only be refused after it had landed, while here nothing runs in between. An ordinary
+  result the agent lit runs at the person's Enter as before. **The action behind a result survives a deferral.** The
+  shared search run (`sdk/spotlight.js` `searchEverything.run`, used by Classic's start menu and Workspaces' Search,
+  and the panel's own) runs the result in a timer, where `lord.hands.injecting()` is already false: an agent's click
+  on a theme-drawn "Log out" row with no mark logged out. Both runs now refuse a final result for an agent's input
+  before the timer, and `lord.quit` itself refuses a run whose origin is the agent's (`hands_origin_refused` of the
+  run's origin, which a timer, an animation frame and a promise job keep; `lord.quit` is installed without
+  `prof_call`, so `hands_native_guard`'s list never reached it). `logOut` asks it first, so a refusal leaves the
+  session's saving untouched. The key gate's answer from the shell allows nothing when it does not say `allowed`.
+  The official themes' `Menu.jsx` carry the
+  marks in LordOS-themes-official from the commit after the pinned one; a row's own mark and the submenu's come from
+  one test (`rowDeny`: 'never' stays never, any other `handsDeny` is marked too). `tests/hands_e2e.py` `theme_menus`
+  runs the five official themes' real bundles: a theme's menu refused, Empty Trash… lit and the agent's Return, its
+  click too, refused, nothing emptied. Known limit: in an isolated app the rule
+  is the app's marks (`BOP_HANDS_MARKS`), which carry never and person-only places but not final rows. It becomes
+  real the day an isolated app (Mail, Calendar, Contacts, Reminders, Passwords) gains a menu with a `final: true`
+  row: an agent's Down would move the highlight and the person's Return would choose it. No such row exists today
+  and `tests/hands_deny_test.mjs` fails when one appears; a final kind of mark must be built (and approved) first. (QA
+  2026-12-13: Files' menu with "Share with an Android app" took an agent's Down, and the person's own Return then
+  chose the row the agent had moved to; `tests/hands_e2e.py` `menu_keys` is that sequence on the Trash's menu.)
   Isolated apps: lord-server knows an isolated app's person-only places as boxes (`BOP_HANDS_MARKS`), which the app's
   own engine says. `handsDeny` and `protected` are the subtree's there too (`hands/handsmark.c` `hands_boxes`): what
   such a node holds has a box of that kind wherever it is drawn (a list hanging below its anchor, what a node of no

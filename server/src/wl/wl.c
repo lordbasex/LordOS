@@ -78,6 +78,7 @@
 #include "../ui/gtktheme.h"
 #include "urilist.h"
 #include "../droid/droidshare.h"
+#include "../droid/droid_admin.h"
 #include "tiutf8.h"
 #include "xdg-foreign-unstable-v2-protocol.h"
 #include "xdg-dialog-v1-protocol.h"
@@ -141,6 +142,7 @@ typedef struct Pend Pend;
 
 typedef struct Surf Surf;
 struct Surf {
+    double droid_close_ms;              /* an Android window: when LordOS asked it to close (wl_close), 0 never */
     struct wl_resource *res;
     struct wl_client *client;
     int id;
@@ -2922,6 +2924,7 @@ static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
+static int droid_pkg(Surf *t, char *pkg, size_t n);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
     dnd_client_gone(data);
@@ -4244,6 +4247,7 @@ static void top_gone(struct wl_resource *r) {
     Surf *s = wl_resource_get_user_data(r);
     if (!s || s->top != r) return;
     droid_window_gone(s);
+    s->droid_close_ms = 0;
     role_reset(s);
     if (s->mapped) emit(s, "unmap", "{}");
     s->mapped = 0;
@@ -4679,6 +4683,10 @@ static void emit_map(Surf *s, int w, int h) {
         emit(s, "map", "{\"title\":\"%s\",\"appId\":\"%s\",\"flatpak\":\"%s\",\"own\":\"%s\",\"toolkit\":\"%s\",\"gtkSheet\":\"%s\",\"width\":%d,\"height\":%d,\"csd\":%s,\"dialog\":%s,\"fixed\":%s,\"parent\":%d,\"modal\":%s,\"layer\":%d,\"fullscreen\":%s}",
              t, a, fp, own, client_toolkit(s->client), client_gtk_sheet(s->client, !!fp[0]), w, h, s->csd ? "true" : "false", dialog ? "true" : "false", fixed ? "true" : "false",
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
+        {   /* an Android app's window mapped: a stop pending from closing its last one is dropped */
+            char dpkg[DSH_PKG_MAX + 1];
+            if (!droid_pkg(s, dpkg, sizeof dpkg)) dsh_stop_cancel(dpkg);
+        }
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */
 }
@@ -6429,7 +6437,14 @@ static void droid_resize_note(Surf *s) {
     droid_rs.h = h;
     droid_rs.due = droid_mono_ms() + DROID_RS_MS;
 }
+static double droid_stop_tick(double now);
+static double droid_resize_due(double now);
+/* hook N2's resize and the app stops (droid_stop_tick): the sooner of their waits */
 double wl_droid_resize_tick(double now) {
+    double a = droid_resize_due(now), b = droid_stop_tick(now);
+    return a < 0 ? b : b < 0 ? a : a < b ? a : b;
+}
+static double droid_resize_due(double now) {
     if (droid_rs.due <= 0) return -1;
     if (now < droid_rs.due) return droid_rs.due - now;
     if (droid_rs.last > 0 && now - droid_rs.last < DROID_RS_GAP_MS) return droid_rs.last + DROID_RS_GAP_MS - now;
@@ -6518,6 +6533,39 @@ static void droid_window_gone(Surf *s) {
         if (surfs[i] && surfs[i] != s && surfs[i]->top && surfs[i]->client == s->client &&
             !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return;
     droidshare_app_closed(pkg);
+    /* this window closed through LordOS (wl_close) a moment ago: the app is stopped DSH_STOP_DELAY_MS later if the person
+     * chose "Stop when its window closes" for it (approved 2026-12-14; droidshare.h) */
+    double closed = s->droid_close_ms;
+    s->droid_close_ms = 0;
+    if (dsh_stop_last_gone(pkg, droid_mono_ms(), closed) && getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: android %s: stop due\n", pkg);
+}
+/* a toplevel of that package is up (a window came back: its pending stop is dropped) */
+static int droid_pkg_open(const char *pkg) {
+    char other[DSH_PKG_MAX + 1];
+    for (int i = 0; i < MAX_SURF; i++)
+        if (surfs[i] && surfs[i]->top && !droid_pkg(surfs[i], other, sizeof other) && !strcmp(other, pkg)) return 1;
+    return 0;
+}
+static int droid_any_client(void) {
+    struct wl_client *o;
+    if (!dpy) return 0;
+    wl_client_for_each(o, wl_display_get_client_list(dpy)) if (droid_client(o)) return 1;
+    return 0;
+}
+/* the stops that are due: only while Android is still connected, running and not paused, no window of the app is back,
+ * and the installed lord-droid knows `stop` (its caps word app-stop); the person's choice (stopOnClose, background) is read on the worker */
+static double droid_stop_tick(double now) {
+    char pkg[DSH_PKG_MAX + 1];
+    double wait = -1;
+    while (dsh_stop_due(now, pkg, sizeof pkg, &wait)) {
+        int frozen = 0;
+        if (droid_pkg_open(pkg) || !droid_any_client() || !droida_running(getuid(), &frozen) || frozen) continue;
+        if (!droida_prog_cap(DROIDA_PROG, "app-stop")) continue;
+        int why = 0;
+        if (droidshare_app_stop(pkg, &why) < 0) fprintf(stderr, "lord-server: android stop %s: %s\n", pkg, dsh_why_word(why));
+        else if (getenv("LORD_WL_DEBUG")) fprintf(stderr, "wayland: android %s: stop asked\n", pkg);
+    }
+    return wait;
 }
 /* the drops the apps read (their copies gone) and those handed over an hour ago, once a minute (S2) */
 static struct wl_event_source *droid_sweep_timer;
@@ -8277,6 +8325,10 @@ void wl_set_focus(int id) {
 
 void wl_close(int id) {
     Surf *s = find(id);
+    char pkg[DSH_PKG_MAX + 1];
+    /* an Android app's window LordOS closes (the person's close, a key, Hands): its app may be stopped once its last
+     * window is gone (droid_window_gone) */
+    if (s && s->top && !droid_pkg(s, pkg, sizeof pkg)) s->droid_close_ms = droid_mono_ms();
     if (s && s->top) xdg_toplevel_send_close(s->top);
     else if (s && s->xw) xwm_close(s->xw);
     if (dpy) wl_display_flush_clients(dpy);
@@ -8286,6 +8338,7 @@ void wl_close(int id) {
  * ms to do it and leave. wl_stop() alone cuts their connection, which a browser records as a crash.
  * An app that asks something back ("Save changes?") or doesn't answer is cut by wl_stop() as before. */
 void wl_close_all(int ms) {
+    dsh_stop_session_end();                 /* the session's end never force-stops an Android app */
     if (!dpy) return;
     struct wl_client *apps[MAX_SURF];
     int napps = 0;

@@ -82,7 +82,7 @@ function MachineItem({ dir, height }) {
       style={{ height, width: 26, alignItems: 'center', justifyContent: 'center' }}>
       <OsMark id={os} size={16} />
       {open ? (
-        <Overlay anchor={btn}>
+        <Overlay panel anchor={btn}>
           <View ref={panel} style={statusPanelAt(btn)}>
             <Menu g={g} os={os} room={statusPanelRoom(btn)} close={() => setOpen(false)} />
           </View>

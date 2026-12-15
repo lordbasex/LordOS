@@ -161,6 +161,12 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
     { "apps.launchFlatpak", 0, JST_ALLOW },
     /* (0.8.9.6.3, approved on 2026-11-28) read-only: whether the input being handled is an AI agent's (Hands) */
     { "hands.injecting", 0, JST_ALLOW },
+    /* the SDK's focus code saying which text field has the keys: with the theme's code on the stack it only ever
+     * clears (js_hands.c f_text_field), and the clear must never be refused */
+    { "hands.textField", 0, JST_ALLOW },
+    /* (QA Round 7 review) the SDK telling lord-server that what the agent's event set off was refused (a person-only app a
+     * launcher would open): it only turns the agent's own call into a refusal (js_hands.c f_refuse_input), never gives */
+    { "hands.refuseInput", 0, JST_ALLOW },
     /* (2026-12-06, the maintainer's decision: the desktop cube is open to community themes) what the SDK's facade reaches
      * through openCube, closeCube, cubeState and switchDesktop. lord-server is the protection, not this list: lord.cube.open
      * opens only right after the person's own key, click or gesture, checked in C (cube/gate.c), and at a limited rate;

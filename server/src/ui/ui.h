@@ -117,6 +117,13 @@ typedef struct Node {
     uint8_t hands_final;        /* handsFinal: the control does the final step (Restore, Delete, Connect…): an agent never
                                  * activates it, even with the window lent; 1 always, 2 inside a person-only surface only */
     uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
+    uint8_t hands_popup;        /* handsPopup: a menu that takes the keys while it shows, with no node holding the keyboard
+                                 * focus (in a layer or drawn in place): lord-server asks what it holds, a final row
+                                 * too, before an agent's key or text (hands/handsmark.h hands_popup_why). In the
+                                 * overlay and popover layers it also says the surface has been classified: one with
+                                 * no mark refuses an agent's keys. */
+    uint8_t hands_selected;     /* handsSelected: the lit row of a search surface, the one its Enter runs (a launcher's
+                                 * results): asked before an agent's Enter (handsmark.h hands_popup_enter_why) */
     uint8_t cube_trigger;       /* cubeTrigger: a press on it may open the cube (the shell's pager or cube button;
                                  * cube/trigger.h) */
     uint8_t surface_preview;    /* NODE_SURFACE <Surface preview>: a live picture of the window elsewhere (the app switcher's

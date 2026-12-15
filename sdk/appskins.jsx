@@ -15,7 +15,7 @@ import { createElement, Component } from 'react';
 import { Image, View } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
-import { cleanSkins, cleanStylePack, skinFor, packIcon, packEffects, packParts, freezeModel, partOn, commandBar, pickCommand } from './appskinmodel.js';
+import { cleanSkins, cleanStylePack, skinFor, packIcon, packEffects, packParts, freezeModel, partOn, commandBar, pickCommand, skinMenuMark } from './appskinmodel.js';
 
 const skinStore = createStore({});
 const packStore = createStore(cleanStylePack(null));
@@ -115,12 +115,20 @@ class SkinBoundary extends Component {
 }
 
 // The app's region, or the theme's component for it with the view model. `children` is the app's own drawing.
+// a skin says it marks its menu's rows itself only by an own, plain true (a getter that throws, or anything else: no)
+const ownMarks = (C) => { try { return Object.getOwnPropertyDescriptor(C, 'handsMarks')?.value === true; } catch (e) { return false; } };
 export function SkinRegion({ app, region, model, children }) {
   const C = useSkin(app, region);
   const id = `${app}.${region}`;
   if (!C || broken.has(id)) return children === undefined ? null : children;
   const own = children === undefined ? null : children;
-  return createElement(SkinBoundary, { id, fallback: own }, createElement(C, { model: freezeModel(model) }));
+  const drawn = createElement(SkinBoundary, { id, fallback: own }, createElement(C, { model: freezeModel(model) }));
+  // a skin's context menu that doesn't carry the rows' marks: marked whole while it holds a person's row (skinMenuMark)
+  const mark = region === 'contextMenu' ? skinMenuMark(model && model.items, ownMarks(C)) : null;
+  // the wrapper takes no click itself (box-none), so it says it is a menu (handsPopup) and holds a mark of no size: with a
+  // person's row inside, lord-server refuses an agent's keys too while the menu shows, not only its clicks (QA Round 7 review)
+  return mark ? createElement(View, { ...mark, handsPopup: true, style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' } },
+    createElement(View, { ...mark, style: { position: 'absolute', left: 0, top: 0, width: 0, height: 0 } }), drawn) : drawn;
 }
 
 

@@ -8,6 +8,7 @@
 //
 // The person keeps the last word: Settings → Appearance → "From this style" turns each part off on its own
 // (settings.themeParts[part] === false), so someone can keep a theme's frames and use LordOS's icons.
+import { rowFinal } from './menunav.js';
 
 // The regions each native app lets a theme draw, in the order the app lays them out. An app that is not listed has none.
 export const APP_REGIONS = {
@@ -199,3 +200,33 @@ export function listPane(s) {
     detail: x.detail == null ? '' : String(x.detail), selected: !!x.selected, ...(x.group ? { group: String(x.group) } : null) })) };
 }
 export const pickItem = (pane, key) => (pane && pane.items.some((x) => x.key === String(key)) ? String(key) : null);
+
+// (QA Round 7, HL-1) A skin's context menu (region `contextMenu`) draws the app's rows itself. A row only the person
+// chooses (handsDeny, final: Files' "Share with an Android app", "Empty Trash") is marked by LordOS's own menu; a skin
+// that doesn't say it carries the rows' marks (its component's handsMarks === true, as the official Luna's does) gets
+// its whole menu marked as its strongest row while it holds one: handsDeny 'never', true, or handsFinal. Fail closed:
+// an agent's click on any row of such a menu is refused, never let through to the second layer. A skin that says it and
+// draws a row unmarked still meets the natives refused to an agent's input (android.share, fs.emptyTrash; hands.c).
+// A danger or destructive row counts as LordOS's own menus count it (menunav.js rowFinal: 'auto', final inside a
+// person-only surface or the lent window). The props for the node around the skin's menu, or null.
+export function skinMenuMark(items, marks) {
+  if (marks === true || !Array.isArray(items)) return null;
+  let deny, fin;
+  const walk = (list, depth) => {
+    if (depth > 16) { deny = 'never'; return; }
+    for (const it of Array.isArray(list) ? list : []) {
+      if (!it || typeof it !== 'object') continue;
+      const d = !it.handsDeny ? undefined : it.handsDeny === 'never' ? 'never' : true;
+      if (d === 'never') deny = 'never';
+      else if (d && deny !== 'never') deny = true;
+      const f = rowFinal(it);
+      if (f === true) fin = true;
+      else if (f === 'auto' && fin !== true) fin = 'auto';
+      if (it.submenu && !Array.isArray(it.submenu)) deny = 'never';      // not a list yet: it may hold one
+      else if (it.submenu) walk(it.submenu, depth + 1);
+    }
+  };
+  walk(items, 0);
+  if (deny) return { handsDeny: deny };
+  return fin ? { handsFinal: fin } : null;
+}

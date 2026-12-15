@@ -24,7 +24,7 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
 import { iconSrc } from './iconsrc.js';
-import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer } from './windows.js';
+import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed, setTransientNamer, agentLaunchRefused } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
 import { launcherGrid } from './launchergridmodel.js';
@@ -35,7 +35,7 @@ import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profi
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { androidOfEntry, androidCommentKey, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
-import { openAndroidApp, launchAndroidEntry, LOADING_APP } from './android.js';
+import { openAndroidApp, launchAndroidEntry, raiseAndroidWindow, LOADING_APP } from './android.js';
 
 const DESKTOP = 'desktop:';
 export const isLinuxApp = (id) => String(id).startsWith(DESKTOP);
@@ -248,6 +248,8 @@ export function appCategory(a) {
 }
 
 export function launchApp(id) {
+  // (QA Round 7 review) an app open_app refuses an AI agent: neither does its click on a tile, the Dock or an icon
+  if (!windows.get().some((w) => w.id === id) && agentLaunchRefused(id)) return false;
   // a machine's guest app: the Machines app starts the machine and opens it there
   if (isGuestAppId(id)) {
     const g = guestLauncherApps.get().find((a) => a.id === id);
@@ -272,6 +274,8 @@ export function launchApp(id) {
     if (androidPackageOfDesktop(desktopId)) {
       // once Android can take it: started or thawed, its launcher up, tried again while no window maps (android.js)
       const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
+      // already open (under a LordOS window, say): its window comes forward, as from the Dock (QA Round 8 L-1)
+      raiseAndroidWindow(desktopId);
       const run = () => {
         const r = launchAndroidEntry(desktopId, () => launchLinux(desktopId), droid?.name);
         return r && typeof r.then === 'function' ? r.catch((e) => { notify({ app: 'settings', title: errorText(e) }); return false; }) : r;

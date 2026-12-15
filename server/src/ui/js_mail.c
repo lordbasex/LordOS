@@ -35,6 +35,7 @@
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
 #include "../hands/hands.h"
+#include "js.h"
 #include "../mail/unsubgate.h"
 #include "../mail/mailkeys.h"
 #include "../sec/json.h"
@@ -163,6 +164,13 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
             return js_throw_code(c, "hands.refused", NULL);
         }
     }
+    /* a message leaving is the person's own (mailkeys.h mail_send_gate): never on an AI agent's input, nor in a run whose
+     * origin is the agent's (a timer or a promise its click set) */
+    if (mail_send_gate(j, len, hands_agent_owns_input() || js_run_origin() >= HANDS_ORIGIN_AGENT)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
     /* Mail's keys (mail/mailkeys.c): the person's Send signed / encrypted, Decrypt and Create Key give one-job grants */
     const char *kcode = NULL;
     if (mailkeys_gate(j, len, hands_agent_owns_input(), &kcode)) {
@@ -176,7 +184,17 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         JS_FreeCString(c, j);
         return js_throw_code(c, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument", NULL);
     }
-    int id = mail_request(j, len, fds, nfds);
+    /* Calendar's way of making mail leave: an event with guests on a server that writes to them (mailkeys.h) */
+    int agent = hands_agent_owns_input() || js_run_origin() >= HANDS_ORIGIN_AGENT;
+    if (mail_notify_gate(j, len, agent)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
+    size_t ml = 0;
+    char *marked = agent ? mail_agent_mark(j, len, &ml) : NULL;
+    int id = marked ? mail_request(marked, ml, fds, nfds) : mail_request(j, len, fds, nfds);
+    free(marked);
     JS_FreeCString(c, j);
     return JS_NewInt32(c, id);
 }

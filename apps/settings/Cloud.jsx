@@ -700,6 +700,8 @@ function OwnAppChoice({ p, value, onChange, row }) {
   // radio keys: ↑ ↓ (or 1, 2) choose while no text field has the keys
   useEffect(() => addListener('keydown', (e) => {
     if (hasTextFocus()) return;
+    // never an agent's key: this page is the person's and the listener has no focused node the key gate could ask
+    if (typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
     if (e.key === 'ArrowUp' || e.key === '1') set({ own: false });
     else if (e.key === 'ArrowDown' || e.key === '2') set({ own: true });
   }), [v.own, v.id, v.secret]);

@@ -67,11 +67,12 @@ function openApps(list) {
   return names;
 }
 
-function Button({ th, label, onClick, primary, disabled }) {
+function Button({ th, label, onClick, primary, disabled, final }) {
   const [hover, setHover] = useState(false);
   const bg = primary ? '#e5483f' : th.control;
   return h(View, {
     onClick: disabled ? undefined : onClick, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    handsFinal: final === true ? true : undefined,        // Restart / Shut Down: final in a lent window too
     style: { height: controlSize.regular, paddingHorizontal: 14, borderRadius: th.controlRadius ?? controlSize.radius, justifyContent: 'center', alignItems: 'center',
       backgroundColor: bg, opacity: disabled ? 0.45 : hover ? 0.85 : 1 },
   }, h(Text, { style: { fontSize: typeScale.body, fontWeight: 500, color: primary ? '#fff' : th.text, whiteSpace: 'nowrap' } }, label));
@@ -158,5 +159,5 @@ export function PowerDialog() {
   ...lines,
   ask.state === 'sent' ? null : h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.m } },
     h(Button, { th, label: t('shell.power.cancel'), onClick: cancel }),
-    asking ? h(Button, { th, primary: true, label: t(reboot ? 'shell.power.restart' : 'shell.power.shutdown'), onClick: confirm }) : null)));
+    asking ? h(Button, { th, primary: true, final: true, label: t(reboot ? 'shell.power.restart' : 'shell.power.shutdown'), onClick: confirm }) : null)));
 }

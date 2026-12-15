@@ -457,7 +457,7 @@ function BatteryStatus({ color, height }) {
     style: { height, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 5 } },
     p.menuPercent && b.percent >= 0 ? h(Text, { style: { fontSize: 12, fontWeight: 500, color } }, `${b.percent}%`) : null,
     h(BatteryGlyph, { percent: b.percent, charging: b.charging, color }),
-    open ? h(Overlay, { anchor: btn, onClose: () => setOpen(false) }, h(View, { style: statusPanelAt(btn) }, h(DevicesPanel, { power: b, bt }))) : null);
+    open ? h(Overlay, { panel: true, anchor: btn, onClose: () => setOpen(false) }, h(View, { style: statusPanelAt(btn) }, h(DevicesPanel, { power: b, bt }))) : null);
 }
 function DevicesPanel({ power, bt }) {
   const th = useSystemTokens();

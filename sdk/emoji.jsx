@@ -199,6 +199,7 @@ function Panel() {
   const ids = ['recent', ...groups().map((g) => g.id)];
   return h(View, {
     emojiPanel: true,
+    handsPopup: 'panel',     // LordOS's own surface (docs/HANDS.md "Fail closed")
     style: { position: 'absolute', left, top, width: W, height: H, borderRadius: 12, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`,
       boxShadow: '0 14px 40px rgba(0,0,0,0.45)', padding: 12, gap: 8 },
   },

@@ -406,6 +406,7 @@
   "androidShare.why.changed": "Tiedosto muuttui kopioinnin aikana. Yritä uudelleen.",
   "androidShare.why.app": "Tätä Android-sovellusta ei ole asennettu.",
   "androidShare.why.off": "Android on pois päältä. Avaa ensin Android-sovellus ja yritä sitten uudelleen.",
+  "androidShare.why.paused": "Android on tauolla. Avaa ensin Android-sovellus ja yritä sitten uudelleen.",
   "androidShare.why.cant": "{app} ei voi vastaanottaa näitä tiedostoja.",
   "androidShare.why.busy": "Toista jakoa kopioidaan vielä. Yritä hetken päästä uudelleen.",
   "androidShare.why.failed": "Tiedostoja ei voitu jakaa.",

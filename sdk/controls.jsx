@@ -19,7 +19,7 @@ import { useHandsDenyScope, strongerDeny } from './handsscope.js';
 import { menuStep, within } from './focusmodel.js';
 import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
-import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W } from './menunav.js';
+import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W, rowDeny, rowFinal } from './menunav.js';
 import { findChar } from './listmodel.js';
 import { deferInit, deferTyped, deferProp } from './textfieldmodel.js';
 
@@ -260,8 +260,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
       {trigger ? <View onClick={() => setOpen((o) => !o)} focusable onKeyDown={onKey}>{trigger(open)}</View>
         : <ToolbarButton icon={icon} label={label} title={open ? null : title} small={small} active={open} onClick={() => setOpen((o) => !o)} onKeyDown={onKey} />}
       {open && (
-        <Overlay anchor={btn}>
-          <View ref={menu} style={{ position: 'absolute', [up ? 'bottom' : 'top']: (trigger ? lord.getLayout(btn.current.id)[3] : small ? controlSize.small : controlSize.regular) + 4, [end ? 'right' : 'left']: 0,
+        <Overlay panel anchor={btn}>
+          <View ref={menu} handsPopup style={{ position: 'absolute', [up ? 'bottom' : 'top']: (trigger ? lord.getLayout(btn.current.id)[3] : small ? controlSize.small : controlSize.regular) + 4, [end ? 'right' : 'left']: 0,
             minWidth, maxWidth: Math.max(minWidth, MENU_MAX_W), paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
             border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {items.map((it, i) => (it === '-' ? <View key={`s${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: t.separator }} />
@@ -281,8 +281,8 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   const lit = (hover || keyed) && !it.disabled;
   const on = lit && t.menuHighlight !== 'subtle';     // 'subtle' (a theme token): a light fill, the text keeps its color
   return (
-    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
-      handsDeny={it.handsDeny === 'never' ? 'never' : undefined}
+    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={rowFinal(it)}
+      handsDeny={rowDeny(it)}
       accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: it.detail ? 40 : 24, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: on ? t.accent : lit ? t.hover : 'transparent', opacity: it.disabled ? 0.4 : 1 }}>
@@ -642,7 +642,7 @@ export function Popover({ anchor, onClose, width = 240, padding = 6, children, s
   const rtl = direction() === 'rtl';
   const x = Math.max(area.x + 8, Math.min(area.x + area.w - w - 8, rtl ? a.x + a.w - w : a.x));
   return (
-    <Overlay anchor={anchor}>
+    <Overlay panel anchor={anchor}>
       <View ref={box} style={[{ position: 'absolute', left: x - a.x, [up ? 'bottom' : 'top']: a.h + 4, width: w, ...(room ? { maxHeight: room } : null), padding,
         opacity: placed ? 1 : 0,
         borderRadius: t.menuRadius + 2, backgroundColor: popupBg(t), border: `1px solid ${t.separator}`, boxShadow: '0 12px 32px rgba(0,0,0,0.32)' }, style]}>
@@ -782,8 +782,8 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
         <Text style={{ fontSize: 9, color: t.textDim }}>▼</Text>
       </View>
       {open && (
-        <Overlay anchor={btn}>
-          <View ref={list} style={{ position: 'absolute', top: h + 4, [end ? 'right' : 'left']: 0, minWidth: Math.max(width, 160), padding: 5, borderRadius: t.menuRadius,
+        <Overlay panel anchor={btn}>
+          <View ref={list} handsPopup style={{ position: 'absolute', top: h + 4, [end ? 'right' : 'left']: 0, minWidth: Math.max(width, 160), padding: 5, borderRadius: t.menuRadius,
             backgroundColor: popupBg(t), border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {options.length > DROP_ROWS
               ? <View style={{ height: DROP_ROWS * DROP_ROW }}><ScrollView scrollRef={scroll} focusable={false} style={{ flex: 1 }}>{rows}</ScrollView></View>

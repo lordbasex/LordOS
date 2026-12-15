@@ -123,11 +123,45 @@
     step('its icon is the Android one', !!awNow && sdk.windowIcon(awNow) === sdk.linuxAppFor('waydroid.org.example.melody')?.Icon);
     step('its Dock entry is the app\'s', !!awNow && sdk.dockIdOfWindow(awNow) === 'desktop:waydroid.org.example.melody', awNow && sdk.dockIdOfWindow(awNow));
     await shot('app-window');
-    // its window mapped and then closed before the retry's check: never launched again
-    const launchesBefore = L.length;
+    // QA Round 8 L-1 (Android 17): the app open under a LordOS window, opened again from the launcher: its window comes
+    // to the front (Android asks for no raise for a task it already sees as visible)
+    if (awNow) {
+      // Android up as the real bridge source says it (no loading window for an app opened while one of its windows shows)
+      phase = 'running';
+      sdk.refreshAndroid();
+      sdk.wm.open('settings');
+      await sleep(800);
+      step('L-1: a LordOS window over the Android app', sdk.wm.focused() === 'settings', sdk.wm.focused());
+      sdk.launchApp('desktop:waydroid.org.example.melody');
+      await sleep(600);
+      step('L-1: opened again, the Android app\'s window comes to the front', sdk.wm.focused() === awNow.id, sdk.wm.focused());
+      await shot('l1-raised');
+      // Z-1: the person opens another Android app (jotter; its window never maps here) while Android's composer, its focus
+      // bouncing back, asks to raise the app it had (an xdg-activation 'activate' for melody's window): dropped
+      sdk.wm.focus('settings');
+      await sleep(400);
+      sdk.launchApp('desktop:waydroid.org.example.jotter');
+      await sleep(300);
+      globalThis.__lordWayland(awNow.args.surface, 'activate', {});
+      await sleep(400);
+      step('Z-1: a late raise of another Android app after a launch is dropped', sdk.wm.focused() === 'settings', sdk.wm.focused());
+      // a while later the same raise goes through as before (an Android app opening another app's task)
+      await sleep(4200);
+      globalThis.__lordWayland(awNow.args.surface, 'activate', {});
+      await sleep(400);
+      step('Z-1: an Android raise with no launch a moment ago still raises', sdk.wm.focused() === awNow.id, sdk.wm.focused());
+      sdk.wm.close('settings', true);
+      phase = 'starting';
+      sdk.refreshAndroid();
+      await sleep(400);
+    }
+    // its window mapped and then closed before the retry's check: never launched again (melody's own launches: the jotter
+    // just opened has no window here, its watcher tries it again meanwhile)
+    const melodyRuns = () => L.filter((x) => x === 'waydroid.org.example.melody').length;
+    const launchesBefore = melodyRuns();
     if (awNow) sdk.wm.close(awNow.id, true);
     await sleep(16500);
-    step('a window that mapped and closed is not launched again', L.length === launchesBefore, `${launchesBefore} → ${L.length}`);
+    step('a window that mapped and closed is not launched again', melodyRuns() === launchesBefore, `${launchesBefore} → ${melodyRuns()}`);
     // another app while Android fails to start
     sdk.launchApp('desktop:waydroid.org.example.clipper');
     await sleep(1500);

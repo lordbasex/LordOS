@@ -861,6 +861,7 @@ static void remote_key(int code, int value) {
     Server *s = remote_server;
     if (cube_guard_input(CUBE_IN_REMOTE)) return;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
+    if (hands_person_enter_held(code, value)) return;     /* an Enter on what an agent lit (hands.h) */
     if (value == 1) hands_person_press();
     if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
     if (value == 1 && code >= KEY_Q && code <= KEY_M && !remote_typed) { remote_typed = 1; keyboards_check(s); }
@@ -1064,16 +1065,7 @@ static int hands_node_place(const Node *n) {
     /* (step 2 of the Hands plan) the connection whose call runs now is at `full`: a person-only surface (handsDeny true or
      * 'person') is its to reach without a lent window. handsDeny 'never' (3: Settings → AI → Hands, the Passwords app, the
      * permission sheets), a protected node and the system band are out at every level. */
-    int soft = 0, open = hands_open_now();
-    for (const Node *a = n; a; a = a->parent) {
-        if (a->protect) return HANDS_WHY_PROTECTED;
-        if (a->hands_deny == 3) return HANDS_WHY_NEVER;
-        if (a->hands_deny == 2) soft = 1;
-        else if (a->hands_deny && !open) return HANDS_WHY_DENIED_NODE;
-        if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
-        if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
-    }
-    return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
+    return hands_node_why(n, ui.root, hands_open_now());      /* handsmark.c: one rule for a node and for the open pop-ups */
 }
 /* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
  * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
@@ -1137,14 +1129,19 @@ static int hands_same_target(int hit, int ref) {
 /* a system prompt or Screenshots' selection shows (they take the keyboard): an agent's key would go there */
 static int hands_prompt_up(void) {
     for (const Node *n = ui.root ? ui.root->first : NULL; n; n = n->next) {
-        int z = (int)n->s.z_index;
-        if ((z == 100 || z == 120) && n->first) return 1;
+        float z = n->s.z_index;             /* compared as a float: no cast of a NaN or a huge value */
+        if (((z >= 100 && z < 101) || (z >= 120 && z < 121)) && n->first) return 1;
     }
     return 0;
 }
 static int hands_keys_place(void) {
     if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;
     if (hands_prompt_up()) return HANDS_WHY_SYSTEM;
+    /* a list, menu or popover open in the desktop's own process takes the keys as a listener, whatever has the focus
+     * (an app's window too): one that is the person's refuses them (QA 2026-12-13, H-1; handsmark.h hands_popup_why).
+     * A protected one answers as a password field does. */
+    int pop = hands_popup_why(ui.root);
+    if (pop) return pop == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : pop;
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
@@ -1154,6 +1151,8 @@ static int hands_keys_place(void) {
     }
     return 0;
 }
+/* an agent's Enter: the lit result of a launcher or Search whose field has the keys (handsmark.h) */
+static int hands_enter_place(void) { return hands_popup_enter_why(ui.root); }
 static void hands_size(int *w, int *h) { *w = remote_server->W; *h = remote_server->H; }
 static int hands_pointer_locked(void) { return ptrlock_active() || wl_pointer_locked(); }
 static void hands_move(double x, double y) {
@@ -1352,7 +1351,7 @@ static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
-    NULL, hands_record, js_hands_alma_busy,
+    NULL, hands_record, js_hands_alma_busy, hands_enter_place,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
@@ -1812,6 +1811,8 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
     if (ev->type == EV_KEY || ev->type == EV_REL || ev->type == EV_ABS) {
         display_input(now_ms());
         hands_person_input();               /* the person's own input wins: an agent waits (hands.h) */
+        /* their Enter on a result an agent's typing lit, and that an agent never runs: held back, not theirs yet */
+        if (ev->type == EV_KEY && hands_person_enter_held(ev->code, ev->value)) return;
         if (ev->type == EV_KEY && ev->value == 1) hands_person_press();   /* a real click or key: theirs again (not motion) */
         if (ev->type == EV_KEY && ev->value == 1) cube_guard_person_press(now_ms());   /* a snapshot may follow (cube/guard.h) */
         /* their pointer, back where they left it (after hands_person_input: an agent's drag let go where it was) */

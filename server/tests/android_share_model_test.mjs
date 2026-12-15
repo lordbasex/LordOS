@@ -61,8 +61,13 @@ eq('own compare', targetRows(['org.k9mail', 'com.whatsapp'], apps, (a, b) => b.l
 
 // ---- what the person is told ----
 eq('why off', whyKey('off'), 'files.androidShare.why.off');
+// Android frozen (paused), not stopped: lord-server says "off" for both, the message says which (QA 2026-12-13)
+eq('why off while paused', whyKey('off', true), 'files.androidShare.why.paused');
+eq('paused changes no other word', [whyKey('app', true), whyKey('<script>', true)], ['files.androidShare.why.app', 'files.androidShare.why.failed']);
+eq('the notice while paused', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', true), { key: 'files.androidShare.why.paused', vars: { app: 'B' } });
+eq('the notice while stopped', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', false).key, 'files.androidShare.why.off');
 eq('why unknown', whyKey('<script>'), 'files.androidShare.why.failed');
-eq('every word', WHY.map(whyKey).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
+eq('every word', WHY.map((w) => whyKey(w)).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
 eq('ok: nothing to tell', shareNotice({ ok: true, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
 eq('pending: later', shareNotice({ req: 3, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
 eq('cant', shareNotice({ ok: false, why: 'cant', pkg: 'com.whatsapp' }, 'WhatsApp'), { key: 'files.androidShare.why.cant', vars: { app: 'WhatsApp' } });
@@ -102,5 +107,12 @@ eq('a picture opens', Q.androidBlocks({ name: 'a.jpg', path: `${H}/Android/Recei
 eq('elsewhere opens', Q.androidBlocks({ name: 'setup.deb', path: `${H}/Downloads/setup.deb` }, H), false);
 eq('a folder opens', Q.androidBlocks({ name: 'x.deb', dir: true, path: `${H}/Android/x.deb` }, H), false);
 
+// ---- QA Round 8 Z-2: the app shared with comes to the front (only for a share that went through) ----
+eq('Z-2: shared with Markor: its window comes forward', M.shareRaises({ ok: true, pkg: 'net.gsantner.markor' }), 'net.gsantner.markor');
+eq('Z-2: a refused share raises nothing', M.shareRaises({ why: 'agent', pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: a failed share raises nothing', M.shareRaises({ ok: false, why: 'failed', pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: still copying raises nothing yet', M.shareRaises({ req: 4, pkg: 'net.gsantner.markor' }), null);
+eq('Z-2: no package, nothing', M.shareRaises({ ok: true }), null);
+eq('Z-2: no answer, nothing', M.shareRaises(null), null);
 console.log(`android-share-model-test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

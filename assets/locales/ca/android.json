@@ -26,6 +26,8 @@
   },
   "settings.backgroundTitle": "Executa en segon pla",
   "settings.backgroundFooter": "Les apps activades aquí mantenen Android en marxa quan es tanquen les finestres, per exemple per rebre notificacions. Fa servir més memòria i bateria.",
+  "settings.stopTitle": "Atura en tancar la finestra",
+  "settings.stopFooter": "Les apps activades aquí s'aturen del tot quan tanqueu la seva última finestra, perquè res continuï sonant o funcionant sense que ho vegeu. No reben notificacions fins que les torneu a obrir.",
   "settings.noApps": "Les apps d'Android que instal·lis apareixen aquí.",
   "settings.privacyTitle": "Privadesa",
   "settings.mic": "Micròfon",

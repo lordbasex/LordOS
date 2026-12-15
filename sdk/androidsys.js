@@ -23,7 +23,7 @@
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], mic, microgPush }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], mic, microgPush }
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
@@ -65,7 +65,7 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), mic: a.mic === true,
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose), mic: a.mic === true,
     microgPush: a.microgPush === true };
 }
 export function setAndroidPrefs(patch) {
@@ -139,7 +139,21 @@ function holdStop() {
 // an Android app opened while the Stop waited: the stop is dropped (it would close the app just opened)
 let opened = 0;
 
+// the lifecycle's own pause or stop refused (QA Round 7, R-1: Hands refused android-stop while an agent's input was the
+// last): the state before it comes back (androidsysmodel.js 'refused'), so the next tick asks again
+const refusedBy = (e) => !!e && typeof e === 'object' && e.code === 'hands.refused';
+let refusedSaid = '';
+function lifeRefused(action, idleSince) {
+  return (e) => {
+    if (!refusedBy(e)) return;
+    if (refusedSaid !== action) console.log(`android: the idle ${action} was refused (an AI agent's input was the last); asked again at each tick`);
+    refusedSaid = action;
+    life = step(life, { type: 'refused', action, idleSince }).state;
+  };
+}
+
 function apply(ev) {
+  const idleBefore = life ? life.idleSince : 0;
   const r = step(life, ev);
   life = r.state;
   if (r.action === 'start') return start();
@@ -147,9 +161,9 @@ function apply(ev) {
   if (r.action === 'freeze') {
     const at = Date.now();
     freezeAt = at;    // ordered and not in the state yet: an agent's launch must not take Android for running (launchGate)
-    return admin.run('android-freeze', 'on', null, { quiet: true }).catch(() => {}).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
+    return admin.run('android-freeze', 'on', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('freeze', idleBefore)).finally(() => { if (freezeAt === at) freezeAt = 0; refreshAndroidSys(); });
   }
-  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).catch(() => {}).finally(refreshAndroidSys);
+  if (r.action === 'stop') return admin.run('android-stop', '', null, { quiet: true }).then(() => { refusedSaid = ''; }, lifeRefused('stop', idleBefore)).finally(refreshAndroidSys);
   return Promise.resolve();
 }
 
@@ -305,19 +319,26 @@ export function startAndroidSys(registerItem) {
     last = n;
     apply({ type: 'windows', count: n, now: Date.now() });
   });
-  // once every 5 s while Android runs: the grace before freezing, the idle minutes, the menu bar's memory figure
+  // once every 5 s while Android runs (30 s while it doesn't, 60 s while it isn't installed): the grace before freezing,
+  // the idle minutes, the menu bar's memory figure. One interval set here, at the desktop's start: its runs are the
+  // shell's own (js_prelude.h keeps a timer's origin from when it was set), whatever ran just before them; a chain of
+  // timeouts took the origin of each run that set the next (QA Round 7, R-1: the idle stop ran as a callback's and was
+  // refused while an agent typed). A refused pause or stop is asked again at the next tick (lifeRefused).
+  let nextAt = 0;
   const tick = () => {
+    const now = Date.now();
+    if (now < nextAt) return;
     const s = refreshAndroidSys();
-    if (!s.installed) { setTimeout(tick, 60000); return; }
+    if (!s.installed) { nextAt = now + 60000 - 500; return; }
     if (s.running || life.phase !== 'stopped') {
-      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now: Date.now() }).state;
+      life = step(life, { type: 'sync', running: s.running, frozen: s.frozen, ready: s.ready, now }).state;
       const p = androidPrefs();
-      apply({ type: 'tick', now: Date.now(), idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
+      apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
     }
     follow(s);
-    setTimeout(tick, s.running ? 5000 : 30000);
+    nextAt = now + (s.running ? 5000 : 30000) - 500;
   };
-  setTimeout(tick, 5000);
+  setInterval(tick, 5000);
   // a change of language, region, mode or accent goes to Android at once (the time zone is read every tick)
   const changed = () => follow(androidSys.get());
   locale.subscribe(changed);

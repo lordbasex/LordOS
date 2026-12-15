@@ -1248,6 +1248,14 @@ int hands_capture_on_refused(int was_on, int now_on, int origin) {
 }
 
 int hands_delivering(void) { return S.injecting || S.shell_depth > 0; }
+/* (QA Round 7 review) the shell refused what the agent's own event set off (a person-only app a launcher's tile, the Dock
+ * or an icon would open: sdk/windows.js agentLaunchRefused): the call answers that refusal, with its reason, instead of
+ * "done", so the agent doesn't try again blindly. Only while an event of the agent is being delivered (S.injecting), the
+ * first reason only; it refuses, it never gives. */
+static int deliver_why;
+void hands_refuse_delivery(int why) { if (S.injecting && why > HANDS_WHY_NONE && why < HANDS_WHY_COUNT && !deliver_why) deliver_why = why; }
+/* after a delivery: the reason the shell gave, once */
+static int delivery_refused(int *why) { int w = deliver_why; deliver_why = 0; if (w && why) *why = w; return w ? HANDS_E_REFUSED : 0; }
 int hands_origin_refused(int origin) {
     if (hands_delivering() || origin >= HANDS_ORIGIN_AGENT) return 1;
     if (origin == HANDS_ORIGIN_SHELL) return 0;
@@ -1268,6 +1276,27 @@ void hands_person_press(void) {
     S.press_seq = ++S.seq;
 }
 unsigned long hands_ai_events(void) { return S.events; }
+
+/* The person's own Enter, asked by the host before the key counts as theirs (main.c on_input, remote_key). An agent may
+ * type in a search and so light a result, and then wait for the person's Enter to run it: while the last click or key
+ * was the agent's and the lit result of a search surface is one the agent's own Enter is refused (final, person-only, a
+ * password's; or a surface that does not say what its Enter runs: HandsHost.enter_place), the person's Enter is held
+ * back too, and does not count as their input. Any other key or click of theirs does: they move the selection, type or
+ * click the row, and Enter is theirs again. Decided when the key goes down; its repeats and its release follow.
+ * Why this and not refusing the agent's keys that put the selection there: lord-server only knows the lit row after
+ * the theme drew it, so a key could only be refused after it had already landed; here nothing runs in between. */
+int hands_person_enter_held(int code, int value) {
+    static unsigned char held[2];
+    int i = code == KEY_ENTER ? 0 : code == KEY_KPENTER ? 1 : -1;
+    if (i < 0) return 0;
+    if (value == 1) {
+        held[i] = !S.injecting && S.agent_seq && S.press_seq < S.agent_seq && S.h && S.h->enter_place && S.h->enter_place() != 0;
+        if (held[i]) fprintf(stderr, "hands: the person's Enter held back: the lit result was put there by an agent's input (press another key or click the row)\n");
+    }
+    int r = held[i];
+    if (value == 0) held[i] = 0;
+    return r;
+}
 
 
 /* ---- levels ---- */
@@ -1375,16 +1404,19 @@ static void rec_call(int kind, int level, int call, int action, int rc, int why,
     }
     int secret = why_secret(rc, why);
     if (acts) {
-        snprintf(r.app, sizeof r.app, "%s", S.t_app);
+        /* (QA Round 7, A-2) a shell surface that is no window's (Search, the launcher, a shell menu: the shell's wkind
+         * "shell", its layer's name as the title): no window and no app of the window behind it */
+        int shell = !strcmp(S.rw.wkind, "shell");
+        snprintf(r.app, sizeof r.app, "%s", shell ? "" : S.t_app);
         snprintf(r.role, sizeof r.role, "%s", S.t_role);
-        snprintf(r.win, sizeof r.win, "%s", S.rw.win[0] ? S.rw.win : S.t_win);
+        snprintf(r.win, sizeof r.win, "%s", shell ? "" : S.rw.win[0] ? S.rw.win : S.t_win);
         snprintf(r.wkind, sizeof r.wkind, "%s", S.rw.wkind);
         if (!secret) {
             snprintf(r.title, sizeof r.title, "%s", S.rw.title);
             snprintf(r.name, sizeof r.name, "%s", S.rw.name[0] ? S.rw.name : S.t_name);
         }
         if (S.rw.has_box) { r.has_box = 1; memcpy(r.box, S.rw.box, sizeof r.box); }
-        if (call != HANDS_C_KEY) r.mode = k ? mode_of(k->bus) : 0;
+        r.mode = k ? mode_of(k->bus) : 0;       /* keys too (QA Round 7, A-1): human mode pulses its cursor on the field */
     } else if (S.lw.win[0] || S.lw.app[0]) {
         snprintf(r.win, sizeof r.win, "%s", S.lw.win);
         snprintf(r.app, sizeof r.app, "%s", S.lw.app);
@@ -2361,7 +2393,7 @@ static int gate(int kind, Gate *g, int *why) {
         JDoc d;
         int r = ask("focus", &a, &d, why);
         if (r) return r;
-        int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 1);
+        int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 0);    /* an answer that does not say so allows nothing */
         /* `secure` refuses the keys either way; `field` only picks the word: a secret field has them ("password"), or the
          * place is the person's for another reason, a person-only app in front, a protected window ("hidden-from-agent").
          * QA 2026-12-14: keys with the Store in front were answered "password". A shell that doesn't say: "password". */
@@ -2484,6 +2516,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     if (rc) return rc;
     if (r->action == HANDS_P_DRAG && (rc = gate_end(r->x2, r->y2, &e, why))) return rc;
     double x = g.x, y = g.y;
+    deliver_why = 0;
     S.injecting = 1;
     S.h->move(x, y);
     int n = 1;
@@ -2506,6 +2539,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     S.last_agent = now();
     S.agent_seq = ++S.seq;
     S.events += (unsigned long)n;
+    if ((rc = delivery_refused(why))) return rc;
     /* what the person sees: in human mode a ripple where it clicks (the cursor is already there), in machine mode a
      * flash where it landed */
     if (r->action == HANDS_P_DRAG) cur(S.P.on ? HANDS_CUR_MOVE : HANDS_CUR_FLASH, r->x2, r->y2, 0, 0);
@@ -2543,6 +2577,14 @@ static int do_scroll(const HandsReq *r, int *why) {
 /* a lent window's keys (docs/HANDS.md "Preparing a window"): typing, moving, deleting, Tab, Escape, select all, copy, cut,
  * paste, undo and redo; never Enter (it submits a form: the final step is the person's) nor another shortcut (Ctrl+S,
  * Ctrl+Delete…); a dialog of the lent window that has the keyboard: only Escape and Tab (Space and Enter answer it) */
+/* an Enter that would run what the agent never runs (HandsHost.enter_place: the lit result of a search surface) */
+static int enter_refused(const HandsChord *c, int *why) {
+    if (!c || (c->code != KEY_ENTER && c->code != KEY_KPENTER) || !S.h || !S.h->enter_place) return 0;
+    int w = S.h->enter_place();
+    if (!w) return 0;
+    *why = w;
+    return 1;
+}
 int hands_lent_chord_ok(const HandsChord *c, int dialog) {
     if (!c) return 0;
     if (dialog) return !c->ch[0] && (c->code == KEY_ESC || c->code == KEY_TAB) && !(c->mods & ~(unsigned)HANDS_M_SHIFT);
@@ -2574,13 +2616,16 @@ static int do_key(const HandsReq *r, int *why) {
             if ((rc = gate(GATE_KEYS, NULL, why))) break;
             /* the lent window: no Enter (a form's submit), no shortcut; a dialog of it: only Escape and Tab */
             if (S.k_lent && !hands_lent_chord_ok(&c[i], S.k_dialog)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
+            if (enter_refused(&c[i], why)) { rc = HANDS_E_REFUSED; break; }
             pulse();
             if (hands_paste_chord(&c[i]) && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; break; }
+            deliver_why = 0;
             S.injecting = 1;
             int kr = S.h->key(&c[i]);
             S.injecting = 0;
             if (kr == -2) { *why = HANDS_WHY_SENSITIVE_CLIP; rc = HANDS_E_REFUSED; }
             else if (kr) rc = HANDS_E_ARGS;
+            else rc = delivery_refused(why);
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events += 2;
@@ -2625,12 +2670,15 @@ static int do_type(const HandsReq *r, int *why) {
             if (!lent_text_ok(t + end, 1)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
             HandsChord c = { 0 };
             c.code = t[end] == '\n' ? KEY_ENTER : KEY_TAB;
+            if (enter_refused(&c, why)) { rc = HANDS_E_REFUSED; break; }
+            deliver_why = 0;
             S.injecting = 1;
             S.h->key(&c);
             S.injecting = 0;
             S.last_agent = now();
     S.agent_seq = ++S.seq;
             S.events++;
+            if ((rc = delivery_refused(why))) break;
         }
         off = end + 1;
         if (end < n && off < n) rc = gate(GATE_KEYS, NULL, why);
@@ -3637,6 +3685,7 @@ static void plan_step(void) {
          * lent window looked at again (the last character may have switched it to a page the person didn't lend) */
         if ((rc = grant_recheck(S.P.bus, &why)) || (rc = gate(GATE_KEYS, NULL, &why))) { plan_end(rc, why, NULL, 1); return; }
         if (!lent_text_ok(s + off, 1)) { plan_end(HANDS_E_REFUSED, HANDS_WHY_GRANT_KEY, NULL, 1); return; }
+        if (s[off] == '\n') { HandsChord e = { 0 }; e.code = KEY_ENTER; if (enter_refused(&e, &why)) { plan_end(HANDS_E_REFUSED, why, NULL, 1); return; } }
         pulse();
         size_t l = 1;
         while (off + l < n && ((unsigned char)s[off + l] & 0xc0) == 0x80) l++;
