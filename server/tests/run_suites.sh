@@ -516,6 +516,13 @@ EOF
         77) skip "fskbd" "build/lord-server-test, build/fskbd-client and the default theme (make, npm run build)" ;;
         *) bad "fskbd (tests/fskbd_client.c, headless lord-server-test with three displays)"; cat "$T/out" ;;
     esac
+    # (E-1) the emoji panel over an isolated app's window holds the keys: the app gets nothing typed into the panel
+    sh tests/emojikbd_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji panel over an isolated app takes the keys)" ;;
+        77) skip "emojikbd" "build/lord-server-test, build/emojikbd-client and the default theme (make, npm run build)" ;;
+        *) bad "emojikbd (tests/emojikbd_client.c, headless lord-server-test)"; cat "$T/out" ;;
+    esac
     # Machines: lord.vm.list's cache and lord-server's events for the shell over a throwaway library (no machine runs)
     sh tests/vm_list_headless.sh >"$T/out" 2>&1
     case $? in

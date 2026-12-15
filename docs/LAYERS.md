@@ -126,11 +126,13 @@ import { Layer, Overlay, LAYERS } from '@lordos/sdk';
 - **The keyboard (0.8.2).** While anything shows in the `overlay`, `modal`, `system` or `capture` layers (search,
   the launcher, sheets, system prompts, the screenshot selection), no Linux app (Wayland or X11) gets the keys: `runtime/index.js` counts each
   layer's children after every commit and `sdk/wayland.js` gives the compositor keyboard focus 0
-  ([PRIVACY.md](PRIVACY.md#system-prompts-take-the-keyboard-082)). `popover` (the clipboard and emoji panels, which
-  paste into the app in front; desktop widgets) keeps the app's keyboard, except for a shell menu (the menu bar's, the
+  ([PRIVACY.md](PRIVACY.md#system-prompts-take-the-keyboard-082)). `popover` (the clipboard panel, which
+  pastes into the app in front; desktop widgets) keeps the app's keyboard, except for a shell menu (the menu bar's, the
   Dock's, a right-click's: the themes' `Menu.jsx`), which holds it while it shows (`holdKeyboard()` in
   `@lordos/runtime`, since 0.8.9.6): its keys, Escape included, are the menu's and never reach the app or a machine's
-  guest behind it (`server/tests/vm_keys_scene.mjs`).
+  guest behind it (`server/tests/vm_keys_scene.mjs`). The emoji panel holds it too (E-1, 2026-12-14: its search typed
+  into the isolated app or Linux app behind it), and gives it back in the same call that closes it, before its paste
+  into the app in front (`sdk/emoji.jsx`, `server/tests/emojikbd_headless.sh`).
 - **A window's sheets (0.8.9.6.2).** A dialog over one app window (Settings' file dialogs, a model's or a wallpaper's
   details, its confirmations) is a `<WindowSheet>` (`sdk/layers.js`): drawn in the window's own overlay host (the node
   `AppHost` puts over the window's content), so it moves, stacks and is captured with its window, and a window, the

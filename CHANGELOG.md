@@ -14,6 +14,24 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **The emoji panel takes the keyboard over an isolated app or a Linux app (E-1, QA Round 7 and 8, 2026-12-14).**
+  With Calendar (an isolated app, `lord-server --app`, which reaches the desktop as a Wayland window) or any Linux
+  window in front, ❖. or ❖⌃Space opened the panel but what the person typed to search went into the app's own focused
+  field (the event title), the arrows moved the calendar behind the panel and Escape did not close it; over a window
+  of the desktop's own process it worked. The panel lives in the popover layer, which does not take the keys by itself
+  (only the overlay, modal, system and capture layers do), so the shell never moved the Wayland keyboard focus away
+  from the app, and the app saw every key typed into the shell's panel. Now the panel holds the keyboard while it
+  shows (`sdk/emoji.jsx`, runtime `holdKeyboard`, as the window menu and the maximize menu do): the app gets a
+  `wl_keyboard.leave` when the panel opens and none of what is typed into it, and the keys come back to the app in
+  the same call that closes the panel (Escape, the shortcut again, a click outside, a pick), so the paste of the
+  picked emoji into a Linux or isolated app finds the window with the keyboard again. Nothing changes in lord-server
+  or the broker. Test: `tests/emojikbd_headless.sh` with `build/emojikbd-client` (run by `make test`): a window with
+  app id `calendar` against a headless `build/lord-server-test`, keys typed through the test hooks as a real
+  keyboard's (`wl.c` routing): the window loses the keys when the panel opens by either shortcut, gets none of "sol",
+  an arrow and Backspace, has them back after Escape, the shortcut and a pick, and gets the pick as Ctrl+V; the
+  panel's field shows "sol"; as a control, the panel over a window of the desktop's own process still types the
+  picked emoji into its field. Without the change six of the client's checks and the field check fail.
+
 - **Mail: sending is the person's own, whatever asked for it (2026-12-14).** The compose window's Send button
   carried no final mark (a primary button is final only inside a person-only surface) and the broker passed a plain
   `send` whatever input set it off: an AI agent's click on Send, or its Ctrl+Return, gave the message to lord-maild
