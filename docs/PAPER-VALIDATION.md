@@ -395,6 +395,20 @@ claimed to work for users; nothing was tried on real hardware.
 | 10.3 | (2026-12-14) Pausing Android freezes only its own child cgroup (`lordos-android-<uid>.service/android/cgroup.freeze`), never the unit, so a reboot or logout with Android paused no longer waits ~90 s; the supervisor and `lord-droid stop` thaw it before any stop | `server/src/droid/droid_admin.c` (`child_freeze`, `thaw_uid`, `stop_uid`), `build/droid-admin-test` (child frozen and thawed with nothing run, thaw before stop, an old whole-unit freeze, a missing, linked or FIFO `cgroup.freeze`); LordOS-bridge `android/launcher/container.c`, `plan.c` (`droid_paused_bits`, `droid_child_thaw`), `build/droid-test` | Holds in the tests; checked on the test VM before the review hardening (paused then reboot: Android stopped in 4 s; `systemctl stop` 3.7 s; Stop Android under 1 s; logout 4 s) |
 | 10.3 | (2026-12-14) An Android app the person chose ("Stop when its window closes", `android.stopOnClose`; "Run in the background" wins) is force-stopped 1 s after LordOS closes its last window; opt-in, never during the session's end, one compositor.log line per stop asked; root runs only `am force-stop --user 0 <pkg>` for a package in Android's app list, never Android's core or microG | `server/src/droid/droidshare.c` (`dsh_stop_*`, `verb_job`), `wl/wl.c` (`droid_stop_tick`, `wl_close_all`), `ui/js_sys.c` (`f_quit`), `build/droidshare-test`; LordOS-bridge `ctlproto.c` (`ctl_stop_pkg_ok`), `main.c` (`app <uid> stop`), `build/ctl-test`, `tests/droid_app_cli_test.sh` | Holds in the tests; not yet tried end to end on a VM |
 
+## In development after 0.8.10.1 (the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
+
+§6.2 has a new bullet, marked in development. None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.2 | An app's files waiting in either direction are bounded (a sixteenth of the limit, at most 4096); the app that goes over gets a protocol error and a log line, the others keep working | Test (`tests/wlfds_headless.sh` park, sync, keymap, feedback, selection; a second app opens a window after each) | Holds (headless, 4096 files allowed) |
+| 6.2 | dmabuf planes: a quarter of the limit per app, counted until `lord-server` frees the buffer | Test (`tests/wlfds_headless.sh` dmabuf; `build/wlfds-test`, in process under ASan, for a buffer kept after the app destroyed it or disconnected) | Holds (CPU path; a buffer held on screen is only tested in process) |
+| 6.2 | shm pools: an eighth of the mappings per app, half for all apps, the app with the most disconnected and never Xwayland | Test (`tests/wlfds_headless.sh` pools, poolcrowd); Xwayland's exemption by reading the code | Holds; the exemption is not tested |
+| 6.2 | The last sixteenth of the file table is never an app's | Test (`tests/wlfds_headless.sh` crowd) | Holds |
+| 6.2 | 16 selection reads and 16 clipboard writes wait at a time, 4 each per app; another app's paste arrives whole | Test (`build/fifoshare-test`; `tests/wlfds_headless.sh` writers: 40 selections never answered and 40 pastes never read by one app, 16 KiB pasted whole by another) | Holds |
+| 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
+| 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
+
 ## 0.8.10.1 (released 2026-12-07; the paper's edition of that day): web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard, the installer on blank disks and util-linux tables
 
 The paper's edition names 0.8.10.1 Beta as the latest release (the update after 0.8.10, the same day, with new images:

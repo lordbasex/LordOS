@@ -424,7 +424,8 @@ size_t hands_log_line(char *out, size_t n, int kind, int call, int action, int r
 /* what a node is to an agent beyond its place (HandsHost.node_flags): a control marked final (handsFinal true, or 'auto'
  * inside a person-only surface), reached only through the lent window (a handsDeny 'person' surface under its root) */
 /* HANDS_NF_PERSON: inside a person-only surface (handsDeny true or 'person'), reached at `full` */
-enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2, HANDS_NF_PERSON = 4 };
+/* HANDS_NF_WHY_NEVER / _HIDDEN: the final control's reason (handsFinalWhy) is "person-only" / "hidden-from-agent" */
+enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2, HANDS_NF_PERSON = 4, HANDS_NF_WHY_NEVER = 8, HANDS_NF_WHY_HIDDEN = 16 };
 
 /* ---- the host: what lord-server's main.c and js.c do for it ---- */
 

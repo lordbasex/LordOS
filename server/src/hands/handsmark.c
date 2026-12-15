@@ -170,6 +170,10 @@ static int popup_lent(const Node *n) {
     for (const Node *a = n; a; a = a->parent) if (a->hands_grant) return 1;
     return 0;
 }
+/* the reason a final node is refused with (handsFinalWhy): the final step's own, or the launch's (QA round 8, A-3) */
+static int final_why(const Node *n) {
+    return n->hands_final_why == 1 ? HANDS_WHY_NEVER : n->hands_final_why == 2 ? HANDS_WHY_DENIED_NODE : HANDS_WHY_FINAL;
+}
 /* menu: n is in a menu or list that says it takes the keys (handsPopup), where a final row counts */
 static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
     if (!n || n->s.display_none) return 0;
@@ -184,7 +188,7 @@ static int popup_walk(const Node *n, const Node *root, int depth, int menu) {
          * asked for ('auto', 2, is final inside a person-only surface only: refused above, or here in the window
          * the person lent, as its click is, main.c hands_final_place). Only in a menu:
          * a sheet with a final button and fields keeps the agent's text (the final button is asked at its press) */
-        if (menu && (n->hands_final == 1 || (n->hands_final == 2 && popup_lent(n)))) return HANDS_WHY_FINAL;
+        if (menu && (n->hands_final == 1 || (n->hands_final == 2 && popup_lent(n)))) return final_why(n);
     }
     for (const Node *c = n->first; c; c = c->next) { int w = popup_walk(c, root, depth + 1, menu); if (w) return w; }
     return 0;
@@ -277,7 +281,7 @@ static int enter_walk(const Node *n, const Node *root, const Node *top, int dept
         if (w) return w;
         /* and what it is drawn in, up to the surface: a final box around the row */
         for (const Node *a = n->parent; a && a != top->parent; a = a->parent)
-            if (a->hands_final == 1 || (a->hands_final == 2 && popup_lent(a))) return HANDS_WHY_FINAL;
+            if (a->hands_final == 1 || (a->hands_final == 2 && popup_lent(a))) return final_why(a);
     }
     for (const Node *c = n->first; c; c = c->next) { int w = enter_walk(c, root, top, depth + 1, seen); if (w) return w; }
     return 0;

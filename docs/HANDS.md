@@ -1368,6 +1368,39 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   and a run it started (`js_sys.c` `session_agent`: `hands_delivering()` or origin `agent`, the call told `final-action`);
   deliberately not the guarded-native sticky rule: the idle lock and the lock before sleep run from callbacks, and that
   rule would keep the screen unlocked after an agent's turn. A community theme's `session.lock` asks before its job.
+  **Round 7 follow-ups.** Every delivery of the agent's input answers the shell's refusal, not only a click and a key:
+  a scroll, typed text and its Enter or Tab (machine and human mode), a drag's press, moves and drop, a hover, a value
+  set (`hands.c` `inject_begin`/`inject_end`); open_app, open_path and close keep their own answers. A Settings deep
+  link (`wm.open('settings', { args: { section } })`) to a page no level opens (Privacy, Sharing), or with a section
+  that isn't a plain string, is refused as a launch is (`handsdeny.js` `deepLinkNever`, asked by the same gate; a
+  person-only page that is lendable still opens, its page is handsDeny); inside an open Settings window the agent's
+  click on such a page's sidebar row, or its Enter in the search, doesn't pick it and is answered `person-only` too.
+  The window can still show one by other ways (the person's last section when it opens, back and forward), and there
+  the page stays `handsDeny 'never'`: nothing in it is read or reached. A drag the shell refuses on the way is let go
+  where it began (that point gated again), never over what was refused; a human-mode step whose own delivery ended the
+  plan (the person's Stop) stops there; a menu-bar menu's submenu carries its menu's window. Files' Empty Trash and Delete in the Trash
+  dropped for an agent's input tell its call `person-only`. The menus the focused app adds to the menu bar (Flow, Cube;
+  `app0`…) carry that window (`handsWin`), so a click there is recorded as the app's, not the shell's. The shell's menus
+  (LordOS, the app menu, Window with the open windows, Help) carry none: a lent or allowlisted window's scope never takes
+  in the other-window rows. The official launchers
+  mark an app only the person opens final on its tile (SDK `appPersonOnly`). Known and kept: the launch gate is
+  stricter than `open_app` at level `full`. During the agent's input the level isn't known to the gate (`openLevel` is
+  set only inside the shell's asks), so it falls back to the person-only list: at `full` the agent's click on the
+  Store's, Backups' or Disks' tile is refused (`hidden-from-agent`) where `open_app` would open them. It fails closed;
+  the agent can use `open_app`.
+  QA round 8 (13 December 2026) added two: a minimized window of an app only the person opens is no longer brought back
+  by the agent's input (its Dock icon, its minimized tile, the switcher, opening it again: `windows.js`
+  `agentRestoreRefused`, the launch gate asked for it), while one that already shows is raised as before; and a
+  launcher's tile, Classic's app rows and every Search result of such an app or Settings page say the reason `open_app`
+  gives (`person-only` for a never app or page, `hidden-from-agent` for one the person may lend) instead of
+  `final-action`: the new prop `handsFinalWhy` (SDK `appPersonOnlyWhy`, Search's `finalWhy`) changes only the reason
+  `lord-server` reports for a final control, never whether it is final. The restore check takes the app from the window
+  record (an isolated app's window, `linux#N`, is its `args.own`: Passwords too), asks for every minimized window that
+  comes back with it (a modal dialog's parents and the dialogs of dialogs, at any depth; a cycle fails closed), and also covers snapping, Maximize and full screen of a minimized window. Known and kept: a theme that puts
+  `handsFinalWhy` on its own final controls makes those refusals say `person-only` or `hidden-from-agent`, which the
+  audit trail records as a secret place (less about the target) and which hints `grant` instead of `point_ref`; nothing
+  becomes reachable. And at level `full` a final Search result of the Store still refuses the agent's Enter (final rows
+  are refused at every level in a pop-up) with `hidden-from-agent`, where `open_app` would open it.
   **Per subtree, and LordOS's own panels (review 2026-12-14).** A mark classifies the box that carries it and what is
   inside, not the surface around it: with a `handsPopup` box in a surface, anything drawn outside it that is not a
   plain box (a text, a picture, a terminal, a window's surface) is still unclassified and refuses the keys, and the

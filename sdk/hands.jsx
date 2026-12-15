@@ -65,7 +65,7 @@ import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
-import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
+import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS, deepLinkNever } from './handsdeny.js';
 import { sound } from './sound.js';
 import { refreshAndroidSys, androidLaunchGate, agentTurn } from './androidsys.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
@@ -232,12 +232,15 @@ const terminalWindow = (id) => {
 const appClosed = (id) => (openLevel() ? appNever(id) : appDenied(id));
 // the same test for an app the agent's input would open from a launcher, the Dock or a desktop icon (apps.js launchApp):
 // only while an agent's input is being delivered; the person's own launches never ask
-setAgentLaunchGate((id) => {
+setAgentLaunchGate((id, args) => {
   let agent = false;
   try { agent = typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting(); } catch (e) { agent = true; }
-  if (!agent || !appClosed(id)) return false;
+  if (!agent) return false;
+  // a deep link into Settings: a page no level opens (Privacy, Sharing) is refused as a launch is (an own, plain string)
+  const neverPage = deepLinkNever(id, args);
+  if (!neverPage && !appClosed(id)) return false;
   // the agent's call answers this refusal and its reason, as open_app's (hands.c hands_refuse_delivery)
-  const word = appNever(id) ? 'person-only' : 'hidden-from-agent';
+  const word = neverPage || appNever(id) ? 'person-only' : 'hidden-from-agent';
   try { if (typeof lord.hands?.refuseInput === 'function') lord.hands.refuseInput(word); } catch (e) { /* refused anyway */ }
   console.log(`hands: an agent's input does not open ${id} (${word})`);
   return true;

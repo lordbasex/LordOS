@@ -130,6 +130,10 @@ function applyProps(inst, prev, next) {
   // 'auto' only inside a person-only surface
   const hf = (v) => (v === 'auto' ? 'auto' : !!v);
   if (hf(prev.handsFinal) !== hf(next.handsFinal)) lord.setProp(inst.id, 'handsFinal', hf(next.handsFinal));
+  // handsFinalWhy: only the reason an agent's press of that final control is refused with ('person-only',
+  // 'hidden-from-agent': a launcher's row of an app only the person opens says what open_app says)
+  const hw = (v) => (v === 'person-only' || v === 'hidden-from-agent' ? v : '');
+  if (hw(prev.handsFinalWhy) !== hw(next.handsFinalWhy)) lord.setProp(inst.id, 'handsFinalWhy', hw(next.handsFinalWhy));
   // handsPopup: a menu that takes the keys while it shows, with no node focused (the context menu, drawn in place): lord-server asks what it holds, a final row too, before an agent's key or text (docs/HANDS.md)
   {
     // 'panel': one of LordOS's own surfaces that is no menu (classified: asked for its marks, not refused whole)

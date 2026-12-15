@@ -32,6 +32,14 @@ export const appLendable = (id) => LENDABLE_APPS.includes(String(id || '').split
 // everything else, an agent included, may reach.
 export const NEVER_SETTINGS = Object.freeze(['privacy', 'sharing']);
 export const settingsPageNever = (id) => NEVER_SETTINGS.includes(id);
+// A deep link into Settings that lands on a page no level opens (wm.open('settings', { args: { section } })): refused to
+// an agent's input as a launch is (sdk/hands.jsx agent launch gate). A section that isn't a plain string: refused too.
+export const deepLinkNever = (app, args) => {
+  if (String(app || '').split('#')[0] !== 'settings' || !args || typeof args !== 'object') return false;
+  if (!Object.prototype.hasOwnProperty.call(args, 'section')) return false;
+  const sec = args.section;
+  return typeof sec !== 'string' || settingsPageNever(sec);
+};
 // the handsDeny value for a Settings page and an app's window: 'never' (no level opens it), 'person' (lendable), true
 // (person-only, opened only at `full`), undefined (not person-only)
 export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (settingsPageNever(id) ? 'never' : LENDABLE_SETTINGS.includes(id) ? 'person' : true) : undefined);
@@ -47,4 +55,8 @@ export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (settingsPageN
 export const CAPTURE_APPS = Object.freeze(['camera', 'studio', 'recorder']);
 export const NEVER_APPS = Object.freeze(['passwords', ...CAPTURE_APPS]);
 export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[0]);
+// (QA round 8, A-3) the reason an agent's press of a launcher's row or tile of such an app is refused with: what open_app
+// says (the launch gate's word in sdk/hands.jsx), not the final step's own
+export const appPersonOnlyWhy = (id) => (appDenied(id) ? (appNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
+export const settingsPageWhy = (id) => (settingsPageDenied(id) ? (settingsPageNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
 export const appDeny = (id) => (appDenied(id) ? (appNever(id) ? 'never' : appLendable(id) ? 'person' : true) : undefined);
