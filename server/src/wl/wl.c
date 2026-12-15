@@ -143,6 +143,8 @@ typedef struct Pend Pend;
 typedef struct Surf Surf;
 struct Surf {
     double droid_close_ms;              /* an Android window: when LordOS asked it to close (wl_close), 0 never */
+    double droid_map_ms;                /* an Android window: when it first showed (droid_note_press), 0 not yet */
+    int droid_pressed;                  /* its first press was logged (droid_note_press) */
     struct wl_resource *res;
     struct wl_client *client;
     int id;
@@ -2928,6 +2930,7 @@ static pid_t client_pid(struct wl_client *c);
 static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
 static int droid_pkg(Surf *t, char *pkg, size_t n);
+static double droid_mono_ms(void);
 static void client_destroyed(struct wl_listener *l, void *data) {
     xact_client_gone(data);
     dnd_client_gone(data);
@@ -4688,7 +4691,10 @@ static void emit_map(Surf *s, int w, int h) {
              s->owner ? s->owner->id : 0, s->modal ? "true" : "false", s->layer, s == fs_surf ? "true" : "false");
         {   /* an Android app's window mapped: a stop pending from closing its last one is dropped */
             char dpkg[DSH_PKG_MAX + 1];
-            if (!droid_pkg(s, dpkg, sizeof dpkg)) dsh_stop_cancel(dpkg);
+            if (!droid_pkg(s, dpkg, sizeof dpkg)) {
+                dsh_stop_cancel(dpkg);
+                if (!s->droid_map_ms) s->droid_map_ms = droid_mono_ms();
+            }
         }
     }
     wlshell_mapped(s->id);              /* its tag, a drag it follows (wlshell.h) */
@@ -6471,6 +6477,18 @@ static int droid_pkg(Surf *t, char *pkg, size_t n) {
 #define DROID_RS_GAP_MS 2000                           /* at most one resize every 2 s (an Android can make each one slow) */
 static struct { char pkg[DSH_PKG_MAX + 1]; int w, h; double due, last; } droid_rs;
 static double droid_mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+/* (QA Round 10 CI-1: the first clicks on an Android window that had just opened after a cold start did nothing for 2 to
+ * 10 s while keys worked) An Android window's first press, said once in compositor.log: sent to Android's composer (what
+ * happens to it then is Android's) or held back by a modal dialog, with the time since the window first showed. No line
+ * after a click on the window: the press never reached it (outside the input region the composer set, say). */
+static void droid_note_press(Surf *t, const char *how) {
+    while (t && t->role == R_SUB) t = t->parent;
+    if (!t || t->role != R_TOPLEVEL || t->droid_pressed || !t->droid_map_ms) return;
+    char pkg[DSH_PKG_MAX + 1];
+    if (droid_pkg(t, pkg, sizeof pkg)) return;
+    t->droid_pressed = 1;
+    fprintf(stderr, "wayland: android %s: first press %s, %.0f ms after its window showed\n", pkg, how, droid_mono_ms() - t->droid_map_ms);
+}
 static void droid_resize_note(Surf *s) {
     char pkg[DSH_PKG_MAX + 1];
     if (!s || s->role != R_TOPLEVEL || !s->mapped || droid_pkg(s, pkg, sizeof pkg)) return;
@@ -6860,6 +6878,8 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         if (wheel) wl_input_wheel(p, t, wheel);      /* axis + axis_source wheel + value120 (wl_input.c) */
         if (wl_resource_get_version(p) >= 5) wl_pointer_send_frame(p);
     }
+    for (int i = 0; i < nbuttons; i++)
+        if (down[i]) { droid_note_press(target, held ? "held back by a modal dialog" : "sent to Android's composer"); break; }
     for (int i = 0; i < nbuttons; i++) {
         buttons_held += down[i] ? 1 : -1;
         if (down[i]) { press_x = x; press_y = y; }

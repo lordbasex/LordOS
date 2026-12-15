@@ -792,4 +792,20 @@ t('QA Round 8 / hwc 0028: an app that crashed as it opened raises no other app',
   assert.equal(M.androidWindowToRaise([signal, settings], 'waydroid.org.lordos.crashprobe', 1), null);
 });
 
+t('QA Round 10 SV-1: an Update that only changes the version is a new launcher list', () => {
+  const row = (extra) => ({ id: 'desktop:waydroid.com.lyricistant.android', name: 'Lyricistant', icon: '', terminal: false, androidVersion: 70, ...extra });
+  const other = { id: 'desktop:org.example.plain', name: 'Plain', icon: '/usr/share/icons/plain.png', terminal: false };
+  assert.equal(M.launcherEntriesSame([row(), other], [row(), other]), true);
+  // the bug: Store > Updates rewrote X-LordOS-Android-Version=71 and the list kept saying 70
+  assert.equal(M.launcherEntriesSame([row({ androidVersion: 71 }), other], [row(), other]), false);
+  assert.equal(M.launcherEntriesSame([row({ androidNotifications: 'denied' })], [row({ androidNotifications: 'granted' })]), false);
+  assert.equal(M.launcherEntriesSame([row({ androidPush: true })], [row({ androidPush: false })]), false);
+  assert.equal(M.launcherEntriesSame([row({ name: 'Lyricistant 2' })], [row()]), false);
+  assert.equal(M.launcherEntriesSame([row()], [row(), other]), false);
+  assert.equal(M.launcherEntriesSame([{ ...other, terminal: true }], [other]), false);
+  assert.equal(M.launcherEntriesSame(null, []), false);
+  assert.equal(M.launcherEntriesSame([null], [row()]), false);
+  assert.equal(M.launcherEntriesSame([], []), true);
+});
+
 console.log(`android-model-test: ${n} groups ok`);
