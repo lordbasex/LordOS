@@ -14,6 +14,23 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **The clipboard panel takes the keyboard too, and both panels say so over a password field (E-1 follow-up,
+  2026-12-14).** The clipboard panel (❖V over an isolated app, ❖⇧V anywhere) lives in the same popover layer as the
+  emoji panel and had the same leak, on purpose until now (it kept the app's keyboard to paste into it): with a Linux
+  window or an isolated app in front, what the person typed into its search went to that app, the arrows moved the app
+  and Escape reached it. Now it holds the keyboard while it shows and gives it back in the same call that closes it
+  (`sdk/clipboard.js`, as `sdk/emoji.jsx`), so its paste of the chosen item (a synthetic Ctrl+V for that window only)
+  still lands in the window behind it. Over a password field typed outside JavaScript (the desktop's own secret
+  fields, `sdk/passwordfield.jsx`), whose keys are lord-server's own, neither panel could put anything in it: the
+  emoji pick vanished and the clipboard pick was counted as pasted with nothing pasted and no notice. Now both copy the
+  pick, show their "paste it with Ctrl+V" notice and give the field the keys back for that Ctrl+V
+  (`components.jsx` `secretFieldFocused`, the field's `secretInput` mark); nothing new reaches the field from
+  JavaScript. Tests: `tests/emojikbd_headless.sh` now also opens the clipboard panel over the window (it loses the
+  keys, gets none of "hel" and an arrow, has them back after Escape, gets the pick as Ctrl+V; the panel's field shows
+  "hel"); `tests/panel_secret_scene.mjs` (18 checks, five of them fail without the change): a secret field with the
+  keys, each panel holds the keyboard, its pick is copied with the notice, nothing is typed or pasted into the field
+  from JavaScript, the field has the keys back and the person's Ctrl+V pastes. `docs/PRIVACY.md`, `docs/LAYERS.md`
+  and `docs/TEXT-INPUT-SECRET.md` updated.
 - **Hands: the follow-ups of QA Round 7 (not in any release).** Every delivery of an AI agent's input now answers the
   shell's refusal with its reason instead of "done": a scroll, typed text and its Enter or Tab (machine and human
   mode), a drag's press, moves and drop, a hover and a value set (`hands.c` `inject_begin`/`inject_end`; before, only a

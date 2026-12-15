@@ -279,6 +279,9 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, 
   return h(View, { ref: box, onMouseDown: onDown, onContextMenu: onMenu, focusable: true, focusRing: false, onFocus: () => fieldFocus.take(token),
     // a password field: the protected fill in every capture, a text field with no value to assistive technology and to
     // an AI agent, which is refused every click and key on it (docs/HANDS.md)
+    // secretInput: its keys are lord-server's own, so a panel that types or pastes from JavaScript (emoji, clipboard) can
+    // put nothing in it: those copy instead (components.jsx secretFieldFocused)
+    secretInput: true,
     protected: true, accessibilityRole: 'textfield', accessibilityLabel: placeholder || undefined, accessibilityState: { secure: true },
     style: [{ height: Math.max(28, size + 15), paddingHorizontal: 10, borderRadius: t.controlRadius, flexDirection: 'row', alignItems: 'center', direction: 'ltr',
       backgroundColor: t.inputBg, border: `1px solid ${isFocused && t.inputFocus !== 'underline' ? t.accent : t.separator}`, overflow: 'hidden' }, style] },

@@ -1,10 +1,10 @@
 #!/bin/sh
-# emojikbd_headless.sh — the emoji panel over an isolated LordOS app takes the keyboard (E-1, QA Round 7 and 8):
-# build/emojikbd-client (a Wayland window with app_id "calendar", as an isolated app reaches the desktop) against a
+# emojikbd_headless.sh — the emoji and clipboard panels over an isolated LordOS app take the keyboard (E-1, QA Round 7
+# and 8): build/emojikbd-client (a Wayland window with app_id "calendar", as an isolated app reaches the desktop) against a
 # headless build/lord-server-test with --test-hooks (src/testhooks.h: the keys go in as a real keyboard's, through wl.c's
 # routing), Flow's bundle, on the CPU path, in a private runtime folder and home. The client checks that the app loses
-# the keys while the panel shows and gets none of what is typed there; this script checks the shell's side: the panel's
-# search field showed "sol", and the Wayland keyboard went to nobody and back. Never against a live session. Run from
+# the keys while the panel shows and gets none of what is typed there; this script checks the shell's side: the panels'
+# search fields showed "sol" and "hel", and the Wayland keyboard went to nobody and back. Never against a live session. Run from
 # server/ (tests/run_suites.sh does). Exit 77 when something it needs is missing (the theme bundle: npm run build;
 # build/lord-server-test, build/emojikbd-client), 1 on a failure or if lord-server died. With EMOJIKBD_DEBUG=1 (or on a
 # failure) it shows the theme's keyboard choices and the server's log.
@@ -26,13 +26,14 @@ cat >>"$D/theme.js" <<'JS'
   const focus = lord.wayland.focus;
   lord.wayland.focus = (id, t) => { lord.log('EMOJIKBD focus ' + id); return focus(id, t); };
   const setText = lord.setText;
-  lord.setText = (id, text) => { if (text === 'sol') lord.log('EMOJIKBD field sol'); return setText(id, text); };
+  lord.setText = (id, text) => { if (text === 'sol' || text === 'hel') lord.log('EMOJIKBD field ' + text); return setText(id, text); };
   // the control: a LordOS window (in the shell's own process) with a field of its own, under the client's window; once
   // that closes, the panel must still type into it as before. The field takes the keys whenever its window is in front
   // and logs each character it gets.
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const tok = {};
   const field = (e) => { const ch = e.char || e.text || ''; if (ch) lord.log('EMOJIKBD native ' + JSON.stringify(ch)); return true; };
+  sdk.clipboard.set('hello-clip');                     // the clipboard panel's latest item
   const Field = () => {
     if (sdk.useAppFocused() && sdk.textFocusOwner() !== tok) setTimeout(() => sdk.takeTextFocus(tok, field), 0);
     return null;
@@ -69,6 +70,8 @@ else echo "FAIL control: the LordOS window's field never got \"x\""; R=1; fi
 if grep -a 'EMOJIKBD native' "$LOG" 2>/dev/null | grep -aqv 'native "x"'; then
     echo "ok   control: the panel over a LordOS window types the picked emoji into its field"
 else echo "FAIL control: no emoji reached the LordOS window's field"; R=1; fi
+if grep -aq 'EMOJIKBD field hel' "$LOG" 2>/dev/null; then echo "ok   the clipboard panel's search field got \"hel\""
+else echo "FAIL the clipboard panel's search field never showed \"hel\""; R=1; fi
 # nobody, then the window again (the last "focus 0" alone is the client's window going away at its end)
 if grep -a 'EMOJIKBD focus' "$LOG" 2>/dev/null | awk '/focus 0$/ { z = 1; next } z { back = 1 } END { exit !back }'; then
     echo "ok   the shell gave the Wayland keyboard to nobody while the panel showed, then back to the window"

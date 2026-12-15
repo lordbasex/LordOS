@@ -21,13 +21,13 @@
 // one goes the same way as a history entry's. Both files are written by lord.clipboard.saveStore: 0600 in a 0700 folder.
 // No global keys paste them yet: that needs its own security review (docs/ROADMAP.md).
 import { createElement as h, useEffect, useRef, useState } from 'react';
-import { View, Text, Image, addListener, screen, mainBox, displayFor, displays } from '@lordos/runtime';
+import { View, Text, Image, addListener, screen, mainBox, displayFor, displays, holdKeyboard } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
 import { t, formatDate } from './i18n.js';
 import { settings } from './settings.js';
 import { wm } from './windows.js';
-import { TextInput, TextArea, ScrollView, Segmented, hasTextFocus, focusToken, restoreFocus, pasteIntoFocused } from './components.jsx';
+import { TextInput, TextArea, ScrollView, Segmented, hasTextFocus, focusToken, restoreFocus, pasteIntoFocused, secretFieldFocused } from './components.jsx';
 import { ContextMenu } from './contextmenu.jsx';
 import { stepSel, scrollFor, hoverGate, rowWindow, quickPanelSpot } from './clipboardpanelmodel.js';
 import { addSnippet, updateSnippet, removeSnippet, moveSnippet, matchSnippet, parseSnippets, serializeSnippets, nameFor, SNIPPET_MAX_COUNT, SNIPPET_MAX_BYTES } from './snippetsmodel.js';
@@ -205,6 +205,7 @@ export const clipboard = {
   // (synthetic Ctrl+V for that app only). Returns 'pasted' or 'copied'.
   paste(item, target) {
     clipboard.use(item);
+    if (target?.secret) return 'copied';        // a password field typed outside JavaScript: the person's Ctrl+V pastes
     if (target?.text && (restoreFocus(target.text), pasteIntoFocused())) return 'pasted';
     if (target?.linux && typeof lord.wayland !== 'undefined' && lord.wayland.hasKeyboard() && lord.wayland.paste()) return 'pasted';
     return 'copied';
@@ -260,6 +261,16 @@ setTimeout(loadSnippets, 0);
 
 export const clipboardPanel = createStore(false);       // false | 'quick' | 'full'
 let target = null;                                       // where to paste on choosing
+// While the panel shows, the keyboard is LordOS's (runtime holdKeyboard): it lives in the popover layer, which does not
+// take the keys by itself, so over a Linux window or an isolated LordOS app (a Wayland client too) what the person typed
+// into its search went to that app, which saw it (the emoji panel's E-1, QA Round 7). Held from the store, so the keys
+// move before the panel renders, and given back in the same call that closes it: pick's paste (a timer later) finds the
+// window with the keyboard again, and its synthetic Ctrl+V goes to that window.
+let releaseKeys = null;
+clipboardPanel.subscribe(() => {
+  if (clipboardPanel.get() && !releaseKeys) releaseKeys = holdKeyboard();
+  else if (!clipboardPanel.get() && releaseKeys) { const r = releaseKeys; releaseKeys = null; r(); }
+});
 // The display it opens on: the focused window's (Settings → Clipboard → Open panel from a window on another display
 // opened it on the main one; BUG-27 of the ws170 QA), else the main display.
 let panelOn = null;
@@ -276,7 +287,7 @@ let near = null;
 function openPanel(mode, opts = {}) {
   if (!clipboardPanel.get()) {
     const top = wm.focused();
-    target = { text: focusToken(), linux: !!(top && String(top).startsWith('linux#')) };
+    target = { text: focusToken(), secret: secretFieldFocused(), linux: !!(top && String(top).startsWith('linux#')) };
     near = Array.isArray(opts.near) && opts.near.length === 4 ? opts.near : null;
     const d = near ? displayFor({ x: near[0], y: near[1], w: near[2], h: near[3] }) : null;
     panelOn = d ? d.id : focusedDisplay();
