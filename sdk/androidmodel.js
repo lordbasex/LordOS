@@ -14,6 +14,7 @@
 //   - the Store's "Android apps" cards (packageOk, parseAnswer, compatOf, actionOf, dedupe, storeCards; ported from
 //     LordOS-bridge store/js/androidstoremodel.js, whose answers have the same shapes).
 import { LAUNCH_READY_MS, LAUNCH_TRIES, LAUNCH_RETRY_MS, SHOWN_MIN_MS } from './androidsysmodel.js';
+import { pickWindow } from './desktopmodel.js';
 // an app's window counts as shown after this long on screen (the loading window waits for it; androidsysmodel.js)
 export { SHOWN_MIN_MS };
 
@@ -146,6 +147,48 @@ export const BOOT = Object.freeze({ expectMs: 20000, timeoutMs: LAUNCH_READY_MS 
 const PHASES = new Set(['off', 'starting', 'running', 'failed']);
 // What the bridge says about the container, checked: off, starting, running, failed or unknown (no source, or junk).
 export const bootPhase = (p) => (PHASES.has(p) ? p : 'unknown');
+
+// ---- which Android window comes to the front (QA Round 8, Android 17: L-1, Z-1, Z-2) ----
+// Android's composer asks LordOS to raise a window only when Android's own focus moves to its task. An app opened
+// again while its task already has Android's focus (it is the last Android app used, under a LordOS window) moves
+// nothing, so nothing came forward (L-1, and Z-2 for a share into an app already open); and Android's focus bouncing
+// between the new task and the previous one as a new app opens left a late raise of the previous window (Z-1). So
+// LordOS decides itself: a raise it adds always starts from the person's own action (opening the app, sharing with
+// it), never from an Android event; the rule against Android's late raises only ever drops one (an app that crashed
+// still raises no other app: hwc patch 0028 and androidRaiseDropped together).
+
+// The window an Android app (its entry "waydroid.<package>") already shows, the one opening it again brings to the
+// front: as the Dock's click (desktopmodel.js pickWindow), only its real windows (never a floating notice). null: none.
+export function androidWindowToRaise(wins, desktopId, active) {
+  const pkg = androidPackageOfAppId(desktopId);
+  if (!pkg) return null;
+  const own = (wins || []).filter((w) => w && w.args?.surface && !w.args?.notice && !w.pip && w.args?.appId === `${ANDROID_PREFIX}${pkg}`);
+  return own.length ? pickWindow(own, active) : null;
+}
+
+// How long after an Android window showed, while it is in front, a raise of another Android window is Android's
+// focus bouncing back (QA saw it 0.26 s and 0.67 s after the map); how long after the person opened an Android app a
+// raise of another app's window is the same (the new window may not have shown yet).
+export const FRESH_WINDOW_MS = 1500, LAUNCH_QUIET_MS = 4000;
+
+// Z-1: an 'activate' (xdg-activation, granted) of Android window `target` that is dropped: no raise, no attention.
+// ctx: { front: the window in front now, frontMappedAt: when it showed (ms), launch: { pkg, at } the last Android app
+// the person (or Hands) opened, now }. Only Android's own windows are ever dropped; any other app's raise, and an
+// Android raise with no new window and no launch a moment ago (an app opening another app), goes on as before.
+export function androidRaiseDropped(target, ctx = {}) {
+  const appId = target?.args?.appId;
+  if (!target || !isAndroidAppId(appId)) return false;
+  const now = Number(ctx.now) || 0;
+  const f = ctx.front;
+  // a new Android window holds the front: a raise of any other Android window (another app's, or an older window of
+  // the same app) is the focus Android had a moment before
+  if (f && f.id !== target.id && isAndroidAppId(f.args?.appId) && Number(ctx.frontMappedAt) > 0 && now - ctx.frontMappedAt >= 0 &&
+      now - ctx.frontMappedAt < FRESH_WINDOW_MS) return true;
+  // the person just opened another Android app: its window comes (or came) to the front, not this one
+  const l = ctx.launch;
+  if (l && l.pkg && Number(l.at) > 0 && now - l.at >= 0 && now - l.at < LAUNCH_QUIET_MS && androidPackageOfAppId(appId) !== l.pkg) return true;
+  return false;
+}
 
 // Whether opening an app shows the loading window first. With no word from the bridge, an Android window already on
 // screen means Android is up.
