@@ -519,7 +519,7 @@ EOF
     # (E-1) the emoji panel over an isolated app's window holds the keys: the app gets nothing typed into the panel
     sh tests/emojikbd_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji and clipboard panels over an isolated app take the keys)" ;;
+        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji and clipboard panels over an isolated app take the keys, and their pick lands as Ctrl+V)" ;;
         77) skip "emojikbd" "build/lord-server-test, build/emojikbd-client and the default theme (make, npm run build)" ;;
         *) bad "emojikbd (tests/emojikbd_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac

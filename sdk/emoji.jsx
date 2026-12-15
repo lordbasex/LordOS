@@ -103,15 +103,16 @@ export const emoji = {
     setTimeout(() => {
       // a password field typed outside JavaScript takes no key from here: copied, and the person's Ctrl+V pastes it
       if (to?.secret) { clipboard.set(text); toast.set(t('emoji.copied', { text })); return; }
-      if (to?.text || to?.ime) {
+      // a Linux or isolated app's window in front: through the clipboard, whatever the input method's stack says (a Qt
+      // or GTK field with text-input-v3 is on it as 'linux', and a key typed here would reach only the shell; E-2)
+      if (to?.linux && typeof lord.wayland !== 'undefined' && lord.wayland.hasKeyboard()) {
+        clipboard.set(text);
+        if (lord.wayland.paste()) return;
+      } else if (to?.text || (to?.ime && to.ime !== 'linux')) {
         // same as what an input method commits (js.c ime_commit): a key with that text
         globalThis.__lordKey(0, 1, text, text, '', 0);
         globalThis.__lordKey(0, 0, text, text, '', 0);
         return;
-      }
-      if (to?.linux && typeof lord.wayland !== 'undefined' && lord.wayland.hasKeyboard()) {
-        clipboard.set(text);
-        if (lord.wayland.paste()) return;
       }
       clipboard.set(text);
       toast.set(t('emoji.copied', { text }));

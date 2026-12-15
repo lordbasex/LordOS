@@ -419,6 +419,23 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **The emoji and clipboard panels' pick lands in the app in front (E-2, QA Round 9, 2026-12-15).** With the keyboard
+  held since E-1 the search worked, but the pick itself did not arrive. Calendar (an isolated app) and Android's
+  Settings got a bare "v" for each pick: the compositor's paste (`wl.c` `wl_send_paste`, a Ctrl+V for that window
+  only) set Ctrl in `wl_keyboard.modifiers` and sent the V, and an isolated app follows Ctrl from its key events, not
+  from that event (`app/appclient.c` `k_mods`), as Android's windows do. Now Ctrl's own key goes down and up around
+  the V, besides the modifiers event; when the person already holds a Ctrl, no second press (and no release) is sent.
+  FeatherPad (Qt) got nothing and the emoji was not even copied: a Qt or GTK field with text-input-v3 sits on the
+  shell's input-method stack as `linux`, so `emoji.insert` typed the emoji as a key into the shell. A Linux or
+  isolated window in front now always takes the clipboard-and-paste path (`sdk/emoji.jsx`). The Passwords vault's
+  field (an isolated app's secret field, whose paste from the clipboard panel is designed in
+  `sec/brokersecret.c`) gets the same Ctrl+V. Tests: `tests/emojikbd_client.c` follows Ctrl both ways (from the
+  modifiers event as GTK and Qt do, from the key as an isolated app does), reads the selection it is offered and adds a
+  Qt-like field with text-input-v3. On the code before this fix it reproduces all three symptoms (5 of 38 checks fail);
+  it passes now. `tests/hands_e2e.py` case 14c runs a real isolated Mail (`lord-server --app mail`): the person clicks its
+  search field, picks an emoji with ❖⌃Space "sol" Return and the latest item with ❖⇧V Return. The field held "v"
+  before and holds the emoji twice now. `docs/PRIVACY.md`, `docs/DOCUMENTS.md` and `docs/WAYLAND.md` updated.
+
 - **The Wayland conformance run is back to 100 % for all 48 protocols, deterministically.** `make wl-conformance`
   gave `zwp_tablet_manager_v2` 92.4 %: every tablet event check failed (`proximity_in`, `proximity_out`, the axes,
   `wheel`, `set_cursor`), while the tablet, pad and tool announcements passed. The cause was not `wl_tablet.c`: every

@@ -195,8 +195,11 @@ lord-server until they're installed.
 - **How it types:** through the **same path as the input method**. The text arrives as a key that
   types that text, just like `ime_commit` in `js.c`, so it works in `TextInput`s, the Editor, Notes
   and the Terminal:
-  - in a focused **Linux app**, it pastes it through the clipboard (`lord.wayland.paste`), like the
-    clipboard panel;
+  - in a focused **Linux app** or isolated LordOS app, it pastes it through the clipboard
+    (`lord.wayland.paste`), like the clipboard panel, also when the app's field uses LordOS's input
+    method (text-input-v3, as Qt and GTK do). The compositor's Ctrl+V carries Ctrl's own key press and
+    release besides the modifiers, because an isolated app and Android's windows follow Ctrl from its key
+    (E-2, QA Round 9);
   - with no focused field, it copies it and says so.
 - **The "Emoji & Symbols" app** (`apps/characters`) is the same in a window, plus the **Unicode
   symbols by block**: arrows, math, currencies, boxes, braille, Greek… A click chooses and "Copy"

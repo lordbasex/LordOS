@@ -740,7 +740,9 @@ gets the keyboard back. Shell menus and, since E-1 (QA Round 7, 2026-12-14), the
 (`popover`) hold it while they show (`holdKeyboard()`): before that, the two panels left it with the app in front so
 they could paste into it, and what the person typed into their search over an isolated app or a Linux app went to that
 app. Each panel gives the keyboard back in the same call that closes it, so its paste of the pick (a synthetic Ctrl+V
-for that window only) still reaches the app in front (`server/tests/emojikbd_headless.sh`). Over a password field
+for that window only, with Ctrl's own key down and up around the V: an isolated app and Android's windows follow Ctrl
+from its key, and saw a bare "v" before, E-2, QA Round 9) still reaches the app in front
+(`server/tests/emojikbd_headless.sh`; an isolated Mail in `server/tests/hands_e2e.py` case 14c). Over a password field
 typed outside JavaScript ([TEXT-INPUT-SECRET.md](TEXT-INPUT-SECRET.md)) neither can type or paste: the pick is copied,
 a notice says to paste it with Ctrl+V, and the field has the keys back (`server/tests/panel_secret_scene.mjs`).
 
