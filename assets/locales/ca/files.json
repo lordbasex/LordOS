@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} no pot rebre aquests fitxers.",
   "androidShare.why.busy": "Encara s’està copiant una altra compartició. Torna-ho a provar d’aquí a un moment.",
   "androidShare.why.failed": "No s’han pogut compartir aquests fitxers.",
+  "androidShare.why.firstboot": "Aquest és el primer inici d’Android: les seves apps veuen la teva carpeta Android a partir del següent. Atura Android i torna’l a iniciar; després comparteix.",
+  "androidShare.why.unshared": "Les apps d’Android no poden veure la teva carpeta Android ara mateix, així que no s’hi poden compartir fitxers.",
   "androidShare.received.title": "Des d’Android",
   "androidShare.received.one": "{name} és a Android → Received.",
   "androidShare.received.many": "Fitxers rebuts: {count}, a Android → Received.",

@@ -3,7 +3,8 @@
 # and 8): build/emojikbd-client (a Wayland window with app_id "calendar", as an isolated app reaches the desktop) against a
 # headless build/lord-server-test with --test-hooks (src/testhooks.h: the keys go in as a real keyboard's, through wl.c's
 # routing), Flow's bundle, on the CPU path, in a private runtime folder and home. The client checks that the app loses
-# the keys while the panel shows and gets none of what is typed there; this script checks the shell's side: the panels'
+# the keys while the panel shows and gets none of what is typed there, and that the pick reaches it as a real Ctrl+V
+# (E-2: Ctrl's key too, for an app that follows it; a Qt-like field with text-input-v3 too); this script checks the shell's side: the panels'
 # search fields showed "sol" and "hel", and the Wayland keyboard went to nobody and back. Never against a live session. Run from
 # server/ (tests/run_suites.sh does). Exit 77 when something it needs is missing (the theme bundle: npm run build;
 # build/lord-server-test, build/emojikbd-client), 1 on a failure or if lord-server died. With EMOJIKBD_DEBUG=1 (or on a

@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} kan inte ta emot de här filerna.",
   "androidShare.why.busy": "En annan delning kopieras fortfarande. Försök igen om en stund.",
   "androidShare.why.failed": "Filerna kunde inte delas.",
+  "androidShare.why.firstboot": "Det här är Androids första start: dess appar ser din mapp Android från nästa start. Stoppa Android och starta det igen, dela sedan.",
+  "androidShare.why.unshared": "Android-appar ser inte din mapp Android just nu, så filer kan inte delas med dem.",
   "androidShare.received.title": "Från Android",
   "androidShare.received.one": "{name} finns i Android → Received.",
   "androidShare.received.many": "Mottagna filer: {count}, i Android → Received.",

@@ -7041,17 +7041,25 @@ static void note_paste(int code, uint32_t mods) {
     if (app) brokersrv_paste_gesture(app);
 }
 
+/* The paste is sent as a keyboard types it: Ctrl's own key goes down and up around the V, besides the modifiers
+ * event. A client that takes the held modifiers from wl_keyboard.modifiers (GTK, Qt) needs only that; one that tracks
+ * them from the keys it was sent (an isolated LordOS app, app/appclient.c k_mods; Android's windows) saw a bare V and
+ * typed "v" (E-2, QA Round 9). When the person already holds a Ctrl the client has its press, and no second one is
+ * sent (nor a release it would take as the person's). */
 int wl_send_paste(void) {
     if (!dpy || !key_focus) return 0;
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
+    int ctrl = !(d & (1u << 2));        /* 1: Ctrl's key is ours to press and release */
     struct wl_resource *kb;
     note_paste(KEY_V, d | (1u << 2));
     FOR_CLIENT(&keyboards, key_focus->client, kb) {
+        if (ctrl) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_PRESSED);
         wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d | (1u << 2), l, lk, g);
         wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t, KEY_V, WL_KEYBOARD_KEY_STATE_PRESSED);
         wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t + 1, KEY_V, WL_KEYBOARD_KEY_STATE_RELEASED);
+        if (ctrl) wl_keyboard_send_key(kb, wl_display_next_serial(dpy), t + 1, KEY_LEFTCTRL, WL_KEYBOARD_KEY_STATE_RELEASED);
         wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
     }
     mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;

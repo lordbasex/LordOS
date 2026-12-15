@@ -300,6 +300,7 @@ EOF
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "android-share-model-test (sdk/androidsharemodel.js)" node tests/android_share_model_test.mjs; fi
+    if have node; then run "theme-stack-model-test (sdk/themestackmodel.js: the windows' order across a theme switch)" node tests/theme_stack_model_test.mjs; fi
     if have node; then run "android-sys-model-test (sdk/androidsysmodel.js: the Android lifecycle)" node tests/android_sys_model_test.mjs; fi
     if have node; then run "android-microg-model-test (sdk/microgmodel.js: microG's switch, M2–M6)" node tests/android_microg_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
@@ -534,7 +535,7 @@ EOF
     # (E-1) the emoji panel over an isolated app's window holds the keys: the app gets nothing typed into the panel
     sh tests/emojikbd_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji and clipboard panels over an isolated app take the keys)" ;;
+        0) ok "emojikbd (tests/emojikbd_client.c, headless lord-server-test: the emoji and clipboard panels over an isolated app take the keys, and their pick lands as Ctrl+V)" ;;
         77) skip "emojikbd" "build/lord-server-test, build/emojikbd-client and the default theme (make, npm run build)" ;;
         *) bad "emojikbd (tests/emojikbd_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac

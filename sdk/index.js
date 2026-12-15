@@ -196,6 +196,7 @@ export {
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
 import { startDesktops, desktopsForThemeSwitch, desktopAt, indexOfDesktop } from './desktops.js';
+import { themeStackForSwitch, startThemeStack, reapplyThemeStack } from './themestack.js';
 // the brief level indicator of the volume, brightness and keyboard-light keys (docs/SHORTCUTS.md)
 export { LevelHud, showLevel } from './levelhud.js';
 export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, toggleAppWindows, overviewOpen, setDesktopDecor } from './overview.jsx';
@@ -472,13 +473,16 @@ export const themes = {
     // (0.8.9.6.3) the mode follows the theme: the one it had there before, else the theme's own (Luna: light)
     let modes = {};
     try { modes = themeModePatch(before, themes.current() || before.theme || 'default', entry || { id }); } catch (e) { modes = {}; }
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), ...modes });
+    // (QA Round 9 TS-1) the windows' order too: the window the person was using keeps the front and the keyboard
+    let stack = null;
+    try { stack = themeStackForSwitch(); } catch (e) { stack = null; }
+    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
     if (lord.themes.use(id)) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     hideThemeSwitch();
-    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null,
+    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
       mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
@@ -598,7 +602,11 @@ function watchPackaged() {
 // theme opens by itself at start.
 function reopenAfterThemeSwitch() {
   const list = settings.get().themeReopen;
-  if (!Array.isArray(list) || !list.length) return;
+  if (!Array.isArray(list) || !list.length) {
+    // only Linux or Android windows were open: their order alone (QA Round 9 TS-1)
+    startThemeStack();
+    return;
+  }
   settings.set({ themeReopen: null });
   for (const w of windowsStore.get()) if (!getAppOf(w.id)?.builtin) wmOf.close(w.id, true);
   for (const r of list) {
@@ -608,10 +616,13 @@ function reopenAfterThemeSwitch() {
     if (id && r.maximized) wmOf.toggleMaximize(id);
     if (id && r.minimized) wmOf.minimize(id);
   }
+  // (QA Round 9 TS-1) the order from before the switch, LordOS, Linux and Android windows together; the windows that
+  // stayed connected are announced after this and put back in it as they come (sdk/themestack.js)
+  startThemeStack();
   // apps that bring their own windows back as they start (the Terminal's sessions) must not end up
   // in front of the one the user was using
   const top = [...list].reverse().find((r) => r && !r.minimized && getAppOf(r.app));
-  if (top) setTimeout(() => { if (windowsStore.get().some((w) => w.id === top.id)) wmOf.raise(top.id); }, 900);
+  if (top) setTimeout(() => { if (!reapplyThemeStack() && windowsStore.get().some((w) => w.id === top.id)) wmOf.raise(top.id); }, 900);
 }
 
 // Changing the language remounts the whole interface (windows, tabs and

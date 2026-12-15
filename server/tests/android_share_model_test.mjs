@@ -67,6 +67,24 @@ eq('paused changes no other word', [whyKey('app', true), whyKey('<script>', true
 eq('the notice while paused', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', true), { key: 'files.androidShare.why.paused', vars: { app: 'B' } });
 eq('the notice while stopped', shareNotice({ ok: false, why: 'off', pkg: 'org.a.b' }, 'B', false).key, 'files.androidShare.why.off');
 eq('why unknown', whyKey('<script>'), 'files.androidShare.why.failed');
+// (QA Round 9 SH-1) Android's first start can't see ~/Android: said plainly, from the picker or after a drop
+eq('why firstboot', whyKey('firstboot'), 'files.androidShare.why.firstboot');
+eq('why unshared', whyKey('unshared'), 'files.androidShare.why.unshared');
+eq('firstboot while paused stays firstboot', whyKey('firstboot', true), 'files.androidShare.why.firstboot');
+eq('the notice on the first start', shareNotice({ why: 'firstboot', pkg: 'net.gsantner.markor' }, 'Markor'), { key: 'files.androidShare.why.firstboot', vars: { app: 'Markor' } });
+{
+  // the words lord-server sends (droidshare.c why_words) are the words this model knows
+  const { readFileSync } = await import('node:fs');
+  const c = readFileSync(new URL('../src/droid/droidshare.c', import.meta.url), 'utf8');
+  const tbl = /why_words\[DSH_E_COUNT_ALL\] = \{([^}]*)\}/.exec(c);
+  const words = tbl ? [...tbl[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]).filter((w) => w !== 'ok') : [];
+  eq('lord-server\'s words', words, WHY);
+  // and every one has its message in English, Spanish and Portuguese
+  for (const lang of ['en', 'es', 'pt']) {
+    const j = JSON.parse(readFileSync(new URL(`../../assets/locales/${lang}/files.json`, import.meta.url), 'utf8'));
+    eq(`messages ${lang}`, [...WHY, 'paused'].filter((w) => typeof j[`androidShare.why.${w}`] !== 'string'), []);
+  }
+}
 eq('every word', WHY.map((w) => whyKey(w)).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
 eq('ok: nothing to tell', shareNotice({ ok: true, pkg: 'com.whatsapp' }, 'WhatsApp'), null);
 eq('pending: later', shareNotice({ req: 3, pkg: 'com.whatsapp' }, 'WhatsApp'), null);

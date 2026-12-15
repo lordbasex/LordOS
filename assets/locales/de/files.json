@@ -410,6 +410,8 @@
   "androidShare.why.cant": "{app} kann diese Dateien nicht empfangen.",
   "androidShare.why.busy": "Eine andere Freigabe wird noch kopiert. Versuche es gleich noch einmal.",
   "androidShare.why.failed": "Diese Dateien konnten nicht geteilt werden.",
+  "androidShare.why.firstboot": "Das ist der erste Start von Android: Seine Apps sehen deinen Ordner Android ab dem nächsten. Stoppe Android, starte es erneut und teile dann.",
+  "androidShare.why.unshared": "Android-Apps sehen deinen Ordner Android gerade nicht, daher können keine Dateien mit ihnen geteilt werden.",
   "androidShare.received.title": "Von Android",
   "androidShare.received.one": "{name} liegt in Android → Received.",
   "androidShare.received.many": "Empfangene Dateien: {count}, in Android → Received.",

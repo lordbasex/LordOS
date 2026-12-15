@@ -456,6 +456,60 @@ In development (the latest release is 0.8.10.1-beta).
   before the change, so what more the composer does at that moment (more layers, a longer pause of its reading
   thread) is not known; QA will check the switch with Android again.
 
+- **The emoji and clipboard panels' pick lands in the app in front (E-2, QA Round 9, 2026-12-15).** With the keyboard
+  held since E-1 the search worked, but the pick itself did not arrive. Calendar (an isolated app) and Android's
+  Settings got a bare "v" for each pick: the compositor's paste (`wl.c` `wl_send_paste`, a Ctrl+V for that window
+  only) set Ctrl in `wl_keyboard.modifiers` and sent the V, and an isolated app follows Ctrl from its key events, not
+  from that event (`app/appclient.c` `k_mods`), as Android's windows do. Now Ctrl's own key goes down and up around
+  the V, besides the modifiers event; when the person already holds a Ctrl, no second press (and no release) is sent.
+  FeatherPad (Qt) got nothing and the emoji was not even copied: a Qt or GTK field with text-input-v3 sits on the
+  shell's input-method stack as `linux`, so `emoji.insert` typed the emoji as a key into the shell. A Linux or
+  isolated window in front now always takes the clipboard-and-paste path (`sdk/emoji.jsx`). The Passwords vault's
+  field (an isolated app's secret field, whose paste from the clipboard panel is designed in
+  `sec/brokersecret.c`) gets the same Ctrl+V. Tests: `tests/emojikbd_client.c` follows Ctrl both ways (from the
+  modifiers event as GTK and Qt do, from the key as an isolated app does), reads the selection it is offered and adds a
+  Qt-like field with text-input-v3. On the code before this fix it reproduces all three symptoms (5 of 38 checks fail);
+  it passes now. `tests/hands_e2e.py` case 14c runs a real isolated Mail (`lord-server --app mail`): the person clicks its
+  search field, picks an emoji with ❖⌃Space "sol" Return and the latest item with ❖⇧V Return. The field held "v"
+  before and holds the emoji twice now. `docs/PRIVACY.md`, `docs/DOCUMENTS.md` and `docs/WAYLAND.md` updated.
+
+- **Three low findings of QA Round 9 on Android 17 (2026-12-15): SH-1, TS-1, ST-1.** Checked with unit and model
+  tests only (no VM in this piece of work); the next QA round checks them on screen.
+  - **SH-1: sharing from Files with an Android app on Android's first start said only "These files couldn't be
+    shared".** On Android's first boot `~/Android` is not bind-mounted into Android by design (LordOS-bridge
+    `container.c`: the idmap needs MediaProvider's uid, which `/data/system/packages.list` only has after the first
+    boot; lord-droid's state says `shared=off firstboot`). lord-server still copied the files into
+    `~/Android/From LordOS`, which Android cannot see there, and LordOSShare refused the drop with `lstat failed:
+    ENOENT`. Creating the folder earlier or retrying cannot help, and binding it into the running container would be a
+    new power, so nothing changes on the bridge. Instead, before any copy or query, lord-server reads lord-droid's
+    `shared=` word while Android runs (`droidshare_set_shared_reader`, the state file `lord.android.state()` already
+    reads, without root) and refuses with a new word: `firstboot` ("This is Android's first start: its apps see your
+    Android folder from the next one. Stop Android and start it again, then share.") or `unshared` for the other
+    `shared=off` reasons (`limit`, `refused`, `mapfail`, `lost`). Both the Files menu (the picker shows it instead of
+    the app list) and a drop on an Android window say it (`server/src/droid/droidshare.c` `dsh_shared_why`,
+    `sdk/androidsharemodel.js`). Tests: `droidshare-test` (the words, the refusal with no drop left, the package
+    still checked first, `on` going through) and `android-share-model-test` (the keys, lord-server's word table equal
+    to the model's, every message in en, es and pt).
+  - **TS-1: after every theme switch the focus landed on the last Android window instead of the window the person
+    was using.** The new theme reopens the LordOS app windows, and lord-server then announces again every Linux and
+    Android window that stayed connected (`wl_remap_all`), each one on top; the 900 ms raise of the top LordOS window
+    could fire before those maps (the theme's start can stall longer than that), and it never covered a Linux or
+    Android window that had the focus. `themes.use` now saves the whole front-to-back order (`settings.themeStack`:
+    `w:<window id>` for LordOS windows, `s:<surface id>` for the ones that stay connected), and the new context puts
+    it back after the reopen and again after each of those maps, for 10 s (`sdk/themestack.js`,
+    `sdk/themestackmodel.js`). A window opened after the switch stays in front; a window Android made again with a
+    new surface id is not taken for the old one. Test: `theme-stack-model-test` (new, in `make test`: Round 9's case,
+    both map orders, an Android window that had the focus, untrusted stored lists).
+  - **ST-1: the Store's "What it asks for" showed only "and 1 more" for an Android app whose only permission belongs
+    to no group** (NadaMillas). With no group to show, the permissions are now named, at most three: a few common
+    ones in words (notifications, keeps the device awake, vibration, starts with Android, runs in the background,
+    network status), the app's own permission (its package's, or AndroidX's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`)
+    as "Its own permission", any other by its short name (letters, digits and `_` only, shown left to right); "and N
+    more" counts only the rest. Apps with groups show the same as before (`sdk/androidmodel.js` `permissionGroups`,
+    `apps/store/androidpages.js`). Seven new keys and the two share messages are in all 35 UI languages. Test:
+    `android-model-test`.
+
+
 - **The Wayland conformance run is back to 100 % for all 48 protocols, deterministically.** `make wl-conformance`
   gave `zwp_tablet_manager_v2` 92.4 %: every tablet event check failed (`proximity_in`, `proximity_out`, the axes,
   `wheel`, `set_cursor`), while the tablet, pad and tool announcements passed. The cause was not `wl_tablet.c`: every
