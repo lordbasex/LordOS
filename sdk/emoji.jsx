@@ -11,7 +11,7 @@
 //   emoji.name(character) → name in the UI language
 //   emoji.withTone(character, tone 0..5)             emoji.insert(text)   emoji.open() / close()
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, addListener, screen } from '@lordos/runtime';
+import { View, Text, addListener, screen, holdKeyboard } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
 import { useTheme } from './theme.js';
@@ -123,6 +123,17 @@ export const emoji = {
 
 export const panel = createStore(false);
 let target = null;
+// While the picker shows, the keyboard is LordOS's (runtime holdKeyboard): it lives in the popover layer, which does not
+// take the keys by itself, so over a Linux window or an isolated LordOS app (`lord-server --app`, a Wayland client too)
+// the letters, the arrows and Escape went to that app instead of the search field, and the app saw what was typed
+// (E-1, QA Round 7). Held from the store, not from an effect, so the keys move before the panel renders, and are given
+// back in the same call that closes it: emoji.insert's paste into a Linux or isolated app (a timer later) finds the
+// window with the keyboard again.
+let releaseKeys = null;
+panel.subscribe(() => {
+  if (panel.get() && !releaseKeys) releaseKeys = holdKeyboard();
+  else if (!panel.get() && releaseKeys) { const r = releaseKeys; releaseKeys = null; r(); }
+});
 function openPanel() {
   const top = wm.focused();
   target = { text: focusToken(), ime: ime.owner(), linux: !!(top && String(top).startsWith('linux#')), caret: ime.caret() };

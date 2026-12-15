@@ -1296,6 +1296,10 @@ build/fskbd-x11: tests/fskbd_x11.c
 build/hitregion-client: tests/hitregion_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/hitregion_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 test: build/fskbd-client build/hitregion-client
+# the emoji panel over an isolated LordOS app takes the keys, and the app gets none of them (E-1; tests/emojikbd_headless.sh)
+build/emojikbd-client: tests/emojikbd_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/emojikbd_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+test: build/emojikbd-client
 # a busy client across a lord-server that is stopped for 2 s: libwayland's buffer for one client (WL_CLIENT_BUFFER_MAX in
 # src/wl/wl.c; tests/wlstall_headless.sh stops and continues only the headless lord-server it starts)
 build/wlstall-client: tests/wlstall_client.c $(CLIENT_GEN)
