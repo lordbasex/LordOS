@@ -2139,6 +2139,12 @@ static void test_key(int code, int value) { remote_key(code, value); }
 /* "displays N" (testhooks.h): the headless frame split into N displays side by side, as N monitors would be for the
  * Wayland apps (one wl_output each) and the theme (lord.screen.displays); one frame is still painted, so each display's
  * key is 0 (out[0] presents them all). Several monitors without a monitor: the full-screen keyboard test. */
+/* the hooks' "theme PATH": the switch lord.themes.use asks for, without the Settings page (tests/wlburst_headless.sh) */
+static int test_theme(const char *bundle) {
+    if (bundle[0] != '/' || strlen(bundle) >= sizeof ui.theme_request || access(bundle, R_OK) || ui.theme_request[0]) return -1;
+    snprintf(ui.theme_request, sizeof ui.theme_request, "%s", bundle);
+    return 0;
+}
 static int test_displays(int n) {
     Server *s = remote_server;
     if (!s || !s->headless || n < 1 || n > 4) return -1;
@@ -4309,7 +4315,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter && share_start(&share_host)) fprintf(stderr, "lord-server: no screen-sharing API (socket)\n");
 #ifdef LORD_TEST_HOOKS
     static const TestHooks test_host = { test_pointer, remote_button, remote_wheel, test_tablet, test_tablet_event, wl_test_xwl, drmlease_fake_card, test_key,
-                                         test_frame, test_painted, test_where, test_displays };
+                                         test_frame, test_painted, test_where, test_displays, test_theme };
     if (ok && test_hooks && testhooks_start(&test_host)) fprintf(stderr, "lord-server: no test hooks socket\n");
 #endif
     char current[sizeof ui.theme_request];
