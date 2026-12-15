@@ -625,6 +625,15 @@ EOF
         77) skip "droid-placement" "build/lord-server-test, build/droidplace-client, python3 and node with esbuild" ;;
         *) bad "droid-placement (tests/droidplace_headless.sh)"; cat "$T/out" ;;
     esac
+    # Android's composer as LordOS sees it (QA Round 10): after a theme switch Settings keeps the front and the keyboard
+    # over Android windows that ask to be raised when they get the keyboard (TS-1), and the first clicks on a window that
+    # just opened reach it (CI-1)
+    sh tests/droidact_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "droid-activation (tests/droidact_headless.sh, headless lord-server-test: Flow -> Classic under four raising Android-like windows; first clicks on a new one)" ;;
+        77) skip "droid-activation" "build/lord-server-test, build/droidact-client, the default theme and node with esbuild" ;;
+        *) bad "droid-activation (tests/droidact_headless.sh)"; cat "$T/out" ;;
+    esac
     # launching an app that already runs (a browser's single instance) shows its window, even on a desktop not in view,
     # and a copy running with no window shows a new one (the 2026-11-23 Google Chrome case)
     sh tests/handoff_headless.sh >"$T/out" 2>&1

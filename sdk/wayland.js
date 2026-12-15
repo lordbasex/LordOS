@@ -14,7 +14,7 @@ import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, ownSizeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName, cascadeSpot } from './desktopmodel.js';
 import { desktopOfSurface } from './desktops.js';
-import { themeStackMapped } from './themestack.js';
+import { themeStackMapped, themeStackPlaces, themeStackDropsRaise } from './themestack.js';
 import { useAppWindow } from './components.jsx';
 import { locale, appName, direction, t } from './i18n.js';
 import { linuxAppFor, windowLinuxApp, windowPixelIcons, androidTitle } from './apps.js';
@@ -154,6 +154,87 @@ function importRefused(d) {
   notify({ app: 'settings', title: t(n.title), body: t(n.body, n.vars), timeout: 15000,
     actions: [{ id: 'gpus', label: t('settings.section.gpus'), run: () => wm.open('settings', { args: { section: 'gpus', nonce: Date.now() } }) }] });
 }
+// A Linux window lord-server announced (its first map, or again after a theme switch): its LordOS window
+function linuxMap(sid, id, d) {
+  // X11 (Xwayland): the WM_CLASS class, or its instance when only that names a .desktop
+  if (d.x11 && d.appAlt && !linuxAppFor(d.appId) && linuxAppFor(d.appAlt)) d = { ...d, appId: d.appAlt };
+  // a Flatpak app's window: lord-server tells the app from the client's root-owned scope; its own app_id may be
+  // anything ("tuxocide" for an SDL game), so the Flatpak id names and draws it (docs/FLATPAK.md)
+  if (d.flatpak && !linuxAppFor(d.appId)) d = { ...d, appId: d.flatpak };
+  const area = openingArea(launcherKeyFor(d.appId));   // its assigned display, or under the pointer (docs/DISPLAYS.md)
+  // a browser's own notification popup (no app id, title or parent): floating in the top corner, never
+  // the front window, so it doesn't take the keyboard (sdk/desktopmodel.js isNoticeWindow)
+  if (isNoticeWindow(d)) {
+    const others = windows.get().filter((x) => x.args?.notice && x.pip).map((x) => x.pip);
+    const pip = noticeFrame(area, others, d.width, d.height, direction() === 'rtl');
+    wm.open('linux', { instance: String(sid), frame: { ...pip }, pip, args: { surface: sid, csd: true, appId: '', notice: true } });
+    wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });
+    return;
+  }
+  const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, flatpak: !!d.flatpak, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)),
+    // own: the isolated LordOS app lord-server itself started for this client (its broker connection's pid), '' for any
+    // other client. Security decisions read this, never pkg, which comes from the app_id the client chose
+    own: typeof d.own === 'string' && d.own && getApp(d.own)?.isolated ? d.own : '' };
+  // a web app's window (lordos-web.<app>.<profile>): lord-server says whether its process is that lord-web
+  const web = d.x11 ? null : webOwnerOf(sid, d.appId);
+  if (web) args.web = web;
+  // the size it asked for, with the theme's frame (and menu strip) around it
+  const c = frameInset({ id, args });
+  const w = Math.min(area.w, d.width + c.w), hh = Math.min(area.h, d.height + c.h);
+  const n = windows.get().length;
+  // cascaded, but always inside the work area (never under the Dock)
+  // (and never on the very spot of a window that shows: desktopmodel.js cascadeSpot)
+  const spot = cascadeSpot({ x: area.x + (area.w - w) / 2, y: area.y + Math.max(8, (area.h - hh) / 2 - 30), w, h: hh }, n,
+    windows.get().filter((o) => !o.minimized && !o.pip), area);
+  // a dialog over the window it belongs to (sdk/dialogmodel.js), on that window's desktop
+  const owner = d.parent ? wm.get(idOf(d.parent)) : null;
+  const saved = owner ? null : placeLinuxWindow(dockIdOfWindow({ id, args }));   // session restore: the place it had
+  // xdg-toplevel-tag: the kind of window it is keys its remembered place; its description names it while untitled
+  const tg = linuxTag(sid);
+  if (tagKey(tg?.tag)) args.tag = tagKey(tg.tag);
+  if (descriptionTitle(tg?.description)) args.tagDescription = descriptionTitle(tg.description);
+  // xdg-session-management: the app restored this window by name: its own place comes first (given once)
+  const restored = linuxRestored(sid, c);
+  // a dialog goes where its app asks and isn't remembered; a fixed window keeps its size
+  if (d.dialog) args.dialog = true;
+  // which GTK draws it (lord-server reads its process's libraries, src/wl/tkdetect.h): a drawing hint only, for a style's
+  // lights over a libadwaita window's (sdk/csdlights.js); never read for anything that matters to security
+  if (d.toolkit === 'adw' || d.toolkit === 'gtk4' || d.toolkit === 'gtk3') args.toolkit = d.toolkit;
+  // the window-controls sheet its GTK 4 loads from LordOS's user style sheet: '' when that file is the person's own
+  // or the app can't read it (a Flatpak app): its own buttons are then Adwaita's, and no style draws over them
+  if (d.gtkSheet === 'round' || d.gtkSheet === 'flat') args.gtkSheet = d.gtkSheet;
+  if (d.fixed) args.fixedLinux = true;
+  if (d.skipTaskbar) args.skipTaskbar = true;      // X11 _NET_WM_STATE_SKIP_TASKBAR: no Dock entry of its own
+  if (d.skipPager) args.skipPager = true;          // X11 _NET_WM_STATE_SKIP_PAGER: not in the Overview
+  if (d.parent) { args.parent = idOf(d.parent); args.modal = !!d.modal; }
+  const kept = restored || saved || d.dialog ? null : rememberedFrame(placeKeyOf(dockIdOfWindow({ id, args }), args.tag), { fixed: !!d.fixed, size: [w, hh] });
+  wm.open('linux', {
+    instance: String(sid),
+    frame: owner ? overParent(wm.frame(owner), w, hh, workAreaOf(displayFor(owner)))
+      : restored?.frame || saved?.frame || (kept ? { x: kept.x, y: kept.y, w: kept.w, h: kept.h } : { w, h: hh, x: spot.x, y: spot.y }),
+    args,
+    desktop: owner ? owner.desktop : saved?.desktop ?? desktopOfSurface(sid),    // restored, or still open across a theme switch
+  });
+  noteOwnFrame(id, wm.get(id));                   // where LordOS put it, not the person (windowmemory.js)
+  // when it showed and the size it asked for (not a remembered frame of its app's): a dialog told its parent late
+  mappedAt.set(id, { t: Date.now(), frame: { w, h: hh } });
+  if (mappedAt.size > 256) mappedAt.delete(mappedAt.keys().next().value);
+  if (restored) { if (restored.max) wm.toggleMaximize(id); } else saved?.then(id);
+  // always on top or kept below: what an X11 app asked for (_NET_WM_STATE_ABOVE / _BELOW), or the layer the
+  // window had before a theme switch
+  if (d.layer) wm.setLayer(id, layerName(d.layer));
+  if (kept?.maximized) wm.toggleMaximize(id);
+  // app .lpk aislada: su nombre (del manifest) en vez del id
+  { const pkg = d.appId ? getApp(d.appId) : null; wm.setTitle(id, isAndroidAppId(d.appId) ? androidTitle(d.appId, d.title) : pkg && (pkg.package || pkg.isolated) && (!d.title || d.title === d.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || args.tagDescription || d.appId || null)); }
+  // a built-in isolated app that asks for it (manifest "protected": Passwords) is the protected fill in captures
+  if (d.appId && getApp(d.appId)?.isolated && getApp(d.appId)?.protected) wm.setProtected(id, true);
+  wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });   // la app decide cuándo cierra
+  windowOwnIcon(sid, id);
+  if (d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)) setTimeout(() => applyAppMenus(d.appId), 0);   // menús de la app aislada (ya mapeada)
+  // (QA Round 9 TS-1) announced again after a theme switch: back to its place in the order it had, so the last one
+  // announced doesn't take the front and the keyboard from the window the person was using
+  themeStackMapped(wm.get(id));
+}
 globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'bell') { ringBell(null); return; }   // xdg-system-bell with no window
   if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
@@ -185,84 +266,15 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       linuxIme(id, !!d.on);
       break;
     case 'map': {
-      // X11 (Xwayland): the WM_CLASS class, or its instance when only that names a .desktop
-      if (d.x11 && d.appAlt && !linuxAppFor(d.appId) && linuxAppFor(d.appAlt)) d = { ...d, appId: d.appAlt };
-      // a Flatpak app's window: lord-server tells the app from the client's root-owned scope; its own app_id may be
-      // anything ("tuxocide" for an SDL game), so the Flatpak id names and draws it (docs/FLATPAK.md)
-      if (d.flatpak && !linuxAppFor(d.appId)) d = { ...d, appId: d.flatpak };
-      const area = openingArea(launcherKeyFor(d.appId));   // its assigned display, or under the pointer (docs/DISPLAYS.md)
-      // a browser's own notification popup (no app id, title or parent): floating in the top corner, never
-      // the front window, so it doesn't take the keyboard (sdk/desktopmodel.js isNoticeWindow)
-      if (isNoticeWindow(d)) {
-        const others = windows.get().filter((x) => x.args?.notice && x.pip).map((x) => x.pip);
-        const pip = noticeFrame(area, others, d.width, d.height, direction() === 'rtl');
-        wm.open('linux', { instance: String(sid), frame: { ...pip }, pip, args: { surface: sid, csd: true, appId: '', notice: true } });
-        wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });
+      // (QA Round 10 TS-1) a window announced again after a theme switch takes no keyboard on its way to its place
+      // (themeStackMapped below puts it back, then the keyboard goes once to the window in front)
+      if (themeStackPlaces(sid)) {
+        focusQuiet = true;
+        try { linuxMap(sid, id, d); } finally { focusQuiet = false; }
+        sync();
         break;
       }
-      const args = { surface: sid, csd: !!d.csd, appId: d.appId || '', x11: !!d.x11, flatpak: !!d.flatpak, pkg: !!(d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)),
-        // own: the isolated LordOS app lord-server itself started for this client (its broker connection's pid), '' for any
-        // other client. Security decisions read this, never pkg, which comes from the app_id the client chose
-        own: typeof d.own === 'string' && d.own && getApp(d.own)?.isolated ? d.own : '' };
-      // a web app's window (lordos-web.<app>.<profile>): lord-server says whether its process is that lord-web
-      const web = d.x11 ? null : webOwnerOf(sid, d.appId);
-      if (web) args.web = web;
-      // the size it asked for, with the theme's frame (and menu strip) around it
-      const c = frameInset({ id, args });
-      const w = Math.min(area.w, d.width + c.w), hh = Math.min(area.h, d.height + c.h);
-      const n = windows.get().length;
-      // cascaded, but always inside the work area (never under the Dock)
-      // (and never on the very spot of a window that shows: desktopmodel.js cascadeSpot)
-      const spot = cascadeSpot({ x: area.x + (area.w - w) / 2, y: area.y + Math.max(8, (area.h - hh) / 2 - 30), w, h: hh }, n,
-        windows.get().filter((o) => !o.minimized && !o.pip), area);
-      // a dialog over the window it belongs to (sdk/dialogmodel.js), on that window's desktop
-      const owner = d.parent ? wm.get(idOf(d.parent)) : null;
-      const saved = owner ? null : placeLinuxWindow(dockIdOfWindow({ id, args }));   // session restore: the place it had
-      // xdg-toplevel-tag: the kind of window it is keys its remembered place; its description names it while untitled
-      const tg = linuxTag(sid);
-      if (tagKey(tg?.tag)) args.tag = tagKey(tg.tag);
-      if (descriptionTitle(tg?.description)) args.tagDescription = descriptionTitle(tg.description);
-      // xdg-session-management: the app restored this window by name: its own place comes first (given once)
-      const restored = linuxRestored(sid, c);
-      // a dialog goes where its app asks and isn't remembered; a fixed window keeps its size
-      if (d.dialog) args.dialog = true;
-      // which GTK draws it (lord-server reads its process's libraries, src/wl/tkdetect.h): a drawing hint only, for a style's
-      // lights over a libadwaita window's (sdk/csdlights.js); never read for anything that matters to security
-      if (d.toolkit === 'adw' || d.toolkit === 'gtk4' || d.toolkit === 'gtk3') args.toolkit = d.toolkit;
-      // the window-controls sheet its GTK 4 loads from LordOS's user style sheet: '' when that file is the person's own
-      // or the app can't read it (a Flatpak app): its own buttons are then Adwaita's, and no style draws over them
-      if (d.gtkSheet === 'round' || d.gtkSheet === 'flat') args.gtkSheet = d.gtkSheet;
-      if (d.fixed) args.fixedLinux = true;
-      if (d.skipTaskbar) args.skipTaskbar = true;      // X11 _NET_WM_STATE_SKIP_TASKBAR: no Dock entry of its own
-      if (d.skipPager) args.skipPager = true;          // X11 _NET_WM_STATE_SKIP_PAGER: not in the Overview
-      if (d.parent) { args.parent = idOf(d.parent); args.modal = !!d.modal; }
-      const kept = restored || saved || d.dialog ? null : rememberedFrame(placeKeyOf(dockIdOfWindow({ id, args }), args.tag), { fixed: !!d.fixed, size: [w, hh] });
-      wm.open('linux', {
-        instance: String(sid),
-        frame: owner ? overParent(wm.frame(owner), w, hh, workAreaOf(displayFor(owner)))
-          : restored?.frame || saved?.frame || (kept ? { x: kept.x, y: kept.y, w: kept.w, h: kept.h } : { w, h: hh, x: spot.x, y: spot.y }),
-        args,
-        desktop: owner ? owner.desktop : saved?.desktop ?? desktopOfSurface(sid),    // restored, or still open across a theme switch
-      });
-      noteOwnFrame(id, wm.get(id));                   // where LordOS put it, not the person (windowmemory.js)
-      // when it showed and the size it asked for (not a remembered frame of its app's): a dialog told its parent late
-      mappedAt.set(id, { t: Date.now(), frame: { w, h: hh } });
-      if (mappedAt.size > 256) mappedAt.delete(mappedAt.keys().next().value);
-      if (restored) { if (restored.max) wm.toggleMaximize(id); } else saved?.then(id);
-      // always on top or kept below: what an X11 app asked for (_NET_WM_STATE_ABOVE / _BELOW), or the layer the
-      // window had before a theme switch
-      if (d.layer) wm.setLayer(id, layerName(d.layer));
-      if (kept?.maximized) wm.toggleMaximize(id);
-      // app .lpk aislada: su nombre (del manifest) en vez del id
-      { const pkg = d.appId ? getApp(d.appId) : null; wm.setTitle(id, isAndroidAppId(d.appId) ? androidTitle(d.appId, d.title) : pkg && (pkg.package || pkg.isolated) && (!d.title || d.title === d.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || args.tagDescription || d.appId || null)); }
-      // a built-in isolated app that asks for it (manifest "protected": Passwords) is the protected fill in captures
-      if (d.appId && getApp(d.appId)?.isolated && getApp(d.appId)?.protected) wm.setProtected(id, true);
-      wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });   // la app decide cuándo cierra
-      windowOwnIcon(sid, id);
-      if (d.appId && (getApp(d.appId)?.package || getApp(d.appId)?.isolated)) setTimeout(() => applyAppMenus(d.appId), 0);   // menús de la app aislada (ya mapeada)
-      // (QA Round 9 TS-1) announced again after a theme switch: back to its place in the order it had, so the last one
-      // announced doesn't take the front and the keyboard from the window the person was using
-      themeStackMapped(wm.get(id));
+      linuxMap(sid, id, d);
       break;
     }
     case 'unmap': mappedAt.delete(id); if (win) wm.close(id, true); if (windowPixelIcons.get()[id]) windowOwnIcon(-1, id); break;
@@ -386,6 +398,8 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       // (QA Round 8 Z-1) Android's focus bounced back to the task it had while a new Android app opened: its composer's
       // late raise of the previous window is dropped (androidmodel.js androidRaiseDropped; only ever an Android window's)
       if (win) {
+        // (QA Round 10 TS-1) Android's raise of a window that was open before a theme switch: the order from before wins
+        if (type === 'activate' && themeStackDropsRaise(win)) break;
         const fid = wm.focused();
         if (androidRaiseDropped(win, { front: wm.get(fid), frontMappedAt: mappedAt.get(fid)?.t, launch: lastAndroidLaunch(), now: Date.now() })) break;
       }
@@ -458,6 +472,7 @@ windows.subscribe(() => {
 // takes the keyboard and fullscreen from a window that just left the desktop in view, so the focus
 // below lands on a compositor that agrees.
 let lastFocus = -1;
+let focusQuiet = false;                 // a window announced again is on its way to its place (case 'map')
 let focusForced = false;                // a window was asked for since the last send (focusAsked below)
 const lastState = new Map();
 // Each display's work area (menu bar and Dock out): a new Linux window is told it as the most it can fill
@@ -495,6 +510,7 @@ function sync() {
   sendWorkAreas();
   // search, the launcher, a sheet or a system prompt is open: the keys are LordOS's, not the app's
   // the desktop's icons have the keyboard (windows.js desktopFocus): no Linux app does
+  if (focusQuiet) return;
   const f = keyboardSurface(list, active, shellHasKeyboard() || desktopFocus.get(), surfaceOf);
   if (f !== lastFocus || focusForced) { lastFocus = f; focusForced = false; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
   // the window in front no longer wants attention, however it got there (the one above it closed)

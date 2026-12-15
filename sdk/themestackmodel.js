@@ -16,6 +16,11 @@
 //                               one shown that is still there) goes back on top of those too, so the window the person
 //                               was using keeps the keyboard. The same array when nothing moves.
 //   holdsFront(saved, key)      whether a window announced again is one the saved order places (then it is put back)
+//   raiseDropped(saved, key, android)  (QA Round 10 TS-1) an app's 'activate' that is dropped while the order is held: an
+//                               Android window the saved order places. Android's composer asks to raise the task Android
+//                               focuses, and Android moves its focus when a window is given the keyboard or configured
+//                               again, which every switch does: the window it raised took the front back after the order
+//                               was put back (12 switches of 12)
 
 export const STACK_MAX = 64;
 const KEY_RE = /^(s:[1-9][0-9]{0,9}|w:[^\u0000-\u001f\u007f]{1,200})$/;
@@ -67,3 +72,5 @@ export function restack(windows, saved, front = false) {
 }
 
 export const holdsFront = (saved, key) => typeof key === 'string' && cleanStack(saved).includes(key);
+
+export const raiseDropped = (saved, key, android) => android === true && holdsFront(saved, key);

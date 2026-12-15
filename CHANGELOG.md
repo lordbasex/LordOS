@@ -419,6 +419,51 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Three low findings of QA Round 10 on Android 17 (2026-12-15): TS-1 again, SV-1, CI-1.** Checked with unit, model
+  and headless tests (no VM in this piece of work); the next QA round checks them on screen.
+  - **TS-1 (not fixed by Round 9's change): after a theme switch an Android window still ended in front with the
+    keyboard** (12 switches of 12 with Android windows open, still so 18 s later; never without them). The saved order
+    was put back, but each window lord-server announced again (`wl_remap_all`) was opened on top first, and the shell
+    gave it the keyboard for that moment (`sdk/wayland.js` `sync` runs inside `wm.open`) before putting it back in
+    its place. That keyboard enter moved Android's focus to the window's task, and Android's composer then asked to
+    raise it (xdg-activation, `taskFocusChanged`), with the enter's serial, which `tok_commit` grants: the raise came
+    after the order was back and took the front and the keyboard. Now a window the saved order places is put back
+    before the keyboard goes to anyone, and the keyboard is sent once afterwards (`themeStackPlaces`); and for 30 s
+    after the switch an Android window's raise of a window the saved order placed is dropped (`themeStackDropsRaise`,
+    `themestackmodel.js` `raiseDropped`), because Android also moves its focus when its windows are configured
+    again (not seen in a test: in the headless run the windows kept their size). A click, a launch or anything else the
+    person does is not affected; for those 30 s Android itself cannot bring an already open window forward. Tests:
+    `tests/droidact_headless.sh` (new, in `make test`, with `build/droidact-client`): four Android-like windows that
+    ask to be raised 1.5 s after they get the keyboard, as the composer does, Settings in front, Flow → Classic through
+    the SDK's `themes.use` (`tests/theme_switch_scene.mjs stack`); 7 s into the new desktop the scene also raises
+    every Android window as the composer's granted raise arrives (`activate`). Settings must keep the front and the
+    keyboard at 8 looks from 2 to 24 s and no Android window may get the keyboard after the switch. Without the change
+    an Android window is in front at every look; without the dropped raises the later looks fail; without the quiet
+    remap the windows get the keyboard for a moment. `theme-stack-model-test` has the dropping rule.
+  - **SV-1: Settings > Android kept showing an app's old version after Store > Updates** (Lyricistant 70 and
+    NadaMillas 39 while the files said 71 and 42, until the theme was reloaded). lord-droid-wm rewrote the entries
+    (renamed over the old ones, so lord-server read them again), but `sdk/apps.js` `refreshApps` compared only each
+    entry's id, name, icon and terminal mark and kept the old list when only `androidVersion` changed. It now compares
+    the Android version, notification and push state too (`androidmodel.js` `launcherEntriesSame`), so the reads the
+    Store already makes after an install, update or removal (at once and 3, 10 and 30 s later) update the page open or
+    not. Test: `android-model-test` (a version-only change is a new list; the other fields).
+  - **CI-1: the first clicks on an Android window that had just opened after a cold start did nothing for 2 to 10 s
+    while keys worked; which side drops them is not established yet.** LordOS's delivery was checked: a new window's
+    first clicks reach it at once, the first one 0.3 s after its first buffer with the pointer parked over it before it
+    showed (no motion), the next at 1 and 2 s (`tests/droidact_headless.sh`, part 2, with a window that sets no input
+    region). Two causes on the image's side fit what QA saw, and neither is changed here: the composer's input region
+    (LordOS-bridge hwcomposer patch 0013: a card starts with an empty region and gets the real one when its layers'
+    rectangles change; a press outside it goes to what is under the window, which can be the window's own frame, so
+    nothing visible happens while keys still go to the app), or Android dropping a touch that begins during the task's
+    launch transition (patch 0008 holds a press up to 300 + 150 ms only for a card not yet focused; a cold start's
+    transition is longer). To tell them apart, lord-server now writes one line in compositor.log for an Android
+    window's first press: "wayland: android <package>: first press sent to Android's composer, <ms> ms after its window
+    showed" (or "held back by a modal dialog"). With that line, Android let the press go (proposal for the bridge: hold
+    a press on a card until Android says its launch transition ended, bounded); with no line after a click, the press
+    never reached the window (proposal: the composer gives a new card its whole box as input region until its layers
+    say otherwise). The line only appears for a real Android client (its security context); the test client is not
+    one.
+
 - **Flow's ❖ → Ctrl reaches Android's windows as Ctrl, and menu shortcuts never go to them (E-2 follow-up,
   2026-12-15).** `wl.c` `send_remapped` (❖C, ❖V, ❖X… as Ctrl+key over a Linux window) set Ctrl only in
   `wl_keyboard.modifiers`, like the panels' paste before E-2. Android's windows get the remap and follow Ctrl from the

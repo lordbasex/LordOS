@@ -5,6 +5,12 @@
 // first. It logs one line per JS context to shell.log: "SCENE <step> current=<id> apps=<ids>". Test only: the
 // bundles go to the folder given and are never shipped.
 //   node server/tests/theme_switch_scene.mjs OUT_DIR     (writes OUT_DIR/<id>/theme.bundle.js and theme.json)
+//   node server/tests/theme_switch_scene.mjs OUT_DIR stack
+//     (QA Round 10 TS-1, tests/droidact_headless.sh) Flow and Classic only, with another driver: once four Android-like
+//     windows show (build/droidact-client stack), it opens Settings, which takes the front and the keyboard, and switches
+//     to Classic through themes.use; the new context raises every Android window at 7 s as the composer's granted raise
+//     would, and logs which window is in front and has the keyboard, again and again for 24 s:
+//     "SCENE stack <phase> focused=<app or app_id> front=<same> droid=<count>".
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -12,8 +18,9 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const outDir = path.resolve(process.argv[2] || '');
-if (!process.argv[2]) { console.error('usage: theme_switch_scene.mjs OUT_DIR'); process.exit(2); }
-export const ORDER = ['default', 'classic', 'workspaces', 'luna'];
+if (!process.argv[2]) { console.error('usage: theme_switch_scene.mjs OUT_DIR [stack]'); process.exit(2); }
+const stackMode = process.argv[3] === 'stack';
+export const ORDER = stackMode ? ['default', 'classic'] : ['default', 'classic', 'workspaces', 'luna'];
 
 // the same virtual '@lordos/apps' module as tools/build-theme.mjs
 const appsPlugin = {
@@ -65,12 +72,53 @@ setTimeout(() => {
 }, 5000);
 `;
 
+// TS-1's driver: step 0 (Flow) waits for the Android-like windows, opens Settings and switches; step 1 (Classic) watches
+const stackDriver = `
+import { themes } from ${JSON.stringify(path.join(root, 'sdk', 'index.js'))};
+import { launchApp } from ${JSON.stringify(path.join(root, 'sdk', 'apps.js'))};
+import { windows, wm } from ${JSON.stringify(path.join(root, 'sdk', 'windows.js'))};
+const file = () => lord.fs.home() + '/.scene-step';
+let step = 0;
+try { step = parseInt(lord.fs.read(file()), 10) || 0; } catch (e) { step = 0; }
+const droid = (w) => String((w.args && w.args.appId) || '').startsWith('waydroid.');
+const name = (w) => (w ? (droid(w) ? w.args.appId : w.app) : 'none');
+const front = () => [...windows.get()].reverse().find((w) => !w.minimized);
+const say = (phase) => console.log('SCENE stack ' + phase + ' focused=' + name(windows.get().find((w) => w.id === wm.focused())) +
+  ' front=' + name(front()) + ' droid=' + windows.get().filter(droid).length);
+if (step === 0) {
+  let n = 0;
+  const wait = setInterval(() => {
+    n++;
+    if (windows.get().filter(droid).length < 4 && n < 240) return;
+    clearInterval(wait);
+    // after the raises their maps asked for (the client sends them 1.5 s late, as Android does)
+    setTimeout(() => {
+      launchApp('settings');
+      setTimeout(() => {
+        say('before');
+        lord.fs.write(file(), '1');
+        console.log('SCENE stack switch ' + themes.use('classic'));
+      }, 1500);
+    }, 2500);
+  }, 250);
+} else {
+  // Android's composer raising its windows after the switch, as its granted xdg-activation arrives in lord-server
+  // (sdk/wayland.js 'activate'): Android's focus moves when its windows are configured again
+  setTimeout(() => {
+    for (const w of windows.get().filter(droid)) globalThis.__lordWayland(w.args.surface, 'activate', {});
+    say('raised');
+  }, 7000);
+  for (const s of [2, 4, 6, 9, 12, 16, 20, 24]) setTimeout(() => say('after' + s), s * 1000);
+  setTimeout(() => console.log('SCENE stack done'), 24500);
+}
+`;
+
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of ORDER) {
   const dir = path.join(outDir, id);
   fs.mkdirSync(dir, { recursive: true });
   await build({
-    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${driver}`, resolveDir: root, loader: 'js' },
+    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${stackMode ? stackDriver : driver}`, resolveDir: root, loader: 'js' },
     outfile: path.join(dir, 'theme.bundle.js'), bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
     plugins: [appsPlugin], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',
