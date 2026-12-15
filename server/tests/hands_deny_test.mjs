@@ -19,6 +19,9 @@ for (const id of ['network', 'sharing', 'cloud', 'privacy', 'users', 'webapps', 
   yes(`"${id}" is the person's own`, settingsPageDenied(id));
 for (const id of ['store', 'passwords', 'backup', 'disks', 'imager']) yes(`the ${id} app is the person's own`, appDenied(id) && appDenied(`${id}#2`));
 yes('an ordinary page and app are not', !settingsPageDenied('appearance') && !appDenied('notes'));
+// the "Run in the background" list (an Android app that may run with no window; the rest are stopped when their last
+// window closes, 2026-12-14) is the person's own: Settings → Android is person-only and never lent to an agent
+yes('Settings → Android (the background list) is the person\'s own', settingsPageDenied('android') && !LENDABLE_SETTINGS.includes('android'));
 // the firewall and its rules live in Settings → Privacy (Monitor registers them there)
 const monitor = readFileSync(`${root}apps/monitor/index.jsx`, 'utf8');
 yes('the firewall views are Privacy sections', /registerPrivacySection\(\{ id: 'firewall'/.test(monitor) && /registerPrivacySection\(\{ id: 'fwrules'/.test(monitor));

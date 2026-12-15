@@ -11,9 +11,10 @@
 import { workerReply } from './fs.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
-import { androidApps, shareNotice } from './androidsharemodel.js';
+import { androidApps, shareNotice, shareRaises } from './androidsharemodel.js';
 import { launcherAppsNow } from './apps.js';
 import { refreshAndroidSys } from './androidsys.js';
+import { raiseAndroidWindow } from './android.js';
 
 const native = () => (typeof lord !== 'undefined' && lord.android) || null;
 export const androidShareAvailable = () => !!native() && typeof native().share === 'function';
@@ -35,6 +36,10 @@ const nameOf = (pkg) => {
   try { return androidApps(launcherAppsNow()).find((r) => r.pkg === pkg)?.name || pkg; } catch (e) { return pkg; }
 };
 function tell(answer) {
+  // shared: that app's window to the front (its share screen is in it; QA Round 8 Z-2). A new task's window maps in
+  // front by itself.
+  const to = shareRaises(answer);
+  if (to) { try { raiseAndroidWindow(`waydroid.${to}`); } catch (e) { /* nothing to raise */ } }
   const n = shareNotice(answer, nameOf(answer && answer.pkg), !!(answer && answer.why === 'off' && (refreshAndroidSys() || {}).frozen));
   if (!n) return;
   notify({ app: 'files', title: t('files.androidShare.title'), body: t(n.key, n.vars), timeout: 8000 });

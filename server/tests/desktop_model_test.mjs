@@ -252,7 +252,31 @@ eq('notice: just over the height is not one', isNoticeWindow({ appId: '', title:
   eq('cascade: wraps to the first step', j(cascadeSpot(base, 4, [{ x: 364, y: 209 }], A)), j({ x: 268, y: 113 }));
   eq('cascade: a window a few pixels off counts as there', j(cascadeSpot(base, 0, [{ x: 271, y: 110 }], A)), j({ x: 292, y: 137 }));
   eq('cascade: a window moved away frees its spot', j(cascadeSpot(base, 0, [{ x: 268, y: 400 }], A)), j({ x: 268, y: 113 }));
-  eq('cascade: every step taken: the count\'s own', j(cascadeSpot(base, 2, [0, 1, 2, 3, 4].map((i) => ({ x: 268 + i * 24, y: 113 + i * 24 })), A)), j({ x: 316, y: 161 }));
+  // QA Round 8 C-2: the sixth window landed exactly on the fifth (every step taken: it took the count's own)
+  eq('cascade: every step taken: the next round, one step to the end side', j(cascadeSpot(base, 2, [0, 1, 2, 3, 4].map((i) => ({ x: 268 + i * 24, y: 113 + i * 24 })), A)), j({ x: 340, y: 161 }));
+  {
+    // QA's exact case: five Android windows at 364,209 / 268,113 / 292,137 / 316,161 / 340,185, the sixth with n = 5
+    const five = [[364, 209], [268, 113], [292, 137], [316, 161], [340, 185]].map(([x, y]) => ({ x, y }));
+    const six = cascadeSpot(base, 5, five, A);
+    eq('cascade (C-2): the sixth is on no corner of the five', five.some((o) => Math.abs(o.x - six.x) < 8 && Math.abs(o.y - six.y) < 8), false);
+    // 6 to 30 windows opened one after the other (the count growing, or stuck as in O-2): never two on one corner
+    for (const stuck of [false, true]) {
+      // room: how many windows the area holds on corners of their own (a big window in a small area: the area squeezes
+      // the cascade's steps onto each other; still none of the first ones shares a corner)
+      for (const [name, b, area, st, sl, room] of [['android', base, A, 24, 5, 25], ['lordos app', { x: 580, y: 263, w: 640, h: 420 }, A, 30, 6, 36],
+        ['big window, small area', { x: 40, y: 60, w: 1180, h: 600 }, { x: 0, y: 40, w: 1280, h: 680 }, 24, 5, 8]]) {
+        const open = [];
+        let clash = 0;
+        for (let i = 0; i < 30; i++) {
+          const p = cascadeSpot(b, stuck ? 1 : i, open, area, st, sl);
+          if (open.some((o) => o.x === p.x && o.y === p.y)) clash = clash || i + 1;
+          eq(`cascade: window ${i + 1} inside the work area (${name}${stuck ? ', count stuck' : ''})`, p.x >= area.x && p.y >= area.y && p.x + b.w <= area.x + area.w && p.y + b.h <= area.y + area.h, true);
+          open.push(p);
+        }
+        eq(`cascade: no window exactly on another among the first ${room} (${name}${stuck ? ', count stuck' : ''})`, clash === 0 || clash > room, true);
+      }
+    }
+  }
   // always inside the work area, in each theme's (Flow's Dock below, Classic's bar on top, a second display)
   for (const [name, area] of [['flow', A], ['classic top bar', { x: 0, y: 40, w: 1280, h: 680 }], ['second display', { x: 1920, y: 0, w: 1280, h: 1024 }]]) {
     const b = { x: area.x + area.w - 600, y: area.y + area.h - 400, w: 640, h: 420 };

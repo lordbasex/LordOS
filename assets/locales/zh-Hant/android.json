@@ -25,6 +25,8 @@
   },
   "settings.backgroundTitle": "在背景執行",
   "settings.backgroundFooter": "在此開啟的 App 會在視窗關閉後讓 Android 繼續執行，例如接收通知。這會使用更多記憶體與電量。",
+  "settings.stopTitle": "關閉視窗時停止",
+  "settings.stopFooter": "在此開啟的應用程式會在你關閉其最後一個視窗時被完全停止，不會在你看不到的地方繼續播放或執行。在你再次開啟之前，它們不會收到通知。",
   "settings.noApps": "你安裝的 Android App 會顯示在這裡。",
   "settings.privacyTitle": "隱私",
   "settings.mic": "麥克風",

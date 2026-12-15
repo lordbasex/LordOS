@@ -35,7 +35,7 @@ import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profi
 import { androidPackageOfDesktop } from './androidsysmodel.js';
 import { androidOfEntry, androidCommentKey, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
-import { openAndroidApp, launchAndroidEntry, LOADING_APP } from './android.js';
+import { openAndroidApp, launchAndroidEntry, raiseAndroidWindow, LOADING_APP } from './android.js';
 
 const DESKTOP = 'desktop:';
 export const isLinuxApp = (id) => String(id).startsWith(DESKTOP);
@@ -274,6 +274,8 @@ export function launchApp(id) {
     if (androidPackageOfDesktop(desktopId)) {
       // once Android can take it: started or thawed, its launcher up, tried again while no window maps (android.js)
       const droid = linux.get().find((a) => a.desktopId === desktopId && a.android?.pkg);
+      // already open (under a LordOS window, say): its window comes forward, as from the Dock (QA Round 8 L-1)
+      raiseAndroidWindow(desktopId);
       const run = () => {
         const r = launchAndroidEntry(desktopId, () => launchLinux(desktopId), droid?.name);
         return r && typeof r.then === 'function' ? r.catch((e) => { notify({ app: 'settings', title: errorText(e) }); return false; }) : r;

@@ -365,6 +365,38 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Android windows come to the front when the person asks for them (QA 2026-12-14, Round 8 on Android 17: L-1, Z-1,
+  Z-2, C-2).** Android's composer asks LordOS to raise a window only when Android's own focus moves to its task, and
+  that missed three cases. All of them are now decided on LordOS's side, with no change to the Android image:
+  - **L-1 (medium):** an Android app already open under a LordOS window, opened again from the launcher, Start or
+    Search, stayed behind (4 of 4 in Flow and Classic). Android saw its task as visible and focused, logged
+    `onActivityRestartAttempt ... wasVisible=true`, and asked for no raise. `launchApp` now brings that app's window
+    forward itself, as the Dock's click does (`sdk/android.js` `raiseAndroidWindow`, `sdk/androidmodel.js`
+    `androidWindowToRaise`), then runs the launch as before. It is asked after the Hands gate (`agentLaunchRefused`),
+    so an AI agent's launch of a person-only app is still refused, and only while Android takes the launch
+    (`androidLaunchGate`).
+  - **Z-2:** after Files' "Share with an Android app", the app shared with now comes to the front when the share went
+    through (`sdk/androidsharemodel.js` `shareRaises`). Before, Markor got the text and stayed behind Files.
+  - **Z-1:** when a new Android app opened, Android's focus bounced back to the previous task, and its composer's late
+    raise put the previous app's window over the new one (4 of 15 opens from the Store, the launcher and Search). An
+    xdg-activation raise of an Android window is now dropped in two cases: while a new Android window that showed
+    less than 1.5 s ago is in front, and for 4 s after the person opened another Android app (`androidRaiseDropped`,
+    `sdk/wayland.js`). The rule only ever drops a raise of Android's own windows. Any other app's raise, and an
+    Android app opening another app's task later, go on as before. Together with the image's hwc patch 0028, it also
+    keeps an app that crashed as it opened from bringing another app forward.
+  - **C-2 (low):** with every step of the cascade taken (five windows open), the sixth window landed exactly on the
+    fifth. `cascadeSpot` (`sdk/desktopmodel.js`) now starts the cascade again one step to the end side, for as many
+    rounds as it has steps. With all of those taken, it picks the spot farthest from every corner already there.
+    This applies to Linux, Android and LordOS windows.
+  Tests:
+  - `tests/android_model_test.mjs`: opening the app again raises its window, never a notice, a floating window or a
+    native window. The late raise is dropped after a new window or a launch and kept otherwise. A crashed launch
+    raises no other app.
+  - `tests/android_share_model_test.mjs`: only a share that went through raises the app.
+  - `tests/desktop_model_test.mjs`: QA's five windows plus a sixth that lands on none of their corners, and 30 windows
+    in three layouts with no two on one corner while the area has room.
+  - `tests/android_ux_scene`, headless: an Android window under Settings comes forward when it is opened again. A late
+    raise right after another Android app's launch is dropped, and the same raise later goes through.
 - **Files → Share with an Android app said "Android is off" while Android was only paused (QA 2026-12-13).**
   lord-server answers one word, "off", for stopped and for paused; the sheet and the drop's notice now say "Android is
   paused. Open an Android app first, then try again." when Android is frozen (`sdk/androidsharemodel.js` `whyKey`),
@@ -815,6 +847,40 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
+- **Android apps the person chooses stop when their last window is closed (approved by the maintainer 2026-12-14;
+  opt-in).** Closing an Android app's window only removed its task, so its services kept running: VLC kept playing
+  audio with no window. Settings → Android has a new list, "Stop when its window closes": for an app turned on there,
+  when its last window is closed through LordOS (its close button, a key, Hands' close), lord-server asks the app to
+  stop one second later (`am force-stop`, under the 5 s after which the lifecycle pauses Android). It is opt-in
+  because a force-stopped app also gets no push or notifications until it is opened again: closing WhatsApp's or
+  Signal's window must never silence its messages by default. "Run in the background" and the new list exclude each
+  other per app, and the background list wins if `settings.json` names an app in both. Both lists are the person's
+  own: lord-server reads them from `settings.json` (protected from `lord.fs`) on the worker just before asking, and a
+  file it can't read stops nothing; Settings → Android is person-only for agents. Every stop asked leaves one line in
+  `compositor.log` with the package, the reason ("its last window closed") and the result (stopped, or not stopped
+  and why: not chosen, background, settings unreadable, Android paused or not ready, refused). Only the last window
+  itself counts, and only when LordOS asked that window to close (within 10 s): never an app that closed its own
+  window, a launch's splash, Android leaving or stopping, or a paused Android. Once the session is ending (`lord.quit`,
+  or `wl_close_all` at logout) pending stops are dropped and no new one is scheduled, so a theme that closes windows
+  while logging out stops nothing. A window of the app that maps again, or the app opened again, cancels the stop.
+  microG's own packages (`com.google.android.gms`, `com.android.vending`) are never stopped (every app's push would
+  end). The stop is the control socket's new closed verb `stop <package>` (LordOS-bridge
+  `android/launcher/ctlproto.h`), run as root as `lord-droid app <uid> stop <package>` with a fixed argv: the package
+  by the strict grammar and in Android's own app list, never `android`, `org.lordos.*`, Android's core or microG's
+  own, never into a paused or not-ready Android, and a timed-out command's whole process group killed (an `am`
+  waiting on a frozen Android never runs later); LordOS sends it only when the installed lord-droid's caps line says
+  `app-stop`. The list's title and note in 35 languages. Tests: `droidshare-test` (the verb's grammar and a fuzz, a
+  not-installed, malformed or image-own package refused, the opt-in default, the two lists and their precedence, a
+  file that is malformed or a link, the compositor.log line, the close/last-window bookkeeping, its delay and the
+  session's end), `hands-deny-test` (the page stays the person's), LordOS-bridge `ctl-test`, `share-cli-test` and
+  `droid-app-cli-test` (the argv, every refusal, paused). Not yet tried end to end on the VM; no headless case (it
+  needs a real Android Wayland client and Android's unit).
+  Groundwork for a later default (plan A): LordOS reads `X-LordOS-Android-Notifications` (granted/denied) and
+  `X-LordOS-Android-Push` (yes/no) from an Android app's launcher entry (`androidNotifications`, `androidPush` in
+  `lord.apps.list()`; `mayNotify` in `sdk/androidsysmodel.js`, where an entry without them may notify). The words come
+  from LordOSIconExport in a later Android image (POST_NOTIFICATIONS, a receiver for FCM's c2dm RECEIVE) through
+  lord-droid-wm; nothing uses them yet. Tests: `apps-term-test`, `android-sys-model-test`, LordOS-bridge
+  `droidwm-test`.
 - **The Store's "Vendor apps" origin: official vendor APKs (in development; C1–C8 approved by the maintainer on
   2026-12-08, on by default; LordOS-bridge `docs/proto/store-commercial-design.md`).** A third origin in the Android
   section, next to F-Droid and IzzyOnDroid ("Apps de fabricantes" in Spanish and Portuguese; named apart from the
