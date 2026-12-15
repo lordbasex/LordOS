@@ -16,6 +16,10 @@
 #                          SIGCONT, only to the server started here): an app that is not flooding stays
 #   crowd                  connections that each stay under the bound, more than the limit together: the last sixteenth
 #                          of the limit stays lord-server's own, and a window opens once they have left
+#   writers                an app's paste waits to be read while another app with the keyboard sets selections it
+#                          never answers and pastes into pipes it never reads: the first paste still comes whole
+#   ctrunc                 connections that send more files in one message than libwayland has room for (253, the
+#                          kernel says MSG_CTRUNC): only the 28 that fit reach lord-server, none stays once they go
 # and in none of them lord-server's open files go up by more than the bound and a little, the window opens, and
 # lord-server goes on. No clock: a flood ends when its connection is gone, or at a count past the limit.
 # Run from server/ (tests/run_suites.sh does). Exit 77 when something it needs is missing, 1 on a failure.
@@ -66,12 +70,14 @@ sleep 2                                     # the theme is up (the trap ends lor
 grep -q "Max open files  *$LIMIT " /proc/$P/limits 2>/dev/null || { echo "lord-server's limit of open files is not $LIMIT"; exit 77; }
 LOGS="$D/server.log $D/home/.cache/lordos/compositor.log"
 R=0
-[ $# -gt 0 ] || set -- park sync dmabuf keymap feedback selection pools burst crowd poolcrowd
+[ $# -gt 0 ] || set -- park sync dmabuf keymap feedback selection pools burst crowd poolcrowd writers ctrunc
 for MODE in "$@"; do
     BEFORE=$(cat $LOGS 2>/dev/null | grep -c "wayland: client disconnected")
     N=$((LIMIT * 3))
     EACH=''
     [ "$MODE" = burst ] && N=$((PENDING * 3 / 4))
+    [ "$MODE" = writers ] && N=40
+    [ "$MODE" = ctrunc ] && N=32
     [ "$MODE" = pools ] && N=$((SHM * 2))
     [ "$MODE" = crowd ] && { EACH=$((PENDING - 28)); N=$((LIMIT / EACH + 4)); }
     [ "$MODE" = poolcrowd ] && { EACH=$((SHM - 64)); N=$((SHMALL / EACH + 2)); }
@@ -124,7 +130,7 @@ for MODE in "$@"; do
         # (lord-server's files are counted from outside every few requests and these go up and down within one
         # dispatch: the reason in the log is what tells the bound from the 256 KiB of events, which also closes them)
         keymap|feedback|selection) WANT=1 WHY="too many files waiting to be read" ;;
-        burst) WANT=0 ;;
+        burst|writers|ctrunc) WANT=0 ;;
         *) WANT=1 ;;
     esac
     BAD=''
@@ -132,6 +138,19 @@ for MODE in "$@"; do
     [ "$CLOSED" = "$WANT" ] || BAD="$BAD; the client was $([ "$CLOSED" = 1 ] && echo closed || echo left connected)"
     MOST=$PENDING
     [ "$MODE" = dmabuf ] && MOST=$DMABUFS
+    if [ "$MODE" = ctrunc ]; then
+        MOST=$((N * 28))
+        ANSWERED=$(sed -n 's/^answered //p' "$D/client.out")
+        AFTER=$(sed -n 's/^after //p' "$D/client.out")
+        [ "$ANSWERED" = "$N" ] || BAD="$BAD; $ANSWERED of $N connections were answered"
+        [ -n "$AFTER" ] && [ "$AFTER" -le 32 ] || BAD="$BAD; lord-server kept ${AFTER:-?} more files after the connections had gone"
+    fi
+    if [ "$MODE" = writers ]; then
+        set -- $(sed -n 's/^paste //p' "$D/client.out") x x; PGOT=$1 PWANT=$2
+        grep -q '^focus 1' "$D/client.out" || BAD="$BAD; the apps did not get the keyboard in turn"
+        [ "$PGOT" = "$PWANT" ] || BAD="$BAD; the first app's paste came with $PGOT of $PWANT bytes (cut short by the other app's flood)"
+        grep -q '^paste .*not the text' "$D/client.out" && BAD="$BAD; the first app's paste is not the text it copied"
+    fi
     [ -n "$PEAK" ] && [ "$PEAK" -le $((MOST + 128)) ] || BAD="$BAD; lord-server's open files went up by ${PEAK:-?} (at most $MOST and a little)"
     [ -z "$WHY" ] || echo "$SAID" | grep -q "$WHY" || BAD="$BAD; lord-server's log does not say \"$WHY\""
     kill -0 $P 2>/dev/null || BAD="$BAD; lord-server is gone"

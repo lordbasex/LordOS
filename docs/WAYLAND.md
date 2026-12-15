@@ -312,7 +312,7 @@ the home folder and survives reboots. Image previews are first stored in
    client's dmabuf planes are at most a quarter of them (16384); its mapped shm pools an eighth
    of the mappings a process may have (8191 of 65530), and all clients' pools half of them (past
    that the client with the most pools, never Xwayland, is disconnected); a selection read or a clipboard
-   write that waits for its app is one of 16 at most; and the last sixteenth of the table is
+   write that waits for its app is one of 16 at most, and of 4 for one app (its process, or its sandbox's app id), so an app that floods ends only its own (`src/wl/fifoshare.h`); and the last sixteenth of the table is
    never a client's (`tests/wlfds_headless.sh`). The bounds are per client: many clients that each stay under
    theirs can still fill the table, and then the one that sends next is disconnected and no new
    app connects until files are freed.
