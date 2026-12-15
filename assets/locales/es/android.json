@@ -26,6 +26,8 @@
   },
   "settings.backgroundTitle": "Correr en segundo plano",
   "settings.backgroundFooter": "Las apps activadas acá mantienen Android en marcha cuando se cierran sus ventanas, por ejemplo para recibir notificaciones. Usa más memoria y batería.",
+  "settings.stopTitle": "Detener al cerrar su ventana",
+  "settings.stopFooter": "Las apps activadas aquí se detienen por completo al cerrar su última ventana, para que nada siga sonando ni funcionando sin que lo veas. No reciben notificaciones hasta que las vuelvas a abrir.",
   "settings.noApps": "Las apps de Android que instales aparecen acá.",
   "settings.privacyTitle": "Privacidad",
   "settings.mic": "Micrófono",

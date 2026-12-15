@@ -1145,6 +1145,7 @@ static JSValue f_quit(JSContext *c, JSValueConst this_val, int argc, JSValueCons
         return js_throw_code(c, "hands.refused", NULL);
     }
     ui.quit_requested = 1;
+    dsh_stop_session_end();             /* windows a theme closes while logging out never stop their Android apps */
     /* a community theme logging out by itself (its code on the stack, or a call made for it): its crash count stays
      * (main.c clears it only for ends the person caused outside the theme's reach) */
     if (jst_on_stack(c)) ui.quit_by_theme = 1;
@@ -2412,6 +2413,8 @@ static JSValue f_apps_linux(JSContext *c, JSValueConst this_val, int argc, JSVal
         JS_SetPropertyStr(c, o, "user", JS_NewBool(c, a->user));
         JS_SetPropertyStr(c, o, "terminal", JS_NewBool(c, a->terminal));
         if (a->android_version >= 0) JS_SetPropertyStr(c, o, "androidVersion", JS_NewFloat64(c, (double)a->android_version));
+        if (a->android_notify >= 0) JS_SetPropertyStr(c, o, "androidNotifications", JS_NewString(c, a->android_notify ? "granted" : "denied"));
+        if (a->android_push >= 0) JS_SetPropertyStr(c, o, "androidPush", JS_NewBool(c, a->android_push));
         JS_SetPropertyUint32(c, arr, (uint32_t)i, o);
     }
     return arr;
@@ -2434,6 +2437,9 @@ static JSValue f_apps_launch(JSContext *c, JSValueConst this_val, int argc, JSVa
         explicit_bzero(token, sizeof token);
         return o;
     }
+    /* an Android app opened again: a stop still pending from closing its last window is dropped (a cold launch can take
+     * longer than the stop's delay) */
+    if (!strncmp(id, DSH_APP_PREFIX, sizeof DSH_APP_PREFIX - 1)) dsh_stop_cancel(id + sizeof DSH_APP_PREFIX - 1);
     int ok = apps_launch(id) == 0;
     JS_FreeCString(c, id);
     return JS_NewBool(c, ok);

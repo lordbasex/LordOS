@@ -26,6 +26,8 @@
   },
   "settings.backgroundTitle": "Exécuter en arrière-plan",
   "settings.backgroundFooter": "Les apps activées ici gardent Android en marche après la fermeture de leurs fenêtres, par exemple pour recevoir des notifications. Cela utilise plus de mémoire et de batterie.",
+  "settings.stopTitle": "Arrêter à la fermeture de sa fenêtre",
+  "settings.stopFooter": "Les apps activées ici sont arrêtées complètement quand vous fermez leur dernière fenêtre, pour que rien ne continue de jouer ou de tourner sans que vous le voyiez. Elles ne reçoivent plus de notifications jusqu'à ce que vous les rouvriez.",
   "settings.noApps": "Les apps Android que vous installez apparaissent ici.",
   "settings.privacyTitle": "Confidentialité",
   "settings.mic": "Micro",
