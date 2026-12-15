@@ -16,6 +16,12 @@ import { Surface } from './Surface.jsx';
 import { ActivityIcon, FolderGlyph, PageGlyph, SearchGlyph } from '../glyphs.jsx';
 import { activities, noteLaunch } from '../state.js';
 import { tween, EASE } from '../motion.js';
+import * as SDK from '@lordos/sdk';
+// (LordOS Hands) an app only the person opens: its tile is final for an AI agent (LordOS refuses the launch anyway; an
+// older LordOS without appPersonOnly marks nothing)
+const personOnly = (id) => { try { return typeof SDK.appPersonOnly === 'function' && !!SDK.appPersonOnly(id); } catch (e) { return false; } };
+// and the reason LordOS gives the agent's press (what open_app says), not the final step's own
+const personOnlyWhy = (id) => { try { return typeof SDK.appPersonOnlyWhy === 'function' ? SDK.appPersonOnlyWhy(id) : undefined; } catch (e) { return undefined; } };
 
 const W = 680;
 const ROW = 44;
@@ -31,7 +37,7 @@ function resultGlyph(t, it, sec) {
 
 const Row = memo(function Row({ t, it, sec, selected, onPick, onHover }) {
   return (
-    <View onClick={() => onPick(it)} onMouseEnter={onHover} handsFinal={it.final === true ? true : undefined} handsSelected={!!selected}
+    <View onClick={() => onPick(it)} onMouseEnter={onHover} handsFinal={it.final === true ? true : undefined} handsFinalWhy={it.final === true ? it.finalWhy : undefined} handsSelected={!!selected}
       style={{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 10, backgroundColor: selected ? t.accent : 'transparent' }}>
       <View style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>{resultGlyph(t, it, sec)}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -45,7 +51,7 @@ const Row = memo(function Row({ t, it, sec, selected, onPick, onHover }) {
 const AppTile = memo(function AppTile({ t, a, selected, onPick, onMenu }) {
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={(e) => onPick(a, e)} handsSelected={!!selected} onContextMenu={(e) => onMenu(a, e)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={(e) => onPick(a, e)} handsSelected={!!selected} handsFinal={personOnly(a.id) || undefined} handsFinalWhy={personOnlyWhy(a.id)} onContextMenu={(e) => onMenu(a, e)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: 98, height: 86, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, paddingHorizontal: 4,
         backgroundColor: selected ? t.accent : hover ? t.hover : 'transparent' }}>
       <a.Icon size={36} />

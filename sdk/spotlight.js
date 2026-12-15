@@ -20,7 +20,7 @@ import { logOut } from './sessionrestore.jsx';
 import { dndActive, notifyPrefs } from './notify.js';
 import { TextInput, focusToken, restoreFocus } from './components.jsx';
 import * as fs from './fs.js';
-import { appDenied, settingsPageDenied } from './handsdeny.js';
+import { appDenied, settingsPageDenied, appPersonOnlyWhy, settingsPageWhy } from './handsdeny.js';
 
 export const spotlightOpen = createStore(false);
 let prevFocus = null;
@@ -280,6 +280,8 @@ function loadNotes() {
 // the agent's click and Enter (its lit row), and both runs refuse it for an agent's input. At every level (fail closed):
 // the person's own press, or a handoff with app:, opens them for an agent.
 export const personOpens = (kind, id) => (kind === 'app' ? appDenied(id) : kind === 'settings' ? settingsPageDenied(id) : false);
+// (QA round 8, A-3) and the reason the agent's Enter or click there is refused with: the one open_app gives (handsFinalWhy)
+export const personOpensWhy = (kind, id) => (kind === 'app' ? appPersonOnlyWhy(id) : kind === 'settings' ? settingsPageWhy(id) : undefined);
 const sources = new Map();
 export function registerSpotlightSource(id, fn) { sources.set(id, fn); return () => sources.delete(id); }
 
@@ -319,19 +321,19 @@ function buildResults(raw, apps) {
   add('apps', apps.map((a) => ({ a, s: best(q, a.name, a.genericName, a.keywords, tOptional(`shell.spotlight.keywords.${a.id}`), a.id, a.comment) }))
     .filter((x) => x.s > 0).map((x) => ({ ...x, s: x.s + usageBoost(`app:${x.a.id}`) })).sort((x, y) => y.s - x.s).slice(0, 6)
     .map(({ a, s }) => ({ key: `app:${a.id}`, score: s, title: a.name, subtitle: a.comment || a.genericName || t(`store.kind.${a.kind}`),
-      Icon: a.Icon, preview: { kind: 'app', app: a }, final: personOpens('app', a.id), run: () => launchApp(a.id) })));
+      Icon: a.Icon, preview: { kind: 'app', app: a }, final: personOpens('app', a.id), finalWhy: personOpensWhy('app', a.id), run: () => launchApp(a.id) })));
   // optional LordOS apps whose package isn't installed (Machines, Databases; sdk/optionalapps.js): their Store page, first
   // among the Store's results
   const install = installableApps().map((a) => ({ a, name: appName(a) })).map((x) => ({ ...x, s: best(q, x.name, tOptional(`shell.spotlight.keywords.${x.a.id}`), x.a.id) }))
     .filter((x) => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 2)
     .map(({ a, name, s }) => ({ key: `install:${a.id}`, score: s * 0.9, title: name, subtitle: t('shell.optional.searchHint'),
-      Icon: a.Icon, final: true, run: () => openStorePage(a.id) }));       // the Store: person-only (personOpens)
+      Icon: a.Icon, final: true, finalWhy: personOpensWhy('app', 'store'), run: () => openStorePage(a.id) }));       // the Store: person-only (personOpens)
 
   // settings
   add('settings', SETTINGS.map((id) => ({ id, name: tOptional(`settings.section.${id}`), kw: tOptional(`settings.keywords.${id}`) }))
     .filter((x) => x.name).map((x) => ({ ...x, s: best(q, x.name, x.kw) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 4)
     .map((x) => ({ key: `settings:${x.id}`, score: x.s + usageBoost(`settings:${x.id}`), title: x.name, subtitle: t('shell.spotlight.inSettings'), glyph: '⚙',
-      final: personOpens('settings', x.id), run: () => wm.open('settings', { args: { section: x.id } }) })));
+      final: personOpens('settings', x.id), finalWhy: personOpensWhy('settings', x.id), run: () => wm.open('settings', { args: { section: x.id } }) })));
 
   // system actions: only safe ones (they change a preference or ask first), never a command
   const hasSession = typeof lord !== 'undefined' && typeof lord.session !== 'undefined' && lord.session.managed();
@@ -384,7 +386,7 @@ function buildResults(raw, apps) {
     let res = [];
     try { res = lord.pkg.search(query, { limit: 20, every: true, lang: locale.get().lang.split('-')[0] }).filter((r) => r.app && !r.installed).slice(0, 5); } catch (e) { res = []; }
     install.push(...res.map((r) => ({ key: `store:${r.name}`, score: 10, title: r.app.name, subtitle: r.app.summary || r.summary, image: r.app.icon,
-      preview: { kind: 'pkg', pkg: r }, final: true, run: () => wm.open('store', { args: { search: query, package: r.name } }) })));
+      preview: { kind: 'pkg', pkg: r }, final: true, finalWhy: personOpensWhy('app', 'store'), run: () => wm.open('store', { args: { search: query, package: r.name } }) })));
   }
   add('store', install);
   // sections are ordered by their best result (the calculator always on top)
@@ -547,7 +549,7 @@ function Panel() {
             const mine = flat.indexOf(it);
             const active = it === cur;
             return h(View, {
-              key: it.key, onClick: () => run(it), handsFinal: it.final === true ? true : undefined, onMouseEnter: () => setSel(mine),
+              key: it.key, onClick: () => run(it), handsFinal: it.final === true ? true : undefined, handsFinalWhy: it.final === true ? it.finalWhy : undefined, onMouseEnter: () => setSel(mine),
               handsSelected: active,                 // the row Enter runs: lord-server asks it before an agent's Enter (docs/HANDS.md)
               style: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 6, paddingHorizontal: 8, height: 34, borderRadius: 7,
                 backgroundColor: active ? th.accent : 'transparent' },

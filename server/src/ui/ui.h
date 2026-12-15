@@ -116,6 +116,9 @@ typedef struct Node {
                                  * window (handsDeny 'person'; HANDS_DENY_PERSON, docs/HANDS.md "Preparing a window") */
     uint8_t hands_final;        /* handsFinal: the control does the final step (Restore, Delete, Connect…): an agent never
                                  * activates it, even with the window lent; 1 always, 2 inside a person-only surface only */
+    uint8_t hands_final_why;    /* handsFinalWhy: the reason an agent's press of that final control is refused with: 0 the
+                                 * final step's own ("final-action"), 1 "person-only", 2 "hidden-from-agent" (a launcher's
+                                 * row or tile of an app only the person opens: the reason open_app gives; QA round 8, A-3) */
     uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
     uint8_t hands_popup;        /* handsPopup: a menu that takes the keys while it shows, with no node holding the keyboard
                                  * focus (in a layer or drawn in place): lord-server asks what it holds, a final row

@@ -2,7 +2,7 @@
 // icons, and the open page under a title bar) plus the appearance, language and region,
 // keyboard, themes and session pages. The other pages are in their own files; all of them are built
 // from ./ui.jsx (docs/DESIGN.md, "Settings"); the wallpaper page is ./WallpaperGallery.jsx.
-import { settingsPageDeny } from '../../sdk/handsdeny.js';
+import { settingsPageDeny, settingsPageNever } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
@@ -636,7 +636,7 @@ export default function Settings() {
   const setSection = (s) => { lastSection = s; setSectionState(s); setAtHome(false); subPage.set(null); if (side.narrow) side.close(); };
   // the mouse's back and forward buttons (#234) walk sections and a section's sub-pages (subpage.js: Wallpaper's collections)
   const sub = useStore(subPage);
-  useVisitHistory(placeOf(section, sub), (p) => { const [s, sp] = splitPlace(p); lastSection = s; setSectionState(s); subPage.set(sp); });
+  useVisitHistory(placeOf(section, sub), (p) => { const [s, sp] = splitPlace(p); if (agentPicksNever(s)) return; lastSection = s; setSectionState(s); subPage.set(sp); });
   // 'themes' (the old Themes page, links from older help) now opens Appearance
   // (0.8.9.6.2) AI's pages are sub-pages: { section: 'ai', page: 'sentinela' } opens Sentinela's (set after setSection clears it)
   useEffect(() => {
@@ -658,7 +658,16 @@ export default function Settings() {
   const q = foldSearch(query.trim());
   // a section picked from a search: a query that only one of Hands' pages answers ("audit", "agent motion") opens that
   // page (searchmodel.js handsSearchFor); anything else opens the section as always
-  const pick = (id) => { const hp = id === 'ai' ? handsSearchFor(query, tr) : null; setSection(id); if (hp) subPage.set(handsPlace(hp)); };
+  // (Hands) a page no level opens (Privacy, Sharing) is not picked for an agent's input (its sidebar row, search and
+  // Enter): the call says person-only, as the shell's launch gate does for a link to it
+  const agentPicksNever = (id) => {
+    if (!settingsPageNever(id)) return false;
+    let agent = false;
+    try { agent = typeof lord !== 'undefined' && !!lord.hands?.injecting?.(); } catch (e) { agent = true; }
+    if (agent) { try { lord.hands?.refuseInput?.('person-only'); } catch (e) { /* not picked anyway */ } }
+    return agent;
+  };
+  const pick = (id) => { if (agentPicksNever(id)) return; const hp = id === 'ai' ? handsSearchFor(query, tr) : null; setSection(id); if (hp) subPage.set(handsPlace(hp)); };
   // Mouse & Trackpad always shows (its touchpad rows need a touchpad, which lord-sessiond lends with the monitor);
   // hasPad is still passed to sectionShown, which only hides Board firmware off a Raspberry Pi 5
   const hasPad = useTrackpads().some((d) => d.kind === 'touchpad');
@@ -682,7 +691,7 @@ export default function Settings() {
   const skinned = useSkinned('settings');
   const info = useSystemInfo(60000);
   const vm = skinned ? settingsViewModel({ atHome, section, query, groups, groupIndex, tr, SectionIcon, userName: info.fullName || info.user, admin: info.admin }, {
-    open: (id) => { if (SECTIONS.some(([x]) => x === id) && sectionShown(id, hasPad, pi5, gpus)) setSection(id); },
+    open: (id) => { if (SECTIONS.some(([x]) => x === id) && sectionShown(id, hasPad, pi5, gpus) && !agentPicksNever(id)) setSection(id); },
     home: () => { if (homeSkin) { setAtHome(true); subPage.set(null); } },
     search: (q) => setQuery(String(q || '')),
     users: () => setSection('users'),

@@ -500,6 +500,7 @@ export function snapZoneAt(x, y) {
 }
 // Snaps window `id` to `zone` in the work area of its display (or of `display`).
 function snapTo(id, zone, display) {
+  if (agentRestoreRefused(id)) return;   // (QA round 8 review) a snap or Maximize brings a minimized window back too
   windows.set((ws) => ws.map((w) => {
     if (w.id !== id) return w;
     const restore = w.snapped ? w.restore : { x: w.x, y: w.y, w: w.w, h: w.h };
@@ -614,7 +615,43 @@ export function setOpenGate(fn) { openGate = typeof fn === 'function' ? fn : nul
 // person lent among them, still comes forward without them). A test that throws refuses.
 let agentLaunchGate = null;
 export function setAgentLaunchGate(fn) { agentLaunchGate = typeof fn === 'function' ? fn : null; }
-export const agentLaunchRefused = (id) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id)); } catch (e) { return true; } };
+export const agentLaunchRefused = (id, args) => { try { return !!agentLaunchGate && !!agentLaunchGate(String(id), args && typeof args === 'object' ? args : null); } catch (e) { return true; } };
+// (QA round 8, HL-3) a minimized window brought back (the Dock's icon, its minimized tile, the switcher) is an opening as
+// far as an agent's input goes: an app only the person opens isn't restored for it, as open_app and a launch refuse it.
+// A window that already shows is raised as before.
+// The app is the window record's own: an isolated app's window is linux#N, its app in args.own (sdk/wayland.js), never the
+// id. A modal dialog brings its parent back too, and a parent its dialogs (dialogmodel.js followParents, at any depth):
+// every minimized window of that family, up the args.parent chain and down to the dialogs of dialogs, is asked; a cycle
+// or a family past 64 windows refuses (fail closed).
+const windowAppOf = (w) => (w.args?.surface && typeof w.args.own === 'string' && w.args.own) || w.app || String(w.id).split('#')[0];
+export function restoreFamily(ws, id, max = 64) {
+  const byId = new Map(ws.map((w) => [w.id, w]));
+  const parentOf = (w) => (typeof w?.args?.parent === 'string' ? byId.get(w.args.parent) : null);
+  const seen = new Set();
+  let root = byId.get(id);
+  if (!root) return [];
+  for (let p = parentOf(root); p; p = parentOf(p)) { if (seen.has(p.id) || seen.size >= max) return null; seen.add(p.id); root = p; }
+  seen.clear();
+  const out = [], todo = [root];
+  while (todo.length) {
+    const w = todo.pop();
+    if (seen.has(w.id)) continue;
+    if (seen.size >= max) return null;
+    seen.add(w.id);
+    out.push(w);
+    for (const c of ws) if (c.args?.parent === w.id && !seen.has(c.id)) todo.push(c);
+  }
+  return out;
+}
+const agentRestoreRefused = (id) => {
+  const ws = windows.get();
+  const w = ws.find((x) => x.id === id);
+  if (!w || !w.minimized) return false;
+  if (agentLaunchRefused(windowAppOf(w), null)) return true;
+  const fam = restoreFamily(ws, id);
+  if (fam === null) { try { return typeof lord !== 'undefined' && !!lord.hands?.injecting?.(); } catch (e) { return true; } }
+  return fam.some((x) => x.id !== id && x.minimized && agentLaunchRefused(windowAppOf(x), null));
+};
 export const openAllowed = (appId, opts = {}) => !openGate || openGate(appId, opts) !== false;
 
 export const wm = {
@@ -646,9 +683,13 @@ export const wm = {
     const id = opts.instance ? `${appId}#${opts.instance}` : opts.new ? `${appId}#${seq}` : appId;
     // only the exact window already open, raised without arguments, needs no asking (a new instance, or arguments that
     // take an open one elsewhere, a deep link to another page or action, are an opening)
-    if ((opts.args || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId)) return null;
+    // one copy of the arguments, read once: the gate is asked about the very values the window gets (a getter can't answer
+    // the gate one section and the app another)
+    const given = opts.args && typeof opts.args === 'object' ? { ...opts.args } : opts.args ? {} : null;
+    if ((given || !windows.get().some((w) => w.id === id)) && agentLaunchRefused(appId, given)) return null;
+    if (!given && agentRestoreRefused(id)) return null;   // the exact window, but minimized: brought back is an opening
     if (opts.new && !opts.instance) seq++;
-    const args = opts.args ? { ...opts.args, nonce: seq++ } : null;
+    const args = given ? { ...given, nonce: seq++ } : null;
     if (globalThis.__lordTiming && typeof lord !== 'undefined' && lord.now) openedAt.set(id, lord.now());
     // a transient desktop holds its full-screen window only: a window opened while it shows goes to its home desktop
     const desktop = desktopList.get().includes(opts.desktop) ? opts.desktop : homeDesktop(activeDesktop.get());
@@ -681,13 +722,14 @@ export const wm = {
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    if (agentRestoreRefused(id)) return;
     focusAsked.set(focusAsked.get() + 1);
     setDesktopFocus(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));
   },
   // To the front of its own desktop, whichever is showing.
-  raise: (id) => windows.set((ws) => raiseUnlessTop(ws, id)),
+  raise: (id) => { if (!agentRestoreRefused(id)) windows.set((ws) => raiseUnlessTop(ws, id)); },
   // To another desktop: the window leaves, and the desktop in view stays.
   // A transient desktop takes no other window: sent there, the window goes to that desktop's home.
   moveToDesktop(id, desktop) {
@@ -815,6 +857,7 @@ export const wm = {
   // that desktop comes into view; leaving full screen (or closing the window) removes it and the window is back on its
   // desktop with its frame. Without it, or for a capture, full screen is in place as before.
   setFullscreen: (id, on = true, { capture = false, shell = false } = {}) => {
+    if (on && agentRestoreRefused(id)) return;      // full screen brings a minimized window back too
     const w = windows.get().find((x) => x.id === id);
     const rec = transientDesktops.get().find((r) => r.win === id);
     if (!on && rec) { if (rec.linux && linuxExit) linuxExit(id); dissolveTransient(rec); return; }

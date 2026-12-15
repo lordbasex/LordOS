@@ -14,6 +14,30 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Hands: the follow-ups of QA Round 7 (not in any release).** Every delivery of an AI agent's input now answers the
+  shell's refusal with its reason instead of "done": a scroll, typed text and its Enter or Tab (machine and human
+  mode), a drag's press, moves and drop, a hover and a value set (`hands.c` `inject_begin`/`inject_end`; before, only a
+  click and a key did). A Settings deep link to a page no level opens (Privacy, Sharing), or with a section that isn't a
+  plain string, is refused to the agent's input as a launch is (`handsdeny.js` `deepLinkNever`, asked by the launch
+  gate in `windows.js`, which now reads the arguments once), and in an open Settings window the agent's click on its
+  sidebar row or Enter in the search doesn't pick it either. A drag the shell refuses on the way is let go where it
+  began, never over what was refused. Files' Empty Trash and Delete in the Trash, dropped for an agent's input, tell its call
+  `person-only`. The app's own menus in Flow's and Cube's menu bar (the ones the focused app
+  adds) carry that window (`handsWin`), so the audit records a click there as the app's, not the shell's; the shell's
+  menus (LordOS, the app menu, Window with the open windows, Help) stay untied, so a lent or allowlisted window's
+  scope never takes in the other-window rows (`hands_model_test`). The official launchers (Flow's app grid, Cube's
+  launcher, Workspaces' Apps view, Classic's start menu) mark an app only the person opens final on its tile (new SDK
+  export `appPersonOnly`). Luna's Files menu lights one row when the keyboard drives it. docs/HANDS.md now states that
+  the launch gate is stricter than `open_app` at level `full` (fail closed). Tests: `hands-test` (a scroll and typed
+  text whose effect the shell refused answer it), `hands_deny_test`, `launch_gate_scene`; themes `menu-marks-test`,
+  `session-rows-test`. From QA round 8 (Android 17 test build): the agent's click on the Dock icon of a minimized
+  Store (Flow, Cube) restored it although `open_app` refused it; a minimized window of an app only the person opens is
+  now brought back only by the person (the Dock, its minimized tile, the switcher, opening it again; one that shows is
+  raised as before). And an agent's Enter or click on such an app in Search (every theme), Classic's Start or a
+  launcher's tile said `final-action`; it now says what `open_app` says (`person-only` or `hidden-from-agent`), through
+  the new `handsFinalWhy` prop, which changes only the reason (`build/hands-test`, `launch_gate_scene`,
+  `hands_deny_test`, themes `session-rows-test`).
+
 - **The emoji panel takes the keyboard over an isolated app or a Linux app (E-1, QA Round 7 and 8, 2026-12-14).**
   With Calendar (an isolated app, `lord-server --app`, which reaches the desktop as a Wayland window) or any Linux
   window in front, ❖. or ❖⌃Space opened the panel but what the person typed to search went into the app's own focused
