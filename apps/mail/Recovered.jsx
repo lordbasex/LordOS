@@ -42,7 +42,8 @@ export function RecoveredDrafts() {
             {o.lost ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.recover.lost')}</Text> : null}
           </View>
           <Button small primary label={t('mail.att.open')} onClick={() => { compose(draftOfEntry(o.entry, o.slot)); gone(o.slot); }} />
-          <Button small label={sure === o.slot ? t('mail.recover.discardSure') : t('mail.recover.discard')}
+          {/* final (QA Round 11, HF-1 sweep): dropping a recovered unsent message for good is the person's own press */}
+          <Button small final label={sure === o.slot ? t('mail.recover.discardSure') : t('mail.recover.discard')}
             onClick={() => { if (sure !== o.slot) { setSure(o.slot); return; } dropRecovery(o.slot); setSure(null); gone(o.slot); }} />
         </View>
       ))}

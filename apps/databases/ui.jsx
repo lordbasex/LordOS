@@ -124,13 +124,14 @@ export const Icons = {
 export const Dot = ({ color, size = 8 }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || 'transparent', border: color ? 'none' : '1px solid rgba(128,128,128,0.6)' }} />;
 
 // ---- buttons ----
-// the mocks' buttons: gray, primary (accent) or a link
-export function Btn({ label, onClick, primary, disabled, link, danger, small, icon, style, title }) {
+// the mocks' buttons: gray, primary (accent) or a link; final: a step only the person takes (Hands, docs/HANDS.md "Final
+// controls": throwing away edits not applied yet)
+export function Btn({ label, onClick, primary, disabled, link, danger, small, icon, style, title, final }) {
   const p = usePal();
   const [hover, setHover] = useState(false);
   const bg = link ? 'transparent' : primary ? (danger ? '#e5483f' : p.accent) : p.control;
   return (
-    <View onClick={disabled ? undefined : onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title={title}
+    <View onClick={disabled ? undefined : onClick} handsFinal={final === true ? true : undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title={title}
       style={{ height: small ? 22 : 28, paddingHorizontal: link ? 2 : small ? 9 : 14, borderRadius: small ? 6 : 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
         backgroundColor: bg, opacity: disabled ? 0.45 : hover && !link ? 0.86 : 1, ...style }}>
       {icon ? icon(primary ? '#fff' : p.text) : null}
@@ -141,11 +142,11 @@ export function Btn({ label, onClick, primary, disabled, link, danger, small, ic
 }
 
 // a small icon button of the footers (+ − duplicate refresh, pages)
-export function IconBtn({ glyph, icon, title, onClick, disabled, active, size = 15 }) {
+export function IconBtn({ glyph, icon, title, onClick, disabled, active, size = 15, final }) {
   const p = usePal();
   const [hover, setHover] = useState(false);
   return (
-    <View onClick={disabled ? undefined : onClick} title={title} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={disabled ? undefined : onClick} handsFinal={final === true ? true : undefined} title={title} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: 28, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1,
         backgroundColor: active ? p.hover : hover && !disabled ? p.hover : 'transparent' }}>
       {icon ? icon(p.dim) : <Text style={{ fontSize: size, color: p.dim }}>{glyph}</Text>}

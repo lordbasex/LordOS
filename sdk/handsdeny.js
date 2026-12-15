@@ -14,8 +14,11 @@ export const PERSON_ONLY_SETTINGS = Object.freeze(['network', 'sharing', 'cloud'
 
 // Whole apps (apps/<id>): the Store (software), Passwords (the vault and the keyring), Backups (destinations and their
 // encryption), Disks and Imager (formatting and writing disks), the installer, the remote desktop client (credentials),
-// and the three apps that turn the camera or the microphone on (Camera, LordOS Studio, the Voice Recorder; see CAPTURE_APPS).
-export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk', 'camera', 'studio', 'recorder']);
+// the three apps that turn the camera or the microphone on (Camera, LordOS Studio, the Voice Recorder; see CAPTURE_APPS),
+// and Force Quit (QA Round 11, HF-1: it ends any of the person's apps without asking, and what was not saved is lost;
+// person-only, so an agent's input neither opens it from the crown or Start menu or its ❖⌥Esc, nor uses a window of it
+// the person opened, below `full`; the app's own button is final as well).
+export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', 'disks', 'imager', 'installer', 'remote-desk', 'camera', 'studio', 'recorder', 'forcequit']);
 
 export const settingsPageDenied = (id) => PERSON_ONLY_SETTINGS.includes(id);
 export const appDenied = (id) => PERSON_ONLY_APPS.includes(String(id || '').split('#')[0]);
@@ -60,3 +63,19 @@ export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[
 export const appPersonOnlyWhy = (id) => (appDenied(id) ? (appNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
 export const settingsPageWhy = (id) => (settingsPageDenied(id) ? (settingsPageNever(id) ? 'person-only' : 'hidden-from-agent') : undefined);
 export const appDeny = (id) => (appDenied(id) ? (appNever(id) ? 'never' : appLendable(id) ? 'person' : true) : undefined);
+
+// (QA Round 11, HF-1) an AI agent's input is being delivered now and its level is below `full`: the natives' check for a
+// step that ends one of the person's apps or processes, or throws away what they had not saved, whatever drew the
+// control (Force Quit, Sentinela's End and block, a machine's shutdown from an alert). The person's own input, and an
+// agent at `full` (which reaches person-only places, each action `danger` in the trail), are let through. The caller
+// answers the agent's call with lord.hands.refuseInput('hidden-from-agent') (refuseAgentInput below).
+export function agentInputBelowFull() {
+  try {
+    if (typeof lord === 'undefined' || typeof lord.hands?.injecting !== 'function' || !lord.hands.injecting()) return false;
+    return !(typeof lord.hands.agentOpen === 'function' && lord.hands.agentOpen());
+  } catch (e) { return true; }
+}
+export function refuseAgentInput(word = 'hidden-from-agent') {
+  try { if (typeof lord !== 'undefined' && typeof lord.hands?.refuseInput === 'function') lord.hands.refuseInput(word); } catch (e) { /* refused anyway */ }
+  return 'hands.refused';
+}

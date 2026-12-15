@@ -14,6 +14,35 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Force Quit is the person's own: an AI agent no longer ends one of their apps and loses its unsaved work (QA Round
+  11, HF-1, 2026-12-15).** In human mode at level approve an agent opened the crown menu → *Force Quit…*, chose
+  FeatherPad with unsaved text and pressed *Force Quit*: nothing was refused, the text was lost, and the trail said
+  `write` / `ok` (seen in Workspaces and Flow). The button was a plain destructive `Button` (`'auto'`: final only inside
+  a person-only surface), while docs/HANDS.md makes the same kind of loss (Empty Trash, Delete Immediately) final
+  everywhere. Now Force Quit is a person-only app (`sdk/handsdeny.js` `PERSON_ONLY_APPS`): below `full` the agent's
+  input doesn't open it from Flow's and Cube's crown menu, Workspaces' system menu, ❖⌥Esc or `open_app` (the launch
+  gate answers `hidden-from-agent`, as for the Store's row), and a Force Quit window the person opened is theirs (its
+  frame is `handsDeny`, so a click, a key or a read there is refused, in Luna's skin too). Its button is `final`
+  everywhere, and `forceQuit()` itself (`sdk/appcontrol.js`) refuses an agent's input below `full` whatever drew the
+  button (a skin's command, a theme's own call) and tells the call `hidden-from-agent`. At `full` the agent reaches it
+  as it reaches every person-only app, and each click there is `danger` in the trail. Tests:
+  `tests/forcequit_skin_scene.mjs` (the skin's command refused to an agent below `full`, allowed at `full` and to the
+  person), `tests/hands_deny_test.mjs` and `tests/hands_e2e.py` 14h in all five official themes (open_app, ❖⌥Esc, the
+  menu row, and the rows and button of a window the person opened; the Text Editor and its unsaved text survive).
+  A sweep for the same kind of step found more, now final everywhere (`final` / `handsFinal`): Monitor's Quit, Force
+  Quit and Quit All, every button that ends a process (Quit too: most apps end on SIGTERM without asking to save); Get
+  Info's End and Add to blocklist; Settings → AI → Sentinela's End and block and a machine's shutdown, also refused in
+  `runSentinelaAction` and `runInvestigateAction` themselves (`sdk/sentinela.js`), since the alert's notification draws
+  them in layer 95, where an agent's click lands; Machines' Force Off and Reset in the library's menu, the window's
+  power button and Actions menu (where Force Off wasn't even marked destructive) and the shutting-down card (Machines'
+  `Btn` ignores `danger`), and a group's Force Off Both; Machines' own menus (`PopMenu`: the library's ··· and
+  right-click menus, the window's power button) now put their rows' Hands marks on them (`rowFinal`), so
+  these rows and a group's Delete, final before but unmarked there, are refused to an agent's click; the Terminal's Close sheet when processes are running (its Enter too); the
+  Text Editor's Don't save (`tests/hands_e2e.py` 20 now has the agent refused and the person's own press closing it);
+  Mail's Discard of a recovered unsent message; Databases' Discard of structure edits not applied, and its ↻ while
+  there are some (its `Btn` and `IconBtn` take `final` now). The shared check is `sdk/handsdeny.js`
+  `agentInputBelowFull` / `refuseAgentInput` (fails closed); `tests/hands_deny_test.mjs` pins every mark. docs/HANDS.md
+  "Ending an app or a process" lists what was checked and what was left on purpose.
 - **The clipboard panel takes the keyboard too, and both panels say so over a password field (E-1 follow-up,
   2026-12-14).** The clipboard panel (❖V over an isolated app, ❖⇧V anywhere) lives in the same popover layer as the
   emoji panel and had the same leak, on purpose until now (it kept the app's keyboard to paste into it): with a Linux

@@ -24,6 +24,7 @@ import * as fs from './fs.js';
 import { t, appName } from './i18n.js';
 import { compareNames } from './collate.js';
 import { lazyCount } from './lazycount.js';
+import { agentInputBelowFull, refuseAgentInput } from './handsdeny.js';
 
 // the theme's own panels; a Linux window also runs under a built-in app id, but it is an app
 const isShellPanel = (w) => !!getApp(w.id)?.builtin && !String(w.id).startsWith('linux#');
@@ -149,11 +150,15 @@ export function runningApps() {
   return [...groups.values()].sort((a, b) => compareNames(a.name, b.name));
 }
 
+// (QA Round 11, HF-1) an AI agent's input below `full` never sets it off, whatever drew the button (Force Quit is
+// person-only, sdk/handsdeny.js; this is the same rule for a skin or a theme that calls it from elsewhere): what the app
+// had not saved would be lost. The agent's call answers hidden-from-agent, as for the Force Quit window itself.
 // Force Quit, without asking the app: a Linux app's or an isolated app's process gets SIGKILL from
 // lord-server (lord.wayland.kill: only its own client of this user, never lord-server; an X11 window
 // is asked to close instead, since every X11 app shares Xwayland); a built-in app that runs inside
 // the session closes without its close guard. Returns '' or an error code.
 export function forceQuit(key) {
+  if (agentInputBelowFull()) return refuseAgentInput();
   const g = runningApps().find((x) => x.key === key);
   if (!g) return 'app.notFound';
   let err = '';

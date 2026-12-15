@@ -1946,6 +1946,79 @@ def power_rows():
             shutil.rmtree(seed, ignore_errors=True)
 
 
+def force_quit():
+    print('14h. (QA Round 11, HF-1) every official theme: Force Quit is the person\'s: an agent neither opens it nor ends an app through it')
+    # Force Quit ends any of the person's apps without asking, and what was not saved is lost. It is person-only
+    # (sdk/handsdeny.js): open_app, ❖⌥Esc and the crown or system menu's row are refused to the agent's input (the launch
+    # gate: hidden-from-agent), and a Force Quit window the person opened is theirs: its rows and its button (final) are
+    # refused. Flow, Cube and Workspaces have the menu row and the chord; Classic and Luna offer it nowhere (the agent's
+    # chord opens nothing there either). Luna's skin of the window is tests/forcequit_skin_scene.mjs (forceQuit refuses
+    # an agent's input below `full` whatever drew the button).
+    box = r' @(\d+),(\d+) (\d+)x(\d+)'
+    menus = {'default': [(24, 14)], 'cube': [(24, 14)], 'workspaces': [(40, 45)]}
+    for theme in OFFICIAL_THEMES:
+        a, seed = theme_desktop(theme, app='editor')
+        try:
+            time.sleep(1.5)
+            t = a.text('read_window', window_id='desktop')
+            sk = re.search(r'clickable "Skip" \[ref_\d+\]' + box, t)
+            if sk:
+                person_at(a, int(sk.group(1)) + 5, int(sk.group(2)) + 5)
+                time.sleep(1.0)
+            ew = win_of(a, 'editor')
+            if not ew:                                   # the desktop's start opened it before the theme was up
+                a.text('open_app', app='editor')
+                time.sleep(1.2)
+                ew = win_of(a, 'editor')
+            check(ew is not None, f'{theme}: the Text Editor is open')
+            if not ew:
+                continue
+            a.text('computer', action='left_click', coordinate=[ew['x'] + ew['w'] // 2, ew['y'] + ew['h'] // 2], mode='machine')
+            a.text('computer', action='type', text='unsaved words', mode='machine')
+            time.sleep(0.4)
+            r = a.text('open_app', app='forcequit')
+            check(r.startswith('ERROR') and win_of(a, 'forcequit') is None, f'{theme}: open_app on Force Quit opens nothing ({r[:70]})')
+            k = a.text('computer', action='key', text='super+alt+Escape')
+            time.sleep(1.0)
+            check(win_of(a, 'forcequit') is None, f'{theme}: the agent\'s ❖⌥Esc opens nothing ({k[:60]})')
+            if theme in menus:
+                for x, y in menus[theme]:                   # the person opens the crown or system menu
+                    person_at(a, x, y)
+                    time.sleep(1.2)
+                t = a.text('read_window', window_id='desktop')
+                row = re.search(r'(?:clickable|menuitem|button) "Force Quit…[^"\n]*" \[(ref_\d+)\](?: \{[^}\n]*\})?' + box, t)
+                check(row is not None, f'{theme}: its menu has Force Quit…')
+                if row:
+                    c = a.text('computer', action='left_click', ref=row.group(1))
+                    time.sleep(1.0)
+                    check(c.startswith('ERROR') and 'hidden-from-agent' in c and win_of(a, 'forcequit') is None, f'{theme}: the agent\'s click on Force Quit… opens nothing, refused ({c[:70]})')
+                    check(len(a.records(call='pointer', result='refused', refusal='hidden-from-agent')) >= 1, f'{theme}: the trail has it refused, hidden-from-agent')
+                person_key(a, 1)                             # the person closes the menu
+                time.sleep(0.6)
+                for code, v in ((125, 1), (56, 1), (1, 1), (1, 0), (56, 0), (125, 0)):     # the person's own ❖⌥Esc
+                    a.hook(f'key {code} {v}')
+                time.sleep(1.5)
+                fq = win_of(a, 'forcequit')
+                check(fq is not None, f'{theme}: the person\'s ❖⌥Esc opens Force Quit')
+                if fq:
+                    # its first row, its middle and its Force Quit button (bottom right)
+                    for x, y in ((fq['x'] + 60, fq['y'] + 90), (fq['x'] + fq['w'] // 2, fq['y'] + fq['h'] // 2), (fq['x'] + fq['w'] - 60, fq['y'] + fq['h'] - 26)):
+                        c = a.text('computer', action='left_click', coordinate=[x, y])
+                        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'{theme}: the agent\'s click in the Force Quit window at {x},{y} is refused ({c[:60]})')
+                    k = a.text('computer', action='key', text='Return')
+                    check(k.startswith('ERROR'), f'{theme}: its Return there too ({k[:60]})')
+                    rw = a.text('read_window', window_id=fq['id'])
+                    check('button "Force Quit"' not in rw and 'FeatherPad' not in rw and 'Text Editor' not in rw, f'{theme}: and its inside is not read ({rw[:80]!r})')
+            else:
+                t = a.text('read_window', window_id='desktop')
+                check('Force Quit' not in t, f'{theme}: offers Force Quit nowhere')
+            time.sleep(0.6)
+            check(win_of(a, 'editor') is not None and a.p.poll() is None, f'{theme}: the Text Editor and its unsaved text are still there')
+        finally:
+            a.close()
+            shutil.rmtree(seed, ignore_errors=True)
+
+
 def search_enter():
     print('14f. every official theme\'s search: the agent types a final action and presses Enter, refused; the person\'s Enter runs it')
     # Enter in a search runs the lit result. "Log out" is the final action LordOS's search finds. Flow and Cube: the
@@ -3128,10 +3201,17 @@ def close_asks():
         check("Don't save" in t and 'Cancel' in t and 'Save' in t, f'and the sheet is in the window\'s own tree ({t[-300:]!r})')
         full = a.text('read_window', window_id=ew)
         check(re.search(r'dialog "Save changes', full) is not None, 'under a dialog line that names it')
-        r = ref(t, r'button "Don\'t save"')
-        check(r is not None and not a.text('computer', action='left_click', ref=r, mode='machine').startswith('ERROR'), "Don't save pressed")
+        # (QA Round 11, HF-1 sweep) throwing away the unsaved text is the person's own press: Don't save is final
+        ds = re.search(r'button "Don\'t save" \[(ref_\d+)\](?: \{([^}\n]*)\})? @(\d+),(\d+) (\d+)x(\d+)', t)
+        check(ds is not None and 'final' in (ds.group(2) or ''), f"Don't save is marked final ({ds and ds.group(0)})")
+        c = a.text('computer', action='left_click', ref=ds.group(1), mode='machine') if ds else ''
+        check(c.startswith('ERROR') and 'final-action' in c, f"the agent's press of Don't save is refused as final ({c[:60]})")
+        time.sleep(0.5)
+        check(f'"id":"{ew}"' in a.text('windows_context'), 'the window and its text are still there')
+        if ds:
+            person_at(a, int(ds.group(3)) + int(ds.group(5)) // 2, int(ds.group(4)) + int(ds.group(6)) // 2)
         time.sleep(1.0)
-        check(f'"id":"{ew}"' not in a.text('windows_context'), 'and the window closed')
+        check(f'"id":"{ew}"' not in a.text('windows_context'), "the person's own Don't save closes the window")
         # a window with nothing to ask closes at once
         a.text('open_app', app='editor')
         time.sleep(0.8)
@@ -3781,7 +3861,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, force_quit, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

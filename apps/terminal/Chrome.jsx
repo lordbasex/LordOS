@@ -534,7 +534,8 @@ export function Overlays({ t, wid, w, sid, tab }) {
             <Text style={{ fontSize: 13, color: t.textDim, marginTop: 6, lineHeight: 1.4 }}>{w.dialog.detail}</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
               <Button label={tr('terminal.dialog.cancel')} onClick={() => patchWin(wid, () => ({ dialog: null }))} />
-              <Button label={tr('terminal.dialog.close')} primary onClick={() => { const fn = w.dialog.onConfirm; patchWin(wid, () => ({ dialog: null })); fn(); }} />
+              {/* final (QA Round 11, HF-1 sweep): it ends the shells and what runs in them; the person's own press */}
+              <Button label={tr('terminal.dialog.close')} primary final onClick={() => { const fn = w.dialog.onConfirm; patchWin(wid, () => ({ dialog: null })); fn(); }} />
             </View>
           </View>
         </View>

@@ -1542,10 +1542,10 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     power: [
       { label: tr('machines.cmd.shutdown'), disabled: !a.shutdown, onClick: () => cmd('shutdown') },
       { label: tr('machines.cmd.suspend'), disabled: !a.suspend || busy || noSuspend(st, gpu), onClick: () => cmd('suspend') },
-      { label: tr('machines.cmd.reset'), disabled: !a.reset, onClick: () => cmd('reset') },
+      { label: tr('machines.cmd.reset'), final: true, disabled: !a.reset, onClick: () => cmd('reset') },
       { label: tr('machines.cmd.cad'), disabled: !a.keys, onClick: cad },
       '-',
-      { label: tr('machines.cmd.poweroff'), destructive: true, disabled: !a.poweroff, onClick: () => cmd('poweroff') },
+      { label: tr('machines.cmd.poweroff'), destructive: true, final: true, disabled: !a.poweroff, onClick: () => cmd('poweroff') },
     ],
     devices: [
       { label: iso ? tr('machines.tb.cdIn', { name: iso.split('/').pop() }) : tr('machines.tb.cdNone'), disabled: true },
@@ -1575,13 +1575,13 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     wm.setMenus(winId, [
       { label: tr('machines.menu.actions'), items: [
         { label: a.resume ? tr('machines.cmd.resume') : tr('machines.cmd.pause'), disabled: !a.pause && !a.resume, onClick: () => cmd(a.resume ? 'resume' : 'pause') },
-        { label: tr('machines.cmd.reset'), disabled: !a.reset, onClick: () => cmd('reset') },
+        { label: tr('machines.cmd.reset'), final: true, disabled: !a.reset, onClick: () => cmd('reset') },
         { label: tr('machines.cmd.cad'), disabled: !a.keys, onClick: cad },
         { label: tr('machines.keys.send'), disabled: !a.keys, submenu: sendKeysItems(keys) },
         '-',
         { label: tr('machines.cmd.shutdown'), disabled: !a.shutdown, onClick: () => cmd('shutdown') },
         { label: tr('machines.cmd.suspend'), disabled: !a.suspend || busy || noSuspend(st, gpu), onClick: () => cmd('suspend') },
-        { label: tr('machines.cmd.poweroff'), disabled: !a.poweroff, onClick: () => cmd('poweroff') },
+        { label: tr('machines.cmd.poweroff'), destructive: true, final: true, disabled: !a.poweroff, onClick: () => cmd('poweroff') },
         '-',
         { label: tr('machines.snap.takeNow'), disabled: !sid || busy || noSuspend(st, gpu) || !(st?.state === 'running' || st?.state === 'paused'), onClick: snapNow },
         { label: tr('machines.cmd.snapshots'), onClick: () => openSnapshots(m0) },
@@ -1655,7 +1655,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   ]} />;
   else if (job) card = <Card title={tr(`machines.job.${job.kind}`, { name })} text={job.pct >= 0 ? tr('machines.job.pct', { pct: job.pct }) : tr('machines.job.wait')} />;
   else if (closing === 'suspend') card = <Card title={tr('machines.job.suspend', { name })} text={tr('machines.job.wait')} />;
-  else if (closing) card = <Card title={tr('machines.win.shuttingDown', { name })} text={tr('machines.win.shuttingDownHint')} actions={[<Btn key="f" danger label={tr('machines.cmd.poweroff')} onClick={() => cmd('poweroff')} />]} />;
+  else if (closing) card = <Card title={tr('machines.win.shuttingDown', { name })} text={tr('machines.win.shuttingDownHint')} actions={[<Btn key="f" danger final label={tr('machines.cmd.poweroff')} onClick={() => cmd('poweroff')} />]} />;
   else if (face === 'off') {
     if (v.why) {
       const flog = log || [st.detail, st.lastError, st.stderr].filter(Boolean).join('\n');

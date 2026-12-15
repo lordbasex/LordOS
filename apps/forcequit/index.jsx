@@ -1,6 +1,7 @@
 // Force Quit (the crown menu, sdk/appcontrol.js): every app with a window; the chosen one ends without
 // being asked. Linux and isolated apps get SIGKILL from lord-server (only their own process), built-in
-// apps close without their close guard.
+// apps close without their close guard. Person-only (sdk/handsdeny.js PERSON_ONLY_APPS, QA Round 11, HF-1): an AI agent's
+// input below `full` neither opens it nor reaches its window, and its Force Quit button is final.
 import { View, Text, Button, ScrollView, useTheme, useWindows, runningApps, forceQuit, windowIcon, errorText, typeScale, t as tr, SkinRegion, useSkinned, listPane, pickItem, commandBar, pickCommand } from '@lordos/sdk';
 import { useState } from 'react';
 
@@ -48,7 +49,8 @@ export default function ForceQuit() {
       {err ? <Text style={{ fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('forcequit.shortcut')}</Text>
-        <Button destructive label={tr('forcequit.quit')} disabled={!chosen} onClick={quit} />
+        {/* final everywhere (QA Round 11, HF-1): ending an app loses what it had not saved; the person's own press */}
+        <Button destructive final label={tr('forcequit.quit')} disabled={!chosen} onClick={quit} />
       </View>
     </View>
   );

@@ -652,7 +652,8 @@ export default function Editor() {
             <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}</Text>
             <Text style={{ fontSize: 13, color: t.textDim, lineHeight: 1.4 }}>{tr('editor.confirm.body')}</Text>
             <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <Button label={tr('editor.confirm.discard')} onClick={() => {
+              {/* final (QA Round 11, HF-1): throwing away unsaved text is the person's own press, never an AI agent's */}
+              <Button final label={tr('editor.confirm.discard')} onClick={() => {
                 const win = overlay.window;
                 confirmTab.doc.markSaved();
                 setOverlay(null);

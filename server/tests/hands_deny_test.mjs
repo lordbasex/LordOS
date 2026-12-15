@@ -32,6 +32,53 @@ yes('Settings uses settingsPageDeny', /const denied = settingsPageDeny\(section\
 yes('lendable pages are person-only pages', LENDABLE_SETTINGS.every((id) => PERSON_ONLY_SETTINGS.includes(id) && settingsPageDeny(id) === 'person'));
 yes('lendable apps are person-only apps', LENDABLE_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && appDeny(id) === 'person' && appDeny(`${id}#2`) === 'person'));
 yes('the Store, the installer, Remote Desktop and Imager are never lent', ['store', 'installer', 'remote-desk', 'imager'].every((id) => appDeny(id) === true));
+// (QA Round 11, HF-1) Force Quit ends any of the person's apps without asking: person-only, never lent, opened at `full`
+yes('Force Quit is person-only, never lent, not never', appDenied('forcequit') && appDenied('forcequit#2') && appDeny('forcequit') === true && !LENDABLE_APPS.includes('forcequit') && !appNever('forcequit'));
+yes('its button is final everywhere', /<Button destructive final label=\{tr\('forcequit\.quit'\)\}/.test(readFileSync(`${root}apps/forcequit/index.jsx`, 'utf8')));
+yes('and forceQuit refuses an agent\'s input below full whatever drew the button', /export function forceQuit\(key\) \{\n  if \(agentInputBelowFull\(\)\) return refuseAgentInput\(\);/.test(readFileSync(`${root}sdk/appcontrol.js`, 'utf8')));
+{
+  // (QA Round 11, HF-1) the natives' check: an agent's input below `full` is refused, the person's and `full` are not
+  const { agentInputBelowFull, refuseAgentInput } = await import('../../sdk/handsdeny.js');
+  const said = [];
+  const prev = globalThis.lord;
+  let inj = false, open = false;
+  globalThis.lord = { hands: { injecting: () => inj, agentOpen: () => open, refuseInput: (w) => said.push(w) } };
+  yes('the person\'s input is not refused', agentInputBelowFull() === false);
+  inj = true;
+  yes('an agent\'s input below full is', agentInputBelowFull() === true);
+  open = true;
+  yes('an agent at full is not', agentInputBelowFull() === false);
+  globalThis.lord = { hands: { injecting: () => { throw new Error('x'); } } };
+  yes('a check that throws refuses (fail closed)', agentInputBelowFull() === true);
+  globalThis.lord = { hands: { refuseInput: (w) => said.push(w) } };
+  yes('the refusal tells the call hidden-from-agent and gives the error key', refuseAgentInput() === 'hands.refused' && said.join() === 'hidden-from-agent');
+  globalThis.lord = prev;
+  // the sweep's other places that end a process, force a machine off or throw away what was not saved: final
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const mach = src('apps/machines/library.jsx') + src('apps/machines/vmwindow.jsx');
+  const rows = [...mach.matchAll(/\{ label: tr\('machines\.cmd\.(?:poweroff|reset)'\)[^}]*\}/g)].map((x) => x[0]);
+  yes(`Machines: every Force Off and Reset row is final (${rows.length})`, rows.length >= 5 && rows.every((r) => /final: true/.test(r)));
+  yes('Machines: the shutting-down card\'s Force Off and the group\'s Force Off Both are final', /<Btn key="f" danger final label=\{tr\('machines\.cmd\.poweroff'\)\}/.test(mach) && /final: x\.k === 'delete' \|\| x\.k === 'poweroff'/.test(mach));
+  yes('Terminal: closing what has processes running is final', /<Button label=\{tr\('terminal\.dialog\.close'\)\} primary final /.test(src('apps/terminal/Chrome.jsx')));
+  yes('Terminal: and its Enter refuses an agent\'s input below full', /if \(e\.key === 'Enter'\) \{ if \(agentInputBelowFull\(\)\) \{ refuseAgentInput\(\); return; \}/.test(src('apps/terminal/index.jsx')));
+  // (review) the rows are drawn by Machines' own PopMenu (the library's ··· and right-click menus, the window's power
+  // button): its MenuItem must carry the rows' final marks, or a final: true there would mark nothing
+  yes('Machines: its own menus put the rows\' Hands marks on them', /handsFinal=\{rowFinal\(it\)\}/.test(src('apps/machines/ui.jsx')));
+  yes('Text Editor: Don\'t save is final', /<Button final label=\{tr\('editor\.confirm\.discard'\)\}/.test(src('apps/editor/index.jsx')));
+  yes('Mail: dropping a recovered message is final', /<Button small final label=\{sure === o\.slot/.test(src('apps/mail/Recovered.jsx')));
+  yes('Databases: Discard (and ↻ while edits wait) is final', /<Btn small final label=\{tr\('databases\.discard'\)\}/.test(src('apps/databases/structure.jsx')) && /final=\{changes\.length > 0\}/.test(src('apps/databases/structure.jsx')));
+  const sen = src('sdk/sentinela.js');
+  yes('Sentinela: End and block and a machine\'s shutdown refuse an agent\'s input below full (Settings, notification, centre)', /AGENT_REFUSED = new Set\(\['end_block', 'vm_shutdown'\]\)/.test(sen) && /if \(AGENT_REFUSED\.has\(id\) && agentInputBelowFull\(\)\)/.test(sen)
+    && /\(action === 'end' \|\| action === 'blocklist'\) && agentInputBelowFull\(\)/.test(sen));
+  yes('Sentinela\'s and Get Info\'s buttons that end a process are final', /final=\{id === 'end_block' \|\| id === 'vm_shutdown' \|\| undefined\}/.test(src('apps/settings/Sentinela.jsx'))
+    && /final=\{a === 'end' \|\| a === 'blocklist' \|\| undefined\}/.test(src('apps/monitor/Describe.jsx')));
+}
+{
+  // (QA Round 11, HF-1 sweep) every Monitor button that ends a process is final: Quit, Force Quit, Quit all
+  const src = readFileSync(`${root}apps/monitor/Processes.jsx`, 'utf8');
+  const ends = [...src.matchAll(/<Button [^>]*onClick=\{\(\) => run\('(?:KILL|TERM)'[^>]*\/>/g)].map((x) => x[0]);
+  yes(`Monitor: every button that ends a process is final (${ends.length})`, ends.length >= 7 && ends.every((b) => / final /.test(b)));
+}
 // (levels, docs/HANDS.md) what no level opens, `full` included
 yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'never' && appDeny('passwords#2') === 'never' && appNever('passwords') && NEVER_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
 {

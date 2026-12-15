@@ -781,7 +781,9 @@ function Sheet({ width, height, children, z = 200 }) {
   );
 }
 
-// One process. want.force (Force Quit… in the menu): only Force Quit is offered.
+// One process. want.force (Force Quit… in the menu): only Force Quit is offered. Every button that ends a process is
+// final (QA Round 11, HF-1): an AI agent's input never ends one of the person's processes below `full`, Quit included
+// (most apps end on SIGTERM without asking to save).
 function StopSheet({ want }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -811,7 +813,7 @@ function StopSheet({ want }) {
       <>
         <Button label={tr('monitor.proc.cancel')} disabled={busy} onClick={close} />
         <View style={{ flex: 1 }} />
-        <Button destructive label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL')} />
+        <Button destructive final label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL')} />
       </>
     );
   } else {
@@ -821,8 +823,8 @@ function StopSheet({ want }) {
       <>
         <Button label={tr('monitor.proc.cancel')} disabled={busy} onClick={close} />
         <View style={{ flex: 1 }} />
-        <Button destructive label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL')} />
-        <Button primary label={tr('monitor.proc.quit')} disabled={busy} onClick={() => run('TERM')} />
+        <Button destructive final label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL')} />
+        <Button primary final label={tr('monitor.proc.quit')} disabled={busy} onClick={() => run('TERM')} />
       </>
     );
   }
@@ -896,9 +898,9 @@ function GroupStopSheet({ want }) {
       <>
         <Button label={tr('monitor.proc.cancel')} disabled={busy} onClick={close} />
         <View style={{ flex: 1 }} />
-        {want.force ? null : <Button destructive label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', want.snap)} />}
-        {want.force ? <Button destructive label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', want.snap)} />
-          : <Button primary label={tr('monitor.group.quitAll')} disabled={busy} onClick={() => run('TERM', want.snap)} />}
+        {want.force ? null : <Button destructive final label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', want.snap)} />}
+        {want.force ? <Button destructive final label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', want.snap)} />
+          : <Button primary final label={tr('monitor.group.quitAll')} disabled={busy} onClick={() => run('TERM', want.snap)} />}
       </>
     );
   } else if (phase === 'done') {
@@ -912,7 +914,7 @@ function GroupStopSheet({ want }) {
       <>
         <Button label={tr('monitor.proc.close')} disabled={busy} onClick={close} />
         <View style={{ flex: 1 }} />
-        {phase === 'stuck' ? <Button destructive primary label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', running)} /> : null}
+        {phase === 'stuck' ? <Button destructive primary final label={tr('monitor.proc.forceQuit')} disabled={busy} onClick={() => run('KILL', running)} /> : null}
       </>
     );
   }

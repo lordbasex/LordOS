@@ -267,8 +267,8 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   (`sdk/handsdeny.js` `LENDABLE_SETTINGS`: Settings → Network, Cloud, Web apps, Users; `LENDABLE_APPS`: Backups,
   Disks). Their `handsDeny` is `'person'` (`settingsPageDeny`, `appDeny`, with a `handsSurface` key such as
   `settings:network`); every other person-only surface keeps `handsDeny` true and is never lent: Passwords, the Store,
-  the installer, Remote Desktop, Imager, Settings → Sharing, Flatpak, Updates and Session. `tests/hands_deny_test.mjs`
-  checks the lists.
+  the installer, Remote Desktop, Imager, Force Quit, Settings → Sharing, Flatpak, Updates and Session.
+  `tests/hands_deny_test.mjs` checks the lists.
 - **Inside it** the agent reads the tree (`read_window`, `find`: the reader lends the `'person'` surfaces under the
   window's root, `opts.lent`), sees it in screenshots (`handsmark.c` leaves them unmarked under a lent root) and clicks,
   types, selects, scrolls and sets values (the gate: `hands_node_place` lets a `'person'` surface pass only under a node
@@ -305,6 +305,24 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   Trash; a `FilePicker` with `finalPick` (Backups' destination and exclusions, which save at once) has a final Choose
   and never picks on an agent's double click or Enter. Also final: Backups' Pause/Resume, the VPN sign-in's Cancel (it
   disconnects), Cloud's account colour and Web apps' profile colour.
+- **Ending an app or a process, or throwing away what was not saved** (QA Round 11, HF-1, 2026-12-15) is the person's
+  own step too, outside a lent window. **Force Quit** is a person-only app (`PERSON_ONLY_APPS`): below `full` an agent's
+  input doesn't open it (Flow's and Cube's crown menu, Workspaces' system menu, ❖⌥Esc, `open_app`: the launch gate,
+  `hidden-from-agent`) nor reaches a window of it the person opened; its button is `final`, and `forceQuit()`
+  (`sdk/appcontrol.js`) refuses an agent's input below `full` itself, whatever drew the button (Luna's skin, a theme's
+  own call), with `hidden-from-agent` (`sdk/handsdeny.js` `agentInputBelowFull`, `refuseAgentInput`). Final everywhere
+  too: Monitor's Quit, Force Quit and Quit All (every button that ends a process); Get Info's End and Add to blocklist;
+  Sentinela's End and block and a machine's shutdown (also refused in `runSentinelaAction` and `runInvestigateAction`,
+  so the alert's notification, whose buttons are drawn under the system band, can't set them off either); Machines'
+  Force Off and Reset (the library's menu, the window's power button and Actions menu, the shutting-down card) and a
+  group's Force Off Both (Machines' own menus now carry their rows' marks, `apps/machines/ui.jsx` `MenuItem`: before,
+  `final` on one of their rows, Delete included, marked nothing); the Terminal's Close when processes are running (and
+  its Enter, which the sheet takes as a listener); the Text Editor's Don't save; Mail's
+  Discard of a recovered message; Databases' Discard of structure edits not applied (and ↻ while there are some). At
+  `full` the agent reaches them, each action `danger` in the trail. Left as they are on purpose: graceful quits (the
+  Dock's and the app menu's Quit, Machines' Shut Down: the app or the guest still asks), the AI writing panel's Discard
+  (text the person didn't write), Photos' Reset (unsaved slider changes), a crashed app's Close, Flatpak's "Discard"
+  of a lent copy (it goes to the Trash), and closing a Databases connection.
 - **Keys in a lent window**: typing, Tab, arrows, Backspace, Delete, Escape and select all, copy, cut, paste, undo and
   redo; never Enter (it submits a form) nor another shortcut (`Refused (grant-key)`, `hands_lent_chord_ok`); a line break
   in typed text is refused the same way; a dialog of the lent window that owns the keyboard takes only Escape and Tab
@@ -494,7 +512,7 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 
 At `full` the agent reads, sees in screenshots and uses, without a lent window: the person-only Settings pages
 (Network, Cloud, Users, Web apps, Flatpak, Updates, Session), the person-only apps (the Store,
-Backups, Disks, Imager, the installer, Remote Desktop), Mail's person-only settings sections (identities, transfer,
+Backups, Disks, Imager, the installer, Remote Desktop, Force Quit), Mail's person-only settings sections (identities, transfer,
 rules, automatic replies, inbox care, privacy), destructive confirmations, and controls marked `{final}`. They stay marked in the tree (`{person-only}` on the first lines of such a
 surface, `{final}` on its final controls), each action there is `danger`, and each goes to the audit trail. Below `full`
 nothing changed: those places are hidden, a lent window is the way in, and a final control is the person's.
@@ -1215,7 +1233,7 @@ style shows the same one, on every display, and nothing of it is ever in an agen
   one place (`sdk/handsdeny.js`, checked by `tests/hands_deny_test.mjs` so a dead key fails), whole Settings pages
   (Network with its Wi-Fi and VPN credentials, Sharing, Cloud, Privacy with the firewall and its rules, Users, Web apps,
   Flatpak, Updates, Session) and whole apps (Store, Passwords, Backups, Disks, Imager, the installer, Remote Desktop,
-  and the Camera, LordOS Studio and the Voice Recorder: "The camera and the microphone"). While a dialog that owns the
+  Force Quit, and the Camera, LordOS Studio and the Voice Recorder: "The camera and the microphone"). While a dialog that owns the
   keyboard (`dialogStack`'s top, whose root `ConfirmDialog` and the power dialog record) is `handsDeny`, protected or
   in the system band, or its root isn't known, **every** agent key is refused: "a protected dialog is open"
   (`protected-dialog`), checked in the shell and again in C on the dialog's root.

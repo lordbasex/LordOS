@@ -109,11 +109,11 @@ export function Structure({ s, db, table, view, onChanged }) {
         <IconBtn glyph="+" size={17} title={tr('databases.st.addField')} disabled={!editable} onClick={() => setSheet({ kind: 'field', index: null, field: { name: freeName('field', fields.map((x) => x.name)), type: 'VARCHAR', length: '255', unsigned: false, zerofill: false, binary: false, nullable: true, def: { kind: 'null', value: '' }, extra: '', autoIncrement: false, onUpdate: '', collation: '', comment: '', key: '' } })} />
         <IconBtn glyph="−" size={17} title={tr('databases.st.removeField')} disabled={!editable || selF < 0} onClick={() => setSheet({ kind: 'dropField' })} />
         <IconBtn glyph="⧉" title={tr('databases.st.duplicateField')} disabled={!editable || selF < 0} onClick={dupField} />
-        <IconBtn glyph="↻" title={tr('databases.refresh')} onClick={() => load(true)} />
+        <IconBtn glyph="↻" title={tr('databases.refresh')} final={changes.length > 0} onClick={() => load(true)} />
         <FootText style={{ marginLeft: 8 }}>{selF >= 0 ? tr('databases.st.countSel', { count: fields.length, name: fields[selF]?.name || '' }) : tr('databases.st.count', { count: fields.length })}</FootText>
         <View style={{ flex: 1 }} />
         {changes.length ? <FootText mono style={{ marginRight: 8, maxWidth: 380 }}>{tr('databases.st.ready', { sql: shortAlter })}</FootText> : view ? <FootText style={{ marginRight: 8 }}>{tr('databases.st.viewReadOnly')}</FootText> : null}
-        {changes.length ? <Btn small label={tr('databases.discard')} onClick={() => load(true)} style={{ marginRight: 6 }} /> : null}
+        {changes.length ? <Btn small final label={tr('databases.discard')} onClick={() => load(true)} style={{ marginRight: 6 }} /> : null}
         {changes.length ? <Btn small primary label={tr('databases.apply')} onClick={() => setSheet({ kind: 'apply' })} /> : null}
       </Foot>
       <View style={{ height: 30, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, backgroundColor: p.bar }}>
