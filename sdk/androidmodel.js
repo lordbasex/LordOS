@@ -50,6 +50,16 @@ export function isAndroidAppId(appId) {
 
 const categoryList = (a) => String(a?.categories || '').split(';').map((c) => c.trim()).filter(Boolean);
 
+// (QA Round 10 SV-1) Whether a new read of the launcher entries (sdk/apps.js refreshApps, lord.apps.linux's rows as
+// readLinux makes them) changes nothing that is shown: the same entries, names, icons and terminal mark, and for an Android
+// app the same version, notification and push state. An Update rewrites only the entry's X-LordOS-Android-Version; the
+// list was kept as it was, and Settings > Android showed the old version until the theme reloaded.
+const ENTRY_KEYS = ['id', 'name', 'icon', 'terminal', 'androidVersion', 'androidNotifications', 'androidPush'];
+export function launcherEntriesSame(next, now) {
+  if (!Array.isArray(next) || !Array.isArray(now) || next.length !== now.length) return false;
+  return next.every((a, i) => !!a && !!now[i] && ENTRY_KEYS.every((k) => a[k] === now[i][k]));
+}
+
 // A launcher entry (lord.apps.linux's shape: id = the desktop id) that is Android's: { pkg } for an app, { main: true }
 // for the whole Android UI, else null. The desktop id decides (the grammar keeps a stray file's name out); the category
 // alone never makes an entry Android's.

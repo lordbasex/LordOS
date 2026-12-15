@@ -33,7 +33,7 @@ import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
 import { androidPackageOfDesktop } from './androidsysmodel.js';
-import { androidOfEntry, androidCommentKey, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
+import { androidOfEntry, androidCommentKey, launcherEntriesSame, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, launchAndroidEntry, raiseAndroidWindow, LOADING_APP } from './android.js';
 
@@ -166,9 +166,8 @@ export function refreshApps() {
   refreshOptionalApps();            // an optional app's package installed or removed (Machines, Databases): in or out of the list
   const fp = readFlatpak(), fpNow = flatpak.get();
   if (fp.length !== fpNow.length || fp.some((a, i) => a.id !== fpNow[i].id || a.name !== fpNow[i].name || a.icon !== fpNow[i].icon)) flatpak.set(fp);
-  const next = readLinux(), now = linux.get();
-  if (next.length === now.length && next.every((a, i) => a.id === now[i].id && a.name === now[i].name && a.icon === now[i].icon &&
-    a.terminal === now[i].terminal)) return;
+  const next = readLinux();
+  if (launcherEntriesSame(next, linux.get())) return;
   linux.set(next);
 }
 // The installed Linux apps' ids, or null if the list can't be read or came back empty.

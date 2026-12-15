@@ -101,4 +101,14 @@ t('holdsFront', () => {
   assert.equal(M.holdsFront(['s:1'], null), false);
 });
 
+t('Round 10: Android raises of the windows the saved order placed are dropped, nothing else', () => {
+  const saved = ['s:10', 's:18', 's:20', 's:23', 'w:settings'];
+  assert.equal(M.raiseDropped(saved, 's:18', true), true);          // VLC, raised by Android's composer after the switch
+  assert.equal(M.raiseDropped(saved, 's:18', false), false);        // a Linux app's own raise (a link opened in a browser)
+  assert.equal(M.raiseDropped(saved, 's:31', true), false);         // an Android window that opened after the switch
+  assert.equal(M.raiseDropped(saved, null, true), false);
+  assert.equal(M.raiseDropped([], 's:18', true), false);
+  assert.equal(M.raiseDropped(saved, 's:18', 'yes'), false);
+});
+
 console.log(`theme_stack_model_test: ${n} tests ok`);
