@@ -543,5 +543,29 @@ yes('the prompt says a program of the account asked', /program running on your a
   eq('set_value\'s text: line ends as the editor keeps them', editorText('a\r\nb\rc'), 'a\nb\nc');
 }
 
+// (Round 7 follow-ups, review) the menu bar ties only the app's own menus (app0…) to its window; the shell's menus (the
+// LordOS menu, the app menu, Window with the open windows, Help) stay untied, so with Settings lent (or allowlisted) the
+// Window menu's other-window rows are not in its scope: not read with it, blacked in its screenshot, not its owner's rows
+{
+  const { layerParts } = await import('../../sdk/handsmodel.js');
+  const row = (label, y) => node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text(label)], [300, y, 200, 24]);
+  const appMenu = node('view', { handsWin: 'settings', handsPopup: true }, [row('Reset Layout', 40)], [300, 40, 200, 24]);
+  const winMenu = node('view', { handsPopup: true }, [row('Bring All to Front', 80), row('Mail — Inbox', 104), row('Notes', 128)], [300, 80, 200, 72]);
+  const frame = node('view', { lordWin: 'settings' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Wallpaper')], [20, 300, 80, 20])], [0, 200, 800, 400]);
+  const menuLayer = node('view', {}, [appMenu, winMenu], [0, 0, 1280, 800]);
+  eq('lent Settings behind: only its own app menu goes with it', layerParts(menuLayer, 'settings', 'tied').map((n) => n.id), [appMenu.id]);
+  const roots = [{ node: frame, z: 0, win: 'settings', title: 'Settings' }, ...layerParts(menuLayer, 'settings', 'tied').map((n) => ({ node: n, z: 50 }))];
+  const read = serializeTree(roots, { box, lent: 'settings' }).text;
+  yes(`read with the lent window: its app menu, no other-window row (${read})`, /Reset Layout/.test(read) && !/Mail — Inbox|Notes|Bring All/.test(read));
+  const kept = (n) => n === frame || n.props.handsWin === 'settings';
+  const black = new Set(blackoutNodes([{ node: frame, z: 0 }, { node: menuLayer, z: 50 }], kept));
+  yes('allowlisted screenshot of Settings: the Window menu is black, its app menu is not', black.has(winMenu.id) && !black.has(appMenu.id));
+  const ownerOf = (n) => { for (let p = n; p; p = p.parent) { const w = p.props.lordWin || p.props.handsWin; if (typeof w === 'string' && w) return w; } return ''; };
+  yes('an other-window row belongs to no window (not the lent one); the app menu\'s row to Settings', ownerOf(winMenu.first.next) === '' && ownerOf(appMenu.first) === 'settings');
+  yes('reachUp: no row of the Window menu is under the lent root', !reachUp(winMenu.first.next, 'settings').final && reachUp(winMenu.first.next, 'settings').reach === '');
+  const bar = readFileSync(new URL('../../themes/default/components/MenuBar.jsx', import.meta.url), 'utf8');
+  yes('the default theme\'s bar ties only app0… to the focused window', /win=\{\/\^app\\d\+\$\/\.test\(open\.name\) && focused \? focused : undefined\}/.test(bar));
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

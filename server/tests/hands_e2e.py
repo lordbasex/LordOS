@@ -1766,9 +1766,10 @@ def search_round7():
             check('final' in (row.group(2) or ''), f'{theme}: the Store result is marked final ({row.group(2)})')
             for key in ('Return', 'KP_Enter'):
                 k = a.text('computer', action='key', text=key)
-                check(k.startswith('ERROR') and re.search(r'final-action|hidden-from-agent', k) is not None, f'{theme}: the agent\'s {key} on the Store result is refused ({k[:70]})')
+                # (QA round 8, A-3) with the reason open_app gives for the Store (handsFinalWhy), not the final step's own
+                check(k.startswith('ERROR') and 'hidden-from-agent' in k and 'final-action' not in k, f'{theme}: the agent\'s {key} on the Store result is refused as open_app would ({k[:70]})')
             c = a.text('computer', action='left_click', ref=row.group(1))
-            check(c.startswith('ERROR') and 'final-action' in c, f'{theme}: its click on the Store result is refused as final ({c[:60]})')
+            check(c.startswith('ERROR') and 'hidden-from-agent' in c and 'final-action' not in c, f'{theme}: its click on the Store result is refused, open_app\'s reason ({c[:60]})')
             time.sleep(1.0)
             w = a.text('windows_context')
             check('"app":"store"' not in w.replace(' ', ''), f'{theme}: the Store did not open ({w[:80]})')

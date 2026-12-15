@@ -1071,16 +1071,17 @@ static int hands_node_place(const Node *n) {
  * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
 static int hands_node_flags(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
-    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0, person = 0;
+    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0, person = 0, fwhy = 0;
     for (const Node *a = n; a; a = a->parent) {
-        if (a->hands_final == 1) fin = 1;
+        if (a->hands_final == 1) { if (!fin) fwhy = a->hands_final_why; fin = 1; }   /* the innermost final node's reason */
         else if (a->hands_final) aut = 1;
         if (a->hands_deny == 2) soft = 1;
         if (a->hands_deny == 1 || a->hands_deny == 2) person = 1;
         if (a->hands_grant) { root = 1; if (soft) lent = 1; }
     }
     /* HANDS_NF_PERSON: inside a person-only surface (reached at `full`, or lent): the action's risk is danger */
-    return ((fin || (aut && (soft || root || person))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0) | (person ? HANDS_NF_PERSON : 0);
+    return ((fin || (aut && (soft || root || person))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0) | (person ? HANDS_NF_PERSON : 0) |
+        (fin && fwhy == 1 ? HANDS_NF_WHY_NEVER : fin && fwhy == 2 ? HANDS_NF_WHY_HIDDEN : 0);
 }
 /* the lent window's roots for the call now (hands.c grant_apply): the marks before are taken off first; by id and serial,
  * so a node freed and its id reused is never marked */

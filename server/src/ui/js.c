@@ -723,6 +723,16 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
             n = arg_node(c, argv[0]);
         }
         if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "handsFinalWhy")) {
+        /* only the reason said for a final control: never makes anything final or less final */
+        int w = 0;
+        if (JS_IsString(argv[2])) {
+            const char *v = JS_ToCString(c, argv[2]);
+            w = v && !strcmp(v, "person-only") ? 1 : v && !strcmp(v, "hidden-from-agent") ? 2 : 0;
+            if (v) JS_FreeCString(c, v);
+            n = arg_node(c, argv[0]);
+        }
+        if (n) n->hands_final_why = (uint8_t)w;
     } else if (n && key && !strcmp(key, "handsPopup")) {
         /* a menu or list drawn in place that takes the keys while it shows (handsmark.h hands_popup_why) */
         /* 'panel': a surface of LordOS's own that is no menu (a status item's panel, the app switcher): classified, asked

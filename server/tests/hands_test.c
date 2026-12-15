@@ -194,25 +194,30 @@ static Node *popup_scene(int list_open, int deny);
 static Node *menu_scene(int row_deny);
 static Node *menu_scene_final(int on);
 static void menu_lent(int on);
+static void search_final_why(int w);
 static Node *unmarked_scene(int field, int row_deny, int protect);
 enum { SS_LIT = 1, SS_FINAL = 2, SS_DENY = 4, SS_INNER = 8, SS_BOX = 16, SS_HIDDEN = 32 };
 static Node *search_scene(int f);
 static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
+static int refuse_on_move;                          /* the shell refusing a move made while the button is down */
+static double last_mx, last_my;
 static void move(double x, double y) {
-    (void)x; (void)y; moves++; move_delivering |= hands_delivering();
+    moves++; move_delivering |= hands_delivering();
+    last_mx = x; last_my = y;
+    if (refuse_on_move && (buttons & 1)) hands_refuse_delivery(refuse_on_move);
     if (move_hide) move_hide_rc = hands_cursor_hide();
 }
 /* (QA Round 7 review, M2) the shell refusing what the agent's event set off (a person-only app a launcher would open) */
 static int refuse_on_press;
 static void button(int b, int d) { (void)b; buttons++; if (d && refuse_on_press) hands_refuse_delivery(refuse_on_press); }
-static void wheel(int dx, int dy) { (void)dx; (void)dy; }
+static void wheel(int dx, int dy) { (void)dx; (void)dy; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); }
 static int key_refuse;
 /* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
  * many keys or typed bytes the shell's "grant" look says settings:users (0: never) */
 static int page_switch_keys, page_switch_typed;
 static void page_switch(int n, int at) { if (at && n >= at) snprintf(grant_key, sizeof grant_key, "settings:users"); }
 static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(keys, page_switch_keys); return 0; }
-static int type(const char *t, size_t n) { (void)t; typed += (int)n; page_switch(typed, page_switch_typed); return 0; }
+static int type(const char *t, size_t n) { (void)t; typed += (int)n; if (refuse_on_press) hands_refuse_delivery(refuse_on_press); page_switch(typed, page_switch_typed); return 0; }
 static double shot_x, shot_y, shot_w, shot_h;
 static int shot_nalso, shot_also0;
 static uint8_t *shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
@@ -362,6 +367,21 @@ static void policy(void) {
     CHECK(call(":1.1", &p, &why) == HANDS_OK, "the next click: done again (the reason is used once)");
     hands_refuse_delivery(HANDS_WHY_NEVER);
     CHECK(call(":1.1", &p, &why) == HANDS_OK, "a refusal said outside the agent's delivery: nothing");
+    /* (follow-up) every other delivery answers the shell's refusal too: a scroll, typed text */
+    {
+        HandsReq sc = { .call = HANDS_C_SCROLL, .x = 200, .y = 200, .dir = HANDS_DIR_DOWN, .amount = 2 };
+        refuse_on_press = HANDS_WHY_NEVER;
+        CHECK(call(":1.1", &sc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "a scroll whose effect the shell refused: refused, person-only (why %d)", why);
+        refuse_on_press = 0;
+        CHECK(call(":1.1", &sc, &why) == HANDS_OK, "the next scroll: done");
+        HandsReq tx = { .call = HANDS_C_TYPE, .text = "ab", .text_len = 2 };
+        int t0 = typed;
+        refuse_on_press = HANDS_WHY_DENIED_NODE;
+        int trc = call(":1.1", &tx, &why);
+        refuse_on_press = 0;
+        CHECK(trc == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE, "typed text whose effect the shell refused: refused, hidden-from-agent (rc %d, why %d)", trc, why);
+        typed = t0;
+    }
     {
         HandsReq ek = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
         int k0 = keys;
@@ -677,6 +697,13 @@ static void policy(void) {
             int rc = call(":1.1", &nl, &why);
             CHECK(rc == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == n0 && typed == t0 + 9, "search: typed text ending in a newline: the words go in, the Enter is refused (rc %d, why %d, typed %d)", rc, why, typed - t0);
             CHECK(call(":1.1", &dn, &why) == HANDS_OK && call(":1.1", &ty, &why) == HANDS_OK, "search: with a final result lit the agent still types and moves");
+            /* (QA round 8, A-3) the lit result opens an app only the person opens: its row says the reason open_app gives */
+            search_final_why(2);
+            n0 = keys;
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && keys == n0, "search: a person-only app's result: Enter refused as hidden-from-agent (why %d)", why);
+            search_final_why(1);
+            CHECK(call(":1.1", &enter, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && keys == n0, "search: a never app's result: Enter refused as person-only (why %d)", why);
+            search_final_why(0);
             pop_root = search_scene(SS_LIT | SS_DENY);
             CHECK(call(":1.1", &dn, &why) == HANDS_E_REFUSED, "search: a person-only result refuses every key, as any row of the person's there");
             pop_root = search_scene(SS_LIT | SS_INNER);
@@ -1293,6 +1320,8 @@ static Node *menu_scene(int row_deny) {
 }
 /* the menu's window lent to the agent (popup_lent) or not */
 static void menu_lent(int on) { pnodes[5].hands_grant = (uint8_t)!!on; }
+/* the search scene's result row: the reason its final mark says (handsFinalWhy) */
+static void search_final_why(int w) { pnodes[10].hands_final_why = (uint8_t)w; }
 /* the same menu, its second row final (Empty Trash, Delete Immediately; 1), 'auto' (a danger row; 2) or not */
 static Node *menu_scene_final(int on) {
     Node *root = menu_scene(0);
@@ -2333,6 +2362,16 @@ static void human_mode(void) {
     CHECK(buttons == 1 && hands_acting(), "its button down, the cursor carrying it");
     hands_person_input();
     CHECK(done_n == 1 && done_rc == HANDS_E_ACTIVE && buttons == 2, "interrupted: the button released");
+    /* (review) a drag the shell refuses on the way: the call says so and the button is let go where the drag began, not
+     * over what was refused */
+    clock_ms += 10000;
+    done_n = 0; buttons = 0;
+    CHECK(hands_call(":2.1", &dg, &out, NULL, NULL, &why) == HANDS_E_PENDING, "another drag");
+    for (int i = 0; i < 400 && buttons < 1; i++) { clock_ms += 8; hands_tick(); }
+    refuse_on_move = HANDS_WHY_NEVER;
+    CHECK(run_until_done(3000) && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_NEVER && buttons == 2, "a move the shell refused: refused, person-only, the button released (rc %d, why %d)", done_rc, done_why);
+    refuse_on_move = 0;
+    CHECK(last_mx == 200 && last_my == 200, "and let go where it began (%.0f, %.0f)", last_mx, last_my);
     /* typing at a person's pace, gated before each character */
     clock_ms += 10000;
     done_n = 0; typed = 0;
@@ -2872,6 +2911,12 @@ static void grants(void) {
     CHECK(call(":5.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a right click too");
     HandsReq bare = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 120, .y = 110 };
     CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a bare point over it too");
+    /* (QA round 8, A-3) a launcher's tile of an app only the person opens says the reason open_app gives */
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_WHY_HIDDEN;
+    CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "final with its reason: hidden-from-agent (why %d)", why);
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_WHY_NEVER;
+    CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && buttons == b0, "final with its reason: person-only (why %d)", why);
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_LENT;
     cl.action = HANDS_P_HOVER;
     CHECK(call(":5.1", &cl, &why) == HANDS_OK, "final: hovering it is fine (a menu item shown to the person)");
     HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "x", .text_len = 1 };
