@@ -306,15 +306,15 @@ the home folder and survives reboots. Image previews are first stored in
    that client's frame callbacks and presentation feedback wait in their surfaces' lists, and the
    frames after it has read send them, as many as its socket takes. Its requests are still read
    (a client blocked writing would never read: libwayland-client flushes before it reads), so
-   only those answers wait, and they were most of the bytes: presentation feedback costs 16 bytes
-   to ask and 60 to answer. At a desktop style switch the new theme loads for a second or more;
-   Android's composer, four windows committing with feedback and reading late, got its whole
-   backlog answered at once and was closed ("Data too big for buffer (262140 + 36 > 262144)", 36
-   bytes being `presented`). Past 4096 waiting on one surface (`FRAME_HOLD_MAX`) they are sent
-   anyway and the limit decides as before; nothing waits on a surface whose client reads, and a
-   client that does not read never keeps lord-server painting
-   (`tests/wlburst_headless.sh`: Flow -> Classic -> Flow under 8 windows at 120 frames a second
-   that read nothing for 6 s from each switch on; closed at the first switch before).
+   only those answers wait, and they are most of the bytes: presentation feedback costs 16 bytes
+   to ask and 60 to answer, and Android's composer asks for it for every layer of every commit.
+   A client that went on committing through a stall (a desktop style switch loads the new theme
+   for a second or more) and read late got its whole backlog answered at once and was closed
+   ("Data too big for buffer (262140 + 36 > 262144)", the QA's N-9). Buffer releases and
+   `delete_id`s still go at once. Past 16384 waiting for one client (`FRAME_HOLD_MAX`) they are
+   sent anyway and the limit decides as before (`tests/wlburst_headless.sh`: Flow -> Classic ->
+   Flow under 8 windows at 120 frames a second that read nothing for 6 s from each switch on,
+   closed at the first switch before; with `hold`, a client that never reads is still closed).
 7. The files an app sends (a shm pool, a dmabuf's planes, the pipe of a paste) are open files of
    lord-server as soon as its socket is read, and the files lord-server sends (a keymap, a format
    table, a pipe) stay open until the app reads them. libwayland keeps both without a limit of

@@ -8,11 +8,15 @@
  * "error in client communication", and Android's four windows were made again with new ids.
  *
  * Usage: wlburst-client <bundle A> <bundle B> [switches] [windows] [frames per second] [ms without reading]
+ *        wlburst-client hold
  * Against a headless build/lord-server-test with --test-hooks (tests/wlburst_headless.sh). Each round: the hooks'
  * "theme" switches to A, then B, then A..., and for the given ms every window commits its frames and nothing is read
  * (only written, as an app in the middle of its frames); then the events are read. It must stay connected, and every
  * window must still get frame callbacks after the last switch. Prints what lord-server sent it, by kind, ok/FAIL per
- * check; exit 1 on a failure, 77 without the hooks. */
+ * check; exit 1 on a failure, 77 without the hooks.
+ * With hold: 4 windows that commit with a frame callback and presentation feedback (no new buffer, nothing else to
+ * answer) and never read: what waits for a client is bounded too (FRAME_HOLD_MAX in src/wl/wl.c), so lord-server must
+ * still close it at the limit. */
 #include <errno.h>
 #include <poll.h>
 #include <stdarg.h>
@@ -30,6 +34,7 @@
 
 #define MAXWIN 8
 #define SIDE 64
+#define HOLD_FRAMES 400000      /* window frames of hold: many times FRAME_HOLD_MAX */
 
 static struct wl_display *dpy;
 static struct wl_compositor *comp;
@@ -165,10 +170,37 @@ static int pump(int ms) {
     return 0;
 }
 
+/* hold: never reads; only frame callbacks and feedback to answer. 0 when it was closed. */
+static int hold_flood(int nwin) {
+    long sent = 0;
+    int lost = 0;
+    while (sent < HOLD_FRAMES && !lost) {
+        for (int i = 0; i < nwin; i++) {
+            Win *w = &win[i];
+            wl_surface_damage_buffer(w->surf, 0, 0, 1, 1);
+            wl_callback_add_listener(wl_surface_frame(w->surf), &cb_l, w);
+            wp_presentation_feedback_add_listener(wp_presentation_feedback(pres, w->surf), &fb_l, NULL);
+            wl_surface_commit(w->surf);
+        }
+        sent += nwin;
+        for (;;) {          /* only writes, waiting for room: nothing is read */
+            if (wl_display_flush(dpy) >= 0) break;
+            if (errno != EAGAIN) { lost = 1; break; }
+            struct pollfd p = { wl_display_get_fd(dpy), POLLOUT, 0 };
+            if (poll(&p, 1, 5000) <= 0 || (p.revents & (POLLHUP | POLLERR))) { lost = 1; break; }
+        }
+    }
+    check("a client that never reads, with only frame callbacks and feedback to answer, is closed", lost, "%ld window frames sent and still connected", sent);
+    printf("closed after %ld window frames\n%d checks, %d failed\n", sent, checks, fails);
+    return fails ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
-    if (argc < 3) { fprintf(stderr, "usage: wlburst-client <bundle A> <bundle B> [switches] [windows] [fps] [ms without reading]\n"); return 2; }
+    const int hold = argc == 2 && !strcmp(argv[1], "hold");
+    if (argc < 3 && !hold) { fprintf(stderr, "usage: wlburst-client <bundle A> <bundle B> [switches] [windows] [fps] [ms without reading] | hold\n"); return 2; }
     int switches = argc > 3 ? atoi(argv[3]) : 2, nwin = argc > 4 ? atoi(argv[4]) : 8, fps = argc > 5 ? atoi(argv[5]) : 120,
         blind = argc > 6 ? atoi(argv[6]) : 6000;
+    if (hold) nwin = 4;
     if (switches < 1 || switches > 20 || nwin < 1 || nwin > MAXWIN || fps < 1 || fps > 1000 || blind < 0 || blind > 20000) {
         fprintf(stderr, "wlburst-client: bad arguments\n");
         return 2;
@@ -206,6 +238,7 @@ int main(int argc, char **argv) {
     lost = lost || pump(800);
     check("the windows are mapped and get frame callbacks", !lost && n_done >= nwin, "%ld callbacks for %d windows, lost %d", n_done, nwin, lost);
     if (lost || n_done < nwin) { printf("%d checks, %d failed\n", checks, fails); return 1; }
+    if (hold) return hold_flood(nwin);
     if (th("painted")) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
 
     long sent = 0;

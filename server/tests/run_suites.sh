@@ -503,10 +503,16 @@ EOF
     esac
     # Android's composer across desktop style switches (QA N-9): 8 windows commit with frame callbacks and presentation
     # feedback and read nothing for 6 s from each switch on; their frame answers wait until the client reads
-    # (back-pressure, src/wl/wl.c) instead of filling lord-server's buffer for it, which closed the client
+    # (back-pressure, src/wl/wl.c) instead of filling lord-server's buffer for it, which closed the client; and one that
+    # never reads, with only those answers waiting, is still closed at the limit (FRAME_HOLD_MAX)
     sh tests/wlburst_headless.sh >"$T/out" 2>&1
     case $? in
-        0) ok "wlburst (tests/wlburst_client.c, headless lord-server-test: Flow -> Classic -> Flow under 8 windows that commit and read late stay connected)" ;;
+        0) sh tests/wlburst_headless.sh hold >"$T/out" 2>&1
+           case $? in
+               0) ok "wlburst (tests/wlburst_client.c, headless lord-server-test: Flow -> Classic -> Flow under 8 windows that commit and read late stay connected; a client that never reads is closed at the limit)" ;;
+               77) skip "wlburst" "build/lord-server-test, build/wlburst-client and the default and classic themes (make, npm run build)" ;;
+               *) bad "wlburst hold (tests/wlburst_client.c, headless lord-server-test)"; cat "$T/out" ;;
+           esac ;;
         77) skip "wlburst" "build/lord-server-test, build/wlburst-client and the default and classic themes (make, npm run build)" ;;
         *) bad "wlburst (tests/wlburst_client.c, headless lord-server-test)"; cat "$T/out" ;;
     esac
