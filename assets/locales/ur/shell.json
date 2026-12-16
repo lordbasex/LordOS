@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "ایک ٹکڑے میں زیادہ سے زیادہ {max} متن ہو سکتا ہے۔",
   "clipboard.snippets.error.tooMany": "آپ زیادہ سے زیادہ {max} ٹکڑے رکھ سکتے ہیں۔ نیا شامل کرنے کے لیے ایک حذف کریں۔",
   "clipboard.snippets.fromClipboard": "کلپ بورڈ سے",
-  "clipboard.snippets.hint": "Enter یا کلک: چسپاں کریں · Alt+↑ ↓: ترتیب بدلیں · Ctrl+Tab: ٹیب بدلیں · آپ کے ہوم فولڈر میں محفوظ، صرف آپ پڑھ سکتے ہیں۔",
+  "clipboard.snippets.hint": "Enter یا ڈبل کلک: چسپاں کریں · Alt+↑ ↓: ترتیب بدلیں · Ctrl+Tab: ٹیب بدلیں · آپ کے ہوم فولڈر میں محفوظ، صرف آپ پڑھ سکتے ہیں۔",
   "clipboard.snippets.meta": "ترمیم {when} {size}",
   "clipboard.snippets.moveDown": "نیچے لے جائیں",
   "clipboard.snippets.moveUp": "اوپر لے جائیں",

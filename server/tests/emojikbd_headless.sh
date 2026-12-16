@@ -63,6 +63,12 @@ XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" ./build/emojikbd-client
 r=$?
 [ $r -eq 77 ] && exit 77
 [ $r -eq 0 ] || R=1
+# (E-2, QA Round 12) a window of a client that takes each selection as it is offered and pastes its own copy, as
+# Android's composer does: each emoji pick pastes that emoji, not the clipboard before
+XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" ./build/emojikbd-client android || R=1
+# a paste held for a window that never asked for the selection is a second of lag: none of these windows is one
+if grep -aq 'a paste waited' "$D/server.log"; then echo "FAIL a paste waited for a window that never asked for the new selection"; R=1
+else echo "ok   no paste waited for a window that never asked for the new selection"; fi
 sleep 0.3
 if grep -aq 'EMOJIKBD field sol' "$LOG" 2>/dev/null; then echo "ok   the panel's search field got \"sol\""
 else echo "FAIL the panel's search field never showed \"sol\""; R=1; fi

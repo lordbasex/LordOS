@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Fraqment ən çox {max} mətn saxlaya bilər.",
   "clipboard.snippets.error.tooMany": "Ən çox {max} fraqment saxlaya bilərsiniz. Yenisini əlavə etmək üçün birini silin.",
   "clipboard.snippets.fromClipboard": "Mübadilə buferindən",
-  "clipboard.snippets.hint": "Enter və ya klik: yapışdır · Alt+↑ ↓: sıranı dəyiş · Ctrl+Tab: tabı dəyiş · Ev qovluğunuzda saxlanılır, yalnız siz oxuya bilərsiniz.",
+  "clipboard.snippets.hint": "Enter və ya iki dəfə klik: yapışdır · Alt+↑ ↓: sıranı dəyiş · Ctrl+Tab: tabı dəyiş · Ev qovluğunuzda saxlanılır, yalnız siz oxuya bilərsiniz.",
   "clipboard.snippets.meta": "Redaktə edilib: {when} {size}",
   "clipboard.snippets.moveDown": "Aşağı köçür",
   "clipboard.snippets.moveUp": "Yuxarı köçür",

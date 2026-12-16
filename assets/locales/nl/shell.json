@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Een fragment kan tot {max} tekst bevatten.",
   "clipboard.snippets.error.tooMany": "Je kunt tot {max} fragmenten bewaren. Verwijder er een om een nieuwe toe te voegen.",
   "clipboard.snippets.fromClipboard": "Van klembord",
-  "clipboard.snippets.hint": "Enter of klik: plak · Alt+↑ ↓: herschik · Ctrl+Tab: wissel van tabblad · Bewaard in je thuismap, alleen door jou te lezen.",
+  "clipboard.snippets.hint": "Enter of dubbelklik: plak · Alt+↑ ↓: herschik · Ctrl+Tab: wissel van tabblad · Bewaard in je thuismap, alleen door jou te lezen.",
   "clipboard.snippets.meta": "Bewerkt {when} {size}",
   "clipboard.snippets.moveDown": "Omlaag",
   "clipboard.snippets.moveUp": "Omhoog",

@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "스니펫 하나에는 최대 {max}의 텍스트를 담을 수 있습니다.",
   "clipboard.snippets.error.tooMany": "스니펫은 최대 {max}개까지 보관할 수 있습니다. 새로 추가하려면 하나를 삭제하십시오.",
   "clipboard.snippets.fromClipboard": "클립보드에서",
-  "clipboard.snippets.hint": "Enter 또는 클릭: 붙여넣기 · Alt+↑ ↓: 순서 변경 · Ctrl+Tab: 탭 전환 · 홈 폴더에 저장되며 본인만 읽을 수 있습니다.",
+  "clipboard.snippets.hint": "Enter 또는 더블 클릭: 붙여넣기 · Alt+↑ ↓: 순서 변경 · Ctrl+Tab: 탭 전환 · 홈 폴더에 저장되며 본인만 읽을 수 있습니다.",
   "clipboard.snippets.meta": "{when} 편집 {size}",
   "clipboard.snippets.moveDown": "아래로 이동",
   "clipboard.snippets.moveUp": "위로 이동",

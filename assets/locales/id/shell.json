@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "Satu cuplikan dapat memuat hingga {max} teks.",
   "clipboard.snippets.error.tooMany": "Anda dapat menyimpan hingga {max} cuplikan. Hapus satu untuk menambah yang lain.",
   "clipboard.snippets.fromClipboard": "Dari papan klip",
-  "clipboard.snippets.hint": "Enter atau klik: tempel · Alt+↑ ↓: ubah urutan · Ctrl+Tab: ganti tab · Disimpan di folder rumah Anda, hanya Anda yang dapat membacanya.",
+  "clipboard.snippets.hint": "Enter atau klik ganda: tempel · Alt+↑ ↓: ubah urutan · Ctrl+Tab: ganti tab · Disimpan di folder rumah Anda, hanya Anda yang dapat membacanya.",
   "clipboard.snippets.meta": "Diedit {when} {size}",
   "clipboard.snippets.moveDown": "Pindah ke bawah",
   "clipboard.snippets.moveUp": "Pindah ke atas",

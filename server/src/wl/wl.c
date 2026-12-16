@@ -2923,7 +2923,11 @@ static uint32_t input_serial(struct wl_client *c) {
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
 /* tk: which GTK it draws with (client_toolkit), read once at its first toplevel's map (tk_read) */
-typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; int tk_read; char tk[8]; } ClientInfo;
+/* eager: the client takes each selection as it is offered (a receive of an offer generation no paste was sent to it for):
+ * it keeps its own copy and pastes from that (Android's composer), so a paste of ours waits until it has fetched the new
+ * one (wl_send_paste). fetched: the offer generation it last asked for; pasted: the last one a paste reached it with. */
+typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; int tk_read; char tk[8];
+                 int eager; unsigned fetched, pasted; } ClientInfo;
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
@@ -2931,7 +2935,9 @@ static void droid_client_gone(struct wl_client *c);
 static void droid_window_gone(Surf *s);
 static int droid_pkg(Surf *t, char *pkg, size_t n);
 static double droid_mono_ms(void);
+static void paste_client_gone(struct wl_client *c);
 static void client_destroyed(struct wl_listener *l, void *data) {
+    paste_client_gone(data);
     xact_client_gone(data);
     dnd_client_gone(data);
     droid_client_gone(data);
@@ -2953,6 +2959,10 @@ static void on_client_created(struct wl_listener *l, void *data) {
 }
 /* 1 if the client runs in a sandbox (Flatpak, or one that connected through a security context), or nothing
  * is known of it */
+static ClientInfo *cinfo(struct wl_client *c) {
+    struct wl_listener *l = c ? wl_client_get_destroy_listener(c, client_destroyed) : NULL;
+    return l ? wl_container_of(l, (ClientInfo *)NULL, gone) : NULL;
+}
 static int client_sandboxed(struct wl_client *c) {
     if (secctx_of(c)) return 1;
     struct wl_listener *l = c ? wl_client_get_destroy_listener(c, client_destroyed) : NULL;
@@ -3421,7 +3431,8 @@ static void read_selection(Source *s) {
 }
 
 /* writing to an app, without blocking the server if the app reads slowly */
-typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; uint64_t owner; } Writer;
+typedef struct { int fd; struct wl_event_source *ev; unsigned char *buf; size_t len, off; uint64_t owner; int paste; } Writer;
+static void paste_fetched(void);
 /* The writes still waiting for their app, oldest first. An app that asks for the clipboard with a pipe it never
  * empties (or that is full already) kept the pipe and a copy of the clipboard here for good, one more for every
  * time it asked. Past WRITERS_MAX the oldest is given up, and past WRITERS_EACH for one app its own oldest, as with
@@ -3438,7 +3449,9 @@ static void writer_free(Writer *w) {
     close(w->fd);
     explicit_bzero(w->buf, w->len);       /* may be a password copied from Passwords */
     free(w->buf);
+    int paste = w->paste;
     free(w);
+    if (paste) paste_fetched();           /* a paste waited for this copy to be written (and the pipe closed) */
 }
 
 static int writer_ready(int fd, uint32_t mask, void *data) {
@@ -3455,9 +3468,9 @@ static int writer_ready(int fd, uint32_t mask, void *data) {
 }
 
 /* to: the app that asked (NULL: an X app's, through the X window manager, which has no share of its own) */
-static void send_bytes_to(struct wl_client *to, int fd, const void *data, size_t n) {
+static Writer *send_bytes_to(struct wl_client *to, int fd, const void *data, size_t n) {
     Writer *w = calloc(1, sizeof *w);
-    if (!w || !(w->buf = malloc(n ? n : 1))) { free(w); close(fd); return; }
+    if (!w || !(w->buf = malloc(n ? n : 1))) { free(w); close(fd); return NULL; }
     memcpy(w->buf, data, n);
     w->len = n;
     w->fd = fd;
@@ -3469,8 +3482,9 @@ static void send_bytes_to(struct wl_client *to, int fd, const void *data, size_t
     int v = fifo_victim(owners, nwriters, WRITERS_MAX, w->owner, WRITERS_EACH);
     if (v >= 0) writer_free(writers[v]);
     w->ev = wl_event_loop_add_fd(loop, fd, WL_EVENT_WRITABLE, writer_ready, w);
-    if (!w->ev) { writer_free(w); return; }
+    if (!w->ev) { writer_free(w); return NULL; }
     writers[nwriters++] = w;
+    return w;
 }
 static void send_bytes(int fd, const void *data, size_t n) { send_bytes_to(NULL, fd, data, n); }
 
@@ -3478,9 +3492,26 @@ static void send_bytes(int fd, const void *data, size_t n) { send_bytes_to(NULL,
 static void ofr_accept(struct wl_client *c, struct wl_resource *r, uint32_t serial, const char *mime) {
     (void)c; (void)r; (void)serial; (void)mime;
 }
+static void ofr_serve(struct wl_client *c, OfferRef *ref, const char *mime, int32_t fd);
+static int paste_waits_for(struct wl_client *c, unsigned gen);
 static void ofr_receive(struct wl_client *c, struct wl_resource *r, const char *mime, int32_t fd) {
     OfferRef *ref = wl_resource_get_user_data(r);
     if (!ref || ref->gen != clip_offer_gen || !key_focus || key_focus->client != c) { close(fd); return; }   /* stale, or not focused */
+    ClientInfo *ci = cinfo(c);
+    if (ci) {
+        if (ci->pasted != ref->gen) ci->eager = 1;     /* it fetched without being told to paste: it keeps a copy */
+        ci->fetched = ref->gen;
+    }
+    int waits = paste_waits_for(c, ref->gen);
+    Writer *last = nwriters ? writers[nwriters - 1] : NULL;
+    ofr_serve(c, ref, mime, fd);
+    if (!waits) return;
+    /* a paste waits for this: once what is written here is all in the pipe and it is closed, or now when someone
+     * else writes it (another app's source) or nothing is */
+    if (nwriters && writers[nwriters - 1] != last) writers[nwriters - 1]->paste = 1;
+    else paste_fetched();
+}
+static void ofr_serve(struct wl_client *c, OfferRef *ref, const char *mime, int32_t fd) {
     Source *src = ref->src;
     /* LordOS's clipboard holding a secret (Passwords' copy) never goes to an app an AI agent's input is driving (Hands) */
     if (!src && term_clipboard_sensitive() && hands_active()) { close(fd); return; }
@@ -7057,6 +7088,8 @@ const char *wl_node_app(int node) {
 static void note_paste(int code, uint32_t mods) {
     if (!key_focus) return;
     if (!((code == KEY_V && (mods & 1u << 2)) || (code == KEY_INSERT && (mods & 1u)))) return;
+    ClientInfo *ci = cinfo(key_focus->client);
+    if (ci) ci->pasted = clip_offer_gen;    /* its fetch of this offer from now on is for the paste, not eagerness */
     const char *app = app_of_client(key_focus->client);
     if (app) brokersrv_paste_gesture(app);
 }
@@ -7069,8 +7102,7 @@ static void note_paste(int code, uint32_t mods) {
 /* Presses of Ctrl's own key sent to the client with the keyboard for ❖ → Ctrl remaps still held (send_remapped):
  * while one is, the client already has Ctrl down and no other synthetic press or release is sent. */
 static int synth_ctrl;
-int wl_send_paste(void) {
-    if (!dpy || !key_focus) return 0;
+static void paste_keys(void) {
     unsigned t = now_ms();
     uint32_t d, l, lk, g;
     kb_mods(&d, &l, &lk, &g);
@@ -7086,6 +7118,60 @@ int wl_send_paste(void) {
         wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy), d, l, lk, g);
     }
     mods_sent[0] = d; mods_sent[1] = l; mods_sent[2] = lk; mods_sent[3] = g;
+}
+
+/* The panels' paste of what the person picked (E-2, QA Round 12). The pick is put on LordOS's clipboard just before, and
+ * the new selection was offered to the window only at the next wl_flush, after the Ctrl+V: a client that pastes what it
+ * is asked for at the time (GTK, Qt) still got the pick (its old offer is served from LordOS's clipboard as it is now),
+ * but one that keeps its own copy, fetched when a selection is offered (Android's composer), pasted the one before.
+ * Now the selection is offered first (clip_sync), and to a client known to fetch eagerly (ClientInfo.eager) the keys go
+ * once it has asked for the new offer and LordOS's copy is written and its pipe closed (paste_fetched), not after a
+ * fixed wait. Android's windows are such clients from the start; others are learned (an offer fetched unasked) and
+ * PASTE_WAIT_MS bounds one that never asks: the keys go anyway, as before, and it is no longer taken for one that
+ * fetches eagerly. Only to the window that had the keyboard when the paste was asked for, and only while it still has
+ * it. */
+#define PASTE_WAIT_MS 1000
+static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; } pp;
+static void clip_sync(void);
+static void paste_clear(void) {
+    if (pp.timer) wl_event_source_remove(pp.timer);
+    pp.timer = NULL;
+    pp.c = NULL;
+}
+static void paste_fire(void) {
+    struct wl_client *c = pp.c;
+    paste_clear();
+    if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
+}
+/* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
+ * and the next paste is not held for it */
+static int paste_timeout(void *data) {
+    (void)data;
+    ClientInfo *ci = cinfo(pp.c);
+    if (ci && ci->fetched != pp.gen && !droid_client(pp.c)) ci->eager = 0;
+    fprintf(stderr, "wayland: a paste waited %d ms for a window that never asked for the new selection\n", PASTE_WAIT_MS);
+    paste_fire();
+    return 0;
+}
+static int paste_waits_for(struct wl_client *c, unsigned gen) { return pp.c && pp.c == c && pp.gen == gen; }
+static void paste_fetched(void) { if (pp.c) paste_fire(); }
+static void paste_client_gone(struct wl_client *c) { if (pp.c == c) paste_clear(); }
+
+int wl_send_paste(void) {
+    if (!dpy || !key_focus) return 0;
+    clip_sync();                            /* the new selection reaches the window before the keys */
+    ClientInfo *ci = cinfo(key_focus->client);
+    paste_clear();
+    /* Android's windows always keep their own copy: they are not left to be learned, as a fetch that comes after our
+     * keys looks like one the paste asked for, and every pick would paste the one before */
+    if (ci && (ci->eager || droid_client(key_focus->client)) && ci->fetched != clip_offer_gen) {
+        pp.c = key_focus->client;
+        pp.gen = clip_offer_gen;
+        pp.timer = wl_event_loop_add_timer(loop, paste_timeout, NULL);
+        if (pp.timer) { wl_event_source_timer_update(pp.timer, PASTE_WAIT_MS); return 1; }
+        pp.c = NULL;
+    }
+    paste_keys();
     return 1;
 }
 
@@ -8821,9 +8907,8 @@ void wl_dispatch(void) {
     }
 }
 
-void wl_flush(void) {
-    if (!dpy) return;
-    /* LordOS copied something (terminal, text field): the focused app sees it as the selection */
+/* LordOS copied something (terminal, text field): the focused app sees it as the selection */
+static void clip_sync(void) {
     unsigned g = term_clipboard_gen();
     if (g != clip_seen) {
         clip_seen = g;
@@ -8833,6 +8918,11 @@ void wl_flush(void) {
         clip_sel_gen++;
         offer_to_focus();
     }
+}
+
+void wl_flush(void) {
+    if (!dpy) return;
+    clip_sync();
     xwm_tick();                         /* X11: clipboard changes, pending requests */
     if (!wl_dispatching) wlfds_check();     /* a client told to go outside its own dispatch (wlfds.h) */
     wl_display_flush_clients(dpy);

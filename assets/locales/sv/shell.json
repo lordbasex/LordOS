@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "En textsnutt kan rymma upp till {max} text.",
   "clipboard.snippets.error.tooMany": "Du kan spara upp till {max} textsnuttar. Radera en för att lägga till en ny.",
   "clipboard.snippets.fromClipboard": "Från urklipp",
-  "clipboard.snippets.hint": "Retur eller klick: klistra in · Alt+↑ ↓: ändra ordning · Ctrl+Tab: byt flik · Sparas i din hemmapp, bara du kan läsa dem.",
+  "clipboard.snippets.hint": "Retur eller dubbelklick: klistra in · Alt+↑ ↓: ändra ordning · Ctrl+Tab: byt flik · Sparas i din hemmapp, bara du kan läsa dem.",
   "clipboard.snippets.meta": "Redigerad {when} {size}",
   "clipboard.snippets.moveDown": "Flytta ned",
   "clipboard.snippets.moveUp": "Flytta upp",

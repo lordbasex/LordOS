@@ -61,6 +61,8 @@
 #define KEY_H 35
 #define KEY_U 22
 #define KEY_C 46
+#define KEY_M 50
+#define KEY_T 20
 #define KEY_N 49
 #define KEY_B 48
 #define KEY_DOT 52
@@ -165,6 +167,13 @@ static const struct xdg_wm_base_listener wm_l = { ping };
 static int has_keys, presses, v_presses, sol_presses;
 static int mods_ctrl, keys_ctrl, paste_mods, paste_keys, bare_v_mods, bare_v_keys;
 static int copy_mods, copy_keys, bare_c_keys, ctrl_key_presses;
+/* Android-like (argv "android"): like Android's composer, the client takes each selection as it is offered, a while
+ * later (fetch_due), into its own copy, and a Ctrl+V pastes that copy, never asking at the time */
+static int android_mode;
+static double fetch_due;
+static char own_copy[256];
+static char pasted[8][256];
+static int npasted;
 static void k_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd, uint32_t size) { (void)d; (void)k; (void)f; (void)size; close(fd); }
 static void k_enter(void *d, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s, struct wl_array *keys) {
     (void)d; (void)k; (void)serial; (void)keys;
@@ -184,6 +193,7 @@ static void k_key(void *d, struct wl_keyboard *k, uint32_t serial, uint32_t t, u
     if (key == KEY_V) {
         v_presses++;
         if (mods_ctrl) paste_mods++; else bare_v_mods++;
+        if (android_mode && keys_ctrl && npasted < 8) snprintf(pasted[npasted++], sizeof pasted[0], "%s", own_copy);
         if (keys_ctrl) paste_keys++; else bare_v_keys++;
     }
     if (key == KEY_S || key == KEY_O || key == KEY_L) sol_presses++;
@@ -213,6 +223,27 @@ static void dd_selection(void *d, struct wl_data_device *dd, struct wl_data_offe
     (void)d; (void)dd;
     if (sel_offer && sel_offer != o) wl_data_offer_destroy(sel_offer);
     sel_offer = o;
+    if (android_mode) fetch_due = now_ms() + 150;
+}
+/* the offer read into out, on the pipe alone (no Wayland events handled meanwhile: they wait until it is read) */
+static void fetch_offer(char *out, size_t n) {
+    out[0] = 0;
+    if (!sel_offer) return;
+    int p[2];
+    if (pipe2(p, O_CLOEXEC) < 0) return;
+    wl_data_offer_receive(sel_offer, "text/plain;charset=utf-8", p[1]);
+    close(p[1]);
+    wl_display_flush(dpy);
+    size_t got = 0;
+    for (;;) {
+        struct pollfd q = { p[0], POLLIN, 0 };
+        if (got + 1 >= n || poll(&q, 1, 2000) <= 0) break;
+        ssize_t r = read(p[0], out + got, n - 1 - got);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    out[got] = 0;
+    close(p[0]);
 }
 static const struct wl_data_device_listener dd_l = { dd_offer, dd_enter, dd_leave, dd_motion, dd_drop, dd_selection };
 
@@ -254,6 +285,7 @@ static const struct wl_registry_listener reg_l = { reg_global, reg_remove };
 static void pump(int ms) {
     double end = now_ms() + ms;
     while (now_ms() < end) {
+        if (fetch_due && now_ms() >= fetch_due) { fetch_due = 0; fetch_offer(own_copy, sizeof own_copy); }
         wl_display_flush(dpy);
         struct pollfd p = { wl_display_get_fd(dpy), POLLIN, 0 };
         int left = (int)(end - now_ms());
@@ -328,7 +360,10 @@ static void check_paste(const char *what, const char *want) {
     check(m, ok, "\"%s\"", sel);
 }
 
-int main(void) {
+static int android_run(void);
+
+int main(int argc, char **argv) {
+    if (argc > 1 && !strcmp(argv[1], "android")) return android_run();
     dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "emojikbd-client: no Wayland display\n"); return 2; }
     struct wl_registry *reg = wl_display_get_registry(dpy);
@@ -486,6 +521,63 @@ int main(void) {
 
     wl_display_roundtrip(dpy);
     check("still connected at the end", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
+    printf("%d checks, %d failed\n", checks, fails);
+    wl_display_disconnect(dpy);
+    return fails ? 1 : 0;
+}
+
+/* "android": a window of a client that fetches each selection as it is offered and pastes its own copy (E-2, QA Round 12:
+ * the emoji panel's pick into Markor or Lyricistant pasted the clipboard as it was before the pick). A connection of its
+ * own, so lord-server learns how it fetches from its first window. Three picks in a row, each a different emoji: each
+ * paste is the pick just made, never the one before. */
+static int android_run(void) {
+    android_mode = 1;
+    dpy = wl_display_connect(NULL);
+    if (!dpy) { fprintf(stderr, "emojikbd-client: no Wayland display\n"); return 2; }
+    struct wl_registry *reg = wl_display_get_registry(dpy);
+    wl_registry_add_listener(reg, &reg_l, NULL);
+    wl_display_roundtrip(dpy);
+    if (!comp || !shm || !wmbase || !seat || !ddm) { fprintf(stderr, "emojikbd-client: missing globals\n"); return 2; }
+    if (th("ptr 3 3")) { printf("skipped: needs lord-server-test --test-hooks\n"); return 77; }
+    xdg_wm_base_add_listener(wmbase, &wm_l, NULL);
+    wl_keyboard_add_listener(wl_seat_get_keyboard(seat), &kb_l, NULL);
+    wl_data_device_add_listener(wl_data_device_manager_get_data_device(ddm, seat), &dd_l, NULL);
+    surf = wl_compositor_create_surface(comp);
+    xs = xdg_wm_base_get_xdg_surface(wmbase, surf);
+    xdg_surface_add_listener(xs, &xs_l, NULL);
+    top = xdg_surface_get_toplevel(xs);
+    xdg_toplevel_add_listener(top, &top_l, NULL);
+    xdg_toplevel_set_title(top, "Markor");
+    xdg_toplevel_set_app_id(top, "markor");
+    wl_surface_commit(surf);
+    check("android-like: the window is mapped", wait_until(&configured, 1, 4000), "never configured");
+    check("android-like: the window has the keys", wait_until(&has_keys, 1, 4000), "no wl_keyboard.enter");
+    pump(500);                                  /* it takes the selection offered with the keys */
+    check("android-like: it took the selection offered with the keys, unasked (so lord-server knows it fetches eagerly)", own_copy[0] != 0, "nothing fetched");
+    static const int words[3][4] = { { KEY_S, KEY_U, KEY_N, 0 }, { KEY_M, KEY_O, KEY_O, KEY_N }, { KEY_C, KEY_A, KEY_T, 0 } };
+    static const char *names[3] = { "sun", "moon", "cat" };
+    for (int w = 0; w < 3; w++) {
+        chord(KEY_LEFTMETA, KEY_LEFTCTRL, KEY_SPACE);
+        char m[160];
+        snprintf(m, sizeof m, "android-like pick %d (\"%s\"): the panel takes the keys", w + 1, names[w]);
+        check(m, wait_until(&has_keys, 0, 2000), "the window kept them");
+        for (int k = 0; k < 4 && words[w][k]; k++) tap(words[w][k]);
+        pump(400);
+        int before = npasted;
+        tap(KEY_ENTER);
+        wait_until(&has_keys, 1, 2000);
+        pump(1500);
+        char now[256];
+        fetch_offer(now, sizeof now);           /* what the clipboard holds now: the pick */
+        snprintf(m, sizeof m, "android-like pick %d (\"%s\"): one paste, of the emoji just picked, not the clipboard before", w + 1, names[w]);
+        int ok = npasted == before + 1 && now[0] && (unsigned char)now[0] >= 0x80 && !strcmp(pasted[before], now);
+        check(m, ok, "%d pastes, pasted \"%s\", clipboard \"%s\"", npasted - before, npasted > before ? pasted[before] : "", now);
+        if (w) {
+            snprintf(m, sizeof m, "android-like pick %d: a different emoji from the pick before", w + 1);
+            check(m, npasted >= 2 && strcmp(pasted[npasted - 1], pasted[npasted - 2]), "\"%s\" twice", npasted ? pasted[npasted - 1] : "");
+        }
+    }
+    check("android-like: still connected", wl_display_get_error(dpy) == 0, "protocol error %d", wl_display_get_error(dpy));
     printf("%d checks, %d failed\n", checks, fails);
     wl_display_disconnect(dpy);
     return fails ? 1 : 0;

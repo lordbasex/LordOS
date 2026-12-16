@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Един фрагмент може да съдържа до {max} текст.",
   "clipboard.snippets.error.tooMany": "Можете да пазите до {max} фрагмента. Изтрийте един, за да добавите друг.",
   "clipboard.snippets.fromClipboard": "От клипборда",
-  "clipboard.snippets.hint": "Enter или щракване: постави · Alt+↑ ↓: пренареди · Ctrl+Tab: смени раздела · Запазват се в домашната ви папка и само вие можете да ги четете.",
+  "clipboard.snippets.hint": "Enter или двойно щракване: постави · Alt+↑ ↓: пренареди · Ctrl+Tab: смени раздела · Запазват се в домашната ви папка и само вие можете да ги четете.",
   "clipboard.snippets.meta": "Редактиран {when} {size}",
   "clipboard.snippets.moveDown": "Премести надолу",
   "clipboard.snippets.moveUp": "Премести нагоре",

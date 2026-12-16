@@ -154,7 +154,7 @@
   "clipboard.snippets.error.tooLong": "يمكن أن يحوي المقتطف حتى {max} من النص.",
   "clipboard.snippets.error.tooMany": "يمكنك الاحتفاظ بما يصل إلى {max} مقتطف. احذف واحدًا لإضافة آخر.",
   "clipboard.snippets.fromClipboard": "من الحافظة",
-  "clipboard.snippets.hint": "Enter أو النقر: لصق · Alt+↑ ↓: إعادة الترتيب · Ctrl+Tab: تبديل التبويب · تُحفظ في مجلد المنزل ولا يقرؤها أحد غيرك.",
+  "clipboard.snippets.hint": "Enter أو النقر المزدوج: لصق · Alt+↑ ↓: إعادة الترتيب · Ctrl+Tab: تبديل التبويب · تُحفظ في مجلد المنزل ولا يقرؤها أحد غيرك.",
   "clipboard.snippets.meta": "حُرّر {when} {size}",
   "clipboard.snippets.moveDown": "نقل لأسفل",
   "clipboard.snippets.moveUp": "نقل لأعلى",

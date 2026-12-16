@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Ένα απόσπασμα μπορεί να έχει έως {max} κειμένου.",
   "clipboard.snippets.error.tooMany": "Μπορείτε να κρατήσετε έως {max} αποσπάσματα. Διαγράψτε ένα για να προσθέσετε άλλο.",
   "clipboard.snippets.fromClipboard": "Από το πρόχειρο",
-  "clipboard.snippets.hint": "Enter ή κλικ: επικόλληση · Alt+↑ ↓: αναδιάταξη · Ctrl+Tab: αλλαγή καρτέλας · Αποθηκεύονται στον προσωπικό σας φάκελο, μόνο εσείς μπορείτε να τα διαβάσετε.",
+  "clipboard.snippets.hint": "Enter ή διπλό κλικ: επικόλληση · Alt+↑ ↓: αναδιάταξη · Ctrl+Tab: αλλαγή καρτέλας · Αποθηκεύονται στον προσωπικό σας φάκελο, μόνο εσείς μπορείτε να τα διαβάσετε.",
   "clipboard.snippets.meta": "Επεξεργάστηκε {when} {size}",
   "clipboard.snippets.moveDown": "Μετακίνηση κάτω",
   "clipboard.snippets.moveUp": "Μετακίνηση πάνω",
