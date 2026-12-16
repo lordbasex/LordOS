@@ -1405,6 +1405,21 @@ export const AppWindowContext = createContext({ id: null, focused: false, args: 
 export const AppFocusContext = createContext(false);
 export const useAppWindow = () => useContext(AppWindowContext);
 export const useAppFocused = () => useContext(AppFocusContext);
+// (QA Round 12 TL-1) what a theme switch asks this window: dirty() true while it holds work saved nowhere; carry(), when
+// given, a JSON-able state its app takes back in the new theme (takeCarried(id)); wm.setUnsavedWork, always with the
+// latest functions. A dirty window that can't carry makes Settings ask before the switch (themes.unsavedWork).
+export function useUnsavedWork(dirty, carry) {
+  const { id } = useAppWindow();
+  const latest = useRef(null);
+  latest.current = { dirty, carry };
+  useEffect(() => {
+    if (!id || typeof wm.setUnsavedWork !== 'function') return undefined;
+    return wm.setUnsavedWork(id, {
+      dirty: () => !!latest.current.dirty?.(),
+      ...(carry ? { carry: () => (latest.current.carry ? latest.current.carry() : null) } : null),
+    });
+  }, [id, !!carry]);
+}
 function windowValue(fields, focusRef) {
   const v = { ...fields };
   Object.defineProperty(v, 'focused', {

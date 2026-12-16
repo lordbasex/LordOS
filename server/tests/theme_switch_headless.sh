@@ -21,6 +21,9 @@
 #    client draws on every frame callback. The process must stay up, each step must run the desktop asked for with the
 #    two apps back, the "changing the desktop style" overlay must be up while it switches, the Wayland client must stay
 #    connected to the end, and a theme that can't be switched to must answer false and leave the choice as it was.
+# 4. (QA Round 12 TL-1) Live, Flow → Classic with unsaved work (tests/theme_switch_scene.mjs unsaved): the Text Editor's
+#    typed Untitled comes back with its text, still unsaved; a window that can't carry its work stops the switch until
+#    Switch anyway ({ discard: true }).
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server ] || { echo "needs build/lord-server"; exit 77; }
 D=$(mktemp -d "${TMPDIR:-/tmp}/lts.XXXXXX") || exit 1
@@ -124,6 +127,44 @@ else echo "FAIL the running theme was discarded for a refused theme"; R2=1; fi
 [ $R2 = 0 ] || R=1
 kill $P 2>/dev/null
 wait $P 2>/dev/null
+
+# ---- 4. (QA Round 12 TL-1) unsaved work across a live switch: Flow → Classic ----
+# The Text Editor's Untitled with typed text comes back in Classic with that text, still unsaved (sdk/themecarrymodel.js,
+# apps/editor/carrymodel.js); a window whose work can't be carried makes themes.use answer false and change nothing
+# until it is called with { discard: true } (Settings' Switch anyway); the carry file is emptied once read.
+unsaved_round() {
+    S=$D/four
+    mkdir -p "$S/home/.config/lordos"
+    chmod 700 "$S"
+    if ! command -v node >/dev/null 2>&1 || ! node tests/theme_switch_scene.mjs "$S/themes" unsaved >"$S/scene.log" 2>&1; then
+        echo "skipped: the unsaved-work round needs node with esbuild (npm install)"
+        return 0
+    fi
+    printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "en", "theme": "default"}\n' >"$S/home/.config/lordos/settings.json"
+    run_server "$S" "$S/themes/default/theme.bundle.js" 90
+    i=0
+    while [ $i -lt 170 ] && ! grep -q "SCENE unsaved later" "$S/home/.cache/lordos/shell.log" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+    L=$(logs "$S")
+    R4=0
+    if printf '%s\n' "$L" | grep -q 'SCENE unsaved before title="Untitled •" text="carried words"'; then echo "ok   the editor holds the typed text, unsaved"
+    else echo "FAIL the text was not typed into the editor"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q "SCENE unsaved gate asked=files use=false theme=default current=default left=0"; then
+        echo "ok   a window that can't carry its work: themes.use refused, the theme and the choice stayed, no carry file"
+    else echo "FAIL themes.use did not refuse while a window held work it can't carry"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q "SCENE unsaved switch true"; then echo "ok   Switch anyway (discard) switched"
+    else echo "FAIL the switch with discard did not happen"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q 'SCENE unsaved after current=classic title="Untitled •" text="carried words" dirty=true'; then
+        echo "ok   in Classic the editor's Untitled has the text back, still unsaved"
+    else echo "FAIL the editor's unsaved text did not come back in Classic"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q 'SCENE unsaved later left=0'; then echo "ok   the carry file is emptied once the new style is up"
+    else echo "FAIL the carry file was left with the unsaved text"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q -e "crashed:" -e "recovery screen"; then echo "FAIL a crash or the recovery screen"; R4=1; fi
+    [ $R4 = 0 ] || printf '%s\n' "$L" | grep -e SCENE -e rror | tail -20
+    [ $R4 = 0 ] || R=1
+    kill $P 2>/dev/null
+    wait $P 2>/dev/null
+}
+unsaved_round
 
 # ---- 3. live, the four desktops in one session ----
 S=$D/three

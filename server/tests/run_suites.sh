@@ -380,6 +380,7 @@ EOF
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
     if have node; then run "theme-mode-test (theme.json mode: the mode follows the theme, sdk/thememeta.js themeModePatch)" node tests/theme_mode_test.mjs; fi
     if have node; then run "theme-supports-test (theme.json \"supports\": what Settings shows per style; the hero's Preview)" node tests/theme_supports_test.mjs; fi
+    if have node; then run "theme-carry-model-test (QA Round 12 TL-1: unsaved work across a theme switch, the editor's tabs; sdk/themecarrymodel.js)" node tests/theme_carry_model_test.mjs; fi
     if have node; then run "theme-catalog-model-test (sdk/themecatalog.js: Settings → Appearance's gallery with the verified styles catalog)" node tests/theme_catalog_model_test.mjs; fi
     # lord-upscale end to end on the processor (a converted random model against NumPy), its refusals and its sandbox
     # (also on the GPU when there is a render node); skipped without the ncnn source (tools/upscale/fetch-ncnn.sh)
@@ -1538,6 +1539,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "settings-skin-scene (apps/settings regions, sdk/appskins.jsx)" node tests/menubar_test.mjs settings_skin_scene.mjs
         run "appearance-bar-scene (apps/settings/Appearance.jsx: the picked style and Apply under the page)" node tests/menubar_test.mjs appearance_bar_scene.mjs
+        run "appearance-unsaved-scene (QA Round 12 TL-1: Apply asks before a switch would lose unsaved work; Switch anyway is the person's)" node tests/menubar_test.mjs appearance_unsaved_scene.mjs
     else skip "settings-skin-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Terminal with its tab bar, status bar and context menu stubbed: no skin action types into a session
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

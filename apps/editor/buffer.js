@@ -35,6 +35,8 @@ export class Doc {
 
   get dirty() { return this.serial !== this.savedSerial; }
   markSaved() { this.savedSerial = this.serial; }
+  // the text isn't what the file holds (it came back unsaved from before a theme switch: carrymodel.js)
+  markUnsaved() { this.savedSerial = -1; }
   touch() { this.serial = this.nextSerial++; this.version++; }   // change without history (line ending)
   text() { return this.lines.join(this.eol); }
   line(l) { return this.lines[l] ?? ''; }

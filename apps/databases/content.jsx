@@ -13,6 +13,7 @@ import {
   columnWidths, isNumericColumn, cellText, cellInput, isHexValue, opNeedsValue, toInserts, PAGE_SIZE,
 } from './model.js';
 import { errText, opOptions, n } from './texts.js';
+import { useUnsavedPart } from './unsaved.js';
 
 export function Content({ s, db, table, view, status }) {
   const p = usePal();
@@ -32,6 +33,7 @@ export function Content({ s, db, table, view, status }) {
   const [menu, setMenu] = useState(null);
   const [sheet, setSheet] = useState(null);
   const root = useRef(null);
+  useUnsavedPart(!!editing || sheet?.kind === 'add');
 
   // remember the filter, sort and page per table while the tab lives
   useEffect(() => {

@@ -127,6 +127,14 @@ export function setLinuxPlacement(fn) { linuxPlacement = fn; }
 export const placeLinuxWindow = (dockId) => (linuxPlacement ? linuxPlacement(dockId) : null);
 let seq = 2;
 const guards = new Map();
+// Window id → { dirty, carry }: what a theme switch asks each LordOS app window (wm.setUnsavedWork; themecarrymodel.js)
+const unsavedWork = new Map();
+export const unsavedWorkOf = (id) => unsavedWork.get(id) || null;
+// Called once just before a theme switch discards this JS context (themes.use): a store that saves itself a moment
+// after the last change (Notes) writes now. Each runs on its own; one that throws doesn't stop the others.
+const beforeSwitch = new Set();
+export function onBeforeThemeSwitch(fn) { beforeSwitch.add(fn); return () => beforeSwitch.delete(fn); }
+export function runBeforeThemeSwitch() { for (const fn of [...beforeSwitch]) { try { fn(); } catch (e) { console.error('before theme switch:', e); } } }
 
 // State: list in the order the windows were brought forward (the last one is in front and has the keyboard). It is
 // also the drawing order inside each layer: always-on-top windows (w.layer) are drawn over the rest (desktopmodel.js
@@ -715,6 +723,7 @@ export const wm = {
       return false;
     }
     guards.delete(id);
+    unsavedWork.delete(id);
     menuRecs.delete(id);
     appMenus.set((m) => { if (!(id in m)) return m; const n = { ...m }; delete n[id]; return n; });
     windows.set((ws) => ws.filter((w) => w.id !== id));
@@ -810,6 +819,14 @@ export const wm = {
   setCloseGuard(id, fn) {
     guards.set(id, fn);
     return () => { if (guards.get(id) === fn) guards.delete(id); };
+  },
+  // What a theme switch asks this window (themes.use; sdk/themecarrymodel.js), never a close guard (a guard may ask the
+  // person or close a Linux app): hooks = { dirty: () => true while it holds work saved nowhere, carry: () => a JSON-able
+  // state the same app gets back in the new theme with takeCarried(id), or null }. Returns the unregister.
+  setUnsavedWork(id, hooks) {
+    const h = hooks && typeof hooks === 'object' ? hooks : null;
+    if (h) unsavedWork.set(id, h); else unsavedWork.delete(id);
+    return () => { if (unsavedWork.get(id) === h) unsavedWork.delete(id); };
   },
   setMenus: (id, menus) => {
     // In an isolated app (lord-server --app) the menus go to the system menu bar through the

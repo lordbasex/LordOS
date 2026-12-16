@@ -11,6 +11,12 @@
 //     to Classic through themes.use; the new context raises every Android window at 7 s as the composer's granted raise
 //     would, and logs which window is in front and has the keyboard, again and again for 24 s:
 //     "SCENE stack <phase> focused=<app or app_id> front=<same> droid=<count>".
+//   node server/tests/theme_switch_scene.mjs OUT_DIR unsaved
+//     (QA Round 12 TL-1) Flow and Classic only: step 0 opens the Text Editor and types into its Untitled tab, marks Files
+//     as holding work that can't be carried (wm.setUnsavedWork, as Photos' edit does), checks that themes.use refuses
+//     while it does (and that themes.unsavedWork lists it), then switches with { discard: true } as Settings' Switch
+//     anyway does. Step 1 logs the editor's window title and its first tab's text as the new context restored them, and
+//     whether the carry file was emptied: "SCENE unsaved <phase> …".
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -20,7 +26,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const outDir = path.resolve(process.argv[2] || '');
 if (!process.argv[2]) { console.error('usage: theme_switch_scene.mjs OUT_DIR [stack]'); process.exit(2); }
 const stackMode = process.argv[3] === 'stack';
-export const ORDER = stackMode ? ['default', 'classic'] : ['default', 'classic', 'workspaces', 'luna'];
+const unsavedMode = process.argv[3] === 'unsaved';
+export const ORDER = stackMode || unsavedMode ? ['default', 'classic'] : ['default', 'classic', 'workspaces', 'luna'];
 
 // the same virtual '@lordos/apps' module as tools/build-theme.mjs
 const appsPlugin = {
@@ -113,12 +120,54 @@ if (step === 0) {
 }
 `;
 
+// TL-1's driver: unsaved text in the editor survives the switch; a window that can't carry its work stops it
+const unsavedDriver = `
+import { themes } from ${JSON.stringify(path.join(root, 'sdk', 'index.js'))};
+import { launchApp } from ${JSON.stringify(path.join(root, 'sdk', 'apps.js'))};
+import { windows, wm, unsavedWorkOf } from ${JSON.stringify(path.join(root, 'sdk', 'windows.js'))};
+import { settings } from ${JSON.stringify(path.join(root, 'sdk', 'settings.js'))};
+import { CARRY_FILE } from ${JSON.stringify(path.join(root, 'sdk', 'themecarrymodel.js'))};
+const file = () => lord.fs.home() + '/.scene-step';
+let step = 0;
+try { step = parseInt(lord.fs.read(file()), 10) || 0; } catch (e) { step = 0; }
+const ed = () => windows.get().find((w) => w.app === 'editor');
+const firstText = () => { try { const c = unsavedWorkOf(ed().id).carry(); return c && c.tabs[0] ? c.tabs[0].text : null; } catch (e) { return null; } };
+const carryLeft = () => { try { return lord.fs.read(CARRY_FILE).length; } catch (e) { return 0; } };
+if (step === 0) {
+  setTimeout(() => { launchApp('files'); launchApp('editor'); }, 2500);
+  setTimeout(() => {
+    wm.focus(ed().id);
+    setTimeout(() => {
+      for (const ch of 'carried words') { globalThis.__lordKey(0, 1, ch, ch, ch, 0); globalThis.__lordKey(0, 0, ch, '', '', 0); }
+      setTimeout(() => {
+        console.log('SCENE unsaved before title=' + JSON.stringify(ed().title) + ' text=' + JSON.stringify(firstText()));
+        // Files as a window whose work can't be carried (Photos' edit, a PDF's annotations): the switch must ask
+        wm.setUnsavedWork('files', { dirty: () => true });
+        const asked = themes.unsavedWork().map((u) => u.app).join(',');
+        const refused = themes.use('classic');
+        console.log('SCENE unsaved gate asked=' + asked + ' use=' + refused + ' theme=' + settings.get().theme + ' current=' + themes.current() + ' left=' + carryLeft());
+        lord.fs.write(file(), '1');
+        console.log('SCENE unsaved switch ' + themes.use('classic', { discard: true }));
+      }, 800);
+    }, 600);
+  }, 6000);
+} else {
+  setTimeout(() => {
+    const w = ed();
+    console.log('SCENE unsaved after current=' + themes.current() + ' title=' + JSON.stringify(w ? w.title : null) + ' text=' + JSON.stringify(w ? firstText() : null) +
+      ' dirty=' + (w ? unsavedWorkOf(w.id).dirty() : null));
+  }, 5000);
+  // kept a while (a new style failing in its first seconds goes back to the old one, which reads it again), then emptied
+  setTimeout(() => console.log('SCENE unsaved later left=' + carryLeft()), 20000);
+}
+`;
+
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of ORDER) {
   const dir = path.join(outDir, id);
   fs.mkdirSync(dir, { recursive: true });
   await build({
-    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${stackMode ? stackDriver : driver}`, resolveDir: root, loader: 'js' },
+    stdin: { contents: `import ${JSON.stringify(path.join(root, 'themes', id, 'index.jsx'))};\n${stackMode ? stackDriver : unsavedMode ? unsavedDriver : driver}`, resolveDir: root, loader: 'js' },
     outfile: path.join(dir, 'theme.bundle.js'), bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
     plugins: [appsPlugin], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',

@@ -15,7 +15,7 @@
 //   ---
 //   # Groceries
 //   - [ ] yerba mate
-import { createStore, fs, screen, registerWidgetType, setWidgets, workArea } from '@lordos/sdk';
+import { createStore, fs, screen, registerWidgetType, setWidgets, workArea, onBeforeThemeSwitch } from '@lordos/sdk';
 import { linkTarget, safeAttachName, attachmentRef, linkLabel, imageKind, isImage } from './links.js';
 import { serialize, COLORS, MAX_NOTE, MAX_NOTES, parseNote, titleOf, geometryOf, validSlug, noteFrom, mergeScan, newestFirst, importNote, importable, clampInto, placeOnDesktop } from './notesmodel.js';
 
@@ -207,6 +207,11 @@ export function flushAll() {
   for (const slug of [...live.keys()]) commitLive(slug, false);
   for (const slug of new Set([...timers.keys(), ...writeAgain, ...unsaved])) { clearTimeout(timers.get(slug)); writeNow(slug, true); }
 }
+// (QA Round 12 TL-1) a theme switch discards this JS context and its timers: what was typed in the last 600 ms is
+// written first (themes.use runs this before it asks the windows), and a note still not on the disk after that (a
+// save that failed) is unsaved work the switch asks about (index.jsx: wm.setUnsavedWork)
+onBeforeThemeSwitch(flushAll);
+export const notesUnsaved = () => unsaved.size > 0 || live.size > 0;
 
 // ---- typing: what the editor holds, kept out of notesStore while the person types ----
 // Each key used to put a new list in notesStore: the whole Notes window (and every desktop note) drew again and the

@@ -448,6 +448,40 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Switching the desktop style no longer loses unsaved work (QA Round 12, TL-1, data loss, 2026-12-15).** Settings →
+  Appearance → Classic → Apply silently dropped the Text Editor's unsaved text: its "Untitled •" tab came back empty
+  (2 of 2). A switch discards the JavaScript context and the new style opens the LordOS app windows again, but
+  `themes.use` (`sdk/index.js`) kept only each window's app, arguments and frame, and Settings never asked. Now every
+  LordOS app window can tell a switch about its work with a new SDK protocol, `wm.setUnsavedWork(id, { dirty, carry })`
+  (or the hook `useUnsavedWork(dirty, carry)`), separate from the close guards (a guard may ask the person or close a
+  Linux app): `dirty()` says it holds work saved nowhere, `carry()` returns a state its app takes back in the new style
+  with `takeCarried(id)`. `themes.use` asks every window (not only the last 8 it reopens; a window that carries or holds
+  unsaved work is always reopened), writes the carried states to `~/.cache/lordos/theme-carry.json` before lord-server
+  is asked (synchronously, at most 10 M characters; never `settings.json`, whose window arguments the session autosave
+  keeps); the new context reads it and empties it 15 s after it started (at once when the switch was refused), so a new
+  style that fails in its first seconds sends lord-server back to the old one, which reads the same file again. A
+  community style taken off later by the watchdog, and Ctrl+Alt+Shift+Backspace, don't go through `themes.use` and
+  carry nothing. The **Text Editor** carries every tab: the unsaved ones with their text, which come back
+  still unsaved (closing asks again; `Doc.markUnsaved`), the saved ones by path (read from the file again), with the
+  language, indentation, cursor, the tab in front and the project folder (`apps/editor/carrymodel.js`). **Notes** writes
+  what was typed in its last 600 ms before the switch (`onBeforeThemeSwitch(flushAll)`), and a note whose save failed
+  counts as unsaved. Work that can't be carried is asked about: **Photos**' edit with changes, a **PDF**'s annotations
+  or form fields not saved as a copy, **Databases**' structure changes waiting for Apply, a cell being edited, a row
+  being added or a connection form with changes (`apps/databases/unsaved.js`). While one is open, `themes.use` answers
+  false and changes nothing, and Settings → Appearance shows "Unsaved changes in open apps" with those apps, Cancel (the
+  default) and **Switch anyway**, which is destructive, `final` and person-only (`handsDeny`): an AI agent can neither
+  press nor answer it, and Apply was already final for Hands, its double click refused to an agent's input. There is no
+  "Save all": saving means running an `ALTER TABLE` or writing a copy, steps that stay the person's in each app.
+  Isolated apps (Mail, Calendar, Contacts, Passwords, Reminders) run in their own `lord-server --app` processes and
+  stay connected across a switch like any Linux window, so their state (a message being written) was never lost; the
+  Terminal's sessions live in lord-server and come back as before. Texts in all 35 languages. Tests:
+  `server/tests/theme_carry_model_test.mjs` (39 checks: which windows carry or are asked about, the budget, the reopen
+  list, the file's format, the editor's tabs with its real `Doc`), `server/tests/appearance_unsaved_scene.mjs` (13:
+  the dialog lists the apps, Cancel switches nothing, Switch anyway is final and person-only and passes `discard`, no
+  dialog with nothing unsaved) and round 4 of `server/tests/theme_switch_headless.sh`: in a real headless session,
+  text typed into the editor's Untitled in Flow comes back in Classic, still unsaved, a window holding work it can't
+  carry makes `themes.use` refuse until `{ discard: true }`, and the carry file is emptied once the new style is up.
+
 - **An emoji picked over an Android window is that emoji, not what was copied before (E-2, QA Round 12,
   2026-12-15).** In Markor (3 of 3) and Lyricistant (6 of 6) each pick from the emoji panel pasted the clipboard as it
   was before the pick. The panel puts the pick on LordOS's clipboard and asks for a paste (`wl.c` `wl_send_paste`)
@@ -785,7 +819,7 @@ In development (the latest release is 0.8.10.1-beta).
   Calendar `cal-*`, `ev-*`, `alarms`; Reminders `cal-*`, `todo-*`, `alarms`; Contacts `book-*`, `contact-*`,
   `autocomplete`. Still shared, as before: `cal-*` (Calendar and Reminders both list, create, rename and remove
   calendars, whichever kind they keep) and `alarms` (both read the alarms of events and reminders). Tests:
-  `kinds_scenario.py` (38 checks: Reminders deleting, overwriting and moving an event, the reverse, an import, and
+  `kinds_scenario.py` (39 checks: Reminders deleting, overwriting and moving an event, the reverse, an import, and
   what the two apps do in a collection with both), `build/brokermail-test` (134).
 - **A second Android window no longer opens exactly on top of the first (QA 2026-12-13, O-2).** A new Linux or
   Android window was cascaded by the count of open windows alone, so two windows opened while that count was the same

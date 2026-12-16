@@ -1,7 +1,7 @@
 // Databases — the MySQL and MariaDB client (docs/DATABASES.md). One window holds a tab per open connection and the
 // Connect tab (favorites, Quick Connect, the Sequel Ace / Sequel Pro import); each connection is its own sandboxed
 // lord-sql process. The same app opened with args.console is that connection's Console window.
-import { View, Text, useAppWindow, useStore, wm, sqlPasswords, t as tr, SkinHeader, appName, getApp } from '@lordos/sdk';
+import { View, Text, useAppWindow, useUnsavedWork, useStore, wm, sqlPasswords, t as tr, SkinHeader, appName, getApp } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { usePal, Dot } from './ui.jsx';
 import { store, listen, setActive, closeSession, openSession, sessionOf } from './conn.js';
@@ -13,6 +13,7 @@ import { Connect, connectAsks } from './connect.jsx';
 import { Workspace, openConsole } from './workspace.jsx';
 import { ConsoleWindow } from './console.jsx';
 import { errText } from './texts.js';
+import { databasesUnsaved } from './unsaved.js';
 
 // (0.8.9.6.3) an optional app: lord-sql comes in the lordos-databases package, which a new system doesn't install
 // (docs/PACKAGES.md, "Optional LordOS apps"; manifest "optional"). Without it Databases is out of the launcher and the Dock,
@@ -58,6 +59,7 @@ function Main() {
   const st = useStore(store);
   const [note, setNote] = useState('');
   useEffect(() => { listen(); }, []);
+  useUnsavedWork(databasesUnsaved);
   // closing the window closes its connections
   useEffect(() => () => { for (const s of store.get().sessions) { closeSession(s.key); dropView(s.key); } }, []);
 

@@ -83,7 +83,7 @@ Desde la 0.8.10 (GitHub #307). Los archivos y carpetas de tu carpeta Escritorio 
 
 ## Cómo cambiar
 
-Andá a **Ajustes → Apariencia → Estilo del escritorio** y elegí otro. El cambio es inmediato, sin cerrar sesión: tus ventanas abiertas vuelven, cada una en su escritorio, y tus ajustes se quedan.
+Andá a **Ajustes → Apariencia → Estilo del escritorio** y elegí otro. El cambio es inmediato, sin cerrar sesión: tus ventanas abiertas vuelven, cada una en su escritorio, y tus ajustes se quedan. *En desarrollo:* el trabajo sin guardar también viene. Las pestañas del Editor de texto vuelven con el texto que no habías guardado, todavía marcadas sin guardar, y si una app tiene cambios que no se pueden llevar (una foto en edición, las anotaciones de un PDF, cambios pendientes en Bases de datos), Ajustes lista esas apps y pregunta antes de cambiar.
 
 Algunas cosas son de cada escritorio. Workspaces arranca con un acento rosa; Flow y Classic mantienen el azul. Desde la 0.8.9.6.3, cada escritorio tiene además su propio fondo mientras no elijas uno: Alma Celestial en Flow, Royal Waves en Classic, el panorama de Cyberpunk City HD en Workspaces y Paper hills en Luna (una imagen del catálogo; Luna trae una copia en 1080p hasta que Ajustes → Fondo de pantalla descarga la del catálogo). Cuando elegís vos un acento o un fondo, queda tuyo en todos los escritorios. Los widgets de escritorio funcionan en todos desde la 0.8.9.
 

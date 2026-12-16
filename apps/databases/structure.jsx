@@ -10,6 +10,7 @@ import { tableMeta, forgetMeta } from './viewstate.js';
 import { alterSql, alterClause, validateField, validateIndex, FIELD_TYPES, freeName, lengthRule } from './model.js';
 import { errText, defaultOptions, indexKindOptions, fieldProblems, n } from './texts.js';
 import { highlight } from './sqlview.js';
+import { useUnsavedPart } from './unsaved.js';
 
 export function Structure({ s, db, table, view, onChanged }) {
   const p = usePal();
@@ -22,6 +23,7 @@ export function Structure({ s, db, table, view, onChanged }) {
   const [selI, setSelI] = useState(-1);
   const [sheet, setSheet] = useState(null);       // { kind: 'field', field, index } | { kind: 'index' } | { kind: 'apply' } | { kind: 'dropField' } | …
   const [applying, setApplying] = useState(false);
+  useUnsavedPart(changes.length > 0 || sheet?.kind === 'field' || sheet?.kind === 'index');
 
   const load = (fresh) => {
     setError('');

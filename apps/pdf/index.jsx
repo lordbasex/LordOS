@@ -4,7 +4,7 @@
 // copy, dark mode with the page inverted and printing with the system dialog.
 // Poppler runs in the confined lord-doc helper (see docs/DOCUMENTS.md); this app only asks.
 import {
-  View, Text, TextInput, Button, useTheme, useAppWindow, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
+  View, Text, TextInput, Button, useTheme, useAppWindow, useUnsavedWork, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
   formatNumber, direction, t as tr, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, SearchField, EmptyState, useFilesDrop, FilesDropHint,
   useSidebar, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, PasswordField, usePassword, dropKept,
 } from '@lordos/sdk';
@@ -133,6 +133,9 @@ export default function PdfViewer() {
   const [noteAt, setNoteAt] = useState(null);          // { page, x, y, text }
   const [editField, setEditField] = useState(null);    // { page, f, r, value }
   const [annotated, setAnnotated] = useState([]);      // pages with new annotations (for undo)
+  // (QA Round 12 TL-1) changes made and the count at the last copy saved: a theme switch asks while they differ (the
+  // annotations live in lord-doc's copy of the file and can't be carried to the new theme)
+  const changes = useRef(0), savedAt = useRef(0);
   const [msg, setMsg] = useState(null);
   const [view, setView] = useState({ w: 800, h: 600 });
   const area = useRef(null);
@@ -153,7 +156,7 @@ export default function PdfViewer() {
   useEffect(() => {
     if (!path) return undefined;
     let alive = true, d = null;
-    setError(null); setDoc(null); setHits(null); setSelection(null); setInfo(new Map()); setAnnotated([]); setOffset(0); setPage(0);
+    setError(null); setDoc(null); setHits(null); setSelection(null); setInfo(new Map()); setAnnotated([]); changes.current = 0; savedAt.current = 0; setOffset(0); setPage(0);
     const t0 = Date.now();
     pdf.open(path, { quick: true, password }).then(async (x) => {
       if (!alive) { x.close(); return; }
@@ -411,6 +414,7 @@ export default function PdfViewer() {
       cache.current.invalidate(a.page);
       thumbs.current.invalidate(a.page);
       setAnnotated((x) => [...x, a.page]);
+      changes.current++;
     }).catch((e) => setMsg(tr('pdf.annotError', { error: e.message })));
   };
   const finishInk = () => {
@@ -421,14 +425,14 @@ export default function PdfViewer() {
   const undo = () => {
     if (!annotated.length) return;
     const p = annotated[annotated.length - 1];
-    doc.undo(p).then(() => { cache.current.invalidate(p); thumbs.current.invalidate(p); setAnnotated((x) => x.slice(0, -1)); }).catch(() => {});
+    doc.undo(p).then(() => { cache.current.invalidate(p); thumbs.current.invalidate(p); setAnnotated((x) => x.slice(0, -1)); changes.current++; }).catch(() => {});
   };
 
   // forms
   const onField = (p, fm) => {
     const f = fm.f;
     if (f.type === 'check' || f.type === 'radio') {
-      doc.setField(f.id, !f.value).then(() => { refreshInfo(p); cache.current.invalidate(p); setAnnotated((x) => [...x]); edited.current = true; }).catch(() => {});
+      doc.setField(f.id, !f.value).then(() => { refreshInfo(p); cache.current.invalidate(p); setAnnotated((x) => [...x]); edited.current = true; changes.current++; }).catch(() => {});
       return;
     }
     if (f.type === 'text' || f.type === 'choice') setEditField({ page: p, f, r: fm.r, value: f.type === 'text' ? f.value || '' : f.value });
@@ -439,7 +443,7 @@ export default function PdfViewer() {
     const e = editField;
     setEditField(null);
     if (!e) return;
-    doc.setField(e.f.id, value).then(() => { refreshInfo(e.page); cache.current.invalidate(e.page); thumbs.current.invalidate(e.page); edited.current = true; setRev((r) => r + 1); }).catch(() => {});
+    doc.setField(e.f.id, value).then(() => { refreshInfo(e.page); cache.current.invalidate(e.page); thumbs.current.invalidate(e.page); edited.current = true; changes.current++; setRev((r) => r + 1); }).catch(() => {});
   };
 
   // save a copy (never overwrites the original)
@@ -449,8 +453,10 @@ export default function PdfViewer() {
     let name = tr('pdf.copyName', { name: base });
     for (let i = 2; i < 200; i++) { try { fs.stat(`${dir}/${name}.pdf`); name = `${tr('pdf.copyName', { name: base })} ${i}`; } catch (e) { break; } }
     const out = `${dir}/${name}.pdf`;
-    doc.save(out).then(() => setMsg(tr('pdf.saved', { name: `${name}.pdf` }))).catch((e) => setMsg(tr('pdf.saveError', { error: e.message })));
+    const at = changes.current;
+    doc.save(out).then(() => { savedAt.current = at; setMsg(tr('pdf.saved', { name: `${name}.pdf` })); }).catch((e) => setMsg(tr('pdf.saveError', { error: e.message })));
   };
+  useUnsavedWork(() => changes.current !== savedAt.current && (annotated.length > 0 || edited.current));
   const doPrint = () => { if (doc) print.open({ title: fs.basename(path), doc }); };
   const copySel = () => { if (selection?.text) { clipboard.set(selection.text); setMsg(tr('pdf.copied')); } };
   const rotate = (d) => setRot((r) => (r + d + 4) % 4);

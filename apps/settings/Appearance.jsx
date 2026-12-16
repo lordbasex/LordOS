@@ -193,10 +193,22 @@ function useWidth(ref, fallback) {
 
 // ---- actions ----
 
-// Switches the style live; Settings comes back on this page in the new one.
-function apply(id) {
+// Switches the style live; Settings comes back on this page in the new one. (QA Round 12 TL-1) The open windows'
+// unsaved work comes along when their apps can carry it (the Text Editor's tabs); work that can't be carried (Photos'
+// edit, a PDF's annotations, Databases' changes waiting for Apply) is listed first in UnsavedSheet, whose Switch anyway
+// (discard) is the person's alone, never an AI agent's.
+const unsavedAsk = createStore(null);      // { id, apps: [{ app, name, count }] } while the sheet asks
+function apply(id, discard = false, asked = []) {
+  if (!discard) {
+    const apps = themes.unsavedWork();
+    if (apps.length) { unsavedAsk.set({ id, apps }); return; }
+  }
   wm.open('settings', { args: { section: 'appearance' } });
-  themes.use(id);
+  if (themes.use(id, discard ? { discard: true } : undefined)) return;
+  // not switched: what a window carries couldn't be written (a full disk, too large), so it is asked about like the rest
+  // (after Switch anyway, only when that added an app the person wasn't shown; a refused style was already notified)
+  const apps = themes.unsavedWork();
+  if (apps.length && (!discard || apps.some((a) => !asked.some((b) => b.app === a.app)))) unsavedAsk.set({ id, apps });
 }
 
 function startInstall(e) {
@@ -234,6 +246,28 @@ function TrustSheet({ e, onDone }) {
           detail={`${tr('settings.style.trustDetail', { name: e.name, author: e.author || tr('settings.style.unknownAuthor') })} ${tr('settings.style.trustCaps', { list: capsText(tr, e.caps) })}`}
           okLabel={tr('settings.style.trustOk')} onCancel={() => onDone(false)} onOk={() => onDone(themes.trust(e.id))} />
       </DenyView>
+    </Sheet>
+  );
+}
+
+// "Switch anyway?": the apps whose unsaved work a switch now would lose, one line per app. Cancel (the default, Enter and
+// Escape) changes nothing; Switch anyway is destructive and final: an AI agent can neither press it nor answer it.
+function UnsavedSheet({ ask }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  return (
+    <Sheet>
+      <ConfirmDialog destructive final handsDeny title={tr('settings.appearance.unsaved.title')} detail={tr('settings.appearance.unsaved.detail')}
+        okLabel={tr('settings.appearance.unsaved.switch')} onCancel={() => unsavedAsk.set(null)}
+        onOk={() => { unsavedAsk.set(null); apply(ask.id, true, ask.apps); }}>
+        <View style={{ gap: 2, paddingVertical: 4 }}>
+          {ask.apps.map((a) => (
+            <Text key={a.app} style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>
+              {a.name}
+            </Text>
+          ))}
+        </View>
+      </ConfirmDialog>
     </Sheet>
   );
 }
@@ -781,6 +815,8 @@ export function Appearance() {
   const [selected, setSelected] = useState(null);
   const [panel, setPanel] = useState(false);
   const [asking, setAsking] = useState(null);       // { e, what: 'trust' | 'remove' }
+  const unsavedNow = useStore(unsavedAsk);
+  useEffect(() => () => unsavedAsk.set(null), []);
   // the hero's Preview (and the cards'): opens on the mode the hero's style would show in (the one in use: the mode now;
   // another: its remembered or declared mode, Luna light) and again when the hero or the mode changes, never changes it
   const [settingsNow] = useSettings();
@@ -817,7 +853,8 @@ export function Appearance() {
   };
   const sheets = asking ? (asking.what === 'trust'
     ? <TrustSheet e={asking.e} onDone={(ok) => { const id = asking.e.id; setAsking(null); galleryRev.set((n) => n + 1); if (ok) apply(id); }} />
-    : <RemoveSheet e={asking.e} onDone={(ok) => { setAsking(null); if (ok && styleId === asking.e.id) subPage.set(null); }} />) : null;
+    : <RemoveSheet e={asking.e} onDone={(ok) => { setAsking(null); if (ok && styleId === asking.e.id) subPage.set(null); }} />)
+    : unsavedNow ? <UnsavedSheet ask={unsavedNow} /> : null;
 
   // the bar under the page follows the picked style (not the one merely in use), and goes on a style's own page
   useEffect(() => {

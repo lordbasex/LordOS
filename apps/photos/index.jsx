@@ -9,7 +9,7 @@
 // Move to Trash (GitHub #119) from the File menu, a right click on a thumbnail or the Delete key, on one picture or a
 // selection (Ctrl/⌘-click, Shift-click), as Files does it (trash.js).
 import {
-  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useKeyboard, useWindowState, wm,
+  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useUnsavedWork, useKeyboard, useWindowState, wm,
   t as tr, errorText, media, useThumb, userDirs, fs, addListener, direction, print, ThemeProvider, ToolbarButton, ToolbarGroup, EmptyState, useStore, windows,
   Segmented, TextInput, Toggle, openMarkup, imageEdit as M, useCloud, useFilesDrop, FilesDropHint, dropCount,
   ContextMenu, ConfirmDialog, cloud, cloudModel, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, listPane, pickItem,
@@ -224,6 +224,8 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
     const c = edit?.crop && edit.crop.w > 4 && edit.crop.h > 4 ? M.imageRect({ x: (edit.crop.x - r.x) * k, y: (edit.crop.y - r.y) * k, w: edit.crop.w * k, h: edit.crop.h * k }, rw, rh) : null;
     return c || { x: 0, y: 0, w: rw, h: rh, all: true };
   };
+  // (QA Round 12 TL-1) an edit with something changed and not saved as a copy yet: a theme switch asks first
+  useUnsavedWork(() => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || edit.preset !== 'free' || !!edit.size?.touched));
   const startEdit = () => { setZoomAt(0); setEdit({ bright: 0, contrast: 0, crop: null, preset: 'free', size: null }); };
   const setPreset = (p) => {
     const { rw, rh } = dims();
