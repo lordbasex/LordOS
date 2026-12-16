@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "Satu petikan boleh memuatkan sehingga {max} teks.",
   "clipboard.snippets.error.tooMany": "Anda boleh menyimpan sehingga {max} petikan. Padam satu untuk menambah yang lain.",
   "clipboard.snippets.fromClipboard": "Daripada papan keratan",
-  "clipboard.snippets.hint": "Enter atau klik: tampal · Alt+↑ ↓: susun semula · Ctrl+Tab: tukar tab · Disimpan dalam folder rumah anda, hanya anda boleh membacanya.",
+  "clipboard.snippets.hint": "Enter atau dwiklik: tampal · Alt+↑ ↓: susun semula · Ctrl+Tab: tukar tab · Disimpan dalam folder rumah anda, hanya anda boleh membacanya.",
   "clipboard.snippets.meta": "Disunting {when} {size}",
   "clipboard.snippets.moveDown": "Alih ke bawah",
   "clipboard.snippets.moveUp": "Alih ke atas",

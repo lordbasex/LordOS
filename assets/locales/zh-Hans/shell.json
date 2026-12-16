@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "一个片段最多可容纳 {max} 的文本。",
   "clipboard.snippets.error.tooMany": "最多可保存 {max} 个片段。删除一个后才能添加新的。",
   "clipboard.snippets.fromClipboard": "从剪贴板",
-  "clipboard.snippets.hint": "Enter 或点按：粘贴 · Alt+↑ ↓：重新排序 · Ctrl+Tab：切换标签页 · 存储在你的个人文件夹中，只有你能读取。",
+  "clipboard.snippets.hint": "Enter 或双击：粘贴 · Alt+↑ ↓：重新排序 · Ctrl+Tab：切换标签页 · 存储在你的个人文件夹中，只有你能读取。",
   "clipboard.snippets.meta": "编辑于 {when} {size}",
   "clipboard.snippets.moveDown": "下移",
   "clipboard.snippets.moveUp": "上移",

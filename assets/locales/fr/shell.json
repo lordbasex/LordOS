@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Un extrait peut contenir jusqu’à {max} de texte.",
   "clipboard.snippets.error.tooMany": "Vous pouvez garder jusqu’à {max} extraits. Supprimez-en un pour en ajouter un autre.",
   "clipboard.snippets.fromClipboard": "Depuis le presse-papiers",
-  "clipboard.snippets.hint": "Entrée ou clic : coller · Alt+↑ ↓ : réordonner · Ctrl+Tab : changer d’onglet · Enregistrés dans votre dossier personnel, lisibles par vous seul.",
+  "clipboard.snippets.hint": "Entrée ou double-clic : coller · Alt+↑ ↓ : réordonner · Ctrl+Tab : changer d’onglet · Enregistrés dans votre dossier personnel, lisibles par vous seul.",
   "clipboard.snippets.meta": "Modifié {when} {size}",
   "clipboard.snippets.moveDown": "Descendre",
   "clipboard.snippets.moveUp": "Monter",

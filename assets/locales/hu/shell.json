@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Egy szövegrészlet legfeljebb {max} szöveget tartalmazhat.",
   "clipboard.snippets.error.tooMany": "Legfeljebb {max} szövegrészletet őrizhet meg. Töröljön egyet, hogy újat adjon hozzá.",
   "clipboard.snippets.fromClipboard": "A vágólapról",
-  "clipboard.snippets.hint": "Enter vagy kattintás: beillesztés · Alt+↑ ↓: átrendezés · Ctrl+Tab: lapváltás · A saját mappájában mentve, csak Ön olvashatja.",
+  "clipboard.snippets.hint": "Enter vagy dupla kattintás: beillesztés · Alt+↑ ↓: átrendezés · Ctrl+Tab: lapváltás · A saját mappájában mentve, csak Ön olvashatja.",
   "clipboard.snippets.meta": "Szerkesztve: {when} {size}",
   "clipboard.snippets.moveDown": "Mozgatás le",
   "clipboard.snippets.moveUp": "Mozgatás fel",

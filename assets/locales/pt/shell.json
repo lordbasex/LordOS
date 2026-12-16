@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Um trecho pode ter até {max} de texto.",
   "clipboard.snippets.error.tooMany": "Você pode guardar até {max} trechos. Apague um para adicionar outro.",
   "clipboard.snippets.fromClipboard": "Da área de transferência",
-  "clipboard.snippets.hint": "Enter ou clique: colar · Alt+↑ ↓: reordenar · Ctrl+Tab: trocar de aba · Salvos na sua pasta pessoal, só você pode lê-los.",
+  "clipboard.snippets.hint": "Enter ou clique duplo: colar · Alt+↑ ↓: reordenar · Ctrl+Tab: trocar de aba · Salvos na sua pasta pessoal, só você pode lê-los.",
   "clipboard.snippets.meta": "Editado {when} {size}",
   "clipboard.snippets.moveDown": "Mover para baixo",
   "clipboard.snippets.moveUp": "Mover para cima",

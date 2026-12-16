@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "Một đoạn mẫu chứa được tối đa {max} văn bản.",
   "clipboard.snippets.error.tooMany": "Bạn có thể giữ tối đa {max} đoạn mẫu. Xóa bớt một đoạn để thêm đoạn khác.",
   "clipboard.snippets.fromClipboard": "Từ bảng nhớ tạm",
-  "clipboard.snippets.hint": "Enter hoặc nhấp: dán · Alt+↑ ↓: sắp xếp lại · Ctrl+Tab: đổi thẻ · Lưu trong thư mục nhà của bạn, chỉ bạn đọc được.",
+  "clipboard.snippets.hint": "Enter hoặc nhấp đúp: dán · Alt+↑ ↓: sắp xếp lại · Ctrl+Tab: đổi thẻ · Lưu trong thư mục nhà của bạn, chỉ bạn đọc được.",
   "clipboard.snippets.meta": "Đã sửa {when} {size}",
   "clipboard.snippets.moveDown": "Chuyển xuống",
   "clipboard.snippets.moveUp": "Chuyển lên",

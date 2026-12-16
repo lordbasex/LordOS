@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Un fragment pot contenir fins a {max} de text.",
   "clipboard.snippets.error.tooMany": "Pots guardar fins a {max} fragments. Suprimeix-ne un per afegir-ne un altre.",
   "clipboard.snippets.fromClipboard": "Des del porta-retalls",
-  "clipboard.snippets.hint": "Retorn o clic: enganxa · Alt+↑ ↓: reordena · Ctrl+Tab: canvia de pestanya · Desats a la teva carpeta personal, només tu els pots llegir.",
+  "clipboard.snippets.hint": "Retorn o doble clic: enganxa · Alt+↑ ↓: reordena · Ctrl+Tab: canvia de pestanya · Desats a la teva carpeta personal, només tu els pots llegir.",
   "clipboard.snippets.meta": "Editat {when} {size}",
   "clipboard.snippets.moveDown": "Mou avall",
   "clipboard.snippets.moveUp": "Mou amunt",

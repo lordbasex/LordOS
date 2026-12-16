@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "ข้อความสำเร็จรูปหนึ่งรายการเก็บข้อความได้สูงสุด {max}",
   "clipboard.snippets.error.tooMany": "คุณเก็บข้อความสำเร็จรูปได้สูงสุด {max} รายการ ลบหนึ่งรายการเพื่อเพิ่มรายการใหม่",
   "clipboard.snippets.fromClipboard": "จากคลิปบอร์ด",
-  "clipboard.snippets.hint": "Enter หรือคลิก: วาง · Alt+↑ ↓: จัดลำดับ · Ctrl+Tab: สลับแท็บ · บันทึกไว้ในโฟลเดอร์บ้านของคุณ อ่านได้เฉพาะคุณ",
+  "clipboard.snippets.hint": "Enter หรือดับเบิลคลิก: วาง · Alt+↑ ↓: จัดลำดับ · Ctrl+Tab: สลับแท็บ · บันทึกไว้ในโฟลเดอร์บ้านของคุณ อ่านได้เฉพาะคุณ",
   "clipboard.snippets.meta": "แก้ไขเมื่อ {when} {size}",
   "clipboard.snippets.moveDown": "เลื่อนลง",
   "clipboard.snippets.moveUp": "เลื่อนขึ้น",

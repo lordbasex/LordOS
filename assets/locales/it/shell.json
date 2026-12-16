@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Un frammento può contenere fino a {max} di testo.",
   "clipboard.snippets.error.tooMany": "Puoi conservare fino a {max} frammenti. Eliminane uno per aggiungerne un altro.",
   "clipboard.snippets.fromClipboard": "Dagli appunti",
-  "clipboard.snippets.hint": "Invio o clic: incolla · Alt+↑ ↓: riordina · Ctrl+Tab: cambia scheda · Salvati nella tua cartella personale, leggibili solo da te.",
+  "clipboard.snippets.hint": "Invio o doppio clic: incolla · Alt+↑ ↓: riordina · Ctrl+Tab: cambia scheda · Salvati nella tua cartella personale, leggibili solo da te.",
   "clipboard.snippets.meta": "Modificato {when} {size}",
   "clipboard.snippets.moveDown": "Sposta giù",
   "clipboard.snippets.moveUp": "Sposta su",

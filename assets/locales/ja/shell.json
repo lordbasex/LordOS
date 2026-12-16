@@ -134,7 +134,7 @@
   "clipboard.snippets.error.tooLong": "スニペットに入れられるテキストは最大 {max} です。",
   "clipboard.snippets.error.tooMany": "スニペットは最大 {max} 個まで保存できます。追加するには 1 つ削除してください。",
   "clipboard.snippets.fromClipboard": "クリップボードから",
-  "clipboard.snippets.hint": "Enter またはクリック：貼り付け · Alt+↑ ↓：並べ替え · Ctrl+Tab：タブ切り替え · ホームフォルダに保存され、あなただけが読めます。",
+  "clipboard.snippets.hint": "Enter またはダブルクリック：貼り付け · Alt+↑ ↓：並べ替え · Ctrl+Tab：タブ切り替え · ホームフォルダに保存され、あなただけが読めます。",
   "clipboard.snippets.meta": "編集：{when} {size}",
   "clipboard.snippets.moveDown": "下へ移動",
   "clipboard.snippets.moveUp": "上へ移動",

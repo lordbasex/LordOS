@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "یک قطعه‌متن حداکثر {max} متن را در خود جا می‌دهد.",
   "clipboard.snippets.error.tooMany": "حداکثر {max} قطعه‌متن می‌توانید نگه دارید. برای افزودن یکی دیگر، یکی را حذف کنید.",
   "clipboard.snippets.fromClipboard": "از کلیپ‌بورد",
-  "clipboard.snippets.hint": "Enter یا کلیک: چسباندن · Alt+↑ ↓: تغییر ترتیب · Ctrl+Tab: تغییر زبانه · در پوشهٔ خانگی شما ذخیره می‌شوند و فقط خودتان می‌توانید آن‌ها را بخوانید.",
+  "clipboard.snippets.hint": "Enter یا دوبار کلیک: چسباندن · Alt+↑ ↓: تغییر ترتیب · Ctrl+Tab: تغییر زبانه · در پوشهٔ خانگی شما ذخیره می‌شوند و فقط خودتان می‌توانید آن‌ها را بخوانید.",
   "clipboard.snippets.meta": "ویرایش‌شده {when} {size}",
   "clipboard.snippets.moveDown": "انتقال به پایین",
   "clipboard.snippets.moveUp": "انتقال به بالا",

@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "एक स्निपेट में अधिकतम {max} टेक्स्ट हो सकता है।",
   "clipboard.snippets.error.tooMany": "आप अधिकतम {max} स्निपेट रख सकते हैं। नया जोड़ने के लिए एक हटाएँ।",
   "clipboard.snippets.fromClipboard": "क्लिपबोर्ड से",
-  "clipboard.snippets.hint": "Enter या क्लिक: पेस्ट · Alt+↑ ↓: क्रम बदलें · Ctrl+Tab: टैब बदलें · आपके होम फ़ोल्डर में सहेजे जाते हैं, केवल आप पढ़ सकते हैं।",
+  "clipboard.snippets.hint": "Enter या डबल क्लिक: पेस्ट · Alt+↑ ↓: क्रम बदलें · Ctrl+Tab: टैब बदलें · आपके होम फ़ोल्डर में सहेजे जाते हैं, केवल आप पढ़ सकते हैं।",
   "clipboard.snippets.meta": "संपादित {when} {size}",
   "clipboard.snippets.moveDown": "नीचे ले जाएँ",
   "clipboard.snippets.moveUp": "ऊपर ले जाएँ",

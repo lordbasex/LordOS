@@ -448,6 +448,31 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **An emoji picked over an Android window is that emoji, not what was copied before (E-2, QA Round 12,
+  2026-12-15).** In Markor (3 of 3) and Lyricistant (6 of 6) each pick from the emoji panel pasted the clipboard as it
+  was before the pick. The panel puts the pick on LordOS's clipboard and asks for a paste (`wl.c` `wl_send_paste`)
+  in the same turn, but the window was offered the new selection only at the next `wl_flush`, after the Ctrl+V. GTK
+  and Qt still got the pick, because they ask for the selection when they paste and an old offer is served from
+  LordOS's clipboard as it is now. Android's composer keeps its own copy, fetched when a selection is offered, so it
+  pasted the copy it already had. The clipboard panel only seemed to work there because its items had been copied in
+  Markor itself. Now `wl_send_paste` offers the selection first (`clip_sync`, taken out of `wl_flush`). A window of a
+  client known to fetch each selection as it is offered (`ClientInfo.eager`: it asked for an offer no paste was sent
+  to it for) gets the keys only after it has asked for the new offer and LordOS's copy is all in its pipe and the pipe
+  is closed (`Writer.paste` → `paste_fetched`). There is no fixed sleep. A client that never asks within 1 s
+  (`PASTE_WAIT_MS`) gets the keys anyway, as before, and is no longer treated as eager. The keys go only to the window
+  that had the keyboard when the paste was asked for, and only while it still has it. Both panels share this path.
+  Test: `emojikbd_headless.sh` runs `emojikbd-client android`, a window that fetches each selection 150 ms after it
+  is offered into its own copy and pastes that copy. Three picks in a row ("sun", "moon", "cat") must each paste the
+  emoji just picked, different from the one before. This fails on the old `wl.c`.
+- **Typing after a pick from the clipboard panel's full view stays at the caret (NC-1, QA Round 12, 2026-12-15).**
+  In the full view (❖⇧V), a click on a row pasted the row and closed the panel. The person's next click, meant for
+  the Paste button beside the row, landed in the window behind. In Notes it put the caret at the end of the title
+  line, so the next typing and emoji went there (4 of 4). In the full view a click on a row (history or snippet) now
+  only selects it. A double click, Enter or Paste pastes it. The quick panel (❖V) still pastes on a click. The
+  snippets' hint now says "Enter or double click", in all 35 languages. Test: `notes_clip_scene.mjs` (Notes' editor
+  under the full view: click a row, then Paste, then type; then a double click) fails on the old panel and passes
+  now.
+
 - **`build/acomm-test` no longer fails at random on a busy machine (2026-12-15).** The Store's "Comerciales" test
   failed 6 to 16 of its checks in parallel test runs on the shared spinning disk (`371 passed / 16 failed` on a clean
   `main`), and passed when run alone. No merge broke it and no fixture expired (the test lists expire 2027-03-08 and

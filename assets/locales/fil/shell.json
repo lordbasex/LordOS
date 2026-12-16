@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Ang isang snippet ay maaaring maglaman ng hanggang {max} na teksto.",
   "clipboard.snippets.error.tooMany": "Maaari kang magtago ng hanggang {max} snippet. Magbura ng isa para magdagdag ng iba.",
   "clipboard.snippets.fromClipboard": "Mula sa clipboard",
-  "clipboard.snippets.hint": "Enter o i-click: i-paste · Alt+↑ ↓: ayusin ang pagkakasunod · Ctrl+Tab: lumipat ng tab · Naka-save sa iyong home folder, ikaw lang ang makakabasa.",
+  "clipboard.snippets.hint": "Enter o i-double click: i-paste · Alt+↑ ↓: ayusin ang pagkakasunod · Ctrl+Tab: lumipat ng tab · Naka-save sa iyong home folder, ikaw lang ang makakabasa.",
   "clipboard.snippets.meta": "Na-edit {when} {size}",
   "clipboard.snippets.moveDown": "Ibaba",
   "clipboard.snippets.moveUp": "Itaas",

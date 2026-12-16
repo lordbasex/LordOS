@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Kijisehemu kinaweza kubeba hadi {max} ya maandishi.",
   "clipboard.snippets.error.tooMany": "Unaweza kuhifadhi hadi vijisehemu {max}. Futa kimoja ili kuongeza kingine.",
   "clipboard.snippets.fromClipboard": "Kutoka ubao wa kunakili",
-  "clipboard.snippets.hint": "Enter au bofya: bandika · Alt+↑ ↓: panga upya · Ctrl+Tab: badilisha kichupo · Vimehifadhiwa kwenye folda yako ya nyumbani, ni wewe tu unayeweza kuvisoma.",
+  "clipboard.snippets.hint": "Enter au bofya mara mbili: bandika · Alt+↑ ↓: panga upya · Ctrl+Tab: badilisha kichupo · Vimehifadhiwa kwenye folda yako ya nyumbani, ni wewe tu unayeweza kuvisoma.",
   "clipboard.snippets.meta": "Kilihaririwa {when} {size}",
   "clipboard.snippets.moveDown": "Sogeza chini",
   "clipboard.snippets.moveUp": "Sogeza juu",

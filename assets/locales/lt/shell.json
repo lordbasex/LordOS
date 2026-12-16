@@ -142,7 +142,7 @@
   "clipboard.snippets.error.tooLong": "Fragmente gali būti iki {max} teksto.",
   "clipboard.snippets.error.tooMany": "Galite išsaugoti iki {max} fragmentų. Ištrinkite vieną, kad pridėtumėte kitą.",
   "clipboard.snippets.fromClipboard": "Iš iškarpinės",
-  "clipboard.snippets.hint": "Enter arba spustelėjimas: įklijuoti · Alt+↑ ↓: keisti tvarką · Ctrl+Tab: perjungti skirtuką · Įrašyti jūsų namų aplanke, juos skaityti galite tik jūs.",
+  "clipboard.snippets.hint": "Enter arba dvigubas spustelėjimas: įklijuoti · Alt+↑ ↓: keisti tvarką · Ctrl+Tab: perjungti skirtuką · Įrašyti jūsų namų aplanke, juos skaityti galite tik jūs.",
   "clipboard.snippets.meta": "Redaguota {when} {size}",
   "clipboard.snippets.moveDown": "Perkelti žemyn",
   "clipboard.snippets.moveUp": "Perkelti aukštyn",
