@@ -448,6 +448,36 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **An emoji picked over an Android window is that emoji, not what was copied before (E-2, QA Round 12,
+  2026-12-15).** In Markor (3 of 3) and Lyricistant (6 of 6) each pick from the emoji panel pasted the clipboard as it
+  was before the pick. The panel puts the pick on LordOS's clipboard and asks for a paste (`wl.c` `wl_send_paste`)
+  in the same turn, but the window was offered the new selection only at the next `wl_flush`, after the Ctrl+V. GTK
+  and Qt still got the pick, because they ask for the selection when they paste and an old offer is served from
+  LordOS's clipboard as it is now. Android's composer keeps its own copy, fetched when a selection is offered, so it
+  pasted the copy it already had. The clipboard panel only seemed to work there because its items had been copied in
+  Markor itself. Now `wl_send_paste` offers the selection first (`clip_sync`, taken out of `wl_flush`). A window of a
+  client that fetches each selection as it is offered gets the keys only after it has asked for the new offer and
+  LordOS's copy is all in its pipe and the pipe is closed (`Writer.paste` → `paste_fetched`). There is no fixed sleep.
+  Android's windows are such clients from the start (`droid_client`). Other clients are learned (`ClientInfo.eager`:
+  a client that asked for an offer no paste was sent to it for). A learned client that does not ask within 1 s
+  (`PASTE_WAIT_MS`) gets the keys anyway, as before, is no longer treated as eager, and the server log says "a paste
+  waited". The keys go only to the window
+  that had the keyboard when the paste was asked for, and only while it still has it. Both panels share this path.
+  Test: `emojikbd_headless.sh` runs `emojikbd-client android`, a window that fetches each selection 150 ms after it
+  is offered into its own copy and pastes that copy. Three picks in a row ("sun", "moon", "cat") must each paste the
+  emoji just picked, different from the one before. This fails on the old `wl.c` (each paste was the pick before).
+  The script also fails if any paste waited out the 1 s. The model client stands in for Android: closing the pipe is
+  the last signal LordOS can see, so QA re-runs Markor and Lyricistant.
+- **Typing after a pick from the clipboard panel's full view stays at the caret (NC-1, QA Round 12, 2026-12-15).**
+  In the full view (❖⇧V), a click on a row pasted the row and closed the panel. The cause is inferred, not reproduced
+  on the VM: QA's steps were "row, then Pegar", and in their screenshot the pointer rests where the Paste button
+  was (about 1148,400 at 1920×1080), right of Notes' title line. So the click meant for Paste landed in the window
+  behind and put the caret at the end of the title line, and the next typing and emoji went there (4 of 4). In the full view a click on a row (history or snippet) now
+  only selects it. A double click, Enter or Paste pastes it. The quick panel (❖V) still pastes on a click. The
+  snippets' hint now says "Enter or double click", in all 35 languages. Test: `notes_clip_scene.mjs` (Notes' editor
+  under the full view: click a row, then Paste, then type; then a double click) fails on the old panel and passes
+  now.
+
 - **`build/astore-test` waits like `acomm-test` now (2026-12-15).** The Android Store test had the same fixed waits
   that made `acomm-test` fail at random on a busy disk (PR #472): 10 s per job and per queue, and 2 to 3 s for a job
   to hand its request to the admin helper, while the jobs fsync what they write. Every wait is now a monotonic

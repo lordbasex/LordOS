@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Ein Textbaustein kann bis zu {max} Text enthalten.",
   "clipboard.snippets.error.tooMany": "Du kannst bis zu {max} Textbausteine behalten. Lösche einen, um einen neuen hinzuzufügen.",
   "clipboard.snippets.fromClipboard": "Aus der Zwischenablage",
-  "clipboard.snippets.hint": "Eingabe oder Klick: einfügen · Alt+↑ ↓: umordnen · Strg+Tab: Tab wechseln · In deinem persönlichen Ordner gespeichert, nur für dich lesbar.",
+  "clipboard.snippets.hint": "Eingabe oder Doppelklick: einfügen · Alt+↑ ↓: umordnen · Strg+Tab: Tab wechseln · In deinem persönlichen Ordner gespeichert, nur für dich lesbar.",
   "clipboard.snippets.meta": "Bearbeitet {when} {size}",
   "clipboard.snippets.moveDown": "Nach unten",
   "clipboard.snippets.moveUp": "Nach oben",

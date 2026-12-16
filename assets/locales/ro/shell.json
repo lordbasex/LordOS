@@ -142,7 +142,7 @@
   "clipboard.snippets.error.tooLong": "Un fragment poate conține până la {max} de text.",
   "clipboard.snippets.error.tooMany": "Puteți păstra până la {max} de fragmente. Ștergeți unul pentru a adăuga altul.",
   "clipboard.snippets.fromClipboard": "Din clipboard",
-  "clipboard.snippets.hint": "Enter sau clic: lipește · Alt+↑ ↓: reordonează · Ctrl+Tab: schimbă fila · Salvate în dosarul personal, doar dumneavoastră le puteți citi.",
+  "clipboard.snippets.hint": "Enter sau dublu clic: lipește · Alt+↑ ↓: reordonează · Ctrl+Tab: schimbă fila · Salvate în dosarul personal, doar dumneavoastră le puteți citi.",
   "clipboard.snippets.meta": "Editat {when} {size}",
   "clipboard.snippets.moveDown": "Mută în jos",
   "clipboard.snippets.moveUp": "Mută în sus",

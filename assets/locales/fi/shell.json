@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Katkelmaan mahtuu enintään {max} tekstiä.",
   "clipboard.snippets.error.tooMany": "Voit säilyttää enintään {max} katkelmaa. Poista yksi lisätäksesi uuden.",
   "clipboard.snippets.fromClipboard": "Leikepöydältä",
-  "clipboard.snippets.hint": "Enter tai napsautus: liitä · Alt+↑ ↓: järjestä · Ctrl+Tab: vaihda välilehteä · Tallennettu kotikansioosi, vain sinä voit lukea ne.",
+  "clipboard.snippets.hint": "Enter tai kaksoisnapsautus: liitä · Alt+↑ ↓: järjestä · Ctrl+Tab: vaihda välilehteä · Tallennettu kotikansioosi, vain sinä voit lukea ne.",
   "clipboard.snippets.meta": "Muokattu {when} {size}",
   "clipboard.snippets.moveDown": "Siirrä alas",
   "clipboard.snippets.moveUp": "Siirrä ylös",

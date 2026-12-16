@@ -326,10 +326,11 @@ const gate = hoverGate();
 addListener('pointermove', (e) => { if (clipboardPanel.get()) gate.move(e.x, e.y); });
 const FULL_ROW_H = 46;     // the full panel's rows are all this tall (an image's 36 px and its padding), so it scrolls by rows
 
-function Row({ item, active, th, onPick, onHover, onContext, compact, height }) {
+// onDouble: a double click (the full panel's rows, where a click only selects; onPick is the click)
+function Row({ item, active, th, onPick, onDouble, onHover, onContext, compact, height }) {
   const fg = active ? '#fff' : th.text, dim = active ? 'rgba(255,255,255,0.8)' : th.textDim;
   return h(View, {
-    onClick: onPick, onContextMenu: onContext, onMouseEnter: () => { if (gate.allow()) onHover(); },
+    onClick: onPick, onDoubleClick: onDouble, onContextMenu: onContext, onMouseEnter: () => { if (gate.allow()) onHover(); },
     style: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: compact ? 5 : 7, borderRadius: 7,
       ...(height ? { height, paddingVertical: 0 } : null), backgroundColor: active ? th.accent : 'transparent' },
   },
@@ -401,10 +402,10 @@ const sortPinned = (list) => [...list.filter((x) => x.pinned), ...list.filter((x
 let lastTab = 'history';
 const SNIPPET_SIZE = `${SNIPPET_MAX_BYTES / 1024} KB`;
 
-function SnippetRow({ s, active, th, onPick, onHover, onContext, height }) {
+function SnippetRow({ s, active, th, onPick, onDouble, onHover, onContext, height }) {
   const fg = active ? '#fff' : th.text, dim = active ? 'rgba(255,255,255,0.8)' : th.textDim;
   return h(View, {
-    onClick: onPick, onContextMenu: onContext, onMouseEnter: () => { if (gate.allow()) onHover(); },
+    onClick: onPick, onDoubleClick: onDouble, onContextMenu: onContext, onMouseEnter: () => { if (gate.allow()) onHover(); },
     style: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, height, borderRadius: 7, backgroundColor: active ? th.accent : 'transparent' },
   },
   h(Text, { style: { width: 16, fontSize: 11, color: dim, textAlign: 'center' } }, '✎'),
@@ -627,8 +628,11 @@ function FullPanel() {
                   const i = win.from + k;
                   return snip
                     ? h(SnippetRow, { key: `s${item.id}`, s: item, th, height: FULL_ROW_H, active: i === selected, onHover: () => { setSsel(i); setDoomed(null); },
-                      onPick: () => pickSnippet(item), onContext: snippetMenu(item, i) })
-                    : h(Row, { key: item.id || i, item, th, height: FULL_ROW_H, active: i === selected, onHover: () => setSel(i), onPick: () => pick(item), onContext: historyMenu(item, i) });
+                      onPick: () => { setSsel(i); setDoomed(null); }, onDouble: () => pickSnippet(item), onContext: snippetMenu(item, i) })
+                    // a click selects (its detail, with Paste, shows beside); a double click, Enter or Paste pastes. A click
+                    // that pasted closed the panel under the person's next click, meant for Paste, which then landed in the
+                    // window behind and moved its caret (NC-1, QA Round 12)
+                    : h(Row, { key: item.id || i, item, th, height: FULL_ROW_H, active: i === selected, onHover: () => setSel(i), onPick: () => setSel(i), onDouble: () => pick(item), onContext: historyMenu(item, i) });
                 }),
                 win.after > 0 && h(View, { key: 'after', style: { height: win.after - 1 } }));
             })())),

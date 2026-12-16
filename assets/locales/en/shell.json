@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "A snippet can hold up to {max} of text.",
   "clipboard.snippets.error.tooMany": "You can keep up to {max} snippets. Delete one to add another.",
   "clipboard.snippets.fromClipboard": "From clipboard",
-  "clipboard.snippets.hint": "Enter or click: paste · Alt+↑ ↓: reorder · Ctrl+Tab: switch tabs · Saved in your home folder, readable only by you.",
+  "clipboard.snippets.hint": "Enter or double click: paste · Alt+↑ ↓: reorder · Ctrl+Tab: switch tabs · Saved in your home folder, readable only by you.",
   "clipboard.snippets.meta": "Edited {when} {size}",
   "clipboard.snippets.moveDown": "Move down",
   "clipboard.snippets.moveUp": "Move up",

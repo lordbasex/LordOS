@@ -142,7 +142,7 @@
   "clipboard.snippets.error.tooLong": "Фрагмент может содержать до {max} текста.",
   "clipboard.snippets.error.tooMany": "Можно хранить до {max} фрагментов. Удалите один, чтобы добавить новый.",
   "clipboard.snippets.fromClipboard": "Из буфера обмена",
-  "clipboard.snippets.hint": "Enter или щелчок: вставить · Alt+↑ ↓: изменить порядок · Ctrl+Tab: сменить вкладку · Хранятся в вашей домашней папке, читать их можете только вы.",
+  "clipboard.snippets.hint": "Enter или двойной щелчок: вставить · Alt+↑ ↓: изменить порядок · Ctrl+Tab: сменить вкладку · Хранятся в вашей домашней папке, читать их можете только вы.",
   "clipboard.snippets.meta": "Изменён {when} {size}",
   "clipboard.snippets.moveDown": "Переместить вниз",
   "clipboard.snippets.moveUp": "Переместить вверх",

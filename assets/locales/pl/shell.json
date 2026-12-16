@@ -142,7 +142,7 @@
   "clipboard.snippets.error.tooLong": "Fragment może zawierać do {max} tekstu.",
   "clipboard.snippets.error.tooMany": "Możesz zachować do {max} fragmentów. Usuń jeden, aby dodać kolejny.",
   "clipboard.snippets.fromClipboard": "Ze schowka",
-  "clipboard.snippets.hint": "Enter lub kliknięcie: wklej · Alt+↑ ↓: zmień kolejność · Ctrl+Tab: przełącz kartę · Zapisane w twoim folderze domowym, tylko ty możesz je czytać.",
+  "clipboard.snippets.hint": "Enter lub dwukrotne kliknięcie: wklej · Alt+↑ ↓: zmień kolejność · Ctrl+Tab: przełącz kartę · Zapisane w twoim folderze domowym, tylko ty możesz je czytać.",
   "clipboard.snippets.meta": "Edytowano {when} {size}",
   "clipboard.snippets.moveDown": "Przenieś w dół",
   "clipboard.snippets.moveUp": "Przenieś w górę",

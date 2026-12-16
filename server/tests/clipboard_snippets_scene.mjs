@@ -43,7 +43,7 @@ check('it opens on the history', shows('a line copied earlier'));
 await click('Snippets');
 check('the saved snippets show, by name', shows('Greeting') && shows('Address'));
 check('the first is selected: its text in the preview', shows('Hello, how can we help?'));
-check('the snippets\' own hint', shows('Enter or click: paste · Alt+↑ ↓: reorder · Ctrl+Tab: switch tabs · Saved in your home folder, readable only by you.'));
+check('the snippets\' own hint', shows('Enter or double click: paste · Alt+↑ ↓: reorder · Ctrl+Tab: switch tabs · Saved in your home folder, readable only by you.'));
 
 await type('spring');
 check('the search filters by text', shows('Address') && !shows('Greeting'));

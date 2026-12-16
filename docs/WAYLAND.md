@@ -240,6 +240,12 @@ There's a single one for the whole session:
 
 - **Text.** What's copied in a Linux app goes to LordOS (Terminal, text fields), and what's
   copied in LordOS is received by the focused app.
+- **The panels' paste.** The emoji and clipboard panels put the pick on LordOS's clipboard and send the window a
+  Ctrl+V (`wl_send_paste`). The new selection is offered to the window first (`clip_sync`). A client that keeps its
+  own copy, fetched when a selection is offered (Android's composer, seen when it asks for an offer it was not told to
+  paste), gets the keys only after it has asked for the new offer and LordOS's copy is written and the pipe closed.
+  There is no fixed wait. If it does not ask within 1 s, the keys go anyway (E-2, QA Round 12; test:
+  `emojikbd_headless.sh`, `emojikbd-client android`).
 - **Other formats (images, HTML…).** While the app that copied is still open, the other Linux
   apps receive from it any format it offers (up to 32).
 - **Images.** If what was copied is only an image (`image/png`), LordOS stores it: it stays

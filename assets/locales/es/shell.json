@@ -138,7 +138,7 @@
   "clipboard.snippets.error.tooLong": "Un fragmento puede tener hasta {max} de texto.",
   "clipboard.snippets.error.tooMany": "Podés guardar hasta {max} fragmentos. Borrá uno para agregar otro.",
   "clipboard.snippets.fromClipboard": "Desde el portapapeles",
-  "clipboard.snippets.hint": "Enter o clic: pegar · Alt+↑ ↓: reordenar · Ctrl+Tab: cambiar de pestaña · Se guardan en tu carpeta personal y solo vos podés leerlos.",
+  "clipboard.snippets.hint": "Enter o doble clic: pegar · Alt+↑ ↓: reordenar · Ctrl+Tab: cambiar de pestaña · Se guardan en tu carpeta personal y solo vos podés leerlos.",
   "clipboard.snippets.meta": "Editado {when} {size}",
   "clipboard.snippets.moveDown": "Bajar",
   "clipboard.snippets.moveUp": "Subir",

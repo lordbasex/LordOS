@@ -1343,6 +1343,9 @@ EOF
     # (0.8.8.8, #117) Notes: Edit and Format menus and the editor's right-click menu send the editor's own keys
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-editor-scene (apps/notes/NoteEditor.jsx, editmenu.js)" node tests/textfield_menu_test.mjs notes_editor_scene.mjs
+        # (QA Round 12, NC-1) the clipboard panel's full view over Notes: a click on a row selects it, Paste pastes at the
+        # caret and what is typed next goes after it, not to the end of the note's first line
+        run "notes-clip-scene (sdk/clipboard.js full panel over apps/notes/NoteEditor.jsx)" node tests/textfield_menu_test.mjs notes_clip_scene.mjs
         # (#169) Notes' reading view keeps a paragraph's line breaks, as the editor shows them (sdk/markdown.jsx breaks)
         run "notes-breaks-scene (sdk/markdown.jsx breaks, apps/notes)" node tests/textfield_menu_test.mjs notes_breaks_scene.mjs
         # (#166) Screenshots' markup editor: New Screenshot and Ctrl+N bring the capture panel back, the editor staying open
