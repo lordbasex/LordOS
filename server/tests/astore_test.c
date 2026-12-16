@@ -104,13 +104,26 @@ static void drain(void) {
     for (int k; (k = asj_take(e, 64)) > 0;)
         for (int i = 0; i < k; i++) if (e[i].state && nends < 64) ends[nends++] = e[i];
 }
+/* How long a job, the queue or an admin request may take. Generous on purpose: the jobs fsync what they write, and under
+ * a parallel test run on a busy spinning disk one fsync can take seconds; a fixed 10 s wait once timed out there and the
+ * checks after it raced the job still running (acomm-test, PR #472). A wait returns as soon as its condition holds, so a
+ * fast machine pays nothing for this. */
+#define JOB_WAIT_S 180
+static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec / 1e9; }
 static const AsjEvent *end_of(int job) {
-    for (int t = 0; t < 400; t++) {
+    for (double end = mono_s() + JOB_WAIT_S; mono_s() < end;) {
         drain();
         for (int i = nends - 1; i >= 0; i--) if (ends[i].job == job) return &ends[i];
         usleep(25000);
     }
+    printf("astore-test: job %d didn't end within %d s\n", job, JOB_WAIT_S);
     return NULL;
+}
+static void wait_idle(const char *what) { CHECK(asj_wait_idle(JOB_WAIT_S * 1000) == 0, "%s: the job queue went idle within %d s", what, JOB_WAIT_S); }
+/* until the admin helper got its n-th request (the job's admin step is handed over by asj_poll) */
+static void wait_sent(int n, int job) {
+    for (double end = mono_s() + JOB_WAIT_S; sent < n && mono_s() < end;) { asj_poll(); usleep(10000); }
+    if (sent < n) printf("astore-test: job %d sent no admin request %d within %d s\n", job, n, JOB_WAIT_S);
 }
 static const char *err_of(int job) { const AsjEvent *e = end_of(job); return !e ? "(no end)" : e->state > 0 ? "" : e->error; }
 
@@ -240,7 +253,7 @@ int main(void) {
     CHECK(asj_init(&cfg) == 0, "init");
     CHECK(!exists(T "/home/.local/share/lordos/android/store/apk/old.apk"), "apk/ swept at the start");
     CHECK(asj_set_repo(1, 0) == 0, "IzzyOnDroid off");
-    asj_wait_idle(10000);
+    wait_idle("IzzyOnDroid off");
     AsjRepo rs;
     asj_repo(1, &rs);
     CHECK(!rs.on, "its switch kept");
@@ -406,7 +419,7 @@ int main(void) {
     ready = 1;
     job = asj_remove("org.example.hello", 0, err);
     CHECK(job > 0, "remove job: %s", err);
-    for (int t = 0; t < 200 && !sent; t++) { asj_poll(); usleep(10000); }
+    wait_sent(1, job);
     CHECK(sent == 1 && !strcmp(sent_action, "android-app-remove") && !strcmp(sent_arg, "org.example.hello"), "the admin request: %s %s", sent_action, sent_arg);
     CHECK(asj_admin_reply(76, "OK", "android.removed") == 0, "another id isn't ours");
     CHECK(asj_admin_reply(77, "OK", "android.removed") == 1, "ours");
@@ -415,11 +428,11 @@ int main(void) {
     CHECK(as_installed_load(store, in, 4) == 0, "the record is gone");
     CHECK(as_installed_set(store, "org.example.hello", 3, "fdroid", 1) == 0, "a record again");
     job = asj_remove("org.example.hello", 0, err);
-    for (int t = 0; t < 200 && sent < 2; t++) { asj_poll(); usleep(10000); }
+    wait_sent(2, job);
     asj_admin_reply(77, "ERR", "android.busy");
     CHECK(!strcmp(err_of(job), "android.busy") && as_installed_load(store, in, 4) == 1, "busy: %s", err_of(job));
     job = asj_remove("org.example.hello", 0, err);
-    for (int t = 0; t < 200 && sent < 3; t++) { asj_poll(); usleep(10000); }
+    wait_sent(3, job);
     asj_admin_reply(77, "ERR", "fs.something else");
     CHECK(!strcmp(err_of(job), "android.removeFailed"), "an unknown code: %s", err_of(job));
     /* ws237 e2e: Android stopped by the person while a job waited for it: android.notRunning within seconds (not after
@@ -448,7 +461,7 @@ int main(void) {
         job = asj_remove("org.example.hello", 1, err);
         usleep(600000);
         ready = 1;
-        for (int t = 0; t < 200 && sent == before; t++) { asj_poll(); usleep(10000); }
+        wait_sent(before + 1, job);
         asj_admin_reply(77, "OK", "android.removed");
         CHECK(sent == before + 1 && !strcmp(err_of(job), ""), "running, then ready: removed (%s)", err_of(job));
     }
@@ -462,10 +475,10 @@ int main(void) {
         int before = sent;
         int mj = asj_microg(0, err);
         CHECK(mj > 0, "microG off job: %s", err);
-        for (int t = 0; t < 300 && sent == before; t++) { asj_poll(); usleep(10000); }
+        wait_sent(before + 1, mj);
         CHECK(sent == before + 1 && !strcmp(sent_arg, "com.android.vending"), "Companion first: %s", sent_arg);
         asj_admin_reply(77, "ERR", "android.removeRefused");
-        for (int t = 0; t < 300 && sent == before + 1; t++) { asj_poll(); usleep(10000); }
+        wait_sent(before + 2, mj);
         CHECK(sent == before + 2 && !strcmp(sent_action, "android-app-remove") && !strcmp(sent_arg, "com.google.android.gms"),
               "Services tried too after Companion was refused: %s", sent_arg);
         asj_admin_reply(77, "OK", "android.removed");
@@ -492,7 +505,7 @@ int main(void) {
     CHECK(!strcmp(err_of(job), "android.signature"), "another key: %s", err_of(job));
     asj_set_fingerprint(0, fp);
     /* the index changed on the server (a fresh folder: nothing cached) */
-    asj_wait_idle(10000);
+    wait_idle("before a fresh folder");
     asj_reset();
     sh("rm -rf " T "/home/.local");
     CHECK(asj_init(&cfg) == 0, "init again");
@@ -506,7 +519,7 @@ int main(void) {
     job = asj_refresh();
     CHECK(!strcmp(err_of(job), ""), "then a good one: %s", err_of(job));
 
-    asj_wait_idle(10000);
+    wait_idle("the end");
     sh("rm -rf " T);
     printf("astore-test: %d ok, %d failed\n", good, bad);
     return bad ? 1 : 0;

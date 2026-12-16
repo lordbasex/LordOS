@@ -448,6 +448,14 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **`build/astore-test` waits like `acomm-test` now (2026-12-15).** The Android Store test had the same fixed waits
+  that made `acomm-test` fail at random on a busy disk (PR #472): 10 s per job and per queue, and 2 to 3 s for a job
+  to hand its request to the admin helper, while the jobs fsync what they write. Every wait is now a monotonic
+  deadline of 180 s that returns as soon as its condition holds; a queue that doesn't go idle is a failed check that
+  names the step, and a job that doesn't end or sends no admin request is named. Checked with the same `LD_PRELOAD`
+  shim (5 s per `fsync`): the old test failed 6 checks (lines 253, 355, 413, 453, 472, 507), the new one passes
+  128/0, its "stopped while waiting" timing check included. No code change.
+
 - **`build/acomm-test` no longer fails at random on a busy machine (2026-12-15).** The Store's "Comerciales" test
   failed 6 to 16 of its checks in parallel test runs on the shared spinning disk (`371 passed / 16 failed` on a clean
   `main`), and passed when run alone. No merge broke it and no fixture expired (the test lists expire 2027-03-08 and
