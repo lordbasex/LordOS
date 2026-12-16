@@ -39,16 +39,17 @@ export function tabsToCarry(tabs, activeId, root) {
 export function carryToTabs(s) {
   if (!s || typeof s !== 'object' || s.format !== FORMAT || !Array.isArray(s.tabs)) return null;
   const tabs = [];
-  for (const e of s.tabs.slice(0, CARRY_TABS_MAX)) {
-    if (!e || typeof e !== 'object') continue;
+  let active = 0;
+  s.tabs.slice(0, CARRY_TABS_MAX).forEach((e, i) => {
+    if (!e || typeof e !== 'object') return;
     const path = typeof e.path === 'string' && e.path.startsWith('/') && !e.path.includes('\u0000') ? e.path : null;
     const text = typeof e.text === 'string' ? e.text : null;
-    if (!path && text == null) continue;
+    if (!path && text == null) return;
+    if (i === s.active) active = tabs.length;
     tabs.push({ path, text, dirty: e.dirty === true && text != null, langId: typeof e.langId === 'string' ? e.langId.slice(0, 40) : '',
       tabSize: Number.isInteger(e.tabSize) && e.tabSize >= 1 && e.tabSize <= 16 ? e.tabSize : 2, useTabs: e.useTabs === true,
       cur: { l: num(e.cur && e.cur.l), c: num(e.cur && e.cur.c) } });
-  }
+  });
   if (!tabs.length) return null;
-  const active = Number.isInteger(s.active) && s.active >= 0 && s.active < tabs.length ? s.active : 0;
   return { active, root: typeof s.root === 'string' && !s.root.includes('\u0000') ? s.root : null, tabs };
 }

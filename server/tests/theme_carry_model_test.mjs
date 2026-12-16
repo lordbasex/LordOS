@@ -98,6 +98,7 @@ eq('not a state', carryToTabs(null), null);
 eq('other format', carryToTabs({ format: 2, tabs: [] }), null);
 eq('relative path and no text: dropped', carryToTabs({ format: 1, tabs: [{ path: 'etc/passwd' }] }), null);
 eq('dirty without text is not dirty', carryToTabs({ format: 1, tabs: [{ path: '/home/u/x', dirty: true }] }).tabs[0].dirty, false);
+eq('active counts the tabs kept', carryToTabs({ format: 1, active: 2, tabs: [{ path: 'rel' }, { text: 'a' }, { text: 'b' }] }).active, 1);
 eq('active out of range: 0', carryToTabs({ format: 1, active: 7, tabs: [{ text: 'a' }] }).active, 0);
 eq('bad tab size: 2', carryToTabs({ format: 1, tabs: [{ text: 'a', tabSize: 99 }] }).tabs[0].tabSize, 2);
 eq('at most CARRY_TABS_MAX tabs', carryToTabs({ format: 1, tabs: Array.from({ length: CARRY_TABS_MAX + 5 }, () => ({ text: 'a' })) }).tabs.length, CARRY_TABS_MAX);

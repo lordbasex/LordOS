@@ -10,12 +10,14 @@
 // A dirty window that can't carry (no carry, carry threw, or past the size budget) is "unsaved": themes.use refuses
 // to switch while there is one, unless the person chose Switch anyway in Settings' dialog (Appearance.jsx).
 //
-// The carried states go to a file of the person's own (CARRY_FILE, written before lord.themes.use, read once by the
-// new context and emptied at once): never settings.json, whose window args the session autosave keeps for days.
+// The carried states go to a file of the person's own (CARRY_FILE, written before lord.themes.use, read by the new
+// context and emptied a few seconds after it started: sdk/index.js readCarry): never settings.json, whose window args the session autosave keeps for days.
 
 export const CARRY_FILE = '.cache/lordos/theme-carry.json';
 export const CARRY_DIR = '.cache/lordos';
-export const CARRY_MAX = 48 * 1024 * 1024;   // bytes of JSON for every window together (the editor opens files up to 8 MB)
+// characters of JSON for every window together: at most 3 UTF-8 bytes each stays under lord.fs.write's 32 MB
+// (FS_WRITE_MAX, js_sys.c); the editor opens files up to 8 MB
+export const CARRY_MAX = 10 * 1024 * 1024;
 export const REOPEN_MAX = 8;                  // windows the new theme opens again, besides those carrying unsaved work
 const FORMAT = 1;
 

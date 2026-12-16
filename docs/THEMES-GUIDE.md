@@ -91,7 +91,8 @@ registered with `wm.setUnsavedWork(id, { dirty, carry })` (or `useUnsavedWork(di
 which may ask the person or close a Linux app). A window whose `carry()` returns a state gets it back in the new
 theme from `takeCarried(id)` (the Text Editor's tabs, unsaved text included, still unsaved;
 `apps/editor/carrymodel.js`); the states travel in `~/.cache/lordos/theme-carry.json`, written synchronously before
-`lord.themes.use` and emptied once the new context read it (`sdk/themecarrymodel.js`, at most 48 MB). Stores that save
+`lord.themes.use` and emptied 15 s after the new context started, so the old theme can read it again if the new one
+fails at its start (`sdk/themecarrymodel.js`, at most 10 M characters; a watchdog fallback later carries nothing). Stores that save
 a moment after the last change register `onBeforeThemeSwitch(fn)` and write first (Notes). A window that is `dirty()`
 but can't carry (Photos' edit, a PDF's annotations, Databases' pending changes) makes `themes.use` answer `false` with
 nothing changed; Settings asks first with `themes.unsavedWork()` and lists those apps in "Unsaved changes in open apps",

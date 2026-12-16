@@ -198,16 +198,17 @@ function useWidth(ref, fallback) {
 // edit, a PDF's annotations, Databases' changes waiting for Apply) is listed first in UnsavedSheet, whose Switch anyway
 // (discard) is the person's alone, never an AI agent's.
 const unsavedAsk = createStore(null);      // { id, apps: [{ app, name, count }] } while the sheet asks
-function apply(id, discard = false) {
+function apply(id, discard = false, asked = []) {
   if (!discard) {
     const apps = themes.unsavedWork();
     if (apps.length) { unsavedAsk.set({ id, apps }); return; }
   }
   wm.open('settings', { args: { section: 'appearance' } });
-  if (themes.use(id, discard ? { discard: true } : undefined) || discard) return;
-  // not switched: what a window carries couldn't be kept (a full disk), so it is asked about like the rest
+  if (themes.use(id, discard ? { discard: true } : undefined)) return;
+  // not switched: what a window carries couldn't be written (a full disk, too large), so it is asked about like the rest
+  // (after Switch anyway, only when that added an app the person wasn't shown; a refused style was already notified)
   const apps = themes.unsavedWork();
-  if (apps.length) unsavedAsk.set({ id, apps });
+  if (apps.length && (!discard || apps.some((a) => !asked.some((b) => b.app === a.app)))) unsavedAsk.set({ id, apps });
 }
 
 function startInstall(e) {
@@ -258,7 +259,7 @@ function UnsavedSheet({ ask }) {
     <Sheet>
       <ConfirmDialog destructive final handsDeny title={tr('settings.appearance.unsaved.title')} detail={tr('settings.appearance.unsaved.detail')}
         okLabel={tr('settings.appearance.unsaved.switch')} onCancel={() => unsavedAsk.set(null)}
-        onOk={() => { unsavedAsk.set(null); apply(ask.id, true); }}>
+        onOk={() => { unsavedAsk.set(null); apply(ask.id, true, ask.apps); }}>
         <View style={{ gap: 2, paddingVertical: 4 }}>
           {ask.apps.map((a) => (
             <Text key={a.app} style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>

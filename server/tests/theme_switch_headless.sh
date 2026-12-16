@@ -143,7 +143,7 @@ unsaved_round() {
     printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "en", "theme": "default"}\n' >"$S/home/.config/lordos/settings.json"
     run_server "$S" "$S/themes/default/theme.bundle.js" 90
     i=0
-    while [ $i -lt 170 ] && ! grep -q "SCENE unsaved after" "$S/home/.cache/lordos/shell.log" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
+    while [ $i -lt 170 ] && ! grep -q "SCENE unsaved later" "$S/home/.cache/lordos/shell.log" 2>/dev/null; do sleep 0.5; i=$((i + 1)); done
     L=$(logs "$S")
     R4=0
     if printf '%s\n' "$L" | grep -q 'SCENE unsaved before title="Untitled •" text="carried words"'; then echo "ok   the editor holds the typed text, unsaved"
@@ -153,9 +153,11 @@ unsaved_round() {
     else echo "FAIL themes.use did not refuse while a window held work it can't carry"; R4=1; fi
     if printf '%s\n' "$L" | grep -q "SCENE unsaved switch true"; then echo "ok   Switch anyway (discard) switched"
     else echo "FAIL the switch with discard did not happen"; R4=1; fi
-    if printf '%s\n' "$L" | grep -q 'SCENE unsaved after current=classic title="Untitled •" text="carried words" dirty=true left=0'; then
-        echo "ok   in Classic the editor's Untitled has the text back, still unsaved, and the carry file is empty"
+    if printf '%s\n' "$L" | grep -q 'SCENE unsaved after current=classic title="Untitled •" text="carried words" dirty=true'; then
+        echo "ok   in Classic the editor's Untitled has the text back, still unsaved"
     else echo "FAIL the editor's unsaved text did not come back in Classic"; R4=1; fi
+    if printf '%s\n' "$L" | grep -q 'SCENE unsaved later left=0'; then echo "ok   the carry file is emptied once the new style is up"
+    else echo "FAIL the carry file was left with the unsaved text"; R4=1; fi
     if printf '%s\n' "$L" | grep -q -e "crashed:" -e "recovery screen"; then echo "FAIL a crash or the recovery screen"; R4=1; fi
     [ $R4 = 0 ] || printf '%s\n' "$L" | grep -e SCENE -e rror | tail -20
     [ $R4 = 0 ] || R=1

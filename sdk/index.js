@@ -460,6 +460,7 @@ export const themes = {
   // or failed before): nothing changed, and a notification says so.
   use(id, opts = {}) {
     const before = settings.get();
+    const listed = new Set(carryFailed.map((u) => u.id));   // asked about after the last attempt couldn't write them
     carryFailed = [];
     runBeforeThemeSwitch();               // stores that save a moment after the last change (Notes) write now
     // every LordOS app window, asked about its unsaved work before anything changes (sdk/themecarrymodel.js)
@@ -468,7 +469,12 @@ export const themes = {
     try {
       open = windowsStore.get().filter((w) => { const a = getAppOf(w.id); return a && !a.builtin; });
       plan = planSwitch(open, unsavedWorkOf);
-    } catch (e) { open = []; }
+    } catch (e) {
+      // the windows couldn't be asked: never a silent loss; the last 8 come back as before, and only Switch anyway goes on
+      console.error('theme switch: the windows could not be asked about unsaved work:', e?.message || e);
+      if (!opts.discard) return false;
+      plan = { carry: {}, unsaved: [], keep: new Set(open.slice(-8).map((w) => w.id)) };
+    }
     if (plan.unsaved.length && !opts.discard) return false;
     let reopen = [];
     try {
@@ -495,7 +501,8 @@ export const themes = {
     const carried = encodeCarry(plan.carry);
     if (carried && !writeCarry(carried)) {
       const lost = open.filter((w) => { try { return w.id in plan.carry && !!unsavedWorkOf(w.id)?.dirty?.(); } catch (e) { return true; } });
-      if (lost.length && !opts.discard) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
+      // Switch anyway discards only what the dialog listed: a window whose state failed to be written just now wasn't
+      if (lost.length && (!opts.discard || lost.some((w) => !listed.has(w.id)))) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
     }
     settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
@@ -518,7 +525,7 @@ export const themes = {
     runBeforeThemeSwitch();
     let plan = { unsaved: [] };
     try { plan = planSwitch(windowsStore.get().filter((w) => { const a = getAppOf(w.id); return a && !a.builtin; }), unsavedWorkOf); } catch (e) { return []; }
-    // the last switch couldn't write what those windows carry (a full disk): they count as unsaved until it can
+    // the last switch couldn't write what those windows carry (a full disk, too large): they count as unsaved until it can
     const open = new Set(windowsStore.get().map((w) => w.id));
     const failed = carryFailed.filter((u) => open.has(u.id) && !plan.unsaved.some((x) => x.id === u.id));
     return unsavedApps([...plan.unsaved, ...failed]).map((u) => ({ ...u, name: appNameOf(getAppOf(u.app)) || u.app }));
@@ -526,8 +533,11 @@ export const themes = {
 };
 
 // ---- unsaved work carried across a theme switch (sdk/themecarrymodel.js) ----
-// Written synchronously (lord.fs.write: a temporary file, fsync, rename) before lord.themes.use; emptied ('') as soon
-// as the new context read it, or when the switch didn't happen. true when it is on the disk.
+// Written synchronously (lord.fs.write: a temporary file renamed over it) before lord.themes.use; emptied ('') when the
+// switch didn't happen, and CARRY_KEEP_MS after the new context started, not when it read it: a new style that fails in
+// its first seconds sends lord-server back to the old one, whose startShell reads the same file again. A watchdog
+// fallback after that (a community style that stalls) and Ctrl+Alt+Shift+Backspace don't go through themes.use and
+// carry nothing. true when it is on the disk.
 function writeCarry(text) {
   try {
     if (text) { try { lord.fs.mkdir(CARRY_DIR); } catch (e) { /* already there */ } }
@@ -541,9 +551,11 @@ let carryFailed = [];       // [{ id, app }]: windows whose carried state the la
 function readCarry() {
   let text = '';
   try { text = lord.fs.read(CARRY_FILE); } catch (e) { text = ''; }
-  if (text) writeCarry('');
   carriedIn = decodeCarry(text);
+  // what no window took by then (its app turned off or removed) is dropped, and the file emptied
+  if (text) setTimeout(() => { carriedIn = new Map(); writeCarry(''); }, CARRY_KEEP_MS);
 }
+const CARRY_KEEP_MS = 15000;
 // What this window carried from the theme before (its app's carry()), once: the second call gives null.
 export function takeCarried(id) {
   if (!carriedIn.has(id)) return null;

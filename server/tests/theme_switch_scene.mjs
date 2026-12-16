@@ -155,8 +155,10 @@ if (step === 0) {
   setTimeout(() => {
     const w = ed();
     console.log('SCENE unsaved after current=' + themes.current() + ' title=' + JSON.stringify(w ? w.title : null) + ' text=' + JSON.stringify(w ? firstText() : null) +
-      ' dirty=' + (w ? unsavedWorkOf(w.id).dirty() : null) + ' left=' + carryLeft());
+      ' dirty=' + (w ? unsavedWorkOf(w.id).dirty() : null));
   }, 5000);
+  // kept a while (a new style failing in its first seconds goes back to the old one, which reads it again), then emptied
+  setTimeout(() => console.log('SCENE unsaved later left=' + carryLeft()), 20000);
 }
 `;
 
