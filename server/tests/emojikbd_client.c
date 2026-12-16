@@ -553,6 +553,7 @@ static int android_run(void) {
     check("android-like: the window is mapped", wait_until(&configured, 1, 4000), "never configured");
     check("android-like: the window has the keys", wait_until(&has_keys, 1, 4000), "no wl_keyboard.enter");
     pump(500);                                  /* it takes the selection offered with the keys */
+    check("android-like: it took the selection offered with the keys, unasked (so lord-server knows it fetches eagerly)", own_copy[0] != 0, "nothing fetched");
     static const int words[3][4] = { { KEY_S, KEY_U, KEY_N, 0 }, { KEY_M, KEY_O, KEY_O, KEY_N }, { KEY_C, KEY_A, KEY_T, 0 } };
     static const char *names[3] = { "sun", "moon", "cat" };
     for (int w = 0; w < 3; w++) {

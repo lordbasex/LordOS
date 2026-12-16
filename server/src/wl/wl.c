@@ -7126,9 +7126,10 @@ static void paste_keys(void) {
  * but one that keeps its own copy, fetched when a selection is offered (Android's composer), pasted the one before.
  * Now the selection is offered first (clip_sync), and to a client known to fetch eagerly (ClientInfo.eager) the keys go
  * once it has asked for the new offer and LordOS's copy is written and its pipe closed (paste_fetched), not after a
- * fixed wait. PASTE_WAIT_MS bounds a client that never asks: the keys go anyway, as before, and it is no longer taken
- * for one that fetches eagerly. Only to the window that had
- * the keyboard when the paste was asked for, and only while it still has it. */
+ * fixed wait. Android's windows are such clients from the start; others are learned (an offer fetched unasked) and
+ * PASTE_WAIT_MS bounds one that never asks: the keys go anyway, as before, and it is no longer taken for one that
+ * fetches eagerly. Only to the window that had the keyboard when the paste was asked for, and only while it still has
+ * it. */
 #define PASTE_WAIT_MS 1000
 static struct { struct wl_client *c; unsigned gen; struct wl_event_source *timer; } pp;
 static void clip_sync(void);
@@ -7140,14 +7141,15 @@ static void paste_clear(void) {
 static void paste_fire(void) {
     struct wl_client *c = pp.c;
     paste_clear();
-    if (c && key_focus && key_focus->client == c) { paste_keys(); wl_display_flush_clients(dpy); }
+    if (c && key_focus && key_focus->client == c) paste_keys();     /* sent at this turn's wl_flush */
 }
 /* it never asked for the new offer: it does not keep a copy after all (its fetch was for a paste of its own menu, say),
  * and the next paste is not held for it */
 static int paste_timeout(void *data) {
     (void)data;
     ClientInfo *ci = cinfo(pp.c);
-    if (ci && ci->fetched != pp.gen) ci->eager = 0;
+    if (ci && ci->fetched != pp.gen && !droid_client(pp.c)) ci->eager = 0;
+    fprintf(stderr, "wayland: a paste waited %d ms for a window that never asked for the new selection\n", PASTE_WAIT_MS);
     paste_fire();
     return 0;
 }
@@ -7160,7 +7162,9 @@ int wl_send_paste(void) {
     clip_sync();                            /* the new selection reaches the window before the keys */
     ClientInfo *ci = cinfo(key_focus->client);
     paste_clear();
-    if (ci && ci->eager && ci->fetched != clip_offer_gen) {
+    /* Android's windows always keep their own copy: they are not left to be learned, as a fetch that comes after our
+     * keys looks like one the paste asked for, and every pick would paste the one before */
+    if (ci && (ci->eager || droid_client(key_focus->client)) && ci->fetched != clip_offer_gen) {
         pp.c = key_focus->client;
         pp.gen = clip_offer_gen;
         pp.timer = wl_event_loop_add_timer(loop, paste_timeout, NULL);
