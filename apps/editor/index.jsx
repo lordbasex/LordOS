@@ -4,8 +4,9 @@
 // See docs/EDITOR.md.
 import {
   View, Text, TextInput, Button, ScrollView, ToolbarButton, direction, useTheme, useLocale, useAppWindow, useKeyboard, wm, fs, formatBytes, addListener, hasTextFocus, print, speechItems, registerSelection, ContextMenu, settings, useSettings,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, handsEvent,
+  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, handsEvent, takeCarried, useUnsavedWork,
 } from '@lordos/sdk';
+import { tabsToCarry, carryToTabs } from './carrymodel.js';
 import { editorViewModel, skinCommand } from './skinmodel.js';
 import { openedEvent, savedEvent, closedEvent } from './handseventsmodel.js';
 
@@ -53,6 +54,35 @@ function newTab(path, text) {
   const doc = new Doc(text);
   return { id: nextTabId++, path, doc, langId: languageFor(path || '').id, tabSize: /\.(go|c|h|cpp|mk)$|Makefile/.test(path || '') ? 4 : 2,
     useTabs: /\t/.test(text.slice(0, 20000).split('\n').find((l) => /^\s/.test(l)) || '') || /Makefile$|\.go$/.test(path || '') };
+}
+
+// A carried state (carrymodel.js) → { tabs, active, root } of real tabs, or null. A saved tab is read from its file
+// again (gone or unreadable: left out); an unsaved one keeps its text and stays unsaved.
+function restoreCarried(s) {
+  const c = carryToTabs(s);
+  if (!c) return null;
+  const tabs = [];
+  let active = 0;
+  c.tabs.forEach((e, i) => {
+    let text = e.text;
+    if (text == null) {
+      try {
+        const st = fs.stat(relOf(e.path));
+        if (!st || st.dir || st.size > MAX_OPEN) return;
+        text = fs.read(relOf(e.path));
+      } catch (err) { return; }
+      if (typeof text !== 'string' || text.indexOf('\u0000') >= 0) return;
+    }
+    const tb = newTab(e.path, text);
+    if (e.langId && languageById(e.langId)) tb.langId = e.langId;
+    tb.tabSize = e.tabSize;
+    tb.useTabs = e.useTabs;
+    if (e.dirty) tb.doc.markUnsaved();
+    tb.doc.cursors = [cursorAt(tb.doc.clamp(e.cur))];
+    if (i === c.active) active = tabs.length;
+    tabs.push(tb);
+  });
+  return tabs.length ? { tabs, active, root: c.root } : null;
 }
 
 // Fuzzy score (like TextMate's Go to File): letters in order; worth more at the start of a word.
@@ -247,9 +277,11 @@ export default function Editor() {
   // only the desktop's window-closed said so and an agent waiting for the tabs to close never heard it (QA ws221)
   useEffect(() => () => { say(closedEvent(0)); }, []);
   const [, bump] = useReducer((x) => x + 1, 0);
-  const [tabs, setTabs] = useState(() => [newTab(null, '')]);
-  const [activeId, setActiveId] = useState(tabs[0].id);
-  const [root, setRoot] = useState('');
+  // (QA Round 12 TL-1) the tabs this window had before a theme switch, unsaved text included (carrymodel.js)
+  const [carried] = useState(() => restoreCarried(takeCarried(wid)));
+  const [tabs, setTabs] = useState(() => (carried ? carried.tabs : [newTab(null, '')]));
+  const [activeId, setActiveId] = useState(carried ? carried.tabs[carried.active].id : tabs[0].id);
+  const [root, setRoot] = useState(carried && carried.root != null ? carried.root : '');
   const [expanded, setExpanded] = useState(() => new Set());
   const [overlay, setOverlay] = useState(null);       // 'open' | 'folder' | 'saveAs' | 'gotoFile' | 'gotoLine' | 'lang' | {confirm}
   const [dropOver, setDropOver] = useState(null);     // files dragged from Files over the window: how many
@@ -333,7 +365,10 @@ export default function Editor() {
   };
 
   // open from Files: wm.open('editor', { args: { path } })
-  useEffect(() => { if (args?.path) openPath(args.path); }, [args?.nonce]);
+  // (after a theme switch the window's args are the ones it was opened with: its carried tabs already hold that file, and
+  // the tab that was in front stays in front)
+  const argsDone = useRef(!!carried);
+  useEffect(() => { if (argsDone.current) { argsDone.current = false; return; } if (args?.path) openPath(args.path); }, [args?.nonce]);
 
   // closing the window with unsaved changes: ask
   useEffect(() => wm.setCloseGuard(wid, () => {
@@ -343,6 +378,9 @@ export default function Editor() {
     setOverlay({ confirm: d.id, window: true });
     return false;
   }), [tabs]);
+
+  // a theme switch asks: unsaved while a tab is; what is carried is every tab (their text when not saved)
+  useUnsavedWork(() => tabs.some((x) => x.doc.dirty), () => tabsToCarry(tabs, activeId, root));
 
   // window title
   useEffect(() => { wm.setTitle(wid, `${tab.path ? baseName(tab.path) : tr('editor.untitled')}${doc.dirty ? ' •' : ''}`); });

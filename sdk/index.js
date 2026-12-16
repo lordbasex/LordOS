@@ -3,7 +3,7 @@ import { createElement, cloneElement, Fragment } from 'react';
 import { render, onScreenChange } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
-import { locale, tOptional } from './i18n.js';
+import { locale, tOptional, appName as appNameOf } from './i18n.js';
 import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX, communitySupports } from './thememeta.js';
 import { lordosVersion as lordosVersionOf } from './system.js';
 
@@ -191,7 +191,7 @@ import { refreshPackages, forgetGonePackaged, packageList as packageListOf } fro
 export {
   windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, maxAreaOf, barStripOf, hiddenBarIds, useHiddenBars, fullscreenBarIds, useFullscreenBars, transientDesktops, desktopStrip, homeDesktop, fullscreenDesktopsOn, canFullScreen, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
   registerBuiltinApp, isSystemApp, snapPreview, snapRect, snapZoneAt, isWindowLocked, moveGrab, SNAP_DWELL_MS, locksChanged, snapEnabled, SNAP_ZONES, useWindowHidden, windowsOutOfSight, useWindowsOutOfSight, activeDesktop, desktopList, desktopNames, renameDesktop, moveDesktop,
-  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey, desktopFocus, setDesktopFocus,
+  keepWindowsInWorkAreas, pointerDisplay, windowChrome, windowFrameKey, desktopFocus, setDesktopFocus, onBeforeThemeSwitch,
 } from './windows.js';
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
@@ -237,7 +237,8 @@ import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
 import { liveStartWindow } from './livestart.js';
-import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore } from './windows.js';
+import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, runBeforeThemeSwitch } from './windows.js';
+import { planSwitch, encodeCarry, decodeCarry, unsavedApps, CARRY_FILE, CARRY_DIR } from './themecarrymodel.js';
 export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
@@ -246,7 +247,7 @@ export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } fro
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
   Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
-  AppHost, useAppWindow, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
+  AppHost, useAppWindow, useUnsavedWork, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
 export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
@@ -451,13 +452,27 @@ export const themes = {
   // Switches theme live, in the same session: lord-server checks the new theme's code first (the verified-code
   // check), then discards this JS context and loads the new one behind a short "Changing the desktop style" overlay
   // (themeswitch.jsx). The LordOS app windows that are open come back in the new theme (themeReopen, read once by
-  // startShell); Linux app windows stay connected and simply get the new theme's frame. false: it can't be switched
-  // to (refused or failed before): nothing changed, and a notification says so.
-  use(id) {
+  // startShell); Linux app windows, isolated apps' included (their own processes), stay connected and simply get the
+  // new theme's frame. A window's unsaved work (wm.setUnsavedWork; QA Round 12 TL-1) is carried across when its app can
+  // (the Text Editor's tabs come back with their text, still unsaved); while a window holds work that can't be carried
+  // it isn't switched (false, nothing changed, no notification: Settings asks first with themes.unsavedWork() and
+  // passes { discard: true } once the person chose Switch anyway). false also when it can't be switched to (refused
+  // or failed before): nothing changed, and a notification says so.
+  use(id, opts = {}) {
     const before = settings.get();
+    carryFailed = [];
+    runBeforeThemeSwitch();               // stores that save a moment after the last change (Notes) write now
+    // every LordOS app window, asked about its unsaved work before anything changes (sdk/themecarrymodel.js)
+    let plan = { carry: {}, unsaved: [], keep: new Set() };
+    let open = [];
+    try {
+      open = windowsStore.get().filter((w) => { const a = getAppOf(w.id); return a && !a.builtin; });
+      plan = planSwitch(open, unsavedWorkOf);
+    } catch (e) { open = []; }
+    if (plan.unsaved.length && !opts.discard) return false;
     let reopen = [];
     try {
-      reopen = windowsStore.get().filter((w) => { const a = getAppOf(w.id); return a && !a.builtin; }).slice(-8)
+      reopen = open.filter((w) => plan.keep.has(w.id))
         .map((w) => ({ app: w.app, id: w.id, args: w.args ? JSON.parse(JSON.stringify(w.args)) : null, minimized: !!w.minimized,
           frame: { x: w.x, y: w.y, w: w.w, h: w.h }, maximized: !!w.maximized, desk: indexOfDesktop(w.desktop) }));
     } catch (e) { reopen = []; }
@@ -476,11 +491,18 @@ export const themes = {
     // (QA Round 9 TS-1) the windows' order too: the window the person was using keeps the front and the keyboard
     let stack = null;
     try { stack = themeStackForSwitch(); } catch (e) { stack = null; }
+    // the carried states on the disk before lord-server is asked: one that can't be written is unsaved work like any other
+    const carried = encodeCarry(plan.carry);
+    if (carried && !writeCarry(carried)) {
+      const lost = open.filter((w) => { try { return w.id in plan.carry && !!unsavedWorkOf(w.id)?.dirty?.(); } catch (e) { return true; } });
+      if (lost.length && !opts.discard) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
+    }
     settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
     if (lord.themes.use(id)) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
+    if (carried) writeCarry('');
     hideThemeSwitch();
     settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
       mode: before.mode, themeModes: before.themeModes ?? {} });
@@ -490,7 +512,45 @@ export const themes = {
     notifyThemeNotApplied(entry || { id });
     return false;
   },
+  // The LordOS app windows whose unsaved work a switch now would lose (it can't be carried): [{ id, app, name, count }],
+  // one entry per app, for Settings' "Switch anyway?" dialog. Empty: themes.use(id) switches with nothing lost.
+  unsavedWork() {
+    runBeforeThemeSwitch();
+    let plan = { unsaved: [] };
+    try { plan = planSwitch(windowsStore.get().filter((w) => { const a = getAppOf(w.id); return a && !a.builtin; }), unsavedWorkOf); } catch (e) { return []; }
+    // the last switch couldn't write what those windows carry (a full disk): they count as unsaved until it can
+    const open = new Set(windowsStore.get().map((w) => w.id));
+    const failed = carryFailed.filter((u) => open.has(u.id) && !plan.unsaved.some((x) => x.id === u.id));
+    return unsavedApps([...plan.unsaved, ...failed]).map((u) => ({ ...u, name: appNameOf(getAppOf(u.app)) || u.app }));
+  },
 };
+
+// ---- unsaved work carried across a theme switch (sdk/themecarrymodel.js) ----
+// Written synchronously (lord.fs.write: a temporary file, fsync, rename) before lord.themes.use; emptied ('') as soon
+// as the new context read it, or when the switch didn't happen. true when it is on the disk.
+function writeCarry(text) {
+  try {
+    if (text) { try { lord.fs.mkdir(CARRY_DIR); } catch (e) { /* already there */ } }
+    else { try { if (!lord.fs.stat(CARRY_FILE)) return true; } catch (e) { return true; } }
+    lord.fs.write(CARRY_FILE, text);
+    return true;
+  } catch (e) { console.error('theme switch: the unsaved work could not be kept:', e?.message || e); return false; }
+}
+let carriedIn = new Map();
+let carryFailed = [];       // [{ id, app }]: windows whose carried state the last themes.use couldn't write
+function readCarry() {
+  let text = '';
+  try { text = lord.fs.read(CARRY_FILE); } catch (e) { text = ''; }
+  if (text) writeCarry('');
+  carriedIn = decodeCarry(text);
+}
+// What this window carried from the theme before (its app's carry()), once: the second call gives null.
+export function takeCarried(id) {
+  if (!carriedIn.has(id)) return null;
+  const s = carriedIn.get(id);
+  carriedIn.delete(id);
+  return s;
+}
 
 // Session: log out, lock the screen or go back to the login screen so another
 // user can sign in without closing this one (docs/SESSIONS.md). Locking and switching user need
@@ -602,7 +662,10 @@ function watchPackaged() {
 // theme opens by itself at start.
 function reopenAfterThemeSwitch() {
   const list = settings.get().themeReopen;
+  // read (and emptied) whatever happens: a file left by a switch that never opened its windows holds no one's work now
+  readCarry();
   if (!Array.isArray(list) || !list.length) {
+    carriedIn = new Map();
     // only Linux or Android windows were open: their order alone (QA Round 9 TS-1)
     startThemeStack();
     return;

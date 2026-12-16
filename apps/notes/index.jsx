@@ -4,7 +4,7 @@
 import {
   View, Text, useTheme, useLocale, useAppWindow, useStore, useKeyboard, Button, TextInput, ScrollView, ThemeProvider, Segmented, speechItems, registerSelection, ContextMenu,
   Toolbar, ToolbarButton, ToolbarSpacer, MenuButton, SearchField, EmptyState, textDirection,
-  Markdown, markdownHeadings, toggleTask, wm, fs, formatBytes, addListener, screen, t, print, FilePicker as SysFilePicker, useFilesDrop, FilesDropHint, registerWidgetKind,
+  Markdown, markdownHeadings, toggleTask, useUnsavedWork, wm, fs, formatBytes, addListener, screen, t, print, FilePicker as SysFilePicker, useFilesDrop, FilesDropHint, registerWidgetKind,
   useSidebar, SidebarToggle, SidebarOverlay, Layer, openFileWithApps, screenDisplays, displayFor, workAreaOf, SkinRegion, useSkinned, pickCommand, pickItem,
   editorMenuRows, WritingPanel,
 } from '@lordos/sdk';
@@ -14,7 +14,7 @@ import { NoteEditor } from './NoteEditor.jsx';
 import { editKey, editItems, formatItems, contextItems, fromReading } from './editmenu.js';
 import { CATEGORIES, EMOJIS, emojiFor, searchEmoji } from './emoji.js';
 import {
-  notesStore, loadNotes, updateNote, editBody, commitLive, createNote, duplicateNote, deleteNote, flushAll, attachFile, pasteClipboardImage,
+  notesStore, loadNotes, updateNote, editBody, commitLive, createNote, duplicateNote, deleteNote, flushAll, notesUnsaved, attachFile, pasteClipboardImage,
   absFolder, COLORS, setupWidgets, attachmentPath, noteImageSrc, rescanNotes, importFile, importable, showNoteAt, toggleDesktop,
 } from './store.js';
 import { pickList } from './notesmodel.js';
@@ -410,6 +410,7 @@ export default function Notes() {
     setSel(s); setMode('read');
   }, [args?.nonce]);
   useEffect(() => () => flushAll(), []);
+  useUnsavedWork(notesUnsaved);
   const needle = q.trim().toLowerCase();
   const shown = list.filter((n) => !needle || `${n.title}\n${n.body}`.toLowerCase().includes(needle));
   const note = list.find((n) => n.slug === sel) || shown[0] || null;

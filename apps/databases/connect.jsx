@@ -12,6 +12,7 @@ import { FAV_COLORS, colorOf, groupColor, blankFavorite, normalizeFavorite, vali
 import { errText, cloudOptions, ago, favLine, serverName, favProblems } from './texts.js';
 import { findSequelFiles, previewImports } from './importer.js';
 import { mergeImport } from './plist.js';
+import { useUnsavedPart } from './unsaved.js';
 
 // asks from the window's menu (File > Import Connections…)
 export const connectAsks = { importNow: null };
@@ -31,6 +32,7 @@ export function Connect({ onConnected }) {
   const pickFav = (id) => { setSel(id); if (side.narrow) side.close(); };
   const [draft, setDraft] = useState(null);           // the form: a copy of the selected favorite
   const [dirty, setDirty] = useState(false);
+  useUnsavedPart(dirty);
   // the password: a secret field when it can be, kept in lord-server for the test, the connection and the keyring
   // (useLoginSecret, docs/TEXT-INPUT-SECRET.md); the sheet that asks again has its own, owned here so that it outlives it
   const sec = useLoginSecret('sql');

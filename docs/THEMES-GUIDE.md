@@ -84,7 +84,18 @@ nothing is discarded, the choice goes back to the theme in use and a notificatio
 desktop ("Changing to ‹name›…", with a ring), `lord-server` draws two more frames so it is on screen, and then
 `switch_theme` (`server/src/main.c`) discards the JavaScript context and starts the new one from exactly the bytes
 that were checked (`js_init_prepared`); the new theme's first frame replaces the overlay. The LordOS app windows that
-were open (up to 8) reopen in the new theme with their frames, and Linux windows stay connected and get the new frame.
+were open (the last 8, and every one that carries or holds unsaved work) reopen in the new theme with their frames, and
+Linux windows stay connected and get the new frame; so do isolated apps' windows, whose processes are their own.
+**Unsaved work** (QA Round 12 TL-1): before anything changes, `themes.use` asks every LordOS app window what it
+registered with `wm.setUnsavedWork(id, { dirty, carry })` (or `useUnsavedWork(dirty, carry)`; never a close guard,
+which may ask the person or close a Linux app). A window whose `carry()` returns a state gets it back in the new
+theme from `takeCarried(id)` (the Text Editor's tabs, unsaved text included, still unsaved;
+`apps/editor/carrymodel.js`); the states travel in `~/.cache/lordos/theme-carry.json`, written synchronously before
+`lord.themes.use` and emptied once the new context read it (`sdk/themecarrymodel.js`, at most 48 MB). Stores that save
+a moment after the last change register `onBeforeThemeSwitch(fn)` and write first (Notes). A window that is `dirty()`
+but can't carry (Photos' edit, a PDF's annotations, Databases' pending changes) makes `themes.use` answer `false` with
+nothing changed; Settings asks first with `themes.unsavedWork()` and lists those apps in "Unsaved changes in open apps",
+whose **Switch anyway** (destructive, final, person-only) calls `themes.use(id, { discard: true })`.
 If the new theme throws while it starts, `lord-server` starts the theme that was running again from the bytes
 verified when it was loaded (`js_init_previous`), not from its file, which a package update may have replaced under
 the session; its `startShell()` puts the choice back and shows the same notification. The choice is stored as
