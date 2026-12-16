@@ -447,6 +447,13 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **Databases: Quick Connect connects after Test connection (QA prep, 2026-12-15).** *Test connection* succeeded, then
+  *Connect* answered "Another favorite has the same id." (a named favorite worked). Test saved the quick favorite (one
+  per server and user) while the form's draft kept an empty id; Connect found that quick favorite and reused its id, but
+  still checked it against the whole list, itself included. The id is now settled first and only the other favorites
+  are checked against it. The commit moved out of `connect.jsx` into the pure `commitFavorite()` in
+  `apps/databases/model.js`, with six new checks in `server/tests/databases_model_test.mjs` (Test then Connect, another
+  user, Save as a named favorite, editing a named one, a bad draft).
 
 - **Switching the desktop style no longer loses unsaved work (QA Round 12, TL-1, data loss, 2026-12-15).** Settings →
   Appearance → Classic → Apply silently dropped the Text Editor's unsaved text: its "Untitled •" tab came back empty

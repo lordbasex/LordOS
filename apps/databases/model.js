@@ -761,6 +761,26 @@ export function cleanFavorite(f) {
   };
 }
 
+// The draft from the Connect form as a favorite in the file: { fav, problems, favorites }. Quick Connect keeps one
+// quick favorite per server and user (Test connection writes it, Connect then reuses it), so the id is settled first
+// and only the other favorites are checked against it.
+export function commitFavorite(file, draft, { quick = !!draft?.quick, asNew = false } = {}) {
+  const all = (file && Array.isArray(file.favorites)) ? file.favorites : [];
+  const f = { ...normalizeFavorite(draft), quick };
+  if (quick && !f.name) f.name = `${f.user || ''}@${f.type === 'socket' ? String(f.socket).split('/').pop() : f.host}`;
+  if (quick && !asNew) {
+    const same = all.find((x) => x.quick && x.type === f.type && x.host === f.host && Number(x.port) === Number(f.port) && x.user === f.user && x.socket === f.socket);
+    if (same) f.id = same.id;
+  }
+  if (!f.id || asNew) f.id = newFavoriteId(f.name || f.host, all.filter((x) => x.id !== draft?.id || asNew).map((x) => x.id));
+  const others = all.filter((x) => x.id !== f.id);
+  const problems = validateFavorite(f, others);
+  if (problems.length) return { fav: null, problems, favorites: all };
+  const clean = cleanFavorite(f);
+  const favorites = all.some((x) => x.id === clean.id) ? all.map((x) => (x.id === clean.id ? clean : x)) : [...all, clean];
+  return { fav: clean, problems: [], favorites };
+}
+
 // The groups in tree order with their depth: [{ group, depth }]
 export function groupTree(groups) {
   const out = [];

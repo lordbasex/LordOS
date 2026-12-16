@@ -8,7 +8,7 @@ import { View, Text, ScrollView, TextInput, FilePicker, ConfirmDialog, AutofillB
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePal, Icons, Dot, Btn, IconBtn, Check, Popup, Field, Box, Note, Sheet, MONO, MenuGlyph } from './ui.jsx';
 import { store, favRev, readFavorites, writeFavorites, openSession, testFavorite, prefs, setPrefs } from './conn.js';
-import { FAV_COLORS, colorOf, groupColor, blankFavorite, normalizeFavorite, validateFavorite, cleanFavorite, newFavoriteId, newGroupId, groupTree } from './model.js';
+import { FAV_COLORS, colorOf, groupColor, blankFavorite, normalizeFavorite, cleanFavorite, commitFavorite, newFavoriteId, newGroupId, groupTree } from './model.js';
 import { errText, cloudOptions, ago, favLine, serverName, favProblems } from './texts.js';
 import { findSequelFiles, previewImports } from './importer.js';
 import { mergeImport } from './plist.js';
@@ -112,22 +112,11 @@ export function Connect({ onConnected }) {
   // the draft as a favorite in the file → its saved form, or null (with the problem shown)
   function commit({ quick = draft.quick, asNew = false } = {}) {
     const cur = readFavorites();
-    const others = cur.favorites.filter((f) => f.id !== draft.id || asNew);
-    let f = { ...draft, quick };
-    if (quick && !f.name) f.name = `${f.user || ''}@${f.type === 'socket' ? f.socket.split('/').pop() : f.host}`;
-    if (quick) {
-      // one quick favorite per server and user: reuse it
-      const same = cur.favorites.find((x) => x.quick && x.type === f.type && x.host === f.host && Number(x.port) === Number(f.port) && x.user === f.user && x.socket === f.socket);
-      if (same) f.id = same.id;
-    }
-    if (!f.id || asNew) f.id = newFavoriteId(f.name || f.host, others.map((x) => x.id));
-    const problems = validateFavorite(f, others);
+    const { fav, problems, favorites } = commitFavorite(cur, draft, { quick, asNew });
     if (problems.length) { setStatus({ kind: 'bad', text: favProblems(problems) }); return null; }
-    const clean = cleanFavorite(f);
-    const list = cur.favorites.some((x) => x.id === clean.id) ? cur.favorites.map((x) => (x.id === clean.id ? clean : x)) : [...cur.favorites, clean];
-    if (!save({ ...cur, favorites: list })) return null;
+    if (!save({ ...cur, favorites })) return null;
     setDirty(false);
-    return clean;
+    return fav;
   }
   function saveChanges() {
     const quick = draft.quick;
