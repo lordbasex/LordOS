@@ -85,6 +85,9 @@ export function createStore(v) {
 export const screen = { width: 1920, height: 1080 };
 export const workArea = () => ({ x: 0, y: 24, w: 1920, h: 1000 });
 export const registerWidgetType = () => {};
+// (QA Round 12 TL-1) what a theme switch runs first (sdk/windows.js onBeforeThemeSwitch)
+export const beforeSwitch = [];
+export const onBeforeThemeSwitch = (fn) => { beforeSwitch.push(fn); return () => {}; };
 export const widgets = [];
 export let publishes = 0;
 export const publishCount = () => publishes;
@@ -95,7 +98,7 @@ fs.writeFileSync(stubFile, STUB);
 const entry = path.join(tmp, 'entry.mjs');
 fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'apps/notes/store.js'))};
 export * as links from ${JSON.stringify(path.join(root, 'apps/notes/links.js'))};
-export { writes, HOME, widgets, watches, setFailWrites, setAsyncDelay, publishCount } from ${JSON.stringify(stubFile)};`);
+export { writes, HOME, widgets, watches, setFailWrites, setAsyncDelay, publishCount, beforeSwitch } from ${JSON.stringify(stubFile)};`);
 const out = path.join(tmp, 'bundle.mjs');
 await esbuild.build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
@@ -330,12 +333,21 @@ eq('load: the real notes are there', !!by(slug), true);
   fs.writeFileSync(path.join(N, t, 'nota.md'), '---\ntitle: x\n---\nother program\n');
   S.rescanNotes();
   eq('failed async save: the note in memory still wins', S.notesStore.get().list.find((x) => x.slug === t)?.body, 'not on disk yet');
+  eq('a failed save: unsaved work for a theme switch', S.notesUnsaved(), true);
   S.setFailWrites(false);
   S.setAsyncDelay(0);
   S.flushAll();
+  eq('saved again: nothing unsaved', S.notesUnsaved(), false);
   eq('flushAll writes it at once', fs.readFileSync(path.join(N, t, 'nota.md'), 'utf8').endsWith('not on disk yet'), true);
   S.rescanNotes();
   eq('… and then it counts as saved (a read changes nothing)', S.notesStore.get().list.find((x) => x.slug === t)?.body, 'not on disk yet');
+  // (QA Round 12 TL-1) typed a moment before a theme switch: the hook Notes registered writes it at once
+  eq('Notes registers a before-switch flush', S.beforeSwitch.length, 1);
+  S.editBody(t, 'typed just before the switch');
+  eq('just typed: unsaved', S.notesUnsaved(), true);
+  for (const fn of S.beforeSwitch) fn();
+  eq('the switch hook wrote it to the disk', fs.readFileSync(path.join(N, t, 'nota.md'), 'utf8').endsWith('typed just before the switch'), true);
+  eq('and nothing is unsaved after it', S.notesUnsaved(), false);
 }
 
 // ---- import ----
