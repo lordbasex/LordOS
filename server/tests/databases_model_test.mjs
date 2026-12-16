@@ -6,7 +6,7 @@ import {
   rowKey, updateCellSql, selectRowSql, deleteRowsSql, insertRowSql, duplicateValues, parseType, parseDefault, parseColumns, parseIndexes, parseStatus,
   parseCreate, parseTables, tablesSql, statusSql, validateField, columnDef, alterSql, alterClause, validateIndex, freeName, splitStatements, statementAt,
   offsetOf, posOf, stripComments, isDangerous, isReadOnlySql, redactSql, wordBefore, completions, columnsByTable, toCsv, toJson, toInserts,
-  newFavoriteId, newGroupId, blankFavorite, normalizeFavorite, validateFavorite, cleanFavorite, colorOf, groupTree, filterFavorites, pushRecent, pushHistory,
+  newFavoriteId, newGroupId, blankFavorite, normalizeFavorite, validateFavorite, cleanFavorite, commitFavorite, colorOf, groupTree, filterFavorites, pushRecent, pushHistory,
   humanBytes, fmtMs, columnWidths, errorCode, lengthRule, firstWord,
 } from '../../apps/databases/model.js';
 
@@ -324,6 +324,24 @@ eq('favorite id taken', validateFavorite(fav, [{ id: 'prod-shop' }]).map((p) => 
 eq('favorite cert pair', validateFavorite({ ...fav, tls: { mode: 'required', cert: '/a.pem', key: '' } }).map((p) => p.code), ['certPair']);
 eq('favorite bad color', validateFavorite({ ...fav, color: 9 }).map((p) => p.field), ['color']);
 eq('favorite bad tls', validateFavorite({ ...fav, tls: { mode: 'maybe' } }).map((p) => p.field), ['tls']);
+// Quick Connect: Test connection saves the quick favorite, then Connect (same draft, still without an id) reuses it
+{
+  let file = { groups: [], favorites: [cleanFavorite(fav)] };
+  const draft = blankFavorite({ quick: true, host: '127.0.0.1', user: 'root' });
+  const t1 = commitFavorite(file, draft);
+  eq('quick test saves', [t1.problems, t1.fav && t1.fav.quick, t1.fav && t1.fav.name, t1.favorites.length], [[], true, 'root@127.0.0.1', 2]);
+  file = { ...file, favorites: t1.favorites };
+  const t2 = commitFavorite(file, draft);
+  eq('quick connect after test reuses it (no idTaken)', [t2.problems, t2.fav && t2.fav.id, t2.favorites.length], [[], t1.fav.id, 2]);
+  const t3 = commitFavorite({ ...file, favorites: t2.favorites }, { ...draft, user: 'app' });
+  eq('quick for another user is its own', [t3.problems, t3.favorites.length, t3.fav.id !== t1.fav.id], [[], 3, true]);
+  const named = commitFavorite(file, { ...draft, name: 'Local' }, { quick: false, asNew: true });
+  eq('quick saved as a named favorite', [named.problems, named.fav.quick, named.fav.id, named.favorites.length], [[], false, 'local', 3]);
+  const edit = commitFavorite(file, { ...normalizeFavorite(fav), port: 3307 });
+  eq('editing a named favorite keeps its id', [edit.problems, edit.fav.id, edit.favorites.length, edit.favorites[0].port], [[], 'prod-shop', 2, 3307]);
+  const bad = commitFavorite(file, { ...draft, host: 'db example' });
+  eq('a bad quick draft is not saved', [bad.fav, bad.problems.map((p) => p.field), bad.favorites.length], [null, ['host'], 2]);
+}
 eq('colorOf', [colorOf({ color: 0 }), colorOf({ color: null }), colorOf({ color: 7 })], ['#ff453a', null, null]);
 eq('normalize fills', normalizeFavorite({ name: 'x', ssh: { host: 'h' } }).ssh, { host: 'h', port: 22, user: '', key: '', hostKey: '' });
 const cleaned = cleanFavorite({ ...fav, password: 'secret', ssh: { ...fav.ssh, password: 'x' }, port: '3307', imported: { from: 'sequel-ace', id: '12', pw: 'x' } });
