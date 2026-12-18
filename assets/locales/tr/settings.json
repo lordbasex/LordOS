@@ -6,13 +6,13 @@
   "admin.timezone": "Saat dilimi",
   "admin.unavailable": "Yönetici yardımcısı çalışmıyor: lord-server sudo ile başlamalı ve kullanıcı sudo grubunda olmalı.",
   "browserTabs.applyAll": "Değiştir",
-  "browserTabs.chromiumOpen": "Chromium veya Brave açık: profilleri, ondan çıktığınızda değişir.",
+  "browserTabs.chromiumOpen": "Chromium veya Brave açık: tarayıcıdan çıktığınızda profilleri güncellenecek.",
   "browserTabs.failed": {
     "one": "{count} tarayıcı profili değiştirilemedi ve olduğu gibi bırakıldı.",
     "other": "{count} tarayıcı profili değiştirilemedi ve olduğu gibi bırakıldı."
   },
-  "browserTabs.firefoxKept": "Bir Firefox profili bunu kendi user.js dosyasında ayarlıyor, bu yüzden dokunulmadı.",
-  "browserTabs.hint": "Açık: Chromium, Brave ve Firefox, sekmeleri ve LordOS pencere düğmeleriyle tek bir çubuk çizer. Kapalı: LordOS çerçevesini kullanırlar. Tarayıcı profillerinizi değiştirir ve her tarayıcının bir sonraki açılışında uygulanır.",
+  "browserTabs.firefoxKept": "Bir Firefox profili bu ayarı kendi user.js dosyasında belirlediği için değiştirilmedi.",
+  "browserTabs.hint": "Açık: Chromium, Brave ve Firefox sekmeleri ile LordOS pencere düğmelerini tek bir çubukta gösterir. Kapalı: LordOS pencere çerçevesini kullanırlar. Bu ayar tarayıcı profillerinizi değiştirir ve her tarayıcı bir sonraki açılışında değişikliği uygular.",
   "browserTabs.label": "Tarayıcılar: sekmeler başlık çubuğunda",
   "browserTabs.othersOff": {
     "one": "{count} Chromium veya Brave profili henüz LordOS pencere düğmelerini göstermiyor",
