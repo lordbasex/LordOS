@@ -36,9 +36,46 @@ export function diskCollector() {
 
 // install-run's dry run (0.8.10, contract §5): one "write {json}" LOG line per write, in the order it would
 // happen. A collector for admin.run's onLog: add(line), then result() → { writes: [{ op, … }], unreadable }.
-// Only known ops with string/number fields are kept as they are; anything else counts as unreadable, so the
-// preview never hides a write it couldn't read.
-const DRY_OPS = ['table', 'format', 'copy', 'fstab', 'bootcode', 'biosgrub', 'efi', 'nvram', 'swapfile'];
+// Only known ops with string/number fields, each with the fields its sentence needs (dryMessage), are kept;
+// anything else counts as unreadable, so the preview never hides a write it couldn't read. Every op and table
+// layout install.c's dry_run() can say must be here: tests/installer_disk_model_test.mjs reads install.c and
+// fails on one that isn't (before, "wipe" and the erase plan's layout line turned Install off on every erase).
+export const DRY_OPS = ['wipe', 'table', 'format', 'copy', 'fstab', 'bootcode', 'biosgrub', 'efi', 'nvram', 'swapfile'];
+// the erase plan's new table, one sentence per layout (INSTALL_BIOS: x86-64 adds the BIOS boot partition)
+export const DRY_LAYOUTS = { 'efi+root': 'installer.dry.layoutEfi', 'biosboot+efi+root': 'installer.dry.layoutBios' };
+
+const ident = (x) => String(x);
+const cmdOf = (argv) => argv.map((x) => String(x).replace(/^\/usr\/s?bin\//, '')).join(' ');
+const has = (w, ...ks) => ks.every((k) => (isStr(w[k]) && w[k] !== '') || isNum(w[k]));
+const hasArgv = (w) => Array.isArray(w.argv) && w.argv.length > 1;
+
+// One write in words: { key, vars } for t(), or null when the write lacks what its sentence needs. fmt formats
+// for the screen: fs (a file system's name), mount (a mount point or "swap"), role (a plan role), bytes.
+export function dryMessage(w, fmt = {}) {
+  const fs = fmt.fs || ident, mount = fmt.mount || ident, role = fmt.role || ident, bytes = fmt.bytes || ident;
+  if (!w || typeof w !== 'object') return null;
+  switch (w.op) {
+    case 'wipe':
+      return hasArgv(w) ? { key: 'installer.dry.wipe', vars: { dev: String(w.argv[w.argv.length - 1]), cmd: cmdOf(w.argv) } } : null;
+    case 'table':
+      if (hasArgv(w)) return { key: 'installer.dry.table', vars: { cmd: cmdOf(w.argv) } };
+      return has(w, 'layout', 'dev') && Object.prototype.hasOwnProperty.call(DRY_LAYOUTS, w.layout)
+        ? { key: DRY_LAYOUTS[w.layout], vars: { dev: w.dev } } : null;
+    case 'format':
+      if (!has(w, 'dev', 'fs', 'role')) return null;
+      return w.erases ? { key: 'installer.dry.formatErases', vars: { dev: w.dev, fs: fs(w.fs), mount: role(w.role), erases: String(w.erases) } }
+        : { key: 'installer.dry.format', vars: { dev: w.dev, fs: fs(w.fs), mount: role(w.role) } };
+    case 'copy': return has(w, 'dev') ? { key: 'installer.dry.copy', vars: { dev: w.dev } } : null;
+    case 'fstab': return has(w, 'dev', 'mount') && isStr(w.fs) ? { key: 'installer.dry.fstab', vars: { dev: w.dev, mount: mount(w.mount), fs: fs(w.fs) } } : null;
+    case 'bootcode': return has(w, 'dev', 'length') ? { key: 'installer.dry.bootcode', vars: { dev: w.dev, length: String(w.length) } } : null;
+    case 'biosgrub': return has(w, 'dev', 'bytes') ? { key: 'installer.dry.biosgrub', vars: { dev: w.dev, size: bytes(Number(w.bytes)) } } : null;
+    case 'efi': return has(w, 'dev', 'folder') ? { key: 'installer.dry.efi', vars: { dev: w.dev, folder: w.folder } } : null;
+    case 'nvram': return has(w, 'entry') ? { key: 'installer.dry.nvram', vars: { entry: w.entry } } : null;
+    case 'swapfile': return has(w, 'mib') ? { key: 'installer.dry.swapfile', vars: { size: bytes(Number(w.mib) * 1024 * 1024) } } : null;
+    default: return null;
+  }
+}
+
 export function dryCollector() {
   const writes = [];
   let unreadable = 0;
@@ -50,7 +87,7 @@ export function dryCollector() {
       try { w = JSON.parse(m[1]); } catch (e) { unreadable++; return; }
       const flat = w && typeof w === 'object' && !Array.isArray(w)
         && Object.entries(w).every(([k, v]) => (k === 'argv' ? Array.isArray(v) && v.every(isStr) : isStr(v) || isNum(v)));
-      if (flat && DRY_OPS.includes(w.op)) writes.push(w); else unreadable++;
+      if (flat && DRY_OPS.includes(w.op) && dryMessage(w)) writes.push(w); else unreadable++;
     },
     result: () => ({ writes, unreadable }),
   };

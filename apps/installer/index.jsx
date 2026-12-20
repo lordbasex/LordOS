@@ -15,7 +15,7 @@ import {
   rows as manualRows, review as manualReview, planFields, typedAll, BIOS_GRUB,
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
-import { diskCollector, dryCollector, busyReason } from './diskmodel.js';
+import { diskCollector, dryCollector, dryMessage, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
 import { Warnings } from './warnings.jsx';
@@ -781,20 +781,10 @@ function Summary() {
   );
 }
 
-// One write of the dry run, in words; the partition table's own command as it will run.
+// One write of the dry run, in words (diskmodel.js dryMessage); the partition table's own command as it will run.
 function dryText(w, tr) {
-  const role = (r) => mountName(ROLE_MOUNT[r] || r, tr);
-  switch (w.op) {
-    case 'table': return tr('installer.dry.table', { cmd: (w.argv || []).map((x) => String(x).replace(/^\/usr\/s?bin\//, '')).join(' ') });
-    case 'format': return w.erases ? tr('installer.dry.formatErases', { dev: w.dev, fs: fsName(w.fs), mount: role(w.role), erases: w.erases }) : tr('installer.dry.format', { dev: w.dev, fs: fsName(w.fs), mount: role(w.role) });
-    case 'copy': return tr('installer.dry.copy', { dev: w.dev });
-    case 'fstab': return tr('installer.dry.fstab', { dev: w.dev, mount: mountName(w.mount, tr), fs: fsName(w.fs) });
-    case 'bootcode': return tr('installer.dry.bootcode', { dev: w.dev, length: String(w.length) });
-    case 'biosgrub': return tr('installer.dry.biosgrub', { dev: w.dev, size: formatBytes(Number(w.bytes) || 0) });
-    case 'efi': return tr('installer.dry.efi', { dev: w.dev, folder: w.folder });
-    case 'swapfile': return tr('installer.dry.swapfile', { size: formatBytes((Number(w.mib) || 0) * MIB_B) });
-    default: return tr('installer.dry.nvram', { entry: w.entry });
-  }
+  const m = dryMessage(w, { fs: fsName, mount: (x) => mountName(x, tr), role: (r) => mountName(ROLE_MOUNT[r] || r, tr), bytes: (n) => formatBytes(Number(n) || 0) });
+  return m ? tr(m.key, m.vars) : tr('installer.dry.unreadable');
 }
 
 // install-run with "dryRun": every check of a real run, nothing written; the answer is the exact list of writes.

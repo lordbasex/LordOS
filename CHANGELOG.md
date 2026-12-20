@@ -543,6 +543,28 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **The installer could not erase a whole disk (since 0.8.10-beta, reported by a user).** In the summary of an
+  "Erase the whole disk" install the dry-run list read "1. Partition table: sgdisk --zap-all /dev/sda", then an empty
+  "2. Partition table:", and the red "Part of the installer's answer couldn't be read, so Install stays off", so Install
+  never turned on. `install.c`'s dry run says two writes for an erase that the wizard didn't know: `wipe` (`wipefs -a`
+  on the disk), which `apps/installer/diskmodel.js` didn't list among the ops it reads, so it counted as unreadable;
+  and the new table's layout line (`{"op":"table","layout":"efi+root"|"biosboot+efi+root","dev":…}`), which has no
+  command, so the sentence came out empty. Now `diskmodel.js` reads `wipe` and puts every write in words itself
+  (`dryMessage`, which the summary uses): "Erase the old file system and partition signatures on /dev/sda: wipefs -a
+  /dev/sda" and "New partition table on /dev/sda: a BIOS boot partition, an EFI system partition, then LordOS in the
+  rest" (on arm64 without the BIOS boot partition). A write without the fields its sentence needs, or a layout without
+  its sentence, is counted as unreadable instead of shown as a blank line. Three new strings in all 35 languages
+  (`installer.dry.wipe`, `installer.dry.layoutEfi`, `installer.dry.layoutBios`). The Advanced and "beside" plans were
+  checked against the same list (table with a command, format, fstab, copy, swapfile, efi, nvram, biosgrub, bootcode)
+  and were already readable.
+  - **Why the tests missed it.** `tests/install_plan_test.c` had golden lists only for the Advanced and free-space
+    plans, never the erase plan; `tests/installer_disk_model_test.mjs` had no dry-run case; and the installer scene's
+    stand-in for install-run wrote its own lines in JavaScript and had no erase plan. Now the C test has the erase plan's
+    exact list (sda with a swap file, nvme0n1 without), and the node test reads `install.c`'s `dry_run()` and fails on
+    any op or table layout it can say that `diskmodel.js` doesn't read (both `INSTALL_BIOS` branches, whatever the test
+    machine's architecture), feeds the erase lists of x86-64 and arm64 and the other plans' lines through the collector,
+    and checks that every placeholder of every sentence gets a value in all 35 languages. The scene's stand-in answers an
+    erase plan with the real lines.
 - **Mail: closing the main window closes its Settings window too (GitHub #482).** The Settings window (❖, or Mail →
   Settings) is a second window of Mail's own process and stayed on screen after the main window was closed. Now, when
   the last main Mail window closes, every Mail Settings window closes with it; compose windows stay (a draft keeps its
