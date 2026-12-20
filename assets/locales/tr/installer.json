@@ -106,6 +106,7 @@
   "user.hostHint": "Bu bilgisayarın ağda nasıl görüneceği.",
   "user.pass": "Parola",
   "user.pass2": "Parolayı yineleyin",
+  "user.passAgain": "Güvenliğiniz için parola silindi (yazıldıktan beş dakika sonra veya bir kurulum denemesinden sonra). Her iki alana yeniden yazın.",
   "user.user": "Kullanıcı adı",
   "user.userHint": "Küçük harfler, rakamlar, - ve _. Yönetici (sudo) olacak.",
   "welcome.text": "Bu yardımcı LordOS’u bu bilgisayarın diskine kurar. Dili, klavyeyi, diski ve kullanıcınızı seçeceksiniz. Mevcut sistemlerin yanına kurmadıkça veya bölümleri kendiniz seçmedikçe kurulum seçilen diski siler.",

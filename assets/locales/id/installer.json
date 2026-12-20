@@ -106,6 +106,7 @@
   "user.hostHint": "Nama komputer ini di jaringan.",
   "user.pass": "Kata sandi",
   "user.pass2": "Ulangi kata sandi",
+  "user.passAgain": "Demi keamanan Anda, kata sandi telah dihapus (lima menit setelah diketik, atau setelah percobaan memasang). Ketik lagi di kedua kolom.",
   "user.user": "Nama pengguna",
   "user.userHint": "Huruf kecil, angka, - dan _. Pengguna ini akan menjadi administrator (sudo).",
   "welcome.text": "Asisten ini menginstal LordOS di disk komputer ini. Anda akan memilih bahasa, papan ketik, disk, dan pengguna. Instalasi menghapus disk yang dipilih, kecuali Anda menginstal berdampingan dengan yang sudah ada atau memilih partisi sendiri.",

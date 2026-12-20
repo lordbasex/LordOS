@@ -106,6 +106,7 @@
   "user.hostHint": "Így jelenik meg ez a számítógép a hálózaton.",
   "user.pass": "Jelszó",
   "user.pass2": "Jelszó ismét",
+  "user.passAgain": "Biztonsági okból a jelszó törlődött (öt perccel a beírása után vagy egy telepítési kísérlet után). Írja be újra mindkét mezőbe.",
   "user.user": "Felhasználónév",
   "user.userHint": "Kisbetűk, számok, - és _. Rendszergazda lesz (sudo).",
   "welcome.text": "Ez a varázsló a számítógép lemezére telepíti a LordOS-t. Kiválasztja a nyelvet, a billentyűzetet, a lemezt és a felhasználóját. A telepítés törli a kiválasztott lemezt, kivéve, ha a meglévők mellé telepít, vagy saját maga választja ki a partíciókat.",

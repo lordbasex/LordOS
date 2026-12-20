@@ -106,6 +106,7 @@
   "user.hostHint": "Bu kompüterin şəbəkədə necə görünəcəyi.",
   "user.pass": "Parol",
   "user.pass2": "Parolu təkrarlayın",
+  "user.passAgain": "Təhlükəsizliyiniz üçün parol silindi (yazıldıqdan beş dəqiqə sonra və ya quraşdırma cəhdindən sonra). Onu hər iki sahəyə yenidən yazın.",
   "user.user": "İstifadəçi adı",
   "user.userHint": "Kiçik hərflər, rəqəmlər, - və _. Administrator (sudo) olacaq.",
   "welcome.text": "Bu köməkçi LordOS-u bu kompüterin diskinə quraşdırır. Dili, klaviaturanı, diski və istifadəçinizi seçəcəksiniz. Quraşdırma seçilmiş diski silir, əgər mövcud olanların yanında quraşdırmırsınızsa və ya bölmələri özünüz seçmirsinizsə.",

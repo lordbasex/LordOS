@@ -106,6 +106,7 @@
   "user.hostHint": "How this computer appears on the network.",
   "user.pass": "Password",
   "user.pass2": "Repeat the password",
+  "user.passAgain": "For your safety the password was cleared (five minutes after it was typed, or after an attempt to install). Type it again in both fields.",
   "user.user": "Username",
   "user.userHint": "Lowercase letters, numbers, - and _. It will be an administrator (sudo).",
   "welcome.text": "This assistant installs LordOS on this computer’s disk. You will choose the language, keyboard, disk and your user. Installing erases the chosen disk, unless you install beside what is there or choose the partitions yourself.",

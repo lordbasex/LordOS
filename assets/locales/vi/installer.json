@@ -106,6 +106,7 @@
   "user.hostHint": "Tên của máy tính này trên mạng.",
   "user.pass": "Mật khẩu",
   "user.pass2": "Nhập lại mật khẩu",
+  "user.passAgain": "Để bảo đảm an toàn, mật khẩu đã bị xóa (năm phút sau khi nhập, hoặc sau một lần thử cài đặt). Hãy nhập lại vào cả hai ô.",
   "user.user": "Tên người dùng",
   "user.userHint": "Chữ thường, số, - và _. Người dùng này sẽ là quản trị viên (sudo).",
   "welcome.text": "Trình hướng dẫn này cài đặt LordOS lên ổ đĩa của máy tính này. Bạn sẽ chọn ngôn ngữ, bàn phím, ổ đĩa và người dùng. Việc cài đặt sẽ xóa ổ đĩa đã chọn, trừ khi bạn cài bên cạnh nội dung hiện có hoặc tự chọn phân vùng.",

@@ -106,6 +106,7 @@
   "user.hostHint": "Nama komputer ini pada rangkaian.",
   "user.pass": "Kata laluan",
   "user.pass2": "Ulang kata laluan",
+  "user.passAgain": "Demi keselamatan anda, kata laluan telah dipadam (lima minit selepas ditaip, atau selepas cubaan memasang). Taip semula dalam kedua-dua medan.",
   "user.user": "Nama pengguna",
   "user.userHint": "Huruf kecil, nombor, - dan _. Pengguna ini akan menjadi pentadbir (sudo).",
   "welcome.text": "Pembantu ini memasang LordOS pada cakera komputer ini. Anda akan memilih bahasa, papan kekunci, cakera dan pengguna anda. Pemasangan memadam cakera yang dipilih, melainkan anda memasang bersebelahan yang sedia ada atau memilih partition sendiri.",

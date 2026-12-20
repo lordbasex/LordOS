@@ -106,6 +106,7 @@
   "user.hostHint": "Le nom de cet ordinateur sur le réseau.",
   "user.pass": "Mot de passe",
   "user.pass2": "Répétez le mot de passe",
+  "user.passAgain": "Pour votre sécurité, le mot de passe a été effacé (cinq minutes après sa saisie ou après une tentative d’installation). Saisissez-le de nouveau dans les deux champs.",
   "user.user": "Nom d’utilisateur",
   "user.userHint": "Lettres minuscules, chiffres, - et _. Ce sera un administrateur (sudo).",
   "welcome.text": "Cet assistant installe LordOS sur le disque de cet ordinateur. Vous choisirez la langue, le clavier, le disque et votre utilisateur. L’installation efface le disque choisi, sauf si vous installez à côté de ce qui s’y trouve ou choisissez vous-même les partitions.",

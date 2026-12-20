@@ -106,6 +106,7 @@
   "user.hostHint": "Cum apare acest computer în rețea.",
   "user.pass": "Parolă",
   "user.pass2": "Repetați parola",
+  "user.passAgain": "Pentru siguranța ta, parola a fost ștearsă (la cinci minute după ce a fost tastată sau după o încercare de instalare). Tasteaz-o din nou în ambele câmpuri.",
   "user.user": "Nume de utilizator",
   "user.userHint": "Litere mici, cifre, - și _. Va fi administrator (sudo).",
   "welcome.text": "Acest asistent instalează LordOS pe discul acestui computer. Veți alege limba, tastatura, discul și utilizatorul. Instalarea șterge discul ales, cu excepția cazului în care instalați alături de ce există sau alegeți singur partițiile.",

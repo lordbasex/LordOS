@@ -106,6 +106,7 @@
   "user.hostHint": "Miten tämä tietokone näkyy verkossa.",
   "user.pass": "Salasana",
   "user.pass2": "Toista salasana",
+  "user.passAgain": "Turvallisuutesi vuoksi salasana poistettiin (viisi minuuttia kirjoittamisen jälkeen tai asennusyrityksen jälkeen). Kirjoita se uudelleen molempiin kenttiin.",
   "user.user": "Käyttäjänimi",
   "user.userHint": "Pieniä kirjaimia, numeroita, - ja _. Käyttäjästä tulee ylläpitäjä (sudo).",
   "welcome.text": "Tämä avustaja asentaa LordOS:n tämän tietokoneen levylle. Valitset kielen, näppäimistön, levyn ja käyttäjäsi. Asennus tyhjentää valitun levyn, ellet asenna nykyisen rinnalle tai valitse osioita itse.",

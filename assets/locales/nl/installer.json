@@ -106,6 +106,7 @@
   "user.hostHint": "Hoe deze computer op het netwerk verschijnt.",
   "user.pass": "Wachtwoord",
   "user.pass2": "Herhaal het wachtwoord",
+  "user.passAgain": "Voor je veiligheid is het wachtwoord gewist (vijf minuten na het typen of na een installatiepoging). Typ het opnieuw in beide velden.",
   "user.user": "Gebruikersnaam",
   "user.userHint": "Kleine letters, cijfers, - en _. Het wordt een beheerder (sudo).",
   "welcome.text": "Deze assistent installeert LordOS op de schijf van deze computer. Je kiest de taal, het toetsenbord, de schijf en je gebruiker. Installeren wist de gekozen schijf, tenzij je naast wat er staat installeert of zelf de partities kiest.",

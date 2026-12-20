@@ -42,7 +42,7 @@ export function Icon({ size: s }) {
 // Wizard state: it survives the UI remounting when the language changes.
 const wiz = createStore({
   step: 0, lang: '', region: '', zone: '', kb: null, disk: null, mode: 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, swap: 2048,
-  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, dry: null, asking: false,
+  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, dry: null, asking: false, passAgain: false,
   fullname: '', user: '', userEdited: false, host: '', hostEdited: false,
   progress: null, log: [], error: null, done: false,
 });
@@ -693,6 +693,7 @@ function UserStep() {
   const show = (k) => ((k in typed ? typed[k] : s[k]) ? e[k] : null);
   return (
     <View>
+      {s.passAgain && <Text style={{ fontSize: typeScale.callout, color: '#ff453a', lineHeight: 1.4, marginBottom: 12 }}>{tr('installer.user.passAgain')}</Text>}
       <Field label={tr('installer.user.fullname')} error={show('fullname')}>
         <TextInput value={s.fullname} onChange={(fullname) => {
           const user = s.userEdited ? s.user : suggestUser(fullname);
@@ -877,7 +878,9 @@ function startInstall() {
   const s = wiz.get();
   const p = plan(s);
   // nothing to send without the password (lord-server's time limit wiped it, or an attempt already used it): typed again
-  if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null }); return; }
+  // (0.8.10.2) the confirmation closes too, or it stayed on top of the account's step and Install seemed to do nothing,
+  // and the step says why the fields are empty
+  if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null, asking: false, passAgain: true }); return; }
   set({ step: STEPS.indexOf('install'), progress: null, log: [], error: null, done: false, asking: false });
   const job = FIRST_ACCOUNT ? {
     user: s.user, fullname: s.fullname.trim(), hostname: s.host,
@@ -970,7 +973,7 @@ function InstallerMain() {
           {name !== 'install' && s.step > 0 && <Button label={tr('installer.back')} onClick={() => set({ step: s.step - 1, dry: null })} />}
           {name === 'summary' && <Button primary disabled={!FIRST_ACCOUNT && !s.dry?.ok} label={tr(FIRST_ACCOUNT ? 'installer.account.create' : 'installer.summary.install')}
             onClick={() => (FIRST_ACCOUNT ? startInstall() : s.dry?.ok && set({ asking: true }))} />}
-          {name !== 'summary' && name !== 'install' && <Button primary disabled={!canNext} label={tr('installer.next')} onClick={() => canNext && set({ step: s.step + 1 })} />}
+          {name !== 'summary' && name !== 'install' && <Button primary disabled={!canNext} label={tr('installer.next')} onClick={() => canNext && set({ step: s.step + 1, passAgain: false })} />}
           {name === 'install' && s.error && <Button label={tr('installer.back')} onClick={() => set({ step: STEPS.indexOf('summary'), error: null })} />}
           {name === 'install' && s.done && <Button primary label={s.rebooting ? tr('installer.done.rebooting') : tr('installer.done.reboot')}
             onClick={() => { if (!s.rebooting) { set({ rebooting: true }); admin.run('install-reboot').catch((e) => set({ rebooting: false, error: e.message })); } }} />}

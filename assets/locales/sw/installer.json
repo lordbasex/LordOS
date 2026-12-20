@@ -106,6 +106,7 @@
   "user.hostHint": "Jinsi kompyuta hii inavyoonekana kwenye mtandao.",
   "user.pass": "Nenosiri",
   "user.pass2": "Rudia nenosiri",
+  "user.passAgain": "Kwa usalama wako, nenosiri limefutwa (dakika tano baada ya kuliandika, au baada ya jaribio la kusakinisha). Liandike tena katika sehemu zote mbili.",
   "user.user": "Jina la mtumiaji",
   "user.userHint": "Herufi ndogo, nambari, - na _. Atakuwa msimamizi (sudo).",
   "welcome.text": "Msaidizi huyu anasakinisha LordOS kwenye diski ya kompyuta hii. Utachagua lugha, kibodi, diski na mtumiaji wako. Kusakinisha kunafuta diski iliyochaguliwa, isipokuwa ukisakinisha kando ya kilichopo au ukichagua vigawanyo mwenyewe.",

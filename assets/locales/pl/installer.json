@@ -106,6 +106,7 @@
   "user.hostHint": "Tak ten komputer będzie widoczny w sieci.",
   "user.pass": "Hasło",
   "user.pass2": "Powtórz hasło",
+  "user.passAgain": "Dla bezpieczeństwa hasło zostało wyczyszczone (pięć minut po wpisaniu lub po próbie instalacji). Wpisz je ponownie w obu polach.",
   "user.user": "Nazwa użytkownika",
   "user.userHint": "Małe litery, cyfry, - i _. Użytkownik będzie administratorem (sudo).",
   "welcome.text": "Ten asystent instaluje LordOS na dysku tego komputera. Wybierzesz język, klawiaturę, dysk i swojego użytkownika. Instalacja wymazuje wybrany dysk, chyba że zainstalujesz system obok istniejących danych albo sam wybierzesz partycje.",

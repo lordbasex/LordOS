@@ -543,6 +543,14 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **The installer: Install did nothing after the password was cleared.** The account's password and its repeat are
+  secret fields that lord-server wipes five minutes after they were opened (a security limit, unchanged). Pressing
+  Install in "Install LordOS now?" after that went back to the account's step but left the confirmation on top, so the
+  press seemed to do nothing. Now the confirmation closes and the account's step says, in red, that the password was
+  cleared for safety (after five minutes, or after an attempt to install) and must be typed again in both fields; the
+  sentence goes away once the step is left. New string `installer.user.passAgain` in all 35 languages. Tested in
+  `tests/installer_secret_scene.mjs` (the first start's wizard: the sentence shows, then goes) and in the installer's
+  Advanced scene (`tests/installer_advanced_scene`, the confirmation closes).
 - **The installer could not erase a whole disk (since 0.8.10-beta, reported by a user).** In the summary of an
   "Erase the whole disk" install the dry-run list read "1. Partition table: sgdisk --zap-all /dev/sda", then an empty
   "2. Partition table:", and the red "Part of the installer's answer couldn't be read, so Install stays off", so Install

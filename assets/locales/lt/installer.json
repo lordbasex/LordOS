@@ -106,6 +106,7 @@
   "user.hostHint": "Kaip šis kompiuteris rodomas tinkle.",
   "user.pass": "Slaptažodis",
   "user.pass2": "Pakartokite slaptažodį",
+  "user.passAgain": "Saugumo sumetimais slaptažodis ištrintas (praėjus penkioms minutėms po įvedimo arba po bandymo įdiegti). Įveskite jį iš naujo abiejuose laukuose.",
   "user.user": "Naudotojo vardas",
   "user.userHint": "Mažosios raidės, skaitmenys, - ir _. Tai bus administratorius (sudo).",
   "welcome.text": "Šis vediklis įdiegia LordOS į šio kompiuterio diską. Pasirinksite kalbą, klaviatūrą, diską ir savo naudotoją. Diegiant pasirinktas diskas ištrinamas, nebent diegiate šalia to, kas jame yra, arba skaidinius pasirenkate patys.",

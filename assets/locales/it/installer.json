@@ -106,6 +106,7 @@
   "user.hostHint": "Come questo computer appare in rete.",
   "user.pass": "Password",
   "user.pass2": "Ripeti la password",
+  "user.passAgain": "Per la tua sicurezza la password è stata cancellata (cinque minuti dopo averla digitata o dopo un tentativo di installazione). Digitala di nuovo in entrambi i campi.",
   "user.user": "Nome utente",
   "user.userHint": "Lettere minuscole, numeri, - e _. Sarà un amministratore (sudo).",
   "welcome.text": "Questo assistente installa LordOS sul disco di questo computer. Sceglierai lingua, tastiera, disco e il tuo utente. L’installazione cancella il disco scelto, a meno che tu non installi accanto a ciò che c’è o scelga tu le partizioni.",

@@ -106,6 +106,7 @@
   "user.hostHint": "Com apareix aquest ordinador a la xarxa.",
   "user.pass": "Contrasenya",
   "user.pass2": "Repeteix la contrasenya",
+  "user.passAgain": "Per seguretat, la contrasenya s’ha esborrat (cinc minuts després d’escriure-la o després d’un intent d’instal·lar). Torna-la a escriure als dos camps.",
   "user.user": "Nom d’usuari",
   "user.userHint": "Lletres minúscules, nombres, - i _. Serà administrador (sudo).",
   "welcome.text": "Aquest assistent instal·la LordOS al disc d’aquest ordinador. Triaràs l’idioma, el teclat, el disc i el teu usuari. La instal·lació esborra el disc triat, tret que instal·lis al costat del que hi ha o triïs tu mateix les particions.",

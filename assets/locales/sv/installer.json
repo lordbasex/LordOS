@@ -106,6 +106,7 @@
   "user.hostHint": "Hur den här datorn syns på nätverket.",
   "user.pass": "Lösenord",
   "user.pass2": "Upprepa lösenordet",
+  "user.passAgain": "Av säkerhetsskäl har lösenordet raderats (fem minuter efter att det skrevs eller efter ett installationsförsök). Skriv det igen i båda fälten.",
   "user.user": "Användarnamn",
   "user.userHint": "Små bokstäver, siffror, - och _. Den blir administratör (sudo).",
   "welcome.text": "Den här assistenten installerar LordOS på den här datorns skiva. Du väljer språk, tangentbord, skiva och din användare. Installationen raderar den valda skivan, om du inte installerar bredvid det som finns eller själv väljer partitionerna.",
