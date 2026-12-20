@@ -269,8 +269,10 @@ export default function Files() {
   const [, setLsTick] = useState(0);
   const lsRef = useRef(null);
   if (!lsRef.current) lsRef.current = createLocalSearch(fs.searchStream, () => setLsTick((n) => n + 1));
-  const localKey = loc.type === 'search' && !searchAcc && loc.query && query.trim() === loc.query ? `${loc.root}|${loc.query}` : '';
-  useEffect(() => { lsRef.current.run(localKey, loc.root, loc.query, { limit: 300, depth: 10 }); }, [localKey]);
+  // (a change in the folders, `version`, searches again behind the hits shown: a renamed or trashed hit isn't left)
+  const localBase = loc.type === 'search' && !searchAcc && loc.query && query.trim() === loc.query ? `${loc.root}|${loc.query}` : '';
+  const localKey = localBase ? `${localBase}|${version}` : '';
+  useEffect(() => { lsRef.current.run(localKey, loc.root, loc.query, { limit: 300, depth: 10 }, localBase); }, [localKey]);
   useEffect(() => () => lsRef.current.stop(), []);
   const ls = loc.type === 'search' && !searchAcc ? lsRef.current.get() : null;
   // a folder of a cloud account (docs/CLOUD.md 7.3): listed from rclone's listing, which the cloud side keeps current in
@@ -310,7 +312,7 @@ export default function Files() {
     if (searchAcc) return [cloudModel.searchEntries(cs && cs.hits), cs && cs.error ? errorText(cs.error) : null];
     if (loc.type === 'search') {
       // (until this text's walk has started: what the last one found while typing, "Searching…" once it starts)
-      const fresh = !!ls && ls.key === `${loc.root}|${loc.query}`;
+      const fresh = !!ls && ls.base === `${loc.root}|${loc.query}`;
       const out = ls ? ls.hits.slice() : [];
       out.loading = fresh ? ls.busy && !ls.hits.length : !!localKey;
       out.busy = fresh ? ls.busy : !!localKey;
@@ -1492,7 +1494,7 @@ export default function Files() {
               <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {cs.busy ? tr('cloud.search.running', { name: searchAcc.name }) : tr('cloud.search.partial', { count: cs.hits.length })}</Text>
             ) : null}
-            {!searchAcc && searchNotice(ls, tr, formatNumber) ? (
+            {!searchAcc && localBase && ls && ls.base === localBase && searchNotice(ls, tr, formatNumber) ? (
               <Text key={ls.busy ? 'busy' : 'end'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {searchNotice(ls, tr, formatNumber)}</Text>
             ) : null}

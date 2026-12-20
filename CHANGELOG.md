@@ -513,7 +513,8 @@ In development (the latest release is 0.8.10.1-beta).
   `fs_search_open` / `fs_search_step`, which `lord.fs.search` now also runs, so its answers are unchanged) runs in
   slices of at most 120 ms or 100 hits on `fsasync.c`'s workers as `FSA_FN` jobs, and the list fills as the hits come.
   A new keystroke (before the 280 ms pause that starts the new search), leaving the search, closing Files or another
-  scope cancels the walk that runs; a running slice stops between two entries. The limits stay `lord.fs.search`'s
+  scope cancels the walk that runs; a running slice stops between two entries. A change made from Files (a hit renamed,
+  moved to the Trash, a file added) searches again behind the hits shown and swaps them in when that walk ends. The limits stay `lord.fs.search`'s
   (300 hits in Files, 10 folders deep, 100,000 entries, no hidden names, no links followed, no other filesystem, cloud
   and network mounts never walked) plus a 10-second limit (30 s at most). The search bar says "Searching…" while it
   runs, "Showing the first N results; type more of the name to narrow it down" when the limit or the 100,000 entries
@@ -526,8 +527,8 @@ In development (the latest release is 0.8.10.1-beta).
   limit with a test clock, cancel between slices and during one held on its worker, `/proc` and a missing folder
   refused as before, an empty or over-long text, the four-search cap and the idle drop, and the 100,000-entry stop of
   the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
-  slices add up, cancel reaches `lord-server` once and nothing is called after it, errors, the fallback, and the
-  search bar's notices).
+  slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
+  errors, the fallback, and the search bar's notices).
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own

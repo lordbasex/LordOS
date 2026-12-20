@@ -117,9 +117,14 @@ int fssearch_next(int id, char *err, size_t errlen) {
     snprintf(a, sizeof a, "%d", id);
     int req = fsasync_submit_fn(job, a, err, errlen);
     if (req < 0) {
+        FsSearchWalk *drop = NULL;
         pthread_mutex_lock(&mu);
-        if ((s = find(id))) s->running = 0;
+        if ((s = find(id))) {
+            if (s->cancelled) drop = release(s);    /* cancelled meanwhile: nobody will ask again */
+            else s->running = 0;
+        }
         pthread_mutex_unlock(&mu);
+        fs_search_close(drop);
     }
     return req;
 }
@@ -240,6 +245,7 @@ static char *job(const char *arg) {
         if (now >= deadline) { done = 1; stopped = "time"; break; }
         if (now >= slice_end || got >= FSS_SLICE_HITS || h.b.oom) break;
     }
+    if (h.b.oom) done = 1;                          /* the answer is lost (sys.outOfMemory): nothing more to ask */
     int count = fs_search_hits(w);
     double took = now_ms() - started;
     if (done) finish(id);

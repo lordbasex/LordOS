@@ -101,6 +101,23 @@ const hit = (n) => ({ path: `/h/${n}`, name: n, dir: false, size: 1, mtime: 0 })
   assert.ok(changes > 4);
 }
 
+// 4b. searching again after a change (same base, new key): the hits shown stay until the new walk ends, then swap
+{
+  const ls = createLocalSearch(fs.searchStream, () => {});
+  slices = [{ hits: [hit('old'), hit('gone')], done: true, stopped: null, count: 2 }];
+  ls.run('/h|r|0', '/h', 'r', {}, '/h|r');
+  deliver();
+  assert.deepEqual(ls.get().hits.map((e) => e.name), ['old', 'gone']);
+  slices = [{ hits: [hit('old')], done: false }, { hits: [hit('new')], done: true, stopped: null, count: 2 }];
+  ls.run('/h|r|1', '/h', 'r', {}, '/h|r');
+  assert.deepEqual(ls.get().hits.map((e) => e.name), ['old', 'gone']);   // no flicker
+  deliver();
+  assert.deepEqual(ls.get().hits.map((e) => e.name), ['old', 'gone']);   // still the old ones mid-walk
+  deliver();
+  assert.deepEqual(ls.get().hits.map((e) => e.name), ['old', 'new']);
+  assert.equal(ls.get().busy, false);
+}
+
 // 5. what the search bar says
 {
   const tr = (k, p) => `${k}${p ? JSON.stringify(p) : ''}`;
