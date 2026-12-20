@@ -20,6 +20,8 @@
   "delete": "삭제",
   "deleteAll": "모든 이벤트 삭제",
   "deleteCalendar": "캘린더 삭제",
+  "deleteCalendarTitle": "“{name}”을(를) 삭제할까요?",
+  "deleteCalendarHint": "그 안의 모든 이벤트도 삭제됩니다. 이 작업은 실행 취소할 수 없습니다.",
   "deleteFailed": "이벤트를 삭제할 수 없습니다.",
   "deleteThis": "이 이벤트만 삭제",
   "editCalendar": "캘린더 편집",

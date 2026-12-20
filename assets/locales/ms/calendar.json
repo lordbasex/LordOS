@@ -20,6 +20,8 @@
   "delete": "Padam",
   "deleteAll": "Padam semua acara",
   "deleteCalendar": "Padam kalendar",
+  "deleteCalendarTitle": "Padam “{name}”?",
+  "deleteCalendarHint": "Semua acaranya turut dipadam. Tindakan ini tidak boleh dibuat asal.",
   "deleteFailed": "Acara tidak dapat dipadam.",
   "deleteThis": "Padam acara ini sahaja",
   "editCalendar": "Sunting kalendar",

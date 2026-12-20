@@ -8,6 +8,8 @@
   "defaultList": "Recordatorios",
   "delete": "Eliminar",
   "deleteList": "Eliminar lista",
+  "deleteListTitle": "¿Eliminar «{name}»?",
+  "deleteListHint": "También se eliminan todos sus recordatorios. Esto no se puede deshacer.",
   "done": "Listo",
   "due": "Fecha",
   "dueAt": "{date}, {time}",

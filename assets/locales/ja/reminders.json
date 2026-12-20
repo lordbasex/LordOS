@@ -8,6 +8,8 @@
   "defaultList": "リマインダー",
   "delete": "削除",
   "deleteList": "リストを削除",
+  "deleteListTitle": "「{name}」を削除しますか？",
+  "deleteListHint": "その中のリマインダーもすべて削除されます。この操作は取り消せません。",
   "done": "完了",
   "due": "期限",
   "dueAt": "{date} {time}",

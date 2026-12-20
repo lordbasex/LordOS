@@ -8,6 +8,8 @@
   "defaultList": "Påminnelser",
   "delete": "Radera",
   "deleteList": "Radera lista",
+  "deleteListTitle": "Radera ”{name}”?",
+  "deleteListHint": "Alla påminnelser i den raderas också. Det går inte att ångra.",
   "done": "Klar",
   "due": "Förfaller",
   "dueAt": "{date}, {time}",

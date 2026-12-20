@@ -8,6 +8,8 @@
   "defaultList": "रिमाइंडर",
   "delete": "हटाएँ",
   "deleteList": "सूची हटाएँ",
+  "deleteListTitle": "“{name}” हटाएँ?",
+  "deleteListHint": "इसके सभी रिमाइंडर भी हटा दिए जाते हैं। इसे पूर्ववत नहीं किया जा सकता।",
   "done": "हो गया",
   "due": "नियत तिथि",
   "dueAt": "{date}, {time}",

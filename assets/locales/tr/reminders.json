@@ -8,6 +8,8 @@
   "defaultList": "Anımsatıcılar",
   "delete": "Sil",
   "deleteList": "Listeyi sil",
+  "deleteListTitle": "“{name}” silinsin mi?",
+  "deleteListHint": "İçindeki tüm anımsatıcılar da silinir. Bu işlem geri alınamaz.",
   "done": "Bitti",
   "due": "Bitiş",
   "dueAt": "{date}, {time}",

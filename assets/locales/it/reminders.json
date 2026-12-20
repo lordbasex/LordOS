@@ -8,6 +8,8 @@
   "defaultList": "Promemoria",
   "delete": "Elimina",
   "deleteList": "Elimina elenco",
+  "deleteListTitle": "Eliminare «{name}»?",
+  "deleteListHint": "Vengono eliminati anche tutti i suoi promemoria. Questa operazione non può essere annullata.",
   "done": "Fine",
   "due": "Scadenza",
   "dueAt": "{date}, {time}",

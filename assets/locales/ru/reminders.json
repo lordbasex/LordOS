@@ -8,6 +8,8 @@
   "defaultList": "Напоминания",
   "delete": "Удалить",
   "deleteList": "Удалить список",
+  "deleteListTitle": "Удалить «{name}»?",
+  "deleteListHint": "Все напоминания в нём тоже удаляются. Это действие нельзя отменить.",
   "done": "Готово",
   "due": "Срок",
   "dueAt": "{date}, {time}",

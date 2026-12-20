@@ -8,6 +8,8 @@
   "defaultList": "Recordatoris",
   "delete": "Elimina",
   "deleteList": "Elimina la llista",
+  "deleteListTitle": "Vols eliminar «{name}»?",
+  "deleteListHint": "També se n'eliminen tots els recordatoris. Això no es pot desfer.",
   "done": "Fet",
   "due": "Venciment",
   "dueAt": "{date}, {time}",

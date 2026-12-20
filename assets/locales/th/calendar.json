@@ -20,6 +20,8 @@
   "delete": "ลบ",
   "deleteAll": "ลบกิจกรรมทั้งหมด",
   "deleteCalendar": "ลบปฏิทิน",
+  "deleteCalendarTitle": "ลบ “{name}” หรือไม่",
+  "deleteCalendarHint": "กิจกรรมทั้งหมดในนั้นจะถูกลบด้วย ไม่สามารถเลิกทำการกระทำนี้ได้",
   "deleteFailed": "ลบกิจกรรมไม่ได้",
   "deleteThis": "ลบเฉพาะกิจกรรมนี้",
   "editCalendar": "แก้ไขปฏิทิน",

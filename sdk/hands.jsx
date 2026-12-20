@@ -58,7 +58,7 @@ import * as fs from './fs.js';
 import {
   serializeTree, findNodes, readParts, displayBoxOf, layerParts, hasDialog, handDialogs, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
-  codeWindowKind, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
+  codeWindowKind, typedIntoWord, pausedNotice, bannerSize, androidOpenStep, launchedWindow,
   setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -515,6 +515,8 @@ const OPS = {
       const z = placeOf(inst).z;
       out.termAct = (!d.terminal && !!win && terminalWindow(win)) || (inst.type === 'surface' && !!win && terminalWindow(win))
         || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
+      // (AW-1) what the approval prompt names: a terminal, an Android app, a machine, a Linux app (words only)
+      out.into = typedIntoWord(win ? wm.get(win) : null, !!d.terminal || (!!win && terminalWindow(win)));
     }
     return out;
   },
@@ -550,8 +552,12 @@ const OPS = {
     // "win" stays the window in front (the approval and the allowlist are decided by it)
     const sp = held.length ? shellPlace(held[0]) : null;
     // `field`: a secret field has the keys ("password"); else `secure` is a place that is the person's ("hidden-from-agent")
+    // (AW-1) what the approval prompt names as where the keys go (words only): a shell surface's field (Search) is no
+    // window's, so its prompt keeps the generic words
+    const into = sp ? (held.some((n) => n.type === 'terminal') ? 'terminal' : '')
+      : typedIntoWord(f ? wm.get(f) : null, held.some((n) => n.type === 'terminal') || (!!f && terminalWindow(f)));
     const field = held.some((n) => secretField(n));
-    return { secure, field, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
+    return { secure, field, nodes, dialog, dialogNode, into, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), ...(sp ? shellRec(sp) : null), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app
@@ -961,15 +967,20 @@ export function HandsApprove() {
   const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
-  // LordOS's own Terminal says "a terminal"; a Linux app's or a machine's window (which LordOS can't see inside) says
-  // "a program that can run commands"
-  const term = q.app === 'terminal';
+  // what the keys go into, as lord-server kept it from the shell's answer (hands.c, the closed word of handsmodel.js
+  // typedIntoWord): a terminal, an Android app, a virtual machine, a Linux app; anything else (an older answer, a shell
+  // field) the generic words. LordOS's own Terminal says "a terminal" whatever the word (QA Round 15, AW-1)
+  const into = q.app === 'terminal' ? 'terminal' : ['terminal', 'android', 'machine', 'linux'].includes(q.into) ? q.into : '';
+  const [titleKey, bodyKey] = into === 'terminal' ? ['hands.approve.title', 'hands.approve.terminal']
+    : into === 'android' ? ['hands.approve.titleAndroid', 'hands.approve.android']
+      : into === 'machine' ? ['hands.approve.titleMachine', 'hands.approve.machine']
+        : into === 'linux' ? ['hands.approve.titleLinux', 'hands.approve.linux'] : ['hands.approve.titleProgram', 'hands.approve.program'];
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
-      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t(term ? 'hands.approve.title' : 'hands.approve.titleProgram', { client: who })),
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t(titleKey, { client: who })),
       h(Text, { style: { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 } },
-        t(term ? 'hands.approve.terminal' : 'hands.approve.program')),
+        t(bodyKey)),
       // the app id of the window with the keys: a word of LordOS's own (logApp), shown as data
       q.app ? h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${String(q.app).slice(0, 64)}`) : null,
       q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },

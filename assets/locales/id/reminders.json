@@ -8,6 +8,8 @@
   "defaultList": "Pengingat",
   "delete": "Hapus",
   "deleteList": "Hapus daftar",
+  "deleteListTitle": "Hapus “{name}”?",
+  "deleteListHint": "Semua pengingatnya juga ikut dihapus. Tindakan ini tidak dapat dibatalkan.",
   "done": "Selesai",
   "due": "Tenggat",
   "dueAt": "{date}, {time}",
