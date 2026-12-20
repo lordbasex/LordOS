@@ -1,0 +1,12 @@
+# 61-lordos-sensor.hwdb — accelerometer mount matrices systemd's 60-sensor.hwdb does not have yet. Installed to
+# /usr/lib/udev/hwdb.d/ by tools/iso/mkdeb.sh; udev's dpkg trigger rebuilds the hwdb on install, and the matrix reaches
+# the device's udev data at the next boot. lord-server reads ACCEL_MOUNT_MATRIX from there (server/src/hw/accel.c) for
+# the automatic rotation, the login screen included; iio-sensor-proxy reads the same property. Format and rules:
+# systemd's 60-sensor.hwdb. Each entry names its source; server/tests/accel_test.c checks each one turns the reading the
+# reporter gave into an upright screen. Send new entries upstream to systemd too.
+
+# Acer Switch 3 (SW312-31), board "Tahiti" (GitHub #385, reported working by the owner): the driver's matrix
+# (0, 1, 0; 1, 0, 0; 0, 0, -1) is 180° off, the screen and the login screen were upside down. systemd has the same X and
+# Y rows for the "Tahiti_S" board (rnTahiti_S), which does not match this one.
+sensor:modalias:acpi:BOSC0200*:dmi:*:svnAcer:pnSwitchSW312-31:*
+ ACCEL_MOUNT_MATRIX=0, -1, 0; -1, 0, 0; 0, 0, -1

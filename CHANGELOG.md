@@ -543,6 +543,39 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **Mail: closing the main window closes its Settings window too (GitHub #482).** The Settings window (❖, or Mail →
+  Settings) is a second window of Mail's own process and stayed on screen after the main window was closed. Now, when
+  the last main Mail window closes, every Mail Settings window closes with it; compose windows stay (a draft keeps its
+  own question before closing). The rule is the pure `orphanSettings` (`apps/mail/panemodel.js`,
+  `tests/mail_pane_model_test.mjs`); `mail_window_scene` closes the main window with Settings open and checks no Mail
+  window is left (it failed before the fix).
+- **Mail: the reading pane empties when you switch to another folder (GitHub #450).** Choosing another folder, an
+  empty one in the report, kept the message read before in the reading pane. Now another mailbox clears the selection,
+  the message, its conversation and any error, except when a notification opens a message there. An answer from
+  lord-maild for a message that is no longer the latest one opened is dropped, so a slow open can't bring the old
+  message back. `mail_window_scene` opens a message, goes to an empty Junk folder and checks for "No message selected"
+  (it failed before the fix).
+- **Calculator: what you type is shown as large as the result (GitHub #368).** The expression was a 13 px line above
+  the result, too small to read. Now the big line shows what is being typed and, after =, the result, with the
+  expression worked out above it ("1234+56 ="). The big line takes the largest size that fits the display's width (44
+  down to 16 px; `fitSize` in `apps/calculator/model.js`, `tests/calculator_model_test.mjs`). App skins get the same
+  expression and result as before.
+- **Files → Settings: the scroll bar no longer covers the switches (GitHub #407, first point).** The settings' list
+  scrolls with its bar in a strip of its own in the sheet's padding, to the right of the switches (with "Show scroll
+  bars: Always" too). The issue's second point, each tab keeping its own scroll position in the file list, is not in
+  this change.
+- **Acer Switch 3 (SW312-31): the screen and the login screen are no longer upside down (GitHub #385).** Its Bosch
+  accelerometer (`BOSC0200`) reports a mount matrix that is 180° off, and systemd's hwdb has the right matrix only for
+  the "Tahiti_S" board, not this "Tahiti" one. LordOS now ships `/usr/lib/udev/hwdb.d/61-lordos-sensor.hwdb` with the
+  owner's entry (`ACCEL_MOUNT_MATRIX=0, -1, 0; -1, 0, 0; 0, 0, -1`, the same X and Y rows as systemd's Tahiti_S entry),
+  reported working by the owner; udev's package trigger rebuilds the hwdb on install and the matrix applies from the
+  next boot. lord-server reads it for automatic rotation (`src/hw/accel.c`), and iio-sensor-proxy reads the same
+  property. `tests/accel_test.c` checks the shipped entry turns the reported upright reading into an upright screen
+  (the driver's matrix gives 180°); a scratch `systemd-hwdb` build matched the entry for this model only.
+- **Settings → Wallpaper: "Add video…" opens its file dialog again (GitHub #468).** The dialog was drawn inside the
+  Moving wallpapers section, thousands of pixels down the scrolled page, so the button seemed to do nothing. It now opens
+  over the window like My photos' picker, lists video files only (MP4, MOV, MKV, MPEG-TS, raw H.264 and HEVC), and a
+  file lord-media can't read says so instead of nothing. New `settings_motion_add_scene` (failed before the fix).
 - **Files: a file downloaded or created outside Files now appears in the folder on screen (maintainer report,
   2026-12-20).** Files listed a folder again only after its own operations: a download, a file made from the
   Terminal or by another app stayed invisible until the person left the folder and came back. Files now follows the
