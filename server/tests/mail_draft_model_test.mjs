@@ -1,6 +1,6 @@
 // A draft never loses text (apps/mail/draftmodel.js), from server/: node tests/mail_draft_model_test.mjs
 import assert from 'node:assert/strict';
-import { dueSaves, recoveryEntry, worthKeeping, pickSlot, recoveryOffers, draftOfEntry, RECOVERY_SLOTS, LOCAL_IDLE_MS, saveReason, LOCAL_MAX_MS, SERVER_IDLE_MS, SERVER_MAX_MS } from '../../apps/mail/draftmodel.js';
+import { dueSaves, recoveryEntry, worthKeeping, pickSlot, recoveryOffers, draftOfEntry, windowCopy, RECOVERY_SLOTS, LOCAL_IDLE_MS, saveReason, LOCAL_MAX_MS, SERVER_IDLE_MS, SERVER_MAX_MS } from '../../apps/mail/draftmodel.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -67,5 +67,72 @@ eq(saveReason(err('busy')), { key: 'mail.crypto.err.other', params: { code: 'bus
 eq(saveReason(null), null, 'no error, no reason');
 eq(saveReason(err('server', 'x'.repeat(500))).text.length, 200, 'a long answer of the server is cut');
 eq(saveReason(err('server', 'line one\r\nline two')), { text: 'line one line two' }, 'one line');
+
+// (QA Round 13, MD-1) a window asks for one slot however many saves ask at once, writes nothing once it is gone, and a
+// discarded copy does not come back. The fake lord-maild below is draftstore.js's claim over a slot map.
+{
+  const tick = () => new Promise((r) => setTimeout(r, 2));
+  const fake = () => {
+    const disk = new Map(), active = new Set();
+    let chain = Promise.resolve();
+    const io = {
+      claims: 0,
+      claim() {
+        io.claims++;
+        const p = chain.then(async () => { await tick(); const items = [...disk].filter(([s]) => !active.has(s)).map(([slot, data]) => ({ slot, data }));
+          const s = pickSlot([...items, ...[...active].map((slot) => ({ slot, data: { at: 1 } }))], null); active.add(s); return s; });
+        chain = p.catch(() => {});
+        return p;
+      },
+      put: async (slot, data) => { await tick(); disk.set(slot, data); },
+      del: async (slot) => { await tick(); disk.delete(slot); return true; },
+      release: (slot) => { active.delete(slot); },
+    };
+    return { disk, active, io };
+  };
+  const entry = recoveryEntry({ v: 1, format: 'md', subject: 'ref test r13', body: 'b', to: [] }, { at: 5 });
+  // the close keeps the copy and the failed server save keeps it again before the first slot came back
+  let f = fake();
+  let c = windowCopy(f.io);
+  eq(await Promise.all([c.keep(entry), c.keep(entry)]), [true, true], 'both saves keep the copy');
+  eq([f.io.claims, [...f.disk.keys()], c.slot], [1, [0], 0], 'one claim, one copy (two slots before: one stayed taken and came back at the next start)');
+  await c.close();
+  eq([...f.active], [], 'the window gave its slot back');
+  eq(recoveryOffers([...f.disk].map(([slot, data]) => ({ slot, data })), [...f.active]).map((o) => o.slot), [0], 'Mail offers the one copy');
+  // the person discards it; the save that failed after the window closed must not write it again
+  await f.io.del(0);
+  eq(await c.keep(entry), false, 'a window that is gone writes nothing');
+  await tick();
+  eq([...f.disk.keys()], [], 'the discarded copy stays gone');
+  // a removal asked while a write runs comes after it: the copy does not outlive its draft
+  f = fake();
+  c = windowCopy(f.io);
+  const k = c.keep(entry), d = c.drop();
+  eq(await k, true, 'kept');
+  eq(await d, true, 'then dropped');
+  eq([...f.disk.keys()], [], 'nothing left once the draft is on the server');
+  // a drop before any copy removes nothing
+  f = fake();
+  c = windowCopy(f.io);
+  eq([await c.drop(), f.io.claims], [false, 0], 'no copy, no claim, nothing removed');
+  // a recovered copy goes on using its own slot, and never claims another
+  f = fake();
+  f.active.add(7);
+  c = windowCopy(f.io, 7);
+  eq([await c.keep(entry), f.io.claims, [...f.disk.keys()], c.slot], [true, 0, [7], 7], 'its own slot');
+  await c.close();
+  eq([...f.active], [], 'given back when the window goes');
+  eq(windowCopy(f.io, 99).slot, null, 'a slot out of range is not taken as its own');
+  // a claim that failed is asked again by the next save
+  f = fake();
+  let fail = true;
+  const claim0 = f.io.claim;
+  f.io.claim = () => (fail ? Promise.reject(new Error('store')) : claim0());
+  c = windowCopy(f.io);
+  await assert.rejects(c.keep(entry), /store/);
+  fail = false;
+  eq(await c.keep(entry), true, 'the next save claims again');
+  eq([...f.disk.keys()], [0], 'and keeps the copy');
+}
 
 console.log(`mail-draft-model-test: ${n} checks passed`);

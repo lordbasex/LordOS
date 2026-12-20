@@ -14,6 +14,8 @@
 //   pickSlot(items, mine)            the slot for a window's copy: its own, a free one, else the oldest copy's
 //   recoveryOffers(items, active)    what Mail offers when it opens: newest first, without the open windows' own
 //   draftOfEntry(entry, slot)        the compose window's draft for an offered copy
+//   windowCopy(io, slot)             one compose window's copy: one slot however many saves ask for it at once, its
+//                                    writes and its removal in order, and no write once the window is gone (QA R13 MD-1)
 //   saveReason(error)                why a save failed, for the status line: { key, params } of the locale files, or
 //                                    { text } with the server's own words; null without an error
 
@@ -92,4 +94,51 @@ export function saveReason(e) {
   const said = String(e.message || '').replace(/\s+/g, ' ').trim();
   if ((code === 'server' || code === 'append') && said && said !== code) return { text: said.slice(0, 200) };
   return { key: 'mail.crypto.err.other', params: { code: code.slice(0, 40) || 'error' } };
+}
+
+// (QA Round 13, MD-1) One compose window's copy. A window closed while the server could not be reached asked for a slot
+// twice: the close kept the copy, and the server save's failure kept it again before the first slot had come back.
+// Both claimed one, two copies were written, and only the second slot was given back when the window closed: the
+// first stayed taken (so Mail did not offer it) until Mail started again, and then a draft the person had discarded
+// came back. Now a window claims one slot once, keeps its writes and its removal in the order they were asked, and
+// writes nothing once it is gone (a save that failed after the window closed rewrote a copy the person may have just
+// discarded); its slot is given back when what it had started has ended.
+// io: { claim() -> Promise of a slot, put(slot, entry), del(slot), release(slot) }; slot: a recovered copy's own.
+export function windowCopy(io, slot = null) {
+  let mine = Number.isInteger(slot) && slot >= 0 && slot < RECOVERY_SLOTS ? slot : null;
+  let claiming = null, closed = false, chain = Promise.resolve();
+  const slotNow = () => {
+    if (mine != null) return Promise.resolve(mine);
+    if (!claiming) {
+      claiming = Promise.resolve().then(() => io.claim()).then((s) => { mine = s; return s; }, (e) => { claiming = null; throw e; });
+    }
+    return claiming;
+  };
+  const queue = (fn) => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
+  return {
+    get slot() { return mine; },
+    get closed() { return closed; },
+    // true: written; false: the window is gone (nothing written). Rejects when the claim or the write failed.
+    keep: (entry) => (closed ? Promise.resolve(false) : queue(async () => {
+      if (closed) return false;
+      const s = await slotNow();
+      await io.put(s, entry);
+      return true;
+    })),
+    // the copy goes (its draft is on the server, or the message went): after any write asked before it
+    drop: () => queue(async () => {
+      if (mine == null && claiming) { try { await claiming; } catch (e) { return false; } }
+      if (mine == null) return false;
+      await io.del(mine);
+      return true;
+    }),
+    // the window is gone: no more writes; the slot is given back once what was started has ended
+    close: () => {
+      closed = true;
+      return queue(async () => {
+        if (mine == null && claiming) { try { await claiming; } catch (e) { /* no slot */ } }
+        if (mine != null) io.release(mine);
+      });
+    },
+  };
 }

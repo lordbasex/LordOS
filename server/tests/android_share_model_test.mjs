@@ -82,7 +82,7 @@ eq('the notice on the first start', shareNotice({ why: 'firstboot', pkg: 'net.gs
   // and every one has its message in English, Spanish and Portuguese
   for (const lang of ['en', 'es', 'pt']) {
     const j = JSON.parse(readFileSync(new URL(`../../assets/locales/${lang}/files.json`, import.meta.url), 'utf8'));
-    eq(`messages ${lang}`, [...WHY, 'paused'].filter((w) => typeof j[`androidShare.why.${w}`] !== 'string'), []);
+    eq(`messages ${lang}`, [...WHY, ...M.SDK_WHY, 'paused'].filter((w) => typeof j[`androidShare.why.${w}`] !== 'string'), []);
   }
 }
 eq('every word', WHY.map((w) => whyKey(w)).every((k) => /^files\.androidShare\.why\.[a-z]+$/.test(k)), true);
@@ -132,5 +132,35 @@ eq('Z-2: a failed share raises nothing', M.shareRaises({ ok: false, why: 'failed
 eq('Z-2: still copying raises nothing yet', M.shareRaises({ req: 4, pkg: 'net.gsantner.markor' }), null);
 eq('Z-2: no package, nothing', M.shareRaises({ ok: true }), null);
 eq('Z-2: no answer, nothing', M.shareRaises(null), null);
+// (QA Round 13, SH-2) a share asked while Android is still starting
+{
+  const { startStep, startingWhy, STARTING_WAIT_MS: W } = M;
+  const up = { running: true, frozen: false, ready: true }, booting = { running: true, frozen: false, ready: false };
+  const off = { running: false }, paused = { running: true, frozen: true, ready: true };
+  eq('SH-2: up: ask at once', startStep(null, up, 0), 'ask');
+  eq('SH-2: stopped: ask (lord-server answers off; never started for this)', startStep(null, off, 0), 'ask');
+  eq('SH-2: paused: ask (answers off, read as paused; never woken)', startStep(null, paused, 0), 'ask');
+  eq('SH-2: launcher not up yet: wait', startStep(null, booting, 1000), 'wait');
+  eq('SH-2: still not up after the bound: say it is starting', startStep(null, booting, W), 'starting');
+  eq('SH-2: a list: shown', startStep({ packages: ['a.b'] }, up, 0), 'done');
+  eq('SH-2: failed while the launcher is up (boot not done): ask again', startStep({ why: 'failed' }, up, 5000), 'retry');
+  eq('SH-2: off while it runs: ask again', startStep({ why: 'off' }, up, 5000), 'retry');
+  eq('SH-2: failed while booting: ask again', startStep({ why: 'failed' }, booting, 5000), 'retry');
+  eq('SH-2: failed after the bound, launcher up: the failure as it is', startStep({ why: 'failed' }, up, W + 1), 'done');
+  eq('SH-2: failed after the bound, not up: starting', startStep({ why: 'failed' }, booting, W + 1), 'starting');
+  eq('SH-2: off and stopped: done (its own message)', startStep({ why: 'off' }, off, 0), 'done');
+  eq('SH-2: off and paused: done (its own message)', startStep({ why: 'off' }, paused, 0), 'done');
+  eq('SH-2: an agent: done, never retried', startStep({ why: 'agent' }, booting, 0), 'done');
+  for (const w of ['firstboot', 'unshared', 'busy', 'cant', 'none', 'size']) eq(`SH-2: ${w}: done`, startStep({ why: w }, up, 0), 'done');
+  eq('SH-2: no elapsed counts as late (no endless wait)', startStep(null, booting, NaN), 'starting');
+  eq('SH-2: a failed drop while booting is told as starting', startingWhy({ why: 'failed' }, booting), 'starting');
+  eq('SH-2: off while booting too', startingWhy({ why: 'off' }, booting), 'starting');
+  eq('SH-2: failed when up stays failed', startingWhy({ why: 'failed' }, up), 'failed');
+  eq('SH-2: off when stopped stays off', startingWhy({ why: 'off' }, off), 'off');
+  eq('SH-2: off when paused stays off', startingWhy({ why: 'off' }, paused), 'off');
+  eq('SH-2: starting is a known word', whyKey('starting'), 'files.androidShare.why.starting');
+  eq('SH-2: not one of lord-server\'s words', WHY.includes('starting'), false);
+}
+
 console.log(`android-share-model-test: ${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

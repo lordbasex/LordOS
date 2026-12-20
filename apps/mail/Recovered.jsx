@@ -44,7 +44,14 @@ export function RecoveredDrafts() {
           <Button small primary label={t('mail.att.open')} onClick={() => { compose(draftOfEntry(o.entry, o.slot)); gone(o.slot); }} />
           {/* final (QA Round 11, HF-1 sweep): dropping a recovered unsent message for good is the person's own press */}
           <Button small final label={sure === o.slot ? t('mail.recover.discardSure') : t('mail.recover.discard')}
-            onClick={() => { if (sure !== o.slot) { setSure(o.slot); return; } dropRecovery(o.slot); setSure(null); gone(o.slot); }} />
+            onClick={() => {
+              if (sure !== o.slot) { setSure(o.slot); return; }
+              setSure(null);
+              gone(o.slot);
+              // a removal that failed shows the copy again at the next read, never a strip that says it is gone (QA R13 MD-1)
+              const key = `${o.slot}|${o.at}`;
+              dropRecovery(o.slot).then((ok) => { if (!ok) hidden.delete(key); });
+            }} />
         </View>
       ))}
     </View>

@@ -22,7 +22,7 @@ import { ScheduleSheet, whenText } from './Schedule.jsx';
 import { Sheet } from './Setup.jsx';
 import { CloudLinkSheet, LARGE_ATTACHMENT } from './CloudLink.jsx';
 import { HtmlView } from './HtmlView.jsx';
-import { dueSaves, recoveryEntry, worthKeeping, saveReason } from './draftmodel.js';
+import { dueSaves, recoveryEntry, worthKeeping, saveReason, windowCopy } from './draftmodel.js';
 import { claimSlot, releaseSlot, putRecovery, dropRecovery } from './draftstore.js';
 import { originalOf, originalText, withOriginal, previewTree, packOriginal, unpackOriginal } from './quotemodel.js';
 import { LinkSheet } from './FormatBar.jsx';
@@ -324,7 +324,11 @@ export function Compose({ draft: initial }) {
   const [sendIn, setSendIn] = useState(() => (initial?.replyLang && writingReady() ? String(initial.replyLang) : ''));
   const cidSalt = useRef(rndHex()).current;
   // ---- the draft never loses text (draftmodel.js): what changed and which save has it ----
-  const sv = useRef({ changedAt: 0, localAt: 0, serverAt: 0, unsavedSince: 0, unsyncedSince: 0, saving: false, pending: null, slot: null, closing: false, force: false }).current;
+  const sv = useRef({ changedAt: 0, localAt: 0, serverAt: 0, unsavedSince: 0, unsyncedSince: 0, saving: false, pending: null, closing: false, force: false }).current;
+  // this window's copy on this computer (draftmodel.js windowCopy; a recovered draft goes on using its own slot)
+  const copyRef = useRef(null);
+  if (!copyRef.current) copyRef.current = windowCopy({ claim: () => claimSlot(null), put: putRecovery, del: dropRecovery, release: releaseSlot }, initial?.recoverSlot);
+  const copy = copyRef.current;
   const [draftErr, setDraftErr] = useState(null);       // { kept, reason }: the last save on the server failed
   const touch = () => {
     const now = Date.now();
@@ -431,14 +435,14 @@ export function Compose({ draft: initial }) {
       attachments: x.attachments.length, pictures: Object.keys(x.pics || {}).length });
     if (!worthKeeping(entry)) { sv.localAt = at; sv.unsavedSince = 0; return true; }
     try {
-      if (sv.slot == null) sv.slot = await claimSlot(null);
-      await putRecovery(sv.slot, entry);
+      // one slot per window however many saves ask at once, and nothing once the window is gone (QA R13 MD-1)
+      if (!(await copy.keep(entry))) return true;
       sv.localAt = Math.max(sv.localAt, at);
       sv.unsavedSince = sv.changedAt > at ? Date.now() : 0;
       return true;
     } catch (e) { return false; }
   };
-  const dropLocal = () => { if (sv.slot != null) dropRecovery(sv.slot); sv.localAt = sv.changedAt; sv.unsavedSince = 0; };
+  const dropLocal = () => { copy.drop().catch(() => {}); sv.localAt = sv.changedAt; sv.unsavedSince = 0; };
   // The draft on the account's server. One save at a time; a change made while it runs stays unsaved. A failure is
   // shown in the status line (never silent) and the copy on this computer is made at once. true: saved.
   const saveDraft = (quiet) => {
@@ -485,8 +489,8 @@ export function Compose({ draft: initial }) {
   }, [held]);
   // a copy Mail offered when it opened (Main.jsx RecoveredDrafts): it keeps its slot, and goes to the server soon
   useEffect(() => {
-    if (Number.isInteger(initial?.recoverSlot)) { claimSlot(initial.recoverSlot).then((slot) => { sv.slot = slot; }); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
-    return () => { if (sv.slot != null) releaseSlot(sv.slot); };
+    if (Number.isInteger(initial?.recoverSlot)) { if (copy.slot != null) claimSlot(copy.slot); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
+    return () => { copy.close(); };
   }, []);
 
   const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);
