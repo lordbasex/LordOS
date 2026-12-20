@@ -306,7 +306,7 @@ export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.
 export { statusWord } from './cleanerstatus.jsx';
 export { androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid } from './androidsys.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
-export { IDLE_CHOICES as ANDROID_IDLE_CHOICES } from './androidsysmodel.js';
+export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel } from './androidsysmodel.js';
 export { cleanerPalette, CLEANER_THEMES } from './cleanertheme.js';
 export { oldKernels, kernelPlanOk } from './oldkernels.js';
 export { lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs, UPDATE_DEFAULTS } from './updates.js';   // updating LordOS in place (docs/UPDATES.md)

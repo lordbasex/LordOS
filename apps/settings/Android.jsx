@@ -13,7 +13,7 @@ import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
-  ANDROID_IDLE_CHOICES, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
+  ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
@@ -104,6 +104,8 @@ export function AndroidSettings() {
   const stateText = st.running ? (st.frozen ? tr('android.status.paused') : st.memoryMiB
     ? tr('android.status.runningMemory', { mb: String(st.memoryMiB) }) : tr('android.status.running')) : tr('android.settings.stopped');
   const busy = !!st.busy || !!step;
+  const ver = androidVersionLabel(st.version);
+  const versionText = ver ? tr(ver.key, ver.vars) : '—';
 
   return (
     <Stack>
@@ -114,6 +116,8 @@ export function AndroidSettings() {
         {!supported && !on ? <Note>{tr('android.settings.needsPc')}</Note> : null}
         {step ? <Note>{tr(`android.settings.step.${step}`)}</Note> : null}
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
+        {/* the installed images' version, stopped too (what lord-droid read from them at its last start); "—" until then */}
+        {on ? <ValueRow label={tr('android.settings.imageVersion')} value={versionText} /> : null}
         {on && st.running ? (
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />

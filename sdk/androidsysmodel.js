@@ -242,6 +242,26 @@ export function launchFailedOf(v) {
   if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg) || pkg.length > 200 || !Number.isSafeInteger(at) || at <= 0) return null;
   return { pkg, at };
 }
+// lord.android.state()'s version (js_droidsys.c, droida_image_version: what lord-droid recorded from the installed
+// system image at its last start), checked: { android, lineage, build } with versions of digits and dots and the build
+// exactly 8 digits (lineage and build may be ''), else null
+const VERSION_RE = /^[0-9]+(\.[0-9]+)*$/;
+export function androidVersionOf(v) {
+  if (!v || typeof v !== 'object') return null;
+  const str = (x) => (typeof x === 'string' ? x : '');
+  const android = str(v.android), lineage = str(v.lineage), build = str(v.build);
+  if (!VERSION_RE.test(android) || android.length > 12) return null;
+  return { android, lineage: VERSION_RE.test(lineage) && lineage.length <= 12 ? lineage : '', build: /^[0-9]{8}$/.test(build) ? build : '' };
+}
+export const sameAndroidVersion = (a, b) => (!a && !b) || (!!a && !!b && a.android === b.android && a.lineage === b.lineage && a.build === b.build);
+// Settings → Android's "Version" row: the catalog key and its variables for t(), e.g. "Android 17 · LineageOS 24.0
+// (build 20261214)"; null when the version isn't known (the row says "—")
+export function androidVersionLabel(v) {
+  const o = androidVersionOf(v);
+  if (!o) return null;
+  const key = o.lineage ? (o.build ? 'android.version.full' : 'android.version.lineage') : o.build ? 'android.version.build' : 'android.version.android';
+  return { key, vars: o };
+}
 // whether it is about this package's launch made at launchedAt (ms) or later: its time (whole seconds) is not before it
 export function launchFailedFor(lf, pkg, launchedAt) {
   const v = launchFailedOf(lf);

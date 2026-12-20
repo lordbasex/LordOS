@@ -2,7 +2,8 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg }
+ *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg,
+ *                            version }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: Android is paused (droida_running: its child cgroup, or the unit, frozen)
@@ -13,6 +14,9 @@
  *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
+ *     version     { android, lineage, build } of the installed images (lineage and build may be ""), read whether
+ *                 Android runs or not from what lord-droid recorded at its last start on this very system.img
+ *                 (droida_image_version); null when there are no images, or that image hasn't been started since
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
  *                 by the admin helper's android-microg, M7; read here, never written)
  *
@@ -76,7 +80,16 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     int frozen = 0, running = droida_running(uid, &frozen);
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "installed", JS_NewBool(c, regular(DROIDA_PROG)));
-    JS_SetPropertyStr(c, o, "images", JS_NewBool(c, regular(DROIDA_VAR "/images/system.img") && regular(DROIDA_VAR "/images/vendor.img")));
+    int images = regular(DROIDA_VAR "/images/system.img") && regular(DROIDA_VAR "/images/vendor.img");
+    JS_SetPropertyStr(c, o, "images", JS_NewBool(c, images));
+    DroidaVersion ver;
+    if (images && droida_image_version(&ver)) {
+        JSValue vo = JS_NewObject(c);
+        JS_SetPropertyStr(c, vo, "android", JS_NewString(c, ver.android));
+        JS_SetPropertyStr(c, vo, "lineage", JS_NewString(c, ver.lineage));
+        JS_SetPropertyStr(c, vo, "build", JS_NewString(c, ver.build));
+        JS_SetPropertyStr(c, o, "version", vo);
+    } else JS_SetPropertyStr(c, o, "version", JS_NULL);
     JS_SetPropertyStr(c, o, "running", JS_NewBool(c, running));
     JS_SetPropertyStr(c, o, "frozen", JS_NewBool(c, running && frozen));
     char unit[64], dir[256];

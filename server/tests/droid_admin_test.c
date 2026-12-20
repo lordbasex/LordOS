@@ -410,6 +410,71 @@ int main(void) {
     droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);
     CHECK(rdy == 0 && !sh_[0] && !bz[0], "state: a link is never followed");
 
+    /* ---- the installed image's version (droida_image_version: lord-droid's .image-info, stamped with system.img) ---- */
+    {
+        DroidaVersion v;
+        const char *ok16 = "# lord-droid\nsystem=77 2577756160 1796695211.000000005\nandroid=16\nlineage=23.2\nbuild=20261208\n";
+        CHECK(droida_image_version_parse(ok16, strlen(ok16), 77, 2577756160ULL, 1796695211LL, 5, &v) &&
+              !strcmp(v.android, "16") && !strcmp(v.lineage, "23.2") && !strcmp(v.build, "20261208"), "version 16/23.2");
+        const char *ok17 = "system=1 2 3.000000000\nandroid=17\nlineage=24.0\nbuild=20261214";      /* no final newline */
+        CHECK(droida_image_version_parse(ok17, strlen(ok17), 1, 2, 3, 0, &v) && !strcmp(v.android, "17") &&
+              !strcmp(v.lineage, "24.0") && !strcmp(v.build, "20261214"), "version 17/24.0");
+        const char *only = "system=1 2 3.000000000\nandroid=16\n";
+        CHECK(droida_image_version_parse(only, strlen(only), 1, 2, 3, 0, &v) && !strcmp(v.android, "16") && !v.lineage[0] && !v.build[0],
+              "version: android only");
+        /* another image (inode, size, mtime or its nanoseconds changed): nothing */
+        CHECK(!droida_image_version_parse(ok16, strlen(ok16), 78, 2577756160ULL, 1796695211LL, 5, &v) && !v.android[0], "stale inode");
+        CHECK(!droida_image_version_parse(ok16, strlen(ok16), 77, 2577756161ULL, 1796695211LL, 5, &v), "stale size");
+        CHECK(!droida_image_version_parse(ok16, strlen(ok16), 77, 2577756160ULL, 1796695212LL, 5, &v), "stale mtime");
+        CHECK(!droida_image_version_parse(ok16, strlen(ok16), 77, 2577756160ULL, 1796695211LL, 6, &v), "stale nanoseconds");
+        static const char *const badrec[] = {
+            "android=16\n",                                                           /* no stamp */
+            "system=1 2 3.000000000 \nandroid=16\n",                                  /* not exactly the stamp */
+            "system=1 2 3.000000000\n",                                               /* no android= */
+            "system=1 2 3.000000000\nandroid=\n",
+            "system=1 2 3.000000000\nandroid=Baklava\n",
+            "system=1 2 3.000000000\nandroid=16.\n",
+            "system=1 2 3.000000000\nandroid=1..6\n",
+            "system=1 2 3.000000000\nandroid=1234567890123\n",                        /* past DROIDA_VER_MAX */
+            "system=1 2 3.000000000\nandroid=16\nlineage=23.2<b>\n",
+            "system=1 2 3.000000000\nandroid=16\nlineage=\n",
+            "system=1 2 3.000000000\nandroid=16\nbuild=2026120\n",
+            "system=1 2 3.000000000\nandroid=16\nbuild=202612080\n",
+            "system=1 2 3.000000000\nandroid=16\nbuild=2026l208\n",
+            NULL };
+        for (int i = 0; badrec[i]; i++)
+            CHECK(!droida_image_version_parse(badrec[i], strlen(badrec[i]), 1, 2, 3, 0, &v) && !v.android[0] && !v.lineage[0] && !v.build[0],
+                  "version refused: %s", badrec[i]);
+        static const char nul[] = "system=1 2 3.000000000\nandroid=16\0\n";
+        CHECK(!droida_image_version_parse(nul, sizeof nul - 1, 1, 2, 3, 0, &v), "version: a NUL refused");
+        CHECK(!droida_image_version_parse(NULL, 0, 1, 2, 3, 0, &v) && !droida_image_version_parse(ok16, strlen(ok16), 77, 2577756160ULL, 1796695211LL, 5, NULL),
+              "version: no record, no output");
+        /* from the files: the record matches the system.img there now */
+        sh("mkdir -p " D "/var/android/images");
+        put(D "/var/android/images/system.img", "img", 3, 0644);
+        struct stat is;
+        CHECK(!stat(D "/var/android/images/system.img", &is), "fake system.img");
+        char rec[256];
+        int rl = snprintf(rec, sizeof rec, "system=%llu %llu %lld.%09ld\nandroid=17\nlineage=24.0\nbuild=20261214\n",
+                          (unsigned long long)is.st_ino, (unsigned long long)is.st_size, (long long)is.st_mtim.tv_sec, is.st_mtim.tv_nsec);
+        put(D "/var/android/images/.image-info", rec, (size_t)rl, 0644);
+        CHECK(droida_image_version(&v) && !strcmp(v.android, "17") && !strcmp(v.lineage, "24.0") && !strcmp(v.build, "20261214"),
+              "version from the files");
+        chmod(D "/var/android/images/.image-info", 0666);
+        CHECK(!droida_image_version(&v), "version: a record anyone could write is refused");
+        chmod(D "/var/android/images/.image-info", 0644);
+        /* the image replaced (a new inode by rename, as android-image-install does): nothing until the next start */
+        put(D "/var/android/images/.system.img.tmp", "img", 3, 0644);
+        rename(D "/var/android/images/.system.img.tmp", D "/var/android/images/system.img");
+        CHECK(!droida_image_version(&v) && !v.android[0], "version: a replaced image shows nothing");
+        unlink(D "/var/android/images/.image-info");
+        CHECK(symlink("/etc/passwd", D "/var/android/images/.image-info") == 0, "link made");
+        CHECK(!droida_image_version(&v), "version: a link is never followed");
+        unlink(D "/var/android/images/.image-info");
+        unlink(D "/var/android/images/system.img");
+        CHECK(!droida_image_version(&v), "version: no image");
+    }
+
     /* ---- x86-64 only, on the root side too (review of PR #384): every one of them refused and runs nothing ---- */
     droida_test_machine = "aarch64";
     CHECK(!droida_arch_ok(), "aarch64 refused");
