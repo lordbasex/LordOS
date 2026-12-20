@@ -10,7 +10,8 @@
 //     appAnswer(req, env) → the answer object for { op: 'tree' | 'resolve' | 'setvalue', ord, … }
 //       env: { root(ord) → the window's host instance | null, size(ord) → [w, h] | null, box(inst) → [x, y, w, h] | null
 //              (window coordinates), refs (makeRefs()), focused(inst) → bool, hit(ord, x, y) → the host instance a pointer
-//              there reaches now | null }
+//              there reaches now | null, keyNode() → the node an agent's key would press now (the dialog that owns the
+//              keys, else the keyboard focus) | null }
 //
 //   in the session's shell (sdk/hands.jsx):
 //     appEntries(reply, ctx) → walkTree entries for serializeTree / findNodes (handsmodel.js opts.app)
@@ -33,7 +34,10 @@ export const APP_LIMITS = Object.freeze({
   ref: 999999999,
 });
 const STATES = new Set(['disabled', 'checked', 'selected', 'expanded', 'busy', 'mixed', 'unchecked', 'final', 'person-only']);
-const F_FOCUSED = 1, F_FINAL = 2;
+// row flags: the text field with the keys; final (on it or on a node it is in: lord-server's gate refuses an agent's press
+// on any final control under the point, by its coordinates too, HI-1); the keyboard focus or the dialog that owns the
+// keys is it or holds it (an agent's Space or Enter there is refused when it is final); inside a person-only surface
+const F_FOCUSED = 1, F_FINAL = 2, F_KEY = 4, F_PERSON = 8;
 // errors an app may answer (closed words; anything else is 'failed' to the session)
 export const APP_ERRORS = new Set(['stale-ref', 'obscured', 'hidden-from-agent', 'password', 'final-action', 'not-editable', 'person-only', 'no-window', 'no-tree', 'too-large', 'bad-request']);
 
@@ -54,6 +58,8 @@ function treeAnswer(req, env) {
   const interactive = req.filter === 'interactive';
   const depth = Math.min(Math.max(1, int(req.depth, 1, APP_LIMITS.depth) || 30), APP_LIMITS.depth);
   const clip = [0, 0, size[0], size[1]];
+  let keyNode = null;
+  try { keyNode = env.keyNode ? env.keyNode() : null; } catch (err) { keyNode = null; }
   const e = [];
   let bytes = 32, cut = false;
   collectEntries([{ node: root, z: 0 }], { box: env.box, depth, clip }, (x) => {
@@ -62,9 +68,13 @@ function treeAnswer(req, env) {
     if (x.role === 'text' && !x.name) return true;
     const b = x.box;
     if (!b || !(b[2] > 0 && b[3] > 0)) return true;
-    const fin = x.states.includes('final');
+    // final as the gate's walk up counts it too (a roleless final box around a control: walkTree marks only what it
+    // names), and person-only for every line of such a surface, not only its first
+    const up = x.node && x.node.props ? reachUp(x.node, null, null) : { final: false, person: false };
+    const fin = x.states.includes('final') || !!up.final;
     const states = x.states.filter((s) => s !== 'final').join(',');
-    const flags = (env.focused && env.focused(x.node) ? F_FOCUSED : 0) | (fin ? F_FINAL : 0);
+    const flags = (env.focused && env.focused(x.node) ? F_FOCUSED : 0) | (fin ? F_FINAL : 0)
+      | (keyNode && within(x.node, keyNode) ? F_KEY : 0) | (up.person ? F_PERSON : 0);
     const row = [x.depth, x.role, x.name || '', x.value === null || x.value === undefined ? null : String(x.value), states,
       Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), x.role === 'text' ? 0 : refNum(env.refs.refOf(x.node)), flags];
     const len = JSON.stringify(row).length + 1;

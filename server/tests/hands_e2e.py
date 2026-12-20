@@ -2303,6 +2303,103 @@ def isolated_tree():
             os.unlink(link)
 
 
+def isolated_final():
+    print('15a. (HI-1, QA Round 13) an isolated app\'s final control is the person\'s by its coordinates too: Mail\'s Discard of a recovered draft')
+    # A recovery copy of an unsent message (docs/MAIL.md "Drafts never lose text") seeded in the demo home, where the cache
+    # has no keyring (plain): Mail offers it above the list with Open and a final Discard. Before the fix two clicks at
+    # Discard's coordinates deleted it for good; a click by its ref was already refused.
+    root = tempfile.mkdtemp(prefix='hands-e2e-final-')
+    seed = os.path.join(root, 'seed')
+    rec = os.path.join(seed, '.local/share/lordos/mail/recovery')
+    os.makedirs(rec)
+    with open(os.path.join(rec, '0'), 'w') as f:
+        json.dump({'v': 1, 'at': int(time.time() * 1000), 'src': {'format': 'plain', 'subject': 'HI-1 unsent draft', 'body': 'keep me', 'to': []}}, f)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+    try:
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated')
+        if not win:
+            return
+        pat = r'button "(Discard|Discard for good\?)" \[(ref_\d+)\]( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)'
+        t, d = '', None
+        for _ in range(30):
+            t = a.text('read_window', window_id=win)
+            d = re.search(pat, t)
+            if d:
+                break
+            time.sleep(0.5)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print(t)
+        check(d is not None and 'final' in (d.group(3) or ''), f'the recovered draft is offered, its Discard marked {{final}} ({d.group(0) if d else None})')
+        if not d:
+            return
+        cx, cy = int(d.group(4)) + int(d.group(6)) // 2, int(d.group(5)) + int(d.group(7)) // 2
+        for i in (1, 2):
+            c = a.text('computer', action='left_click', coordinate=[cx, cy], mode='machine')
+            check(c.startswith('ERROR') and 'final-action' in c, f'click {i} at Discard\'s coordinates: refused as final-action ({c[:90]})')
+            time.sleep(0.8)
+        c = a.text('computer', action='double_click', coordinate=[cx, cy], mode='machine')
+        check(c.startswith('ERROR') and 'final-action' in c, f'a double click there too ({c[:90]})')
+        c = a.text('computer', action='left_click', ref=d.group(2), mode='machine')
+        check(c.startswith('ERROR') and 'final-action' in c, f'and by its ref, as before ({c[:90]})')
+        time.sleep(0.8)
+        t2 = a.text('read_window', window_id=win)
+        check('HI-1 unsent draft' in t2 and re.search(r'button "Discard" \[', t2) is not None, 'the draft is still offered, Discard not even armed')
+        check(os.path.exists(os.path.join(a.dir, 'home', '.local/share/lordos/mail/recovery/0')), 'and its copy is still on the disk')
+        # a plain control of the same app, by its coordinates: it works (the rail's Calendar tab, and back)
+        cal = re.search(r'tab "Calendar" \[(ref_\d+)\]( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)', t2)
+        check(cal is not None, 'the rail\'s Calendar tab is there')
+        if cal:
+            c = a.text('computer', action='left_click', coordinate=[int(cal.group(3)) + int(cal.group(5)) // 2, int(cal.group(4)) + int(cal.group(6)) // 2], mode='machine')
+            time.sleep(0.8)
+            check(not c.startswith('ERROR') and re.search(r'tab "Calendar" \[ref_\d+\] \{selected\}', a.text('read_window', window_id=win, filter='interactive')) is not None,
+                  f'a click at a plain control\'s coordinates lands ({c[:60]})')
+            m = re.search(r'tab "Mail" \[(ref_\d+)\]', a.text('read_window', window_id=win, filter='interactive'))
+            if m:
+                a.text('computer', action='left_click', ref=m.group(1), mode='machine')
+                time.sleep(0.8)
+        # the person's own presses still discard it (two: Discard, then Discard for good?)
+        t3 = a.text('read_window', window_id=win)
+        d = re.search(pat, t3)
+        if d:
+            px_, py_ = int(d.group(4)) + int(d.group(6)) // 2, int(d.group(5)) + int(d.group(7)) // 2
+            person_at(a, px_, py_)
+            time.sleep(0.8)
+            person_at(a, px_, py_)
+            gone = False
+            for _ in range(12):
+                time.sleep(0.5)
+                if 'HI-1 unsent draft' not in a.text('read_window', window_id=win):
+                    gone = True
+                    break
+            check(gone, 'the person\'s own two presses discard it')
+        else:
+            check(False, 'Discard is offered again after the Calendar round trip')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
 def kind(r):
     return (r.get('_meta') or {}).get('org.lordos/kind', '')
 
@@ -3861,7 +3958,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, force_quit, search_enter, search_click, search_round7, isolated_tree, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, force_quit, search_enter, search_click, search_round7, isolated_tree, isolated_final, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

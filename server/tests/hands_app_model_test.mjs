@@ -246,5 +246,42 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   yes('the tree at full has the person-only switch and never the other', (() => { const t3 = JSON.stringify(appAnswer({ op: 'tree', ord: 0, open: true }, env3)); return t3.includes('Notify me') && !t3.includes('Saved in the accounts file'); })());
 }
 
+// (HI-1, QA Round 13) the row flags lord-server's gate reads (hands.c hands_app_hit): final on a control and on what is in a
+// final box (a roleless one too), the keyboard focus or the dialog that owns the keys, a person-only surface's every line
+{
+  const F_FOCUSED = 1, F_FINAL = 2, F_KEY = 4, F_PERSON = 8;
+  const discard = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: true }, [text('Discard')], [90, 40, 40, 20]);
+  const open = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [text('Open')], [140, 40, 40, 20]);
+  const inner = node('view', { accessibilityRole: 'button', onClick: noop }, [text('Delete for good')], [10, 100, 120, 20]);
+  const finalBox = node('view', { handsFinal: true }, [inner], [0, 90, 300, 40]);
+  const field = node('view', { accessibilityRole: 'textfield', accessibilityLabel: 'Search', accessibilityValue: '', onClick: noop, handsSetValue: noop }, [], [0, 0, 80, 20]);
+  const sw = node('view', { accessibilityRole: 'switch', accessibilityLabel: 'Notify', onClick: noop }, [], [10, 210, 40, 20]);
+  const pers = node('view', { handsDeny: 'person' }, [sw], [0, 200, 300, 60]);
+  const w4 = node('view', {}, [field, discard, open, finalBox, pers], [0, 0, 900, 600]);
+  let key = null;
+  const env4 = { root: (o) => (o === 0 ? w4 : null), size: () => [900, 600], box, refs: makeRefs(), focused: (n) => n === field, keyNode: () => key };
+  const rows = (req) => appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60, ...req }, env4).e;
+  const flagsOf = (rs, name) => { const r = rs.find((x) => x[2] === name); return r ? r[10] : null; };
+  let rs = rows({});
+  yes('a final button: F_FINAL', (flagsOf(rs, 'Discard') & F_FINAL) !== 0);
+  yes('the plain one: none', flagsOf(rs, 'Open') === 0);
+  yes('a control inside a roleless final box: F_FINAL (lord-server walks up the same way)', (flagsOf(rs, 'Delete for good') & F_FINAL) !== 0);
+  yes('the text field with the keys: F_FOCUSED only', flagsOf(rs, 'Search') === F_FOCUSED);
+  yes('nothing has the keyboard focus: no F_KEY', rs.every((r) => !(r[10] & F_KEY)));
+  key = discard;
+  rs = rows({});
+  yes('the final button with the keyboard focus: F_KEY and F_FINAL, and its label inside it too', (flagsOf(rs, 'Discard') & (F_KEY | F_FINAL)) === (F_KEY | F_FINAL)
+    && rs.filter((r) => r[10] & F_KEY).length >= 1 && !(flagsOf(rs, 'Open') & F_KEY));
+  key = w4;                                       // a dialog that owns the keys: every line in it
+  rs = rows({});
+  yes('a dialog with the keys: its lines say F_KEY', rs.every((r) => (r[10] & F_KEY) !== 0));
+  key = null;
+  yes('below full the person-only surface is not in the tree', !rows({}).some((r) => r[2] === 'Notify'));
+  yes('at full each of its lines says F_PERSON', (flagsOf(rows({ open: true }), 'Notify') & F_PERSON) !== 0 && !(flagsOf(rows({ open: true }), 'Open') & F_PERSON));
+  key = () => { throw new Error('x'); };
+  const env5 = { ...env4, keyNode: () => { throw new Error('gone'); } };
+  yes('a keyNode that throws: the tree still comes, no F_KEY', appAnswer({ op: 'tree', ord: 0 }, env5).e.every((r) => !(r[10] & F_KEY)));
+}
+
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

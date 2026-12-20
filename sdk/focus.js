@@ -76,7 +76,15 @@ function paint() {
   if (want) setFocusRing(want, color);
 }
 
-const movers = new Set();     // onFocusMove watchers (a Tooltip around a control)
+const movers = new Set();     // What an AI agent's Space or Enter would press now in this process (an isolated app's answer to Hands: sdk/handsappmodel.js
+// treeAnswer keyNode, runtime/app-host.js): the dialog that owns the keys, else the node with the keyboard focus unless a
+// text field has the keys; null none.
+export function handsKeyNode() {
+  if (dialogStack.owner() !== null) { const dn = dialogStack.ownerNode(); return dn && !dn.deleted ? dn : null; }
+  if (text.owner() !== null) return null;          // a text field has the keys (before() leaves them to it)
+  return focusedNode();
+}
+// onFocusMove watchers (a Tooltip around a control)
 function setState(root, next) {
   const old = stateOf(root);
   states.set(root, next);

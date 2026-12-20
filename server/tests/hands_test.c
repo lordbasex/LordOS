@@ -257,10 +257,14 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
     return calloc(100 * 50, 3);
 }
+/* (HI-1) the isolated system app's window under a press or with the keys (HandsHost.app_window): 0 none, -1 can't be asked */
+static int app_win, app_win_asks, app_win_keys;
+static int app_window_cb(double x, double y, int k) { (void)x; (void)y; app_win_asks++; app_win_keys = k; return app_win; }
 static int alma_busy;                            /* Alma's model job is queued or running (HandsHost.alma_busy) */
 static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb, enter_place,
+                                app_window_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -1218,6 +1222,112 @@ static void app_tree_tests(void) {
     a0 = app_asks;
     CHECK(call(":4.1", &rd, &why) == HANDS_OK && app_asks == a0, "no surfaces: nobody asked");
     hands_gone(":4.1");
+    hands_qa(0);
+}
+
+/* (HI-1, QA Round 13) a press by coordinates on an isolated system app's window: its own tree says what is under the point */
+static void app_hit_tests(void) {
+    int fin = 0, per = 0;
+    const char *t1 = "{\"w\":900,\"h\":600,\"e\":[[1,\"group\",\"\",null,\"\",0,0,900,600,0,0],[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],"
+                     "[2,\"button\",\"Open\",null,\"\",140,40,40,20,57,0],[2,\"group\",\"\",null,\"\",300,300,50,50,58,8]],\"cut\":false}";
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 100, 50, &fin, &per) && fin && !per, "hit: the final button under the point");
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 150, 50, &fin, &per) && !fin && !per, "hit: the plain button next to it is free");
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 130, 50, &fin, &per) && !fin, "hit: a box ends before its right edge");
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 310, 310, &fin, &per) && !fin && per, "hit: a person-only surface's line");
+    CHECK(!hands_app_hit(t1, strlen(t1), 1, 0, 0, &fin, &per) && !fin, "keys: nothing has the keys, nothing final");
+    const char *t2 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,6],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false}";
+    CHECK(!hands_app_hit(t2, strlen(t2), 1, 0, 0, &fin, &per) && fin, "keys: a final control with the keyboard focus");
+    const char *t3 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]]}";
+    CHECK(!hands_app_hit(t3, strlen(t3), 1, 0, 0, &fin, &per) && !fin, "keys: the text field has them, the final button doesn't");
+    static const char *const bad[] = {
+        "", "not json", "[]", "{}", "{\"error\":\"no-window\"}", "{\"e\":[],\"cut\":true}", "{\"e\":{},\"cut\":false}", "{\"e\":[],\"cut\":1}",
+        "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",\"90\",40,40,20,56,2]]}",
+        "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,256]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,-1]]}",
+        "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,2.5]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,1e9,20,56,0]]}", "{\"e\":[7]}",
+        "{\"e\":[[0,\"button\",\"x\",null,\"\",0,0,10,10,1,2]],\"error\":\"too-large\"}",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        fin = per = 7;
+        CHECK(hands_app_hit(bad[i], strlen(bad[i]), 0, 1, 1, &fin, &per) == -1 && !fin && !per, "an answer that can't be trusted is refused: %s", bad[i]);
+    }
+    CHECK(hands_app_hit(NULL, 0, 0, 1, 1, &fin, &per) == -1, "no answer: refused");
+
+    hands_init(&host);
+    hands_qa(1);
+    hands_serve(1, NULL, 0);
+    hands_hello(":4.9", "Claude Code", "");
+    int why = 0;
+    same = 1; place_why = 0; node_why = 0; ref_secure = 0; keys_why = 0;
+    /* the fake app's window starts at 300,200 (app_ask): the press at 400,250 is its 100,50, on Discard */
+    HandsReq p = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 400, .y = 250 };
+    int b0 = buttons;
+    app_win = 0;
+    app_tree = t1;
+    CHECK(call(":4.9", &p, &why) == HANDS_OK && buttons == b0 + 2, "no isolated app there: pressed as before");
+    clock_ms += 1000;
+    app_win = 7;
+    b0 = buttons;
+    int a0 = app_asks;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && buttons == b0, "a press by coordinates on the app's final control: final-action, nothing pressed");
+    CHECK(app_asks == a0 + 1 && strstr(app_last_ask, "\"op\":\"tree\"") && strstr(app_last_ask, "\"filter\":\"all\"") && !app_win_keys, "its own tree asked: %s", app_last_ask);
+    clock_ms += 1000;
+    p.action = HANDS_P_DOUBLE;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && buttons == b0, "a double click too");
+    clock_ms += 1000;
+    p.action = HANDS_P_DRAG;
+    p.x2 = 600; p.y2 = 400;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && buttons == b0, "a drag that starts on it too");
+    clock_ms += 1000;
+    p.action = HANDS_P_HOVER;
+    a0 = app_asks;
+    CHECK(call(":4.9", &p, &why) == HANDS_OK && buttons == b0 && app_asks == a0, "hovering it: nothing pressed, nothing asked");
+    clock_ms += 1000;
+    p.action = HANDS_P_LEFT;
+    p.x = 450;
+    CHECK(call(":4.9", &p, &why) == HANDS_OK && buttons == b0 + 2, "the plain button next to it: pressed");
+    clock_ms += 1000;
+    b0 = buttons;
+    p.x = 400;
+    app_tree = NULL;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "no answer in time: refused (fail closed)");
+    clock_ms += 1000;
+    app_tree = "{\"e\":[],\"cut\":true}";
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "a cut tree: refused");
+    clock_ms += 1000;
+    app_tree = "{\"e\":[[2,\"button\"]]}";
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "a malformed row: refused");
+    clock_ms += 1000;
+    app_tree = t1;
+    app_win = -1;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "an app's surface that can't be asked: refused");
+    clock_ms += 1000;
+    /* lord-server's own refusals stand whatever the app says */
+    app_win = 7;
+    app_tree = "{\"e\":[],\"cut\":false}";
+    place_why = HANDS_WHY_DENIED_NODE;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "the app's marked box (BOP_HANDS_MARKS): still refused, an empty tree changes nothing");
+    place_why = 0;
+    clock_ms += 1000;
+    /* keys: a final control of the app with the keyboard focus (Space or Enter would press it) */
+    HandsReq ky = { .call = HANDS_C_KEY, .text = "space", .text_len = 5 };
+    int k0 = keys;
+    app_tree = t2;
+    CHECK(call(":4.9", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == k0 && app_win_keys == 1, "a key while the app's final control has the focus: refused");
+    clock_ms += 1000;
+    HandsReq kr = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+    CHECK(call(":4.9", &kr, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == k0, "Enter too");
+    clock_ms += 1000;
+    app_tree = t3;
+    CHECK(call(":4.9", &ky, &why) == HANDS_OK && keys > k0, "the keys in its text field: typed");
+    clock_ms += 1000;
+    k0 = keys;
+    app_tree = NULL;
+    CHECK(call(":4.9", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && keys == k0, "keys with no answer: refused");
+    clock_ms += 1000;
+    app_win = 0;
+    app_tree = NULL;
+    CHECK(call(":4.9", &ky, &why) == HANDS_OK && keys > k0, "keys outside an isolated app: as before");
+    hands_gone(":4.9");
     hands_qa(0);
 }
 
@@ -5278,6 +5388,7 @@ int main(void) {
     boxes();
     popups();
     app_tree_tests();
+    app_hit_tests();
     mcp();
     native_guard();
     levels();

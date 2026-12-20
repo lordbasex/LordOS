@@ -7007,6 +7007,26 @@ char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy) {
     if (oy) *oy = fy;
     return out;
 }
+/* Hands (HI-1, QA Round 13): the isolated SYSTEM app's window an agent's press lands on (keys: the one with the keyboard
+ * focus), so hands.c asks that app's own tree what control is there (wl_hands_app_ask: it takes the node returned).
+ * >0 its toplevel's node; 0 not such a window (the desktop's own nodes, a Linux or Xwayland app, a third-party isolated
+ * app, which answers no question: its own marks are all there is, as before); -1 a system app's surface that can't be
+ * asked (not its mapped toplevel with a window key): the caller refuses (fail closed). */
+static int hands_app_top(Surf *t) {
+    Surf *top = toplevel_of(t);
+    if (!top || !top->client || top->client == xwl_client) return 0;
+    int pid = (int)client_pid(top->client);
+    if (!brokersrv_is_app_pid(pid) || !brokersrv_is_system_pid(pid)) return 0;
+    if (t != top || top->role != R_TOPLEVEL || !top->mapped || top->top_ord < 0 || top->node <= 0) return -1;
+    return top->node;
+}
+int wl_hands_app_window(float x, float y, struct Node *hit, int keys) {
+    if (!dpy) return 0;
+    if (keys) return key_focus ? hands_app_top(key_focus) : 0;
+    float lx = 0, ly = 0;
+    Surf *t = hit ? surface_under(x, y, hit, &lx, &ly) : NULL;
+    return t ? hands_app_top(t) : 0;
+}
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;

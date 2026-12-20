@@ -2198,6 +2198,64 @@ static void apps_json(Jb *out, const char *window, int interactive, int depth) {
     if (any) jb_s(out, "]");
 }
 
+/* ---- what of an isolated system app an agent's press or key reaches (HI-1, QA Round 13) ----
+ * The pointer gate's own checks see only lord-server's surface node for an isolated app's window: no mark of the app's
+ * reaches them, so a final control (Mail's Discard of a recovered draft) was pressed by its coordinates while a click by
+ * its ref was refused. The app's own `tree` (the closed question read and find already ask) says every control in sight
+ * with its box and its final and person-only marks; the gate refuses a press on any of them whose box holds the point,
+ * and a key while one with the keyboard is final. No answer in time, a malformed one, a cut tree: refused. An app's
+ * answer only ever adds a refusal: what lord-server's own rules refuse stays refused whatever it says. */
+int hands_app_hit(const char *json, size_t len, int keys, double px, double py, int *fin, int *person) {
+    *fin = *person = 0;
+    if (!json || !len) return -1;
+    JDoc d;
+    if (json_parse(json, len, &d, NULL, 0) || !d.root || d.root->type != J_OBJ) { json_free(&d); return -1; }
+    const JVal *e = json_get(d.root, "e"), *cut = json_get(d.root, "cut");
+    int rc = 0;
+    if (json_str(d.root, "error") || !e || e->type != J_ARR || (cut && cut->type != J_BOOL) || (cut && cut->num != 0)) rc = -1;
+    for (const JVal *row = rc ? NULL : e->kid; row; row = row->next) {
+        if (row->type != J_ARR || row->len < 11) { rc = -1; break; }
+        const JVal *v[11];
+        int i = 0;
+        for (const JVal *k = row->kid; k && i < 11; k = k->next) v[i++] = k;
+        int ok = i == 11;
+        for (int j = 5; ok && j <= 8; j++) ok = v[j]->type == J_NUM && v[j]->num > -1e6 && v[j]->num < 1e6;
+        if (ok) ok = v[10]->type == J_NUM && v[10]->num >= 0 && v[10]->num <= 255 && v[10]->num == (double)(int)v[10]->num;
+        if (!ok) { rc = -1; break; }
+        int fl = (int)v[10]->num;
+        double x = v[5]->num, y = v[6]->num, w = v[7]->num, h = v[8]->num;
+        int here = keys ? !!(fl & (HANDS_AF_FOCUSED | HANDS_AF_KEY)) : (px >= x && py >= y && px < x + w && py < y + h);
+        if (!here) continue;
+        if (fl & HANDS_AF_FINAL) *fin = 1;
+        if (fl & HANDS_AF_PERSON) *person = 1;
+    }
+    json_free(&d);
+    if (rc) *fin = *person = 0;
+    return rc;
+}
+/* the gate's question to the app (keys 0: what is at the desktop point x, y; 1: what has the keys). 0 free (the final
+ * step at `full`: reached, danger, logged), or HANDS_E_REFUSED and *why */
+static int app_gate(int keys, double x, double y, int *why) {
+    int an = S.h->app_window ? S.h->app_window(x, y, keys) : 0;
+    if (!an) return 0;
+    if (an < 0 || !S.h->app_ask) { *why = HANDS_WHY_SETTLING; return HANDS_E_REFUSED; }
+    double ox = 0, oy = 0;
+    char q[96];
+    snprintf(q, sizeof q, "\"op\":\"tree\",\"filter\":\"all\",\"depth\":%d", HANDS_DEPTH_MAX);
+    char *r = S.h->app_ask(an, q, &ox, &oy);
+    if (!r) { *why = HANDS_WHY_SETTLING; return HANDS_E_REFUSED; }
+    int fin = 0, person = 0;
+    int bad = hands_app_hit(r, strlen(r), keys, x - ox, y - oy, &fin, &person);
+    free(r);
+    if (bad) { *why = HANDS_WHY_SETTLING; return HANDS_E_REFUSED; }
+    if (fin) {
+        if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+        S.tr |= HANDS_TR_FINAL;
+    }
+    if (person && hands_open_now()) S.tr |= HANDS_TR_PERSON;
+    return 0;
+}
+
 /* where a ref is: its node, the centre of its box, and whether it is a secret field */
 static int resolve(const char *ref, int *node, double *x, double *y, double box[4], int *secure, int *why) {
     Jb a = { 0 };
@@ -2456,6 +2514,10 @@ static int gate(int kind, Gate *g, int *why) {
         if (((fl | dfl) & HANDS_NF_PERSON) && hands_open_now() && !S.k_lent) S.tr |= HANDS_TR_PERSON;
         if (nw) { *why = nw == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : nw; return HANDS_E_REFUSED; }
         if (secure) { *why = field ? HANDS_WHY_PASSWORD : HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
+        /* (HI-1) the keys go into an isolated system app's window: a final control of its own with the keyboard focus
+         * (Space or Enter would press it), or in the dialog that owns its keys, is the person's, as above */
+        int ak = app_gate(1, 0, 0, why);
+        if (ak) return ak;
         if (denied) { *why = HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
         if (!ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
         /* the person's yes was for the window that had the keys then: another one has them now (it closed, another came
@@ -2486,6 +2548,12 @@ static int gate(int kind, Gate *g, int *why) {
     if ((fl & HANDS_NF_PERSON) && hands_open_now() && !(fl & HANDS_NF_LENT)) S.tr |= HANDS_TR_PERSON;
     /* an isolated app's control in a person-only surface (its own engine's word; reached only at `full`): the same */
     if (g->ref_app && S.ra.person && hands_open_now()) S.tr |= HANDS_TR_PERSON;
+    /* (HI-1) a press on an isolated system app's window, by a ref or by its coordinates: its own engine says what
+     * controls are under the point, and a final one is the person's (as above); no answer refuses */
+    if (g->act) {
+        int ar = app_gate(0, g->x, g->y, why);
+        if (ar) return ar;
+    }
     int rc = allowlist_node(g->node, why);
     if (g->ref_app) ref_app_target();
     return rc ? rc : risk_gate(why);
