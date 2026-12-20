@@ -27,7 +27,9 @@ In development (the latest release is 0.8.10.1-beta).
   independent review found more, also closed: a final control inside a leaf line the walk doesn't enter (a tab's close
   button) now makes that line final; a final text with no name stays a line for the gate; and a key target out of reach
   at every level (protected, `handsDeny` never) is said as `kn` and refused at `full` too (before, only the app's marked
-  boxes did). Tests:
+  boxes did). A third review: `kn`'s "every level" was lowered back to a plain final by a focused final row in the
+  same answer (so it passed at `full`); it is never lowered now; and a leaf line holding a person-only surface says so
+  (`8`). Tests:
   `tests/hands_test.c` (`deep`, `kp` and `kn` answers, missing fields, a key into a person-only surface or a never place refused),
   `tests/hands_app_model_test.mjs` (a final control 70 levels deep sets `deep`; a dialog whose final button is below
   the limit; `'auto'` in and out of a person-only surface; `kp` below and at `full`; a tab holding a final close button, a final

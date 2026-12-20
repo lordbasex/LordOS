@@ -2240,8 +2240,9 @@ int hands_app_hit(const char *json, size_t len, int keys, double px, double py, 
         /* a box grown by a point each way: the app rounds its boxes, and an extra point refused is harmless */
         int here = keys ? !!(fl & (HANDS_AF_FOCUSED | HANDS_AF_KEY)) : (px >= x - 1 && py >= y - 1 && px < x + w + 1 && py < y + h + 1);
         if (!here) continue;
-        if (fl & HANDS_AF_FINAL) *fin = 1;
-        if (fl & HANDS_AF_PERSON) *person = 1;
+        /* never lowered: kn's 2 (out of reach at every level) stays 2 */
+        if ((fl & HANDS_AF_FINAL) && *fin < 1) *fin = 1;
+        if ((fl & HANDS_AF_PERSON) && *person < 1) *person = 1;
     }
     json_free(&d);
     if (rc) *fin = *person = 0;

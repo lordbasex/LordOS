@@ -1253,6 +1253,8 @@ static void app_hit_tests(void) {
     CHECK(hands_app_hit(t5c, strlen(t5c), 1, 0, 0, &fin, &per) == -1, "keys: nor one that doesn't say kn");
     const char *t9 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":true}";
     CHECK(!hands_app_hit(t9, strlen(t9), 1, 0, 0, &fin, &per) && fin == 2 && per == 2, "keys: a target out of reach at every level");
+    const char *t9b = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,14]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":true}";
+    CHECK(!hands_app_hit(t9b, strlen(t9b), 1, 0, 0, &fin, &per) && fin == 2 && per == 2, "keys: kn with a focused final, person-only row: still out of reach at every level (never lowered)");
     const char *t7 = "{\"e\":[],\"cut\":false,\"deep\":true,\"kf\":false,\"kp\":false,\"kn\":false}";
     CHECK(hands_app_hit(t7, strlen(t7), 0, 1, 1, &fin, &per) == -1 && hands_app_hit(t7, strlen(t7), 1, 0, 0, &fin, &per) == -1,
           "a tree the depth limit cut (a final control may be below it): refused, points and keys");

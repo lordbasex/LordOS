@@ -76,10 +76,11 @@ function treeAnswer(req, env) {
     const below = LEAF_ROLES.has(x.role) && x.node && x.node.first ? subtreeFacts(x.node, !!up.person) : null;
     const fin = x.states.includes('final') || !!up.final || !!(below && below.final);
     // a text with no name is no line for the session, but a final or person-only one stays a line for the gate
-    if (x.role === 'text' && !x.name && !fin && !up.person) return true;
+    const person = !!up.person || !!(below && below.person);
+    if (x.role === 'text' && !x.name && !fin && !person) return true;
     const states = x.states.filter((s) => s !== 'final').join(',');
     const flags = (env.focused && env.focused(x.node) ? F_FOCUSED : 0) | (fin ? F_FINAL : 0)
-      | (keyNode && within(x.node, keyNode) ? F_KEY : 0) | (up.person ? F_PERSON : 0);
+      | (keyNode && within(x.node, keyNode) ? F_KEY : 0) | (person ? F_PERSON : 0);
     const row = [x.depth, x.role, x.name || '', x.value === null || x.value === undefined ? null : String(x.value), states,
       Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), x.role === 'text' ? 0 : refNum(env.refs.refOf(x.node)), flags];
     const len = JSON.stringify(row).length + 1;

@@ -348,6 +348,13 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   yes('a plain tab is not', fl('Sent') === 0);
   yes('a final text with no name stays a line for the gate', a10.e.some((r) => r[1] === 'text' && r[2] === '' && (r[10] & 2)));
   yes('kn false for no key target', a10.kn === false);
+  // a leaf line holding a person-only surface (at full, where it is walked): the line says F_PERSON
+  const psIn = node('view', { handsDeny: 'person' }, [node('view', { onClick: noop, accessibilityRole: 'none' }, [], [60, 85, 10, 10])], [50, 80, 30, 20]);
+  const tab2 = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Drafts'), psIn], [0, 80, 100, 20]);
+  const w12 = node('view', {}, [tab2], [0, 0, 900, 600]);
+  const a12 = appAnswer({ op: 'tree', ord: 0, open: true }, { ...env10, root: (o) => (o === 0 ? w12 : null) });
+  const r12 = a12.e.find((r) => r[2] === 'Drafts');
+  yes('a tab holding a person-only surface is a person-only line', !!r12 && (r12[10] & 8) !== 0);
   key = nv.first;
   const a11 = appAnswer({ op: 'tree', ord: 0, open: true }, env10);
   yes('kn: a key target under handsDeny never, at full too', a11.kn === true);
