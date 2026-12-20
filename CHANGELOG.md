@@ -23,10 +23,15 @@ In development (the latest release is 0.8.10.1-beta).
   whole subtree with no clipping and no depth limit, so a focused final control scrolled away or nested deeper than the
   walk is still refused; `kp` (in a person-only surface, or out of reach) refuses keys below `full` and is logged at
   `full`; lord-server refuses a keys answer that lacks either. (3) `kf` missed `'auto'` finals (a primary or destructive
-  button is final inside a person-only surface): they now count as the tree's walk counts them. Tests:
-  `tests/hands_test.c` (`deep` and `kp` answers, missing fields, a key into a person-only surface refused),
+  button is final inside a person-only surface): they now count as the tree's walk counts them. A second
+  independent review found more, also closed: a final control inside a leaf line the walk doesn't enter (a tab's close
+  button) now makes that line final; a final text with no name stays a line for the gate; and a key target out of reach
+  at every level (protected, `handsDeny` never) is said as `kn` and refused at `full` too (before, only the app's marked
+  boxes did). Tests:
+  `tests/hands_test.c` (`deep`, `kp` and `kn` answers, missing fields, a key into a person-only surface or a never place refused),
   `tests/hands_app_model_test.mjs` (a final control 70 levels deep sets `deep`; a dialog whose final button is below
-  the limit; `'auto'` in and out of a person-only surface; `kp` below and at `full`), `tests/hands_e2e.py` 15a (the
+  the limit; `'auto'` in and out of a person-only surface; `kp` below and at `full`; a tab holding a final close button, a final
+  text with no name, `kn`), `tests/hands_e2e.py` 15a (the
   agent's Tab walks Mail's controls until the keyboard focus is on Discard: the next key, Space and Enter are refused
   and the draft stays). A real isolated app with a control 60 lines deep doesn't exist, so that case is unit-tested.
 
