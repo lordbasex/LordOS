@@ -314,6 +314,7 @@ EOF
     if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "gtk-menus-model-test (sdk/gtkmenusmodel.js, GTK apps' menus in the menu bar)" node tests/gtk_menus_model_test.mjs; fi
     if have node; then run "launcher-grid-model-test (sdk/launchergridmodel.js, terminal programs off the launcher)" node tests/launcher_grid_model_test.mjs; fi
+    if have node; then run "app-search-test (sdk/appsearchmodel.js and every app's search words in every language)" node tests/app_search_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-app-model-test (sdk/handsappmodel.js, an isolated app's tree for Hands)" node tests/hands_app_model_test.mjs; fi
     if have node; then run "hands-event-model-test (sdk/handsevent.js: an app's event for Hands is closed words and numbers, paused while Hands is off)" node tests/hands_event_model_test.mjs; fi
@@ -1734,6 +1735,12 @@ EOF
             run "spotlight-keys-scene-$th (sdk/spotlight.js over themes/$th)" node tests/workspaces_test.mjs spotlight_keys_scene.mjs "$th"
         done
     else skip "spotlight-keys-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA round 14 SR-1) an app found by its localized name and the catalogs' words, in the system search and the launchers' grids
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "app-search-scene-$th (sdk/apps.js appSearch over themes/$th)" node tests/workspaces_test.mjs app_search_scene.mjs "$th"
+        done
+    else skip "app-search-scene" "node and the repository's node_modules (npm install)"; fi
     # (ws170 QA BUG-11) the shell's glyph-only buttons (Flow's Dock and menu bar, Workspaces' column) have accessible names
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default workspaces; do

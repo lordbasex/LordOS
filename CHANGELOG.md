@@ -571,6 +571,29 @@ In development (the latest release is 0.8.10.1-beta).
   Guest agent, then start the machine again", which opens Configure at the agent's section (`transferState` gives
   `noAgent`; `server/tests/vm_model_test.mjs`). Nothing is turned on by itself: the agent stays the person's choice.
   The files in the host's `<library>/Transfer/<name>` were never touched; only the guest's view of them was missing.
+- **Search: every native app is found by its name in the person's language and by everyday words for it, in all 35
+  languages, with or without accents (QA Round 14 SR-1 and Round 15 LS-1, 2026-12-20).** In Spanish, "correo" found
+  nothing in the app launcher's search; Mail was only found as "Mail". The launcher (F4) was also accent-sensitive:
+  "maquinas" didn't find "Máquinas". Cause: only Mail had search words in the catalogs
+  (`shell.spotlight.keywords.mail`), and only the system search read them. Flow's and Cube's launchers have their own
+  filter, which compares the name, id, comment and `keywords` lower-cased, as written. Now:
+  - One shared match (`sdk/appsearchmodel.js`; `appSearch`/`appMatchesQuery` in `sdk/apps.js`) serves the system
+    search (in every theme) and its "install from the Store" results. It checks the app's name in the person's
+    language, its English name, its id, a Linux entry's GenericName/Keywords/Comment, and the catalogs' words for the
+    app in the person's language and in English (so "email" also finds Mail in Spanish).
+  - Folding is case- and accent-insensitive for every language: lower case and Unicode NFKD (full-width letters and
+    ligatures too). It drops Latin, Greek and Cyrillic accents, Arabic vowel marks and Hebrew points, and folds
+    Turkish dotless ı and German ß to i and ss. Vowel signs that are letters in Devanagari, Bengali or Thai stay.
+  - Every launcher entry now carries in `keywords` the catalogs' words in both languages and the folded forms of its
+    name and words. The themes' launcher filters (vendored from LordOS-themes-official, unchanged) therefore find
+    "correo", "configuracion" and "maquinas" too.
+  - Each of the 36 native apps a launcher lists now has `shell.spotlight.keywords.<id>` in every language, never in
+    the code. Examples: es "correo", "configuración", "preferencias", "explorador"; pt "correio", "e-mail",
+    "configurações", "arquivos"; fr "courriel", "paramètres".
+  - New tests: `tests/app_search_test.mjs` checks the matching and folding rules in many scripts, and that every
+    launcher app has words in English and the same keys, never empty, in all 35 languages.
+    `tests/app_search_scene.mjs` (54 checks) runs the system search, the SDK's grid filter and the themes' own filter
+    expression in es, pt, en, fr, de and ja over the Flow, Classic and Workspaces themes with the real catalogs.
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own
