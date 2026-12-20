@@ -12,7 +12,8 @@ import { useTheme } from './theme.js';
 import { t, tOptional, formatNumber, formatDate, locale, appName } from './i18n.js';
 import { settings } from './settings.js';
 import { wm, getApp, windows } from './windows.js';
-import { useLauncherApps, launchApp } from './apps.js';
+import { useLauncherApps, launchApp, appSearchFields } from './apps.js';
+import { foldText, scoreText, bestScore, appSearchScore } from './appsearchmodel.js';
 import { isAppOff } from './appsoff.js';
 import { installableApps, openStorePage } from './optionalapps.js';
 import { clipboard, clipboardHistory } from './clipboard.js';
@@ -69,22 +70,12 @@ function usageBoost(key) {
 
 // ---- matching: prefix > word > substring > fuzzy ----
 
-const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function score(text, q, fuzzy = true) {
-  const a = fold(text);
-  if (!a || !q) return 0;
-  if (a === q) return 100;
-  if (a.startsWith(q)) return 80;
-  if (new RegExp(`(^|[\\s._\\-/(])${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(a)) return 60;
-  if (a.includes(q)) return 40;
-  if (!fuzzy) return 0;
-  let i = 0;
-  for (const ch of a) if (ch === q[i]) i++;
-  return i === q.length && q.length >= 2 ? 15 : 0;
-}
+// (sdk/appsearchmodel.js, shared with every launcher's search box)
+const fold = foldText;
+const score = scoreText;
 // The first text is the name (fuzzy matching also counts); the others only count if
 // the text really appears (word or substring), and they weigh less.
-const best = (q, ...texts) => Math.max(0, ...texts.map((x, i) => (i === 0 ? score(x, q) : score(x, q, false) * 0.7)));
+const best = (q, ...texts) => bestScore(q, texts);
 
 // ---- calculator (our own parser, no eval) ----
 
@@ -318,13 +309,13 @@ function buildResults(raw, apps) {
   }
 
   // apps
-  add('apps', apps.map((a) => ({ a, s: best(q, a.name, a.genericName, a.keywords, tOptional(`shell.spotlight.keywords.${a.id}`), a.id, a.comment) }))
+  add('apps', apps.map((a) => ({ a, s: appSearchScore(q, appSearchFields(a)) }))
     .filter((x) => x.s > 0).map((x) => ({ ...x, s: x.s + usageBoost(`app:${x.a.id}`) })).sort((x, y) => y.s - x.s).slice(0, 6)
     .map(({ a, s }) => ({ key: `app:${a.id}`, score: s, title: a.name, subtitle: a.comment || a.genericName || t(`store.kind.${a.kind}`),
       Icon: a.Icon, preview: { kind: 'app', app: a }, final: personOpens('app', a.id), finalWhy: personOpensWhy('app', a.id), run: () => launchApp(a.id) })));
   // optional LordOS apps whose package isn't installed (Machines, Databases; sdk/optionalapps.js): their Store page, first
   // among the Store's results
-  const install = installableApps().map((a) => ({ a, name: appName(a) })).map((x) => ({ ...x, s: best(q, x.name, tOptional(`shell.spotlight.keywords.${x.a.id}`), x.a.id) }))
+  const install = installableApps().map((a) => ({ a, name: appName(a) })).map((x) => ({ ...x, s: appSearchScore(q, appSearchFields({ ...x.a, name: x.name })) }))
     .filter((x) => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 2)
     .map(({ a, name, s }) => ({ key: `install:${a.id}`, score: s * 0.9, title: name, subtitle: t('shell.optional.searchHint'),
       Icon: a.Icon, final: true, finalWhy: personOpensWhy('app', 'store'), run: () => openStorePage(a.id) }));       // the Store: person-only (personOpens)

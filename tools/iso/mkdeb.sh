@@ -407,6 +407,8 @@ for k in apt/keys/*.asc; do install -m 644 "$k" "$L/apt/keys/"; done
 install -d "$PKG/usr/lib/udev/rules.d"
 install -m 644 packaging/udev/71-lordos-fido.rules "$PKG/usr/lib/udev/rules.d/71-lordos-fido.rules"
 install -m 644 packaging/udev/72-lordos-hidpp.rules "$PKG/usr/lib/udev/rules.d/72-lordos-hidpp.rules"
+# accelerometer mount matrices systemd's hwdb lacks (GitHub #385); udev's dpkg trigger runs systemd-hwdb update
+install -D -m 644 packaging/udev/61-lordos-sensor.hwdb "$PKG/usr/lib/udev/hwdb.d/61-lordos-sensor.hwdb"
 # (0.8.9.6.3) the themes of lordos-themes (tools/iso/mkdeb-themes.sh, its own signed manifest in code-manifest.d) are
 # never in this package: the two file sets don't overlap (server/tests/mkdeb_themes_test.sh)
 THEMES_PKG_IDS=" $(grep -v '^#' tools/iso/lordos-themes.ids | tr -s ' \n' ' ') "

@@ -1,7 +1,7 @@
 // Calculator — sample native app: buttons and keyboard (no eval: our own parser, model.js).
 import { View, Text, useTheme, useKeyboard, t as tr, formatNumber, SkinRegion, useSkinned } from '@lordos/sdk';
 import { useRef, useState } from 'react';
-import { evaluate, addPercent, toggleSign } from './model.js';
+import { evaluate, addPercent, toggleSign, fitSize } from './model.js';
 
 export function Icon({ size: s }) {
   const key = (x, y, c) => (
@@ -34,13 +34,20 @@ export default function Calculator() {
   const t = useTheme();
   const [expr, setExpr] = useState('');
   const [result, setResult] = useState('0');
+  // (GitHub #368) after "=" the big line shows the result and the small one what was worked out; while typing, the big
+  // line shows what is typed (it was the small 13 px line, too small to read)
+  const [done, setDone] = useState(false);
+  const [last, setLast] = useState('');
+  const displayRef = useRef(null);
 
   const press = (k) => {
-    if (k === 'C') { setExpr(''); setResult('0'); }
+    setDone(k === '=');
+    if (k === 'C') { setExpr(''); setResult('0'); setLast(''); }
     else if (k === '⌫') setExpr((e) => e.slice(0, -1));
     else if (k === '%') setExpr((e) => addPercent(e).slice(0, 40));
     else if (k === '±') setExpr((e) => toggleSign(e).slice(0, 40));
     else if (k === '=') {
+      setLast(expr);
       try { const v = String(evaluate(expr)); setResult(v); setExpr(v); } catch (e) { setResult(tr('calculator.error')); }
     } else setExpr((e) => (e + k).slice(0, 40));
   };
@@ -57,8 +64,12 @@ export default function Calculator() {
   // on screen, the typographic minus (−) instead of the hyphen
   const show = (x) => x.replace(/\./g, dec).replace(/-/g, '−');
   const shown = /\d/.test(result) ? show(result) : result;
-  // the big number shrinks so it never gets clipped
-  const big = shown.length <= 8 ? 44 : shown.length <= 11 ? 34 : 26;
+  const main = done ? shown : (show(expr) || '0');
+  const above = done && last ? `${show(last)} =` : ' ';
+  // the big line shrinks so it never gets clipped: the largest size at which it fits the display's width
+  let room = 256;
+  try { const l = displayRef.current ? lord.getLayout(displayRef.current.id) : null; if (l && l[2] > 0) room = l[2] - 12; } catch (e) { /* the first frame */ }
+  const big = fitSize(main, room, (x, size) => lord.measureText(x, size, 400));
   // (0.8.9.6.2) app skins (docs/THEMES-GUIDE.md, "App skins → the shared shapes"): the display and the keypad may be a
   // theme's; press() takes only a key of this keypad, and the arithmetic stays the calculator's
   const skinned = useSkinned('calculator');
@@ -72,9 +83,9 @@ export default function Calculator() {
     // the calculator is always left to right, also in Arabic or Hebrew
     <View style={{ flex: 1, padding: 16, gap: 8, direction: 'ltr', backgroundColor: t.mode === 'dark' ? '#1c1c1e' : '#f5f5f7' }}>
       <SkinRegion app="calculator" region="display" model={vm}>
-      <View style={{ height: 92, justifyContent: 'flex-end', alignItems: 'flex-end', paddingHorizontal: 6, marginBottom: 4, overflow: 'hidden' }}>
-        <Text style={{ fontSize: 13, color: t.textDim, whiteSpace: 'nowrap' }}>{show(expr) || ' '}</Text>
-        <Text style={{ fontSize: big, fontWeight: 400, color: t.text, whiteSpace: 'nowrap' }}>{shown}</Text>
+      <View ref={displayRef} style={{ height: 92, justifyContent: 'flex-end', alignItems: 'flex-end', paddingHorizontal: 6, marginBottom: 4, overflow: 'hidden' }}>
+        <Text style={{ fontSize: 15, color: t.textDim, whiteSpace: 'nowrap' }}>{above}</Text>
+        <Text style={{ fontSize: big, fontWeight: 400, color: t.text, whiteSpace: 'nowrap' }}>{main}</Text>
       </View>
       </SkinRegion>
       <SkinRegion app="calculator" region="keypad" model={vm}>
