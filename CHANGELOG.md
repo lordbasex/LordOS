@@ -543,7 +543,26 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
-
+- **Files: a file downloaded or created outside Files now appears in the folder on screen (maintainer report,
+  2026-12-20).** Files listed a folder again only after its own operations: a download, a file made from the
+  Terminal or by another app stayed invisible until the person left the folder and came back. Files now follows the
+  folders on screen with the read-only `lord.fs.watch` (`server/src/fswatch.c`, already used by the desktop icons
+  and Notes; no new permission): each window's shown folder (its active tab; a background tab is listed when picked),
+  then the column view's deeper folders and the list's unfolded ones. One watch per folder is shared by every Files
+  window, at most 8 for all of them (the session has 16, shared with the desktop, Notes and Android's received
+  folder), and a window leaving or closing lets its watches go. A burst (an untar, a big copy) lists the folder again
+  once 250 ms after it calms down and at least once a second while it lasts, never once per file. Only that window
+  lists again (its own counter folded into its `version`, not the shared `fsVersion`), so the selection, the scroll
+  and a rename in progress stay; the rename ends only if its own file went away, and a selected partial download
+  (`.crdownload`, `.part`, `.partial`, `.download`) stays selected as the finished file. A folder that can't be
+  watched (the limit reached, or a network share, which `lord.fs.watch` refuses) is listed off the thread
+  (`fs.listAsync`) every 3 s (5 s on a share) and redrawn only when its names, sizes or dates changed; each tick
+  tries to watch it again. A Cloud account's folder keeps its once-a-minute listing from rclone. A watched folder
+  that is deleted or moved away is listed again (the window says so) and watched again if it comes back. New
+  `apps/files/livewatch.js` (the hook) and `apps/files/livewatchmodel.js` (pure rules); new
+  `server/tests/files_live_test.mjs` (41 checks: bursts, the max wait, shared watches, the limit and retry, refusals,
+  a folder gone, the poll's signature, partial downloads, and five with real inotify: a `.crdownload` renamed when
+  done and 300 files written at once listed again a few times), run by `make -C server test`.
 - **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
   In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
   Configure lets the folder be on while the agent is off. Such a machine has the folder's device but no agent port, so

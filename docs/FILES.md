@@ -517,6 +517,23 @@ Cloud → an account) are in docs/CLOUD.md section 19; Files shows every account
 Tests: `server/tests/cloud_model_test.mjs` (in `run_suites.sh`). Screenshots of every screen, light and dark, were taken
 on VM 116 with the development stand-in for `lord.cloud` (`sdk/cloudmock.js`, `"cloudDevMock": true` in settings.json).
 
+## Folders kept up to date (in development)
+
+A file downloaded, or made by the Terminal or another app, appears in the folder on screen without re-entering it
+(`apps/files/livewatch.js`; the rules in `apps/files/livewatchmodel.js`, tests in `server/tests/files_live_test.mjs`):
+
+- Watched with the read-only `lord.fs.watch` (`server/src/fswatch.c`): each window's shown folder (its active tab;
+  a background tab is listed when it is picked), then the column view's deeper folders and the list's unfolded ones.
+  One watch per folder for every Files window, at most `MAX_WATCHES` (8) for all of them, out of the session's 16.
+- Bursts are coalesced: listed again 250 ms after the last change, and at least once a second while changes go on.
+- Only that window lists again (its own counter is added to its `version`), so the selection, the scroll and a rename
+  in progress stay; the rename ends only if its file went away. A selected `.crdownload`/`.part` file stays selected
+  as the finished file when the download renames it.
+- Not watched (the limit reached, or a network share, refused with `fs.watchRemote`): the shown folder is listed with
+  `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
+  watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
+  columns and unfolded folders that don't fit are listed again only with the shown folder.
+
 ## Shortcuts
 
 | Shortcut | What it does |
@@ -660,9 +677,6 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
 - Selection rectangle by dragging on empty space.
 - PDF, video and SVG thumbnails in the icon view (PDF already shows in Quick Preview); app icons per
   file type.
-- Watching folders with inotify: today the view reloads on re-entering or after one of its own
-  operations. The read-only `lord.fs.watch` it needs now exists (`sdk/fs.js` `watch`/`useWatch`, used by the desktop
-  icons; since 0.8.10); Files doesn't use it yet.
 - The status bar and the path bar end up behind the Dock with the window maximized, as on other
   desktop systems when the Dock doesn't hide.
 - On the VM, ❖C opened Settings, because some ❖ shortcut of the theme or another part of the
