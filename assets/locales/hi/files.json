@@ -418,5 +418,12 @@
   "androidShare.received.one": "{name} Android → Received में है।",
   "androidShare.received.many": "मिली फ़ाइलें: {count}, Android → Received में।",
   "androidShare.received.show": "फ़ाइलें में दिखाएँ",
-  "fromAndroidNoRun": "“{name}” Android फ़ोल्डर में है, जहाँ Android ऐप्स लिख सकते हैं। फ़ाइलें वहाँ से प्रोग्राम या इंस्टॉलर नहीं खोलता: भरोसा हो तो \"इससे खोलें\" इस्तेमाल करें।"
+  "fromAndroidNoRun": "“{name}” Android फ़ोल्डर में है, जहाँ Android ऐप्स लिख सकते हैं। फ़ाइलें वहाँ से प्रोग्राम या इंस्टॉलर नहीं खोलता: भरोसा हो तो \"इससे खोलें\" इस्तेमाल करें।",
+  "split.toggle": "विभाजित दृश्य",
+  "split.switch": "पैनल बदलें",
+  "split.copy": "दूसरे पैनल में कॉपी करें",
+  "split.move": "दूसरे पैनल में ले जाएँ",
+  "split.openOther": "दूसरे पैनल में खोलें",
+  "split.noFolder": "दूसरा पैनल कॉपी करने या ले जाने के लिए कोई फ़ोल्डर नहीं दिखा रहा",
+  "split.clickToShow": "इस जगह को यहाँ दिखाने के लिए क्लिक करें"
 }

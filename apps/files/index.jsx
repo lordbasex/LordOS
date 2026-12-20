@@ -40,6 +40,9 @@ import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems,
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
+import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
+import { PaneStrip, OtherPane } from './splitpane.jsx';
+import { keyFocused } from '../../sdk/focus.js';
 
 export function Icon({ size: s }) {
   return (
@@ -186,7 +189,10 @@ export default function Files() {
   });
   const [active, setActive] = useState(() => saved?.active || 0);
   const tab = tabs[Math.min(active, tabs.length - 1)];
-  useEffect(() => { winStates.set(wid, { tabs, active }); }, [tabs, active]);
+  // the split view (splitmodel.js): the other pane's place, history, view and selection, and on which side the active
+  // pane is; null when the window shows one pane. Kept per window, as its tabs are
+  const [split, setSplit] = useState(() => cleanSplit(saved?.split));
+  useEffect(() => { winStates.set(wid, { tabs, active, split }); }, [tabs, active, split]);
   useEffect(() => () => { if (!wm.get(wid)) winStates.delete(wid); }, []);
   // the sidebar's width, dragged from its edge and kept
   const [dragW, setDragW] = useState(null);
@@ -757,6 +763,58 @@ export default function Files() {
     setTabs((ts) => ts.filter((_, j) => j !== i));
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
+  // ---- split view (splitmodel.js, splitpane.jsx) ----
+  // F3 / View → Split View; Tab makes the other pane the active one: the two swap, so the tab is always the pane with
+  // the keys and every action, menu and skin works on it unchanged
+  const pendingMenu = useRef(null);
+  const toggleSplit = () => {
+    if (renaming) commitRename();
+    setSplit((s) => splitToggle(s, tab));
+  };
+  // how: { select, ev } an item of the other pane pressed (selected, and dragged if the pointer moves on), { context: ev }
+  // a right click there (the menu opens once the pane is the active one), { select, open } a double click
+  const activatePane = (how = {}) => {
+    if (!split) return;
+    if (renaming) commitRename();
+    cancelSlow();
+    const r = swapPanes(tab, split, selected);
+    let picked = r.selected;
+    if (how.select) picked = picked.includes(how.select) && !how.context ? picked : [how.select];
+    setTabs((ts) => ts.map((x, i) => (i === active ? r.tab : x)));
+    setSplit(r.split);
+    setSelected(new Set(picked));
+    anchor.current = how.select || null;
+    setQuery(''); setDebounced(''); setExpanded(new Set()); setQuick(false);
+    const at = r.tab.loc.type;
+    if (how.ev && !how.ev.button && how.select && at !== 'trash' && at !== 'network' && at !== 'apps') press.current = { paths: picked, x: how.ev.x, y: how.ev.y };
+    if (how.context) { const p = local(how.context); pendingMenu.current = { x: p.x, y: p.y, path: how.select || null }; }
+    if (how.open) pendingMenu.current = { open: how.select };
+  };
+  // the right click or double click that made the other pane active acts once it is drawn as the active one
+  useEffect(() => {
+    const p = pendingMenu.current;
+    if (!p) return;
+    pendingMenu.current = null;
+    const e = p.path || p.open ? byPath.get(p.path || p.open) : null;
+    if (p.open) { if (e) open(e); return; }
+    setMenu({ x: p.x, y: p.y, items: e ? itemMenu(e) : bgMenu() });
+  });
+  // F5 / F6, "Copy to Other Pane" and "Move to Other Pane": the selection goes to the other pane's folder through the
+  // same copy engine as a drag (names taken there are asked about, conflicts.js); a move from a folder Files only browses
+  // says why instead, and so does a folder there that takes no changes
+  const toOther = (move, paths = selPaths) => {
+    if (!split || !paths.length) return;
+    const plan = transferPlan(split, paths);
+    if (!plan) { setMsg(tr('files.split.noFolder')); return; }
+    if (move && blocked()) return;
+    if (move && readOnly) return;
+    const dir = plan.dir;
+    if (!fs.isRemote(dir) && folderReadOnly(dir, fs.home(), fs.stat)) { blocked(readOnlyWhy(dir, true, fs.home(), userName()), dir); return; }
+    send(plan.paths, dir, move, knownNames(dir));
+  };
+  // a folder's "Open in Other Pane": the other pane goes there and stays the one without the keys
+  const openInOther = (path) => setSplit((s) => otherNavigate(s, dirLoc(path), viewOf, sameLoc));
+  const otherTarget = split ? otherDir(split) : null;
   const setView = (view) => { patchTab({ view }); keepView(view, tab.sort); };
   // zoom (issue #33): icon and text size of the icon and list views, a step per view, kept with the place
   const zoomable = ZOOM_VIEWS.includes(shownView);
@@ -976,6 +1034,10 @@ export default function Files() {
       { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copyFiles(paths) },
       { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(paths), disabled: readOnly && !roWhy },
       { label: tr('files.menu.copyPath'), onClick: () => clipboard.set(paths.join('\n')) },
+      // the split view: the other pane's folder (splitmodel.js transferPlan leaves out an item already there)
+      ...(split ? [{ label: tr('files.split.copy'), hint: 'F5', onClick: () => toOther(false, paths), disabled: !transferPlan(split, paths) },
+        { label: tr('files.split.move'), hint: 'F6', onClick: () => toOther(true, paths), disabled: !transferPlan(split, paths) || (readOnly && !roWhy) },
+        ...(e.dir && list.length === 1 ? [{ label: tr('files.split.openOther'), onClick: () => openInOther(e.path) }] : [])] : []),
       ...(wDir ? [{ label: tr('files.menu.newFolderWith', { count: paths.length }), onClick: () => newFolder(paths, here) }] : []),
       '-',
       { header: tr('files.menu.tags') }, tagSwatches(paths),
@@ -1032,7 +1094,7 @@ export default function Files() {
   const onBgContext = (ev) => { setSelected(new Set()); const p = local(ev); setMenu({ x: p.x, y: p.y, items: bgMenu() }); };
 
   // ---- keyboard ----
-  const cols = () => iconColumns(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600, zoom);
+  const cols = () => iconColumns(paneWidth(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600), zoom);
   // Select All: the column the selection is in (not the first one, GitHub #170), every row the list shows (an unfolded
   // folder's items too), else the folder's items
   const selectAll = () => setSelected(new Set((colItems ? columnAll(colItems, anchor.current, selected) : listItems || flat).map((x) => x.path)));
@@ -1060,6 +1122,12 @@ export default function Files() {
       return;
     }
     if (e.meta && e.ctrl) return;                 // ❖⌃K and the like belong to the shell
+    // the split view (splitmodel.js splitKey): F3 splits, Tab goes to the other pane (unless the keyboard is moving
+    // through the controls, its ring showing), F5 copies and F6 moves the selection there
+    const sk = splitKey(e, { split: !!split, ringed: !!keyFocused() });
+    if (sk === 'toggle') { toggleSplit(); return; }
+    if (sk === 'switch') { e.preventDefault?.(); activatePane(); return; }
+    if (sk === 'copy' || sk === 'move') { toOther(sk === 'move'); return; }
     if (mod && e.shift && GO_KEYS[b]) { GO_KEYS[b](); return; }
     if (mod && e.alt && b === 'l') { goDir('downloads'); return; }
     if (mod && !e.shift && b === 'k') { setSheet('connect'); return; }
@@ -1129,13 +1197,18 @@ export default function Files() {
         { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(), disabled: !sel.length || (readOnly && !roWhy) },
         { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) || (!wDir && !roWhy) },
         { label: tr('files.menu.selectAll'), hint: '❖A', onClick: () => selectAll() },
+        ...(split ? ['-',
+          { label: tr('files.split.copy'), hint: 'F5', onClick: () => toOther(false), disabled: !sel.length || !otherTarget },
+          { label: tr('files.split.move'), hint: 'F6', onClick: () => toOther(true), disabled: !sel.length || !otherTarget || (readOnly && !roWhy) }] : []),
       ] },
       { label: tr('files.menu.view'), items: [
         ...VIEWS.map((v, i) => ({ label: tr(`files.view.${v}`), hint: `❖${i + 1}`, checked: tab.view === v, onClick: () => setView(v) })), '-',
         { label: tr('files.zoom.in'), hint: 'Ctrl++', onClick: () => zoomStep(1), disabled: !zoomable || zoom >= ZOOM_MAX },
         { label: tr('files.zoom.out'), hint: 'Ctrl+-', onClick: () => zoomStep(-1), disabled: !zoomable || zoom <= ZOOM_MIN },
         { label: tr('files.zoom.reset'), hint: 'Ctrl+0', onClick: () => setZoom(0), disabled: !zoomable || zoom === 0 }, '-',
-        { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) },
+        { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) }, '-',
+        { label: tr('files.split.toggle'), hint: 'F3', checked: !!split, onClick: toggleSplit },
+        { label: tr('files.split.switch'), hint: 'Tab', onClick: () => activatePane(), disabled: !split },
       ] },
       { label: tr('files.menu.go'), items: [
         { label: tr('files.menu.back'), hint: '⌥←', onClick: goBack, disabled: !tab.back.length },
@@ -1154,7 +1227,7 @@ export default function Files() {
       ] },
       { label: tr('files.settings.title'), items: [{ label: tr('files.settings.open'), hint: '❖,', onClick: () => setSheet('settings') }] },
     ]));
-  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable]);
+  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split]);
 
   // ---- view ----
   const columns = columnsOf(prefs);
@@ -1165,6 +1238,10 @@ export default function Files() {
     setMenu({ x: p.x, y: p.y, items: ALL_COLUMNS.map((k) => ({ label: tr(`files.col.${k}`), checked: columns.shown.includes(k), onClick: () => setPrefs({ columns: toggleColumn(columnsOf(filesPrefs()), k) }) })) });
   };
   const content = (rootWidthRef.current || 960) - sideInW;
+  // split: each pane gets half the files' area, or all its width when the panes go one above the other (a narrow window)
+  const paneWidth = (w) => (split && !splitStacked(w) ? Math.floor(w / 2) : w);
+  const paneW = paneWidth(content);
+  const stacked = !!split && splitStacked(content);
   const toggleExpanded = (p) => setExpanded((x) => { const n = new Set(x); if (n.has(p)) n.delete(p); else n.add(p); return n; });
   const cut = new Set(clip?.mode === 'cut' ? clip.paths : []);
   // a cloud account waiting for a new sign-in is not tried again by itself: its folder says so instead of "empty", with
@@ -1186,7 +1263,7 @@ export default function Files() {
     onItemDown, onOpen: (e) => { cancelSlow(); open(e); }, onContext, statOf, zoom, onZoomWheel,
     onMarquee: (next) => { setSelected(next); if (next.size) anchor.current = [...next][next.size - 1]; },     // the rubber band (views.jsx, #233)
     cloud: { on: !!curAcc && loc.type === 'dir', status: cf.status }, cloudOnly: cf.cloudOnly,
-    kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: content,
+    kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: paneW,
     onColumns: (c) => setPrefs({ columns: c }), onHeaderMenu,
     shownName: (e) => shownFileName(e, prefs.showExtensions),     // never the raw name: bidi controls reorder it (names.js)
     onRenameChange: (v) => setRenaming((r) => (r ? { ...r, value: v } : r)), onRenameCommit: commitRename, onRenameCancel: () => setRenaming(null),
@@ -1409,6 +1486,11 @@ export default function Files() {
     zoom: (d) => zoomStep(d > 0 ? 1 : -1),
     search: (q) => setQuery(String(q || '')),
     newWindow: () => wm.open('files', { new: true }),
+    // the split view (splitmodel.js): the skin's item view is the active pane's; the other pane is drawn by Files
+    toggleSplit: () => toggleSplit(),
+    switchPane: () => activatePane(),
+    copyToOther: () => toOther(false),
+    moveToOther: () => toOther(true),
   };
   if (skinned && !skinActions.current.stable) {
     const stable = {};
@@ -1421,6 +1503,7 @@ export default function Files() {
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
     places: skinPlaces(), statusText, message: msg, job: job ? { label: tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) }), fraction: job.total ? Math.min(1, job.bytes / job.total) : 0 } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
+    split: split ? { side: split.side, title: locTitle(split.other.loc, dirs), loc: split.other.loc, canTransfer: !!otherTarget } : null,
   }, skinActions.current.stable) : null;
 
   return (
@@ -1509,17 +1592,47 @@ export default function Files() {
             </View>
           </View>
         )}
-        {/* content */}
-        <View style={{ flex: 1 }} onMouseDown={() => { if (renaming) commitRename(); setSelected(new Set()); }} onContextMenu={onBgContext}
-          {...(curDir ? { dropPath: curDir } : {})}>
-          <SkinRegion app="files" region="itemView" model={vm}>
-            {view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
-            {view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
-            {view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
-              widths={prefs.colWidths} onWidth={onColWidth} />}
-            {view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
-          </SkinRegion>
-        </View>
+        {/* content: one pane, or two side by side (the split view, splitmodel.js; one above the other when narrow) */}
+        {(() => {
+          const body = (
+            <View key="active-body" style={{ flex: 1 }} onMouseDown={() => { if (renaming) commitRename(); setSelected(new Set()); }} onContextMenu={onBgContext}
+              {...(curDir ? { dropPath: curDir } : {})}>
+              <SkinRegion app="files" region="itemView" model={vm}>
+                {view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
+                {view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
+                {view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
+                  widths={prefs.colWidths} onWidth={onColWidth} />}
+                {view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
+              </SkinRegion>
+            </View>
+          );
+          if (!split) return body;
+          const order = paneOrder(split);
+          const otherTitle = locTitle(split.other.loc, dirs);
+          const panes = {
+            active: (
+              <View key="active" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                <PaneStrip title={title} active />
+                {body}
+              </View>
+            ),
+            other: (
+              <View key="other" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                <Hairline edge={stacked ? (order[0] === 'other' ? 'bottom' : 'top') : (order[0] === 'other' ? 'end' : 'start')} />
+                <PaneStrip title={otherTitle} active={false} onPress={() => activatePane()} />
+                <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
+                  showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
+                  remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
+                  emptyText={split.other.loc.type === 'network' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />
+              </View>
+            ),
+          };
+          return (
+            <View style={{ flex: 1, minHeight: 0, flexDirection: stacked ? 'column' : 'row' }}>
+              {order.map((k) => panes[k])}
+            </View>
+          );
+        })()}
         {/* path bar and status bar */}
         <SkinRegion app="files" region="statusBar" model={vm}>
         <View style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.m, overflow: 'hidden' }}>

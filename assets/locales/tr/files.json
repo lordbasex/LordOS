@@ -418,5 +418,12 @@
   "androidShare.received.one": "{name}, Android → Received klasöründe.",
   "androidShare.received.many": "Alınan dosyalar: {count}, Android → Received klasöründe.",
   "androidShare.received.show": "Dosyalar’da Göster",
-  "fromAndroidNoRun": "“{name}”, Android uygulamalarının yazabildiği Android klasöründe. Dosyalar oradan program veya yükleyici açmaz: güveniyorsanız Birlikte Aç'ı kullanın."
+  "fromAndroidNoRun": "“{name}”, Android uygulamalarının yazabildiği Android klasöründe. Dosyalar oradan program veya yükleyici açmaz: güveniyorsanız Birlikte Aç'ı kullanın.",
+  "split.toggle": "Bölünmüş Görünüm",
+  "split.switch": "Bölme Değiştir",
+  "split.copy": "Diğer Bölmeye Kopyala",
+  "split.move": "Diğer Bölmeye Taşı",
+  "split.openOther": "Diğer Bölmede Aç",
+  "split.noFolder": "Diğer bölme kopyalanacak veya taşınacak bir klasör göstermiyor",
+  "split.clickToShow": "Bu konumu burada göstermek için tıklayın"
 }

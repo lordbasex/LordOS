@@ -1,0 +1,67 @@
+{
+  "slug": "files",
+  "order": 13,
+  "title": {
+    "en": "Files",
+    "es": "Archivos",
+    "pt": "Arquivos"
+  },
+  "tagline": {
+    "en": "A file browser with tabs, four views, Quick Preview, the Trash, network folders, the cloud and, in development, a split view with two panes side by side.",
+    "es": "Un explorador de archivos con pestañas, cuatro vistas, Vista rápida, la Papelera, carpetas de red, la nube y, en desarrollo, una vista dividida con dos paneles lado a lado.",
+    "pt": "Um navegador de arquivos com abas, quatro visualizações, Visualização rápida, a Lixeira, pastas de rede, a nuvem e, em desenvolvimento, uma visualização dividida com dois painéis lado a lado."
+  },
+  "alma": {
+    "pose": "front",
+    "intro": {
+      "en": "Two folders open at once, one next to the other: drag from one to the other, or press F5 to copy and F6 to move. Tab takes you across.",
+      "es": "Dos carpetas abiertas a la vez, una al lado de la otra: arrastrá de una a la otra, o apretá F5 para copiar y F6 para mover. Tab te lleva de un lado al otro.",
+      "pt": "Duas pastas abertas ao mesmo tempo, uma ao lado da outra: arraste de uma para a outra, ou aperte F5 para copiar e F6 para mover. Tab leva você de um lado para o outro."
+    }
+  },
+  "screenshots": [
+    {
+      "file": "docs/files-icons.png",
+      "caption": {
+        "en": "The icon view with real image thumbnails, on a virtual machine.",
+        "es": "La vista de iconos con miniaturas reales de las imágenes, en una máquina virtual.",
+        "pt": "A visualização de ícones com miniaturas reais das imagens, numa máquina virtual."
+      }
+    },
+    {
+      "file": "docs/files-columns.png",
+      "caption": {
+        "en": "The column view with the text preview.",
+        "es": "La vista de columnas con la vista previa del texto.",
+        "pt": "A visualização em colunas com a pré-visualização do texto."
+      }
+    }
+  ],
+  "diagrams": [],
+  "sources": [
+    {
+      "path": "apps/files/index.jsx",
+      "what": {
+        "en": "The app",
+        "es": "La app",
+        "pt": "O app"
+      }
+    },
+    {
+      "path": "apps/files/splitmodel.js",
+      "what": {
+        "en": "The split view's logic, tested without a screen",
+        "es": "La lógica de la vista dividida, probada sin pantalla",
+        "pt": "A lógica da visualização dividida, testada sem tela"
+      }
+    },
+    {
+      "path": "docs/FILES.md",
+      "what": {
+        "en": "What it does",
+        "es": "Qué hace",
+        "pt": "O que faz"
+      }
+    }
+  ]
+}

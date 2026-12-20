@@ -109,6 +109,15 @@ eq('places keep their own fields only', Object.keys(vm.places[0]), ['id', 'label
 eq('a place says its folder kind (#303)', vm.places[0].folder, 'home');
 eq('history', vm.history, { back: true, forward: false, up: false });
 ok('the actions are Files\'', vm.actions.open === fn);
+eq('split view off: no other pane', vm.split, { on: false, side: 'start', other: null, canTransfer: false });
+{
+  const sv = F.filesViewModel({ loc: { type: 'dir', path: '/h' }, title: 'Home', crumbs: [], views: [], sort: { by: 'name' }, items: [], selected: new Set(), cut: new Set(), places: [],
+    split: { side: 'end', title: 'Docs', loc: { type: 'dir', path: '/h/Docs', secret: 1 }, canTransfer: true } }, {});
+  eq('split view on: the side and the other pane\'s place, only what a skin needs', sv.split, { on: true, side: 'end', other: { type: 'dir', path: '/h/Docs', title: 'Docs' }, canTransfer: true });
+  const tv = F.filesViewModel({ loc: { type: 'dir', path: '/h' }, title: 'Home', crumbs: [], views: [], sort: { by: 'name' }, items: [], selected: new Set(), cut: new Set(), places: [],
+    split: { side: 'bogus', title: 'Trash', loc: { type: 'trash', path: '/x' } } }, {});
+  eq('split view: a place that is not a folder has no path; an unknown side is the start', [tv.split.side, tv.split.other.path, tv.split.canTransfer], ['start', null, false]);
+}
 
 // ---- the address bar ----
 eq('address ~', F.addressPath('~', '/home/u', '/x'), '/home/u');

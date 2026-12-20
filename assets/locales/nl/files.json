@@ -418,5 +418,12 @@
   "androidShare.received.one": "{name} staat in Android → Received.",
   "androidShare.received.many": "Ontvangen bestanden: {count}, in Android → Received.",
   "androidShare.received.show": "Toon in Bestanden",
-  "fromAndroidNoRun": "‘{name}’ staat in de map Android, waar Android-apps kunnen schrijven. Bestanden opent daar geen programma’s of installers: gebruik Openen met als je het vertrouwt."
+  "fromAndroidNoRun": "‘{name}’ staat in de map Android, waar Android-apps kunnen schrijven. Bestanden opent daar geen programma’s of installers: gebruik Openen met als je het vertrouwt.",
+  "split.toggle": "Gesplitste weergave",
+  "split.switch": "Wissel van paneel",
+  "split.copy": "Kopieer naar ander paneel",
+  "split.move": "Verplaats naar ander paneel",
+  "split.openOther": "Open in ander paneel",
+  "split.noFolder": "Het andere paneel toont geen map om naar te kopiëren of verplaatsen",
+  "split.clickToShow": "Klik om deze plek hier te tonen"
 }

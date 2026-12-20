@@ -426,5 +426,12 @@
   "androidShare.received.one": "{name} jest w Android → Received.",
   "androidShare.received.many": "Odebrane pliki: {count}, w Android → Received.",
   "androidShare.received.show": "Pokaż w Plikach",
-  "fromAndroidNoRun": "„{name}” jest w folderze Android, do którego mogą zapisywać aplikacje Android. Pliki nie otwierają stamtąd programów ani instalatorów: użyj Otwórz za pomocą, jeśli mu ufasz."
+  "fromAndroidNoRun": "„{name}” jest w folderze Android, do którego mogą zapisywać aplikacje Android. Pliki nie otwierają stamtąd programów ani instalatorów: użyj Otwórz za pomocą, jeśli mu ufasz.",
+  "split.toggle": "Widok podzielony",
+  "split.switch": "Przełącz panel",
+  "split.copy": "Kopiuj do drugiego panelu",
+  "split.move": "Przenieś do drugiego panelu",
+  "split.openOther": "Otwórz w drugim panelu",
+  "split.noFolder": "Drugi panel nie pokazuje folderu, do którego można skopiować lub przenieść",
+  "split.clickToShow": "Kliknij, aby pokazać tutaj to miejsce"
 }

@@ -410,5 +410,12 @@
   "androidShare.received.one": "{name} ada di Android → Received.",
   "androidShare.received.many": "File diterima: {count}, di Android → Received.",
   "androidShare.received.show": "Tampilkan di Berkas",
-  "fromAndroidNoRun": "“{name}” ada di folder Android, tempat aplikasi Android bisa menulis. Berkas tidak membuka program atau pemasang dari sana: gunakan Buka Dengan jika Anda memercayainya."
+  "fromAndroidNoRun": "“{name}” ada di folder Android, tempat aplikasi Android bisa menulis. Berkas tidak membuka program atau pemasang dari sana: gunakan Buka Dengan jika Anda memercayainya.",
+  "split.toggle": "Tampilan Terbagi",
+  "split.switch": "Ganti Panel",
+  "split.copy": "Salin ke Panel Lain",
+  "split.move": "Pindahkan ke Panel Lain",
+  "split.openOther": "Buka di Panel Lain",
+  "split.noFolder": "Panel lain tidak menampilkan folder untuk menyalin atau memindahkan",
+  "split.clickToShow": "Klik untuk menampilkan tempat ini di sini"
 }

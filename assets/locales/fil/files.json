@@ -418,5 +418,12 @@
   "androidShare.received.one": "Nasa Android → Received ang {name}.",
   "androidShare.received.many": "Mga natanggap na file: {count}, nasa Android → Received.",
   "androidShare.received.show": "Ipakita sa Mga File",
-  "fromAndroidNoRun": "Nasa Android folder ang “{name}”, kung saan nakakasulat ang mga Android app. Hindi nagbubukas ang Files ng mga program o installer mula roon: gamitin ang Buksan Gamit kung pinagkakatiwalaan mo ito."
+  "fromAndroidNoRun": "Nasa Android folder ang “{name}”, kung saan nakakasulat ang mga Android app. Hindi nagbubukas ang Files ng mga program o installer mula roon: gamitin ang Buksan Gamit kung pinagkakatiwalaan mo ito.",
+  "split.toggle": "Hating View",
+  "split.switch": "Lumipat ng Pane",
+  "split.copy": "Kopyahin sa Kabilang Pane",
+  "split.move": "Ilipat sa Kabilang Pane",
+  "split.openOther": "Buksan sa Kabilang Pane",
+  "split.noFolder": "Walang folder sa kabilang pane na mapagkokopyahan o mapaglilipatan",
+  "split.clickToShow": "I-click para ipakita rito ang lugar na ito"
 }

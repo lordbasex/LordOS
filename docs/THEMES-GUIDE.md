@@ -748,12 +748,17 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
 - `status`: `{ text, message, job: { label, fraction } | null }`; `empty` (the text for an empty folder), `loading`,
   `canPaste`;
 - `FileIcon`: a component `({ item, size })` that draws the item's own icon (a thumbnail, the pack's, or ours);
+- `split` (in development): `{ on, side, other: { type, path, title } | null, canTransfer }`, Files' split view
+  (`apps/files/splitmodel.js`): whether it is on, on which side the active pane is (`start` or `end`), the other pane's
+  place (`path` only for a folder) and whether Copy/Move to Other Pane has a folder to go to. The `itemView` region is
+  always the active pane's; Files draws the other pane, with its strip, itself;
 - `actions`: `back()`, `forward()`, `up()`, `goPlace(id)`, `goCrumb(index)`, `goAddress(text)` (`~`, `~/…`, an absolute
   path or one under the folder shown; false and a status message when there is no folder there), `open(key)`,
   `openSelection()`, `select(key, { add, range })`, `selectAll()`, `clearSelection()`, `menu(key | null, event)` (Files'
   context menu at the event's place), `newFolder()`, `rename(key?)`, `renameChange(text)`, `renameCommit()`,
   `renameCancel()`, `copy()`, `cut()`, `paste()`, `trash()`, `duplicate()`, `info()`, `quickLook()`, `terminal()`,
-  `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`. The object stays the same
+  `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`, and for the split view
+  `toggleSplit()`, `switchPane()`, `copyToOther()`, `moveToOther()` (F3, Tab, F5, F6 in Files). The object stays the same
   across renders; each call runs what the current render offers, exactly as Files' own button would (a new folder in a
   folder Files only browses shows Files' read-only notice; Move to Trash in a cloud folder asks first).
 

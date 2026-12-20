@@ -418,5 +418,12 @@
   "androidShare.received.one": "{name} és a Android → Received.",
   "androidShare.received.many": "Fitxers rebuts: {count}, a Android → Received.",
   "androidShare.received.show": "Mostra a Fitxers",
-  "fromAndroidNoRun": "«{name}» és a la carpeta Android, on les apps d’Android poden escriure. Fitxers no obre programes ni instal·ladors d’allà: fes servir Obre amb si te’n refies."
+  "fromAndroidNoRun": "«{name}» és a la carpeta Android, on les apps d’Android poden escriure. Fitxers no obre programes ni instal·ladors d’allà: fes servir Obre amb si te’n refies.",
+  "split.toggle": "Vista dividida",
+  "split.switch": "Canvia de plafó",
+  "split.copy": "Copia a l’altre plafó",
+  "split.move": "Mou a l’altre plafó",
+  "split.openOther": "Obre a l’altre plafó",
+  "split.noFolder": "L’altre plafó no mostra cap carpeta on copiar o moure",
+  "split.clickToShow": "Fes clic per mostrar aquest lloc aquí"
 }

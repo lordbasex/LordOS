@@ -418,5 +418,12 @@
   "androidShare.received.one": "{name} Android → Received-এ আছে।",
   "androidShare.received.many": "পাওয়া ফাইল: {count}, Android → Received-এ।",
   "androidShare.received.show": "ফাইল-এ দেখান",
-  "fromAndroidNoRun": "“{name}” Android ফোল্ডারে আছে, যেখানে Android অ্যাপ লিখতে পারে। ফাইলস সেখান থেকে প্রোগ্রাম বা ইনস্টলার খোলে না: ভরসা থাকলে \"এটি দিয়ে খুলুন\" ব্যবহার করুন।"
+  "fromAndroidNoRun": "“{name}” Android ফোল্ডারে আছে, যেখানে Android অ্যাপ লিখতে পারে। ফাইলস সেখান থেকে প্রোগ্রাম বা ইনস্টলার খোলে না: ভরসা থাকলে \"এটি দিয়ে খুলুন\" ব্যবহার করুন।",
+  "split.toggle": "বিভক্ত দৃশ্য",
+  "split.switch": "প্যানেল বদলান",
+  "split.copy": "অন্য প্যানেলে কপি করুন",
+  "split.move": "অন্য প্যানেলে সরান",
+  "split.openOther": "অন্য প্যানেলে খুলুন",
+  "split.noFolder": "অন্য প্যানেলে কপি বা সরানোর মতো কোনো ফোল্ডার দেখানো হচ্ছে না",
+  "split.clickToShow": "এই স্থানটি এখানে দেখাতে ক্লিক করুন"
 }
