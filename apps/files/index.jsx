@@ -9,7 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
+  keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -40,9 +40,8 @@ import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems,
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
-import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
+import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, transferCheck, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
 import { PaneStrip, OtherPane } from './splitpane.jsx';
-import { keyFocused } from '../../sdk/focus.js';
 
 export function Icon({ size: s }) {
   return (
@@ -394,7 +393,9 @@ export default function Files() {
   // why it is only browsed (GitHub #139): a bar says so, and an action that would change it says why instead of doing
   // nothing; lord.fs's rules are not widened (server/src/fsops.c)
   const roWhy = readOnlyWhy(curDir, readOnly, fs.home(), userName());
-  const title = (() => { const v = loc.type === 'dir' ? volumes.find((x) => x.path === loc.path && isShareFs(x.fs)) : null; return v ? shareTitle(v.name) : locTitle(loc, dirs); })();
+  // a place's name: a mounted share by its own name, else locTitle (both panes of the split view use it)
+  const placeTitle = (l) => { const v = l.type === 'dir' ? volumes.find((x) => x.path === l.path && isShareFs(x.fs)) : null; return v ? shareTitle(v.name) : locTitle(l, dirs); };
+  const title = placeTitle(loc);
 
   const viewOf = (l) => { const k = viewKey(l); return { ...viewFor(filesPrefs(), l), sortChosen: !!k && !!filesPrefs().folderViews[k] }; };
   // what this place shows is kept for it, across windows and restarts (in settings.json, never as a file in the folder)
@@ -779,12 +780,19 @@ export default function Files() {
     cancelSlow();
     const r = swapPanes(tab, split, selected);
     let picked = r.selected;
-    if (how.select) picked = picked.includes(how.select) && !how.context ? picked : [how.select];
+    if (how.select) picked = picked.includes(how.select) ? picked : [how.select];
     setTabs((ts) => ts.map((x, i) => (i === active ? r.tab : x)));
     setSplit(r.split);
     setSelected(new Set(picked));
     anchor.current = how.select || null;
-    setQuery(''); setDebounced(''); setExpanded(new Set()); setQuick(false);
+    setQuery(''); setDebounced('');
+    // what was unfolded on the Network page comes back with it, as navigate() does
+    if (tab.loc.type === 'network') netExpanded.current = expanded;
+    setExpanded(r.tab.loc.type === 'network' ? netExpanded.current : new Set());
+    setQuick(false);
+    // the newly active pane is drawn by the active pane's view, which opens at the top: its selected item is scrolled
+    // into sight (reveal, as "Show in folder" does)
+    if (picked.length) setRevealed({ path: how.select || picked[0], at: Date.now() });
     const at = r.tab.loc.type;
     if (how.ev && !how.ev.button && how.select && at !== 'trash' && at !== 'network' && at !== 'apps') press.current = { paths: picked, x: how.ev.x, y: how.ev.y };
     if (how.context) { const p = local(how.context); pendingMenu.current = { x: p.x, y: p.y, path: how.select || null }; }
@@ -804,8 +812,9 @@ export default function Files() {
   // says why instead, and so does a folder there that takes no changes
   const toOther = (move, paths = selPaths) => {
     if (!split || !paths.length) return;
-    const plan = transferPlan(split, paths);
-    if (!plan) { setMsg(tr('files.split.noFolder')); return; }
+    const plan = transferCheck(split, paths);
+    if (plan.reason === 'noFolder') { setMsg(tr('files.split.noFolder')); return; }
+    if (plan.reason) { if (plan.reason === 'same') setMsg(tr('files.split.sameFolder')); return; }
     if (move && blocked()) return;
     if (move && readOnly) return;
     const dir = plan.dir;
@@ -815,6 +824,9 @@ export default function Files() {
   // a folder's "Open in Other Pane": the other pane goes there and stays the one without the keys
   const openInOther = (path) => setSplit((s) => otherNavigate(s, dirLoc(path), viewOf, sameLoc));
   const otherTarget = split ? otherDir(split) : null;
+  // a slow folder (a cloud account, a share) in the other pane is listed again when something changed, as the active
+  // pane's is: a copy, a move or a drop into it shows up there
+  useEffect(() => { if (otherTarget && fs.isRemote(otherTarget) && rdirs.has(otherTarget)) rdirs.refresh(otherTarget); }, [otherTarget, version]);
   const setView = (view) => { patchTab({ view }); keepView(view, tab.sort); };
   // zoom (issue #33): icon and text size of the icon and list views, a step per view, kept with the place
   const zoomable = ZOOM_VIEWS.includes(shownView);
@@ -1503,7 +1515,7 @@ export default function Files() {
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
     places: skinPlaces(), statusText, message: msg, job: job ? { label: tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) }), fraction: job.total ? Math.min(1, job.bytes / job.total) : 0 } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
-    split: split ? { side: split.side, title: locTitle(split.other.loc, dirs), loc: split.other.loc, canTransfer: !!otherTarget } : null,
+    split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,
   }, skinActions.current.stable) : null;
 
   return (
@@ -1608,7 +1620,7 @@ export default function Files() {
           );
           if (!split) return body;
           const order = paneOrder(split);
-          const otherTitle = locTitle(split.other.loc, dirs);
+          const otherTitle = placeTitle(split.other.loc);
           const panes = {
             active: (
               <View key="active" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
@@ -1623,7 +1635,7 @@ export default function Files() {
                 <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
                   showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
                   remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
-                  emptyText={split.other.loc.type === 'network' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />
+                  emptyText={split.other.loc.type === 'network' || split.other.loc.type === 'search' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />
               </View>
             ),
           };

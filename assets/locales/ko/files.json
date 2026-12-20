@@ -417,5 +417,6 @@
   "split.move": "다른 창으로 이동",
   "split.openOther": "다른 창에서 열기",
   "split.noFolder": "다른 창에 복사하거나 이동할 폴더가 표시되어 있지 않습니다",
-  "split.clickToShow": "클릭하면 이 위치를 여기에 표시합니다"
+  "split.clickToShow": "클릭하면 이 위치를 여기에 표시합니다",
+  "split.sameFolder": "해당 항목은 이미 다른 창의 폴더에 있습니다"
 }

@@ -425,5 +425,6 @@
   "split.move": "Verplaats naar ander paneel",
   "split.openOther": "Open in ander paneel",
   "split.noFolder": "Het andere paneel toont geen map om naar te kopiëren of verplaatsen",
-  "split.clickToShow": "Klik om deze plek hier te tonen"
+  "split.clickToShow": "Klik om deze plek hier te tonen",
+  "split.sameFolder": "Die onderdelen staan al in de map van het andere paneel"
 }

@@ -425,5 +425,6 @@
   "split.move": "Hamisha kwenye Kidirisha Kingine",
   "split.openOther": "Fungua kwenye Kidirisha Kingine",
   "split.noFolder": "Kidirisha kingine hakionyeshi folda ya kunakili au kuhamishia",
-  "split.clickToShow": "Bofya ili kuonyesha mahali hapa hapa"
+  "split.clickToShow": "Bofya ili kuonyesha mahali hapa hapa",
+  "split.sameFolder": "Vipengee hivyo tayari viko kwenye folda ya kidirisha kingine"
 }

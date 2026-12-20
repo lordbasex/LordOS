@@ -417,5 +417,6 @@
   "split.move": "搬移到另一個窗格",
   "split.openOther": "在另一個窗格中打開",
   "split.noFolder": "另一個窗格未顯示可拷貝或搬移到的檔案夾",
-  "split.clickToShow": "按一下以在此顯示這個位置"
+  "split.clickToShow": "按一下以在此顯示這個位置",
+  "split.sameFolder": "這些項目已在另一個窗格的檔案夾中"
 }

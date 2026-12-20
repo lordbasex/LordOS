@@ -1276,14 +1276,15 @@ In development (the latest release is 0.8.10.1-beta).
 
 - **Files: split view, two panes side by side (in development).** F3, or View → Split View, splits the window into two
   panes. Each has its own place, Back/Forward history, view, sort and selection; a strip above each names its place and
-  the active pane's is bold and underlined in the accent colour. Tab and Shift+Tab move to the other pane (only while
-  no control shows the keyboard's focus ring, so Tab still walks through the controls when one does; Ctrl+Tab stays
-  the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
+  the active pane's is bold and underlined in the accent colour. Tab moves to the other pane (only while no control
+  shows the keyboard's focus ring; Shift+Tab is left to the keyboard focus, so it enters the toolbar and fields and Tab
+  then walks them as usual; Ctrl+Tab stays the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
   Files dragged from one pane onto the other (or onto a folder in it) are moved, or copied with ⌥, as anywhere in Files.
   F5 copies and F6 moves the selection into the other pane's folder, also in the Edit menu and the item menu, next to
   "Open in Other Pane" for a folder; they use the same copy engine and "name already taken" dialog as a drag; a move
   out of a folder Files only browses, or a copy or move into one, says why, and items already in that folder (or a folder into its
-  own subfolder) are left out. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
+  own subfolder) are left out. A right click on an item of the other pane makes it active and opens that item's menu;
+  a slow folder (a cloud account, a share) in the other pane is listed again after a copy or move into it. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
   or the inside of an archive. The split is kept per window (it survives a language change), the panes go one above
   the other when the files' area is under 640 px (a Workspaces tile), and in right-to-left languages the row flips and
   the strips' text keeps to the start. The pane with the keys is always the window's tab, drawn with all of Files'
@@ -1295,7 +1296,8 @@ In development (the latest release is 0.8.10.1-beta).
   logic in `apps/files/splitmodel.js` (`tests/files_split_model_test.mjs`), the panes in `apps/files/splitpane.jsx`,
   a scene with the real Files component (`tests/files_split_scene.mjs`: F3, Tab, a folder opened in one pane only,
   F5/F6 recorded as `lord.fs.copy` calls, a press in the other pane, F3 to close) and the skin's view model in
-  `appskin_test.mjs`. Seven texts in all 35 languages. The site has a Files feature page; the paper lists it.
+  `appskin_test.mjs`. Eight texts in all 35 languages (F5 right after F3 says the items are already there). Known limit: a pane
+  that becomes active opens at the top, scrolled to its selected item; each pane's exact scroll offset is not kept yet. The site has a Files feature page; the paper lists it.
 
 - **Settings → Android says which Android is installed, stopped or running, under our own name.** The page never
   named the Android version. Its "Android apps" box now has a "Version" row under Status, for example "Android 17 ·

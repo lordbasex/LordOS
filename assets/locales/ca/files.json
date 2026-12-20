@@ -425,5 +425,6 @@
   "split.move": "Mou a l’altre plafó",
   "split.openOther": "Obre a l’altre plafó",
   "split.noFolder": "L’altre plafó no mostra cap carpeta on copiar o moure",
-  "split.clickToShow": "Fes clic per mostrar aquest lloc aquí"
+  "split.clickToShow": "Fes clic per mostrar aquest lloc aquí",
+  "split.sameFolder": "Aquests elements ja són a la carpeta de l’altre plafó"
 }

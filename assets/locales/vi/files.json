@@ -417,5 +417,6 @@
   "split.move": "Di chuyển sang ngăn kia",
   "split.openOther": "Mở trong ngăn kia",
   "split.noFolder": "Ngăn kia không hiển thị thư mục để sao chép hoặc di chuyển tới",
-  "split.clickToShow": "Bấm để hiển thị vị trí này tại đây"
+  "split.clickToShow": "Bấm để hiển thị vị trí này tại đây",
+  "split.sameFolder": "Các mục đó đã ở trong thư mục của ngăn kia"
 }

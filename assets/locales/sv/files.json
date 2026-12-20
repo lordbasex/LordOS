@@ -425,5 +425,6 @@
   "split.move": "Flytta till andra panelen",
   "split.openOther": "Öppna i andra panelen",
   "split.noFolder": "Den andra panelen visar ingen mapp att kopiera eller flytta till",
-  "split.clickToShow": "Klicka för att visa den här platsen här"
+  "split.clickToShow": "Klicka för att visa den här platsen här",
+  "split.sameFolder": "De objekten finns redan i den andra panelens mapp"
 }

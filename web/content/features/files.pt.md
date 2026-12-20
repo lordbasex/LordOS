@@ -10,7 +10,7 @@ Arquivos é o navegador de arquivos próprio do LordOS. Tem abas, quatro visuali
 
 Aperte **F3**, ou escolha **Visualizar → Visualização dividida**, e a janela mostra dois painéis lado a lado. Cada painel tem sua própria pasta, seu próprio Voltar e Avançar, sua própria visualização e sua própria seleção. Uma faixa sobre cada painel diz qual pasta ele mostra, e o painel em que você está trabalhando fica sublinhado com a cor de destaque.
 
-- **Tab** passa para o outro painel e **Shift+Tab** volta. Um clique em qualquer lugar do outro painel faz o mesmo, e o item clicado fica selecionado, pronto para arrastar.
+- **Tab** passa para o outro painel e volta. **Shift+Tab** leva você aos botões e campos da janela, e depois Tab os percorre como sempre. Um clique em qualquer lugar do outro painel faz o mesmo, e o item clicado fica selecionado, pronto para arrastar.
 - **Arraste** arquivos de um painel para o outro, ou para uma pasta dentro dele. Como em todo o Arquivos, arrastar move e arrastar com ⌥ copia.
 - **F5** copia a seleção para a pasta do outro painel e **F6** a move. Os dois também estão no menu Editar e no menu do clique direito de um arquivo, ao lado de **Abrir no outro painel** para uma pasta. Se um nome já existe, o Arquivos pergunta, como sempre.
 - Cada janela lembra sua própria divisão.

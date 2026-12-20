@@ -425,5 +425,6 @@
   "split.move": "In anderen Bereich bewegen",
   "split.openOther": "Im anderen Bereich öffnen",
   "split.noFolder": "Der andere Bereich zeigt keinen Ordner zum Kopieren oder Bewegen",
-  "split.clickToShow": "Klicken, um diesen Ort hier zu zeigen"
+  "split.clickToShow": "Klicken, um diesen Ort hier zu zeigen",
+  "split.sameFolder": "Diese Objekte sind schon im Ordner des anderen Bereichs"
 }

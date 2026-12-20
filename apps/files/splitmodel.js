@@ -40,7 +40,12 @@ export const splitToggle = (split, tab) => (split ? null : splitOpen(tab));
 export function swapPanes(tab, split, selected) {
   if (!split || !split.other) return { tab, split, selected: [...(selected || [])] };
   const mine = paneOf(tab);
-  const next = { ...tab, ...paneOf(split.other) };
+  // every pane field comes from the incoming pane, a missing one included (a Recents pane without sortChosen must not
+  // keep the outgoing folder's chosen sort)
+  const inc = paneOf(split.other);
+  const next = { ...tab };
+  for (const k of PANE_FIELDS) { if (k in inc) next[k] = inc[k]; else delete next[k]; }
+  next.sortChosen = !!inc.sortChosen;
   return {
     tab: next,
     split: { other: mine, sel: [...(selected || [])].slice(0, SEL_MAX), side: otherSide(split.side) },
@@ -65,11 +70,19 @@ export function otherDir(split) {
 // What "Copy/Move to Other Pane" may do with these paths: null when nothing, else { dir, paths } with the items that
 // would land on themselves or inside themselves left out (a folder into its own subfolder)
 export function transferPlan(split, paths) {
+  const r = transferCheck(split, paths);
+  return r.reason ? null : r;
+}
+// The same with why nothing goes: { reason: 'noFolder' } (the other pane shows no disk folder), 'same' (every item is
+// already there, or is that folder or holds it), 'none' (nothing selected, or nothing on disk: the Trash, Applications)
+export function transferCheck(split, paths) {
   const dir = otherDir(split);
-  if (!dir || !Array.isArray(paths) || !paths.length) return null;
+  if (!dir) return { reason: 'noFolder' };
+  const disk = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p.startsWith('/'));
+  if (!disk.length) return { reason: 'none' };
   const parent = (p) => { const i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); };
-  const ok = paths.filter((p) => typeof p === 'string' && p.startsWith('/') && parent(p) !== dir && dir !== p && !dir.startsWith(`${p}/`));
-  return ok.length ? { dir, paths: ok } : null;
+  const ok = disk.filter((p) => parent(p) !== dir && dir !== p && !dir.startsWith(`${p}/`));
+  return ok.length ? { dir, paths: ok } : { reason: 'same' };
 }
 
 // "Open in Other Pane" (a folder's menu): the other pane goes there without becoming the active one, a step of its
@@ -92,14 +105,15 @@ export function cleanSplit(s) {
   };
 }
 
-// The keys of the split view, from a key event ({ key, shift, ctrl, alt, meta }): 'toggle' (F3), 'switch' (Tab and
-// Shift+Tab, only while split and when no control has the keyboard's focus ring), 'copy' (F5), 'move' (F6), or null.
-// Ctrl+Tab stays the tabs' key, ⌥Tab the shell's.
+// The keys of the split view, from a key event ({ key, shift, ctrl, alt, meta }): 'toggle' (F3), 'switch' (Tab, only
+// while split and when no control has the keyboard's focus ring), 'copy' (F5), 'move' (F6), or null. Shift+Tab is left
+// to the keyboard focus (sdk/focus.js), so the controls stay reachable: it enters them, and Tab then walks them with
+// the ring showing. Ctrl+Tab stays the tabs' key, ⌥Tab the shell's.
 export function splitKey(e, { split, ringed = false } = {}) {
   if (!e || e.ctrl || e.alt || e.meta) return null;
   if (e.key === 'F3' && !e.shift) return 'toggle';
   if (!split) return null;
-  if (e.key === 'Tab' && !ringed) return 'switch';
+  if (e.key === 'Tab' && !e.shift && !ringed) return 'switch';
   if (e.key === 'F5' && !e.shift) return 'copy';
   if (e.key === 'F6' && !e.shift) return 'move';
   return null;

@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import {
   PANE_FIELDS, SPLIT_STACK_W, otherSide, paneOf, splitOpen, splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan,
-  otherNavigate, cleanSplit, splitKey,
+  otherNavigate, cleanSplit, splitKey, transferCheck,
 } from '../../apps/files/splitmodel.js';
 
 const home = { type: 'dir', path: '/home/u' };
@@ -46,6 +46,13 @@ assert.deepEqual(paneOf(r2.tab), paneOf(tab));
 assert.deepEqual(r2.selected, ['/home/u/notes.txt']);
 assert.deepEqual(r2.split.sel, ['/home/u/Documents/a.pdf']);
 assert.equal(r2.split.side, 'start');
+// a pane without a chosen sort (Recents) never keeps the outgoing folder's (its date order stays)
+{
+  const rec = swapPanes({ ...tab, sortChosen: true }, { other: { loc: { type: 'recent' }, back: [], fwd: [], chain: [] }, sel: [], side: 'start' }, []);
+  assert.equal(rec.tab.sortChosen, false);
+  assert.equal(rec.tab.view, undefined);
+  assert.equal(rec.split.other.sortChosen, true);
+}
 // no split: nothing swaps
 assert.strictEqual(swapPanes(tab, null, []).tab, tab);
 
@@ -71,6 +78,10 @@ assert.equal(transferPlan(s1, ['/home/u/Documents/a.pdf']), null);
 assert.equal(transferPlan(s1, ['/home/u/Documents']), null);
 assert.equal(transferPlan(s1, ['/home/u']), null);                           // Documents is inside it
 assert.equal(transferPlan(s1, []), null);
+// and why nothing goes: the same folder (F5 right after F3), nothing on disk (the Trash's ids), no folder there
+assert.deepEqual(transferCheck(s0, ['/home/u/notes.txt']), { reason: 'same' });
+assert.deepEqual(transferCheck(s1, ['trash-id-1', 'app:files']), { reason: 'none' });
+assert.deepEqual(transferCheck({ other: { loc: { type: 'recent' } } }, ['/home/u/x']), { reason: 'noFolder' });
 assert.equal(transferPlan({ other: { loc: { type: 'trash' } } }, ['/home/u/x']), null);
 assert.deepEqual(transferPlan({ other: { loc: { type: 'dir', path: '/' } } }, ['/home/u/x']), { dir: '/', paths: ['/home/u/x'] });
 assert.equal(transferPlan({ other: { loc: { type: 'dir', path: '/' } } }, ['/x']), null);
@@ -99,7 +110,7 @@ assert.equal(splitKey(k('F3'), { split: false }), 'toggle');
 assert.equal(splitKey(k('F3'), { split: true }), 'toggle');
 assert.equal(splitKey(k('Tab'), { split: false }), null);                     // one pane: Tab moves the keyboard focus
 assert.equal(splitKey(k('Tab'), { split: true }), 'switch');
-assert.equal(splitKey(k('Tab', { shift: true }), { split: true }), 'switch');
+assert.equal(splitKey(k('Tab', { shift: true }), { split: true }), null);       // Shift+Tab enters the controls
 assert.equal(splitKey(k('Tab'), { split: true, ringed: true }), null);        // going through the controls: left alone
 assert.equal(splitKey(k('Tab', { ctrl: true }), { split: true }), null);      // Ctrl+Tab: the tabs
 assert.equal(splitKey(k('Tab', { alt: true }), { split: true }), null);       // ⌥Tab: the shell
@@ -132,7 +143,7 @@ assert.equal(splitKey(null), null);
   const langs = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
   for (const l of langs) {
     const d = JSON.parse(src(`assets/locales/${l}/files.json`));
-    for (const key of ['toggle', 'switch', 'copy', 'move', 'openOther', 'noFolder', 'clickToShow']) assert.ok(typeof d[`split.${key}`] === 'string' && d[`split.${key}`].trim(), `${l} split.${key}`);
+    for (const key of ['toggle', 'switch', 'copy', 'move', 'openOther', 'noFolder', 'clickToShow', 'sameFolder']) assert.ok(typeof d[`split.${key}`] === 'string' && d[`split.${key}`].trim(), `${l} split.${key}`);
   }
 }
 

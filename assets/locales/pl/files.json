@@ -433,5 +433,6 @@
   "split.move": "Przenieś do drugiego panelu",
   "split.openOther": "Otwórz w drugim panelu",
   "split.noFolder": "Drugi panel nie pokazuje folderu, do którego można skopiować lub przenieść",
-  "split.clickToShow": "Kliknij, aby pokazać tutaj to miejsce"
+  "split.clickToShow": "Kliknij, aby pokazać tutaj to miejsce",
+  "split.sameFolder": "Te elementy są już w folderze drugiego panelu"
 }

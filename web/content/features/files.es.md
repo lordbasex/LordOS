@@ -10,7 +10,7 @@ Archivos es el explorador de archivos propio de LordOS. Tiene pestañas, cuatro 
 
 Apretá **F3**, o elegí **Visualización → Vista dividida**, y la ventana muestra dos paneles lado a lado. Cada panel tiene su propia carpeta, su propio Atrás y Adelante, su propia vista y su propia selección. Una franja sobre cada panel dice qué carpeta muestra, y el panel en el que estás trabajando queda subrayado con el color de acento.
 
-- **Tab** pasa al otro panel y **Mayús+Tab** vuelve. Un clic en cualquier parte del otro panel hace lo mismo, y el elemento en el que hiciste clic queda seleccionado, listo para arrastrar.
+- **Tab** pasa al otro panel y vuelve. **Mayús+Tab** te lleva a los botones y campos de la ventana, y después Tab los recorre como siempre. Un clic en cualquier parte del otro panel hace lo mismo, y el elemento en el que hiciste clic queda seleccionado, listo para arrastrar.
 - **Arrastrá** archivos de un panel al otro, o a una carpeta dentro de él. Como en todo Archivos, arrastrar mueve y arrastrar con ⌥ copia.
 - **F5** copia la selección a la carpeta del otro panel y **F6** la mueve. Los dos están también en el menú Edición y en el menú del clic derecho de un archivo, junto a **Abrir en el otro panel** para una carpeta. Si un nombre ya existe, Archivos pregunta, como siempre.
 - Cada ventana recuerda su propia división.

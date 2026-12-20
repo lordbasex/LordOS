@@ -53,9 +53,9 @@ check('Tab keeps one pane active', JSON.stringify(boldOf('files.place.home').sor
 check('the active pane went into Dest, the other stayed at Home', count('inside.txt') === 1 && count('notes.txt') === 1, JSON.stringify(stripState()));
 check('the strips say where each pane is', JSON.stringify(stripState()) === JSON.stringify([{ text: 'Dest', bold: true }, { text: 'files.place.home', bold: false }]), JSON.stringify(stripState()));
 
-// back to the Home pane with Shift+Tab, notes.txt selected, F5 copies it into Dest, F6 moves it
-await key('Tab', 1);
-check('Shift+Tab goes back to the Home pane', JSON.stringify(boldOf('files.place.home')) === '[true]' && JSON.stringify(boldOf('Dest')) === '[false]', JSON.stringify(stripState()));
+// back to the Home pane with Tab, notes.txt selected, F5 copies it into Dest, F6 moves it
+await key('Tab');
+check('Tab goes back to the Home pane', JSON.stringify(boldOf('files.place.home')) === '[true]' && JSON.stringify(boldOf('Dest')) === '[false]', JSON.stringify(stripState()));
 await press(textNodes('notes.txt')[0]);
 await key('F5');
 check('F5 copies the selection into the other pane\'s folder', JSON.stringify(fsCalls) === JSON.stringify([`copy ${H}/notes.txt ${H}/Dest/notes.txt`]), JSON.stringify(fsCalls));
@@ -70,6 +70,14 @@ await flush();
 check('a press in the other pane makes it active', JSON.stringify(boldOf('Dest')) === '[true]' && JSON.stringify(boldOf('files.place.home')) === '[false]', JSON.stringify(stripState()));
 await key('F5');
 check('the pressed item is selected there', JSON.stringify(fsCalls) === JSON.stringify([`copy ${H}/Dest/inside.txt ${H}/inside.txt`]), JSON.stringify(fsCalls));
+
+// a right click on an item of the other pane (Home) makes it active and opens that item's menu
+ev('down', textNodes('photo.png')[0], 300, 100, 2); ev('up', textNodes('photo.png')[0], 300, 100, 2);
+await flush();
+check('a right click in the other pane makes it active', JSON.stringify(boldOf('files.place.home')) === '[true]', JSON.stringify(stripState()));
+check('and opens the item menu there', count('files.menu.getInfo') > 0 && count('files.split.copy') > 0, '');
+await key('Escape');
+await key('Tab');
 
 // F3 closes the split: the active pane (Dest) stays
 await key('F3');

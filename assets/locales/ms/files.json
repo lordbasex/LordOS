@@ -417,5 +417,6 @@
   "split.move": "Alih ke Anak Tetingkap Lain",
   "split.openOther": "Buka dalam Anak Tetingkap Lain",
   "split.noFolder": "Anak tetingkap lain tidak menunjukkan folder untuk disalin atau dialihkan",
-  "split.clickToShow": "Klik untuk menunjukkan tempat ini di sini"
+  "split.clickToShow": "Klik untuk menunjukkan tempat ini di sini",
+  "split.sameFolder": "Item tersebut sudah ada dalam folder anak tetingkap lain"
 }

@@ -425,5 +425,6 @@
   "split.move": "Digər panelə köçür",
   "split.openOther": "Digər paneldə aç",
   "split.noFolder": "Digər panel kopyalamaq və ya köçürmək üçün qovluq göstərmir",
-  "split.clickToShow": "Bu yeri burada göstərmək üçün klikləyin"
+  "split.clickToShow": "Bu yeri burada göstərmək üçün klikləyin",
+  "split.sameFolder": "Bu elementlər artıq digər panelin qovluğundadır"
 }

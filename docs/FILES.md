@@ -527,7 +527,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   skin's item view). The other pane is drawn by `OtherPane` with Files' own icon view (or the list, for the list,
   column and gallery views) and is read-only: a press anywhere in it swaps the two (`swapPanes`), so it becomes the
   tab, with the item pressed selected and ready to drag; a right click there opens the menu once it is active.
-- **Keys:** Tab and Shift+Tab switch panes (`splitKey`; only while no control shows the keyboard's focus ring, so Tab
+- **Keys:** Tab switches panes (`splitKey`; Shift+Tab is left to `sdk/focus.js`, so it enters the controls; Tab switches only while no control shows the keyboard's focus ring, so Tab
   still walks the controls when one does; the listener calls `preventDefault` so the focus doesn't move too); F5 copies
   and F6 moves the selection into the other pane's folder. Ctrl+Tab stays the tabs' key.
 - **Copy and move to the other pane** (F5, F6, the Edit menu, the item menu, and "Open in Other Pane" for a folder):
@@ -538,6 +538,8 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
   new: the other pane and its folders carry `dropPath`.
 - **Layout:** side by side, each pane half the files' area; one above the other below 640 px (`SPLIT_STACK_W`, a
   Workspaces tile). The row flips in right-to-left languages and the strips' text is aligned to the start.
+- **Scrolling:** a pane that becomes active is drawn by the active pane's view, which opens at the top and scrolls its
+  selected item into sight (`revealed`); the exact offset of each pane is not kept across a switch yet.
 - **Kept per window** in `winStates` with the tabs (it survives a remount, such as a language change); a malformed
   state reads back as no split (`cleanSplit`).
 - **App skins:** the view model has `split` (`on`, `side`, `other: { type, path, title }`, `canTransfer`) and the
@@ -568,7 +570,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 | ❖A | Select all |
 | Arrows, Home, End | Move the selection (in the list, → and ← expand and collapse) |
 | F3 | Split View: two panes side by side (see "Split view") |
-| Tab, ⇧Tab | With the split view on: the other pane (while no control shows the focus ring) |
+| Tab | With the split view on: the other pane (while no control shows the focus ring; ⇧Tab enters the controls) |
 | F5 / F6 | With the split view on: copy / move the selection into the other pane's folder |
 
 ## API (`lord.fs`, `sdk/fs.js`)

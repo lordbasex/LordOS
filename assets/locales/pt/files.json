@@ -425,5 +425,6 @@
   "split.move": "Mover para o outro painel",
   "split.openOther": "Abrir no outro painel",
   "split.noFolder": "O outro painel não mostra uma pasta para onde copiar ou mover",
-  "split.clickToShow": "Clique para mostrar este lugar aqui"
+  "split.clickToShow": "Clique para mostrar este lugar aqui",
+  "split.sameFolder": "Esses itens já estão na pasta do outro painel"
 }

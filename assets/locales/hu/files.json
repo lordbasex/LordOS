@@ -425,5 +425,6 @@
   "split.move": "Áthelyezés a másik panelre",
   "split.openOther": "Megnyitás a másik panelen",
   "split.noFolder": "A másik panel nem mutat mappát, ahová másolni vagy áthelyezni lehetne",
-  "split.clickToShow": "Kattintson, hogy ez a hely itt jelenjen meg"
+  "split.clickToShow": "Kattintson, hogy ez a hely itt jelenjen meg",
+  "split.sameFolder": "Ezek az elemek már a másik panel mappájában vannak"
 }

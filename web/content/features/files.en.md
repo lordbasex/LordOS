@@ -10,7 +10,7 @@ Files is LordOS's own file browser. It has tabs, four views (icons, list, column
 
 Press **F3**, or choose **View → Split View**, and the window shows two panes side by side. Each pane has its own folder, its own Back and Forward, its own view and its own selection. A strip above each pane names its folder, and the pane you are working in is underlined in the accent colour.
 
-- **Tab** moves to the other pane, and **Shift+Tab** moves back. A click anywhere in the other pane does the same, and the item you clicked is selected, ready to drag.
+- **Tab** moves to the other pane and back. **Shift+Tab** takes you to the window's buttons and fields, and Tab then walks through them as usual. A click anywhere in the other pane does the same, and the item you clicked is selected, ready to drag.
 - **Drag** files from one pane onto the other, or onto a folder inside it. As anywhere in Files, a drag moves and a drag with ⌥ copies.
 - **F5** copies the selection into the other pane's folder and **F6** moves it there. Both are also in the Edit menu and in a file's right-click menu, next to **Open in Other Pane** for a folder. If a name is already taken, Files asks, as it always does.
 - Each window keeps its own split.

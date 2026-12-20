@@ -425,5 +425,6 @@
   "split.move": "Siirrä toiseen paneeliin",
   "split.openOther": "Avaa toisessa paneelissa",
   "split.noFolder": "Toinen paneeli ei näytä kansiota, johon kopioida tai siirtää",
-  "split.clickToShow": "Napsauta näyttääksesi tämän paikan tässä"
+  "split.clickToShow": "Napsauta näyttääksesi tämän paikan tässä",
+  "split.sameFolder": "Nämä kohteet ovat jo toisen paneelin kansiossa"
 }

@@ -417,5 +417,6 @@
   "split.move": "もう一方のペインに移動",
   "split.openOther": "もう一方のペインで開く",
   "split.noFolder": "もう一方のペインにコピーまたは移動先のフォルダが表示されていません",
-  "split.clickToShow": "クリックするとこの場所をここに表示します"
+  "split.clickToShow": "クリックするとこの場所をここに表示します",
+  "split.sameFolder": "これらの項目はすでにもう一方のペインのフォルダにあります"
 }

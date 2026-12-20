@@ -433,5 +433,6 @@
   "split.move": "Mută în celălalt panou",
   "split.openOther": "Deschide în celălalt panou",
   "split.noFolder": "Celălalt panou nu arată un dosar în care să copiezi sau să muți",
-  "split.clickToShow": "Fă clic pentru a afișa acest loc aici"
+  "split.clickToShow": "Fă clic pentru a afișa acest loc aici",
+  "split.sameFolder": "Aceste elemente sunt deja în dosarul celuilalt panou"
 }

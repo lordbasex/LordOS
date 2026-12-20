@@ -417,5 +417,6 @@
   "split.move": "Pindahkan ke Panel Lain",
   "split.openOther": "Buka di Panel Lain",
   "split.noFolder": "Panel lain tidak menampilkan folder untuk menyalin atau memindahkan",
-  "split.clickToShow": "Klik untuk menampilkan tempat ini di sini"
+  "split.clickToShow": "Klik untuk menampilkan tempat ini di sini",
+  "split.sameFolder": "Item tersebut sudah ada di folder panel lain"
 }

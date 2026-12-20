@@ -425,5 +425,6 @@
   "split.move": "Déplacer dans l’autre volet",
   "split.openOther": "Ouvrir dans l’autre volet",
   "split.noFolder": "L’autre volet n’affiche pas de dossier où copier ou déplacer",
-  "split.clickToShow": "Cliquez pour afficher cet emplacement ici"
+  "split.clickToShow": "Cliquez pour afficher cet emplacement ici",
+  "split.sameFolder": "Ces éléments sont déjà dans le dossier de l’autre volet"
 }

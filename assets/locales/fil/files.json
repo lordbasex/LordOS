@@ -425,5 +425,6 @@
   "split.move": "Ilipat sa Kabilang Pane",
   "split.openOther": "Buksan sa Kabilang Pane",
   "split.noFolder": "Walang folder sa kabilang pane na mapagkokopyahan o mapaglilipatan",
-  "split.clickToShow": "I-click para ipakita rito ang lugar na ito"
+  "split.clickToShow": "I-click para ipakita rito ang lugar na ito",
+  "split.sameFolder": "Nasa folder na ng kabilang pane ang mga item na iyon"
 }

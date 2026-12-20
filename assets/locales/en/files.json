@@ -425,5 +425,6 @@
   "split.move": "Move to Other Pane",
   "split.openOther": "Open in Other Pane",
   "split.noFolder": "The other pane doesn’t show a folder to copy or move to",
-  "split.clickToShow": "Click to show this place here"
+  "split.clickToShow": "Click to show this place here",
+  "split.sameFolder": "Those items are already in the other pane’s folder"
 }
