@@ -117,7 +117,7 @@ export function RuleSheet({ app, appLabel, initial = {}, editId, suggestions = [
   );
   if (!overlay) return box;
   return (
-    <DenyView handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
+    <DenyView modal handsDeny="never" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)' }}>
       {box}
     </DenyView>
   );

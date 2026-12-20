@@ -1466,6 +1466,7 @@ EOF
         run "launch-gate-scene (sdk/windows.js agentLaunchRefused: a person-only app never opens from an agent's input)" node tests/focus_scene_test.mjs launch_gate_scene.mjs
         run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
         run "hands-scope-scene (sdk/handsscope.js: a person-only surface's sheets, dialogs and lists are person-only too; QA 2026-12-13)" node tests/focus_scene_test.mjs hands_scope_scene.mjs
+        run "modal-sheet-scene (QA Round 15 ED-1: a window's sheet keeps Tab; nothing behind it takes Space or Enter)" node tests/focus_scene_test.mjs modal_sheet_scene.mjs
     else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi
     # (security) a key typed while another window, a full-screen window's neighbour or a system prompt has the keyboard
     # never reaches a virtual machine's guest (wm.hasKeyboard, AppHost, apps/machines/model.js guestKeys)
