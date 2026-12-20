@@ -1550,6 +1550,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "editor-skin-scene (apps/editor regions, sdk/appskins.jsx)" node tests/menubar_test.mjs editor_skin_scene.mjs
     else skip "editor-skin-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA Round 15, TL-1 check) the Text Editor's unsaved text across a live change of language (LocaleRoot remounts)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "editor-locale-scene (sdk/index.js carryAcrossRemount: unsaved text kept across a language change)" node tests/menubar_test.mjs editor_locale_scene.mjs
+    else skip "editor-locale-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs

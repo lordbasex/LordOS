@@ -237,7 +237,7 @@ import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
 import { liveStartWindow } from './livestart.js';
-import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, runBeforeThemeSwitch } from './windows.js';
+import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, unsavedWorkIds, runBeforeThemeSwitch } from './windows.js';
 import { planSwitch, encodeCarry, decodeCarry, unsavedApps, CARRY_FILE, CARRY_DIR } from './themecarrymodel.js';
 export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
@@ -564,6 +564,30 @@ export function takeCarried(id) {
   return s;
 }
 
+// (QA Round 15, TL-1 check) A change of language or region remounts the whole interface (LocaleRoot below): every
+// window's React state goes, and the Text Editor came back with one empty "Untitled", its unsaved text lost with no
+// "Save changes?" at the close. Just before that remount the windows are asked for their carried states as a theme
+// switch asks them (wm.setUnsavedWork carry), and each gets its own back once with takeCarried(id) as it mounts again.
+// In memory only (the same JS context goes on); what no window took within REMOUNT_KEEP_MS is dropped, so a window
+// opened later with the same id never gets an old state. Stores that save a moment after the last change write now.
+const REMOUNT_KEEP_MS = 5000;
+export function carryAcrossRemount() {
+  runBeforeThemeSwitch();
+  const kept = [];
+  for (const id of unsavedWorkIds()) {
+    const hooks = unsavedWorkOf(id);
+    if (!hooks || typeof hooks.carry !== 'function') continue;
+    let s = null;
+    // a copy: the state must not change with the old tree's objects while it waits
+    try { const c = hooks.carry(); s = c == null ? null : JSON.parse(JSON.stringify(c)); } catch (e) { console.error(`carry across the language change (${id}):`, e?.message || e); s = null; }
+    if (!s || typeof s !== 'object') continue;
+    carriedIn.set(id, s);
+    kept.push([id, s]);
+  }
+  if (kept.length) setTimeout(() => { for (const [id, s] of kept) if (carriedIn.get(id) === s) carriedIn.delete(id); }, REMOUNT_KEEP_MS);
+}
+let localeKeyShown = null;   // the language and region LocaleRoot last drew with
+
 // Session: log out, lock the screen or go back to the login screen so another
 // user can sign in without closing this one (docs/SESSIONS.md). Locking and switching user need
 // lord-sessiond (managed()); in a session viewed only from the browser, locking closes the
@@ -700,14 +724,17 @@ function reopenAfterThemeSwitch() {
   if (top) setTimeout(() => { if (!reapplyThemeStack() && windowsStore.get().some((w) => w.id === top.id)) wmOf.raise(top.id); }, 900);
 }
 
-// Changing the language remounts the whole interface (windows, tabs and
-// sessions live in stores and are not lost).
-function LocaleRoot({ children }) {
+// Changing the language remounts the whole interface (windows, tabs and sessions live in stores and are not lost; a
+// window's state held only in React is carried across when its app can: carryAcrossRemount above).
+export function LocaleRoot({ children }) {
   const { lang, region } = useStore(locale);
   const rev = useStore(screenRev);
+  const key = `${lang}|${region}`;
+  if (localeKeyShown !== null && localeKeyShown !== key) carryAcrossRemount();
+  localeKeyShown = key;
   // the SDK's own surfaces, each in its layer (sdk/layers.js); the theme's tree is the base
   const at = (name, ...kids) => createElement(Layer, { name }, ...kids.map((k, i) => createElement(k, { key: i })));
-  return createElement(Fragment, { key: `${lang}|${region}` }, rev ? cloneElement(children, { screenRev: rev }) : children,
+  return createElement(Fragment, { key }, rev ? cloneElement(children, { screenRev: rev }) : children,
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
