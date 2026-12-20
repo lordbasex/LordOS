@@ -1,6 +1,6 @@
 // node server/tests/calculator_model_test.mjs — apps/calculator/model.js: the arithmetic, % and ± (GitHub #271).
 import assert from 'node:assert/strict';
-import { evaluate, addPercent, toggleSign } from '../../apps/calculator/model.js';
+import { evaluate, addPercent, toggleSign, fitSize, DISPLAY_SIZES } from '../../apps/calculator/model.js';
 
 const ev = (s, v) => assert.equal(evaluate(s), v, s);
 // what it did before
@@ -38,4 +38,15 @@ assert.equal(toggleSign('5×-'), '5×');
 assert.equal(toggleSign('(2+3)'), '(2+3)');      // a closed group is left as it is
 assert.equal(evaluate(toggleSign('5-3')), 8);
 assert.equal(evaluate(toggleSign('2+3')), -1);
+// GitHub #368: the big line's size, the largest that fits (a measure of 0.6 em per character here)
+const m = (t, size) => t.length * size * 0.6;
+assert.equal(fitSize('0', 260, m), 44);
+assert.equal(fitSize('12345678', 260, m), 44);           // 8 × 26.4 = 211
+assert.equal(fitSize('123456789012', 260, m), 34);       // 12 × 20.4 = 245
+assert.equal(fitSize('1'.repeat(40), 260, m), DISPLAY_SIZES.at(-1));   // too long for any: the smallest, never 0
+assert.equal(fitSize('1'.repeat(20), 260, m), 19);
+assert.equal(fitSize('123', 0, m), DISPLAY_SIZES.at(-1));
+assert.equal(fitSize('12', 260, () => { throw new Error('no measure'); }), 44);   // a guess without lord.measureText
+// what is typed is never smaller than 80 % of the result's size when both have the same length
+assert.ok(fitSize('12+34', 260, m) >= 0.8 * fitSize('46', 260, m));
 console.log('calculator-model-test: ok');
