@@ -3263,25 +3263,27 @@ namespace doesn't have, and the guest got `EINVAL` ("cp: Invalid argument"). Now
 account's): every guest uid and gid that creates a file (or a chown) becomes this account's, the only one virtiofsd can
 take. Nothing else in its arguments changes, and the other direction isn't translated: files here keep showing this
 account's uid and gid in the guest. lord-vm asks virtiofsd's `--help` once per start whether it knows the two options;
-one that doesn't (older than Debian 13's 1.13) gets the command line from before and lord-vm logs that a guest user of
+one without them gets the command line from before and lord-vm logs that a guest user of
 another uid can't create files there (it would otherwise end on the unknown option while lord-vm holds its socket, and
 the folder would be dead). The guest kernel checks permissions itself (virtiofs mounts with `default_permissions`), so
 for a guest user of another uid what it made shows as uid 1000's, mode as its umask left it (`0644`, `0755`):
 - it can create and copy files at the folder's top (the transfer folder is 0777), read them, delete them and make them
   again;
 - it **can't rewrite a file in place** (append, save over), and **can't create anything inside a folder it made** (a
-  `0755` folder shown as uid 1000's): `cp -r` of a folder makes the folder and refuses each file in it. A guest user
-  with umask 000, or the guest user of this account's uid, doesn't have this limit;
+  `0755` folder shown as uid 1000's): `cp -r` of a folder makes the folder and refuses each file in it (a guest user
+  with umask 000 would make folders it can write into: not tested);
 - the guest user with this account's uid (the agent's `tester`, a single-user guest's usual first user) works exactly as
   before: create, rewrite, folders and files inside them.
 
 **Measured on 2026-12-20** (virtiofsd 1.13.2, a Debian 13 guest under KVM started by this build's lord-vm on a
 Debian 13 test VM, host account uid 1000, the transfer folder writable): before, a guest user of uid 1001 got "Invalid
 argument" on `echo >`, `cp`, `mkdir` and `cp -r`; after, `echo >` and `cp` worked (the files here are owned by the
-account, the quarantine marks them as before), delete and make again worked, `>>` was refused ("Permission denied"),
+account), delete and make again worked, `>>` was refused ("Permission denied"),
 `mkdir` worked but a file inside it was refused, and `cp -r` made only the folder. The uid 1000 guest user and the
 guest's root were unchanged. A virtiofsd whose `--help` lacks the options (a stand-in) got the old command line and the
-log line, and the machine started with the folder.
+log line, and the machine started with the folder. `tests/vm_share_boot.sh` (24 of 24 on the amd64 PC, the same day,
+this build) ran with the options on its read-only share, its writable share and the transfer folder (each virtiofsd's
+command line read from `/proc`), the quarantine's marks included.
 
 *When a virtiofsd ends while the machine runs* (killed, crashed; *in development*, the agent kill tests of 12): QEMU can't
 be given a new vhost-user connection for a device it lost, so the folder is gone from the guest until the machine starts

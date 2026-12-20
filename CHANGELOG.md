@@ -560,7 +560,8 @@ In development (the latest release is 0.8.10.1-beta).
   but not rewrite a file in place nor create files inside a folder it made (`cp -r` makes only the folder). Checked on
   a real Debian 13 guest under KVM started by lord-vm (host uid 1000, guest users 1001 and 1000): before, "Invalid
   argument"; after, create and copy work, the limits above as described, uid 1000 and root unchanged; a virtiofsd
-  without the options keeps the old command line and the folder works.
+  without the options keeps the old command line and the folder works. `tests/vm_share_boot.sh` passes (24/24) with the
+  options on a read-only share, a writable share and the transfer folder.
 
 - **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
   In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
