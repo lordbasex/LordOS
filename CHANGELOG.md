@@ -1223,6 +1223,25 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
+- **Settings → Android says which Android is installed, stopped or running.** The page never named the Android
+  version. Its "Android apps" box now has a "Version" row under Status, for example "Android 17 · LineageOS 24.0
+  (build 20261214)", shown while Android is stopped too. No new root action and no image parsing in LordOS: at every
+  start `lord-droid` (LordOS-bridge 5385c11) reads `ro.build.version.release`, `ro.lineage.build.version` and the date
+  in `ro.lineage.version` from the system image it has just mounted (as root, before Android runs, never through a
+  link, 64 KiB at most) and writes `/var/lib/lordos/android/images/.image-info` (root's, 0644, by rename), stamped
+  with that `system.img`'s inode, size and modification time. `lord.android.state()` gains `version`
+  (`{ android, lineage, build }` or `null`, `js_droidsys.c`): `droida_image_version` (`src/droid/droid_admin.c`) takes
+  the record only when it is root's regular file, not a link and at most 1 KiB, its stamp is exactly the `system.img`
+  there now (a replaced image shows nothing until its next start), the versions are digits and dots (at most 12) and
+  the build exactly 8 digits. The row says "—" for an image not started since it was installed or replaced, or with
+  an older `lord-droid`; the "build" part is the image build's date, since the image carries no build counter of its
+  own. `sdk/androidsysmodel.js` (`androidVersionOf`, `androidVersionLabel`) checks the value again and picks one of
+  four texts by what the image says, in all 35 languages. Tests: `build/droid-admin-test` (parse, stale stamp in
+  each of its four parts, refused values, a record anyone could write, a link, no image), `tests/android_sys_model_test.mjs`
+  (the four texts and their catalog variables, junk refused), and on the bridge side `droid-test`
+  (`droid_image_info` from 16/23.2 and 17/24.0 build.prop texts) and a `boot-check.sh` check that compares the record
+  with Android's own `getprop`.
+
 - **Android apps the person chooses stop when their last window is closed (approved by the maintainer 2026-12-14;
   opt-in).** Closing an Android app's window only removed its task, so its services kept running: VLC kept playing
   audio with no window. Settings → Android has a new list, "Stop when its window closes": for an app turned on there,

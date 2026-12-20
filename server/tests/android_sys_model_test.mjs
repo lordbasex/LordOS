@@ -380,4 +380,28 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
   eq('the tick is one interval, never a chain of timeouts', /setInterval\(tick, 5000\);/.test(src) && !/setTimeout\(tick,/.test(src), true);
   eq('a refused stop and freeze go back to the model', /lifeRefused\('stop', idleBefore\)/.test(src) && /lifeRefused\('freeze', idleBefore\)/.test(src) && /e\.code === 'hands\.refused'/.test(src), true);
 }
+// the installed images' version (Settings → Android's "Version" row; lord-droid's .image-info through js_droidsys.c)
+{
+  const L = M.androidVersionLabel;
+  eq('version 17/24.0 with its build', L({ android: '17', lineage: '24.0', build: '20261214' }),
+    { key: 'android.version.full', vars: { android: '17', lineage: '24.0', build: '20261214' } });
+  eq('version 16/23.2, no build', L({ android: '16', lineage: '23.2', build: '' }),
+    { key: 'android.version.lineage', vars: { android: '16', lineage: '23.2', build: '' } });
+  eq('version: Android only', L({ android: '16', lineage: '', build: '' }).key, 'android.version.android');
+  eq('version: Android and build', L({ android: '16', build: '20261208' }).key, 'android.version.build');
+  eq('version: unknown is null (the row says —)', [L(null), L(undefined), L({}), L('17'), L({ android: '' })], [null, null, null, null, null]);
+  eq('version: junk refused', [L({ android: 'Baklava' }), L({ android: '17.' }), L({ android: '1..7' }), L({ android: 17 }),
+    L({ android: '1234567890123' })], [null, null, null, null, null]);
+  eq('version: a bad lineage or build is left out, never shown', L({ android: '17', lineage: '24.0<b>', build: '2026121' }).key, 'android.version.android');
+  const a = M.androidVersionOf({ android: '17', lineage: '24.0', build: '20261214' });
+  eq('same version kept', [M.sameAndroidVersion(a, { ...a }), M.sameAndroidVersion(null, null), M.sameAndroidVersion(a, null),
+    M.sameAndroidVersion(a, { ...a, build: '' })], [true, true, false, false]);
+  // every key the label can name is in the English catalog, each with exactly the variables it uses
+  const en = JSON.parse((await import('node:fs')).readFileSync(path.join(here, '../../assets/locales/en/android.json'), 'utf8'));
+  for (const k of ['full', 'lineage', 'build', 'android']) {
+    const txt = en[`version.${k}`] || '';
+    const want = ['android', ...(k === 'full' || k === 'lineage' ? ['lineage'] : []), ...(k === 'full' || k === 'build' ? ['build'] : [])];
+    eq(`catalog android.version.${k}`, [...txt.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), want.sort());
+  }
+}
 console.log(`android-sys-model-test: ${n}/${n} passed`);
