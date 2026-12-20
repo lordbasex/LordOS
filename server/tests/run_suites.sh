@@ -1556,6 +1556,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "editor-locale-scene (sdk/index.js carryAcrossRemount: unsaved text kept across a language change)" node tests/menubar_test.mjs editor_locale_scene.mjs
     else skip "editor-locale-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA Round 15, SH-3) a share to Android the person started wakes a paused Android and never starts a stopped one
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs
+    else skip "android-share-wake-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs

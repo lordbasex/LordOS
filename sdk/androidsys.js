@@ -12,6 +12,10 @@
 //   refreshAndroidSys()         reads lord.android.state() again
 //   ensureAndroid()             starts (or thaws) it for an app being opened; resolves when the admin action answered
 //   noteAndroidLaunch(pkg) / endAndroidLaunch(pkg)   that app's launch is pending (Android isn't frozen under it) / ended
+//   holdAndroidAwake()          (SH-3) a share the person started: Android isn't frozen or stopped until the returned
+//                               release() (HOLD_MAX_MS at most); never starts it
+//   wakeAndroidForShare()       (SH-3) thaws a paused Android for the person's own share; never starts a stopped one,
+//                               never for an AI agent's input; a promise of whether it thawed
 //   whenAndroidReady()          resolves 'ready', 'stopped' or 'timeout' (androidsysmodel.js launchWait): when an app may
 //                               be launched
 //   stopAndroid() / setAndroidMic(on) / restartAndroid()
@@ -226,6 +230,22 @@ export function thawAndroid() {
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   if (life.phase !== 'frozen') return Promise.resolve(false);
   return apply({ type: 'open', now: Date.now() });
+}
+
+// (QA Round 15, SH-3) a share the person started keeps Android awake (androidsysmodel.js 'hold'): the share sheet while
+// it is open, and the pick being sent. Returns release(); calling it again does nothing.
+let holdSeq = 0;
+export function holdAndroidAwake() {
+  const key = `share${++holdSeq}`;
+  life = step(life, { type: 'hold', key, now: Date.now() }).state;
+  let held = true;
+  return () => { if (!held) return; held = false; life = step(life, { type: 'hold-end', key }).state; };
+}
+// the person's share found Android paused (the sheet opened, or a pick is sent): thawed, as their own launch thaws it.
+// Never for an AI agent's input (the sheet and lord.android.share are the person's only anyway), never a start.
+export function wakeAndroidForShare() {
+  if (agentInput()) return Promise.resolve(false);
+  return thawAndroid().then((r) => r !== false, () => false);
 }
 
 // an app's launch is pending until its window maps (the windows event), it gives up, or LAUNCH_HOLD_MS: the lifecycle
