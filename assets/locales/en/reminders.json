@@ -8,6 +8,8 @@
   "defaultList": "Reminders",
   "delete": "Delete",
   "deleteList": "Delete list",
+  "deleteListTitle": "Delete “{name}”?",
+  "deleteListHint": "Every reminder in it is deleted too. This can't be undone.",
   "done": "Done",
   "due": "Due",
   "dueAt": "{date}, {time}",

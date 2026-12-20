@@ -21,6 +21,8 @@
   "delete": "Radera",
   "deleteAll": "Radera alla händelser",
   "deleteCalendar": "Radera kalender",
+  "deleteCalendarTitle": "Radera ”{name}”?",
+  "deleteCalendarHint": "Alla händelser i den raderas också. Det går inte att ångra.",
   "deleteFailed": "Händelsen kunde inte raderas.",
   "deleteThis": "Radera bara den här händelsen",
   "editCalendar": "Redigera kalender",

@@ -21,6 +21,8 @@
   "delete": "Sil",
   "deleteAll": "Tüm etkinlikleri sil",
   "deleteCalendar": "Takvimi sil",
+  "deleteCalendarTitle": "“{name}” silinsin mi?",
+  "deleteCalendarHint": "İçindeki tüm etkinlikler de silinir. Bu işlem geri alınamaz.",
   "deleteFailed": "Etkinlik silinemedi.",
   "deleteThis": "Yalnızca bu etkinliği sil",
   "editCalendar": "Takvimi düzenle",

@@ -30,7 +30,9 @@ int  mail_op_sends(const char *op);
  *    knows, so pim.c judges the item that is written over or removed, in every instance of it (master and overrides)
  *    and whichever request does it: with guests, it answers "hands.refused"; anything else is done as always
  *    (a reminder request never reaches an event at all, nor the reverse: pim.c item_other_kind). The app can't take the mark off: a
- *    request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild. */
+ *    request that already has a "hands" key is refused (-1), and a duplicate key is no JSON to lord-maild.
+ *  - a mail "delete" is marked the same way (QA Round 15, HC-1 sweep): lord-maild refuses the one that would remove
+ *    for good (in the Trash, in an account without one, "permanent"; maild.c), and moves any other to the Trash. */
 int  mail_notify_gate(const char *json, size_t len, int agent_input);
 char *mail_agent_mark(const char *json, size_t len, size_t *out_len);
 

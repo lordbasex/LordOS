@@ -22,6 +22,8 @@
   "delete": "Удалить",
   "deleteAll": "Удалить все события",
   "deleteCalendar": "Удалить календарь",
+  "deleteCalendarTitle": "Удалить «{name}»?",
+  "deleteCalendarHint": "Все события в нём тоже удаляются. Это действие нельзя отменить.",
   "deleteFailed": "Не удалось удалить событие.",
   "deleteThis": "Удалить только это событие",
   "editCalendar": "Изменить календарь",

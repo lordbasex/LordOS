@@ -28,6 +28,7 @@
 // A role comes from accessibilityRole (the SDK's controls set it; "none": not a control, only what it holds), else from what the node does: a View with a click
 // handler or focusable is a button, a Text is text, an Image an image, a Surface a Linux app's window (no tree: use a
 // screenshot), a Terminal a terminal.
+import { isAndroidWindowId } from './androidsysmodel.js';
 
 export const SYSTEM_Z = 100;
 
@@ -189,6 +190,19 @@ export function codeWindowKind(w) {
     return 'vm';
   }
   return '';
+}
+
+// (QA Round 15, AW-1) what the approval prompt (sdk/hands.jsx HandsApprove) names as the place the keys go, one closed
+// word: 'terminal' (a terminal view or a terminal's window: the caller says so), 'android' (an Android app's window: app
+// id "waydroid.<package>" or Android's own "Waydroid"), 'machine' (a machine's console, display or guest window),
+// 'linux' (any other Linux or X11 app's window that counts, codeWindowKind), '' anything else (the generic words). Only
+// the words change: the call's risk and whether it asks stay codeWindowKind's and the terminal test's.
+export function typedIntoWord(w, terminal) {
+  if (terminal) return 'terminal';
+  const kind = codeWindowKind(w);
+  if (kind === 'vm') return 'machine';
+  if (kind !== 'linux') return '';
+  return isAndroidWindowId((w.args || {}).appId) ? 'android' : 'linux';
 }
 
 // the role of a host node, or '' for a plain container

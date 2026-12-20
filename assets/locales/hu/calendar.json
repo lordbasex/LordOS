@@ -21,6 +21,8 @@
   "delete": "Törlés",
   "deleteAll": "Összes esemény törlése",
   "deleteCalendar": "Naptár törlése",
+  "deleteCalendarTitle": "Törli: „{name}”?",
+  "deleteCalendarHint": "Az összes benne lévő esemény is törlődik. Ez nem vonható vissza.",
   "deleteFailed": "Az eseményt nem sikerült törölni.",
   "deleteThis": "Csak ennek az eseménynek a törlése",
   "editCalendar": "Naptár szerkesztése",
