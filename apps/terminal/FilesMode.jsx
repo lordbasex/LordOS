@@ -533,7 +533,8 @@ function Sheet({ t, sheet, setSheet, onApply, onSha, sudo }) {
           {plain ? <Button primary label={tr('terminal.files.close')} onClick={() => setSheet(null)} /> : (
             <>
               <Button label={tr('terminal.files.cancel')} onClick={() => setSheet(null)} />
-              <Button primary label={tr(s.kind === 'delete' ? 'terminal.files.delete' : 'terminal.files.apply')} onClick={onApply} />
+              {/* a delete on the remote computer is for good (no Trash there): final everywhere (docs/HANDS.md "Final controls") */}
+              <Button primary final={s.kind === 'delete' ? true : undefined} label={tr(s.kind === 'delete' ? 'terminal.files.delete' : 'terminal.files.apply')} onClick={onApply} />
             </>
           )}
         </View>

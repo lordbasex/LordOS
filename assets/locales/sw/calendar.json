@@ -21,6 +21,8 @@
   "delete": "Futa",
   "deleteAll": "Futa matukio yote",
   "deleteCalendar": "Futa kalenda",
+  "deleteCalendarTitle": "Futa “{name}”?",
+  "deleteCalendarHint": "Matukio yake yote pia yanafutwa. Hili haliwezi kutenduliwa.",
   "deleteFailed": "Tukio halikuweza kufutwa.",
   "deleteThis": "Futa tukio hili pekee",
   "editCalendar": "Hariri kalenda",

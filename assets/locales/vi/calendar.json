@@ -20,6 +20,8 @@
   "delete": "Xóa",
   "deleteAll": "Xóa tất cả sự kiện",
   "deleteCalendar": "Xóa lịch",
+  "deleteCalendarTitle": "Xóa “{name}”?",
+  "deleteCalendarHint": "Mọi sự kiện trong đó cũng bị xóa. Không thể hoàn tác thao tác này.",
   "deleteFailed": "Không thể xóa sự kiện.",
   "deleteThis": "Chỉ xóa sự kiện này",
   "editCalendar": "Sửa lịch",

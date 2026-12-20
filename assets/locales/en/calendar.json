@@ -21,6 +21,8 @@
   "delete": "Delete",
   "deleteAll": "Delete all events",
   "deleteCalendar": "Delete calendar",
+  "deleteCalendarTitle": "Delete “{name}”?",
+  "deleteCalendarHint": "Every event in it is deleted too. This can't be undone.",
   "deleteFailed": "The event could not be deleted.",
   "deleteThis": "Delete this event only",
   "editCalendar": "Edit calendar",

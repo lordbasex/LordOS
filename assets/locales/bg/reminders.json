@@ -8,6 +8,8 @@
   "defaultList": "Напомняния",
   "delete": "Изтрий",
   "deleteList": "Изтрий списъка",
+  "deleteListTitle": "Да се изтрие ли „{name}“?",
+  "deleteListHint": "Всички напомняния в него също се изтриват. Това не може да бъде отменено.",
   "done": "Готово",
   "due": "Срок",
   "dueAt": "{date}, {time}",

@@ -21,6 +21,8 @@
   "delete": "حذف کریں",
   "deleteAll": "تمام ایونٹس حذف کریں",
   "deleteCalendar": "کیلنڈر حذف کریں",
+  "deleteCalendarTitle": "”{name}“ حذف کریں؟",
+  "deleteCalendarHint": "اس کے تمام ایونٹس بھی حذف ہو جاتے ہیں۔ اسے واپس نہیں کیا جا سکتا۔",
   "deleteFailed": "ایونٹ حذف نہیں ہو سکا۔",
   "deleteThis": "صرف یہ ایونٹ حذف کریں",
   "editCalendar": "کیلنڈر میں ترمیم کریں",

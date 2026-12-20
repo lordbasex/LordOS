@@ -22,6 +22,8 @@
   "delete": "Ištrinti",
   "deleteAll": "Ištrinti visus įvykius",
   "deleteCalendar": "Ištrinti kalendorių",
+  "deleteCalendarTitle": "Ištrinti „{name}“?",
+  "deleteCalendarHint": "Taip pat ištrinami visi jo įvykiai. Šio veiksmo atšaukti negalėsite.",
   "deleteFailed": "Įvykio ištrinti nepavyko.",
   "deleteThis": "Ištrinti tik šį įvykį",
   "editCalendar": "Redaguoti kalendorių",

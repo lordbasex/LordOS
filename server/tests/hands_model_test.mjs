@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow, androidOpenStep, launchedWindow } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, typedIntoWord, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow, androidOpenStep, launchedWindow } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -329,6 +329,13 @@ yes('the prompt says a program of the account asked', /program running on your a
     yes('code: the Machines library, a machine\'s settings, snapshots and storage do not', codeWindowKind({ id: 'machines', app: 'machines' }) === '' &&
       ['configure', 'snapshots', 'storage', 'settings'].every((k) => codeWindowKind({ id: `machines#${k}`, app: 'machines', args: { [k]: 'x' } }) === ''));
     yes('code: a native window does not; nothing is nothing', codeWindowKind({ id: 'notes', app: 'notes' }) === '' && codeWindowKind(null) === '');
+    // (QA Round 15, AW-1) the approval prompt's words for where the keys go: one closed word per kind of target
+    yes('into: an Android app\'s window and Android\'s own say android', typedIntoWord(lin('waydroid.org.fossify.notes'), false) === 'android' && typedIntoWord(lin('Waydroid'), false) === 'android');
+    yes('into: a bare "waydroid." or a lookalike is a Linux app', typedIntoWord(lin('waydroid.'), false) === 'linux' && typedIntoWord(lin('xwaydroid.app'), false) === 'linux' && typedIntoWord(lin('waydroid'), false) === 'linux');
+    yes('into: a machine\'s console says machine', typedIntoWord({ id: 'machines#vm1', app: 'machines', args: { machine: '/m', name: 'm' } }, false) === 'machine');
+    yes('into: any other Linux app says linux', typedIntoWord(lin('com.visualstudio.code'), false) === 'linux' && typedIntoWord(lin(''), false) === 'linux');
+    yes('into: a terminal is a terminal wherever it is', typedIntoWord(lin('org.gnome.terminal'), true) === 'terminal' && typedIntoWord({ id: 'terminal', app: 'terminal' }, true) === 'terminal' && typedIntoWord(null, true) === 'terminal');
+    yes('into: what does not count says nothing (the generic words)', typedIntoWord(lin('firefox'), false) === '' && typedIntoWord({ id: 'notes', app: 'notes' }, false) === '' && typedIntoWord(null, false) === '');
     yes('code: the exemption list is short, lower case and holds no terminal', TYPED_SAFE_LINUX_IDS.size <= 20 && [...TYPED_SAFE_LINUX_IDS].every((x) => x === x.toLowerCase() && !/term|konsole|foot|kitty|code|shell/.test(x)));
   }
   { // (security review) a menu item, a tab and a link are often a file's, a folder's or a page's name: role only

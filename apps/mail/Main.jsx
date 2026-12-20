@@ -245,6 +245,10 @@ export function MailMain() {
   const acctFolders = (acct) => folders.find((a) => a.id === acct)?.folders || [];
   const specialOf = (acct, name) => acctFolders(acct).find((f) => f.name === name)?.special || '';
   const specialName = (acct, sp) => acctFolders(acct).find((f) => f.special === sp)?.name;
+  // Delete here removes for good (lord-maild: in the Trash, or an account without one): the toolbar's Delete is then the
+  // person's own press (docs/HANDS.md "Final controls"); lord-maild refuses that delete to an AI agent's input whatever
+  // asked for it (a key, a menu row: maild.c)
+  const deletesForGood = (it = sel) => !!it && (specialOf(it.acct, it.folder) === 'trash' || !specialName(it.acct, 'trash'));
   // a folder the person opens is read from the server now (listmodel.js openSync): the only thing that reads Gmail's
   // "All Mail", and what brings a folder the first sync has not reached yet. Once the folder list knows the folder.
   const openKey = src.kind === 'folder' && acctFolders(src.acct).some((f) => f.name === src.folder) ? `${src.acct}\u0000${src.folder}` : '';
@@ -509,7 +513,7 @@ export function MailMain() {
       {reading1 ? <ToolbarButton icon="↑" title={t('mail.layout.prev')} onClick={() => step(-1)} /> : null}
       {reading1 ? <ToolbarButton icon="↓" title={t('mail.layout.next')} onClick={() => step(1)} /> : null}
       <Button primary small icon="✎" label={t('mail.compose.newMessage')} onClick={() => compose()} style={{ marginHorizontal: 4 }} />
-      <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} onClick={() => act.remove()} />
+      <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} final={deletesForGood()} onClick={() => act.remove()} />
       <ToolbarButton icon={<Glyph kind="archive" size={16} color={th.text} />} label={wide ? t('mail.archive') : undefined} title={t('mail.archive')} disabled={!sel} onClick={() => act.archive()} />
       {sel ? <MenuButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} items={moveItems(sel)} />
         : <ToolbarButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} disabled />}
