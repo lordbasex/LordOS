@@ -8,6 +8,8 @@
   "defaultList": "提醒事項",
   "delete": "刪除",
   "deleteList": "刪除清單",
+  "deleteListTitle": "要刪除「{name}」嗎？",
+  "deleteListHint": "其中的所有提醒事項也會被刪除。此動作無法還原。",
   "done": "完成",
   "due": "到期",
   "dueAt": "{date} {time}",

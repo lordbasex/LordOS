@@ -346,18 +346,29 @@ int main(void) {
                 check(req(3, "{\"op\":\"contact-delete\",\"hands\":true,\"book\":\"c1\",\"uid\":\"u1\"}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Contacts: \"hands\" is not the app's word");
                 check(req(1, "{\"op\":\"ev-list\",\"from\":1,\"to\":2}", NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Calendar, an agent's input: a read is marked as well (lord-maild does nothing with it)");
                 check(req(0, "{\"op\":\"list\",\"acct\":\"w\",\"folder\":\"INBOX\"}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Mail's own requests are not marked");
+                /* (QA Round 15, HC-1 sweep) a mail delete is marked: lord-maild refuses the one that would remove for good */
+                const char *mdel = "{\"op\":\"delete\",\"acct\":\"w\",\"folder\":\"Trash\",\"uids\":[1]}";
+                check(req(0, mdel, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,\"op\":\"delete\"", 27), "Mail, an agent's input: a delete goes on marked (lord-maild knows whether it removes for good)");
+                n0 = req_count;
+                check(req(0, "{\"op\":\"delete\",\"hands\":false,\"acct\":\"w\",\"folder\":\"Trash\",\"uids\":[1]}", NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused") && req_count == n0,
+                      "Mail: \"hands\" on a delete is not the app's word");
+                check(req(0, "{\"op\":\"move\",\"acct\":\"w\",\"folder\":\"INBOX\",\"to\":\"Trash\",\"uids\":[1]}", NULL, 0) == BST_OK && strncmp(req_json, "{\"hands\"", 8), "Mail, an agent's input: a move is not marked");
                 check(req(1, forged, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands.refused"), "Calendar: a request that brings its own \"hands\" is refused");
                 check(req(0, guests, NULL, 0) == BST_ERROR && req(0, del, NULL, 0) == BST_OK && !strncmp(req_json, "{\"hands\":true,", 14), "Mail's own calendar requests: the same");
                 agent_owns = 0;
                 check(req(1, guests, NULL, 0) == BST_OK && !strcmp(req_json, guests), "Calendar, the person's own: an event with guests is saved, unmarked");
                 check(req(1, del, NULL, 0) == BST_OK && !strcmp(req_json, del), "Calendar, the person's own: a delete, unmarked");
                 check(req(1, forged, NULL, 0) == BST_ERROR, "Calendar, the person's own: \"hands\" is still not the app's word");
+                check(req(0, mdel, NULL, 0) == BST_OK && !strcmp(req_json, mdel), "Mail, the person's own: a delete, unmarked");
                 size_t ml = 0;
                 const char *raw = "  {\"op\":\"ev-delete\",\"uid\":\"u\"}";
                 char *m = mail_agent_mark(raw, strlen(raw), &ml);
                 check(m && !strcmp(m, "{\"hands\":true,\"op\":\"ev-delete\",\"uid\":\"u\"}") && ml == strlen(m), "the mark: the first key, after leading blanks");
                 free(m);
-                check(!mail_agent_mark("{\"op\":\"list\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"send\"}", 13, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the calendar and contacts requests, only an object");
+                check(!mail_agent_mark("{\"op\":\"list\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"send\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"move\"}", 13, &ml) && !mail_agent_mark("{\"op\":\"deletex\"}", 16, &ml) && !mail_agent_mark("[1]", 3, &ml) && !mail_agent_mark("nope", 4, &ml), "the mark: only the calendar and contacts requests and a mail delete, only an object");
+                m = mail_agent_mark("{\"op\":\"delete\"}", 15, &ml);
+                check(m && !strcmp(m, "{\"hands\":true,\"op\":\"delete\"}"), "the mark: a mail delete");
+                free(m);
                 static const char *const pim[] = { "ev-save", "ev-delete", "ev-import", "ev-list", "ev-anything-new", "todo-save", "todo-delete", "todo-list", "cal-create", "cal-update", "cal-delete", "book-delete", "contact-save", "contact-delete", "contact-import" };
                 int all = 1;
                 for (size_t i = 0; i < sizeof pim / sizeof pim[0]; i++) {

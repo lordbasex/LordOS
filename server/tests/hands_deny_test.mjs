@@ -436,6 +436,21 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const walk = (dir) => readdirSync(`${root}${dir}`, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(jsx|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
   const finalRows = isolated.flatMap((id) => walk(`apps/${id}`).flatMap((f) => src(f).split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /\{[^{}]*\blabel:[^{}]*\bfinal: true|\{[^{}]*\bfinal: true[^{}]*\blabel:/.test(l)).map(([f2, n]) => `${f2}:${n}`)));
   yes(`no isolated app's menu has a final row (${finalRows})`, finalRows.length === 0);
+  // (QA Round 15, HC-1) a delete with no Trash or undo is final everywhere (handsFinal true, never only 'auto'), in an
+  // isolated app as in Files: its confirmation's button, or the button itself when it deletes at once. A menu row there
+  // only opens a confirmation (it can't carry a final row, above)
+  const ct = src('apps/contacts/index.jsx'), ce = src('apps/calendar/editor.jsx'), ci = src('apps/calendar/index.jsx'), ri = src('apps/reminders/index.jsx');
+  yes('Contacts: the delete confirmation\'s Delete is final', /<Button key="d" primary destructive final label=\{t\('contacts\.delete'\)\}/.test(ct));
+  yes('Contacts: deleting a group asks the same confirmation', /onDeleteGroup=\{\(g\) => setSheet\(\{ confirm: g \}\)\}/.test(ct) && !/onDeleteGroup=\{\(g\) => \{ contacts\.remove/.test(ct));
+  yes('Calendar: an event\'s Delete and a series\' two answers are final buttons', /<Button destructive final label=\{t\('calendar\.delete'\)\}/.test(ce)
+    && /<Button destructive final label=\{t\('calendar\.deleteThis'\)\}/.test(ce) && /<Button destructive final label=\{t\('calendar\.deleteAll'\)\}/.test(ce) && !/MenuList/.test(ce));
+  yes('Calendar: "Delete calendar" only asks; the confirmation\'s Delete is final', /onClick: \(\) => onDelete\(cal\) \}/.test(ci) && !/calendars\.remove\(cal\.id\)/.test(ci)
+    && /<Button key="d" primary destructive final label=\{t\('calendar\.delete'\)\}/.test(ci));
+  yes('Reminders: a reminder\'s Delete is final; "Delete list" only asks and its confirmation\'s Delete is final', /<Button small destructive final label=\{t\('reminders\.delete'\)\} onClick=\{del\} \/>/.test(ri)
+    && /onClick: \(\) => onDelete\(list\) \}/.test(ri) && !/calendars\.remove\(list\.id\)/.test(ri) && /<Button key="d" primary destructive final label=\{t\('reminders\.delete'\)\}/.test(ri));
+  yes('Mail: the toolbar\'s Delete is final where it deletes for good', /final=\{deletesForGood\(\)\} onClick=\{\(\) => act\.remove\(\)\}/.test(src('apps/mail/Main.jsx')));
+  yes('lord-maild refuses an agent\'s delete for good, whatever asked for it', /!strcmp\(op, "delete"\) && json_bool\(args, "hands", 0\)/.test(src('server/src/mail/maild.c'))
+    && /op_marked\(const char \*op\) \{ return op_notifies\(op\) \|\| \(op && !strcmp\(op, "delete"\)\); \}/.test(src('server/src/mail/mailgate.c')));
   // one test (sdk/menunav.js rowDeny) for a row's own mark and for the submenu's: a row holdsPersonRow counts is marked itself
   yes('the SDK\'s menu rows take their handsDeny from rowDeny', /handsDeny=\{rowDeny\(it\)\}/.test(src('sdk/contextmenu.jsx')) && /handsDeny=\{rowDeny\(it\)\}/.test(c));
   yes('holdsPersonRow asks rowDeny', /rowDeny\(it\) !== undefined \|\| it\.final === true/.test(src('sdk/menunav.js')));

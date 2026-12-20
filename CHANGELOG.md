@@ -14,6 +14,44 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **HC-1: an irreversible delete is final everywhere, in every native app (QA Round 15, 2026-12-20).** In Contacts
+  (an isolated app) an agent deleted a contact for good by its coordinates: the "Delete …? This cannot be undone."
+  sheet's Delete was a destructive button, final (`'auto'`) only inside a person-only surface or a lent window. Now a
+  delete with no Trash and no undo is the person's own press in every window (`handsFinal` true, never only `'auto'`),
+  as Files' Delete Immediately and Machines' delete already were. Swept and changed: Contacts' delete confirmation's
+  Delete (`final`), and deleting a group, which deleted at once, now asks the same confirmation; Calendar's event Delete
+  (`final`) and a series' "Delete this event only" / "Delete all events", now two final buttons instead of menu rows (an
+  isolated app's menu can't carry a final row: `tests/hands_deny_test.mjs`); Calendar's "Delete calendar" and
+  Reminders' "Delete list", which deleted a whole local calendar or list at once from a menu row, now open a
+  confirmation whose Delete is final (new strings in all 35 languages); a reminder's Delete (`final`); Mail's toolbar
+  Delete where it deletes for good (in the Trash, or an account without one), Quick Parts' Remove, and the Terminal's
+  remote delete in its files view (`final`). Mail's delete for good had no confirmation and can be reached by a key or
+  a menu row too, so lord-maild now refuses it to an agent's input: lord-server marks every mail `delete` while an
+  agent owns the input (`mail_agent_mark`, as it marks the calendar and contacts requests; a `hands` key from the app
+  is refused) and lord-maild answers `hands.refused` to a marked one that would remove for good (in the Trash, in an
+  account without one, or asked `permanent`); any other delete still goes to the Trash (`maild.c`), and the job itself
+  refuses a marked delete that would expunge, should the Trash go away between the request and the job (`imap.c`). Left as they are:
+  destructive `ConfirmDialog`s (Databases' delete rows and drop field, Machines' storage, Photos' and Files' cloud
+  delete, the Cleaner, Mail's templates and labels, Hands' audit clear), which are `handsDeny` and so already the
+  person's own with a final OK; deletes that go to the Trash (Files, Notes, Fonts); the person-only apps (Passwords,
+  Backups, Disks), whose 'auto' finals are final there; Clock's alarm Delete. Calendar's earlier rule that "an event
+  without guests is the agent's to change" stays for changing it; deleting any event is now the person's
+  (`docs/HANDS.md` "Final controls"). Tests: `tests/hands_e2e.py` `contacts_final` (19 checks: the Delete marked
+  `{final}`; Return, Space and KP_Enter with the sheet up, two clicks and a double click at its coordinates, a click by
+  its ref, and Space and Return once the agent's Tab reaches it are all refused; the contact stays, on the disk too; the
+  person's own press deletes it), `tests/mail_fixture/trash_scenario.py` (new, in `make test`: the real lord-maild
+  against the fixture IMAP server refuses an agent's delete in the Trash and a `permanent` one, and moves one from the
+  Inbox to the Trash, while the person's own delete in the Trash goes on), `build/brokermail-test` (+5: a mail delete marked, a forged `hands` refused, a move unmarked, the
+  person's unmarked) and `tests/hands_deny_test.mjs` (+7, one per site).
+- **AW-1: the "Ask me" prompt names where the keys go (QA Round 15, low, wording).** Typing into an Android app asked
+  "…type into a program that can run commands… a Linux app or a virtual machine" (Android windows are Linux surfaces).
+  The shell now says, with each target and keys answer, one closed word for where the keys go (`sdk/handsmodel.js`
+  `typedIntoWord`: `terminal`, `android` for app id `waydroid.<package>` or Android's own window, `machine`, `linux`);
+  lord-server keeps it with the approval (`into`, only those four words, else empty) and the prompt says "an Android
+  app", "a virtual machine", "a Linux app" or "a terminal", each in a whole sentence of its own in all 35 languages; a
+  shell field such as Search, or anything else, gets the generic sentence, now worded without naming a kind of window.
+  Only the words: the risk and whether it asks are decided as before. Tests: `tests/hands_model_test.mjs` (+6).
+
 - **HI-1 follow-up: three gaps in the isolated-app gate closed (automated security review of #495, 2026-12-20).**
   (1) A control below the tree's depth limit (60 lines deep) was never a line, so a press by coordinates on a final one
   passed: the tree answer now says `deep` when the limit left anything unwalked, and lord-server refuses a press (and a
@@ -505,6 +543,15 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+
+- **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
+  In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
+  Configure lets the folder be on while the agent is off. Such a machine has the folder's device but no agent port, so
+  the folder never appeared in the guest, while the window's Sharing menu kept saying "Not in the machine yet: it
+  appears once the machine's agent answers". The menu now says "Guest agent off" and offers "Turn it on in Configure →
+  Guest agent, then start the machine again", which opens Configure at the agent's section (`transferState` gives
+  `noAgent`; `server/tests/vm_model_test.mjs`). Nothing is turned on by itself: the agent stays the person's choice.
+  The files in the host's `<library>/Transfer/<name>` were never touched; only the guest's view of them was missing.
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own

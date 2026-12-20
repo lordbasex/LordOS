@@ -4,7 +4,7 @@ import { View, Text, useTheme, Button, Toggle, TextInput, ScrollView, calendars,
 import { useRef, useState } from 'react';
 import {
   RED, COLORS, sod, addDays, ymd, parseYmd, minutesOf, atMinutes, Sheet, Field, Choice, TextArea, DateField, TimeField, ColorSwatches,
-  Popover, MenuList,
+  Popover,
 } from './ui.jsx';
 
 const ALERTS = [0, 5, 10, 15, 30, 60, 1440];
@@ -121,13 +121,15 @@ export function EventSheet({ ev, isNew, cals, onClose }) {
     <Sheet width={500} title={isNew ? t('calendar.newEvent') : null} footer={[
       !isNew ? (
         <View key="del" ref={delRef}>
-          <Button destructive label={t('calendar.delete')} onClick={() => (recurring ? setAskDelete(true) : remove({}))} />
+          {/* final everywhere (docs/HANDS.md "Final controls"): an event deleted here is gone for good, with no Trash.
+              A series' two answers are final buttons, not menu rows: an isolated app's menu can't carry a final row */}
+          <Button destructive final label={t('calendar.delete')} onClick={() => (recurring ? setAskDelete(true) : remove({}))} />
           {askDelete && (
             <Popover anchor={delRef} width={240} onClose={() => setAskDelete(false)}>
-              <MenuList onDone={() => setAskDelete(false)} items={[
-                { label: t('calendar.deleteThis'), destructive: true, onClick: () => remove({ occ: ev.occ }) },
-                { label: t('calendar.deleteAll'), destructive: true, onClick: () => remove({ all: true }) },
-              ]} />
+              <View style={{ padding: 8, gap: 6 }}>
+                <Button destructive final label={t('calendar.deleteThis')} onClick={() => { setAskDelete(false); remove({ occ: ev.occ }); }} />
+                <Button destructive final label={t('calendar.deleteAll')} onClick={() => { setAskDelete(false); remove({ all: true }); }} />
+              </View>
             </Popover>
           )}
         </View>

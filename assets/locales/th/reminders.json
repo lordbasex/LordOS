@@ -8,6 +8,8 @@
   "defaultList": "เตือนความจำ",
   "delete": "ลบ",
   "deleteList": "ลบรายการ",
+  "deleteListTitle": "ลบ “{name}” หรือไม่",
+  "deleteListHint": "การเตือนความจำทั้งหมดในนั้นจะถูกลบด้วย ไม่สามารถเลิกทำการกระทำนี้ได้",
   "done": "เสร็จสิ้น",
   "due": "กำหนด",
   "dueAt": "{date}, {time}",

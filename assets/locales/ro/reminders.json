@@ -8,6 +8,8 @@
   "defaultList": "Mementouri",
   "delete": "Șterge",
   "deleteList": "Șterge lista",
+  "deleteListTitle": "Ștergeți „{name}”?",
+  "deleteListHint": "Toate mementourile din ea sunt șterse și ele. Această acțiune nu poate fi anulată.",
   "done": "Gata",
   "due": "Termen",
   "dueAt": "{date}, {time}",

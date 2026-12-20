@@ -8,6 +8,8 @@
   "defaultList": "Muistutukset",
   "delete": "Poista",
   "deleteList": "Poista lista",
+  "deleteListTitle": "Poistetaanko ”{name}”?",
+  "deleteListHint": "Myös kaikki sen muistutukset poistetaan. Tätä ei voi kumota.",
   "done": "Valmis",
   "due": "Määräaika",
   "dueAt": "{date} klo {time}",

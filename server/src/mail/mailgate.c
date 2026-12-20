@@ -67,6 +67,9 @@ static int op_notifies(const char *op) {
     for (size_t i = 0; op && i < sizeof pre / sizeof pre[0]; i++) if (!strncmp(op, pre[i], strlen(pre[i]))) return 1;
     return 0;
 }
+/* the requests lord-server marks while an AI agent owns the input: the calendar and contacts ones, and a mail "delete"
+ * (lord-maild refuses one that would remove for good: maild.c) */
+static int op_marked(const char *op) { return op_notifies(op) || (op && !strcmp(op, "delete")); }
 static int has_guests(const JVal *o) {
     const JVal *att = o && o->type == J_OBJ ? json_get(o, "att") : NULL;
     return att && att->type == J_ARR && att->kid;
@@ -76,9 +79,9 @@ int mail_notify_gate(const char *json, size_t len, int agent_input) {
     if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
     int r = 0;
     const char *op = json_str(d.root, "op");
+    /* "hands" is lord-server's own word on these requests: never the app's, whoever has the input */
+    if (op_marked(op) && json_get(d.root, "hands")) r = -1;
     if (op_notifies(op)) {
-        /* "hands" is lord-server's own word on these requests: never the app's, whoever has the input */
-        if (json_get(d.root, "hands")) r = -1;
         if (agent_input && (has_guests(json_get(d.root, "event")) || has_guests(json_get(d.root, "todo")))) r = -1;
     }
     json_free(&d);
@@ -88,7 +91,7 @@ char *mail_agent_mark(const char *json, size_t len, size_t *out_len) {
     static const char mark[] = "{\"hands\":true,";
     JDoc d;
     if (!json || json_parse(json, len, &d, NULL, 0)) return NULL;
-    int ours = d.root && d.root->type == J_OBJ && op_notifies(json_str(d.root, "op"));
+    int ours = d.root && d.root->type == J_OBJ && op_marked(json_str(d.root, "op"));
     json_free(&d);
     size_t at = 0;
     while (at < len && (json[at] == ' ' || json[at] == '\t' || json[at] == '\n' || json[at] == '\r')) at++;

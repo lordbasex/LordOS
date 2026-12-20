@@ -21,6 +21,8 @@
   "delete": "हटाएँ",
   "deleteAll": "सभी इवेंट हटाएँ",
   "deleteCalendar": "कैलेंडर हटाएँ",
+  "deleteCalendarTitle": "“{name}” हटाएँ?",
+  "deleteCalendarHint": "इसके सभी इवेंट भी हटा दिए जाते हैं। इसे पूर्ववत नहीं किया जा सकता।",
   "deleteFailed": "इवेंट हटाया नहीं जा सका।",
   "deleteThis": "केवल यह इवेंट हटाएँ",
   "editCalendar": "कैलेंडर संपादित करें",

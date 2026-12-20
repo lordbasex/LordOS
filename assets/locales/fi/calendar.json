@@ -21,6 +21,8 @@
   "delete": "Poista",
   "deleteAll": "Poista kaikki tapahtumat",
   "deleteCalendar": "Poista kalenteri",
+  "deleteCalendarTitle": "Poistetaanko ”{name}”?",
+  "deleteCalendarHint": "Myös kaikki sen tapahtumat poistetaan. Tätä ei voi kumota.",
   "deleteFailed": "Tapahtumaa ei voitu poistaa.",
   "deleteThis": "Poista vain tämä tapahtuma",
   "editCalendar": "Muokkaa kalenteria",

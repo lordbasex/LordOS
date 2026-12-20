@@ -2004,5 +2004,11 @@ else run "mail guests scenario (events with guests are the person's)" python3 -I
 if ! have python3; then skip "mail kinds scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail kinds scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail kinds scenario (each request reaches its own kind of collection)" python3 -I tests/mail_fixture/kinds_scenario.py; fi
+
+# (QA Round 15, HC-1 sweep) a mail delete that removes for good (in the Trash) is the person's: an AI agent's is refused by
+# lord-maild (maild.c), one elsewhere still goes to the Trash (the real lord-maild against fake_mail_servers.py on 127.0.0.1)
+if ! have python3; then skip "mail trash scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

@@ -8,6 +8,8 @@
   "defaultList": "提醒事项",
   "delete": "删除",
   "deleteList": "删除列表",
+  "deleteListTitle": "要删除“{name}”吗？",
+  "deleteListHint": "其中的所有提醒事项也会被删除。此操作无法撤销。",
   "done": "完成",
   "due": "截止",
   "dueAt": "{date} {time}",

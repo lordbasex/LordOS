@@ -1053,6 +1053,7 @@ static struct {
     int agent_level;                    /* the level of the client whose input came last (lord.admin.request) */
     char t_app[HANDS_ID_MAX + 1], t_role[24], t_name[HANDS_LOG_NAME_MAX + 1];   /* the target, for the action log */
     char t_win[HANDS_ID_MAX + 1];       /* the window that has the keys, as the key gate saw it */
+    char t_into[12];                    /* what the approval prompt names it ("terminal", "android", "machine", "linux"; take_into) */
     int gate_end;                       /* the point gated now is where a drag ends (its drop) */
     char a_win[HANDS_ID_MAX + 1];       /* an approved call runs now: the window that had the keys when the person was asked */
     /* ---- the audit trail (hands.h HandsRec) ---- */
@@ -1086,6 +1087,7 @@ static struct {
     unsigned tr;
     char app[HANDS_ID_MAX + 1];
     char win[HANDS_ID_MAX + 1];         /* the window that had the keys when it was asked: the yes is for that one */
+    char into[12];                      /* what the prompt names it (S.t_into): words only, never the risk */
     double until;
     int go;                             /* the person said yes: it runs at the next tick, once the prompt is off the screen */
     double go_at;
@@ -1349,7 +1351,7 @@ static void ctx_set(const char *bus, int call, int action) {
     AL.ctx = k && k->kind == HANDS_K_ALMA;
 }
 static void ctx_clear(void) { S.level = HANDS_L_NONE; S.cur_call = -1; S.approved = 0; S.a_win[0] = 0; AL.ctx = 0; }
-static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = 0; memset(&S.rw, 0, sizeof S.rw); memset(&S.ra, 0, sizeof S.ra); }
+static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = S.t_into[0] = 0; memset(&S.rw, 0, sizeof S.rw); memset(&S.ra, 0, sizeof S.ra); }
 /* HANDS_E_APPROVE: never sent: the level asks the person before this call goes on (hands_call starts the wait) */
 #define HANDS_E_APPROVE (-14)
 /* after the gates let an input through: its risk with what it lands on against the connection's level */
@@ -1629,6 +1631,8 @@ char *hands_status_json(void) {
         jb_q(&b, ac->name);
         jb_s(&b, ",\"app\":");
         jb_q(&b, A.app);
+        jb_s(&b, ",\"into\":");
+        jb_q(&b, A.into);
         /* what would be typed or pressed, as data: one clean line, cut (the whole text is the agent's, never run as words) */
         if ((A.r.call == HANDS_C_TYPE || A.r.call == HANDS_C_KEY) && A.text) clean_text(A.text, shown, sizeof shown, HANDS_APPROVE_TEXT);
         jb_s(&b, ",\"text\":");
@@ -2327,6 +2331,14 @@ static void take_word(const JVal *o, const char *key, char *out, size_t n) {
     out[0] = 0;
     if (v && word_ok(v, n - 1)) snprintf(out, n, "%s", v);
 }
+/* (QA Round 15, AW-1) the shell's word for what an input lands on, for the approval prompt's words only (sdk/handsmodel.js
+ * typedIntoWord): one of four closed words, else "" (the prompt's generic words). It decides nothing. */
+static void take_into(const JVal *o) {
+    static const char *const words[] = { "terminal", "android", "machine", "linux" };
+    const char *v = o ? json_str(o, "into") : NULL;
+    S.t_into[0] = 0;
+    for (size_t i = 0; v && i < sizeof words / sizeof words[0]; i++) if (!strcmp(v, words[i])) snprintf(S.t_into, sizeof S.t_into, "%s", words[i]);
+}
 /* for the audit trail's record: the window an input lands on (its id, kind and title, as the shell's answer says;
  * no title of a person-only window) and the control's name and box (label: any role's, not only the old log's) */
 static void rw_take(const JVal *o, const char *label, const char *boxkey) {
@@ -2374,6 +2386,7 @@ static int allowlist_node(int node, int *why) {
         (json_bool(d.root, "code", 0) || json_bool(d.root, "terminal", 0) || json_bool(d.root, "termAct", 0)))
         S.tr |= HANDS_TR_TERMINAL;
     take_word(d.root, "app", S.t_app, sizeof S.t_app);
+    take_into(d.root);
     take_word(d.root, "role", S.t_role, sizeof S.t_role);
     const char *nm = json_str(d.root, "name");
     S.t_name[0] = 0;
@@ -2492,6 +2505,7 @@ static int gate(int kind, Gate *g, int *why) {
         /* the keys go into a terminal: what is typed there runs (the call's risk becomes danger) */
         if (json_bool(d.root, "terminal", 0)) S.tr |= HANDS_TR_TERMINAL;
         take_word(d.root, "app", S.t_app, sizeof S.t_app);
+        take_into(d.root);
         take_word(d.root, "win", S.t_win, sizeof S.t_win);
         snprintf(S.t_role, sizeof S.t_role, "%s", S.tr & HANDS_TR_TERMINAL ? "terminal" : "");
         S.t_name[0] = 0;
@@ -4198,6 +4212,7 @@ static int approve_start(const char *bus, const HandsReq *r) {
     A.tr = S.tr;
     snprintf(A.app, sizeof A.app, "%s", S.t_app);
     snprintf(A.win, sizeof A.win, "%s", S.t_win);
+    snprintf(A.into, sizeof A.into, "%s", S.t_into);
     A.id = ++approve_seq;
     A.until = now() + (S.qa && S.qa_wait ? S.qa_wait : HANDS_APPROVE_MS);
     A.on = 1;

@@ -20,6 +20,8 @@
   "delete": "刪除",
   "deleteAll": "刪除所有事件",
   "deleteCalendar": "刪除行事曆",
+  "deleteCalendarTitle": "要刪除「{name}」嗎？",
+  "deleteCalendarHint": "其中的所有活動也會被刪除。此動作無法還原。",
   "deleteFailed": "無法刪除事件。",
   "deleteThis": "僅刪除此事件",
   "editCalendar": "編輯行事曆",
