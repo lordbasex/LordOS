@@ -1,7 +1,8 @@
 /* accel_test.c — automatic rotation's pure parts (src/hw/accel.c, issue #60): the mount matrix
  * parser, the orientation from one reading (with hysteresis), the debounce, the chassis type, and
  * finding the screen's accelerometer in a fake sysfs and udev tree (scale, offset, the hwdb's mount
- * matrix over the driver's, a sensor in the keyboard base skipped).
+ * matrix over the driver's, a sensor in the keyboard base skipped), and our own hwdb entries
+ * (packaging/udev/61-lordos-sensor.hwdb) turning their reporter's reading upright.
  *
  *   build/accel-test           all tests
  *   build/accel-test --live    reads this machine's accelerometer for 10 s and prints what it sees */
@@ -199,12 +200,45 @@ static int live(void) {
     return 0;
 }
 
+/* the mount matrix applied to a raw reading, as accel.c does */
+static void apply(const double m[9], const double raw[3], double v[3]) {
+    for (int i = 0; i < 3; i++) v[i] = m[3 * i] * raw[0] + m[3 * i + 1] * raw[1] + m[3 * i + 2] * raw[2];
+}
+
+/* (GitHub #385) Acer Switch 3 SW312-31, board "Tahiti": held upright, the sensor reads gravity on its own +X. The
+ * driver's matrix made that upside down (the login screen at 180°); our hwdb entry, as shipped, makes it upright. */
+static void t_lordos_hwdb(void) {
+    const double raw[3] = { G, 0, 0 };
+    double m[9], v[3];
+    CHECK(!accel_parse_matrix("0, 1, 0; 1, 0, 0; 0, 0, -1", m), "the driver's matrix parses");
+    apply(m, raw, v);
+    CHECK(accel_orientation(-1, v[0], v[1], v[2]) == 2, "SW312-31 with the driver's matrix: upside down, as reported");
+    FILE *f = fopen("../packaging/udev/61-lordos-sensor.hwdb", "r");
+    CHECK(f != NULL, "packaging/udev/61-lordos-sensor.hwdb is there");
+    if (!f) return;
+    char line[256], want[256] = "";
+    int in = 0, seen = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, "sensor:", 7)) in = strstr(line, "pnSwitchSW312-31:") != NULL;
+        else if (in && !strncmp(line, " ACCEL_MOUNT_MATRIX=", 20)) { snprintf(want, sizeof want, "%s", line + 20); seen++; }
+    }
+    fclose(f);
+    CHECK(seen == 1, "one SW312-31 entry (%d)", seen);
+    CHECK(!accel_parse_matrix(want, m), "its matrix parses: %s", want);
+    apply(m, raw, v);
+    CHECK(accel_orientation(-1, v[0], v[1], v[2]) == 0, "SW312-31 with our matrix: upright");
+    const double left_up[3] = { 0, G, 0 };       /* turned a quarter: the reading moves to the sensor's +Y */
+    apply(m, left_up, v);
+    CHECK(accel_orientation(-1, v[0], v[1], v[2]) == 3 || accel_orientation(-1, v[0], v[1], v[2]) == 1, "a quarter turn reads as one");
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--live")) return live();
     t_matrix();
     t_orientation();
     t_filter();
     t_find();
+    t_lordos_hwdb();
     printf("accel-test: %d/%d passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

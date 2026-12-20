@@ -9,7 +9,7 @@
 import { trySaveNow, isRefused } from './savemodel.js';
 import { withShown, withBlocked, withReport } from './safetymodel.js';
 import {
-  View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
+  View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm, windows,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
   accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale, errorText,
@@ -27,6 +27,7 @@ import { panes, sideMin, listMin, estimate } from './layoutmodel.js';
 import { ScheduledList, useOutbox } from './Scheduled.jsx';
 import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
+import { orphanSettings } from './panemodel.js';
 import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
@@ -80,6 +81,8 @@ export function MailMain() {
   const almaPrefs = useMailAlma();             // Alma: Focused / Other as taught (alma.json)
   const tools = useTools();                  // Mail stage 7: screener, VIP, snooze, reply later, quick steps (tools.json)
   useEffect(() => { startTools(); startLabels(); }, []);
+  // (GitHub #482) the last main window closing takes the Settings window with it (compose windows stay: panemodel.js)
+  useEffect(() => () => { setTimeout(() => { for (const id of orphanSettings(windows.get())) wm.close(id); }, 0); }, []);
   // (labels) spoken alerts are for when Mail is not the window in front
   useEffect(() => { setMailFront(focused); }, [focused]);
   const labelsSt = useLabels();
@@ -133,9 +136,11 @@ export function MailMain() {
   useEffect(() => { saySheet(sheet); }, [sheet]);
   // another mailbox: a small window's sidebar closes and the list comes back (not for a message opened from elsewhere)
   const keepOpen = useRef(false);
+  const openSeq = useRef(0);                            // which openItem() is the latest: an older answer is dropped
   useEffect(() => {
     if (side.narrow && side.shown) side.close();
-    if (keepOpen.current) keepOpen.current = false; else setOpened(false);
+    // (GitHub #450) and the reading pane empties: the message read before belongs to the mailbox left
+    if (keepOpen.current) keepOpen.current = false; else { openSeq.current++; setOpened(false); setSel(null); setMsg(null); setThread([]); setLoadErr(''); }
   }, [srcKey]);
   // the folder list as lord-maild has it now; the same answer as before keeps the same state (nothing is drawn again)
   const loadFolders = () => mailRequest('folders').then((r) => {
@@ -187,11 +192,13 @@ export function MailMain() {
   }, [args?.nonce]);
 
   const openItem = async (it) => {
+    const seq = ++openSeq.current;
     setSel(it);
     setLoadErr('');
     setExpanded({});
     try {
       const m = await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid });
+      if (seq !== openSeq.current) return;          // another message, or another mailbox, since (GitHub #450)
       setMsg(m);
       sayOpened(m);
       // the optional domain age (Settings → Privacy & Security): lord-maild looks up the domains it had no answer for,
@@ -204,6 +211,7 @@ export function MailMain() {
       }
       if (it.n > 1 && it.tk) {
         const r = await mailRequest('thread', { acct: it.acct, tk: it.tk }).catch(() => ({ items: [] }));
+        if (seq !== openSeq.current) return;
         setThread(r.items || []);
       } else setThread([]);
       // marked as read after a moment, like other mail apps (Settings → Reading: right away, or never)
@@ -212,7 +220,7 @@ export function MailMain() {
         .then(() => setSel((x) => (sameMessage(x, it) ? openedRead(x) : x))).catch(() => {});
       if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
       else if (!m.seen && prefs.markRead === 'open') mark();
-    } catch (e) { sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
+    } catch (e) { if (seq !== openSeq.current) return; sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
       : e.code === 'bad-json' || e.code === 'memory' ? t('mail.openFailed', { error: e.code }) : e.message); }
   };
 
@@ -237,6 +245,10 @@ export function MailMain() {
   const acctFolders = (acct) => folders.find((a) => a.id === acct)?.folders || [];
   const specialOf = (acct, name) => acctFolders(acct).find((f) => f.name === name)?.special || '';
   const specialName = (acct, sp) => acctFolders(acct).find((f) => f.special === sp)?.name;
+  // Delete here removes for good (lord-maild: in the Trash, or an account without one): the toolbar's Delete is then the
+  // person's own press (docs/HANDS.md "Final controls"); lord-maild refuses that delete to an AI agent's input whatever
+  // asked for it (a key, a menu row: maild.c)
+  const deletesForGood = (it = sel) => !!it && (specialOf(it.acct, it.folder) === 'trash' || !specialName(it.acct, 'trash'));
   // a folder the person opens is read from the server now (listmodel.js openSync): the only thing that reads Gmail's
   // "All Mail", and what brings a folder the first sync has not reached yet. Once the folder list knows the folder.
   const openKey = src.kind === 'folder' && acctFolders(src.acct).some((f) => f.name === src.folder) ? `${src.acct}\u0000${src.folder}` : '';
@@ -501,7 +513,7 @@ export function MailMain() {
       {reading1 ? <ToolbarButton icon="↑" title={t('mail.layout.prev')} onClick={() => step(-1)} /> : null}
       {reading1 ? <ToolbarButton icon="↓" title={t('mail.layout.next')} onClick={() => step(1)} /> : null}
       <Button primary small icon="✎" label={t('mail.compose.newMessage')} onClick={() => compose()} style={{ marginHorizontal: 4 }} />
-      <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} onClick={() => act.remove()} />
+      <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} final={deletesForGood()} onClick={() => act.remove()} />
       <ToolbarButton icon={<Glyph kind="archive" size={16} color={th.text} />} label={wide ? t('mail.archive') : undefined} title={t('mail.archive')} disabled={!sel} onClick={() => act.archive()} />
       {sel ? <MenuButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} items={moveItems(sel)} />
         : <ToolbarButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} disabled />}

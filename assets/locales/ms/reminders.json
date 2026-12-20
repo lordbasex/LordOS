@@ -8,6 +8,8 @@
   "defaultList": "Peringatan",
   "delete": "Padam",
   "deleteList": "Padam senarai",
+  "deleteListTitle": "Padam “{name}”?",
+  "deleteListHint": "Semua peringatannya turut dipadam. Tindakan ini tidak boleh dibuat asal.",
   "done": "Selesai",
   "due": "Tarikh akhir",
   "dueAt": "{date}, {time}",

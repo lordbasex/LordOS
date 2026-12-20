@@ -8,6 +8,8 @@
   "defaultList": "Herinneringen",
   "delete": "Verwijder",
   "deleteList": "Verwijder lijst",
+  "deleteListTitle": "“{name}” verwijderen?",
+  "deleteListHint": "Alle herinneringen erin worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "done": "Gereed",
   "due": "Vervaldatum",
   "dueAt": "{date}, {time}",

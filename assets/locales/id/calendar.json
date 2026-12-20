@@ -20,6 +20,8 @@
   "delete": "Hapus",
   "deleteAll": "Hapus semua acara",
   "deleteCalendar": "Hapus kalender",
+  "deleteCalendarTitle": "Hapus “{name}”?",
+  "deleteCalendarHint": "Semua acaranya juga ikut dihapus. Tindakan ini tidak dapat dibatalkan.",
   "deleteFailed": "Acara tidak dapat dihapus.",
   "deleteThis": "Hapus acara ini saja",
   "editCalendar": "Edit kalender",

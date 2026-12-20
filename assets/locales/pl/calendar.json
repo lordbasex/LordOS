@@ -22,6 +22,8 @@
   "delete": "Usuń",
   "deleteAll": "Usuń wszystkie wydarzenia",
   "deleteCalendar": "Usuń kalendarz",
+  "deleteCalendarTitle": "Usunąć „{name}”?",
+  "deleteCalendarHint": "Wszystkie wydarzenia w nim też zostaną usunięte. Tej operacji nie można cofnąć.",
   "deleteFailed": "Nie można usunąć wydarzenia.",
   "deleteThis": "Usuń tylko to wydarzenie",
   "editCalendar": "Edytuj kalendarz",

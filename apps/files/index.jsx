@@ -18,6 +18,7 @@ import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
 import { shownFileName } from './names.js';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs } from './locations.js';
+import { useLiveFolders, carryPartials } from './livewatch.js';
 import {
   fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
   openersFor, openEntry,
@@ -170,7 +171,8 @@ export default function Files() {
   const focusedRef = useRef(winFocused);
   focusedRef.current = winFocused;
   const launcherApps = useLauncherApps();
-  const version = useStore(fsVersion);
+  const [liveVer, setLiveVer] = useState(0);          // the folders on screen changed outside Files (livewatch.js)
+  const version = useStore(fsVersion) + liveVer;
   const tags = useStore(tagStore);
   const arcVer = useStore(archiveVersion);
   const clip = useStore(fileClipboard);
@@ -504,6 +506,18 @@ export default function Files() {
   const listItems = useMemo(() => (shownView === 'list' && expanded.size && loc.type !== 'network'
     ? listEntries(flat, expanded, (e) => (e.trash || e.app || e.arc || e.netHost ? null : sortEntries(entriesOf(e.path), sortBy, sortOpts))) : null),
   [shownView, flat, expanded, loc.type, hidden, version, remoteVer, sortBy.by, sortBy.desc, prefs.foldersFirst]);
+  // changed outside Files (a download, the Terminal, another app): the folders on screen are watched, the shown one listed
+  // on a timer when it can't be (livewatch.js); a rename in progress ends only if its file went away
+  const liveDirs = loc.type === 'dir' ? [remoteDir ? null : loc.path, ...[...(colView ? tab.chain || [] : []), ...(shownView === 'list' ? expanded : [])].filter((d) => !fs.isRemote(d))] : [];
+  const liveTick = useLiveFolders(liveDirs, loc.type === 'dir' && !listAcc ? { dir: loc.path, remote: remoteDir } : null);
+  useEffect(() => { if (liveTick) setLiveVer(liveTick); }, [liveTick]);
+  useEffect(() => {
+    if (!liveVer || remoteDir) return;
+    const paths = (colItems || listItems || flat).map((e) => e.path);
+    const carried = carryPartials(selected, paths);
+    if (carried) setSelected(carried);
+    if (renaming && !paths.includes(renaming.path)) setRenaming(null);
+  }, [liveVer]);
   // the selected items in the list's order: looked up by path (a walk of the whole list on every draw was ~100 ms with
   // 100 000 entries; a few selected items are then a few lookups)
   const shownItems = colItems || listItems || flat;

@@ -8,6 +8,8 @@
   "defaultList": "Emlékeztetők",
   "delete": "Törlés",
   "deleteList": "Lista törlése",
+  "deleteListTitle": "Törli: „{name}”?",
+  "deleteListHint": "Az összes benne lévő emlékeztető is törlődik. Ez nem vonható vissza.",
   "done": "Kész",
   "due": "Határidő",
   "dueAt": "{date}, {time}",

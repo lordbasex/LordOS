@@ -21,6 +21,8 @@
   "delete": "Verwijder",
   "deleteAll": "Verwijder alle afspraken",
   "deleteCalendar": "Verwijder agenda",
+  "deleteCalendarTitle": "“{name}” verwijderen?",
+  "deleteCalendarHint": "Alle afspraken erin worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "deleteFailed": "De afspraak kon niet worden verwijderd.",
   "deleteThis": "Verwijder alleen deze afspraak",
   "editCalendar": "Bewerk agenda",

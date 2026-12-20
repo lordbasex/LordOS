@@ -287,7 +287,19 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   Immediately, Machines' delete and remove actions are final in their normal windows too); `'auto'` (the default of a
   primary or destructive `Button`, a `Toggle`, a confirmation's OK and a danger menu item): final inside a person-only
   surface or a lent window, nothing elsewhere; `false`: not final (pure navigation: Next, Continue, Choose…). Ambiguous
-  is final. The audited surfaces mark their non-primary final actions (Forget, Disconnect, Stop using, Change password,
+  is final. **An irreversible delete is final everywhere** (QA Round 15, HC-1): a delete with no Trash and no undo is the
+  person's own press in every window, not only in a person-only surface or a lent window, so its button says `final`
+  (`true`), never only `'auto'`. A destructive `ConfirmDialog` already is (it is `handsDeny`, and its `'auto'` OK is final
+  inside it); a hand-made sheet or a button that deletes at once carries `final` itself: Contacts' delete confirmation
+  (a contact or a group), Calendar's event Delete and a series' "this event only" / "all events" (buttons, not menu rows)
+  and the confirmation "Delete calendar" now asks for, Reminders' Delete and the confirmation "Delete list" asks for,
+  Mail's toolbar Delete where it deletes for good (in the Trash, or an account without one) and Quick Parts' Remove, the
+  Terminal's remote delete in its files view. In an isolated app a menu row only opens such a confirmation (an isolated
+  app's menu can't carry a final row: below). lord-maild also refuses an agent's mail delete for good whatever asked for
+  it, a key or a menu row (lord-server marks every `delete` while an agent owns the input, `mail_agent_mark`; `maild.c`;
+  `tests/mail_fixture/trash_scenario.py`); a delete anywhere else still goes to the Trash. A delete that goes to the Trash
+  (Files, Notes, Fonts) stays as it is. `tests/hands_e2e.py` `contacts_final` and `tests/hands_deny_test.mjs` hold it.
+  The audited surfaces mark their non-primary final actions (Forget, Disconnect, Stop using, Change password,
   the SMART tests, a permission's Allow/Ask/Deny, a schedule…). A click (left, double, right), a drag's start,
   `set_value` and a key while it has the focus are refused (`Refused (final-action)`, `HANDS_NF_FINAL` checked natively on
   the ref's node and the node hit, `main.c` `hands_node_flags`); hovering and scrolling over it are not, and the agent
@@ -461,7 +473,8 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
   every level (`mail/mailkeys.h` `mail_send_gate`; `tests/hands_e2e.py` `mail_send`). An agent writes the message;
   the person sends it. Calendar's events with guests are the same: their server would write to the guests, so an agent's
   input neither saves, changes nor deletes one (`mail_notify_gate`, `mail_agent_mark`, lord-maild's `pim.c`;
-  `tests/hands_e2e.py` `calendar_guests`); an event without guests is the agent's to change. The rule is kept
+  `tests/hands_e2e.py` `calendar_guests`); an event without guests is the agent's to change (deleting any event is the
+  person's own press since QA Round 15: "Final controls", irreversible deletes). The rule is kept
   where the event is stored (lord-maild, on lord-server's mark) and is about the item that is written over or removed,
   whichever request does it: a reminder request, a move between calendars, an import or the removal of a calendar are
   refused the same when that item has guests in any of its instances.
@@ -497,7 +510,12 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
   else that is `danger` at this level is refused as `policy` without asking: longer or multi-line text, a **paste** (a
   paste chord, a middle click, a terminal's Paste menu, a drag dropped there: the clipboard or what is dragged is not
   what the prompt would show), any click on a terminal's menus, tabs or settings, and `SetValue` there. The prompt
-  says "a terminal" for LordOS's Terminal and "a program that can run commands" for a Linux app or a machine. The agent types the text in short lines instead. No
+  names where the keys go, from the shell's own word for the window (`sdk/handsmodel.js` `typedIntoWord`, kept by
+  lord-server as the approval's `into`): "a terminal" (LordOS's Terminal, a terminal view, a Linux terminal emulator),
+  "an Android app" (app id `waydroid.<package>` or Android's own window), "a virtual machine" (a machine's console,
+  display or guest window) or "a Linux app"; anything else (a shell field such as Search) gets the generic "a program
+  that can run commands". Only the words: the risk and whether it asks are decided as before (QA Round 15, AW-1). The
+  agent types the text in short lines instead. No
   answer in 60 s, Stop, the lock screen, Hands turned off or the agent leaving: refused. A yes runs that one call,
   through every gate again, once the prompt is off the screen; it never asks twice, and it is for the window that had
   the keys when the person was asked: if another window has them at the run (it closed, another came to the front), it

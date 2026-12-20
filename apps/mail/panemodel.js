@@ -7,6 +7,7 @@
 //                                      with their counts; a role no account in scope has is left out, Inbox always shows
 //   paneAccounts(folders, scope)       the accounts the pane lists, in the server's order
 //   sameSrc(a, b)                      do two list sources name the same list?
+//   orphanSettings(windows)            the Settings windows to close now that no main window is left (GitHub #482)
 //   RAIL                               the rail's views, in order
 
 export const RAIL = ['mail', 'calendar', 'contacts', 'tasks'];
@@ -50,4 +51,14 @@ export function sameSrc(a, b) {
   const x = norm(a), y = norm(b);
   if (!x || !y) return x === y;
   return x.kind === y.kind && x.folder === y.folder && x.acct === y.acct && x.filter === y.filter && x.label === y.label && x.q === y.q;
+}
+
+// (GitHub #482) Mail's Settings window belongs to the main window: closing the last main window closes it too. windows:
+// the window list (sdk wm: { id, app, args }); a Settings window has args.settings, a compose window args.compose. While a
+// main Mail window is open nothing goes; compose windows always stay (a draft, its own question before closing).
+export function orphanSettings(windows) {
+  const mail = (Array.isArray(windows) ? windows : []).filter((w) => w && w.app === 'mail');
+  const kind = (w) => (w.args && w.args.settings ? 'settings' : w.args && w.args.compose ? 'compose' : 'main');
+  if (mail.some((w) => kind(w) === 'main')) return [];
+  return mail.filter((w) => kind(w) === 'settings').map((w) => w.id);
 }

@@ -20,6 +20,8 @@
   "delete": "删除",
   "deleteAll": "删除所有日程",
   "deleteCalendar": "删除日历",
+  "deleteCalendarTitle": "要删除“{name}”吗？",
+  "deleteCalendarHint": "其中的所有日程也会被删除。此操作无法撤销。",
   "deleteFailed": "无法删除该日程。",
   "deleteThis": "仅删除此日程",
   "editCalendar": "编辑日历",

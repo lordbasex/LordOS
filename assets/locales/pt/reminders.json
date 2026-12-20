@@ -8,6 +8,8 @@
   "defaultList": "Lembretes",
   "delete": "Apagar",
   "deleteList": "Apagar lista",
+  "deleteListTitle": "Apagar “{name}”?",
+  "deleteListHint": "Todos os lembretes dela também são apagados. Isso não pode ser desfeito.",
   "done": "OK",
   "due": "Data",
   "dueAt": "{date}, {time}",

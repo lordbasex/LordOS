@@ -1230,6 +1230,9 @@ static void run_job(Imap *im, Job *j) {
         char tname[512] = "";
         if (trash && trash != f) snprintf(tname, sizeof tname, "%s", trash->name);
         pthread_mutex_unlock(&G);
+        /* an AI agent's delete (lord-server's mark) never removes for good, even if the Trash went away since maild.c
+         * judged the request: refused here too (docs/HANDS.md "Final controls") */
+        if (json_bool(args, "hands", 0) && (!tname[0] || json_bool(args, "permanent", 0))) { reply_err(j->req, "hands.refused", ""); r = 0; break; }
         r = run_move(im, j, tname[0] && !json_bool(args, "permanent", 0) ? tname : NULL);
         if (r > 0) { reply_err(j->req, "server", im->text); r = 0; }
         break;
