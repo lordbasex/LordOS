@@ -167,8 +167,8 @@ function before(e) {
   const a = area();
   const n = a && stateOf(a.root).focus;
   if (!n || !canFocus(n) || !within(n, a.root) || hiddenUp(n)) return false;
-  if (behindModal(n, a.root)) return false;          // a sheet is open over it: its keys are the sheet's (ED-1)
   if (agentKey() && deniedUp(n)) return true;      // a person-only control never acts on an agent's key: swallowed
+  if (behindModal(n, a.root)) return false;          // a sheet is open over it: its keys are the sheet's (ED-1)
   e.target = n;
   if (n.props.onKeyDown?.(e)) return true;
   if (activates(e) && typeof n.props.onClick === 'function') { if (!e.repeat) press(n); return true; }
