@@ -8,7 +8,7 @@
 import { fs, fileJobsNow, moveFileExact } from '@lordos/sdk';
 import { moveTags } from './ops.js';
 import {
-  emptyHistory, record, recordRename, appendSteps, nextUndo, nextRedo, undone, redone, dropped, plan, afterRun, newTrashId, jobsAt,
+  emptyHistory, record, recordRename, appendSteps, nextUndo, nextRedo, undone, redone, dropped, plan, afterRun, newTrashId, jobsAt, withTrashIds,
 } from '../../sdk/fileundomodel.js';
 
 const local = (p) => typeof p === 'string' && p.startsWith('/') && !fs.isRemote(p);
@@ -53,26 +53,26 @@ export function createUndo(onChange = () => {}) {
       set(record(h, { kind: 'newFolder', naming: true, steps: [{ t: 'create', path, stamp: stampOf(path), newFolder: true }] }));
       return h.undo[h.undo.length - 1].id;
     },
-    // around the sends to the Trash of one action: before() first, then done(paths that went)
-    trashing(paths) {
-      const mine = paths.filter(local);
-      const before = mine.length ? trashIds() : null;
+    // around the sends to the Trash of one action: trashing() before, then done(paths that went). Their trash ids are
+    // looked up when they are undone (trashIdSince), so Delete doesn't list the Trash
+    trashing() {
+      const since = Date.now();
       return (went) => {
         const ok = went.filter(local);
-        if (!before || !ok.length) return;
-        const after = listTrash();
-        set(record(h, { kind: 'trash', steps: ok.map((p) => ({ t: 'trash', path: p, id: newTrashId(before, after, p) })).filter((s) => s.id) }));
+        if (ok.length) set(record(h, { kind: 'trash', steps: ok.map((p) => ({ t: 'trash', path: p, id: null, since })) }));
       };
     },
     // the onDone of transfer / transferAsking / paste (sdk/fileops.js); into: New Folder With Selection's entry
     transfer: transferDone,
     // way: 'undo' | 'redo' → { none } | { wait, entry } | { refused, path, entry } | { error, entry } | { ok, entry }
     run(way) {
-      const entry = way === 'undo' ? nextUndo(h) : nextRedo(h);
+      let entry = way === 'undo' ? nextUndo(h) : nextRedo(h);
       if (!entry) return { none: true };
       if (pending) return { wait: true, entry };
+      const listed = entry.steps.some((s) => s.t === 'trash' && !s.id) ? listTrash() : null;
+      if (listed) entry = withTrashIds(entry, listed);
       const jobs = fileJobsNow();
-      let inTrash = null;
+      let inTrash = listed ? new Set(listed.map((x) => x.id)) : null;
       const probe = {
         stat: (p) => { try { const st = fs.stat(p); return st ? { dir: !!st.dir, btime: st.btime || 0 } : null; } catch (e) { return null; } },
         list: (p) => { try { return fs.list(p).map((x) => x.name); } catch (e) { return null; } },

@@ -18,7 +18,9 @@
 //   { t: 'move', from, to, stamp }      the item is at `to`; undo renames it back to `from`, redo to `to` again
 //   { t: 'create', path, stamp, newFolder }  a copy (or a new folder) is at `path`; undo sends it to the Trash and keeps
 //                                       its trash id, redo puts it back from there. A new folder must be empty
-//   { t: 'trash', path, id }            the item is in the Trash as `id`; undo puts it back at `path`, redo sends it again
+//   { t: 'trash', path, id, since }     the item is in the Trash as `id`; undo puts it back at `path`, redo sends it again.
+//                                       A send from Files' Delete keeps only `since` (when it was sent): its id is looked
+//                                       up when it is undone (trashIdSince), so a Delete never lists the Trash
 // stamp: { btime } of the item when it was recorded (lord.fs.stat), so an undo never acts on a different item that took
 // the name since; a filesystem without a birth time (btime 0) skips that check.
 
@@ -165,6 +167,35 @@ export function newTrashId(before, after, path) {
   const base = path.slice(path.lastIndexOf('/') + 1);
   const named = fresh.filter((x) => typeof x.original === 'string' && x.original.slice(x.original.lastIndexOf('/') + 1) === base);
   return named.length === 1 ? named[0].id : null;
+}
+
+// The trash id of an item Files sent there at `since` (ms) or later, looked up when it is undone: the oldest entry
+// since then whose original is the path (else, when lord-server wrote the original another way, whose name is the
+// path's name), not one of `used`. The Trash's dates are whole seconds of local time ("2026-12-20T10:00:00"). Two
+// alike in the same second: can't tell, null.
+export function trashIdSince(list, path, since, used = new Set()) {
+  const from = Math.floor(since / 1000) * 1000;
+  const when = (x) => { const t = Date.parse(x.deleted || ''); return Number.isFinite(t) ? t : -1; };
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const fresh = list.filter((x) => !used.has(x.id) && when(x) >= from);
+  let hits = fresh.filter((x) => x.original === path);
+  if (!hits.length) hits = fresh.filter((x) => typeof x.original === 'string' && x.original.slice(x.original.lastIndexOf('/') + 1) === base);
+  if (!hits.length) return null;
+  hits.sort((a, b) => when(a) - when(b));
+  return hits.length > 1 && when(hits[0]) === when(hits[1]) ? null : hits[0].id;
+}
+// An entry whose sends to the Trash keep only `since`: their ids, from the Trash's list (lord.fs.trashList()).
+export function withTrashIds(entry, list) {
+  if (!entry.steps.some((s) => s.t === 'trash' && !s.id && s.since)) return entry;
+  const used = new Set(entry.steps.map((s) => s.id).filter(Boolean));
+  const steps = entry.steps.map((s) => {
+    if (s.t !== 'trash' || s.id || !s.since) return s;
+    const id = trashIdSince(list, s.path, s.since, used);
+    if (!id) return s;
+    used.add(id);
+    return { t: 'trash', path: s.path, id };
+  });
+  return { ...entry, steps };
 }
 
 // Whether a copy or a move is running or waiting at a path or inside it (jobs: [{ src, dst }]).

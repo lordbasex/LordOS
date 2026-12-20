@@ -4,7 +4,7 @@
 import assert from 'node:assert';
 import {
   UNDO_CAP, emptyHistory, record, recordRename, appendSteps, canUndo, canRedo, nextUndo, nextRedo, undone, redone, dropped,
-  plan, afterRun, newTrashId, jobsAt, opKey,
+  plan, afterRun, newTrashId, jobsAt, opKey, trashIdSince, withTrashIds,
 } from '../../sdk/fileundomodel.js';
 
 // ---- a fake disk: path → { dir, btime }, a Trash of id → { path, item }, the jobs running ----
@@ -240,6 +240,29 @@ function step(h, way, d) {
   assert.equal(newTrashId(before, [{ id: 'n3', original: '/real/home/c' }], '/h/c'), 'n3');
   // two new ones, both with that path: can't tell
   assert.equal(newTrashId(new Set(), [{ id: 'a', original: '/h/a' }, { id: 'b', original: '/h/a' }], '/h/a'), null);
+}
+
+// ---- a send from Delete keeps only when it was sent: its id is looked up when undone ----
+{
+  const z = (n) => String(n).padStart(2, '0');
+  const at = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+  const t0 = new Date(2026, 11, 20, 10, 0, 0, 400).getTime();            // 10:00:00.4, local time
+  const list = [
+    { id: 'old', original: '/h/a', deleted: at(t0 - 60000) },             // an older send of the same path
+    { id: 'mine', original: '/h/a', deleted: at(t0) },                    // same second, written as whole seconds
+    { id: 'later', original: '/h/a', deleted: at(t0 + 5000) },            // sent again later
+    { id: 'b', original: '/real/h/b', deleted: at(t0 + 1000) },
+  ];
+  assert.equal(trashIdSince(list, '/h/a', t0), 'mine');
+  assert.equal(trashIdSince(list, '/h/a', t0, new Set(['mine'])), 'later');
+  assert.equal(trashIdSince(list, '/h/b', t0), 'b');                      // the original written another way: by name
+  assert.equal(trashIdSince(list, '/h/c', t0), null);
+  assert.equal(trashIdSince([{ id: 'x', original: '/h/a', deleted: at(t0) }, { id: 'y', original: '/h/a', deleted: at(t0) }], '/h/a', t0), null);
+  const e = withTrashIds({ id: 1, kind: 'trash', steps: [{ t: 'trash', path: '/h/a', id: null, since: t0 }, { t: 'trash', path: '/h/b', id: null, since: t0 }] }, list);
+  assert.deepEqual(e.steps.map((s) => s.id), ['mine', 'b']);
+  // not found: the step stays without an id, and the plan refuses it
+  const gone = withTrashIds({ id: 2, kind: 'trash', steps: [{ t: 'trash', path: '/h/q', id: null, since: t0 }] }, list);
+  assert.equal(plan(gone, 'undo', disk({ '/h': true }).probe).why, 'notInTrash');
 }
 
 // ---- jobs at a path: the path itself, inside it, or a folder above it ----

@@ -1291,7 +1291,8 @@ In development (the latest release is 0.8.10.1-beta).
   the person's own places: what is on a Cloud account or a network share isn't recorded (their servers can't refuse a
   taken name for sure, and a cloud's delete isn't a Trash). An undone move across disks runs as a move job to that
   exact place. No new native, broker verb or `lord.fs` exception: the same rename, Trash and restore Files already
-  used. For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
+  used. A Delete costs nothing more: the trash id of what it sent is looked up only when it is undone (the oldest entry
+  with that original path since the send). For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
   jobs (`sdk/fileops.js`) now tell a caller which of its items ended well (`onDone`, by job id, settled on a failure,
   a cancel or a start that failed too), and Replace keeps the trash id of the item it sent away. The logic is pure
   (`sdk/fileundomodel.js`: the history, the plan and its checks; `tests/file_undo_model_test.mjs`), the window's glue

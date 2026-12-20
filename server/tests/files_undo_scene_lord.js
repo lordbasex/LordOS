@@ -43,10 +43,11 @@ const api = {
     const id = `${HOME}/.local/share/Trash/files/${nameOf(p)}.${nextTrash++}`;
     const moved = [...disk].filter(([q]) => q === p || q.startsWith(`${p}/`));
     for (const [q] of moved) disk.delete(q);
-    trash.set(id, { original: p, moved });
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');     // local time, whole seconds (fsops.c)
+    trash.set(id, { original: p, moved, deleted: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}` });
     return true;
   },
-  trashList: () => [...trash].map(([id, t]) => ({ id, name: nameOf(id), original: t.original, deleted: '2026-12-20T10:00:00', dir: false, size: 10 })),
+  trashList: () => [...trash].map(([id, t]) => ({ id, name: nameOf(id), original: t.original, deleted: t.deleted, dir: false, size: 10 })),
   restore: (id) => {
     const t = trash.get(id);
     if (!t) throw fail('fs.notInTrash');

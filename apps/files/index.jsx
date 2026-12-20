@@ -233,7 +233,13 @@ export default function Files() {
   useEffect(() => () => { alive.current = false; }, []);
   const undo = useMemo(() => createUndo(() => { if (alive.current) setUndoTick((n) => n + 1); }), []);
   // the onDone a copy or move of this window passes (sdk/fileops.js), settled as well when asking failed
-  const undoDone = (run, into) => { const done = undo.transfer(into); const r = run(done); if (r && typeof r.catch === 'function') r.catch(() => done()); return r; };
+  const undoDone = (run, into) => {
+    const done = undo.transfer(into);
+    let r;
+    try { r = run(done); } catch (e) { done(); throw e; }
+    if (r && typeof r.catch === 'function') r.catch(() => done());
+    return r;
+  };
   const [sharing, setSharing] = useState(null);           // Cloud: the Share Link sheet's entry
   const [droidShare, setDroidShare] = useState(null);     // "Share with an Android app": the paths whose apps are listed
   const [offlineAsk, setOfflineAsk] = useState(null);     // Cloud: a file that isn't here, with the cloud out of reach
@@ -648,7 +654,7 @@ export default function Files() {
     // view at once and come back only if the move failed
     const slow = split.local.filter((p) => fs.isRemote(p));
     const quick = split.local.length - slow.length;
-    const noteTrash = undo.trashing(split.local.filter((p) => !slow.includes(p)));
+    const noteTrash = undo.trashing();
     const went = [];
     for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; went.push(p); } catch (e) { report(e); } }
     noteTrash(went);

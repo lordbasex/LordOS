@@ -192,7 +192,7 @@ export async function transferAsking(paths, destDir, move, known, ask, { canRepl
 export const pastePlan = () => pasteFrom(fileClipboard.get(), outside());
 // ask: the window's conflict dialog (transferAsking); without it, a taken name gets a free one (transfer)
 export function paste(destDir, known, c = pastePlan(), ask, opts) {
-  if (!c) return;
+  if (!c) { batchFor([], opts?.onDone); return; }
   // a cut stays on the clipboard when the person cancels at a conflict
   if (ask) return transferAsking(c.paths, destDir, c.move, known, ask, opts).then((r) => { if (c.move && !r.cancelled) fileClipboard.set(null); return r; });
   transfer(c.paths, destDir, c.move, known, opts?.onDone);
