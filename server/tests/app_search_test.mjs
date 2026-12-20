@@ -6,13 +6,32 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { foldText, scoreText, appSearchScore } from '../../sdk/appsearchmodel.js';
+import { foldText, scoreText, appSearchScore, launcherKeywords } from '../../sdk/appsearchmodel.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // (a) folding and the score's order: whole > prefix > a word's start > inside > letters in order
 assert.equal(foldText('Configuración'), 'configuracion');
 assert.equal(foldText('Ç É Ñ'), 'c e n');
+// (Round 15 LS-1) accents and case, every script that has them
+assert.equal(foldText('Máquinas'), 'maquinas');
+assert.equal(foldText('MÁQUINAS'), 'maquinas');
+assert.equal(foldText('Câmera Informações'), 'camera informacoes');
+assert.equal(foldText('Réglages Éditeur'), 'reglages editeur');
+assert.equal(foldText('Passwörter Straße'), 'passworter strasse');
+assert.equal(foldText('Ayarlar İnternet ılık'), 'ayarlar internet ilik');     // Turkish dotted İ and dotless ı
+assert.equal(foldText('Ελληνικά Ρυθμίσεις'), 'ελληνικα ρυθμισεις');
+assert.equal(foldText('Настройки Йод'), 'настроики иод');                  // й folds like the others (й ≈ и when typed)
+assert.equal(foldText('الإعدادات'), foldText('الإعدادات'.replace(/[\u064b-\u065f]/g, '')));
+assert.equal(foldText('ملفّات'), 'ملفات');                                  // Arabic shadda
+assert.equal(foldText('ＭＡＩＬ'), 'mail');                                   // full-width
+assert.equal(foldText('設定'), '設定');
+assert.equal(foldText('सेटिंग्स'), 'सेटिंग्स'.normalize('NFKD'));               // Devanagari vowel signs stay
+// a theme's launcher filter only lower-cases: the entry's keywords carry the folded forms
+assert.match(launcherKeywords({ name: 'Máquinas' }, 'máquina virtual vm', 'virtual machine'), /(^| )maquinas( |$)/);
+assert.match(launcherKeywords({ name: 'Máquinas' }, 'máquina virtual vm', null), /maquina virtual vm/);
+assert.equal(launcherKeywords({ name: 'Mail', keywords: '' }, null, null), '');
+assert.equal(launcherKeywords({ name: 'Files', keywords: ['a', 'b'] }, null, null), 'a b');
 assert.equal(scoreText('mail', 'mail'), 100);
 assert.equal(scoreText('Mail', 'ma'), 80);
 assert.equal(scoreText('correo email', 'email'), 60);

@@ -3,7 +3,9 @@
 // and in a launcher grid's filter (sdk/apps.js appMatchesQuery: Flow's Launchpad, Cube's launcher), over a whole theme
 // with the real catalogs (assets/locales). Run by tests/workspaces_test.mjs:
 //   node tests/workspaces_test.mjs app_search_scene.mjs <default|classic|workspaces>
-// "correo" in Spanish found nothing before. Prints "ok <name>" or "FAIL <name> <detail>".
+// "correo" in Spanish found nothing before (SR-1), nor "maquinas" for Máquinas (Round 15, LS-1). The themes' own launcher
+// filter (Flow's Launchpad, Cube's launcher, in LordOS-themes-official) is checked as it is written there: the entry's
+// texts lower-cased, `keywords` among them. Prints "ok <name>" or "FAIL <name> <detail>".
 const fs = await import('node:fs');
 const path = await import('node:path');
 const sdk = await import('@lordos/sdk');
@@ -30,8 +32,9 @@ const APPS = path.resolve(process.cwd(), '..', 'apps');
 const Icon = () => null, Component = () => null;
 const manifests = fs.readdirSync(APPS).filter((d) => fs.existsSync(path.join(APPS, d, 'manifest.json')))
   .map((d) => JSON.parse(fs.readFileSync(path.join(APPS, d, 'manifest.json'), 'utf8')))
-  .filter((m) => !m.live && m.id !== 'machines' && m.id !== 'databases');
-sdk.configureWindows({ apps: manifests.map((m) => ({ ...m, system: true, Icon, Component })) });
+  .filter((m) => !m.live);
+// Machines and Databases with their packages installed (sdk/optionalapps.js)
+sdk.configureWindows({ apps: manifests.map((m) => ({ ...m, system: true, Icon, Component, ...(m.id === 'machines' || m.id === 'databases' ? { available: () => true } : {}) })) });
 
 const firstApp = (q) => {
   const s = searchEverything.results(q, launcherAppsNow()).find((x) => x.id === 'apps');
@@ -39,6 +42,10 @@ const firstApp = (q) => {
 };
 const grid = (q) => launcherAppsNow().filter((a) => appMatchesQuery(a, q)).map((a) => a.id);
 const inGrid = (q, id) => grid(q).includes(id);
+// themes/default/components/Launchpad.jsx and themes/cube/components/Launcher.jsx, as written there
+const themeMatch = (a, query) => { const q = query.trim().toLowerCase(); return [sdk.appName(a), a.name, a.id, a.genericName, a.keywords, a.comment].some((v) => v && String(v).toLowerCase().includes(q)); };
+const themeGrid = (q) => launcherAppsNow().filter((a) => themeMatch(a, q)).map((a) => a.id);
+const inThemeGrid = (q, id) => themeGrid(q).includes(id);
 
 sdk.setLanguage('es');
 check('es: "correo" finds Mail first', firstApp('correo'), 'app:mail');
@@ -61,6 +68,19 @@ check('es grid: "configuracion" shows Settings', inGrid('configuracion', 'settin
 check('es grid: "calendario" shows Calendar', inGrid('calendario', 'calendar'), true);
 check('es grid: "contactos" shows Contacts', inGrid('contactos', 'contacts'), true);
 check('es grid: "zzqx" shows nothing', grid('zzqx'), []);
+check('es: "maquinas" (no accent) finds Machines first', firstApp('maquinas'), 'app:machines');
+check('es: "MÁQUINAS" finds Machines first', firstApp('MÁQUINAS'), 'app:machines');
+check('es: "camara" finds Camera first', firstApp('camara'), 'app:camera');
+check('es grid: "maquinas" shows Machines', inGrid('maquinas', 'machines'), true);
+check('es grid: "Máquinas" shows Machines', inGrid('Máquinas', 'machines'), true);
+check('es theme launcher: "maquinas" shows Machines', inThemeGrid('maquinas', 'machines'), true);
+check('es theme launcher: "MAQUINAS" shows Machines', inThemeGrid('MAQUINAS', 'machines'), true);
+check('es theme launcher: "máquinas" shows Machines', inThemeGrid('máquinas', 'machines'), true);
+check('es theme launcher: "correo" shows Mail', inThemeGrid('correo', 'mail'), true);
+check('es theme launcher: "correo" shows nothing else', themeGrid('correo'), ['mail']);
+check('es theme launcher: "configuracion" shows Settings', inThemeGrid('configuracion', 'settings'), true);
+check('es theme launcher: "email" shows Mail', inThemeGrid('email', 'mail'), true);
+check('es theme launcher: "zzqx" shows nothing', themeGrid('zzqx'), []);
 
 sdk.setLanguage('pt');
 check('pt: "correio" finds Mail first', firstApp('correio'), 'app:mail');
@@ -68,6 +88,9 @@ check('pt: "e-mail" finds Mail first', firstApp('e-mail'), 'app:mail');
 check('pt: "configuracoes" finds Settings first', firstApp('configuracoes'), 'app:settings');
 check('pt: "arquivos" finds Files first', firstApp('arquivos'), 'app:files');
 check('pt grid: "correio" shows Mail', inGrid('correio', 'mail'), true);
+check('pt theme launcher: "correio" shows Mail', inThemeGrid('correio', 'mail'), true);
+check('pt theme launcher: "camera" shows Camera (Câmera)', inThemeGrid('camera', 'camera'), true);
+check('pt theme launcher: "senhas" shows Passwords', inThemeGrid('senhas', 'passwords'), true);
 
 sdk.setLanguage('en');
 check('en: "email" finds Mail first', firstApp('email'), 'app:mail');
@@ -78,10 +101,13 @@ check('en grid: "correo" (another language\'s word) shows nothing', grid('correo
 sdk.setLanguage('fr');
 check('fr: "courriel" finds Mail first', firstApp('courriel'), 'app:mail');
 check('fr: "parametres" finds Settings first', firstApp('parametres'), 'app:settings');
+check('fr theme launcher: "reglages" shows Settings (Réglages)', inThemeGrid('reglages', 'settings'), true);
+check('fr theme launcher: "editeur" shows the editor (Éditeur de texte)', inThemeGrid('editeur', 'editor'), true);
 
 sdk.setLanguage('de');
 check('de: "e-mail" finds Mail first', firstApp('e-mail'), 'app:mail');
 check('de: "einstellungen" finds Settings first', firstApp('einstellungen'), 'app:settings');
+check('de theme launcher: "passworter" shows Passwords (Passwörter)', inThemeGrid('passworter', 'passwords'), true);
 
 sdk.setLanguage('ja');
 check('ja: "メール" finds Mail first', firstApp('メール'), 'app:mail');

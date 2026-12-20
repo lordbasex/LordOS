@@ -7,12 +7,33 @@
 // language). The words live in the catalogs, never in the code.
 //
 //   foldText(s)                       lower case, accents removed ("Configuración" → "configuracion")
+//   launcherKeywords(a, local, en)    the words a theme's launcher filter reads (an entry's `keywords`)
 //   scoreText(text, q, fuzzy)         0..100: whole 100, prefix 80, a word's start 60, inside 40, letters in order 15
 //   appSearchScore(q, fields, opts)   the best score over an app's texts; q already folded. fields: { name, enName,
 //                                     genericName, keywords, localKeywords, englishKeywords, id, comment }.
 //                                     opts.fuzzy (default true): the name may match by letters in order
 
-export const foldText = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// Lower case and compatibility-decomposed (NFKD: full-width letters, ligatures), then the marks a person often leaves
+// out are dropped: Latin, Greek and Cyrillic accents (U+0300-036F: "Máquinas" → "maquinas", "Ελληνικά" → "ελληνικα"),
+// Arabic vowel marks (harakat) and Hebrew points. Turkish dotless ı and German ß fold to i and ss. Marks that are
+// letters in their script (Devanagari, Bengali and Thai vowel signs) stay.
+const MARKS = /[\u0300-\u036f\u064b-\u065f\u0670\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g;
+export const foldText = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(MARKS, '').replace(/ı/g, 'i').replace(/ß/g, 'ss');
+
+// The text a theme's own launcher filter reads besides the name (a launcher entry's `keywords`; Flow's Launchpad and
+// Cube's launcher compare it lower-cased, as written): the entry's own Keywords, the catalogs' words in the person's
+// language and in English, and the folded form of the name and of those words where it differs (so "maquinas" finds
+// "Máquinas" in a filter that only lower-cases). '' when there is nothing to add.
+export function launcherKeywords(a, localKeywords, englishKeywords) {
+  const own = Array.isArray(a && a.keywords) ? a.keywords.join(' ') : String((a && a.keywords) || '');
+  const parts = [own, localKeywords || '', englishKeywords || ''].map((x) => x.trim()).filter(Boolean);
+  const out = new Set(parts);
+  for (const x of [String((a && a.name) || ''), ...parts]) {
+    const f = foldText(x);
+    if (f && f !== x.toLowerCase()) out.add(f);
+  }
+  return [...out].join(' ');
+}
 
 const escape = (q) => q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

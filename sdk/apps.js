@@ -20,7 +20,7 @@ import { View, Text, Image } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
 import { locale, appName, t, tOptional, tEnglish, direction } from './i18n.js';
-import { appSearchScore, foldText } from './appsearchmodel.js';
+import { appSearchScore, foldText, launcherKeywords } from './appsearchmodel.js';
 import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
@@ -213,8 +213,8 @@ function launcherList(lin, fps, web, all, noTerminal = false, grid = false) {
   const deps = [lin, fps, web, appRegistry.get(), locale.get(), guestLauncherApps.get()];
   if (!made.deps || deps.some((d, i) => d !== made.deps[i])) {
     const own = listApps().map((a) => ({ ...a, kind: a.package ? 'package' : 'lordos', name: appName(a) }));
-    // "go-link Desk" among the G's (#64)
-    made = { deps, every: sortByName([...own, ...lin, ...fps, ...webItems(web), ...guestItems(guestLauncherApps.get())], (a) => a.name), views: new Map() };
+    // "go-link Desk" among the G's (#64); every entry carries its search words (withSearchWords)
+    made = { deps, every: sortByName([...own, ...lin, ...fps, ...webItems(web), ...guestItems(guestLauncherApps.get())].map(withSearchWords), (a) => a.name), views: new Map() };
   }
   const off = appsOff();
   const key = `${all ? 1 : 0}${noTerminal ? 1 : 0}${grid ? 1 : 0}\n${off.join('\n')}`;
@@ -259,6 +259,23 @@ export function appSearchFields(a) {
   const own = a.kind === 'linux' ? null : registryApp(a.id);
   return { name: a.name || appName(a), enName: own && own.name !== a.name ? own.name : null, genericName: a.genericName, keywords: a.keywords,
     localKeywords, englishKeywords: english && english !== key ? english : null, id: a.id, comment: a.comment };
+}
+// (QA Round 14 SR-1, Round 15 LS-1) a launcher entry with its search words in `keywords`, which every theme's own
+// launcher filter already reads (Flow's Launchpad, Cube's launcher; the themes are LordOS-themes-official's): the
+// catalogs' words for it in the person's language and in English, and the folded name, so "correo" finds Mail and
+// "maquinas" finds Máquinas there too. A copy with the same properties (getters and hidden ones kept: an Android
+// entry's comment is read in the language of the moment); the entry itself when there is nothing to add.
+function withSearchWords(a) {
+  if (!a || !a.id) return a;
+  const key = `shell.spotlight.keywords.${a.id}`;
+  const local = tOptional(key);
+  const en = local != null ? tEnglish(key) : null;
+  const words = launcherKeywords(a, local, en && en !== key ? en : null);
+  const own = Array.isArray(a.keywords) ? a.keywords.join(' ') : String(a.keywords || '');
+  if (!words || words === own) return a;
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(a));
+  Object.defineProperty(copy, 'keywords', { value: words, enumerable: true, writable: true, configurable: true });
+  return copy;
 }
 export const appSearch = (a, query, opts) => appSearchScore(foldText(String(query ?? '').trim()), appSearchFields(a), opts);
 // A launcher grid's filter: shown when what was typed appears in one of its texts
