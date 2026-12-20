@@ -544,24 +544,32 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
-- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders** (#498).
-  virtiofsd runs as your account, without root, so its sandbox's user namespace maps only your uid and gid. A guest
-  user of another uid (a second account in the machine, uid 1001) got "cp: Invalid argument" for every file or folder it
-  tried to create there: virtiofsd switched to that uid to create it, an id its namespace doesn't have. lord-vm now
-  starts each shared folder's and the transfer folder's virtiofsd with exactly `--translate-uid
-  squash-guest:0:<your uid>:4294967295` and `--translate-gid squash-guest:0:<your gid>:4294967295` (approved by the
-  maintainer on 2026-12-20; AGENTS.md), so whatever the guest creates belongs to your account here, as before for the
-  guest's first user. Nothing else in virtiofsd's arguments changes; the command line is built in `vm/vmvfsargs.h`, with
-  its test (`build/vmvfsargs-test`: the exact arguments and order, read-only or writable, the largest ids, and the
-  `--help` check). lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without the two options gets
-  the command line from before and the machine's log says why a guest user of another uid can't create files (it would
-  otherwise stop on the unknown option and leave the folder dead). Known limit, documented in docs/VIRTUALIZATION.md
-  6.7: the guest still sees what that user made as your uid's, so it can create, copy, delete and make files again,
-  but not rewrite a file in place nor create files inside a folder it made (`cp -r` makes only the folder). Checked on
-  a real Debian 13 guest under KVM started by lord-vm (host uid 1000, guest users 1001 and 1000): before, "Invalid
-  argument"; after, create and copy work, the limits above as described, uid 1000 and root unchanged; a virtiofsd
-  without the options keeps the old command line and the folder works. `tests/vm_share_boot.sh` passes (24/24) with the
-  options on a read-only share, a writable share and the transfer folder.
+- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
+  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
+  so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
+  machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
+  each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
+  squash-guest:0:<your uid>:4294967295` and the same for the gid (approved by the maintainer on 2026-12-20; AGENTS.md):
+  whatever any guest user creates belongs to your account on this computer, never to another id, and your files show in
+  the guest as the machine's *owner in the guest*, who works there as on a disk of its own (rewrite in place, folders
+  with files, `cp -r`, `chmod`). The other guest users can create, copy and delete files, but not rewrite them nor fill
+  folders they made; the guest's root can do everything. The `host:` part is left out when the owner is your own uid.
+  The owner is per machine, 1000 by default (`machine.json` schema 24 `share_owner_uid`/`share_owner_gid`, each 1 to
+  60000; 0, 65534 and anything else refused), in Configure → Sharing → "Owner in the machine", or `lord-vm --set DIR
+  --share-owner UID:GID|default`; `lord-vm --share-owner DIR UID:GID` also works while the machine runs (`VM_OWNER` to
+  its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
+  (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
+  machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
+  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). New strings in all 35 languages. The
+  command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
+  `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
+  the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
+  `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
+  the options gets the command line from before, and the machine's log says why a guest user of another uid can't
+  create files. Checked on a real Debian 13 guest under KVM started by lord-vm (host uid 1000; guest users 1000, 1001,
+  1002 and root): before, "Invalid argument"; with the owner 1001, uid 1001 has full use, 1000 and 1002 the limits
+  above, root unchanged, every file on the host stays yours. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
+  writes".
 
 - **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
   In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and

@@ -2208,8 +2208,12 @@ export const FIELD_SECTION = {
   gpu: 'display', pointer: 'display', captureFullscreen: 'display', network: 'network', bridge: 'network', ports: 'network',
   nicModel: 'network', diskGb: 'disks', iso: 'disks', shares: 'sharing', transfer: 'sharing', clipboard: 'sharing', agent: 'agent',
   bootOrder: 'boot', bootMenu: 'boot', kernelBoot: 'boot', cmdline: 'boot', guestLinks: 'agent', guestNotify: 'agent', guestFiles: 'agent',
-  automation: 'agent',
+  automation: 'agent', shareOwnerUid: 'sharing', shareOwnerGid: 'sharing',
 };
+// the guest user who owns what the machine writes in its shared and transfer folders (machine.json share_owner_uid/gid,
+// schema 24, #498): ids 1 to 60000 (never root's 0 or nobody's 65534); a field's text kept to its digits
+export const ownerIdOk = (x) => Number.isInteger(x) && x >= 1 && x <= 60000;
+export const ownerIdInput = (text) => Number(String(text || '').replace(/\D/g, '').slice(0, 5)) || 0;
 export function changedSections(draft, differs) {
   const out = new Set();
   for (const k of Object.keys(draft || {})) if (FIELD_SECTION[k] && differs(k, draft[k])) out.add(FIELD_SECTION[k]);

@@ -8,6 +8,7 @@
 #define _GNU_SOURCE
 #endif
 #include "../src/vm/xferguest.h"
+#include "../src/vm/vmvfsargs.h"
 
 #include <errno.h>
 #include <stdarg.h>
@@ -116,6 +117,8 @@ static int run(const char *env) {
     return WIFEXITED(r) ? WEXITSTATUS(r) : -1;
 }
 
+/* "mounted", then the guest's people (" UID:GID" each, #498) */
+static int said_mounted(void) { return !strncmp(out, "mounted", 7) && (!out[7] || out[7] == ' '); }
 static int mounted(const char *rel) { return !sh("grep -q '^%s/g/%s virtiofs nosuid,nodev$' '%s/g/mounts'", T, rel, T); }
 static int nmounts(void) { char c[PATH_MAX + 32]; snprintf(c, sizeof c, "wc -l <'%s/g/mounts'", T); FILE *p = popen(c, "r"); int n = -1; if (fscanf(p, "%d", &n) != 1) n = -1; pclose(p); return n; }
 static int link_to(const char *rel, const char *target) {
@@ -142,7 +145,13 @@ int main(int argc, char **argv) {
     /* a new guest: one mount per person, in /media/<name>, and their links */
     guest(PEOPLE);
     int r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted"), "new guest: exit %d, said '%s'", r, out);
+    CHECK(r == 0 && !strcmp(out, "mounted 1000:1000 1001:1001"), "new guest: exit %d, said '%s' (alice and bob; carol has no shell)", r, out);
+    {
+        /* the owner the window offers (vmvfsargs.h vfs_owner_suggest): bob, the one person whose uid isn't 1000 */
+        int su = 0, sg = 0;
+        CHECK(vfs_owner_suggest(out, 0, &su, &sg) == 1 && su == 1001 && sg == 1001, "new guest: bob (1001) offered as the owner");
+        CHECK(vfs_owner_suggest(out, 1001, &su, &sg) == 0, "new guest: nothing offered once bob is the owner");
+    }
     CHECK(mounted("media/alice/LordOS") && mounted("media/bob/LordOS"), "new guest: each person's mount");
     CHECK(nmounts() == 2, "new guest: only the people's mounts (%d)", nmounts());
     CHECK(!exists("media/carol") && !exists("media/svc") && !exists("media/root"), "new guest: no folder for root, services, nologin");
@@ -152,7 +161,7 @@ int main(int argc, char **argv) {
 
     /* again (each connection of the agent): nothing more mounted, links kept */
     r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted") && nmounts() == 2, "again: exit %d, said '%s', %d mounts", r, out, nmounts());
+    CHECK(r == 0 && said_mounted() && nmounts() == 2, "again: exit %d, said '%s', %d mounts", r, out, nmounts());
     CHECK(link_to("home/alice/LordOS", "media/alice/LordOS"), "again: the link kept");
 
     /* an older guest: /mnt/LordOS mounted, alice's link to it, bob's own folder called LordOS */
@@ -160,7 +169,7 @@ int main(int argc, char **argv) {
     sh("mkdir -p '%s/g/mnt/LordOS' && echo '%s/g/mnt/LordOS virtiofs nosuid,nodev' >>'%s/g/mounts'", T, T, T);
     sh("ln -s '%s/g/mnt/LordOS' '%s/g/home/alice/LordOS' && mkdir '%s/g/home/bob/LordOS' && touch '%s/g/home/bob/LordOS/mine'", T, T, T, T);
     r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted"), "older guest: exit %d, said '%s'", r, out);
+    CHECK(r == 0 && said_mounted(), "older guest: exit %d, said '%s'", r, out);
     CHECK(!mounted("mnt/LordOS") && !exists("mnt/LordOS"), "older guest: the old mount gone");
     CHECK(mounted("media/alice/LordOS") && mounted("media/bob/LordOS") && nmounts() == 2, "older guest: the new mounts");
     CHECK(link_to("home/alice/LordOS", "media/alice/LordOS"), "older guest: the old link moved");
@@ -172,7 +181,7 @@ int main(int argc, char **argv) {
     sh("mkdir -p '%s/g/media/dan'", T);
     sh("mkdir -p '%s/g/media/frank/LordOS' && echo '%s/g/media/frank' >>'%s/g/rootowned' && echo '%s/g/media/frank/LordOS ext4 rw' >>'%s/g/mounts'", T, T, T, T, T);
     r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted") && mounted("media/alice/LordOS"), "taken places: alice still mounted (exit %d)", r);
+    CHECK(r == 0 && said_mounted() && mounted("media/alice/LordOS"), "taken places: alice still mounted (exit %d)", r);
     CHECK(!exists("etc/LordOS") && !mounted("etc/LordOS"), "taken places: never through a link");
     CHECK(!exists("media/dan/LordOS"), "taken places: never in a folder that isn't root's");
     CHECK(!mounted("media/frank/LordOS") && nmounts() == 2, "taken places: a disk called LordOS left alone (%d)", nmounts());
@@ -186,7 +195,7 @@ int main(int argc, char **argv) {
     sh("chmod 0777 '%s/g/media/ivy' && for u in gina hank ivy joe; do echo '%s/g/media/'$u >>'%s/g/rootowned'; done && echo '%s/g/media/hank/LordOS' >>'%s/g/rootowned'", T, T, T, T, T);
     sh("echo '%s/g/media/joe' >>'%s/g/aclw'", T, T);
     r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted"), "swapped places: exit %d, said '%s'", r, out);
+    CHECK(r == 0 && said_mounted(), "swapped places: exit %d, said '%s'", r, out);
     CHECK(!mounted("media/gina/LordOS") && !mounted("etc") && nmounts() == 1, "swapped places: never through a LordOS link (%d)", nmounts());
     CHECK(!mounted("media/hank/LordOS") && exists("media/hank/LordOS/x"), "swapped places: a LordOS with things in it left alone");
     {
@@ -199,7 +208,7 @@ int main(int argc, char **argv) {
     /* a guest with no person: root's own /mnt/LordOS, as before */
     guest("root:0:/bin/bash\n");
     r = run(NULL);
-    CHECK(r == 0 && !strcmp(out, "mounted") && mounted("mnt/LordOS") && nmounts() == 1, "no person: exit %d, said '%s'", r, out);
+    CHECK(r == 0 && said_mounted() && mounted("mnt/LordOS") && nmounts() == 1, "no person: exit %d, said '%s'", r, out);
     r = run(NULL);
     CHECK(r == 0 && nmounts() == 1, "no person, again: exit %d, %d mounts", r, nmounts());
 

@@ -395,7 +395,7 @@ build/xferwrite-test: tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferwrite
 
 # the transfer folder's script for Linux guests (src/vm/xferguest.h; #292) run by /bin/sh in a made-up guest
 test: build/xferguest-test
-build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h
+build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h src/vm/vmvfsargs.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -o $@ tests/xferguest_test.c
 	./$@ || { rm -f $@; exit 1; }

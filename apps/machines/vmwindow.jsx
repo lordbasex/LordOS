@@ -600,6 +600,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const sidRef = useRef(sid);
   sidRef.current = sid;
   const closingRef = useRef(closing);
+  const ownerRestart = useRef(false);        // #498: start again once off, after "Use and Restart"
   closingRef.current = closing;
   const followRef = useRef(follow);
   const shapeRef = useRef(false);
@@ -843,6 +844,8 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
         // 3D graphics whose QEMU aborted at the guest's restart (QEMU issue 4918; lord-vm says 'reset' only when the
         // guest's tools said it restarts)
         if (restartsAgain(q.state, q.reason)) { setTimeout(() => begin(), 300); return false; }
+        // the person chose a new owner for the folders and a restart (#498, "Use and Restart"): started again once off
+        if (ownerRestart.current && q.state === 'stopped') { ownerRestart.current = false; setOwnerMsg(''); setTimeout(() => begin(), 300); return false; }
         // the person asked for the window to close once the machine stops cleanly (GitHub #267); a failure keeps it open
         if (closesOnStop(readMeta(dir), q.state, q.reason)) { wm.close(winId, true); return false; }
         if (q.state !== 'stopped' || !['guest-shutdown', 'host-shutdown', 'poweroff', 'installed'].includes(q.reason)) setLog(lord.vm.log(dir, 'vm', 16384));
@@ -917,6 +920,25 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   // lord-vm's notices (VM_NOTICE): the network going and coming back (6.5), a Clone's new identity (6.3), a shared folder
   // gone because its virtiofsd ended (6.7: back at the next start); the good news goes away by itself
   const [noticeGone, setNoticeGone] = useState(0);
+  // the owner of the folders (#498): lord-vm offers the guest's one person whose uid isn't 1000 (notice 'owner',
+  // text "UID:GID"); Use and Restart writes it (lord.vm.shareOwner, also while it runs) and shuts the guest down, and
+  // the window starts it again, which is when virtiofsd takes it
+  const [ownerMsg, setOwnerMsg] = useState('');
+  const ownerUse = () => {
+    const [ou, og] = String(st?.noticeText || '').split(':').map(Number);
+    const id = typeof lord.vm.shareOwner === 'function' ? lord.vm.shareOwner(dir, ou, og) : 0;
+    setNoticeGone(st.noticeSeq);
+    if (!id) { setOwnerMsg(tr('machines.win.ownerFailed')); return; }
+    const wait = () => {
+      const j = lord.vm.job(id);
+      if (j && !j.done) { setTimeout(wait, 300); return; }
+      if (!j?.ok) { setOwnerMsg(tr('machines.win.ownerFailed')); return; }
+      ownerRestart.current = true;
+      setOwnerMsg(tr('machines.win.ownerSaved'));
+      cmd('shutdown');
+    };
+    setTimeout(wait, 300);
+  };
   useEffect(() => {
     if (!st?.noticeSeq || !['network-back', 'identity'].includes(st.notice)) return undefined;
     const seq = st.noticeSeq;
@@ -927,6 +949,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const noticeText = !st?.notice ? '' : st.notice === 'recovered' ? tr('machines.win.recovered')
     : st.notice === 'network-back' ? tr('machines.win.netBack', { s: (Math.max(0, st.noticeCode || 0) / 1000).toFixed(1) })
     : st.notice === 'identity' ? tr(st.noticeCode === 1 ? 'machines.win.identityName' : 'machines.win.identityDone')
+    : st.notice === 'owner' ? tr('machines.win.ownerOffer', { uid: st.noticeCode || '' })
     : st.notice === 'share-lost' ? (st.noticeCode === 2 ? tr('machines.win.transferNoMarks') : st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
     : /reconnecting/.test(st.noticeText || '') ? tr('machines.win.netReconnecting') : tr('machines.win.netLost');
   const v = startPhase(sid, st, starting, letGo) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
@@ -1746,11 +1769,16 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
           </View>
         </View>
       ) : null}
-      {!card && !failed && ((noticeOn && noticeText) || cdErr || usbErr) ? (
+      {!card && !failed && ((noticeOn && noticeText) || cdErr || usbErr || ownerMsg) ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 16, alignItems: 'center' }}>
           <View style={{ maxWidth: 560, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12, backgroundColor: 'rgba(28,28,33,0.94)' }}>
-            <Text style={{ flex: 1, fontSize: 13, lineHeight: 1.4, color: '#f2f2f5', textAlign: 'start' }}>{cdErr ? tr('machines.tb.cdFailed', { why: cdErr }) : usbErr ? tr('machines.usb.failed', { why: tr(`errors.${usbErr}`) }) : noticeText}</Text>
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 1.4, color: '#f2f2f5', textAlign: 'start' }}>{cdErr ? tr('machines.tb.cdFailed', { why: cdErr }) : usbErr ? tr('machines.usb.failed', { why: tr(`errors.${usbErr}`) }) : ownerMsg && !(noticeOn && noticeText) ? ownerMsg : noticeText}</Text>
             {cdErr || usbErr ? <Btn label={tr('machines.ok')} onClick={() => { setCdErr(''); setUsbErr(''); }} style={{ height: 28 }} />
+              : ownerMsg && !(noticeOn && noticeText) ? <Btn label={tr('machines.ok')} onClick={() => setOwnerMsg('')} style={{ height: 28 }} />
+              : st?.notice === 'owner' ? <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Btn label={tr('machines.win.ownerLater')} onClick={() => setNoticeGone(st.noticeSeq)} style={{ height: 28 }} />
+                <Btn primary label={tr('machines.win.ownerUse')} onClick={ownerUse} style={{ height: 28 }} />
+              </View>
               : ['network-back', 'identity'].includes(st?.notice) ? <Btn label={tr('machines.ok')} onClick={() => setNoticeGone(st.noticeSeq)} style={{ height: 28 }} />
               : <Btn label={tr('machines.cmd.logs')} onClick={() => openLogs(m0)} style={{ height: 28 }} />}
           </View>
