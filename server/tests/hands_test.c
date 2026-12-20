@@ -1229,18 +1229,24 @@ static void app_tree_tests(void) {
 static void app_hit_tests(void) {
     int fin = 0, per = 0;
     const char *t1 = "{\"w\":900,\"h\":600,\"e\":[[1,\"group\",\"\",null,\"\",0,0,900,600,0,0],[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],"
-                     "[2,\"button\",\"Open\",null,\"\",140,40,40,20,57,0],[2,\"group\",\"\",null,\"\",300,300,50,50,58,8]],\"cut\":false}";
+                     "[2,\"button\",\"Open\",null,\"\",140,40,40,20,57,0],[2,\"group\",\"\",null,\"\",300,300,50,50,58,8]],\"cut\":false,\"kf\":false}";
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 100, 50, &fin, &per) && fin && !per, "hit: the final button under the point");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 150, 50, &fin, &per) && !fin && !per, "hit: the plain button next to it is free");
-    CHECK(!hands_app_hit(t1, strlen(t1), 0, 130, 50, &fin, &per) && !fin, "hit: a box ends before its right edge");
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 130.5, 50, &fin, &per) && fin, "hit: a point past the rounded edge still counts (the app rounds)");
+    CHECK(!hands_app_hit(t1, strlen(t1), 0, 131.5, 50, &fin, &per) && !fin, "hit: further out it doesn't");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 310, 310, &fin, &per) && !fin && per, "hit: a person-only surface's line");
     CHECK(!hands_app_hit(t1, strlen(t1), 1, 0, 0, &fin, &per) && !fin, "keys: nothing has the keys, nothing final");
-    const char *t2 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,6],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false}";
+    const char *t2 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,6],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"kf\":false}";
     CHECK(!hands_app_hit(t2, strlen(t2), 1, 0, 0, &fin, &per) && fin, "keys: a final control with the keyboard focus");
-    const char *t3 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]]}";
+    const char *t3 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"kf\":false}";
     CHECK(!hands_app_hit(t3, strlen(t3), 1, 0, 0, &fin, &per) && !fin, "keys: the text field has them, the final button doesn't");
+    const char *t4 = "{\"e\":[],\"cut\":false,\"kf\":true}";
+    CHECK(!hands_app_hit(t4, strlen(t4), 1, 0, 0, &fin, &per) && fin, "keys: the focused control is final though no line shows it (scrolled away)");
+    CHECK(!hands_app_hit(t4, strlen(t4), 0, 0, 0, &fin, &per) && !fin, "kf counts for the keys only");
+    const char *t5 = "{\"e\":[],\"cut\":false}";
+    CHECK(hands_app_hit(t5, strlen(t5), 1, 0, 0, &fin, &per) == -1, "keys: an answer that doesn't say kf is refused");
     static const char *const bad[] = {
-        "", "not json", "[]", "{}", "{\"error\":\"no-window\"}", "{\"e\":[],\"cut\":true}", "{\"e\":{},\"cut\":false}", "{\"e\":[],\"cut\":1}",
+        "{\"e\":[]}", "{\"e\":[],\"cut\":null}", "", "not json", "[]", "{}", "{\"error\":\"no-window\"}", "{\"e\":[],\"cut\":true}", "{\"e\":{},\"cut\":false}", "{\"e\":[],\"cut\":1}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",\"90\",40,40,20,56,2]]}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,256]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,-1]]}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,2.5]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,1e9,20,56,0]]}", "{\"e\":[7]}",
@@ -1303,7 +1309,7 @@ static void app_hit_tests(void) {
     clock_ms += 1000;
     /* lord-server's own refusals stand whatever the app says */
     app_win = 7;
-    app_tree = "{\"e\":[],\"cut\":false}";
+    app_tree = "{\"e\":[],\"cut\":false,\"kf\":false}";
     place_why = HANDS_WHY_DENIED_NODE;
     CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "the app's marked box (BOP_HANDS_MARKS): still refused, an empty tree changes nothing");
     place_why = 0;

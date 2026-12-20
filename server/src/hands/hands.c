@@ -2210,9 +2210,15 @@ int hands_app_hit(const char *json, size_t len, int keys, double px, double py, 
     if (!json || !len) return -1;
     JDoc d;
     if (json_parse(json, len, &d, NULL, 0) || !d.root || d.root->type != J_OBJ) { json_free(&d); return -1; }
-    const JVal *e = json_get(d.root, "e"), *cut = json_get(d.root, "cut");
+    const JVal *e = json_get(d.root, "e"), *cut = json_get(d.root, "cut"), *kf = json_get(d.root, "kf");
     int rc = 0;
-    if (json_str(d.root, "error") || !e || e->type != J_ARR || (cut && cut->type != J_BOOL) || (cut && cut->num != 0)) rc = -1;
+    /* `cut` always said and false; for the keys, `kf` (the key's own target, or anything in the dialog that owns the keys,
+     * is final, whether or not it is a line here: scrolled out of sight, too deep) always said too */
+    if (json_str(d.root, "error") || !e || e->type != J_ARR || !cut || cut->type != J_BOOL || cut->num != 0) rc = -1;
+    if (!rc && keys) {
+        if (!kf || kf->type != J_BOOL) rc = -1;
+        else if (kf->num != 0) *fin = 1;
+    }
     for (const JVal *row = rc ? NULL : e->kid; row; row = row->next) {
         if (row->type != J_ARR || row->len < 11) { rc = -1; break; }
         const JVal *v[11];
@@ -2224,7 +2230,8 @@ int hands_app_hit(const char *json, size_t len, int keys, double px, double py, 
         if (!ok) { rc = -1; break; }
         int fl = (int)v[10]->num;
         double x = v[5]->num, y = v[6]->num, w = v[7]->num, h = v[8]->num;
-        int here = keys ? !!(fl & (HANDS_AF_FOCUSED | HANDS_AF_KEY)) : (px >= x && py >= y && px < x + w && py < y + h);
+        /* a box grown by a point each way: the app rounds its boxes, and an extra point refused is harmless */
+        int here = keys ? !!(fl & (HANDS_AF_FOCUSED | HANDS_AF_KEY)) : (px >= x - 1 && py >= y - 1 && px < x + w + 1 && py < y + h + 1);
         if (!here) continue;
         if (fl & HANDS_AF_FINAL) *fin = 1;
         if (fl & HANDS_AF_PERSON) *person = 1;

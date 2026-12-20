@@ -27,18 +27,22 @@ In development (the latest release is 0.8.10.1-beta).
   logged, as for a native node). No answer within the wait, an error word, a malformed row or a cut tree refuses it
   (`app-settling`: fail closed), and an app that can't be asked (not its own mapped window) is refused too. Keys: while
   an isolated system app's window has the keyboard, a final control with the keyboard focus, or in the dialog that owns
-  the keys, refuses every key (Space or Enter would press it); the app's own `sdk/focus.js` couldn't tell an agent's
+  the keys, refuses every key (Space or Enter would press it; the answer's `kf` says so even when that control has no line,
+  scrolled out of sight); the app's own `sdk/focus.js` couldn't tell an agent's
   key from the person's there. The app's answer can only add a refusal: its marked boxes, protected windows, the system
   band and every other rule still refuse whatever it says. In the tree's rows the final flag now also covers a control
   inside a final box (a roleless one too, as lord-server walks up for a native node), and two flags were added to the
-  same field: the row holds the keys (`4`) and is in a person-only surface (`8`, at `full` only). New pieces:
+  same field: the row holds the keys (`4`) and is in a person-only surface (`8`, at `full` only); the answer always says
+  `cut` and `kf`, and lord-server refuses one that doesn't. Boxes count one point larger each way (the app rounds them). New pieces:
   `wl_hands_app_window` (the system app's window under the point, or with the keys; a Linux, Xwayland, Android or
   third-party window is not asked and keeps lord-server's own rules), `brokersrv_is_system_pid`, `hands_app_hit`
   (pure), `sdk/focus.js` `handsKeyNode`. Tests: `tests/hands_test.c` (the parser over good, cut, error and malformed
   answers; a coordinate click, a double click and a drag on a final control refused, the plain one next to it pressed,
   no answer, a cut tree, a malformed row and an unaskable surface refused, the app's marked box still refused under an
-  empty tree; a key with a final control focused refused, a key in a text field typed), `tests/hands_app_model_test.mjs`
-  (the flags: a roleless final box, the keyboard focus, a dialog with the keys, person-only lines at `full`) and
+  empty tree; a key with a final control focused refused, a key in a text field typed; `kf` true with no line, an answer without
+  `cut` or `kf`, a point just past a rounded edge), `tests/hands_app_model_test.mjs`
+  (the flags: a roleless final box, the keyboard focus, a dialog with the keys, person-only lines at `full`; `kf` for a
+  focused final control scrolled out of sight and a dialog holding a final button) and
   `tests/hands_e2e.py` 15a (Mail with a seeded recovered draft: two clicks and a double click at Discard's coordinates
   and a click on its ref are refused, the draft and its copy stay; a click at the Calendar tab's coordinates lands; the
   person's own two presses discard it). docs/HANDS.md "Isolated apps".

@@ -83,7 +83,27 @@ function treeAnswer(req, env) {
     bytes += len;
     return true;
   });
-  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut };
+  // kf: what an agent's key would press now is final, whether or not it is a line here (scrolled out of sight, deeper
+  // than the walk): the keyboard focus itself, or anything in the dialog that owns the keys. Lord-server refuses keys then.
+  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut, kf: keyFinal(keyNode) };
+}
+
+// the node an agent's key would press, or anything under it, is final (a dialog that owns the keys: any of its buttons);
+// too many nodes to look at counts as final (fail closed)
+function keyFinal(k) {
+  if (!k || !k.props) return false;
+  if (reachUp(k, null, null).final) return true;
+  let seen = 0, fin = false;
+  const walk = (n, inFinal) => {
+    for (let c = n.first; c && !fin; c = c.next) {
+      if (++seen > 4000) { fin = true; return; }
+      const f = c.props ? own(c.props, 'handsFinal') : undefined;
+      if (f === true || inFinal) { fin = true; return; }
+      walk(c, false);
+    }
+  };
+  walk(k, false);
+  return fin;
 }
 
 // the node a ref of this app names, when it still lives in that window; else null

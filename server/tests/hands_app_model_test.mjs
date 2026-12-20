@@ -278,9 +278,23 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   key = null;
   yes('below full the person-only surface is not in the tree', !rows({}).some((r) => r[2] === 'Notify'));
   yes('at full each of its lines says F_PERSON', (flagsOf(rows({ open: true }), 'Notify') & F_PERSON) !== 0 && !(flagsOf(rows({ open: true }), 'Open') & F_PERSON));
+  const kf = () => appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env4).kf;
+  key = null;
+  yes('kf: nothing has the keys', kf() === false);
+  key = open;
+  yes('kf: a plain control with the focus', kf() === false);
+  key = inner;
+  yes('kf: a control inside a final box', kf() === true);
+  const away = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true, handsFinal: true }, [text('Delete')], [90, 900, 40, 20]);
+  const w6 = node('view', {}, [away], [0, 0, 900, 600]);
+  const env6 = { ...env4, root: (o) => (o === 0 ? w6 : null), keyNode: () => away };
+  const a6 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env6);
+  yes('kf: a final control with the focus scrolled out of sight (no line of it) still says so', a6.kf === true && !a6.e.some((r) => r[2] === 'Delete'));
+  key = w4;
+  yes('kf: a dialog with the keys that holds a final button', kf() === true);
   key = () => { throw new Error('x'); };
   const env5 = { ...env4, keyNode: () => { throw new Error('gone'); } };
-  yes('a keyNode that throws: the tree still comes, no F_KEY', appAnswer({ op: 'tree', ord: 0 }, env5).e.every((r) => !(r[10] & F_KEY)));
+  yes('a keyNode that throws: the tree still comes, no F_KEY', appAnswer({ op: 'tree', ord: 0 }, env5).e.every((r) => !(r[10] & F_KEY)) && appAnswer({ op: 'tree', ord: 0 }, env5).kf === false);
 }
 
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);

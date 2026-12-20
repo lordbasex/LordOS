@@ -1637,7 +1637,9 @@ logged as person-only. No answer within the wait, an answer that is an error wor
 that says `cut` is **`Refused (app-settling)`**: wait and retry. The keys do the same: while an isolated system app's
 window has the keyboard, the tree's rows that hold the keys (the text field with them, or the node with the keyboard
 focus and, when a dialog owns the keys, every line of that dialog: `F_KEY`, `sdk/focus.js` `handsKeyNode`) refuse every
-key when one of them is final (Space or Enter would press it). The app's answer only ever adds a refusal: the marked
+key when one of them is final (Space or Enter would press it); so does the answer's `kf` (the focused control, or anything
+in the dialog that owns the keys, is final even when it has no line: scrolled out of sight, deeper than the walk), which
+the app must always say, as it must say `cut`. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
 boxes, protected windows, the system band and every rule above still refuse whatever it says. The row's last field
 `flags` is `1` the text field with the keys, `2` final, `4` holds the keys, `8` in a person-only surface.
 
