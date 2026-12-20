@@ -1128,8 +1128,10 @@ The closed rc method table has 25 methods now: `operations/cleanup`, `operations
     the cloud's version would have been overwritten (measured), and rclone has no way to drop a pending upload. If the copy
     fails the file stays held and is tried again. Limits: a server change that keeps the size and gives no modtime or hash
     (plain WebDAV) can't be seen; a change made in the second between the check and the upload is lost.
-24. **lord.fs.list** stops at 5000 entries per folder without saying so (`js_sys.c` `f_fs_list`): not changed here; it is a
-    bound of the interface's thread, not Cloud's.
+24. **lord.fs.list** stops at 5000 entries per folder (`js_sys.c` `f_fs_list`), a bound of the interface's thread, not
+    Cloud's. Since 0.8.10.x it says so (`truncated` on the array), and Files lists every folder with
+    `lord.fs.listAsync(path, { all: true })` on a worker instead, whole up to 50 000 entries (`fsasync.h`
+    `FSA_LIST_ALL_MAX`), past which the answer says `truncated`.
 
 The closed rc method table has 27 methods now (`operations/list`, `operations/stat`, `operations/copyfile` added).
 25. **SSH probes (B12, N1).** A key probe (`ssh-keyscan`) counts as a connection that never signed in under OpenSSH's
@@ -1169,8 +1171,8 @@ The closed rc method table has 27 methods now (`operations/list`, `operations/st
 - **Get Info** of a folder on a cloud or network mount: `lord.fs.du` answers `{ remote: true }`, so the size is the
   listing's when known, else "—"; it never stays on "Calculating…".
 - **Links** show the expiry the provider answered (`{ url, expires }`); S3 offers only 1 day and 7 days.
-- **5000 entries**: a cloud folder whose listing came back with exactly 5000 says "Showing the first 5,000 items" in the
-  status bar (`lord.fs.list`'s bound, item 24).
+- **A cut list**: a folder (cloud or not) whose listing says `truncated` (past 50 000 entries, item 24) shows "Only part of
+  this folder is shown (limit: N)" in a bar over the items and in the status bar (`files.status.listCapped`).
 32. **Every upload attempt goes through the conflict rule (B18).** rclone's VFS retries a failed upload by itself (every
     10 s); now an item whose attempt failed (`tries > 0`) is held again (expiry pushed far out), its "looked at" mark dropped,
     and the account listed at once. While the account is offline every waiting file is held, and the check itself holds

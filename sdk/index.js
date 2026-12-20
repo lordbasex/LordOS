@@ -97,7 +97,7 @@ export { canShareWithAndroid, AndroidShareSheet } from './androidsharepick.jsx';
 export { shareWith as shareWithAndroid, shareTargets as androidShareTargets } from './androidshare.js';
 export * as androidShareModel from './androidsharemodel.js';
 import { startAndroidReceived } from './androidreceived.js';
-export { compareNames } from './collate.js';
+export { compareNames, nameParts, compareParts, nameSortKey } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
 import { startOsk } from './osk.js';

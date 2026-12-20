@@ -1939,6 +1939,16 @@ EOF
             *) bad "files-slowrename-scene $th (tests/files_slowrename_scene, headless lord-server)" ;;
         esac
     done
+    # (0.8.10.x) Files on a folder past its 50 000-entry ceiling: listed off the thread, the notice shown, the list, icon
+    # and column views drawn and scrolled with no stall past the watchdog, a closed window's memory given back; a folder
+    # of exactly 5000 is whole, a Trash past 5000 says its list is cut (about four minutes)
+    rm -f "$T/scene"/files_bigdir_scene-*server.log; BIGDIR_N=60000 SCENE_LOG=1 SCENE_TIMEOUT=300 sh tests/app_scene_headless.sh files_bigdir_scene "$T/scene" default >"$T/out" 2>&1
+    case $? in
+        0) if grep -aq "main loop has not been back" "$T/scene"/*server.log 2>/dev/null; then bad "files-bigdir-scene (a stall past 2 s)"
+           else ok "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)"; fi ;;
+        77) skip "files-bigdir-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)" ;;
+    esac
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
     for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1

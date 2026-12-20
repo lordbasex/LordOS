@@ -416,7 +416,6 @@
     "one": "Zoeken vroegtijdig gestopt: de eerste {count} worden getoond",
     "other": "Zoeken vroegtijdig gestopt: de eerste {count} worden getoond"
   },
-  "listCapped": "De eerste {count} items worden getoond",
   "trust.others": {
     "one": "Gebruik de nieuwe sleutel ook voor mijn andere account op deze server ({count})",
     "other": "Gebruik de nieuwe sleutel ook voor mijn andere accounts op deze server ({count})"

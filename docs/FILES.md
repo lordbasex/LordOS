@@ -419,6 +419,22 @@ answer". `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves 
 Left open: a server that dies inside the 3 seconds an answer is trusted, and paths other than `lord.fs`'s (Quick
 Preview's helpers, thumbnails) opened right after it, can still block for the kernel's time.
 
+**Big folders and every folder off the thread (0.8.10.x).** Files listed a local folder with `lord.fs.list` on the
+interface's thread, which stopped at 5000 entries in `readdir`'s order and only then sorted, with no word: in a folder
+of more, files seemed to have vanished (the notice was shown only in a Cloud account). Now every folder is listed with
+`lord.fs.listAsync(path, { all: true, lean })` on `fsasync.c`'s workers (a slow USB disk doesn't freeze the desktop),
+whole up to 50 000 entries (`FSA_LIST_ALL_MAX`, and 24 MB of answer), past which the answer says `truncated`; a local
+folder's answer is lean (only `lord.fs.list`'s fields). `lord.fs.list` and `lord.fs.trashList` say `truncated` too
+(at most 5000 a folder, a trash), a search stops at 300 results and lord-doc lists a huge archive in part: any cut list
+shows a bar over the items and a line in the status bar (`files.status.listCapped`, `searchCapped`,
+`archiveCapped`; `remotedirs.js` `cappedNotice`). The ceiling is the desktop's JS heap (256 MB for the shell and every
+app): at 50 000 entries Files draws in about half a second at most and holds about 35 MB; at 100 000 a second window ran
+it out of memory. To get there: each name's sort key (`sdk/collate.js` `nameSortKey`, whose plain order is
+`compareNames`') is made in steps of 4000 as the listing arrives, the list is sorted without a comparison function, a
+listing drawn again keeps its sorted array, and the icon, list and column views make only what is within two screens of
+the visible part (one empty box above and one below). `remotedirs.js` keeps at most 100 000 entries over every Files
+window. Test: `tests/files_bigdir_scene` (headless lord-server, BIGDIR_N files).
+
 **A server that is only slow (0.8.8.7).** A share that answers, but in seconds, passes `fsops_share_down`, and a Cloud
 account (rclone, under `~/Cloud`) isn't one of those shares at all: deleting a file in an iCloud folder froze the
 desktop until rclone finished, because Files listed the folder again (and asked its `stat`, and one `stat` per row for
