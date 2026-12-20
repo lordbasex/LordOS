@@ -576,6 +576,26 @@ In development (the latest release is 0.8.10.1-beta).
   Moving wallpapers section, thousands of pixels down the scrolled page, so the button seemed to do nothing. It now opens
   over the window like My photos' picker, lists video files only (MP4, MOV, MKV, MPEG-TS, raw H.264 and HEVC), and a
   file lord-media can't read says so instead of nothing. New `settings_motion_add_scene` (failed before the fix).
+- **Files: a file downloaded or created outside Files now appears in the folder on screen (maintainer report,
+  2026-12-20).** Files listed a folder again only after its own operations: a download, a file made from the
+  Terminal or by another app stayed invisible until the person left the folder and came back. Files now follows the
+  folders on screen with the read-only `lord.fs.watch` (`server/src/fswatch.c`, already used by the desktop icons
+  and Notes; no new permission): each window's shown folder (its active tab; a background tab is listed when picked),
+  then the column view's deeper folders and the list's unfolded ones. One watch per folder is shared by every Files
+  window, at most 8 for all of them (the session has 16, shared with the desktop, Notes and Android's received
+  folder), and a window leaving or closing lets its watches go. A burst (an untar, a big copy) lists the folder again
+  once 250 ms after it calms down and at least once a second while it lasts, never once per file. Only that window
+  lists again (its own counter folded into its `version`, not the shared `fsVersion`), so the selection, the scroll
+  and a rename in progress stay; the rename ends only if its own file went away, and a selected partial download
+  (`.crdownload`, `.part`, `.partial`, `.download`) stays selected as the finished file. A folder that can't be
+  watched (the limit reached, or a network share, which `lord.fs.watch` refuses) is listed off the thread
+  (`fs.listAsync`) every 3 s (5 s on a share) and redrawn only when its names, sizes or dates changed; each tick
+  tries to watch it again. A Cloud account's folder keeps its once-a-minute listing from rclone. A watched folder
+  that is deleted or moved away is listed again (the window says so) and watched again if it comes back. New
+  `apps/files/livewatch.js` (the hook) and `apps/files/livewatchmodel.js` (pure rules); new
+  `server/tests/files_live_test.mjs` (41 checks: bursts, the max wait, shared watches, the limit and retry, refusals,
+  a folder gone, the poll's signature, partial downloads, and five with real inotify: a `.crdownload` renamed when
+  done and 300 files written at once listed again a few times), run by `make -C server test`.
 - **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
   In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
   Configure lets the folder be on while the agent is off. Such a machine has the folder's device but no agent port, so
@@ -584,6 +604,29 @@ In development (the latest release is 0.8.10.1-beta).
   Guest agent, then start the machine again", which opens Configure at the agent's section (`transferState` gives
   `noAgent`; `server/tests/vm_model_test.mjs`). Nothing is turned on by itself: the agent stays the person's choice.
   The files in the host's `<library>/Transfer/<name>` were never touched; only the guest's view of them was missing.
+- **Search: every native app is found by its name in the person's language and by everyday words for it, in all 35
+  languages, with or without accents (QA Round 14 SR-1 and Round 15 LS-1, 2026-12-20).** In Spanish, "correo" found
+  nothing in the app launcher's search; Mail was only found as "Mail". The launcher (F4) was also accent-sensitive:
+  "maquinas" didn't find "Máquinas". Cause: only Mail had search words in the catalogs
+  (`shell.spotlight.keywords.mail`), and only the system search read them. Flow's and Cube's launchers have their own
+  filter, which compares the name, id, comment and `keywords` lower-cased, as written. Now:
+  - One shared match (`sdk/appsearchmodel.js`; `appSearch`/`appMatchesQuery` in `sdk/apps.js`) serves the system
+    search (in every theme) and its "install from the Store" results. It checks the app's name in the person's
+    language, its English name, its id, a Linux entry's GenericName/Keywords/Comment, and the catalogs' words for the
+    app in the person's language and in English (so "email" also finds Mail in Spanish).
+  - Folding is case- and accent-insensitive for every language: lower case and Unicode NFKD (full-width letters and
+    ligatures too). It drops Latin, Greek and Cyrillic accents, Arabic vowel marks and Hebrew points, and folds
+    Turkish dotless ı and German ß to i and ss. Vowel signs that are letters in Devanagari, Bengali or Thai stay.
+  - Every launcher entry now carries in `keywords` the catalogs' words in both languages and the folded forms of its
+    name and words. The themes' launcher filters (vendored from LordOS-themes-official, unchanged) therefore find
+    "correo", "configuracion" and "maquinas" too.
+  - Each of the 36 native apps a launcher lists now has `shell.spotlight.keywords.<id>` in every language, never in
+    the code. Examples: es "correo", "configuración", "preferencias", "explorador"; pt "correio", "e-mail",
+    "configurações", "arquivos"; fr "courriel", "paramètres".
+  - New tests: `tests/app_search_test.mjs` checks the matching and folding rules in many scripts, and that every
+    launcher app has words in English and the same keys, never empty, in all 35 languages.
+    `tests/app_search_scene.mjs` (54 checks) runs the system search, the SDK's grid filter and the themes' own filter
+    expression in es, pt, en, fr, de and ja over the Flow, Classic and Workspaces themes with the real catalogs.
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own
