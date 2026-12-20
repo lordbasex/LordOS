@@ -330,23 +330,28 @@ int fsops_test_ways[3];                                   /* files done by clone
 #endif
 static void add_bytes(FsJob *j, uint64_t n) { __atomic_fetch_add(&j->bytes, n, __ATOMIC_RELAXED); }
 
+/* the pool's first error, for the threads of the job that set it (the walk and the workers): a large file the walk is
+ * copying stops as soon as a small one has failed, as it does for a cancel */
+static _Thread_local const int *pool_stop;
+static int halted(const FsJob *j) { return cancelled(j) || (pool_stop && __atomic_load_n(pool_stop, __ATOMIC_ACQUIRE)); }
+
 /* the bytes of in into out (both at offset 0): 0, or -1 with errno */
 static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
     if (st->st_size > 0 && !CLONE(out, in)) { add_bytes(j, (uint64_t)st->st_size); WAY(0); return 0; }
     int moved = 0;
     if (st->st_size > 0) {                    /* an empty size may still read something (a file a provider fills) */
-        while (!cancelled(j)) {
+        while (!halted(j)) {
             ssize_t r = CFR(in, out, CFR_CHUNK);
             if (r < 0 && errno == EINTR) continue;
             if (r <= 0) break;                /* 0: its end, or a file system that can't tell; < 0: the next way */
             add_bytes(j, (uint64_t)r);
             moved = 1;
         }
-        if (cancelled(j)) { errno = ECANCELED; return -1; }
+        if (halted(j)) { errno = ECANCELED; return -1; }
     }
     char *buf = NULL;
     int ok = 1, any = 0;
-    while (ok && !cancelled(j)) {
+    while (ok && !halted(j)) {
         if (!buf && !(buf = malloc(1 << 20))) { ok = 0; break; }
         ssize_t r = read(in, buf, 1 << 20);
         if (r < 0 && errno == EINTR) continue;
@@ -361,7 +366,7 @@ static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
         if (ok) { add_bytes(j, (uint64_t)r); any = 1; }
     }
     free(buf);
-    if (cancelled(j)) { errno = ECANCELED; return -1; }
+    if (halted(j)) { errno = ECANCELED; return -1; }
     if (ok) WAY(moved && !any ? 1 : 2);
     return ok ? 0 : -1;
 }
@@ -405,7 +410,7 @@ typedef struct {
     PoolItem q[POOL_QUEUE];
     int head, count, closing, err, nthreads;
     pthread_t th[POOL_THREADS];
-    DirFix *dirs;                            /* folders to finish, deepest first (children are added before parents) */
+    DirFix *dirs;                            /* folders to finish (parents first; a child's dates never touch its parent's) */
 } Pool;
 
 static int pool_failed(Pool *p) { return __atomic_load_n(&p->err, __ATOMIC_ACQUIRE) != 0; }
@@ -416,6 +421,7 @@ static void pool_fail(Pool *p, int e) {
 
 static void *pool_main(void *arg) {
     Pool *p = arg;
+    pool_stop = &p->err;
     for (;;) {
         pthread_mutex_lock(&p->mu);
         while (!p->count && !p->closing) pthread_cond_wait(&p->can_take, &p->mu);
@@ -537,7 +543,7 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
     }
     int keep = errno;
     closedir(dir);
-    fix->next = p->dirs;                     /* after its children: the list runs deepest first */
+    fix->next = p->dirs;
     p->dirs = fix;
     errno = keep;
     return r;
@@ -573,7 +579,9 @@ static void *job_main(void *arg) {
     walk_total(j->src, j, 0);
     Pool pool;
     pool_init(&pool, j, j->check ? 1 : POOL_THREADS);   /* a Cloud account or a network share: one file at a time */
+    pool_stop = &pool.err;
     int r = copy_tree(j->src, j->dst, j, &pool, 0);
+    pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
     if (e) {
         seterrno(j->error, sizeof j->error, e);

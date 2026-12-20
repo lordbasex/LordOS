@@ -1484,6 +1484,25 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Changed
 
+- **Files: faster copies** (`server/src/fsops.c` `copy_data`, `Pool`; in development). Each file is now a reflink
+  (`FICLONE`) where the file system can (btrfs, XFS, bcachefs: nothing is copied, the blocks are shared), else
+  `copy_file_range` in 8 MiB chunks (the kernel copies; NFS and CIFS can copy on the server), else the old 1 MiB
+  read/write loop; each way falls to the next on any error (EXDEV, EOPNOTSUPP, EINVAL, ...) from the descriptors'
+  current offsets, so a fallback in the middle of a file loses and repeats nothing, and a real ENOSPC or EIO still comes
+  back from read/write. Files of 1 MiB or less go to a bounded queue served by 4 threads inside the same job (a Cloud
+  account or a network share stays one file at a time); folders, links and larger files are made by the job's walk,
+  in order. The first error or a Cancel stops the walk, the workers and a large file in progress; every worker is joined
+  before a half-done copy is removed or a cross-disk move deletes its source; folder modes and dates are set after the
+  last file is in (a read-only folder still takes its files, and on a failure it stays removable). Progress counters
+  and the cancel flag are atomic. No fsync, as before; O_EXCL, permissions, dates and Machines marks unchanged.
+  Measured on the development PC (10,000 files of 0.5 to 32 KiB, 166 MB, and one 2 GiB file; median of 3; time until
+  the job ends, page-cache writeback not included): with the source not cached, 10,000 files on one NVMe ext4 2.02 s →
+  0.68 s, NVMe to a hard disk 2.13 s → 0.70 s (3.82 s → 2.48 s including the final sync), on one hard disk 16.9 s →
+  13.1 s; with the source cached, 0.26 s → 0.13 s (NVMe) and 0.16 s → 0.06 s (tmpfs). The 2 GiB file takes the same
+  time as before (3.9 s → 3.7 s NVMe, 23.1 s → 22.7 s hard disk): it is bound by the disk. Reflink is tested through
+  `fsops-test`'s hooks only, as there is no btrfs or XFS on the test machine. `build/fsops-test` covers each fallback,
+  a partial `copy_file_range`, a Cancel in a large file and among small files, a read-only folder, preserved dates and
+  an unreadable file (the copy is removed, a move keeps its source).
 - Site and README: the arm64 downloads (the arm64 live ISO, the Raspberry Pi 5 image and the arm64 package) point at 0.8.10.1-beta, published for arm64 on 13 December 2026; the FAQ names 0.8.10.1 as the latest release.
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
   `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
