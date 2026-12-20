@@ -127,12 +127,13 @@ function later(fn, sync, path) {
 export function listAsync(path, opts) {
   const all = !!(opts && opts.all);
   let p;
-  if (typeof lord.fs.listAsync !== 'function') p = Promise.resolve().then(() => ({ entries: lord.fs.list(path) }));
-  else {
-    let req;
+  let req = null;
+  if (typeof lord.fs.listAsync === 'function') {
     try { req = all ? lord.fs.listAsync(path, { all: true, lean: !!opts.lean }) : lord.fs.listAsync(path); } catch (e) { return Promise.reject(e); }
-    p = new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
   }
+  // no worker request (an older lord-server, a test's stub lord): lord.fs.list, on this thread
+  if (req == null) p = Promise.resolve().then(() => ({ entries: lord.fs.list(path) }));
+  else p = new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
   return p.then((r) => {
     const out = Array.isArray(r.entries) ? r.entries : [];
     if (r.truncated || (r.entries && r.entries.truncated)) out.truncated = true;
