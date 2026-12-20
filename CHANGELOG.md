@@ -14,6 +14,22 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **HI-1 follow-up: three gaps in the isolated-app gate closed (automated security review of #495, 2026-12-20).**
+  (1) A control below the tree's depth limit (60 lines deep) was never a line, so a press by coordinates on a final one
+  passed: the tree answer now says `deep` when the limit left anything unwalked, and lord-server refuses a press (and a
+  key) on such an answer (`app-settling`), as for a cut tree; it also refuses an answer that doesn't say `deep`. (2) The
+  keys: what an agent's key would press is now judged from that node itself, not from the lines it shows: `kf` and the
+  new `kp` walk up from the focused control (or the dialog that owns the keys) with the gate's own rule and down its
+  whole subtree with no clipping and no depth limit, so a focused final control scrolled away or nested deeper than the
+  walk is still refused; `kp` (in a person-only surface, or out of reach) refuses keys below `full` and is logged at
+  `full`; lord-server refuses a keys answer that lacks either. (3) `kf` missed `'auto'` finals (a primary or destructive
+  button is final inside a person-only surface): they now count as the tree's walk counts them. Tests:
+  `tests/hands_test.c` (`deep` and `kp` answers, missing fields, a key into a person-only surface refused),
+  `tests/hands_app_model_test.mjs` (a final control 70 levels deep sets `deep`; a dialog whose final button is below
+  the limit; `'auto'` in and out of a person-only surface; `kp` below and at `full`), `tests/hands_e2e.py` 15a (the
+  agent's Tab walks Mail's controls until the keyboard focus is on Discard: the next key, Space and Enter are refused
+  and the draft stays). A real isolated app with a control 60 lines deep doesn't exist, so that case is unit-tested.
+
 - **An isolated app's final control is the person's by its coordinates too (QA Round 13, HI-1, 2026-12-19).** In Mail
   (an isolated app, `lord-server --app mail`) an agent in human mode clicked the coordinates of *Discard* on a
   recovered unsent draft twice and deleted it for good; the trail said `left_click` / `ok`. A click on the same

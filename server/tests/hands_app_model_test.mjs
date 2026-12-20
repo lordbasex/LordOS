@@ -297,5 +297,40 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   yes('a keyNode that throws: the tree still comes, no F_KEY', appAnswer({ op: 'tree', ord: 0 }, env5).e.every((r) => !(r[10] & F_KEY)) && appAnswer({ op: 'tree', ord: 0 }, env5).kf === false);
 }
 
+// (HI-1 follow-up) deep: the depth limit left a control unwalked; kf / kp from the key's target itself, 'auto' too
+{
+  let inner = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: true }, [text('Deep delete')], [10, 10, 60, 20]);
+  for (let i = 0; i < 70; i++) inner = node('view', { accessibilityRole: 'group' }, [inner], [0, 0, 300, 300]);
+  const w7 = node('view', {}, [inner], [0, 0, 900, 600]);
+  let key = null;
+  const env7 = { root: (o) => (o === 0 ? w7 : null), size: () => [900, 600], box, refs: makeRefs(), focused: () => false, keyNode: () => key };
+  const a7 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env7);
+  yes('a final control below the depth limit: not a line, and deep says so', a7.deep === true && !a7.e.some((r) => r[1] === 'button'));
+  const flat = node('view', {}, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Ok')], [0, 0, 40, 20])], [0, 0, 900, 600]);
+  const a8 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, { ...env7, root: (o) => (o === 0 ? flat : null) });
+  yes('a shallow window: deep false, kf and kp said (false)', a8.deep === false && a8.kf === false && a8.kp === false);
+  key = w7;                                   // a dialog that owns the keys: its whole subtree, whatever the depth
+  yes('kf: a dialog whose final button is below the depth limit', appAnswer({ op: 'tree', ord: 0, depth: 60 }, env7).kf === true);
+  // 'auto' (a primary button): final inside a person-only surface, as the tree's walk counts it; not outside one
+  const autoBtn = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true, handsFinal: 'auto' }, [text('Save')], [10, 10, 60, 20]);
+  const autoIn = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true, handsFinal: 'auto' }, [text('Apply')], [10, 60, 60, 20]);
+  const ps = node('view', { handsDeny: 'person' }, [autoIn], [0, 50, 300, 60]);
+  const w9 = node('view', {}, [autoBtn, ps], [0, 0, 900, 600]);
+  const env9 = { ...env7, root: (o) => (o === 0 ? w9 : null) };
+  key = autoBtn;
+  let a9 = appAnswer({ op: 'tree', ord: 0, open: true }, env9);
+  yes("kf: an 'auto' button outside a person-only surface is not final", a9.kf === false && a9.kp === false);
+  key = autoIn;
+  a9 = appAnswer({ op: 'tree', ord: 0, open: true }, env9);
+  yes("kf, kp at full: an 'auto' button inside a person-only surface is final and person-only", a9.kf === true && a9.kp === true);
+  a9 = appAnswer({ op: 'tree', ord: 0 }, env9);
+  yes('kp below full: the key target inside a person-only surface', a9.kp === true);
+  const dlg = node('view', {}, [node('view', { handsDeny: 'person' }, [node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [], [0, 0, 10, 10])], [0, 0, 50, 50])], [0, 0, 100, 100]);
+  const wd = node('view', {}, [dlg], [0, 0, 900, 600]);
+  key = dlg;
+  const ad = appAnswer({ op: 'tree', ord: 0, open: true }, { ...env7, root: (o) => (o === 0 ? wd : null) });
+  yes("kf, kp: a dialog holding a person-only surface with an 'auto' button", ad.kf === true && ad.kp === true);
+}
+
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

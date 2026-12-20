@@ -2210,14 +2210,20 @@ int hands_app_hit(const char *json, size_t len, int keys, double px, double py, 
     if (!json || !len) return -1;
     JDoc d;
     if (json_parse(json, len, &d, NULL, 0) || !d.root || d.root->type != J_OBJ) { json_free(&d); return -1; }
-    const JVal *e = json_get(d.root, "e"), *cut = json_get(d.root, "cut"), *kf = json_get(d.root, "kf");
+    const JVal *e = json_get(d.root, "e"), *cut = json_get(d.root, "cut"), *deep = json_get(d.root, "deep");
+    const JVal *kf = json_get(d.root, "kf"), *kp = json_get(d.root, "kp");
     int rc = 0;
-    /* `cut` always said and false; for the keys, `kf` (the key's own target, or anything in the dialog that owns the keys,
-     * is final, whether or not it is a line here: scrolled out of sight, too deep) always said too */
-    if (json_str(d.root, "error") || !e || e->type != J_ARR || !cut || cut->type != J_BOOL || cut->num != 0) rc = -1;
+    /* `cut` (the line or size limit) and `deep` (the depth limit left something unwalked) always said and false: a final
+     * control could be among what is missing. For the keys, `kf` and `kp` (the key's own target, or anything in the dialog
+     * that owns the keys, is final / in a person-only surface, whether or not it is a line here) always said too. */
+    if (json_str(d.root, "error") || !e || e->type != J_ARR || !cut || cut->type != J_BOOL || cut->num != 0 ||
+        !deep || deep->type != J_BOOL || deep->num != 0) rc = -1;
     if (!rc && keys) {
-        if (!kf || kf->type != J_BOOL) rc = -1;
-        else if (kf->num != 0) *fin = 1;
+        if (!kf || kf->type != J_BOOL || !kp || kp->type != J_BOOL) rc = -1;
+        else {
+            if (kf->num != 0) *fin = 1;
+            if (kp->num != 0) *person = 1;
+        }
     }
     for (const JVal *row = rc ? NULL : e->kid; row; row = row->next) {
         if (row->type != J_ARR || row->len < 11) { rc = -1; break; }
@@ -2259,7 +2265,11 @@ static int app_gate(int keys, double x, double y, int *why) {
         if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
         S.tr |= HANDS_TR_FINAL;
     }
-    if (person && hands_open_now()) S.tr |= HANDS_TR_PERSON;
+    /* a person-only surface of the app: the person's below `full` (its marked boxes refuse it too); at `full` danger */
+    if (person) {
+        if (!hands_open_now()) { *why = HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
+        S.tr |= HANDS_TR_PERSON;
+    }
     return 0;
 }
 

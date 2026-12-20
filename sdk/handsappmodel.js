@@ -24,7 +24,7 @@
 // value. A control marked final says {final}. What the session never takes on trust: every field of an entry is checked
 // again here (a role of the closed list, clean one-line names, known states, finite boxes cut to the surface, counts
 // and sizes bounded), so an app that lies only describes its own window, wrongly.
-import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, ROLES, INTERACTIVE } from './handsmodel.js';
+import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, personSurface, ROLES, INTERACTIVE } from './handsmodel.js';
 
 export const APP_LIMITS = Object.freeze({
   entries: 1500,          // lines of one window
@@ -62,7 +62,8 @@ function treeAnswer(req, env) {
   try { keyNode = env.keyNode ? env.keyNode() : null; } catch (err) { keyNode = null; }
   const e = [];
   let bytes = 32, cut = false;
-  collectEntries([{ node: root, z: 0 }], { box: env.box, depth, clip }, (x) => {
+  let deep = false;
+  collectEntries([{ node: root, z: 0 }], { box: env.box, depth, clip, onDeep: () => { deep = true; } }, (x) => {
     if (x.role === 'window') return true;                       // the session names the window itself
     if (interactive && !INTERACTIVE.has(x.role) && x.role !== 'protected') return true;
     if (x.role === 'text' && !x.name) return true;
@@ -85,25 +86,35 @@ function treeAnswer(req, env) {
   });
   // kf: what an agent's key would press now is final, whether or not it is a line here (scrolled out of sight, deeper
   // than the walk): the keyboard focus itself, or anything in the dialog that owns the keys. Lord-server refuses keys then.
-  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut, kf: keyFinal(keyNode) };
+  // deep: the depth limit left something unwalked (lord-server's gate refuses then: a final control could be below it).
+  // kf, kp: what an agent's key would press now is final, or in a person-only surface, whether or not it is a line here
+  // (scrolled out of sight, below the depth limit, a dialog's whole subtree): lord-server refuses keys then.
+  const k = keyFacts(keyNode);
+  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut, deep, kf: k.final, kp: k.person };
 }
 
-// the node an agent's key would press, or anything under it, is final (a dialog that owns the keys: any of its buttons);
-// too many nodes to look at counts as final (fail closed)
-function keyFinal(k) {
-  if (!k || !k.props) return false;
-  if (reachUp(k, null, null).final) return true;
-  let seen = 0, fin = false;
-  const walk = (n, inFinal) => {
-    for (let c = n.first; c && !fin; c = c.next) {
-      if (++seen > 4000) { fin = true; return; }
-      const f = c.props ? own(c.props, 'handsFinal') : undefined;
-      if (f === true || inFinal) { fin = true; return; }
-      walk(c, false);
+// The node an agent's key would press (the focused control, or the dialog that owns the keys), walked up as the gate's
+// own rule does (reachUp: handsFinal true on it or a node it is in, 'auto' inside a person-only surface) and down its whole
+// subtree, unclipped and to any depth (a dialog: any of its buttons). Below it 'auto' counts as final inside a person-only
+// surface, as the tree's walk counts it. Out of reach ('never': protected, handsDeny never) counts as person-only. Too many
+// nodes to look at: both (fail closed).
+function keyFacts(k) {
+  if (!k || !k.props) return { final: false, person: false };
+  const up = reachUp(k, null, null);
+  let fin = !!up.final, person = !!up.person || up.reach === 'never', seen = 0;
+  const walk = (n, soft) => {
+    for (let c = n.first; c && !(fin && person); c = c.next) {
+      if (++seen > 4000) { fin = person = true; return; }
+      const p = c.props || null;
+      const s2 = soft || (!!p && personSurface(c));
+      if (s2) person = true;
+      const f = p ? own(p, 'handsFinal') : undefined;
+      if (f === true || (f === 'auto' && s2)) fin = true;
+      walk(c, s2);
     }
   };
-  walk(k, false);
-  return fin;
+  walk(k, !!up.person);
+  return { final: fin, person };
 }
 
 // the node a ref of this app names, when it still lives in that window; else null
