@@ -21,6 +21,8 @@
   "delete": "Apagar",
   "deleteAll": "Apagar todos os eventos",
   "deleteCalendar": "Apagar calendário",
+  "deleteCalendarTitle": "Apagar “{name}”?",
+  "deleteCalendarHint": "Todos os eventos dele também são apagados. Isso não pode ser desfeito.",
   "deleteFailed": "Não foi possível apagar o evento.",
   "deleteThis": "Apagar só este evento",
   "editCalendar": "Editar calendário",

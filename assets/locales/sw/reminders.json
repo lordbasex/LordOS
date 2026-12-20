@@ -8,6 +8,8 @@
   "defaultList": "Vikumbusho",
   "delete": "Futa",
   "deleteList": "Futa orodha",
+  "deleteListTitle": "Futa “{name}”?",
+  "deleteListHint": "Vikumbusho vyake vyote pia vinafutwa. Hili haliwezi kutenduliwa.",
   "done": "Imekamilika",
   "due": "Tarehe ya mwisho",
   "dueAt": "{date}, {time}",

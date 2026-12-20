@@ -21,6 +21,8 @@
   "delete": "Sil",
   "deleteAll": "Bütün hadisələri sil",
   "deleteCalendar": "Təqvimi sil",
+  "deleteCalendarTitle": "“{name}” silinsin?",
+  "deleteCalendarHint": "İçindəki bütün tədbirlər də silinir. Bunu geri qaytarmaq olmaz.",
   "deleteFailed": "Hadisəni silmək mümkün olmadı.",
   "deleteThis": "Yalnız bu hadisəni sil",
   "editCalendar": "Təqvimi redaktə et",

@@ -8,6 +8,8 @@
   "defaultList": "Priminimai",
   "delete": "Ištrinti",
   "deleteList": "Ištrinti sąrašą",
+  "deleteListTitle": "Ištrinti „{name}“?",
+  "deleteListHint": "Taip pat ištrinami visi jo priminimai. Šio veiksmo atšaukti negalėsite.",
   "done": "Atlikta",
   "due": "Terminas",
   "dueAt": "{date}, {time}",

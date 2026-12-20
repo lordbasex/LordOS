@@ -1,6 +1,6 @@
 // Mail's folder pane (apps/mail/panemodel.js), from server/: node tests/mail_pane_model_test.mjs
 import assert from 'node:assert/strict';
-import { RAIL, favoriteRows, unifiedRows, paneAccounts, sameSrc } from '../../apps/mail/panemodel.js';
+import { RAIL, favoriteRows, unifiedRows, paneAccounts, sameSrc, orphanSettings } from '../../apps/mail/panemodel.js';
 
 const folders = [
   { id: 'a1', name: 'Work', folders: [{ name: 'INBOX', special: 'inbox', unread: 4 }, { name: 'Sent', special: 'sent', unread: 2 },
@@ -37,5 +37,14 @@ assert.ok(!sameSrc({ kind: 'unified' }, { kind: 'unified', filter: 'unread' }));
 assert.ok(sameSrc({ kind: 'folder', acct: 'a1', folder: 'INBOX' }, { kind: 'folder', acct: 'a1', folder: 'INBOX' }));
 assert.ok(!sameSrc({ kind: 'folder', acct: 'a1', folder: 'INBOX' }, { kind: 'folder', acct: 'a2', folder: 'INBOX' }));
 assert.ok(sameSrc(null, null) && !sameSrc(null, { kind: 'unified' }));
+
+// (GitHub #482) the Settings window goes with the last main window; compose windows and other apps' windows stay
+const W = (id, args, app = 'mail') => ({ id, app, args });
+assert.deepEqual(orphanSettings([W('mail#2', { settings: 'general' })]), ['mail#2']);
+assert.deepEqual(orphanSettings([W('mail', null), W('mail#2', { settings: 'general' })]), []);
+assert.deepEqual(orphanSettings([W('mail#3', { compose: true }), W('mail#2', { settings: 'security' })]), ['mail#2']);
+assert.deepEqual(orphanSettings([W('mail#3', { compose: {} })]), []);
+assert.deepEqual(orphanSettings([W('settings', { settings: 'x' }, 'settings'), W('files', null, 'files')]), []);
+assert.deepEqual(orphanSettings(null), []);
 
 console.log('mail-pane-model-test: ok');

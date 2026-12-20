@@ -60,7 +60,7 @@ export default function RemindersApp() {
   const now = useNow(60000);
   const [sel, setSel] = useWindowState('sel', 'today');
   const [showDone, setShowDone] = useWindowState('showDone', false);
-  const [sheet, setSheet] = useState(null);           // { newList } | { list }
+  const [sheet, setSheet] = useState(null);           // { newList } | { list } | { delList }
   const listsQ = useLoad(() => reminders.lists(), [rev]);
   const lists = listsQ.data || [];
   const ids = lists.map((l) => l.id).join('\n');
@@ -97,7 +97,7 @@ export default function RemindersApp() {
   const sb = useSidebar(640);
   const sidebar = (
     <Sidebar sel={sel} onSel={(v) => { setSel(v); if (sb.narrow) sb.close(); }} lists={lists} counts={counts} now={now}
-      onAdd={() => setSheet({ newList: true })} onEdit={(l) => setSheet({ list: l })} />
+      onAdd={() => setSheet({ newList: true })} onEdit={(l) => setSheet({ list: l })} onDelete={(l) => setSheet({ delList: l })} />
   );
 
   return (
@@ -120,14 +120,29 @@ export default function RemindersApp() {
         )}
       </View>
       {sb.narrow && sb.shown ? <SidebarOverlay width={236} onClose={sb.close}>{sidebar}</SidebarOverlay> : null}
-      {sheet ? <ListSheet list={sheet.list} onClose={() => setSheet(null)} onCreated={(id) => setSel(`list:${id}`)} /> : null}
+      {sheet && (sheet.newList || sheet.list) ? <ListSheet list={sheet.list} onClose={() => setSheet(null)} onCreated={(id) => setSel(`list:${id}`)} /> : null}
+      {/* a local list and every reminder in it, deleted for good (no Trash): the person's own press, final everywhere
+          (docs/HANDS.md "Final controls"); the menu row only asks, since an isolated app's menu can't carry a final row */}
+      {sheet && sheet.delList ? (
+        <Sheet width={360} title={t('reminders.deleteListTitle', { name: sheet.delList.name })} footer={[
+          <View key="sp" style={{ flex: 1 }} />,
+          <Button key="c" label={t('reminders.cancel')} onClick={() => setSheet(null)} />,
+          <Button key="d" primary destructive final label={t('reminders.delete')} onClick={() => {
+            const id = sheet.delList.id;
+            setSheet(null);
+            if (sel === `list:${id}`) setSel('today');
+            calendars.remove(id).catch(() => {});
+          }} />]}>
+          <Text style={{ fontSize: 13, color: th.textDim }}>{t('reminders.deleteListHint')}</Text>
+        </Sheet>
+      ) : null}
     </View>
   );
 }
 
 // ---- sidebar: smart tiles and my lists ----
 
-function Sidebar({ sel, onSel, lists, counts, now, onAdd, onEdit }) {
+function Sidebar({ sel, onSel, lists, counts, now, onAdd, onEdit, onDelete }) {
   const th = useTheme();
   const tiles = ['today', 'scheduled', 'all', 'flagged', 'completed'];
   const glyph = { today: String(new Date(now).getDate()), scheduled: '▦', all: '☰', flagged: '⚑', completed: '✓' };
@@ -143,7 +158,7 @@ function Sidebar({ sel, onSel, lists, counts, now, onAdd, onEdit }) {
             ))}
           </View>
           <Text style={{ fontSize: 11, fontWeight: 600, color: th.textDim, marginHorizontal: 8, marginTop: 18, marginBottom: 4 }}>{t('reminders.myLists')}</Text>
-          {lists.map((l) => <ListRow key={l.id} list={l} count={counts.lists[l.id] || 0} selected={sel === `list:${l.id}`} onClick={() => onSel(`list:${l.id}`)} onEdit={onEdit} />)}
+          {lists.map((l) => <ListRow key={l.id} list={l} count={counts.lists[l.id] || 0} selected={sel === `list:${l.id}`} onClick={() => onSel(`list:${l.id}`)} onEdit={onEdit} onDelete={onDelete} />)}
           {!lists.length ? <Text style={{ fontSize: 12, color: th.textDim, marginHorizontal: 8 }}>{t('reminders.noLists')}</Text> : null}
         </View>
       </ScrollView>
@@ -174,7 +189,7 @@ function Tile({ label, color, glyph, count, selected, onClick }) {
   );
 }
 
-function ListRow({ list, count, selected, onClick, onEdit }) {
+function ListRow({ list, count, selected, onClick, onEdit, onDelete }) {
   const th = useTheme();
   const ref = useRef(null);
   const [menu, setMenu] = useState(false);
@@ -193,7 +208,7 @@ function ListRow({ list, count, selected, onClick, onEdit }) {
           <MenuList onDone={() => setMenu(false)} items={[
             { label: t('reminders.editList'), onClick: () => onEdit(list) },
             '-',
-            { label: t('reminders.deleteList'), destructive: true, disabled: list.kind !== 'local', onClick: () => calendars.remove(list.id).catch(() => {}) },
+            { label: t('reminders.deleteList'), destructive: true, disabled: list.kind !== 'local', onClick: () => onDelete(list) },
           ]} />
         </Popover>
       )}
@@ -386,7 +401,8 @@ function Inspector({ item, lists, anchor, onClose }) {
           <Choice width={180} value={d.list} onChange={(v) => set({ list: v })} options={lists.map((l) => [l.id, l.name, l.color])} />
         </Field>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-          <Button small destructive label={t('reminders.delete')} onClick={del} />
+          {/* final everywhere (docs/HANDS.md "Final controls"): a reminder deleted here is gone for good, with no Trash */}
+          <Button small destructive final label={t('reminders.delete')} onClick={del} />
           <View style={{ flex: 1 }} />
           <Button small primary label={t('reminders.done')} onClick={save} />
         </View>

@@ -1,7 +1,8 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh mail_window_scene (Mail roadmap stage 1): Mail's
 // new window over the made-up lord-maild of pre.js. Screenshots: the inbox (Focused, date sections, a message open on the
 // side), Other, My Day (from the View menu), the reading pane at the bottom, the Calendar view in the window, and the
-// Settings window's Accounts section. Lines start with "APP-SCENE"; nothing real is read or sent.
+// Settings window's Accounts section; an empty folder empties the reading pane (#450) and closing the main window closes
+// Settings (#482). Lines start with "APP-SCENE"; nothing real is read or sent.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene;
@@ -66,10 +67,25 @@
     step('the Calendar view', await menu(tm('menu.view'), tm('rail.calendar')));
     await shot('calendar-view');
     await menu(tm('menu.view'), tm('rail.mail'));
+    // (GitHub #450) an empty folder: its list says so and the reading pane empties (it kept the message read before)
+    const shown = (re) => { for (const [raw, s] of P.texts) if (re.test(s)) { const id = P.parent.get(raw); if (id && box(id)) return true; } return false; };
+    const again = textId('Migration proposal');
+    if (again) click(again);
+    await sleep(1200);
+    const read = shown(/sending the plan/);
+    const junk = textId(tm('folder.junk'));
+    if (junk) click(junk);
+    await sleep(1200);
+    step('an empty folder empties the reading pane (#450)', read && !!junk && !!textId(tm('noSelection')), `read before: ${read}`);
+    await shot('empty-folder');
     sdk.wm.open('mail', { new: true, args: { settings: 'accounts' } });
     await sleep(2500);
     step('Settings → Accounts', !!textId(tm('settings.sendingName')));
     await shot('settings-accounts');
+    // (GitHub #482) closing the main window closes the Settings window too
+    if (w) sdk.wm.close(w.id, true);
+    await sleep(1200);
+    step('the Settings window goes with the main window (#482)', !(sdk.windows.get() || []).some((x) => x.app === 'mail'));
     log('done');
   })();
 })();

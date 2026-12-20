@@ -162,7 +162,7 @@ export default function ContactsApp() {
   const sources = (
     <Sources books={books} groups={groups} src={src} counts={people} onSrc={(s) => { setSrc(s); setDraft(null); setOpened(false); if (side.narrow) side.close(); }}
       onNewGroup={() => setSheet({ newGroup: true })} onImport={startImport}
-      onRenameGroup={(g) => setSheet({ group: g })} onDeleteGroup={(g) => { contacts.remove(g.book, g.uid).catch(() => {}); if (src === `group:${keyOf(g)}`) setSrc('all'); }} />
+      onRenameGroup={(g) => setSheet({ group: g })} onDeleteGroup={(g) => setSheet({ confirm: g })} />
   );
 
   return (
@@ -221,10 +221,13 @@ export default function ContactsApp() {
         <Sheet width={360} title={t('contacts.deleteTitle', { name: contactName(sheet.confirm) || t('contacts.noName') })} footer={[
           <View key="sp" style={{ flex: 1 }} />,
           <Button key="c" label={t('contacts.cancel')} onClick={() => setSheet(null)} />,
-          <Button key="d" primary destructive label={t('contacts.delete')} onClick={() => {
+          // final everywhere (docs/HANDS.md "Final controls"): a contact deleted here is gone for good, with no Trash
+          <Button key="d" primary destructive final label={t('contacts.delete')} onClick={() => {
             const c = sheet.confirm;
-            setSheet(null); setDraft(null);
+            setSheet(null);
+            if (c.kind !== 'group') setDraft(null);         // a group's delete leaves a contact being edited alone
             contacts.remove(c.book, c.uid).catch(() => {});
+            if (c.kind === 'group' && src === `group:${keyOf(c)}`) setSrc('all');
           }} />]}>
           <Text style={{ fontSize: 13, color: th.textDim }}>{t('contacts.deleteHint')}</Text>
         </Sheet>

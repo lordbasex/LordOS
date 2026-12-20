@@ -8,6 +8,8 @@
   "defaultList": "রিমাইন্ডার",
   "delete": "মুছুন",
   "deleteList": "তালিকা মুছুন",
+  "deleteListTitle": "“{name}” মুছবেন?",
+  "deleteListHint": "এর সব রিমাইন্ডারও মুছে যায়। এটি পূর্বাবস্থায় ফেরানো যাবে না।",
   "done": "সম্পন্ন",
   "due": "নির্ধারিত সময়",
   "dueAt": "{date}, {time}",

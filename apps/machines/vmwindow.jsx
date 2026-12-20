@@ -248,7 +248,13 @@ function Tools({ ctl, floating, compact, tiny, apps }) {
   const shares = cfg?.shares || [];
   // the transfer folder (6.7.1) first: open it here, where the machine has it, its setup in a Windows machine
   const xf = ctl.xfer;
-  const xferItems = !cfg?.transfer ? [{ label: tr('machines.tb.transferOff'), onClick: () => ctl.configure('sharing') }, '-'] : [
+  const xferItems = !cfg?.transfer ? [{ label: tr('machines.tb.transferOff'), onClick: () => ctl.configure('sharing') }, '-'] : xf.state === 'noAgent' ? [
+    // the folder is on but the guest agent is off: the guest never mounts it, so say that instead of "waiting" (#498)
+    { label: tr('machines.tb.transferOpen'), onClick: xf.open },
+    { label: tr('machines.agent.off'), note: true },
+    { label: tr('machines.agent.offHint'), onClick: () => ctl.configure('agent') },
+    '-',
+  ] : [
     { label: tr('machines.tb.transferOpen'), onClick: xf.open },
     { label: xf.state === 'ready' ? (xf.windows ? tr('machines.win.transferDrive') : tr('machines.tb.transferLinux'))
       : xf.state === 'setup' ? tr('machines.tb.transferNeedsSetup') : xf.state === 'settingUp' ? tr('machines.tb.transferSettingUp') : tr('machines.tb.transferWaiting'), note: true },

@@ -22,6 +22,8 @@
   "delete": "Șterge",
   "deleteAll": "Șterge toate evenimentele",
   "deleteCalendar": "Șterge calendarul",
+  "deleteCalendarTitle": "Ștergeți „{name}”?",
+  "deleteCalendarHint": "Toate evenimentele din el sunt șterse și ele. Această acțiune nu poate fi anulată.",
   "deleteFailed": "Evenimentul nu a putut fi șters.",
   "deleteThis": "Șterge doar acest eveniment",
   "editCalendar": "Editează calendarul",
