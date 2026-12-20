@@ -3,9 +3,11 @@
  * delete, empty), size, search and recents. */
 #include "fsops.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -216,6 +218,294 @@ static void test_marks(void) {
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", d);
     CHECK(system(cmd) == 0);
 }
+/* ---- the copy engine (2026-12-20): reflink, copy_file_range, read/write, and small files in a pool ---- */
+extern int (*fsops_test_clone)(int, int);
+extern ssize_t (*fsops_test_cfr)(int, int, size_t);
+extern int fsops_test_ways[3];
+static int clone_err, cfr_err;
+static int hook_clone_fail(int out, int in) { (void)out; (void)in; errno = clone_err; return -1; }
+static ssize_t hook_cfr_fail(int in, int out, size_t n) { (void)in; (void)out; (void)n; errno = cfr_err; return -1; }
+static int cfr_calls;
+static ssize_t hook_cfr_partial(int in, int out, size_t n) {   /* some bytes, then a file system that gives up */
+    if (cfr_calls++ == 0) return copy_file_range(in, NULL, out, NULL, n < 100003 ? n : 100003, 0);
+    errno = EOPNOTSUPP;
+    return -1;
+}
+static int hook_clone_fake(int out, int in) {                   /* a "reflink": the whole file at once */
+    struct stat st;
+    if (fstat(in, &st)) return -1;
+    for (off_t left = st.st_size; left > 0;) {
+        ssize_t r = copy_file_range(in, NULL, out, NULL, (size_t)left, 0);
+        if (r <= 0) return -1;
+        left -= r;
+    }
+    return 0;
+}
+static int cancel_id, cancel_after, hook_count;
+static void cancel_now(void) {                                  /* the job may run before fsjob_start returns its id */
+    int id;
+    while (!(id = __atomic_load_n(&cancel_id, __ATOMIC_ACQUIRE))) usleep(100);
+    fsjob_cancel(id);
+}
+static ssize_t hook_cfr_cancel(int in, int out, size_t n) {    /* the person presses Cancel after the first chunk */
+    if (__atomic_fetch_add(&hook_count, 1, __ATOMIC_RELAXED) == cancel_after) cancel_now();
+    return copy_file_range(in, NULL, out, NULL, n, 0);
+}
+static int hook_clone_cancel(int out, int in) {                 /* ... or in the middle of many small files */
+    if (__atomic_fetch_add(&hook_count, 1, __ATOMIC_RELAXED) == cancel_after) cancel_now();
+    (void)out; (void)in;
+    errno = EOPNOTSUPP;
+    return -1;
+}
+
+/* a job's end with its counters: 1 done, 0 failed, -1 not done */
+static int job_end_counts(int id, int ms, char *err, size_t n, uint64_t *bytes, uint64_t *total, uint64_t *files) {
+    for (int k = 0; k < ms / 5; k++) {
+        for (int i = 0; i < FSJOB_MAX; i++) {
+            const FsJob *j = fsjob_get(i);
+            if (j && j->id == id && __atomic_load_n(&j->done, __ATOMIC_ACQUIRE)) {
+                int ok = !j->failed;
+                snprintf(err, n, "%s", j->error);
+                *bytes = j->bytes; *total = j->total; *files = j->files;
+                fsjob_forget(id);
+                return ok;
+            }
+        }
+        usleep(5000);
+    }
+    return -1;
+}
+static void fill(const char *p, size_t n, unsigned seed, mode_t mode) {
+    int fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd < 0) return;
+    char buf[4096];
+    for (size_t o = 0; o < n;) {
+        for (size_t i = 0; i < sizeof buf; i++) buf[i] = (char)((seed = seed * 1103515245u + 12345u) >> 16);
+        size_t k = n - o < sizeof buf ? n - o : sizeof buf;
+        if (write(fd, buf, k) != (ssize_t)k) break;
+        o += k;
+    }
+    close(fd);
+    chmod(p, mode);
+}
+static int same_file(const char *a, const char *b) {
+    struct stat sa, sb;
+    if (lstat(a, &sa) || lstat(b, &sb) || sa.st_size != sb.st_size) return 0;
+    if ((sa.st_mode & 07777) != (sb.st_mode & 07777) || sa.st_mtim.tv_sec != sb.st_mtim.tv_sec ||
+        sa.st_mtim.tv_nsec != sb.st_mtim.tv_nsec) return 0;
+    FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
+    int ok = fa && fb;
+    char x[8192], y[8192];
+    while (ok) {
+        size_t na = fread(x, 1, sizeof x, fa), nb = fread(y, 1, sizeof y, fb);
+        if (na != nb || memcmp(x, y, na)) ok = 0;
+        if (!na) break;
+    }
+    if (fa) fclose(fa);
+    if (fb) fclose(fb);
+    return ok;
+}
+static void tree_rm(const char *p) {   /* our own test folders only: chmod back what a test made read-only, then remove */
+    struct stat st;
+    if (lstat(p, &st)) return;
+    if (!S_ISDIR(st.st_mode)) { unlink(p); return; }
+    chmod(p, 0700);
+    DIR *d = opendir(p);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char c[1024];
+        snprintf(c, sizeof c, "%s/%s", p, e->d_name);
+        tree_rm(c);
+    }
+    if (d) closedir(d);
+    rmdir(p);
+}
+/* one file through the engine with the given hooks: the way it took (0 clone, 1 cfr, 2 read/write), -1 failed */
+static int copy_one_way(const char *name, size_t size) {
+    char s[600], d[600], err[256];
+    uint64_t by, to, fi;
+    snprintf(s, sizeof s, "%s/%s", H, name);
+    snprintf(d, sizeof d, "%s/%s.copy", H, name);
+    fill(s, size, (unsigned)size, 0640);
+    struct timespec ts[2] = { { 1000000000, 123456789 }, { 1100000000, 987654321 } };
+    utimensat(AT_FDCWD, s, ts, 0);
+    int marked = !setxattr(s, "user.lordos.quarantine", "1", 1, 0);
+    int w0[3]; memcpy(w0, fsops_test_ways, sizeof w0);
+    int id = fsjob_start(s, d, 0, err, sizeof err);
+    int r = id > 0 ? job_end_counts(id, 20000, err, sizeof err, &by, &to, &fi) : 0;
+    int way = -1;
+    if (r == 1) {
+        for (int k = 0; k < 3; k++) if (fsops_test_ways[k] != w0[k]) way = k;
+        CHECK(same_file(s, d));
+        CHECK(by == size && to == size && fi == 1);
+        if (marked) CHECK(getxattr(d, "user.lordos.quarantine", NULL, 0) == 1);
+    } else fprintf(stderr, "copy_one_way %s: %d %s\n", name, r, err);
+    unlink(s);
+    unlink(d);
+    return way;
+}
+
+static void test_copy_engine(void) {
+    char a[600], b[600], c[700], err[256];
+    uint64_t by, to, fi;
+    int (*orig_clone)(int, int) = fsops_test_clone;
+    ssize_t (*orig_cfr)(int, int, size_t) = fsops_test_cfr;
+
+    /* each fallback: a file system without reflink, copy_file_range refused for each reason, and one giving up midway */
+    const int fall[] = { EOPNOTSUPP, EXDEV, EINVAL, ENOTTY, ENOSYS };
+    for (size_t k = 0; k < sizeof fall / sizeof *fall; k++) {
+        clone_err = fall[k]; cfr_err = fall[k];
+        fsops_test_clone = hook_clone_fail;
+        fsops_test_cfr = orig_cfr;
+        CHECK(copy_one_way("eng-cfr.bin", 3u << 20) == 1);       /* no reflink: the kernel copies */
+        fsops_test_cfr = hook_cfr_fail;
+        CHECK(copy_one_way("eng-rw.bin", (3u << 20) + 17) == 2); /* neither: read/write, same bytes */
+    }
+    fsops_test_clone = hook_clone_fail; clone_err = EOPNOTSUPP;
+    fsops_test_cfr = hook_cfr_partial; cfr_calls = 0;
+    CHECK(copy_one_way("eng-partial.bin", 1u << 20) == 2);       /* read/write goes on from where it stopped */
+    CHECK(cfr_calls == 2);
+    fsops_test_clone = hook_clone_fake;
+    fsops_test_cfr = hook_cfr_fail; cfr_err = EIO;
+    CHECK(copy_one_way("eng-clone.bin", 5u << 20) == 0);         /* a reflink: counted as the whole file */
+    fsops_test_clone = hook_clone_fail; fsops_test_cfr = orig_cfr;
+    CHECK(copy_one_way("eng-empty.bin", 0) == 2);                /* an empty file never asks for a reflink */
+    fsops_test_clone = orig_clone;
+    CHECK(copy_one_way("eng-real.bin", 2u << 20) >= 0);          /* whatever this file system offers */
+
+    /* many small files in nested folders: the pool; contents, modes, dates, a read-only folder, a link, a big file */
+    snprintf(a, sizeof a, "%s/eng-tree", H);
+    snprintf(b, sizeof b, "%s/eng-tree-copy", H);
+    mkdir(a, 0755);
+    unsigned n = 0;
+    uint64_t sum = 0;
+    for (int i = 0; i < 12; i++) {
+        snprintf(c, sizeof c, "%s/d%02d", a, i);
+        mkdir(c, 0750);
+        for (int k = 0; k < 6; k++) {
+            snprintf(c, sizeof c, "%s/d%02d/s%d", a, i, k);
+            mkdir(c, 0755);
+            for (int f = 0; f < 40; f++) {
+                snprintf(c, sizeof c, "%s/d%02d/s%d/f%02d", a, i, k, f);
+                size_t sz = (size_t)((n * 7919u) % 20000u);
+                fill(c, sz, n, f % 3 ? 0644 : 0600);
+                struct timespec ts[2] = { { 1500000000 + n, 0 }, { 1600000000 + n, 1000 * n } };
+                utimensat(AT_FDCWD, c, ts, 0);
+                n++; sum += sz;
+            }
+        }
+    }
+    snprintf(c, sizeof c, "%s/big.bin", a);
+    fill(c, (3u << 20) + 5, 99, 0644); n++; sum += (3u << 20) + 5;
+    snprintf(c, sizeof c, "%s/link", a);
+    symlink("big.bin", c); n++;
+    snprintf(c, sizeof c, "%s/ro", a);
+    mkdir(c, 0755);
+    for (int f = 0; f < 30; f++) {
+        char g[800];
+        snprintf(g, sizeof g, "%s/ro/r%02d", a, f);
+        fill(g, 100 + f, f, 0444); n++; sum += 100 + f;
+    }
+    chmod(c, 0555);
+    struct timespec dts[2] = { { 1400000000, 0 }, { 1450000000, 5000 } };
+    utimensat(AT_FDCWD, c, dts, 0);
+    snprintf(c, sizeof c, "%s/d03", a);
+    utimensat(AT_FDCWD, c, dts, 0);
+    int id = fsjob_start(a, b, 0, err, sizeof err);
+    CHECK(id > 0);
+    int r = job_end_counts(id, 30000, err, sizeof err, &by, &to, &fi);
+    if (r != 1) fprintf(stderr, "tree copy: %d %s\n", r, err);
+    CHECK(r == 1);
+    CHECK(by == sum && to == sum && fi == n);
+    int bad = 0;
+    for (int i = 0; i < 12; i++) for (int k = 0; k < 6; k++) for (int f = 0; f < 40; f++) {
+        char x[800], y[800];
+        snprintf(x, sizeof x, "%s/d%02d/s%d/f%02d", a, i, k, f);
+        snprintf(y, sizeof y, "%s/d%02d/s%d/f%02d", b, i, k, f);
+        if (!same_file(x, y)) bad++;
+    }
+    CHECK(bad == 0);
+    struct stat st;
+    snprintf(c, sizeof c, "%s/big.bin", b);
+    char big[700];
+    snprintf(big, sizeof big, "%s/big.bin", a);
+    CHECK(same_file(big, c));
+    snprintf(c, sizeof c, "%s/link", b);
+    CHECK(!lstat(c, &st) && S_ISLNK(st.st_mode));
+    snprintf(c, sizeof c, "%s/ro", b);
+    CHECK(!lstat(c, &st) && (st.st_mode & 0777) == 0555 && st.st_mtim.tv_sec == 1450000000 && st.st_mtim.tv_nsec == 5000);
+    snprintf(c, sizeof c, "%s/ro/r29", b);
+    CHECK(!lstat(c, &st) && st.st_size == 129 && (st.st_mode & 0777) == 0444);
+    snprintf(c, sizeof c, "%s/d03", b);
+    CHECK(!lstat(c, &st) && (st.st_mode & 0777) == 0750 && st.st_mtim.tv_sec == 1450000000);
+    tree_rm(b);
+
+    /* one unreadable file among them: the copy fails, the half-done copy is removed, and the source is untouched */
+    snprintf(c, sizeof c, "%s/d07/s3/f11", a);
+    chmod(c, 0);
+    id = fsjob_start(a, b, 0, err, sizeof err);
+    CHECK(id > 0);
+    r = job_end_counts(id, 30000, err, sizeof err, &by, &to, &fi);
+    CHECK(r == 0 && strstr(err, "EACCES"));
+    CHECK(lstat(b, &st) && errno == ENOENT);
+    /* the same as a move across disks: nothing of the source is deleted */
+    char shm[600];
+    snprintf(shm, sizeof shm, "/dev/shm/fsops-eng-%d", (int)getpid());
+    struct stat sa, sh;
+    mkdir(shm, 0700);
+    if (!lstat(shm, &sh) && !lstat(H, &sa) && sa.st_dev != sh.st_dev) {
+        char mv[700];
+        snprintf(mv, sizeof mv, "%s/moved", shm);
+        id = fsjob_start(a, mv, 1, err, sizeof err);
+        CHECK(id > 0);
+        r = job_end_counts(id, 30000, err, sizeof err, &by, &to, &fi);
+        CHECK(r == 0 && strstr(err, "EACCES"));
+        CHECK(lstat(mv, &st) && errno == ENOENT);
+        snprintf(c, sizeof c, "%s/d11/s5/f39", a);
+        CHECK(!lstat(c, &st));
+        snprintf(c, sizeof c, "%s/ro/r00", a);
+        CHECK(!lstat(c, &st));
+    } else printf("fsops-test: copy-engine move skipped: needs /dev/shm on its own file system\n");
+    rmdir(shm);
+    snprintf(c, sizeof c, "%s/d07/s3/f11", a);
+    chmod(c, 0644);
+
+    /* Cancel in the middle of many small files: stops, the copy is removed */
+    fsops_test_clone = hook_clone_cancel;
+    hook_count = 0; cancel_after = 300;
+    __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+    id = fsjob_start(a, b, 0, err, sizeof err);
+    __atomic_store_n(&cancel_id, id, __ATOMIC_RELEASE);
+    CHECK(id > 0);
+    r = job_end_counts(id, 30000, err, sizeof err, &by, &to, &fi);
+    CHECK(r == 0 && strstr(err, "ECANCELED"));
+    CHECK(by < sum);
+    CHECK(lstat(b, &st) && errno == ENOENT);
+    fsops_test_clone = orig_clone;
+    tree_rm(a);
+
+    /* Cancel in the middle of one large file (after its first copy_file_range chunk) */
+    snprintf(a, sizeof a, "%s/eng-large.bin", H);
+    snprintf(b, sizeof b, "%s/eng-large.copy", H);
+    fill(a, 40u << 20, 5, 0644);
+    fsops_test_clone = hook_clone_fail; clone_err = EOPNOTSUPP;
+    fsops_test_cfr = hook_cfr_cancel;
+    hook_count = 0; cancel_after = 0;
+    __atomic_store_n(&cancel_id, 0, __ATOMIC_RELEASE);
+    id = fsjob_start(a, b, 0, err, sizeof err);
+    __atomic_store_n(&cancel_id, id, __ATOMIC_RELEASE);
+    CHECK(id > 0);
+    r = job_end_counts(id, 30000, err, sizeof err, &by, &to, &fi);
+    CHECK(r == 0 && strstr(err, "ECANCELED"));
+    CHECK(by > 0 && by < (40u << 20));
+    CHECK(lstat(b, &st) && errno == ENOENT);
+    CHECK(!lstat(a, &st) && st.st_size == (off_t)(40u << 20));
+    unlink(a);
+    fsops_test_clone = orig_clone;
+    fsops_test_cfr = orig_cfr;
+}
+
 int main(void) {
     test_remote_child();
     test_mount_type();
@@ -452,6 +742,7 @@ int main(void) {
     CHECK(!exists("copia") && exists("movida/sub/b.txt"));
 
     test_move_busy_folder();
+    test_copy_engine();
 
     /* Papelera */
     path(a, "movida");

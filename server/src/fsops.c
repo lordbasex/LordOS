@@ -6,8 +6,10 @@
  *
  * - Copy and move: in a dedicated thread per job (FsJob), so a large copy does not freeze the
  *   interface; JS polls the progress with lord.fs.jobs(). Recursive, keeps permissions and
- *   dates, never overwrites anything (O_EXCL) and copies symbolic links as links. Moving is a
- *   rename; across different disks it copies and then deletes the original.
+ *   dates, never overwrites anything (O_EXCL) and copies symbolic links as links. Each file
+ *   is a reflink where the file system can, else copy_file_range, else read/write; small
+ *   files go to a few threads of the job at once. Moving is a rename; across different disks
+ *   it copies and then deletes the original.
  * - Trash: the freedesktop.org specification (the same as GNOME and KDE): the home folder's
  *   in ~/.local/share/Trash and, for mounted disks, $mount/.Trash-$uid. Each
  *   item goes in files/ with its .trashinfo (Path, DeletionDate) in info/. Deleting for real
@@ -32,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/ioctl.h>
 #include <sys/statvfs.h>
 #include <sys/xattr.h>
 #include <time.h>
@@ -284,10 +287,12 @@ static int rm_tree_patient(const char *p) {
 
 static FsJob jobs[FSJOB_MAX];
 static int next_job = 1;
+/* Cancel is pressed on the interface's thread and read by the job's threads */
+static int cancelled(const FsJob *j) { return __atomic_load_n(&j->cancel, __ATOMIC_RELAXED); }
 
 static void walk_total(const char *p, FsJob *j, int depth) {
     struct stat st;
-    if (depth > 64 || lstat(p, &st) || j->cancel) return;
+    if (depth > 64 || lstat(p, &st) || cancelled(j)) return;
     if (S_ISREG(st.st_mode)) { j->total += (uint64_t)st.st_size; return; }
     if (!S_ISDIR(st.st_mode)) return;
     DIR *d = opendir(p);
@@ -300,14 +305,49 @@ static void walk_total(const char *p, FsJob *j, int depth) {
     if (d) closedir(d);
 }
 
-static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
-    int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (in < 0) return -1;
-    int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
-    if (out < 0) { close(in); return -1; }
-    char *buf = malloc(1 << 20);
-    int ok = buf != NULL;
-    while (ok && !j->cancel) {
+/* How a file's bytes are moved, fastest first (2026-12-20): a reflink (FICLONE: btrfs, XFS, bcachefs; nothing is
+ * copied, the blocks are shared until one side changes), then copy_file_range (the kernel copies without a trip
+ * through our buffer; on one file system it may do it on the server or the device: NFS, CIFS), then read/write. Any
+ * failure of a faster way falls to the next one from the descriptors' current offsets, so a mid-file EXDEV,
+ * EOPNOTSUPP or EINVAL loses nothing; a real error (ENOSPC, EIO) comes back from read/write. No fsync, as before. */
+#ifndef FICLONE
+#define FICLONE _IOW(0x94, 9, int)
+#endif
+#define CFR_CHUNK (8u << 20)                 /* per copy_file_range call: progress and cancel stay responsive */
+static int sys_clone(int out, int in) { return ioctl(out, FICLONE, in); }
+static ssize_t sys_cfr(int in, int out, size_t n) { return copy_file_range(in, NULL, out, NULL, n, 0); }
+#ifdef FSOPS_TEST
+int (*fsops_test_clone)(int, int) = sys_clone;            /* tests/fsops_test.c: each way's failure, and a cancel */
+ssize_t (*fsops_test_cfr)(int, int, size_t) = sys_cfr;
+int fsops_test_ways[3];                                   /* files done by clone, by copy_file_range, by read/write */
+#define CLONE(o, i) fsops_test_clone(o, i)
+#define CFR(i, o, n) fsops_test_cfr(i, o, n)
+#define WAY(k) __atomic_fetch_add(&fsops_test_ways[k], 1, __ATOMIC_RELAXED)
+#else
+#define CLONE(o, i) sys_clone(o, i)
+#define CFR(i, o, n) sys_cfr(i, o, n)
+#define WAY(k) ((void)(k))
+#endif
+static void add_bytes(FsJob *j, uint64_t n) { __atomic_fetch_add(&j->bytes, n, __ATOMIC_RELAXED); }
+
+/* the bytes of in into out (both at offset 0): 0, or -1 with errno */
+static int copy_data(int in, int out, const struct stat *st, FsJob *j) {
+    if (st->st_size > 0 && !CLONE(out, in)) { add_bytes(j, (uint64_t)st->st_size); WAY(0); return 0; }
+    int moved = 0;
+    if (st->st_size > 0) {                    /* an empty size may still read something (a file a provider fills) */
+        while (!cancelled(j)) {
+            ssize_t r = CFR(in, out, CFR_CHUNK);
+            if (r < 0 && errno == EINTR) continue;
+            if (r <= 0) break;                /* 0: its end, or a file system that can't tell; < 0: the next way */
+            add_bytes(j, (uint64_t)r);
+            moved = 1;
+        }
+        if (cancelled(j)) { errno = ECANCELED; return -1; }
+    }
+    char *buf = NULL;
+    int ok = 1, any = 0;
+    while (ok && !cancelled(j)) {
+        if (!buf && !(buf = malloc(1 << 20))) { ok = 0; break; }
         ssize_t r = read(in, buf, 1 << 20);
         if (r < 0 && errno == EINTR) continue;
         if (r < 0) { ok = 0; break; }
@@ -315,43 +355,177 @@ static int copy_file(const char *s, const char *d, const struct stat *st, FsJob 
         for (ssize_t o = 0; o < r;) {
             ssize_t w = write(out, buf + o, (size_t)(r - o));
             if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) { ok = 0; break; }
+            if (w <= 0) { if (!w) errno = EIO; ok = 0; break; }
             o += w;
         }
-        j->bytes += (uint64_t)r;
+        if (ok) { add_bytes(j, (uint64_t)r); any = 1; }
     }
     free(buf);
-    if (j->cancel) ok = 0;
+    if (cancelled(j)) { errno = ECANCELED; return -1; }
+    if (ok) WAY(moved && !any ? 1 : 2);
+    return ok ? 0 : -1;
+}
+
+static int copy_file(const char *s, const char *d, const struct stat *st, FsJob *j) {
+    int in = open(s, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (in < 0) return -1;
+    int out = open(d, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st->st_mode & 07777);
+    if (out < 0) { int e = errno; close(in); errno = e; return -1; }
+    int ok = !copy_data(in, out, st, j);
+    int e = ok ? 0 : errno;
     if (ok) {
         fchmod(out, st->st_mode & 07777);
         fsops_copy_marks(in, out);             /* a file from a Machines guest stays marked as one (6.21) */
         struct timespec ts[2] = { st->st_atim, st->st_mtim };
         futimens(out, ts);
     }
-    if (close(out)) ok = 0;
+    if (close(out) && ok) { ok = 0; e = errno; }
     close(in);
-    if (!ok) { int e = errno; unlink(d); errno = e ? e : ECANCELED; }
+    if (!ok) { unlink(d); errno = e ? e : ECANCELED; }
     return ok ? 0 : -1;
 }
 
-static int copy_tree(const char *s, const char *d, FsJob *j, int depth) {
+/* Small files are copied by a few threads at once inside one job (2026-12-20): with thousands of them the time goes
+ * to opening, creating and closing, one after another, which several threads overlap. The walk (the job's own thread)
+ * makes the folders, the links and the large files itself, in order, and hands each small file to a bounded queue;
+ * it waits when the queue is full. The first error (or a cancel) stops everything: the walk stops handing out, the
+ * workers drop what is queued, and the job waits for all of them before it removes the half-done copy (or, for a
+ * move, before it deletes anything). A folder's mode and dates are set after every file in the whole copy is in:
+ * a read-only folder still takes its files, and a late file never bumps its date. A Cloud account or a network share
+ * stays one file at a time (its provider's server, and #243). */
+#define POOL_THREADS 4
+#define POOL_QUEUE 256
+#define POOL_SMALL (1u << 20)                /* larger files: copied by the walk, one stream for a spinning disk */
+typedef struct { char *s, *d; struct stat st; } PoolItem;
+typedef struct DirFix { struct DirFix *next; mode_t mode; struct timespec ts[2]; char path[]; } DirFix;
+typedef struct {
+    FsJob *j;
+    pthread_mutex_t mu;
+    pthread_cond_t can_take, can_put;
+    PoolItem q[POOL_QUEUE];
+    int head, count, closing, err, nthreads;
+    pthread_t th[POOL_THREADS];
+    DirFix *dirs;                            /* folders to finish, deepest first (children are added before parents) */
+} Pool;
+
+static int pool_failed(Pool *p) { return __atomic_load_n(&p->err, __ATOMIC_ACQUIRE) != 0; }
+static void pool_fail(Pool *p, int e) {
+    int z = 0;
+    __atomic_compare_exchange_n(&p->err, &z, e ? e : EIO, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+}
+
+static void *pool_main(void *arg) {
+    Pool *p = arg;
+    for (;;) {
+        pthread_mutex_lock(&p->mu);
+        while (!p->count && !p->closing) pthread_cond_wait(&p->can_take, &p->mu);
+        if (!p->count) { pthread_mutex_unlock(&p->mu); return NULL; }
+        PoolItem it = p->q[p->head];
+        p->head = (p->head + 1) % POOL_QUEUE;
+        p->count--;
+        pthread_cond_signal(&p->can_put);
+        pthread_mutex_unlock(&p->mu);
+        if (!pool_failed(p)) {
+            if (cancelled(p->j)) pool_fail(p, ECANCELED);
+            else if (copy_file(it.s, it.d, &it.st, p->j)) pool_fail(p, errno);
+        }
+        free(it.s);
+        free(it.d);
+    }
+}
+
+static void pool_init(Pool *p, FsJob *j, int threads) {
+    memset(p, 0, sizeof *p);
+    p->j = j;
+    pthread_mutex_init(&p->mu, NULL);
+    pthread_cond_init(&p->can_take, NULL);
+    pthread_cond_init(&p->can_put, NULL);
+    p->nthreads = -threads;                  /* < 0: not started yet (started at the first small file) */
+}
+
+/* hands a small file to the pool: 0, 1 = no pool (the caller copies it), -1 = out of memory */
+static int pool_put(Pool *p, const char *s, const char *d, const struct stat *st) {
+    if (p->nthreads < 0) {
+        int want = -p->nthreads;
+        p->nthreads = 0;
+        if (want > 1) {
+            pthread_attr_t a;
+            pthread_attr_init(&a);
+            pthread_attr_setstacksize(&a, 256 << 10);   /* a worker holds one file's paths and stat on its stack */
+            while (p->nthreads < want && !pthread_create(&p->th[p->nthreads], &a, pool_main, p)) p->nthreads++;
+            pthread_attr_destroy(&a);
+        }
+    }
+    if (!p->nthreads) return 1;
+    char *cs = strdup(s), *cd = strdup(d);
+    if (!cs || !cd) { free(cs); free(cd); errno = ENOMEM; return -1; }
+    pthread_mutex_lock(&p->mu);
+    while (p->count == POOL_QUEUE) pthread_cond_wait(&p->can_put, &p->mu);
+    PoolItem *it = &p->q[(p->head + p->count) % POOL_QUEUE];
+    it->s = cs; it->d = cd; it->st = *st;
+    p->count++;
+    pthread_cond_signal(&p->can_take);
+    pthread_mutex_unlock(&p->mu);
+    return 0;
+}
+
+/* waits for every queued file and every worker; then finishes the folders if all went well. 0, or the first errno */
+static int pool_finish(Pool *p, int walk_err) {
+    if (walk_err) pool_fail(p, walk_err);
+    pthread_mutex_lock(&p->mu);
+    p->closing = 1;
+    pthread_cond_broadcast(&p->can_take);
+    pthread_mutex_unlock(&p->mu);
+    for (int i = 0; i < p->nthreads; i++) pthread_join(p->th[i], NULL);
+    int e = __atomic_load_n(&p->err, __ATOMIC_ACQUIRE);
+    for (DirFix *f = p->dirs, *n; f; f = n) {
+        n = f->next;
+        if (!e) {
+            chmod(f->path, f->mode & 07777);
+            utimensat(AT_FDCWD, f->path, f->ts, AT_SYMLINK_NOFOLLOW);
+        }
+        free(f);
+    }
+    p->dirs = NULL;
+    pthread_cond_destroy(&p->can_take);
+    pthread_cond_destroy(&p->can_put);
+    pthread_mutex_destroy(&p->mu);
+    return e;
+}
+
+static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth) {
     struct stat st;
     if (depth > 64) { errno = ELOOP; return -1; }
-    if (j->cancel) { errno = ECANCELED; return -1; }
+    if (cancelled(j)) { errno = ECANCELED; return -1; }
+    if (pool_failed(p)) { errno = __atomic_load_n(&p->err, __ATOMIC_ACQUIRE); return -1; }
     if (lstat(s, &st)) return -1;
     if (S_ISLNK(st.st_mode)) {
         char t[PATH_MAX];
         ssize_t n = readlink(s, t, sizeof t - 1);
         if (n < 0) return -1;
         t[n] = 0;
-        j->files++;
+        __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         return symlink(t, d);
     }
-    if (S_ISREG(st.st_mode)) { j->files++; return copy_file(s, d, &st, j); }
+    if (S_ISREG(st.st_mode)) {
+        __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
+        if (depth > 0 && (uint64_t)st.st_size <= POOL_SMALL) {
+            int r = pool_put(p, s, d, &st);
+            if (r <= 0) return r;
+        }
+        return copy_file(s, d, &st, j);
+    }
     if (!S_ISDIR(st.st_mode)) return 0;                 /* fifos, devices: skipped */
     if (mkdir(d, 0700)) return -1;
+    size_t dl = strlen(d);
+    DirFix *fix = malloc(sizeof *fix + dl + 1);
+    if (!fix) { errno = ENOMEM; return -1; }
+    fix->mode = st.st_mode;
+    fix->ts[0] = st.st_atim;
+    fix->ts[1] = st.st_mtim;
+    memcpy(fix->path, d, dl + 1);
     DIR *dir = opendir(s);
-    if (!dir) return -1;
+    if (!dir) { int e = errno; free(fix); errno = e; return -1; }
     struct dirent *e;
     int r = 0;
     while (!r && (e = readdir(dir))) {
@@ -359,12 +533,13 @@ static int copy_tree(const char *s, const char *d, FsJob *j, int depth) {
         char cs[PATH_MAX], cd[PATH_MAX];
         if ((size_t)snprintf(cs, sizeof cs, "%s/%s", s, e->d_name) >= sizeof cs ||
             (size_t)snprintf(cd, sizeof cd, "%s/%s", d, e->d_name) >= sizeof cd) { errno = ENAMETOOLONG; r = -1; break; }
-        r = copy_tree(cs, cd, j, depth + 1);
+        r = copy_tree(cs, cd, j, p, depth + 1);
     }
+    int keep = errno;
     closedir(dir);
-    chmod(d, st.st_mode & 07777);
-    struct timespec ts[2] = { st.st_atim, st.st_mtim };
-    utimensat(AT_FDCWD, d, ts, AT_SYMLINK_NOFOLLOW);
+    fix->next = p->dirs;                     /* after its children: the list runs deepest first */
+    p->dirs = fix;
+    errno = keep;
     return r;
 }
 
@@ -396,9 +571,12 @@ static void *job_main(void *arg) {
         }
     }
     walk_total(j->src, j, 0);
-    int r = copy_tree(j->src, j->dst, j, 0);
-    if (r) {
-        seterrno(j->error, sizeof j->error, errno);
+    Pool pool;
+    pool_init(&pool, j, j->check ? 1 : POOL_THREADS);   /* a Cloud account or a network share: one file at a time */
+    int r = copy_tree(j->src, j->dst, j, &pool, 0);
+    int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
+    if (e) {
+        seterrno(j->error, sizeof j->error, e);
         rm_tree(j->dst);                                /* no half-done copies */
         j->failed = 1;
     } else if (j->move && rm_tree_patient(j->src)) {
@@ -444,7 +622,7 @@ int fsjob_start(const char *src, const char *dst, int move, char *err, size_t er
 }
 
 const FsJob *fsjob_get(int i) { return i >= 0 && i < FSJOB_MAX && jobs[i].used ? &jobs[i] : NULL; }
-void fsjob_cancel(int id) { for (int i = 0; i < FSJOB_MAX; i++) if (jobs[i].used && jobs[i].id == id) jobs[i].cancel = 1; }
+void fsjob_cancel(int id) { for (int i = 0; i < FSJOB_MAX; i++) if (jobs[i].used && jobs[i].id == id) __atomic_store_n(&jobs[i].cancel, 1, __ATOMIC_RELAXED); }
 void fsjob_forget(int id) {
     for (int i = 0; i < FSJOB_MAX; i++)
         if (jobs[i].used && jobs[i].id == id && __atomic_load_n(&jobs[i].done, __ATOMIC_ACQUIRE)) jobs[i].used = 0;
