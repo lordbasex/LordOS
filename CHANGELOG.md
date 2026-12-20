@@ -544,6 +544,24 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Fixed
 
+- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders** (#498).
+  virtiofsd runs as your account, without root, so its sandbox's user namespace maps only your uid and gid. A guest
+  user of another uid (a second account in the machine, uid 1001) got "cp: Invalid argument" for every file or folder it
+  tried to create there: virtiofsd switched to that uid to create it, an id its namespace doesn't have. lord-vm now
+  starts each shared folder's and the transfer folder's virtiofsd with exactly `--translate-uid
+  squash-guest:0:<your uid>:4294967295` and `--translate-gid squash-guest:0:<your gid>:4294967295` (approved by the
+  maintainer on 2026-12-20; AGENTS.md), so whatever the guest creates belongs to your account here, as before for the
+  guest's first user. Nothing else in virtiofsd's arguments changes; the command line is built in `vm/vmvfsargs.h`, with
+  its test (`build/vmvfsargs-test`: the exact arguments and order, read-only or writable, the largest ids, and the
+  `--help` check). lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without the two options gets
+  the command line from before and the machine's log says why a guest user of another uid can't create files (it would
+  otherwise stop on the unknown option and leave the folder dead). Known limit, documented in docs/VIRTUALIZATION.md
+  6.7: the guest still sees what that user made as your uid's, so it can create, copy, delete and make files again,
+  but not rewrite a file in place nor create files inside a folder it made (`cp -r` makes only the folder). Checked on
+  a real Debian 13 guest under KVM started by lord-vm (host uid 1000, guest users 1001 and 1000): before, "Invalid
+  argument"; after, create and copy work, the limits above as described, uid 1000 and root unchanged; a virtiofsd
+  without the options keeps the old command line and the folder works.
+
 - **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
   In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
   Configure lets the folder be on while the agent is off. Such a machine has the folder's device but no agent port, so

@@ -213,6 +213,12 @@ build/vmkboot-test: tests/vmkboot_test.c src/vm/vmkboot.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmkboot_test.c
 	./$@ || { rm -f $@; exit 1; }
+# a shared folder's virtiofsd command line (vmvfsargs.h, GitHub #498): guest ids squashed to ours only when it knows how
+test: build/vmvfsargs-test
+build/vmvfsargs-test: tests/vmvfsargs_test.c src/vm/vmvfsargs.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmvfsargs_test.c
+	./$@ || { rm -f $@; exit 1; }
 # how often a machine's picture is taken (vmpace.h, VD_PACE)
 build/vmpace-test: tests/vmpace_test.c src/vm/vmpace.h src/vm/vmproto.h
 	@mkdir -p build

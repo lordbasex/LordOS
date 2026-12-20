@@ -45,6 +45,7 @@
 #include "vmexport.h"
 #include "vmusb.h"
 #include "vmkboot.h"
+#include "vmvfsargs.h"
 #include "xferguest.h"
 #include "xferquar.h"
 #include "xferwrite.h"
@@ -1163,6 +1164,7 @@ static struct {
     /* the transfer folder (6.7.1): on at this start (machine.json "transfer"), its path, a descriptor of it (O_PATH, opened
      * like a share's) for the drops; what the guest said: XG_* */
     int xfer_on, xfer_dfd, xfer_guest;
+    int vfs_squash;                         /* virtiofsd takes --translate-uid/-gid (#498): 1 yes, 0 no, -1 not asked yet */
     char xfer_path[PATH_MAX];
     long xfer_pid;
     /* the guest may write into it (#292): the person's answer in ~/.config/lordos/machines-transfer.json (xferwrite.h),
@@ -2288,6 +2290,9 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
     char logp[PATH_MAX + 64];
     snprintf(logp, sizeof logp, "%s/log/virtiofsd-%d.log", S.dir, i + 1);
     int lf = open(logp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+    /* the command line (vmvfsargs.h): guest ids squashed to ours when this virtiofsd knows how (#498, vfs_squash) */
+    struct vfs_argv va;
+    vfs_argv_build(&va, VIRTIOFSD, sh_rw(i), S.vfs_squash > 0, getuid(), getgid());
     pid_t pid = fork();
     if (pid < 0) { snprintf(err, errlen, "fork: %s", strerror(errno)); close(l); close(dfd); if (lf >= 0) close(lf); unlink(path); return -1; }
     if (!pid) {
@@ -2299,12 +2304,8 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
         /* 3 the listening socket, 4 the folder as it was checked (open_share) */
         int fds[2] = { l, dfd };
         place_fds(fds, 2);
-        char dir[] = "--shared-dir=/proc/self/fd/4";
-        /* find-paths: a suspended machine's open files are found again by their paths when it resumes (6.1) */
-        char *argv[] = { VIRTIOFSD, "--fd=3", dir, "--sandbox=namespace", "--seccomp=kill", "--cache=auto", "--migration-mode=find-paths",
-                         "--migration-on-error=guest-error", "--log-level=warn", sh_rw(i) ? NULL : "--readonly", NULL };
         char *env[] = { NULL };
-        execve(VIRTIOFSD, argv, env);
+        execve(VIRTIOFSD, va.v, env);
         _exit(127);
     }
     close(l);
@@ -2315,7 +2316,8 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
     unlink(path);
     if (!ok) { snprintf(err, errlen, "can't reach virtiofsd: %s", strerror(errno)); if (c >= 0) close(c); kill(pid, SIGKILL); waitpid(pid, NULL, 0); return -1; }
     S.vfs[i] = pid;
-    vlog("share %d: virtiofsd pid %d, tag %s, %s, %s", i + 1, (int)pid, sh_tag(i), sh_rw(i) ? "writable" : "read-only", sh_path(i));
+    vlog("share %d: virtiofsd pid %d, tag %s, %s%s, %s", i + 1, (int)pid, sh_tag(i), sh_rw(i) ? "writable" : "read-only",
+         S.vfs_squash > 0 ? ", guest ids squashed to ours" : "", sh_path(i));
     return c;
 }
 
@@ -2383,7 +2385,8 @@ static int spawn_swtpm(char *err, size_t errlen) {
 }
 
 /* the transfer folder (6.7.1): <library>/Transfer/<name>, made when it isn't there (Transfer 0700; the machine's folder
- * 0777 inside it, so the guest's person can write whatever their uid: virtiofsd can't take the guest's uids), then checked:
+ * 0777 inside it, so the guest's person can write whatever their uid; virtiofsd squashes the guest's uids and gids to ours
+ * when it can, vmvfsargs.h, #498), then checked:
  * real folders owned by this account, no link on the way (open_share), and never the library, a machine's folder or a
  * folder holding them other than as <library>/Transfer/<name>. lord-vm keeps a descriptor of it for the drops. */
 static int xfer_prepare(const char *lib, char *err, size_t errlen) {
@@ -2407,9 +2410,56 @@ static int xfer_prepare(const char *lib, char *err, size_t errlen) {
 static void notice_all(int kind, int code, const char *text);
 static int xq_start_before_share(void);
 
+/* whether this computer's virtiofsd takes --translate-uid and --translate-gid (vmvfsargs.h, #498): its --help, read
+ * once per lord-vm (the same fixed path, no environment, stdin /dev/null, at most 256 KB and 3 s). 1 yes; 0 no, or
+ * the answer couldn't be read, and then the shares get the command line from before #498 */
+static int vfs_probe_squash(void) {
+    int pp[2];
+    if (pipe2(pp, O_CLOEXEC)) return 0;
+    pid_t pid = fork();
+    if (pid < 0) { close(pp[0]); close(pp[1]); return 0; }
+    if (!pid) {
+        child_common(-1);
+        int null = open("/dev/null", O_RDWR);
+        dup2(null, 0);
+        dup2(pp[1], 1);
+        dup2(null, 2);
+        syscall(SYS_close_range, 3, ~0u, 0);
+        char *argv[] = { VIRTIOFSD, "--help", NULL };
+        char *env[] = { NULL };
+        execve(VIRTIOFSD, argv, env);
+        _exit(127);
+    }
+    close(pp[1]);
+    enum { HELP_MAX = 256 * 1024 };
+    char *buf = malloc(HELP_MAX);
+    size_t n = 0;
+    long long until = now_ms() + 3000;
+    while (buf && n < HELP_MAX) {
+        long long left = until - now_ms();
+        struct pollfd p = { .fd = pp[0], .events = POLLIN };
+        if (left <= 0 || poll(&p, 1, (int)left) <= 0) break;
+        ssize_t r = read(pp[0], buf + n, HELP_MAX - n);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        n += (size_t)r;
+    }
+    close(pp[0]);
+    kill(pid, SIGKILL);
+    waitpid(pid, NULL, 0);
+    int ok = buf && vfs_help_has_translate(buf, n);
+    free(buf);
+    return ok;
+}
+
 /* every share's folder, checked again now (it may have become a link or moved since it was chosen), then its virtiofsd */
 static int start_shares(void) {
     if (!file_exists(VIRTIOFSD)) { fail_start("virtiofsd isn't installed (shared folders)"); return -1; }
+    if (S.vfs_squash < 0) {
+        S.vfs_squash = vfs_probe_squash();
+        if (!S.vfs_squash)
+            vlog("shares: this virtiofsd has no --translate-uid/--translate-gid: a guest user whose uid or gid isn't this account's can't create files in the shared and transfer folders (#498; Debian 13's virtiofsd 1.13 has them)");
+    }
     const struct passwd *pw = getpwuid(getuid());
     char home[PATH_MAX], lib[PATH_MAX], parent[PATH_MAX], err[200];
     if (!pw || !realpath(pw->pw_dir, home)) { fail_start("shared folders: can't find the home folder"); return -1; }
@@ -9031,7 +9081,7 @@ static int cmd_start(const char *dir, int argc, char **argv) {
     memset(&S, 0, sizeof S);
     S.listen_fd = S.serial_fd = S.serial_log = S.qemu_err = S.passt_err = S.sig_fd = S.lock_fd = S.memev_fd = S.notify_fd = S.susp_fd = S.console_fd = S.qga_fd = S.lag_fd = S.fx.fd = S.sh_fd = S.gt_fd = S.rx_fd = S.rx_hpipe = -1;
     for (int i = 0; i < VM_EXTRA_NICS; i++) S.xnic_err[i] = -1;
-    S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = -1;
+    S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = S.vfs_squash = -1;
     for (int i = 0; i < 2 + VM_DATA_DISKS; i++) S.sess_fds[i] = -1;
     S.qmp.fd = -1;
     S.net_unix_fd = -1;

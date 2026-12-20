@@ -3244,7 +3244,8 @@ Remove) and the bar's folder button (each folder opens in Files; the mount comma
 `/media/<user>` or `/mnt`; nothing hidden; never the library or what holds it. At start `lord-vm` binds a listening socket in
 the machine's run folder, opens the folder once without following a link at any step (`O_PATH` per component, its path read
 back from the descriptor must match), and starts `virtiofsd --fd=3 --shared-dir=/proc/self/fd/4 --sandbox=namespace
---seccomp=kill --cache=auto --migration-mode=find-paths [--readonly]` on that socket and that descriptor, so a folder of
+--seccomp=kill --cache=auto --migration-mode=find-paths [--readonly] [--translate-uid squash-guest:0:UID:4294967295
+--translate-gid squash-guest:0:GID:4294967295]` (the command line is `vmvfsargs.h`'s) on that socket and that descriptor, so a folder of
 the path swapped for a link after the check changes nothing (a cgroup leaf of 256 MB, two CPUs; its log in `log/virtiofsd-N.log`),
 connects, removes the path and gives QEMU the connected socket (`-chardev socket,fd=`; QEMU can't make sockets). With a share,
 the guest's memory is shared (`memory-backend-ram,share=on`, a memfd; `memory-backend-memfd` before 0.8.9.6, 3.7.2); without one nothing changes. Each folder is a `vhost-user-fs-pci` on
@@ -3252,6 +3253,35 @@ slots 0xb–0xe. Suspend and snapshots with memory work: virtiofsd hands its sta
 change while a state is saved. A snapshot never rolls back the host's folder: on revert the guest sees the folder as it is
 now. The package `virtiofsd` comes with "What Machines Needs" (`vm-enable`), like passt. In the guest: `mount -t virtiofs
 TAG /mnt/TAG`; the transfer folder (6.7.1) is mounted by itself through the agent.
+
+*Who owns what the guest writes* (GitHub #498, in development; AGENTS.md "2026-12-20, virtiofsd uid/gid squash"). virtiofsd
+runs as this account, without root, so the user namespace of its sandbox maps only this account's uid and gid
+(`uid_map` `1000 1000 1`). Before, a guest user whose uid wasn't this account's (a second user, uid 1001) couldn't create
+anything in a writable share or the transfer folder: virtiofsd switched to that uid to create the file, an id its
+namespace doesn't have, and the guest got `EINVAL` ("cp: Invalid argument"). Now lord-vm gives virtiofsd
+`--translate-uid squash-guest:0:UID:4294967295` and `--translate-gid squash-guest:0:GID:4294967295` (UID and GID this
+account's): every guest uid and gid that creates a file (or a chown) becomes this account's, the only one virtiofsd can
+take. Nothing else in its arguments changes, and the other direction isn't translated: files here keep showing this
+account's uid and gid in the guest. lord-vm asks virtiofsd's `--help` once per start whether it knows the two options;
+one that doesn't (older than Debian 13's 1.13) gets the command line from before and lord-vm logs that a guest user of
+another uid can't create files there (it would otherwise end on the unknown option while lord-vm holds its socket, and
+the folder would be dead). The guest kernel checks permissions itself (virtiofs mounts with `default_permissions`), so
+for a guest user of another uid what it made shows as uid 1000's, mode as its umask left it (`0644`, `0755`):
+- it can create and copy files at the folder's top (the transfer folder is 0777), read them, delete them and make them
+  again;
+- it **can't rewrite a file in place** (append, save over), and **can't create anything inside a folder it made** (a
+  `0755` folder shown as uid 1000's): `cp -r` of a folder makes the folder and refuses each file in it. A guest user
+  with umask 000, or the guest user of this account's uid, doesn't have this limit;
+- the guest user with this account's uid (the agent's `tester`, a single-user guest's usual first user) works exactly as
+  before: create, rewrite, folders and files inside them.
+
+**Measured on 2026-12-20** (virtiofsd 1.13.2, a Debian 13 guest under KVM started by this build's lord-vm on a
+Debian 13 test VM, host account uid 1000, the transfer folder writable): before, a guest user of uid 1001 got "Invalid
+argument" on `echo >`, `cp`, `mkdir` and `cp -r`; after, `echo >` and `cp` worked (the files here are owned by the
+account, the quarantine marks them as before), delete and make again worked, `>>` was refused ("Permission denied"),
+`mkdir` worked but a file inside it was refused, and `cp -r` made only the folder. The uid 1000 guest user and the
+guest's root were unchanged. A virtiofsd whose `--help` lacks the options (a stand-in) got the old command line and the
+log line, and the machine started with the folder.
 
 *When a virtiofsd ends while the machine runs* (killed, crashed; *in development*, the agent kill tests of 12): QEMU can't
 be given a new vhost-user connection for a device it lost, so the folder is gone from the guest until the machine starts
@@ -3297,8 +3327,8 @@ person's own shares are.
   `machine.json`. Without virtiofsd installed a machine starts without it (logged) instead of failing. A person's share can't use
   the tag `LordOS` while the transfer folder is on (`vm_machine_check`; Configure picks another tag).
 - **Where:** `vm_transfer_path` (machine.c). At each start `lord-vm` makes `<library>/Transfer` (0700) and the machine's folder
-  in it (0777: virtiofsd can't take the guest's uids, so this lets a guest person with another uid than this account's write
-  there; nothing outside the 0700 parent reaches it), then checks both are real folders of this account and opens the folder
+  in it (0777, so a guest person with another uid than this account's may create files there, with the uid squash of 6.7,
+  "Who owns what the guest writes"; nothing outside the 0700 parent reaches it), then checks both are real folders of this account and opens the folder
   without following a link at any step (`open_share`).
 - **Follows its machine's folder** (6.26, in development): a rename with the machine off moves `Transfer/<old>` to `Transfer/<new>` with
   its owner record. One left behind (a machine folder renamed by hand, a rename stopped between its two steps) joins its
