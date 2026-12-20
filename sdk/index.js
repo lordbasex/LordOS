@@ -507,10 +507,14 @@ export const themes = {
     // (QA Round 14 N-9R) the mode or accent the new theme brings reaches Android from the new context, once it answers
     // its Wayland clients: sent now, Android's apps relaunch into a compositor that reads nothing for the whole load
     holdAndroidSettings(true);
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
-    lord.settings.save(JSON.stringify(settings.get(), null, 2));
-    showThemeSwitch(entry?.name || id);
-    if (lord.themes.use(id)) return true;
+    let switched = false;
+    try {
+      settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
+      lord.settings.save(JSON.stringify(settings.get(), null, 2));
+      showThemeSwitch(entry?.name || id);
+      switched = !!lord.themes.use(id);
+    } catch (e) { holdAndroidSettings(false); throw e; }   // never left held by a throw (a false answer: released below)
+    if (switched) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     if (carried) writeCarry('');
     hideThemeSwitch();

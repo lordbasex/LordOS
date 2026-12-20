@@ -100,8 +100,8 @@ const zoneNow = () => { try { return lord.time.zone(); } catch (e) { return ''; 
 let lastSync = 0, sentSettings = '', wasReady = false;
 // (QA Round 14 N-9R) no look change for Android across a theme switch (androidsysmodel.js settingsPushAllowed): held
 // from just before themes.use changes the mode until this context is discarded (released when the switch didn't
-// happen), and a new context sends its first one SETTINGS_SETTLE_MS after its start, from the tick
-let settingsHeld = false, settleUntil = 0;
+// happen), and a new context sends its first one SETTINGS_SETTLE_MS after its tick first ran, from the tick
+let settingsHeld = false, settleUntil = Infinity;
 export function holdAndroidSettings(on) {
   settingsHeld = !!on;
   if (!settingsHeld) follow(androidSys.get());
@@ -324,7 +324,6 @@ let started = false;
 export function startAndroidSys(registerItem) {
   if (started) return;
   started = true;
-  settleUntil = Date.now() + SETTINGS_SETTLE_MS;   // a new context (after a theme switch, the shell is still settling)
   const st = refreshAndroidSys();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   let last = -1;
@@ -342,6 +341,8 @@ export function startAndroidSys(registerItem) {
   let nextAt = 0;
   const tick = () => {
     const now = Date.now();
+    // the first run is the main loop's, after the theme's first render: Android's look may go SETTINGS_SETTLE_MS later
+    if (settleUntil === Infinity) settleUntil = now + SETTINGS_SETTLE_MS;
     if (now < nextAt) return;
     const s = refreshAndroidSys();
     if (!s.installed) { nextAt = now + 60000 - 500; return; }
