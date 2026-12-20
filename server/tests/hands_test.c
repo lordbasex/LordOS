@@ -1229,27 +1229,31 @@ static void app_tree_tests(void) {
 static void app_hit_tests(void) {
     int fin = 0, per = 0;
     const char *t1 = "{\"w\":900,\"h\":600,\"e\":[[1,\"group\",\"\",null,\"\",0,0,900,600,0,0],[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],"
-                     "[2,\"button\",\"Open\",null,\"\",140,40,40,20,57,0],[2,\"group\",\"\",null,\"\",300,300,50,50,58,8]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
+                     "[2,\"button\",\"Open\",null,\"\",140,40,40,20,57,0],[2,\"group\",\"\",null,\"\",300,300,50,50,58,8]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":false}";
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 100, 50, &fin, &per) && fin && !per, "hit: the final button under the point");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 150, 50, &fin, &per) && !fin && !per, "hit: the plain button next to it is free");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 130.5, 50, &fin, &per) && fin, "hit: a point past the rounded edge still counts (the app rounds)");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 131.5, 50, &fin, &per) && !fin, "hit: further out it doesn't");
     CHECK(!hands_app_hit(t1, strlen(t1), 0, 310, 310, &fin, &per) && !fin && per, "hit: a person-only surface's line");
     CHECK(!hands_app_hit(t1, strlen(t1), 1, 0, 0, &fin, &per) && !fin, "keys: nothing has the keys, nothing final");
-    const char *t2 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,6],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
+    const char *t2 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,6],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":false}";
     CHECK(!hands_app_hit(t2, strlen(t2), 1, 0, 0, &fin, &per) && fin, "keys: a final control with the keyboard focus");
-    const char *t3 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
+    const char *t3 = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,2],[2,\"textfield\",\"Search\",\"\",\"\",0,0,90,20,3,1]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":false}";
     CHECK(!hands_app_hit(t3, strlen(t3), 1, 0, 0, &fin, &per) && !fin, "keys: the text field has them, the final button doesn't");
-    const char *t4 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":true,\"kp\":false}";
+    const char *t4 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":true,\"kp\":false,\"kn\":false}";
     CHECK(!hands_app_hit(t4, strlen(t4), 1, 0, 0, &fin, &per) && fin, "keys: the focused control is final though no line shows it (scrolled away)");
     CHECK(!hands_app_hit(t4, strlen(t4), 0, 0, 0, &fin, &per) && !fin, "kf counts for the keys only");
     const char *t5 = "{\"e\":[],\"cut\":false,\"deep\":false}";
     CHECK(hands_app_hit(t5, strlen(t5), 1, 0, 0, &fin, &per) == -1, "keys: an answer that doesn't say kf is refused");
     const char *t5b = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false}";
     CHECK(hands_app_hit(t5b, strlen(t5b), 1, 0, 0, &fin, &per) == -1, "keys: nor one that doesn't say kp");
-    const char *t6 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":true}";
+    const char *t6 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":true,\"kn\":false}";
     CHECK(!hands_app_hit(t6, strlen(t6), 1, 0, 0, &fin, &per) && !fin && per, "keys: the key's target in a person-only surface");
-    const char *t7 = "{\"e\":[],\"cut\":false,\"deep\":true,\"kf\":false,\"kp\":false}";
+    const char *t5c = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
+    CHECK(hands_app_hit(t5c, strlen(t5c), 1, 0, 0, &fin, &per) == -1, "keys: nor one that doesn't say kn");
+    const char *t9 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":true}";
+    CHECK(!hands_app_hit(t9, strlen(t9), 1, 0, 0, &fin, &per) && fin == 2 && per == 2, "keys: a target out of reach at every level");
+    const char *t7 = "{\"e\":[],\"cut\":false,\"deep\":true,\"kf\":false,\"kp\":false,\"kn\":false}";
     CHECK(hands_app_hit(t7, strlen(t7), 0, 1, 1, &fin, &per) == -1 && hands_app_hit(t7, strlen(t7), 1, 0, 0, &fin, &per) == -1,
           "a tree the depth limit cut (a final control may be below it): refused, points and keys");
     const char *t8 = "{\"e\":[],\"cut\":false}";
@@ -1318,7 +1322,7 @@ static void app_hit_tests(void) {
     clock_ms += 1000;
     /* lord-server's own refusals stand whatever the app says */
     app_win = 7;
-    app_tree = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
+    app_tree = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":false}";
     place_why = HANDS_WHY_DENIED_NODE;
     CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "the app's marked box (BOP_HANDS_MARKS): still refused, an empty tree changes nothing");
     place_why = 0;
@@ -1337,6 +1341,9 @@ static void app_hit_tests(void) {
     clock_ms += 1000;
     app_tree = t7;
     CHECK(call(":4.9", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && keys == k0, "keys with a tree the depth limit cut: refused");
+    clock_ms += 1000;
+    app_tree = t9;
+    CHECK(call(":4.9", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && keys == k0, "a key into a never place of the app: refused");
     clock_ms += 1000;
     app_tree = t3;
     CHECK(call(":4.9", &ky, &why) == HANDS_OK && keys > k0, "the keys in its text field: typed");

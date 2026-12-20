@@ -332,5 +332,26 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   yes("kf, kp: a dialog holding a person-only surface with an 'auto' button", ad.kf === true && ad.kp === true);
 }
 
+// (HI-1 follow-up, review 2) a final control inside a leaf line (a tab's close button); a final text with no name; kn
+{
+  const close = node('view', { onClick: noop, handsFinal: true, accessibilityRole: 'none' }, [], [80, 5, 10, 10]);
+  const tab = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Inbox'), close], [0, 0, 100, 20]);
+  const glyph = node('text', { onClick: noop, handsFinal: true }, [raw(' ')], [200, 0, 10, 10]);
+  const plain = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Sent')], [0, 30, 100, 20]);
+  const nv = node('view', { handsDeny: 'never' }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [300, 0, 50, 50]);
+  const w10 = node('view', {}, [tab, glyph, plain, nv], [0, 0, 900, 600]);
+  let key = null;
+  const env10 = { root: (o) => (o === 0 ? w10 : null), size: () => [900, 600], box, refs: makeRefs(), focused: () => false, keyNode: () => key };
+  const a10 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env10);
+  const fl = (name) => { const r = a10.e.find((x) => x[2] === name); return r ? r[10] : null; };
+  yes('a tab holding a final close button is a final line', (fl('Inbox') & 2) !== 0);
+  yes('a plain tab is not', fl('Sent') === 0);
+  yes('a final text with no name stays a line for the gate', a10.e.some((r) => r[1] === 'text' && r[2] === '' && (r[10] & 2)));
+  yes('kn false for no key target', a10.kn === false);
+  key = nv.first;
+  const a11 = appAnswer({ op: 'tree', ord: 0, open: true }, env10);
+  yes('kn: a key target under handsDeny never, at full too', a11.kn === true);
+}
+
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -53,7 +53,7 @@ export const INTERACTIVE = new Set([
   'combobox', 'option', 'slider', 'spinbutton', 'clickable', 'terminal', 'app',
 ]);
 const VALUE_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'combobox', 'slider', 'spinbutton', 'progressbar']);
-const LEAF_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'slider', 'spinbutton',
+export const LEAF_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'slider', 'spinbutton',
   'combobox', 'image', 'text', 'progressbar', 'terminal', 'app', 'media', 'protected', 'button', 'menuitem', 'tab', 'link', 'option']);
 const NAME_MAX = 80, VALUE_MAX = 200, TEXT_MAX = 160;
 

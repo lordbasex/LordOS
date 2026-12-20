@@ -1642,7 +1642,9 @@ key when one of them is final (Space or Enter would press it); so does the answe
 in the dialog that owns the keys, is final even when it has no line: scrolled out of sight, deeper than the walk), and `kp`
 (it is in a person-only surface: refused below `full`, logged at `full`). The app works both out from that control
 itself, walked up as the gate's own rule does and down its whole subtree to any depth ('auto' counting as final inside
-a person-only surface), and must always say them, as it must say `cut` and `deep`. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
+a person-only surface), and must always say them, as it must say `cut` and `deep`; and `kn` (that control is out of reach at every level:
+protected or `handsDeny` never on it or above it), refused at every level. A leaf line the walk doesn't go into (a tab, a
+button) is final when a final control is inside it, and a final text with no name is still a line for the gate. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
 boxes, protected windows, the system band and every rule above still refuse whatever it says. The row's last field
 `flags` is `1` the text field with the keys, `2` final, `4` holds the keys, `8` in a person-only surface.
 

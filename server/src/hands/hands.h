@@ -420,7 +420,8 @@ int hands_lent_chord_ok(const HandsChord *c, int dialog);
  * closed); keys 1, the rows that have the keyboard (HANDS_AF_FOCUSED or HANDS_AF_KEY) and the answer's kf / kp (the key's
  * own target, seen whole by the app). *fin: one of them is final; *person: one is in a person-only surface. 0, or -1 when
  * the answer can't be trusted to hold every control there: an error word, not an object, a row that isn't one, `cut` or
- * `deep` true or missing, keys without kf and kp (the caller refuses). Pure, for tests. */
+ * `deep` true or missing, keys without kf, kp and kn (the caller refuses). kn true (the key's target is out of reach at every level): *fin and
+ * *person 2. Pure, for tests. */
 #define HANDS_AF_FOCUSED 1      /* the text field with the keys */
 #define HANDS_AF_FINAL   2      /* final: handsFinal on it or on a node it is in */
 #define HANDS_AF_KEY     4      /* the keyboard focus or the dialog that owns the keys is it or holds it */
