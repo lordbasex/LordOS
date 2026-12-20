@@ -29,7 +29,8 @@ In development (the latest release is 0.8.10.1-beta).
   a menu row too, so lord-maild now refuses it to an agent's input: lord-server marks every mail `delete` while an
   agent owns the input (`mail_agent_mark`, as it marks the calendar and contacts requests; a `hands` key from the app
   is refused) and lord-maild answers `hands.refused` to a marked one that would remove for good (in the Trash, in an
-  account without one, or asked `permanent`); any other delete still goes to the Trash (`maild.c`). Left as they are:
+  account without one, or asked `permanent`); any other delete still goes to the Trash (`maild.c`), and the job itself
+  refuses a marked delete that would expunge, should the Trash go away between the request and the job (`imap.c`). Left as they are:
   destructive `ConfirmDialog`s (Databases' delete rows and drop field, Machines' storage, Photos' and Files' cloud
   delete, the Cleaner, Mail's templates and labels, Hands' audit clear), which are `handsDeny` and so already the
   person's own with a final OK; deletes that go to the Trash (Files, Notes, Fonts); the person-only apps (Passwords,
@@ -40,7 +41,7 @@ In development (the latest release is 0.8.10.1-beta).
   its ref, and Space and Return once the agent's Tab reaches it are all refused; the contact stays, on the disk too; the
   person's own press deletes it), `tests/mail_fixture/trash_scenario.py` (new, in `make test`: the real lord-maild
   against the fixture IMAP server refuses an agent's delete in the Trash and a `permanent` one, and moves one from the
-  Inbox to the Trash), `build/brokermail-test` (+5: a mail delete marked, a forged `hands` refused, a move unmarked, the
+  Inbox to the Trash, while the person's own delete in the Trash goes on), `build/brokermail-test` (+5: a mail delete marked, a forged `hands` refused, a move unmarked, the
   person's unmarked) and `tests/hands_deny_test.mjs` (+7, one per site).
 - **AW-1: the "Ask me" prompt names where the keys go (QA Round 15, low, wording).** Typing into an Android app asked
   "…type into a program that can run commands… a Linux app or a virtual machine" (Android windows are Linux surfaces).

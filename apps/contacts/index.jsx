@@ -224,7 +224,8 @@ export default function ContactsApp() {
           // final everywhere (docs/HANDS.md "Final controls"): a contact deleted here is gone for good, with no Trash
           <Button key="d" primary destructive final label={t('contacts.delete')} onClick={() => {
             const c = sheet.confirm;
-            setSheet(null); setDraft(null);
+            setSheet(null);
+            if (c.kind !== 'group') setDraft(null);         // a group's delete leaves a contact being edited alone
             contacts.remove(c.book, c.uid).catch(() => {});
             if (c.kind === 'group' && src === `group:${keyOf(c)}`) setSrc('all');
           }} />]}>

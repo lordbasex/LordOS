@@ -67,12 +67,14 @@ refused = lambda r: r[0] == 'err' and r[1].get('error') == 'hands.refused'
 try:
     r = maild({'hands': True, 'op': 'delete', 'acct': 'fx', 'folder': 'Trash', 'uids': [1]},
               {'hands': True, 'op': 'delete', 'acct': 'fx', 'folder': 'INBOX', 'uids': [1], 'permanent': True},
-              {'hands': True, 'op': 'delete', 'acct': 'fx', 'folder': 'INBOX', 'uids': [2]})
+              {'hands': True, 'op': 'delete', 'acct': 'fx', 'folder': 'INBOX', 'uids': [2]},
+              {'op': 'delete', 'acct': 'fx', 'folder': 'Trash', 'uids': [2]})
     check(refused(r[0]), f'an agent\'s input: a delete in the Trash (for good) is refused ({r[0]})')
     check(refused(r[1]), f'an agent\'s input: a delete asked "permanent" is refused ({r[1]})')
     check(r[2][0] == 'done', f'an agent\'s input: a delete in the Inbox goes on ({r[2]})')
     log = imap_log()
     check(re.search(r'UID MOVE 2 "?Trash"?', log) is not None, 'and it went to the Trash')
+    check(not refused(r[3]) and r[3][0] != 'none', f'the person\'s own delete in the Trash is not refused ({r[3]})')
     check(re.search(r'UID (?:MOVE|STORE|EXPUNGE) 1\b', log) is None, 'nothing was done to the refused messages')
 finally:
     srv.terminate()

@@ -516,7 +516,7 @@ const OPS = {
       out.termAct = (!d.terminal && !!win && terminalWindow(win)) || (inst.type === 'surface' && !!win && terminalWindow(win))
         || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
       // (AW-1) what the approval prompt names: a terminal, an Android app, a machine, a Linux app (words only)
-      out.into = typedIntoWord(win ? wm.get(win) : null, !!d.terminal || (!!win && terminalWindow(win)));
+      out.into = typedIntoWord(win ? wm.get(win) : null, !!d.terminal || out.termAct);
     }
     return out;
   },
