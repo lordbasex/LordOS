@@ -297,5 +297,90 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   yes('a keyNode that throws: the tree still comes, no F_KEY', appAnswer({ op: 'tree', ord: 0 }, env5).e.every((r) => !(r[10] & F_KEY)) && appAnswer({ op: 'tree', ord: 0 }, env5).kf === false);
 }
 
+// (HI-1 follow-up) deep: the depth limit left a control unwalked; kf / kp from the key's target itself, 'auto' too
+{
+  let inner = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: true }, [text('Deep delete')], [10, 10, 60, 20]);
+  for (let i = 0; i < 70; i++) inner = node('view', { accessibilityRole: 'group' }, [inner], [0, 0, 300, 300]);
+  const w7 = node('view', {}, [inner], [0, 0, 900, 600]);
+  let key = null;
+  const env7 = { root: (o) => (o === 0 ? w7 : null), size: () => [900, 600], box, refs: makeRefs(), focused: () => false, keyNode: () => key };
+  const a7 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env7);
+  yes('a final control below the depth limit: not a line, and deep says so', a7.deep === true && !a7.e.some((r) => r[1] === 'button'));
+  const flat = node('view', {}, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Ok')], [0, 0, 40, 20])], [0, 0, 900, 600]);
+  const a8 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, { ...env7, root: (o) => (o === 0 ? flat : null) });
+  yes('a shallow window: deep false, kf and kp said (false)', a8.deep === false && a8.kf === false && a8.kp === false);
+  key = w7;                                   // a dialog that owns the keys: its whole subtree, whatever the depth
+  yes('kf: a dialog whose final button is below the depth limit', appAnswer({ op: 'tree', ord: 0, depth: 60 }, env7).kf === true);
+  // 'auto' (a primary button): final inside a person-only surface, as the tree's walk counts it; not outside one
+  const autoBtn = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true, handsFinal: 'auto' }, [text('Save')], [10, 10, 60, 20]);
+  const autoIn = node('view', { accessibilityRole: 'button', onClick: noop, focusable: true, handsFinal: 'auto' }, [text('Apply')], [10, 60, 60, 20]);
+  const ps = node('view', { handsDeny: 'person' }, [autoIn], [0, 50, 300, 60]);
+  const w9 = node('view', {}, [autoBtn, ps], [0, 0, 900, 600]);
+  const env9 = { ...env7, root: (o) => (o === 0 ? w9 : null) };
+  key = autoBtn;
+  let a9 = appAnswer({ op: 'tree', ord: 0, open: true }, env9);
+  yes("kf: an 'auto' button outside a person-only surface is not final", a9.kf === false && a9.kp === false);
+  key = autoIn;
+  a9 = appAnswer({ op: 'tree', ord: 0, open: true }, env9);
+  yes("kf, kp at full: an 'auto' button inside a person-only surface is final and person-only", a9.kf === true && a9.kp === true);
+  a9 = appAnswer({ op: 'tree', ord: 0 }, env9);
+  yes('kp below full: the key target inside a person-only surface, and not never', a9.kp === true && a9.kn === false);
+  const dlg = node('view', {}, [node('view', { handsDeny: 'person' }, [node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [], [0, 0, 10, 10])], [0, 0, 50, 50])], [0, 0, 100, 100]);
+  const wd = node('view', {}, [dlg], [0, 0, 900, 600]);
+  key = dlg;
+  const ad = appAnswer({ op: 'tree', ord: 0, open: true }, { ...env7, root: (o) => (o === 0 ? wd : null) });
+  yes("kf, kp: a dialog holding a person-only surface with an 'auto' button", ad.kf === true && ad.kp === true);
+}
+
+// (HI-1 follow-up, review 2) a final control inside a leaf line (a tab's close button); a final text with no name; kn
+{
+  const close = node('view', { onClick: noop, handsFinal: true, accessibilityRole: 'none' }, [], [80, 5, 10, 10]);
+  const tab = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Inbox'), close], [0, 0, 100, 20]);
+  const glyph = node('text', { onClick: noop, handsFinal: true }, [raw(' ')], [200, 0, 10, 10]);
+  const plain = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Sent')], [0, 30, 100, 20]);
+  const nv = node('view', { handsDeny: 'never' }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [300, 0, 50, 50]);
+  const w10 = node('view', {}, [tab, glyph, plain, nv], [0, 0, 900, 600]);
+  let key = null;
+  const env10 = { root: (o) => (o === 0 ? w10 : null), size: () => [900, 600], box, refs: makeRefs(), focused: () => false, keyNode: () => key };
+  const a10 = appAnswer({ op: 'tree', ord: 0, filter: 'all', depth: 60 }, env10);
+  const fl = (name) => { const r = a10.e.find((x) => x[2] === name); return r ? r[10] : null; };
+  yes('a tab holding a final close button is a final line', (fl('Inbox') & 2) !== 0);
+  yes('a plain tab is not', fl('Sent') === 0);
+  yes('a final text with no name stays a line for the gate', a10.e.some((r) => r[1] === 'text' && r[2] === '' && (r[10] & 2)));
+  yes('kn false for no key target', a10.kn === false);
+  // a leaf line holding a person-only surface (at full, where it is walked): the line says F_PERSON
+  const psIn = node('view', { handsDeny: 'person' }, [node('view', { onClick: noop, accessibilityRole: 'none' }, [], [60, 85, 10, 10])], [50, 80, 30, 20]);
+  const tab2 = node('view', { accessibilityRole: 'tab', onClick: noop }, [text('Drafts'), psIn], [0, 80, 100, 20]);
+  const w12 = node('view', {}, [tab2], [0, 0, 900, 600]);
+  const a12 = appAnswer({ op: 'tree', ord: 0, open: true }, { ...env10, root: (o) => (o === 0 ? w12 : null) });
+  const r12 = a12.e.find((r) => r[2] === 'Drafts');
+  yes('a tab holding a person-only surface is a person-only line', !!r12 && (r12[10] & 8) !== 0);
+  key = nv.first;
+  const a11 = appAnswer({ op: 'tree', ord: 0, open: true }, env10);
+  yes('kn: a key target under handsDeny never, at full too', a11.kn === true);
+  const hd = node('view', { handsDeny: true }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [400, 0, 50, 50]);
+  const w13 = node('view', {}, [hd], [0, 0, 900, 600]);
+  key = hd.first;
+  const a13 = appAnswer({ op: 'tree', ord: 0 }, { ...env10, root: (o) => (o === 0 ? w13 : null) });
+  yes('under handsDeny true below full: kp, not kn', a13.kp === true && a13.kn === false);
+  const pr = node('view', { protected: true }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [400, 0, 50, 50]);
+  key = pr.first;
+  yes('under a protected node: kn', appAnswer({ op: 'tree', ord: 0 }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [pr], [0, 0, 900, 600]) : null) }).kn === true);
+  // a long document in a hand-made editor (handsLines): not made final by its size; any other leaf with too much inside is
+  const rows = [];
+  for (let i = 0; i < 4200; i++) rows.push(node('view', {}, [], [0, 0, 1, 1]));
+  const ed = node('view', { accessibilityRole: 'textarea', accessibilityLabel: 'Body', handsLines: true, handsSetValue: noop, onClick: noop }, rows.slice(0, 2100), [0, 0, 600, 400]);
+  const bt = node('view', { accessibilityRole: 'button', onClick: noop }, rows.slice(2100), [0, 450, 60, 20]);
+  const a14 = appAnswer({ op: 'tree', ord: 0, filter: 'interactive' }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [ed], [0, 0, 900, 600]) : null) });
+  const r14 = a14.e.find((r) => r[2] === 'Body');
+  yes('a long editor stays clickable (not final)', !!r14 && (r14[10] & 2) === 0);
+  const big = []; for (let i = 0; i < 4100; i++) big.push(node('view', {}, [], [0, 0, 1, 1]));
+  const bt2 = node('view', { accessibilityRole: 'button', accessibilityLabel: 'Big', onClick: noop }, big, [0, 450, 60, 20]);
+  const a15 = appAnswer({ op: 'tree', ord: 0, filter: 'interactive' }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [bt2], [0, 0, 900, 600]) : null) });
+  const r15 = a15.e.find((r) => r[2] === 'Big');
+  yes('a leaf with more than 4000 nodes inside: final, not person-only (fail closed)', !!r15 && (r15[10] & 2) !== 0 && (r15[10] & 8) === 0);
+  void bt;
+}
+
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

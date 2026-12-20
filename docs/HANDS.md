@@ -1634,12 +1634,17 @@ counts too (fail closed). A line marked final (`handsFinal` on it or on a node i
 `hands_node_flags` walks up for a native node) is **`Refused (final-action)`** below `full`; at `full` it is reached,
 counted as danger and logged, as for a native node. A line in a person-only surface (only in the tree at `full`) is
 logged as person-only. No answer within the wait, an answer that is an error word, a row that isn't one or a tree
-that says `cut` is **`Refused (app-settling)`**: wait and retry. The keys do the same: while an isolated system app's
+that says `cut` or `deep` (the depth limit left something unwalked: a final control could be below it) is
+**`Refused (app-settling)`**: wait and retry. The keys do the same: while an isolated system app's
 window has the keyboard, the tree's rows that hold the keys (the text field with them, or the node with the keyboard
 focus and, when a dialog owns the keys, every line of that dialog: `F_KEY`, `sdk/focus.js` `handsKeyNode`) refuse every
 key when one of them is final (Space or Enter would press it); so does the answer's `kf` (the focused control, or anything
-in the dialog that owns the keys, is final even when it has no line: scrolled out of sight, deeper than the walk), which
-the app must always say, as it must say `cut`. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
+in the dialog that owns the keys, is final even when it has no line: scrolled out of sight, deeper than the walk), and `kp`
+(it is in a person-only surface: refused below `full`, logged at `full`). The app works both out from that control
+itself, walked up as the gate's own rule does and down its whole subtree to any depth ('auto' counting as final inside
+a person-only surface), and must always say them, as it must say `cut` and `deep`; and `kn` (that control is out of reach at every level:
+protected or `handsDeny` never on it or above it), refused at every level. A leaf line the walk doesn't go into (a tab, a
+button) is final when a final control is inside it, and a final text with no name is still a line for the gate. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
 boxes, protected windows, the system band and every rule above still refuse whatever it says. The row's last field
 `flags` is `1` the text field with the keys, `2` final, `4` holds the keys, `8` in a person-only surface.
 

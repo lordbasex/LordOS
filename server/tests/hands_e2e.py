@@ -2360,6 +2360,29 @@ def isolated_final():
         t2 = a.text('read_window', window_id=win)
         check('HI-1 unsent draft' in t2 and re.search(r'button "Discard" \[', t2) is not None, 'the draft is still offered, Discard not even armed')
         check(os.path.exists(os.path.join(a.dir, 'home', '.local/share/lordos/mail/recovery/0')), 'and its copy is still on the disk')
+        # keys (HI-1 follow-up): the agent's Tab walks Mail's controls from its search field; once the keyboard focus is on
+        # Discard (final) the app says so and every key is refused, Tab and Space included (Space would press it)
+        sf = re.search(r'textfield "Search" \[ref_\d+\][^@\n]*@(\d+),(\d+) (\d+)x(\d+)', t2)
+        check(sf is not None, 'Mail\'s search field is there')
+        if sf:
+            a.text('computer', action='left_click', coordinate=[int(sf.group(1)) + int(sf.group(3)) // 2, int(sf.group(2)) + int(sf.group(4)) // 2], mode='machine')
+            time.sleep(0.5)
+            hit, tabs = None, 0
+            for tabs in range(1, 81):
+                k = a.text('computer', action='key', text='Tab', mode='machine')
+                if k.startswith('ERROR'):
+                    hit = k
+                    break
+                time.sleep(0.15)
+            check(hit is not None and 'final-action' in hit, f'the agent\'s Tab reaches Discard and the next key is refused as final-action (after {tabs} Tabs: {(hit or "")[:70]})')
+            if hit:
+                k = a.text('computer', action='key', text='space', mode='machine')
+                check(k.startswith('ERROR') and 'final-action' in k, f'Space on the focused Discard: refused ({k[:70]})')
+                k = a.text('computer', action='key', text='Return', mode='machine')
+                check(k.startswith('ERROR') and 'final-action' in k, f'Enter too ({k[:70]})')
+            time.sleep(0.8)
+            t2 = a.text('read_window', window_id=win)
+            check('HI-1 unsent draft' in t2 and re.search(r'button "Discard" \[', t2) is not None, 'the draft is still offered after the keys, Discard not armed')
         # a plain control of the same app, by its coordinates: it works (the rail's Calendar tab, and back)
         cal = re.search(r'tab "Calendar" \[(ref_\d+)\]( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)', t2)
         check(cal is not None, 'the rail\'s Calendar tab is there')
