@@ -823,6 +823,8 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       // (never a protected machine's: no picture of it stays on disk)
       if (!protRef.current && q.display === 'up' && q.state === 'running' && sysUp && !closingRef.current && now() - z.thumb > THUMB_MS) { z.thumb = now(); lord.vm.snapshot(sid); }
       if (q.ended) {
+        const ownerAgain = ownerRestart.current;   // #498's Use and Restart: only for this end, whatever it was
+        ownerRestart.current = false;
         lord.vm.close(sid);
         setSid(0);
         toolsRuns.delete(dir);                     // the run ended: the tools' automatic update starts over next time
@@ -845,7 +847,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
         // guest's tools said it restarts)
         if (restartsAgain(q.state, q.reason)) { setTimeout(() => begin(), 300); return false; }
         // the person chose a new owner for the folders and a restart (#498, "Use and Restart"): started again once off
-        if (ownerRestart.current && q.state === 'stopped') { ownerRestart.current = false; setOwnerMsg(''); setTimeout(() => begin(), 300); return false; }
+        if (ownerAgain && q.state === 'stopped') { setOwnerMsg(''); setTimeout(() => begin(), 300); return false; }
         // the person asked for the window to close once the machine stops cleanly (GitHub #267); a failure keeps it open
         if (closesOnStop(readMeta(dir), q.state, q.reason)) { wm.close(winId, true); return false; }
         if (q.state !== 'stopped' || !['guest-shutdown', 'host-shutdown', 'poweroff', 'installed'].includes(q.reason)) setLog(lord.vm.log(dir, 'vm', 16384));

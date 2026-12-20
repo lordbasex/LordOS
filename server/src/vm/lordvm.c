@@ -5045,8 +5045,9 @@ static void xfer_reply(int kind, const JVal *root, const JVal *r, int ok) {
     if (!json_bool(r, "exited", 0)) { S.xfer_poll_at = now_ms() + 300; return; }
     S.xfer_poll_at = 0; S.xfer_pid = 0;
     int code = (int)json_num(r, "exitcode", -1);
-    char said[200];
+    char said[512];                         /* "mounted" and up to 12 " UID:GID" of up to 5 digits each: 151 bytes */
     ag_exec_text(json_str(r, code == 0 ? "out-data" : "err-data"), said, sizeof said);
+    int said_whole = strlen(said) < sizeof said - 1;   /* a cut answer could end in a shorter, valid "UID:GI" */
     /* Linux: "mounted", then the guest's people (xferguest.h); Windows: the word alone */
     int said_mounted = !strncmp(said, "mounted", 7) && (!said[7] || (!S.ag_windows && said[7] == ' '));
     int g = code != 0 ? XG_FAILED : said_mounted ? XG_MOUNTED : !strcmp(said, "nowinfsp") ? XG_NEEDS_WINFSP : !strcmp(said, "nosvc") ? XG_NO_SERVICE : XG_FAILED;
@@ -5057,7 +5058,7 @@ static void xfer_reply(int kind, const JVal *root, const JVal *r, int ok) {
     /* the guest's one person whose uid isn't 1000 and isn't the folders' owner yet: the window offers them (#498), once
      * per run; only a suggestion the person confirms (Use It), applied at the next start */
     int su = 0, sg = 0;
-    if (g == XG_MOUNTED && !S.ag_windows && !S.owner_offered && vfs_owner_suggest(said, S.m.share_owner_uid, &su, &sg)) {
+    if (g == XG_MOUNTED && !S.ag_windows && !S.owner_offered && said_whole && vfs_owner_suggest(said, S.m.share_owner_uid, &su, &sg)) {
         char t[32];
         snprintf(t, sizeof t, "%d:%d", su, sg);
         S.owner_offered = 1;
