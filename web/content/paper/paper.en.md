@@ -962,6 +962,8 @@ In 0.8.9, new suites cover the new work in `make test`: `build/wdog-test` (the w
 
 Since 0.8.9.6.2, Hands adds `build/hands-test` (192 checks, ASan and UBSan), `tests/hands_model_test.mjs` (50) and `tests/hands_e2e.py` (63, run by `make test` when the themes are built), described in §6.7. In 0.8.9.6.3 `tests/hands_e2e.py` runs 153 checks (also the Your turn card, a lent window and its final button, an isolated app's person-only sheet) and `tests/hands_final_keys_scene.mjs` (16) checks that no final control changes from the keyboard.
 
+In development after 0.8.10.1, Files' search by name runs on `lord-server`'s file workers in short slices (`server/src/fssearch.c`) instead of on the interface's thread, where searching a large home folder held the whole desktop until the walk ended. The hits appear as they are found; typing again, leaving the search or closing Files cancels the walk that runs; it keeps `lord.fs.search`'s limits (300 hits, 10 folders deep, 100,000 entries, no hidden names, links or other filesystems) and adds a 10-second limit, and the search bar says when results were left out or the search stopped. `build/fssearch-test` (the slices, the limits, the time limit with a test clock, cancel between and during slices, the same refusals as `lord.fs.search`, at most four searches held) and `tests/files_search_test.mjs` cover it.
+
 ### 11.3 Check a release
 
 Download `SHA256SUMS`, `SHA256SUMS.sig`, the release files and the public key (`tools/release/lordos-release.pub.pem`). Check that the key's fingerprint is `c7155b8e6bbbb180f907381994d06af76d333016cd6f3facf67cadd053ea108e`, then, with OpenSSL 3:

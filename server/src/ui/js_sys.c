@@ -66,6 +66,7 @@
 #include "../fsasync.h"
 #include "../uilangenv.h"
 #include "../doc/wire.h"
+#include "../fssearch.h"
 #include "../fswatch.h"
 #include "../remote/mirror.h"
 #include "js_share.h"
@@ -1717,6 +1718,44 @@ static JSValue f_fs_search(JSContext *c, JSValueConst this_val, int argc, JSValu
     return a.arr;
 }
 
+/* lord.fs.searchAsync(folder, text, { limit, depth, ms }) → id: the same search on fsasync.c's workers, in slices
+ * (fssearch.c), for Files: searching a big home folder held the interface for the whole walk. lord.fs.searchNext(id) →
+ * req asks for the next slice, which comes as __lordFsReply(req, { hits, done, stopped, count, ms } | { error });
+ * lord.fs.searchCancel(id) stops it (a new text, the search left). The folder is checked on the worker as search's. */
+static JSValue f_fs_search_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    const char *p = argc > 0 ? JS_ToCString(c, argv[0]) : NULL, *q = argc > 1 ? JS_ToCString(c, argv[1]) : NULL;
+    JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
+    int32_t ms = 0;
+    if (JS_IsObject(o)) {
+        JSValue x = JS_GetPropertyStr(c, o, "ms");
+        if (JS_IsNumber(x)) JS_ToInt32(c, &ms, x);
+        JS_FreeValue(c, x);
+    }
+    char err[256] = "";
+    int id = p && q ? fssearch_start(p, q, opt_int(c, o, "limit", 200, FSS_LIMIT_MAX), opt_int(c, o, "depth", 8, FS_SEARCH_DEPTH_MAX), ms, err, sizeof err) : -1;
+    if (p) JS_FreeCString(c, p);
+    if (q) JS_FreeCString(c, q);
+    if (id < 0) return err[0] ? js_throw_line(c, err) : JS_EXCEPTION;
+    return JS_NewInt32(c, id);
+}
+static JSValue f_fs_search_next(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    char err[256] = "";
+    int req = fssearch_next(id, err, sizeof err);
+    if (req < 0) return js_throw_line(c, err);
+    return JS_NewInt32(c, req);
+}
+static JSValue f_fs_search_cancel(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t id = 0;
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    fssearch_cancel(id);
+    return JS_UNDEFINED;
+}
+
 /* lord.fs.recent(limit, days) → files in the home folder modified recently */
 static JSValue f_fs_recent(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val;
@@ -1938,6 +1977,9 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("du", 2, f_fs_du),
     JS_CFUNC_DEF("free", 1, f_fs_free),
     JS_CFUNC_DEF("search", 3, f_fs_search),
+    JS_CFUNC_DEF("searchAsync", 3, f_fs_search_async),
+    JS_CFUNC_DEF("searchNext", 1, f_fs_search_next),
+    JS_CFUNC_DEF("searchCancel", 1, f_fs_search_cancel),
     JS_CFUNC_DEF("recent", 2, f_fs_recent),
     JS_CFUNC_DEF("recentAsync", 2, f_fs_recent_async),
     JS_CFUNC_DEF("volumes", 0, f_fs_volumes),

@@ -257,6 +257,7 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "fssearch-test" build/fssearch-test
     run "droidshare-test" build/droidshare-test
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
@@ -1183,6 +1184,9 @@ EOF
     # a paste of many items: the copies past lord-server's job slots wait their turn (apps/files/jobqueue.js, GitHub #104)
     if have node; then run "files-jobqueue-test (apps/files/jobqueue.js)" node tests/files_jobqueue_test.mjs
     else skip "files-jobqueue-test" "node"; fi
+    # Files' search on this computer as the hits come, cancelled by a new text (sdk/fs.js searchStream, apps/files/localsearch.js)
+    if have node; then run "files-search-test (sdk/fs.js searchStream, apps/files/localsearch.js)" node tests/files_search_test.mjs
+    else skip "files-search-test" "node"; fi
     # a name already taken where items go: the answers offered and what each does (apps/files/conflicts.js, #263)
     if have node; then run "files-conflicts-test (apps/files/conflicts.js, #263)" node tests/files_conflicts_test.mjs
     else skip "files-conflicts-test" "node"; fi
