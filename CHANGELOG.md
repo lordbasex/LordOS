@@ -505,6 +505,15 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+
+- **Machines: a machine with the transfer folder on and its guest agent off says so instead of waiting forever** (#498).
+  In a Linux guest the transfer folder is mounted only through the guest agent (qemu-guest-agent runs the mount), and
+  Configure lets the folder be on while the agent is off. Such a machine has the folder's device but no agent port, so
+  the folder never appeared in the guest, while the window's Sharing menu kept saying "Not in the machine yet: it
+  appears once the machine's agent answers". The menu now says "Guest agent off" and offers "Turn it on in Configure →
+  Guest agent, then start the machine again", which opens Configure at the agent's section (`transferState` gives
+  `noAgent`; `server/tests/vm_model_test.mjs`). Nothing is turned on by itself: the agent stays the person's choice.
+  The files in the host's `<library>/Transfer/<name>` were never touched; only the guest's view of them was missing.
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own
