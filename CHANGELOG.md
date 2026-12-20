@@ -480,6 +480,32 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
+  discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
+  again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own
+  time while another slot had been removed. Cause: a compose window closed while the server could not be reached
+  asked for a recovery slot twice. The close kept the copy, and the server save's failure kept it again before the
+  first claim had come back: both passed `sv.slot == null`, two slots were claimed and written, and only the second
+  was given back when the window closed. The first stayed taken in that process (so the strip did not offer it), the
+  person discarded the second, and the first was offered at the next start. Now each window's copy is the pure
+  `windowCopy()` in `apps/mail/draftmodel.js`: one claim however many saves ask at once, its writes and its removal
+  in the order they were asked (a removal can no longer be overtaken by a write that was on its way), no write once
+  the window is gone (a save that failed after the window closed rewrote a copy the person may have just discarded),
+  and the slot given back only when what the window started has ended. The strip's Discard now waits for lord-maild's
+  answer: a removal that failed shows the draft again instead of a strip that says it is gone. Sixteen new checks in
+  `server/tests/mail_draft_model_test.mjs` (two saves at once, discard then a late save, keep then drop, a recovered
+  slot, a failed claim).
+- **Files: sharing with an Android app while Android is still starting waits for it (QA Round 13, SH-2,
+  2026-12-16).** Opening an Android app started Android, and *Share with an Android App* ~20 s later (its window
+  already up, Android's boot not finished) answered "These files couldn't be shared." with only Cancel: Android's
+  share service does not answer yet, so `lord-droid-wm share-targets` exits with a failure. Now the sheet says
+  "Android is starting. The apps that can receive these files appear when it's ready…" and asks again every 2 s, for
+  at most 60 s (`startStep()` in `sdk/androidsharemodel.js`, `shareTargetsWhenUp()` in `sdk/androidshare.js`; Cancel
+  stops it); if Android is still not up it says "Android is still starting. Try again when it's ready.". A share or a
+  drop that fails while Android runs but its launcher is not up is told the same way (`startingWhy()`). Android is
+  never started or woken for this: stopped and paused keep their own answers, and an agent's refusal is never asked
+  again. `starting` is the SDK's own word (`SDK_WHY`), not one of lord-server's. Two new strings in all 35 languages;
+  28 new checks in `server/tests/android_share_model_test.mjs`.
 - **Databases: Quick Connect connects after Test connection (QA prep, 2026-12-15).** *Test connection* succeeded, then
   *Connect* answered "Another favorite has the same id." (a named favorite worked). Test saved the quick favorite (one
   per server and user) while the form's draft kept an empty id; Connect found that quick favorite and reused its id, but

@@ -3,6 +3,7 @@
 // app's own share screen (lord.android, server/src/droid/droidshare.h); no path of the person's reaches Android.
 //
 //   shareTargets(paths)        Promise of the installed Android apps' packages whose SEND handlers take these files
+//   shareTargetsWhenUp(paths, o)  the same, waiting while Android is still starting (QA R13 SH-2)
 //   shareWith(pkg, paths)      Promise of lord-server's answer ({ ok, why, pkg }); tells the person when it fails
 //   androidShareEvent(d)       a drop on an Android window ('androidshare' on window 0, sdk/wayland.js): told the same way
 //
@@ -11,7 +12,7 @@
 import { workerReply } from './fs.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
-import { androidApps, shareNotice, shareRaises } from './androidsharemodel.js';
+import { androidApps, shareNotice, shareRaises, startStep, startingWhy, STARTING_RETRY_MS } from './androidsharemodel.js';
 import { launcherAppsNow } from './apps.js';
 import { refreshAndroidSys } from './androidsys.js';
 import { raiseAndroidWindow } from './android.js';
@@ -32,6 +33,24 @@ export function shareTargets(paths) {
   return ask('shareTargets', paths).then((r) => (Array.isArray(r.packages) ? { packages: r.packages } : { why: r.why || 'failed' }));
 }
 
+// (QA Round 13, SH-2) shareTargets while Android may still be starting (androidsharemodel.js startStep): waits for it
+// and asks again, at most STARTING_WAIT_MS; starting() is called while it waits, live() false stops (the sheet closed:
+// null). Never starts or wakes Android.
+export async function shareTargetsWhenUp(paths, { starting = () => {}, live = () => true } = {}) {
+  const t0 = Date.now();
+  let answer = null;
+  for (;;) {
+    if (!live()) return null;
+    const step = startStep(answer, refreshAndroidSys(), Date.now() - t0);
+    if (step === 'ask') { answer = await shareTargets(paths); continue; }
+    if (step === 'done') return answer;
+    if (step === 'starting') return { why: 'starting' };
+    starting();
+    answer = null;
+    await new Promise((r) => setTimeout(r, STARTING_RETRY_MS));
+  }
+}
+
 const nameOf = (pkg) => {
   try { return androidApps(launcherAppsNow()).find((r) => r.pkg === pkg)?.name || pkg; } catch (e) { return pkg; }
 };
@@ -40,7 +59,9 @@ function tell(answer) {
   // front by itself.
   const to = shareRaises(answer);
   if (to) { try { raiseAndroidWindow(`waydroid.${to}`); } catch (e) { /* nothing to raise */ } }
-  const n = shareNotice(answer, nameOf(answer && answer.pkg), !!(answer && answer.why === 'off' && (refreshAndroidSys() || {}).frozen));
+  const st = refreshAndroidSys() || {};
+  const a = answer && answer.why ? { ...answer, why: startingWhy(answer, st) } : answer;
+  const n = shareNotice(a, nameOf(a && a.pkg), !!(a && a.why === 'off' && st.frozen));
   if (!n) return;
   notify({ app: 'files', title: t('files.androidShare.title'), body: t(n.key, n.vars), timeout: 8000 });
 }

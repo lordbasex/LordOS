@@ -24,6 +24,7 @@ export function claimSlot(mine = null) {
 }
 export const releaseSlot = (slot) => { active.delete(slot); };
 export const putRecovery = (slot, entry) => mailRequest('recovery-put', { slot, data: entry });
-export const dropRecovery = (slot) => mailRequest('recovery-del', { slot }).catch(() => {});
+// true: lord-maild removed it (or it was not there); false: the request failed and the copy may still be there
+export const dropRecovery = (slot) => mailRequest('recovery-del', { slot }).then(() => true, () => false);
 // what Mail offers when it opens: the copies no open window owns
 export const pendingRecovery = async () => recoveryOffers(await listRecovery(), [...active]);

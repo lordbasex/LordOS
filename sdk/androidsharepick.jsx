@@ -9,7 +9,7 @@ import { ChoiceDialog } from './controls.jsx';
 import { t } from './i18n.js';
 import { compareNames } from './collate.js';
 import { launcherAppsNow } from './apps.js';
-import { shareTargets, shareWith, androidShareAvailable } from './androidshare.js';
+import { shareTargetsWhenUp, shareWith, androidShareAvailable } from './androidshare.js';
 import { shareable, targetRows, androidApps, whyKey } from './androidsharemodel.js';
 import { refreshAndroidSys } from './androidsys.js';
 
@@ -20,11 +20,13 @@ export function canShareWithAndroid(list, apps) {
 
 // paths: the selection's; onClose(): the sheet is done (picked, cancelled or nothing to pick)
 export function AndroidShareSheet({ paths, onClose }) {
-  const [st, setSt] = useState({ busy: true, rows: [], why: '', paused: false });
+  const [st, setSt] = useState({ busy: true, rows: [], why: '', paused: false, starting: false });
   useEffect(() => {
     let live = true;
-    shareTargets(paths).then((r) => {
-      if (!live) return;
+    // Android still starting: the sheet says so and asks again when it is up (QA Round 13 SH-2)
+    const starting = () => { if (live) setSt((s) => (s.starting ? s : { ...s, starting: true })); };
+    shareTargetsWhenUp(paths, { starting, live: () => live }).then((r) => {
+      if (!live || !r) return;
       // "off" is lord-server's word for stopped and for paused: Android's state is read now to say which
       if (r.why) { setSt({ busy: false, rows: [], why: r.why, paused: r.why === 'off' && !!(refreshAndroidSys() || {}).frozen }); return; }
       const rows = targetRows(r.packages, launcherAppsNow(), compareNames);
@@ -32,7 +34,7 @@ export function AndroidShareSheet({ paths, onClose }) {
     });
     return () => { live = false; };
   }, [paths.join('\n')]);
-  const detail = st.busy ? t('files.androidShare.asking')
+  const detail = st.busy ? t(st.starting ? 'files.androidShare.starting' : 'files.androidShare.asking')
     : st.why === 'none-apps' ? t('files.androidShare.noApps')
       : st.why ? t(whyKey(st.why, st.paused), { app: '' })
         : t('files.androidShare.pickDetail');

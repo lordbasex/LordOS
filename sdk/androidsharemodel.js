@@ -8,6 +8,8 @@
 //   targetRows(packages, apps, cmp)   Android's answer (packages whose SEND handlers take the files) joined with them,
 //                                     sorted by name; a package that isn't installed is left out
 //   whyKey(why)                       the message key of lord-server's refusal word
+//   startStep(answer, st, elapsed)   (QA R13 SH-2) asking while Android starts: 'ask', 'wait', 'retry', 'done' or 'starting'
+//   startingWhy(answer, st)          the refusal word to tell: 'starting' for a failure while Android is not up yet
 //   shareNotice(answer, appName, paused)   (paused: Android is frozen, so "off" reads "paused") what to tell after a share or a drop: null (the app's share screen opened), or
 //                                     { key, vars }
 
@@ -58,8 +60,38 @@ export function targetRows(packages, apps, cmp = (a, b) => (a < b ? -1 : a > b ?
 // without it for another reason (Settings → Android says which)
 export const WHY = ['agent', 'source', 'none', 'count', 'folder', 'place', 'size', 'space', 'changed', 'app', 'off', 'cant', 'busy', 'failed',
   'firstboot', 'unshared'];
+// the SDK's own words (lord-server never sends them): 'starting' (QA Round 13 SH-2)
+export const SDK_WHY = ['starting'];
 // paused: Android is frozen, not stopped (lord-server's word for both is "off"): the message says which
-export const whyKey = (why, paused) => `files.androidShare.why.${why === 'off' && paused ? 'paused' : WHY.includes(why) ? why : 'failed'}`;
+export const whyKey = (why, paused) => `files.androidShare.why.${why === 'off' && paused ? 'paused' : WHY.includes(why) || SDK_WHY.includes(why) ? why : 'failed'}`;
+
+// (QA Round 13, SH-2) Files' share made while Android was still starting (an app's window already up, Android's boot
+// not finished) got "These files couldn't be shared": LordOSShare does not answer yet, and lord-droid-wm says failed.
+// Now the sheet says Android is starting and asks again, for at most STARTING_WAIT_MS; then it says to try again when
+// Android is ready. Android is never started or woken for this: stopped and paused keep their own answers.
+// 'starting' is the SDK's word only (SDK_WHY).
+export const STARTING_WAIT_MS = 60000;
+export const STARTING_RETRY_MS = 2000;
+// running and not paused, so a failure may be its start (`ready`: its launcher is up; the share service may come later)
+const starting = (st) => !!(st && st.running && !st.frozen);
+// answer: shareTargets' answer, or null before asking; st: lord.android.state() (androidsys.js); elapsed: ms since the
+// person asked. 'ask' now; 'wait' (not up yet) or 'retry' (it failed while starting): say "starting" and look again after
+// STARTING_RETRY_MS; 'done': the answer is the one to show; 'starting': still not up after STARTING_WAIT_MS.
+export function startStep(answer, st, elapsed) {
+  const late = !(Number(elapsed) < STARTING_WAIT_MS);
+  if (!answer) {
+    if (!starting(st) || st.ready) return 'ask';
+    return late ? 'starting' : 'wait';
+  }
+  if (!starting(st) || (answer.why !== 'failed' && answer.why !== 'off')) return 'done';
+  if (!late) return 'retry';
+  return st.ready ? 'done' : 'starting';
+}
+// a share or a drop that failed while Android runs but is not up yet: tell it is starting, not a bare failure
+export function startingWhy(answer, st) {
+  const why = answer && answer.why;
+  return (why === 'failed' || why === 'off') && starting(st) && !st.ready ? 'starting' : why;
+}
 
 // answer: lord-server's ({ ok, why, pkg } from the worker, or { why, pkg } at once)
 export function shareNotice(answer, appName, paused) {
