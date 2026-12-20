@@ -256,7 +256,7 @@ export { useLoginSecret } from './loginsecret.js';   // a sign-in form's passwor
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';
-export { agentRefused } from './focus.js';
+export { agentRefused, handsKeyNode } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
 // Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
 export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,

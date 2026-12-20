@@ -115,6 +115,7 @@ globalThis.__lordHandsApp = (json) => {
     box: layoutOf,
     refs: handsRefs,
     focused: (n) => !!focusBox && n === focusBox,
+    keyNode: () => { try { return sdk.handsKeyNode ? sdk.handsKeyNode() : null; } catch (e) { return null; } },
     hit: AW && AW.hit ? (ord, x, y) => { const id = AW.hit(ord, x, y); return id ? runtime.instanceOf(id) : null; } : null,
   });
   try { return JSON.stringify(ans); } catch (e) { return '{"error":"no-tree"}'; }

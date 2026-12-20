@@ -1624,8 +1624,29 @@ secret field is `password`, a `{final}` control is `final-action`. There is no "
 so nothing covered, disabled or person-only can be pressed by naming it. A ref whose control went away, was replaced or
 answers with no usable box is **`Refused (stale-ref)`**: nothing is pressed; read the window again.
 
+**Acting by coordinates asks the app too (HI-1, QA Round 13; 0.8.10).** lord-server's own pointer checks see only the
+surface node of an isolated app's window, so a final control of the app (Mail's Discard of a recovered draft) used to be
+pressed by its coordinates while a click on its ref was refused. Now every press of an agent's (a click of any kind, a
+drag's start, `set_value`, by coordinates or by ref; a hover or a scroll presses nothing and is not asked) whose point lands on an isolated **system** app's window
+asks that app the same closed `tree` question (`filter all`, depth 60; `hands.c` `app_gate`, `wl_hands_app_window`) and
+looks at every line whose box holds the point (`hands_app_hit`). No z-order is known, so a final control under a sheet
+counts too (fail closed). A line marked final (`handsFinal` on it or on a node it is in, a roleless box too, as
+`hands_node_flags` walks up for a native node) is **`Refused (final-action)`** below `full`; at `full` it is reached,
+counted as danger and logged, as for a native node. A line in a person-only surface (only in the tree at `full`) is
+logged as person-only. No answer within the wait, an answer that is an error word, a row that isn't one or a tree
+that says `cut` is **`Refused (app-settling)`**: wait and retry. The keys do the same: while an isolated system app's
+window has the keyboard, the tree's rows that hold the keys (the text field with them, or the node with the keyboard
+focus and, when a dialog owns the keys, every line of that dialog: `F_KEY`, `sdk/focus.js` `handsKeyNode`) refuse every
+key when one of them is final (Space or Enter would press it); so does the answer's `kf` (the focused control, or anything
+in the dialog that owns the keys, is final even when it has no line: scrolled out of sight, deeper than the walk), which
+the app must always say, as it must say `cut`. Boxes count one point larger each way (the app rounds them). The app's answer only ever adds a refusal: the marked
+boxes, protected windows, the system band and every rule above still refuse whatever it says. The row's last field
+`flags` is `1` the text field with the keys, `2` final, `4` holds the keys, `8` in a person-only surface.
+
 **Not covered.** A person-only surface inside an isolated app is never lent (`handoff` with `grant` lends session
-windows only). A third-party `.lpk` app and a Linux or Flatpak app give no tree. An app that changes its layout by
+windows only). A third-party `.lpk` app and a Linux, Xwayland, Flatpak or Android window give no tree and have no
+marks of their own: a press there meets lord-server's own rules only (a person-only or protected window of the desktop
+stays refused, as before). An app that changes its layout by
 itself between `resolve` and the press (a timer) is caught only by the hit test and the marked boxes, as a click by
 coordinate is.
 

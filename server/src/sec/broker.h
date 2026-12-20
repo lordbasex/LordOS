@@ -198,6 +198,8 @@ char *brokersrv_hands_ask(int pid, const char *ask, int timeout_ms);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
 int  brokersrv_hands_point(int pid, double x, double y);
 int  brokersrv_hands_keys(int pid);
+/* the isolated app whose process is `pid` is a system one (it answers brokersrv_hands_ask); 0 otherwise */
+int  brokersrv_is_system_pid(int pid);
 /* brokerhands_rects over the boxes of the isolated app whose process is `pid` (0 boxes when it is no isolated app) */
 int  brokersrv_hands_rects(int pid, double ox, double oy, double cx, double cy, double cw, double ch, float out[][4], int outmax);
 /* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
