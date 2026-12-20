@@ -433,5 +433,6 @@
   "undo.why.taken": "‘{name}’ 이름은 이미 사용 중입니다.",
   "undo.why.noFolder": "‘{name}’의 폴더가 더 이상 없습니다.",
   "undo.why.notEmpty": "‘{name}’ 폴더가 더 이상 비어 있지 않습니다.",
-  "undo.why.notInTrash": "‘{name}’이(가) 더 이상 휴지통에 없습니다."
+  "undo.why.notInTrash": "‘{name}’이(가) 더 이상 휴지통에 없습니다.",
+  "undo.partial": "일부 단계는 이미 실행되었습니다. 덮어쓴 것은 없습니다."
 }

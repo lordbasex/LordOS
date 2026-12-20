@@ -449,5 +449,6 @@
   "undo.why.taken": "Nazwa „{name}” jest już zajęta.",
   "undo.why.noFolder": "Folderu „{name}” już nie ma.",
   "undo.why.notEmpty": "Folder „{name}” nie jest już pusty.",
-  "undo.why.notInTrash": "„{name}” nie ma już w Koszu."
+  "undo.why.notInTrash": "„{name}” nie ma już w Koszu.",
+  "undo.partial": "Część kroków została już wykonana; nic nie zostało nadpisane."
 }

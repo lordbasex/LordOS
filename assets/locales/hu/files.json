@@ -441,5 +441,6 @@
   "undo.why.taken": "A(z) „{name}” név már foglalt.",
   "undo.why.noFolder": "„{name}” mappája már nem létezik.",
   "undo.why.notEmpty": "A(z) „{name}” mappa már nem üres.",
-  "undo.why.notInTrash": "„{name}” már nincs a Kukában."
+  "undo.why.notInTrash": "„{name}” már nincs a Kukában.",
+  "undo.partial": "Néhány lépése már megtörtént; semmi sem lett felülírva."
 }

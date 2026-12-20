@@ -449,5 +449,6 @@
   "undo.why.taken": "Numele „{name}” este deja folosit.",
   "undo.why.noFolder": "Dosarul lui „{name}” nu mai există.",
   "undo.why.notEmpty": "Dosarul „{name}” nu mai este gol.",
-  "undo.why.notInTrash": "„{name}” nu mai este în Coșul de gunoi."
+  "undo.why.notInTrash": "„{name}” nu mai este în Coșul de gunoi.",
+  "undo.partial": "Unii dintre pași fuseseră deja făcuți; nimic nu a fost suprascris."
 }

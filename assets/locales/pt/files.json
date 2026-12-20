@@ -441,5 +441,6 @@
   "undo.why.taken": "O nome “{name}” já está em uso.",
   "undo.why.noFolder": "A pasta de “{name}” não existe mais.",
   "undo.why.notEmpty": "A pasta “{name}” não está mais vazia.",
-  "undo.why.notInTrash": "“{name}” não está mais no Lixo."
+  "undo.why.notInTrash": "“{name}” não está mais no Lixo.",
+  "undo.partial": "Alguns dos passos já tinham sido feitos; nada foi sobrescrito."
 }

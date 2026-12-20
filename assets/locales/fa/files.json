@@ -441,5 +441,6 @@
   "undo.why.taken": "نام «{name}» از قبل گرفته شده است.",
   "undo.why.noFolder": "پوشهٔ «{name}» دیگر وجود ندارد.",
   "undo.why.notEmpty": "پوشهٔ «{name}» دیگر خالی نیست.",
-  "undo.why.notInTrash": "«{name}» دیگر در سطل زباله نیست."
+  "undo.why.notInTrash": "«{name}» دیگر در سطل زباله نیست.",
+  "undo.partial": "برخی از گام‌های آن از قبل انجام شده بود؛ چیزی بازنویسی نشد."
 }

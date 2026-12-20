@@ -441,5 +441,6 @@
   "undo.why.taken": "Namnet ”{name}” används redan.",
   "undo.why.noFolder": "Mappen för ”{name}” finns inte längre.",
   "undo.why.notEmpty": "Mappen ”{name}” är inte längre tom.",
-  "undo.why.notInTrash": "”{name}” finns inte längre i papperskorgen."
+  "undo.why.notInTrash": "”{name}” finns inte längre i papperskorgen.",
+  "undo.partial": "Några av stegen var redan gjorda; inget skrevs över."
 }

@@ -48,7 +48,7 @@ export const jobState = createStore([]);                  // [{ id, src, dst, mo
 // lord-server runs a few at a time: the rest wait here and start as those finish (sdk/jobqueue.js, GitHub #104)
 // A caller that passes onDone (Files' Undo, apps/files/undo.js) hears once which of its items ended well, when the last
 // one ended (finished, failed, or dropped by a cancel): its items are found by their job id once started.
-const batchAt = new Map();                // `${src}\0${dst}` → batch, while the item waits to start
+const batchAt = new Map();                // `${src}\0${dst}` → [batches], first in first out, while the items wait to start
 const jobBatch = new Map();               // job id → { b, it }
 const itemKey = (src, dst) => `${src}\0${dst}`;
 function settleBatch(b) {
@@ -57,26 +57,35 @@ function settleBatch(b) {
   try { b.onDone({ items: b.ok, replaced: b.replaced }); } catch (e) { console.log(`fileops: ${e?.message || e}`); }
 }
 function itemEnded(b, it, ok) { if (!b) return; if (ok) b.ok.push(it); b.left--; settleBatch(b); }
+// two asks for the same pair (a paste pressed twice while the first waits): each item to its own batch, in order
+function takeBatch(src, dst) {
+  const k = itemKey(src, dst);
+  const list = batchAt.get(k);
+  if (!list) return null;
+  const b = list.shift();
+  if (!list.length) batchAt.delete(k);
+  return b;
+}
 function startsFailed(failed) {
-  for (const f of failed) { const k = itemKey(f.src, f.dst); const b = batchAt.get(k); batchAt.delete(k); itemEnded(b, null, false); }
+  for (const f of failed) itemEnded(takeBatch(f.src, f.dst), null, false);
 }
 function startJob(src, dst, move) {
   const id = move ? fs.move(src, dst) : fs.copy(src, dst);
   const k = itemKey(src, dst);
-  const b = batchAt.get(k);
-  if (b) { batchAt.delete(k); jobBatch.set(id, { b, it: { src, dst, move: !!move } }); }
+  const b = takeBatch(src, dst);
+  if (b) jobBatch.set(id, { b, it: { src, dst, move: !!move } });
   return id;
 }
 function batchFor(items, onDone, replaced = []) {
   if (typeof onDone !== 'function') return;
   const b = { onDone, left: items.length, ok: [], replaced, fired: false };
-  for (const it of items) batchAt.set(itemKey(it.src, it.dst), b);
+  for (const it of items) { const k = itemKey(it.src, it.dst); batchAt.set(k, [...(batchAt.get(k) || []), b]); }
   settleBatch(b);                         // nothing to wait for
 }
 const queue = createJobQueue({ start: startJob, jobs: () => fs.jobs(), forget: (id) => fs.forgetJob(id) });
 export const jobsWaiting = createStore(0);
 // the copies and moves running or waiting now ([{ src, dst }]): Files' Undo waits for them
-export const jobsNow = () => [...jobState.get(), ...queue.waiting()];
+export const jobsNow = () => { let now = []; try { now = fs.jobs().filter((j) => !j.done); } catch (e) { now = jobState.get(); } return [...now, ...queue.waiting()]; };
 const failText = (f) => `${fs.basename(f.src)}: ${f.error?.message || f.error}`;
 let polling = null;
 function poll() {

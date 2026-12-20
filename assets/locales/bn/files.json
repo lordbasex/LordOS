@@ -441,5 +441,6 @@
   "undo.why.taken": "“{name}” নামটি ইতিমধ্যে নেওয়া হয়েছে।",
   "undo.why.noFolder": "“{name}”-এর ফোল্ডারটি আর নেই।",
   "undo.why.notEmpty": "“{name}” ফোল্ডারটি আর খালি নেই।",
-  "undo.why.notInTrash": "“{name}” আর ট্র্যাশে নেই।"
+  "undo.why.notInTrash": "“{name}” আর ট্র্যাশে নেই।",
+  "undo.partial": "এর কিছু ধাপ আগেই হয়ে গিয়েছিল; কিছুই ওভাররাইট হয়নি।"
 }

@@ -441,5 +441,6 @@
   "undo.why.taken": "Jina “{name}” tayari limetumika.",
   "undo.why.noFolder": "Folda ya “{name}” haipo tena.",
   "undo.why.notEmpty": "Folda “{name}” si tupu tena.",
-  "undo.why.notInTrash": "“{name}” haipo tena kwenye Tupio."
+  "undo.why.notInTrash": "“{name}” haipo tena kwenye Tupio.",
+  "undo.partial": "Baadhi ya hatua zake zilikuwa zimeshafanywa; hakuna kilichoandikwa juu."
 }

@@ -254,11 +254,14 @@ function step(h, way, d) {
     { id: 'b', original: '/real/h/b', deleted: at(t0 + 1000) },
   ];
   assert.equal(trashIdSince(list, '/h/a', t0), 'mine');
-  assert.equal(trashIdSince(list, '/h/a', t0, new Set(['mine'])), 'later');
-  assert.equal(trashIdSince(list, '/h/b', t0), 'b');                      // the original written another way: by name
+  // only within the Delete's own moment: a later send of the same path or name is never taken for it
+  assert.equal(trashIdSince(list, '/h/a', t0, new Set(['mine'])), null);
+  assert.equal(trashIdSince(list, '/h/a', t0, new Set(['mine']), t0 + 5000), 'later');
+  assert.equal(trashIdSince(list, '/h/b', t0, new Set(), t0 + 200), 'b');  // the original written another way: by name
+  assert.equal(trashIdSince(list, '/h/b', t0 - 9000, new Set(), t0 - 8000), null);
   assert.equal(trashIdSince(list, '/h/c', t0), null);
   assert.equal(trashIdSince([{ id: 'x', original: '/h/a', deleted: at(t0) }, { id: 'y', original: '/h/a', deleted: at(t0) }], '/h/a', t0), null);
-  const e = withTrashIds({ id: 1, kind: 'trash', steps: [{ t: 'trash', path: '/h/a', id: null, since: t0 }, { t: 'trash', path: '/h/b', id: null, since: t0 }] }, list);
+  const e = withTrashIds({ id: 1, kind: 'trash', steps: [{ t: 'trash', path: '/h/a', id: null, since: t0, until: t0 + 300 }, { t: 'trash', path: '/h/b', id: null, since: t0, until: t0 + 300 }] }, list);
   assert.deepEqual(e.steps.map((s) => s.id), ['mine', 'b']);
   // not found: the step stays without an id, and the plan refuses it
   const gone = withTrashIds({ id: 2, kind: 'trash', steps: [{ t: 'trash', path: '/h/q', id: null, since: t0 }] }, list);

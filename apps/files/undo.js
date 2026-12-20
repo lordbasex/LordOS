@@ -59,7 +59,8 @@ export function createUndo(onChange = () => {}) {
       const since = Date.now();
       return (went) => {
         const ok = went.filter(local);
-        if (ok.length) set(record(h, { kind: 'trash', steps: ok.map((p) => ({ t: 'trash', path: p, id: null, since })) }));
+        const until = Date.now();
+        if (ok.length) set(record(h, { kind: 'trash', steps: ok.map((p) => ({ t: 'trash', path: p, id: null, since, until })) }));
       };
     },
     // the onDone of transfer / transferAsking / paste (sdk/fileops.js); into: New Folder With Selection's entry
@@ -86,43 +87,59 @@ export function createUndo(onChange = () => {}) {
       }
       const before = p.actions.some((a) => a.op === 'trash') ? trashIds() : null;
       const ran = [];
-      const far = new Set();                // steps moved across disks: the item there has a birth time of its own
-      let error = null;
-      for (const a of p.actions) {
-        try {
-          if (a.op === 'rename') {
-            try { fs.rename(a.from, a.to); } catch (e) {
-              if (!crossDisk(e)) throw e;
-              // across disks: a move job to that exact place (it refuses a taken name); Undo waits for it
-              moveFileExact(a.from, a.to, waitFor());
-              far.add(a.step);
+      // the end of the run: trash ids and birth times recorded where the items are now, the entry to the other list;
+      // stopped halfway (another program changed the disk between the check and the step), what ran stays, nothing was
+      // overwritten, and the entry leaves the history
+      const finish = (error) => {
+        const ids = new Map();
+        if (before) {
+          const after = listTrash();
+          for (const a of ran) if (a.op === 'trash') ids.set(a.step, newTrashId(before, after, a.path));
+        }
+        if (error) {
+          set(dropped(h, entry));
+          const at = p.actions[ran.length];
+          return error.undoWhy ? { refused: error.undoWhy, path: at ? (at.path || at.from) : '', entry, partial: ran.length > 0 } : { error, entry, partial: ran.length > 0 };
+        }
+        const next = afterRun(entry, ran, ids);
+        // a different item that takes the name later is refused: the stamp of each item where it is now
+        for (const a of ran) if (a.op !== 'trash') next.steps[a.step] = { ...next.steps[a.step], stamp: stampOf(a.op === 'rename' ? a.to : a.path) };
+        set(way === 'undo' ? undone(h, next) : redone(h, next));
+        return { ok: true, entry };
+      };
+      // runs the actions from i on; a move across disks goes on from its job's end, only if it ended well
+      const runFrom = (i) => {
+        for (; i < p.actions.length; i++) {
+          const a = p.actions[i];
+          try {
+            if (a.op === 'rename') {
+              try { fs.rename(a.from, a.to); } catch (e) {
+                if (!crossDisk(e)) throw e;
+                // across disks: a move job to that exact place (it refuses a taken name); Undo waits for it
+                const done = waitFor();
+                moveFileExact(a.from, a.to, ({ items = [] } = {}) => {
+                  done();
+                  if (!items.length) { finish(new Error('move')); return; }
+                  moveTags(a.from, a.to);
+                  ran.push(a);
+                  runFrom(i + 1);
+                });
+                return { ok: true, entry, later: true };
+              }
+              moveTags(a.from, a.to);
+            } else if (a.op === 'trash') {
+              // a new folder goes only while it is still empty, checked again right before
+              if (a.empty) { let n = null; try { n = fs.list(a.path).length; } catch (e) { n = null; } if (n !== 0) throw Object.assign(new Error('notEmpty'), { undoWhy: 'notEmpty' }); }
+              fs.trash(a.path);
+            } else {
+              fs.restore(a.id);
             }
-            moveTags(a.from, a.to);
-          } else if (a.op === 'trash') {
-            // a new folder goes only while it is still empty, checked again right before
-            if (a.empty) { let n = null; try { n = fs.list(a.path).length; } catch (e) { n = null; } if (n !== 0) throw Object.assign(new Error('notEmpty'), { undoWhy: 'notEmpty' }); }
-            fs.trash(a.path);
-          } else {
-            fs.restore(a.id);
-          }
-          ran.push(a);
-        } catch (e) { error = e; break; }
-      }
-      const ids = new Map();
-      if (before) {
-        const after = listTrash();
-        for (const a of ran) if (a.op === 'trash') ids.set(a.step, newTrashId(before, after, a.path));
-      }
-      if (error) {
-        // stopped halfway (another program changed the disk between the check and the step): what ran stays, nothing
-        // was overwritten, and the entry leaves the history
-        set(dropped(h, entry));
-        return error.undoWhy ? { refused: error.undoWhy, path: p.actions[ran.length].path, entry, partial: ran.length > 0 } : { error, entry, partial: ran.length > 0 };
-      }
-      const next = afterRun(entry, ran, ids);
-      for (const i of far) next.steps[i] = { ...next.steps[i], stamp: null };
-      set(way === 'undo' ? undone(h, next) : redone(h, next));
-      return { ok: true, entry };
+            ran.push(a);
+          } catch (e) { return finish(e); }
+        }
+        return finish(null);
+      };
+      return runFrom(0);
     },
   };
 }

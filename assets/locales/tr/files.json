@@ -441,5 +441,6 @@
   "undo.why.taken": "“{name}” adı zaten kullanılıyor.",
   "undo.why.noFolder": "“{name}” öğesinin klasörü artık yok.",
   "undo.why.notEmpty": "“{name}” klasörü artık boş değil.",
-  "undo.why.notInTrash": "“{name}” artık Çöp Kutusunda değil."
+  "undo.why.notInTrash": "“{name}” artık Çöp Kutusunda değil.",
+  "undo.partial": "Adımlarından bazıları zaten yapılmıştı; hiçbir şeyin üzerine yazılmadı."
 }

@@ -441,5 +441,6 @@
   "undo.why.taken": "El nombre “{name}” ya está en uso.",
   "undo.why.noFolder": "La carpeta de “{name}” ya no existe.",
   "undo.why.notEmpty": "La carpeta “{name}” ya no está vacía.",
-  "undo.why.notInTrash": "“{name}” ya no está en la Papelera."
+  "undo.why.notInTrash": "“{name}” ya no está en la Papelera.",
+  "undo.partial": "Algunos de sus pasos ya se habían hecho; no se sobrescribió nada."
 }

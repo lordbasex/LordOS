@@ -449,5 +449,6 @@
   "undo.why.taken": "Назва «{name}» уже зайнята.",
   "undo.why.noFolder": "Теки «{name}» уже немає.",
   "undo.why.notEmpty": "Тека «{name}» уже не порожня.",
-  "undo.why.notInTrash": "«{name}» уже немає в Кошику."
+  "undo.why.notInTrash": "«{name}» уже немає в Кошику.",
+  "undo.partial": "Частину кроків уже було виконано; нічого не перезаписано."
 }

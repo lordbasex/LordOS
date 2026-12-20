@@ -433,5 +433,6 @@
   "undo.why.taken": "ชื่อ “{name}” ถูกใช้แล้ว",
   "undo.why.noFolder": "โฟลเดอร์ของ “{name}” ไม่มีอยู่แล้ว",
   "undo.why.notEmpty": "โฟลเดอร์ “{name}” ไม่ว่างแล้ว",
-  "undo.why.notInTrash": "“{name}” ไม่ได้อยู่ในถังขยะแล้ว"
+  "undo.why.notInTrash": "“{name}” ไม่ได้อยู่ในถังขยะแล้ว",
+  "undo.partial": "บางขั้นตอนทำไปแล้ว ไม่มีสิ่งใดถูกเขียนทับ"
 }

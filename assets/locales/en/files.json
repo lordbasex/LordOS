@@ -441,5 +441,6 @@
   "undo.why.taken": "The name “{name}” is already taken.",
   "undo.why.noFolder": "The folder of “{name}” is gone.",
   "undo.why.notEmpty": "The folder “{name}” is not empty any more.",
-  "undo.why.notInTrash": "“{name}” is no longer in the Trash."
+  "undo.why.notInTrash": "“{name}” is no longer in the Trash.",
+  "undo.partial": "Some of its steps had already been done; nothing was overwritten."
 }

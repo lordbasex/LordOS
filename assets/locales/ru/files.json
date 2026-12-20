@@ -449,5 +449,6 @@
   "undo.why.taken": "Имя «{name}» уже занято.",
   "undo.why.noFolder": "Папки «{name}» больше нет.",
   "undo.why.notEmpty": "Папка «{name}» уже не пуста.",
-  "undo.why.notInTrash": "«{name}» больше нет в Корзине."
+  "undo.why.notInTrash": "«{name}» больше нет в Корзине.",
+  "undo.partial": "Часть шагов уже была выполнена; ничего не перезаписано."
 }

@@ -441,5 +441,6 @@
   "undo.why.taken": "Le nom « {name} » est déjà pris.",
   "undo.why.noFolder": "Le dossier de « {name} » n’existe plus.",
   "undo.why.notEmpty": "Le dossier « {name} » n’est plus vide.",
-  "undo.why.notInTrash": "« {name} » n’est plus dans la Corbeille."
+  "undo.why.notInTrash": "« {name} » n’est plus dans la Corbeille.",
+  "undo.partial": "Certaines étapes avaient déjà été faites ; rien n’a été écrasé."
 }

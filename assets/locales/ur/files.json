@@ -441,5 +441,6 @@
   "undo.why.taken": "نام “{name}” پہلے سے استعمال میں ہے۔",
   "undo.why.noFolder": "“{name}” کا فولڈر اب موجود نہیں۔",
   "undo.why.notEmpty": "فولڈر “{name}” اب خالی نہیں ہے۔",
-  "undo.why.notInTrash": "“{name}” اب ردی کی ٹوکری میں نہیں ہے۔"
+  "undo.why.notInTrash": "“{name}” اب ردی کی ٹوکری میں نہیں ہے۔",
+  "undo.partial": "اس کے کچھ مراحل پہلے ہی ہو چکے تھے؛ کچھ بھی اوور رائٹ نہیں ہوا۔"
 }

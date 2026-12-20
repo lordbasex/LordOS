@@ -433,5 +433,6 @@
   "undo.why.taken": "「{name}」という名前はすでに使われています。",
   "undo.why.noFolder": "「{name}」のフォルダがもうありません。",
   "undo.why.notEmpty": "フォルダ「{name}」はもう空ではありません。",
-  "undo.why.notInTrash": "「{name}」はもうゴミ箱にありません。"
+  "undo.why.notInTrash": "「{name}」はもうゴミ箱にありません。",
+  "undo.partial": "一部の手順はすでに実行されていました。上書きされたものはありません。"
 }

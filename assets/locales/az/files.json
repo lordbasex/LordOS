@@ -441,5 +441,6 @@
   "undo.why.taken": "“{name}” adı artıq tutulub.",
   "undo.why.noFolder": "“{name}” elementinin qovluğu artıq yoxdur.",
   "undo.why.notEmpty": "“{name}” qovluğu artıq boş deyil.",
-  "undo.why.notInTrash": "“{name}” artıq Zibil qutusunda deyil."
+  "undo.why.notInTrash": "“{name}” artıq Zibil qutusunda deyil.",
+  "undo.partial": "Onun bəzi addımları artıq yerinə yetirilmişdi; heç nə üzərinə yazılmadı."
 }

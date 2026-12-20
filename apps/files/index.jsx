@@ -737,6 +737,8 @@ export default function Files() {
     if (r.refused) setMsg(`${tr(way === 'undo' ? 'files.undo.cantUndo' : 'files.undo.cantRedo', { action })} ${tr(`files.undo.why.${r.refused}`, { name: fs.basename(r.path || '') })}`);
     else if (r.error) report(r.error);
     else setMsg(tr(way === 'undo' ? 'files.undo.undone' : 'files.undo.redone', { action }));
+    // stopped halfway: what already ran is said too
+    if ((r.refused || r.error) && r.partial) setMsg((m) => `${m || ''} ${tr('files.undo.partial')}`.trim());
     bump();
   };
   // Files another app copied are copied for real: a sheet first says how many, from which app and which ones

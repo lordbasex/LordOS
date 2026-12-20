@@ -441,5 +441,6 @@
   "undo.why.taken": "Der Name „{name}“ ist bereits vergeben.",
   "undo.why.noFolder": "Der Ordner von „{name}“ existiert nicht mehr.",
   "undo.why.notEmpty": "Der Ordner „{name}“ ist nicht mehr leer.",
-  "undo.why.notInTrash": "„{name}“ ist nicht mehr im Papierkorb."
+  "undo.why.notInTrash": "„{name}“ ist nicht mehr im Papierkorb.",
+  "undo.partial": "Einige Schritte waren bereits ausgeführt; nichts wurde überschrieben."
 }

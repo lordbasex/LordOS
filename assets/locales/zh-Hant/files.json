@@ -433,5 +433,6 @@
   "undo.why.taken": "名稱「{name}」已被使用。",
   "undo.why.noFolder": "「{name}」所在的資料夾已不存在。",
   "undo.why.notEmpty": "資料夾「{name}」已不再是空的。",
-  "undo.why.notInTrash": "「{name}」已不在垃圾桶中。"
+  "undo.why.notInTrash": "「{name}」已不在垃圾桶中。",
+  "undo.partial": "其中部分步驟已經完成；沒有覆寫任何內容。"
 }

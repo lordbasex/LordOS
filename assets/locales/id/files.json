@@ -433,5 +433,6 @@
   "undo.why.taken": "Nama “{name}” sudah dipakai.",
   "undo.why.noFolder": "Folder “{name}” sudah tidak ada.",
   "undo.why.notEmpty": "Folder “{name}” sudah tidak kosong.",
-  "undo.why.notInTrash": "“{name}” sudah tidak ada di Sampah."
+  "undo.why.notInTrash": "“{name}” sudah tidak ada di Sampah.",
+  "undo.partial": "Sebagian langkahnya sudah dilakukan; tidak ada yang ditimpa."
 }

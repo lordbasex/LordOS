@@ -449,5 +449,6 @@
   "undo.why.taken": "Pavadinimas „{name}“ jau užimtas.",
   "undo.why.noFolder": "„{name}“ aplanko nebėra.",
   "undo.why.notEmpty": "Aplankas „{name}“ nebėra tuščias.",
-  "undo.why.notInTrash": "„{name}“ nebėra šiukšlinėje."
+  "undo.why.notInTrash": "„{name}“ nebėra šiukšlinėje.",
+  "undo.partial": "Kai kurie žingsniai jau buvo atlikti; niekas nebuvo perrašyta."
 }

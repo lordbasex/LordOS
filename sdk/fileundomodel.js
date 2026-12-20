@@ -169,15 +169,16 @@ export function newTrashId(before, after, path) {
   return named.length === 1 ? named[0].id : null;
 }
 
-// The trash id of an item Files sent there at `since` (ms) or later, looked up when it is undone: the oldest entry
-// since then whose original is the path (else, when lord-server wrote the original another way, whose name is the
-// path's name), not one of `used`. The Trash's dates are whole seconds of local time ("2026-12-20T10:00:00"). Two
+// The trash id of an item Files sent there between `since` and `until` (ms; the Delete's own moment), looked up when it
+// is undone: the oldest entry of that moment whose original is the path (else, when lord-server wrote the original
+// another way, the one whose name is the path's name), not one of `used`. The Trash's dates are whole seconds of local time ("2026-12-20T10:00:00"). Two
 // alike in the same second: can't tell, null.
-export function trashIdSince(list, path, since, used = new Set()) {
+export function trashIdSince(list, path, since, used = new Set(), until = since) {
   const from = Math.floor(since / 1000) * 1000;
+  const to = Math.floor(until / 1000) * 1000 + 1000;
   const when = (x) => { const t = Date.parse(x.deleted || ''); return Number.isFinite(t) ? t : -1; };
   const base = path.slice(path.lastIndexOf('/') + 1);
-  const fresh = list.filter((x) => !used.has(x.id) && when(x) >= from);
+  const fresh = list.filter((x) => !used.has(x.id) && when(x) >= from && when(x) <= to);
   let hits = fresh.filter((x) => x.original === path);
   if (!hits.length) hits = fresh.filter((x) => typeof x.original === 'string' && x.original.slice(x.original.lastIndexOf('/') + 1) === base);
   if (!hits.length) return null;
@@ -190,7 +191,7 @@ export function withTrashIds(entry, list) {
   const used = new Set(entry.steps.map((s) => s.id).filter(Boolean));
   const steps = entry.steps.map((s) => {
     if (s.t !== 'trash' || s.id || !s.since) return s;
-    const id = trashIdSince(list, s.path, s.since, used);
+    const id = trashIdSince(list, s.path, s.since, used, s.until || s.since);
     if (!id) return s;
     used.add(id);
     return { t: 'trash', path: s.path, id };

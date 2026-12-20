@@ -441,5 +441,6 @@
   "undo.why.taken": "El nom «{name}» ja està en ús.",
   "undo.why.noFolder": "La carpeta de «{name}» ja no existeix.",
   "undo.why.notEmpty": "La carpeta «{name}» ja no és buida.",
-  "undo.why.notInTrash": "«{name}» ja no és a la Paperera."
+  "undo.why.notInTrash": "«{name}» ja no és a la Paperera.",
+  "undo.partial": "Alguns dels seus passos ja s’havien fet; no s’ha sobreescrit res."
 }

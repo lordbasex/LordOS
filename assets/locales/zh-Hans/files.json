@@ -433,5 +433,6 @@
   "undo.why.taken": "名称“{name}”已被占用。",
   "undo.why.noFolder": "“{name}”所在的文件夹已不存在。",
   "undo.why.notEmpty": "文件夹“{name}”已不再为空。",
-  "undo.why.notInTrash": "“{name}”已不在废纸篓中。"
+  "undo.why.notInTrash": "“{name}”已不在废纸篓中。",
+  "undo.partial": "其中一些步骤已经完成；没有覆盖任何内容。"
 }

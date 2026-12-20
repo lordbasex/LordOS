@@ -441,5 +441,6 @@
   "undo.why.taken": "“{name}” नाम पहले से लिया हुआ है।",
   "undo.why.noFolder": "“{name}” का फ़ोल्डर अब नहीं है।",
   "undo.why.notEmpty": "“{name}” फ़ोल्डर अब खाली नहीं है।",
-  "undo.why.notInTrash": "“{name}” अब ट्रैश में नहीं है।"
+  "undo.why.notInTrash": "“{name}” अब ट्रैश में नहीं है।",
+  "undo.partial": "इसके कुछ चरण पहले ही हो चुके थे; कुछ भी ओवरराइट नहीं हुआ।"
 }
