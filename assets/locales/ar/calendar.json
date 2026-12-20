@@ -25,6 +25,8 @@
   "delete": "حذف",
   "deleteAll": "حذف كل الأحداث",
   "deleteCalendar": "حذف التقويم",
+  "deleteCalendarTitle": "حذف «{name}»؟",
+  "deleteCalendarHint": "تُحذف كل أحداثه أيضًا. لا يمكن التراجع عن هذا.",
   "deleteFailed": "تعذّر حذف الحدث.",
   "deleteThis": "حذف هذا الحدث فقط",
   "editCalendar": "تعديل التقويم",

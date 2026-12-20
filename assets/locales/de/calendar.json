@@ -21,6 +21,8 @@
   "delete": "Löschen",
   "deleteAll": "Alle Ereignisse löschen",
   "deleteCalendar": "Kalender löschen",
+  "deleteCalendarTitle": "„{name}“ löschen?",
+  "deleteCalendarHint": "Alle Termine darin werden ebenfalls gelöscht. Das kann nicht widerrufen werden.",
   "deleteFailed": "Das Ereignis konnte nicht gelöscht werden.",
   "deleteThis": "Nur dieses Ereignis löschen",
   "editCalendar": "Kalender bearbeiten",

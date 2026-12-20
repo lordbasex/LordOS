@@ -8,6 +8,8 @@
   "defaultList": "Rappels",
   "delete": "Supprimer",
   "deleteList": "Supprimer la liste",
+  "deleteListTitle": "Supprimer « {name} » ?",
+  "deleteListHint": "Tous ses rappels sont aussi supprimés. Cette action est irréversible.",
   "done": "Terminé",
   "due": "Échéance",
   "dueAt": "{date}, {time}",

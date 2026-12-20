@@ -8,6 +8,8 @@
   "defaultList": "미리 알림",
   "delete": "삭제",
   "deleteList": "목록 삭제",
+  "deleteListTitle": "“{name}”을(를) 삭제할까요?",
+  "deleteListHint": "그 안의 모든 미리 알림도 삭제됩니다. 이 작업은 실행 취소할 수 없습니다.",
   "done": "완료",
   "due": "마감",
   "dueAt": "{date}, {time}",

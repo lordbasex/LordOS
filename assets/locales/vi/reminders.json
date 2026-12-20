@@ -8,6 +8,8 @@
   "defaultList": "Lời nhắc",
   "delete": "Xóa",
   "deleteList": "Xóa danh sách",
+  "deleteListTitle": "Xóa “{name}”?",
+  "deleteListHint": "Mọi lời nhắc trong đó cũng bị xóa. Không thể hoàn tác thao tác này.",
   "done": "Xong",
   "due": "Hạn",
   "dueAt": "{date}, {time}",

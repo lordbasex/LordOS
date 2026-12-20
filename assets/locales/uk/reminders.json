@@ -8,6 +8,8 @@
   "defaultList": "Нагадування",
   "delete": "Видалити",
   "deleteList": "Видалити список",
+  "deleteListTitle": "Видалити «{name}»?",
+  "deleteListHint": "Усі нагадування в ньому теж видаляються. Цю дію неможливо скасувати.",
   "done": "Готово",
   "due": "Термін",
   "dueAt": "{date}, {time}",

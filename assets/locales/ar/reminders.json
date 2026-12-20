@@ -8,6 +8,8 @@
   "defaultList": "التذكيرات",
   "delete": "حذف",
   "deleteList": "حذف القائمة",
+  "deleteListTitle": "حذف «{name}»؟",
+  "deleteListHint": "تُحذف كل تذكيراتها أيضًا. لا يمكن التراجع عن هذا.",
   "done": "تم",
   "due": "الموعد",
   "dueAt": "{date}، {time}",

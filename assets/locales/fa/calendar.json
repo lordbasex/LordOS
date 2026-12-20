@@ -21,6 +21,8 @@
   "delete": "حذف",
   "deleteAll": "حذف همهٔ رویدادها",
   "deleteCalendar": "حذف تقویم",
+  "deleteCalendarTitle": "«{name}» حذف شود؟",
+  "deleteCalendarHint": "همهٔ رویدادهای آن هم حذف می‌شوند. این کار برگشت‌پذیر نیست.",
   "deleteFailed": "رویداد حذف نشد.",
   "deleteThis": "فقط حذف این رویداد",
   "editCalendar": "ویرایش تقویم",

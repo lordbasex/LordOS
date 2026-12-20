@@ -8,6 +8,8 @@
   "defaultList": "Mga Paalala",
   "delete": "Burahin",
   "deleteList": "Burahin ang listahan",
+  "deleteListTitle": "Burahin si “{name}”?",
+  "deleteListHint": "Mabubura rin ang lahat ng paalala nito. Hindi na ito maibabalik.",
   "done": "Tapos na",
   "due": "Takdang petsa",
   "dueAt": "{date}, {time}",

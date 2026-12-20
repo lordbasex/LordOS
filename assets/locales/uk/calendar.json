@@ -22,6 +22,8 @@
   "delete": "Видалити",
   "deleteAll": "Видалити всі події",
   "deleteCalendar": "Видалити календар",
+  "deleteCalendarTitle": "Видалити «{name}»?",
+  "deleteCalendarHint": "Усі події в ньому теж видаляються. Цю дію неможливо скасувати.",
   "deleteFailed": "Не вдалося видалити подію.",
   "deleteThis": "Видалити лише цю подію",
   "editCalendar": "Змінити календар",

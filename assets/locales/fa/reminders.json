@@ -8,6 +8,8 @@
   "defaultList": "یادآورها",
   "delete": "حذف",
   "deleteList": "حذف فهرست",
+  "deleteListTitle": "«{name}» حذف شود؟",
+  "deleteListHint": "همهٔ یادآورهای آن هم حذف می‌شوند. این کار برگشت‌پذیر نیست.",
   "done": "تمام",
   "due": "موعد",
   "dueAt": "{date}، {time}",

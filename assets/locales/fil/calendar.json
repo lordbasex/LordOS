@@ -21,6 +21,8 @@
   "delete": "Burahin",
   "deleteAll": "Burahin ang lahat ng event",
   "deleteCalendar": "Burahin ang kalendaryo",
+  "deleteCalendarTitle": "Burahin si “{name}”?",
+  "deleteCalendarHint": "Mabubura rin ang lahat ng event nito. Hindi na ito maibabalik.",
   "deleteFailed": "Hindi mabura ang event.",
   "deleteThis": "Ang event na ito lang ang burahin",
   "editCalendar": "I-edit ang kalendaryo",

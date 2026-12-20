@@ -8,6 +8,8 @@
   "defaultList": "Erinnerungen",
   "delete": "Löschen",
   "deleteList": "Liste löschen",
+  "deleteListTitle": "„{name}“ löschen?",
+  "deleteListHint": "Alle Erinnerungen darin werden ebenfalls gelöscht. Das kann nicht widerrufen werden.",
   "done": "Fertig",
   "due": "Fällig",
   "dueAt": "{date}, {time}",
