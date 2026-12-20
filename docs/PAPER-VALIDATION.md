@@ -397,6 +397,16 @@ claimed to work for users; nothing was tried on real hardware.
 | 10.3 | (2026-12-14) An Android app the person chose ("Stop when its window closes", `android.stopOnClose`; "Run in the background" wins) is force-stopped 1 s after LordOS closes its last window; opt-in, never during the session's end, one compositor.log line per stop asked; root runs only `am force-stop --user 0 <pkg>` for a package in Android's app list, never Android's core or microG | `server/src/droid/droidshare.c` (`dsh_stop_*`, `verb_job`), `wl/wl.c` (`droid_stop_tick`, `wl_close_all`), `ui/js_sys.c` (`f_quit`), `build/droidshare-test`; LordOS-bridge `ctlproto.c` (`ctl_stop_pkg_ok`), `main.c` (`app <uid> stop`), `build/ctl-test`, `tests/droid_app_cli_test.sh` | Holds in the tests; not yet tried end to end on a VM |
 | 10.3 | (2026-12-19, renamed 2026-12-20) Settings → Android's "Version" row says "Android 17 · LordOS (build N)", N the image's own build number (`ro.lordos.image.build`, the dist directory's `-b<N>`), and never LineageOS's name; "Android 17 · LordOS" for an image built before the number; "—" for an image not started since it was installed or replaced; LineageOS and AOSP credited in About | Test (`build/droid-admin-test`, `tests/android_sys_model_test.mjs`, every catalog checked for "LordOS" and no base name; LordOS-bridge `droid-test`, `boot-check.sh`) | Holds in tests; not seen on screen with a numbered image yet (the first is the next build, b26) |
 
+## In development after 0.8.10.1 (the paper's edition of 2026-12-20): Files' Undo and Redo
+
+§5.1 has a new bullet on Files, marked in development. None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | Ctrl+Z, Ctrl+Shift+Z and Edit → Undo / Redo take back a window's last rename, move, copy, send to the Trash or new folder (50 per window, in memory) | Test (`tests/file_undo_model_test.mjs`; `tests/files_undo_scene.mjs` in the real Files component over a disk in memory) | Holds in the tests; not yet checked on the dev VM |
+| 5.1 | An undo whose target changed meanwhile is refused as a whole before any step, and nothing is ever overwritten | Test (`tests/file_undo_model_test.mjs`: taken, gone, changed, no folder, not empty, not in the Trash, busy; the fake disk fails on any overwrite; the scene's taken name leaves both files as they were) | Holds |
+| 5.1 | A copy undone goes to the Trash, never deleted; deleting for good is never undoable | Test (model test: the copy in the Trash, redo from there); design (`askDelete` and Empty Trash record nothing) | Holds |
+
 ## In development after 0.8.10.1 (the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
 
 §6.2 has a new bullet, marked in development. None of it is in a release.

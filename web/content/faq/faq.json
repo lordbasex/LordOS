@@ -481,6 +481,19 @@
           }
         },
         {
+          "id": "files-undo",
+          "q": {
+            "en": "Can I undo a change in Files?",
+            "es": "¿Puedo deshacer un cambio en Archivos?",
+            "pt": "Posso desfazer uma alteração no Arquivos?"
+          },
+          "a": {
+            "en": "In development (after 0.8.10.1, the latest release): Ctrl+Z, Ctrl+Shift+Z and Edit → Undo / Redo take back a window's last rename, move, copy, send to the Trash or new folder. What went to the Trash comes back to where it was, and an undone copy goes to the Trash, never deleted. If the file is gone or its name was taken in the meantime, Files says so and changes nothing, so nothing is ever overwritten. Deleting for good from the Trash can't be undone and still asks first.",
+            "es": "En desarrollo (después de la 0.8.10.1, la última versión): Ctrl+Z, Ctrl+Mayús+Z y Edición → Deshacer / Rehacer revierten el último cambio de nombre, movimiento, copia, envío a la Papelera o carpeta nueva de una ventana. Lo que fue a la Papelera vuelve a donde estaba, y una copia deshecha va a la Papelera, nunca se borra. Si el archivo ya no está o su nombre se ocupó mientras tanto, Archivos lo dice y no cambia nada, así que nunca se sobrescribe nada. Borrar definitivamente desde la Papelera no se puede deshacer y sigue preguntando antes.",
+            "pt": "Em desenvolvimento (depois da 0.8.10.1, a versão mais recente): Ctrl+Z, Ctrl+Shift+Z e Editar → Desfazer / Refazer revertem a última renomeação, movimentação, cópia, envio para o Lixo ou nova pasta de uma janela. O que foi para o Lixo volta para onde estava, e uma cópia desfeita vai para o Lixo, nunca é apagada. Se o arquivo sumiu ou o nome foi ocupado nesse meio-tempo, o Arquivos avisa e não muda nada, então nada é sobrescrito. Apagar definitivamente pelo Lixo não pode ser desfeito e continua perguntando antes."
+          }
+        },
+        {
           "id": "terminal-files",
           "q": {
             "en": "Can I see a server's files from the Terminal?",

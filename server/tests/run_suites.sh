@@ -310,6 +310,7 @@ EOF
     if have node; then run "store-subscribers-test (sdk/store.js: one failing subscriber skips none)" node tests/store_subscribers_test.mjs; fi
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
+    if have node; then run "file-undo-model-test (sdk/fileundomodel.js: Files' Undo and Redo never overwrite)" node tests/file_undo_model_test.mjs; fi
     if have node; then run "window-corners-test (sdk/cornermodel.js, a frame's corners)" node tests/window_corners_test.mjs; fi
     if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "gtk-menus-model-test (sdk/gtkmenusmodel.js, GTK apps' menus in the menu bar)" node tests/gtk_menus_model_test.mjs; fi
@@ -1679,6 +1680,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
     else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' Undo and Redo: Move to Trash comes back from the Trash, a move goes back, a taken name refuses the undo
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-undo-scene (apps/files/undo.js, sdk/fileundomodel.js)" node tests/menubar_test.mjs files_undo_scene.mjs
+    else skip "files-undo-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.6) Classic's taskbar on every display: three monitors, panels on the clicked bar's display, one timer
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-taskbar-test (themes/classic on every display, sdk/dock.js drop targets)" node tests/classic_taskbar_test.mjs
