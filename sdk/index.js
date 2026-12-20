@@ -147,7 +147,7 @@ import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
-import { startAndroidSys } from './androidsys.js';
+import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
@@ -504,6 +504,9 @@ export const themes = {
       // Switch anyway discards only what the dialog listed: a window whose state failed to be written just now wasn't
       if (lost.length && (!opts.discard || lost.some((w) => !listed.has(w.id)))) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
     }
+    // (QA Round 14 N-9R) the mode or accent the new theme brings reaches Android from the new context, once it answers
+    // its Wayland clients: sent now, Android's apps relaunch into a compositor that reads nothing for the whole load
+    holdAndroidSettings(true);
     settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
@@ -514,6 +517,7 @@ export const themes = {
     settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
       mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
+    holdAndroidSettings(false);
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }
     notifyThemeNotApplied(entry || { id });
