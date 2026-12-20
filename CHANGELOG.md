@@ -1274,24 +1274,37 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Added
 
-- **Settings → Android says which Android is installed, stopped or running.** The page never named the Android
-  version. Its "Android apps" box now has a "Version" row under Status, for example "Android 17 · LineageOS 24.0
-  (build 20261214)", shown while Android is stopped too. No new root action and no image parsing in LordOS: at every
-  start `lord-droid` (LordOS-bridge 5385c11) reads `ro.build.version.release`, `ro.lineage.build.version` and the date
-  in `ro.lineage.version` from the system image it has just mounted (as root, before Android runs, never through a
-  link, 64 KiB at most) and writes `/var/lib/lordos/android/images/.image-info` (root's, 0644, by rename), stamped
-  with that `system.img`'s inode, size and modification time. `lord.android.state()` gains `version`
-  (`{ android, lineage, build }` or `null`, `js_droidsys.c`): `droida_image_version` (`src/droid/droid_admin.c`) takes
-  the record only when it is root's regular file, not a link and at most 1 KiB, its stamp is exactly the `system.img`
-  there now (a replaced image shows nothing until its next start), the versions are digits and dots (at most 12) and
-  the build exactly 8 digits. The row says "—" for an image not started since it was installed or replaced, or with
-  an older `lord-droid`; the "build" part is the image build's date, since the image carries no build counter of its
-  own. `sdk/androidsysmodel.js` (`androidVersionOf`, `androidVersionLabel`) checks the value again and picks one of
-  four texts by what the image says, in all 35 languages. Tests: `build/droid-admin-test` (parse, stale stamp in
-  each of its four parts, refused values, a record anyone could write, a link, no image), `tests/android_sys_model_test.mjs`
-  (the four texts and their catalog variables, junk refused), and on the bridge side `droid-test`
-  (`droid_image_info` from 16/23.2 and 17/24.0 build.prop texts) and a `boot-check.sh` check that compares the record
-  with Android's own `getprop`.
+- **Settings → Android says which Android is installed, stopped or running, under our own name.** The page never
+  named the Android version. Its "Android apps" box now has a "Version" row under Status, for example "Android 17 ·
+  LordOS (build 26)", shown while Android is stopped too. The image is ours (we build it), so the row names it LordOS
+  and never LineageOS: the maintainer's decision of 2026-12-20, and LineageOS's trademark policy asks unofficial
+  builds not to use its name as the product name. The build number is the image's own counter, the same as its
+  build directory's `-b<N>` (26, or 25b for a second build of 25), not a date. LineageOS and the Android Open Source
+  Project are credited in About instead (new line `about.creditsAndroid`, "LordOS's Android image is based on
+  LineageOS and the Android Open Source Project."), in all 35 languages, and on the site's Licenses page (new
+  section "Android image (in development)" in en, es and pt: LineageOS, AOSP and Waydroid, not an official LineageOS
+  build, Android a trademark of Google LLC). No new root action and no image parsing in
+  LordOS: every image now carries `ro.lordos.image.build` and `ro.lordos.image.date` in its product partition
+  (LordOS-bridge 50e5efc: `build-host.sh build` numbers each build, `IMAGE_BUILD`, by default one more than the
+  highest in the dist names, and `build.sh build` requires it for a release), and at every start `lord-droid` reads
+  them with `ro.build.version.release` from the system image it has just mounted (as root, before Android runs, never
+  through a link, 64 KiB at most) and writes `/var/lib/lordos/android/images/.image-info` (root's, 0644, by rename),
+  stamped with that `system.img`'s inode, size and modification time: `android=`, `image=` (the build number),
+  `lineage=` and `build=` (the day; both kept for diagnostics only). `lord.android.state()` gains `version`
+  (`{ android, build }` or `null`, `js_droidsys.c`; the base's version stays out): `droida_image_version`
+  (`src/droid/droid_admin.c`) takes the record only when it is root's regular file, not a link and at most 1 KiB, its
+  stamp is exactly the `system.img` there now (a replaced image shows nothing until its next start), Android's version
+  is digits and dots (at most 12), the build number digits with at most one lowercase letter after them (at most 8)
+  and the day exactly 8 digits. The row says "—" for an image not started since it was installed or replaced, or
+  with an older `lord-droid`, and "Android 17 · LordOS" for an image built before the number (b24, b25, b25b); the
+  first image with it is the next build, b26. `sdk/androidsysmodel.js` (`androidVersionOf`, `androidVersionLabel`)
+  checks the value again and picks one of two texts (`android.version.lordosBuild`, `android.version.lordos`), in all
+  35 languages. Tests: `build/droid-admin-test` (parse with and without `image=`, stale stamp in each of its four
+  parts, refused values, a record anyone could write, a link, no image), `tests/android_sys_model_test.mjs` (the two
+  texts, every catalog's variables, "LordOS" in each and no base name, junk refused; the test also stopped printing
+  "passed" for the checks after its arch block whatever they found: its final count now covers them), and on the
+  bridge side `droid-test` (`droid_image_info` with and without the new properties, bad numbers and days left out)
+  and a `boot-check.sh` check that compares the record with Android's own `getprop`.
 
 - **Android apps the person chooses stop when their last window is closed (approved by the maintainer 2026-12-14;
   opt-in).** Closing an Android app's window only removed its task, so its services kept running: VLC kept playing

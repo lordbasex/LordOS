@@ -141,6 +141,9 @@ export default function About() {
         <Alma pose="avatar" size={24} />
         <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.credits')}</Text>
       </View>
+      {/* the Android image's base, credited here and not in Settings → Android's version row, which names the image
+          LordOS (maintainer, 2026-12-20) */}
+      <Text style={{ alignSelf: 'stretch', paddingHorizontal: 24, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.creditsAndroid')}</Text>
       {/* trademarks (maintainer, 2026-11-22): the names and the logos Machines may download on request (docs/TRADEMARKS.md) */}
       <Text style={{ alignSelf: 'stretch', paddingHorizontal: 24, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.trademarks')}</Text>
     </View>

@@ -22,6 +22,7 @@
     "other": "{cpu} · {count} de nuclee"
   },
   "credits": "IP-țară în Monitor: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Hartă: Natural Earth (domeniu public). Orașele vremii: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Imaginea Android a LordOS se bazează pe LineageOS și pe Android Open Source Project.",
   "display": "Afișaj",
   "engine": "Motorul interfeței",
   "host": "Computer",

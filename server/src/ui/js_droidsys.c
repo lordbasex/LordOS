@@ -14,7 +14,8 @@
  *     launchFailed  { pkg, at } when lord-droid-wm saw the last launched app close as it opened (its state file's
  *                 launch_failed=<package> <unix seconds>, droida_launchfail_parse), else null; only while running
  *     microgSupported  the installed lord-droid can run microG's switch (its "lord-droid-caps:" line)
- *     version     { android, lineage, build } of the installed images (lineage and build may be ""), read whether
+ *     version     { android, build } of the installed images: Android's version and LordOS's own build number of
+ *                 the image (lord-droid's image=, "" in an image built before it; the base's version stays out), read whether
  *                 Android runs or not from what lord-droid recorded at its last start on this very system.img
  *                 (droida_image_version); null when there are no images, or that image hasn't been started since
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
@@ -86,8 +87,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (images && droida_image_version(&ver)) {
         JSValue vo = JS_NewObject(c);
         JS_SetPropertyStr(c, vo, "android", JS_NewString(c, ver.android));
-        JS_SetPropertyStr(c, vo, "lineage", JS_NewString(c, ver.lineage));
-        JS_SetPropertyStr(c, vo, "build", JS_NewString(c, ver.build));
+        JS_SetPropertyStr(c, vo, "build", JS_NewString(c, ver.image));
         JS_SetPropertyStr(c, o, "version", vo);
     } else JS_SetPropertyStr(c, o, "version", JS_NULL);
     JS_SetPropertyStr(c, o, "running", JS_NewBool(c, running));

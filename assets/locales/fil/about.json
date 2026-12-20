@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} core"
   },
   "credits": "IP-to-country sa Monitor: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Mapa: Natural Earth (public domain). Mga lungsod ng panahon: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Ang Android image ng LordOS ay batay sa LineageOS at sa Android Open Source Project.",
   "display": "Display",
   "engine": "UI engine",
   "host": "Computer",

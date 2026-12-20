@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} nuclis"
   },
   "credits": "IP a país al Monitor: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Mapa: Natural Earth (domini públic). Ciutats del temps: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "La imatge d'Android de LordOS està basada en LineageOS i en l'Android Open Source Project.",
   "display": "Pantalla",
   "engine": "Motor de la interfície",
   "host": "Ordinador",

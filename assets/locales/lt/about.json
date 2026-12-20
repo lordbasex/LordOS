@@ -22,6 +22,7 @@
     "other": "{cpu} · {count} branduolių"
   },
   "credits": "IP adreso šalis programoje „Stebėjimas“: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Žemėlapis: Natural Earth (viešasis domenas). Orų miestai: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "LordOS Android atvaizdas sukurtas LineageOS ir Android Open Source Project pagrindu.",
   "display": "Ekranas",
   "engine": "Sąsajos variklis",
   "host": "Kompiuteris",

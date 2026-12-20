@@ -21,6 +21,7 @@
     "other": "{cpu} · viini {count}"
   },
   "credits": "IP hadi nchi katika Kifuatiliaji: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Ramani: Natural Earth (kikoa cha umma). Majiji ya hali ya hewa: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Picha ya Android ya LordOS imetokana na LineageOS na Android Open Source Project.",
   "display": "Skrini",
   "engine": "Injini ya kiolesura",
   "host": "Kompyuta",

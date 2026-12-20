@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} kärnor"
   },
   "credits": "IP till land i Monitor: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Karta: Natural Earth (allmän egendom). Väderstäder: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "LordOS Android-avbild bygger på LineageOS och Android Open Source Project.",
   "display": "Skärm",
   "engine": "UI-motor",
   "host": "Dator",

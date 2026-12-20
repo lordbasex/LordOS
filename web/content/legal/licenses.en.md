@@ -47,6 +47,10 @@ Since 0.8.7 `lordos` also depends on FreeRDP (Apache-2.0), rclone (MIT), fuse3 (
 
 Since 0.8.8 `lordos` also depends on polkit (`polkitd` and `pkexec`, LGPL-2.0-or-later), so Linux apps that ask for administrator rights get LordOS's administrator prompt, and recommends libnss-mdns (LGPL-2.1-or-later), which resolves `.local` names. The images add wireless-regdb (ISC), the database of Wi-Fi's country rules, and libnss-mdns; the ISOs also carry firmware-brcm80211, Broadcom Wi-Fi firmware that is non-free but redistributable, from Debian's `non-free-firmware` section (the Raspberry Pi image already had it for the board's own Wi-Fi). Since 0.8.10 the ISOs also carry firmware-mediatek (MediaTek Wi-Fi such as the MT7921) and firmware-intel-graphics, from the same section and under the same terms.
 
+## Android image (in development)
+
+LordOS's Android image for x86-64 PCs (in development, not in a release; the latest release is 0.8.10.1 Beta) is based on [LineageOS](https://lineageos.org) and the [Android Open Source Project](https://source.android.com), with parts of [Waydroid](https://waydro.id). Each keeps its own license, mostly the Apache License 2.0. We build the image ourselves, so LordOS shows it under our own name ("Android 17 · LordOS (build 26)"); it is not an official LineageOS build and is not endorsed by the LineageOS project. Android is a trademark of Google LLC.
+
 ## Source code
 
 The source code of LordOS is in [github.com/lordbasex/LordOS](https://github.com/lordbasex/LordOS). Each image is published with the list of the source packages it contains and a link to each exact source, and the source of every GPL or other copyleft program in our images and packages is offered for at least three years: see [Source code](/legal/source-code/). If you need one and can't find it, open a [source code request](https://github.com/lordbasex/LordOS/issues/new?template=source-request.yml) on GitHub or write to us through [our contact form](https://www.iperfex.com/contacto/?lang=en).

@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} کور"
   },
   "credits": "مانیٹر میں IP سے ملک: DB-IP Lite Country، © db-ip.com، CC BY 4.0۔ نقشہ: Natural Earth (پبلک ڈومین)۔ موسم کے شہر: GeoNames، © geonames.org، CC BY 4.0۔",
+  "creditsAndroid": "LordOS کی Android امیج LineageOS اور Android Open Source Project پر مبنی ہے۔",
   "display": "ڈسپلے",
   "engine": "UI انجن",
   "host": "کمپیوٹر",

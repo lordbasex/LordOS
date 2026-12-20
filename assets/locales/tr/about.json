@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} çekirdek"
   },
   "credits": "Monitör’deki IP-ülke eşlemesi: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Harita: Natural Earth (kamu malı). Hava durumu şehirleri: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "LordOS'un Android kalıbı LineageOS ve Android Open Source Project temel alınarak hazırlanmıştır.",
   "display": "Ekran",
   "engine": "Arayüz motoru",
   "host": "Bilgisayar",

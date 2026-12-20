@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} πυρήνες"
   },
   "credits": "Αντιστοίχιση IP σε χώρα στην Παρακολούθηση: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Χάρτης: Natural Earth (κοινό κτήμα). Πόλεις καιρού: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Η εικόνα Android του LordOS βασίζεται στο LineageOS και στο Android Open Source Project.",
   "display": "Οθόνη",
   "engine": "Μηχανή διεπαφής",
   "host": "Υπολογιστής",
