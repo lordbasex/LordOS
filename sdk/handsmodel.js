@@ -53,7 +53,7 @@ export const INTERACTIVE = new Set([
   'combobox', 'option', 'slider', 'spinbutton', 'clickable', 'terminal', 'app',
 ]);
 const VALUE_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'combobox', 'slider', 'spinbutton', 'progressbar']);
-const LEAF_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'slider', 'spinbutton',
+export const LEAF_ROLES = new Set(['textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'slider', 'spinbutton',
   'combobox', 'image', 'text', 'progressbar', 'terminal', 'app', 'media', 'protected', 'button', 'menuitem', 'tab', 'link', 'option']);
 const NAME_MAX = 80, VALUE_MAX = 200, TEXT_MAX = 160;
 
@@ -84,7 +84,7 @@ function hidden(n) {
   const st = n.style;
   return !!(st && st.display === 'none');
 }
-const isProtected = (n) => !!own(n.props, 'protected');
+export const isProtected = (n) => !!own(n.props, 'protected');
 // handsDeny: true (or any other true value) never; 'person' a person-only surface the person may lend for one window
 export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
 export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };
@@ -330,7 +330,10 @@ function walkTree(roots, opts, visit) {
       }
       // a hand-made editor (Notes, the Text Editor, Mail's message) is a textarea whose rows in sight are still read as
       // texts below it (handsLines): its value is cut like any field's, and what it shows was readable before it had a role
-      if ((LEAF_ROLES.has(role) && !(role === 'textarea' && own(n.props, 'handsLines') === true)) || depth >= maxDepth) return;
+      if (LEAF_ROLES.has(role) && !(role === 'textarea' && own(n.props, 'handsLines') === true)) return;
+      // the depth limit: what is below is not walked (opts.onDeep: an isolated app tells lord-server's gate, which then
+      // can't know every control under a point and refuses: hands.c hands_app_hit, HI-1)
+      if (depth >= maxDepth) { if (n.first && typeof opts.onDeep === 'function') opts.onDeep(); return; }
       // a final container (a row that acts at once) makes what is in it final too
       const inner = own(n.props, 'handsFinal') === true ? { ...ctx, fin: true } : ctx;
       for (let c = n.first; c; c = c.next) walk(c, depth + 1, nextClip, entry.win || inWin, inner);

@@ -24,7 +24,7 @@
 // value. A control marked final says {final}. What the session never takes on trust: every field of an entry is checked
 // again here (a role of the closed list, clean one-line names, known states, finite boxes cut to the surface, counts
 // and sizes bounded), so an app that lies only describes its own window, wrongly.
-import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, ROLES, INTERACTIVE } from './handsmodel.js';
+import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, personSurface, neverDenied, isProtected, LEAF_ROLES, ROLES, INTERACTIVE } from './handsmodel.js';
 
 export const APP_LIMITS = Object.freeze({
   entries: 1500,          // lines of one window
@@ -62,19 +62,27 @@ function treeAnswer(req, env) {
   try { keyNode = env.keyNode ? env.keyNode() : null; } catch (err) { keyNode = null; }
   const e = [];
   let bytes = 32, cut = false;
-  collectEntries([{ node: root, z: 0 }], { box: env.box, depth, clip }, (x) => {
+  let deep = false;
+  collectEntries([{ node: root, z: 0 }], { box: env.box, depth, clip, onDeep: () => { deep = true; } }, (x) => {
     if (x.role === 'window') return true;                       // the session names the window itself
     if (interactive && !INTERACTIVE.has(x.role) && x.role !== 'protected') return true;
-    if (x.role === 'text' && !x.name) return true;
     const b = x.box;
     if (!b || !(b[2] > 0 && b[3] > 0)) return true;
     // final as the gate's walk up counts it too (a roleless final box around a control: walkTree marks only what it
     // names), and person-only for every line of such a surface, not only its first
     const up = x.node && x.node.props ? reachUp(x.node, null, null) : { final: false, person: false };
-    const fin = x.states.includes('final') || !!up.final;
+    // a leaf line (a tab, a button) whose inside the walk doesn't go into: a final control in it (a tab's close button)
+    // makes the line final
+    // (a hand-made editor's rows are walked as texts already: handsLines; a long document must not make it unclickable)
+    const below = LEAF_ROLES.has(x.role) && x.node && x.node.first && !(x.role === 'textarea' && own(x.node.props, 'handsLines') === true)
+      ? subtreeFacts(x.node, !!up.person) : null;
+    const fin = x.states.includes('final') || !!up.final || !!(below && below.final);
+    // a text with no name is no line for the session, but a final or person-only one stays a line for the gate
+    const person = !!up.person || !!(below && below.person);
+    if (x.role === 'text' && !x.name && !fin && !person) return true;
     const states = x.states.filter((s) => s !== 'final').join(',');
     const flags = (env.focused && env.focused(x.node) ? F_FOCUSED : 0) | (fin ? F_FINAL : 0)
-      | (keyNode && within(x.node, keyNode) ? F_KEY : 0) | (up.person ? F_PERSON : 0);
+      | (keyNode && within(x.node, keyNode) ? F_KEY : 0) | (person ? F_PERSON : 0);
     const row = [x.depth, x.role, x.name || '', x.value === null || x.value === undefined ? null : String(x.value), states,
       Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), x.role === 'text' ? 0 : refNum(env.refs.refOf(x.node)), flags];
     const len = JSON.stringify(row).length + 1;
@@ -85,25 +93,49 @@ function treeAnswer(req, env) {
   });
   // kf: what an agent's key would press now is final, whether or not it is a line here (scrolled out of sight, deeper
   // than the walk): the keyboard focus itself, or anything in the dialog that owns the keys. Lord-server refuses keys then.
-  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut, kf: keyFinal(keyNode) };
+  // deep: the depth limit left something unwalked (lord-server's gate refuses then: a final control could be below it).
+  // kf, kp: what an agent's key would press now is final, or in a person-only surface, whether or not it is a line here
+  // (scrolled out of sight, below the depth limit, a dialog's whole subtree): lord-server refuses keys then.
+  const k = keyFacts(keyNode);
+  return { w: Math.round(size[0]), h: Math.round(size[1]), e, cut, deep, kf: k.final, kp: k.person, kn: k.never };
 }
 
-// the node an agent's key would press, or anything under it, is final (a dialog that owns the keys: any of its buttons);
-// too many nodes to look at counts as final (fail closed)
-function keyFinal(k) {
-  if (!k || !k.props) return false;
-  if (reachUp(k, null, null).final) return true;
-  let seen = 0, fin = false;
-  const walk = (n, inFinal) => {
-    for (let c = n.first; c && !fin; c = c.next) {
-      if (++seen > 4000) { fin = true; return; }
-      const f = c.props ? own(c.props, 'handsFinal') : undefined;
-      if (f === true || inFinal) { fin = true; return; }
-      walk(c, false);
+// Below a node, its whole subtree unclipped and to any depth: a final control (handsFinal true, or 'auto' inside a
+// person-only surface, as the tree's walk counts it) and a person-only surface. Too many nodes: both (fail closed).
+function subtreeFacts(n, soft0) {
+  let fin = false, person = false, seen = 0;
+  const walk = (m, soft) => {
+    for (let c = m.first; c && !(fin && person); c = c.next) {
+      if (c.type === 'raw') continue;                 // a string: no control, not counted
+      if (++seen > 4000) { fin = true; return; }      // too many to look at: final (fail closed)
+      const p = c.props || null;
+      const s2 = soft || (!!p && personSurface(c));
+      if (s2) person = true;
+      const f = p ? own(p, 'handsFinal') : undefined;
+      if (f === true || (f === 'auto' && s2)) fin = true;
+      walk(c, s2);
     }
   };
-  walk(k, false);
-  return fin;
+  walk(n, soft0);
+  return { final: fin, person };
+}
+
+// The node an agent's key would press (the focused control, or the dialog that owns the keys), walked up as the gate's
+// own rule does (reachUp: handsFinal true on it or a node it is in, 'auto' inside a person-only surface) and down its whole
+// subtree. never: it is out of reach at every level (protected, handsDeny never, on it or above it).
+function keyFacts(k) {
+  if (!k || !k.props) return { final: false, person: false, never: false };
+  const up = reachUp(k, null, null);
+  const down = subtreeFacts(k, !!up.person);
+  // never: protected or handsDeny 'never' on it or above it (reachUp's 'never' also means a person-only surface below
+  // `full`, which is kp's: walked here on its own, as reachUp walks, stopping at a container)
+  let never = false;
+  for (let p = k, d = 0; p && d < 4096 && !never; p = p.parent || p.host || null, d++) {
+    if (p.props && (isProtected(p) || neverDenied(p))) never = true;
+    if (p.isContainer) break;
+  }
+  const softBelow = up.reach === 'never' && !never;   // a person-only surface (or handsDeny true) closed at this level
+  return { final: !!up.final || down.final, person: !!up.person || down.person || softBelow, never };
 }
 
 // the node a ref of this app names, when it still lives in that window; else null
