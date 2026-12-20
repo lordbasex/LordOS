@@ -324,7 +324,7 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   a9 = appAnswer({ op: 'tree', ord: 0, open: true }, env9);
   yes("kf, kp at full: an 'auto' button inside a person-only surface is final and person-only", a9.kf === true && a9.kp === true);
   a9 = appAnswer({ op: 'tree', ord: 0 }, env9);
-  yes('kp below full: the key target inside a person-only surface', a9.kp === true);
+  yes('kp below full: the key target inside a person-only surface, and not never', a9.kp === true && a9.kn === false);
   const dlg = node('view', {}, [node('view', { handsDeny: 'person' }, [node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [], [0, 0, 10, 10])], [0, 0, 50, 50])], [0, 0, 100, 100]);
   const wd = node('view', {}, [dlg], [0, 0, 900, 600]);
   key = dlg;
@@ -358,6 +358,28 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   key = nv.first;
   const a11 = appAnswer({ op: 'tree', ord: 0, open: true }, env10);
   yes('kn: a key target under handsDeny never, at full too', a11.kn === true);
+  const hd = node('view', { handsDeny: true }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [400, 0, 50, 50]);
+  const w13 = node('view', {}, [hd], [0, 0, 900, 600]);
+  key = hd.first;
+  const a13 = appAnswer({ op: 'tree', ord: 0 }, { ...env10, root: (o) => (o === 0 ? w13 : null) });
+  yes('under handsDeny true below full: kp, not kn', a13.kp === true && a13.kn === false);
+  const pr = node('view', { protected: true }, [node('view', { accessibilityRole: 'button', onClick: noop, focusable: true }, [], [0, 0, 10, 10])], [400, 0, 50, 50]);
+  key = pr.first;
+  yes('under a protected node: kn', appAnswer({ op: 'tree', ord: 0 }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [pr], [0, 0, 900, 600]) : null) }).kn === true);
+  // a long document in a hand-made editor (handsLines): not made final by its size; any other leaf with too much inside is
+  const rows = [];
+  for (let i = 0; i < 4200; i++) rows.push(node('view', {}, [], [0, 0, 1, 1]));
+  const ed = node('view', { accessibilityRole: 'textarea', accessibilityLabel: 'Body', handsLines: true, handsSetValue: noop, onClick: noop }, rows.slice(0, 2100), [0, 0, 600, 400]);
+  const bt = node('view', { accessibilityRole: 'button', onClick: noop }, rows.slice(2100), [0, 450, 60, 20]);
+  const a14 = appAnswer({ op: 'tree', ord: 0, filter: 'interactive' }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [ed], [0, 0, 900, 600]) : null) });
+  const r14 = a14.e.find((r) => r[2] === 'Body');
+  yes('a long editor stays clickable (not final)', !!r14 && (r14[10] & 2) === 0);
+  const big = []; for (let i = 0; i < 4100; i++) big.push(node('view', {}, [], [0, 0, 1, 1]));
+  const bt2 = node('view', { accessibilityRole: 'button', accessibilityLabel: 'Big', onClick: noop }, big, [0, 450, 60, 20]);
+  const a15 = appAnswer({ op: 'tree', ord: 0, filter: 'interactive' }, { ...env10, root: (o) => (o === 0 ? node('view', {}, [bt2], [0, 0, 900, 600]) : null) });
+  const r15 = a15.e.find((r) => r[2] === 'Big');
+  yes('a leaf with more than 4000 nodes inside: final, not person-only (fail closed)', !!r15 && (r15[10] & 2) !== 0 && (r15[10] & 8) === 0);
+  void bt;
 }
 
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);

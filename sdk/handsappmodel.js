@@ -24,7 +24,7 @@
 // value. A control marked final says {final}. What the session never takes on trust: every field of an entry is checked
 // again here (a role of the closed list, clean one-line names, known states, finite boxes cut to the surface, counts
 // and sizes bounded), so an app that lies only describes its own window, wrongly.
-import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, personSurface, LEAF_ROLES, ROLES, INTERACTIVE } from './handsmodel.js';
+import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, personSurface, neverDenied, isProtected, LEAF_ROLES, ROLES, INTERACTIVE } from './handsmodel.js';
 
 export const APP_LIMITS = Object.freeze({
   entries: 1500,          // lines of one window
@@ -73,7 +73,9 @@ function treeAnswer(req, env) {
     const up = x.node && x.node.props ? reachUp(x.node, null, null) : { final: false, person: false };
     // a leaf line (a tab, a button) whose inside the walk doesn't go into: a final control in it (a tab's close button)
     // makes the line final
-    const below = LEAF_ROLES.has(x.role) && x.node && x.node.first ? subtreeFacts(x.node, !!up.person) : null;
+    // (a hand-made editor's rows are walked as texts already: handsLines; a long document must not make it unclickable)
+    const below = LEAF_ROLES.has(x.role) && x.node && x.node.first && !(x.role === 'textarea' && own(x.node.props, 'handsLines') === true)
+      ? subtreeFacts(x.node, !!up.person) : null;
     const fin = x.states.includes('final') || !!up.final || !!(below && below.final);
     // a text with no name is no line for the session, but a final or person-only one stays a line for the gate
     const person = !!up.person || !!(below && below.person);
@@ -104,7 +106,8 @@ function subtreeFacts(n, soft0) {
   let fin = false, person = false, seen = 0;
   const walk = (m, soft) => {
     for (let c = m.first; c && !(fin && person); c = c.next) {
-      if (++seen > 4000) { fin = person = true; return; }
+      if (c.type === 'raw') continue;                 // a string: no control, not counted
+      if (++seen > 4000) { fin = true; return; }      // too many to look at: final (fail closed)
       const p = c.props || null;
       const s2 = soft || (!!p && personSurface(c));
       if (s2) person = true;
@@ -124,7 +127,15 @@ function keyFacts(k) {
   if (!k || !k.props) return { final: false, person: false, never: false };
   const up = reachUp(k, null, null);
   const down = subtreeFacts(k, !!up.person);
-  return { final: !!up.final || down.final, person: !!up.person || down.person, never: up.reach === 'never' };
+  // never: protected or handsDeny 'never' on it or above it (reachUp's 'never' also means a person-only surface below
+  // `full`, which is kp's: walked here on its own, as reachUp walks, stopping at a container)
+  let never = false;
+  for (let p = k, d = 0; p && d < 4096 && !never; p = p.parent || p.host || null, d++) {
+    if (p.props && (isProtected(p) || neverDenied(p))) never = true;
+    if (p.isContainer) break;
+  }
+  const softBelow = up.reach === 'never' && !never;   // a person-only surface (or handsDeny true) closed at this level
+  return { final: !!up.final || down.final, person: !!up.person || down.person || softBelow, never };
 }
 
 // the node a ref of this app names, when it still lives in that window; else null

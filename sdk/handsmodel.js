@@ -84,7 +84,7 @@ function hidden(n) {
   const st = n.style;
   return !!(st && st.display === 'none');
 }
-const isProtected = (n) => !!own(n.props, 'protected');
+export const isProtected = (n) => !!own(n.props, 'protected');
 // handsDeny: true (or any other true value) never; 'person' a person-only surface the person may lend for one window
 export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
 export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };

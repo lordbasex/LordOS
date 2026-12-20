@@ -29,7 +29,9 @@ In development (the latest release is 0.8.10.1-beta).
   at every level (protected, `handsDeny` never) is said as `kn` and refused at `full` too (before, only the app's marked
   boxes did). A third review: `kn`'s "every level" was lowered back to a plain final by a focused final row in the
   same answer (so it passed at `full`); it is never lowered now; and a leaf line holding a person-only surface says so
-  (`8`). Tests:
+  (`8`). A fourth review: `kn` is set only for a protected or `handsDeny: 'never'` target (a person-only surface below
+  `full` is `kp`, refused as person-only, not as never); a hand-made editor's long document no longer makes it
+  unclickable (its rows are walked already), and a leaf with too much inside to look at counts as final only. Tests:
   `tests/hands_test.c` (`deep`, `kp` and `kn` answers, missing fields, a key into a person-only surface or a never place refused),
   `tests/hands_app_model_test.mjs` (a final control 70 levels deep sets `deep`; a dialog whose final button is below
   the limit; `'auto'` in and out of a person-only surface; `kp` below and at `full`; a tab holding a final close button, a final

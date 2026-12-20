@@ -1251,6 +1251,10 @@ static void app_hit_tests(void) {
     CHECK(!hands_app_hit(t6, strlen(t6), 1, 0, 0, &fin, &per) && !fin && per, "keys: the key's target in a person-only surface");
     const char *t5c = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false}";
     CHECK(hands_app_hit(t5c, strlen(t5c), 1, 0, 0, &fin, &per) == -1, "keys: nor one that doesn't say kn");
+    const char *t9c = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":1}";
+    CHECK(hands_app_hit(t9c, strlen(t9c), 1, 0, 0, &fin, &per) == -1, "keys: kn that isn't a bool is refused");
+    const char *t9d = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":\"no\",\"kn\":false}";
+    CHECK(hands_app_hit(t9d, strlen(t9d), 1, 0, 0, &fin, &per) == -1, "keys: nor kp");
     const char *t9 = "{\"e\":[],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":true}";
     CHECK(!hands_app_hit(t9, strlen(t9), 1, 0, 0, &fin, &per) && fin == 2 && per == 2, "keys: a target out of reach at every level");
     const char *t9b = "{\"e\":[[2,\"button\",\"Discard\",null,\"\",90,40,40,20,56,14]],\"cut\":false,\"deep\":false,\"kf\":false,\"kp\":false,\"kn\":true}";
@@ -1261,7 +1265,7 @@ static void app_hit_tests(void) {
     const char *t8 = "{\"e\":[],\"cut\":false}";
     CHECK(hands_app_hit(t8, strlen(t8), 0, 1, 1, &fin, &per) == -1, "an answer that doesn't say deep: refused");
     static const char *const bad[] = {
-        "{\"e\":[]}", "{\"e\":[],\"cut\":null}", "", "not json", "[]", "{}", "{\"error\":\"no-window\"}", "{\"e\":[],\"cut\":true}", "{\"e\":{},\"cut\":false}", "{\"e\":[],\"cut\":1}",
+        "{\"e\":[]}", "{\"e\":[],\"cut\":null}", "{\"e\":[],\"cut\":false,\"deep\":0}", "{\"e\":[],\"cut\":false,\"deep\":null}", "", "not json", "[]", "{}", "{\"error\":\"no-window\"}", "{\"e\":[],\"cut\":true}", "{\"e\":{},\"cut\":false}", "{\"e\":[],\"cut\":1}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",\"90\",40,40,20,56,2]]}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,256]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,-1]]}",
         "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,40,20,56,2.5]]}", "{\"e\":[[2,\"button\",\"x\",null,\"\",90,40,1e9,20,56,0]]}", "{\"e\":[7]}",
@@ -1314,6 +1318,14 @@ static void app_hit_tests(void) {
     clock_ms += 1000;
     app_tree = "{\"e\":[],\"cut\":true}";
     CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "a cut tree: refused");
+    clock_ms += 1000;
+    app_tree = t7;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "a press on a tree the depth limit cut: refused");
+    clock_ms += 1000;
+    p.x = 610; p.y = 510;                 /* the fake app's 310,310: a person-only line */
+    app_tree = t1;
+    CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "a press on a person-only line below full: refused");
+    p.x = 400; p.y = 250;
     clock_ms += 1000;
     app_tree = "{\"e\":[[2,\"button\"]]}";
     CHECK(call(":4.9", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "a malformed row: refused");
