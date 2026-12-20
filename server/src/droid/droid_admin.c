@@ -383,6 +383,61 @@ int droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at) {
     return k > 0 ? droida_launchfail_parse(buf, (size_t)k, pkg, pn, at) : 0;
 }
 
+/* [0-9]+(.[0-9]+)*, 1..DROIDA_VER_MAX characters, copied into out (DROIDA_VER_MAX + 1); 1 or 0 */
+static int version_take(const char *v, size_t vl, char *out) {
+    if (!v || !vl || vl > DROIDA_VER_MAX || v[0] == '.' || v[vl - 1] == '.') return 0;
+    for (size_t i = 0; i < vl; i++) {
+        if (v[i] == '.') { if (i + 1 < vl && v[i + 1] == '.') return 0; }
+        else if (v[i] < '0' || v[i] > '9') return 0;
+    }
+    memcpy(out, v, vl);
+    out[vl] = 0;
+    return 1;
+}
+
+int droida_image_version_parse(const char *rec, size_t len, unsigned long long ino, unsigned long long size,
+                               long long mtime, long nsec, DroidaVersion *v) {
+    if (!v) return 0;
+    memset(v, 0, sizeof *v);
+    if (!rec || memchr(rec, 0, len)) return 0;
+    char stamp[96];
+    size_t vl = 0;
+    int sl = snprintf(stamp, sizeof stamp, "%llu %llu %lld.%09ld", ino, size, mtime, nsec);
+    const char *s = state_value(rec, len, "system", &vl);
+    if (sl <= 0 || !s || vl != (size_t)sl || memcmp(s, stamp, vl)) return 0;       /* another image than this one */
+    DroidaVersion t;
+    memset(&t, 0, sizeof t);
+    const char *a = state_value(rec, len, "android", &vl);
+    if (!a || !version_take(a, vl, t.android)) return 0;
+    const char *l = state_value(rec, len, "lineage", &vl);
+    if (l && !version_take(l, vl, t.lineage)) return 0;
+    const char *b = state_value(rec, len, "build", &vl);
+    if (b) {
+        if (vl != 8) return 0;
+        for (size_t i = 0; i < 8; i++) if (b[i] < '0' || b[i] > '9') return 0;
+        memcpy(t.build, b, 8);
+    }
+    *v = t;
+    return 1;
+}
+
+int droida_image_version(DroidaVersion *v) {
+    if (!v) return 0;
+    memset(v, 0, sizeof *v);
+    struct stat is, rs;
+    if (stat(DROIDA_VAR "/images/system.img", &is) || !S_ISREG(is.st_mode) || !DROIDA_ROOT_OK(is)) return 0;
+    int fd = open(DROIDA_VAR "/" DROIDA_IMAGE_INFO, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return 0;
+    char buf[1024];
+    ssize_t k = -1;
+    if (!fstat(fd, &rs) && S_ISREG(rs.st_mode) && DROIDA_ROOT_OK(rs) && rs.st_size > 0 && rs.st_size < (off_t)sizeof buf)
+        k = read(fd, buf, sizeof buf);
+    close(fd);
+    if (k <= 0 || k >= (ssize_t)sizeof buf) return 0;
+    return droida_image_version_parse(buf, (size_t)k, (unsigned long long)is.st_ino, (unsigned long long)is.st_size,
+                                      (long long)is.st_mtim.tv_sec, is.st_mtim.tv_nsec, v);
+}
+
 int droida_others_running(uid_t uid) {
     DIR *d = opendir(DROIDA_CGROUP);
     if (!d) return 0;

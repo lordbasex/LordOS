@@ -4,7 +4,7 @@
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
 //   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
-//                               microg, busy, error }
+//                               microg, version ({ android, lineage, build } of the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   setAndroidJobsProbe(fn)     how to read them again (the tick asks: a busy flag never goes stale)
 //   androidInfo(pkg)            Android's App info screen for an installed app (lord.android.info; person-only)
@@ -31,7 +31,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -39,7 +39,7 @@ import { notify } from './notify.js';
 import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, busy: null, error: null };
+const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -56,6 +56,10 @@ export function refreshAndroidSys() {
     microg: st.microg === true, microgSupported: st.microgSupported === true,
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
     launchFailed: launchFailedOf(st.launchFailed) };
+  // the installed images' version, Android running or not (null: no images, or not recorded since they changed); the
+  // same object kept while it says the same, so the store doesn't change every tick
+  const ver = androidVersionOf(st.version);
+  next.version = sameAndroidVersion(cur.version, ver) ? cur.version || null : ver;
   // ~/Android stopped being shared (lord-droid refused or undid the bind, its sweep failed closed): told once
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });

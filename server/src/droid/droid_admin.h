@@ -161,6 +161,21 @@ void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, si
  * 12 digits without a leading zero. 1 and pkg/at set when it is so; 0 with pkg "" and at 0 for anything else. */
 int  droida_launchfail_parse(const char *state, size_t len, char *pkg, size_t pn, long long *at);
 int  droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at);
+/* The installed image's version (Settings → Android, Android running or not): lord-droid writes it at every start into
+ * DROIDA_VAR/images/.image-info (LordOS-bridge docs/ANDROID.md "The installed image's version"; root's, 0644):
+ *   system=<inode> <size> <mtime seconds>.<9-digit nanoseconds>     of the system.img it read the version from
+ *   android=16  lineage=23.2  build=20261208                          one a line; lineage= and build= may be missing
+ * droida_image_version_parse takes it only when system= is exactly the stamp given (the image there now: a replaced
+ * image shows nothing until its next start), android= is digits and dots (at most DROIDA_VER_MAX, no empty part),
+ * lineage= the same or absent, build= exactly 8 digits or absent; anything else in those keys: not taken (1 / 0).
+ * droida_image_version: the same from the real files (the record root's regular file, never through a link, at most
+ * 1 KiB; system.img root's too); 1 and *v filled, or 0 with *v empty. */
+#define DROIDA_IMAGE_INFO "images/.image-info"
+#define DROIDA_VER_MAX    12
+typedef struct { char android[DROIDA_VER_MAX + 1], lineage[DROIDA_VER_MAX + 1], build[9]; } DroidaVersion;
+int  droida_image_version_parse(const char *rec, size_t len, unsigned long long ino, unsigned long long size,
+                                long long mtime, long nsec, DroidaVersion *v);
+int  droida_image_version(DroidaVersion *v);
 /* 1 if some other uid's Android service runs */
 int  droida_others_running(uid_t uid);
 /* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).
