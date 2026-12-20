@@ -25,6 +25,7 @@
     "other": "{cpu} · {count} نواة"
   },
   "credits": "تحديد البلد من عنوان IP في المراقبة: DB-IP Lite Country، © db-ip.com، CC BY 4.0. الخريطة: Natural Earth (ملكية عامة). مدن الطقس: GeoNames، © geonames.org، CC BY 4.0.",
+  "creditsAndroid": "صورة Android في LordOS مبنية على LineageOS وعلى Android Open Source Project.",
   "display": "الشاشة",
   "engine": "محرك الواجهة",
   "host": "الحاسوب",

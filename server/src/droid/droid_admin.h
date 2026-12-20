@@ -164,15 +164,20 @@ int  droida_launchfail(uid_t uid, char *pkg, size_t pn, long long *at);
 /* The installed image's version (Settings → Android, Android running or not): lord-droid writes it at every start into
  * DROIDA_VAR/images/.image-info (LordOS-bridge docs/ANDROID.md "The installed image's version"; root's, 0644):
  *   system=<inode> <size> <mtime seconds>.<9-digit nanoseconds>     of the system.img it read the version from
- *   android=16  lineage=23.2  build=20261208                          one a line; lineage= and build= may be missing
- * droida_image_version_parse takes it only when system= is exactly the stamp given (the image there now: a replaced
- * image shows nothing until its next start), android= is digits and dots (at most DROIDA_VER_MAX, no empty part),
- * lineage= the same or absent, build= exactly 8 digits or absent; anything else in those keys: not taken (1 / 0).
+ *   android=17  image=26  lineage=24.0  build=20261220                one a line; all but android= may be missing
+ * image= is LordOS's own build number of the image (ro.lordos.image.build, since 2026-12-20; what Settings shows:
+ * "Android 17 · LordOS (build 26)"); lineage= (the base's version) and build= (the image build's day) are diagnostic
+ * only: the image is ours and LordOS never names it after LineageOS. An older record has no image= ("Android 17 ·
+ * LordOS"). droida_image_version_parse takes it only when system= is exactly the stamp given (the image there now: a
+ * replaced image shows nothing until its next start), android= is digits and dots (at most DROIDA_VER_MAX, no empty
+ * part), image= digits with at most one lowercase letter after them (at most DROIDA_IMAGE_BUILD_MAX) or absent,
+ * lineage= digits and dots or absent, build= exactly 8 digits or absent; anything else in those keys: not taken (1 / 0).
  * droida_image_version: the same from the real files (the record root's regular file, never through a link, at most
  * 1 KiB; system.img root's too); 1 and *v filled, or 0 with *v empty. */
 #define DROIDA_IMAGE_INFO "images/.image-info"
 #define DROIDA_VER_MAX    12
-typedef struct { char android[DROIDA_VER_MAX + 1], lineage[DROIDA_VER_MAX + 1], build[9]; } DroidaVersion;
+#define DROIDA_IMAGE_BUILD_MAX 8
+typedef struct { char android[DROIDA_VER_MAX + 1], image[DROIDA_IMAGE_BUILD_MAX + 1], lineage[DROIDA_VER_MAX + 1], day[9]; } DroidaVersion;
 int  droida_image_version_parse(const char *rec, size_t len, unsigned long long ino, unsigned long long size,
                                 long long mtime, long nsec, DroidaVersion *v);
 int  droida_image_version(DroidaVersion *v);

@@ -21,6 +21,7 @@
     "other": "{cpu} · {count} ядра"
   },
   "credits": "Държава по IP в Монитор: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Карта: Natural Earth (обществено достояние). Градове за времето: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Образът на Android в LordOS е базиран на LineageOS и на Android Open Source Project.",
   "display": "Дисплей",
   "engine": "Двигател на интерфейса",
   "host": "Компютър",

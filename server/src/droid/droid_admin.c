@@ -409,13 +409,21 @@ int droida_image_version_parse(const char *rec, size_t len, unsigned long long i
     memset(&t, 0, sizeof t);
     const char *a = state_value(rec, len, "android", &vl);
     if (!a || !version_take(a, vl, t.android)) return 0;
+    /* LordOS's own build number: [0-9]+[a-z]?, at most DROIDA_IMAGE_BUILD_MAX */
+    const char *im = state_value(rec, len, "image", &vl);
+    if (im) {
+        size_t d = 0;
+        while (d < vl && im[d] >= '0' && im[d] <= '9') d++;
+        if (!vl || vl > DROIDA_IMAGE_BUILD_MAX || !d || (d != vl && (d + 1 != vl || im[d] < 'a' || im[d] > 'z'))) return 0;
+        memcpy(t.image, im, vl);
+    }
     const char *l = state_value(rec, len, "lineage", &vl);
     if (l && !version_take(l, vl, t.lineage)) return 0;
     const char *b = state_value(rec, len, "build", &vl);
     if (b) {
         if (vl != 8) return 0;
         for (size_t i = 0; i < 8; i++) if (b[i] < '0' || b[i] > '9') return 0;
-        memcpy(t.build, b, 8);
+        memcpy(t.day, b, 8);
     }
     *v = t;
     return 1;

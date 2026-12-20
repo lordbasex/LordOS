@@ -22,6 +22,7 @@
     "many": "{cpu} · {count} ядер"
   },
   "credits": "Визначення країни за IP у Моніторі: DB-IP Lite Country, © db-ip.com, CC BY 4.0. Мапа: Natural Earth (суспільне надбання). Міста погоди: GeoNames, © geonames.org, CC BY 4.0.",
+  "creditsAndroid": "Образ Android у LordOS створено на основі LineageOS та Android Open Source Project.",
   "display": "Дисплей",
   "engine": "Рушій інтерфейсу",
   "host": "Комп’ютер",

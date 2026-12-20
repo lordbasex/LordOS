@@ -415,12 +415,21 @@ int main(void) {
         DroidaVersion v;
         const char *ok16 = "# lord-droid\nsystem=77 2577756160 1796695211.000000005\nandroid=16\nlineage=23.2\nbuild=20261208\n";
         CHECK(droida_image_version_parse(ok16, strlen(ok16), 77, 2577756160ULL, 1796695211LL, 5, &v) &&
-              !strcmp(v.android, "16") && !strcmp(v.lineage, "23.2") && !strcmp(v.build, "20261208"), "version 16/23.2");
+              !strcmp(v.android, "16") && !strcmp(v.lineage, "23.2") && !strcmp(v.day, "20261208") && !v.image[0], "version 16/23.2");
         const char *ok17 = "system=1 2 3.000000000\nandroid=17\nlineage=24.0\nbuild=20261214";      /* no final newline */
         CHECK(droida_image_version_parse(ok17, strlen(ok17), 1, 2, 3, 0, &v) && !strcmp(v.android, "17") &&
-              !strcmp(v.lineage, "24.0") && !strcmp(v.build, "20261214"), "version 17/24.0");
+              !strcmp(v.lineage, "24.0") && !strcmp(v.day, "20261214") && !v.image[0], "version 17/24.0 (an older record: no image=)");
+        /* LordOS's own build number (lord-droid's image=, since 2026-12-20) */
+        const char *ok26 = "system=1 2 3.000000000\nandroid=17\nimage=26\nlineage=24.0\nbuild=20261221\n";
+        CHECK(droida_image_version_parse(ok26, strlen(ok26), 1, 2, 3, 0, &v) && !strcmp(v.android, "17") && !strcmp(v.image, "26") &&
+              !strcmp(v.lineage, "24.0") && !strcmp(v.day, "20261221"), "version 17, build 26");
+        const char *ok25b = "system=1 2 3.000000000\nandroid=17\nimage=25b\n";
+        CHECK(droida_image_version_parse(ok25b, strlen(ok25b), 1, 2, 3, 0, &v) && !strcmp(v.image, "25b") && !v.lineage[0] && !v.day[0],
+              "version 17, build 25b");
+        const char *ok8 = "system=1 2 3.000000000\nandroid=17\nimage=1234567a\n";
+        CHECK(droida_image_version_parse(ok8, strlen(ok8), 1, 2, 3, 0, &v) && !strcmp(v.image, "1234567a"), "version: an 8-character build");
         const char *only = "system=1 2 3.000000000\nandroid=16\n";
-        CHECK(droida_image_version_parse(only, strlen(only), 1, 2, 3, 0, &v) && !strcmp(v.android, "16") && !v.lineage[0] && !v.build[0],
+        CHECK(droida_image_version_parse(only, strlen(only), 1, 2, 3, 0, &v) && !strcmp(v.android, "16") && !v.lineage[0] && !v.day[0] && !v.image[0],
               "version: android only");
         /* another image (inode, size, mtime or its nanoseconds changed): nothing */
         CHECK(!droida_image_version_parse(ok16, strlen(ok16), 78, 2577756160ULL, 1796695211LL, 5, &v) && !v.android[0], "stale inode");
@@ -441,9 +450,17 @@ int main(void) {
             "system=1 2 3.000000000\nandroid=16\nbuild=2026120\n",
             "system=1 2 3.000000000\nandroid=16\nbuild=202612080\n",
             "system=1 2 3.000000000\nandroid=16\nbuild=2026l208\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=b25\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=25B\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=25bb\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=25.1\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=26<b>\n",
+            "system=1 2 3.000000000\nandroid=17\nimage=123456789\n",                    /* past DROIDA_IMAGE_BUILD_MAX */
+            "system=1 2 3.000000000\nandroid=17\nimage=1234567ab\n",
             NULL };
         for (int i = 0; badrec[i]; i++)
-            CHECK(!droida_image_version_parse(badrec[i], strlen(badrec[i]), 1, 2, 3, 0, &v) && !v.android[0] && !v.lineage[0] && !v.build[0],
+            CHECK(!droida_image_version_parse(badrec[i], strlen(badrec[i]), 1, 2, 3, 0, &v) && !v.android[0] && !v.image[0] && !v.lineage[0] && !v.day[0],
                   "version refused: %s", badrec[i]);
         static const char nul[] = "system=1 2 3.000000000\nandroid=16\0\n";
         CHECK(!droida_image_version_parse(nul, sizeof nul - 1, 1, 2, 3, 0, &v), "version: a NUL refused");
@@ -455,10 +472,10 @@ int main(void) {
         struct stat is;
         CHECK(!stat(D "/var/android/images/system.img", &is), "fake system.img");
         char rec[256];
-        int rl = snprintf(rec, sizeof rec, "system=%llu %llu %lld.%09ld\nandroid=17\nlineage=24.0\nbuild=20261214\n",
+        int rl = snprintf(rec, sizeof rec, "system=%llu %llu %lld.%09ld\nandroid=17\nimage=26\nlineage=24.0\nbuild=20261214\n",
                           (unsigned long long)is.st_ino, (unsigned long long)is.st_size, (long long)is.st_mtim.tv_sec, is.st_mtim.tv_nsec);
         put(D "/var/android/images/.image-info", rec, (size_t)rl, 0644);
-        CHECK(droida_image_version(&v) && !strcmp(v.android, "17") && !strcmp(v.lineage, "24.0") && !strcmp(v.build, "20261214"),
+        CHECK(droida_image_version(&v) && !strcmp(v.android, "17") && !strcmp(v.image, "26") && !strcmp(v.lineage, "24.0") && !strcmp(v.day, "20261214"),
               "version from the files");
         chmod(D "/var/android/images/.image-info", 0666);
         CHECK(!droida_image_version(&v), "version: a record anyone could write is refused");
