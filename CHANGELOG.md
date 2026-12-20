@@ -1256,7 +1256,9 @@ In development (the latest release is 0.8.10.1-beta).
   builds not to use its name as the product name. The build number is the image's own counter, the same as its
   build directory's `-b<N>` (26, or 25b for a second build of 25), not a date. LineageOS and the Android Open Source
   Project are credited in About instead (new line `about.creditsAndroid`, "LordOS's Android image is based on
-  LineageOS and the Android Open Source Project."), in all 35 languages. No new root action and no image parsing in
+  LineageOS and the Android Open Source Project."), in all 35 languages, and on the site's Licenses page (new
+  section "Android image (in development)" in en, es and pt: LineageOS, AOSP and Waydroid, not an official LineageOS
+  build, Android a trademark of Google LLC). No new root action and no image parsing in
   LordOS: every image now carries `ro.lordos.image.build` and `ro.lordos.image.date` in its product partition
   (LordOS-bridge 50e5efc: `build-host.sh build` numbers each build, `IMAGE_BUILD`, by default one more than the
   highest in the dist names, and `build.sh build` requires it for a release), and at every start `lord-droid` reads
