@@ -19,7 +19,8 @@ import { createElement as h, useEffect } from 'react';
 import { View, Text, Image } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { settings } from './settings.js';
-import { locale, appName, t, direction } from './i18n.js';
+import { locale, appName, t, tOptional, tEnglish, direction } from './i18n.js';
+import { appSearchScore, foldText } from './appsearchmodel.js';
 import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { sortByName } from './collate.js';
@@ -245,6 +246,23 @@ export function appCategory(a) {
   for (const c of list) if (ALIASES[c]) return ALIASES[c];
   return 'Utility';
 }
+
+// How well a typed search matches a launcher entry (sdk/appsearchmodel.js), the same in the system search and every
+// theme's launcher: its name in the person's language and in English, its id, a Linux entry's GenericName, Keywords and
+// Comment, and the catalogs' words for it (shell.spotlight.keywords.<id>, in the person's language and in English:
+// "correo" finds Mail in Spanish, "email" too). { fuzzy: false }: the name only matches as written (a launcher's grid).
+export function appSearchFields(a) {
+  if (!a) return null;
+  const key = `shell.spotlight.keywords.${a.id}`;
+  const localKeywords = tOptional(key);
+  const english = localKeywords != null ? tEnglish(key) : null;      // (tEnglish gives the key back when English lacks it)
+  const own = a.kind === 'linux' ? null : registryApp(a.id);
+  return { name: a.name || appName(a), enName: own && own.name !== a.name ? own.name : null, genericName: a.genericName, keywords: a.keywords,
+    localKeywords, englishKeywords: english && english !== key ? english : null, id: a.id, comment: a.comment };
+}
+export const appSearch = (a, query, opts) => appSearchScore(foldText(String(query ?? '').trim()), appSearchFields(a), opts);
+// A launcher grid's filter: shown when what was typed appears in one of its texts
+export const appMatchesQuery = (a, query) => appSearch(a, query, { fuzzy: false }) > 0;
 
 export function launchApp(id) {
   // (QA Round 7 review) an app open_app refuses an AI agent: neither does its click on a tile, the Dock or an icon

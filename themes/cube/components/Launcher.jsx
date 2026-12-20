@@ -18,7 +18,10 @@ export function Launcher({ t, apps, onOpen, onClose, area }) {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState(null);
   const q = query.trim().toLowerCase();
-  const match = (a) => [appName(a), a.name, a.id, a.genericName, a.keywords, a.comment].some((v) => v && String(v).toLowerCase().includes(q));
+  // the SDK's match (its name in the person's language and in English, its id and the catalogs' words for it: "correo"
+  // finds Mail in Spanish); an older LordOS without it: the texts it shows
+  const match = typeof SDK.appMatchesQuery === 'function' ? (a) => SDK.appMatchesQuery(a, q)
+    : (a) => [appName(a), a.name, a.id, a.genericName, a.keywords, a.comment].some((v) => v && String(v).toLowerCase().includes(q));
   const present = APP_CATEGORIES.filter((c) => apps.some((a) => appCategory(a) === c));
   const list = apps.filter((a) => (!q || match(a)) && (q || !cat || appCategory(a) === cat));
   const cols = Math.max(3, Math.min(7, Math.floor((area.w - 80) / CELL)));

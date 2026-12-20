@@ -571,6 +571,21 @@ In development (the latest release is 0.8.10.1-beta).
   Guest agent, then start the machine again", which opens Configure at the agent's section (`transferState` gives
   `noAgent`; `server/tests/vm_model_test.mjs`). Nothing is turned on by itself: the agent stays the person's choice.
   The files in the host's `<library>/Transfer/<name>` were never touched; only the guest's view of them was missing.
+- **Search: every native app is found by its name in the person's language and by everyday words for it, in all 35
+  languages (QA Round 14, SR-1, 2026-12-20).** In Spanish, "correo" found nothing in the app launcher's search; Mail
+  was only found as "Mail". Cause: only Mail had search words in the catalogs (`shell.spotlight.keywords.mail`), and
+  only the system search read them. The app launcher of Flow and the one of Cube had their own filter, which compared
+  the name, id and comment as written (accents counted too). Now one shared match (`sdk/appsearchmodel.js`, used by
+  `appSearch`/`appMatchesQuery` in `sdk/apps.js`) serves the system search, Flow's and Cube's launcher grids and the
+  "install from the Store" results. It checks the app's name in the person's language, its English name, its id, a Linux
+  entry's GenericName/Keywords/Comment, and the catalogs' words for the app in the person's language and in English
+  (so "email" also finds Mail in Spanish). Accents are optional ("configuracion" finds Settings). Each of the 36 native
+  apps a launcher lists now has `shell.spotlight.keywords.<id>` in every language, never in the code. Examples: es
+  "correo", "configuración", "preferencias", "explorador"; pt "correio", "e-mail", "configurações", "arquivos"; fr
+  "courriel", "paramètres". New tests: `tests/app_search_test.mjs` checks the matching rules and that every launcher
+  app has words in English and the same keys, never empty, in all 35 languages. `tests/app_search_scene.mjs` runs
+  the system search and the grid filter in es, pt, en, fr, de and ja over the Flow, Classic and Workspaces themes with
+  the real catalogs.
 - **Mail: a recovered draft the person discarded no longer comes back (QA Round 13, MD-1, 2026-12-16).** The person
   discarded "ref test r13" from the strip of drafts that never reached the server (two presses); when Mail was opened
   again ten minutes later the same draft was offered again, and `recovery/0` was still on disk with the draft's own

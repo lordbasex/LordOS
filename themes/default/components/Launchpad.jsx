@@ -3,7 +3,7 @@
 // drag starts, and the app lands where it is dropped) or with a right click → Keep in Dock. It works
 // the same for LordOS apps, .lpk packages and Linux apps (sdk/dock.js).
 import { View, Text, TextInput, ScrollView, screen, t as tr, appName, refreshApps, APP_CATEGORIES, appCategory, dock, dockIdOf, useStore, settings,
-  beginDockDrag, dockDragJustEnded, launcherSections } from '@lordos/sdk';
+  beginDockDrag, dockDragJustEnded, launcherSections, appMatchesQuery } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 import * as SDK from '@lordos/sdk';
@@ -24,7 +24,9 @@ export function Launchpad({ t, apps, onOpen, onClose, area = { x: 0, y: 0, w: sc
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState(null);                      // null: all
   const q = query.trim().toLowerCase();
-  const match = (a) => [appName(a), a.name, a.id, a.genericName, a.keywords, a.comment].some((v) => v && String(v).toLowerCase().includes(q));
+  // its name in the person's language and in English, its id and the catalogs' words for it ("correo" finds Mail in
+  // Spanish; sdk/appsearchmodel.js, the same as the system search)
+  const match = (a) => appMatchesQuery(a, q);
   const present = APP_CATEGORIES.filter((c) => apps.some((a) => appCategory(a) === c));
   const list = apps.filter((a) => (!q || match(a)) && (q || !cat || appCategory(a) === cat));
   // all of them, no search and no chip: the person's apps, then the Android apps under their own heading (LordOS-bridge
