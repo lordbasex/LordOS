@@ -36,6 +36,7 @@
   "priority": "Keutamaan",
   "save": "Simpan",
   "saveFailed": "Tidak dapat menyimpan",
+  "lockedSave": "Tidak dapat menyimpan selagi gelang kunci sesi dikunci. Buka kuncinya dengan kata laluan anda dan cuba lagi.",
   "showCompleted": "Tunjukkan yang selesai",
   "smart.all": "Semua",
   "smart.completed": "Selesai",
@@ -44,5 +45,7 @@
   "smart.today": "Hari Ini",
   "unavailable": "Peringatan tidak tersedia",
   "unavailableHint": "Perkhidmatan mel dan kalendar (lord-maild) tidak berjalan atau tidak dipasang.",
+  "lockedTitle": "Peringatan anda disulitkan",
+  "lockedHint": "Gelang kunci sesi dikunci, jadi ia belum boleh dibuka. Kunci skrin dan buka kuncinya dengan kata laluan anda, atau log masuk dengan kata laluan anda: ia akan muncul sendiri.",
   "untitled": "Peringatan Baharu"
 }
