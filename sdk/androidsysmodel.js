@@ -421,6 +421,16 @@ export function startArgOf({ mic, set } = {}) {
 export const ANDROID_ARCHES = ['x86_64'];
 export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));
 
+// ---- what Settings → Android offers (QA RC1-01, 2026-12-21) ----
+// supported: androidArchOk; offered: lordos-bridge-android is installed or a configured source carries it (androidSys.offered,
+// lord.android.store.available()); on: installed and its images there. An Android already on keeps its page; a release
+// without Android ('soon': no switch, the "in development" note) never offers a switch that could only fail; arm64 says why.
+export function androidOffer({ supported, offered, on } = {}) {
+  if (on === true) return 'on';
+  if (supported !== true) return 'needsPc';
+  return offered === true ? 'off' : 'soon';
+}
+
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
 // → 'zh-Hant-TW', a region of another language is left out ('en' + 'es_AR' → 'en'). '' when the language isn't one

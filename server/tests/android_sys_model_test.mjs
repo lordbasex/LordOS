@@ -444,6 +444,13 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
   // a key that isn't one is ignored
   eq('SH-3: a bad key holds nothing', Object.keys(M.step(idle, { type: 'hold', key: 'a b\n', now: up }).state.holds || {}).length, 0);
 }
+// what Settings → Android offers (QA RC1-01): a release without Android says "Soon", never a switch that can only fail
+eq('offer: x86-64, not offered, off', M.androidOffer({ supported: true, offered: false, on: false }), 'soon');
+eq('offer: x86-64, offered (a source carries the bridge, or it is installed)', M.androidOffer({ supported: true, offered: true, on: false }), 'off');
+eq('offer: on keeps its page, offered or not', [M.androidOffer({ supported: true, offered: false, on: true }), M.androidOffer({ supported: false, offered: false, on: true })], ['on', 'on']);
+eq('offer: arm64 says why, never soon', [M.androidOffer({ supported: false, offered: false }), M.androidOffer({ supported: false, offered: true })], ['needsPc', 'needsPc']);
+eq('offer: nothing known is soon', M.androidOffer({ supported: true }), 'soon');
+eq('offer: only true counts', M.androidOffer({ supported: true, offered: 1, on: 1 }), 'soon');
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

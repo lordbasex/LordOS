@@ -3,7 +3,7 @@
 // (stage A1)"). Everything privileged is one of the admin helper's closed android-* actions (server/src/droid/
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
-//   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
+//   androidSys                  store: { offered, installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
 //                               microg, version ({ android, lineage, build } of the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   setAndroidJobsProbe(fn)     how to read them again (the tick asks: a busy flag never goes stale)
@@ -24,6 +24,8 @@
 //   setAndroidMicrog(on)        android-microg on|off: the person's microG choice, saved root-side (M7; microg.js runs
 //                               the whole switch: the apps, the choice, the restart)
 //   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
+//   androidOfferNow()           what Settings → Android offers: 'on', 'soon' (no source carries lordos-bridge-android and
+//                               it isn't installed: Android is in development here), 'needsPc' or 'off' (androidOffer)
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
@@ -35,7 +37,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -43,17 +45,21 @@ import { notify } from './notify.js';
 import { t } from './i18n.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
+const EMPTY = { offered: false, installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
+// Android is offered on this system (QA RC1-01): lord.android.store.available() is true only on x86-64 with the store's
+// helpers and with lordos-bridge-android installed or carried by a configured source (server/src/ui/js_androidstore.c).
+// Without it Android is "in development" here: Settings and the Store say "Soon" and nothing is downloaded.
+const storeOffered = () => { try { return !!(lord.android.store && lord.android.store.available() === true); } catch (e) { return false; } };
 
 export function refreshAndroidSys() {
   const n = native();
   let st = {};
   try { st = n ? n.state() || {} : {}; } catch (e) { st = {}; }
   const cur = androidSys.get();
-  const next = { ...cur, installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
+  const next = { ...cur, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
@@ -295,11 +301,16 @@ export function setAndroidMic(on) {
 export function androidSupported() {
   try { return androidArchOk(lord.system.info().arch); } catch (e) { return false; }
 }
+// what Settings → Android shows (androidsysmodel.js androidOffer): 'on', 'soon', 'needsPc' or 'off'
+export const androidOfferNow = (st = androidSys.get()) => androidOffer({ supported: androidSupported(), offered: st.offered, on: st.installed && st.images });
 
 // The switch: the images, the package, the binder modules. onStep(key) names the step for the page.
 export async function turnOnAndroid(onStep = () => {}, onLog) {
   // nothing is downloaded or installed on a computer the images aren't built for (Settings shows why)
   if (!androidSupported()) throw new Error(t('android.settings.needsPc'));
+  // a system no source offers Android to (a release without it): nothing is downloaded (RC1-01: the images' 404, then
+  // "no package named lordos-bridge-android")
+  if (!refreshAndroidSys().offered) throw new Error(t('android.settings.soon'));
   busy('turningOn');
   try {
     // the images first: while lordos.org has none, the switch says so and nothing else is installed or loaded

@@ -543,6 +543,22 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
+  "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
+  every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
+  CPU and the store's helpers. Turning it on could only fail: "the server answered 404" for the images on a fresh
+  install, "No package named lordos-bridge-android" where they were there. Availability now comes from facts:
+  `available()` is true only when `lord-droid` (the `lordos-bridge-android` package) is installed, or a configured
+  source carries that package for this computer (a candidate in lord-server's package index, new
+  `js_pkg_has_candidate()` in `js_pkg.c`). Otherwise Android is in development on that system: the Store keeps its
+  "Soon" row with no Android catalogue, and Settings → Android says "Soon" with a note that Android apps arrive in a
+  later version, and no switch (`androidsysmodel.js androidOffer`: `on`, `soon`, `needsPc`, `off`; new
+  `android.settings.soon` text in all 35 languages). `turnOnAndroid()` refuses before downloading anything there.
+  `androidSys.offered` is read again on the Android tick, and the Store starts its Android apps when it turns true, so
+  a source that starts carrying the package (the later Android release), or the package being installed, needs no new
+  session. Where the bridge is installed (the maintainer's PC) everything works as before. Tests: the model's cases
+  (`android_sys_model_test.mjs`) and a new scene (`android_offer_scene.mjs`, 13 checks: Settings and the Store with no
+  source, then with one, then installed, then arm64).
 - **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
   kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
   keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so
