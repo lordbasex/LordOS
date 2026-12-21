@@ -196,7 +196,7 @@ export {
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
 import { startDesktops, desktopsForThemeSwitch, desktopAt, indexOfDesktop } from './desktops.js';
-import { themeStackForSwitch, startThemeStack, reapplyThemeStack } from './themestack.js';
+import { themeStackForSwitch, themeMinimizedForSwitch, startThemeStack, reapplyThemeStack } from './themestack.js';
 // the brief level indicator of the volume, brightness and keyboard-light keys (docs/SHORTCUTS.md)
 export { LevelHud, showLevel } from './levelhud.js';
 export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, toggleAppWindows, overviewOpen, setDesktopDecor } from './overview.jsx';
@@ -247,7 +247,7 @@ export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } fro
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
   Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
-  AppHost, useAppWindow, useUnsavedWork, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
+  AppHost, useAppWindow, useUnsavedWork, useUnsavedClose, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
 export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
@@ -497,6 +497,9 @@ export const themes = {
     // (QA Round 9 TS-1) the windows' order too: the window the person was using keeps the front and the keyboard
     let stack = null;
     try { stack = themeStackForSwitch(); } catch (e) { stack = null; }
+    // (QA 0.8.10.2 RC1-06) the minimized windows that stay connected (Linux, Android, isolated apps: Mail's) stay minimized
+    let mins = null;
+    try { mins = themeMinimizedForSwitch(); } catch (e) { mins = null; }
     // the carried states on the disk before lord-server is asked: one that can't be written is unsaved work like any other
     const carried = encodeCarry(plan.carry);
     if (carried && !writeCarry(carried)) {
@@ -504,7 +507,8 @@ export const themes = {
       // Switch anyway discards only what the dialog listed: a window whose state failed to be written just now wasn't
       if (lost.length && (!opts.discard || lost.some((w) => !listed.has(w.id)))) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
     }
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
+    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null,
+      themeMinimized: mins && mins.length ? mins : null, ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
     if (lord.themes.use(id)) return true;
@@ -512,7 +516,7 @@ export const themes = {
     if (carried) writeCarry('');
     hideThemeSwitch();
     settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
-      mode: before.mode, themeModes: before.themeModes ?? {} });
+      themeMinimized: before.themeMinimized ?? null, mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }

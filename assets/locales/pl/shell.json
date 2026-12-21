@@ -1125,5 +1125,10 @@
   "android.appClosedHint": "Aplikacja zamknęła się zaraz po otwarciu. Spróbuj ponownie; jeśli nadal się zamyka, może nie działać na tym komputerze.",
   "android.retry": "Spróbuj ponownie",
   "android.close": "Zamknij",
-  "category.Android": "Aplikacje Android"
+  "category.Android": "Aplikacje Android",
+  "unsavedClose.title": "Zapisać zmiany w „{name}”?",
+  "unsavedClose.body": "Jeśli ich nie zapiszesz, zostaną utracone.",
+  "unsavedClose.discard": "Nie zapisuj",
+  "unsavedClose.cancel": "Anuluj",
+  "unsavedClose.save": "Zapisz"
 }

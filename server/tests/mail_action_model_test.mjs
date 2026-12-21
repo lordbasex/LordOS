@@ -27,6 +27,9 @@ eq(failure(err('offline', 'connection lost')), { key: 'mail.action.failedOffline
 eq(failure(err('server', 'NO [CANNOT] The mailbox is read-only')), { key: 'mail.action.failed', args: { reason: 'NO [CANNOT] The mailbox is read-only' } }, 'the server\'s words');
 eq(failure(err('server', '')), { key: 'mail.action.failed', args: { reason: 'server' } }, 'no text: the code');
 eq(failure(err('no-folder')), { key: 'mail.action.failed', args: { reason: 'no-folder' } }, 'a code alone');
+eq(failure(err('hands.refused', '')), { key: 'mail.crypto.err.hands', args: {} }, 'an agent refused: person-only words, not the server (RC1-08)');
+eq(failure(err('hands.refused', 'hands.refused')), { key: 'mail.crypto.err.hands', args: {} }, 'an agent refused: never the raw code');
+eq(failure({ message: 'hands.refused' }), { key: 'mail.crypto.err.hands', args: {} }, 'an agent refused, as a message');
 eq(failure(null), { key: 'mail.action.failedPlain', args: {} }, 'nothing known');
 eq(failure({}), { key: 'mail.action.failedPlain', args: {} }, 'an empty error');
 const hostile = failure(err('server', `NO line one\r\nline two\u0000\u001b[31m ${'x'.repeat(400)}`));

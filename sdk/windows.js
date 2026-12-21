@@ -721,7 +721,8 @@ export const wm = {
       // it stays, and it may be asking something (unsaved changes): on another desktop that must be seen.
       // A Linux window always answers false here: its app closes it, or asks in a window of its own.
       const w = windows.get().find((x) => x.id === id);
-      if (w && !w.args?.surface && !onActiveDesktop(w)) wm.focus(id);
+      // (RC1-07) a minimized one too: its question would be drawn in a window nobody sees (the Dock's Close)
+      if (w && !w.args?.surface && (w.minimized || !onActiveDesktop(w))) wm.focus(id);
       return false;
     }
     guards.delete(id);

@@ -727,6 +727,9 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     char sum[65];
     wanted_sum(w, nw, sum);
     if (!changed && sources_changed(sum)) changed = 1;
+    /* a Packages list that failed to download last time (#462): the index was built without it, and with every
+     * InRelease unchanged (Debian's main changes only at point releases) it would never be fetched again */
+    for (int k = 0; k < nw && !changed; k++) if (w[k].kind == 0 && access(w[k].path, F_OK)) changed = 1;
     Idx cur;
     if (!changed && !failures && !idx_open(&cur, PKG_DIR)) {
         /* no list changed since last time: the index is already up to date */
@@ -864,7 +867,8 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     if (wrote) write_featured(feat, feat_len, banner, banner_len);
     free(feat);
     free(banner);
-    if (wrote && !failures) sources_save(sum);
+    if (wrote && pk_missing) unlink(SOURCES_SUM);   /* an index missing a list (#462) is built again next time */
+    else if (wrote && !failures) sources_save(sum);
     free(notes);
     uint32_t count = idxb_count(b);
     idxb_free(b);

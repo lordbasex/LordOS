@@ -97,10 +97,48 @@ check('theme switch: the new window opened the file and played the note', docs.l
   JSON.stringify(last().annots));
 check('theme switch: still unsaved there', !!unsavedWorkOf(WIN2)?.dirty?.());
 
+// (QA 0.8.10.2 RC1-07) closing the window with the note not saved in a copy asks, as the Text Editor does
+const { texts, parents, removed } = globalThis.__lordTest;
+const live = () => [...styles.keys()].filter((id) => !removed.has(id)).map((id) => rt.instanceOf(id)).filter(Boolean);
+const dialog = () => live().find((n) => n.props?.accessibilityRole === 'dialog');
+const btn = (label) => {
+  for (const [id, v] of texts) {
+    if (v !== label || removed.has(id)) continue;
+    for (let p = parents.get(id), k = 0; p != null && k < 3; p = parents.get(p), k++) {
+      const n = rt.instanceOf(p);
+      if (n?.props?.accessibilityRole === 'button' && n.props.onClick && !removed.has(p)) return n;
+    }
+  }
+  return null;
+};
+const pressBtn = async (n) => { if (n) { __lordEvent('down', n.id, 5, 5, 0); __lordEvent('up', n.id, 5, 5, 0); await flush(); } };
+check('unsaved: closing the window is refused', wm.close(WIN2) === false);
+await flush();
+check('unsaved: the close asks "save changes?"', dialog()?.props?.accessibilityLabel === t('shell.unsavedClose.title', { name: 'doc.pdf' }), dialog()?.props?.accessibilityLabel);
+check('unsaved: the question offers Save a copy', !!btn(t('pdf.menu.saveCopy')));
+check('unsaved: Don\'t save is the person\'s own press (final)', btn(t('shell.unsavedClose.discard'))?.props?.handsFinal === true);
+await pressBtn(btn(t('shell.unsavedClose.cancel')));
+check('unsaved: Cancel keeps the window and its note', !dialog() && !!unsavedWorkOf(WIN2)?.dirty?.());
+
 // Undo after it takes the replayed note back, as before
 hooks = () => unsavedWorkOf(WIN2);
 __lordKey(0, 1, 'z', 'z', 'z', 2); __lordKey(0, 0, 'z', '', '', 2);      // Ctrl+Z
 await flush();
 const afterUndo = carried();
 check('undo after the remount: the journal drops it too', last().annots.length === 0 && !afterUndo.includes('nota r15'), `${JSON.stringify(last().annots)} ${afterUndo}`);
+check('nothing left to save: the window closes at once', wm.close(WIN2) === true);
+
+// a window with a note, closed: Don't save closes it and the note is gone with it (Save: photos_carry_scene.mjs)
+const WIN3 = 'pdf#3';
+const off3 = wm.setUnsavedWork(WIN3, { dirty: () => true, carry: () => back.get(WIN) });
+carryAcrossRemount();
+off3();
+rt.render(h(LocaleRoot, null, h(rt.View, { style: { width: 900, height: 600 } },
+  h(AppWindowContext.Provider, { value: { id: WIN3, args: ARGS, focused: true } }, h(PdfViewer)))));
+await flush();
+check('another window with the note: unsaved', !!unsavedWorkOf(WIN3)?.dirty?.());
+check('another window with the note: closing asks', wm.close(WIN3) === false);
+await flush();
+await pressBtn(btn(t('shell.unsavedClose.discard')));
+check('Don\'t save closes the window', !dialog() && unsavedWorkOf(WIN3) === null);
 process.exit(0);

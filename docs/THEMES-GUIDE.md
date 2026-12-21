@@ -98,6 +98,10 @@ but can't carry (Databases' pending changes and query text not run, a PDF form's
 Photos edits carry since the TL-1 follow-up) makes `themes.use` answer `false` with
 nothing changed; Settings asks first with `themes.unsavedWork()` and lists those apps in "Unsaved changes in open apps",
 whose **Switch anyway** (destructive, final, person-only) calls `themes.use(id, { discard: true })`.
+Closing such a window is a separate question: an app makes it ask "Save changes?" with
+`useUnsavedClose(dirty, { name, saveLabel, onSave })`, the same `dirty()` and its own save (PDF Viewer, Photos; QA
+0.8.10.2 RC1-07). Windows that `lord-server` keeps connected (Linux, Android, isolated apps) keep their minimized state
+across a switch (`settings.themeMinimized`, RC1-06).
 If the new theme throws while it starts, `lord-server` starts the theme that was running again from the bytes
 verified when it was loaded (`js_init_previous`), not from its file, which a package update may have replaced under
 the session; its `startShell()` puts the choice back and shows the same notification. The choice is stored as

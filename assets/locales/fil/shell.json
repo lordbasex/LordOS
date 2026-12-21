@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Nagsara ang app pagkabukas nito. Subukan ulit; kung patuloy itong nagsasara, baka hindi ito gumagana sa computer na ito.",
   "android.retry": "Subukang Muli",
   "android.close": "Isara",
-  "category.Android": "Mga app ng Android"
+  "category.Android": "Mga app ng Android",
+  "unsavedClose.title": "I-save ang mga pagbabago sa “{name}”?",
+  "unsavedClose.body": "Kung hindi mo ise-save ang mga ito, mawawala ang mga ito.",
+  "unsavedClose.discard": "Huwag i-save",
+  "unsavedClose.cancel": "Kanselahin",
+  "unsavedClose.save": "I-save"
 }

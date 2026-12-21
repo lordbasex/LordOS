@@ -1146,5 +1146,10 @@
   "android.appClosedHint": "أُغلق التطبيق فور فتحه. حاول مرة أخرى؛ وإذا استمر في الإغلاق فقد لا يعمل على هذا الحاسوب.",
   "android.retry": "المحاولة مجددًا",
   "android.close": "إغلاق",
-  "category.Android": "تطبيقات Android"
+  "category.Android": "تطبيقات Android",
+  "unsavedClose.title": "حفظ التغييرات في «{name}»؟",
+  "unsavedClose.body": "إن لم تحفظها فستضيع.",
+  "unsavedClose.discard": "عدم الحفظ",
+  "unsavedClose.cancel": "إلغاء",
+  "unsavedClose.save": "حفظ"
 }

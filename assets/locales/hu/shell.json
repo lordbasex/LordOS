@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Az alkalmazás megnyitás után azonnal bezárult. Próbálja újra; ha továbbra is bezárul, lehet, hogy nem működik ezen a számítógépen.",
   "android.retry": "Újra",
   "android.close": "Bezárás",
-  "category.Android": "Android-appok"
+  "category.Android": "Android-appok",
+  "unsavedClose.title": "Menti a(z) „{name}” változásait?",
+  "unsavedClose.body": "Ha nem menti őket, elvesznek.",
+  "unsavedClose.discard": "Nem mentem",
+  "unsavedClose.cancel": "Mégse",
+  "unsavedClose.save": "Mentés"
 }
