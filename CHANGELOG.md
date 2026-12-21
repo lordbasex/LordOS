@@ -10,6 +10,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Site: the header stays on one row and the footer lists the community channels.** The header and the footer are
+  now up to 1600px wide (the pages keep their width). The eleven links never wrap: they get tighter at 1500px and
+  1320px, and from 1240px down the drawer replaces them (it was 900px, with two rows in between and, in Spanish,
+  also above 1500px). Checked in Chrome at 17 widths from 360 to 2560px in en, es and pt, on the site and on the
+  blog, which takes this header and footer at build time. The footer has a new Community column: Reddit
+  (r/LordOS), the two Telegram addresses (t.me/LordOSOfficial, t.me/LordOSCommunity) and YouTube (@iperfex), each
+  with its mark (`icon` in `web/content/footer.json`).
+
 In development (the latest release is 0.8.10.1-beta).
 
 ### Security
