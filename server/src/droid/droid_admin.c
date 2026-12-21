@@ -1030,7 +1030,9 @@ static int choice_write(const AdminReq *r, const char *word, int on);
 static void mic_locked(const AdminReq *r, int on) {
     if (!person_ok(r)) return;
     if (choice_write(r, "mic", on)) { admin_err("android.micFailed", NULL); return; }
-    if (droida_running(r->uid, NULL) && prog_ok() && lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0)) {
+    /* a running Android whose launcher can't be run (gone, or not root's) is never told "done": the choice is saved,
+     * but its microphone may still be attached */
+    if (droida_running(r->uid, NULL) && (!prog_ok() || lord_droid(on ? "mic-on" : "mic-off", r->uid, NULL, 0))) {
         admin_err("android.micFailed", NULL);
         return;
     }

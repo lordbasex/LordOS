@@ -875,6 +875,15 @@ int main(void) {
               mst.st_uid == getuid() && mst.st_gid == me.gid, "mic file is root's 0640, the person's group");
     }
     CHECK(droida_mic(1001) == 0, "one person's microphone choice is not another's");
+    /* a running Android whose launcher can't be run is never told "off, done": its microphone may still be attached */
+    chmod(DROIDA_PROG, 0775);
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("ERR android.micFailed") && !ran[0] && droida_mic(1000) == 0, "mic off, launcher not root's: saved off, but an error: %s", said);
+    chmod(DROIDA_PROG, 0755);
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && droida_mic(1000) == 1, "mic on again: %s", said);
     static const char *const no_mic[] = { "", "1", "On", "on 1000", "/run/x", NULL };
     for (int i = 0; no_mic[i]; i++) {
         clear();

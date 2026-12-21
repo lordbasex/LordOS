@@ -165,16 +165,22 @@ const MIGRATIONS = [
     // a saved false is never a choice: it turns on. The switch in Settings → Appearance → Window options is the choice.
     return s.gtkAppMenus === false ? { ...s, gtkAppMenus: true } : s;
   }],
-  [12, carryAndroidMic],  // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
+  [12, (s) => {           // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
+    if (s && s.android && s.android.mic === true) androidMicCarried = true;
+    return dropAndroidMic(s);
+  }],
 ];
-// Migration 12: settings.android.mic (true) leaves the settings; micCarry asks sdk/androidsys.js carryMicChoice to hand it
-// to root once (android-mic on) at the desktop's start. Android starts with the microphone only from root's saved choice,
-// so without the carry a person who had turned it on would find it off. Anything else in settings.android stays.
-export function carryAndroidMic(s) {
+// Migration 12: settings.android.mic leaves the settings. A true one is remembered for this session only
+// (takeAndroidMicCarry), never written back: sdk/androidsys.js carryMicChoice hands it to root once (android-mic on) at
+// the desktop's start. Nothing in the settings stays to turn the microphone on later; if that one ask fails, the
+// microphone stays off (the person turns it on again). Anything else in settings.android stays.
+let androidMicCarried = false;
+export function takeAndroidMicCarry() { const v = androidMicCarried; androidMicCarried = false; return v; }
+export function dropAndroidMic(s) {
   const a = s && s.android;
   if (!a || typeof a !== 'object' || !('mic' in a)) return s;
   const { mic, ...rest } = a;
-  return { ...s, android: mic === true ? { ...rest, micCarry: true } : rest };
+  return { ...s, android: rest };
 }
 // a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
 function userThemeInstalled(id) {

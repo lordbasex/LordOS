@@ -28,15 +28,15 @@
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush,
-//                               micCarry (a microphone choice from before 0.8.10.2's move to root, carried once) }
-//   carryMicChoice()            hands that old choice to root once (android-mic on), at the desktop's start
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush }
+//   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
+//                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
 import { createStore } from './store.js';
 import { admin } from './admin.js';
-import { settings } from './settings.js';
+import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
 import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
@@ -78,10 +78,9 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting: micCarry is only the
-  // choice an older version kept here, until carryMicChoice has handed it to root (settings.js migration 12)
+  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
   return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
-    microgPush: a.microgPush === true, micCarry: a.micCarry === true };
+    microgPush: a.microgPush === true };
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -301,16 +300,13 @@ export function setAndroidMic(on) {
   return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
 }
 
-// X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic (settings.js migration 12 turned
-// it into micCarry) is handed to root once, at the desktop's start: android-mic on. The flag stays until root took it
-// (asked again at the next start); never for an AI agent's input.
-let micCarrying = false;
-export function carryMicChoice() {
-  if (micCarrying || !androidPrefs().micCarry || agentInput()) return Promise.resolve(false);
-  micCarrying = true;
-  return admin.run('android-mic', 'on', null, { quiet: true })
-    .then(() => { setAndroidPrefs({ micCarry: false }); return true; }, () => false)
-    .finally(() => { micCarrying = false; refreshAndroidSys(); });
+// X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic is handed to root once, at the
+// desktop's start: android-mic on. settings.js migration 12 removed it from the settings and remembers it only for this
+// session (takeAndroidMicCarry, taken here once), so nothing in the settings can turn the microphone on later; if the ask
+// fails it stays off (fail closed). Never for an AI agent's input.
+export function carryMicChoice(take = takeAndroidMicCarry) {
+  if (agentInput() || !take()) return Promise.resolve(false);
+  return admin.run('android-mic', 'on', null, { quiet: true }).then(() => true, () => false).finally(refreshAndroidSys);
 }
 
 export function androidSupported() {

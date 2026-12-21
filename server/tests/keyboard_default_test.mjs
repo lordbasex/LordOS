@@ -15,8 +15,8 @@ if (!esbuild) { console.log('needs node_modules (esbuild)'); process.exit(1); }
 
 const entry = `
 import { keyboard, systemKeyboards } from './sdk/keyboard.js';
-import { settings, migrateSettings } from './sdk/settings.js';
-globalThis.__out = { keyboard, systemKeyboards, settings, migrateSettings };`;
+import { settings, migrateSettings, takeAndroidMicCarry } from './sdk/settings.js';
+globalThis.__out = { keyboard, systemKeyboards, settings, migrateSettings, takeAndroidMicCarry };`;
 const stub = {
   name: 'runtime-stub',
   setup(b) {
@@ -47,7 +47,7 @@ async function session(file, system) {
   return { ...globalThis.__out, sets };
 }
 
-const { systemKeyboards, migrateSettings } = await session('', { layouts: 'us', variants: '' });
+const { systemKeyboards, migrateSettings, takeAndroidMicCarry } = await session('', { layouts: 'us', variants: '' });
 eq('system: one layout', systemKeyboards({ layouts: 'gb', variants: '' }), [{ layout: 'gb', variant: '' }]);
 eq('system: two layouts with variants', systemKeyboards({ layouts: 'us,latam', variants: ',deadtilde' }),
   [{ layout: 'us', variant: '' }, { layout: 'latam', variant: 'deadtilde' }]);
@@ -107,16 +107,21 @@ eq('migration 10: runs once (a community Celeste chosen later stays)', migrateSe
 eq('migration 11: the prototype\'s saved false turns on', migrateSettings({ schema: 10, gtkAppMenus: false }), { schema: 12, gtkAppMenus: true });
 eq('migration 11: nothing saved, nothing added', migrateSettings({ schema: 10 }), { schema: 12 });
 eq('migration 11: runs once (the switch turned off later stays off)', migrateSettings({ schema: 12, gtkAppMenus: false }).gtkAppMenus, false);
-// migration 12 (Android release, 2026-12-21): the Android microphone choice became root's (android-mic, X28): a saved
-// true becomes micCarry (handed to root once at the desktop's start), a saved false just leaves; idempotent
-eq('migration 12: mic on becomes the carry', migrateSettings({ schema: 11, android: { idleMinutes: 5, mic: true, background: ['a.b'] } }),
-  { schema: 12, android: { idleMinutes: 5, background: ['a.b'], micCarry: true } });
+// migration 12 (Android release, 2026-12-21): the Android microphone choice became root's (android-mic, X28): it leaves
+// the settings; a true one is remembered for this session only (takeAndroidMicCarry, handed to root once at the
+// desktop's start), never written back; idempotent
+takeAndroidMicCarry();
+eq('migration 12: mic on leaves the settings', migrateSettings({ schema: 11, android: { idleMinutes: 5, mic: true, background: ['a.b'] } }),
+  { schema: 12, android: { idleMinutes: 5, background: ['a.b'] } });
+eq('migration 12: and is remembered for this session, taken once', [takeAndroidMicCarry(), takeAndroidMicCarry()], [true, false]);
 eq('migration 12: mic off just leaves', migrateSettings({ schema: 11, android: { mic: false, microgPush: true } }), { schema: 12, android: { microgPush: true } });
+eq('migration 12: mic off is never carried', takeAndroidMicCarry(), false);
 eq('migration 12: no Android settings, nothing added', migrateSettings({ schema: 11 }), { schema: 12 });
 {
   const once = migrateSettings({ schema: 11, android: { mic: true } });
   eq('migration 12: runs once (applied again, the same)', migrateSettings(once), once);
-  eq('migration 12: a mic written after it is never carried', migrateSettings({ schema: 12, android: { mic: true } }), { schema: 12, android: { mic: true } });
+  takeAndroidMicCarry();
+  eq('migration 12: a mic written after it is never carried', [migrateSettings({ schema: 12, android: { mic: true } }), takeAndroidMicCarry()], [{ schema: 12, android: { mic: true } }, false]);
 }
 s = await session(JSON.stringify({ schema: 9, theme: 'celeste', mode: 'light' }), { layouts: 'us', variants: '' });
 eq('a Celeste user after the update: Flow, the mode kept', [s.settings.get().theme, s.settings.get().mode, s.settings.get().themeMoved], ['default', 'light', 'celeste']);
