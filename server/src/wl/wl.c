@@ -759,9 +759,27 @@ static void work_bounds(Surf *s, int *w, int *h);
  * size is (a transient commit of the old size, once or twice, still gets it again). */
 #define SIZE_REFUSED_MAX 3
 static int size_refused(const Surf *s, int w, int h) { return s->ref_n >= SIZE_REFUSED_MAX && s->ref_w == w && s->ref_h == h; }
+/* A size refused fewer than SIZE_REFUSED_MAX times is asked again where a frame is laid out or painted (wl_sync_sizes,
+ * wl_paint). A window that isn't painted (nobody watching a headless session, the displays off) is laid out only when
+ * something changes the tree, and a frame that doesn't follow the app changes nothing: the second and third asks waited
+ * for something else, the clock's next minute, and an app that refused once only on the way to the size asked kept the
+ * wrong one until then. So a refusal also asks for a sync RESYNC_MS later (the main loop, wl_resync_wait): past the
+ * theme's turn with the "geometry" event, so a frame that does follow the app is the size compared. */
+#define RESYNC_MS 40
+static unsigned resync_at;
+static int resync_pending;
 static void size_refusal(Surf *s, int w, int h) {
     if (s->ref_n > 0 && s->ref_w == w && s->ref_h == h) { if (s->ref_n < SIZE_REFUSED_MAX) s->ref_n++; }
     else { s->ref_w = w; s->ref_h = h; s->ref_n = 1; }
+    if (s->ref_n < SIZE_REFUSED_MAX && !resync_pending) { resync_pending = 1; resync_at = now_ms() + RESYNC_MS; }
+}
+/* ms until the sync a refusal asked for (0: now, and it is taken), -1 if none waits */
+double wl_resync_wait(void) {
+    if (!resync_pending) return -1;
+    int left = (int)(resync_at - now_ms());
+    if (left > 0) return left;
+    resync_pending = 0;
+    return 0;
 }
 /* The frame asked an X11 window for a size its WM_NORMAL_HINTS do not allow (xwm_resize keeps it within them): the
  * window may already be at its limit and answer nothing, so the size it has is told to the theme here, as an app's own

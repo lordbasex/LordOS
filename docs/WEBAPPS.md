@@ -459,23 +459,23 @@ How it is built (`server/src/web/webwin.c`, `webengine.c`, `webmain.c`):
   system's identity), picked from a closed list in Settings (never typed), in this order. `<version>` is always
   `LORD_VERSION`, the installed LordOS's, never written by hand.
   - `chrome`, **Chrome on Linux**, the default (a profile without the key):
-    `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`,
+    `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36`,
     exactly what desktop Chrome on Linux sends, nothing added. Chrome's reduced user agent says `Linux x86_64` on
     every Linux, an ARM one too, so this string is the same on `aarch64`. Since the calls work (in development,
     "Calls" below) Chrome is also Chrome in the two other places sites look, from the same table
-    (`webua.h`, `webua.c`; Chrome's whole version `WEBPAGE_CHROME_FULL`, `158.0.8127.107`, next to the string's major in
+    (`webua.h`, `webua.c`; Chrome's whole version `WEBPAGE_CHROME_FULL`, `159.0.8154.112`, next to the string's major in
     `webpage.h`): the **User-Agent Client Hints** on the page's requests and **`navigator.userAgentData`**. Both are
     exactly what Chrome 158 on Linux sent and answered on 2026-11-25 (a throwaway profile against a local echo server):
     - every request to a secure origin (https, or http on localhost) carries `Sec-CH-UA: "Chromium";v="158",
       "Not.A/Brand";v="24", "Google Chrome";v="158"`, `Sec-CH-UA-Mobile: ?0` and `Sec-CH-UA-Platform: "Linux"`. The
       third brand ("GREASE") and the order change with each major, worked out as Chromium does
-      (`webua_brands`; checked for 120, 124 and 158);
+      (`webua_brands`; checked for 120, 124 and 158; for 159, the current major, `"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`);
     - after the app's own site sends `Accept-CH` (read on the main frame's responses inside the app's scope and on its
       origin only, `webcall_hints_site`, kept in the profile's `state.json`, `clientHints`, as Chrome keeps it; another
       site's, a sign-in's or a redirect's, is neither kept nor logged, so no trail of other sites is written), that
       site's own requests also carry the ones it named:
-      `Sec-CH-UA-Full-Version-List` (`"Chromium";v="158.0.8127.107", "Not.A/Brand";v="24.0.0.0", "Google
-      Chrome";v="158.0.8127.107"`), `-Full-Version`, `-Platform-Version` (`""`), `-Arch` (`"x86"`; `"arm"` on
+      `Sec-CH-UA-Full-Version-List` (`"Google Chrome";v="159.0.8154.112", "Not/A)Brand";v="8.0.0.0",
+      "Chromium";v="159.0.8154.112"`: Chromium's order and brand for 159), `-Full-Version`, `-Platform-Version` (`""`), `-Arch` (`"x86"`; `"arm"` on
       `aarch64`), `-Bitness` (`"64"`), `-Model` (`""`), `-WoW64` (`?0`), `-Form-Factors` (`"Desktop"`). Another site's
       requests from that page carry only the first three (no Permissions-Policy delegation, a limit);
     - `navigator.userAgentData` in a secure context (brands, `mobile` false, `platform` "Linux", `getHighEntropyValues()`
@@ -492,9 +492,9 @@ How it is built (`server/src/web/webwin.c`, `webengine.c`, `webmain.c`):
     removes both at once. Checked by `build/webua-test` (the table, GREASE, every header, Accept-CH, the state file)
     and `tests/webcalls_check.py` (the real engine against Chrome 158's captured headers and values).
   - `edge`, **Edge on Linux**: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)
-    Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0`, what desktop Edge on Linux sends, without LordOS's token. For the
+    Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0`, what desktop Edge on Linux sends, without LordOS's token. For the
     office, mail and team chat sites of Edge's own maker, which expect it.
-  - `firefox`, **Firefox on Linux**: `Mozilla/5.0 (X11; Linux <machine>; rv:161.0) Gecko/20100101 Firefox/161.0`.
+  - `firefox`, **Firefox on Linux**: `Mozilla/5.0 (X11; Linux <machine>; rv:162.0) Gecko/20100101 Firefox/162.0`.
     Firefox names its processor (`x86_64`, `aarch64`); a machine name that isn't `[A-Za-z0-9_]` becomes `x86_64`.
   - `lordos`, **LordOS (WebKit)**: the string every app had before, `Mozilla/5.0 (X11; Linux <machine>)
     AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 LordOS/<version>`: Linux, WebKit's own

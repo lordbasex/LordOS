@@ -52,6 +52,7 @@
   "settings.removed": "Android togs bort.",
   "settings.removing": "Tar bort Android…",
   "settings.needsPc": "Android-appar kräver tills vidare en 64-bitars dator (x86-64).",
+  "settings.soon": "Kommer snart: Android-appar är fortfarande under utveckling och kommer i en senare version av LordOS. Det finns inget att slå på än.",
   "settings.start": "Starta Android",
   "settings.starting": "Startar Android…",
   "settings.openAndroidSettings": "Öppna Android-inställningar",

@@ -10,10 +10,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-In development (the latest release is 0.8.10.1-beta).
+In development (the latest release is 0.8.10.2-beta).
 
 ### Security
-
 - **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW; Android, in development).**
   Settings → Android's microphone switch was marked only final, on a page that is person-only but not `'never'`, so an
   AI agent at `full` could press it. `setAndroidMic` also saved `settings.android.mic` before the guarded
@@ -40,6 +39,24 @@ In development (the latest release is 0.8.10.1-beta).
   sweep), migration 12 in `tests/keyboard_default_test.mjs` (the key removed, a true remembered once and never written
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
+
+## [0.8.10.2-beta] - 2026-12-21
+
+The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
+native app and Mail's sending is always the person's (Hands); Wayland limits per app (open files, a flood, a busy
+client); Files lists folders of more than 5000 items whole and shows files created outside it; unsaved work in the
+Text Editor, PDF Viewer, Photos, Mail, Contacts, Calendar and Databases survives a language or style change; local
+calendars and reminders survive a reboot (#503); the login screen no longer freezes after a wake with Broadcom Wi-Fi
+(#369); the installer erases a whole disk again and Install works after the password was cleared (#396); the Store
+installs Disk Formats again (#462); and the fixes of the QA rounds and of both release candidates. **Android apps are
+not part of this release**: they stay in development (no `lordos-bridge-android` package, no Android image; the Store
+and Settings no longer offer it), and the Android entries below are labelled "in development". Its arm64 images and
+packages follow in the same release.
+Themes pinned to LordOS-themes-official@0a5b07a72d3c.
+The paper's edition of 2026-12-21 ("0.8.10.2 Beta"), the Desktops, Mail and Calendar and Private by design pages and
+the FAQ describe it.
+
+### Security
 
 - **HC-1: an irreversible delete is final everywhere, in every native app (QA Round 15, 2026-12-20).** In Contacts
   (an isolated app) an agent deleted a contact for good by its coordinates: the "Delete …? This cannot be undone."
@@ -570,6 +587,138 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
+  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
+  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
+  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
+  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
+  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
+  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
+  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
+  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
+  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
+  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
+  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
+  it failed in the unseen session before the fix.
+- **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
+  "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
+  every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
+  CPU and the store's helpers. Turning it on could only fail: "the server answered 404" for the images on a fresh
+  install, "No package named lordos-bridge-android" where they were there. Availability now comes from facts:
+  `available()` is true only when `lord-droid` (the `lordos-bridge-android` package) is installed, or a configured
+  source carries that package for this computer (a candidate in lord-server's package index, new
+  `js_pkg_has_candidate()` in `js_pkg.c`). Otherwise Android is in development on that system: the Store keeps its
+  "Soon" row with no Android catalogue, and Settings → Android says "Soon" with a note that Android apps arrive in a
+  later version, and no switch (`androidsysmodel.js androidOffer`: `on`, `soon`, `needsPc`, `off`; new
+  `android.settings.soon` text in all 35 languages). `turnOnAndroid()` refuses before downloading anything there.
+  `androidSys.offered` is read again on the Android tick, and the Store starts its Android apps when it turns true, so
+  a source that starts carrying the package (the later Android release), or the package being installed, needs no new
+  session. Where the bridge is installed (the maintainer's PC) everything works as before. Tests: the model's cases
+  (`android_sys_model_test.mjs`) and a new scene (`android_offer_scene.mjs`, 13 checks: Settings and the Store with no
+  source, then with one, then installed, then arm64).
+- **RC1-02: Files' status bar with a folder of 60 000 items.** The cap notice ("Only part of this folder is shown
+  (limit: 50,000); it has more items.") was joined into the status bar mid-sentence (", Only…", "items.,"), ran under
+  the zoom slider and the count read "50000". The notice stays in its own bar over the items (outside every app skin
+  region); the status bar keeps the count, the selection and the free space, with the counts in the language's number
+  format ("50.000 elementos", "50,000 items"), and its text now ends in "…" before the zoom control instead of under
+  it. `sdk/i18n.js` `t()` takes `plural` (the number that picks the plural form) for a `{count}` that comes already
+  formatted. Test: `tests/i18n_plural_test.mjs` (en, es, pt).
+- **RC1-03: Mail's list title clipped at its start.** "Todas las bandejas de entrada", aligned to the end next to the
+  Focused/Other tabs and wider than the room left, lost its first letters ("odas las bandejas…"). It now shrinks and
+  ends in "…" (`minWidth: 0`, `textOverflow: 'ellipsis'`).
+- **RC1-08: Mail blamed the server for an agent's refused delete.** An agent's delete in the Trash (person-only since
+  HC-1) showed "The server didn't make that change, so Mail left it as it was: hands.refused". A `hands.refused`
+  answer now shows Mail's own person-only line ("Only you can do this: an AI agent's input never can.", existing
+  string, all languages). Test: `tests/mail_action_model_test.mjs`.
+- **RC1-10: Monitor listed the network connectors as "exe".** lord-server starts its connectors (lord-net-sql,
+  lord-net-store, lord-net-mail, lord-net-android-store) through `/proc/self/exe`, so the kernel names them "exe". The
+  Processes tab, Get Info and the connections list now show argv[0]'s base name when the kernel's name is "exe", or
+  when it is the 15-character cut of argv[0] ("lord-net-androi" → "lord-net-android-store"), and only when argv[0] is a
+  plain name (`proc_display_name`, `server/src/monitor/procctl.c`; the protected-process checks still use the kernel's
+  name). Test: `build/procctl-test`.
+- **PDF Viewer and Photos: closing a window with unsaved work asks first (QA 0.8.10.2 RC1, RC1-07).** PDF annotations
+  or form values not saved in a copy, and a Photos edit not saved as a copy, were lost at the close (the red button,
+  the Dock's Close, an agent's `close_window`) with no question; the Text Editor asked. A new SDK hook,
+  `useUnsavedClose(dirty, { name, saveLabel, onSave })` (`sdk/components.jsx`), takes the same `dirty()` the app gives
+  `useUnsavedWork` and sets a close guard that shows "Save changes to “name”?" with Don't save (the person's own press,
+  `final`), Cancel and the app's own save ("Save a copy", "Save as copy"): the window closes only once the copy is
+  written (both apps' save now answers whether it was), and stays when it couldn't be. The sheet is a dialog, so
+  `close_window` tells an agent the window is asking. A guarded window that is minimized comes forward when its close
+  is refused, so its question is seen (`wm.close`). New strings `shell.unsavedClose.*` in all 35 languages (the
+  Editor's own wording). Tests: `pdf_carry_scene.mjs` and `photos_carry_scene.mjs` (closing asks, Cancel keeps the
+  work, Don't save and Save as copy close; a clean window closes at once), failing before.
+- **Photos: a crop came back lost after a theme switch made with the window minimized (RC1-05).** The crop is kept in
+  the picture's pixels and turned into the viewer's when the window opens again, through the size of the viewer's
+  box. The new theme opens a minimized window and minimizes it before its first layout (`display: none`), so that
+  box was 0 × 0 and the crop became 0 × 0: the picture was back at its whole size. Now the carried crop waits for a
+  laid-out box, and a window that has none carries the last crop it showed. Test: `photos_carry_scene.mjs`.
+- **A minimized Mail window (or any window lord-server keeps connected: Linux, Android, isolated apps) came back shown
+  after a theme switch (RC1-06).** The LordOS app windows' minimized state already went in `themeReopen`; the windows
+  lord-server announces again had nothing. `themes.use` now saves which of them were minimized
+  (`settings.themeMinimized`, by surface, read and emptied once by the new context and put back if the switch didn't
+  happen) and each is minimized again as it is announced (`sdk/themestack.js`, `sdk/themestackmodel.js minimizedOf`).
+- **Mail: after a live change of language a compose window's title became "Mail" (RC1-04).** On a language change
+  the SDK put the app's name over the title of every isolated app window (`sdk/wayland.js`); the compose window's own
+  `setTitle` changed nothing (its title was the same), so the subject never came back. Now lord-server's last title for
+  each window is remembered, and only a window titled with nothing or its app id gets the app's name in the new
+  language. Test: `surface_carry_scene.mjs` (new, in `make test` for Flow, Classic and Workspaces), with RC1-06.
+- **lord-doc helpers were left running after theme switches (RC1-09).** A theme switch discards the JS context
+  without running its windows' close, and nothing closed its lord-doc sessions: every switch made with a PDF open left
+  its helper behind (QA counted three, about 86 MB, with no PDF window open). `js_shutdown` now ends them with the
+  context (`doc_close_all`: the helpers end, the events left for that context are dropped, its images and blobs
+  released; ids keep counting so nothing late matches a new session), and the next context starts its own. Test:
+  `tests/theme_switch_headless.sh` round 5 (a theme opens a PDF session, switches; no lord-doc child is left), failing
+  before.
+- **The Store could not install Disk Formats: "lordos-disk-formats depends on exfatprogs, which cannot be installed"
+  (#462).** exfatprogs is in Debian 13's main and apt installed it; the plan fails with exactly this message when the
+  package engine's own index lacks Debian's main (inferred: the report has no logs; with trixie's main in the index the
+  0.8.10.1 ISO's status plans exfatprogs fine). On a fresh 0.8.10.1 ntfs-3g, dosfstools and lordos are already
+  installed, so exfatprogs is the one name the item needs from main. How the index loses main: when one list download
+  fails (a dropped connection on a slow link, a mirror hiccup), pkg-update still writes the index from the lists it has
+  and reports "updated with problems", and it also saved the sources summary, so the next update, with every InRelease
+  unchanged (trixie's main changes only at point releases), answered "up to date" and never fetched the missing list
+  again. Now an update rebuilds whenever a Packages list the index is built from is not on disk, and an index built with
+  a missing list drops the sources summary (`pkg/pkg.c`). Building such a partial index also showed a use-after-free in
+  the root helper: `idxb_write` parsed each package's Provides straight from the string table while interning the
+  provided names into the same table, and when a name was new (as in an index without main) the table moved under the
+  parser; pkg-update crashed (SIGSEGV) or could read freed memory. The Provides text is now parsed from a copy
+  (`pkg/idx.c`). Checked by hand in a chroot of the 0.8.10.1 ISO's system with trixie's main Packages download refused
+  once: the old engine crashed building the partial index; with only the `idx.c` fix it said "updated with problems",
+  then "up to date" with the issue's message; with both, the next update fetched the 19 missing lists and the plan
+  installs exfatprogs. Tests: `build/pkg-test` `test_disk_formats` (a fixture modeled on trixie's and lordos.org's
+  entries and the ISO's status: without main, the issue's message; with main, exactly exfatprogs and
+  lordos-disk-formats; 4,000 provided names that grow the string table, each still pointing at its package), and a new
+  `build/pkg-asan-test` suite, the whole pkg-test under AddressSanitizer, which fails on the old `idxb_write`. The
+  refetch in `pkg.c` has no automatic test (pkg-update has no seam for a local repository and a fixed PKG_DIR).
+- **The login screen froze after a wake on a laptop with Broadcom (brcmfmac) Wi-Fi (issue #369).**
+  `lord.net.interfaces()` read `/proc/net/wireless` and asked nl80211 and rtnetlink on lord-server's only thread. A
+  Wi-Fi driver that hangs after resume leaves that read in D state (holding the RTNL lock), and every click and key
+  froze with it, on the login screen (its LAN address) and on the desktop (menu bar, Control Center, widgets). Now
+  `lord.net.interfaces()` and `lord.net.routes()` are read on a worker thread (`server/src/net/netcache.c`): the
+  interface's thread waits for a fresh answer at most 200 ms and otherwise gets the last list it had (`[]` before the
+  first one). A read that stays stuck holds one thread and is not waited for again; no second read starts until it
+  returns, and the next call after it does reads fresh. The table of root's network daemons in `/proc` that the read
+  uses is now kept under a lock, and the netlink sequence counter is atomic. New suite `build/netcache-test`: a source
+  blocked like the hung driver leaves the caller waiting at most the bound and then answering at once (with the old
+  synchronous read the same test hangs).
+- **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
+  kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
+  keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so
+  its cache starts "locked" and the key comes a few seconds later (`MQ_CACHEKEY`). Calendars were read only once, at
+  that locked start: nothing could be opened, the three empty first-run collections ("Personal", "Reminders",
+  "Contacts") stood in, and when the key came only mail accounts were synced again. The apps showed empty calendars,
+  and the next change wrote that empty list over what was on disk (the collection list and the default calendar's and
+  list's index), so the data of the earlier session was lost for good. Now, when the key comes, lord-maild reads the
+  calendars, reminders lists and address books it kept, under the same lock that guards every save (no save runs in
+  between), fills the collections in place (a sync thread may hold one), drops a first-run placeholder that held
+  nothing when the disk has one of its kind, writes a collection made while locked, and tells the apps everything
+  changed (`pim-changed` `all`). While locked, deleting an item or a collection no longer removes a file or folder an
+  earlier session kept under the same name. New test: `tests/mail_fixture/pim_persist_scenario.py` (in `make test`),
+  the real lord-maild through `maild-cli`, whose `mail_cache_key` now plays a keyring that opens late
+  (`LORD_TEST_CACHEKEY`, `LORD_TEST_CACHEKEY_LOCKED`; a test tool, never installed): calendars, an event, a reminder
+  and a rename survive two restarts with a late key, a calendar made while locked is kept, and no placeholder is left
+  beside them. It failed before the fix (10 checks). Collections already overwritten on an affected system are not
+  restored by this change.
 - **The installer: Install did nothing after the password was cleared.** The account's password and its repeat are
   secret fields that lord-server wipes five minutes after they were opened (a security limit, unchanged). Pressing
   Install in "Install LordOS now?" after that went back to the account's step but left the confirmation on top, so the
@@ -1770,7 +1919,26 @@ In development (the latest release is 0.8.10.1-beta).
     grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
 
 ### Changed
-
+- **Web apps' Browser identity follows the current browsers** (docs/RELEASING.md step 1, 2026-12-21):
+  `WEBPAGE_CHROME_FULL` is `159.0.8154.112` (Chrome's stable update for Linux of 2026-12-17; the major moves to 159),
+  `WEBPAGE_EDGE_MAJOR` 159 (Edge 159.0.4402.55, stable since 2026-12-10) and `WEBPAGE_FIREFOX_MAJOR` 162 (Firefox 162,
+  2026-12-08), in `server/src/web/webpage.h`. A stale major is what makes sites treat a browser as outdated. With
+  the new major the Client Hints' brands follow Chromium's own order and GREASE brand for 159 (`"Google
+  Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`, computed by `webua_brands`). `build/webua-test`, `build/webapp-test` and docs/WEBAPPS.md ("Browser identity") quote the new numbers.
+- **Site: the header stays on one row and the footer lists the community channels.** The header and the footer are
+  now up to 1600px wide (the pages keep their width). The eleven links never wrap: they get tighter at 1500px and
+  1320px, and from 1240px down the drawer replaces them (it was 900px, with two rows in between and, in Spanish,
+  also above 1500px). Checked in Chrome at 17 widths from 360 to 2560px in en, es and pt, on the site and on the
+  blog, which takes this header and footer at build time. The footer has a new Community column: Reddit
+  (r/LordOS), the two Telegram addresses (t.me/LordOSOfficial, t.me/LordOSCommunity) and YouTube (@iperfex), each
+  with its mark (`icon` in `web/content/footer.json`).
+- **The paper and the site name 0.8.10.2-beta as the latest release (2026-12-21).** `web/content/paper/paper.{en,es,pt}.md`
+  and `meta.json` (version "0.8.10.2 Beta"): the work merged since 0.8.10.1 is labelled "since 0.8.10.2" (Files' live
+  folders, Mail's sending, Wayland limits per app, Hands' final deletes, unsaved work across a switch), Android apps stay in
+  development and the release ships without them; new text for big folders up to 50,000 items (with the development PC's
+  numbers), app search in every language, PDF and Photos asking before closing, and the fixes for #503, #369, #462 and the
+  installer's Erase; §10.2 no longer says a theme switch loses unsaved text, and lists what is still lost. A new section
+  in `docs/PAPER-VALIDATION.md`; features (desktops, mail-calendar, private-by-design) and the FAQ updated in en, es and pt.
 - Site and README: the arm64 downloads (the arm64 live ISO, the Raspberry Pi 5 image and the arm64 package) point at 0.8.10.1-beta, published for arm64 on 13 December 2026; the FAQ names 0.8.10.1 as the latest release.
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
   `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
@@ -24053,7 +24221,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...HEAD
+[0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta

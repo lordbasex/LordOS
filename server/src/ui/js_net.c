@@ -5,6 +5,7 @@
  * changes (links, addresses, routes) arrive at __lordNet(what), with what = link | addr | route. */
 #include "js_net.h"
 #include "../net/net.h"
+#include "../net/netcache.h"
 #include "js_err.h"
 #include "js_secsrc.h"
 #include "../admin.h"
@@ -24,14 +25,20 @@ static JSValue json_or_null(JSContext *c, char *j, const char *what) {
     return v;
 }
 
+/* Interfaces and routes come from rtnetlink, nl80211 and /proc/net/wireless, which a hung Wi-Fi driver can block for
+ * good (issue #369): they are read on a worker and the interface's thread waits for them at most NETCACHE_WAIT_MS,
+ * then answers with the last list it has. */
+static NetCache ifs_cache = NETCACHE_INIT(net_interfaces_json, "[]");
+static NetCache routes_cache = NETCACHE_INIT(net_routes_json, "[]");
+
 static JSValue f_interfaces(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    return json_or_null(c, net_interfaces_json(), "<net.interfaces>");
+    return json_or_null(c, netcache_get(&ifs_cache, NETCACHE_WAIT_MS), "<net.interfaces>");
 }
 
 static JSValue f_routes(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
-    return json_or_null(c, net_routes_json(), "<net.routes>");
+    return json_or_null(c, netcache_get(&routes_cache, NETCACHE_WAIT_MS), "<net.routes>");
 }
 
 static JSValue f_dns(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

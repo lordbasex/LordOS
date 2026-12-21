@@ -468,9 +468,15 @@ const source = {
   turnOn: () => { openSettings(); return true; },
 };
 
-let started = false;
+let started = false, waiting = false;
 export function startAndroidStore() {
-  if (started || !available()) return;
+  if (started) return;
+  if (!available()) {
+    // not offered yet (QA RC1-01: a release without Android, so the Store says "Soon"); it starts once a source carries
+    // lordos-bridge-android or it gets installed (androidsys.js reads that again on its tick: androidSys.offered)
+    if (!waiting && api()) { waiting = true; androidSys.subscribe(() => { if (!started && androidSys.get().offered) startAndroidStore(); }); }
+    return;
+  }
   started = true;
   patch({ available: true });
   setAndroidSource(source);

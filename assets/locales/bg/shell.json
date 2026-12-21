@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Приложението се затвори веднага след отварянето. Опитайте отново; ако продължава да се затваря, може да не работи на този компютър.",
   "android.retry": "Опитай отново",
   "android.close": "Затвори",
-  "category.Android": "Приложения за Android"
+  "category.Android": "Приложения за Android",
+  "unsavedClose.title": "Да се запишат ли промените в „{name}“?",
+  "unsavedClose.body": "Ако не ги запишете, ще бъдат загубени.",
+  "unsavedClose.discard": "Не записвай",
+  "unsavedClose.cancel": "Отказ",
+  "unsavedClose.save": "Запиши"
 }

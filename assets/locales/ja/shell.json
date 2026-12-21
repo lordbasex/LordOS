@@ -1111,5 +1111,10 @@
   "android.appClosedHint": "アプリは開いてすぐに閉じました。もう一度お試しください。閉じ続ける場合は、このコンピューターでは動作しない可能性があります。",
   "android.retry": "再試行",
   "android.close": "閉じる",
-  "category.Android": "Android アプリ"
+  "category.Android": "Android アプリ",
+  "unsavedClose.title": "「{name}」への変更を保存しますか？",
+  "unsavedClose.body": "保存しないと、変更内容は失われます。",
+  "unsavedClose.discard": "保存しない",
+  "unsavedClose.cancel": "キャンセル",
+  "unsavedClose.save": "保存"
 }

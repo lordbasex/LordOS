@@ -5,7 +5,11 @@
  * is the last input). Every row comes from lines lord-server checked again (fdline_parse, droidstore/astore.h); JS never
  * passes a URL, a hash, a size or a path, only a repository id, a package and a versionCode.
  *
- *   available()                  → x86-64, and lord-fdroid is installed next to lord-server
+ *   available()                  → x86-64, lord-fdroid and lord-fetch are installed next to lord-server, and Android is
+ *                                  really offered here: lord-droid (the lordos-bridge-android package) is installed, or
+ *                                  a configured source carries that package (js_pkg_has_candidate). Otherwise Android
+ *                                  is "in development" on this system and the Store and Settings say "Soon" (QA RC1-01:
+ *                                  a release without Android offered 6090 apps and a switch that could only fail)
  *   device()                     → { arch: 'x86_64', sdk: 36 }
  *   repos()                      → [{ id, name, on, updated, apps, error, expired }]: F-Droid, IzzyOnDroid and (C8,
  *                                  approved 2026-12-08) "commercial", the official vendor APKs of the release-signed list
@@ -39,6 +43,7 @@
 #endif
 #include "js_androidstore.h"
 #include "js.h"
+#include "js_pkg.h"
 #include "ui.h"
 #include "../admin.h"
 #include "../droid/droid_admin.h"
@@ -54,6 +59,9 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+/* the package that brings Android (sdk/androidsys.js ANDROID_PACKAGE) */
+#define ANDROID_BRIDGE_PKG "lordos-bridge-android"
 
 static char last_error[ASJ_ERR_MAX];
 static int person_depth;
@@ -146,7 +154,10 @@ static JSValue num(JSContext *c, const char *s) { return JS_NewFloat64(c, s && *
 static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     char p[PATH_MAX];
-    return JS_NewBool(c, x86_64() && !bin_path("lord-fdroid", p, sizeof p) && !bin_path("lord-fetch", p, sizeof p));
+    if (!x86_64() || bin_path("lord-fdroid", p, sizeof p) || bin_path("lord-fetch", p, sizeof p)) return JS_FALSE;
+    struct stat st;
+    int bridge = !stat(DROIDA_PROG, &st) && S_ISREG(st.st_mode);
+    return JS_NewBool(c, bridge || js_pkg_has_candidate(ANDROID_BRIDGE_PKG));
 }
 
 static JSValue f_device(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

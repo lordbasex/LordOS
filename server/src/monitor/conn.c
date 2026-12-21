@@ -13,6 +13,7 @@
  *
  * The country comes from the local database (mmdb.c). No address leaves the machine. */
 #include "monpriv.h"
+#include "procctl.h"
 #include "../fw/rules.h"
 #include "../sec/cgroup.h"
 
@@ -404,6 +405,9 @@ static int proc_info(int pid) {
     snprintf(p, sizeof p, "/proc/%d/comm", pid);
     if (mon_read_small(p, pinfo[i].name, sizeof pinfo[i].name) <= 0) pinfo[i].name[0] = 0;
     pinfo[i].name[strcspn(pinfo[i].name, "\n")] = 0;
+    char comm[64];
+    snprintf(comm, sizeof comm, "%s", pinfo[i].name);
+    proc_name_of(pid, comm, pinfo[i].name, sizeof pinfo[i].name);     /* "exe" -> "lord-net-sql" (RC1-10) */
     snprintf(p, sizeof p, "/proc/%d/exe", pid);
     ssize_t k = readlink(p, pinfo[i].exe, sizeof pinfo[i].exe - 1);
     pinfo[i].exe[k > 0 ? k : 0] = 0;

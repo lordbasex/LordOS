@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Die App hat sich gleich nach dem Öffnen geschlossen. Versuche es noch einmal; schließt sie sich weiter, läuft sie auf diesem Computer vielleicht nicht.",
   "android.retry": "Erneut versuchen",
   "android.close": "Schließen",
-  "category.Android": "Android-Apps"
+  "category.Android": "Android-Apps",
+  "unsavedClose.title": "Änderungen an „{name}“ sichern?",
+  "unsavedClose.body": "Wenn du sie nicht sicherst, gehen sie verloren.",
+  "unsavedClose.discard": "Nicht sichern",
+  "unsavedClose.cancel": "Abbrechen",
+  "unsavedClose.save": "Sichern"
 }

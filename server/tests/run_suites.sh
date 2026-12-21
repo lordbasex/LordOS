@@ -241,6 +241,7 @@ EOF
     run "net-test wifi-status" build/net-test wifi-status
     run "net-test wifi-hidden" build/net-test wifi-hidden
     run "pkg-test" build/pkg-test
+    run "pkg-asan-test (pkg-test under AddressSanitizer, #462)" build/pkg-asan-test
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
@@ -257,6 +258,7 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "netcache-test" build/netcache-test
     run "droidshare-test" build/droidshare-test
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
@@ -883,6 +885,7 @@ EOF
     # the Dock's pinned-list model (sdk/dockmodel.js)
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
+    if have node; then run "i18n-plural-test (sdk/i18n.js t plural)" node tests/i18n_plural_test.mjs; fi
     if have node; then run "files-live-test (apps/files/livewatchmodel.js)" node tests/files_live_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
     if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
@@ -1562,8 +1565,8 @@ EOF
     # a Photos edit, a contact, an event and a compose window (isolated apps: runtime/app-host.js), a Databases form
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "pdf-carry-model-test (apps/pdf/carrymodel.js: order, password fields never through the file)" node tests/pdf_carry_model_test.mjs
-        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch)" node tests/menubar_test.mjs pdf_carry_scene.mjs
-        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch)" node tests/menubar_test.mjs photos_carry_scene.mjs
+        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch; closing asks)" node tests/menubar_test.mjs pdf_carry_scene.mjs
+        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch, also minimized; closing asks)" node tests/menubar_test.mjs photos_carry_scene.mjs
         run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs
         run "pim-carry-scene contacts (apps/contacts: a contact being edited kept across a language change)" env PIM_APP=contacts node tests/menubar_test.mjs pim_carry_scene.mjs
         run "mail-compose-carry-scene (apps/mail/Compose.jsx: a compose window's text kept across a language change)" node tests/textfield_menu_test.mjs mail_compose_carry_scene.mjs
@@ -1572,7 +1575,8 @@ EOF
     # (QA Round 15, SH-3) a share to Android the person started wakes a paused Android and never starts a stopped one
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs
-    else skip "android-share-wake-scene" "node and the repository's node_modules (npm install)"; fi
+        run "android-offer-scene (sdk/androidsys.js, apps/settings/Android.jsx: Android offered only where it is, RC1-01)" node tests/menubar_test.mjs android_offer_scene.mjs
+    else skip "android-share-wake-scene, android-offer-scene" "node and the repository's node_modules (npm install)"; fi
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
@@ -1808,6 +1812,13 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 0.8.10.2 RC1-04, RC1-06) an isolated app window keeps its own title across a change of language, and a minimized
+    # connected window stays minimized across a theme switch
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "surface-carry-scene-$th (sdk/wayland.js titles, sdk/themestack.js themeMinimized over themes/$th)" node tests/workspaces_test.mjs surface_carry_scene.mjs "$th"
+        done
+    else skip "surface-carry-scene" "node and the repository's node_modules (npm install)"; fi
     # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces; do
@@ -2048,5 +2059,10 @@ else run "mail kinds scenario (each request reaches its own kind of collection)"
 if ! have python3; then skip "mail trash scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
+# (issue #503) local calendars and reminders survive a restart when the cache key comes after lord-maild started (pim.c
+# pim_cache_unlocked; the real lord-maild, maild-cli playing a keyring that opens late, a temporary home, no network)
+if ! have python3; then skip "pim persist scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

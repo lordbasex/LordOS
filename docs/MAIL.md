@@ -1354,7 +1354,10 @@ refused to every app by the broker), read by lord-server (`mailcache.c`) and han
   cache lives in memory and is synced again from the servers. lord-server keeps asking the keyring (every 2 s for the
   first minute, then every 15 s: lord-maild starts with the session, often before the keyring opens) and sends the key
   when it has it (`MQ_CACHEKEY`, from lord-server's own code only, taken only while locked, `cc_unlock`): the cache
-  becomes Encrypted and every account syncs again. Meanwhile a message that is opened is downloaded and shown from memory
+  becomes Encrypted and every account syncs again. Local calendars, reminders lists and address books exist only in this
+  cache, so they can't be synced again: at that moment lord-maild reads them back (`pim_cache_unlocked`, under G, before
+  any save), keeps a collection made while locked and drops the empty first-run placeholders that stood in for them
+  (issue #503). While locked, deleting one of them never removes a file an earlier session kept. Meanwhile a message that is opened is downloaded and shown from memory
   (`msg_open_mem`), never "can't reach the server".
 - **Plain:** a system with no keyring at all keeps the cache as before.
 - Not sealed: `att/` (an attachment the person opened: another program reads it by its path).

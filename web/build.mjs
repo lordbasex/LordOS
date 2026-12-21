@@ -627,6 +627,13 @@ function themeSwitch(t) {
   return `<button type="button" class="theme-sw" role="switch" aria-checked="false"><span class="vh">${esc(t.pages.darkMode)}</span><span class="ts-ball" aria-hidden="true">${SUN}${MOON}</span></button>`;
 }
 const toTop = (t) => `<button type="button" class="totop" hidden aria-label="${esc(t.pages.toTop)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12M12 20V9M7 13l5-5 5 5"/></svg></button>`;
+// marks for the community links of the footer (footer.json "icon"; Tabler icons, MIT, like the others)
+const FOOT_ICON = {
+  reddit: '<path d="M12 8c2.648 0 5.028 .826 6.675 2.14a2.5 2.5 0 0 1 2.326 4.36c0 3.59 -4.03 6.5 -9 6.5c-4.875 0 -8.845 -2.8 -9 -6.294l-1 -.206a2.5 2.5 0 0 1 2.326 -4.36c1.646 -1.313 4.026 -2.14 6.674 -2.14"/><path d="M12 8l1 -5l6 1"/><path d="M19 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><circle cx="9" cy="13" r=".5" fill="currentColor"/><circle cx="15" cy="13" r=".5" fill="currentColor"/><path d="M10 17c.667 .333 1.333 .5 2 .5s1.333 -.167 2 -.5"/>',
+  telegram: '<path d="M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4"/>',
+  youtube: '<path d="M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8"/><path d="M10 9l5 3l-5 3z"/>',
+};
+const footIcon = (k) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FOOT_ICON[k]}</svg>`;
 function footer(t, page = 'home') {
   const l = t.lang;
   if (!footerJson) {
@@ -646,7 +653,7 @@ function footer(t, page = 'home') {
   const cols = (footerJson.columns || []).map((c, i) => `<nav class="fcol" aria-labelledby="fcol-${i}">
 <h2 id="fcol-${i}">${esc(loc(c.title, l))}</h2>
 <ul>
-${(c.links || []).filter((k) => linkBuilt(k.href)).map((k) => `<li><a href="${esc(sitePath(k.href, l))}"${/^https?:/.test(k.href) ? ' rel="noopener"' : ''}>${phOut(esc(phIn(loc(k.label, l), 'footer.json')))}</a></li>`).join('\n')}
+${(c.links || []).filter((k) => linkBuilt(k.href)).map((k) => `<li><a href="${esc(sitePath(k.href, l))}"${/^https?:/.test(k.href) ? ' rel="noopener"' : ''}${FOOT_ICON[k.icon] ? ' class="fico"' : ''}>${FOOT_ICON[k.icon] ? footIcon(k.icon) : ''}${phOut(esc(phIn(loc(k.label, l), 'footer.json')))}</a></li>`).join('\n')}
 </ul>
 </nav>`).join('\n');
   return `<footer class="foot">

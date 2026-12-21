@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "De app sloot meteen na het openen. Probeer het opnieuw; blijft hij sluiten, dan werkt hij misschien niet op deze computer.",
   "android.retry": "Probeer opnieuw",
   "android.close": "Sluit",
-  "category.Android": "Android-apps"
+  "category.Android": "Android-apps",
+  "unsavedClose.title": "Wijzigingen in “{name}” bewaren?",
+  "unsavedClose.body": "Als je ze niet bewaart, gaan ze verloren.",
+  "unsavedClose.discard": "Bewaar niet",
+  "unsavedClose.cancel": "Annuleer",
+  "unsavedClose.save": "Bewaar"
 }

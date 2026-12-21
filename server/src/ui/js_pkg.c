@@ -688,6 +688,15 @@ static JSValue f_reboot_required(JSContext *c, JSValueConst this_val, int argc, 
  * only in /usr/share/applications; dpkg's own file lists say whose it is (status.c dpkg_owner).
  * essential: Essential, Protected or Priority: required (never offered for removal). */
 static int (*app_file)(const char *id, char *out, size_t n);
+
+/* Whether a configured source carries `name` for this computer (a candidate in the index, pins honoured), whatever is
+ * installed. Only the index is read (its mtime check is cheap); lord.android.store.available() asks it (RC1-01). */
+int js_pkg_has_candidate(const char *name) {
+    if (!name || !*name) return 0;
+    idx_refresh(&X, PKG_DIR);
+    return X.map && pkg_candidate(&X, name, strlen(name), NULL) >= 0;
+}
+
 void js_pkg_set_app_file(int (*fn)(const char *id, char *out, size_t n)) { app_file = fn; }
 
 static JSValue f_owner_of_app(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
