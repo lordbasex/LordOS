@@ -68,7 +68,9 @@ In development (the latest release is 0.8.10.2-beta).
   - Design: `docs/ANDROID-IMAGE-PACKAGE.md`; release steps: `docs/RELEASING.md` "lordos-android-image". Tests:
     `build/droid-admin-test` (the images stay on `all`), `tests/android_sys_model_test.mjs` (room and removal names),
     `android_offer_scene.mjs` (one `pkg-install` of both packages, never an image download, the free-space refusal,
-    `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks).
+    `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks), and `build/pkg-test`
+    (the resolver with the Depends range: the bridge brings the newest image in range, an image of the next series or
+    below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
 
 ### Fixed
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,

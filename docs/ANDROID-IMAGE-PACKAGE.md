@@ -69,7 +69,7 @@ could offer it.
 - `android-image-get` (X11) and `android-image-install` (X2): both actions are removed from `admin.c`
   (`droid_admin.c`), and so are the compiled-in `https://lordos.org/android/lineage-23.2/` URL, the release-key check of
   `SHA256SUMS`, the staging folder `~/.cache/lordos/android/images`, `images_tidy` and `images_room`.
-  `android.imagesUnavailable` is no longer answered. The site never published anything under `/android/`.
+  `android.imagesUnavailable` is no longer answered. No image was ever published on the site.
 - Root migration `packaging/migrations/018-0.8.10.3-android-image-leftovers.sh` removes X11's leftovers in
   `/var/lib/lordos/android/images`: `.sums.get`, `.sig.get`, `.system.img.get[.part]`, `.vendor.img.get[.part]`,
   `.system.img.new`, `.vendor.img.new` and `.get.lock`. It never touches `system.img`, `vendor.img` or `.image-info`.
@@ -92,5 +92,7 @@ now" (`androidArchOk`), and `available()` is false there before any source is re
 - LordOS-bridge: `packaging/lordos-android-image/build.sh` builds the `.deb` from the signed release images, and
   `lordos-bridge-android`'s `control.in` gains the Depends range. Both are pushed only from the scrubbed public clone.
 - `apt-repo.sh build staging|live` takes `lordos-android-image_<ver>_amd64.deb` along with `lordos-bridge-android`, only
-  when the image changes. Check on the staging VM: `apt-cache policy lordos-android-image lordos-bridge-android`, then
+  when the image changes. An image of the next series (18) goes out only with the bridge whose range accepts it: the
+  resolver never installs an image outside the installed bridge's range (`build/pkg-test`), so published alone it would
+  only be held back. Check on the staging VM: `apt-cache policy lordos-android-image lordos-bridge-android`, then
   Settings → Android → Turn on.

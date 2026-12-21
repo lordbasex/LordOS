@@ -1,5 +1,5 @@
 /* droid_admin.h — Android's closed actions in the admin helper (LordOS-bridge docs/ANDROID.md §2, §6, §7 and
- * docs/PHASES.md A1, hooks X1, X2, X3 and X5; the lifecycle's freeze; approved by the maintainer on 2026-12-07;
+ * docs/PHASES.md A1, hooks X1, X3 and X5 (X2 and X11 removed in 0.8.10.3); the lifecycle's freeze; approved by the maintainer on 2026-12-07;
  * AGENTS.md "Android (stage A1)"). The person's uid always comes from the session (AdminReq), never from an argument;
  * every program and folder is fixed here; arguments are closed words checked on this side.
  *
