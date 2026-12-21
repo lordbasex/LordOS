@@ -21,6 +21,7 @@
 #include "crypto.h"
 #include "deb.h"
 #include "grubmeta.h"
+#include "efifallback.h"
 #include "http.h"
 #include "idx.h"
 #include "pgp.h"
@@ -1150,6 +1151,10 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
         free(files);
         return -1;
     }
+    /* a GRUB update rewrote EFI/LordOS: LordOS's copy on the removable path follows, only while the marker and the
+     * hash say it is ours (efifallback.h); another system's EFI/BOOT, or none, is left alone */
+    { int fb = efifb_refresh(EFIFB_ESP, EFIFB_SOURCE);
+      if (fb <= 0) admin_say("LOG", "efi fallback %s", fb ? "refresh failed" : "refreshed"); }   /* i18n-ok */
     auto_update(p);
     for (int i = 0; i < p->n; i++) if (p->items[i].rec >= 0 && browser_prefs_dir(p->items[i].name)) browser_defaults(p->items[i].name);
     if (extra_deb && browser_prefs_dir(extra_name)) browser_defaults(extra_name);

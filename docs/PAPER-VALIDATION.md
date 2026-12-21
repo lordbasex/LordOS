@@ -411,6 +411,16 @@ claimed to work for users; nothing was tried on real hardware.
 | 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
 | 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
+
+§5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.6 | Beside another system on UEFI (and Advanced keeping an EFI partition), a copy of LordOS's GRUB goes to `EFI/BOOT` only when that folder doesn't exist, marked with its SHA-256 | Test (`build/efifallback-test`: absent → written, existing / empty / a file → untouched, the dry run's line in `build/install-plan-test`); PROXMOX2 test VMs with an EFI partition already holding `EFI/BOOT` and with an empty one | Holds in tests and on the test VMs |
+| 5.6 | The disk still boots after the LordOS firmware entry is deleted | PROXMOX2 test VM (OVMF), `efibootmgr -B`, reboot | Holds on a VM; not on real hardware |
+| 5.6 | Updates refresh the copy only while it is LordOS's; another system's `EFI/BOOT`, even beside our marker, is never written to | Test (`build/efifallback-test`: ours → refreshed, replaced loader → untouched by refresh and undo) | Holds in tests |
+
 ## 0.8.10.1 (released 2026-12-07; the paper's edition of that day): web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard, the installer on blank disks and util-linux tables
 
 The paper's edition names 0.8.10.1 Beta as the latest release (the update after 0.8.10, the same day, with new images:
