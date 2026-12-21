@@ -413,6 +413,37 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
 }
+// (QA Round 15, SH-3) a share the person started holds Android awake; a hold never starts it
+{
+  const up = 1000000;
+  // started from Settings, no window, launcher up long ago: idle, so it would be frozen now
+  const idle = { ...M.initial(), phase: 'running', windows: 0, idleSince: up, readySince: up - M.START_GRACE_MS, runningSince: up - 60000 };
+  eq('SH-3: no hold, frozen after the grace', M.step(idle, { type: 'tick', now: up + M.FREEZE_GRACE_MS + 1, idleMinutes: 10 }).action, 'freeze');
+  let x = run(idle, [{ type: 'hold', key: 'share1', now: up + 100 }, { type: 'tick', now: up + M.FREEZE_GRACE_MS + 1, idleMinutes: 10 }, { type: 'tick', now: up + 120000, idleMinutes: 10 }]);
+  eq('SH-3: a hold keeps it awake', x.acts, [null, null, null]);
+  eq('SH-3: the idle clock waits for the hold', x.s.idleSince, 0);
+  // the hold ends: the idle clock starts then, and the grace counts from there
+  x = run(x.s, [{ type: 'hold-end', key: 'share1' }, { type: 'tick', now: up + 125000, idleMinutes: 10 }, { type: 'tick', now: up + 125000 + M.FREEZE_GRACE_MS - 1, idleMinutes: 10 }, { type: 'tick', now: up + 125000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('SH-3: after the hold, the grace then the freeze', x.acts, [null, null, null, 'freeze']);
+  // two holds: one ending keeps the other
+  x = run(idle, [{ type: 'hold', key: 'a', now: up }, { type: 'hold', key: 'b', now: up }, { type: 'hold-end', key: 'a' }, { type: 'tick', now: up + 60000, idleMinutes: 10 }]);
+  eq('SH-3: another hold still holds', x.acts[3], null);
+  // a hold never told to end lets go after HOLD_MAX_MS
+  x = run(idle, [{ type: 'hold', key: 'lost', now: up }, { type: 'tick', now: up + M.HOLD_MAX_MS + 1, idleMinutes: 10 }, { type: 'tick', now: up + M.HOLD_MAX_MS + M.FREEZE_GRACE_MS + 2, idleMinutes: 10 }]);
+  eq('SH-3: a hold lets go after HOLD_MAX_MS', x.acts, [null, null, 'freeze']);
+  eq('SH-3: the old hold dropped', Object.keys(x.s.holds || {}).length, 0);
+  // paused: a hold keeps it from being stopped, but never thaws it by itself
+  const frozen = { ...idle, phase: 'frozen', idleSince: up };
+  x = run(frozen, [{ type: 'hold', key: 's', now: up + 1 }, { type: 'tick', now: up + 11 * 60000, idleMinutes: 10 }]);
+  eq('SH-3: frozen + hold: neither stopped nor thawed', x.acts, [null, null]);
+  eq('SH-3: still frozen', x.s.phase, 'frozen');
+  // stopped: a hold never starts Android
+  x = run(M.initial(), [{ type: 'hold', key: 's', now: 5 }, { type: 'tick', now: 10, idleMinutes: 10 }]);
+  eq('SH-3: stopped + hold: never started', x.acts, [null, null]);
+  eq('SH-3: still stopped', x.s.phase, 'stopped');
+  // a key that isn't one is ignored
+  eq('SH-3: a bad key holds nothing', Object.keys(M.step(idle, { type: 'hold', key: 'a b\n', now: up }).state.holds || {}).length, 0);
+}
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

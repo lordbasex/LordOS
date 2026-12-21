@@ -419,6 +419,14 @@ export function hasUpdate(app, record) {
   if (!a || a.compat !== 'native') return false;
   return isCommercial(a) ? a.commercial.update : a.versionCode > record.versionCode;
 }
+// Whether an ended job changes a "Comerciales" row (its commercial.update and commercial.latest are lord-server's answer
+// when the catalog was read: meta.tsv against latest.tsv): an install or removal of a package the vendor list has. The
+// Store reads the catalog again then; before, a finished update kept offering "Update" for the build just installed
+// (ST-2, QA Round 15: Signal 179701 = 8.39.5 still offered 8.39.5). rows: the catalog() rows; event: { kind, ok, pkg }.
+export function commercialRowChanged(event, rows) {
+  if (!event || event.ok !== true || (event.kind !== 'install' && event.kind !== 'remove') || !packageOk(event.pkg)) return false;
+  return (Array.isArray(rows) ? rows : []).some((r) => r && r.repo === COMMERCIAL && r.id === event.pkg);
+}
 // The origin an app was installed from when this row can't update it (the record names another origin and the row
 // keeps no row of it in alt), else ''. record: { repo } (the Store's own record; a launcher-only entry has none).
 export function otherOrigin(app, record) {

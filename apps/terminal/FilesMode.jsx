@@ -523,7 +523,7 @@ function Sheet({ t, sheet, setSheet, onApply, onSha, sudo }) {
   );
   const plain = s.kind === 'info';
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', paddingTop: 70 }}>
+    <View modal style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', paddingTop: 70 }}>
       <View style={{ width: 460, maxWidth: '92%', padding: 16, gap: 12, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`, boxShadow: '0 18px 44px rgba(0,0,0,0.5)' }}>
         <Text style={{ fontSize: 13.5, fontWeight: 600, color: t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</Text>
         {s.path && !plain && <Text style={{ fontFamily: MONO, fontSize: 11.5, color: t.textDim, textAlign: 'start', direction: 'ltr' }}>{s.path}</Text>}
