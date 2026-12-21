@@ -1558,6 +1558,17 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "editor-locale-scene (sdk/index.js carryAcrossRemount: unsaved text kept across a language change)" node tests/menubar_test.mjs editor_locale_scene.mjs
     else skip "editor-locale-scene" "node and the repository's node_modules (npm install)"; fi
+    # (TL-1 follow-up) the other apps' unsaved work across a live change of language and a theme switch: PDF annotations,
+    # a Photos edit, a contact, an event and a compose window (isolated apps: runtime/app-host.js), a Databases form
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "pdf-carry-model-test (apps/pdf/carrymodel.js: order, password fields never through the file)" node tests/pdf_carry_model_test.mjs
+        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch)" node tests/menubar_test.mjs pdf_carry_scene.mjs
+        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch)" node tests/menubar_test.mjs photos_carry_scene.mjs
+        run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs
+        run "pim-carry-scene contacts (apps/contacts: a contact being edited kept across a language change)" env PIM_APP=contacts node tests/menubar_test.mjs pim_carry_scene.mjs
+        run "mail-compose-carry-scene (apps/mail/Compose.jsx: a compose window's text kept across a language change)" node tests/textfield_menu_test.mjs mail_compose_carry_scene.mjs
+        run "databases-carry-scene (apps/databases/connect.jsx: a connection form's edits kept across a language change)" node tests/menubar_test.mjs databases_carry_scene.mjs
+    else skip "pdf-carry-scene, photos-carry-scene, pim-carry-scene, mail-compose-carry-scene, databases-carry-scene" "node and the repository's node_modules (npm install)"; fi
     # (QA Round 15, SH-3) a share to Android the person started wakes a paused Android and never starts a stopped one
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs

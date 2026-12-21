@@ -9,7 +9,7 @@
 // Move to Trash (GitHub #119) from the File menu, a right click on a thumbnail or the Delete key, on one picture or a
 // selection (Ctrl/⌘-click, Shift-click), as Files does it (trash.js).
 import {
-  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useUnsavedWork, useKeyboard, useWindowState, wm,
+  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useUnsavedWork, takeCarried, useKeyboard, useWindowState, wm,
   t as tr, errorText, media, useThumb, userDirs, fs, addListener, direction, print, ThemeProvider, ToolbarButton, ToolbarGroup, EmptyState, useStore, windows,
   Segmented, TextInput, Toggle, openMarkup, imageEdit as M, useCloud, useFilesDrop, FilesDropHint, dropCount,
   ContextMenu, ConfirmDialog, cloud, cloudModel, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, listPane, pickItem,
@@ -19,6 +19,7 @@ import { keptPlaces, inPlaces } from './places.js';
 import { trashPlan, clickSelect, menuTargets, keepListed, afterRemove } from './trash.js';
 import { compareNames } from '../../sdk/collate.js';
 import { TrashGlyph } from '../../sdk/fileglyphs.jsx';
+import { photosCarry, readPhotosCarry, cropToView } from './carrymodel.js';
 
 const APP = 'photos';
 const handledNonce = new Map();      // «Open with» already handled, per window
@@ -36,6 +37,16 @@ export function Icon({ size: s }) {
       <View style={{ position: 'absolute', left: s * 0.42, top: s * 0.4, width: s * 0.16, height: s * 0.16, borderRadius: s * 0.08, backgroundColor: '#fff' }} />
     </View>
   );
+}
+
+// the viewer for one picture, with its neighbors in the same folder by name (single: that picture alone)
+function viewerAt(p, single = false) {
+  if (single) return { list: [{ path: p, name: baseName(p) }], index: 0 };
+  const out = [];
+  listImages(dirOf(p), 0, out);
+  out.sort((a, b) => compareNames(a.name, b.name));
+  const i = Math.max(0, out.findIndex((x) => x.path === p));
+  return out.length && out[i].path === p ? { list: out, index: i } : { list: [{ path: p, name: baseName(p) }], index: 0 };
 }
 
 function listImages(dir, depth, out) {
@@ -95,7 +106,7 @@ function ToolBtn({ glyph, label, onClick, active, dark }) {
 
 // ---- viewer ----
 
-function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
+function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore }) {
   const th = useTheme();
   // a narrow window (a Workspaces tile): icon-only buttons and an edit bar that wraps
   const slim = useNarrow(640);
@@ -113,6 +124,10 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
   const drag = useRef(null);
   const pinchK = useRef(1);           // trackpad pinch: scale already applied
   const idRef = useRef(0);
+  // (TL-1 follow-up) an edit carried across a theme switch or a change of language (carrymodel.js): put back once its
+  // picture is open here; its crop, in the picture's pixels, once the picture's size is known
+  const restoreRef = useRef(restore || null);
+  const pendingCrop = useRef(null);
 
   // File → Print menu (the dialog belongs to the system, to lord-doc)
   useEffect(() => {
@@ -127,6 +142,14 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
   useEffect(() => {
     if (!path) return undefined;
     setInfo(null); setError(null); setZoom(0); setCenter({ cx: 0.5, cy: 0.5 }); setRot(0); setEdit(null);
+    pendingCrop.current = null;
+    const c = restoreRef.current;
+    restoreRef.current = null;
+    if (c && c.path === path) {
+      setRot(c.rot);
+      setEdit({ bright: c.bright, contrast: c.contrast, crop: null, preset: c.preset, size: c.size });
+      pendingCrop.current = c.crop;
+    }
     // animated GIF: with the player (at its original size, looping, muted)
     const nid = /\.gif$/i.test(path) ? media.play(APP, path, { native: true, loop: true, audio: false }) : media.image(APP, path);
     setId(nid || 0);
@@ -224,8 +247,24 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash }) {
     const c = edit?.crop && edit.crop.w > 4 && edit.crop.h > 4 ? M.imageRect({ x: (edit.crop.x - r.x) * k, y: (edit.crop.y - r.y) * k, w: edit.crop.w * k, h: edit.crop.h * k }, rw, rh) : null;
     return c || { x: 0, y: 0, w: rw, h: rh, all: true };
   };
-  // (QA Round 12 TL-1) an edit with something changed and not saved as a copy yet: a theme switch asks first
-  useUnsavedWork(() => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || edit.preset !== 'free' || !!edit.size?.touched));
+  // the carried crop, once the picture's size and the viewer's box are known
+  useEffect(() => {
+    const c = pendingCrop.current;
+    if (!c || !info) return;
+    pendingCrop.current = null;
+    const crop = cropToView(c, imageRect(), dims().rw);
+    if (crop) setEdit((ed) => ed && ({ ...ed, crop }));
+  }, [info]);
+  // (QA Round 12 TL-1) an edit with something changed and not saved as a copy yet: a theme switch asks first. (TL-1
+  // follow-up) It is carried across a theme switch and a change of language (carrymodel.js), with the rotation.
+  const cropNow = () => {
+    if (pendingCrop.current) return pendingCrop.current;
+    if (!edit?.crop || !info) return null;
+    const p = cropPixels();
+    return p.all ? null : { x: p.x, y: p.y, w: p.w, h: p.h };
+  };
+  useUnsavedWork(() => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || !!pendingCrop.current || edit.preset !== 'free' || !!edit.size?.touched),
+    () => photosCarry({ path, rot, edit, crop: cropNow(), single: list.length === 1 }));
   const startEdit = () => { setZoomAt(0); setEdit({ bright: 0, contrast: 0, crop: null, preset: 'free', size: null }); };
   const setPreset = (p) => {
     const { rw, rh } = dims();
@@ -415,7 +454,11 @@ export default function Photos() {
   const [ask, setAsk] = useState(null);         // a cloud delete waiting for an answer: ConfirmDialog's props
   const [msg, setMsg] = useState(null);
   const root = useRef(null);
-  const [viewer, setViewer] = useWindowState('viewer', null);    // { list, index } (survives full screen)
+  // (TL-1 follow-up) a viewer's edit carried across a theme switch or a change of language: its picture opens again
+  const [carried] = useState(() => readPhotosCarry(takeCarried(win.id)));
+  const restoreOnce = useRef(carried);         // given to the first viewer only: one opened later starts clean
+  useEffect(() => { restoreOnce.current = null; }, []);
+  const [viewer, setViewer] = useWindowState('viewer', () => (carried ? viewerAt(carried.path, carried.single) : null));    // { list, index } (survives full screen)
   const viewerRef = useRef(viewer);
   viewerRef.current = viewer;
   const [size, setSize] = useState(132);
@@ -531,16 +574,12 @@ export default function Photos() {
     onOk={ask.onOk} onCancel={ask.onCancel} destructive />;
 
   // open an image with its neighbors in the same folder (what Files sent, or one image dropped on the window)
-  const openWithNeighbors = (p) => {
-    const out = [];
-    listImages(dirOf(p), 0, out);
-    out.sort((a, b) => compareNames(a.name, b.name));
-    const i = Math.max(0, out.findIndex((x) => x.path === p));
-    setViewer({ list: out.length ? out : [{ path: p, name: baseName(p) }], index: i });
-  };
+  const openWithNeighbors = (p) => setViewer(viewerAt(p));
   useEffect(() => {
     const p = win.args?.path;
     if (!p || handledNonce.get(win.id) === win.args.nonce) return;
+    // a window that carried an edit keeps its picture (the arguments name the one it opened first)
+    if (carried) { handledNonce.set(win.id, win.args.nonce); return; }
     handledNonce.set(win.id, win.args.nonce);
     // single: that image alone (a note's attachment: the note's other files are not shown, GitHub #238)
     if (win.args.single) setViewer({ list: [{ path: p, name: baseName(p) }], index: 0 });
@@ -564,7 +603,7 @@ export default function Photos() {
   if (viewer) {
     return (
       <View {...drop.props} style={{ flex: 1 }}>
-        <Viewer list={viewer.list} index={viewer.index} winId={win.id} mode={win.mode}
+        <Viewer list={viewer.list} index={viewer.index} winId={win.id} mode={win.mode} restore={restoreOnce.current}
           setIndex={(f) => setViewer((v) => ({ ...v, index: typeof f === 'function' ? f(v.index) : f }))}
           onClose={() => { setViewer(null); wm.setTitle(win.id, null); wm.setFullscreen(win.id, false); }}
           onTrash={(paths) => trashRef.current(paths)} />

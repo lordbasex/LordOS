@@ -4,7 +4,7 @@
 import {
   View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, calendars, calendarEvents,
   Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts, davAccountBase,
-  SidebarOverlay,
+  SidebarOverlay, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { startHandsEvents, sayView, sayLoaded, sayLoadFailed, saySheet } from './handsevents.js';
@@ -101,7 +101,13 @@ export default function CalendarApp() {
   const narrow = rootW < 760;
   const showSidebar = narrow ? narrowSidebar : sidebar;
   const toggleSidebar = () => (narrow ? setNarrowSidebar(!narrowSidebar) : setSidebar(!sidebar));
-  const [sheet, setSheet] = useState(null);        // { ev, isNew } | { cal } | { newCal: true } | { delCal }
+  // (TL-1 follow-up) a change of language remounts the app (runtime/app-host.js): an event being edited is handed over
+  // (useUnsavedWork carry) with what was typed in it, and taken back once as the window mounts again
+  const [carried] = useState(() => { const c = takeCarried(win.id); return c && c.v === 1 && c.sheet?.ev && typeof c.sheet.ev === 'object' ? c : null; });
+  const [sheet, setSheet] = useState(() => (carried ? { ev: carried.sheet.ev, isNew: !!carried.sheet.isNew } : null));        // { ev, isNew } | { cal } | { newCal: true } | { delCal }
+  const editing = useRef(null);                     // the event sheet's state now: { d, dirty }
+  useUnsavedWork(() => !!sheet?.ev && !!editing.current?.dirty,
+    () => (sheet?.ev ? { v: 1, sheet: { ev: sheet.ev, isNew: !!sheet.isNew }, d: editing.current?.d || null } : null));
   const now = useNow(30000);
   const cursor = new Date(cursorMs);
   const rangeFrom = view === 'day' ? sod(cursor) : view === 'week' ? startOfWeek(cursor) : startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
@@ -211,7 +217,8 @@ export default function CalendarApp() {
         )}
       </View>
       {showSidebar && narrow ? <SidebarOverlay width={216} onClose={() => setNarrowSidebar(false)}>{sidebarView}</SidebarOverlay> : null}
-      {sheet && sheet.ev ? <EventSheet ev={sheet.ev} isNew={sheet.isNew} cals={eventCals} onClose={() => setSheet(null)} /> : null}
+      {sheet && sheet.ev ? <EventSheet ev={sheet.ev} isNew={sheet.isNew} cals={eventCals} onClose={() => setSheet(null)} report={editing}
+        carried={carried && carried.sheet.ev === sheet.ev ? carried.d : null} /> : null}
       {sheet && (sheet.newCal || sheet.cal) ? <CalendarSheet cal={sheet.cal} onClose={() => setSheet(null)} /> : null}
       {/* a local calendar and every event in it, deleted for good (no Trash): the person's own press, final everywhere
           (docs/HANDS.md "Final controls"); the menu row only asks, since an isolated app's menu can't carry a final row */}
