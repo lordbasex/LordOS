@@ -543,6 +543,17 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **The login screen froze after a wake on a MacBook with Broadcom (brcmfmac) Wi-Fi (issue #369).**
+  `lord.net.interfaces()` read `/proc/net/wireless` and asked nl80211 and rtnetlink on lord-server's only thread. A
+  Wi-Fi driver that hangs after resume leaves that read in D state (holding the RTNL lock), and every click and key
+  froze with it, on the login screen (its LAN address) and on the desktop (menu bar, Control Center, widgets). Now
+  `lord.net.interfaces()` and `lord.net.routes()` are read on a worker thread (`server/src/net/netcache.c`): the
+  interface's thread waits for a fresh answer at most 200 ms and otherwise gets the last list it had (`[]` before the
+  first one). A read that stays stuck holds one thread and is not waited for again; no second read starts until it
+  returns, and the next call after it does reads fresh. The table of root's network daemons in `/proc` that the read
+  uses is now kept under a lock, and the netlink sequence counter is atomic. New suite `build/netcache-test`: a source
+  blocked like the hung driver leaves the caller waiting at most the bound and then answering at once (with the old
+  synchronous read the same test hangs).
 - **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
   kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
   keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so
