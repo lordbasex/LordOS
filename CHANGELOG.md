@@ -566,9 +566,12 @@ In development (the latest release is 0.8.10.1-beta).
   the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
   `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
   the options gets the command line from before, and the machine's log says why a guest user of another uid can't
-  create files. Checked on a real Debian 13 guest under KVM started by lord-vm (host uid 1000; guest users 1000, 1001,
-  1002 and root): before, "Invalid argument"; with the owner 1001, uid 1001 has full use, 1000 and 1002 the limits
-  above, root unchanged, every file on the host stays yours. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
+  create files. Checked on a real Debian 13 guest under KVM started by this build's lord-vm on a fresh Debian 13 VM
+  (virtiofsd 1.13.2, host uid 1000; guest users 1000, 1001, 1002 and root): before, "Invalid argument"; the agent
+  listed 1000 and 1001 and lord-vm offered 1001; `lord-vm --share-owner` while it ran saved it; at the next start uid
+  1001 had full use, 1000 and 1002 the limits above, root's `chown` worked, and all 21 files on the host were the
+  account's. The window's Use and Restart is covered by the theme build and `vm_model_test.mjs`, not yet run on a
+  desktop. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
   writes".
 
 - **Mail: closing the main window closes its Settings window too (GitHub #482).** The Settings window (❖, or Mail →

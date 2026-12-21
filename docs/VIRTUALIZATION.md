@@ -3302,8 +3302,13 @@ inside its own folder were refused. With the owner 1001 (`host:` plus the squash
 folders with files in them, `cp -r` and `chmod`; uids 1000 and 1002 created and deleted files but couldn't rewrite them
 nor fill their folders; root created and changed owners; every file on this computer stayed the account's, and its files
 showed as 1001 in the guest. A virtiofsd whose `--help` lacks the options (a stand-in) got the old command line and the
-log line, and the machine started with the folder. The setting, the suggestion and Use and Restart were checked on a
-real guest too (CHANGELOG). Tests: `build/vmvfsargs-test` (the exact arguments and order, `host:` left out when G is
+log line, and the machine started with the folder. The setting and the suggestion were checked on the same kind of guest
+with the guest agent on: the setting's refusals (0, 65534, 60001, 2^32−1, -1, a missing gid, a word); one person (1000):
+no offer and the squash alone; a second person 1001 (and a `nologin` 1005, left out): the agent answered both and lord-vm
+offered 1001 (`VMN_OWNER`); `lord-vm --share-owner DIR 1001:1001` while it ran wrote `machine.json` through `VM_OWNER`
+(65534 refused); the next start gave virtiofsd `host:1000:1001:1` before each squash and offered nothing. The window's
+Use and Restart (button, `lord.vm.shareOwner`, the shutdown and the start again) is covered by the theme build and
+`vm_model_test.mjs` only, not yet run on a desktop. Tests: `build/vmvfsargs-test` (the exact arguments and order, `host:` left out when G is
 UID, the owner's range, only this account's ids on the host side, the `--help` check, the suggestion's parsing),
 `build/xferguest-test` (the people list), `build/vm-test` (schema 24), `vm_model_test.mjs`, `tests/vm_share_boot.sh`.
 
