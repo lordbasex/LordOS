@@ -41,6 +41,8 @@ import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
+import { codeError } from './errors.js';
+import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
 const EMPTY = { installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
@@ -286,7 +288,11 @@ export async function restartAndroid() {
   await start();
 }
 
+// the person's microphone switch (Settings → Android, handsDeny 'never'): never an AI agent's input at any Hands level,
+// `full` included (Claude Security F1, 2026-12-21). Refused before anything is saved: the choice is passed to root at
+// the next android-start (startArg, mic=on), so a saved-then-refused switch would still reach Android.
 export function setAndroidMic(on) {
+  if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
   setAndroidPrefs({ mic: !!on });
   if (!refreshAndroidSys().running) return Promise.resolve();
   return admin.run('android-mic', on ? 'on' : 'off');

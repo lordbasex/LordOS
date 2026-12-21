@@ -181,8 +181,10 @@ export function AndroidSettings() {
       ) : null}
       {on ? (
         <Section title={tr('android.settings.privacyTitle')}>
+          {/* the microphone is the person's at every Hands level, `full` included ('never', like the other capture
+              controls; setAndroidMic refuses an agent's input before it saves anything) */}
           <SettingRow label={tr('android.settings.mic')} hint={tr('android.settings.micHint')} handsFinal>
-            <Toggle small on={prefs.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+            <Toggle small handsDeny="never" on={prefs.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
           </SettingRow>
         </Section>
       ) : null}

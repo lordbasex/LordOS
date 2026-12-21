@@ -14,6 +14,20 @@ In development (the latest release is 0.8.10.1-beta).
 
 ### Security
 
+- **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW; Android, in development).**
+  Settings → Android's microphone switch was marked only final, on a page that is person-only but not `'never'`, so an
+  AI agent at `full` could press it. `setAndroidMic` also saved `settings.android.mic` before the guarded
+  `android-mic` request: refused for an agent, or skipped while Android was stopped, the choice stayed saved, and the
+  next `android-start` passed it to root as `mic=on`, so Android started with the host microphone attached though the
+  person never pressed the switch. Now the switch is `handsDeny: 'never'`, like the other capture controls, and
+  `setAndroidMic` refuses an agent's input (`hands.refused`, said as `person-only`) before it saves anything; the
+  person's own press works as before. Not changed here: the choice still lives in the person's settings and travels in
+  the `android-start` argument (AGENTS.md X28); keeping it root-side, as microG's choice is, would change that
+  exception and waits for the maintainer. Tests: `tests/android_mic_hands_scene.mjs` (the real Settings → Android page:
+  the switch is `'never'`; an agent's click and `set_value` save nothing and ask root nothing; the person's click turns
+  it on and sends `android-mic on`; 7 of its 10 checks fail without the fix), two lines in `tests/hands_deny_test.mjs`,
+  and `docs/HANDS.md` "The camera and the microphone".
+
 - **HC-1: an irreversible delete is final everywhere, in every native app (QA Round 15, 2026-12-20).** In Contacts
   (an isolated app) an agent deleted a contact for good by its coordinates: the "Delete …? This cannot be undone."
   sheet's Delete was a destructive button, final (`'auto'`) only inside a person-only surface or a lent window. Now a
