@@ -456,6 +456,22 @@ export function androidSettingsOf({ lang, region, zone, dark, accent }) {
   return out;
 }
 
+// Whether lord.android.applySettings may go now (QA Round 14 N-9R). A change of mode or accent makes Android relaunch
+// every activity, and each relaunched app draws again at once. A theme switch is when the mode follows the new theme,
+// and it is also when lord-server answers no Wayland client for several seconds (the new theme's code loads, then its
+// first render: 12 to 15 s on the QA VM). Sent just before that, the relaunched apps filled Android's connection to
+// lord-server (its 208 KiB socket was full 6 s into the load), Android's composer got EAGAIN on its next request, took
+// the connection for lost and reconnected, and every Android window came back as a new one (new ids, the focus on one
+// of them, once another size). So the context being discarded sends nothing once its switch is under way (held), and a
+// new context waits until SETTINGS_SETTLE_MS after the first run of its 5 s tick (settleUntil, Infinity before it): that
+// run comes from the main loop, after the theme's first render, so its second run sends the look of the theme that now
+// runs, to a compositor that answers. Pure: { held, now, settleUntil } → true when it may go.
+export const SETTINGS_SETTLE_MS = 4500;
+export function settingsPushAllowed({ held, now, settleUntil } = {}) {
+  if (held) return false;
+  return !(typeof settleUntil === 'number' && !Number.isNaN(settleUntil) && Number.isFinite(now) && now < settleUntil);
+}
+
 // The Android source's store (sdk/androidstore.js): Android counts as busy while a Store install or removal runs, or
 // microG's job (busy: true; its downloads take minutes with no Android window open, QA ws239 M-1)
 export function storeJobsRunning(st) {

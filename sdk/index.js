@@ -147,7 +147,7 @@ import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
-import { startAndroidSys } from './androidsys.js';
+import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
@@ -508,17 +508,25 @@ export const themes = {
       // Switch anyway discards only what the dialog listed: a window whose state failed to be written just now wasn't
       if (lost.length && (!opts.discard || lost.some((w) => !listed.has(w.id)))) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
     }
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null,
-      themeMinimized: mins && mins.length ? mins : null, ...modes });
-    lord.settings.save(JSON.stringify(settings.get(), null, 2));
-    showThemeSwitch(entry?.name || id);
-    if (lord.themes.use(id)) return true;
+    // (QA Round 14 N-9R) the mode or accent the new theme brings reaches Android from the new context, once it answers
+    // its Wayland clients: sent now, Android's apps relaunch into a compositor that reads nothing for the whole load
+    holdAndroidSettings(true);
+    let switched = false;
+    try {
+      settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null,
+        themeMinimized: mins && mins.length ? mins : null, ...modes });
+      lord.settings.save(JSON.stringify(settings.get(), null, 2));
+      showThemeSwitch(entry?.name || id);
+      switched = !!lord.themes.use(id);
+    } catch (e) { holdAndroidSettings(false); throw e; }   // never left held by a throw (a false answer: released below)
+    if (switched) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     if (carried) writeCarry('');
     hideThemeSwitch();
     settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
       themeMinimized: before.themeMinimized ?? null, mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
+    holdAndroidSettings(false);
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }
     notifyThemeNotApplied(entry || { id });
