@@ -15,6 +15,7 @@ import About from '../../apps/about/index.jsx';
 import { AiDetail } from '../../apps/store/ai.js';
 import Calendar from '../../apps/calendar/index.jsx';
 import Reminders from '../../apps/reminders/index.jsx';
+import { CalendarSheet } from '../../apps/calendar/editor.jsx';
 
 const { parents, texts, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -106,6 +107,18 @@ if (which === 'all' || which === 'calendar' || which === 'reminders') {
     await mount(App, `${name}-2`);
     check(`RC2-03 ${name}: no note with the keyring open`, !shown(`${ns}.lockedTitle`));
     await unmount();
+  }
+  // a refused save says why: the keyring text while locked, the usual one otherwise
+  if (which === 'all' || which === 'calendar') {
+    calendars.update = async () => { throw Object.assign(new Error('write'), { code: 'write' }); };
+    for (const [lk, key] of [[true, 'calendar.lockedSave'], [false, 'calendar.saveFailed']]) {
+      locked = lk;
+      await mount(CalendarSheet, `calendar-sheet-${lk}`, { cal: { id: 'local-1', name: 'Personal', color: '#007aff' }, onClose: () => {} });
+      __lordKey(0, 1, 'Enter', 'Enter', '', 0); __lordKey(0, 0, 'Enter', '', '', 0);
+      await flush();
+      check(`RC2-03 calendar: a refused save while ${lk ? 'locked' : 'open'} says ${key}`, shown(key), [...texts.values()].filter((x) => /calendar\./.test(x)).slice(-6).join(' | '));
+      await unmount();
+    }
   }
 }
 process.exit(0);

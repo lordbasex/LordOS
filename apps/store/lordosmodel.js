@@ -123,3 +123,6 @@ export const knownSize = (bytes) => (Number(bytes) > 0 ? Number(bytes) : 0);
 // translations), and the item's own summary in the person's language is already under its name, so in any other
 // language the English paragraph is left out. lang: the UI language ('es', 'pt-BR', …).
 export const ownDescription = (desc, lang) => (String(lang || 'en').split('-')[0] === 'en' ? String(desc || '').trim() : '');
+// The Apps LordOS catalog item a package of apt/catalog.json is (Disk Formats: lordos-disk-formats), or null: the
+// Store's Commercial section and the catalog search open it as that item, with its translated name and page (QA RC2-02).
+export const nativeOfPackage = (items, pkg) => (Array.isArray(items) && pkg ? items.find((a) => a && a.kind === 'catalog' && a.package === pkg) || null : null);

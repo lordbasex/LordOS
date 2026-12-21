@@ -12,6 +12,8 @@ import { debian } from './debian.js';
 import { Card, CardGrid, Featured, FeaturedSkeleton, Pill, Shelf, nameColor } from './ui.js';
 import { AdminRescue, isNotAdmin } from './rescue.js';
 import { catalogFields, search } from './search.js';
+import LORDOS_ITEMS from '../../assets/store/lordos-apps.json';
+import { nativeItems, nativeOfPackage, nameKey } from './lordosmodel.js';
 
 const lang2 = () => (locale.get().lang || 'en').split('-')[0];
 // the kernel's machine name as Debian names the architecture
@@ -31,10 +33,14 @@ const kindOf = (a) => t(`store.ai.kind.${a.kind}`);
 const sizeOf = (a) => { try { const i = lord.pkg.info(a.package, {}); return i && i.installedSize ? formatBytes(i.installedSize) : ''; } catch (e) { return ''; } };
 const fitsHere = (a, here) => !here || !a.arches || a.arches.includes(here);
 
+// A catalog entry that is also an Apps LordOS item (Disk Formats) is named as that item, in the person's language (QA RC2-02)
+const NATIVE_ITEMS = nativeItems(LORDOS_ITEMS);
+export const ownName = (a) => { const n = a && nativeOfPackage(NATIVE_ITEMS, a.package); return n ? t(nameKey(n)) : (a && a.name) || ''; };
+
 function AiCard({ a, here, onOpen }) {
   const fits = fitsHere(a, here);
   const inst = installed(a.package);
-  return h(Card, { icon: h(AiIcon, { a, size: 56 }), name: a.name, tag: t('store.kind.linux'), kind: `${kindOf(a)} · ${a.vendor || ''}`, summary: summary(a), dim: !fits,
+  return h(Card, { icon: h(AiIcon, { a, size: 56 }), name: ownName(a), tag: t('store.kind.linux'), kind: `${kindOf(a)} · ${a.vendor || ''}`, summary: summary(a), dim: !fits,
     note: !fits ? t('store.ai.notForArch', { arch: here }) : sizeOf(a),
     action: fits ? h(Pill, { label: inst ? t('store.ai.view') : t('store.get'), onClick: () => onOpen(a.package) }) : null,
     onClick: () => fits && onOpen(a.package) });
@@ -190,7 +196,7 @@ export function AiDetail({ pkg, look = null }) {
   // an Apps LordOS item (lordospages.js look): its own name in the person's language on every page of the way, the
   // licence page too, never the catalog's English one ("Disk Formats" in a Spanish session, QA RC2-02)
   const entry = catalogApp(pkg);
-  const a = entry && look && look.title ? { ...entry, name: look.title } : entry;
+  const a = entry ? { ...entry, name: (look && look.title) || ownName(entry) } : entry;
   const direct = a && a.source && a.source.delivery === 'direct';
   const withPkgs = (a && Array.isArray(a.with)) ? a.with : [];
   if (a?.drivers && !installed(pkg) && !allowed) return h(Authorize, { a, onAllow: setAllowed });

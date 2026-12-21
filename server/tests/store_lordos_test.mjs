@@ -144,6 +144,10 @@ eq('every category has its title in every language', noCat, []);
   // the Disk Formats item is a catalog entry whose page takes its name from look.title (store.native.diskFormats.name)
   const df = M.nativeItems(DATA).find((a) => a.package === 'lordos-disk-formats');
   eq('Disk Formats is an Apps LordOS catalog item', df && [df.kind, M.nameKey(df)], ['catalog', 'store.native.diskFormats.name']);
+  const items = M.nativeItems(DATA);
+  eq('the catalog package opens as its Apps LordOS item', M.nativeOfPackage(items, 'lordos-disk-formats')?.id, 'diskFormats');
+  eq('a catalog package that is no item: none', [M.nativeOfPackage(items, 'steam'), M.nativeOfPackage(items, ''), M.nativeOfPackage(null, 'lordos-disk-formats')], [null, null, null]);
+  eq('a deb item is not matched by the catalog door', M.nativeOfPackage(items, 'lordos-machines'), null);
 }
 
 console.log(`store-lordos-test: ${n} checks, ${bad} failures`);

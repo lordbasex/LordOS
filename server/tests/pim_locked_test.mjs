@@ -24,7 +24,7 @@ eq('no answer, an old lord-maild without the field, junk', [M.cacheLocked(null),
 
 // the note: only once locked for the grace (a password login opens the keyring a few seconds in)
 const G = M.LOCKED_GRACE_MS;
-eq('the grace is a few seconds', G >= 3000 && G <= 15000, true);
+eq('the grace outlasts lord-server\'s slow key retry (15 s) and stays under a minute', G > 15000 && G <= 60000, true);
 eq('not locked', M.lockedShown(0, 1e6), false);
 eq('just seen locked: not yet', M.lockedShown(1e6, 1e6 + 100), false);
 eq('locked for less than the grace: not yet', M.lockedShown(1e6, 1e6 + G - 1), false);

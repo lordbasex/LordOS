@@ -16,7 +16,8 @@ import { ConfirmRemove } from './confirmremove.js';
 import { isMine, isSettings, installedFilters, filterInstalled, filterOk, systemOf } from './installedmodel.js';
 import { DebianSettings, LordOSSettings, refreshLists } from './sectionsettings.js';
 import { FilterChips, OriginChips, OriginColumn } from './origincol.js';
-import { NativeDetail, NativeResults, NativeShop, nativeHits, nativeItem, nativeRows, openNative, useNative } from './lordospages.js';
+import { NATIVE, NativeDetail, NativeResults, NativeShop, nativeHits, nativeItem, nativeRows, openNative, useNative } from './lordospages.js';
+import { nativeOfPackage } from './lordosmodel.js';   // a catalog package that is an Apps LordOS item opens as that item (QA RC2-02)
 import { nameKey, nativeCats, installedSplit } from './lordosmodel.js';
 import { EndsContext, MoreButton, makeEnds, usePaged } from './endless.js';
 import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSettings, webCatalog, webHits, webCategoryCounts } from './webapps.js';
@@ -531,7 +532,7 @@ export default function Store() {
     : src === 'android' && droid.available ? { title: tr('store.refresh.android'), busy: adRefreshing, run: refreshAndroidCatalog }
     : null;
   let body;
-  if (app) body = app.native ? <NativeDetail id={app.name} go={go} /> : app.android ? <AndroidDetail id={app.name} /> : app.flathub ? <FlathubDetail id={app.name} /> : app.web ? <WebAppDetail id={app.name} /> : app.ai ? <AiDetail pkg={app.name} /> : <debian.Details name={app.name} />;
+  if (app) body = app.native ? <NativeDetail id={app.name} go={go} /> : app.android ? <AndroidDetail id={app.name} /> : app.flathub ? <FlathubDetail id={app.name} /> : app.web ? <WebAppDetail id={app.name} /> : app.ai ? (nativeOfPackage(NATIVE, app.name) ? <NativeDetail id={nativeOfPackage(NATIVE, app.name).id} go={go} /> : <AiDetail pkg={app.name} />) : <debian.Details name={app.name} />;
   else if (src && isSettings(sub)) {
     // the section's Settings (under Installed in its second column): what sat above its shop until 2026-11-23
     body = src === 'flathub' ? <FlathubSettings /> : src === 'web' ? <WebSettings /> : src === 'lordos' ? <LordOSSettings /> : src === 'android' ? <AndroidSettings /> : <DebianSettings />;

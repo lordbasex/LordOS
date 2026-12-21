@@ -9,10 +9,10 @@
 //   lockedShown(since, now, graceMs)    the locked note is drawn: locked since `since` (ms, 0 = not locked) for graceMs
 //   saveErrorKey(ns, locked)            the text of a refused save: '<ns>.lockedSave' while locked, '<ns>.saveFailed'
 
-// A login with the password, or a prompt answered right away, opens the keyring a few seconds after the desktop starts
-// and lord-maild gets its key on its next try (mailc.c cache_key_loop, every 2 s at first): the note waits this long,
-// so an app opened at login doesn't flash it.
-export const LOCKED_GRACE_MS = 6000;
+// After the keyring opens, lord-maild gets its key on lord-server's next try (mailc.c cache_key_loop: every 2 s for
+// the first minute, every 15 s after that; QA saw the calendars come 6 to 19 s after the unlock): the note waits
+// longer than the slow retry, so a person who has just unlocked is never told to unlock.
+export const LOCKED_GRACE_MS = 20000;
 
 export const cacheLocked = (status) => !!status && typeof status === 'object' && status.cache === 'locked';
 
