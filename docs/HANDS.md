@@ -601,6 +601,13 @@ the other:
   device is, so every new rule is the person's). In **Settings → Sound**: the input level meter and a microphone's
   wave (`lord.sound.meter`, `lord.sound.spectrum` of a source) are capture streams, so an agent that opens the page
   sees a still meter.
+- **Android's microphone** (Settings → Android → Privacy, in development): the switch is `'never'` (not only final
+  on a person-only page, which `full` reaches), and `setAndroidMic` (`sdk/androidsys.js`) refuses an agent's input,
+  as `person-only`, before it asks root anything (Claude Security F1, 2026-12-21). The choice itself is root's, as
+  microG's (`android-mic` saves `/var/lib/lordos/android/.<uid>.mic` and `android-start` reads it; `mic=on` is no
+  longer an argument), so no saved setting turns it on later (an older version's choice is carried to root once, at
+  the first start after the update, from memory: settings migration 12); `android-mic` is an administrator request,
+  refused to an agent by `hands_native_guard`.
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output

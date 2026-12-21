@@ -12,6 +12,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 In development (the latest release is 0.8.10.2-beta).
 
+### Security
+- **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW; Android, in development).**
+  Settings → Android's microphone switch was marked only final, on a page that is person-only but not `'never'`, so an
+  AI agent at `full` could press it. `setAndroidMic` also saved `settings.android.mic` before the guarded
+  `android-mic` request: refused for an agent, or skipped while Android was stopped, the choice stayed saved, and the
+  next `android-start` passed it to root as `mic=on`, so Android started with the host microphone attached though the
+  person never pressed the switch. Now the switch is `handsDeny: 'never'`, like the other capture controls, and
+  `setAndroidMic` refuses an agent's input (`hands.refused`, said as `person-only`) before it saves anything; the
+  person's own press works as before. The choice is also root's now, as microG's (the maintainer approved the change to
+  AGENTS.md X28 on 2026-12-21): `android-mic on|off` saves or removes root's `/var/lib/lordos/android/.<uid>.mic`
+  (0640, the person's group, written through a temporary name, never through a link) under the person's lock, whether
+  Android runs or not, and then applies it to a running Android; `android-start` reads that file itself and no longer
+  takes `mic=on` in its argument (refused, `admin.invalidArgument`); `android-remove` and the account sweep clear it
+  with microG's choice; `lord.android.state()` gains `mic`, which the switch shows. With Android running but its
+  launcher not root's, `android-mic` saves the choice and answers an error instead of "done". Per-user settings
+  migration 12 removes `settings.android.mic`; a true one is remembered for that session only and the desktop's start
+  hands it to root once (`android-mic on`, never for an agent's input), so a person who had the microphone on keeps it
+  and nothing stays in the settings to turn it on later (if that one ask fails, it stays off). Tests:
+  `tests/android_mic_hands_scene.mjs` (the real Settings → Android page: the switch is `'never'`; an agent's click and
+  `set_value`, with the agent's flag only during the synchronous dispatch, ask root nothing and save nothing; the
+  person's click turns it on with Android stopped and root keeps it; the carry runs once and never for an agent; 9 of
+  its 15 checks fail without the change), `droid-admin-test` (`mic=on` refused in every position; the choice saved and
+  applied running, saved while stopped, read by `android-start`, an error when the launcher isn't root's, a
+  group-writable file or a link counted as off and never written through, cleared by `android-remove` and the account
+  sweep), migration 12 in `tests/keyboard_default_test.mjs` (the key removed, a true remembered once and never written
+  back, applied twice the same), two lines in
+  `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
+
 ### Fixed
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips

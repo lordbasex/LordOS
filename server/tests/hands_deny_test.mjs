@@ -656,5 +656,12 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
     && /function snapTo\(id, zone, display\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /if \(on && agentRestoreRefused\(id\)\) return;/.test(w)
     && /focus\(id\) \{\s*if \(agentRestoreRefused\(id\)\) return;/.test(w) && /raise: \(id\) => \{ if \(!agentRestoreRefused\(id\)\)/.test(w) && /if \(!given && agentRestoreRefused\(id\)\) return null;/.test(w));
 }
+// (Claude Security F1, 2026-12-21) Android's microphone switch is 'never' (full reaches the person-only page), and
+// setAndroidMic refuses an agent's input before it saves the choice android-start passes to root
+{
+  const page = readFileSync(`${root}apps/settings/Android.jsx`, 'utf8'), sys = readFileSync(`${root}sdk/androidsys.js`, 'utf8');
+  yes('Settings → Android: the microphone switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.mic\} onChange=\{\(v\) => setAndroidMic\(v\)/.test(page));
+  yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

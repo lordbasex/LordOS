@@ -238,9 +238,10 @@ int main(void) {
     CHECK(droida_start_arg("", 0, r, &mic) == 0 && !r[0] && !mic, "no gpu");
     CHECK(droida_start_arg("gpu=renderD128", 14, r, &mic) == 0 && !strcmp(r, "renderD128") && !mic, "gpu 128");
     CHECK(droida_start_arg("gpu=renderD255", 14, r, &mic) == 0 && !strcmp(r, "renderD255"), "gpu 255");
-    CHECK(droida_start_arg("mic=on", 6, r, &mic) == 0 && !r[0] && mic, "mic");
-    CHECK(droida_start_arg("gpu=renderD129 mic=on", 21, r, &mic) == 0 && !strcmp(r, "renderD129") && mic, "gpu and mic");
-    CHECK(droida_start_arg("mic=on gpu=renderD129", 21, r, &mic) == 0 && !strcmp(r, "renderD129") && mic, "either order");
+    /* X28 (2026-12-21, Claude Security F1): the microphone is never an argument of android-start, in any position */
+    CHECK(droida_start_arg("mic=on", 6, r, &mic) < 0 && !mic, "mic=on refused");
+    CHECK(droida_start_arg("gpu=renderD129 mic=on", 21, r, &mic) < 0 && !mic, "gpu and mic refused");
+    CHECK(droida_start_arg("mic=on gpu=renderD129", 21, r, &mic) < 0 && !mic, "mic first refused");
     static const char *const no_start[] = { "gpu=renderD127", "gpu=renderD256", "gpu=renderD0128", "gpu=card0", "gpu=renderD12x",
         "gpu=/dev/dri/renderD128", "gpu=renderD128 ", " gpu=renderD128", "gpu=renderD128 --mic", "1000", "--uid 0", "uid=0",
         "mic=1", "gpu=", "--display /tmp/x", "mic=on mic=on", "gpu=renderD128 gpu=renderD129", "mic=on  gpu=renderD128",
@@ -252,8 +253,10 @@ int main(void) {
         DroidaStart ds;
         const char *a1 = "locale=es-AR tz=America/Argentina/Buenos_Aires";
         CHECK(droida_start_parse(a1, strlen(a1), &ds) == 0 && !strcmp(ds.locale, "es-AR") && !strcmp(ds.tz, "America/Argentina/Buenos_Aires") && !ds.mic && !ds.render[0], "locale and tz");
-        const char *a2 = "tz=UTC mic=on locale=zh-Hant-TW gpu=renderD130";
-        CHECK(droida_start_parse(a2, strlen(a2), &ds) == 0 && !strcmp(ds.locale, "zh-Hant-TW") && !strcmp(ds.tz, "UTC") && ds.mic && !strcmp(ds.render, "renderD130"), "all four, any order");
+        const char *a2 = "tz=UTC locale=zh-Hant-TW gpu=renderD130";
+        CHECK(droida_start_parse(a2, strlen(a2), &ds) == 0 && !strcmp(ds.locale, "zh-Hant-TW") && !strcmp(ds.tz, "UTC") && !ds.mic && !strcmp(ds.render, "renderD130"), "all three, any order");
+        const char *a3 = "tz=UTC mic=on locale=zh-Hant-TW gpu=renderD130";
+        CHECK(droida_start_parse(a3, strlen(a3), &ds) < 0 && !ds.mic && !ds.locale[0], "mic=on among the others refused, nothing taken");
         CHECK(droida_start_parse("", 0, &ds) == 0 && !ds.locale[0] && !ds.tz[0], "none");
         static const char *const ok_loc[] = { "en", "es", "fil", "es-AR", "es-419", "zh-Hant", "zh-Hant-TW", "sr-Latn-RS", NULL };
         for (int i = 0; ok_loc[i]; i++) CHECK(droida_locale_ok(ok_loc[i]), "locale %s", ok_loc[i]);
@@ -283,7 +286,7 @@ int main(void) {
             CHECK(droida_start_parse("locale=fil-Latn-419", 19, &ds) == 0 && !strcmp(ds.locale, "fil-Latn-419"), "start: the longest locale (12)");
             CHECK(droida_start_parse("locale=aaaaaaaaaaaaaaaa", 23, &ds) < 0 && droida_start_parse("locale=aaaaaaaaaaaaaaa", 22, &ds) < 0, "start: 16 and 15 letters refused");
             char r2[16]; int mic2 = 0;
-            CHECK(droida_start_arg("mic=on locale=es-AR tz=UTC", 26, r2, &mic2) == 0 && mic2 && !r2[0], "the two-value form takes the new words and gives only its own");
+            CHECK(droida_start_arg("gpu=renderD128 locale=es-AR tz=UTC", 34, r2, &mic2) == 0 && !mic2 && !strcmp(r2, "renderD128"), "the two-value form takes the new words and gives only its own");
         }
         static const char *const no_arg[] = { "locale=", "tz=", "locale=es-AR locale=en", "tz=UTC tz=UTC", "locale=es_AR", "tz=/etc/passwd", "locale=es-AR  tz=UTC",
             "locale=es-AR tz=UTC ", "locale=es-AR --tz UTC", "--locale es-AR", "locale=es-AR tz=Europe/../x", "LOCALE=es", "locale=aaaaaaaaaaaaaaaaaaaa",
@@ -850,15 +853,37 @@ int main(void) {
     droid_act_stop(&me, "", 0);
     clear();
     droid_act_start(&me, "mic=on", 6);
-    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --mic 1000\n"), "mic argv: %s", ran);
+    CHECK(said_is("ERR admin.invalidArgument") && !ran[0], "mic=on is never an argument of android-start: %s", said);
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin 1000\n"), "no saved choice: no --mic: %s", ran);
 
-    /* ---- X28: the microphone ---- */
+    /* ---- X28: the microphone, the choice saved root-side (2026-12-21) ---- */
+    char mcn[32];
+    CHECK(droida_mic_name(1000, mcn, sizeof mcn) == 0 && !strcmp(mcn, ".1000.mic"), "mic name");
+    CHECK(droida_mic_name(0, mcn, sizeof mcn) < 0 && droida_mic_name(999, mcn, sizeof mcn) < 0, "mic name uid range");
+    CHECK(droida_mic(1000) == 0, "the microphone is off by default");
     clear();
     droid_act_mic(&me, "off", 3);
-    CHECK(said_is("OK android.micOff") && !strcmp(ran, DROIDA_PROG " mic-off 1000\n"), "mic off: %s", ran);
+    CHECK(said_is("OK android.micOff") && !strcmp(ran, DROIDA_PROG " mic-off 1000\n") && droida_mic(1000) == 0, "mic off: %s", ran);
     clear();
     droid_act_mic(&me, "on", 2);
-    CHECK(said_is("OK android.micOn") && !strcmp(ran, DROIDA_PROG " mic-on 1000\n"), "mic on: %s", ran);
+    CHECK(said_is("OK android.micOn") && !strcmp(ran, DROIDA_PROG " mic-on 1000\n") && droida_mic(1000) == 1, "mic on: saved and applied: %s", ran);
+    {
+        struct stat mst;
+        CHECK(!lstat(D "/var/android/.1000.mic", &mst) && S_ISREG(mst.st_mode) && (mst.st_mode & 07777) == 0640 &&
+              mst.st_uid == getuid() && mst.st_gid == me.gid, "mic file is root's 0640, the person's group");
+    }
+    CHECK(droida_mic(1001) == 0, "one person's microphone choice is not another's");
+    /* a running Android whose launcher can't be run is never told "off, done": its microphone may still be attached */
+    chmod(DROIDA_PROG, 0775);
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("ERR android.micFailed") && !ran[0] && droida_mic(1000) == 0, "mic off, launcher not root's: saved off, but an error: %s", said);
+    chmod(DROIDA_PROG, 0755);
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && droida_mic(1000) == 1, "mic on again: %s", said);
     static const char *const no_mic[] = { "", "1", "On", "on 1000", "/run/x", NULL };
     for (int i = 0; no_mic[i]; i++) {
         clear();
@@ -870,8 +895,33 @@ int main(void) {
     CHECK(said_is("ERR android.badPerson") && !ran[0], "mic uid range");
     droid_act_stop(&me, "", 0);
     clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin --mic 1000\n"), "start reads the saved microphone choice: %s", ran);
+    droid_act_stop(&me, "", 0);
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("OK android.micOff") && !ran[0] && droida_mic(1000) == 0 && !exists(D "/var/android/.1000.mic"), "mic off while stopped: saved, nothing run: %s", said);
+    clear();
     droid_act_mic(&me, "on", 2);
-    CHECK(said_is("ERR android.notRunning") && !ran[0], "mic while stopped: %s", said);
+    CHECK(said_is("OK android.micOn") && !ran[0] && droida_mic(1000) == 1, "mic on while stopped: saved, nothing run: %s", said);
+    /* a choice not written by root's helper, or not exactly "1\n", counts as off; a link is never followed */
+    put(D "/var/android/.1000.mic", "1\n", 2, 0664);
+    CHECK(droida_mic(1000) == -1, "group-writable mic choice refused");
+    clear();
+    droid_act_start(&me, "", 0);
+    CHECK(said_is("OK android.started") && strstr(ran, DROIDA_PROG " start --multiwin 1000\n"), "a bad mic choice starts without --mic: %s", ran);
+    droid_act_stop(&me, "", 0);
+    unlink(D "/var/android/.1000.mic");
+    put(D "/outside/mc", "1\n", 2, 0644);
+    snprintf(p, sizeof p, "%s/" D "/outside/mc", cwd);
+    symlink(p, D "/var/android/.1000.mic");
+    CHECK(droida_mic(1000) == -1, "a mic link is never followed");
+    clear();
+    droid_act_mic(&me, "on", 2);
+    CHECK(said_is("OK android.micOn") && droida_mic(1000) == 1 && exists(D "/outside/mc"), "mic on replaces a link, never writes through it");
+    clear();
+    droid_act_mic(&me, "off", 3);
+    CHECK(said_is("OK android.micOff") && droida_mic(1000) == 0, "mic off");
 
     /* ---- M7: microG, the choice saved root-side and read by android-start itself ---- */
     char mgn[32];
@@ -942,6 +992,8 @@ int main(void) {
     put(D "/outside/keep", "k", 1, 0644);
     droid_act_microg(&me, "on", 2);         /* android-remove must clear it */
     CHECK(droida_microg(1000) == 1, "microg on before remove");
+    droid_act_mic(&me, "on", 2);            /* and the microphone's choice */
+    CHECK(droida_mic(1000) == 1, "mic on before remove");
     snprintf(p, sizeof p, "%s/" D "/outside", cwd);
     symlink(p, D "/var/android/1000/data/link");
     clear();
@@ -978,19 +1030,20 @@ int main(void) {
     fail_prog = 1;
     droid_act_remove(&me, "data", 4);
     fail_prog = 0;
-    CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0, "a failed stop still clears microG: %s", said);
+    CHECK(said_is("ERR android.stopFailed") && droida_microg(1000) == 0 && droida_mic(1000) == 0, "a failed stop still clears microG and the microphone: %s", said);
     sh("rm -rf " D "/cgroup/lordos-android-1000.service");
 
     /* an account removed, or its uid used again: the microG choice, Android and its data go (droid_user_gone) */
     sh("mkdir -p " D "/var/android/1000/data/app " D "/var/android/1001/data");
     droid_act_microg(&me, "on", 2);
+    droid_act_mic(&me, "on", 2);
     mkdir(D "/cgroup/lordos-android-1000.service", 0755);
     put(D "/outside/keep2", "k", 1, 0644);
     snprintf(p, sizeof p, "%s/" D "/outside", cwd);
     symlink(p, D "/var/android/1000/data/link");
     clear();
     CHECK(droid_user_gone(1000) == 0, "user gone");
-    CHECK(droida_microg(1000) == 0 && !exists(D "/var/android/1000"), "choice and data gone (the lock file is kept)");
+    CHECK(droida_microg(1000) == 0 && droida_mic(1000) == 0 && !exists(D "/var/android/1000"), "choices and data gone (the lock file is kept)");
     CHECK(strstr(ran, DROIDA_PROG " stop 1000\n") != NULL, "Android stopped first: %s", ran);
     CHECK(exists(D "/outside/keep2") && exists(D "/var/android/1001/data"), "a link not followed, another person's data kept");
     CHECK(droid_user_gone(999) == 0 && droid_user_gone(0) == 0, "not a person's uid: nothing");

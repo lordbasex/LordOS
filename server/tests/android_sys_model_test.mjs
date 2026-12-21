@@ -222,16 +222,16 @@ eq('lost once', M.sharedNotice('off lost', 'off lost'), null);
 eq('why firstboot, lost', [M.sharedOffWhy('off firstboot'), M.sharedOffWhy('off lost'), M.sharedOffWhy('off lost2'), M.sharedOffWhy('on lost')], ['firstboot', 'lost', '', '']);
 // B12: android-start's argument carries the language and time zone Android follows
 eq('start arg: nothing', M.startArgOf({}), '');
-eq('start arg: mic', M.startArgOf({ mic: true }), 'mic=on');
-eq('start arg: locale and tz', M.startArgOf({ mic: false, set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
-eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'mic=on locale=zh-Hant-TW tz=UTC');
+eq('start arg: never the microphone (root\'s saved choice, X28)', M.startArgOf({ mic: true }), '');
+eq('start arg: locale and tz', M.startArgOf({ set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
+eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'locale=zh-Hant-TW tz=UTC');
 eq('start arg: bad values left out', M.startArgOf({ set: { locale: 'es_AR', tz: '../etc/passwd' } }), '');
 // a root helper older than the bundle refuses locale=/tz=: once more without them, only for that error
-eq('start retry: without the language and zone', M.startRetryArg('mic=on locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'mic=on');
+eq('start retry: without the language and zone', M.startRetryArg('gpu=renderD128 locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'gpu=renderD128');
 eq('start retry: nothing left is the empty argument', M.startRetryArg('locale=es-AR', { code: 'admin.invalidArgument' }), '');
-eq('start retry: nothing to leave out, no retry', M.startRetryArg('mic=on', { code: 'admin.invalidArgument' }), null);
+eq('start retry: nothing to leave out, no retry', M.startRetryArg('gpu=renderD128', { code: 'admin.invalidArgument' }), null);
 eq('start retry: empty argument, no retry', M.startRetryArg('', { code: 'admin.invalidArgument' }), null);
-eq('start retry: another error, no retry', M.startRetryArg('mic=on locale=es-AR', { code: 'android.binderMissing' }), null);
+eq('start retry: another error, no retry', M.startRetryArg('locale=es-AR', { code: 'android.binderMissing' }), null);
 eq('start retry: a refusal to an agent, no retry', M.startRetryArg('locale=es-AR', { code: 'hands.refused' }), null);
 eq('start retry: no error, no retry', M.startRetryArg('locale=es-AR', null), null);
 eq('start retry: a code line as text', M.startRetryArg('tz=UTC', 'admin.invalidArgument'), '');

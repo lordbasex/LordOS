@@ -4,7 +4,8 @@
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
 //   androidSys                  store: { offered, installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
-//                               microg, version ({ android, lineage, build } of the installed images, or null), busy, error }
+//                               microg, mic (the microphone choice root saved, X28), version ({ android, lineage, build } of
+//                               the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   setAndroidJobsProbe(fn)     how to read them again (the tick asks: a busy flag never goes stale)
 //   androidInfo(pkg)            Android's App info screen for an installed app (lord.android.info; person-only)
@@ -29,13 +30,15 @@
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], mic, microgPush }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush }
+//   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
+//                               (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
 import { createStore } from './store.js';
 import { admin } from './admin.js';
-import { settings } from './settings.js';
+import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
 import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
@@ -43,6 +46,8 @@ import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
 import { notify } from './notify.js';
 import { t } from './i18n.js';
+import { codeError } from './errors.js';
+import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
 const EMPTY = { offered: false, installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
@@ -63,7 +68,7 @@ export function refreshAndroidSys() {
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
-    microg: st.microg === true, microgSupported: st.microgSupported === true,
+    microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
     launchFailed: launchFailedOf(st.launchFailed) };
   // the installed images' version, Android running or not (null: no images, or not recorded since they changed); the
@@ -79,7 +84,8 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose), mic: a.mic === true,
+  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
     microgPush: a.microgPush === true };
 }
 export function setAndroidPrefs(patch) {
@@ -194,7 +200,7 @@ function apply(ev) {
 function startArg() {
   let set = {};
   try { set = androidSettingsNow(); } catch (e) { set = {}; }
-  return startArgOf({ mic: androidPrefs().mic, set });
+  return startArgOf({ set });
 }
 function start() {
   busy('starting');
@@ -302,10 +308,21 @@ export async function restartAndroid() {
   await start();
 }
 
+// the person's microphone switch (Settings → Android, handsDeny 'never'): never an AI agent's input at any Hands level,
+// `full` included (Claude Security F1, 2026-12-21). The choice is root's (android-mic saves DROIDA_VAR/.<uid>.mic whether
+// Android runs or not and applies it to a running one; android-start reads it itself), so nothing of it is saved here.
 export function setAndroidMic(on) {
-  setAndroidPrefs({ mic: !!on });
-  if (!refreshAndroidSys().running) return Promise.resolve();
-  return admin.run('android-mic', on ? 'on' : 'off');
+  if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
+  return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
+}
+
+// X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic is handed to root once, at the
+// desktop's start: android-mic on. settings.js migration 12 removed it from the settings and remembers it only for this
+// session (takeAndroidMicCarry, taken here once), so nothing in the settings can turn the microphone on later; if the ask
+// fails it stays off (fail closed). Never for an AI agent's input.
+export function carryMicChoice(take = takeAndroidMicCarry) {
+  if (agentInput() || !take()) return Promise.resolve(false);
+  return admin.run('android-mic', 'on', null, { quiet: true }).then(() => true, () => false).finally(refreshAndroidSys);
 }
 
 export function androidSupported() {
@@ -356,6 +373,7 @@ export function startAndroidSys(registerItem) {
   if (started) return;
   started = true;
   const st = refreshAndroidSys();
+  if (st.installed) carryMicChoice();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   let last = -1;
   windows.subscribe(() => {
