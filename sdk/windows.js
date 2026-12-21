@@ -130,6 +130,8 @@ const guards = new Map();
 // Window id → { dirty, carry }: what a theme switch asks each LordOS app window (wm.setUnsavedWork; themecarrymodel.js)
 const unsavedWork = new Map();
 export const unsavedWorkOf = (id) => unsavedWork.get(id) || null;
+// the windows that said something about their unsaved work (sdk/index.js carryAcrossRemount: a change of language)
+export const unsavedWorkIds = () => [...unsavedWork.keys()];
 // Called once just before a theme switch discards this JS context (themes.use): a store that saves itself a moment
 // after the last change (Notes) writes now. Each runs on its own; one that throws doesn't stop the others.
 const beforeSwitch = new Set();

@@ -302,7 +302,11 @@ Every shared control can be reached and used without a mouse (`sdk/focus.js`, th
 `sdk/focusmodel.js`). **Tab** and **⇧Tab** go round the focusable controls of the window in front in tree order,
 skipping the hidden (`display: 'none'`) and the disabled ones, and wrap at the ends; while a sheet or prompt of the
 shell is open (the modal, system, overlay or capture layer) they go round its controls instead, and inside a View
-with the `modal` prop while it is shown. Ctrl+Tab and ⌥Tab stay the apps' and the shell's.
+with the `modal` prop while it is shown. Every `WindowSheet` is one, and so is each app's own sheet (the Text
+Editor's save sheet and file dialogs, Machines', Databases', Disks', Imager's, Clock's, Backups', Monitor's rule
+sheet and the Terminal's); a control behind such a sheet takes no Space or Enter, even when it had the focus before the
+sheet opened (QA Round 15, ED-1). A modal View with no Tab stop in it is passed over. Ctrl+Tab and ⌥Tab stay the apps'
+and the shell's.
 
 - **Which controls:** `Button`, `ToolbarButton` (and so `MenuButton`), `Toggle`, `Segmented`, `Slider`,
   `Stepper`, `TextInput`, `TextArea`, Settings' pop-up buttons (`PopUp`), `Dropdown`, `Checkbox`, `RadioGroup`,
