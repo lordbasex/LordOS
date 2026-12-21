@@ -4,7 +4,7 @@
 // copy, dark mode with the page inverted and printing with the system dialog.
 // Poppler runs in the confined lord-doc helper (see docs/DOCUMENTS.md); this app only asks.
 import {
-  View, Text, TextInput, Button, useTheme, useAppWindow, useUnsavedWork, takeCarried, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
+  View, Text, TextInput, Button, useTheme, useAppWindow, useUnsavedWork, useUnsavedClose, takeCarried, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
   formatNumber, direction, t as tr, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, SearchField, EmptyState, useFilesDrop, FilesDropHint,
   useSidebar, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, PasswordField, usePassword, dropKept,
 } from '@lordos/sdk';
@@ -499,21 +499,26 @@ export default function PdfViewer() {
   };
 
   // save a copy (never overwrites the original)
+  // (RC1-07) true once the copy is written: closing the window after "Save" waits for it
   const saveCopy = () => {
-    if (!doc) return;
+    if (!doc) return Promise.resolve(false);
     const dir = fs.parent(path), base = fs.basename(path).replace(/\.pdf$/i, '');
     let name = tr('pdf.copyName', { name: base });
     for (let i = 2; i < 200; i++) { try { fs.stat(`${dir}/${name}.pdf`); name = `${tr('pdf.copyName', { name: base })} ${i}`; } catch (e) { break; } }
     const out = `${dir}/${name}.pdf`;
     const at = changes.current;
-    doc.save(out).then(() => { savedAt.current = at; setMsg(tr('pdf.saved', { name: `${name}.pdf` })); }).catch((e) => setMsg(tr('pdf.saveError', { error: e.message })));
+    return doc.save(out).then(() => { savedAt.current = at; setMsg(tr('pdf.saved', { name: `${name}.pdf` })); return true; })
+      .catch((e) => { setMsg(tr('pdf.saveError', { error: e.message })); return false; });
   };
   // (TL-1 follow-up) a note being typed and a stroke not finished yet are unsaved work too; all of it is carried across a
   // theme switch and a change of language (carrymodel.js; never the document's password)
   const pendingNote = noteAt && noteAt.text.trim() ? noteAt : null;
   const pendingInk = ink && ink.strokes.some((s) => s.length >= 2) ? ink : null;
   // (work carried in and not played again yet, the password still being asked: still unsaved, and carried on as it came)
-  useUnsavedWork(() => (changes.current !== savedAt.current && (annotated.length > 0 || edited.current)) || !!pendingNote || !!pendingInk || (!!restore.current && !restore.current.saved),
+  const unsaved = () => (changes.current !== savedAt.current && (annotated.length > 0 || edited.current)) || !!pendingNote || !!pendingInk || (!!restore.current && !restore.current.saved);
+  // (QA 0.8.10.2 RC1-07) closing the window with that work asks, as the Text Editor does; Save writes the copy first
+  const closeSheet = useUnsavedClose(unsaved, { name: path ? fs.basename(path) : '', saveLabel: tr('pdf.menu.saveCopy'), onSave: saveCopy });
+  useUnsavedWork(unsaved,
     () => {
       const s = restore.current || pdfCarry({ path, ...journal.current, saved: changes.current === savedAt.current, note: pendingNote, ink: pendingInk });
       if (!hasSecret(s)) return s;
@@ -776,6 +781,7 @@ export default function PdfViewer() {
       {/* over everything else, so it is not drawn under the pages */}
       <FilesDropHint over={drop.over} title={drop.over && (drop.over.files.length ? tr('pdf.drop.open', { count: drop.over.files.length }) : tr('pdf.drop.none'))}
         note={drop.over?.skipped && drop.over.files.length ? tr('pdf.drop.skipped', { count: drop.over.skipped }) : ''} />
+      {closeSheet}
     </View>
   );
 }

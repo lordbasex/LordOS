@@ -86,4 +86,75 @@ const c4 = carry();
 check('theme switch: the new window opened the picture with the edit', !!c4 && c4.path === PIC && c4.bright === c0.bright && JSON.stringify(c4.crop) === JSON.stringify(c0.crop),
   JSON.stringify(c4));
 check('theme switch: still unsaved there', !!hooks()?.dirty?.());
+
+// (QA 0.8.10.2 RC1-05) a theme switch while the window is minimized: the new theme opens it and minimizes it before its
+// first layout (display none), so its box is 0 × 0 when the picture says its size. The crop turned into view pixels
+// there was 0 × 0, and the picture came back uncropped once the window was shown again.
+const { removed } = globalThis.__lordTest;
+const live = () => nodes().filter((n) => !removed.has(n.id));
+const plan2 = planSwitch([{ id: WIN2, app: 'photos' }], unsavedWorkOf);
+const back2 = decodeCarry(encodeCarry(plan2.carry));
+const WIN3 = 'photos#3';
+const off2 = wm.setUnsavedWork(WIN3, { dirty: () => true, carry: () => back2.get(WIN2) });
+carryAcrossRemount();
+off2();
+globalThis.lord.getLayout = () => [0, 0, 0, 0];        // minimized: never laid out
+rt.render(tree(WIN3));
+await flush();
+hooks = () => unsavedWorkOf(WIN3);
+const c5 = carry();
+check('minimized across a switch: the carry still holds the crop (a second switch before it shows)', !!c5 && JSON.stringify(c5.crop) === JSON.stringify(c0.crop), JSON.stringify(c5));
+globalThis.lord.getLayout = () => [0, 0, 900, 600];    // shown again: laid out
+await new Promise((res) => setTimeout(res, 600));
+await flush();
+const c6 = carry();
+check('minimized across a switch: shown again, the crop is back', !!c6 && JSON.stringify(c6.crop) === JSON.stringify(c0.crop), JSON.stringify(c6));
+const cropText = `${c0.crop.w} × ${c0.crop.h}`;
+check('minimized across a switch: the editor shows the cropped size', [...texts.values()].includes(cropText), cropText);
+globalThis.lord.getLayout = () => [0, 0, 0, 0];        // minimized again: the carry keeps the last crop it knew
+check('minimized: the carry keeps the crop the window showed', JSON.stringify(carry()?.crop) === JSON.stringify(c0.crop), JSON.stringify(carry()));
+globalThis.lord.getLayout = () => [0, 0, 900, 600];
+
+// (QA 0.8.10.2 RC1-07) closing the window with the edit not saved asks, as the Text Editor does
+const dialog = () => live().find((n) => n.props?.accessibilityRole === 'dialog');
+check('unsaved: closing the window is refused', wm.close(WIN3) === false);
+await flush();
+const dlg = dialog();
+check('unsaved: the close asks "save changes?"', !!dlg && dlg.props.accessibilityLabel === t('shell.unsavedClose.title', { name: 'beach.jpg' }), dlg?.props?.accessibilityLabel);
+// the buttons whose label is this text (its node, the Text around it, then the button)
+const btns = (label) => {
+  const out = [];
+  for (const [id, v] of texts) {
+    if (v !== label || removed.has(id)) continue;
+    for (let p = parents.get(id), k = 0; p != null && k < 3; p = parents.get(p), k++) {
+      const n = rt.instanceOf(p);
+      if (n?.props?.accessibilityRole === 'button' && n.props.onClick && !removed.has(p)) { out.push(n); break; }
+    }
+  }
+  return out;
+};
+const btn = (label) => btns(label)[0] || null;
+const cancel = btn(t('shell.unsavedClose.cancel'));
+check('unsaved: Cancel is there', !!cancel);
+const discardBtn = btn(t('shell.unsavedClose.discard'));
+check('unsaved: Don\'t save is the person\'s own press (final)', !!discardBtn && discardBtn.props.handsFinal === true);
+check('unsaved: Save as copy is there (the editor\'s and the question\'s)', btns(t('photos.saveCopy')).length >= 2, String(btns(t('photos.saveCopy')).length));
+if (cancel) { ev('down', cancel, 5, 5); ev('up', cancel, 5, 5); await flush(); }
+check('unsaved: Cancel keeps the window and its edit', !dialog() && !!hooks()?.dirty?.());
+// Save as copy in the question: the copy is written, then the window closes (Don't save: pdf_carry_scene.mjs)
+const edits = [];
+media.edit = async (app, src, out, o) => { edits.push({ src, out, o }); return { ok: true, path: out }; };
+wm.close(WIN3); await flush();
+const saves = btns(t('photos.saveCopy'));
+const inSheet = saves.find((n) => { for (let p = parents.get(n.id); p != null; p = parents.get(p)) if (rt.instanceOf(p)?.props?.accessibilityRole === 'dialog') return true; return false; });
+check('unsaved: the question has its own Save as copy', !!inSheet);
+if (inSheet) { ev('down', inSheet, 5, 5); ev('up', inSheet, 5, 5); await flush(); await flush(); }
+check('unsaved: Save as copy writes the cropped copy, then the window closes', edits.length === 1 && edits[0].o.cw === c0.crop.w && !dialog() && unsavedWorkOf(WIN3) === null,
+  JSON.stringify(edits));
+
+// a window with nothing to save closes without a question
+const WIN4 = 'photos#4';
+rt.render(tree(WIN4));
+await flush();
+check('nothing edited: the window closes at once', wm.close(WIN4) === true);
 process.exit(0);

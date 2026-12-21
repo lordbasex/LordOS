@@ -1111,5 +1111,10 @@
   "android.appClosedHint": "应用一打开就关闭了。请再试一次；如果仍然关闭，它可能无法在这台电脑上运行。",
   "android.retry": "重试",
   "android.close": "关闭",
-  "category.Android": "Android 应用"
+  "category.Android": "Android 应用",
+  "unsavedClose.title": "要保存对“{name}”的更改吗？",
+  "unsavedClose.body": "如果不保存，你的更改将会丢失。",
+  "unsavedClose.discard": "不保存",
+  "unsavedClose.cancel": "取消",
+  "unsavedClose.save": "保存"
 }

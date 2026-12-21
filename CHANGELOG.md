@@ -543,6 +543,39 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **PDF Viewer and Photos: closing a window with unsaved work asks first (QA 0.8.10.2 RC1, RC1-07).** PDF annotations
+  or form values not saved in a copy, and a Photos edit not saved as a copy, were lost at the close (the red button,
+  the Dock's Close, an agent's `close_window`) with no question; the Text Editor asked. A new SDK hook,
+  `useUnsavedClose(dirty, { name, saveLabel, onSave })` (`sdk/components.jsx`), takes the same `dirty()` the app gives
+  `useUnsavedWork` and sets a close guard that shows "Save changes to “name”?" with Don't save (the person's own press,
+  `final`), Cancel and the app's own save ("Save a copy", "Save as copy"): the window closes only once the copy is
+  written (both apps' save now answers whether it was), and stays when it couldn't be. The sheet is a dialog, so
+  `close_window` tells an agent the window is asking. A guarded window that is minimized comes forward when its close
+  is refused, so its question is seen (`wm.close`). New strings `shell.unsavedClose.*` in all 35 languages (the
+  Editor's own wording). Tests: `pdf_carry_scene.mjs` and `photos_carry_scene.mjs` (closing asks, Cancel keeps the
+  work, Don't save and Save as copy close; a clean window closes at once), failing before.
+- **Photos: a crop came back lost after a theme switch made with the window minimized (RC1-05).** The crop is kept in
+  the picture's pixels and turned into the viewer's when the window opens again, through the size of the viewer's
+  box. The new theme opens a minimized window and minimizes it before its first layout (`display: none`), so that
+  box was 0 × 0 and the crop became 0 × 0: the picture was back at its whole size. Now the carried crop waits for a
+  laid-out box, and a window that has none carries the last crop it showed. Test: `photos_carry_scene.mjs`.
+- **A minimized Mail window (or any window lord-server keeps connected: Linux, Android, isolated apps) came back shown
+  after a theme switch (RC1-06).** The LordOS app windows' minimized state already went in `themeReopen`; the windows
+  lord-server announces again had nothing. `themes.use` now saves which of them were minimized
+  (`settings.themeMinimized`, by surface, read and emptied once by the new context and put back if the switch didn't
+  happen) and each is minimized again as it is announced (`sdk/themestack.js`, `sdk/themestackmodel.js minimizedOf`).
+- **Mail: after a live change of language a compose window's title became "Mail" (RC1-04).** On a language change
+  the SDK put the app's name over the title of every isolated app window (`sdk/wayland.js`); the compose window's own
+  `setTitle` changed nothing (its title was the same), so the subject never came back. Now lord-server's last title for
+  each window is remembered, and only a window titled with nothing or its app id gets the app's name in the new
+  language. Test: `surface_carry_scene.mjs` (new, in `make test` for Flow, Classic and Workspaces), with RC1-06.
+- **lord-doc helpers were left running after theme switches (RC1-09).** A theme switch discards the JS context
+  without running its windows' close, and nothing closed its lord-doc sessions: every switch made with a PDF open left
+  its helper behind (QA counted three, about 86 MB, with no PDF window open). `js_shutdown` now ends them with the
+  context (`doc_close_all`: the helpers end, the events left for that context are dropped, its images and blobs
+  released; ids keep counting so nothing late matches a new session), and the next context starts its own. Test:
+  `tests/theme_switch_headless.sh` round 5 (a theme opens a PDF session, switches; no lord-doc child is left), failing
+  before.
 - **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
   kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
   keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so

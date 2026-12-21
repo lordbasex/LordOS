@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Η εφαρμογή έκλεισε μόλις άνοιξε. Δοκιμάστε ξανά· αν συνεχίζει να κλείνει, ίσως δεν λειτουργεί σε αυτόν τον υπολογιστή.",
   "android.retry": "Δοκιμή ξανά",
   "android.close": "Κλείσιμο",
-  "category.Android": "Εφαρμογές Android"
+  "category.Android": "Εφαρμογές Android",
+  "unsavedClose.title": "Αποθήκευση των αλλαγών στο «{name}»;",
+  "unsavedClose.body": "Αν δεν τις αποθηκεύσετε, θα χαθούν.",
+  "unsavedClose.discard": "Χωρίς αποθήκευση",
+  "unsavedClose.cancel": "Ακύρωση",
+  "unsavedClose.save": "Αποθήκευση"
 }

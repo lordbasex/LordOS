@@ -25,6 +25,9 @@ int  doc_session(const char *mode, DocInitFd *fds, int n);
 int  doc_request(int sid, uint32_t op, const char *json, size_t len, int *fds, int nfds, int prio, int timeout_ms);
 int  doc_cancel(int sid, int req);         /* removes from the queue a request that hasn't started: 1 if it was there */
 void doc_close(int sid);
+/* Every session closed (their helpers ended), the events not read yet dropped, every image and blob released: the
+ * JS context that asked for them is going away (js_shutdown, through js_doc_shutdown). */
+void doc_close_all(void);
 int  doc_alive(int sid);                   /* 1 if the session exists and hasn't crashed */
 /* Pending events as a JSON array (malloc) or NULL if there are none. Each one:
  * {sid, req, type: ready|done|err|prog|part|img|blob|crash, data, image, w, h, blob, size} */

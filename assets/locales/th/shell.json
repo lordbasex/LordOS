@@ -1111,5 +1111,10 @@
   "android.appClosedHint": "แอปปิดลงทันทีที่เปิด ลองอีกครั้ง หากยังปิดอยู่เรื่อย ๆ แอปนี้อาจใช้งานบนคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "android.retry": "ลองอีกครั้ง",
   "android.close": "ปิด",
-  "category.Android": "แอป Android"
+  "category.Android": "แอป Android",
+  "unsavedClose.title": "บันทึกการเปลี่ยนแปลงใน “{name}” หรือไม่",
+  "unsavedClose.body": "หากคุณไม่บันทึก การเปลี่ยนแปลงจะสูญหาย",
+  "unsavedClose.discard": "ไม่บันทึก",
+  "unsavedClose.cancel": "ยกเลิก",
+  "unsavedClose.save": "บันทึก"
 }

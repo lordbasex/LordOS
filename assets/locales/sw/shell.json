@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Programu ilijifunga mara tu ilipofunguka. Jaribu tena; ikiendelea kujifunga, huenda haifanyi kazi kwenye kompyuta hii.",
   "android.retry": "Jaribu Tena",
   "android.close": "Funga",
-  "category.Android": "Programu za Android"
+  "category.Android": "Programu za Android",
+  "unsavedClose.title": "Hifadhi mabadiliko ya “{name}”?",
+  "unsavedClose.body": "Usipoyahifadhi, yatapotea.",
+  "unsavedClose.discard": "Usihifadhi",
+  "unsavedClose.cancel": "Ghairi",
+  "unsavedClose.save": "Hifadhi"
 }

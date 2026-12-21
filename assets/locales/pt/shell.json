@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "O app fechou assim que abriu. Tente de novo; se continuar fechando, talvez ele não funcione neste computador.",
   "android.retry": "Tentar de novo",
   "android.close": "Fechar",
-  "category.Android": "Apps de Android"
+  "category.Android": "Apps de Android",
+  "unsavedClose.title": "Salvar as alterações de “{name}”?",
+  "unsavedClose.body": "Se não salvar, elas serão perdidas.",
+  "unsavedClose.discard": "Não salvar",
+  "unsavedClose.cancel": "Cancelar",
+  "unsavedClose.save": "Salvar"
 }
