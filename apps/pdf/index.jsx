@@ -4,7 +4,7 @@
 // copy, dark mode with the page inverted and printing with the system dialog.
 // Poppler runs in the confined lord-doc helper (see docs/DOCUMENTS.md); this app only asks.
 import {
-  View, Text, TextInput, Button, useTheme, useAppWindow, useUnsavedWork, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
+  View, Text, TextInput, Button, useTheme, useAppWindow, useUnsavedWork, takeCarried, useKeyboard, addListener, wm, fs, clipboard, pdf, print, DocImage, releaseImage,
   formatNumber, direction, t as tr, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, SearchField, EmptyState, useFilesDrop, FilesDropHint,
   useSidebar, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, PasswordField, usePassword, dropKept,
 } from '@lordos/sdk';
@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PageCache } from './cache.js';
 import { shown, toPage, rectToView, layoutPages, visibleRange } from './geometry.js';
 import { Sidebar } from './sidebar.jsx';
+import { pdfCarry, readPdfCarry, dropLastOnPage } from './carrymodel.js';
 
 export function Icon({ size: s }) {
   return (
@@ -91,7 +92,11 @@ export default function PdfViewer() {
   const th = useTheme();
   const { id: wid, args } = useAppWindow();
   const saved = winStates.get(wid);
-  const [path, setPath] = useState(() => saved?.path || argPath(args));
+  // (TL-1 follow-up) the annotations and form values this window carried across a theme switch or a change of language
+  // (carrymodel.js): played again on the document once it is open here, then dropped
+  const restore = useRef(undefined);
+  if (restore.current === undefined) restore.current = readPdfCarry(takeCarried(wid));
+  const [path, setPath] = useState(() => restore.current?.path || saved?.path || argPath(args));
   const [doc, setDoc] = useState(null);
   const [error, setError] = useState(null);
   const [needPass, setNeedPass] = useState(false);
@@ -136,6 +141,9 @@ export default function PdfViewer() {
   // (QA Round 12 TL-1) changes made and the count at the last copy saved: a theme switch asks while they differ (the
   // annotations live in lord-doc's copy of the file and can't be carried to the new theme)
   const changes = useRef(0), savedAt = useRef(0);
+  // what was done to the document since it opened, in order (carrymodel.js): played again on the same file after a
+  // theme switch or a change of language, as lord-doc's copy of it goes with the window
+  const journal = useRef({ annots: [], fields: {} });
   const [msg, setMsg] = useState(null);
   const [view, setView] = useState({ w: 800, h: 600 });
   const area = useRef(null);
@@ -144,7 +152,9 @@ export default function PdfViewer() {
 
   useEffect(() => { winStates.set(wid, { path, zoom, mode, side, invert }); }, [path, zoom, mode, side, invert]);
   useEffect(() => () => { if (!wm.get(wid)) winStates.delete(wid); }, []);
-  useEffect(() => { const p = argPath(args); if (p && args?.nonce) setPath(p); }, [args?.nonce]);
+  // (a window that carried its document keeps it: the arguments may name the file it opened first)
+  const firstArgs = useRef(true);
+  useEffect(() => { const skip = firstArgs.current && restore.current; firstArgs.current = false; if (skip) return; const p = argPath(args); if (p && args?.nonce) setPath(p); }, [args?.nonce]);
   useEffect(() => { if (!msg) return undefined; const id = setTimeout(() => setMsg(null), 3500); return () => clearTimeout(id); }, [msg]);
   // PDFs dragged from Files: the first opens here, the others each in a window of its own
   const drop = useFilesDrop({ accepts: (name) => /\.pdf$/i.test(name), onDrop: ({ files }) => {
@@ -152,11 +162,38 @@ export default function PdfViewer() {
     for (const p of files.slice(1)) wm.open('pdf', { new: true, args: { path: p } });
   } });
 
+  // The carried work played again on the document just opened (the same file): form values, then the annotations in
+  // the order they were made, so that Undo takes them back as before. One lord-doc refused is said in the status line.
+  const replayCarried = async (x, c, isAlive) => {
+    const fields = {}, annots = [];
+    let failed = null;
+    for (const [fid, v] of Object.entries(c.fields)) {
+      try { await x.setField(Number(fid), v); fields[fid] = v; } catch (e) { failed = failed || e; }
+    }
+    for (const a of c.annots) {
+      try { await x.annot(a); annots.push(a); } catch (e) { failed = failed || e; }
+    }
+    if (!isAlive()) return;
+    journal.current = { annots, fields };
+    edited.current = Object.keys(fields).length > 0;
+    // the pages drawn before the work was played again: a form value may be on any of them
+    const pages = edited.current ? Array.from({ length: x.info.pages }, (_, i) => i) : [...new Set(annots.map((a) => a.page))];
+    for (const p of pages) { cache.current?.invalidate(p); thumbs.current?.invalidate(p); }
+    changes.current = annots.length + Object.keys(fields).length;
+    savedAt.current = c.saved ? changes.current : 0;
+    if (edited.current) setInfo(new Map());      // the fields' values asked again
+    setRev((r) => r + 1);
+    setAnnotated(annots.map((a) => a.page));
+    if (c.note && c.note.page < x.info.pages) setNoteAt(c.note);
+    if (c.ink && c.ink.page < x.info.pages) { setInk(c.ink); setTool('ink'); }
+    if (failed) setMsg(tr('pdf.annotError', { error: failed.message || String(failed) }));
+  };
+
   // ---- open ----
   useEffect(() => {
     if (!path) return undefined;
     let alive = true, d = null;
-    setError(null); setDoc(null); setHits(null); setSelection(null); setInfo(new Map()); setAnnotated([]); changes.current = 0; savedAt.current = 0; setOffset(0); setPage(0);
+    setError(null); setDoc(null); setHits(null); setSelection(null); setInfo(new Map()); setAnnotated([]); changes.current = 0; savedAt.current = 0; journal.current = { annots: [], fields: {} }; setOffset(0); setPage(0);
     const t0 = Date.now();
     pdf.open(path, { quick: true, password }).then(async (x) => {
       if (!alive) { x.close(); return; }
@@ -167,6 +204,8 @@ export default function PdfViewer() {
       x.onCrash(() => { if (alive) setError(tr('pdf.crashed')); });
       setNeedPass(false);
       setDoc(x);
+      const c = restore.current;
+      if (c && c.path === path) { restore.current = null; await replayCarried(x, c, () => alive); }
       // the sizes of all the pages arrive later, without holding up the first one
       if (x.info.pages > 1) {
         const all = await x.sizes().catch(() => null);
@@ -176,7 +215,7 @@ export default function PdfViewer() {
       if (!alive) return;
       if (e.code === 'password') { setNeedPass(true); setError(password ? tr('pdf.wrongPassword') : null); if (kept.current) { dropKept(kept.current); kept.current = 0; } }
       else if (password && typeof password === 'object' && (e.code === 'keyring.notFound' || e.code === 'hands.refused' || e.code === 'sys.badArgument')) { setNeedPass(true); setError(null); }      // the kept one is gone: asked again
-      else setError(e.code === 'invalid' ? tr('pdf.invalid') : tr('pdf.openError', { error: e.message }));
+      else { setError(e.code === 'invalid' ? tr('pdf.invalid') : tr('pdf.openError', { error: e.message })); if (restore.current?.path === path) restore.current = null; }
     });
     wm.setTitle(wid, fs.basename(path));
     return () => { alive = false; cache.current?.close(); thumbs.current?.close(); d?.close(); };
@@ -413,6 +452,7 @@ export default function PdfViewer() {
     doc.annot(a).then(() => {
       cache.current.invalidate(a.page);
       thumbs.current.invalidate(a.page);
+      journal.current.annots.push(a);
       setAnnotated((x) => [...x, a.page]);
       changes.current++;
     }).catch((e) => setMsg(tr('pdf.annotError', { error: e.message })));
@@ -425,14 +465,14 @@ export default function PdfViewer() {
   const undo = () => {
     if (!annotated.length) return;
     const p = annotated[annotated.length - 1];
-    doc.undo(p).then(() => { cache.current.invalidate(p); thumbs.current.invalidate(p); setAnnotated((x) => x.slice(0, -1)); changes.current++; }).catch(() => {});
+    doc.undo(p).then(() => { journal.current.annots = dropLastOnPage(journal.current.annots, p); cache.current.invalidate(p); thumbs.current.invalidate(p); setAnnotated((x) => x.slice(0, -1)); changes.current++; }).catch(() => {});
   };
 
   // forms
   const onField = (p, fm) => {
     const f = fm.f;
     if (f.type === 'check' || f.type === 'radio') {
-      doc.setField(f.id, !f.value).then(() => { refreshInfo(p); cache.current.invalidate(p); setAnnotated((x) => [...x]); edited.current = true; changes.current++; }).catch(() => {});
+      doc.setField(f.id, !f.value).then(() => { journal.current.fields[f.id] = !f.value; refreshInfo(p); cache.current.invalidate(p); setAnnotated((x) => [...x]); edited.current = true; changes.current++; }).catch(() => {});
       return;
     }
     if (f.type === 'text' || f.type === 'choice') setEditField({ page: p, f, r: fm.r, value: f.type === 'text' ? f.value || '' : f.value });
@@ -443,7 +483,7 @@ export default function PdfViewer() {
     const e = editField;
     setEditField(null);
     if (!e) return;
-    doc.setField(e.f.id, value).then(() => { refreshInfo(e.page); cache.current.invalidate(e.page); thumbs.current.invalidate(e.page); edited.current = true; changes.current++; setRev((r) => r + 1); }).catch(() => {});
+    doc.setField(e.f.id, value).then(() => { journal.current.fields[e.f.id] = value; refreshInfo(e.page); cache.current.invalidate(e.page); thumbs.current.invalidate(e.page); edited.current = true; changes.current++; setRev((r) => r + 1); }).catch(() => {});
   };
 
   // save a copy (never overwrites the original)
@@ -456,7 +496,13 @@ export default function PdfViewer() {
     const at = changes.current;
     doc.save(out).then(() => { savedAt.current = at; setMsg(tr('pdf.saved', { name: `${name}.pdf` })); }).catch((e) => setMsg(tr('pdf.saveError', { error: e.message })));
   };
-  useUnsavedWork(() => changes.current !== savedAt.current && (annotated.length > 0 || edited.current));
+  // (TL-1 follow-up) a note being typed and a stroke not finished yet are unsaved work too; all of it is carried across a
+  // theme switch and a change of language (carrymodel.js; never the document's password)
+  const pendingNote = noteAt && noteAt.text.trim() ? noteAt : null;
+  const pendingInk = ink && ink.strokes.some((s) => s.length >= 2) ? ink : null;
+  // (work carried in and not played again yet, the password still being asked: still unsaved, and carried on as it came)
+  useUnsavedWork(() => (changes.current !== savedAt.current && (annotated.length > 0 || edited.current)) || !!pendingNote || !!pendingInk || (!!restore.current && !restore.current.saved),
+    () => restore.current || pdfCarry({ path, ...journal.current, saved: changes.current === savedAt.current, note: pendingNote, ink: pendingInk }));
   const doPrint = () => { if (doc) print.open({ title: fs.basename(path), doc }); };
   const copySel = () => { if (selection?.text) { clipboard.set(selection.text); setMsg(tr('pdf.copied')); } };
   const rotate = (d) => setRot((r) => (r + d + 4) % 4);

@@ -5,6 +5,7 @@ import {
   View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, addressBooks, contacts, contactName,
   Button, TextInput, SearchField, Hairline, EmptyState, ToolbarButton, FilePicker, addListener, direction, formatNumber, t,
   isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, davAccountBase, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  useAppWindow, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { startHandsEvents, sayList, sayLoadFailed, sayOpened, sayDraft } from './handsevents.js';
@@ -73,11 +74,18 @@ export default function ContactsApp() {
   const [src, setSrc] = useWindowState('src', 'all');      // 'all' | 'book:<id>' | 'group:<book>/<uid>'
   const [cur, setCur] = useWindowState('cur', null);       // `${book}/${uid}`
   const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState(null);                // the contact being edited (edit mode)
+  // (TL-1 follow-up) a change of language remounts the app (runtime/app-host.js): a contact being edited is handed over
+  // (useUnsavedWork carry) with what was typed in it, and taken back once as the window mounts again
+  const { id: wid } = useAppWindow();
+  const [carried] = useState(() => { const c = takeCarried(wid); return c && c.v === 1 && c.draft && typeof c.draft === 'object' ? c : null; });
+  const [draft, setDraft] = useState(() => carried?.draft || null);                // the contact being edited (edit mode)
+  const editing = useRef(null);                            // the editor's state now: { d, photo, dirty }
+  useUnsavedWork(() => !!draft && !!editing.current?.dirty,
+    () => (draft ? { v: 1, draft, edit: editing.current ? { d: editing.current.d, photo: editing.current.photo === 'remove' ? 'remove' : 'keep' } : null } : null));
   const [sheet, setSheet] = useState(null);                // { group } | { newGroup } | { pick: 'vcf' } | { confirm: contact } | { notice }
   const side = useSidebar(SIDE_AT);
   const single = useNarrow(ONE_AT);
-  const [opened, setOpened] = useState(false);              // one pane at a time: the card instead of the list
+  const [opened, setOpened] = useState(() => !!carried);              // one pane at a time: the card instead of the list
 
   const people = useMemo(() => all.filter((c) => c.kind !== 'group'), [all]);
   const groups = useMemo(() => all.filter((c) => c.kind === 'group').sort((a, b) => compareNames(contactName(a), contactName(b))), [all]);
@@ -196,7 +204,8 @@ export default function ContactsApp() {
         {unavailable ? (
           <EmptyState mascot="confused" title={t('contacts.unavailable')} hint={t('contacts.unavailableHint')} />
         ) : draft ? (
-          <Editor key={draft._new ? 'new' : keyOf(draft)} contact={draft} groups={groups} onCancel={() => setDraft(null)} onSave={saveDraft}
+          <Editor key={draft._new ? 'new' : keyOf(draft)} contact={draft} groups={groups} report={editing}
+            carried={carried && carried.draft === draft ? carried.edit : null} onCancel={() => setDraft(null)} onSave={saveDraft}
             onDelete={draft._new ? null : () => setSheet({ confirm: draft })} />
         ) : selected ? (
           <Card contact={selected} groups={groups.filter((g) => g.book === selected.book)} onEdit={() => setDraft(JSON.parse(JSON.stringify(selected)))} />

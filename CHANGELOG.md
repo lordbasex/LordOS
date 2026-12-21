@@ -543,15 +543,42 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
-- **Text Editor: unsaved text is no longer lost when the language or region changes (QA Round 15, TL-1 check,
+- **PDF annotations, Photos edits, Mail drafts, contacts, events and Databases forms survive a language change and a
+  theme switch (TL-1 follow-up, 2026-12-20; data loss, medium).** After the Text Editor fix below, the other apps that
+  keep unsaved work only in a window's React state still lost it on a live change of language or region, and PDF and
+  Photos lost it on a theme switch too (Settings asked first, but Switch anyway dropped it). Each now hands its work over
+  with the same `wm.setUnsavedWork` carry and takes it back once with `takeCarried(id)`:
+  - **PDF Viewer**: a journal of what was done to the document (each annotation as it was sent to lord-doc, the last
+    value of each form field, a note being typed, a stroke not finished) is played again on the same file when the
+    window opens it again, so Undo still takes the annotations back in order and the status line still says unsaved.
+    The document's password is never carried: a protected file asks again and the work waits until it is open; a file
+    that can no longer be opened drops it. `apps/pdf/carrymodel.js` checks what comes back.
+  - **Photos**: the edit (brightness, contrast, proportion, new size, rotation) and its crop, carried in the picture's
+    own pixels and mapped back once the picture's size is known; the window reopens the same picture with its
+    neighbours (`apps/photos/carrymodel.js`). A window that carried keeps its picture even when its arguments name the
+    one it first opened.
+  - **Isolated apps** (Mail, Contacts, Calendar): their host (`runtime/app-host.js`) remounts the app on a change of
+    language as the theme does, and now calls the same `carryAcrossRemount` first. A compose window carries its draft
+    as a crash copy does (`srcOf`: recipients, subject, body in every format, options, its recovery slot) and stays
+    unsaved; the files it attached and the pictures in it are open descriptors, left open for the window that mounts
+    again and closed if none takes them within 6 s. A contact or an event being edited comes back with what was typed.
+    A theme switch never touched these apps (their own processes).
+  - **Databases**: a connection form with edits and a table's structure changes waiting for Apply are kept in memory
+    across the remount (`onBeforeThemeSwitch`, which `carryAcrossRemount` runs first) and put back once; they still
+    count as unsaved. A theme switch closes the connections, and Settings still asks first.
+  Notes saves itself (its store writes before the remount), the Terminal keeps its sessions in stores, and the Text
+  Editor was fixed below. Tests (each fails without its fix): `tests/pdf_carry_scene.mjs` (a note made with the note
+  tool, three language changes, then a theme switch through `encodeCarry` → `decodeCarry` into a fresh window and Undo
+  there), `tests/photos_carry_scene.mjs` (a crop and the brightness, the same way), `tests/pim_carry_scene.mjs`
+  (Calendar and Contacts), `tests/mail_compose_carry_scene.mjs` (rich and plain text), `tests/databases_carry_scene.mjs`.
+
   2026-12-20; data loss, medium).** An Untitled tab with unsaved text came back empty and not marked unsaved after the
   round's live language change (Español → English → Español), and Alt+F4 then closed the window with no "Save
   changes?" sheet. Cause: the SDK's root keys the whole interface on the language and region, so a change remounts every
   window, and the Editor keeps its tabs in React state; theme carry (#475) was not involved (it kept the text through
   five theme switches the same round). Now, just before that remount, the windows are asked for their carried states
   (`wm.setUnsavedWork` carry, as a theme switch asks them) and each takes its own back once with `takeCarried(id)`;
-  what no window takes within 5 s is dropped. Other apps that keep unsaved work only in React state and carry nothing
-  (PDF annotations, Photos edits) still lose it on a language change. Test: `tests/editor_locale_scene.mjs`.
+  what no window takes within 5 s is dropped. (The other apps: the entry above.) Test: `tests/editor_locale_scene.mjs`.
 - **Sheets keep the keyboard (QA Round 15, ED-1).** Tab went from the Text Editor's save sheet to the "…" button behind
   it, and Space opened a folder as a project, which replaced the sheet and abandoned the close (no data loss). The focus
   model's `modal` prop (Tab stays inside) had no user: every `WindowSheet` now sets it, and so do the Editor's save sheet
