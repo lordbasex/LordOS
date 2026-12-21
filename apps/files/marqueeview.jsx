@@ -2,8 +2,9 @@
 //
 // useMarquee(ctx) gives a view:
 //   scrollRef        for its ScrollView (the content's origin, the viewport and scrolling by itself)
-//   itemRef(path)    for each item's box, and for the empty boxes that stand in for items out of sight in a big
-//                    folder: where the layout put it is what the rectangle is tested against (no hit test per node)
+//   itemRef(path)    for each item's box: where the layout put it is what the rectangle is tested against (no hit
+//                    test per node). Past about two screens a big folder's views make no box (one empty box stands for
+//                    the rows out of sight), so the rectangle selects among the items made, as it scrolls
 //   onDown(ev)       for the scrolled content's own press: an item's press never gets here (it stops it)
 //   band             a small store with the rectangle, drawn by <MarqueeBand band={band} /> inside the content
 //
@@ -116,7 +117,8 @@ export function useMarquee(ctx) {
   };
 
   // "Show in folder" (ctx.reveal, reveal.js): once laid out, the item's box is scrolled into sight. An item out of sight
-  // in a big list has no box of its own (an empty box stands for a run of rows): it stays selected, unscrolled
+  // in a big list has no box of its own (an empty box stands for a run of rows): it stays selected, unscrolled (the icon
+  // view scrolls to such an item by its index itself, views.jsx IconView)
   const reveal = ctx.reveal;
   useEffect(() => {
     if (!reveal) return undefined;

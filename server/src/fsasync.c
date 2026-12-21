@@ -113,7 +113,10 @@ static char *path_error(int r, int down, const char *path) {
 
 /* ---- the operations ---- */
 
-typedef struct { Jw *w; int n; uid_t uid; gid_t gid; char user[64], group[64]; } ListAcc;
+/* max: entries kept; fsops_list is asked for one more, so an entry past it means the folder had more (truncated) */
+/* lean: only what lord.fs.list gives (name, link, dir, locked, size, mtime): Files' local folders, whose extra columns
+ * ask lord.fs.stat; a folder of 100 000 entries is then about a third of the JSON and of the objects JS keeps */
+typedef struct { Jw *w; int n, max, truncated, lean; size_t bytes; uid_t uid; gid_t gid; char user[64], group[64]; } ListAcc;
 
 static void name_cached(ListAcc *a, const FsEntry *e) {
     /* one listing is nearly always one owner: the names are looked up when it changes */
@@ -124,7 +127,8 @@ static void name_cached(ListAcc *a, const FsEntry *e) {
 static void list_cb(void *ud, const FsEntry *e) {
     ListAcc *a = ud;
     Jw *w = a->w;
-    name_cached(a, e);
+    if (a->n >= a->max || w->n >= a->bytes) { a->truncated = 1; return; }
+    if (!a->lean) name_cached(a, e);
     jw_s(w, a->n++ ? ",{" : "{");
     jw_key(w, "name"); jw_str(w, e->name);
     jw_s(w, e->link ? ",\"link\":true" : ",\"link\":false");
@@ -132,6 +136,7 @@ static void list_cb(void *ud, const FsEntry *e) {
     if (e->locked) jw_s(w, ",\"locked\":true");
     jw_s(w, ",\"size\":"); jw_num(w, e->size);
     jw_s(w, ",\"mtime\":"); jw_num(w, e->mtime);
+    if (a->lean) { jw_s(w, "}"); return; }
     /* what the list view's extra columns ask lord.fs.stat for, so they don't ask the slow file system again */
     char mode[8];
     snprintf(mode, sizeof mode, "%04o", e->mode & 07777);
@@ -143,7 +148,9 @@ static void list_cb(void *ud, const FsEntry *e) {
     jw_s(w, "}");
 }
 
-static char *op_list(const char *path) {
+/* how: 0 at most FSA_LIST_MAX entries, 1 the whole folder (FSA_LIST_ALL_MAX), 2 the whole folder, lean */
+static char *op_list(const char *path, int how) {
+    int all = how >= 1;
     char dir[PATH_MAX];
     int down = 0, r = fsops_resolve_readable(path, dir, &down);
     if (r == -2) return error_json("fs.systemFolder");
@@ -152,9 +159,9 @@ static char *op_list(const char *path) {
     jw_s(&w, "{\"path\":");
     jw_str(&w, dir);
     jw_s(&w, ",\"entries\":[");
-    ListAcc a = { &w, 0, 0, 0, "", "" };
-    if (fsops_list(dir, FSA_LIST_MAX, list_cb, &a) < 0) { int e = errno; free(w.p); return errno_json(e); }
-    jw_s(&w, "]}");
+    ListAcc a = { &w, 0, all ? FSA_LIST_ALL_MAX : FSA_LIST_MAX, 0, how == 2, all ? FSA_LIST_ALL_BYTES : (size_t)-1, 0, 0, "", "" };
+    if (fsops_list(dir, a.max + 1, list_cb, &a) < 0) { int e = errno; free(w.p); return errno_json(e); }
+    jw_s(&w, a.truncated ? "],\"truncated\":true}" : "]}");
     if (w.oom) { free(w.p); return error_json("sys.outOfMemory"); }
     return w.p;
 }
@@ -306,7 +313,7 @@ static char *run(int op, const char *path, const char *path2, double ms, FsaFn f
 #endif
     switch (op) {
     case FSA_FN: return fn ? fn(path) : error_json("sys.badArgument");
-    case FSA_LIST: return op_list(path);
+    case FSA_LIST: return op_list(path, ms >= 2 ? 2 : ms > 0);
     case FSA_STAT: return op_stat(path);
     case FSA_TRASH: return op_trash(path);
     case FSA_FREE: return op_free(path);
@@ -387,6 +394,10 @@ int fsasync_submit_write(const char *path, const char *data, size_t len, char *e
     int id = enqueue(FSA_WRITE, path, target, 0, NULL, copy, len, err, errlen);
     if (id < 0) free(copy);
     return id;
+}
+
+int fsasync_submit_list(const char *path, int all, int lean, char *err, size_t errlen) {
+    return submit(FSA_LIST, path, NULL, all ? (lean ? 2 : 1) : 0, err, errlen);      /* ms carries op_list's how */
 }
 
 int fsasync_submit_du(const char *path, double ms, char *err, size_t errlen) {

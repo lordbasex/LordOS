@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "검색이 일찍 중지됨: 처음 {count}개 표시"
   },
-  "listCapped": "처음 {count}개 항목 표시",
   "trust.others": {
     "other": "이 서버의 내 다른 계정에도 새 키 사용({count})"
   },
