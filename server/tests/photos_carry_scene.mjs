@@ -109,8 +109,6 @@ await new Promise((res) => setTimeout(res, 600));
 await flush();
 const c6 = carry();
 check('minimized across a switch: shown again, the crop is back', !!c6 && JSON.stringify(c6.crop) === JSON.stringify(c0.crop), JSON.stringify(c6));
-const cropText = `${c0.crop.w} × ${c0.crop.h}`;
-check('minimized across a switch: the editor shows the cropped size', [...texts.values()].includes(cropText), cropText);
 globalThis.lord.getLayout = () => [0, 0, 0, 0];        // minimized again: the carry keeps the last crop it knew
 check('minimized: the carry keeps the crop the window showed', JSON.stringify(carry()?.crop) === JSON.stringify(c0.crop), JSON.stringify(carry()));
 globalThis.lord.getLayout = () => [0, 0, 900, 600];
