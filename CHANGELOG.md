@@ -557,6 +557,38 @@ the FAQ describe it.
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **RC2-01: About LordOS credits the Android image only where Android is (QA RC2, after 0.8.10.2-beta).** The line
+  "LordOS's Android image is based on LineageOS and the Android Open Source Project" showed at the bottom of About in
+  a release that ships without Android. It now shows only while Android is installed or offered on this computer
+  (`androidSys.offered`: `lordos-bridge-android` installed, or `lord.android.store.available()`), the same fact the
+  Store and Settings → Android use since RC1-01 (`apps/about/index.jsx`). The paper (en, es, pt, §10.3) says so, with
+  its row in `docs/PAPER-VALIDATION.md`.
+- **RC2-02: Store → Disk Formats speaks the person's language (QA RC2).** The licence page before installing was headed
+  by the catalog's English name ("Disk Formats" in a Spanish session): every page of an Apps LordOS catalog item now
+  takes the item's own translated name (`look.title`, `store.native.<id>.name`), the licence page, the optional
+  drivers' job and the "not in the lists" page too (`apps/store/ai.js`); its card in Store → Commercial and the
+  catalog search carry that name and open the same Apps LordOS page (`nativeOfPackage`, `apps/store/index.jsx`). The package page said "Size on disk: 0 B"
+  for `lordos-disk-formats`, a package that holds only a marker file and declares no installed size (its drivers are
+  its dependencies): a size that is not above zero is now unknown and left out, on every package page
+  (`knownSize`). Its Description was the package's English control text in every language: an Apps LordOS item's
+  package text (LordOS's repository has no translations) now shows only in English, since the item's translated
+  summary is already under its name (`ownDescription`, `apps/store/lordosmodel.js`, `apps/store/debian.js`).
+- **RC2-03: Calendar and Reminders say when the session keyring is locked (QA RC2).** After an automatic login whose
+  keyring prompt was cancelled, lord-maild can't open the encrypted local calendars and reminders (nothing is lost:
+  it writes nothing until the key comes), but the apps showed an empty "Personal" and an empty list with no reason,
+  and saving said "Could not save. Try again.", which could never work. Both now read lord-maild's `status` (its
+  `cache: "locked"`, allowed to every PIM app by `sec/brokermail.c`) and, once it has stayed locked for 20 s (lord-server
+  retries the key every 15 s after the first minute, so someone who has just unlocked is never told to unlock), show "Your calendars are encrypted" / "Your reminders are
+  encrypted" with how to open it: lock the screen and unlock it with the password, or log in with the password. The
+  note goes by itself when the keyring opens (lord-maild's unlock sends `pim-changed`; while locked the apps also ask
+  every 3 s). A refused save while locked now says "Can't save while the session keyring is locked. Unlock it with
+  your password and try again." (`sdk/pimlockmodel.js`, `sdk/calendar.js` `usePimLocked`/`pimCache`, new keys
+  `calendar.lockedTitle/lockedHint/lockedSave` and `reminders.*` in all 35 languages). No button opens the keyring
+  from these windows: they are isolated apps, and asking the session's keyring prompt from one would need a new
+  broker verb, which is not approved. No change to how lord-maild reads or writes.
+- Tests: `tests/rc2_low_scene.mjs` (About with Android absent, offered, installed; the Disk Formats licence and package
+  pages in Spanish and English; Calendar and Reminders locked and unlocked; a refused save while locked and while open; 8 of its first 19 checks fail before the fix),
+  `tests/pim_locked_test.mjs` (15 checks), `tests/store_lordos_test.mjs` (+11 checks).
 - **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
   suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
   three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out

@@ -36,6 +36,7 @@
   "priority": "Prioriteit",
   "save": "Bewaar",
   "saveFailed": "Kon niet bewaren",
+  "lockedSave": "Bewaren kan niet zolang de sleutelhanger van de sessie vergrendeld is. Ontgrendel hem met je wachtwoord en probeer het opnieuw.",
   "showCompleted": "Toon voltooide",
   "smart.all": "Alle",
   "smart.completed": "Voltooid",
@@ -44,5 +45,7 @@
   "smart.today": "Vandaag",
   "unavailable": "Herinneringen zijn niet beschikbaar",
   "unavailableHint": "De mail- en agendadienst (lord-maild) draait niet of is niet geïnstalleerd.",
+  "lockedTitle": "Je herinneringen zijn versleuteld",
+  "lockedHint": "De sleutelhanger van de sessie is vergrendeld, dus ze kunnen nog niet worden geopend. Vergrendel het scherm en ontgrendel het met je wachtwoord, of log in met je wachtwoord: ze verschijnen vanzelf.",
   "untitled": "Nieuwe herinnering"
 }

@@ -36,6 +36,7 @@
   "priority": "Kipaumbele",
   "save": "Hifadhi",
   "saveFailed": "Imeshindwa kuhifadhi",
+  "lockedSave": "Haiwezekani kuhifadhi wakati mnyororo wa funguo wa kipindi umefungwa. Ufungue kwa nenosiri lako kisha ujaribu tena.",
   "showCompleted": "Onyesha vilivyokamilika",
   "smart.all": "Vyote",
   "smart.completed": "Vilivyokamilika",
@@ -44,5 +45,7 @@
   "smart.today": "Leo",
   "unavailable": "Vikumbusho havipatikani",
   "unavailableHint": "Huduma ya barua na kalenda (lord-maild) haifanyi kazi au haijasakinishwa.",
+  "lockedTitle": "Vikumbusho vyako vimesimbwa",
+  "lockedHint": "Mnyororo wa funguo wa kipindi umefungwa, kwa hivyo bado haviwezi kufunguliwa. Funga skrini kisha uifungue kwa nenosiri lako, au ingia kwa nenosiri lako: vitaonekana vyenyewe.",
   "untitled": "Kikumbusho Kipya"
 }

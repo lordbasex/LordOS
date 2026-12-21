@@ -326,7 +326,8 @@ export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAc
 export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';
 export { accountInitials } from './mailnamemodel.js';
 export { davServices, calSelection, calendarRows, hasNewCalendars, pickPatch, paneServiceRows } from './mailservicesmodel.js';   // #241: what an account syncs
-export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay } from './calendar.js';
+export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay, pimCache, usePimLocked } from './calendar.js';
+export { saveErrorKey as pimSaveErrorKey } from './pimlockmodel.js';   // QA RC2-03: the keyring locked
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
