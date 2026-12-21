@@ -5,7 +5,9 @@
 // discards the JS context and a change of language remounts every window (sdk/index.js carryAcrossRemount). So the
 // window keeps a journal of what it did (each annotation as it was sent, the last value of each form field) and hands it
 // over (wm.setUnsavedWork carry); the window that opens again takes it back (takeCarried) and plays it on the same file.
-// Never the document's password: a protected file asks again, and the work waits until it is open.
+// Never the document's password: a protected file asks again, and the work waits until it is open. A value typed into
+// a password field of the form (secret) never goes through the theme-carry file: hasSecret() tells the window to keep
+// that state in memory only (a change of language) and carry nothing, so a theme switch asks first.
 
 const MAX_ANNOTS = 2000;
 const MAX_FIELDS = 2000;
@@ -30,29 +32,41 @@ function inkOk(k) {
   return strokes.length ? { page: k.page, strokes } : null;
 }
 
+// One form value: { id (lord-doc's field number), value (text, a choice's index, a box's state), secret (a password
+// field) }, or null.
+function fieldOk(f, allowSecret) {
+  if (!f || typeof f !== 'object' || !Number.isInteger(f.id) || f.id < 0 || f.id > 999999) return null;
+  const v = f.value;
+  if (!(typeof v === 'boolean' || Number.isFinite(v) || (typeof v === 'string' && v.length < 65536))) return null;
+  if (f.secret && !allowSecret) return null;
+  return f.secret ? { id: f.id, value: v, secret: true } : { id: f.id, value: v };
+}
+
+// The form values in the order they were set, with field id's last value: set again, it goes to the end.
+export function setFieldIn(fields, id, value, secret = false) {
+  return [...fields.filter((f) => f.id !== id), secret ? { id, value, secret: true } : { id, value }];
+}
+export const hasSecret = (s) => !!s && Array.isArray(s.fields) && s.fields.some((f) => f && f.secret);
+
 // The window's state → what it carries, or null when there is nothing (no document, nothing done to it).
-// { path, annots: [annot], fields: { id: value }, saved (a copy holds all of it), note, ink }
+// { path, annots: [annot], fields: [{ id, value, secret }], saved (a copy holds all of it), note, ink }
 export function pdfCarry({ path, annots, fields, saved, note, ink }) {
   if (typeof path !== 'string' || !path) return null;
   const a = Array.isArray(annots) ? annots.filter(annotOk) : [];
-  const f = fields && typeof fields === 'object' ? fields : {};
+  const f = Array.isArray(fields) ? fields.map((x) => fieldOk(x, true)).filter(Boolean) : [];
   const n = noteOk(note), k = inkOk(ink);
-  if (!a.length && !Object.keys(f).length && !n && !k) return null;
+  if (!a.length && !f.length && !n && !k) return null;
   return { v: 1, path, annots: a, fields: f, saved: !!saved, note: n, ink: k };
 }
 
-// What a window took back (takeCarried) → the same shape checked, or null for anything else.
-export function readPdfCarry(s) {
+// What a window took back (takeCarried) → the same shape checked, or null for anything else. allowSecret only for the
+// state kept in memory (never what came through the file).
+export function readPdfCarry(s, allowSecret = false) {
   if (!s || typeof s !== 'object' || s.v !== 1 || typeof s.path !== 'string' || !s.path.startsWith('/')) return null;
   const annots = Array.isArray(s.annots) ? s.annots.slice(0, MAX_ANNOTS).filter(annotOk) : [];
-  const fields = {};
-  if (s.fields && typeof s.fields === 'object' && !Array.isArray(s.fields)) {
-    for (const [id, v] of Object.entries(s.fields).slice(0, MAX_FIELDS)) {
-      if (/^\d{1,6}$/.test(id) && (typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && v.length < 65536))) fields[id] = v;
-    }
-  }
+  const fields = Array.isArray(s.fields) ? s.fields.slice(0, MAX_FIELDS).map((f) => fieldOk(f, allowSecret)).filter(Boolean) : [];
   const note = noteOk(s.note), ink = inkOk(s.ink);
-  if (!annots.length && !Object.keys(fields).length && !note && !ink) return null;
+  if (!annots.length && !fields.length && !note && !ink) return null;
   return { v: 1, path: s.path, annots, fields, saved: !!s.saved, note, ink };
 }
 

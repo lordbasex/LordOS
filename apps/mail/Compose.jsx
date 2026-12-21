@@ -425,8 +425,9 @@ export function Compose({ draft: given }) {
     const files = [...atts.current, ...Object.values(picsRef.current).map((p) => p.file)];
     const justHanded = Date.now() - (carriedAt.get(wid) || 0) < 2000;
     carriedAt.delete(wid);
-    // remounted (a change of language): the next window takes them (startFrom); closed if none does
-    if (justHanded && files.length) {
+    // remounted (a change of language): the next window takes them (startFrom), and waits for this one's recovery slot
+    // to be given back before it claims it again; the files are closed if no window takes them
+    if (justHanded) {
       // (this cleanup runs before the copy's own below: its slot is given back first, and the next window waits for it)
       if (!closingCopy.current) closingCopy.current = copy.close();
       const timer = setTimeout(() => { const h = handed.get(wid); if (h && h.files === files) { handed.delete(wid); for (const f of files) closeFileFd(f); } }, HANDED_KEEP_MS);
@@ -546,7 +547,8 @@ export function Compose({ draft: given }) {
       // the same window again after a change of language: its slot back once the old one gave it up, and unsaved as it was
       const slot = copy.slot;
       if (slot != null) (initial.remount.closing || Promise.resolve()).then(() => claimSlot(slot)).catch(() => {});
-      if (initial.remount.dirty) { touch(); if (slot != null) { sv.localAt = sv.changedAt; sv.unsavedSince = 0; } }
+      // (the copy on this computer may miss the last words typed: it is written again a moment later, as after any change)
+      if (initial.remount.dirty) touch();
     } else if (Number.isInteger(initial?.recoverSlot)) { if (copy.slot != null) claimSlot(copy.slot); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
     return () => { if (!closingCopy.current) closingCopy.current = copy.close(); };
   }, []);

@@ -94,7 +94,8 @@ theme from `takeCarried(id)` (the Text Editor's tabs, unsaved text included, sti
 `lord.themes.use` and emptied 15 s after the new context started, so the old theme can read it again if the new one
 fails at its start (`sdk/themecarrymodel.js`, at most 10 M characters; a watchdog fallback later carries nothing). Stores that save
 a moment after the last change register `onBeforeThemeSwitch(fn)` and write first (Notes). A window that is `dirty()`
-but can't carry (Photos' edit, a PDF's annotations, Databases' pending changes) makes `themes.use` answer `false` with
+but can't carry (Databases' pending changes and query text not run, a PDF form's password field; PDF annotations and
+Photos edits carry since the TL-1 follow-up) makes `themes.use` answer `false` with
 nothing changed; Settings asks first with `themes.unsavedWork()` and lists those apps in "Unsaved changes in open apps",
 whose **Switch anyway** (destructive, final, person-only) calls `themes.use(id, { discard: true })`.
 If the new theme throws while it starts, `lord-server` starts the theme that was running again from the bytes

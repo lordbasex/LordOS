@@ -1561,6 +1561,7 @@ EOF
     # (TL-1 follow-up) the other apps' unsaved work across a live change of language and a theme switch: PDF annotations,
     # a Photos edit, a contact, an event and a compose window (isolated apps: runtime/app-host.js), a Databases form
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "pdf-carry-model-test (apps/pdf/carrymodel.js: order, password fields never through the file)" node tests/pdf_carry_model_test.mjs
         run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch)" node tests/menubar_test.mjs pdf_carry_scene.mjs
         run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch)" node tests/menubar_test.mjs photos_carry_scene.mjs
         run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs

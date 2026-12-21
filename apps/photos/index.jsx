@@ -39,8 +39,9 @@ export function Icon({ size: s }) {
   );
 }
 
-// the viewer for one picture, with its neighbors in the same folder by name
-function viewerAt(p) {
+// the viewer for one picture, with its neighbors in the same folder by name (single: that picture alone)
+function viewerAt(p, single = false) {
+  if (single) return { list: [{ path: p, name: baseName(p) }], index: 0 };
   const out = [];
   listImages(dirOf(p), 0, out);
   out.sort((a, b) => compareNames(a.name, b.name));
@@ -263,7 +264,7 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
     return p.all ? null : { x: p.x, y: p.y, w: p.w, h: p.h };
   };
   useUnsavedWork(() => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || !!pendingCrop.current || edit.preset !== 'free' || !!edit.size?.touched),
-    () => photosCarry({ path, rot, edit, crop: cropNow() }));
+    () => photosCarry({ path, rot, edit, crop: cropNow(), single: list.length === 1 }));
   const startEdit = () => { setZoomAt(0); setEdit({ bright: 0, contrast: 0, crop: null, preset: 'free', size: null }); };
   const setPreset = (p) => {
     const { rw, rh } = dims();
@@ -457,7 +458,7 @@ export default function Photos() {
   const [carried] = useState(() => readPhotosCarry(takeCarried(win.id)));
   const restoreOnce = useRef(carried);         // given to the first viewer only: one opened later starts clean
   useEffect(() => { restoreOnce.current = null; }, []);
-  const [viewer, setViewer] = useWindowState('viewer', () => (carried ? viewerAt(carried.path) : null));    // { list, index } (survives full screen)
+  const [viewer, setViewer] = useWindowState('viewer', () => (carried ? viewerAt(carried.path, carried.single) : null));    // { list, index } (survives full screen)
   const viewerRef = useRef(viewer);
   viewerRef.current = viewer;
   const [size, setSize] = useState(132);

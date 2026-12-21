@@ -23,20 +23,21 @@ function cropOk(c) {
 }
 
 // The viewer's state → what it carries, or null (no picture, or not editing).
-// edit: { bright, contrast, preset, size } (the crop apart, in the picture's pixels: crop or null)
-export function photosCarry({ path, rot, edit, crop }) {
+// edit: { bright, contrast, preset, size } (the crop apart, in the picture's pixels: crop or null); single: the viewer
+// showed that picture alone (a note's attachment, GitHub #238), not with its neighbours
+export function photosCarry({ path, rot, edit, crop, single }) {
   if (typeof path !== 'string' || !path || !edit || typeof edit !== 'object') return null;
   return {
     v: 1, path, rot: Math.round(num(rot, -36000, 36000) / 90) * 90,
     bright: Math.round(num(edit.bright, -100, 100)), contrast: Math.round(num(edit.contrast, -100, 100)),
-    preset: PRESETS.has(edit.preset) ? edit.preset : 'free', size: sizeOk(edit.size), crop: cropOk(crop),
+    preset: PRESETS.has(edit.preset) ? edit.preset : 'free', size: sizeOk(edit.size), crop: cropOk(crop), single: !!single,
   };
 }
 
 // What a window took back (takeCarried) → the same shape checked, or null for anything else.
 export function readPhotosCarry(s) {
   if (!s || typeof s !== 'object' || s.v !== 1 || typeof s.path !== 'string' || !s.path.startsWith('/')) return null;
-  return photosCarry({ path: s.path, rot: s.rot, edit: { bright: s.bright, contrast: s.contrast, preset: s.preset, size: s.size }, crop: s.crop });
+  return photosCarry({ path: s.path, rot: s.rot, edit: { bright: s.bright, contrast: s.contrast, preset: s.preset, size: s.size }, crop: s.crop, single: s.single });
 }
 
 // The crop in the picture's pixels → in the viewer's (r: where the picture is drawn, rw: the picture's width after
