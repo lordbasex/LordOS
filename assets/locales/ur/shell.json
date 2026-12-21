@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "ایپ کھلتے ہی بند ہو گئی۔ دوبارہ کوشش کریں؛ اگر یہ بار بار بند ہو تو شاید یہ اس کمپیوٹر پر کام نہیں کرتی۔",
   "android.retry": "دوبارہ کوشش کریں",
   "android.close": "بند کریں",
-  "category.Android": "Android ایپس"
+  "category.Android": "Android ایپس",
+  "unsavedClose.title": "”{name}“ میں تبدیلیاں محفوظ کریں؟",
+  "unsavedClose.body": "اگر آپ انہیں محفوظ نہیں کرتے تو یہ ضائع ہو جائیں گی۔",
+  "unsavedClose.discard": "محفوظ نہ کریں",
+  "unsavedClose.cancel": "منسوخ کریں",
+  "unsavedClose.save": "محفوظ کریں"
 }

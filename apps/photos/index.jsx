@@ -9,7 +9,7 @@
 // Move to Trash (GitHub #119) from the File menu, a right click on a thumbnail or the Delete key, on one picture or a
 // selection (Ctrl/⌘-click, Shift-click), as Files does it (trash.js).
 import {
-  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useUnsavedWork, takeCarried, useKeyboard, useWindowState, wm,
+  View, Text, Image, MediaView, ScrollView, SidebarItem, SectionTitle, Button, Slider, useTheme, useAppWindow, useUnsavedWork, useUnsavedClose, takeCarried, useKeyboard, useWindowState, wm,
   t as tr, errorText, media, useThumb, userDirs, fs, addListener, direction, print, ThemeProvider, ToolbarButton, ToolbarGroup, EmptyState, useStore, windows,
   Segmented, TextInput, Toggle, openMarkup, imageEdit as M, useCloud, useFilesDrop, FilesDropHint, dropCount,
   ContextMenu, ConfirmDialog, cloud, cloudModel, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, commandBar, pickCommand, listPane, pickItem,
@@ -247,24 +247,41 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
     const c = edit?.crop && edit.crop.w > 4 && edit.crop.h > 4 ? M.imageRect({ x: (edit.crop.x - r.x) * k, y: (edit.crop.y - r.y) * k, w: edit.crop.w * k, h: edit.crop.h * k }, rw, rh) : null;
     return c || { x: 0, y: 0, w: rw, h: rh, all: true };
   };
+  // (QA 0.8.10.2 RC1-05) a window that isn't laid out (minimized: display none; a theme switch reopens a minimized window
+  // and minimizes it before its first layout) has a box of 0 × 0, and a crop turned into view pixels there was 0 × 0:
+  // the square crop was gone when the window came back. The carried crop waits for a real box, and while the box has
+  // none the crop is carried from the last one known in the picture's pixels.
+  const boxOk = () => { const [, , bw, bh] = layout(); return bw > 1 && bh > 1; };
+  const lastCropPx = useRef(null);
   // the carried crop, once the picture's size and the viewer's box are known
   useEffect(() => {
-    const c = pendingCrop.current;
-    if (!c || !info) return;
-    pendingCrop.current = null;
-    const crop = cropToView(c, imageRect(), dims().rw);
-    if (crop) setEdit((ed) => ed && ({ ...ed, crop }));
+    if (!pendingCrop.current || !info) return undefined;
+    let tmr = 0;
+    const apply = () => {
+      const c = pendingCrop.current;
+      if (!c) return;
+      if (!boxOk()) { tmr = setTimeout(apply, 400); return; }
+      pendingCrop.current = null;
+      const crop = cropToView(c, imageRect(), dims().rw);
+      if (crop) setEdit((ed) => ed && ({ ...ed, crop }));
+    };
+    apply();
+    return () => clearTimeout(tmr);
   }, [info]);
   // (QA Round 12 TL-1) an edit with something changed and not saved as a copy yet: a theme switch asks first. (TL-1
   // follow-up) It is carried across a theme switch and a change of language (carrymodel.js), with the rotation.
   const cropNow = () => {
     if (pendingCrop.current) return pendingCrop.current;
-    if (!edit?.crop || !info) return null;
+    if (!edit?.crop || !info) { lastCropPx.current = null; return null; }
+    if (!boxOk()) return lastCropPx.current;
     const p = cropPixels();
-    return p.all ? null : { x: p.x, y: p.y, w: p.w, h: p.h };
+    lastCropPx.current = p.all ? null : { x: p.x, y: p.y, w: p.w, h: p.h };
+    return lastCropPx.current;
   };
-  useUnsavedWork(() => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || !!pendingCrop.current || edit.preset !== 'free' || !!edit.size?.touched),
-    () => photosCarry({ path, rot, edit, crop: cropNow(), single: list.length === 1 }));
+  // kept in step while the window is laid out, so a minimized window carries the crop it showed
+  useEffect(() => { if (!pendingCrop.current && boxOk()) cropNow(); }, [edit?.crop, info, totalRot]);
+  const unsaved = () => !!edit && (!!edit.bright || !!edit.contrast || !!edit.crop || !!pendingCrop.current || edit.preset !== 'free' || !!edit.size?.touched);
+  useUnsavedWork(unsaved, () => photosCarry({ path, rot, edit, crop: cropNow(), single: list.length === 1 }));
   const startEdit = () => { setZoomAt(0); setEdit({ bright: 0, contrast: 0, crop: null, preset: 'free', size: null }); };
   const setPreset = (p) => {
     const { rw, rh } = dims();
@@ -285,6 +302,7 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
     setEdit((ed) => ({ ...ed, size: { ...cur, ...(cur.keep ? r : { [side]: v }), [key]: txt, ...(cur.keep ? { [side === 'width' ? 'hText' : 'wText']: String(side === 'width' ? r.height : r.width) } : {}), touched: true } }));
   };
 
+  // true once the copy is written (RC1-07: closing the window after "Save as copy" waits for it)
   const saveCopy = async () => {
     const ext = /\.jpe?g$/i.test(path) ? 'jpeg' : 'png';
     const base = baseName(path).replace(/\.[^.]+$/, '');
@@ -297,13 +315,16 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
     const p = cropPixels(), z = outSize();
     const c = p.all ? {} : { cx: p.x, cy: p.y, cw: p.w, ch: p.h, refw: dims().rw };
     const w = M.parseSide(z.wText), h = M.parseSide(z.hText);
-    if (z.touched && (!w || !h)) { setToast(tr('photos.sizeInvalid', { max: M.MAX_SIDE })); setTimeout(() => setToast(null), 3000); return; }
+    if (z.touched && (!w || !h)) { setToast(tr('photos.sizeInvalid', { max: M.MAX_SIDE })); setTimeout(() => setToast(null), 3000); return false; }
     const sz = z.touched && (w !== p.w || h !== p.h) ? { width: w, height: h } : {};
     const res = await media.edit(APP, path, out, { rotate: rot, brightness: edit.bright, contrast: edit.contrast, format: ext, ...c, ...sz });
     setToast(res.ok ? tr('photos.saved', { name: baseName(res.path) }) : tr('photos.saveError'));
     setTimeout(() => setToast(null), 3000);
     if (res.ok) setEdit(null);
+    return !!res.ok;
   };
+  // (QA 0.8.10.2 RC1-07) closing the window with an edit not saved as a copy asks, as the Text Editor does
+  const closeSheet = useUnsavedClose(unsaved, { name: baseName(path), saveLabel: tr('photos.saveCopy'), onSave: saveCopy });
 
   const full = mode === 'fullscreen';
   // the viewer is always dark (photos look best on a dark surround), in light mode too
@@ -417,6 +438,7 @@ function Viewer({ list, index, setIndex, onClose, winId, mode, onTrash, restore 
           </View>
         );
       })()}
+      {closeSheet}
     </View>
     </ThemeProvider>
   );

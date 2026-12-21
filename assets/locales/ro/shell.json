@@ -1125,5 +1125,10 @@
   "android.appClosedHint": "Aplicația s-a închis imediat după deschidere. Încercați din nou; dacă tot se închide, s-ar putea să nu funcționeze pe acest computer.",
   "android.retry": "Încearcă din nou",
   "android.close": "Închide",
-  "category.Android": "Aplicații Android"
+  "category.Android": "Aplicații Android",
+  "unsavedClose.title": "Salvați modificările din „{name}”?",
+  "unsavedClose.body": "Dacă nu le salvați, se vor pierde.",
+  "unsavedClose.discard": "Nu salva",
+  "unsavedClose.cancel": "Anulează",
+  "unsavedClose.save": "Salvează"
 }

@@ -111,4 +111,14 @@ t('Round 10: Android raises of the windows the saved order placed are dropped, n
   assert.equal(M.raiseDropped(saved, 's:18', 'yes'), false);
 });
 
+// (QA 0.8.10.2 RC1-06) the minimized windows lord-server keeps connected: only theirs, never a LordOS app window's (that
+// one's minimized state goes in themeReopen), each once
+t('minimizedOf', () => {
+  const ws = [nat('settings', { minimized: true }), lin(18, { minimized: true }), lin(19), lin(20, { minimized: true }), lin(18, { minimized: true })];
+  assert.deepEqual(M.minimizedOf(ws), ['s:18', 's:20']);
+  assert.deepEqual(M.minimizedOf([]), []);
+  assert.deepEqual(M.minimizedOf(null), []);
+  assert.deepEqual(M.minimizedOf([null, 3, { minimized: true }]), []);
+});
+
 console.log(`theme_stack_model_test: ${n} tests ok`);

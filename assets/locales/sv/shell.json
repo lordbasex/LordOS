@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Appen stängdes direkt när den öppnades. Försök igen; om den fortsätter att stängas fungerar den kanske inte på den här datorn.",
   "android.retry": "Försök igen",
   "android.close": "Stäng",
-  "category.Android": "Android-appar"
+  "category.Android": "Android-appar",
+  "unsavedClose.title": "Spara ändringarna i ”{name}”?",
+  "unsavedClose.body": "Om du inte sparar dem går de förlorade.",
+  "unsavedClose.discard": "Spara inte",
+  "unsavedClose.cancel": "Avbryt",
+  "unsavedClose.save": "Spara"
 }

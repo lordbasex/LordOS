@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Uygulama açılır açılmaz kapandı. Yeniden deneyin; kapanmaya devam ederse bu bilgisayarda çalışmıyor olabilir.",
   "android.retry": "Yeniden Dene",
   "android.close": "Kapat",
-  "category.Android": "Android uygulamaları"
+  "category.Android": "Android uygulamaları",
+  "unsavedClose.title": "“{name}” dosyasındaki değişiklikler kaydedilsin mi?",
+  "unsavedClose.body": "Kaydetmezseniz değişiklikler kaybolur.",
+  "unsavedClose.discard": "Kaydetme",
+  "unsavedClose.cancel": "Vazgeç",
+  "unsavedClose.save": "Kaydet"
 }

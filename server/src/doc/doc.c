@@ -563,6 +563,27 @@ void doc_close(int sid) {
     wake();
 }
 
+/* The JS context that opened the sessions is going away (a theme switch, js_shutdown): every helper is ended, the
+ * events left for that context are dropped and the images and blobs only it could name are released (QA 0.8.10.2
+ * RC1-09: three lord-doc helpers, about 86 MB, stayed alive after theme switches with a PDF open, as the old context
+ * never ran its windows' close). The ids go on counting, so nothing late is taken for a new session's. */
+void doc_close_all(void) {
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < MAX_SESS; i++) {
+        Sess *s = &sess[i];
+        if (s->state == S_FREE) continue;
+        s->closing = 1;
+        if (s->state == S_DEAD) s->state = S_FREE;
+        else sess_kill(s, "closed");
+    }
+    jb_free(&events);
+    for (int i = 0; i < MAX_IMG; i++) if (imgs[i].px) { free(imgs[i].px); memset(&imgs[i], 0, sizeof imgs[i]); }
+    img_bytes = 0;
+    for (int i = 0; i < MAX_BLOB; i++) if (blobs[i].handle) { close(blobs[i].fd); memset(&blobs[i], 0, sizeof blobs[i]); }
+    pthread_mutex_unlock(&mu);
+    wake();
+}
+
 int doc_alive(int sid) {
     pthread_mutex_lock(&mu);
     Sess *s = sess_get(sid);

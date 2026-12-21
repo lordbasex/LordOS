@@ -765,7 +765,13 @@ int idxb_write(IdxBuilder *b, const char *dir, const char *arch, char *err, size
     size_t nprov = 0, capprov = 0;
     for (size_t i = 0; i < b->npk; i++) {
         if (!sorted[i].provides) continue;
-        const char *s = b->str + sorted[i].provides, *e = s + strlen(s);
+        /* parsed from a copy: intern() below may move b->str and leave r[] pointing into freed memory. It
+         * does when a provided name isn't interned yet, as in an index built without Debian's main (#462) */
+        size_t pl = strlen(b->str + sorted[i].provides);
+        char *pv = malloc(pl + 1);
+        if (!pv) break;
+        memcpy(pv, b->str + sorted[i].provides, pl + 1);
+        const char *s = pv, *e = pv + pl;
         DebRel r[8];
         int n;
         while ((n = deb_next_group(&s, e, r, 8)) > 0) {
@@ -777,6 +783,7 @@ int idxb_write(IdxBuilder *b, const char *dir, const char *arch, char *err, size
                 x->pkg = (uint32_t)i;
             }
         }
+        free(pv);
     }
     sort_b = b;
     qsort(prov, nprov, sizeof *prov, prov_order);

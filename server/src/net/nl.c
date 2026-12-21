@@ -61,7 +61,7 @@ void buf_free(Buf *b) { free(b->p); *b = (Buf){0}; }
 
 /* ---- messages ---- */
 
-static uint32_t seq_counter;
+static _Atomic uint32_t seq_counter;     /* lord-server dumps on workers too (netcache.c) */
 
 int nl_open(int proto, unsigned groups) {
     int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, proto);

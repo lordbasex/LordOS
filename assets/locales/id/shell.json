@@ -1111,5 +1111,10 @@
   "android.appClosedHint": "Aplikasi tertutup begitu dibuka. Coba lagi; jika terus tertutup, aplikasi ini mungkin tidak berjalan di komputer ini.",
   "android.retry": "Coba Lagi",
   "android.close": "Tutup",
-  "category.Android": "Aplikasi Android"
+  "category.Android": "Aplikasi Android",
+  "unsavedClose.title": "Simpan perubahan pada “{name}”?",
+  "unsavedClose.body": "Jika tidak disimpan, perubahan akan hilang.",
+  "unsavedClose.discard": "Jangan simpan",
+  "unsavedClose.cancel": "Batal",
+  "unsavedClose.save": "Simpan"
 }
