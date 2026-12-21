@@ -1405,7 +1405,7 @@ export default function Files() {
   // A theme may draw the toolbar, the address bar, the sidebar, the items, the status bar and the context menu; it gets
   // this view model and asks for these actions, which do exactly what Files' own buttons do, with the same checks.
   // a list cut at any cap (a folder past 50 000 entries, a trash past 5000, a search's 300 results, a huge archive):
-  // the status bar and a bar over the items say so, in every kind of place (it looked as if files had vanished)
+  // a bar over the items says so, in every kind of place and under every skin (it looked as if files had vanished)
   const cappedText = cappedNotice(entries, loc.type, tr, formatNumber);
   // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
   // slider mid-sentence, RC1-02)
