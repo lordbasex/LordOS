@@ -40,7 +40,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -114,6 +114,14 @@ const jobsBusyNow = () => { if (jobsProbe) { try { jobsBusy = !!jobsProbe(); } c
 const nativeCall = (name, ...a) => { const n = native(); try { return n && typeof n[name] === 'function' ? n[name](...a) : null; } catch (e) { return null; } };
 const zoneNow = () => { try { return lord.time.zone(); } catch (e) { return ''; } };
 let lastSync = 0, sentSettings = '', wasReady = false;
+// (QA Round 14 N-9R) no look change for Android across a theme switch (androidsysmodel.js settingsPushAllowed): held
+// from just before themes.use changes the mode until this context is discarded (released when the switch didn't
+// happen), and a new context sends its first one SETTINGS_SETTLE_MS after its tick first ran, from the tick
+let settingsHeld = false, settleUntil = Infinity;
+export function holdAndroidSettings(on) {
+  settingsHeld = !!on;
+  if (!settingsHeld) follow(androidSys.get());
+}
 export function androidSettingsNow() {
   const l = locale.get(), look = androidLook.get();
   return androidSettingsOf({ lang: l.lang, region: l.region, zone: zoneNow(), dark: look.dark, accent: look.accent });
@@ -124,6 +132,8 @@ function follow(st, force) {
   const first = !wasReady;
   wasReady = true;
   if (first || force || now - lastSync >= 20000) { lastSync = now; syncAndroidNow(); }
+  // held or settling: nothing is marked sent, so the tick after it sends what is wanted then
+  if (!settingsPushAllowed({ held: settingsHeld, now, settleUntil })) return;
   const want = androidSettingsNow();
   const json = JSON.stringify(want);
   if (Object.keys(want).length && (first || json !== sentSettings)) {
@@ -380,6 +390,8 @@ export function startAndroidSys(registerItem) {
   let nextAt = 0;
   const tick = () => {
     const now = Date.now();
+    // the first run is the main loop's, after the theme's first render: Android's look may go SETTINGS_SETTLE_MS later
+    if (settleUntil === Infinity) settleUntil = now + SETTINGS_SETTLE_MS;
     if (now < nextAt) return;
     const s = refreshAndroidSys();
     if (!s.installed) { nextAt = now + 60000 - 500; return; }

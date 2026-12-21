@@ -413,6 +413,22 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
 }
+// (QA Round 14 N-9R) Android's look across a theme switch: the context being discarded sends nothing once the switch is
+// under way, and a new one waits SETTINGS_SETTLE_MS after its tick first ran (its next tick sends it, to a compositor that answers)
+{
+  const t = 5e6, S = M.SETTINGS_SETTLE_MS;
+  eq('settle is shorter than one 5 s tick', S > 0 && S < 5000, true);
+  eq('steady: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 0 }), true);
+  eq('held for a switch: never', M.settingsPushAllowed({ held: true, now: t, settleUntil: 0 }), false);
+  eq('held wins over a past settle', M.settingsPushAllowed({ held: true, now: t + 1e6, settleUntil: t }), false);
+  eq('new context, settling', M.settingsPushAllowed({ held: false, now: t, settleUntil: t + S }), false);
+  eq('new context, just before the end', M.settingsPushAllowed({ held: false, now: t + S - 1, settleUntil: t + S }), false);
+  eq('new context, settled', M.settingsPushAllowed({ held: false, now: t + S, settleUntil: t + S }), true);
+  eq('the tick\'s second run (5 s later) sends', M.settingsPushAllowed({ held: false, now: t + 5000, settleUntil: t + S }), true);
+  eq('no arguments: may go', M.settingsPushAllowed(), true);
+  eq('garbage settle: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 'x' }), true);
+  eq('tick not run yet (Infinity): not yet', M.settingsPushAllowed({ held: false, now: t, settleUntil: Infinity }), false);
+}
 // (QA Round 15, SH-3) a share the person started holds Android awake; a hold never starts it
 {
   const up = 1000000;

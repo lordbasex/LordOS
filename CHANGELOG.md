@@ -40,6 +40,23 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Fixed
+- **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
+  2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
+  dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
+  them instead of the window the person used (TS-1 back), once Markor at 1653x877 instead of 1384x741. Flow ↔ Classic
+  (dark to dark), a mode change alone and an accent change alone kept them. Cause: the theme being left pushed the new
+  mode (and accent) to Android just before `lord.themes.use`, so every Android activity relaunched and drew again while
+  lord-server read nothing from its Wayland clients during the new theme's load and first render (12 to 15 s on the QA
+  VM). Android's connection filled its socket (208 KiB, measured full 6 s into the load), the composer's next request
+  failed with EAGAIN ("Error sending request: Try again"), and it reconnected with new toplevels. Now the context being
+  discarded holds `lord.android.applySettings` from just before the switch changes the mode (released if the switch
+  doesn't happen, or the call throws), and a new context sends its first look 4.5 s after its 5 s tick first ran (a run
+  of the main loop, after the theme's first render), from the tick, to a compositor that answers (`settingsPushAllowed` in `sdk/androidsysmodel.js`, with tests in `android_sys_model_test.mjs`). Checked on
+  the QA VM with the same four apps and the CPU loaded: 6 of 6 switches Luna → Cube → Workspaces → Flow → Luna → Flow →
+  Workspaces kept every id, size and the focus on Settings; Android's queue peaked at 25 KiB (213 KiB, full, before);
+  Android's mode and accent changed 5 to 6 s after each load.
+
 ## [0.8.10.2-beta] - 2026-12-21
 
 The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
