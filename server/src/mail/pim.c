@@ -52,6 +52,8 @@ typedef struct {
     int todos, events, hidden, seen;
     int off;                /* a calendar the person didn't choose (#241): listed in Mail's account settings, nothing kept */
     int unsup;              /* a to-do-only list on a server: not offered as a calendar (#241) */
+    int autodef;            /* one of the three made on first run (pim_init), not by the person */
+    int ondisk;             /* listed in pim/colls when it was last read */
     Item *items;
     int n, cap;
 } Coll;
@@ -207,7 +209,9 @@ static void coll_remove(Coll *c) {
     free(c->items);
     char rel[160];
     snprintf(rel, sizeof rel, "pim/%s", c->id);
-    fs_rmtree(rel);
+    /* locked (issue #503): what is in memory was never written, and a folder with this id holds what an earlier
+     * session kept, which pim_cache_unlocked loads */
+    if (cc_mode() != CC_LOCKED) fs_rmtree(rel);
     for (int i = 0; i < ncolls; i++) if (colls[i] == c) { colls[i] = colls[--ncolls]; break; }
     free(c);
 }
@@ -242,7 +246,7 @@ static Item *item_new(Coll *c, const char *uid) {
 static void item_delete(Coll *c, Item *it) {
     char rel[200];
     coll_dir(c, it->file, rel, sizeof rel);
-    fs_unlink(rel);
+    if (cc_mode() != CC_LOCKED) fs_unlink(rel);      /* locked: never written; the file is an earlier session's (#503) */
     item_clear(it);
     int pos = (int)(it - c->items);
     c->items[pos] = c->items[--c->n];
@@ -326,7 +330,9 @@ static void load_coll(Coll *c) {
     free(meta);
 }
 
-void pim_init(void) {
+/* Reads pim/colls and every collection's items. A collection already in memory with the same id is filled again in
+ * place (its Coll stays: a sync thread may hold it across a release of G); the others are added. */
+static void load_all(void) {
     fs_mkdirs("pim");
     size_t n;
     char *list = fs_read("pim/colls", &n, 4 << 20);
@@ -338,8 +344,17 @@ void pim_init(void) {
             int todos = 0, events = 0, hidden = 0, off = 0, unsup = 0;
             sscanf(p, "%d\t%d\t%d\t%d\t%d", &todos, &events, &hidden, &off, &unsup);   /* before #241: three fields */
             if (!id[0] || strchr(id, '/') || id[0] == '.' || (kind[0] != 'c' && kind[0] != 'b')) continue;
-            Coll *c = coll_new(id, kind[0], acct, name, color);
-            if (!c) break;
+            Coll *c = coll_get(id);
+            if (c && c->kind != kind[0]) continue;
+            if (c) {
+                for (int k = 0; k < c->n; k++) item_clear(&c->items[k]);
+                c->n = 0;
+                scopy(c->acct, sizeof c->acct, acct);
+                scopy(c->name, sizeof c->name, name);
+                scopy(c->color, sizeof c->color, color && *color ? color : "#0a84ff");
+                c->autodef = 0;
+            } else if (!(c = coll_new(id, kind[0], acct, name, color))) break;
+            c->ondisk = 1;
             scopy(c->href, sizeof c->href, href);
             scopy(c->ctag, sizeof c->ctag, ctag);
             c->todos = todos; c->events = events; c->hidden = hidden; c->off = !!off && acct[0]; c->unsup = !!unsup && acct[0];
@@ -347,14 +362,53 @@ void pim_init(void) {
         }
         free(list);
     }
-    /* first run: a calendar, a reminders list and an address book on this computer */
-    int cal = 0, rem = 0, book = 0;
-    for (int i = 0; i < ncolls; i++) { if (colls[i]->kind == 'b') book = 1; else if (colls[i]->todos && !colls[i]->events) rem = 1; else cal = 1; }
-    if (!cal) coll_new("local-calendar", 'c', "", "Personal", "#0a84ff");
-    if (!rem) { Coll *c = coll_new("local-reminders", 'c', "", "Reminders", "#ff9f0a"); if (c) { c->todos = 1; c->events = 0; } }
-    if (!book) coll_new("local-contacts", 'b', "", "Contacts", "#8e8e93");
-    if (!cal || !rem || !book) save_colls();
 }
+
+static int coll_class(const Coll *c) { return c->kind == 'b' ? 2 : c->todos && !c->events ? 1 : 0; }
+
+/* first run: a calendar, a reminders list and an address book on this computer */
+static int ensure_defaults(void) {
+    int have[3] = { 0, 0, 0 };
+    for (int i = 0; i < ncolls; i++) have[coll_class(colls[i])] = 1;
+    Coll *c;
+    if (!have[0] && (c = coll_new("local-calendar", 'c', "", "Personal", "#0a84ff"))) c->autodef = 1;
+    if (!have[1] && (c = coll_new("local-reminders", 'c', "", "Reminders", "#ff9f0a"))) { c->todos = 1; c->events = 0; c->autodef = 1; }
+    if (!have[2] && (c = coll_new("local-contacts", 'b', "", "Contacts", "#8e8e93"))) c->autodef = 1;
+    return !have[0] || !have[1] || !have[2];
+}
+
+void pim_init(void) {
+    load_all();
+    if (ensure_defaults()) save_colls();
+}
+
+/* The cache key came after the start (issue #503): lord-maild usually starts with the session, before the keyring
+ * opens, and then pim_init could read nothing and kept the three empty first-run collections in memory only. Now what
+ * an earlier session kept is read, merged with what was made meanwhile (a calendar created while locked, which could
+ * not be written), and written: never the empty placeholders over what is on disk. Called with G held, right after
+ * cc_unlock, so no save runs in between. */
+void pim_cache_unlocked(void) {
+    for (int i = 0; i < ncolls; i++) colls[i]->ondisk = 0;
+    load_all();
+    int have[3] = { 0, 0, 0 };
+    for (int i = 0; i < ncolls; i++) if (colls[i]->ondisk) have[coll_class(colls[i])] = 1;
+    /* a first-run placeholder that never held anything gives way to what the disk has of its kind (a local one: no
+     * sync thread holds it) */
+    for (int i = ncolls - 1; i >= 0; i--) {
+        Coll *c = colls[i];
+        if (c->autodef && !c->ondisk && !c->n && !c->acct[0] && have[coll_class(c)]) {
+            free(c->items);
+            colls[i] = colls[--ncolls];
+            free(c);
+        }
+    }
+    ensure_defaults();
+    save_colls();
+    for (int i = 0; i < ncolls; i++) if (!colls[i]->ondisk && colls[i]->n) save_meta(colls[i]);
+    pim_rev++;
+}
+
+void pim_changed_all(void) { changed_event("all"); }
 
 void pim_account_removed(const char *id) {
     pthread_mutex_lock(&G);
