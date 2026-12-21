@@ -1125,5 +1125,10 @@
   "android.appClosedHint": "Приложение закрылось сразу после открытия. Попробуйте ещё раз; если оно продолжает закрываться, возможно, оно не работает на этом компьютере.",
   "android.retry": "Повторить",
   "android.close": "Закрыть",
-  "category.Android": "Приложения Android"
+  "category.Android": "Приложения Android",
+  "unsavedClose.title": "Сохранить изменения в «{name}»?",
+  "unsavedClose.body": "Если их не сохранить, они будут потеряны.",
+  "unsavedClose.discard": "Не сохранять",
+  "unsavedClose.cancel": "Отмена",
+  "unsavedClose.save": "Сохранить"
 }

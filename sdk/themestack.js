@@ -7,10 +7,10 @@
 // anyone (themeStackPlaces: no window gets the keyboard for a moment, which moved Android's focus to its task and made
 // Android's composer ask to raise it), and for RAISE_HOLD_MS an Android window's raise of one of the windows the saved
 // order places is dropped (themeStackDropsRaise; Android also moves its focus when its windows are configured again).
-import { windows } from './windows.js';
+import { windows, wm } from './windows.js';
 import { settings } from './settings.js';
 import { isAndroidAppId } from './androidmodel.js';
-import { stackOf, cleanStack, restack, holdsFront, raiseDropped, stackKey } from './themestackmodel.js';
+import { stackOf, cleanStack, restack, holdsFront, raiseDropped, stackKey, minimizedOf } from './themestackmodel.js';
 
 export const HOLD_MS = 10000;          // the remap of a switch arrives within the first seconds of the new context
 export const RAISE_HOLD_MS = 30000;    // Android's late raises (QA saw them still between 8 and 18 s after the switch)
@@ -18,6 +18,10 @@ let held = null;                       // { keys, until, raiseUntil }
 
 // themes.use: what the next JS context needs
 export const themeStackForSwitch = () => stackOf(windows.get());
+// (QA 0.8.10.2 RC1-06) and which of the windows that stay connected were minimized (settings.themeMinimized): each is
+// minimized again as lord-server announces it, within HOLD_MS
+export const themeMinimizedForSwitch = () => minimizedOf(windows.get());
+let minHeld = null;                    // { keys: Set, until }
 
 const holding = (now = Date.now()) => {
   if (held && now > held.raiseUntil) held = null;
@@ -36,8 +40,11 @@ function apply() {
 export function startThemeStack() {
   const keys = cleanStack(settings.get().themeStack);
   if (settings.get().themeStack != null) settings.set({ themeStack: null });
-  if (!keys.length) return;
+  const mins = cleanStack(settings.get().themeMinimized).filter((k) => k.startsWith('s:'));
+  if (settings.get().themeMinimized != null) settings.set({ themeMinimized: null });
   const now = Date.now();
+  minHeld = mins.length ? { keys: new Set(mins), until: now + HOLD_MS } : null;
+  if (!keys.length) return;
   held = { keys, until: now + HOLD_MS, raiseUntil: now + RAISE_HOLD_MS };
   apply();
 }
@@ -51,7 +58,10 @@ export const themeStackPlaces = (surface) => holding() && holdsFront(held.keys, 
 
 // sdk/wayland.js, right after a map: a window that was open before the switch goes back to its place in the order
 export function themeStackMapped(win) {
-  if (!holding() || !holdsFront(held.keys, stackKey(win))) return;
+  const k = stackKey(win);
+  if (minHeld && Date.now() > minHeld.until) minHeld = null;
+  if (minHeld && k && minHeld.keys.delete(k) && !win.minimized) wm.minimize(win.id);
+  if (!holding() || !holdsFront(held.keys, k)) return;
   apply();
 }
 

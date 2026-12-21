@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "L'app s'ha tancat tan bon punt s'ha obert. Torneu-ho a provar; si es continua tancant, potser no funciona en aquest ordinador.",
   "android.retry": "Torna-ho a provar",
   "android.close": "Tanca",
-  "category.Android": "Apps d'Android"
+  "category.Android": "Apps d'Android",
+  "unsavedClose.title": "Vols desar els canvis a «{name}»?",
+  "unsavedClose.body": "Si no els deses, es perdran.",
+  "unsavedClose.discard": "No desis",
+  "unsavedClose.cancel": "Cancel·la",
+  "unsavedClose.save": "Desa"
 }

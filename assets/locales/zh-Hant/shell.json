@@ -1111,5 +1111,10 @@
   "android.appClosedHint": "應用程式一開啟就關閉了。請再試一次；如果仍然關閉，它可能無法在這台電腦上執行。",
   "android.retry": "再試一次",
   "android.close": "關閉",
-  "category.Android": "Android 應用程式"
+  "category.Android": "Android 應用程式",
+  "unsavedClose.title": "要儲存對「{name}」的變更嗎？",
+  "unsavedClose.body": "如果不儲存，變更將會遺失。",
+  "unsavedClose.discard": "不儲存",
+  "unsavedClose.cancel": "取消",
+  "unsavedClose.save": "儲存"
 }

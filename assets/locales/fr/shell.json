@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "L'app s'est fermée dès son ouverture. Réessayez ; si elle continue de se fermer, elle ne fonctionne peut-être pas sur cet ordinateur.",
   "android.retry": "Réessayer",
   "android.close": "Fermer",
-  "category.Android": "Apps Android"
+  "category.Android": "Apps Android",
+  "unsavedClose.title": "Enregistrer les modifications de « {name} » ?",
+  "unsavedClose.body": "Si vous ne les enregistrez pas, elles seront perdues.",
+  "unsavedClose.discard": "Ne pas enregistrer",
+  "unsavedClose.cancel": "Annuler",
+  "unsavedClose.save": "Enregistrer"
 }

@@ -1564,8 +1564,8 @@ EOF
     # a Photos edit, a contact, an event and a compose window (isolated apps: runtime/app-host.js), a Databases form
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "pdf-carry-model-test (apps/pdf/carrymodel.js: order, password fields never through the file)" node tests/pdf_carry_model_test.mjs
-        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch)" node tests/menubar_test.mjs pdf_carry_scene.mjs
-        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch)" node tests/menubar_test.mjs photos_carry_scene.mjs
+        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch; closing asks)" node tests/menubar_test.mjs pdf_carry_scene.mjs
+        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch, also minimized; closing asks)" node tests/menubar_test.mjs photos_carry_scene.mjs
         run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs
         run "pim-carry-scene contacts (apps/contacts: a contact being edited kept across a language change)" env PIM_APP=contacts node tests/menubar_test.mjs pim_carry_scene.mjs
         run "mail-compose-carry-scene (apps/mail/Compose.jsx: a compose window's text kept across a language change)" node tests/textfield_menu_test.mjs mail_compose_carry_scene.mjs
@@ -1806,6 +1806,13 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 0.8.10.2 RC1-04, RC1-06) an isolated app window keeps its own title across a change of language, and a minimized
+    # connected window stays minimized across a theme switch
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "surface-carry-scene-$th (sdk/wayland.js titles, sdk/themestack.js themeMinimized over themes/$th)" node tests/workspaces_test.mjs surface_carry_scene.mjs "$th"
+        done
+    else skip "surface-carry-scene" "node and the repository's node_modules (npm install)"; fi
     # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces; do
