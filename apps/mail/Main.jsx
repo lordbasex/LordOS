@@ -628,7 +628,9 @@ export function MailMain() {
           <Segmented small appearance="neutral" value={prefs.tab} onChange={(v) => setMailPref('tab', v)}
             options={[['focused', t('mail.tab.focused')], ['other', t('mail.tab.other')]]} />
         ) : null}
-        <Text style={{ flex: 1, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
+        {/* a title wider than what the tabs leave ends in "…": aligned to the end without it, it lost its first letters
+            ("odas las bandejas de entrada", RC1-03) */}
+        <Text style={{ flex: 1, minWidth: 0, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
       </View>
       <View style={{ height: 1, backgroundColor: th.separator }} />
       {/* a change the server didn't make: said here, over the list it was put back in (click to dismiss) */}
