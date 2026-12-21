@@ -4,7 +4,8 @@
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
 //   androidSys                  store: { installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
-//                               microg, version ({ android, lineage, build } of the installed images, or null), busy, error }
+//                               microg, mic (the microphone choice root saved, X28), version ({ android, lineage, build } of
+//                               the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
 //   setAndroidJobsProbe(fn)     how to read them again (the tick asks: a busy flag never goes stale)
 //   androidInfo(pkg)            Android's App info screen for an installed app (lord.android.info; person-only)
@@ -27,7 +28,9 @@
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
 //                               the lordos-bridge-android package (pkg-install) and the binder modules
 //   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
-//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], mic, microgPush }
+//   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush,
+//                               micCarry (a microphone choice from before 0.8.10.2's move to root, carried once) }
+//   carryMicChoice()            hands that old choice to root once (android-mic on), at the desktop's start
 //   startAndroidSys()           the lifecycle (windows → freeze → stop) and the menu bar item (androidstatus.jsx)
 //
 // Settings → Android is where the person turns it on and off; nothing here runs before Android is installed.
@@ -59,7 +62,7 @@ export function refreshAndroidSys() {
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
-    microg: st.microg === true, microgSupported: st.microgSupported === true,
+    microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
     launchFailed: launchFailedOf(st.launchFailed) };
   // the installed images' version, Android running or not (null: no images, or not recorded since they changed); the
@@ -75,8 +78,10 @@ export function refreshAndroidSys() {
 
 export function androidPrefs(s = settings.get()) {
   const a = (s && s.android) || {};
-  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose), mic: a.mic === true,
-    microgPush: a.microgPush === true };
+  // the microphone choice is root's (android-mic, X28; lord.android.state().mic), never a setting: micCarry is only the
+  // choice an older version kept here, until carryMicChoice has handed it to root (settings.js migration 12)
+  return { idleMinutes: idleMinutesOf(a.idleMinutes), background: backgroundList(a.background), stopOnClose: backgroundList(a.stopOnClose),
+    microgPush: a.microgPush === true, micCarry: a.micCarry === true };
 }
 export function setAndroidPrefs(patch) {
   settings.set((s) => ({ ...s, android: { ...androidPrefs(s), ...patch } }));
@@ -180,7 +185,7 @@ function apply(ev) {
 function startArg() {
   let set = {};
   try { set = androidSettingsNow(); } catch (e) { set = {}; }
-  return startArgOf({ mic: androidPrefs().mic, set });
+  return startArgOf({ set });
 }
 function start() {
   busy('starting');
@@ -289,13 +294,23 @@ export async function restartAndroid() {
 }
 
 // the person's microphone switch (Settings → Android, handsDeny 'never'): never an AI agent's input at any Hands level,
-// `full` included (Claude Security F1, 2026-12-21). Refused before anything is saved: the choice is passed to root at
-// the next android-start (startArg, mic=on), so a saved-then-refused switch would still reach Android.
+// `full` included (Claude Security F1, 2026-12-21). The choice is root's (android-mic saves DROIDA_VAR/.<uid>.mic whether
+// Android runs or not and applies it to a running one; android-start reads it itself), so nothing of it is saved here.
 export function setAndroidMic(on) {
   if (agentInput()) return Promise.reject(codeError(refuseAgentInput('person-only')));
-  setAndroidPrefs({ mic: !!on });
-  if (!refreshAndroidSys().running) return Promise.resolve();
-  return admin.run('android-mic', on ? 'on' : 'off');
+  return admin.run('android-mic', on ? 'on' : 'off').finally(refreshAndroidSys);
+}
+
+// X28 (2026-12-21): a microphone choice an older version saved in settings.android.mic (settings.js migration 12 turned
+// it into micCarry) is handed to root once, at the desktop's start: android-mic on. The flag stays until root took it
+// (asked again at the next start); never for an AI agent's input.
+let micCarrying = false;
+export function carryMicChoice() {
+  if (micCarrying || !androidPrefs().micCarry || agentInput()) return Promise.resolve(false);
+  micCarrying = true;
+  return admin.run('android-mic', 'on', null, { quiet: true })
+    .then(() => { setAndroidPrefs({ micCarry: false }); return true; }, () => false)
+    .finally(() => { micCarrying = false; refreshAndroidSys(); });
 }
 
 export function androidSupported() {
@@ -341,6 +356,7 @@ export function startAndroidSys(registerItem) {
   if (started) return;
   started = true;
   const st = refreshAndroidSys();
+  if (st.installed) carryMicChoice();
   life = step(life, { type: 'sync', running: st.running, frozen: st.frozen, ready: st.ready, now: Date.now() }).state;
   let last = -1;
   windows.subscribe(() => {

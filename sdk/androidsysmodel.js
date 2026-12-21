@@ -400,14 +400,14 @@ export function startRetryArg(arg, err) {
 }
 
 // ---- android-start's argument (droid_admin.c droida_start_parse) ----
-// "mic=on" when the person allowed the microphone, and the language and time zone Android follows (set: what
+// The language and time zone Android follows (set: what
 // androidSettingsOf gave) as "locale=<tag>" and "tz=<Area/City>", so Android's very first boot comes up in them (QA
 // 2026-12-13, B12: the first session was in English until Android was started again). Only values the root side's
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
-// lord-droid that knows the options.
-export function startArgOf({ mic, set } = {}) {
+// lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
+// person's saved choice (android-mic) itself and refuses "mic=on".
+export function startArgOf({ set } = {}) {
   const words = [];
-  if (mic === true) words.push('mic=on');
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);

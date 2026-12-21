@@ -101,7 +101,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 11;
+export const SETTINGS_SCHEMA = 12;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -165,7 +165,17 @@ const MIGRATIONS = [
     // a saved false is never a choice: it turns on. The switch in Settings → Appearance → Window options is the choice.
     return s.gtkAppMenus === false ? { ...s, gtkAppMenus: true } : s;
   }],
+  [12, carryAndroidMic],  // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
 ];
+// Migration 12: settings.android.mic (true) leaves the settings; micCarry asks sdk/androidsys.js carryMicChoice to hand it
+// to root once (android-mic on) at the desktop's start. Android starts with the microphone only from root's saved choice,
+// so without the carry a person who had turned it on would find it off. Anything else in settings.android stays.
+export function carryAndroidMic(s) {
+  const a = s && s.android;
+  if (!a || typeof a !== 'object' || !('mic' in a)) return s;
+  const { mic, ...rest } = a;
+  return { ...s, android: mic === true ? { ...rest, micCarry: true } : rest };
+}
 // a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
 function userThemeInstalled(id) {
   try { return typeof lord !== 'undefined' && !!lord.themes && lord.themes.list().some((t) => t && t.id === id && t.user === true); } catch (e) { return false; }

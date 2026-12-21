@@ -1,15 +1,17 @@
 // android_mic_hands_scene.mjs — the scene of `node tests/focus_scene_test.mjs android_mic_hands_scene.mjs` (Claude
 // Security F1, 2026-12-21): Settings → Android's microphone switch is the person's at every Hands level, `full`
-// included. The real page (apps/settings/Android.jsx) over a stub Android that runs and a stub admin helper that records
-// what it is asked. The switch carries handsDeny 'never' (lord-server's gate refuses it at `full`, which reaches a
-// person-only page); and an AI agent's click or set_value that still reached it saves nothing and asks root nothing
-// (settings.android.mic is what android-start passes to root as mic=on, so a saved-then-refused switch would reach
-// Android at its next start). The person's own click still turns it on. Prints "ok <name>" or "FAIL <name> <detail>".
+// included. The real page (apps/settings/Android.jsx) over a stub Android and a stub admin helper that records what it
+// is asked and keeps the microphone choice as root does (android-mic, X28: lord.android.state().mic). The switch carries
+// handsDeny 'never' (lord-server's gate refuses it at `full`, which reaches a person-only page); an AI agent's click or
+// set_value that still reached it asks root nothing and saves nothing in the settings. The person's own click turns it
+// on, with Android stopped too (root keeps the choice for the next start). And migration 12's carry: an older version's
+// saved choice (micCarry) is handed to root once (android-mic on), never for an agent's input.
+// Prints "ok <name>" or "FAIL <name> <detail>".
 import React from 'react';
 import * as rt from '@lordos/runtime';
 import { settings } from '../../sdk/settings.js';
 import { t } from '../../sdk/i18n.js';
-import { refreshAndroidSys } from '../../sdk/androidsys.js';
+import { refreshAndroidSys, carryMicChoice, setAndroidPrefs, androidPrefs } from '../../sdk/androidsys.js';
 import { AndroidSettings } from '../../apps/settings/Android.jsx';
 
 const { texts, removed, parents } = globalThis.__lordTest;
@@ -21,17 +23,25 @@ const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL $
 let agent = false;
 const refusals = [];
 lord.hands = { injecting: () => agent, agentOpen: () => true, refuseInput: (w) => { refusals.push(w); } };
-lord.android = { state: () => ({ installed: true, images: true, running: true, frozen: false, ready: true, memoryMiB: 900, tasks: 1, microg: false, microgSupported: false }) };
+const root = { mic: false, running: false };
+lord.android = { state: () => ({ installed: true, images: true, running: root.running, frozen: false, ready: root.running, memoryMiB: 900, tasks: 1,
+  microg: false, microgSupported: false, mic: root.mic }) };
 const asked = [];
 let adminId = 0;
 lord.admin = {
   available: () => true,
-  request: (action, arg) => { const id = ++adminId; asked.push(`${action} ${arg}`.trim()); setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0); return id; },
+  request: (action, arg) => {
+    const id = ++adminId;
+    asked.push(`${action} ${arg}`.trim());
+    if (action === 'android-mic') root.mic = arg === 'on';
+    setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0);
+    return id;
+  },
 };
 refreshAndroidSys();
 
-let root = null;
-rt.render(h(rt.View, { ref: (n) => { root = n; } }, h(AndroidSettings)));
+let top = null;
+rt.render(h(rt.View, { ref: (n) => { top = n; } }, h(AndroidSettings)));
 await flush();
 
 // the switch right after the microphone row's label (depth first: the label's text, then the row's controls)
@@ -44,10 +54,11 @@ const micSwitch = () => {
     if (n.type === 'raw' && n.text === label && inTree(n.id)) seen = true;
     if (seen && n.props && n.props.accessibilityRole === 'switch') { found = n; return; }
     for (let c = n.first; c; c = c.next) walk(c, d + 1);
-  })(root, 0);
+  })(top, 0);
   return found;
 };
-const mic = () => settings.get()?.android?.mic === true;
+// what an agent must never change: root's choice, and nothing of it in the settings (android-start used to read those)
+const mic = () => root.mic || settings.get()?.android?.mic === true || settings.get()?.android?.micCarry === true;
 const click = async (n) => { __lordEvent('down', n.id, 1, 1, 0); __lordEvent('up', n.id, 1, 1, 0); await flush(); };
 
 const sw = micSwitch();
@@ -74,12 +85,26 @@ if (sw) {
   check('an agent\'s set_value saves nothing either', !mic(), JSON.stringify(settings.get()?.android));
   check('and asks root nothing', !asked.some((a) => a.startsWith('android-mic')), JSON.stringify(asked));
 
-  // the person's own click turns it on, live (Android runs: android-mic on)
+  // the person's own click turns it on, Android stopped: root keeps the choice (android-mic on), nothing in the settings
   await click(micSwitch());
   await flush();
-  check('the person\'s own click turns it on', mic(), JSON.stringify(settings.get()?.android));
-  check('and applies it to the running Android (android-mic on)', asked.includes('android-mic on'), JSON.stringify(asked));
+  await new Promise((res) => setTimeout(res, 50));
+  await flush();
+  check('the person\'s own click turns it on, Android stopped (root keeps it)', root.mic && asked.includes('android-mic on'), JSON.stringify(asked));
+  check('nothing of it in the settings', !('mic' in (settings.get()?.android || {})) && !androidPrefs().micCarry, JSON.stringify(settings.get()?.android));
+  check('the switch shows root\'s choice', micSwitch()?.props.accessibilityState?.checked === true);
 }
+
+// migration 12's carry: an older version's choice, handed to root once; never for an agent's input
+root.mic = false;
+asked.length = 0;
+setAndroidPrefs({ micCarry: true });
+agent = true;
+check('carry: never for an agent\'s input', (await carryMicChoice()) === false && !asked.length && androidPrefs().micCarry, JSON.stringify(asked));
+agent = false;
+check('carry: handed to root (android-mic on)', (await carryMicChoice()) === true && asked.join() === 'android-mic on' && root.mic, JSON.stringify(asked));
+check('carry: the flag is gone', androidPrefs().micCarry === false, JSON.stringify(settings.get()?.android));
+check('carry: once (a second call asks nothing)', (await carryMicChoice()) === false && asked.length === 1, JSON.stringify(asked));
 rt.render(null);
 await flush();
 process.exit(0);

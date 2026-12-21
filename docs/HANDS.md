@@ -603,9 +603,10 @@ the other:
   sees a still meter.
 - **Android's microphone** (Settings → Android → Privacy, in development): the switch is `'never'` (not only final
   on a person-only page, which `full` reaches), and `setAndroidMic` (`sdk/androidsys.js`) refuses an agent's input,
-  as `person-only`, before it saves anything: the saved choice is what `android-start` passes to root as `mic=on`, so
-  a switch saved and then refused would still have reached Android at its next start (Claude Security F1,
-  2026-12-21). `android-mic` itself is an administrator request, refused to an agent by `hands_native_guard`.
+  as `person-only`, before it asks root anything (Claude Security F1, 2026-12-21). The choice itself is root's, as
+  microG's (`android-mic` saves `/var/lib/lordos/android/.<uid>.mic` and `android-start` reads it; `mic=on` is no
+  longer an argument), so nothing in the person's settings can turn it on; `android-mic` is an administrator request,
+  refused to an agent by `hands_native_guard`.
 - **Another device is another capture** (`hands_capture_same`: "on before" means on, and on that very device). While
   a machine's microphone is on, or as it is turned on, an agent's input can't choose another **input device** for it
   (`lord.vm.sound`'s `input`; what is on now is the running session's word, not only `machine.json`'s); the output

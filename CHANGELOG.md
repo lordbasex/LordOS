@@ -21,12 +21,21 @@ In development (the latest release is 0.8.10.1-beta).
   next `android-start` passed it to root as `mic=on`, so Android started with the host microphone attached though the
   person never pressed the switch. Now the switch is `handsDeny: 'never'`, like the other capture controls, and
   `setAndroidMic` refuses an agent's input (`hands.refused`, said as `person-only`) before it saves anything; the
-  person's own press works as before. Not changed here: the choice still lives in the person's settings and travels in
-  the `android-start` argument (AGENTS.md X28); keeping it root-side, as microG's choice is, would change that
-  exception and waits for the maintainer. Tests: `tests/android_mic_hands_scene.mjs` (the real Settings → Android page:
-  the switch is `'never'`; an agent's click and `set_value` save nothing and ask root nothing; the person's click turns
-  it on and sends `android-mic on`; 7 of its 10 checks fail without the fix), two lines in `tests/hands_deny_test.mjs`,
-  and `docs/HANDS.md` "The camera and the microphone".
+  person's own press works as before. The choice is also root's now, as microG's (the maintainer approved the change to
+  AGENTS.md X28 on 2026-12-21): `android-mic on|off` saves or removes root's `/var/lib/lordos/android/.<uid>.mic`
+  (0640, the person's group, written through a temporary name, never through a link) under the person's lock, whether
+  Android runs or not, and then applies it to a running Android; `android-start` reads that file itself and no longer
+  takes `mic=on` in its argument (refused, `admin.invalidArgument`); `android-remove` and the account sweep clear it
+  with microG's choice; `lord.android.state()` gains `mic`, which the switch shows. Per-user settings migration 12
+  turns an older `settings.android.mic: true` into `micCarry`, and the desktop's start hands it to root once
+  (`android-mic on`, never for an agent's input), so a person who had the microphone on keeps it. Tests:
+  `tests/android_mic_hands_scene.mjs` (the real Settings → Android page: the switch is `'never'`; an agent's click and
+  `set_value` ask root nothing and save nothing; the person's click turns it on with Android stopped and root keeps it;
+  the carry runs once and never for an agent), `droid-admin-test` (`mic=on` refused in every position; the choice
+  saved and applied running, saved while stopped, read by `android-start`, a group-writable file or a link counted as
+  off and never written through, cleared by `android-remove` and the account sweep), migration 12 in
+  `tests/keyboard_default_test.mjs` (a true carried, a false dropped, applied twice the same), two lines in
+  `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 - **HC-1: an irreversible delete is final everywhere, in every native app (QA Round 15, 2026-12-20).** In Contacts
   (an isolated app) an agent deleted a contact for good by its coordinates: the "Delete …? This cannot be undone."
