@@ -416,7 +416,6 @@
     "one": "Maagang huminto ang paghahanap: ipinapakita ang unang {count}",
     "other": "Maagang huminto ang paghahanap: ipinapakita ang unang {count}"
   },
-  "listCapped": "Ipinapakita ang unang {count} item",
   "trust.others": {
     "one": "Gamitin din ang bagong key para sa iba ko pang account sa server na ito ({count})",
     "other": "Gamitin din ang bagong key para sa iba ko pang account sa server na ito ({count})"

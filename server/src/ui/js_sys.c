@@ -185,13 +185,14 @@ static JSValue f_fs_home(JSContext *c, JSValueConst this_val, int argc, JSValueC
     return JS_NewString(c, home);
 }
 
-#define FS_LIST_MAX 5000                /* apps/files/locations.js LIST_CAP */
+#define FS_LIST_MAX 5000                /* on this thread: Files lists a folder whole with listAsync(path, { all: true }) */
 
-typedef struct { JSContext *c; JSValue arr; uint32_t n; } ListAcc;
+typedef struct { JSContext *c; JSValue arr; uint32_t n; int truncated; } ListAcc;
 
 static void list_cb(void *ud, const FsEntry *e) {
     ListAcc *a = ud;
     JSContext *c = a->c;
+    if (a->n >= FS_LIST_MAX) { a->truncated = 1; return; }      /* fsops_list was asked for one more: there are more */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyStr(c, o, "name", JS_NewString(c, e->name));
     JS_SetPropertyStr(c, o, "link", JS_NewBool(c, e->link));
@@ -215,8 +216,10 @@ static JSValue f_fs_list(JSContext *c, JSValueConst this_val, int argc, JSValueC
         if (bad == -2) return js_throw_code(c, "fs.systemFolder", NULL);
         return js_throw_code(c, share_down ? "share.notResponding" : "fs.outsideHome", NULL);
     }
-    ListAcc a = { c, JS_NewArray(c), 0 };
-    if (fsops_list(dir, FS_LIST_MAX, list_cb, &a) < 0) { int e = errno; JS_FreeValue(c, a.arr); return js_throw_code(c, "sys.errno", "errno", lerr_errno(e), NULL); }
+    ListAcc a = { c, JS_NewArray(c), 0, 0 };
+    if (fsops_list(dir, FS_LIST_MAX + 1, list_cb, &a) < 0) { int e = errno; JS_FreeValue(c, a.arr); return js_throw_code(c, "sys.errno", "errno", lerr_errno(e), NULL); }
+    /* the folder has more than FS_LIST_MAX entries: the array says so (Files tells the person) */
+    if (a.truncated) JS_SetPropertyStr(c, a.arr, "truncated", JS_TRUE);
     return a.arr;
 }
 
@@ -1541,11 +1544,12 @@ static void trash_cb(void *ud, const char *id, const char *name, const char *ori
     JS_SetPropertyUint32(a->c, a->arr, a->n++, o);
 }
 
-/* lord.fs.trashList() → [{ id, name, original, deleted, dir, size }] */
+/* lord.fs.trashList() → [{ id, name, original, deleted, dir, size }], with `truncated: true` on the array when a trash
+ * held more than fstrash_list lists (FSTRASH_LIST_MAX) */
 static JSValue f_fs_trash_list(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     Acc a = { c, JS_NewArray(c), 0 };
-    fstrash_list(trash_cb, &a);
+    if (fstrash_list(trash_cb, &a)) JS_SetPropertyStr(c, a.arr, "truncated", JS_TRUE);
     return a.arr;
 }
 
@@ -1805,7 +1809,28 @@ static JSValue fs_async(JSContext *c, JSValueConst arg, int op) {
     if (req < 0) return js_throw_line(c, err);
     return JS_NewInt32(c, req);
 }
-static JSValue f_fs_list_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_LIST); }
+/* listAsync(path) lists at most FSA_LIST_MAX entries; listAsync(path, { all: true }) (Files) the whole folder, up to
+ * FSA_LIST_ALL_MAX, and with lean: true only lord.fs.list's fields; either answer carries "truncated": true when the
+ * folder had more */
+static JSValue f_fs_list_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int all = 0, lean = 0;
+    if (argc > 1 && JS_IsObject(argv[1])) {
+        JSValue v = JS_GetPropertyStr(c, argv[1], "all");
+        all = JS_ToBool(c, v);
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, argv[1], "lean");
+        lean = JS_ToBool(c, v);
+        JS_FreeValue(c, v);
+    }
+    const char *p = JS_ToCString(c, argv[0]);
+    if (!p) return JS_EXCEPTION;
+    char err[256] = "";
+    int req = fsasync_submit_list(p, all, lean, err, sizeof err);
+    JS_FreeCString(c, p);
+    if (req < 0) return js_throw_line(c, err);
+    return JS_NewInt32(c, req);
+}
 static JSValue f_fs_stat_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_STAT); }
 static JSValue f_fs_trash_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_TRASH); }
 static JSValue f_fs_free_async(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; return fs_async(c, argv[0], FSA_FREE); }
@@ -1909,7 +1934,7 @@ void js_sys_fswatch_reset(JSContext *c) {
 static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("watch", 2, f_fs_watch),
     JS_CFUNC_DEF("unwatch", 1, f_fs_unwatch),
-    JS_CFUNC_DEF("listAsync", 1, f_fs_list_async),
+    JS_CFUNC_DEF("listAsync", 2, f_fs_list_async),
     JS_CFUNC_DEF("statAsync", 1, f_fs_stat_async),
     JS_CFUNC_DEF("trashAsync", 1, f_fs_trash_async),
     JS_CFUNC_DEF("freeAsync", 1, f_fs_free_async),

@@ -121,8 +121,25 @@ function later(fn, sync, path) {
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
 }
 // [{ name, link, dir, locked?, size, mtime, mode, user, group, atime, ctime }] (as lord.fs.list, with what the list
-// view's columns would ask lord.fs.stat for)
-export const listAsync = (path) => later('listAsync', (p) => ({ entries: lord.fs.list(p) }), path).then((r) => r.entries || []);
+// view's columns would ask lord.fs.stat for). At most 5000 entries; opts.all (Files) lists the whole folder, up to
+// 50 000 (server/src/fsasync.h), and opts.lean with it gives only lord.fs.list's fields (no mode, user, group, atime,
+// ctime). The array's `truncated` is true when the folder had more than were listed.
+export function listAsync(path, opts) {
+  const all = !!(opts && opts.all);
+  let p;
+  let req = null;
+  if (typeof lord.fs.listAsync === 'function') {
+    try { req = all ? lord.fs.listAsync(path, { all: true, lean: !!opts.lean }) : lord.fs.listAsync(path); } catch (e) { return Promise.reject(e); }
+  }
+  // no worker request (an older lord-server, a test's stub lord): lord.fs.list, on this thread
+  if (req == null) p = Promise.resolve().then(() => ({ entries: lord.fs.list(path) }));
+  else p = new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
+  return p.then((r) => {
+    const out = Array.isArray(r.entries) ? r.entries : [];
+    if (r.truncated || (r.entries && r.entries.truncated)) out.truncated = true;
+    return out;
+  });
+}
 export const statAsync = (path) => later('statAsync', (p) => ({ stat: lord.fs.stat(p) }), path).then((r) => r.stat);
 export const trashAsync = (path) => later('trashAsync', (p) => ({ ok: lord.fs.trash(p) }), path).then(() => true);
 export const freeAsync = (path) => later('freeAsync', (p) => lord.fs.free(p), path).then((r) => ({ total: r.total, free: r.free }));

@@ -458,7 +458,6 @@
     "many": "Wyszukiwanie przerwano wcześniej: pokazano pierwszych {count}",
     "other": "Wyszukiwanie przerwano wcześniej: pokazano pierwsze {count}"
   },
-  "listCapped": "Pokazano pierwsze elementy: {count}",
   "trust.others": {
     "one": "Użyj nowego klucza także dla mojego innego konta na tym serwerze ({count})",
     "few": "Użyj nowego klucza także dla moich innych kont na tym serwerze ({count})",

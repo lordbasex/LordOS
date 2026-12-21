@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "Pencarian berhenti lebih awal: menampilkan {count} pertama"
   },
-  "listCapped": "Menampilkan {count} item pertama",
   "trust.others": {
     "other": "Gunakan juga kunci baru untuk akun saya yang lain di server ini ({count})"
   },
