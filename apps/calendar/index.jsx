@@ -2,7 +2,7 @@
 // CalDAV): see docs/MAIL.md. Data comes from the SDK (calendars, calendarEvents); every call is a
 // promise and usePim() changes whenever something changes, so views re-query on it.
 import {
-  View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, calendars, calendarEvents,
+  View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, usePimLocked, calendars, calendarEvents,
   Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts, davAccountBase,
   SidebarOverlay, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { startHandsEvents, sayView, sayLoaded, sayLoadFailed, saySheet } from './handsevents.js';
 import {
   RED, sod, addDays, addMonths, sameDay, startOfWeek, ymd, parseYmd, minutesOf, monthYear, MiniMonth, ColorCheck, Layers, Popover, MenuList, Sheet,
-  useLoad, useNow,
+  useLoad, useNow, LockedNote,
 } from './ui.jsx';
 import { EventSheet, CalendarSheet } from './editor.jsx';
 import { compareNames } from '../../sdk/collate.js';
@@ -171,6 +171,7 @@ export default function CalendarApp() {
   });
 
   const unavailable = calsQ.error && !calsQ.data;
+  const locked = usePimLocked();       // the session keyring locked: the calendars can't be read yet (QA RC2-03)
   let title;
   if (view === 'day') title = formatDate(cursor, 'long');
   else if (view === 'week') title = monthYear(addDays(startOfWeek(cursor), 3));
@@ -205,6 +206,7 @@ export default function CalendarApp() {
             <ToolbarButton icon={rtl ? '‹' : '›'} iconSize={18} small title={t('calendar.next')} onClick={() => go(1)} />
           </ToolbarGroup>
         </View>
+        {locked && !unavailable ? <LockedNote title={t('calendar.lockedTitle')} hint={t('calendar.lockedHint')} /> : null}
         {unavailable ? (
           <EmptyState mascot="confused" title={t('calendar.unavailable')} hint={t('calendar.unavailableHint')} />
         ) : view === 'month' ? (

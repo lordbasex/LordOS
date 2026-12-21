@@ -1309,6 +1309,8 @@ EOF
     else skip "optional-apps-test" "node"; fi
     if have node; then run "store-lordos-test (apps/store/lordosmodel.js)" node tests/store_lordos_test.mjs
     else skip "store-lordos-test" "node"; fi
+    if have node; then run "pim-locked-test (sdk/pimlockmodel.js: Calendar and Reminders with the keyring locked, QA RC2-03)" node tests/pim_locked_test.mjs
+    else skip "pim-locked-test" "node"; fi
     # (0.8.7) what the live ISO opens by itself, the "Check this computer" boot entry and the menu's height
     if have node; then run "livestart-test (sdk/livestart.js, the ISO's boot menu)" node tests/livestart_test.mjs
     else skip "livestart-test" "node"; fi
@@ -1571,6 +1573,8 @@ EOF
         run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch, also minimized; closing asks)" node tests/menubar_test.mjs photos_carry_scene.mjs
         run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs
         run "pim-carry-scene contacts (apps/contacts: a contact being edited kept across a language change)" env PIM_APP=contacts node tests/menubar_test.mjs pim_carry_scene.mjs
+        # QA 0.8.10.2 RC2 Low findings: About's Android credit, Disk Formats' Store pages, Calendar/Reminders with the keyring locked
+        run "rc2-low-scene (RC2-01 About Android credit, RC2-02 Disk Formats name/size/text, RC2-03 PIM keyring locked note)" node tests/menubar_test.mjs rc2_low_scene.mjs
         run "mail-compose-carry-scene (apps/mail/Compose.jsx: a compose window's text kept across a language change)" node tests/textfield_menu_test.mjs mail_compose_carry_scene.mjs
         run "databases-carry-scene (apps/databases/connect.jsx: a connection form's edits kept across a language change)" node tests/menubar_test.mjs databases_carry_scene.mjs
     else skip "pdf-carry-scene, photos-carry-scene, pim-carry-scene, mail-compose-carry-scene, databases-carry-scene" "node and the repository's node_modules (npm install)"; fi

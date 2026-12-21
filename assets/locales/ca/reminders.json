@@ -36,6 +36,7 @@
   "priority": "Prioritat",
   "save": "Desa",
   "saveFailed": "No s’ha pogut desar",
+  "lockedSave": "No es pot desar mentre el clauer de la sessió està blocat. Desbloca’l amb la contrasenya i torna-ho a provar.",
   "showCompleted": "Mostra els completats",
   "smart.all": "Tots",
   "smart.completed": "Completats",
@@ -44,5 +45,7 @@
   "smart.today": "Avui",
   "unavailable": "Recordatoris no està disponible",
   "unavailableHint": "El servei de correu i calendari (lord-maild) no s’està executant o no està instal·lat.",
+  "lockedTitle": "Els teus recordatoris estan xifrats",
+  "lockedHint": "El clauer de la sessió està blocat i encara no es poden obrir. Bloca la pantalla i desbloca-la amb la contrasenya, o inicia la sessió amb la contrasenya: apareixeran sols.",
   "untitled": "Recordatori nou"
 }
