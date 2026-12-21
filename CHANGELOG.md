@@ -10,15 +10,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-- **Site: the header stays on one row and the footer lists the community channels.** The header and the footer are
-  now up to 1600px wide (the pages keep their width). The eleven links never wrap: they get tighter at 1500px and
-  1320px, and from 1240px down the drawer replaces them (it was 900px, with two rows in between and, in Spanish,
-  also above 1500px). Checked in Chrome at 17 widths from 360 to 2560px in en, es and pt, on the site and on the
-  blog, which takes this header and footer at build time. The footer has a new Community column: Reddit
-  (r/LordOS), the two Telegram addresses (t.me/LordOSOfficial, t.me/LordOSCommunity) and YouTube (@iperfex), each
-  with its mark (`icon` in `web/content/footer.json`).
+## [0.8.10.2-beta] - 2026-12-21
 
-In development (the latest release is 0.8.10.1-beta).
+The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
+native app and Mail's sending is always the person's (Hands); Wayland limits per app (open files, a flood, a busy
+client); Files lists folders of more than 5000 items whole and shows files created outside it; unsaved work in the
+Text Editor, PDF Viewer, Photos, Mail, Contacts, Calendar and Databases survives a language or style change; local
+calendars and reminders survive a reboot (#503); the login screen no longer freezes after a wake with Broadcom Wi-Fi
+(#369); the installer erases a whole disk again and Install works after the password was cleared (#396); the Store
+installs Disk Formats again (#462); and the fixes of the QA rounds and of both release candidates. **Android apps are
+not part of this release**: they stay in development (no `lordos-bridge-android` package, no Android image; the Store
+and Settings no longer offer it), and the Android entries below are labelled "in development". Its arm64 images and
+packages follow in the same release.
+Themes pinned to LordOS-themes-official@0a5b07a72d3c.
+The paper's edition of 2026-12-21 ("0.8.10.2 Beta"), the Desktops, Mail and Calendar and Private by design pages and
+the FAQ describe it.
 
 ### Security
 
@@ -583,6 +589,19 @@ In development (the latest release is 0.8.10.1-beta).
 - Tests: `tests/rc2_low_scene.mjs` (About with Android absent, offered, installed; the Disk Formats licence and package
   pages in Spanish and English; Calendar and Reminders locked and unlocked; a refused save while locked and while open; 8 of its first 19 checks fail before the fix),
   `tests/pim_locked_test.mjs` (15 checks), `tests/store_lordos_test.mjs` (+11 checks).
+- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
+  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
+  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
+  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
+  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
+  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
+  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
+  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
+  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
+  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
+  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
+  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
+  it failed in the unseen session before the fix.
 - **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
   "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
   every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
@@ -1902,6 +1921,19 @@ In development (the latest release is 0.8.10.1-beta).
     grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
 
 ### Changed
+- **Web apps' Browser identity follows the current browsers** (docs/RELEASING.md step 1, 2026-12-21):
+  `WEBPAGE_CHROME_FULL` is `159.0.8154.112` (Chrome's stable update for Linux of 2026-12-17; the major moves to 159),
+  `WEBPAGE_EDGE_MAJOR` 159 (Edge 159.0.4402.55, stable since 2026-12-10) and `WEBPAGE_FIREFOX_MAJOR` 162 (Firefox 162,
+  2026-12-08), in `server/src/web/webpage.h`. A stale major is what makes sites treat a browser as outdated. With
+  the new major the Client Hints' brands follow Chromium's own order and GREASE brand for 159 (`"Google
+  Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`, computed by `webua_brands`). `build/webua-test`, `build/webapp-test` and docs/WEBAPPS.md ("Browser identity") quote the new numbers.
+- **Site: the header stays on one row and the footer lists the community channels.** The header and the footer are
+  now up to 1600px wide (the pages keep their width). The eleven links never wrap: they get tighter at 1500px and
+  1320px, and from 1240px down the drawer replaces them (it was 900px, with two rows in between and, in Spanish,
+  also above 1500px). Checked in Chrome at 17 widths from 360 to 2560px in en, es and pt, on the site and on the
+  blog, which takes this header and footer at build time. The footer has a new Community column: Reddit
+  (r/LordOS), the two Telegram addresses (t.me/LordOSOfficial, t.me/LordOSCommunity) and YouTube (@iperfex), each
+  with its mark (`icon` in `web/content/footer.json`).
 - **The paper and the site name 0.8.10.2-beta as the latest release (2026-12-21).** `web/content/paper/paper.{en,es,pt}.md`
   and `meta.json` (version "0.8.10.2 Beta"): the work merged since 0.8.10.1 is labelled "since 0.8.10.2" (Files' live
   folders, Mail's sending, Wayland limits per app, Hands' final deletes, unsaved work across a switch), Android apps stay in
@@ -24191,7 +24223,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...HEAD
+[0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
