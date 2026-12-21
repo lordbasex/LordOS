@@ -52,6 +52,7 @@
   "settings.removed": "Android हटा दिया गया।",
   "settings.removing": "Android हटाया जा रहा है…",
   "settings.needsPc": "फ़िलहाल Android ऐप्स के लिए 64-बिट पीसी (x86-64) चाहिए।",
+  "settings.soon": "जल्द आ रहे हैं: Android ऐप्स अभी विकास में हैं और LordOS के अगले संस्करण में आएँगे। अभी चालू करने के लिए कुछ नहीं है।",
   "settings.start": "Android शुरू करें",
   "settings.starting": "Android शुरू हो रहा है…",
   "settings.openAndroidSettings": "Android सेटिंग खोलें",

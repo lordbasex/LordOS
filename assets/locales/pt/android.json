@@ -52,6 +52,7 @@
   "settings.removed": "O Android foi removido.",
   "settings.removing": "Removendo o Android…",
   "settings.needsPc": "Por enquanto, os apps Android precisam de um PC de 64 bits (x86-64).",
+  "settings.soon": "Em breve: os apps Android ainda estão em desenvolvimento e chegam numa versão futura do LordOS. Por enquanto não há nada para ativar.",
   "settings.start": "Iniciar o Android",
   "settings.starting": "Iniciando o Android…",
   "settings.openAndroidSettings": "Abrir as configurações do Android",

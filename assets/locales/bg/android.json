@@ -52,6 +52,7 @@
   "settings.removed": "Android е премахнат.",
   "settings.removing": "Премахване на Android…",
   "settings.needsPc": "Засега приложенията за Android изискват 64-битов компютър (x86-64).",
+  "settings.soon": "Скоро: приложенията за Android все още се разработват и идват в бъдеща версия на LordOS. Засега няма какво да се включи.",
   "settings.start": "Стартиране на Android",
   "settings.starting": "Android се стартира…",
   "settings.openAndroidSettings": "Отваряне на настройките на Android",

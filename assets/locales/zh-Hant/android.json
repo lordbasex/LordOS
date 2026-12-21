@@ -51,6 +51,7 @@
   "settings.removed": "已移除 Android。",
   "settings.removing": "正在移除 Android…",
   "settings.needsPc": "目前 Android 應用程式需要 64 位元 PC (x86-64)。",
+  "settings.soon": "即將推出：Android 應用程式仍在開發中，將在 LordOS 的後續版本中推出。目前還沒有可以開啟的內容。",
   "settings.start": "啟動 Android",
   "settings.starting": "正在啟動 Android…",
   "settings.openAndroidSettings": "開啟 Android 設定",
