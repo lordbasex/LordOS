@@ -543,6 +543,36 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **The installer: Install did nothing after the password was cleared.** The account's password and its repeat are
+  secret fields that lord-server wipes five minutes after they were opened (a security limit, unchanged). Pressing
+  Install in "Install LordOS now?" after that went back to the account's step but left the confirmation on top, so the
+  press seemed to do nothing. Now the confirmation closes and the account's step says, in red, that the password was
+  cleared for safety (after five minutes, or after an attempt to install) and must be typed again in both fields; the
+  sentence goes away once the step is left. New string `installer.user.passAgain` in all 35 languages. Tested in
+  `tests/installer_secret_scene.mjs` (the first start's wizard: the sentence shows, then goes) and in the installer's
+  Advanced scene (`tests/installer_advanced_scene`, the confirmation closes).
+- **The installer could not erase a whole disk (since 0.8.10-beta, reported by a user).** In the summary of an
+  "Erase the whole disk" install the dry-run list read "1. Partition table: sgdisk --zap-all /dev/sda", then an empty
+  "2. Partition table:", and the red "Part of the installer's answer couldn't be read, so Install stays off", so Install
+  never turned on. `install.c`'s dry run says two writes for an erase that the wizard didn't know: `wipe` (`wipefs -a`
+  on the disk), which `apps/installer/diskmodel.js` didn't list among the ops it reads, so it counted as unreadable;
+  and the new table's layout line (`{"op":"table","layout":"efi+root"|"biosboot+efi+root","dev":…}`), which has no
+  command, so the sentence came out empty. Now `diskmodel.js` reads `wipe` and puts every write in words itself
+  (`dryMessage`, which the summary uses): "Erase the old file system and partition signatures on /dev/sda: wipefs -a
+  /dev/sda" and "New partition table on /dev/sda: a BIOS boot partition, an EFI system partition, then LordOS in the
+  rest" (on arm64 without the BIOS boot partition). A write without the fields its sentence needs, or a layout without
+  its sentence, is counted as unreadable instead of shown as a blank line. Three new strings in all 35 languages
+  (`installer.dry.wipe`, `installer.dry.layoutEfi`, `installer.dry.layoutBios`). The Advanced and "beside" plans were
+  checked against the same list (table with a command, format, fstab, copy, swapfile, efi, nvram, biosgrub, bootcode)
+  and were already readable.
+  - **Why the tests missed it.** `tests/install_plan_test.c` had golden lists only for the Advanced and free-space
+    plans, never the erase plan; `tests/installer_disk_model_test.mjs` had no dry-run case; and the installer scene's
+    stand-in for install-run wrote its own lines in JavaScript and had no erase plan. Now the C test has the erase plan's
+    exact list (sda with a swap file, nvme0n1 without), and the node test reads `install.c`'s `dry_run()` and fails on
+    any op or table layout it can say that `diskmodel.js` doesn't read (both `INSTALL_BIOS` branches, whatever the test
+    machine's architecture), feeds the erase lists of x86-64 and arm64 and the other plans' lines through the collector,
+    and checks that every placeholder of every sentence gets a value in all 35 languages. The scene's stand-in answers an
+    erase plan with the real lines.
 - **PDF annotations, Photos edits, Mail drafts, contacts, events and Databases forms survive a language change and a
   theme switch (TL-1 follow-up, 2026-12-20; data loss, medium).** After the Text Editor fix below, the other apps that
   keep unsaved work only in a window's React state still lost it on a live change of language or region, and PDF and

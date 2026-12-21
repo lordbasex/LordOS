@@ -112,6 +112,8 @@ await clickText(I('back'), () => shown(I('account.create')), -1);
 const n1 = calls.start.length;
 await clickText(I('account.create'), () => shown(I('user.pass')), -1);
 check('no password left: back on the account\'s step, nothing sent', shown(I('user.pass')) && calls.start.length === n1 && calls.request.every((r) => !/^install-/.test(r.action)));
+// (0.8.10.2) and the step says why the fields are empty (lord-server's five minutes, or the attempt that used it)
+check('the account\'s step says the password must be typed again', shown(I('user.passAgain')));
 
 // ---- no secret field can be typed into: the job as text, quietly ----
 sec.usable = false;
@@ -123,6 +125,7 @@ await click(fieldOf(I('user.pass2')));
 for (const ch of 'clave') await key(ch, ch);
 check('ordinary password fields: the shell draws the dots, lord-server types nothing', nodes(dots(5)).length === 2 && sec.fields.size === 0);
 await next(I('account.create'));
+check('…and stops saying so once the step is left', !shown(I('user.passAgain')));
 await clickText(I('account.create'), () => calls.request.some((r) => r.action === 'install-account'), -1);
 {
   const r = calls.request.find((x) => x.action === 'install-account');

@@ -57,6 +57,15 @@
     const d = pl.disk === 'sda' ? disk333() : diskWin();
     const dev = (n) => `${d.path}${d.name.startsWith('nvme') ? 'p' : ''}${n}`;
     const out = [];
+    // erase (install.c dry_run mode 0, x86-64): the same lines as tests/install_plan_test.c's golden list
+    if (pl.mode === 'erase') {
+      out.push({ op: 'wipe', argv: ['/usr/sbin/wipefs', '-a', d.path] }, { op: 'table', argv: ['/usr/sbin/sgdisk', '--zap-all', d.path] },
+        { op: 'table', layout: 'biosboot+efi+root', dev: d.path }, { op: 'format', dev: dev(2), fs: 'vfat', role: 'esp', erases: '' },
+        { op: 'format', dev: dev(3), fs: 'ext4', role: 'root', erases: '' }, { op: 'copy', dev: dev(3) });
+      if (pl.swap > 0) out.push({ op: 'swapfile', mib: pl.swap });
+      out.push({ op: 'efi', dev: dev(2), folder: 'EFI/BOOT' }, { op: 'bootcode', dev: d.path, offset: 0, length: 440 });
+      return out;
+    }
     const argv = ['/usr/sbin/sgdisk'];
     const del = String(pl.delete || '').split(',').filter(Boolean);
     for (const n of del) argv.push('-d', n);
