@@ -22,7 +22,7 @@
 // moves to its first control, and when it closes the focus goes back to the control it was opened from.
 import { useEffect, useRef } from 'react';
 import { setKeyFocus, addListener, setFocusRing, keyboardLayer, onCommit, onShellKeyboard, modifiers } from '@lordos/runtime';
-import { NO_FOCUS, focusAfter, nextStop, tabKey, activates, within, canFocus, isHidden, pressFocus } from './focusmodel.js';
+import { NO_FOCUS, focusAfter, nextStop, tabKey, activates, within, canFocus, isHidden, pressFocus, behindModal } from './focusmodel.js';
 import { dialogStack } from './dialogkeys.js';
 import { reachUp, lentWindow, lentKey, setOpen } from './handsmodel.js';
 import { windows, wm } from './windows.js';
@@ -168,6 +168,7 @@ function before(e) {
   const n = a && stateOf(a.root).focus;
   if (!n || !canFocus(n) || !within(n, a.root) || hiddenUp(n)) return false;
   if (agentKey() && deniedUp(n)) return true;      // a person-only control never acts on an agent's key: swallowed
+  if (behindModal(n, a.root)) return false;          // a sheet is open over it: its keys are the sheet's (ED-1)
   e.target = n;
   if (n.props.onKeyDown?.(e)) return true;
   if (activates(e) && typeof n.props.onClick === 'function') { if (!e.repeat) press(n); return true; }

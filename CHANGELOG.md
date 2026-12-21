@@ -581,6 +581,40 @@ In development (the latest release is 0.8.10.1-beta).
   every window, `cappedNotice`), `cloud_model_test.mjs`, and the new `tests/files_bigdir_scene` (headless, 60 000
   files: the notice, the three views, no stall past 2 s, a closed window's memory given back; nameSortKey against
   compareNames in QuickJS) in `run_suites.sh`.
+- **Text Editor: unsaved text is no longer lost when the language or region changes (QA Round 15, TL-1 check,
+  2026-12-20; data loss, medium).** An Untitled tab with unsaved text came back empty and not marked unsaved after the
+  round's live language change (Español → English → Español), and Alt+F4 then closed the window with no "Save
+  changes?" sheet. Cause: the SDK's root keys the whole interface on the language and region, so a change remounts every
+  window, and the Editor keeps its tabs in React state; theme carry (#475) was not involved (it kept the text through
+  five theme switches the same round). Now, just before that remount, the windows are asked for their carried states
+  (`wm.setUnsavedWork` carry, as a theme switch asks them) and each takes its own back once with `takeCarried(id)`;
+  what no window takes within 5 s is dropped. Other apps that keep unsaved work only in React state and carry nothing
+  (PDF annotations, Photos edits) still lose it on a language change. Test: `tests/editor_locale_scene.mjs`.
+- **Sheets keep the keyboard (QA Round 15, ED-1).** Tab went from the Text Editor's save sheet to the "…" button behind
+  it, and Space opened a folder as a project, which replaced the sheet and abandoned the close (no data loss). The focus
+  model's `modal` prop (Tab stays inside) had no user: every `WindowSheet` now sets it, and so do the Editor's save sheet
+  and file dialogs and the app-local sheet components (Machines, Databases, Disks, Imager, Clock, Backups, Monitor's
+  rule sheet, the Terminal's preferences and files sheets). A control behind an open sheet takes no Space or Enter, even
+  when it had the focus before the sheet opened, and a modal node with no Tab stop in it is passed over, so a sheet never
+  leaves a window with dead keys. Files' and Contacts' own sheets are not changed here. Tests: `focus_model_test`,
+  `tests/modal_sheet_scene.mjs`.
+- **Settings → Language & Region: the time zone status is translated (QA Round 15, TZ-1).** After a time zone pick the
+  page showed admin.c's raw reply "tz.set zone=Europe/Madrid"; OK replies now go through `statusText()`, which all 35
+  languages already had ("Zona horaria: Europe/Madrid"). The same holds for the system locale and language pack replies.
+  Test: `settings_region_status_test`.
+- **Store: a finished update of a vendor-list app stops offering itself (QA Round 15, ST-2).** After Signal was updated
+  to 179701 (8.39.5) the Store still offered "Update" and "Version 8.39.5 available". The vendor list's update flag and
+  latest version are lord-server's answer from when the catalog was read (`commercial/meta.tsv` against `latest.tsv`;
+  the `-1` in `latest.tsv` is the Content-Length field, not a versionCode, and the comparison already uses the vendor's
+  version), and after an install or removal only the installed record was read again. The catalog is now read again
+  when an install or removal of a vendor-list package ends. Test: `android_model_test`.
+- **Android: a share the person started keeps Android awake and wakes a paused one (QA Round 15, SH-3).** Started from
+  Settings with no window, Android paused itself about 35 s after its launcher came up, and a pick made in Files' "Share
+  with an Android app" sheet then only posted "Android is paused". The lifecycle now has holds (at most 10 minutes
+  each): the sheet holds while it is open, and the pick holds while it is sent and 30 s after, so the app's share screen
+  can map its window. A paused Android is thawed for the person's share (never for an AI agent's input), and a share
+  answered "off" while paused is thawed and sent once more. A stopped Android is never started by a share. Tests:
+  `android_sys_model_test`, `tests/android_share_wake_scene.mjs`.
 - **Mail: closing the main window closes its Settings window too (GitHub #482).** The Settings window (❖, or Mail →
   Settings) is a second window of Mail's own process and stayed on screen after the main window was closed. Now, when
   the last main Mail window closes, every Mail Settings window closes with it; compose windows stay (a draft keeps its

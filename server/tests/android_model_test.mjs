@@ -808,4 +808,23 @@ t('QA Round 10 SV-1: an Update that only changes the version is a new launcher l
   assert.equal(M.launcherEntriesSame([], []), true);
 });
 
+t('a finished commercial install re-reads the catalog (ST-2)', () => {
+  const rows = [{ repo: 'commercial', id: 'org.thoughtcrime.securesms', commercial: { update: true, latest: '8.39.5' } }, { repo: 'fdroid', id: 'org.fdroid.fdroid' }];
+  assert.equal(M.commercialRowChanged({ kind: 'install', ok: true, pkg: 'org.thoughtcrime.securesms' }, rows), true);
+  assert.equal(M.commercialRowChanged({ kind: 'remove', ok: true, pkg: 'org.thoughtcrime.securesms' }, rows), true);
+  // failed, another origin's app, another kind, bad input: the cached rows stay
+  assert.equal(M.commercialRowChanged({ kind: 'install', ok: false, pkg: 'org.thoughtcrime.securesms' }, rows), false);
+  assert.equal(M.commercialRowChanged({ kind: 'install', ok: true, pkg: 'org.fdroid.fdroid' }, rows), false);
+  assert.equal(M.commercialRowChanged({ kind: 'asset', ok: true, pkg: 'org.thoughtcrime.securesms' }, rows), false);
+  assert.equal(M.commercialRowChanged({ kind: 'install', ok: true, pkg: 'a b' }, rows), false);
+  assert.equal(M.commercialRowChanged(null, rows), false);
+  assert.equal(M.commercialRowChanged({ kind: 'install', ok: true, pkg: 'org.thoughtcrime.securesms' }, null), false);
+  // the re-read row then says no update: hasUpdate follows lord-server's answer
+  const fresh = M.storeList([{ repo: 'commercial', id: 'org.thoughtcrime.securesms', name: 'Signal', commercial: { update: false, latest: '8.39.5' } }], M.DEVICE, [{ id: 'commercial', on: true }]);
+  const app = fresh.find((a) => a.id === 'org.thoughtcrime.securesms');
+  assert.ok(app);
+  assert.equal(M.hasUpdate(app, { versionCode: 179701, repo: 'commercial' }), false);
+  assert.equal(M.hasUpdate({ ...app, commercial: { ...app.commercial, update: true } }, { versionCode: 179701, repo: 'commercial' }), true);
+});
+
 console.log(`android-model-test: ${n} groups ok`);
