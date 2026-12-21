@@ -1405,11 +1405,12 @@ export default function Files() {
   // A theme may draw the toolbar, the address bar, the sidebar, the items, the status bar and the context menu; it gets
   // this view model and asks for these actions, which do exactly what Files' own buttons do, with the same checks.
   // a list cut at any cap (a folder past 50 000 entries, a trash past 5000, a search's 300 results, a huge archive):
-  // the status bar and a bar over the items say so, in every kind of place (it looked as if files had vanished)
+  // a bar over the items says so, in every kind of place and under every skin (it looked as if files had vanished)
   const cappedText = cappedNotice(entries, loc.type, tr, formatNumber);
-  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: sel.length, total: flat.length }) : tr('files.items', { count: flat.length }),
+  // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
+  // slider mid-sentence, RC1-02)
+  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(flat.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
     waitShown ? tr('files.status.waiting') : '',
-    cappedText,
     curAcc ? footerLine(curAcc) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
   const skinned = useSkinned('files');
   const iconRef = useRef(null);
@@ -1620,7 +1621,9 @@ export default function Files() {
               <View onClick={() => cancelJob(job.id)} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>
             </View>
           ) : (
-            <Text style={{ fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+            <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              // kept clear of the zoom control at the bar's end (both sides, so the text stays centred)
+              marginHorizontal: zoomable ? (narrow ? 40 : 128) + spacing.s : 0 }}>
               {statusText}
             </Text>
           )}

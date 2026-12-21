@@ -39,6 +39,18 @@ int main(void) {
     CHECK(s.minflt == 10 && s.majflt == 2 && s.utime == 7 && s.stime == 3 && s.prio == 20 && s.threads == 5);
     CHECK(s.start == 123456 && s.vsize == 1000000 && s.rss == 250);
     CHECK(proc_stat_parse("garbage", &s) == -1);
+    {   /* the shown name (RC1-10): a program run through /proc/self/exe is "exe" to the kernel */
+        char nm[64];
+        proc_display_name("exe", "lord-net-sql", nm, sizeof nm); CHECK(!strcmp(nm, "lord-net-sql"));
+        proc_display_name("lord-net-androi", "lord-net-android-store", nm, sizeof nm); CHECK(!strcmp(nm, "lord-net-android-store"));
+        proc_display_name("bash", "bash", nm, sizeof nm); CHECK(!strcmp(nm, "bash"));
+        proc_display_name("exe", "", nm, sizeof nm); CHECK(!strcmp(nm, "exe"));
+        proc_display_name("exe", "sshd: me@pts/0", nm, sizeof nm); CHECK(!strcmp(nm, "exe"));          /* not a plain name */
+        proc_display_name("Web Content", "firefox-esr", nm, sizeof nm); CHECK(!strcmp(nm, "Web Content"));   /* its own name */
+        proc_display_name("abcdefghijklmno", "zzzdefghijklmnop", nm, sizeof nm); CHECK(!strcmp(nm, "abcdefghijklmno"));
+        proc_display_name("exe", "lord-net-android-store", nm, 8); CHECK(!strcmp(nm, "exe"));         /* would not fit */
+        proc_display_name(NULL, NULL, nm, sizeof nm); CHECK(!strcmp(nm, ""));
+    }
     CHECK(proc_stat_parse("12 (x) S 1 2", &s) == -1);
 
     /* the app scope from /proc/<pid>/cgroup (mon_scope_parse: the process list carries it, read by the monitor's thread) */

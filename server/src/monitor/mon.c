@@ -700,13 +700,15 @@ static MonProcs *procs_scan(void) {
         memset(o, 0, sizeof *o);
         /* why it may not be stopped (procctl.c); st: the exact start time for proc_signal */
         const char *prot = proc_protect_reason(pid, (unsigned)v[5], comm, exe, argv1, self);
+        char shown[64];
+        proc_display_name(comm, cmd, shown, sizeof shown);
         unsigned long long rss = v[20] * (unsigned long long)page;
         o->pid = pid; o->ppid = (int)v[0]; o->uid = uid; o->self = pid == self;
         o->state = isalpha((unsigned char)state) ? state : '?';
         o->threads = (long long)v[16]; o->cpu = cpu; o->rss = rss; o->start = (double)start / (double)hz; o->st = start;
         o->pss = uid == me && rss >= PSS_MIN_RSS ? proc_pss(pid) : 0;
         o->sk = cur->sk;
-        o->user = pool_add(&pool, user_name(uid)); o->name = pool_add(&pool, comm); o->cmd = pool_add(&pool, cmd);
+        o->user = pool_add(&pool, user_name(uid)); o->name = pool_add(&pool, shown); o->cmd = pool_add(&pool, cmd);
         o->exe = pool_add(&pool, exe); o->prot = pool_add(&pool, prot); o->sid = pool_add(&pool, cur->sid);
     }
     closedir(d);

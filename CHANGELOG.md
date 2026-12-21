@@ -543,6 +543,27 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+
+- **RC1-02: Files' status bar with a folder of 60 000 items.** The cap notice ("Only part of this folder is shown
+  (limit: 50,000); it has more items.") was joined into the status bar mid-sentence (", Only…", "items.,"), ran under
+  the zoom slider and the count read "50000". The notice stays in its own bar over the items (outside every app skin
+  region); the status bar keeps the count, the selection and the free space, with the counts in the language's number
+  format ("50.000 elementos", "50,000 items"), and its text now ends in "…" before the zoom control instead of under
+  it. `sdk/i18n.js` `t()` takes `plural` (the number that picks the plural form) for a `{count}` that comes already
+  formatted. Test: `tests/i18n_plural_test.mjs` (en, es, pt).
+- **RC1-03: Mail's list title clipped at its start.** "Todas las bandejas de entrada", aligned to the end next to the
+  Focused/Other tabs and wider than the room left, lost its first letters ("odas las bandejas…"). It now shrinks and
+  ends in "…" (`minWidth: 0`, `textOverflow: 'ellipsis'`).
+- **RC1-08: Mail blamed the server for an agent's refused delete.** An agent's delete in the Trash (person-only since
+  HC-1) showed "The server didn't make that change, so Mail left it as it was: hands.refused". A `hands.refused`
+  answer now shows Mail's own person-only line ("Only you can do this: an AI agent's input never can.", existing
+  string, all languages). Test: `tests/mail_action_model_test.mjs`.
+- **RC1-10: Monitor listed the network connectors as "exe".** lord-server starts its connectors (lord-net-sql,
+  lord-net-store, lord-net-mail, lord-net-android-store) through `/proc/self/exe`, so the kernel names them "exe". The
+  Processes tab, Get Info and the connections list now show argv[0]'s base name when the kernel's name is "exe", or
+  when it is the 15-character cut of argv[0] ("lord-net-androi" → "lord-net-android-store"), and only when argv[0] is a
+  plain name (`proc_display_name`, `server/src/monitor/procctl.c`; the protected-process checks still use the kernel's
+  name). Test: `build/procctl-test`.
 - **PDF Viewer and Photos: closing a window with unsaved work asks first (QA 0.8.10.2 RC1, RC1-07).** PDF annotations
   or form values not saved in a copy, and a Photos edit not saved as a copy, were lost at the close (the red button,
   the Dock's Close, an agent's `close_window`) with no question; the Text Editor asked. A new SDK hook,
