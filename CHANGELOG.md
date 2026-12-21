@@ -576,6 +576,38 @@ In development (the latest release is 0.8.10.1-beta).
   released; ids keep counting so nothing late matches a new session), and the next context starts its own. Test:
   `tests/theme_switch_headless.sh` round 5 (a theme opens a PDF session, switches; no lord-doc child is left), failing
   before.
+- **The Store could not install Disk Formats: "lordos-disk-formats depends on exfatprogs, which cannot be installed"
+  (#462).** exfatprogs is in Debian 13's main and apt installed it; the plan fails with exactly this message when the
+  package engine's own index lacks Debian's main (inferred: the report has no logs; with trixie's main in the index the
+  0.8.10.1 ISO's status plans exfatprogs fine). On a fresh 0.8.10.1 ntfs-3g, dosfstools and lordos are already
+  installed, so exfatprogs is the one name the item needs from main. How the index loses main: when one list download
+  fails (a dropped connection on a slow link, a mirror hiccup), pkg-update still writes the index from the lists it has
+  and reports "updated with problems", and it also saved the sources summary, so the next update, with every InRelease
+  unchanged (trixie's main changes only at point releases), answered "up to date" and never fetched the missing list
+  again. Now an update rebuilds whenever a Packages list the index is built from is not on disk, and an index built with
+  a missing list drops the sources summary (`pkg/pkg.c`). Building such a partial index also showed a use-after-free in
+  the root helper: `idxb_write` parsed each package's Provides straight from the string table while interning the
+  provided names into the same table, and when a name was new (as in an index without main) the table moved under the
+  parser; pkg-update crashed (SIGSEGV) or could read freed memory. The Provides text is now parsed from a copy
+  (`pkg/idx.c`). Checked by hand in a chroot of the 0.8.10.1 ISO's system with trixie's main Packages download refused
+  once: the old engine crashed building the partial index; with only the `idx.c` fix it said "updated with problems",
+  then "up to date" with the issue's message; with both, the next update fetched the 19 missing lists and the plan
+  installs exfatprogs. Tests: `build/pkg-test` `test_disk_formats` (a fixture modeled on trixie's and lordos.org's
+  entries and the ISO's status: without main, the issue's message; with main, exactly exfatprogs and
+  lordos-disk-formats; 4,000 provided names that grow the string table, each still pointing at its package), and a new
+  `build/pkg-asan-test` suite, the whole pkg-test under AddressSanitizer, which fails on the old `idxb_write`. The
+  refetch in `pkg.c` has no automatic test (pkg-update has no seam for a local repository and a fixed PKG_DIR).
+- **The login screen froze after a wake on a MacBook with Broadcom (brcmfmac) Wi-Fi (issue #369).**
+  `lord.net.interfaces()` read `/proc/net/wireless` and asked nl80211 and rtnetlink on lord-server's only thread. A
+  Wi-Fi driver that hangs after resume leaves that read in D state (holding the RTNL lock), and every click and key
+  froze with it, on the login screen (its LAN address) and on the desktop (menu bar, Control Center, widgets). Now
+  `lord.net.interfaces()` and `lord.net.routes()` are read on a worker thread (`server/src/net/netcache.c`): the
+  interface's thread waits for a fresh answer at most 200 ms and otherwise gets the last list it had (`[]` before the
+  first one). A read that stays stuck holds one thread and is not waited for again; no second read starts until it
+  returns, and the next call after it does reads fresh. The table of root's network daemons in `/proc` that the read
+  uses is now kept under a lock, and the netlink sequence counter is atomic. New suite `build/netcache-test`: a source
+  blocked like the hung driver leaves the caller waiting at most the bound and then answering at once (with the old
+  synchronous read the same test hangs).
 - **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
   kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
   keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so

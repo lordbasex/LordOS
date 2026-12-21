@@ -10,6 +10,7 @@
 
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <pthread.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/if_arp.h>
@@ -106,6 +107,8 @@ int net_proc_holds(const char *comm, const char *cmdline, size_t len, long uid, 
 typedef struct { int pid; long uid; char comm[20]; char args[1024]; size_t len; } ProcSeen;
 #define PROC_SEEN_MAX 64
 static struct { char root[PATH_MAX]; long ms; int n, valid, overflow; ProcSeen v[PROC_SEEN_MAX]; } proc_cache;
+/* lord-server reads interfaces on a worker (netcache.c, issue #369): the table is shared, so it is used under a lock */
+static pthread_mutex_t proc_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static long now_ms(void) {
     struct timespec t;
@@ -113,7 +116,7 @@ static long now_ms(void) {
     return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-void net_proc_forget(void) { proc_cache.valid = 0; }
+void net_proc_forget(void) { pthread_mutex_lock(&proc_mu); proc_cache.valid = 0; pthread_mutex_unlock(&proc_mu); }
 
 static size_t read_small(const char *path, char *buf, size_t n) {
     int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
@@ -169,6 +172,7 @@ static void proc_scan(const char *root) {
 
 int net_foreign_pids(const char *root, const char *ifname, int kind, int *pids, int max) {
     if (!root || !ifname || strlen(root) > PATH_MAX - 128) return 0;
+    pthread_mutex_lock(&proc_mu);
     proc_scan(root);
     int n = 0;
     for (int i = 0; i < proc_cache.n && n < max; i++) {
@@ -176,10 +180,11 @@ int net_foreign_pids(const char *root, const char *ifname, int kind, int *pids, 
         int k = net_proc_holds(s->comm, s->args, s->len, s->uid, ifname);
         if (k != NET_MGR_NONE && (!kind || k == kind)) pids[n++] = s->pid;
     }
+    pthread_mutex_unlock(&proc_mu);
     return n;
 }
 
-static int foreign_kind(const char *root, const char *ifname) {
+static int foreign_kind_locked(const char *root, const char *ifname) {
     proc_scan(root);
     if (proc_cache.overflow) return NET_MGR_WPA;           /* more of root's than the table holds: held (fail closed) */
     int best = NET_MGR_NONE;
@@ -190,6 +195,13 @@ static int foreign_kind(const char *root, const char *ifname) {
         if (k != NET_MGR_NONE && best == NET_MGR_NONE) best = k;
     }
     return best;
+}
+
+static int foreign_kind(const char *root, const char *ifname) {
+    pthread_mutex_lock(&proc_mu);
+    int k = foreign_kind_locked(root, ifname);
+    pthread_mutex_unlock(&proc_mu);
+    return k;
 }
 
 /* Who configures the interface, looking under root: NET_MGR_*. An interface is LordOS's to configure only at

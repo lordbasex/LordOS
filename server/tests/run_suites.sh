@@ -241,6 +241,7 @@ EOF
     run "net-test wifi-status" build/net-test wifi-status
     run "net-test wifi-hidden" build/net-test wifi-hidden
     run "pkg-test" build/pkg-test
+    run "pkg-asan-test (pkg-test under AddressSanitizer, #462)" build/pkg-asan-test
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
@@ -257,6 +258,7 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "netcache-test" build/netcache-test
     run "droidshare-test" build/droidshare-test
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test

@@ -1200,6 +1200,123 @@ static void test_steam_vulkan(const char *dir) {
     idx_close(&x);
 }
 
+/* #462: the Store's Disk Formats item said "lordos-disk-formats depends on exfatprogs, which cannot be installed"
+ * on a fresh 0.8.10.1. exfatprogs is in Debian's main; the engine's index had been built without main after one
+ * failed download, and the next update called it up to date. Entries modeled on trixie's and lordos.org's lists;
+ * the status is the ISO's (ntfs-3g, dosfstools and lordos already there, exfatprogs not). */
+#define DFZ "0000000000000000000000000000000000000000000000000000000000000000"
+static const char *DF_LORDOS =
+    "Package: lordos-disk-formats\nVersion: 0.8.10.1\nArchitecture: amd64\nMaintainer: LordOS <lord.basex@gmail.com>\n"
+    "Depends: lordos, ntfs-3g, exfatprogs, dosfstools\nSuggests: apfs-dkms, linux-headers-amd64\nPriority: optional\nSection: admin\n"
+    "Filename: pool/main/l/lordos-disk-formats/lordos-disk-formats_0.8.10.1_amd64.deb\nSize: 1148\nSHA256: " DFZ "\n"
+    "Description: disk formats for LordOS Files and Disks\n\n"
+    "Package: lordos\nVersion: 0.8.10.1\nArchitecture: amd64\nDepends: libc6 (>= 2.34)\nPriority: optional\nSection: x11\n"
+    "Filename: pool/main/l/lordos/lordos_0.8.10.1_amd64.deb\nSize: 9\nSHA256: " DFZ "\nDescription: LordOS desktop\n\n";
+static const char *DF_TRIXIE_MAIN =
+    "Package: exfatprogs\nVersion: 1.2.9-1+deb13u1\nInstalled-Size: 348\nMaintainer: Sven Hoexter <hoexter@debian.org>\n"
+    "Architecture: amd64\nDepends: libc6 (>= 2.34)\nDescription: exFAT file system utilities\nHomepage: https://github.com/exfatprogs/exfatprogs\n"
+    "Section: otherosfs\nPriority: optional\nFilename: pool/main/e/exfatprogs/exfatprogs_1.2.9-1+deb13u1_amd64.deb\nSize: 71200\nSHA256: " DFZ "\n\n"
+    "Package: exfat-fuse\nVersion: 1.4.0-2\nArchitecture: amd64\nDepends: libc6 (>= 2.34), libfuse3-4 (>= 3.2.3)\nProvides: fuse-exfat\n"
+    "Section: otherosfs\nPriority: optional\nFilename: pool/main/f/fuse-exfat/exfat-fuse_1.4.0-2_amd64.deb\nSize: 29000\nSHA256: " DFZ "\nDescription: read and write exFAT driver for FUSE\n\n"
+    "Package: ntfs-3g\nVersion: 1:2022.10.3-5+deb13u3\nArchitecture: amd64\nDepends: libc6 (>= 2.34), libgcrypt20 (>= 1.10.0), libntfs-3g89t64 (= 1:2022.10.3-5+deb13u3)\n"
+    "Section: otherosfs\nPriority: optional\nFilename: pool/main/n/ntfs-3g/ntfs-3g_2022.10.3-5+deb13u3_amd64.deb\nSize: 400000\nSHA256: " DFZ "\nDescription: read/write NTFS driver for FUSE\n\n"
+    "Package: dosfstools\nVersion: 4.2-1.2\nArchitecture: amd64\nDepends: libc6 (>= 2.34)\nSection: otherosfs\nPriority: optional\n"
+    "Filename: pool/main/d/dosfstools/dosfstools_4.2-1.2_amd64.deb\nSize: 144000\nSHA256: " DFZ "\nDescription: utilities for making and checking MS-DOS FAT filesystems\n\n";
+static const char *DF_STATUS =
+    "Package: libc6\nStatus: install ok installed\nVersion: 2.41-12\nArchitecture: amd64\nDescription: c\n\n"
+    "Package: lordos\nStatus: install ok installed\nVersion: 0.8.10.1\nArchitecture: amd64\nDepends: libc6 (>= 2.34)\nDescription: l\n\n"
+    "Package: ntfs-3g\nStatus: install ok installed\nVersion: 1:2022.10.3-5+deb13u3\nArchitecture: amd64\nDescription: n\n\n"
+    "Package: dosfstools\nStatus: install ok installed\nVersion: 4.2-1.2\nArchitecture: amd64\nDescription: d\n\n";
+
+/* Packages whose Provides name virtual packages nothing else names: interning them in idxb_write grows the
+ * string table, which used to free the Provides text being parsed (a use-after-free in the root helper that
+ * crashed pkg-update on an index without main). */
+static char *df_provides_repo(int n, size_t *len) {
+    size_t cap = (size_t)n * 400 + 1;
+    char *r = malloc(cap);
+    size_t o = 0;
+    for (int i = 0; r && i < n; i++)
+        o += (size_t)snprintf(r + o, cap - o, "Package: prov%d\nVersion: 1\nArchitecture: amd64\n"
+                              "Provides: virtual-name-only-provided-here-%06d-a, virtual-name-only-provided-here-%06d-b (= 1)\n"
+                              "Filename: pool/p/prov%d.deb\nSize: 1\nSHA256: " DFZ "\nDescription: p\n\n", i, i, i, i);
+    if (len) *len = o;
+    return r;
+}
+
+static int df_index(const char *dir, const char *sub, int with_main, int nprov) {
+    char d[600], err[200];
+    snprintf(d, sizeof d, "%s/%s", dir, sub);
+    mkdir(d, 0700);
+    IdxBuilder *b = idxb_new();
+    int lo = idxb_source(b, "https://lordos.org/apt", "stable", "main", "stable", "LordOS", "LordOS", 0, 0, 500);
+    idxb_packages(b, lo, DF_LORDOS, strlen(DF_LORDOS), "amd64");
+    size_t pl = 0;
+    char *pr = nprov ? df_provides_repo(nprov, &pl) : NULL;
+    if (pr) idxb_packages(b, lo, pr, pl, "amd64");
+    free(pr);
+    if (with_main) {
+        int dm = idxb_source(b, "http://deb.debian.org/debian", "trixie", "main", "trixie", "Debian", "Debian", 0, 0, 500);
+        idxb_packages(b, dm, DF_TRIXIE_MAIN, strlen(DF_TRIXIE_MAIN), "amd64");
+    }
+    int rc = idxb_write(b, d, "amd64", err, sizeof err);
+    CHECK(!rc, "#462 %s index: %s", sub, err);
+    idxb_free(b);
+    return rc;
+}
+
+static void test_disk_formats(const char *dir) {
+    char sp[600], d[600];
+    snprintf(sp, sizeof sp, "%s/df-status", dir);
+    write_text(sp, DF_STATUS);
+    Status st = { 0 };
+    CHECK(!status_load(&st, sp, "amd64") && st.n == 4, "#462 status: %d", st.n);
+    const char *want[] = { "lordos-disk-formats" };
+    Plan p;
+    PlanOpts o = { 0 };
+    Idx x;
+
+    /* an index without Debian's main (one failed download): exactly the issue's message, and the index itself is
+     * whole (many provided names interned while their Provides text is read) */
+    enum { NPROV = 4000 };
+    if (!df_index(dir, "df-nomain", 0, NPROV)) {
+        snprintf(d, sizeof d, "%s/df-nomain", dir);
+        CHECK(!idx_open(&x, d), "#462 no-main index opened");
+        int bad = 0;
+        for (int i = 0; i < NPROV && !bad; i += 97) {
+            char nm[80], pk[16];
+            snprintf(pk, sizeof pk, "prov%d", i);
+            for (int k = 0; k < 2 && !bad; k++) {
+                snprintf(nm, sizeof nm, "virtual-name-only-provided-here-%06d-%c", i, k ? 'b' : 'a');
+                long lo, hi;
+                idx_providers(&x, nm, strlen(nm), &lo, &hi);
+                if (hi - lo != 1 || strcmp(idx_s(&x, x.pkg[x.prov[lo].pkg].name), pk) ||
+                    strcmp(idx_s(&x, x.prov[lo].name), nm) || (k && strcmp(idx_s(&x, x.prov[lo].version), "1"))) bad = 1;
+            }
+        }
+        CHECK(!bad, "#462 every provided name points at its package after the string table grew");
+        plan_make(&x, &st, want, 1, NULL, 0, &o, &p);
+        CHECK(!p.ok && strstr(p.err, "pkg.dependencyUninstallable") && strstr(p.err, "dep=exfatprogs"),
+              "#462 without main: the issue's message: %s", p.err);
+        plan_free(&p);
+        idx_close(&x);
+    }
+
+    /* the whole index: only exfatprogs and the item itself are new; exfat-fuse is not pulled in */
+    if (!df_index(dir, "df-full", 1, 0)) {
+        snprintf(d, sizeof d, "%s/df-full", dir);
+        CHECK(!idx_open(&x, d), "#462 full index opened");
+        plan_make(&x, &st, want, 1, NULL, 0, &o, &p);
+        CHECK(p.ok, "#462 with main: plan: %s", p.err);
+        CHECK(p.n == 2 && has(&p, PA_INSTALL, "exfatprogs") && has(&p, PA_INSTALL, "lordos-disk-formats"),
+              "#462 installs exfatprogs and lordos-disk-formats only (%d items)", p.n);
+        CHECK(!strcmp(item_ver(&p, "exfatprogs"), "1.2.9-1+deb13u1"), "#462 trixie's exfatprogs");
+        plan_free(&p);
+        idx_close(&x);
+    }
+    status_free(&st);
+}
+#undef DFZ
+
 /* (0.8.8.9) A vendor package that owns its own source (Valve's steam-launcher): LordOS's bootstrap files go
  * only once the package is installed with its own list naming the repository and its own keyring holding
  * the pinned key. A fixture system tree and catalog, owned by whoever runs the test. */
@@ -1334,6 +1451,7 @@ int main(int argc, char **argv) {
     test_multiarch(dir);
     test_steam_vulkan(dir);
     test_handover(dir);
+    test_disk_formats(dir);
     char cmd[256];
     snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
     if (system(cmd)) {}
