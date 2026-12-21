@@ -187,7 +187,10 @@ export function AiDetail({ pkg, look = null }) {
   useStore(locale);
   const [, setTick] = useState(0);
   const [allowed, setAllowed] = useState(null);        // the optional packages chosen, once allowed
-  const a = catalogApp(pkg);
+  // an Apps LordOS item (lordospages.js look): its own name in the person's language on every page of the way, the
+  // licence page too, never the catalog's English one ("Disk Formats" in a Spanish session, QA RC2-02)
+  const entry = catalogApp(pkg);
+  const a = entry && look && look.title ? { ...entry, name: look.title } : entry;
   const direct = a && a.source && a.source.delivery === 'direct';
   const withPkgs = (a && Array.isArray(a.with)) ? a.with : [];
   if (a?.drivers && !installed(pkg) && !allowed) return h(Authorize, { a, onAllow: setAllowed });
