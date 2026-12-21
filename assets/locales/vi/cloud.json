@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "Tìm kiếm dừng sớm: hiển thị {count} kết quả đầu tiên"
   },
-  "listCapped": "Hiển thị {count} mục đầu tiên",
   "trust.others": {
     "other": "Dùng khóa mới cho cả các tài khoản khác của tôi trên máy chủ này ({count})"
   },

@@ -416,7 +416,6 @@
     "one": "Haku pysähtyi kesken: näytetään ensimmäinen {count}",
     "other": "Haku pysähtyi kesken: näytetään ensimmäiset {count}"
   },
-  "listCapped": "Näytetään ensimmäiset {count} kohdetta",
   "trust.others": {
     "one": "Käytä uutta avainta myös toisella tililläni tällä palvelimella ({count})",
     "other": "Käytä uutta avainta myös muilla tileilläni tällä palvelimella ({count})"

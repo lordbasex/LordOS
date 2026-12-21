@@ -636,16 +636,19 @@ static int read_info(const char *dir, const char *name, char *orig, size_t on, c
     return 0;
 }
 
-void fstrash_list(FsTrashFn fn, void *ud) {
+int fstrash_list(FsTrashFn fn, void *ud) {
     TrashDirs *t = trash_dirs();
+    int truncated = 0;
     for (int i = 0; i < t->n; i++) {
         char files[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
         DIR *d = opendir(files);
         struct dirent *e;
         int count = 0;
-        while (d && (e = readdir(d)) && count++ < 5000) {
+        while (d && (e = readdir(d))) {
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            /* one more item than listed: the caller says the list is cut (it used to stop without a word) */
+            if (count++ >= FSTRASH_LIST_MAX) { truncated = 1; break; }
             char id[PATH_MAX * 2], orig[PATH_MAX * 2], date[64];
             pathf(id, sizeof id, "%s/%s", files, e->d_name);
             if (read_info(t->dirs[i], e->d_name, orig, sizeof orig, date, sizeof date)) { orig[0] = 0; date[0] = 0; }
@@ -655,6 +658,7 @@ void fstrash_list(FsTrashFn fn, void *ud) {
         }
         if (d) closedir(d);
     }
+    return truncated;
 }
 
 /* Whether any trash holds something: the first name of each one's files/ folder, no sizes and no walk (the Dock's full

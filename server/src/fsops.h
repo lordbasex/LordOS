@@ -53,9 +53,11 @@ void fsjob_forget(int id);                      /* result already read: frees th
 int  fstrash_put(const char *real, char *err, size_t errlen);          /* moves to the matching trash */
 /* The same, for a name in an open folder (dirfd; real only names it). dest gets the item's id. */
 int  fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, size_t destn, char *err, size_t errlen);
-/* List: calls fn for each item (id = real path inside .../files). */
+/* List: calls fn for each item (id = real path inside .../files), at most FSTRASH_LIST_MAX per trash. Returns 1 when a
+ * trash held more (the list is cut), else 0. */
+#define FSTRASH_LIST_MAX 5000
 typedef void (*FsTrashFn)(void *ud, const char *id, const char *name, const char *orig, const char *date, int dir, double size);
-void fstrash_list(FsTrashFn fn, void *ud);
+int  fstrash_list(FsTrashFn fn, void *ud);
 int  fstrash_any(void);                  /* 1: some trash holds something (no sizes; thread-safe) */
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
@@ -108,7 +110,8 @@ typedef struct {
     gid_t gid;
 } FsEntry;
 typedef void (*FsListFn)(void *ud, const FsEntry *e);
-int fsops_list(const char *dir, int max, FsListFn fn, void *ud);   /* entries given, or -1 (errno) */
+/* entries given (at most max), or -1 (errno); a caller that must know whether the folder had more asks for max + 1 */
+int fsops_list(const char *dir, int max, FsListFn fn, void *ud);
 typedef struct {
     char name[256], path[4096], target[4096], user[64], group[64];
     int dir, link, has_target, has_btime, writable;

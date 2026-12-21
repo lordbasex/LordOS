@@ -573,6 +573,44 @@ In development (the latest release is 0.8.10.1-beta).
     machine's architecture), feeds the erase lists of x86-64 and arm64 and the other plans' lines through the collector,
     and checks that every placeholder of every sentence gets a value in all 35 languages. The scene's stand-in answers an
     erase plan with the real lines.
+- **Files: a folder of more than 5000 items is listed whole, off the interface's thread, and a cut list always says so
+  (2026-12-20).** A local or network folder was listed with `lord.fs.list` on lord-server's only thread, which stopped
+  at 5000 entries in `readdir`'s order and only then sorted: in a folder of more, Files showed 5000 arbitrary files with
+  no word, as if the rest had vanished (the "first 5,000 items" line showed only in a Cloud account, and only when the
+  listing had exactly 5000), and a slow USB disk or NFS share froze the desktop while it was read. Now:
+  (1) every folder is listed on `fsasync.c`'s workers with the new `lord.fs.listAsync(path, { all: true, lean })`, whole
+  up to 50 000 entries (`FSA_LIST_ALL_MAX`, and at most 24 MB of answer), and the answer says `truncated` past that;
+  a local folder's answer is lean (only `lord.fs.list`'s fields, about a third of the JSON). `lord.fs.list` (still
+  5000, on the thread) and `lord.fs.trashList` (5000 a trash) now say `truncated` too, and `fstrash_list` no longer
+  counts `.` and `..` (a trash of 5000 listed 4998). (2) Any cut list shows a bar over the items and a line in the
+  status bar, in every kind of place: a folder or the Trash ("Only part of this folder is shown (limit: N); it has
+  more items."), a search past its 300 results, an archive lord-doc listed in part (`files.status.listCapped`,
+  `searchCapped`, `archiveCapped`, in all 35 languages; Cloud's old `listCapped` key is gone). (3) The ceiling is the
+  desktop's JS heap (256 MB for the shell and every app): measured in a headless lord-server, a folder of 100 000 files
+  drew in a single window, but a second window ran the heap out (QuickJS throws `null` then and the window fell), so
+  the ceiling is 50 000. To keep 50 000 smooth: each name's sort key (`sdk/collate.js` `nameSortKey`, a string whose
+  plain order is `compareNames`', also past U+FFFF) is made 4000 names at a time as the listing arrives and the list
+  is sorted without a comparison function (sorting 100 000 names with `compareNames` took 8 s, then 3.7 s with its
+  numbers compared in place; now about 50 ms plus the keys); a listing drawn again keeps its array and its sorted order
+  (`sortEntries` keeps the last orders of a list); the icon view no longer makes an empty box per card out of sight
+  and the list view no longer makes every row's element before keeping those in sight (both made one per entry: at
+  20 000 entries the icon view took 10.5 s and the watchdog stopped it again and again); the column view's columns
+  draw only what is in sight too; the selection is looked up by path instead of a walk of the whole list on every
+  draw; Cloud's status hook no longer joins every path on every draw; the listing gets each entry's path once instead
+  of a copy of every entry per draw; `remotedirs.js` keeps at most 100 000 entries over every Files window and forgets
+  a closed window's folders. `compareParts` skips equal pieces and compares numbers without a regular expression (the
+  same order, checked against the old code on 300 000 random pairs). Measured on the development PC
+  (tests/files_bigdir_scene): 50 000 files: listed in 0.24 s (0.11 s on the thread), the window shows the count in
+  1.4–1.9 s with the longest stall 0.42–0.53 s, a scroll 40–75 ms, a click 60–110 ms, in the list, icon and column
+  views; 100 000: 2.5–3 s and stalls up to 1 s in one window. Local folders now show their last listing while a new one
+  comes and say "Loading…" only after 0.4 s, items moved to the Trash leave the view at once (as on a network
+  share), the icon view's "Show in folder" scrolls to an item out of sight by its index, and folders shown at the same
+  time are never forgotten by the 100 000-entry bound (that would list them again and again); the columns that need a file's `stat` (creation date, permissions, owner)
+  still ask it for local files. Tests: `fsasync-test` (a folder past 5000: cut and said by default, whole with `all`,
+  lean), `fsops-test` (a trash of 5000 and 5001), `files_remote_test.mjs` (truncated, invalidate, the bound over
+  every window, `cappedNotice`), `cloud_model_test.mjs`, and the new `tests/files_bigdir_scene` (headless, 60 000
+  files: the notice, the three views, no stall past 2 s, a closed window's memory given back; nameSortKey against
+  compareNames in QuickJS) in `run_suites.sh`.
 - **Text Editor: unsaved text is no longer lost when the language or region changes (QA Round 15, TL-1 check,
   2026-12-20; data loss, medium).** An Untitled tab with unsaved text came back empty and not marked unsaved after the
   round's live language change (Español → English → Español), and Alt+F4 then closed the window with no "Save
