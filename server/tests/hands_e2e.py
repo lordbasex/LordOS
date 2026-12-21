@@ -2728,7 +2728,10 @@ def calendar_guests():
     seed = os.path.join(root, 'seed')
     os.makedirs(seed)
     now = int(time.time())
-    t0 = (now - now % 86400 + 15 * 3600) * 1000
+    # local noon today: Calendar opens on the local day, so a UTC-midnight base put the events on tomorrow
+    # for the last hours of the day west of UTC
+    lt = time.localtime(now)
+    t0 = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))) * 1000
     reqs = [{'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA with guests', 'start': t0, 'end': t0 + 3600000, 'att': [{'email': 'guest@partner.example', 'name': 'Guest'}], 'orgEmail': 'ana@fixture.example'}},
             {'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA alone', 'start': t0 + 7200000, 'end': t0 + 10800000}}]
     subprocess.run([cli, *[json.dumps(r) for r in reqs], '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
