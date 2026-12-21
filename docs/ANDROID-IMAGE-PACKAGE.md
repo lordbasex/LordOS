@@ -1,0 +1,96 @@
+# The Android image as an APT package
+
+Decided by the maintainer on 2026-12-21 for 0.8.10.3. The Android 17 image used to be a download of its own: two files
+from `https://lordos.org/android/<series>/`, checked against a `SHA256SUMS` signed with the release key (`admin.c`
+`android-image-get`, AGENTS.md X11), or copied from the person's `~/.cache/lordos/android/images` (`android-image-install`,
+X2). Neither was ever published. Now the image is one package in the LordOS APT repository, versioned on its own, like a
+library: a new image doesn't need a LordOS release, and a LordOS release doesn't need a new image.
+
+## The packages
+
+- **`lordos-android-image`**, version `<android>.<minor>~b<build>`, for example `17.0~b25b` (the b25b image that QA
+  rounds 14 and 15 ran). `~` sorts a build before the plain `17.0`, so a final `17.0` or `17.0+b26` sorts after every
+  test build. `Architecture: amd64` only. Data only: two files and no maintainer scripts (its build refuses a
+  `preinst`, `postinst`, `prerm`, `postrm` or `triggers`, as `lordos-bridge-android`'s does).
+  - `/var/lib/lordos/android/images/system.img`
+  - `/var/lib/lordos/android/images/vendor.img`
+- **`lordos-bridge-android`** says which images its `lord-droid` runs, with a **Depends** (dpkg enforces a version range
+  only for Depends): `Depends: …, lordos-android-image (>= 17.0~b25b), lordos-android-image (<< 18~)`. The next Android
+  series (18) is a new bridge with a new range. The two packages never land in an untested combination, and an image
+  update arrives through Store → Updates like any other package.
+
+## Where the image lives
+
+The image lives where `lord-droid` already reads it (`DROID_IMAGES`, LordOS-bridge `android/launcher/droid.h`), where
+`lord.android.state().images` looks (`js_droidsys.c`), and where `droida_image_version` reads it. None of them changes.
+`lord-droid` still writes its `.image-info` record into that folder. dpkg doesn't own the record, so after the package is
+removed the record and the folder stay, and they show nothing because the images are gone.
+
+On a test machine that downloaded or copied the images before this change, those files belong to no package. dpkg
+replaces them when `lordos-android-image` is installed (dpkg only refuses files another package owns).
+
+## Install, upgrade, removal
+
+- **Turn on** (Settings → Android, `turnOnAndroid`): one `pkg-install lordos-bridge-android lordos-android-image`
+  through LordOS's own package engine, then `android-binder`. The engine already downloads each `.deb` checked against
+  the signed `Packages` (size and SHA-256) and installs it with `dpkg`. The image package is the large download (about
+  2.5 GB unpacked for b25b: `system.img` 2.2 GB, `vendor.img` 336 MB). The page shows "Downloading the Android system…"
+  and the engine's progress.
+- **Disk space.** Before it asks root, the SDK reads `lord.pkg.plan` (the download and the installed size) and
+  `lord.fs.free('/var/lib')`. With less free space than the download plus the installed size plus 1 GB, it refuses with
+  `android.noSpace` ("{need} GB needed"), as X11 did. Nothing in the package engine changes.
+- **Upgrade.** Store → Updates installs a newer `lordos-android-image` within the bridge's range. dpkg writes the new
+  file under a temporary name and renames it over the old one. A running Android keeps the old file open through its
+  loop device until it stops, and starts on the new image next time. Until that start `version` shows nothing, as
+  already documented for a replaced image (`droida_image_version`). While an upgrade runs, the disk needs room for the
+  `.deb`, the new images and the old images still held open.
+- **Remove my Android data** (`android-remove data`): unchanged.
+- **Remove Android completely** (an administrator): `android-remove all` stops the person's Android, removes their data
+  and refuses while another person's Android runs, as before, but it **no longer deletes the images folder**. Deleting
+  it would remove files dpkg owns behind dpkg's back. Settings then runs `pkg-remove lordos-bridge-android
+  lordos-android-image`, the existing action that every package removal uses.
+
+## How activation finds it
+
+Settings and the Store offer Android (`lord.android.store.available()`, `js_androidstore.c`) when the bridge is
+installed, or when a configured source carries both `lordos-bridge-android` and `lordos-android-image`
+(`js_pkg_has_candidate`, #526). Otherwise they say "Soon". `on` is still `installed && images`. Starting is unchanged:
+`android-start` checks `images_ready()` (both files root's regular files), and `lord-droid` mounts them.
+
+## Trust
+
+The image is now checked against the APT repository's signature (`InRelease` → `Packages` → the `.deb`'s SHA-256), and
+no longer against the release key compiled into `android-image-get`. That is the same trust that already installs
+`lord-droid` itself and `lordos`. As with every package, a configured source that carries a package of the same name
+could offer it.
+
+## What goes away
+
+- `android-image-get` (X11) and `android-image-install` (X2): both actions are removed from `admin.c`
+  (`droid_admin.c`), and so are the compiled-in `https://lordos.org/android/lineage-23.2/` URL, the release-key check of
+  `SHA256SUMS`, the staging folder `~/.cache/lordos/android/images`, `images_tidy` and `images_room`.
+  `android.imagesUnavailable` is no longer answered. The site never published anything under `/android/`.
+- Root migration `packaging/migrations/018-0.8.10.3-android-image-leftovers.sh` removes X11's leftovers in
+  `/var/lib/lordos/android/images`: `.sums.get`, `.sig.get`, `.system.img.get[.part]`, `.vendor.img.get[.part]`,
+  `.system.img.new`, `.vendor.img.new` and `.get.lock`. It never touches `system.img`, `vendor.img` or `.image-info`.
+  It is idempotent.
+
+## arm64
+
+Not offered. Neither package is built for arm64. Settings keeps saying "Android apps need a 64-bit PC (x86-64) for
+now" (`androidArchOk`), and `available()` is false there before any source is read.
+
+## Limits
+
+- The package engine keeps a `.deb`'s size in 32 bits (`idx.h`). The image `.deb` must stay under 4 GiB, and its build
+  must refuse a bigger one. b25b is about 2.5 GB before compression.
+- The engine doesn't resume a cut package download (X11 did), so a cut 1–2 GB download starts again. Resuming package
+  downloads would change the package engine and needs its own approval.
+
+## Release steps (LordOS-bridge and the APT repository)
+
+- LordOS-bridge: `packaging/lordos-android-image/build.sh` builds the `.deb` from the signed release images, and
+  `lordos-bridge-android`'s `control.in` gains the Depends range. Both are pushed only from the scrubbed public clone.
+- `apt-repo.sh build staging|live` takes `lordos-android-image_<ver>_amd64.deb` along with `lordos-bridge-android`, only
+  when the image changes. Check on the staging VM: `apt-cache policy lordos-android-image lordos-bridge-android`, then
+  Settings → Android → Turn on.

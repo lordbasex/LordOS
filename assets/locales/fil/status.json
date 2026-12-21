@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Hindi naibalik ang simula ng disk",
   "android.binderReady": "Handa na ang mga system module ng Android",
   "android.binderTightened": "Muling na-secure ang {node} device ng Android",
-  "android.imageInstalled": "Na-install ang Android image ({slot})",
   "android.running": "Tumatakbo ang Android",
   "android.started": "Nagsisimula ang Android",
   "android.stopped": "Huminto ang Android",

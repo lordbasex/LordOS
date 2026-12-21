@@ -40,6 +40,36 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Changed
+- **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
+  decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
+  fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
+  and `android-image-install` copied them from the person's `~/.cache/lordos/android/images`; neither was ever
+  published. Now the image is one APT package with its own version (`17.0~b25b` for the current b25b image), signed by
+  the LordOS APT repository like every other package, and it installs the same two files in
+  `/var/lib/lordos/android/images/`, where `lord-droid` already reads them. `lordos-bridge-android` declares in its
+  Depends the image versions its `lord-droid` runs (for Android 17, `>= 17.0~b25b` and `<< 18~`), so a new image
+  reaches people through Store → Updates without a LordOS release, and the two packages never meet in an untested
+  combination.
+  - **Turning Android on** (Settings → Android) is one `pkg-install lordos-bridge-android lordos-android-image` through
+    LordOS's package engine, then the binder modules. Before it asks root, the SDK compares the plan's download and
+    installed size, plus 1 GB, with the free space under `/var/lib`, and refuses with "There isn't enough free space to
+    download Android ({need} GB needed)" (`androidRoom` in `sdk/androidsysmodel.js`).
+  - **Remove Android completely** still runs `android-remove all`: it stops the person's Android, deletes their data,
+    is an administrator's, and is refused while another person's Android runs. It no longer deletes the images folder
+    behind dpkg; Settings then removes the installed ones of both packages with `pkg-remove` (`androidRemoveNames`).
+  - **Offered** (`lord.android.store.available()`): when the bridge is installed, or when a configured source carries
+    both packages.
+  - **Removed:** the admin helper's `android-image-get` (X11) and `android-image-install` (X2), with the compiled-in
+    URL, the release-key check of the list, the staging folder, their nine error and status texts and two progress steps in every
+    language. Root migration 018 removes their temporary files in `/var/lib/lordos/android/images` (`.sums.get`,
+    `.sig.get`, `.get.lock`, a cut `.system.img.get.part` that could hold gigabytes, and so on). It never touches the
+    images or `.image-info`, and never follows a link. arm64 isn't offered: neither package is built for it.
+  - Design: `docs/ANDROID-IMAGE-PACKAGE.md`; release steps: `docs/RELEASING.md` "lordos-android-image". Tests:
+    `build/droid-admin-test` (the images stay on `all`), `tests/android_sys_model_test.mjs` (room and removal names),
+    `android_offer_scene.mjs` (one `pkg-install` of both packages, never an image download, the free-space refusal,
+    `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks).
+
 ### Fixed
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
