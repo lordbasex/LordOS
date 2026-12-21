@@ -1,6 +1,6 @@
 // editor.jsx — the event sheet (new event, details and editing) and the calendar sheet
 // (new calendar or edit name and color).
-import { View, Text, useTheme, Button, Toggle, TextInput, ScrollView, calendars, calendarEvents, t } from '@lordos/sdk';
+import { View, Text, useTheme, Button, Toggle, TextInput, ScrollView, calendars, calendarEvents, pimCache, pimSaveErrorKey, t } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   RED, COLORS, sod, addDays, ymd, parseYmd, minutesOf, atMinutes, Sheet, Field, Choice, TextArea, DateField, TimeField, ColorSwatches,
@@ -115,7 +115,8 @@ export function EventSheet({ ev, isNew, cals, onClose, report, carried }) {
       await calendarEvents.save(cal, event, !isNew && ev.cal && ev.cal !== cal ? { from: ev.cal } : {});
       onClose();
     } catch (e) {
-      setError(t('calendar.saveFailed'));
+      // the session keyring locked (QA RC2-03): lord-maild writes nothing until it opens, so "try again" can't work
+      setError(t(pimSaveErrorKey('calendar', await pimCache.locked())));
       setBusy(false);
     }
   };
@@ -217,7 +218,7 @@ export function CalendarSheet({ cal, onClose }) {
       if (cal) await calendars.update(cal.id, { name: name.trim(), color });
       else await calendars.create({ name: name.trim(), color, events: true, todos: false });
       onClose();
-    } catch (e) { setError(t('calendar.saveFailed')); }
+    } catch (e) { setError(t(pimSaveErrorKey('calendar', await pimCache.locked()))); }
   };
   return (
     <Sheet width={380} title={cal ? t('calendar.editCalendar') : t('calendar.newCalendar')} footer={[

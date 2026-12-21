@@ -36,6 +36,7 @@
   "priority": "Priorità",
   "save": "Salva",
   "saveFailed": "Impossibile salvare",
+  "lockedSave": "Impossibile salvare finché il portachiavi della sessione è bloccato. Sbloccalo con la tua password e riprova.",
   "showCompleted": "Mostra completati",
   "smart.all": "Tutti",
   "smart.completed": "Completati",
@@ -44,5 +45,7 @@
   "smart.today": "Oggi",
   "unavailable": "I promemoria non sono disponibili",
   "unavailableHint": "Il servizio di posta e calendario (lord-maild) non è in esecuzione o non è installato.",
+  "lockedTitle": "I tuoi promemoria sono cifrati",
+  "lockedHint": "Il portachiavi della sessione è bloccato, quindi non si possono ancora aprire. Blocca lo schermo e sbloccalo con la tua password, oppure accedi con la tua password: compaiono da soli.",
   "untitled": "Nuovo promemoria"
 }

@@ -36,6 +36,7 @@
   "priority": "Prioritetas",
   "save": "Įrašyti",
   "saveFailed": "Nepavyko įrašyti",
+  "lockedSave": "Negalima įrašyti, kol seanso raktinė užrakinta. Atrakinkite ją slaptažodžiu ir bandykite dar kartą.",
   "showCompleted": "Rodyti atliktus",
   "smart.all": "Visi",
   "smart.completed": "Atlikti",
@@ -44,5 +45,7 @@
   "smart.today": "Šiandien",
   "unavailable": "Priminimai nepasiekiami",
   "unavailableHint": "Pašto ir kalendoriaus tarnyba (lord-maild) neveikia arba neįdiegta.",
+  "lockedTitle": "Jūsų priminimai užšifruoti",
+  "lockedHint": "Seanso raktinė užrakinta, todėl jų dar negalima atidaryti. Užrakinkite ekraną ir atrakinkite jį slaptažodžiu arba prisijunkite slaptažodžiu: jie atsiras patys.",
   "untitled": "Naujas priminimas"
 }

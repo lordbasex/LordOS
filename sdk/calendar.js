@@ -26,6 +26,7 @@ import { t, formatTime } from './i18n.js';
 import { wm, getApp } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { alarmAllowed } from './appsoffmodel.js';
+import { LOCKED_GRACE_MS, cacheLocked, lockedShown } from './pimlockmodel.js';
 
 export const pimRev = createStore(0);
 let hooked = false;
@@ -35,6 +36,34 @@ function hook() {
   onMailEvent((ev) => { if (ev.ev === 'pim-changed' || ev.ev === 'ready' || ev.ev === 'crash') pimRev.set((v) => v + 1); });
 }
 export function usePim() { hook(); return useStore(pimRev); }
+
+// ---- the session keyring locked (QA RC2-03) ----
+// lord-maild can't read or write the local calendars and reminders until the keyring opens (sdk/pimlockmodel.js):
+// pimCache.locked() asks its status ("status" goes to every PIM app through the broker, sec/brokermail.c), and
+// usePimLocked() is true once it has said so for pimCache.graceMs. The unlock reaches the apps as pim-changed
+// (maild.c MQ_CACHEKEY → pim_changed_all), so usePim's revision asks again; while locked it also asks every 3 s.
+export const pimCache = {
+  graceMs: LOCKED_GRACE_MS,
+  locked: async () => { try { return cacheLocked(await mailRequest('status')); } catch (e) { return false; } },
+};
+export function usePimLocked() {
+  const rev = usePim();
+  const [since, setSince] = useState(0);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    pimCache.locked().then((l) => { if (alive) setSince((s) => (l ? s || Date.now() : 0)); });
+    return () => { alive = false; };
+  }, [rev]);
+  useEffect(() => {
+    if (!since) return undefined;
+    let alive = true;
+    const id = setInterval(() => { pimCache.locked().then((l) => { if (!alive) return; if (l) redraw((x) => x + 1); else setSince(0); }); }, 3000);
+    if (!(pimCache.graceMs > 0)) redraw((x) => x + 1);
+    return () => { alive = false; clearInterval(id); };
+  }, [since]);
+  return lockedShown(since, Date.now(), pimCache.graceMs);
+}
 
 export const calendars = {
   list: async () => { hook(); return (await mailRequest('cal-list')).cals || []; },

@@ -36,6 +36,7 @@
   "priority": "Prioritate",
   "save": "Salvează",
   "saveFailed": "Nu s-a putut salva",
+  "lockedSave": "Nu se poate salva cât timp portcheiul sesiunii este blocat. Deblochează-l cu parola ta și încearcă din nou.",
   "showCompleted": "Arată finalizatele",
   "smart.all": "Toate",
   "smart.completed": "Finalizate",
@@ -44,5 +45,7 @@
   "smart.today": "Azi",
   "unavailable": "Mementourile nu sunt disponibile",
   "unavailableHint": "Serviciul de e-mail și calendar (lord-maild) nu rulează sau nu este instalat.",
+  "lockedTitle": "Mementourile tale sunt criptate",
+  "lockedHint": "Portcheiul sesiunii este blocat, așa că nu pot fi deschise încă. Blochează ecranul și deblochează-l cu parola ta sau autentifică-te cu parola ta: apar singure.",
   "untitled": "Memento nou"
 }
