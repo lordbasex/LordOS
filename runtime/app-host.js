@@ -156,14 +156,20 @@ globalThis.__lordBrokerEvent = (kind, data) => {
 const revokeListeners = new Set();
 globalThis.__lordOnRevoke = (fn) => { revokeListeners.add(fn); return () => revokeListeners.delete(fn); };
 
+let localeKeyShown = null;   // the language, region and direction Root last drew with
 function Root() {
   const tk = useStore(tokens);
   const { lang, region, dir } = useStore(locale);
   const list = useStore(windows);
   const focused = sdk.wm.focused();
-  // a language change remounts the app, as in the theme (texts are built while rendering)
+  // a language change remounts the app, as in the theme (texts are built while rendering); just before, each window's
+  // unsaved work is carried across as the theme's LocaleRoot does it (sdk/index.js carryAcrossRemount: a compose
+  // window's text, an event or a contact being edited), and each takes its own back once as it mounts again
+  const key = `${lang}|${region}|${dir || ''}`;
+  if (localeKeyShown !== null && localeKeyShown !== key && typeof sdk.carryAcrossRemount === 'function') sdk.carryAcrossRemount();
+  localeKeyShown = key;
   return h(ThemeProvider, { tokens: tk },
-    h(Fragment, { key: `${lang}|${region}|${dir || ''}` },
+    h(Fragment, { key },
       list.map((w, i) => h(runtime.View, {
         key: w.id,
         ref: (inst) => attach(w.id, inst),

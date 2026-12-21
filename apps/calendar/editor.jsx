@@ -1,10 +1,10 @@
 // editor.jsx — the event sheet (new event, details and editing) and the calendar sheet
 // (new calendar or edit name and color).
 import { View, Text, useTheme, Button, Toggle, TextInput, ScrollView, calendars, calendarEvents, t } from '@lordos/sdk';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   RED, COLORS, sod, addDays, ymd, parseYmd, minutesOf, atMinutes, Sheet, Field, Choice, TextArea, DateField, TimeField, ColorSwatches,
-  Popover, MenuList,
+  Popover,
 } from './ui.jsx';
 
 const ALERTS = [0, 5, 10, 15, 30, 60, 1440];
@@ -31,6 +31,17 @@ function draftOf(ev, cals) {
   };
 }
 
+// a carried draft over the sheet's own: the same fields, its days back as dates
+function restoredDraft(start, c) {
+  if (!c || typeof c !== 'object') return start;
+  const day = (v, d) => { const x = new Date(v); return Number.isFinite(x.getTime()) ? sod(x) : d; };
+  const out = { ...start };
+  for (const k of Object.keys(start)) if (k in c && typeof c[k] === typeof start[k] && k !== 'sDay' && k !== 'eDay') out[k] = c[k];
+  out.sDay = day(c.sDay, start.sDay);
+  out.eDay = day(c.eDay, start.eDay);
+  return out;
+}
+
 function psInfo(ps) {
   const p = String(ps || '').toUpperCase();
   if (p === 'ACCEPTED') return ['✓', '#34c759', t('calendar.ps.accepted')];
@@ -40,9 +51,15 @@ function psInfo(ps) {
   return ['•', '#8e8e93', t('calendar.ps.pending')];
 }
 
-export function EventSheet({ ev, isNew, cals, onClose }) {
+// report: a ref the window reads the sheet's state from (index.jsx: carried across a change of language); carried: that
+// state handed back once (its days as text: they went through JSON)
+export function EventSheet({ ev, isNew, cals, onClose, report, carried }) {
   const th = useTheme();
-  const [d, setD] = useState(() => draftOf(ev, cals));
+  const [start] = useState(() => draftOf(ev, cals));
+  const [d, setD] = useState(() => restoredDraft(start, carried));
+  const me = useRef({});
+  if (report) report.current = { d, dirty: JSON.stringify(d) !== JSON.stringify(start), owner: me.current };
+  useEffect(() => () => { if (report && report.current?.owner === me.current) report.current = null; }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [askDelete, setAskDelete] = useState(false);
@@ -121,13 +138,15 @@ export function EventSheet({ ev, isNew, cals, onClose }) {
     <Sheet width={500} title={isNew ? t('calendar.newEvent') : null} footer={[
       !isNew ? (
         <View key="del" ref={delRef}>
-          <Button destructive label={t('calendar.delete')} onClick={() => (recurring ? setAskDelete(true) : remove({}))} />
+          {/* final everywhere (docs/HANDS.md "Final controls"): an event deleted here is gone for good, with no Trash.
+              A series' two answers are final buttons, not menu rows: an isolated app's menu can't carry a final row */}
+          <Button destructive final label={t('calendar.delete')} onClick={() => (recurring ? setAskDelete(true) : remove({}))} />
           {askDelete && (
             <Popover anchor={delRef} width={240} onClose={() => setAskDelete(false)}>
-              <MenuList onDone={() => setAskDelete(false)} items={[
-                { label: t('calendar.deleteThis'), destructive: true, onClick: () => remove({ occ: ev.occ }) },
-                { label: t('calendar.deleteAll'), destructive: true, onClick: () => remove({ all: true }) },
-              ]} />
+              <View style={{ padding: 8, gap: 6 }}>
+                <Button destructive final label={t('calendar.deleteThis')} onClick={() => { setAskDelete(false); remove({ occ: ev.occ }); }} />
+                <Button destructive final label={t('calendar.deleteAll')} onClick={() => { setAskDelete(false); remove({ all: true }); }} />
+              </View>
             </Popover>
           )}
         </View>

@@ -416,7 +416,6 @@
     "one": "A keresés korán leállt: az első {count} látható",
     "other": "A keresés korán leállt: az első {count} látható"
   },
-  "listCapped": "Az első {count} elem látható",
   "trust.others": {
     "one": "Az új kulcs használata a szerveren lévő másik fiókomhoz is ({count})",
     "other": "Az új kulcs használata a szerveren lévő többi fiókomhoz is ({count})"

@@ -5,6 +5,7 @@ import {
   View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, addressBooks, contacts, contactName,
   Button, TextInput, SearchField, Hairline, EmptyState, ToolbarButton, FilePicker, addListener, direction, formatNumber, t,
   isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, davAccountBase, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  useAppWindow, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { startHandsEvents, sayList, sayLoadFailed, sayOpened, sayDraft } from './handsevents.js';
@@ -73,11 +74,18 @@ export default function ContactsApp() {
   const [src, setSrc] = useWindowState('src', 'all');      // 'all' | 'book:<id>' | 'group:<book>/<uid>'
   const [cur, setCur] = useWindowState('cur', null);       // `${book}/${uid}`
   const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState(null);                // the contact being edited (edit mode)
+  // (TL-1 follow-up) a change of language remounts the app (runtime/app-host.js): a contact being edited is handed over
+  // (useUnsavedWork carry) with what was typed in it, and taken back once as the window mounts again
+  const { id: wid } = useAppWindow();
+  const [carried] = useState(() => { const c = takeCarried(wid); return c && c.v === 1 && c.draft && typeof c.draft === 'object' ? c : null; });
+  const [draft, setDraft] = useState(() => carried?.draft || null);                // the contact being edited (edit mode)
+  const editing = useRef(null);                            // the editor's state now: { d, photo, dirty }
+  useUnsavedWork(() => !!draft && !!editing.current?.dirty,
+    () => (draft ? { v: 1, draft, edit: editing.current ? { d: editing.current.d, photo: editing.current.photo === 'remove' ? 'remove' : 'keep' } : null } : null));
   const [sheet, setSheet] = useState(null);                // { group } | { newGroup } | { pick: 'vcf' } | { confirm: contact } | { notice }
   const side = useSidebar(SIDE_AT);
   const single = useNarrow(ONE_AT);
-  const [opened, setOpened] = useState(false);              // one pane at a time: the card instead of the list
+  const [opened, setOpened] = useState(() => !!carried);              // one pane at a time: the card instead of the list
 
   const people = useMemo(() => all.filter((c) => c.kind !== 'group'), [all]);
   const groups = useMemo(() => all.filter((c) => c.kind === 'group').sort((a, b) => compareNames(contactName(a), contactName(b))), [all]);
@@ -162,7 +170,7 @@ export default function ContactsApp() {
   const sources = (
     <Sources books={books} groups={groups} src={src} counts={people} onSrc={(s) => { setSrc(s); setDraft(null); setOpened(false); if (side.narrow) side.close(); }}
       onNewGroup={() => setSheet({ newGroup: true })} onImport={startImport}
-      onRenameGroup={(g) => setSheet({ group: g })} onDeleteGroup={(g) => { contacts.remove(g.book, g.uid).catch(() => {}); if (src === `group:${keyOf(g)}`) setSrc('all'); }} />
+      onRenameGroup={(g) => setSheet({ group: g })} onDeleteGroup={(g) => setSheet({ confirm: g })} />
   );
 
   return (
@@ -196,7 +204,8 @@ export default function ContactsApp() {
         {unavailable ? (
           <EmptyState mascot="confused" title={t('contacts.unavailable')} hint={t('contacts.unavailableHint')} />
         ) : draft ? (
-          <Editor key={draft._new ? 'new' : keyOf(draft)} contact={draft} groups={groups} onCancel={() => setDraft(null)} onSave={saveDraft}
+          <Editor key={draft._new ? 'new' : keyOf(draft)} contact={draft} groups={groups} report={editing}
+            carried={carried && carried.draft === draft ? carried.edit : null} onCancel={() => setDraft(null)} onSave={saveDraft}
             onDelete={draft._new ? null : () => setSheet({ confirm: draft })} />
         ) : selected ? (
           <Card contact={selected} groups={groups.filter((g) => g.book === selected.book)} onEdit={() => setDraft(JSON.parse(JSON.stringify(selected)))} />
@@ -221,10 +230,13 @@ export default function ContactsApp() {
         <Sheet width={360} title={t('contacts.deleteTitle', { name: contactName(sheet.confirm) || t('contacts.noName') })} footer={[
           <View key="sp" style={{ flex: 1 }} />,
           <Button key="c" label={t('contacts.cancel')} onClick={() => setSheet(null)} />,
-          <Button key="d" primary destructive label={t('contacts.delete')} onClick={() => {
+          // final everywhere (docs/HANDS.md "Final controls"): a contact deleted here is gone for good, with no Trash
+          <Button key="d" primary destructive final label={t('contacts.delete')} onClick={() => {
             const c = sheet.confirm;
-            setSheet(null); setDraft(null);
+            setSheet(null);
+            if (c.kind !== 'group') setDraft(null);         // a group's delete leaves a contact being edited alone
             contacts.remove(c.book, c.uid).catch(() => {});
+            if (c.kind === 'group' && src === `group:${keyOf(c)}`) setSrc('all');
           }} />]}>
           <Text style={{ fontSize: 13, color: th.textDim }}>{t('contacts.deleteHint')}</Text>
         </Sheet>

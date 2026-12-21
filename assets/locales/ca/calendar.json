@@ -21,6 +21,8 @@
   "delete": "Elimina",
   "deleteAll": "Elimina tots els esdeveniments",
   "deleteCalendar": "Elimina el calendari",
+  "deleteCalendarTitle": "Vols eliminar «{name}»?",
+  "deleteCalendarHint": "També se n'eliminen tots els esdeveniments. Això no es pot desfer.",
   "deleteFailed": "No s’ha pogut eliminar l’esdeveniment.",
   "deleteThis": "Elimina només aquest esdeveniment",
   "editCalendar": "Edita el calendari",

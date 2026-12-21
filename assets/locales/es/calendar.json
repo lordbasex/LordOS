@@ -21,6 +21,8 @@
   "delete": "Eliminar",
   "deleteAll": "Eliminar todos los eventos",
   "deleteCalendar": "Eliminar calendario",
+  "deleteCalendarTitle": "¿Eliminar «{name}»?",
+  "deleteCalendarHint": "También se eliminan todos sus eventos. Esto no se puede deshacer.",
   "deleteFailed": "No se pudo eliminar el evento.",
   "deleteThis": "Eliminar solo este evento",
   "editCalendar": "Editar calendario",

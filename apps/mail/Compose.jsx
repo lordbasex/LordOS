@@ -10,7 +10,7 @@
 import {
   View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, tOptional, wm, fs, mailRequest, mailAccounts, contacts,
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
-  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, tEnglish, writingReady, locale,
+  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, tEnglish, writingReady, locale, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
 import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest, sendErrorKey } from './cryptomodel.js';
 import { cryptoError } from './Reading.jsx';
@@ -277,10 +277,41 @@ function OriginalBlock({ orig, onRemove }) {
   );
 }
 
+// (TL-1 follow-up) A change of language remounts the app (runtime/app-host.js) and a compose window started again from
+// its arguments: what was typed since was gone from the window. Now it hands its state over (useUnsavedWork carry, as a
+// copy Mail offers after a crash: srcOf) and the window that mounts again takes it back once (takeCarried). The files
+// it attached and the pictures in it are open descriptors (pickFileFd): a window that just handed its state over leaves
+// them open for the next one (handed), and they are closed if no window takes them within HANDED_KEEP_MS.
+const carriedAt = new Map();     // window id → when it last handed its state over
+const handed = new Map();        // window id → { files: [fd path], closing: Promise (the old copy's slot given back), timer }
+const HANDED_KEEP_MS = 6000;
+function takeHanded(wid) {
+  const h = handed.get(wid);
+  if (!h) return null;
+  handed.delete(wid);
+  clearTimeout(h.timer);
+  return h;
+}
+function startFrom(given, wid) {
+  const c = takeCarried(wid);
+  if (!c || c.v !== 1 || !c.src || typeof c.src !== 'object') { const h = takeHanded(wid); if (h) for (const f of h.files) closeFileFd(f); return given; }
+  const h = takeHanded(wid);
+  const open = new Set(h ? h.files : []);
+  const atts = Array.isArray(c.attachments) ? c.attachments.filter((f) => open.has(f)) : [];
+  const pics = {};
+  for (const [k, p] of Object.entries(c.pics && typeof c.pics === 'object' ? c.pics : {})) if (p && open.has(p.file)) pics[k] = p;
+  // what was handed over and isn't in the restored draft any more is closed
+  const kept = new Set([...atts, ...Object.values(pics).map((p) => p.file)]);
+  if (h) for (const f of h.files) if (!kept.has(f)) closeFileFd(f);
+  return { ...(given || {}), src: c.src, attachments: atts, pics, draftUid: c.draftUid || 0, draftFolder: c.draftFolder || '',
+    ...(Number.isInteger(c.recoverSlot) ? { recoverSlot: c.recoverSlot } : {}), remount: { dirty: !!c.dirty, closing: h?.closing || null, showCc: !!c.showCc } };
+}
+
 // draft = { acct, to, cc, bcc, subject, body, format, kind, quote, inReplyTo, references, original, attachments: [path], src, draftUid, draftFolder }
-export function Compose({ draft: initial }) {
+export function Compose({ draft: given }) {
   const th = useTheme();
   const { id: wid } = useAppWindow();
+  const [initial] = useState(() => startFrom(given, wid));
   const accounts = mailAccounts.list().filter((a) => a.kind === 'mail');
   const sigs = mailSignatures.get();
   // told to Hands' events bus: a compose window opened (how it started, nothing of the draft) and closed
@@ -293,6 +324,7 @@ export function Compose({ draft: initial }) {
     const base = { to: [], cc: [], bcc: [], subject: '', attachments: [], ...initial, ...(initial?.src ? { to: src.to || [], cc: src.cc || [], bcc: src.bcc || [], subject: src.subject || '',
       inReplyTo: src.inReplyTo, references: src.references, original: src.original, kind: src.kind } : {}) };
     delete base.src;
+    delete base.remount;
     // the original of a reply or a forward with its look (HTML mode only; a scheduled message opened again brings its own)
     const orig = format !== 'rich' ? null : initial?.src ? unpackOriginal(src.orig) : originalOf(initial?.quote, initial?.original);
     return { ...base, acct, format, orig, body: format === 'rich' ? '' : startBody(initial, acct, sigs, format), doc: format === 'rich' ? startDoc(initial, acct, sigs, !!orig) : emptyDoc(),
@@ -301,7 +333,7 @@ export function Compose({ draft: initial }) {
       options: normOptions(src.options || initial?.options) };
   });
   const [imgs, setImgs] = useState({});              // picture key → its drawn size
-  const [showCc, setShowCc] = useState(!!(initial?.cc?.length || initial?.bcc?.length || initial?.src?.cc?.length || initial?.src?.bcc?.length));
+  const [showCc, setShowCc] = useState(!!initial?.remount?.showCc || !!(initial?.cc?.length || initial?.bcc?.length || initial?.src?.cc?.length || initial?.src?.bcc?.length));
   const [preview, setPreview] = useState(true);
   const [picker, setPicker] = useState(null);         // 'attach' | 'picture'
   const [busy, setBusy] = useState('');
@@ -389,7 +421,22 @@ export function Compose({ draft: initial }) {
   atts.current = d.attachments;
   const picsRef = useRef(d.pics);
   picsRef.current = d.pics;
-  useEffect(() => () => { for (const p of atts.current) closeFileFd(p); for (const p of Object.values(picsRef.current)) closeFileFd(p.file); }, []);
+  useEffect(() => () => {
+    const files = [...atts.current, ...Object.values(picsRef.current).map((p) => p.file)];
+    const justHanded = Date.now() - (carriedAt.get(wid) || 0) < 2000;
+    carriedAt.delete(wid);
+    // remounted (a change of language): the next window takes them (startFrom), and waits for this one's recovery slot
+    // to be given back before it claims it again; the files are closed if no window takes them
+    if (justHanded) {
+      // (this cleanup runs before the copy's own below: its slot is given back first, and the next window waits for it)
+      if (!closingCopy.current) closingCopy.current = copy.close();
+      const timer = setTimeout(() => { const h = handed.get(wid); if (h && h.files === files) { handed.delete(wid); for (const f of files) closeFileFd(f); } }, HANDED_KEEP_MS);
+      handed.set(wid, { files, closing: closingCopy.current, timer });
+      return;
+    }
+    for (const f of files) closeFileFd(f);
+  }, []);
+  const closingCopy = useRef(null);
 
   // ---- what is sent ----
   const payload = (x = d) => {
@@ -425,6 +472,13 @@ export function Compose({ draft: initial }) {
     v: 1, format: x.format, acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, kind: x.kind, sigId: x.sigId,
     inReplyTo: x.inReplyTo, references: x.references, original: x.original, followUp: x.followUp, options: normOptions(x.options),
     ...(x.format === 'rich' ? { doc: docSerialize(x.doc), cids, ...(x.orig ? { orig: packOriginal(x.orig) } : {}) } : { body: x.body }),
+  });
+  // (TL-1 follow-up) handed over just before a change of language remounts the app (startFrom above takes it back)
+  useUnsavedWork(() => dirty.current, () => {
+    const x = whole();
+    carriedAt.set(wid, Date.now());
+    return { v: 1, src: srcOf({}, x), attachments: x.attachments, pics: x.pics || {}, draftUid: x.draftUid || 0, draftFolder: x.draftFolder || '',
+      recoverSlot: copy.slot, dirty: dirty.current, showCc };
   });
 
   // The copy on this computer (lord-maild's cache, sealed: draftstore.js): a moment after the person stops typing, and
@@ -489,8 +543,14 @@ export function Compose({ draft: initial }) {
   }, [held]);
   // a copy Mail offered when it opened (Main.jsx RecoveredDrafts): it keeps its slot, and goes to the server soon
   useEffect(() => {
-    if (Number.isInteger(initial?.recoverSlot)) { if (copy.slot != null) claimSlot(copy.slot); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
-    return () => { copy.close(); };
+    if (initial?.remount) {
+      // the same window again after a change of language: its slot back once the old one gave it up, and unsaved as it was
+      const slot = copy.slot;
+      if (slot != null) (initial.remount.closing || Promise.resolve()).then(() => claimSlot(slot)).catch(() => {});
+      // (the copy on this computer may miss the last words typed: it is written again a moment later, as after any change)
+      if (initial.remount.dirty) touch();
+    } else if (Number.isInteger(initial?.recoverSlot)) { if (copy.slot != null) claimSlot(copy.slot); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
+    return () => { if (!closingCopy.current) closingCopy.current = copy.close(); };
   }, []);
 
   const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);

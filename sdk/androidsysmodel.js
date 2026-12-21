@@ -14,6 +14,11 @@
 //               LAUNCH_HOLD_MS at most: a thawed Android whose app took more than FREEZE_GRACE_MS to show its window was
 //               frozen again under it, and Android's `am start` hung in the frozen cgroup (ws237 e2e, twice). Each app's
 //               launch is held on its own (launches: package → when): one app's launch ending never ends another's
+//   sharing     (QA Round 15 SH-3) a share the person started (Files' "Share with an Android app" sheet open, its pick
+//               being sent and SHARE_SETTLE_MS after it) keeps Android awake: started from Settings with no window it
+//               froze itself 35 s after its launcher came up, and a pick made after that only said "Android is paused".
+//               Each hold on its own ('hold' / 'hold-end', holds: key → when), HOLD_MAX_MS at most. A hold never starts
+//               Android, nor wakes it by itself: the share thaws a paused Android (sdk/androidsys.js wakeAndroidForShare)
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -30,6 +35,8 @@
 //          { type: 'open', now }                     an Android app is being opened (Android started or thawed)
 //          { type: 'launch', pkg, now }              an app's launch is pending (also when Android was awake)
 //          { type: 'launch-end', pkg, now }          that app's launch ended (its window mapped, it gave up)
+//          { type: 'hold', key, now }                a share the person started holds Android awake (SH-3)
+//          { type: 'hold-end', key }                 that hold ended
 //          { type: 'busy', now }                     the Store's job started or runs (between two ticks: a short
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
@@ -49,6 +56,11 @@ export const LAUNCH_READY_MS = 180000;
 export const LAUNCH_RETRY_MS = 15000;
 export const LAUNCH_TRIES = 3;
 export const LAUNCH_HOLD_MS = LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS + 30000;     // after the last (counted) busy tick, before Android may be frozen or stopped again
+// a share's hold keeps Android awake at most this long (a sheet left open, a hold whose end was never told)
+export const HOLD_MAX_MS = 10 * 60000;
+// after a share was sent, its hold stays this long: the app's share screen maps a window in that time, which then keeps
+// Android awake by itself
+export const SHARE_SETTLE_MS = 30000;
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
@@ -56,6 +68,8 @@ export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, read
 // a launch's key in launches (a launch without a package has one of its own)
 const launchKey = (pkg) => `p:${typeof pkg === 'string' ? pkg : ''}`;
 const launchesOf = (s) => (s.launches && typeof s.launches === 'object' ? s.launches : {});
+const holdsOf = (s) => (s.holds && typeof s.holds === 'object' ? s.holds : {});
+const holdKeyOk = (k) => typeof k === 'string' && /^[A-Za-z0-9:._-]{1,64}$/.test(k);
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -122,6 +136,18 @@ export function step(state, ev) {
     s.launches = l;
     return { state: s, action: null };
   }
+  if (ev.type === 'hold') {
+    if (!holdKeyOk(ev.key)) return { state: s, action: null };
+    s.holds = { ...holdsOf(s), [ev.key]: Number(ev.now) || 0 };
+    s.idleSince = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'hold-end') {
+    const hs = { ...holdsOf(s) };
+    delete hs[ev.key];
+    s.holds = hs;
+    return { state: s, action: null };
+  }
   if (ev.type === 'open') {
     s.idleSince = 0;
     if (s.phase === 'stopped') { s.readySince = 0; s.runningSince = Number(ev.now) || 0; }
@@ -173,7 +199,13 @@ export function step(state, ev) {
     for (const [k, at] of Object.entries(launchesOf(s))) if (now - (Number(at) || 0) < LAUNCH_HOLD_MS) l[k] = at;
     s.launches = l;
     const launching = Object.keys(l).length > 0;
-    if (s.windows > 0 || ev.background || busy || settling || launching || s.phase === 'stopped') return { state: s, action: null };
+    // a share the person started (SH-3): each hold younger than HOLD_MAX_MS holds; older ones are dropped
+    const hs = {};
+    for (const [k, at] of Object.entries(holdsOf(s))) if (now - (Number(at) || 0) < HOLD_MAX_MS) hs[k] = at;
+    if (Object.keys(holdsOf(s)).length) s.holds = hs;
+    const holding = Object.keys(hs).length > 0;
+    if (holding) s.idleSince = 0;          // the idle grace counts from the hold's end
+    if (s.windows > 0 || ev.background || busy || settling || launching || holding || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
       // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);
@@ -388,6 +420,16 @@ export function startArgOf({ mic, set } = {}) {
 // arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
 export const ANDROID_ARCHES = ['x86_64'];
 export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));
+
+// ---- what Settings → Android offers (QA RC1-01, 2026-12-21) ----
+// supported: androidArchOk; offered: lordos-bridge-android is installed or a configured source carries it (androidSys.offered,
+// lord.android.store.available()); on: installed and its images there. An Android already on keeps its page; a release
+// without Android ('soon': no switch, the "in development" note) never offers a switch that could only fail; arm64 says why.
+export function androidOffer({ supported, offered, on } = {}) {
+  if (on === true) return 'on';
+  if (supported !== true) return 'needsPc';
+  return offered === true ? 'off' : 'soon';
+}
 
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'

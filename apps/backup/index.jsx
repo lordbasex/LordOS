@@ -106,7 +106,7 @@ function DriveGlyph({ color }) {
 function Confirm({ title, body, ok, onOk, onCancel, danger }) {
   const th = useTheme();
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
+    <View modal style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 420, maxWidth: '94%', padding: spacing.xl, gap: spacing.m, borderRadius: 12, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 12px 40px rgba(0,0,0,0.45)' }}>
         <Label size={typeScale.headline} weight={600}>{title}</Label>
         <Label dim style={{ lineHeight: 1.4 }}>{body}</Label>

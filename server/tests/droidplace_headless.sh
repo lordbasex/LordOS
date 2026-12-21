@@ -18,6 +18,9 @@
 #   8. ordinary Linux apps that keep a size of their own against a remembered 800x500: a dialog that keeps its size and a
 #      terminal with size increments: asked once, the frame follows the size they keep, no configure after 2 s.
 #   9. two Android apps opened while the count of open windows is the same: the second is cascaded, not on the first.
+#  10. with case 7's frame, an app that answers the first size asked with its old buffer once and then takes it: asked
+#      again at once, painted or not (unseen, the second ask waited for the next change something else made to the
+#      tree, the clock's minute: case 7 then failed when a minute began 2 to 3.5 s after its window opened).
 # Run from server/. Exit 77 when something it needs is missing, 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server-test ] && [ -x build/droidplace-client ] || { echo "skipped: needs build/lord-server-test and build/droidplace-client"; exit 77; }
@@ -163,6 +166,16 @@ for mode in ('drawn7', 'unseen7'):
         if not (ax <= x and ay <= y and x + w <= ax + aw and y + h <= ay + ah): fail(f'7 ({mode}) {app}: its frame {rects[-1]} passes the work area {(ax, ay, aw, ah)}')
         elif len(confs) > 12 or late: fail(f'7 ({mode}) {app}: asked again and again for a size it refused: {len(confs)} configures, {len(late)} after 2 s: {confs[:6]} ... {confs[-3:]}')
         else: print(f'ok: 7. ({mode}) {app}: a surface the size of the work area stays inside it, frame {rects[-1]}, {len(confs)} configures, none after 2 s')
+    # 10. refused once on the way to the size asked: asked again at once, then taken; no ask after 2 s
+    app = 'waydroid.org.example.once'
+    r = subprocess.run(['./build/droidplace-client', app, str(aw), str(ah), '3500', 'ssd', 'once'], env=env, capture_output=True, text=True, timeout=30)
+    confs = [tuple(map(int, l.split()[1:])) for l in r.stdout.splitlines() if l.startswith('configure ')]
+    other = [c for c in confs if (c[1], c[2]) != (aw, ah)]
+    late = [c for c in confs if c[0] > 2000]
+    if len(other) < 2 or (other[0][1], other[0][2]) != (other[1][1], other[1][2]): fail(f'10 ({mode}) {app}: the size it refused once must be asked again: {confs}')
+    elif other[1][0] > LIMIT: fail(f'10 ({mode}) {app}: asked again {other[1][0]} ms after its first buffer, not at once (within {LIMIT} ms): {confs}')
+    elif len(confs) > 4 or late: fail(f'10 ({mode}) {app}: asked again and again: {len(confs)} configures, {len(late)} after 2 s: {confs}')
+    else: print(f'ok: 10. ({mode}) refused once, the size {other[1][1]}x{other[1][2]} asked again {other[1][0]} ms after its first buffer, {len(confs)} configures, none after 2 s')
     if servers[-1].poll() is not None: fail('lord-server died')
     stop()
 

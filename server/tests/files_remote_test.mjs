@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { createRemoteDirs } = await import(path.join(here, '../../apps/files/remotedirs.js'));
+const { createRemoteDirs, cappedNotice, LIST_CAP, SEARCH_CAP } = await import(path.join(here, '../../apps/files/remotedirs.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -109,6 +109,66 @@ let kept = 0;
 for (let i = 0; i < 10; i++) if (R3.has(`/d${i}`)) kept++;
 eq('at most max folders kept', kept <= 4, true);
 eq('the last one is kept', R3.has('/d9'), true);
+
+// ---- every folder, whole (0.8.10.x): a cut listing says so, a change marks local listings old, memory is bounded ----
+{
+  const big = { '/l': 3, '/l/a': 2, '/l/b': 2, '/r': 1 };
+  const asked = [];
+  let cut = false;
+  const list2 = (dir) => { asked.push(dir); const out = Array.from({ length: big[dir] || 0 }, (_, i) => ({ name: `f${i}` })); if (cut && dir === '/l') out.truncated = true; return Promise.resolve(out); };
+  R.dispose();                                    // (the bound counts every window's folders)
+  let clock = 0;
+  const now = () => clock;
+  const D = createRemoteDirs({ list: list2, maxEntries: 6, now });
+  D.get('/l'); await flush(); await flush();
+  eq('a whole listing is not truncated', D.get('/l').truncated, false);
+  cut = true; D.refresh('/l'); await flush(); await flush();
+  eq('a listing the server cut says truncated', [D.get('/l').truncated, D.get('/l').entries.length], [true, 3]);
+  cut = false;
+  D.get('/l/a'); D.get('/r'); await flush(); await flush();
+  asked.length = 0;
+  D.invalidate((d) => d !== '/r');               // a change made here: local listings are old, the slow one isn't
+  eq('invalidate lists nothing by itself', asked, []);
+  D.get('/l'); D.get('/r'); D.get('/l');
+  eq('the next get lists an old folder once, a fresh one not at all', asked, ['/l']);
+  eq('busy while it lists', D.busy('/l'), true);
+  await flush(); await flush();
+  eq('…and shows the new listing', [D.busy('/l'), D.get('/l').truncated], [false, false]);
+  // 3 + 2 + 1 kept; one more folder of 2 passes maxEntries (6): the folder unused longest goes, never the new one
+  clock += 10000; D.get('/l'); D.get('/r');
+  D.get('/l/b'); await flush(); await flush();
+  eq('past maxEntries the folder unused longest is forgotten', [D.has('/l/a'), D.has('/l'), D.has('/r'), D.has('/l/b')], [false, true, true, true]);
+  // a second window: the bound is over both, and its new folder pushes out the first window's oldest
+  const E = createRemoteDirs({ list: list2, maxEntries: 6, now });
+  clock += 10000; D.get('/r'); D.get('/l/b');
+  E.get('/l/a'); await flush(); await flush();
+  eq('the bound counts every window', [D.has('/l'), D.has('/r'), D.has('/l/b'), E.has('/l/a')], [false, true, true, true]);
+  E.dispose();
+  D.dispose();
+  // folders on screen together past the bound (columns of three big folders) are kept: forgetting one would list it
+  // again at the next draw, which would forget another, for ever
+  const F = createRemoteDirs({ list: list2, maxEntries: 4, now });
+  asked.length = 0;
+  for (let draw = 0; draw < 12; draw++) { clock += 100; F.get('/l'); F.get('/l/a'); F.get('/l/b'); await flush(); await flush(); }
+  eq('folders on screen past the bound are listed once each, not again and again', asked.slice().sort(), ['/l', '/l/a', '/l/b']);
+  // once off screen for a while, the next listing brings the total back under the bound
+  clock += 10000; F.get('/r'); await flush(); await flush();
+  eq('…and are forgotten once off screen', [F.has('/l'), F.has('/l/a'), F.has('/l/b'), F.has('/r')].filter(Boolean).length <= 2, true);
+  F.dispose();
+}
+
+// ---- what Files says of a cut list, in every kind of place (remotedirs.js cappedNotice) ----
+{
+  const t = (k, p) => (p ? `${k}:${p.count}` : k);
+  const cutList = (n, at) => { const a = Array.from({ length: n }); a.capped = true; if (at) a.capAt = at; return a; };
+  eq('a whole list says nothing', cappedNotice([], 'dir', t), '');
+  eq('a folder: the number listed', cappedNotice(cutList(3, 200000), 'dir', t), 'files.status.listCapped:200000');
+  eq('the Trash: its 5000 a trash', cappedNotice(cutList(7000), 'trash', t), `files.status.listCapped:${LIST_CAP}`);
+  eq('a search: its 300 results', cappedNotice(cutList(300), 'search', t), `files.status.searchCapped:${SEARCH_CAP}`);
+  eq('an archive listed in part', cappedNotice(cutList(10), 'archive', t), 'files.status.archiveCapped');
+  const fsrc = (await import('node:fs')).readFileSync(path.join(here, '../../apps/files/index.jsx'), 'utf8');
+  eq('Files lists every folder whole, off the thread', [/fs\.listAsync\(dir, \{ all: true, lean: !fs\.isRemote\(dir\) \}\)/.test(fsrc), /const listOf = \(dir\) => rdirs\.get\(dir\)\.entries \|\| \[\];/.test(fsrc), /lord\.fs\.list\(/.test(fsrc)], [true, true, false]);
+}
 
 // ---- which folders are slow: the mount table (sdk/mountmodel.js) ----
 const { remoteOf } = await import(path.join(here, '../../sdk/mountmodel.js'));

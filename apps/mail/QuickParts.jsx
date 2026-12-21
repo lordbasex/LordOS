@@ -53,7 +53,7 @@ export function ManagePartsSheet({ onClose }) {
                 <Arrow up disabled={i === 0} label={t('mail.ribbon.insert.parts.moveUp')} onClick={() => insertStore.set((s) => movePart(s, p.id, -1))} />
                 <Arrow disabled={i === st.parts.length - 1} label={t('mail.ribbon.insert.parts.moveDown')} onClick={() => insertStore.set((s) => movePart(s, p.id, 1))} />
                 {del === p.id
-                  ? <Button small destructive label={t('mail.ribbon.insert.parts.removeSure')} onClick={() => { insertStore.set((s) => removePart(s, p.id)); setDel(null); }} />
+                  ? <Button small destructive final label={t('mail.ribbon.insert.parts.removeSure')} onClick={() => { insertStore.set((s) => removePart(s, p.id)); setDel(null); }} />
                   : <Button small label={t('mail.ribbon.insert.parts.remove')} onClick={() => setDel(p.id)} />}
               </View>
             ))}

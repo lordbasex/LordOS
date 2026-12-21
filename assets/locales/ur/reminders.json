@@ -8,6 +8,8 @@
   "defaultList": "یاد دہانیاں",
   "delete": "حذف کریں",
   "deleteList": "فہرست حذف کریں",
+  "deleteListTitle": "”{name}“ حذف کریں؟",
+  "deleteListHint": "اس کی تمام یاددہانیاں بھی حذف ہو جاتی ہیں۔ اسے واپس نہیں کیا جا سکتا۔",
   "done": "ہو گیا",
   "due": "مقررہ وقت",
   "dueAt": "{date}، {time}",

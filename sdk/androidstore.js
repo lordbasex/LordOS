@@ -424,6 +424,8 @@ function pump() {
       catalog = true;
     } else if (e.kind === 'install' || e.kind === 'remove') {
       reread = true;
+      // a vendor-list app: its row's "update available" is lord-server's, from when the catalog was read (ST-2)
+      if (M.commercialRowChanged(e, raw)) catalog = true;
       // not confirmed: checked again against the launcher's entries below (unconfirmedSettled)
       if (e.kind === 'install' && !e.ok && e.error === 'android.installUnconfirmed') unconfirmed.set(e.pkg, s.launcher.some((x) => x.pkg === e.pkg));
       next = { ...next, msg: e.ok ? { pkg: e.pkg, ok: true, key: e.kind === 'install' ? 'android.done.installed' : 'android.done.removed' }
@@ -466,9 +468,15 @@ const source = {
   turnOn: () => { openSettings(); return true; },
 };
 
-let started = false;
+let started = false, waiting = false;
 export function startAndroidStore() {
-  if (started || !available()) return;
+  if (started) return;
+  if (!available()) {
+    // not offered yet (QA RC1-01: a release without Android, so the Store says "Soon"); it starts once a source carries
+    // lordos-bridge-android or it gets installed (androidsys.js reads that again on its tick: androidSys.offered)
+    if (!waiting && api()) { waiting = true; androidSys.subscribe(() => { if (!started && androidSys.get().offered) startAndroidStore(); }); }
+    return;
+  }
   started = true;
   patch({ available: true });
   setAndroidSource(source);

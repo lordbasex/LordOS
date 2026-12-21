@@ -1,6 +1,6 @@
 {
   "id": "forcequit",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "name": "Force Quit",
   "description": "Ends an app that stopped answering",
   "size": [

@@ -51,6 +51,7 @@
   "settings.removed": "เอา Android ออกแล้ว",
   "settings.removing": "กำลังเอา Android ออก…",
   "settings.needsPc": "ขณะนี้แอป Android ต้องใช้พีซี 64 บิต (x86-64)",
+  "settings.soon": "เร็ว ๆ นี้: แอป Android ยังอยู่ระหว่างการพัฒนาและจะมาใน LordOS เวอร์ชันถัดไป ตอนนี้ยังไม่มีอะไรให้เปิด",
   "settings.start": "เริ่ม Android",
   "settings.starting": "กำลังเริ่ม Android…",
   "settings.openAndroidSettings": "เปิดการตั้งค่า Android",

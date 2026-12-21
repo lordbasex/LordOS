@@ -146,14 +146,6 @@
         },
         {
           "label": {
-            "en": "Community (Reddit)",
-            "es": "Comunidad (Reddit)",
-            "pt": "Comunidade (Reddit)"
-          },
-          "href": "https://www.reddit.com/r/LordOS/"
-        },
-        {
-          "label": {
             "en": "GitHub",
             "es": "GitHub",
             "pt": "GitHub"
@@ -191,6 +183,51 @@
             "pt": "Relatar um bug"
           },
           "href": "/legal/issues/"
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "Community",
+        "es": "Comunidad",
+        "pt": "Comunidade"
+      },
+      "links": [
+        {
+          "label": {
+            "en": "Reddit · r/LordOS",
+            "es": "Reddit · r/LordOS",
+            "pt": "Reddit · r/LordOS"
+          },
+          "href": "https://www.reddit.com/r/LordOS/",
+          "icon": "reddit"
+        },
+        {
+          "label": {
+            "en": "Telegram · Official channel",
+            "es": "Telegram · Canal oficial",
+            "pt": "Telegram · Canal oficial"
+          },
+          "href": "https://t.me/LordOSOfficial",
+          "icon": "telegram"
+        },
+        {
+          "label": {
+            "en": "Telegram · Community",
+            "es": "Telegram · Comunidad",
+            "pt": "Telegram · Comunidade"
+          },
+          "href": "https://t.me/LordOSCommunity",
+          "icon": "telegram"
+        },
+        {
+          "label": {
+            "en": "YouTube · @iperfex",
+            "es": "YouTube · @iperfex",
+            "pt": "YouTube · @iperfex"
+          },
+          "href": "https://www.youtube.com/@iperfex",
+          "icon": "youtube"
         }
       ]
     },

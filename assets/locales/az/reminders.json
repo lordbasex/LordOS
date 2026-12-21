@@ -8,6 +8,8 @@
   "defaultList": "Xatırlatmalar",
   "delete": "Sil",
   "deleteList": "Siyahını sil",
+  "deleteListTitle": "“{name}” silinsin?",
+  "deleteListHint": "İçindəki bütün xatırlatmalar da silinir. Bunu geri qaytarmaq olmaz.",
   "done": "Hazır",
   "due": "Son tarix",
   "dueAt": "{date}, {time}",

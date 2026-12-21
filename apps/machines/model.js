@@ -1200,9 +1200,12 @@ export function midName(name, max = 36) {
 // ---- the transfer folder (6.7.1): <library>/Transfer/<name>, the guest's LordOS folder or drive ----
 // What the machine's window says of it: 'off' (Configure), 'ready' (the guest has it mounted), 'setup' (a Windows guest
 // that needs WinFsp: Set Up the Transfer Folder), 'settingUp' (that is running), 'waiting' (the machine isn't running,
-// its agent hasn't answered, or the guest hasn't mounted it yet). cfg: lord.vm.list()'s row; st: the session's poll
+// its agent hasn't answered, or the guest hasn't mounted it yet), 'noAgent' (the folder is on but the machine's guest
+// agent is off: the guest mounts the folder only through the agent, so it never comes until the agent is turned on;
+// #498). cfg: lord.vm.list()'s row; st: the session's poll
 export function transferState(cfg, st) {
   if (!cfg?.transfer) return 'off';
+  if (!cfg.agent) return 'noAgent';
   const g = st?.agent;
   if (!st || (st.state !== 'running' && st.state !== 'paused') || !g || g.state !== 'connected') return 'waiting';
   if (g.transfer === 1) return 'settingUp';

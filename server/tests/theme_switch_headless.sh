@@ -21,6 +21,8 @@
 #    client draws on every frame callback. The process must stay up, each step must run the desktop asked for with the
 #    two apps back, the "changing the desktop style" overlay must be up while it switches, the Wayland client must stay
 #    connected to the end, and a theme that can't be switched to must answer false and leave the choice as it was.
+# 5. (QA 0.8.10.2 RC1-09, needs build/lord-doc) a theme that opened a lord-doc session switches to another: its helper
+#    must end with its context.
 # 4. (QA Round 12 TL-1) Live, Flow → Classic with unsaved work (tests/theme_switch_scene.mjs unsaved): the Text Editor's
 #    typed Untitled comes back with its text, still unsaved; a window that can't carry its work stops the switch until
 #    Switch anyway ({ discard: true }).
@@ -165,6 +167,44 @@ unsaved_round() {
     wait $P 2>/dev/null
 }
 unsaved_round
+
+# ---- 5. (QA 0.8.10.2 RC1-09) the lord-doc helpers end with the context that opened them ----
+# A PDF window's helper (a lord-doc session) was left alive by every theme switch made with the PDF open: the old JS
+# context is discarded without running its windows' close, and nothing closed its sessions (three helpers, about 86 MB,
+# with no PDF window open). Theme a opens a session as the PDF Viewer does, then switches to theme b, which opens none:
+# lord-server's lord-doc children must be gone.
+doc_round() {
+    [ -x build/lord-doc ] || { echo "skipped: the lord-doc round needs build/lord-doc"; return; }
+    S=$D/five
+    mkdir -p "$S/home" "$S/themes/a" "$S/themes/b"
+    chmod 700 "$S"
+    printf '%%PDF-1.4\n%%%%EOF\n' > "$S/home/t.pdf"
+    theme_a "$S/themes/a/theme.bundle.js"
+    printf "console.log('THEME a opened lord-doc session ' + lord.doc.openPdf('%s'));\n" "$S/home/t.pdf" >> "$S/themes/a/theme.bundle.js"
+    echo "console.log('THEME b up'); globalThis.__lordTick = function () { return 50; }; lord.setRoot(lord.createNode('view'));" > "$S/themes/b/theme.bundle.js"
+    run_server "$S" "$S/themes/a/theme.bundle.js" 15
+    wait_log "$S" "THEME a opened lord-doc session" 80
+    i=0
+    while [ $i -lt 30 ] && [ "$(pgrep -P $P -x lord-doc | grep -c .)" -lt 1 ]; do sleep 0.1; i=$((i + 1)); done
+    before=$(pgrep -P $P -x lord-doc | grep -c .)
+    wait_log "$S" "THEME b up" 120
+    i=0
+    while [ $i -lt 30 ] && [ "$(pgrep -P $P -x lord-doc | grep -c .)" -gt 0 ]; do sleep 0.1; i=$((i + 1)); done
+    after=$(pgrep -P $P -x lord-doc | grep -c .)
+    L=$(logs "$S")
+    R5=0
+    if [ "$before" -ge 1 ]; then echo "ok   theme a's PDF session started a lord-doc helper"
+    else echo "FAIL theme a's session started no lord-doc helper"; R5=1; fi
+    if printf '%s\n' "$L" | grep -q "THEME b up"; then echo "ok   switched to theme b"; else echo "FAIL theme b never ran"; R5=1; fi
+    if [ "$after" -eq 0 ]; then echo "ok   after the switch no lord-doc helper is left"
+    else echo "FAIL $after lord-doc helper(s) left after the switch"; R5=1; fi
+    if kill -0 $P 2>/dev/null; then echo "ok   lord-server is still running"; else echo "FAIL lord-server is gone"; R5=1; fi
+    [ $R5 = 0 ] || printf '%s\n' "$L" | tail -20
+    [ $R5 = 0 ] || R=1
+    kill $P 2>/dev/null
+    wait $P 2>/dev/null
+}
+doc_round
 
 # ---- 3. live, the four desktops in one session ----
 S=$D/three

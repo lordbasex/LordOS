@@ -21,6 +21,8 @@
   "delete": "মুছুন",
   "deleteAll": "সব ইভেন্ট মুছুন",
   "deleteCalendar": "ক্যালেন্ডার মুছুন",
+  "deleteCalendarTitle": "“{name}” মুছবেন?",
+  "deleteCalendarHint": "এর সব ইভেন্টও মুছে যায়। এটি পূর্বাবস্থায় ফেরানো যাবে না।",
   "deleteFailed": "ইভেন্টটি মোছা যায়নি।",
   "deleteThis": "শুধু এই ইভেন্টটি মুছুন",
   "editCalendar": "ক্যালেন্ডার সম্পাদনা",
