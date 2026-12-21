@@ -2044,5 +2044,10 @@ else run "mail kinds scenario (each request reaches its own kind of collection)"
 if ! have python3; then skip "mail trash scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
+# (issue #503) local calendars and reminders survive a restart when the cache key comes after lord-maild started (pim.c
+# pim_cache_unlocked; the real lord-maild, maild-cli playing a keyring that opens late, a temporary home, no network)
+if ! have python3; then skip "pim persist scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

@@ -1117,8 +1117,10 @@ int main(void) {
                 none = ck && !strcmp(ck, "none");
                 json_free(&d);
             }
+            /* G before the unlock: no calendar or contact is saved between it and reading back what the cache has (#503) */
+            pthread_mutex_lock(&G);
             if ((got || none) && !cc_unlock(got ? CC_KEY : CC_PLAIN, got ? key : NULL)) {
-                pthread_mutex_lock(&G);
+                pim_cache_unlocked();
                 for (int i = 0; i < naccounts; i++) {
                     Account *a = accounts[i];
                     if (!a || a->stop) continue;
@@ -1126,12 +1128,13 @@ int main(void) {
                     if (j) job_push(a, j);
                 }
                 pthread_mutex_unlock(&G);
+                pim_changed_all();
                 JBuf b;
                 jb_init(&b);
                 jb_raw(&b, "{\"ev\":\"cache\",\"state\":"); jb_str(&b, cc_state());
                 jb_raw(&b, "}");
                 send_event(&b);
-            }
+            } else pthread_mutex_unlock(&G);
             explicit_bzero(key, sizeof key);
             break;
         }
