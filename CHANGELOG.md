@@ -554,6 +554,24 @@ In development (the latest release is 0.8.10.1-beta).
   uses is now kept under a lock, and the netlink sequence counter is atomic. New suite `build/netcache-test`: a source
   blocked like the hung driver leaves the caller waiting at most the bound and then answering at once (with the old
   synchronous read the same test hangs).
+- **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
+  kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
+  keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so
+  its cache starts "locked" and the key comes a few seconds later (`MQ_CACHEKEY`). Calendars were read only once, at
+  that locked start: nothing could be opened, the three empty first-run collections ("Personal", "Reminders",
+  "Contacts") stood in, and when the key came only mail accounts were synced again. The apps showed empty calendars,
+  and the next change wrote that empty list over what was on disk (the collection list and the default calendar's and
+  list's index), so the data of the earlier session was lost for good. Now, when the key comes, lord-maild reads the
+  calendars, reminders lists and address books it kept, under the same lock that guards every save (no save runs in
+  between), fills the collections in place (a sync thread may hold one), drops a first-run placeholder that held
+  nothing when the disk has one of its kind, writes a collection made while locked, and tells the apps everything
+  changed (`pim-changed` `all`). While locked, deleting an item or a collection no longer removes a file or folder an
+  earlier session kept under the same name. New test: `tests/mail_fixture/pim_persist_scenario.py` (in `make test`),
+  the real lord-maild through `maild-cli`, whose `mail_cache_key` now plays a keyring that opens late
+  (`LORD_TEST_CACHEKEY`, `LORD_TEST_CACHEKEY_LOCKED`; a test tool, never installed): calendars, an event, a reminder
+  and a rename survive two restarts with a late key, a calendar made while locked is kept, and no placeholder is left
+  beside them. It failed before the fix (10 checks). Collections already overwritten on an affected system are not
+  restored by this change.
 - **The installer: Install did nothing after the password was cleared.** The account's password and its repeat are
   secret fields that lord-server wipes five minutes after they were opened (a security limit, unchanged). Pressing
   Install in "Install LordOS now?" after that went back to the account's step but left the confirmation on top, so the
