@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07; 0.8.10.1 is the latest release), and one for the work in development after it (the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21, the latest release; the paper's current edition), and one for the work still in development after it (Android apps), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -370,9 +370,10 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
-## In development after 0.8.10.1 (the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
+## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
 
-The paper still names 0.8.10.1 Beta as the latest release. §10.3 no longer says "no Android container in LordOS" (the
+Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no
+`lordos-bridge-android` package and no Android image). §10.3 no longer says "no Android container in LordOS" (the
 decision of 2026-11-22 and 2026-11-24, superseded on 2026-12-06): it describes Android apps in LordOS's own unprivileged
 container as in development and not in a release, and the abstract points to it. Nothing below is in a release or
 claimed to work for users; nothing was tried on real hardware.
@@ -397,9 +398,9 @@ claimed to work for users; nothing was tried on real hardware.
 | 10.3 | (2026-12-14) An Android app the person chose ("Stop when its window closes", `android.stopOnClose`; "Run in the background" wins) is force-stopped 1 s after LordOS closes its last window; opt-in, never during the session's end, one compositor.log line per stop asked; root runs only `am force-stop --user 0 <pkg>` for a package in Android's app list, never Android's core or microG | `server/src/droid/droidshare.c` (`dsh_stop_*`, `verb_job`), `wl/wl.c` (`droid_stop_tick`, `wl_close_all`), `ui/js_sys.c` (`f_quit`), `build/droidshare-test`; LordOS-bridge `ctlproto.c` (`ctl_stop_pkg_ok`), `main.c` (`app <uid> stop`), `build/ctl-test`, `tests/droid_app_cli_test.sh` | Holds in the tests; not yet tried end to end on a VM |
 | 10.3 | (2026-12-19, renamed 2026-12-20) Settings → Android's "Version" row says "Android 17 · LordOS (build N)", N the image's own build number (`ro.lordos.image.build`, the dist directory's `-b<N>`), and never LineageOS's name; "Android 17 · LordOS" for an image built before the number; "—" for an image not started since it was installed or replaced; LineageOS and AOSP credited in About | Test (`build/droid-admin-test`, `tests/android_sys_model_test.mjs`, every catalog checked for "LordOS" and no base name; LordOS-bridge `droid-test`, `boot-check.sh`) | Holds in tests; not seen on screen with a numbered image yet (the first is the next build, b26) |
 
-## In development after 0.8.10.1 (the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
+## Work that became 0.8.10.2 (then "in development after 0.8.10.1"; the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
 
-§6.2 has a new bullet, marked in development. None of it is in a release.
+§6.2 has a new bullet, "since 0.8.10.2" in the paper's edition of 2026-12-21.
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -410,6 +411,35 @@ claimed to work for users; nothing was tried on real hardware.
 | 6.2 | 16 selection reads and 16 clipboard writes wait at a time, 4 each per app; another app's paste arrives whole | Test (`build/fifoshare-test`; `tests/wlfds_headless.sh` writers: 40 selections never answered and 40 pastes never read by one app, 16 KiB pasted whole by another) | Holds |
 | 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
 | 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
+
+## 0.8.10.2 (released 2026-12-21; the paper's edition of that day): unsaved work across a switch, Files' live and big folders, app search in every language, and fixes
+
+The paper's edition names 0.8.10.2 Beta as the latest release (with new images, without Android apps, which stay in
+development: §10.3 and the section above) and turns the "in development (after 0.8.10.1)" labels of the work merged since
+into "since 0.8.10.2" (§5.1 Files and Mail, §6.2, §6.7 Hands, §8, §9); §10.1 gets an "In 0.8.10.2" paragraph and the
+release table a row. §10.2's "Switching theme ... unsaved text is lost, with no warning" is replaced by what is still lost.
+Still in development or awaiting approval, and labelled so: Android apps, Sentinela and its model packages, the Brain on
+the GPU, `alma corregir`, `lord-nvgpu` on NVIDIA hardware.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 0, 10.1 | 0.8.10.2 Beta, released on 2026-12-21, is the latest release, with new images and without Android apps | `CHANGELOG.md` "0.8.10.2-beta"; `package.json` 0.8.10.2 | To verify at release |
+| 8 | A change of desktop style keeps unsaved work: the Text Editor's tabs (text, path, cursor, still unsaved), Notes written first, a PDF's annotations and form values replayed on the reopened file, a Photos edit and crop | Test (`theme_carry_model_test.mjs` 39, `appearance_unsaved_scene.mjs` 13, `pdf_carry_scene.mjs`, `pdf_carry_model_test.mjs` 13, `photos_carry_scene.mjs`, `tests/theme_switch_headless.sh` round 4) | Holds (headless) |
+| 8 | A live change of language or region keeps the same work, and Mail drafts, contacts and events being edited (isolated apps' host) and Databases forms | Test (`editor_locale_scene.mjs`, `pim_carry_scene.mjs`, `mail_compose_carry_scene.mjs`, `databases_carry_scene.mjs`) | Holds (headless); Databases' structure stash has no test of its own |
+| 8 | Work that can't be carried across a style switch (Databases' query not run or changes waiting for Apply, a PDF form's password field) makes Settings ask; Switch anyway is final and person-only | Test (`appearance_unsaved_scene.mjs`, `hands_deny_test.mjs`) | Holds |
+| 8 | PDF Viewer and Photos ask before a window with unsaved work closes; the window closes only once the copy is written | Test (`pdf_carry_scene.mjs`, `photos_carry_scene.mjs`) | Holds (headless) |
+| 8 | A minimized window's Photos crop and a minimized Mail, Linux or isolated window come back as they were; a compose window keeps its title after a language change | Test (`photos_carry_scene.mjs`, `surface_carry_scene.mjs` for Flow, Classic and Workspaces) | Holds (headless) |
+| 8 | No `lord-doc` helper is left running after a theme switch with a PDF open | Test (`tests/theme_switch_headless.sh` round 5) | Holds |
+| 10.2 | Still lost: a community style taken off by the watchdog and Ctrl+Alt+Shift+Backspace carry nothing; on a language change a Databases cell being edited, a row being added, a Reminders title being typed | `CHANGELOG.md` (TL-1 follow-up) | Known limitation |
+| 5.1 | Files follows the folders on screen with `lord.fs.watch` (at most 8 of the session's 16), a burst lists again once 250 ms after it calms and at most once a second; a folder that can't be watched is listed off the thread every 3 s (5 s on a share) | Test (`files_live_test.mjs`, 41 checks, five with real inotify) | Holds |
+| 5.1 | A folder is listed whole off the thread up to 50,000 entries (24 MB); a cut list, search, archive or Trash says so | Test (`fsasync-test`, `fsops-test`, `files_remote_test.mjs`, `cloud_model_test.mjs`, `tests/files_bigdir_scene` with 60,000 files) | Holds (headless) |
+| 5.1 | 50,000 files: listed in 0.24 s, the count shown in 1.4–1.9 s, longest stall 0.42–0.53 s, a scroll 40–75 ms, a click 60–110 ms; 100,000 in one window drew, a second ran the 256 MB heap out | Measured on the development PC (`tests/files_bigdir_scene`, headless) | Measured once |
+| 5.1 | The system search, its Store results and the official launchers find the 36 native apps by their names and everyday words in all 35 languages, case- and accent-insensitive | Test (`app_search_test.mjs`; `app_search_scene.mjs`, 54 checks in es, pt, en, fr, de and ja over Flow, Classic and Workspaces) | Holds (headless) |
+| 5.1, 6.7 | An agent's input never makes mail leave; an irreversible delete is final everywhere in the native apps, and `lord-maild` refuses an agent's delete for good | Test (`build/hands-test`, `tests/hands_e2e.py` `contacts_final`, `tests/mail_fixture/trash_scenario.py`) | Holds (headless and QA Round 15) |
+| 10.1 | Local calendars, events and reminders survive restarts when the cache key comes late (#503); collections already overwritten are not restored | Test (`tests/mail_fixture/pim_persist_scenario.py`, the real `lord-maild`, 10 checks failing before) | Holds (headless); not confirmed by the reporter |
+| 10.1 | The network interface list is read on a worker, waited for at most 200 ms, so a hung Wi-Fi driver no longer freezes the login screen (#369) | Test (`build/netcache-test`, a blocked source) | Holds in the test; not confirmed on the reporter's laptop |
+| 10.1 | An update fetches again a Packages list that failed to download, so Disk Formats installs exfatprogs (#462); `idxb_write`'s use-after-free fixed | Test (`build/pkg-test` `test_disk_formats`, `build/pkg-asan-test`); the refetch in `pkg.c` checked by hand in a chroot of the 0.8.10.1 ISO | The refetch has no automatic test |
+| 10.1 | The installer's "Erase the whole disk" turns Install on again: its dry run (`wipe`, the table's layout) is read whole and put in words | Test (`install_plan_test.c` erase plan, `installer_disk_model_test.mjs` against `install.c`'s `dry_run()`, `installer_advanced_scene`) | Holds (tests); a real erase install on the release image is part of the release QA |
 
 ## 0.8.10.1 (released 2026-12-07; the paper's edition of that day): web apps' memory out of sight, zram by default, the Cube style, the memory pressure guard, the installer on blank disks and util-linux tables
 

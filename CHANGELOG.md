@@ -597,7 +597,7 @@ In development (the latest release is 0.8.10.1-beta).
   lordos-disk-formats; 4,000 provided names that grow the string table, each still pointing at its package), and a new
   `build/pkg-asan-test` suite, the whole pkg-test under AddressSanitizer, which fails on the old `idxb_write`. The
   refetch in `pkg.c` has no automatic test (pkg-update has no seam for a local repository and a fixed PKG_DIR).
-- **The login screen froze after a wake on a MacBook with Broadcom (brcmfmac) Wi-Fi (issue #369).**
+- **The login screen froze after a wake on a laptop with Broadcom (brcmfmac) Wi-Fi (issue #369).**
   `lord.net.interfaces()` read `/proc/net/wireless` and asked nl80211 and rtnetlink on lord-server's only thread. A
   Wi-Fi driver that hangs after resume leaves that read in D state (holding the RTNL lock), and every click and key
   froze with it, on the login screen (its LAN address) and on the desktop (menu bar, Control Center, widgets). Now
@@ -1826,7 +1826,13 @@ In development (the latest release is 0.8.10.1-beta).
     grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
 
 ### Changed
-
+- **The paper and the site name 0.8.10.2-beta as the latest release (2026-12-21).** `web/content/paper/paper.{en,es,pt}.md`
+  and `meta.json` (version "0.8.10.2 Beta"): the work merged since 0.8.10.1 is labelled "since 0.8.10.2" (Files' live
+  folders, Mail's sending, Wayland limits per app, Hands' final deletes, unsaved work across a switch), Android apps stay in
+  development and the release ships without them; new text for big folders up to 50,000 items (with the development PC's
+  numbers), app search in every language, PDF and Photos asking before closing, and the fixes for #503, #369, #462 and the
+  installer's Erase; §10.2 no longer says a theme switch loses unsaved text, and lists what is still lost. A new section
+  in `docs/PAPER-VALIDATION.md`; features (desktops, mail-calendar, private-by-design) and the FAQ updated in en, es and pt.
 - Site and README: the arm64 downloads (the arm64 live ISO, the Raspberry Pi 5 image and the arm64 package) point at 0.8.10.1-beta, published for arm64 on 13 December 2026; the FAQ names 0.8.10.1 as the latest release.
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
   `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
