@@ -551,6 +551,19 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
+- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
+  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
+  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
+  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
+  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
+  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
+  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
+  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
+  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
+  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
+  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
+  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
+  it failed in the unseen session before the fix.
 - **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
   "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
   every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
