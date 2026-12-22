@@ -1805,6 +1805,12 @@ EOF
             run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
         done
     else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3) a Machines guest's apps mode: every theme draws only its windows, and its desktop comes back afterwards
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "guest-apps-scene-$th (sdk/guestwin.js guestAppsMode over themes/$th)" node tests/workspaces_test.mjs guest_apps_scene.mjs "$th"
+        done
+    else skip "guest-apps-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10.3, GitHub #478) the wallpaper slideshow in Flow: theme.json declares it and the desktop draws it
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "flow-slideshow-scene (sdk/slideshow.jsx over themes/default)" node tests/workspaces_test.mjs flow_slideshow_scene.mjs default

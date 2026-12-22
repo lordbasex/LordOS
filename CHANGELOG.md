@@ -241,6 +241,12 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Machines' apps mode: a LordOS guest whose desktop is Luna shows only its windows.** Luna never read `guestAppsMode`, so
+  its wallpaper (or its sky), the desktop icons, the widgets and the taskbar stayed in apps mode, and its taskbar could
+  show over a guest's window on the host. They now go, over black, and come back when apps mode ends, as in Flow, Classic,
+  Workspaces and Cube. Themes pinned to LordOS-themes-official with the fix. Test: the new `tests/guest_apps_scene.mjs`,
+  over each of the five official desktops, with a picture as the wallpaper and with none: in apps mode nothing is painted
+  outside the windows, whatever it is called, and afterwards all of it is back. Not checked in a running guest.
 - **Machines' apps mode: a window of a LordOS guest whose desktop is Workspaces lands where the host puts it.** Workspaces'
   tiler keeps every window off its display's frame header (a window whose top is above the work area goes down to it), and
   it kept doing so in apps mode, where the header isn't drawn and the host places each window over its own: a window put
