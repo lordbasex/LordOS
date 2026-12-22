@@ -44,6 +44,8 @@ import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.
 import { imageMenuItems } from './imageactions.js';
 import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, transferCheck, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
 import { PaneStrip, OtherPane } from './splitpane.jsx';
+import { createUndo } from './undo.js';
+import { opKey } from '../../sdk/fileundomodel.js';
 
 export function Icon({ size: s }) {
   return (
@@ -233,6 +235,19 @@ export default function Files() {
   const [diskList] = useDisks();
   useEffect(() => { setTimeout(warmDocs, 800); }, []);             // PDF Quick Preview without waiting for the helper
   const [msg, setMsg] = useState(null);
+  // Undo and Redo (undo.js): this window's history; a tick draws the Edit menu again when it changes
+  const [undoTick, setUndoTick] = useState(0);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+  const undo = useMemo(() => createUndo(() => { if (alive.current) setUndoTick((n) => n + 1); }), []);
+  // the onDone a copy or move of this window passes (sdk/fileops.js), settled as well when asking failed
+  const undoDone = (run, into) => {
+    const done = undo.transfer(into);
+    let r;
+    try { r = run(done); } catch (e) { done(); throw e; }
+    if (r && typeof r.catch === 'function') r.catch(() => done());
+    return r;
+  };
   const [sharing, setSharing] = useState(null);           // Cloud: the Share Link sheet's entry
   const [droidShare, setDroidShare] = useState(null);     // "Share with an Android app": the paths whose apps are listed
   const [offlineAsk, setOfflineAsk] = useState(null);     // Cloud: a file that isn't here, with the cloud out of reach
@@ -420,7 +435,7 @@ export default function Files() {
   const conflictOpts = useRef(null);
   conflictOpts.current = { canReplace: (p) => !cf.accountOf(p), t: tr };      // a cloud account's Trash deletes
   const askConflict = useRef((c) => new Promise((resolve) => setConflict({ c, resolve, all: false }))).current;
-  const send = useRef((paths, dir, move, known) => transferAsking(paths, dir, move, known, askConflict, conflictOpts.current)).current;
+  const send = useRef((paths, dir, move, known) => undoDone((onDone) => transferAsking(paths, dir, move, known, askConflict, { ...conflictOpts.current, onDone }))).current;
   // outside the home folder and the user's disks a folder is only browsed (lord.fs reads there but
   // doesn't write): the actions that change it are left out
   // on a slow folder that is asked off the thread too, with the space left (rdirs' folders: fs.isRemote)
@@ -596,7 +611,8 @@ export default function Files() {
     const name = freeName(at, tr('files.newFolder'));
     try {
       fs.mkdir(`${at}/${name}`);
-      if (withPaths && withPaths.length) transfer(withPaths, `${at}/${name}`, true);
+      const id = undo.newFolder(`${at}/${name}`);
+      if (withPaths && withPaths.length) undoDone((onDone) => transfer(withPaths, `${at}/${name}`, true, undefined, onDone), id);
       bump();
       setSelected(new Set([`${at}/${name}`]));
       setRenaming({ path: `${at}/${name}`, value: name });
@@ -635,7 +651,7 @@ export default function Files() {
         fs.renameAsync(r.path, to).then(() => { moveTags(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
         return;
       }
-      try { fs.rename(r.path, to); moveTags(r.path, to); bump(); setSelected(new Set([to])); } catch (e) { report(e); }
+      try { fs.rename(r.path, to); undo.rename(r.path, to); moveTags(r.path, to); bump(); setSelected(new Set([to])); } catch (e) { report(e); }
     };
     const ext = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
     const entry = byPath.get(r.path);
@@ -727,10 +743,12 @@ export default function Files() {
     // view at once and come back only if the move failed
     const slow = split.local.filter((p) => fs.isRemote(p));
     const quick = split.local.length - slow.length;
+    const noteTrash = undo.trashing();
     const gone = [];
     for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; gone.push(p); } catch (e) { report(e); } }
     // a local folder is listed off the thread too: what went leaves the view now, not when the new listing comes (a
     // second Delete meanwhile would ask for it again)
+    noteTrash(gone);
     if (gone.length) { rdirs.hide(gone); rdirs.settle(gone); const g = new Set(gone); setSelected((s) => (s.size ? new Set([...s].filter((p) => !g.has(p))) : s)); }
     if (n) { setMsg(tr('files.trashed', { count: n })); bump(); }
     // told to Hands' events bus (docs/HANDS.md "App events"): how many items went to the Trash and how many did not, never
@@ -799,7 +817,22 @@ export default function Files() {
       (e) => setMsg(e.message));
   };
   // next to each item: in the column view one picked in a deeper column stays in its own folder
-  const duplicate = (paths = selPaths) => { if (paths.length && blocked()) return; if (wDir && paths.length) for (const g of byFolder(paths)) transfer(g.paths, g.dir, false, knownNames(g.dir)); };
+  const duplicate = (paths = selPaths) => { if (paths.length && blocked()) return; if (wDir && paths.length) for (const g of byFolder(paths)) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
+  // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Edit menu): what this window did last, refused with the reason when the disk
+  // changed since (undo.js); deleting for good is never in the history
+  const undoLabel = (way) => { const e = undo.next(way); return e ? tr(way === 'undo' ? 'files.menu.undoOp' : 'files.menu.redoOp', { action: tr(opKey(e)) }) : tr(way === 'undo' ? 'files.menu.undo' : 'files.menu.redo'); };
+  const undoRun = (way) => {
+    const r = undo.run(way);
+    if (r.none) { setMsg(tr(way === 'undo' ? 'files.undo.nothing' : 'files.undo.nothingRedo')); return; }
+    const action = tr(opKey(r.entry));
+    if (r.wait) { setMsg(tr('files.undo.wait')); return; }
+    if (r.refused) setMsg(`${tr(way === 'undo' ? 'files.undo.cantUndo' : 'files.undo.cantRedo', { action })} ${tr(`files.undo.why.${r.refused}`, { name: fs.basename(r.path || '') })}`);
+    else if (r.error) report(r.error);
+    else setMsg(tr(way === 'undo' ? 'files.undo.undone' : 'files.undo.redone', { action }));
+    // stopped halfway: what already ran is said too
+    if ((r.refused || r.error) && r.partial) setMsg((m) => `${m || ''} ${tr('files.undo.partial')}`.trim());
+    bump();
+  };
   // Files another app copied are copied for real: a sheet first says how many, from which app and which ones
   // (Enter cancels), so a list put on the clipboard behind the person's back is never pasted unseen.
   const doPaste = () => {
@@ -807,12 +840,12 @@ export default function Files() {
     if (!wDir) return;
     const c = pastePlan();
     const ask = pasteAsk(c);
-    if (!ask) { paste(wDir, knownNames(wDir), c, askConflict, conflictOpts.current); return; }
+    if (!ask) { undoDone((onDone) => paste(wDir, knownNames(wDir), c, askConflict, { ...conflictOpts.current, onDone })); return; }
     const dir = wDir;
     const app = shortAppName(linuxAppFor(ask.from)) || ask.from || tr('files.confirm.pasteAnotherApp');
     const lines = [...ask.names, ...(ask.more ? [tr('files.confirm.pasteMore', { count: formatNumber(ask.more) })] : [])];
     setConfirm({ text: tr('files.confirm.pasteFrom', { count: ask.count, app }), detail: lines.join('\n'), ok: tr('files.menu.paste'), cautious: true,
-      run: () => paste(dir, knownNames(dir), c, askConflict, conflictOpts.current) });
+      run: () => undoDone((onDone) => paste(dir, knownNames(dir), c, askConflict, { ...conflictOpts.current, onDone })) });
   };
   // a provider for a file no app here opens, or the person's choice that starts a machine first (ops.js openEntry):
   // asked, with "Always open .ext files with …" when offerAlways
@@ -1246,6 +1279,7 @@ export default function Files() {
     if (mod && b === 'c') { if (selPaths.length) copyFiles(selPaths); return; }
     if (mod && b === 'x') { cutSel(); return; }
     if (e.ctrl && b === 'v') { doPaste(); return; }
+    if (e.ctrl && !e.alt && b === 'z') { undoRun(e.shift ? 'redo' : 'undo'); return; }
     if (mod && b === 'a') { selectAll(); return; }
     // [ and ] need a modifier on many layouts: the character itself counts, and ⌥← and ⌥→ work on all of them
     if ((mod && (b === '[' || e.key === '[')) || (e.alt && e.key === 'ArrowLeft')) { goBack(); return; }
@@ -1291,6 +1325,8 @@ export default function Files() {
         { label: tr('files.menu.closeTab'), hint: '❖W', onClick: () => closeTab(active) },
       ] },
       { label: tr('files.menu.edit'), items: [
+        { label: undoLabel('undo'), hint: 'Ctrl+Z', onClick: () => undoRun('undo'), disabled: !undo.next('undo') },
+        { label: undoLabel('redo'), hint: 'Ctrl+⇧Z', onClick: () => undoRun('redo'), disabled: !undo.next('redo') }, '-',
         { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copyFiles(selPaths), disabled: !sel.length },
         { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(), disabled: !sel.length || (readOnly && !roWhy) },
         { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) || (!wDir && !roWhy) },
@@ -1325,7 +1361,7 @@ export default function Files() {
       ] },
       { label: tr('files.settings.title'), items: [{ label: tr('files.settings.open'), hint: '❖,', onClick: () => setSheet('settings') }] },
     ]));
-  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split]);
+  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick]);
 
   // ---- view ----
   const columns = columnsOf(prefs);

@@ -260,7 +260,7 @@ export { agentRefused, handsKeyNode, keyFocused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
 // Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
 export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,
-  jobErrors as fileJobErrors, cancelJob as cancelFileJob, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles } from './fileops.js';
+  jobErrors as fileJobErrors, cancelJob as cancelFileJob, transfer as transferFiles, transferAsking as transferFilesAsking, pastePlan, paste as pasteFiles, jobsNow as fileJobsNow, moveExact as moveFileExact } from './fileops.js';
 export { pasteFrom, offerable, pasteAsk } from './clipfiles.js';
 export { freeNameOf, nameBytes, NAME_MAX, renameSelection } from './filenames.js';
 export { conflictChoices, planTransfer } from './fileconflicts.js';
