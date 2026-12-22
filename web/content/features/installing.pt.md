@@ -9,7 +9,7 @@ Pense numa empresa de mudanças que primeiro percorre a casa com você: anota qu
 ## Três formas de instalar
 
 - **Apagar o disco.** O LordOS ocupa o disco inteiro. Você confirma, com o disco nomeado, antes que qualquer coisa seja escrita.
-- **Ao lado do que existe.** O LordOS vai para o maior espaço livre do disco como uma partição nova, e cada partição existente fica exatamente como estava. Desde a 0.8.8 num computador iniciado por UEFI; desde a 0.8.10, também num iniciado em modo **BIOS legada**, num disco GPT: o GRUB vai então para o primeiro setor do disco e para uma partição de boot BIOS de 1 MB, e os dois são salvos antes e restaurados se algo falhar.
+- **Ao lado do que existe.** O LordOS vai para o maior espaço livre do disco como uma partição nova, e cada partição existente fica exatamente como estava. Desde a 0.8.8 num computador iniciado por UEFI; desde a 0.8.10, também num iniciado em modo **BIOS legada**, num disco GPT: o GRUB vai então para o primeiro setor do disco e para uma partição de boot BIOS de 1 MB, e os dois são salvos antes e restaurados se algo falhar. Em desenvolvimento (depois da 0.8.10.2), em UEFI: uma cópia do carregador de boot do LordOS vai também para a pasta de reserva do firmware, `EFI/BOOT`, só quando essa pasta não existe, assim o computador continua iniciando o LordOS se a entrada de boot dele se perder; o `EFI/BOOT` de outro sistema nunca é tocado.
 - **Avançado** (desde a 0.8.10). Você escolhe quais partições o LordOS usa, apaga, formata ou cria.
 
 ## Avançado: comece de um modelo e mude o que quiser

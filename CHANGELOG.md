@@ -88,6 +88,30 @@ In development (the latest release is 0.8.10.2-beta).
   the QA VM with the same four apps and the CPU loaded: 6 of 6 switches Luna → Cube → Workspaces → Flow → Luna → Flow →
   Workspaces kept every id, size and the focus on Settings; Android's queue peaked at 25 KiB (213 KiB, full, before);
   Android's mode and accent changed 5 to 6 s after each load.
+- **The installer: a LordOS installed beside another system on UEFI boots without its firmware entry (decided by the
+  maintainer 2026-12-21; waits until after 0.8.10.2).** "Beside what is there" (and Advanced keeping an existing EFI
+  partition) put GRUB only in `EFI/LordOS` with a `LordOS` firmware entry; firmware that forgets its entries, or a
+  deleted entry, left the computer with "No bootable option or device was found" (installer QA 2026-12-20, u28; copying
+  GRUB to `EFI/BOOT/BOOTX64.EFI` by hand fixed it). Now, **only when `EFI/BOOT` doesn't exist** on that EFI partition,
+  the installer also copies `EFI/LordOS`'s GRUB to `EFI/BOOT/BOOTX64.EFI` (`BOOTAA64.EFI` on arm64) and writes the
+  marker `EFI/BOOT/LORDOS.TXT` with the copy's SHA-256 (new `server/src/pkg/efifallback.{c,h}`). `mkdirat` itself
+  decides: an existing folder (another system's fallback loader), an empty one or a file of that name, in
+  any case, means nothing is written, renamed or removed there. A copy that fails is logged and removed, and the install
+  goes on (the firmware entry boots); a failed install removes the copy again, only when it is ours and alone in the
+  folder. The dry run lists the copy (`{"op":"efi","folder":"EFI/BOOT"}`, already readable by the wizard, no new
+  strings) only when a read-only probe mount (`mpp_esp_has_boot`) finds no `EFI/BOOT`, or when it can't tell; manual
+  mode's formatted EFI partition, which already got GRUB's `--removable`, now lists that write too. Updates: Debian's
+  `grub2/force_efi_extra_removable` stays false on a shared EFI partition (its postinst would rewrite `EFI/BOOT`
+  without asking whose it is); instead the package engine (`pkg.c`) calls `efifb_refresh` after its dpkg runs, which
+  copies `EFI/LordOS`'s GRUB over the fallback only while the marker is there and the loader's SHA-256 is one it records
+  (the marker holds both hashes during a refresh, so a crash leaves it ours). A loader another system put there, even
+  beside our marker, is never touched again. Systems installed before keep what they have (no migration). Tests: new
+  `build/efifallback-test` (absent → written; existing, empty or a file → untouched; ours → refreshed once; a replaced
+  loader → untouched by refresh and undo; forged marker, symlinked loader, failed write), `build/install-plan-test`
+  (the free/manual UEFI dry run with and without `EFI/BOOT`, and with the EFI partition formatted),
+  `tests/installer_disk_model_test.mjs` (the new lines read by `apps/installer/diskmodel.js`). `docs/ISO.md`,
+  `docs/PACKAGES.md`, `grubmeta.h`, the paper (§5.6), `docs/PAPER-VALIDATION.md` and the installing feature page say
+  the new rule.
 
 ### Documentation
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
