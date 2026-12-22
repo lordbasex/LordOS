@@ -30,7 +30,7 @@ import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dial
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
 import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder, setSidebarShown } from './prefs.js';
 import { placeKey, scrollFor, noteScroll, forgetScroll, swapScroll, copyScroll, OTHER } from './scrollmemo.js';
-import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections } from './sidebarmodel.js';
+import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections, sameVolumes } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
@@ -524,13 +524,14 @@ export default function Files() {
     if (args.ask === 'restoreAll') askRestoreAll();
     if (args.sheet === 'trashSettings') setSheet('settings:advanced');
   }, [args?.nonce]);
-  // the disks are looked at every 4 s; the window draws again only when they changed (the list is a new array each time:
+  // the disks are looked at every 4 s; the window draws again only when they changed, their free bytes aside
+  // (sameVolumes: those move with every write on the computer; the list is a new array each time:
   // every look drew the whole window, 231 nodes, and gave its menus again; ws216 QA, bug L)
   useEffect(() => {
     const id = setInterval(() => {
       let next;
       try { next = fs.volumes(); } catch (e) { return; }
-      setVolumes((old) => { try { return JSON.stringify(old) === JSON.stringify(next) ? old : next; } catch (e) { return next; } });
+      setVolumes((old) => (sameVolumes(old, next) ? old : next));
     }, 4000);
     return () => clearInterval(id);
   }, []);
