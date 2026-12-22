@@ -584,6 +584,14 @@ EOF
         77) skip "fsub" "build/lord-server-test and the default theme (make, npm run build)" ;;
         *) bad "fsub (tests/fsub_client.c, headless lord-server-test, #232)"; cat "$T/out" ;;
     esac
+    # (#398) a GPU app's buffers (Chromium's ABGR8888, the driver's layout) on the CPU path: read back and released, not
+    # refused ("could not import") nor held unshown
+    sh tests/gpudmabuf_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "gpudmabuf (tests/gpudmabuf_client.c, headless lord-server-test on the CPU path: GBM ABGR8888 buffers shown and released, #398)" ;;
+        77) skip "gpudmabuf" "a render node with GBM, build/lord-server-test and the default theme (make, npm run build)"; tail -2 "$T/out" ;;
+        *) bad "gpudmabuf (tests/gpudmabuf_client.c, headless lord-server-test, #398)"; cat "$T/out" ;;
+    esac
     # (#209) an X11 app's menus: an override-redirect and a POPUP_MENU window shown where X put them, clicked, hidden
     sh tests/xpopup_headless.sh >"$T/out" 2>&1
     case $? in

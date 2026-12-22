@@ -527,6 +527,32 @@ In development (the latest release is 0.8.10.2-beta).
   `themeCompileMs` and `shownMs` (from the process's start to the first frame of the session on a monitor; null
   headless).
 
+- **Chromium and Brave no longer die or freeze in a session composed on the CPU (GitHub #398, the case off the
+  monitor).** A session a remote viewer watches in the background (after the monitor locked or slept: the session
+  leaves the card and composes on the CPU), and any session composed on the CPU while an app renders on the GPU (screen
+  recording, protected windows with a viewer), refused Chromium's and Brave's buffers: they ignore the feedback's linear
+  formats and send tiled ABGR8888 dmabufs, which the CPU path can't map. The first one ended in the protocol error
+  `could not import`, so the browser died and wouldn't start again while the session stayed on the CPU; one in a format
+  the last GPU context had imported was held unshown, so an open browser kept its last picture, never got its buffers
+  back and looked frozen (its cursor still changed shape, clicks seemed lost) until the GPU came back. Reproduced with
+  Chromium 156 on a headless session watched through `remote.sock` on the development machine: `could not import` at
+  start, with or without a viewer. Now `wl.c` reads such a buffer back on a render node with `gpu/dmaread.c` (the second
+  EGL reader Machines already uses for Intel vGPU pictures: its own GBM device and surfaceless GLES2 context, never left
+  current), keeps its alpha (new `dmaread_rows_alpha`, and `dmaread_import_at` for a plane that doesn't start at 0) and
+  releases it at once, as a mapped linear buffer is; a buffer held when the session leaves the GPU is read back and
+  given back to its app the same way. The import is made once per `wl_buffer`, at its creation (which also checks that
+  it can be read), only for one plane of ARGB/XRGB/ABGR/XBGR8888 up to 8192 × 8192 (`map_linear`'s limits), on the
+  card's own render node or else the lowest-numbered one (the Raspberry Pi 5's vc4 has none). After the fix the same
+  Chromium opened, loaded pages, took typing and scrolled. Cost on lord-server's main thread (it waits for the app's
+  rendering of that buffer, as `map_linear`'s `DMA_BUF_IOCTL_SYNC` does): about 4 ms for a 1280 × 690 window on the
+  Intel UHD 630 (3.5 ms on average over 77 reads while scrolling, 9.2 ms the slowest). `LORD_CPU_DMAREAD=0`, and
+  `LORD_GPU=0`, turn it off. Tests: `tests/gpudmabuf_headless.sh` (new, in `make test`; `tests/gpudmabuf_client.c`
+  sends GBM ABGR8888 buffers in the driver's layout to a headless `lord-server-test`: each is released, the display
+  shows both halves of the last one in place, and with the reader off the old `could not import` comes back) and
+  `build/dmaread-test` (the alpha read byte for byte on Y-tiled and linear ARGB8888, and a plain read after it opaque).
+  Not verified: a session that composed on a real GPU first and then went to the CPU, and the Raspberry Pi's v3d. A
+  session that stays on its monitor keeps composing on the GPU with a viewer (no protected window: 0 counted in the
+  test), so a freeze seen on the monitor itself is not explained by this. `docs/GPU.md`, "GPU apps on the CPU path".
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
