@@ -7,7 +7,8 @@
 // view shows the tag dots, GitHub #99), tests/files_drag_scene.mjs (a drag in a big folder, GitHub #218),
 // tests/files_sidebar_scene.mjs (Files' sidebar, GitHub #303), tests/files_tabscroll_scene.mjs (each tab keeps its scroll, #407), tests/files_splitscroll_scene.mjs (each split pane keeps its scroll, #407), tests/monitor_grouped_scene.mjs (Monitor → Processes grouped, its badges, chain, Quit All and held order),
 // tests/monitor_freeze_scene.mjs (opening a group of 300 processes draws only the rows in sight, a few per pass),
-// tests/android_mic_hands_scene.mjs (Settings → Android's microphone is never an AI agent's, Claude Security F1).
+// tests/android_mic_hands_scene.mjs (Settings → Android's microphone is never an AI agent's, Claude Security F1),
+// tests/android_remove_scene.mjs (removing Android leaves ~/Android where it is).
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync } from 'node:fs';

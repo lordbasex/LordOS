@@ -393,7 +393,7 @@
   "write.why": "Mitä tapahtui",
   "general.moreLanguages": "Lisää kieliä",
   "general.langSince": "{name} vaatii LordOS {v} -levykuvan tai uudemman.",
-  "err.langImage": "Tämä levykuva ei voi käynnistyä tällä kielellä: valitse English, Español tai Português, tai uudempi levykuva.",
+  "err.langImage": "Tämä levykuva ei voi käynnistyä tällä kielellä: valitse English, Español (Argentina) tai Português, tai uudempi levykuva.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} tuettua mallia",
   "device.piNext": "Seuraavaksi valitset mallin. Ne käyttävät samaa LordOS-levykuvaa; malli määrää oikeat vinkit ja jäähdytysvalinnat.",

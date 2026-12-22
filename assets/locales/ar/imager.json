@@ -393,7 +393,7 @@
   "write.why": "ما الذي حدث",
   "general.moreLanguages": "لغات أخرى",
   "general.langSince": "تحتاج {name} إلى صورة LordOS {v} أو أحدث.",
-  "err.langImage": "لا يمكن لهذه الصورة البدء بتلك اللغة: اختر English أو Español أو Português، أو صورة أحدث.",
+  "err.langImage": "لا يمكن لهذه الصورة البدء بتلك اللغة: اختر English أو Español (Argentina) أو Português، أو صورة أحدث.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} طرازات مدعومة",
   "device.piNext": "بعد ذلك تختار الطراز. تستخدم نفس صورة LordOS؛ ويحدد الطراز النصائح وخيارات التبريد المناسبة.",

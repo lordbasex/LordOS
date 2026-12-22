@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, regionLabel } = await import(path.join(here, '../../sdk/localename.js'));
+const { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, uiLanguageName, regionLabel } = await import(path.join(here, '../../sdk/localename.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -88,6 +88,19 @@ eq('no names at all', regionLabel('eu_FR', () => null), 'eu_FR');
 eq('no lookup', regionLabel('eu_FR'), 'eu_FR');
 eq('a failing lookup', regionLabel('eu_FR', () => { throw new Error('x'); }), 'eu_FR');
 eq('search by language finds it', `eu_FR ${regionLabel('eu_FR', en)}`.toLowerCase().includes('basque'), true);
+// 0.8.10.3: LordOS's `es` is "Spanish (Argentina)" where LordOS's language is picked, next to "Spanish (Spain)"; Spanish in
+// general (a region's row, a dictionary, a voice, a translation) stays plain
+eq('es, picked as LordOS\'s language', [en, es, fr].map((c) => uiLanguageName('es', c)).join(' | '), 'Spanish (Argentina) | Español (Argentina) | Espagnol (Argentine)');
+eq('es-ES, picked', [en, es, fr].map((c) => uiLanguageName('es-ES', c)).join(' | '), 'Spanish (Spain) | Español (España) | Espagnol (Espagne)');
+eq('any other language: its own name', [uiLanguageName('pt', en), uiLanguageName('zh-Hant', es)].join(' | '), 'Portuguese | Chino tradicional');
+eq('a catalog without the country falls back', uiLanguageName('es', (k) => (k === 'languages.es' ? 'Spanish' : null)), 'Spanish');
+eq('no name, no lookup, a failing one', [uiLanguageName('qq', en), uiLanguageName('es'), uiLanguageName('es', () => { throw new Error('x'); })].join('|'), '||');
+eq('a region\'s row names Spanish plainly', [regionLabel('es_AR', en), regionLabel('es_MX', es)].join(' | '), 'Spanish · Argentina (es_AR) | Español · México (es_MX)');
+for (const lang of fs.readdirSync(path.join(here, '../../assets/locales'))) {
+  if (!fs.existsSync(path.join(here, `../../assets/locales/${lang}/meta.json`))) continue;
+  const look = catalog(lang), [plain, ...two] = ['languages.es', 'languages.es-AR', 'languages.es-ES'].map((k) => look(k) || '');
+  eq(`${lang}: plain Spanish, then its two countries' (${two.join(', ')})`, !!plain && !/[(（]/.test(plain) && two[0] !== two[1] && two.every((s) => s.startsWith(plain) && /[(（].+[)）]$/.test(s)), true);
+}
 // every catalog names the same languages as English, in that language
 const enLangs = Object.keys(JSON.parse(fs.readFileSync(path.join(here, '../../assets/locales/en/languages.json'), 'utf8')));
 eq('the catalog names the common languages', ['eu', 'br', 'oc', 'ca', 'fr', 'ast', 'en'].every((c) => enLangs.includes(c)), true);

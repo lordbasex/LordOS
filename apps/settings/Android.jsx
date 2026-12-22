@@ -4,7 +4,8 @@
 // itself, the apps allowed to keep running in the background, the apps the person chose to stop when their last window closes
 // (opt-in, so a messenger keeps its notifications; the two lists exclude each other), the microphone (off by default; person-only), the
 // shared folder ~/Android, the space it takes and "Remove Android": its data deleted (it can't go to the Trash: it
-// belongs to Android's own users), the person's ~/Android folder to the Trash, and for an administrator the images too.
+// belongs to Android's own users), and for an administrator the images too. The person's ~/Android folder stays, and
+// the dialog says so: it holds the protected ~/Android/From LordOS (fsops_protected), so it can't be moved.
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
 // microG (LordOS-bridge docs/proto/microg-eval.md, M1–M7, approved 2026-12-08): off by default; its card shows only
 // when the Android store can install from microG's own source (sdk/microg.js), with the honest list of what works and
@@ -92,7 +93,6 @@ export function AndroidSettings() {
     setMsg(null);
     try {
       await removeAndroid(all);
-      if (shared && exists(shared)) { try { fs.trash(shared); } catch (e) { /* the folder stays; Android's data is gone */ } }
       setMsg({ ok: true, text: tr('android.settings.removed') });
     } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
   };

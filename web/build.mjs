@@ -1383,7 +1383,9 @@ ${HAS_WLCONF ? `<p class="wc-also">${esc(t.pages.wlconf.fromTable)} <a href="${p
   // asking for one and translating
   {
     const L = t.pages.language;
-    const names = new Intl.DisplayNames([l], { type: 'language' });
+    // a language of one country with its country, as LordOS names it: "Spanish (Argentina)" (es) and "Spanish (Spain)"
+    const names = new Intl.DisplayNames([l], { type: 'language', languageDisplay: 'standard' });
+    const nameTag = (id) => ({ es: 'es-AR' }[id] || id);
     const cap = (s) => s.charAt(0).toLocaleUpperCase(l) + s.slice(1);
     // a small country flag on each card, decoration only (the name is the identifier): self-hosted flag-icons SVGs in
     // web/src/flags (MIT, web/src/flags/LICENSE), hashed like every asset; no flag when the file or region is missing
@@ -1437,7 +1439,7 @@ ${HAS_WLCONF ? `<p class="wc-also">${esc(t.pages.wlconf.fromTable)} <a href="${p
       const tags = [x.id === 'en' ? L.default : '', x.next ? L.newTag.replace('{next}', NEXT_LANG_VERSION) : '', x.direction === 'rtl' ? L.rtl : ''].filter(Boolean)
         .map((s) => `<span class="hw-st">${esc(s)}</span>`).join(' ');
       return `<li class="lg-card"><span class="lg-head">${flag(x.country)}<strong lang="${esc(x.id)}" dir="${x.direction === 'rtl' ? 'rtl' : 'ltr'}">${esc(x.name)}</strong></span>` +
-        `<span class="lg-en">${esc(cap(names.of(x.id) || x.english))}</span>${tags ? `<span class="lg-tags">${tags}</span>` : ''}</li>`;
+        `<span class="lg-en">${esc(cap(names.of(nameTag(x.id)) || x.english))}</span>${tags ? `<span class="lg-tags">${tags}</span>` : ''}</li>`;
     };
     const stats = linkBuilt('/legal/cookies-and-statistics/') ? `<a href="${pageUrl(l, 'legal/cookies-and-statistics')}">${esc(L.statsLink)}</a>` : esc(L.statsLink);
     const steps = L.steps.map(([h, p]) => `<li><strong>${esc(h)}</strong><span>${esc(p)}</span></li>`).join('\n');

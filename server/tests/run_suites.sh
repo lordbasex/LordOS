@@ -1621,7 +1621,9 @@ EOF
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
-    else skip "android-mic-hands-scene" "node and the repository's node_modules (npm install)"; fi
+        # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
+        run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
+    else skip "android-mic-hands-scene, android-remove-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs

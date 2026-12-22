@@ -8,7 +8,7 @@ import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
-  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
+  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, uiLanguageName, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
   DenyView, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
@@ -307,7 +307,7 @@ function AddLanguage({ langs, have, all, count, onAdd, onPick, escCleared }) {
   const t = useTheme();
   const { t: tr, lang } = useLocale();
   const [missing, setMissing] = useState(null);
-  const local = (id) => tOptional(`languages.${id}`) || tOptional(`languages.${id.split('-')[0]}`);   // es-ES: «Español de España»
+  const local = (id) => uiLanguageName(id, tOptional);   // es: «Español (Argentina)», es-ES: «Español (España)»
   const ready = langs.filter((l) => all || !have.includes(l.id)).map((l) => ({ id: l.id, name: l.name, english: l.english, local: local(l.id),
     right: have.includes(l.id) ? tr('settings.lang.inList') : l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '' }));
   // zh is listed while neither zh-Hans nor zh-Hant is installed

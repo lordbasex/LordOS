@@ -41,6 +41,12 @@ eq('it boots the live system', words.includes('boot=live'), true);
 eq('no other entry asks for it', entries.filter((m) => m[2].includes('lordos.check')).length, 1);
 eq('it is not the default entry', entries[0] && entries[0][1].startsWith('LordOS'), true);
 
+// the language entries are named as the installer and Settings name the language (meta.json): 0.8.10.3, "Español (Argentina)"
+for (const id of ['es', 'pt', 'fr']) {
+  const name = JSON.parse(fs.readFileSync(path.join(root, `assets/locales/${id}/meta.json`), 'utf8')).name;
+  eq(`the ${id} entry's name`, entries.filter((m) => m[2].split(/\s+/).includes(`lordos.lang=${id}`)).map((m) => m[1].split(' · ')[1]).join(), name);
+}
+
 const theme = fs.readFileSync(path.join(root, 'tools/iso/grub/lordos/theme.txt'), 'utf8');
 const num = (k) => Number(new RegExp(`^\\s*${k} = (\\d+)\\s*$`, 'm').exec(theme)?.[1]);
 const menu = theme.slice(theme.indexOf('+ boot_menu'));

@@ -11,7 +11,7 @@ Thai and Azerbaijani; then Catalan, Filipino and Swahili), and since 0.8.10.3 (i
 ships complete, never partial, and that every text added or changed in English reaches every language in the same
 release or pre-release. More languages are added with packs, without touching code.
 
-**Settings → Language & Region → Preferred languages** lists English, Español and Português by
+**Settings → Language & Region → Preferred languages** lists English, Español (Argentina) and Português by
 default. The section's header says how many languages LordOS is in ("LordOS is in 36 languages"), counted from the
 languages the session really has (the bundled ones translated in full, the number lordos.org/language gives; never a
 number written in the page). Each row names the language in itself and in English, and says its place: **Primary**,
@@ -39,7 +39,7 @@ at the part that explains how languages are chosen and holds the request form's 
 says so and gives the address. The rules (the count, the places, when each button is on) are
 `apps/settings/langmodel.js`, tested by `server/tests/lang_model_test.mjs`; the page is checked by the headless scene
 `server/tests/settings_language_scene` (es, en, ar, fr and de).
-The login screen's language button (a globe and the language's name) shows English, Español and
+The login screen's language button (a globe and the language's name) shows English, Español (Argentina) and
 Português first and then the other languages LordOS ships. The list is never taller than the main display
 allows and scrolls (the wheel, its bar, ↑ ↓, Home, End, Page Up and Page Down, a name's first letters; Enter
 chooses, Esc closes), and it opens with the language in use in sight (`themes/greeter/popup.js`; since
@@ -113,7 +113,7 @@ formatNumber(1234.5, 2)            // "1.234,50" (es_AR) / "1,234.50" (en_US)
 - App names come from `apps.json` (`appName(app)`); if there is no translation, from
   `manifest.json` (whose `name` and `description` are English).
 - **English is the default language** and the fallback: a new user, the greeter, the live system
-  (unless GRUB's Español, Português or Français entry passes `lordos.lang`; Italian is chosen in Settings, the boot menu has no room for another entry) and the installer start in English.
+  (unless GRUB's Español (Argentina), Português or Français entry passes `lordos.lang`; Italian is chosen in Settings, the boot menu has no room for another entry) and the installer start in English.
   A language saved in `settings.json` is always kept.
 - Changing the language remounts the whole interface. Windows, tabs and sessions live in stores
   and are kept. That's why lists containing text can't be module-level constants: they are built
@@ -679,8 +679,18 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 
 | Id | Name | Region | Plural | Direction | Digits | Script font |
 |---|---|---|---|---|---|---|
+| `es` | Español (Argentina) | es_AR | one-other | ltr | 0–9 | Inter |
 | `es-ES` | Español (España) | es_ES | one-other | ltr | 0–9 | Inter |
 
+- **The names.** Since 0.8.10.3 (in development) `es` is called **Español (Argentina)**, "Spanish (Argentina)" in English,
+  everywhere a language is picked or shown: the login screen, the installer and the first start, Settings, the Imager, the
+  ISO's boot menu and lordos.org/language. Until then it was "Español". Only the name changed: the code is still `es`, and
+  no saved setting changes. It comes from `assets/locales/es/meta.json`; its name in another language is
+  `languages.es-AR` in that language's `languages.json` (`uiLanguageName` in `sdk/localename.js`, CLDR's name in its
+  "language (country)" form, as `languages.es-ES` is too). `languages.es` stays plain "Spanish", for what isn't one
+  country's: a region's row ("Spanish · Argentina (es_AR)"), a spelling dictionary (named with its own country), a voice,
+  a text recognition package, the language a mail is written in, and ✨ AI's and Alma's translation into Spanish, whose
+  request asks the model for Spanish, not for Argentina's.
 - **Which one starts.** `es_ES.UTF-8` gives es-ES; every other Spanish country (`es_AR`, `es_MX`, `es_US`…) gives es
   (`languageOfLocale` in `sdk/localename.js`: the id of the language for that very country first, then the language;
   the same rule in C, `server/src/web/weblangid.h`). Spanish without a region chosen gets `es_AR`, its own region.
