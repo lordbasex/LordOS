@@ -268,7 +268,7 @@ In a new `server/src/share/fileshare_admin.c`, table `FILESHARE_ADMIN_ACTIONS`. 
 | Action | Argument | What it does |
 |---|---|---|
 | `fileshare-prepare` | none | Refuses with `fileshare.otherSamba` if Samba is already in use here (section 12). Else links `smbd`, `nmbd`, `samba-ad-dc` and `winbind` `.service` in `/etc/systemd/system` to `/dev/null` where nothing is there yet, and notes which ones it made |
-| `fileshare-set` | `on` or `off` | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, remembers the networks connected now (section 11.2), `systemctl enable --now` of the two units of section 11.2 and the announcement. Sent again on another network, it adds that one ("Share here too"). off: `disable --now`, announcement removed, networks forgotten |
+| `fileshare-set` | `on` or `off` | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, remembers the networks connected now (section 11.2), `systemctl enable --now` of the two units of section 11.2 and the announcement. Sent again on another network, it adds that one ("Share here too"). off: `disable --now`, announcement removed |
 | `fileshare-folder` | `set`, name, path, `ro`\|`rw`, people, `0`\|`1` (guests) — or `remove`, name | adds, changes or removes one share of the **calling** user |
 | `fileshare-password` | `set`, user, password — or `remove`, user | the sharing password of a person's account (uid 1000–59999) |
 | `fileshare-devices` | `recent` or `older` | section 9 |
@@ -455,6 +455,8 @@ The ranges are fixed in the unit. No action or field changes them.
 
 ### 11.2 Only where it was turned on
 
+*The network check below, `lord-sharenet`, was approved by the maintainer on 2026-12-22 and is in `AGENTS.md`.*
+
 **A private address is not a trusted network.** A café's Wi-Fi also uses 192.168.x.x. There, the password, signing and
 encryption protect the folders, but the computer is visible and guest folders are open. So sharing runs only on the
 networks where an administrator turned it on. On any other it pauses, and **it never starts on a new network alone**.
@@ -504,8 +506,8 @@ starts once the router has been seen.
 It writes what it sees to `/run/lordos-fileshare-net/state` (the kind and name of the network and whether it is known)
 for the page and the notice: "Folder sharing is paused on *Café*. [Share here too]". The button is
 `fileshare-set on`, by an administrator. Root works out the network again by itself: nothing from the page or from
-`lord-sharenet` is written to the list. At most 16 networks. Turning sharing off forgets them all, so turning it on
-again starts with the network of that moment.
+`lord-sharenet` is written to the list, and only `fileshare-set on` writes it. At most 16 networks. Turning sharing off
+and on again starts a new list with the network of that moment; said while it is on, it adds to it.
 
 ### 11.3 Being found
 
@@ -588,6 +590,18 @@ pause on other networks, from the first version.
 
 If the sandboxed unit needs any capability, address, path or privilege that isn't in that entry, the work stops and
 asks.
+
+**Proposed wording, NOT yet in `AGENTS.md`.** Trying it on a machine (stage 0) needed three corrections. None of them
+adds a privilege; they are for the maintainer to add if he wants them written there:
+
+> - `lord-sharemount` first enters PID 1's mount namespace (`/proc/1/ns/mnt`, checked to be a mount namespace), because
+>   systemd gives a unit's `+` lines one of their own, where the mounts would be lost. It does so before it reads
+>   anything, and there it only mounts and unmounts under `/run/lordos-fileshare/s`. Every path of a person is looked up,
+>   checked and mounted in that one namespace. The mounts are also private, and read only when nobody may write.
+> - `/run/lordos-fileshare/s` is root's and only `lordos-share`'s group may enter (0750): through a mount a folder is
+>   reached without passing by its home.
+> - The units' system call filter answers "not permitted" instead of killing (`SystemCallErrorNumber=EPERM`; Samba asks
+>   for disk quotas), and also leaves out `@privileged`, `@resources` and `@keyring`.
 
 The dependency table in [ARCHITECTURE.md](ARCHITECTURE.md) gets a note beside Xwayland's: Samba is a separate program,
 installed on demand, linked by nothing.
