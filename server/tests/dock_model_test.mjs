@@ -267,6 +267,10 @@ eq('badge: never more than 60 % of the icon at the minimum', dockBadgeMetrics(20
     && /dockActivate\(e, \{ toggle: false \}\)/.test(src('themes/classic/components/Taskbar.jsx')), true);
   const meta = await import(path.join(here, '../../sdk/thememeta.js'));
   eq('wiring: dockClickMinimize is a supports name', meta.SUPPORTS.includes('dockClickMinimize'), true);
+  eq('wiring: a community theme may declare it', meta.communitySupports(['dock', 'dockClickMinimize']).includes('dockClickMinimize'), true);
+  eq('wiring: only a theme that lists it minimizes on a click (the row is hidden elsewhere)',
+    /dockClickMinimizeOn = \(\) => dockPrefs\(\)\.dockClickMinimize && \(runningTheme\(\)\.supports \|\| \[\]\)\.includes\('dockClickMinimize'\)/.test(dock)
+    && /on: dockClickMinimizeOn\(\)/.test(dock), true);
   for (const th of ['default', 'classic', 'luna', 'cube'])
     eq(`wiring: the ${th} theme declares dockClickMinimize`, JSON.parse(fs.readFileSync(path.join(here, '../../themes', th, 'theme.json'), 'utf8')).supports.includes('dockClickMinimize'), true);
   eq('wiring: Settings has the row', /settings\.dock\.clickMinimize'/.test(src('apps/settings/Dock.jsx')), true);

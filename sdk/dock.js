@@ -31,6 +31,7 @@ import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { useWindows, wm, windowMenuTitle, windowAccent, appIdOf, getApp, windows, setDisplayAssignment, isLiveSystem, activeDesktop, onActiveDesktop } from './windows.js';
 import { pickWindow } from './desktopmodel.js';
+import { runningTheme } from './runningtheme.js';
 import { desktopSuffix } from './desktops.js';
 import { cleanWindowLabel } from './windowlistmodel.js';
 import { windowProfile } from './browserprofiles.js';
@@ -296,17 +297,20 @@ export function launchDockItem(id) {
 // With Settings → Desktop & Dock → "Minimize on click" (GitHub #427, off by default), a click on the app in front
 // minimizes all its windows on this desktop instead of moving to the next one, and a click on an app whose windows here
 // are all minimized brings back the ones that click minimized (dockmodel.js dockClickAction). Only wm.minimize and
-// wm.focus, the paths the window buttons and the switcher use, so it is the same for LordOS apps, isolated apps and
-// Linux (Wayland and Xwayland) windows, and every guard of those paths still applies. opts.toggle: false for callers
+// wm.focus, the paths the window buttons and the switcher use, so LordOS apps, isolated apps and Linux windows take the
+// same path and every guard of it still applies. opts.toggle: false for callers
 // that aren't a click on the item (the menu's Open, keyboard shortcuts): they only bring the app up.
+// Only in a theme whose theme.json lists "dockClickMinimize" in "supports" (Flow, Classic, Luna, Cube; a community theme
+// that opts in): the switch shows only there, so a theme where it is hidden never minimizes on a click.
 const clickMinimized = new Map();   // entry id → the window ids its last minimizing click hid
+export const dockClickMinimizeOn = () => dockPrefs().dockClickMinimize && (runningTheme().supports || []).includes('dockClickMinimize');
 export function dockActivate(e, opts = {}) {
   if (e.launcher) { e.onOpen?.(); return; }
   if (!e.windows.length) { if (!launchDockItem(e.id) && e.launcherId) launchApp(e.launcherId); return; }
   const top = wm.focused();
   const wants = e.windows.find((w) => w.attention);
   const act = opts.toggle === false || wants ? null
-    : dockClickAction(e.windows, { on: dockPrefs().dockClickMinimize, focused: top, active: activeDesktop.get(), remembered: clickMinimized.get(e.id) });
+    : dockClickAction(e.windows, { on: dockClickMinimizeOn(), focused: top, active: activeDesktop.get(), remembered: clickMinimized.get(e.id) });
   if (act?.action === 'minimize') { clickMinimized.set(e.id, act.ids); for (const id of act.ids) wm.minimize(id); return; }
   if (act?.action === 'restore') { clickMinimized.delete(e.id); for (const id of act.ids) wm.focus(id); return; }
   const own = parseDockId(e.id);

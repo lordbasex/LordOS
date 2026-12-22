@@ -59,9 +59,14 @@ In development (the latest release is 0.8.10.2-beta).
   agent's restore refusals). Clicks that aren't on the item never minimize: the menu's Open, an app's keyboard binding,
   Classic's ❖+number and its overflow menu call `dockActivate(entry, { toggle: false })`. New setting
   `dockClickMinimize` (a new key that defaults to off: no migration). The row is translated into every UI language.
+  It acts only in a theme that lists `dockClickMinimize`, so a theme where the row is hidden never minimizes on a click.
   Tests: `server/tests/dock_model_test.mjs` (the decision: off, one and several windows, some minimized, other desktops,
   picture in picture, remembered windows, junk; and the wiring), `theme_supports_test.mjs` and
-  `workspaces_model_test.mjs` (the themes' `supports`).
+  `workspaces_model_test.mjs` (the themes' `supports`), `bar_dock_options_scene` (a LordOS window through
+  `dockActivate` in a headless session) and the new `dock_click_scene` (a real Wayland client's window from
+  `build/deco-client`, in Flow with real pointer presses on its Dock item, in Classic and Luna through `dockActivate`;
+  in `make test`). Not exercised by a scene: Cube, an isolated app's window and an Xwayland window, which go through
+  the same `wm.minimize` and `wm.focus`. Settings' search finds the row (`apps/settings/searchkeys.js`).
 
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's

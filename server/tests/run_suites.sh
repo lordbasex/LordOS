@@ -2030,6 +2030,18 @@ EOF
             *) bad "bar-dock-options-scene $lg $md (tests/bar_dock_options_scene, headless lord-server)" ;;
         esac
     done
+    # (GitHub #427) Desktop & Dock → Minimize on click over a real Linux window (build/deco-client): off nothing changes,
+    # on a click minimizes the app in front and the next brings it back; a real press on Flow's Dock item, the SDK's
+    # dockActivate (what their taskbars call) in Classic and Luna
+    for th in default classic luna; do
+        [ -x build/deco-client ] || { skip "dock-click-scene $th" "build/deco-client (make build/deco-client)"; continue; }
+        SCENE_TIMEOUT=60 sh tests/app_scene_headless.sh dock_click_scene "$T/scene" "$th" en >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
+            77) skip "dock-click-scene $th" "build/lord-server, build/deco-client and themes/$th/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
+        esac
+    done
     # (0.8.9.6.1) Workspaces' top band: the activity strip never over the status cluster (Arabic at 1600 px, German
     # on a narrow screen), the accent under the activity in view
     for c in "ar 1600x900" "de 1024x768" "en 1280x800"; do

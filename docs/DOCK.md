@@ -186,13 +186,14 @@ before the usual click:
 A window that asked for attention still comes first; picture in picture is never minimized or brought back by it;
 an app's own click (`registerDockActivate`, below) comes after it, so Machines minimizes like any other app when it is in
 front. It replaces the click that moved to the app's next window (❖` still does that). Only `wm.minimize` and
-`wm.focus`, so LordOS apps, isolated apps and Linux windows (Wayland and Xwayland) behave the same and every guard of
-those paths still applies. What isn't a click on the item never minimizes: the menu's Open, an app's keyboard binding
+`wm.focus`, so LordOS apps, isolated apps and Linux windows take the same path and every guard of it still applies. What isn't a click on the item never minimizes: the menu's Open, an app's keyboard binding
 (`sdk/appshortcuts.js`), Classic's ❖+number and its overflow menu call `dockActivate(entry, { toggle: false })`.
 Classic's taskbar keeps minimizing a single focused window with the switch off, as it always has. Themes: Flow, Classic,
 Luna and Cube; a community theme lists `dockClickMinimize` in its `theme.json` `"supports"` when its Dock or taskbar
-calls `dockActivate(entry)` on a click, and its Desktop & Dock page then shows the row. Tests:
-`server/tests/dock_model_test.mjs`.
+calls `dockActivate(entry)` on a click, and its Desktop & Dock page then shows the row. A theme that doesn't list it never
+minimizes on a click, even with the switch on from another style. Tests: `server/tests/dock_model_test.mjs`,
+`tests/app_scene_headless.sh bar_dock_options_scene` (a LordOS window) and `dock_click_scene` (a real Wayland client in
+Flow, with real presses on its Dock item, Classic and Luna); Cube, isolated and Xwayland windows not by a scene yet.
 
 **Open at Login and Assign To (0.8.5).** Options › **Open at Login** (every item except the
 shell's own) adds the item to `settings.loginApps`; once per session, about 3 s after it starts, each
