@@ -8,7 +8,7 @@ import {
   STILL_SECTIONS, GALLERY_FILTERS, stillId, stillOf, stillVariants, videoVariants, isStill, stillCatalog, motionCatalog, storeName,
   storeIndex, onDisk, qualityOf, autoQuality, displayQuality, variantFor, variantsToGet, drawnVariant, qualityPlan, stillWallpaper,
   stillEntry, motionEntry, motionHere, builtinEntry, mineEntry, matchesQuery, filterItems, filterCounts, collectionOrder, groupCollections,
-  collectionCard, collectionBytes, downloadPlan, filesOnDisk, usedBytes, idsInUse, freeUpPlan, twinMap, catalogOnly, twinExtra, withTwin,
+  collectionCard, collectionBytes, downloadPlan, filesOnDisk, usedBytes, idsInUse, freeUpPlan, myPicturesAfterAdd, twinMap, catalogOnly, twinExtra, withTwin,
 } from '../../sdk/wallpapergallery.js';
 
 let ok = 0, bad = 0;
@@ -155,6 +155,18 @@ eq('a slideshow keeps its collection', [...idsInUse({ slideshow: { on: true, cat
 eq('a slideshow of your pictures keeps them', [...idsInUse({ slideshow: { on: true, category: 'mine' }, wallpaperImages: ['image:0000000000000001', 'image:0000000000000002'] }, catalog)].sort(),
   ['image:0000000000000001', 'image:0000000000000002']);
 eq('stopped, they are free again', [...idsInUse({ slideshow: { on: false, category: 'mine' }, wallpaperImages: ['image:0000000000000001'] }, catalog)], []);
+// (0.8.10.3, GitHub #478) Your pictures after adding some: the new ones first, at most max; the copies pushed out are
+// deleted unless a display or the login screen shows them (the only rule here that deletes files)
+{
+  const im = (n) => `image:${String(n).padStart(16, '0')}`;
+  const old = [1, 2, 3, 4].map(im);
+  eq('added: first, in the order chosen', myPicturesAfterAdd(old, [im(9), im(8)], 10).next, [im(9), im(8), ...old]);
+  eq('added again: moved to the front, not doubled', myPicturesAfterAdd(old, [im(3), im(3)], 10), { next: [im(3), im(1), im(2), im(4)], drop: [] });
+  eq('over the limit: the oldest leave and are deleted', myPicturesAfterAdd(old, [im(9), im(8)], 4), { next: [im(9), im(8), im(1), im(2)], drop: [im(3), im(4)] });
+  eq('one still on a display, the login screen or every display stays on disk',
+    myPicturesAfterAdd(old, [im(9), im(8)], 3, { wallpaper: im(3), wallpapers: { 'DP-1': im(4) }, loginWallpaper: im(2) }).drop, []);
+  eq('junk in, nothing deleted by mistake', myPicturesAfterAdd(null, [im(1)], 60), { next: [im(1)], drop: [] });
+}
 eq('a slideshow that is off keeps nothing', [...idsInUse({ slideshow: { on: false, category: 'abstract' } }, catalog)], []);
 eq('random keeps every downloaded video', [...idsInUse({ motion: { '*': 'random' }, motionFiles: { 'earth-orbit': '1080.hevc' } }, catalog)].sort(), ['earth-orbit', 'random']);
 

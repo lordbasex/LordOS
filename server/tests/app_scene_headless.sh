@@ -113,6 +113,9 @@
 # pointer on the lights, focused and unfocused, then the tiling menu from it; run it with default, dark and light, and ar).
 # settings_motion_add_scene (GitHub #468: Settings → Wallpaper → "Add video…" opens its file dialog over the window, in
 # sight, not inside its section far down the scrolled page; the GPU codecs are stubbed, nothing is played).
+# flow_slideshow_mine_scene (0.8.10.3, GitHub #478: Flow's slideshow on Your pictures: two copies where wallpaper-image
+# keeps them, drawn through "thumb:" sources, Settings → Wallpaper offering the slideshow in Flow, the next change after
+# a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

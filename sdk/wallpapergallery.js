@@ -314,5 +314,15 @@ export function idsInUse(s, items, defaults = []) {
   if (sl && sl.on === true && sl.category === 'mine' && Array.isArray(s.wallpaperImages)) for (const id of s.wallpaperImages) add(id);
   return out;
 }
+// (0.8.10.3, GitHub #478) Your pictures after some are added: the new ones first (in the order chosen), then the ones
+// already there, at most max. drop: the copies that left the list and no display or login screen shows (settings s),
+// which Settings deletes from the home folder; the others stay on disk. Returns { next, drop }.
+export function myPicturesAfterAdd(before, added, max, s = {}) {
+  const old = Array.isArray(before) ? before : [];
+  const fresh = [...new Set(Array.isArray(added) ? added : [])];
+  const next = [...fresh, ...old.filter((x) => !fresh.includes(x))].slice(0, Math.max(0, max | 0));
+  const shown = new Set([s.wallpaper, s.loginWallpaper, ...Object.values(s.wallpapers || {})]);
+  return { next, drop: old.filter((id) => !next.includes(id) && !shown.has(id)) };
+}
 // What "Free up space" deletes: every catalog file on disk whose item isn't in use. [{ it, v, size }]
 export const freeUpPlan = (items, index, inUse) => filesOnDisk(items, index).filter((f) => !inUse.has(f.it.id));

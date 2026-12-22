@@ -15,13 +15,13 @@ import {
   slideshowPatch, slideshowPrefs, themes, displayLabel, displayFor, WALLPAPER_CATEGORIES, GREETER_WALLPAPER, themeDefaultWallpaper, setLoginStill, setLoginImage,
   addWallpaperImage, removeWallpaperImage, userWallpaperName, MOTION_RATES, motionBusy, motionItems, motionThumb, motionPoster, motionDownloads, useCodecs,
   downloadMotion, removeMotion, setLoginMotion, variantFor as motionVariantFor, userVideoProblem, media, screenDisplays, errorText,
-  stillItems, twinItems, stillThumb, stillStore, stillFiles, fetchCatalogFile, removeCatalogFile, formatBytes, MAX_WALLPAPER_IMAGES, fs,
+  stillItems, twinItems, stillThumb, stillStore, stillFiles, fetchCatalogFile, removeCatalogFile, formatBytes, MAX_WALLPAPER_IMAGES, myWallpapers, fs,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   GALLERY_FILTERS, QUALITIES, stillOf, qualityOf, variantsToGet, qualityPlan, stillEntry, motionEntry, builtinEntry, mineEntry, filterItems,
   filterCounts, collectionOrder, groupCollections, collectionCard, collectionBytes, downloadPlan, usedBytes, idsInUse, freeUpPlan, twinExtra,
-  displayQuality,
+  displayQuality, myPicturesAfterAdd,
 } from '../../sdk/wallpapergallery.js';
 import { MOTION_BATTERY, MOTION_FPS_CAPS, MOTION_CACHE_MB, motionCacheMb } from '../../sdk/motionmodel.js';
 import { Stack, Section, SettingRow, Note, Actions, PopUp, tint } from './ui.jsx';
@@ -338,7 +338,7 @@ function MyPhotos({ entries, ctx }) {
   const [s, set] = useSettings();
   const [picking, setPicking] = useState(null);         // 'files' | 'folder' | null
   const [busy, setBusy] = useState(null);               // null, or { done, total } while adding
-  const ids = s.wallpaperImages || [];
+  const onDisk = myWallpapers(s).length;                // the slideshow goes through the ones still on disk
   // adds the pictures one after another; one picture also becomes the wallpaper, as before
   const addAll = async (paths) => {
     setPicking(null);
@@ -354,12 +354,10 @@ function MyPhotos({ entries, ctx }) {
     setBusy(null);
     if (added.length) {
       const now = settingsNow();
-      const before = now.wallpaperImages || [];
-      const next = [...added.reverse(), ...before.filter((x) => !added.includes(x))].slice(0, MAX_WALLPAPER_IMAGES);
-      set({ wallpaperImages: next });
       // the oldest that left the list leave the disk too, unless a display or the login screen still shows them
-      const shown = new Set([now.wallpaper, now.loginWallpaper, ...Object.values(now.wallpapers || {})]);
-      for (const id of before) if (!next.includes(id) && !shown.has(id)) removeWallpaperImage(id).catch(() => {});
+      const { next, drop } = myPicturesAfterAdd(now.wallpaperImages, added, MAX_WALLPAPER_IMAGES, now);
+      set({ wallpaperImages: next });
+      for (const id of drop) removeWallpaperImage(id).catch(() => {});
       if (list.length === 1) await ctx.use(mineEntry({ id: added[0] }, ''), ctx.login ? 'login' : 'desktop', 'auto');
     }
     if (failed) ctx.setNote(errorText(failed));
@@ -380,7 +378,7 @@ function MyPhotos({ entries, ctx }) {
       <Actions style={{ paddingVertical: spacing.s }}>
         <Button small disabled={!!busy} label={busy ? tr('settings.wallpaperImage.adding', { done: busy.done + 1, total: busy.total }) : tr('settings.wallpaperImage.choose')} onClick={() => setPicking('files')} />
         <Button small disabled={!!busy} label={tr('settings.wallpaperImage.chooseFolder')} onClick={() => setPicking('folder')} />
-        {ctx.slideshow && !ctx.login && ids.length >= 2 ? (
+        {ctx.slideshow && !ctx.login && onDisk >= 2 ? (
           <Button small disabled={!!busy || showing} label={tr('settings.wallpaperGallery.useSlideshow')} onClick={() => set(slideshowPatch(s, { on: true, category: 'mine' }))} />
         ) : null}
         {ctx.login && userWallpaperName(s.loginWallpaper) ? <Button small label={tr('settings.motion.loginDefault')} onClick={ctx.loginDefault} /> : null}
