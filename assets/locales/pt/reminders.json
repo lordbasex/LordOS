@@ -36,6 +36,7 @@
   "priority": "Prioridade",
   "save": "Salvar",
   "saveFailed": "Não foi possível salvar",
+  "lockedSave": "Não é possível salvar enquanto o chaveiro da sessão está bloqueado. Desbloqueie-o com sua senha e tente de novo.",
   "showCompleted": "Mostrar concluídos",
   "smart.all": "Todos",
   "smart.completed": "Concluídos",
@@ -44,5 +45,7 @@
   "smart.today": "Hoje",
   "unavailable": "Os lembretes não estão disponíveis",
   "unavailableHint": "O serviço de e-mail e calendário (lord-maild) não está em execução ou não está instalado.",
+  "lockedTitle": "Seus lembretes estão criptografados",
+  "lockedHint": "O chaveiro da sessão está bloqueado, então ainda não dá para abri-los. Bloqueie a tela e desbloqueie com sua senha, ou entre com sua senha: eles aparecem sozinhos.",
   "untitled": "Novo lembrete"
 }

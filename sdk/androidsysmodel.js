@@ -400,14 +400,14 @@ export function startRetryArg(arg, err) {
 }
 
 // ---- android-start's argument (droid_admin.c droida_start_parse) ----
-// "mic=on" when the person allowed the microphone, and the language and time zone Android follows (set: what
+// The language and time zone Android follows (set: what
 // androidSettingsOf gave) as "locale=<tag>" and "tz=<Area/City>", so Android's very first boot comes up in them (QA
 // 2026-12-13, B12: the first session was in English until Android was started again). Only values the root side's
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
-// lord-droid that knows the options.
-export function startArgOf({ mic, set } = {}) {
+// lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
+// person's saved choice (android-mic) itself and refuses "mic=on".
+export function startArgOf({ set } = {}) {
   const words = [];
-  if (mic === true) words.push('mic=on');
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);
@@ -420,6 +420,16 @@ export function startArgOf({ mic, set } = {}) {
 // arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
 export const ANDROID_ARCHES = ['x86_64'];
 export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));
+
+// ---- what Settings → Android offers (QA RC1-01, 2026-12-21) ----
+// supported: androidArchOk; offered: lordos-bridge-android is installed or a configured source carries it (androidSys.offered,
+// lord.android.store.available()); on: installed and its images there. An Android already on keeps its page; a release
+// without Android ('soon': no switch, the "in development" note) never offers a switch that could only fail; arm64 says why.
+export function androidOffer({ supported, offered, on } = {}) {
+  if (on === true) return 'on';
+  if (supported !== true) return 'needsPc';
+  return offered === true ? 'off' : 'soon';
+}
 
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
@@ -444,6 +454,22 @@ export function androidSettingsOf({ lang, region, zone, dark, accent }) {
   if (typeof dark === 'boolean') out.dark = dark;
   if (/^[0-9a-f]{6}$/.test(String(accent || ''))) out.accent = accent;
   return out;
+}
+
+// Whether lord.android.applySettings may go now (QA Round 14 N-9R). A change of mode or accent makes Android relaunch
+// every activity, and each relaunched app draws again at once. A theme switch is when the mode follows the new theme,
+// and it is also when lord-server answers no Wayland client for several seconds (the new theme's code loads, then its
+// first render: 12 to 15 s on the QA VM). Sent just before that, the relaunched apps filled Android's connection to
+// lord-server (its 208 KiB socket was full 6 s into the load), Android's composer got EAGAIN on its next request, took
+// the connection for lost and reconnected, and every Android window came back as a new one (new ids, the focus on one
+// of them, once another size). So the context being discarded sends nothing once its switch is under way (held), and a
+// new context waits until SETTINGS_SETTLE_MS after the first run of its 5 s tick (settleUntil, Infinity before it): that
+// run comes from the main loop, after the theme's first render, so its second run sends the look of the theme that now
+// runs, to a compositor that answers. Pure: { held, now, settleUntil } → true when it may go.
+export const SETTINGS_SETTLE_MS = 4500;
+export function settingsPushAllowed({ held, now, settleUntil } = {}) {
+  if (held) return false;
+  return !(typeof settleUntil === 'number' && !Number.isNaN(settleUntil) && Number.isFinite(now) && now < settleUntil);
 }
 
 // The Android source's store (sdk/androidstore.js): Android counts as busy while a Store install or removal runs, or

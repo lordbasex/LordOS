@@ -36,6 +36,7 @@
   "priority": "Prioridad",
   "save": "Guardar",
   "saveFailed": "No se pudo guardar",
+  "lockedSave": "No se puede guardar mientras el llavero de la sesión está bloqueado. Desbloquealo con tu contraseña y probá de nuevo.",
   "showCompleted": "Mostrar completados",
   "smart.all": "Todos",
   "smart.completed": "Completados",
@@ -44,5 +45,7 @@
   "smart.today": "Hoy",
   "unavailable": "Los recordatorios no están disponibles",
   "unavailableHint": "El servicio de correo y calendario (lord-maild) no está en marcha o no está instalado.",
+  "lockedTitle": "Tus recordatorios están cifrados",
+  "lockedHint": "El llavero de la sesión está bloqueado y todavía no se pueden abrir. Bloqueá la pantalla y desbloqueala con tu contraseña, o iniciá sesión con tu contraseña: aparecen solos.",
   "untitled": "Nuevo recordatorio"
 }

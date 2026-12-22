@@ -222,16 +222,16 @@ eq('lost once', M.sharedNotice('off lost', 'off lost'), null);
 eq('why firstboot, lost', [M.sharedOffWhy('off firstboot'), M.sharedOffWhy('off lost'), M.sharedOffWhy('off lost2'), M.sharedOffWhy('on lost')], ['firstboot', 'lost', '', '']);
 // B12: android-start's argument carries the language and time zone Android follows
 eq('start arg: nothing', M.startArgOf({}), '');
-eq('start arg: mic', M.startArgOf({ mic: true }), 'mic=on');
-eq('start arg: locale and tz', M.startArgOf({ mic: false, set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
-eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'mic=on locale=zh-Hant-TW tz=UTC');
+eq('start arg: never the microphone (root\'s saved choice, X28)', M.startArgOf({ mic: true }), '');
+eq('start arg: locale and tz', M.startArgOf({ set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
+eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'locale=zh-Hant-TW tz=UTC');
 eq('start arg: bad values left out', M.startArgOf({ set: { locale: 'es_AR', tz: '../etc/passwd' } }), '');
 // a root helper older than the bundle refuses locale=/tz=: once more without them, only for that error
-eq('start retry: without the language and zone', M.startRetryArg('mic=on locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'mic=on');
+eq('start retry: without the language and zone', M.startRetryArg('gpu=renderD128 locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'gpu=renderD128');
 eq('start retry: nothing left is the empty argument', M.startRetryArg('locale=es-AR', { code: 'admin.invalidArgument' }), '');
-eq('start retry: nothing to leave out, no retry', M.startRetryArg('mic=on', { code: 'admin.invalidArgument' }), null);
+eq('start retry: nothing to leave out, no retry', M.startRetryArg('gpu=renderD128', { code: 'admin.invalidArgument' }), null);
 eq('start retry: empty argument, no retry', M.startRetryArg('', { code: 'admin.invalidArgument' }), null);
-eq('start retry: another error, no retry', M.startRetryArg('mic=on locale=es-AR', { code: 'android.binderMissing' }), null);
+eq('start retry: another error, no retry', M.startRetryArg('locale=es-AR', { code: 'android.binderMissing' }), null);
 eq('start retry: a refusal to an agent, no retry', M.startRetryArg('locale=es-AR', { code: 'hands.refused' }), null);
 eq('start retry: no error, no retry', M.startRetryArg('locale=es-AR', null), null);
 eq('start retry: a code line as text', M.startRetryArg('tz=UTC', 'admin.invalidArgument'), '');
@@ -413,6 +413,22 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
 }
+// (QA Round 14 N-9R) Android's look across a theme switch: the context being discarded sends nothing once the switch is
+// under way, and a new one waits SETTINGS_SETTLE_MS after its tick first ran (its next tick sends it, to a compositor that answers)
+{
+  const t = 5e6, S = M.SETTINGS_SETTLE_MS;
+  eq('settle is shorter than one 5 s tick', S > 0 && S < 5000, true);
+  eq('steady: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 0 }), true);
+  eq('held for a switch: never', M.settingsPushAllowed({ held: true, now: t, settleUntil: 0 }), false);
+  eq('held wins over a past settle', M.settingsPushAllowed({ held: true, now: t + 1e6, settleUntil: t }), false);
+  eq('new context, settling', M.settingsPushAllowed({ held: false, now: t, settleUntil: t + S }), false);
+  eq('new context, just before the end', M.settingsPushAllowed({ held: false, now: t + S - 1, settleUntil: t + S }), false);
+  eq('new context, settled', M.settingsPushAllowed({ held: false, now: t + S, settleUntil: t + S }), true);
+  eq('the tick\'s second run (5 s later) sends', M.settingsPushAllowed({ held: false, now: t + 5000, settleUntil: t + S }), true);
+  eq('no arguments: may go', M.settingsPushAllowed(), true);
+  eq('garbage settle: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 'x' }), true);
+  eq('tick not run yet (Infinity): not yet', M.settingsPushAllowed({ held: false, now: t, settleUntil: Infinity }), false);
+}
 // (QA Round 15, SH-3) a share the person started holds Android awake; a hold never starts it
 {
   const up = 1000000;
@@ -444,6 +460,13 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
   // a key that isn't one is ignored
   eq('SH-3: a bad key holds nothing', Object.keys(M.step(idle, { type: 'hold', key: 'a b\n', now: up }).state.holds || {}).length, 0);
 }
+// what Settings → Android offers (QA RC1-01): a release without Android says "Soon", never a switch that can only fail
+eq('offer: x86-64, not offered, off', M.androidOffer({ supported: true, offered: false, on: false }), 'soon');
+eq('offer: x86-64, offered (a source carries the bridge, or it is installed)', M.androidOffer({ supported: true, offered: true, on: false }), 'off');
+eq('offer: on keeps its page, offered or not', [M.androidOffer({ supported: true, offered: false, on: true }), M.androidOffer({ supported: false, offered: false, on: true })], ['on', 'on']);
+eq('offer: arm64 says why, never soon', [M.androidOffer({ supported: false, offered: false }), M.androidOffer({ supported: false, offered: true })], ['needsPc', 'needsPc']);
+eq('offer: nothing known is soon', M.androidOffer({ supported: true }), 'soon');
+eq('offer: only true counts', M.androidOffer({ supported: true, offered: 1, on: 1 }), 'soon');
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

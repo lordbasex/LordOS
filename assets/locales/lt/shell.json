@@ -1125,5 +1125,10 @@
   "android.appClosedHint": "Programėlė užsidarė vos atsidariusi. Bandykite dar kartą; jei ji vis užsidaro, ji gali neveikti šiame kompiuteryje.",
   "android.retry": "Bandyti dar kartą",
   "android.close": "Uždaryti",
-  "category.Android": "Android programos"
+  "category.Android": "Android programos",
+  "unsavedClose.title": "Išsaugoti „{name}“ pakeitimus?",
+  "unsavedClose.body": "Jei jų neišsaugosite, jie bus prarasti.",
+  "unsavedClose.discard": "Neišsaugoti",
+  "unsavedClose.cancel": "Atšaukti",
+  "unsavedClose.save": "Išsaugoti"
 }

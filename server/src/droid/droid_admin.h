@@ -17,12 +17,16 @@
  *                                     list and its .sig first, then the image with resume), downloaded by fetch_batch's
  *                                     child as nobody, checked the same way, renamed into place only when it matches
  *                                                                                                         admin, fork
- *   android-start [gpu=renderD<n>] [mic=on]  X3, X28  loads X1's modules if needed, then
+ *   android-start [gpu=renderD<n>]  X3, X28  loads X1's modules if needed, then
  *                                     /usr/lib/lordos/bin/lord-droid start --multiwin [--gpu renderD<n>] [--mic] <the
- *                                     session's uid>; the microphone is off unless the person's saved choice says on;
+ *                                     session's uid>; --mic only from root's saved choice (android-mic), never from
+ *                                     the argument (mic=on is refused since 2026-12-21, Claude Security F1);
  *                                     a running but frozen Android is thawed instead                      anyone, fork
- *   android-mic on|off           X28  lord-droid mic-on|mic-off <uid>: the person's microphone switch for Android
- *                                     (person-only: lord.admin.request is refused to an AI agent's input)  anyone, fork
+ *   android-mic on|off           X28  the person's microphone choice for Android, saved like microG's: on writes root's
+ *                                     DROIDA_VAR/.<uid>.mic ("1\n", 0640, the person's group), off removes it, whether
+ *                                     Android runs or not; then lord-droid mic-on|mic-off <uid> on a running Android.
+ *                                     android-remove and the account sweep clear it (person-only: lord.admin.request
+ *                                     is refused to an AI agent's input)                                 anyone, fork
  *   android-microg on|off        M7   the person's microG choice (LordOS-bridge docs/proto/microg-eval.md): on writes
  *                                     root's DROIDA_VAR/.<uid>.microg ("1\n", 0640, the person's group), off removes it; android-start
  *                                     reads it itself and passes --microg (lord-droid then writes ro.lordos.microg=1,
@@ -105,8 +109,9 @@ const char *droida_slot_target(int slot);        /* "system.img" — the name lo
 uint64_t droida_slot_max(int slot);
 /* renderD128..renderD255, exactly three digits */
 int  droida_render_ok(const char *s);
-/* android-start's argument: "", or the words "gpu=renderD<n>" and "mic=on", each at most once, one space between;
- * render gets the node or "", mic 1 for "mic=on". 0, or -1 (refused) */
+/* android-start's argument: "", or the words "gpu=renderD<n>", "locale=<tag>" and "tz=<Area/City>", each at most once,
+ * one space between ("mic=on" is refused: the microphone is root's saved choice, droida_mic); render gets the node or
+ * "", mic is always 0 (kept for the callers). 0, or -1 (refused) */
 int  droida_start_arg(const char *arg, size_t len, char render[16], int *mic);
 /* The whole argument (QA 2026-12-13, B12): also "locale=<tag>" (a BCP 47 tag of the shapes ll, lll, ll-Scri, ll-RR,
  * ll-419, ll-Scri-RR) and "tz=<Area/City>" (1 to 3 segments of letters, digits, _ + -, each starting with a letter or
@@ -133,6 +138,9 @@ int  droida_onoff(const char *arg, size_t len);
 int  droida_microg_name(uid_t uid, char *out, size_t n);
 /* M7: 1 the saved choice is on, 0 off, -1 something else is there (callers treat it as off) */
 int  droida_microg(uid_t uid);
+/* X28: ".<uid>.mic" and the saved microphone choice, read the same way as microG's */
+int  droida_mic_name(uid_t uid, char *out, size_t n);
+int  droida_mic(uid_t uid);
 /* "data" → 0, "all" → 1, else -1 */
 int  droida_remove_arg(const char *arg, size_t len);
 /* "lordos-android-<uid>.service" */
@@ -240,7 +248,7 @@ void droid_act_microg(const AdminReq *r, const char *arg, size_t len);
 /* the session's helper ends, or starts after a crashed one: the person's Android, if it runs, is thawed and stopped by
  * a detached child (the helper doesn't wait for Android's shutdown) */
 void droid_session_sweep(uid_t uid);
-/* an account removed (or a uid used again): its microG choice, Android and Android data gone (see droid_admin.c) */
+/* an account removed (or a uid used again): its microG and microphone choices, Android and Android data gone (see droid_admin.c) */
 int  droid_user_gone(uid_t uid);
 /* fail closed: DROIDA_VAR/.<uid>.leftover marks a sweep that didn't finish; 1 while it is there (or DROIDA_VAR can't be
  * read), 0 otherwise. android-start and android-microg on sweep again first; the Store's app actions refuse */

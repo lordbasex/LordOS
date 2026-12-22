@@ -569,6 +569,12 @@ static const JSCFunctionListEntry doc_funcs[] = {
     JS_CFUNC_DEF("stats", 0, f_stats),
 };
 
+void js_doc_shutdown(void) {
+    doc_close_all();
+    util_sid = 0;
+    memset(pdf_ids, 0, sizeof pdf_ids);
+}
+
 void js_doc_register(JSContext *c, JSValue lord) {
     /* the helper reads LordOS's fonts for Quick Preview and the samples */
     const char *assets = js_sys_assets();

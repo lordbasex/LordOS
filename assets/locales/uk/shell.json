@@ -1125,5 +1125,10 @@
   "android.appClosedHint": "Застосунок закрився одразу після відкриття. Спробуйте ще раз; якщо він і далі закривається, можливо, він не працює на цьому комп'ютері.",
   "android.retry": "Спробувати ще раз",
   "android.close": "Закрити",
-  "category.Android": "Застосунки Android"
+  "category.Android": "Застосунки Android",
+  "unsavedClose.title": "Зберегти зміни в «{name}»?",
+  "unsavedClose.body": "Якщо їх не зберегти, їх буде втрачено.",
+  "unsavedClose.discard": "Не зберігати",
+  "unsavedClose.cancel": "Скасувати",
+  "unsavedClose.save": "Зберегти"
 }

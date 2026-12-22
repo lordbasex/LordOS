@@ -51,6 +51,7 @@
   "settings.removed": "Đã gỡ Android.",
   "settings.removing": "Đang gỡ Android…",
   "settings.needsPc": "Hiện tại, ứng dụng Android cần máy tính 64 bit (x86-64).",
+  "settings.soon": "Sắp có: ứng dụng Android vẫn đang được phát triển và sẽ có trong phiên bản LordOS sau. Hiện chưa có gì để bật.",
   "settings.start": "Khởi động Android",
   "settings.starting": "Đang khởi động Android…",
   "settings.openAndroidSettings": "Mở cài đặt Android",

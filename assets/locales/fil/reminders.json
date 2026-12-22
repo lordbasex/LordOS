@@ -36,6 +36,7 @@
   "priority": "Priyoridad",
   "save": "I-save",
   "saveFailed": "Hindi ma-save",
+  "lockedSave": "Hindi makapag-save habang naka-lock ang keyring ng session. I-unlock ito gamit ang password mo at subukang muli.",
   "showCompleted": "Ipakita ang mga natapos",
   "smart.all": "Lahat",
   "smart.completed": "Natapos",
@@ -44,5 +45,7 @@
   "smart.today": "Ngayon",
   "unavailable": "Hindi available ang Mga Paalala",
   "unavailableHint": "Hindi tumatakbo o hindi naka-install ang serbisyo ng mail at kalendaryo (lord-maild).",
+  "lockedTitle": "Naka-encrypt ang mga paalala mo",
+  "lockedHint": "Naka-lock ang keyring ng session kaya hindi pa ito mabuksan. I-lock ang screen at i-unlock gamit ang password mo, o mag-log in gamit ang password mo: kusa silang lalabas.",
   "untitled": "Bagong Paalala"
 }
