@@ -28,8 +28,9 @@ import { NetGlyph, isShareFs, shareTitle, rememberHostName, ConnectSheet, Remote
 import { connectedEntries, netGroups } from './netplaces.js';
 import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
-import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder } from './prefs.js';
-import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath } from './sidebarmodel.js';
+import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder, setSidebarShown } from './prefs.js';
+import { placeKey, scrollFor, noteScroll, forgetScroll } from './scrollmemo.js';
+import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
@@ -197,6 +198,9 @@ export default function Files() {
     return [{ ...newTab(l), ...v, sortChosen: !!viewKey(l) && !!prefs.folderViews[viewKey(l)], view: argView(args) || v.view }];
   });
   const [active, setActive] = useState(() => saved?.active || 0);
+  // where each tab's list was scrolled to, per place (#407, scrollmemo.js): a ref, a scroll draws nothing again
+  const scrollMemo = useRef(null);
+  if (!scrollMemo.current) scrollMemo.current = new Map();
   const tab = tabs[Math.min(active, tabs.length - 1)];
   // the split view (splitmodel.js): the other pane's place, history, view and selection, and on which side the active
   // pane is; null when the window shows one pane. Kept per window, as its tabs are
@@ -208,7 +212,9 @@ export default function Files() {
   const sideW = clampSide(dragW ?? prefs.sideWidth);
   // a narrow window (a Workspaces tile): the sidebar hides behind a toolbar button and lays over the files when shown
   const sb = useSidebar(640);
-  const sideInW = sb.narrow ? 0 : sideW;
+  // #411: the sidebar switched off altogether (Files → Settings → Sidebar, View → Show Sidebar)
+  const sideOn = sidebarShown(prefs);
+  const sideInW = sb.narrow || !sideOn ? 0 : sideW;
   const startSide = (e) => {
     const x0 = e.x, w0 = sideW;
     const off = [addListener('pointermove', (m) => setDragW(clampSide(w0 + (m.x - x0)))),
@@ -886,6 +892,7 @@ export default function Files() {
   const newTabAt = (l) => { setTabs((ts) => [...ts, newTab(l || tab.loc, tab)]); setActive(tabs.length); setSelected(new Set()); };
   const closeTab = (i) => {
     if (tabs.length === 1) { wm.close(wid); return; }
+    if (tabs[i]) forgetScroll(scrollMemo.current, tabs[i].id);
     setTabs((ts) => ts.filter((_, j) => j !== i));
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
@@ -952,7 +959,8 @@ export default function Files() {
   // a slow folder (a cloud account, a share) in the other pane is listed again when something changed, as the active
   // pane's is: a copy, a move or a drop into it shows up there
   useEffect(() => { if (otherTarget && fs.isRemote(otherTarget) && rdirs.has(otherTarget)) rdirs.refresh(otherTarget); }, [otherTarget, version]);
-  const setView = (view) => { patchTab({ view }); keepView(view, tab.sort); };
+  // another view lays the items out anew: its list opens at the top (#407 keeps an offset for one view)
+  const setView = (view) => { if (view !== tab.view) forgetScroll(scrollMemo.current, tab.id); patchTab({ view }); keepView(view, tab.sort); };
   // zoom (issue #33): icon and text size of the icon and list views, a step per view, kept with the place
   const zoomable = ZOOM_VIEWS.includes(shownView);
   const zoom = zoomOf(tab.zoom, shownView);
@@ -1346,7 +1354,8 @@ export default function Files() {
         { label: tr('files.zoom.in'), hint: 'Ctrl++', onClick: () => zoomStep(1), disabled: !zoomable || zoom >= ZOOM_MAX },
         { label: tr('files.zoom.out'), hint: 'Ctrl+-', onClick: () => zoomStep(-1), disabled: !zoomable || zoom <= ZOOM_MIN },
         { label: tr('files.zoom.reset'), hint: 'Ctrl+0', onClick: () => setZoom(0), disabled: !zoomable || zoom === 0 }, '-',
-        { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) }, '-',
+        { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) },
+        { label: tr('files.menu.showSidebar'), checked: sideOn, onClick: () => setSidebarShown(!sideOn) }, '-',
         { label: tr('files.split.toggle'), hint: 'F3', checked: !!split, onClick: toggleSplit },
         { label: tr('files.split.switch'), hint: 'Tab', onClick: () => activatePane(), disabled: !split },
       ] },
@@ -1367,7 +1376,7 @@ export default function Files() {
       ] },
       { label: tr('files.settings.title'), items: [{ label: tr('files.settings.open'), hint: '❖,', onClick: () => setSheet('settings') }] },
     ]));
-  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick]);
+  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick, sideOn]);
 
   // ---- view ----
   const columns = columnsOf(prefs);
@@ -1388,8 +1397,12 @@ export default function Files() {
   // the way to Sign In Again in Settings and, for a provider with a known problem in rclone, why and rclone's issue
   const waitAcc = curAcc && loc.type === 'dir' && curAcc.state === 'signin' ? curAcc : null;
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
+  // #407: each tab's list opens where it was left (scrollmemo.js), a new place at the top
+  const placeK = placeKey(loc);
   const viewCtx = {
-    scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    scrollAt: scrollFor(scrollMemo.current, tab.id, placeK),
+    onScrollAt: (y) => noteScroll(scrollMemo.current, tab.id, placeK, y),
+    scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
@@ -1507,45 +1520,53 @@ export default function Files() {
       setMenu((m) => (m && m.trashAt === shown ? { ...m, items: make(info, !!full || info.count > 0) } : m));
     }, () => {});
   };
+  // #411 point 2: a section with nothing in it has no title either (rows that render nothing don't count)
+  const favRows = visibleFavorites(favOrder, prefs.hiddenSide).map(favRow).filter(Boolean);
+  const locRows = [
+    side('computer') && <SideItem key="computer" t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />,
+    lan.available() && side('network') && <SideItem key="network" t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />,
+    ...(side('volumes') ? volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
+      const rel = volumeRelease(diskList, v.path, v.fs);
+      return (
+        <DropSideItem key={v.path} dnd={dnd} t={t} label={isShareFs(v.fs) ? shareTitle(v.name) : v.name} icon={<DriveGlyph color={t.accent} />} selected={sideSel(dirLoc(v.path))} onClick={() => navigate(dirLoc(v.path))}
+          drop={{ dropPath: v.path }} trail={rel ? { glyph: '⏏', onClick: () => release(rel, v.path) } : null}
+          onContext={isShareFs(v.fs) ? (ev) => pinMenu(ev, v) : undefined}
+          onPress={(ev) => { press.current = { paths: [v.path], x: ev.x, y: ev.y, favOnly: true }; }} />
+      );
+    }) : []),
+    ...(side('volumes') ? prefs.pins.filter((p) => !volumes.some((v) => v.path === p.path)).map((p) => (
+      <SideItem key={p.path} t={t} dim label={shareTitle(p.name)} icon={<DriveGlyph color={t.textDim} />} onClick={() => reconnect(p)}
+        onContext={(ev) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [{ label: tr('files.pin.remove'), onClick: () => togglePin(p) }] }); }} />
+    )) : []),
+    ...(side('volumes') ? unmountedDisks(diskList).map((p) => (
+      <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
+        onClick={() => mount(p)} />
+    )) : []),
+    // the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu
+    side('trash') && <DropSideItem key="trash" dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
+      drop={{ dropTrash: true }} onContext={trashMenuAt} />,
+  ].filter(Boolean);
+  const tagRows = side('tags') ? Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)) : [];
+  const sections = shownSections({ favorites: favRows.length, locations: locRows.length, tags: tagRows.length });
   const sideScroll = (
     <ScrollView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
-        <SideTitle t={t} first>{tr('files.favorites')}</SideTitle>
-        {visibleFavorites(favOrder, prefs.hiddenSide).map(favRow)}
-        <FavDropSlot dnd={dnd} t={t} label={tr('files.fav.add')} icon={<PlaceGlyph ch="+" t={t} />} />
-        <SideTitle t={t}>{tr('files.locations')}</SideTitle>
-        {side('computer') && <SideItem t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />}
-        {lan.available() && side('network') && <SideItem t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />}
-        {side('volumes') && volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
-          const rel = volumeRelease(diskList, v.path, v.fs);
-          return (
-            <DropSideItem key={v.path} dnd={dnd} t={t} label={isShareFs(v.fs) ? shareTitle(v.name) : v.name} icon={<DriveGlyph color={t.accent} />} selected={sideSel(dirLoc(v.path))} onClick={() => navigate(dirLoc(v.path))}
-              drop={{ dropPath: v.path }} trail={rel ? { glyph: '⏏', onClick: () => release(rel, v.path) } : null}
-              onContext={isShareFs(v.fs) ? (ev) => pinMenu(ev, v) : undefined}
-              onPress={(ev) => { press.current = { paths: [v.path], x: ev.x, y: ev.y, favOnly: true }; }} />
-          );
-        })}
-        {side('volumes') && prefs.pins.filter((p) => !volumes.some((v) => v.path === p.path)).map((p) => (
-          <SideItem key={p.path} t={t} dim label={shareTitle(p.name)} icon={<DriveGlyph color={t.textDim} />} onClick={() => reconnect(p)}
-            onContext={(ev) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [{ label: tr('files.pin.remove'), onClick: () => togglePin(p) }] }); }} />
-        ))}
-        {side('volumes') && unmountedDisks(diskList).map((p) => (
-          <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
-            onClick={() => mount(p)} />
-        ))}
-        {/* the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu */}
-        {side('trash') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
-          drop={{ dropTrash: true }} onContext={trashMenuAt} />}
+        {sections.includes('favorites') ? <SideTitle t={t} first>{tr('files.favorites')}</SideTitle> : null}
+        {favRows}
+        {/* with no Favorites shown, the title comes back with the drop slot while a folder is dragged */}
+        <FavDropSlot dnd={dnd} t={t} label={tr('files.fav.add')} icon={<PlaceGlyph ch="+" t={t} />} title={sections.includes('favorites') ? null : tr('files.favorites')} />
+        {sections.includes('locations') ? <SideTitle t={t} first={!sections.includes('favorites')}>{tr('files.locations')}</SideTitle> : null}
+        {locRows}
         {/* the cloud accounts after the local places: further away (#303) */}
-        <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
+        {side('cloud') && <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
           onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
             { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
             { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
             // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
-            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
+            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />}
         {/* #303 point 6: a right click on the section's title takes it out, like a built-in item; Settings → Sidebar brings it back */}
-        {side('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
-        {side('tags') && Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)).map(([color, hex]) => (
+        {sections.includes('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
+        {tagRows.map(([color, hex]) => (
           <SideItem key={color} t={t} label={tagName(color)} icon={<Dot color={hex} />} selected={sideSel({ type: 'tag', color })} onClick={() => navigate({ type: 'tag', color })} />
         ))}
       </View>
@@ -1654,7 +1675,7 @@ export default function Files() {
   return (
     <View ref={root} style={{ flex: 1, flexDirection: 'row' }}>
       {/* sidebar (source list) */}
-      {sb.narrow ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
+      {sb.narrow || !sideOn ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />
         <SkinRegion app="files" region="sidebar" model={vm}>{sideScroll}</SkinRegion>
         <View onMouseDown={startSide} accessibilityLabel={tr('files.sidebar.resize')} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
@@ -1664,7 +1685,7 @@ export default function Files() {
         {/* toolbar */}
         <SkinRegion app="files" region="toolbar" model={vm}>
         <Toolbar>
-          {sb.narrow ? <SidebarToggle shown={sb.shown} onClick={sb.toggle} /> : null}
+          {sb.narrow && sideOn ? <SidebarToggle shown={sb.shown} onClick={sb.toggle} /> : null}
           <ToolbarGroup>
             <ToolbarButton icon={direction() === 'rtl' ? '›' : '‹'} iconName="back" iconSize={20} small title={tr('files.menu.back')} onClick={goBack} disabled={!tab.back.length} />
             <ToolbarButton icon={direction() === 'rtl' ? '‹' : '›'} iconName="forward" iconSize={20} small title={tr('files.menu.forward')} onClick={goForward} disabled={!tab.fwd.length} />
@@ -1822,7 +1843,7 @@ export default function Files() {
         </SkinRegion>
       </View>
 
-      {sb.narrow && sb.shown ? <SidebarOverlay width={sideW} onClose={sb.close}>{sideScroll}</SidebarOverlay> : null}
+      {sb.narrow && sb.shown && sideOn ? <SidebarOverlay width={sideW} onClose={sb.close}>{sideScroll}</SidebarOverlay> : null}
       {/* what is being dragged (dnd.jsx): above every window, following the pointer into another app */}
       <DragGhost dnd={dnd} root={root} t={t} />
       {quickEntry && <QuickLook e={quickEntry} index={flat.indexOf(quickEntry)} count={flat.length} onClose={() => setQuick(false)} />}

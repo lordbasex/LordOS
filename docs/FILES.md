@@ -44,7 +44,9 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   icon and gallery views, and with nothing selected, in the folder shown (`newFolderDir`, `apps/files/colview.js`).
   What is selected inside an unfolded folder of the list is part of the selection (Copy, Rename, Move to Trash).
 - **Tabs** inside the window and **new windows** (`wm.open('files', { new: true, args:
-  { path } })`). A file can be dropped onto a folder's tab.
+  { path } })`). A file can be dropped onto a folder's tab. Each tab keeps where its list was scrolled to (0.8.10.3,
+  #407; `apps/files/scrollmemo.js`): back on a tab, the icon or list view opens there; a tab that went to another
+  folder opens it at the top.
 - **Sidebar** (0.8.10, GitHub #303: the sections go Favorites, Locations, the cloud accounts, Tags; see
   "The sidebar's order and the folder glyphs" below):
   - Favorites: Recents, Home, Applications, the user's folders (xdg-user-dirs) and the folders the person dragged there,
@@ -283,6 +285,13 @@ folder of the person's goes last, and Settings → Sidebar → Restore the Usual
 **The Tags section can be taken out** (#303, point 6): a right click on its title offers Remove from Sidebar, and
 Files → Settings → Sidebar has a switch for it, set apart from the Locations (`hiddenSide` holds `tags`). Shown by
 default; the colors a person hid one by one (Settings → Tags) stay as they were.
+
+**More sidebar options** (0.8.10.3, #411), each one click in Files → Settings → Sidebar: **Show the Sidebar** turns
+the whole sidebar off (`files.sidebarOff`; no toolbar button or overlay in a narrow window either; View → Show Sidebar
+brings it back), **Show All Items** turns every item on or off at once (`setAllItems`), and **Cloud** hides the cloud
+accounts' section (`hiddenSide` holds `cloud`). A section with nothing to show (every Favorite or Location off, every
+tag colour hidden) has no title either; with no Favorite shown, its title comes back with "Add to Favorites" while a
+folder is dragged (`shownSections`).
 
 **Locations are the local places**: This Computer, Network, the disks and servers, the Trash last. **The cloud
 accounts follow** as their own section (they are further away), then Tags. The file dialog has the same order.
@@ -729,6 +738,10 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
   drag that reorders and is kept, the Trash's menu counted on the workers, Put Back All asks) and the headless
   `tests/files_sidebar_headless_scene` (screenshots: the home folder in three views, both menus, Settings → Sidebar;
   run it in every desktop, dark and light, and Arabic).
+- Each tab's scroll (#407) and the sidebar options (#411): `tests/files_scrollmemo_test.mjs` (one record per tab and
+  place, the split view's swap, at most 64), `tests/files_tabscroll_scene.mjs` (two tabs scrolled to different spots,
+  each found where it was left, another folder at the top), `tests/scrollview_reset_scene.mjs` (`resetTo`), and the
+  #411 blocks of `tests/files_sidebar_model_test.mjs` and `tests/files_sidebar_scene.mjs`.
 
 ## Pending
 

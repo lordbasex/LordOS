@@ -259,6 +259,12 @@ export function SectionTitle({ children }) {
 //   When it changes the view goes back to the top, so the next page doesn't open where the last
 //   one was scrolled to (or past its end). Leave it out where the same content just updates
 //   (a growing log, a list that refreshes) and the position should stay.
+// resetTo (0.8.10.3, optional): with resetKey, where the view opens when the key changes (and when it first shows)
+//   instead of the top: a place it was scrolled to before, kept by the app (Files keeps one per tab, GitHub #407).
+//   Past the end of the new content it stops at the end, and goes on to that spot if the content grows to reach it.
+// onScroll(y, view, wanted) (optional): after the offset changes. wanted (0.8.10.3): where the view was asked to be,
+//   which is y unless the content is still shorter than that (just after resetTo, before a folder is listed): keep
+//   wanted to come back to the same spot.
 // onWheel (0.8.8.4, optional): sees each wheel event first; if it calls e.stopPropagation() the view
 //   doesn't scroll (Files zooms with Ctrl + wheel).
 // focusable (0.8.8.8, optional): a Tab stop while its content doesn't fit (sdk/focus.js); focused, or with a control
@@ -272,16 +278,17 @@ export const SCROLL_GUTTER = 11;
 // changes height, as a window does when it shrinks for the on-screen keyboard. A wheel scroll with a
 // field focused doesn't ask.
 const ScrollReveal = createContext(null);
-export function ScrollView({ style, contentStyle, children, scrollRef, gutter, resetKey, onScroll, onWheel, focusable, horizontal = false }) {
+export function ScrollView({ style, contentStyle, children, scrollRef, gutter, resetKey, resetTo, onScroll, onWheel, focusable, horizontal = false }) {
   const t = useTheme();
   const mode = scrollbarMode(t.scrollBars);
   const reduce = !!t.reduceMotion;
   const rtl = direction() === 'rtl';
   const outer = useRef(null), inner = useRef(null), thumb = useRef(null);
-  const [offset, setOffset] = useState(0);
-  // new content (resetKey changed): start at the top; React renders again before committing
+  const startAt = typeof resetTo === 'number' && resetTo > 0 && Number.isFinite(resetTo) ? resetTo : 0;
+  const [offset, setOffset] = useState(startAt);
+  // new content (resetKey changed): start at the top, or where resetTo says; React renders again before committing
   const [shownKey, setShownKey] = useState(resetKey);
-  if (shownKey !== resetKey) { setShownKey(resetKey); if (offset) setOffset(0); }
+  if (shownKey !== resetKey) { setShownKey(resetKey); if (offset !== startAt) setOffset(startAt); }
   const [metrics, setMetrics] = useState({ view: 0, content: 0 });
   const [ui, setUi] = useState({ near: false, hover: false, dragging: false, shown: mode === 'always' });
   const st = useRef(null);
@@ -372,7 +379,7 @@ export function ScrollView({ style, contentStyle, children, scrollRef, gutter, r
   // onScroll(y, view): the offset after it changed (what is in sight, for lazy contents)
   const scrolledTo = useRef(onScroll);
   scrolledTo.current = onScroll;
-  useEffect(() => { scrolledTo.current?.(y, metrics.view); }, [y, metrics.view]);
+  useEffect(() => { scrolledTo.current?.(y, metrics.view, offset); }, [y, metrics.view]);
   // c: { x, y, w, h } on the screen (a caret has no width)
   const latestReveal = useRef(null);
   latestReveal.current = (c, always) => {

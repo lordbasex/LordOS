@@ -67,6 +67,21 @@ In development (the latest release is 0.8.10.2-beta).
   `build/deco-client`, in Flow with real pointer presses on its Dock item, in Classic and Luna through `dockActivate`;
   in `make test`). Not exercised by a scene: Cube, an isolated app's window and an Xwayland window, which go through
   the same `wm.minimize` and `wm.focus`. Settings' search finds the row (`apps/settings/searchkeys.js`).
+- **Files: more sidebar options (GitHub #411).** Files → Settings → Sidebar gains, each one click:
+  - **Show the Sidebar**, a master switch (`settings.files.sidebarOff`, false by default: a new key with the old
+    behaviour, so no migration). Off, the window has no sidebar at all, nor its toolbar button and overlay in a narrow
+    window, and the files take the whole width; **View → Show Sidebar** brings it back too.
+  - **Show All Items**, on while no item is taken out: switching it turns every item of the sidebar on or off at once
+    (`setAllItems` in `apps/files/sidebarmodel.js`; anything else in `hiddenSide` is left alone).
+  - **Cloud**, a switch for the cloud accounts' section, the one section that couldn't be hidden (`cloud` joins
+    `SIDEBAR_ITEMS` and `hiddenSide`).
+  - A section with nothing left to show (every Favorite or every Location switched off, every tag colour hidden) no
+    longer keeps its title over nothing. With no Favorite shown, the title comes back with "Add to Favorites" while a
+    folder is dragged.
+  Three new texts in all 35 languages (`menu.showSidebar`, `settings.sidebarShow`, `settings.sidebarAll`). Tests:
+  `tests/files_sidebar_model_test.mjs` (master switch, all on/off, empty sections) and four new checks in
+  `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
+  on).
 
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
@@ -176,6 +191,17 @@ In development (the latest release is 0.8.10.2-beta).
   `sleepAC` 45 s), woken with QMP `system_wakeup` (no input) and read from the connector's DPMS: with `lockDelay` 0,
   stock `Off` until the mouse moved, fixed `On` with the lock screen shown; with `lockDelay` 60, stock `Off`, fixed `On`;
   setting the clock with the screen dark left it `Off`. Not yet checked on a laptop's power button.
+- **Files: each tab keeps its scroll position (GitHub #407, point 2).** Going from one tab to another and back put the
+  list at the top again: the files' view had one scroll position, reset whenever the tab or the place changed. Now each
+  tab remembers where its list was left, per place, and opens there when the person comes back to it; a tab that went to
+  another folder opens that folder at the top, as before. The offsets are kept in `apps/files/scrollmemo.js` (one record
+  per tab, at most 64, in a ref rather than the tabs' React state, so a scroll draws nothing more; a closed tab's record
+  goes); the icon and list views pass it to the SDK's `ScrollView`, which gains `resetTo` (where a new `resetKey` opens,
+  stopping at the end if the content is shorter and going on to that spot once it grows) and a third `onScroll` argument
+  with the offset it was asked for, so a folder still being listed doesn't overwrite the kept spot with a shorter one.
+  Changing the view (icons, list) opens the new one at the top. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
+  scrolled to different spots, each found where it was left; another folder at the top), and seven new checks in
+  `tests/scrollview_reset_scene.mjs`. The column and gallery views keep their own behaviour.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
