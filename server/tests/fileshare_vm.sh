@@ -39,7 +39,7 @@ echo secret > $P/bob600; echo public > $P/bob644; chown bob:bob $P/bob6*; chmod 
 U bob 'mkdir -p Work; echo w > Work/w.txt'
 if [ -n "$DISK" ]; then mountpoint -q /home/ana/Btr || { mkfs.btrfs -q -f "$DISK" && mount "$DISK" /home/ana/Btr && chown ana:ana /home/ana/Btr; }; fi
 mkdir -p /etc/lordos
-snap() { { find /etc /var/lib/lordos* /run/lordos-fileshare /etc/systemd -xdev -not -path '/etc/ld.so.cache' 2>/dev/null | sort; systemctl list-unit-files --no-legend | sort; cut -d: -f1 /etc/passwd | sort; findmnt -rno TARGET; ss -ltnH; } 2>/dev/null; }
+snap() { { find /etc /var/lib/lordos* /run/lordos-fileshare /etc/systemd -xdev -not -path '/etc/ld.so.cache' 2>/dev/null | sort; systemctl list-unit-files --no-legend | sort; cut -d: -f1 /etc/passwd | sort; findmnt -rno TARGET | sort; ss -ltnH; } 2>/dev/null; }
 snap > /tmp/before
 
 part "nothing there yet"
@@ -182,8 +182,8 @@ unlike "SMB 2.1 now" "$(smb //$H/Photos -U "$AN" -m SMB2_10 -c 'get a.txt -')" N
 like "SMB 1 never" "$(smb //$H/Photos -U "$AN" --option='client min protocol=NT1' -m NT1 -c ls)" NT_STATUS
 yes "recent" "$(R ana fileshare-devices recent)" "OK fileshare.saved"
 yes "anything else" "$(R ana fileshare-devices smb1)" "ERR admin.invalidArgument"
-kill -9 "$(systemctl show -p MainPID --value lordos-fileshare.service)"; sleep 2
-yes "smbd killed: it comes back" "$(state)" active
+for _ in 1 2 3 4; do kill -9 "$(systemctl show -p MainPID --value lordos-fileshare.service)"; sleep 3; done
+yes "smbd killed, four times in twelve seconds: it comes back" "$(state)" active
 like "with its folders" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
 yes "each mounted once" "$(mounts)" "$(ls /run/lordos-fileshare/s | wc -l)"
 
@@ -210,7 +210,7 @@ into() { case $1 in                     # leaves the service in that state, with
     starting) drop '[Service]
 ExecStartPre=/bin/sleep 6'; systemctl --no-block restart lordos-fileshare; sleep 1; yes "it is starting" "$(state)" activating ;;
     waiting) drop '[Service]
-RestartSec=6'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; echo "   (killed: it is $(systemctl show -p SubState --value lordos-fileshare); its own restart and its .path unit both bring it back)" ;;
+ExecStartPre=/bin/sleep 4'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; echo "   (killed: it is $(systemctl show -p SubState --value lordos-fileshare); its .path unit brings it back)" ;;
     path)                                       # its own .path unit, and somebody starting it again and again
         ( while [ ! -e /tmp/stop-path ]; do systemctl start --no-block lordos-fileshare 2>/dev/null; sleep 0.05; done ) & PP=$! ;;
     esac; }

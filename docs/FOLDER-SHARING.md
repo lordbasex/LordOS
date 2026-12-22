@@ -199,11 +199,16 @@ Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.
 # only while lord-sharenet is alive and says that every network is a known one; it is what stops this on any other
 BindsTo=lordos-fileshare-net.service
 After=network.target local-fs.target lordos-fileshare-net.service
+# off in Settings is off: it can't be started by hand either
+ConditionPathExists=/etc/systemd/system/multi-user.target.wants/lordos-fileshare-net.service
 ConditionPathExists=/run/lordos-fileshare-net/here
 # a change left halfway (the helper was killed, the power went): off until the next change in Settings puts it right
 ConditionPathExists=!/etc/lordos/fileshare/pending
 ConditionPathExists=/etc/lordos/fileshare/smb.conf
 ConditionPathExists=/usr/sbin/smbd
+# one that keeps crashing stays down, until the next change in Settings. The .path unit asks about three times for each start
+StartLimitIntervalSec=60
+StartLimitBurst=50
 
 [Service]
 Type=notify
@@ -213,8 +218,7 @@ Group=lordos-share
 ExecStartPre=+/usr/lib/lordos/bin/lord-sharemount up
 ExecStart=/usr/sbin/smbd --configfile=/etc/lordos/fileshare/smb.conf --foreground --no-process-group --debug-stdout
 ExecStopPost=+/usr/lib/lordos/bin/lord-sharemount down
-Restart=on-failure
-RestartSec=1
+# no Restart=: lordos-fileshare.path starts it again as soon as it ends, and the two together would use up the limit above
 StateDirectory=lordos-fileshare
 StateDirectoryMode=0700
 # only the locks: the shared folders are mounted beside them, in s/, and systemd's cleaning never goes there
