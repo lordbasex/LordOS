@@ -187,6 +187,13 @@ int vm_share_allowed(const char *path, const char *home, const char *user, const
     return 0;
 }
 
+int vm_transfer_agent_pair(const VmMachine *m, int *agent, int *xfer) {
+    if (*agent == 0 && *xfer == 1) return -1;
+    if (*xfer == 1 && !m->agent && *agent < 0) *agent = 1;
+    if (*agent == 0 && m->transfer && *xfer < 0) *xfer = 0;
+    return 0;
+}
+
 int vm_transfer_path(const char *dir, char *out, size_t n) {
     size_t l = dir ? strlen(dir) : 0;
     while (l > 1 && dir[l - 1] == '/') l--;

@@ -1056,6 +1056,7 @@
   "drop.skipped": "Utelämnade mappar: {count}",
   "cfg.transfer": "Överföringsmapp",
   "cfg.transferNote": "En mapp på den här datorn för att flytta filer till och från maskinen i full fart: det du släpper på dess fönster går genom den, och det maskinen sparar i den dyker upp här. I en Linux-maskin är det mappen LordOS i varje persons hemmapp. Maskinen skriver bara i den om du tillåter det; inget i den öppnas eller körs av sig självt. Maskinen använder lite mer av den här datorns minne medan den körs med den.",
+  "cfg.transferNeedsAgent": "Den behöver gästagenten: att slå på den slår även på agenten, och att slå av agenten slår av den.",
   "xferAsk.title": "Får ”{name}” skriva i sin överföringsmapp?",
   "xferAsk.text": "{name} kan då spara filer i sin överföringsmapp på den här datorn. Det den sparar ligger kvar i karantän: inget den skriver kan köras som program här, och Filer märker varje fil som kommen från {name}. Du kan ändra detta under Konfigurera → Delning.",
   "xferAsk.write": "Tillåt skrivning",

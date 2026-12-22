@@ -1589,6 +1589,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs
     else skip "store-skin-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3, #498) a package job's progress lines redraw the Store's progress box, not the whole Store
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "store-progress-scene (apps/store/debian.js: a progress line doesn't redraw the Store, #498)" node tests/menubar_test.mjs store_progress_scene.mjs
+    else skip "store-progress-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Notes with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-skin-scene (apps/notes regions)" node tests/menubar_test.mjs notes_skin_scene.mjs

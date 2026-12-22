@@ -312,6 +312,12 @@ int vm_share_allowed(const char *path, const char *home, const char *user, const
  * is the folder that holds `dir`. 0, or -1 when the machine's folder name can't give one (not <name>.lordvm, hidden, too
  * long) */
 int vm_transfer_path(const char *dir, char *out, size_t n);
+/* The transfer folder needs the guest agent: a Linux guest mounts it, and a Windows guest's service is set up and
+ * looked at, through qemu-guest-agent (#498: on with the agent off, the folder never showed up in the guest). What
+ * lord-vm --set was asked for (*agent, *xfer: -1 not asked, 0 off, 1 on) is paired as Configure pairs its switches:
+ * the folder turned on turns the agent on, the agent turned off turns the folder off. -1 for both at once (the folder
+ * on and the agent off), else 0. */
+int vm_transfer_agent_pair(const VmMachine *m, int *agent, int *xfer);
 /* the transfer folder of the machine `id` in `dir`, made when it isn't there (<library>/Transfer 0700, the folder 0777)
  * and tied to the machine: its owner record, <library>/Transfer/.<name>.machine, holds the machine's id. A folder there
  * that another machine owns (a deleted, renamed or remade machine of the same name), or that nobody owns and isn't

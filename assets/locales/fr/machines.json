@@ -1056,6 +1056,7 @@
   "drop.skipped": "Dossiers ignorés : {count}",
   "cfg.transfer": "Dossier de transfert",
   "cfg.transferNote": "Un dossier de cet ordinateur pour faire passer des fichiers vers la machine et depuis celle-ci à pleine vitesse : ce que vous déposez sur sa fenêtre passe par lui, et ce que la machine y enregistre apparaît ici. Dans une machine Linux, c’est le dossier LordOS du dossier personnel de chaque personne. La machine n’y écrit que si vous l’autorisez ; rien de ce qu’il contient n’est ouvert ni exécuté tout seul. La machine utilise un peu plus de mémoire de cet ordinateur quand elle tourne avec lui.",
+  "cfg.transferNeedsAgent": "Il a besoin de l’agent de la machine : l’activer active aussi l’agent, et désactiver l’agent le désactive.",
   "xferAsk.title": "Autoriser « {name} » à écrire dans son dossier de transfert ?",
   "xferAsk.text": "{name} pourra alors enregistrer des fichiers dans son dossier de transfert sur cet ordinateur. Ce qu’elle enregistre reste en quarantaine : rien de ce qu’elle écrit ne peut s’exécuter ici comme un programme, et Fichiers marque chaque fichier comme venant de {name}. Vous pouvez changer cela dans Configurer → Partage.",
   "xferAsk.write": "Autoriser l’écriture",

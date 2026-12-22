@@ -1056,6 +1056,7 @@
   "drop.skipped": "Folder yang ditinggalkan: {count}",
   "cfg.transfer": "Folder pemindahan",
   "cfg.transferNote": "Folder komputer ini untuk memindahkan fail ke dalam dan keluar dari mesin pada kelajuan penuh: apa yang anda lepaskan pada tetingkapnya melaluinya, dan apa yang mesin simpan di dalamnya muncul di sini. Dalam mesin Linux, ia ialah folder LordOS dalam folder rumah setiap orang. Mesin hanya menulis di dalamnya jika anda membenarkannya; tiada apa-apa di dalamnya dibuka atau dijalankan dengan sendirinya. Mesin menggunakan sedikit lebih banyak memori komputer ini semasa ia berjalan dengannya.",
+  "cfg.transferNeedsAgent": "Ia memerlukan ejen tetamu: menghidupkannya turut menghidupkan ejen, dan mematikan ejen akan mematikannya.",
   "xferAsk.title": "Benarkan “{name}” menulis ke folder pemindahannya?",
   "xferAsk.text": "{name} kemudian boleh menyimpan fail ke dalam folder pemindahannya pada komputer ini. Apa yang disimpannya kekal dalam kuarantin: tiada apa-apa yang ditulisnya boleh berjalan sebagai program di sini, dan Fail menandakan setiap fail sebagai datang daripada {name}. Anda boleh mengubahnya dalam Konfigurasi → Perkongsian.",
   "xferAsk.write": "Benarkan Menulis",

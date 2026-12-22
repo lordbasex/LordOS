@@ -364,6 +364,21 @@ static void test_schema(void) {
         VmHost hh = { .arch = VM_ARCH_AMD64, .cpus = 4, .ram_mb = 8192, .kvm = 1 };
         vm_machine_defaults(&m, &hh, VM_ARCH_AMD64);
         CHECK(m.transfer == 1 && m.schema == VM_SCHEMA && VM_SCHEMA >= 7);
+        /* the transfer folder needs the agent (#498): lord-vm --set pairs them as Configure does */
+        {
+            VmMachine pm = m;
+            int ag, xf;
+            pm.agent = 0; pm.transfer = 0;
+            ag = -1; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 1 && xf == 1);    /* folder on: agent on */
+            ag = 0; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == -1);                      /* both at once: refused */
+            ag = -1; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == -1 && xf == -1);   /* nothing asked */
+            pm.agent = 1; pm.transfer = 1;
+            ag = 0; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 0 && xf == 0);     /* agent off: folder off */
+            ag = -1; xf = 0; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == -1 && xf == 0);    /* folder off: agent stays */
+            ag = -1; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == -1 && xf == 1);    /* agent already on */
+            pm.transfer = 0;
+            ag = 0; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 0 && xf == -1);    /* no folder to turn off */
+        }
         /* where it is: <library>/Transfer/<folder name without .lordvm>; nothing for a folder that isn't <name>.lordvm */
         char xp[PATH_MAX];
         CHECK(vm_transfer_path("/home/u/Machines/Ubuntu 26.04.lordvm", xp, sizeof xp) == 0 && !strcmp(xp, "/home/u/Machines/Transfer/Ubuntu 26.04"));

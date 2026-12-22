@@ -1009,6 +1009,7 @@ static int cmd_create(const char *dir, int argc, char **argv) {
     m.disposable = disp_s;
     if (agent >= 0) m.agent = agent;
     if (unatt) m.agent = 1;              /* the installs bring qemu-guest-agent: Shut Down asks it first (6.1) */
+    if (!m.agent) m.transfer = 0;        /* the transfer folder needs the agent (vm_transfer_agent_pair, #498) */
     if (clip >= 0) m.clipboard = clip;
     if (name) snprintf(m.name, sizeof m.name, "%s", name);
     if (accel >= 0) m.accel = accel;
@@ -9803,6 +9804,8 @@ static int cmd_set(const char *dir, int argc, char **argv) {
     snprintf(S.dir, sizeof S.dir, "%s", real);
     ops_recover(real, 0);
     VmMachine was = m;
+    /* the transfer folder needs the agent: paired before the saved state's check, which refuses either change */
+    if (vm_transfer_agent_pair(&m, &agent, &xfer)) { fprintf(stderr, "lord-vm: the transfer folder needs the guest agent: --transfer on with --agent off\n"); goto out; }
     {
         char st[PATH_MAX + 32];
         snprintf(st, sizeof st, "%s/suspend.state", real);

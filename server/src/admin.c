@@ -1156,8 +1156,13 @@ static void dispatch_one(char *line, size_t n, void *arg) {
     line_id = 0;
 }
 
+/* A few reads per call, never "until the socket is empty": the helper may write lines faster than the session handles
+ * them (a job's progress, dpkg's output), and the main loop then never came back to draw or read input (#498). What is
+ * left wakes the next poll. */
+#define ADMIN_READS_PER_CALL 4
+
 void admin_dispatch(void (*fn)(int id, const char *kind, const char *text)) {
-    for (;;) {
+    for (int reads = 0; reads < ADMIN_READS_PER_CALL; reads++) {
         union { struct cmsghdr h; char b[CMSG_SPACE(4 * sizeof(int))]; } cm;
         struct iovec io = { rbuf + rlen, sizeof rbuf - 1 - rlen };
         struct msghdr mh = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };

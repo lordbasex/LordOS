@@ -1056,6 +1056,7 @@
   "drop.skipped": "Mga folder na hindi isinama: {count}",
   "cfg.transfer": "Folder ng paglilipat",
   "cfg.transferNote": "Isang folder ng computer na ito para maglipat ng mga file papasok at palabas ng makina nang buong bilis: ang idina-drop mo sa window nito ay dumaraan dito, at ang sine-save ng makina roon ay lumalabas dito. Sa isang Linux na makina, ito ang LordOS na folder sa home folder ng bawat tao. Sumusulat lang dito ang makina kung papayagan mo; walang anumang nasa loob nito ang kusang binubuksan o pinapatakbo. Gumagamit ang makina ng kaunting dagdag na memory ng computer na ito habang tumatakbo ito kasama nito.",
+  "cfg.transferNeedsAgent": "Kailangan nito ang guest agent: kapag in-on ito, maa-on din ang agent, at kapag in-off ang agent, maa-off ito.",
   "xferAsk.title": "Payagan ang “{name}” na sumulat sa transfer folder nito?",
   "xferAsk.text": "Makakapag-save na ang {name} ng mga file sa transfer folder nito sa computer na ito. Nananatiling naka-quarantine ang sine-save nito: walang anumang isinusulat nito ang puwedeng tumakbo bilang program dito, at minamarkahan ng Files ang bawat file na galing sa {name}. Mababago mo ito sa I-configure → Pagbabahagi.",
   "xferAsk.write": "Payagang Sumulat",

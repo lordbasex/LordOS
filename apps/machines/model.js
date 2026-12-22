@@ -288,7 +288,11 @@ export function channelSet(id, on, cur) {
   if (id === 'clipIn') return { clipboard: both(on, out) };
   if (id === 'clipOut') return { clipboard: both(inn, on) };
   if (id === 'network') return { network: on ? (cur.network && cur.network !== 'isolated' ? cur.network : 'shared') : 'isolated' };
-  const key = { transfer: 'transfer', agent: 'agent', automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify' }[id];
+  // the transfer folder needs the guest agent (#498, lord-vm's vm_transfer_agent_pair): on, it turns the agent on;
+  // the agent off turns the folder off
+  if (id === 'transfer') return on ? { transfer: true, agent: true } : { transfer: false };
+  if (id === 'agent') return on ? { agent: true } : { agent: false, ...(cur.transfer ? { transfer: false } : {}) };
+  const key = { automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify' }[id];
   return key ? { [key]: !!on } : {};
 }
 

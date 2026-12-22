@@ -1056,6 +1056,7 @@
   "drop.skipped": "Carpetas que quedaron afuera: {count}",
   "cfg.transfer": "Carpeta de transferencia",
   "cfg.transferNote": "Una carpeta de esta computadora para pasar archivos a la máquina y traerlos de ella a toda velocidad: lo que soltás en su ventana pasa por ella, y lo que la máquina guarda ahí aparece acá. En una máquina Linux es la carpeta LordOS en la carpeta personal de cada persona. La máquina escribe en ella solo si lo permitís; nada de lo que hay ahí se abre ni se ejecuta solo. Mientras funciona con ella, la máquina usa un poco más de memoria de esta computadora.",
+  "cfg.transferNeedsAgent": "Necesita el agente de la máquina: si la activás, se activa también el agente, y si desactivás el agente, se desactiva.",
   "xferAsk.title": "¿Dejar que “{name}” escriba en su carpeta de transferencia?",
   "xferAsk.text": "{name} podrá guardar archivos en su carpeta de transferencia de esta computadora. Lo que guarde queda en cuarentena: nada de lo que escriba puede ejecutarse como programa acá, y Archivos marca cada archivo como venido de {name}. Podés cambiarlo en Configurar → Compartir.",
   "xferAsk.write": "Permitir escribir",

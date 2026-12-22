@@ -21,7 +21,13 @@ const ready = () => available() && lord.pkg.available();
 const lang2 = () => (locale.get().lang || 'en').split('-')[0];
 
 // Shared state: generation (changes when the index or what is installed changes) and the running job.
+// A job's progress changes state.job several times a second (pkg.c: a download line every 250 ms, and every line of
+// dpkg's output while it unpacks): only Progress reads all of it. Every other part selects what it shows (the
+// generation, whether a job runs), so a progress line re-renders the progress box, not the whole Store (#498: a
+// 0.8.9 guest's desktop froze while it downloaded its update).
 const state = createStore({ gen: 0, job: null, msg: null });
+const useGen = () => useStore(state, (s) => s.gen);
+const useBusy = () => useStore(state, (s) => !!s.job);
 const bump = () => state.set((s) => ({ ...s, gen: s.gen + 1 }));
 admin.onEvent((text) => {
   if (text === 'pkg index' || text === 'pkg changed') { bump(); if (text === 'pkg changed') refreshApps(); }
@@ -43,10 +49,11 @@ function runJob(action, arg, title) {
   );
 }
 
+// the Store's root: the updates' count, read again when the generation changes (never on a progress line)
 export const useDebian = () => {
-  const s = useStore(state);
+  const gen = useGen();
   const upgrades = ready() ? lord.pkg.upgrades() : [];
-  return { ...s, upgrades };
+  return { gen, upgrades };
 };
 
 // ---- pieces ----
@@ -133,7 +140,7 @@ function PlanView({ plan }) {
 // and summary, and open() for Open once it is installed (a component with no desktop entry of its own).
 function Details({ name, look = null, onBack, onRemoved, extras: given = [], withRemove = [] }) {
   const th = useTheme();
-  const { gen, job } = useStore(state);
+  const gen = useGen(), job = useBusy();
   const [plan, setPlan] = useState(null);
   const info = ready() ? lord.pkg.info(name, { lang: lang2() }) : null;
   const extras = [...given, ...companionsOf(name, (p) => !given.includes(p) && !!(ready() && lord.pkg.info(p, {})))];
@@ -254,7 +261,7 @@ const categoryCounts = () => (ready() ? cached('cats', () => lord.pkg.categories
 
 // No index yet (or no engine): say so, with the button that fetches the lists.
 function NoIndex() {
-  const { job } = useStore(state);
+  const job = useBusy();
   if (!available()) return h(EmptyState, { mascot: 'confused', title: t('store.debian.unavailable'), style: { minHeight: 360 } });
   return h(View, { style: { gap: 12 } }, h(Progress),
     h(EmptyState, { icon: h(StoreGlyph), title: t('store.debian.noIndexTitle'), hint: t('store.debian.noIndex'), style: { minHeight: 380 },
@@ -294,7 +301,7 @@ function Results({ q, onOpen, more: hasTop, hide = [] }) {
 // the catalog apps that match), the suggestions for this computer, then a shelf per category with its
 // first apps and "See all".
 function Discover({ query, onOpen, onCategory, top, hide }) {
-  const { gen } = useStore(state);
+  const gen = useGen();
   void gen;
   const q = query.trim();
   if (!ready()) return h(View, { style: { gap: 26 } }, top, h(NoIndex));
@@ -314,7 +321,7 @@ function SuggestedPage() {
 
 // One category: all its apps (the search narrows them).
 function Category({ cat, query, onOpen }) {
-  const { gen } = useStore(state);
+  const gen = useGen();
   void gen;
   // a page of cards at a time (hundreds of cards redrawn on every change were most of the cost), the next one when the
   // list is scrolled near its end (endless.js)
@@ -337,7 +344,7 @@ function Category({ cat, query, onOpen }) {
 // LordOS itself (docs/UPDATES.md): "LordOS <version> is available", its release notes and Update.
 function LordOSCard({ up }) {
   const th = useTheme();
-  const { job } = useStore(state);
+  const job = useBusy();
   const [plan, setPlan] = useState(null);
   const [all, setAll] = useState(false);
   const isAdmin = admin.available();
@@ -396,7 +403,7 @@ function RestartCard({ need }) {
 
 function Updates() {
   const th = useTheme();
-  const { job, gen } = useStore(state);
+  const gen = useGen(), job = useBusy();
   const [plan, setPlan] = useState(null);
   const [prefs, setPrefs] = useState(updatePrefs);
   void gen;
@@ -455,7 +462,7 @@ function Updates() {
 // Sidebar footer: when the list was last checked.
 function Status() {
   const th = useTheme();
-  useStore(state);
+  useGen();
   if (!ready()) return null;
   const at = lord.pkg.lastUpdate();
   return h(Text, { style: { fontSize: 11, color: th.textDim, lineHeight: 1.35 } },
@@ -496,7 +503,7 @@ const refusedPkgs = new Set();          // packages whose removal plan would tak
 // as the package page): Cancel, or Remove; never when the plan removes LordOS itself.
 function RemoveSheet({ app, onClose }) {
   const th = useTheme();
-  const { job } = useStore(state);
+  const job = useBusy();
   const owner = packageOfApp(app);
   const [plan] = useState(() => (owner ? lord.pkg.plan({ remove: [owner.name] }) : null));
   if (!owner || !plan) return null;
@@ -527,7 +534,7 @@ export const debian = {
   Updates,
   Status,
   // the last job was refused with "not an administrator" (a page that shows the error itself)
-  Refused: () => (useStore(state).msg?.notAdmin ? h(AdminRescue) : null),
+  Refused: () => (useStore(state, (s) => !!s.msg?.notAdmin) ? h(AdminRescue) : null),
   installFile: (path) => runJob('pkg-install-file', path, t('store.job.installFile')).then((ok) => { if (!ok) throw new Error(state.get().msg?.text || ''); }),
   // a Linux app a Debian package brought, that may be removed: never an essential or required package,
   // nor one whose removal plan was seen to remove LordOS (RemoveSheet)

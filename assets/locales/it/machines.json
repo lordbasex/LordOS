@@ -1056,6 +1056,7 @@
   "drop.skipped": "Cartelle escluse: {count}",
   "cfg.transfer": "Cartella di trasferimento",
   "cfg.transferNote": "Una cartella di questo computer per spostare file verso la macchina e dalla macchina alla massima velocità: ciò che rilasci sulla sua finestra passa da lì, e ciò che la macchina vi salva compare qui. In una macchina Linux è la cartella LordOS nella cartella home di ogni persona. La macchina ci scrive solo se lo permetti; niente di ciò che contiene viene aperto o eseguito da solo. Mentre funziona con questa cartella, la macchina usa un po’ più di memoria di questo computer.",
+  "cfg.transferNeedsAgent": "Ha bisogno dell’agente della macchina: attivarla attiva anche l’agente, e disattivare l’agente la disattiva.",
   "xferAsk.title": "Permettere a «{name}» di scrivere nella sua cartella di trasferimento?",
   "xferAsk.text": "{name} potrà allora salvare file nella sua cartella di trasferimento su questo computer. Ciò che salva resta in quarantena: niente di ciò che scrive può essere eseguito qui come programma, e File segna ogni file come proveniente da {name}. Puoi cambiarlo in Configura → Condivisione.",
   "xferAsk.write": "Consenti la scrittura",
