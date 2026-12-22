@@ -914,11 +914,17 @@ static const JSCFunctionListEntry lord_funcs[] = {
 
 /* Runs JS code. Only used with the internal prelude and with the theme bundle that
  * is passed on the command line (trusted local file); never with external data. */
+static double eval_compile_ms;          /* the last eval's compile (the rest of its time ran the code) */
+
 static int eval(const char *src, size_t len, const char *name) {
     /* a theme's start (and the prelude) is the shell's own: what it sets runs as the shell's, even after a switch the
      * agent clicked (its start's refreshes were refused before, BUG-10) */
     run_origin = hands_delivering() ? HANDS_ORIGIN_AGENT : HANDS_ORIGIN_SHELL;
-    JSValue r = JS_Eval(ctx, src, len, name, JS_EVAL_TYPE_GLOBAL);
+    /* compiled, then run: the same as JS_Eval, with the compile timed apart for the theme's load line (#500) */
+    double t0 = now_ms();
+    JSValue r = JS_Eval(ctx, src, len, name, JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY);
+    eval_compile_ms = now_ms() - t0;
+    if (!JS_IsException(r)) r = JS_EvalFunction(ctx, r);
     int ok = !JS_IsException(r);
     if (!ok) dump_exception(ctx);
     JS_FreeValue(ctx, r);
@@ -1260,8 +1266,10 @@ static int run_theme(const char *bundle_path, const char *src, size_t len, const
     host_path(hp, sizeof hp);
     int r = eval(prelude, sizeof prelude - 1, "<prelude>");
     if (!r) r = eval(src, len, community ? hp : bundle_path);
+    double compile_ms = eval_compile_ms;
     if (!r && community) r = start_community(cm);
-    fprintf(stderr, "js: theme %s loaded in %.1f ms (%zu KB)\n", bundle_path, now_ms() - t0, len / 1024);
+    fprintf(stderr, "js: theme %s loaded in %.1f ms (%zu KB; compiled in %.1f ms)\n", bundle_path, now_ms() - t0, len / 1024,
+            compile_ms);
     return r;
 }
 

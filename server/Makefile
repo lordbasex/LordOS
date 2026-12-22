@@ -1954,6 +1954,14 @@ build/droidplace-client: tests/droidplace_client.c $(CLIENT_GEN)
 # (0.8.9.6.2) Community themes (docs/THEMES-GUIDE.md "Community themes"): LordOS's QuickJS patches the guard of every
 # lord.* call stands on (a theme's code on the stack, its jobs, its bound and native functions), and the per-user
 # themes folder (the helper's answer read strictly, the staging folder, the install record)
+# tests/qjs_scale_test.c (#500): LordOS's QuickJS patches for big functions (find_var's index, the frame's table of
+# closure references): the same answers as upstream's paths, and 40000 captured variables in well under a second
+test: build/qjs-scale-test
+build/qjs-scale-test: tests/qjs_scale_test.c $(QJS_OBJ)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/qjs_scale_test.c $(QJS_OBJ) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+
 test: build/realm-taint-test build/themestore-test
 build/realm-taint-test: tests/realm_taint_test.c $(QJS_OBJ)
 	@mkdir -p build
