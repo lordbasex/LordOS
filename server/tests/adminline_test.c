@@ -6,6 +6,7 @@
  * longer than ADMIN_LINE_MAX is cut but stays one line; a reader drops a line too long for its buffer whole and
  * the next line arrives intact, never the long line's tail as a line of its own. */
 #include "../src/adminline.h"
+#include "../src/adminwait.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +57,14 @@ static size_t disk_json(char *out, size_t cap, int parts) {
                               i > 1 ? "," : "", i, i);
     n += (size_t)snprintf(out + n, cap - n, "]}");
     return n;
+}
+
+static int nlost, lost5, lost7;
+static void lost(int id, const char *kind, const char *text) {
+    nlost++;
+    if (strcmp(kind, "ERR") || strcmp(text, "admin.unavailable")) lost7 = 99;
+    if (id == 5 || id == 6) lost5 = 1;
+    if (id == 7 || id == 8) lost7++;
 }
 
 int main(void) {
@@ -116,6 +125,19 @@ int main(void) {
     /* the header must fit, or nothing is built */
     CHECK(adminline_build(line, 6, 123456, "LOG", "x") == 0);
     free(big);
+
+    /* (0.8.10.3) the helper is gone: what waits for it is answered, once, and what was answered already isn't */
+    static AdminWait w;
+    for (int i = 1; i <= 300; i++) adminwait_sent(&w, i);       /* more than it keeps: no overflow */
+    CHECK(w.n == 256);
+    adminwait_line(&w, 5, "LOG");
+    adminwait_line(&w, 6, "PROGRESS");
+    adminwait_line(&w, 7, "OK");
+    adminwait_line(&w, 8, "ERR");
+    adminwait_line(&w, 9999, "OK");
+    CHECK(w.n == 254);
+    CHECK(adminwait_fail(&w, lost) == 254 && nlost == 254 && lost5 == 1 && lost7 == 0 && w.n == 0);
+    CHECK(adminwait_fail(&w, lost) == 0 && nlost == 254);
     if (fails) { fprintf(stderr, "adminline-test: %d failures\n", fails); return 1; }
     printf("adminline-test: ok\n");
     return 0;

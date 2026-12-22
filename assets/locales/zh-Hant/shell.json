@@ -295,6 +295,7 @@
   },
   "power.shutdownTitle": "要立即將電腦關機嗎？",
   "power.shuttingDown": "正在關機…",
+  "power.updating": "正在安裝更新。如果繼續，更新將只完成一半：最好等待更新完成。",
   "power.unavailable": "此工作階段無法將電腦重新開機或關機。",
   "recent.none": "沒有最近使用的項目",
   "remote.blockedBody": "{ip} 登入失敗 3 次，已封鎖 {minutes} 分鐘。",

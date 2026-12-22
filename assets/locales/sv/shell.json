@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Stänga av datorn nu?",
   "power.shuttingDown": "Stänger av…",
+  "power.updating": "Uppdateringar installeras just nu. Om du fortsätter blir de halvfärdiga: det är bättre att vänta tills de är klara.",
   "power.unavailable": "Den här sessionen kan inte starta om eller stänga av datorn.",
   "recent.none": "Inga senaste objekt",
   "remote.blockedBody": "{ip} misslyckades att logga in 3 gånger och är blockerad i {minutes} min.",

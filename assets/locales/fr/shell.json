@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Éteindre l’ordinateur maintenant ?",
   "power.shuttingDown": "Extinction…",
+  "power.updating": "Des mises à jour sont en cours d’installation. Si vous continuez, elles resteront inachevées : mieux vaut attendre la fin.",
   "power.unavailable": "Cette session ne peut ni redémarrer ni éteindre l’ordinateur.",
   "recent.none": "Aucun élément récent",
   "remote.blockedBody": "{ip} a échoué 3 fois à se connecter et est bloquée pendant {minutes} min.",

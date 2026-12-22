@@ -7,7 +7,7 @@ import {
   admin, canDeactivate, deactivateApp, activateApp, webAppEntry, settings, addListener,
   useWebApps, suggestions, unseenSuggestions, refreshSuggestions, useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, DenyView } from '@lordos/sdk';
 import { storeViewModel } from './skinmodel.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AiDetail, AiDiscover, AiPage, CatalogCategory, CatalogResults, catalogApp, catalogApps, catalogCategoryCounts, searchCatalog } from './ai.js';
 import { matches } from './search.js';
 import { CATS, debian, useDebian } from './debian.js';
@@ -19,7 +19,7 @@ import { FilterChips, OriginChips, OriginColumn } from './origincol.js';
 import { NATIVE, NativeDetail, NativeResults, NativeShop, nativeHits, nativeItem, nativeRows, openNative, useNative } from './lordospages.js';
 import { nativeOfPackage } from './lordosmodel.js';   // a catalog package that is an Apps LordOS item opens as that item (QA RC2-02)
 import { nameKey, nativeCats, installedSplit } from './lordosmodel.js';
-import { EndsContext, MoreButton, makeEnds, usePaged } from './endless.js';
+import { EndsContext, MoreButton, makeEnds, usePaged, useSteps } from './endless.js';
 import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSettings, webCatalog, webHits, webCategoryCounts } from './webapps.js';
 import { WebAppDetail } from './webdetail.js';
 import { FlathubDetail, FlathubInstalled, FlathubPage, FlathubSettings, FlathubResults, FlathubUpdates, removeInstalled, useFlathub, useFlathubCounts, useFlathubTotal } from './flathubpages.js';
@@ -301,6 +301,11 @@ const pkgManifest = (pkg) => ({ name: pkg.name, description: pkg.description, ic
 // app — part of LordOS"); a Linux app a Debian package brought is removed after its plan (debian.RemoveSheet).
 // `only`: one system's apps and no filters (Linux apps (Debian) → Installed, in its second column).
 // LordOS's own items once installed are rows too (kind "native", lordospages.js): View opens their page (onNative).
+// A row, drawn again only when what it shows changes: `sig` is everything of the page's state its `render` reads, so a
+// page that grows, a job's end or another row's question doesn't draw all of them (0.8.10.3).
+const sameApp = (x, y) => x === y || (x.id === y.id && x.name === y.name && x.version === y.version && x.off === y.off && x.kind === y.kind && x.Icon === y.Icon && x.icon === y.icon);
+const InstalledRow = memo(({ a, render }) => render(a), (p, n) => p.sig === n.sig && p.th === n.th && sameApp(p.a, n.a));
+
 function InstalledPage({ query, filter: initial, only = null, empty = null, onNative = null, go = null }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -315,7 +320,7 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   const [removing, setRemoving] = useState(null);
   const [msg, setMsg] = useState(null);
   useEffect(() => { if (initial) setFilter(filterOk(initial)); }, [initial]);
-  useStore(debian.state);
+  debian.useGen(); debian.useOwners();   // which package brought an app (canRemove); never a job's progress lines (0.8.10.3)
   const fhJob = useStore(flathub.state, (st) => st.job);
   const mine = only ? apps.filter((a) => systemOf(a) === only) : apps;
   const shown = filterInstalled(mine, only ? 'all' : filter).filter((a) => matches(query, [a.name, a.id, a.genericName], [a.comment]));
@@ -336,6 +341,37 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
     setMsg(r.ok ? { ok: true, text: tr('store.off.done', { name: a.name }) } : { ok: false, text: tr(`store.off.refused.${r.reason}`, { name: a.name }) });
   };
   const activate = (a) => { activateApp(a.id); setMsg({ ok: true, text: tr('store.off.activated', { name: a.name }) }); };
+  const detailOf = (a) => adSummary(a) || a.comment || a.genericName || '';
+  const extraOf = (a) => (a.off ? `${kind(a)} · ${tr('store.off.badge')}` : kind(a));
+  const steps = useSteps(Math.min(shown.length, limit), `${only}|${filter}|${query}`, 5, 4);   // the rows after the first ones come a few at a time
+  const nav = useRef(null);
+  nav.current = { go, onNative };
+  const row = (a) => (
+    <AppRow icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={detailOf(a)}
+      extra={extraOf(a)}
+      below={removing === a.id ? (a.android ? <RemoveAsk name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
+        : a.kind === 'flatpak'
+        ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); if (!fhJob) removeInstalled(a).then((ok) => setMsg(ok ? { ok: true, text: tr('flathub.msg.uninstallDone', { name: a.name }) } : flathub.state.get().msg)); }} />
+        : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />)
+        // an Android app's last outcome under its row: a failed Remove or Update says why (android.err.*)
+        : a.android && a.android.pkg ? <AndroidRowOutcome pkg={a.android.pkg} name={a.name} /> : null}>
+      {/* a system app is part of LordOS: never removable here (docs/SIGNING.md, "Verified system code"); the ones
+          LordOS can do without are deactivated instead (sdk/appsoffmodel.js) */}
+      {builtin(a) && !canDeactivate(a.id) && <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('store.systemApp')}</Text>}
+      {builtin(a) && canDeactivate(a.id) && (a.off
+        ? <Button small primary label={tr('store.off.activate')} onClick={() => activate(a)} />
+        : <Button small label={tr('store.off.deactivate')} onClick={() => deactivate(a)} />)}
+      {/* an Android app: Update and Remove (the Store's own ones) inside the person's click (androidpages.js) */}
+      {a.android && a.android.pkg ? <AndroidInstalledActions pkg={a.android.pkg} onRemove={() => setRemoving(removing === a.id ? null : a.id)} /> : null}
+      {a.kind === 'linux' && !a.android && debian.canRemove(a) && <Button small label={tr('store.remove')} disabled={!admin.available()}
+        onClick={() => setRemoving(removing === a.id ? null : a.id)} />}
+      {a.kind === 'flatpak' && flathub.available() && <Button small label={tr('store.remove')} disabled={!!fhJob}
+        onClick={() => !fhJob && setRemoving(removing === a.id ? null : a.id)} />}
+      {a.native && onNative && <Button small label={tr('store.ai.view')} onClick={() => nav.current.onNative(a.native.id)} />}
+      {a.native ? (a.native.open && <Button small label={tr('store.open')} onClick={() => openNative(a.native, nav.current.go)} />)
+        : !a.off && <Button small label={tr('store.open')} onClick={() => launchApp(a.id)} />}
+    </AppRow>
+  );
   return (
     <View>
       {only ? null : <FilterChips value={filter} filters={installedFilters(apps, filter)} onChange={setFilter} />}
@@ -344,31 +380,8 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
       {/* an Android app's outcome whose row isn't listed (any more, or under this filter) */}
       <AndroidListOutcome shown={shown.slice(0, limit).filter((a) => a.android && a.android.pkg).map((a) => a.android.pkg)} />
       <List count={null} empty={!only && filter === 'off' ? tr('store.off.none') : query.trim() || !empty ? tr('store.debian.none') : empty}>
-        {shown.slice(0, limit).map((a) => (
-          <AppRow key={a.id} icon={<View style={{ opacity: a.off ? 0.45 : 1 }}><a.Icon size={32} /></View>} name={a.name} detail={adSummary(a) || a.comment || a.genericName || ''}
-            extra={a.off ? `${kind(a)} · ${tr('store.off.badge')}` : kind(a)}
-            below={removing === a.id ? (a.android ? <RemoveAsk name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); androidStore.remove(a.android.pkg); }} />
-              : a.kind === 'flatpak'
-              ? <ConfirmRemove name={a.name} onNo={() => setRemoving(null)} onYes={() => { setRemoving(null); if (!fhJob) removeInstalled(a).then((ok) => setMsg(ok ? { ok: true, text: tr('flathub.msg.uninstallDone', { name: a.name }) } : flathub.state.get().msg)); }} />
-              : <debian.RemoveSheet app={a} onClose={() => setRemoving(null)} />)
-              // an Android app's last outcome under its row: a failed Remove or Update says why (android.err.*)
-              : a.android && a.android.pkg ? <AndroidRowOutcome pkg={a.android.pkg} name={a.name} /> : null}>
-            {/* a system app is part of LordOS: never removable here (docs/SIGNING.md, "Verified system code"); the ones
-                LordOS can do without are deactivated instead (sdk/appsoffmodel.js) */}
-            {builtin(a) && !canDeactivate(a.id) && <Text style={{ fontSize: typeScale.caption, color: t.textDim, whiteSpace: 'nowrap' }}>{tr('store.systemApp')}</Text>}
-            {builtin(a) && canDeactivate(a.id) && (a.off
-              ? <Button small primary label={tr('store.off.activate')} onClick={() => activate(a)} />
-              : <Button small label={tr('store.off.deactivate')} onClick={() => deactivate(a)} />)}
-            {/* an Android app: Update and Remove (the Store's own ones) inside the person's click (androidpages.js) */}
-            {a.android && a.android.pkg ? <AndroidInstalledActions pkg={a.android.pkg} onRemove={() => setRemoving(removing === a.id ? null : a.id)} /> : null}
-            {a.kind === 'linux' && !a.android && debian.canRemove(a) && <Button small label={tr('store.remove')} disabled={!admin.available()}
-              onClick={() => setRemoving(removing === a.id ? null : a.id)} />}
-            {a.kind === 'flatpak' && flathub.available() && <Button small label={tr('store.remove')} disabled={!!fhJob}
-              onClick={() => !fhJob && setRemoving(removing === a.id ? null : a.id)} />}
-            {a.native && onNative && <Button small label={tr('store.ai.view')} onClick={() => onNative(a.native.id)} />}
-            {a.native ? (a.native.open && <Button small label={tr('store.open')} onClick={() => openNative(a.native, go)} />)
-              : !a.off && <Button small label={tr('store.open')} onClick={() => launchApp(a.id)} />}
-          </AppRow>
+        {shown.slice(0, Math.min(limit, steps)).map((a) => (
+          <InstalledRow key={a.id} a={a} render={row} th={t} sig={`${detailOf(a)}|${extraOf(a)}|${removing === a.id}|${!!fhJob}|${a.kind === 'linux' && !a.android && debian.canRemove(a)}|${admin.available()}|${flathub.available()}|${!!(a.native && a.native.open)}`} />
         ))}
       </List>
       <MoreButton left={shown.length - limit} onMore={more} />
@@ -451,7 +464,7 @@ export default function Store() {
   const listAt = useRef(null);
   const listKey = `${page}|${sub}|${fhSub}|${fhColl}|${query}`;
   useEffect(() => { ends.reset(); }, [listKey, app]);
-  useEffect(() => { ends.limits.clear(); }, [listKey]);      // a list is as long as it was only back from an app's page
+  useEffect(() => { ends.limits.clear(); ends.steps.clear(); }, [listKey]);      // a list is as long as it was only back from an app's page
   useEffect(() => {
     const at = listAt.current;
     if (app || !at) return;

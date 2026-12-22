@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Nie wyłączaj ani nie uruchamiaj ponownie komputera, dopóki to się nie zakończy.",
+  "unfinished.title": "Aktualizacja została przerwana",
+  "unfinished.text": "Niektóre pakiety są zaktualizowane tylko częściowo, prawdopodobnie dlatego, że komputer uruchomił się ponownie w trakcie aktualizacji. Dokończ ją teraz; pozostałe aktualizacje też zostaną zainstalowane.",
+  "unfinished.finish": "Dokończ aktualizację",
   "ai.addSource": "Dodaj repozytorium producenta",
   "ai.adding": "Dodawanie…",
   "ai.intro": "Wybór narzędzi AI od LordOS: agenci, którzy programują razem z Tobą, edytory oraz silniki uruchamiające modele i zamieniające mowę na tekst na tym komputerze. Aplikacje, których producent ma podpisane repozytorium, pochodzą z niego, z kluczem producenta przypiętym przez LordOS; pozostałe pochodzą z podpisanego repozytorium LordOS, zbudowane przez LordOS ze zweryfikowanych źródeł lub skopiowane po sprawdzeniu podpisu producenta.",

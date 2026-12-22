@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Bu işlem bitene kadar bilgisayarı kapatmayın veya yeniden başlatmayın.",
+  "unfinished.title": "Bir güncelleme yarıda kesildi",
+  "unfinished.text": "Bazı paketler yarım güncellenmiş kaldı; büyük olasılıkla bilgisayar güncellemenin ortasında yeniden başladı. Şimdi tamamlayın; diğer güncellemeler de yüklenir.",
+  "unfinished.finish": "Güncellemeyi Tamamla",
   "ai.addSource": "Üreticinin deposunu ekle",
   "ai.adding": "Ekleniyor…",
   "ai.intro": "LordOS’un yapay zekâ araçları seçkisi: sizinle kod yazan ajanlar, düzenleyiciler ve bu bilgisayarda modelleri çalıştıran ve konuşmayı metne dönüştüren motorlar. Üreticisinin imzalı bir deposu olan uygulamalar, üreticinin anahtarı LordOS tarafından sabitlenmiş olarak oradan gelir; diğerleri LordOS’un imzalı deposundan gelir: LordOS tarafından doğrulanmış kaynaklardan derlenir veya üreticinin imzası denetlendikten sonra kopyalanır.",

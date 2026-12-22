@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Sammutetaanko tietokone nyt?",
   "power.shuttingDown": "Sammutetaan…",
+  "power.updating": "Päivityksiä asennetaan parhaillaan. Jos jatkat, ne jäävät kesken: on parempi odottaa, että ne valmistuvat.",
   "power.unavailable": "Tämä istunto ei voi käynnistää tietokonetta uudelleen tai sammuttaa sitä.",
   "recent.none": "Ei viimeaikaisia kohteita",
   "remote.blockedBody": "{ip} epäonnistui kirjautumisessa 3 kertaa ja on estetty {minutes} min ajaksi.",

@@ -157,6 +157,13 @@ Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg
   install. Only administrators (members of `sudo`, `admin` or `wheel`; `SESSIONS.md`, "Who is an administrator") can update.
 - **Debian updates** are listed below with "Update all" (`pkg-upgrade`, which also takes lordos if
   it is pending).
+- **"An update was interrupted"** (0.8.10.3) appears when `dpkg` was cut short, usually by a restart in the middle of an
+  update: its journal (`/var/lib/dpkg/updates`) isn't empty, or packages are unpacked, half configured or half installed
+  (`lord.pkg.unfinished()`, `status.c` `dpkg_unfinished`), and nobody holds dpkg's lock. "Finish the Update" runs
+  `pkg-upgrade`, which first runs `dpkg --configure -a`, then plans the upgrades together with the packages dpkg can only
+  install again. The same repair in a terminal: `sudo dpkg --configure -a`, then `sudo apt update` and
+  `sudo apt --fix-broken install`. The first command can end with an error that names the package to install again; the
+  last one does that. Both ways were tried on two virtual machines reset while `dpkg` was unpacking 420 packages.
 - **"Restart required"** appears when an installed update needs it: the running `lord-server` is
   not the installed `lordos` version, or `/run/reboot-required` exists (the Debian convention: the
   lordos `postinst` writes it on an upgrade, and its kernel hook
@@ -199,7 +206,12 @@ Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg
 The whole path is our own engine ([PACKAGES.md](PACKAGES.md)): the `InRelease` signature is checked
 by `server/src/pkg/pgp.c` (Ed25519 v4, SHA-512) against the keyring named in `Signed-By`, every
 file by its SHA-256, and dpkg installs. `apt` and the Store share dpkg's lock and see the same
-state, so either can be used.
+state, so either can be used. In a terminal: `sudo apt update && sudo apt full-upgrade`.
+
+**While it updates.** The Store before 0.8.10.3 can leave the desktop without answering for seconds at a time while it
+downloads and installs (up to 10.8 s in the measured run, for more than half of the job), and `dpkg` goes on meanwhile.
+Wait for it: restarting then is what leaves packages half done. Closing the session doesn't stop `dpkg`; turning off or
+restarting the computer does.
 
 ## The tested-hardware snapshot (lordos-hwdata)
 

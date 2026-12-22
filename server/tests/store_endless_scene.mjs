@@ -5,7 +5,7 @@
 // left. Prints "ok <name>" or "FAIL <name> <detail>".
 import React from 'react';
 import * as rt from '@lordos/runtime';
-import { EndsContext, MoreButton, PAGE, makeEnds, usePaged } from '../../apps/store/endless.js';
+import { EndsContext, MoreButton, PAGE, makeEnds, usePaged, useSteps } from '../../apps/store/endless.js';
 
 const { texts, parents, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -91,4 +91,25 @@ content = 7000; ends.reset();
 ends.check(6500, 800);
 await flush();
 check('a list with nothing to page never grows', shown.limit === PAGE && label() === '', `${shown.limit} ${label()}`);
+
+// a page drawn a few pieces per turn of the loop (useSteps, 0.8.10.3)
+let seen = [];
+function Steps({ total, k }) { const n = useSteps(total, k, 10, 5); seen.push(n); return null; }
+let setSteps = null;
+function StepsHost() { const [p, set] = React.useState(null); setSteps = set; return h(EndsContext.Provider, { value: ends }, p ? h(Steps, p) : null); }
+rt.render(h(StepsHost));
+await flush();
+ends.steps.clear();
+setSteps({ total: 23, k: 's' });
+await wait(60); await flush();
+const uniq = seen.filter((x, i) => i === 0 || x !== seen[i - 1]);
+check('ten pieces first, five more a turn, until all are there', uniq.join() === '10,15,20,25', uniq.join());
+setSteps(null); await flush(); seen = [];
+setSteps({ total: 23, k: 's' });
+await wait(30); await flush();
+check('shown again (back from an app): whole at once', seen.every((x) => x >= 23), seen.join());
+seen = [];
+setSteps({ total: 23, k: 'other' });
+await wait(60); await flush();
+check('another list starts over', seen[seen.length - 1] === 25 && seen.includes(10), seen.join());
 process.exit(0);

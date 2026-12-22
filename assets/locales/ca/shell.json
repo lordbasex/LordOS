@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Vols apagar l’ordinador ara?",
   "power.shuttingDown": "S’està apagant…",
+  "power.updating": "Ara mateix s’estan instal·lant actualitzacions. Si continues, quedaran a mitges: és millor esperar que acabin.",
   "power.unavailable": "Aquesta sessió no pot reiniciar ni apagar l’ordinador.",
   "recent.none": "No hi ha elements recents",
   "remote.blockedBody": "{ip} ha fallat 3 vegades en iniciar la sessió i està bloquejada durant {minutes} min.",

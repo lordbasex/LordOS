@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "¿Apagar la computadora ahora?",
   "power.shuttingDown": "Apagando…",
+  "power.updating": "Se están instalando actualizaciones en este momento. Si seguís, quedan a medio hacer: es mejor esperar a que terminen.",
   "power.unavailable": "Esta sesión no puede reiniciar ni apagar la computadora.",
   "recent.none": "Sin elementos recientes",
   "remote.blockedBody": "{ip} falló 3 veces al ingresar y quedó bloqueada {minutes} min.",

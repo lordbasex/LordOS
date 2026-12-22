@@ -295,6 +295,7 @@
   },
   "power.shutdownTitle": "Matikan komputer sekarang?",
   "power.shuttingDown": "Mematikan…",
+  "power.updating": "Pembaruan sedang dipasang. Jika Anda melanjutkan, pembaruan akan terhenti di tengah jalan: sebaiknya tunggu sampai selesai.",
   "power.unavailable": "Sesi ini tidak dapat memulai ulang atau mematikan komputer.",
   "recent.none": "Tidak ada item terbaru",
   "remote.blockedBody": "{ip} gagal masuk 3 kali dan diblokir selama {minutes} mnt.",

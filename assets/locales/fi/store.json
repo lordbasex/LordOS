@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Älä sammuta tai käynnistä tietokonetta uudelleen, ennen kuin tämä on valmis.",
+  "unfinished.title": "Päivitys keskeytyi",
+  "unfinished.text": "Jotkin paketit jäivät puoliksi päivitetyiksi, luultavasti siksi, että tietokone käynnistyi uudelleen kesken päivityksen. Viimeistele se nyt; myös muut päivitykset asennetaan.",
+  "unfinished.finish": "Viimeistele päivitys",
   "ai.addSource": "Lisää valmistajan ohjelmistolähde",
   "ai.adding": "Lisätään…",
   "ai.intro": "LordOS:n valikoima tekoälytyökaluja: kanssasi koodaavia agentteja, editoreja sekä moottoreita, jotka ajavat malleja ja muuttavat puheen tekstiksi tällä tietokoneella. Sovellukset, joiden valmistajalla on allekirjoitettu ohjelmistolähde, tulevat sieltä valmistajan avaimella, jonka LordOS on kiinnittänyt; muut tulevat LordOS:n allekirjoitetusta ohjelmistolähteestä joko LordOS:n vahvistetuista lähteistä kääntäminä tai kopioituina valmistajan allekirjoituksen tarkistamisen jälkeen.",

@@ -309,6 +309,7 @@
   },
   "power.shutdownTitle": "Wyłączyć teraz komputer?",
   "power.shuttingDown": "Wyłączanie…",
+  "power.updating": "Trwa instalowanie aktualizacji. Jeśli będziesz kontynuować, pozostaną niedokończone: lepiej poczekać, aż się zakończą.",
   "power.unavailable": "Ta sesja nie może ponownie uruchomić ani wyłączyć komputera.",
   "recent.none": "Brak ostatnich rzeczy",
   "remote.blockedBody": "{ip} trzykrotnie nie zdołał się zalogować i jest zablokowany na {minutes} min.",

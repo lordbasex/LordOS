@@ -309,6 +309,7 @@
   },
   "power.shutdownTitle": "Opriți computerul acum?",
   "power.shuttingDown": "Se oprește…",
+  "power.updating": "Se instalează actualizări chiar acum. Dacă continuați, rămân pe jumătate: este mai bine să așteptați să se termine.",
   "power.unavailable": "Această sesiune nu poate reporni sau opri computerul.",
   "recent.none": "Niciun element recent",
   "remote.blockedBody": "{ip} nu a reușit să se autentifice de 3 ori și este blocat pentru {minutes} min.",

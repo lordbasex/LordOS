@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Spegnere il computer ora?",
   "power.shuttingDown": "Spegnimento…",
+  "power.updating": "Sono in corso di installazione degli aggiornamenti. Se continui, resteranno a metà: è meglio attendere che finiscano.",
   "power.unavailable": "Questa sessione non può riavviare né spegnere il computer.",
   "recent.none": "Nessun elemento recente",
   "remote.blockedBody": "{ip} non è riuscito ad accedere per 3 volte ed è bloccato per {minutes} min.",

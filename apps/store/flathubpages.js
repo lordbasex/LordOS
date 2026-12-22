@@ -94,7 +94,7 @@ function flatpakPlan() {
 function TurnOn() {
   const th = useTheme();
   const s = useStore(F.state);
-  const deb = useStore(debian.state);
+  const debBusy = debian.useBusy(), debFailed = debian.useFailed();   // never a job's progress lines (0.8.10.3)
   const [plan, setPlan] = useState(null);
   const [step, setStep] = useState('idle');       // idle → plan → package → flathub
   const installedPkg = F.available();
@@ -105,7 +105,7 @@ function TurnOn() {
     setStep('plan');
   };
   const confirm = () => {
-    if (!plan || !plan.ok || !isAdmin || deb.job) return;
+    if (!plan || !plan.ok || !isAdmin || debBusy) return;
     const extra = (plan.items || []).some((i) => i.action === 'remove' && !i.requested);
     setStep('package');
     debian.runJob('pkg-install', extra ? 'flatpak --allow-remove' : 'flatpak', t('flathub.setup.packageJob')).then((ok) => {
@@ -125,13 +125,13 @@ function TurnOn() {
     step === 'plan' && plan && !plan.ok ? h(Line, { th, color: '#ff453a' }, (plan.error && errorText(plan.error)) || t('store.plan.impossible')) : null,
     step === 'plan' && sizes && !isAdmin ? h(Line, { th, color: '#ff9f0a' }, t('store.debian.needAdmin')) : null,
     step === 'package' ? h(debian.Progress) : null,
-    step === 'idle' && deb.msg && !deb.msg.ok ? h(debian.Progress) : null,
+    step === 'idle' && debFailed ? h(debian.Progress) : null,
     step === 'flathub' || s.busy ? h(JobProgress) : null,
     step === 'idle' && s.msg && !s.msg.ok ? h(Line, { th, color: '#ff453a' }, s.msg.text) : null,
     h(View, { style: { flexDirection: 'row', gap: spacing.s, justifyContent: 'flex-end' } },
       step === 'plan' ? h(Button, { label: t('store.cancel'), onClick: () => setStep('idle') }) : null,
       step === 'idle' ? h(Button, { primary: true, label: t('flathub.setup.turnOn'), pending: true, onClick: start }) : null,
-      step === 'plan' && sizes ? h(Button, { primary: true, label: t('flathub.setup.install'), disabled: !isAdmin || !!deb.job, onClick: confirm }) : null));
+      step === 'plan' && sizes ? h(Button, { primary: true, label: t('flathub.setup.install'), disabled: !isAdmin || !!debBusy, onClick: confirm }) : null));
 }
 
 // ---- the section's page ----
