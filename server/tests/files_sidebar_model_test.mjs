@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import {
   FAV_BUILTIN, LOCATION_ITEMS, SIDEBAR_ITEMS, SECTIONS, favoritesOrder, visibleFavorites, dropSide, moveFavorite, hideItem, showItem,
-  cleanOrder, favKey, favPath, isFavKey,
+  cleanOrder, favKey, favPath, isFavKey, allItemsShown, setAllItems, sidebarShown, shownSections,
 } from '../../apps/files/sidebarmodel.js';
 
 // Home is a Favorite, right after Recents; Locations end with the Trash; sections: Favorites, Locations, Cloud, Tags
@@ -24,8 +24,9 @@ assert.ok(SIDEBAR_ITEMS.includes('home') && SIDEBAR_ITEMS.includes('trash') && S
   assert.deepEqual(showItem(['home', 'tags'], 'tags'), ['home']);
   assert.match(src('apps/files/dialogs.jsx'), /<Line t=\{t\} label=\{placeName\('tags'\)\} on=\{!p\.hiddenSide\.includes\('tags'\)\} onChange=\{\(\) => flip\('hiddenSide', 'tags'\)\} \/>/);
   const idx = src('apps/files/index.jsx');
-  assert.match(idx, /side\('tags'\) && <View onContextMenu=\{\(ev\) => sideMenu\(ev, \[\{ label: tr\('files\.side\.remove'\), onClick: \(\) => hideSideItem\('tags'\) \}\]\)\}>/);
-  assert.equal((idx.match(/side\('tags'\) &&/g) || []).length, 2);                               // the title and the colors go together
+  assert.match(idx, /sections\.includes\('tags'\) && <View onContextMenu=\{\(ev\) => sideMenu\(ev, \[\{ label: tr\('files\.side\.remove'\), onClick: \(\) => hideSideItem\('tags'\) \}\]\)\}>/);
+  // the title and the colors go together: the colors only when side('tags'), the title only when there are colors
+  assert.match(idx, /const tagRows = side\('tags'\) \? Object\.entries\(TAG_COLORS\)/);
 }
 
 const built = ['recent', 'home', 'apps', 'desktop', 'documents', 'downloads', 'pictures'];
@@ -87,3 +88,67 @@ assert.equal(favPath('fav:/a/b'), '/a/b');
 assert.equal(favPath('home'), null);
 assert.ok(isFavKey(favKey('/a')) && !isFavKey('desktop'));
 console.log('files-sidebar-model-test: ok');
+
+// #411: more sidebar options. Point 1: a master switch, on by default and for every older settings.json (no key)
+{
+  assert.equal(sidebarShown({}), true);
+  assert.equal(sidebarShown(undefined), true);
+  assert.equal(sidebarShown({ sidebarOff: false }), true);
+  assert.equal(sidebarShown({ sidebarOff: true }), false);
+  assert.equal(sidebarShown({ sidebarOff: 'yes' }), true);                                         // only a real true hides it
+  const { readFileSync } = await import('node:fs');
+  const src = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  assert.match(src('apps/files/prefs.js'), /sidebarOff: false,/);                                   // the old behaviour: no migration
+  const idx = src('apps/files/index.jsx');
+  // off: no sidebar pane, no toolbar button and no overlay in a narrow window, no width taken from the files
+  assert.match(idx, /const sideInW = sb\.narrow \|\| !sideOn \? 0 : sideW;/);
+  assert.match(idx, /\{sb\.narrow \|\| !sideOn \? null : <View style=\{\{ width: sideW/);
+  assert.match(idx, /\{sb\.narrow && sideOn \? <SidebarToggle/);
+  assert.match(idx, /\{sb\.narrow && sb\.shown && sideOn \? <SidebarOverlay/);
+  // and two ways back, each one click: View → Show Sidebar and the switch in Settings → Sidebar
+  assert.match(idx, /label: tr\('files\.menu\.showSidebar'\), checked: sideOn, onClick: \(\) => setSidebarShown\(!sideOn\)/);
+  const dlg = src('apps/files/dialogs.jsx');
+  assert.match(dlg, /label=\{tr\('files\.settings\.sidebarShow'\)\} on=\{sidebarShown\(p\)\}/);
+  assert.match(dlg, /label=\{tr\('files\.settings\.sidebarAll'\)\} on=\{allItemsShown\(p\.hiddenSide\)\}/);
+  // point 3: the Cloud section has a switch of its own, and the sidebar honours it
+  assert.ok(SIDEBAR_ITEMS.includes('cloud'));
+  assert.match(dlg, /label=\{placeName\('cloud'\)\} on=\{!p\.hiddenSide\.includes\('cloud'\)\} onChange=\{\(\) => flip\('hiddenSide', 'cloud'\)\}/);
+  assert.match(idx, /\{side\('cloud'\) && <CloudSection /);
+  // every locale has the three new texts
+  for (const loc of ['en', 'es', 'pt', 'de', 'ja', 'ar', 'zh-Hant']) {
+    const j = JSON.parse(src(`assets/locales/${loc}/files.json`));
+    for (const k of ['menu.showSidebar', 'settings.sidebarShow', 'settings.sidebarAll']) assert.ok(j[k], `${loc} ${k}`);
+  }
+}
+
+// Point 4: every item on or off in one click; a person's own entries in hiddenSide (none today) are left alone
+{
+  assert.equal(allItemsShown([]), true);
+  assert.equal(allItemsShown(undefined), true);
+  assert.equal(allItemsShown(['trash']), false);
+  assert.equal(allItemsShown(['cloud']), false);
+  const off = setAllItems(['home'], false);
+  assert.deepEqual([...off].sort(), [...SIDEBAR_ITEMS].sort());
+  assert.equal(new Set(off).size, off.length);                                                    // no duplicates
+  assert.equal(allItemsShown(off), false);
+  assert.deepEqual(setAllItems(off, true), []);
+  assert.deepEqual(setAllItems(['x-unknown', 'tags'], true), ['x-unknown']);
+  assert.deepEqual(setAllItems(['x-unknown'], false), ['x-unknown', ...SIDEBAR_ITEMS]);
+  assert.equal(allItemsShown(setAllItems(['tags', 'trash'], true)), true);
+}
+
+// Point 2: a section with nothing in it is left out, title and all; the order stays top to bottom
+{
+  assert.deepEqual(shownSections({ favorites: 3, locations: 2, cloud: 1, tags: 7 }), SECTIONS);
+  assert.deepEqual(shownSections({ favorites: 0, locations: 2, tags: 7 }), ['locations', 'tags']);
+  assert.deepEqual(shownSections({ favorites: 1, locations: 0, tags: 0 }), ['favorites']);
+  assert.deepEqual(shownSections({}), []);
+  assert.deepEqual(shownSections(null), []);
+  const { readFileSync } = await import('node:fs');
+  const idx = readFileSync(new URL('../../apps/files/index.jsx', import.meta.url), 'utf8');
+  assert.match(idx, /\{sections\.includes\('favorites'\) \? <SideTitle t=\{t\} first>\{tr\('files\.favorites'\)\}/);
+  assert.match(idx, /\{sections\.includes\('locations'\) \? <SideTitle/);
+  // a folder dragged while no Favorite is shown still finds "Add to Favorites", under its title
+  assert.match(idx, /<FavDropSlot [^\n]*title=\{sections\.includes\('favorites'\) \? null : tr\('files\.favorites'\)\}/);
+}
+console.log('files sidebar model (#411): ok');
