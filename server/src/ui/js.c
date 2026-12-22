@@ -1522,6 +1522,8 @@ int js_app_recovery(void) {
     return run_recovery("app", 1);
 }
 
+static int exiting;                         /* js_exit: the process ends right after, the heap is not freed */
+
 void js_shutdown(void) {
     secfield_wipe_all(); seckeep_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
@@ -1534,12 +1536,27 @@ void js_shutdown(void) {
     stop_origin = HANDS_ORIGIN_SHELL;
     if (ctx && hot_rt == rt) for (int i = 0; i < HOT_N; i++) JS_FreeAtom(ctx, hot_atom[i]);
     hot_rt = NULL;
-    if (jst_realm()) { JSContext *t = jst_realm(); jst_set_realm(NULL); JS_FreeContext(t); }
+    JSContext *realm = jst_realm();
     jst_set_realm(NULL);
-    if (ctx) JS_FreeContext(ctx);
-    if (rt) JS_FreeRuntime(rt);
+    if (!exiting) {
+        if (realm) JS_FreeContext(realm);
+        if (ctx) JS_FreeContext(ctx);
+        if (rt) JS_FreeRuntime(rt);
+    }
     ctx = NULL;
     rt = NULL;
+}
+
+/* The end of the process (a log out, a shutdown, an isolated app closed): everything js_shutdown does, except giving the
+ * JavaScript heap back object by object, which the kernel does at once when the process ends. The desktop's heap took 80
+ * to 200 ms, and a shutdown waits for lord-server (#500). No JS object's end has an effect outside the heap: the only
+ * class with a finalizer is WebAssembly's, and js_wasm_shutdown has run. AddressSanitizer builds free it, so that a real
+ * leak still shows. */
+void js_exit(void) {
+#if !defined(__SANITIZE_ADDRESS__)
+    exiting = 1;
+#endif
+    js_shutdown();
 }
 
 double js_tick(double now) {

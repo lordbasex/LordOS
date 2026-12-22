@@ -419,6 +419,11 @@ is unchecked in every hardware report; the only report after waking is #14's Wi-
   lord-sessiond's seat connection (`lord.session.onMonitor()`, which `session.canPower()` checks). A
   session seen only through the remote desktop isn't offered them; before 0.8.5 it showed the
   sheet and nothing happened at the end of the countdown.
+- **How long it takes** (#500). `lordos.service` stops first; lord-server ends later, with `systemd-shutdown`'s SIGTERM, so
+  a shutdown waits for everything lord-server does on its way out. Its last line in compositor.log says how long that
+  took: `the session closed in N ms (apps, cloud folders, JavaScript)`; at a shutdown the log's own process is ended at the
+  same moment, so the line is only sure to be there after a log out. `js_exit()` leaves the JavaScript heap to the
+  kernel instead of freeing it object by object, and `tests/exit_speed.sh` keeps it so.
 - **Tested on VM 122:** the menu items, the sheet in light and dark, the countdown, Cancel and
   Escape (no restart after the minute), the Classic Power button, a real Shut Down (`qm start` back
   to the login screen) and a real Restart (back to the login screen). The refusal with other users
@@ -606,6 +611,13 @@ desktop"); none takes a value from a user or an app:
   device back (`min(ram / 2, 4096)`, the kernel's compressor); `systemd.zram=0` on the kernel's command line makes
   none. Existing installs get it from migration `016-0.8.10.1-zram` ([UPDATES.md](UPDATES.md), "Migrations"), without
   a restart.
+  **At a shutdown it is turned off last** (in development after 0.8.10.2, #500). Before, systemd turned it off while the
+  session's programs were still running (they outlive `lordos.service`, `KillMode=process`), so everything in it was
+  decompressed first: 0.6 s for 1.2 GB on a test VM. Two things stopped it: the slice systemd makes for
+  `systemd-zram-setup@.service`, and the swap units it derives from `/dev/disk/by-diskseq`, `by-label` and `by-uuid`.
+  The drop-in `systemd-zram-setup@.service.d/50-lordos.conf` puts the unit in `system.slice` and
+  `61-lordos-zram.rules` gives zram devices no such links; `systemd-shutdown` then turns the swap off after every
+  process has ended. Disk swap is not touched. An installed system gets both with the package, from its next boot.
 
 ### Memory pressure guard (on by default since 0.8.10.1)
 

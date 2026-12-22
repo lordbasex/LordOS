@@ -779,7 +779,7 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
         static char hask[BH_ASK_MAX + 64];
         if (js_broker_hands_ask_take(hask, sizeof hask)) hands_ask(hask);
     }
-    js_shutdown();
+    js_exit();
     wl_display_disconnect(dpy);
     return 0;
 }
