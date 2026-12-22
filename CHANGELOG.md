@@ -29,7 +29,8 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   you to restart. In our test on 0.8.10.2 (a virtual machine with 420 packages to update) the longest stretch was 10.8 s,
   and 147 of the 287 s in all; updating LordOS alone, on half a processor core, the longest was 6.4 s. A slower computer
   can take longer. From 0.8.10.3 on, the Store no longer does this (#498).
-- **Or update without the Store**, in the Terminal: `sudo apt update && sudo apt full-upgrade`, then restart.
+- **Or update without the Store**, in the Terminal: `sudo apt update && sudo apt full-upgrade`, then restart. Tried on
+  0.8.10.2: about 50 s on a virtual machine with one processor core.
 - **If the computer was restarted halfway through**, open the Terminal and run these three, in this order:
 
   ```sh
