@@ -524,6 +524,8 @@ export default function Files() {
     if (args.ask === 'restoreAll') askRestoreAll();
     if (args.sheet === 'trashSettings') setSheet('settings:advanced');
   }, [args?.nonce]);
+  const freeLook = useRef(null);                         // { dir, text }: the local folder whose free space is shown, and how
+  const [freeTick, setFreeTick] = useState(0);
   // the disks are looked at every 4 s; the window draws again only when they changed, their free bytes aside
   // (sameVolumes: those move with every write on the computer; the list is a new array each time:
   // every look drew the whole window, 231 nodes, and gave its menus again; ws216 QA, bug L)
@@ -532,6 +534,10 @@ export default function Files() {
       let next;
       try { next = fs.volumes(); } catch (e) { return; }
       setVolumes((old) => (sameVolumes(old, next) ? old : next));
+      // the status bar's free space: asked again too, and drawn only when the text it shows would be another one
+      const f = freeLook.current;
+      if (!f) return;
+      try { if (formatBytes(fs.free(f.dir).free) !== f.text) setFreeTick((n) => n + 1); } catch (e) { /* the folder went away: the list says so */ }
     }, 4000);
     return () => clearInterval(id);
   }, []);
@@ -1445,7 +1451,8 @@ export default function Files() {
   const freeSpace = useMemo(() => {
     if (curRemote) return remoteInfo && remoteInfo.path === curDir ? remoteInfo.free || null : null;
     try { return curDir && !curAcc && !curDir.includes('/.local/share/lordos/remote/') ? fs.free(curDir) : null; } catch (e) { return null; }
-  }, [curDir, version, !!curAcc, curRemote, remoteInfo]);
+  }, [curDir, version, !!curAcc, curRemote, remoteInfo, freeTick]);
+  freeLook.current = freeSpace && !curRemote ? { dir: curDir, text: formatBytes(freeSpace.free) } : null;
   const quickEntry = quick ? (first || flat[0]) : null;
   const infoEntry = info ? (first || (curDir ? { name: fs.basename(curDir), path: curDir, dir: true, size: 0 } : null)) : null;
   const job = jobs[0];

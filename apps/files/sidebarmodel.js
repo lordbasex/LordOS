@@ -14,7 +14,8 @@ export const SECTIONS = ['favorites', 'locations', 'cloud', 'tags'];
 
 // Whether two answers of lord.fs.volumes() are the same disks for Files: every field but their free bytes. Those move
 // with every write anywhere on the computer (a download, a build, a log), nothing in Files shows them from this list
-// (the status bar asks fs.free of the folder on screen), and counting them drew the whole window again at every look.
+// (the status bar asks fs.free of the folder on screen, and the same look draws it again when its rounded text would
+// change), and counting them drew the whole window again at every look.
 export function sameVolumes(a, b) {
   const key = (l) => JSON.stringify((Array.isArray(l) ? l : []).map(({ free, ...v }) => v));
   return key(a) === key(b);

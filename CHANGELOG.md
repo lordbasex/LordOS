@@ -226,11 +226,13 @@ In development (the latest release is 0.8.10.2-beta).
   and was meant to draw again only when they changed, but it compared their free bytes too, which move with every write
   anywhere on the computer (a download, a build, a log): about 250 to 360 nodes, every sidebar row included, at each look,
   for a number Files doesn't show from there. It now compares everything but the free bytes (`sameVolumes` in
-  `apps/files/sidebarmodel.js`); a disk that comes or goes still shows at the next look, and the free space in the
-  status bar is asked for as before. Found by `tests/idle_rerender_headless.sh`, which failed now and then when a build
+  `apps/files/sidebarmodel.js`); a disk that comes or goes still shows at the next look. The free space in the
+  status bar, the only one Files shows, is asked for as before when the folder changes or something changes in it, and
+  now at each look too, drawn only when its rounded text would be another one: a download into another folder left it
+  old before. Found by `tests/idle_rerender_headless.sh`, which failed now and then when a build
   was writing to the disk; its quiet phases now also stay clear of the minute's change, when the clocks and the calendar
   draw once, rightly, so the two it compares are alike (its limit is the same). Tests: the new
-  `tests/files_volumes_scene.mjs` (free bytes moving: not one node; a disk coming and going) and
+  `tests/files_volumes_scene.mjs` (free bytes moving: not one node; the status bar's text at 20 GB less; a disk coming and going) and
   `tests/files_sidebar_model_test.mjs`.
 - **⌃⌥Space (and ❖⌥Space) switch the input source over a Linux app too (GitHub #529).** With a Wayland app in front
   (Chromium, Firefox, Brave, foot) the key went to the app (foot rang its bell) and the source never changed: it worked
