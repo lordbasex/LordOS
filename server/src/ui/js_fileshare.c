@@ -1,8 +1,9 @@
 /* js_fileshare.c — lord.fileshare: folder sharing's page (docs/FOLDER-SHARING.md). The desktop's own context only: no
  * broker verb gives it to an isolated app, and every function is the person's only (hands_native_guard, "fileshare.").
  *
- *   status()  { installed, on, listening, clients: ['192.168.1.34', …] }   read without root, cheap enough to ask every
- *             2 s. The shares and the passwords' owners are root's: the fileshare-status action
+ *   status()  { installed, on, listening, clients: ['192.168.1.34', …], net }   read without root, cheap enough to ask
+ *             every 2 s. The shares and the passwords' owners are root's: the fileshare-status action. net, while it is on
+ *             and lord-sharenet has looked: { here, networks: [{ wifi, name, state: 'known'|'new'|'open'|'router' }] }
  *   setPassword(user, handle, repeatHandle)   the request's id (0: not sent, the two differ or a field is empty): the
  *             closed fileshare-password action, put together here from two secret fields (docs/TEXT-INPUT-SECRET.md);
  *             both are wiped and closed whatever happens */
@@ -10,10 +11,12 @@
 #include "js_err.h"
 #include "../admin.h"
 #include "../hands/hands.h"
+#include "../net/net.h"
 #include "../secret/secfield.h"
 #include "../secret/secuse.h"
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -53,11 +56,51 @@ static void connections(Conns *c) {
     }
 }
 
+/* what lord-sharenet wrote (share/sharenet.c write_state): "here 0|1", then "wifi|wired <state> <name in hexadecimal or ->".
+ * It runs as an account of its own with no privilege, so its text is taken as any stranger's: exactly this, or nothing */
+#define NET_STATE "/run/lordos-fileshare-net/state"
+static JSValue net_state(JSContext *c) {
+    char b[4097], ssid[33];
+    int fd = open(NET_STATE, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, b, sizeof b - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (n < 7 || memchr(b, 0, (size_t)n)) return JS_NULL;
+    b[n] = 0;
+    if (strncmp(b, "here 0\n", 7) && strncmp(b, "here 1\n", 7)) return JS_NULL;
+    JSValue o = JS_NewObject(c), a = JS_NewArray(c);
+    JS_SetPropertyStr(c, o, "here", JS_NewBool(c, b[5] == '1'));
+    uint32_t k = 0;
+    char *save = NULL;
+    for (char *l = strtok_r(b + 7, "\n", &save); l && k < 16; l = strtok_r(NULL, "\n", &save)) {
+        static const char *const states[] = { "known", "new", "open", "router", NULL };
+        char kind[8] = "", state[8] = "", name[66] = "";
+        int end = 0, known = -1;
+        if (sscanf(l, "%7s %7s %65s%n", kind, state, name, &end) != 3 || l[end] || (strcmp(kind, "wifi") && strcmp(kind, "wired"))) continue;
+        for (int i = 0; states[i]; i++) if (!strcmp(states[i], state)) known = i;
+        if (known < 0) continue;
+        unsigned char raw[32];
+        size_t len = 0, hex = strlen(name);
+        ssid[0] = 0;
+        if (strcmp(name, "-") && hex <= 64 && hex % 2 == 0) {
+            unsigned v;
+            for (; len < hex / 2 && sscanf(name + len * 2, "%2x", &v) == 1; len++) raw[len] = (unsigned char)v;
+            if (len == hex / 2) net_ssid_text(raw, len, ssid, sizeof ssid);
+        }
+        JSValue e = JS_NewObject(c);
+        JS_SetPropertyStr(c, e, "wifi", JS_NewBool(c, kind[2] == 'f'));
+        JS_SetPropertyStr(c, e, "name", JS_NewString(c, ssid));
+        JS_SetPropertyStr(c, e, "state", JS_NewString(c, states[known]));
+        JS_SetPropertyUint32(c, a, k++, e);
+    }
+    JS_SetPropertyStr(c, o, "networks", a);
+    return o;
+}
+
 static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     struct stat st;
     static Conns k;
-    int on = !lstat("/etc/systemd/system/multi-user.target.wants/lordos-fileshare.service", &st);
+    int on = !lstat("/etc/systemd/system/multi-user.target.wants/lordos-fileshare-net.service", &st);
     if (on) connections(&k); else memset(&k, 0, sizeof k);
     JSValue o = JS_NewObject(c), a = JS_NewArray(c);
     for (int i = 0; i < k.n; i++) JS_SetPropertyUint32(c, a, (uint32_t)i, JS_NewString(c, k.ip[i]));
@@ -65,6 +108,7 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     JS_SetPropertyStr(c, o, "on", JS_NewBool(c, on));
     JS_SetPropertyStr(c, o, "listening", JS_NewBool(c, k.listening));
     JS_SetPropertyStr(c, o, "clients", a);
+    JS_SetPropertyStr(c, o, "net", on ? net_state(c) : JS_NULL);
     return o;
 }
 

@@ -1,9 +1,13 @@
 // fileshare.js — folder sharing on the local network (Settings → Sharing; docs/FOLDER-SHARING.md): lord.fileshare and the
 // fileshare-* admin actions. The desktop's own context only; an isolated app has none of it.
 import { admin } from './admin.js';
-import { parseStatus } from './filesharemodel.js';
+import { errorText, statusText } from './errors.js';
+import { t } from './i18n.js';
+import { notify } from './notify.js';
+import { wm } from './windows.js';
+import { parseStatus, pausedBy } from './filesharemodel.js';
 
-const NONE = { installed: false, on: false, listening: false, clients: [] };
+const NONE = { installed: false, on: false, listening: false, clients: [], net: null };
 
 export const fileshare = {
   available: () => typeof lord.fileshare !== 'undefined',
@@ -22,3 +26,29 @@ export const fileshare = {
   // from an ordinary field, when there is no secret one (remote desktop, on-screen keyboard)
   setPasswordText: (user, text) => admin.run('fileshare-password', `set\n${user}\n${text}`, null, { quiet: true }),
 };
+
+// "Folder sharing is paused on Café", once for each network of the session, for whoever can turn it on there. It only looks
+// (one file that is there while sharing is on); pausing is the system's own doing, with or without a session
+const LOOK_EVERY = 15000;
+const told = new Set();
+let started = false, before = null;
+const openPage = () => wm.open('settings', { args: { section: 'sharing' } });
+function look() {
+  const p = pausedBy(fileshare.live());
+  if (!p) { before = null; return; }
+  if (before !== p.key) { before = p.key; return; }        // seen twice: not a network that is only just connecting
+  if (told.has(p.key)) return;
+  told.add(p.key);
+  const here = () => admin.run('fileshare-set', 'on').then((ok) => notify({ app: 'settings', title: statusText(ok) }), (e) => notify({ app: 'settings', title: errorText(e) }));
+  notify({
+    app: 'settings',
+    title: t('settings.sharing.fs.notice'),
+    body: p.name ? t('settings.sharing.fs.pausedOn', { name: p.name }) : t('settings.sharing.fs.paused'),
+    actions: [p.can ? { id: 'here', label: t('settings.sharing.fs.shareHere'), run: here } : { id: 'open', label: t('shell.remote.blockedOpen'), run: openPage }],
+  });
+}
+export function startFileshareNotice() {
+  if (started || !fileshare.available() || typeof lord.greeter !== 'undefined') return;
+  started = true;
+  setInterval(() => { if (admin.available() && lord.system.info().admin) look(); }, LOOK_EVERY);
+}

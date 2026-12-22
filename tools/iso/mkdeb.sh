@@ -10,6 +10,7 @@
 #   /usr/lib/lordos/bin/lord-fand         fan control by temperature (root, own service, enabled)
 #   /usr/lib/lordos/bin/lord-sharemount   folder sharing's mounts (root; started only by lordos-fileshare.service;
 #                                         docs/FOLDER-SHARING.md); its account comes from /usr/lib/sysusers.d/lordos-fileshare.conf
+#   /usr/lib/lordos/bin/lord-sharenet     which network is this? (no privilege; started only by lordos-fileshare-net.service)
 #   /usr/lib/lordos/bin/lord-autoinstall  the live ISO's unattended install (root, lordos-autoinstall.service; docs/UNATTENDED.md)
 #   /usr/lib/lordos/bin/lord-browser-prefs  the Chromium-based browsers' initial preferences (root, run only by
 #                                         migration 009; no arguments; docs/PACKAGES.md "Browser defaults")
@@ -177,10 +178,14 @@ install -m 755 server/build/lord-sessiond "$L/bin/lord-sessiond"
 install -m 755 server/build/lord-netd "$L/bin/lord-netd"
 install -m 755 server/build/lord-netperm "$L/bin/lord-netperm"
 install -m 755 server/build/lord-fand "$L/bin/lord-fand"
-# folder sharing (GitHub #528, docs/FOLDER-SHARING.md): the mount helper only its unit starts, the unit (off until
+# folder sharing (GitHub #528, docs/FOLDER-SHARING.md): the mount helper only its unit starts, the network check that pauses
+# it away from where it was turned on (no privilege), their units (off until
 # Settings -> Sharing turns it on) and the account its smbd runs as (made by migration 020)
 install -m 755 server/build/lord-sharemount "$L/bin/lord-sharemount"
-install -m 644 packaging/systemd/lordos-fileshare.service "$PKG/usr/lib/systemd/system/lordos-fileshare.service"
+install -m 755 server/build/lord-sharenet "$L/bin/lord-sharenet"
+for u in lordos-fileshare.service lordos-fileshare-net.service lordos-fileshare.path; do
+    install -m 644 "packaging/systemd/$u" "$PKG/usr/lib/systemd/system/$u"
+done
 install -D -m 644 packaging/sysusers/lordos-fileshare.conf "$PKG/usr/lib/sysusers.d/lordos-fileshare.conf"
 # /usr/bin/pkexec on LordOS: postinst diverts the real one and links this (docs/PRIVACY.md, "Authentication for Linux apps")
 install -m 755 server/build/lord-pkexec "$L/bin/lord-pkexec"
@@ -297,7 +302,7 @@ if [ "${DEBUG_SYMBOLS:-0}" = 1 ]; then
     done
     echo "symbols: $DBG"
 fi
-"$STRIP" --strip-unneeded "$L/bin/lord-server" "$L/bin/lord-sessiond" "$L/bin/lord-netd" "$L/bin/lord-netperm" "$L/bin/lord-fand" "$L/bin/lord-sharemount" "$L/bin/lord-pkexec" "$L/bin/lord-autoinstall" "$L/bin/lord-browser-prefs" "$L/bin/lordos-firstrun" "$PKG/usr/lib/systemd/system-sleep/lordos-lid-wake" 2>/dev/null || true
+"$STRIP" --strip-unneeded "$L/bin/lord-server" "$L/bin/lord-sessiond" "$L/bin/lord-netd" "$L/bin/lord-netperm" "$L/bin/lord-fand" "$L/bin/lord-sharemount" "$L/bin/lord-sharenet" "$L/bin/lord-pkexec" "$L/bin/lord-autoinstall" "$L/bin/lord-browser-prefs" "$L/bin/lordos-firstrun" "$PKG/usr/lib/systemd/system-sleep/lordos-lid-wake" 2>/dev/null || true
 [ -x "$L/bin/lord-doc" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-doc" 2>/dev/null || true; }
 [ -x "$L/bin/lord-ocr" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-ocr" 2>/dev/null || true; }
 "$STRIP" --strip-unneeded "$L/bin/lord-claude-status" "$L/bin/lord-say" "$L/bin/lord-llm" 2>/dev/null || true
@@ -791,7 +796,7 @@ fi
 # folder sharing, only when it runs: this version's list of folders that are never shared applies at a start, and after a
 # Samba update (DEBIAN/triggers) its smbd must be the new one (Debian's own unit is masked, so its restart does nothing)
 if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -d /run/systemd/system ]; then
-    systemctl try-restart lordos-fileshare.service >/dev/null 2>&1 || true
+    systemctl try-restart lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
 fi
 # the LordOS repository: added when missing, so an administrator's edit (Enabled: no) is kept; not a
 # conffile, so removing the package also removes it and apt keeps working (docs/UPDATES.md)
@@ -868,7 +873,7 @@ if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
 fi
 # folder sharing stops with LordOS, and the masks it put on Debian's Samba go (docs/FOLDER-SHARING.md)
 if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
-    systemctl disable --now lordos-fileshare.service >/dev/null 2>&1 || true
+    systemctl disable --now lordos-fileshare.path lordos-fileshare-net.service lordos-fileshare.service >/dev/null 2>&1 || true
     rm -f /etc/avahi/services/lordos-fileshare.service
     for u in smbd nmbd winbind samba-ad-dc; do
         if grep -qsx "$u.service" /etc/lordos/fileshare/masked && [ "$(readlink "/etc/systemd/system/$u.service")" = /dev/null ]; then

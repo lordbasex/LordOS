@@ -73,4 +73,16 @@ export function addresses(ips, hostname) {
 // the other people of this computer who can be let in: accounts of people, not oneself
 export const others = (users, self) => (users || []).filter((u) => u && u.name !== self && u.uid >= 1000 && u.uid < 60000);
 
+// Is it on and waiting for a network where it was turned on? net is what lord-sharenet sees (lord.fileshare.status().net):
+// { here, networks: [{ wifi, name, state }] }. null: not paused. Otherwise what the page and the notice say: the name of the
+// network that keeps it (the first one that isn't known; '' for a cable or a name that can't be shown), and whether turning
+// it on there can work (a Wi-Fi without a password, or a network whose router hasn't been seen, can't be recognised later)
+export function pausedBy(live) {
+  if (!live?.on || !live.net || live.net.here || !Array.isArray(live.net.networks)) return null;
+  const not = live.net.networks.filter((n) => n.state !== 'known');
+  if (!not.length) return null;                            // no network at all, or it is about to start
+  const by = not.find((n) => n.state === 'open') || not[0];
+  return { name: by.name || '', can: not.every((n) => n.state === 'new'), key: not.map((n) => `${n.wifi ? 'w' : 'e'}:${n.name}`).sort().join('|') };
+}
+
 export const tidyPath = (path, home) => (home && (path === home || String(path).startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path);

@@ -54,6 +54,19 @@ eq('without a name', M.addresses(['10.0.0.2'], '').others, ['smb://10.0.0.2']);
 eq('people', M.others([{ name: 'ana', uid: 1000 }, { name: 'bob', uid: 1001 }, { name: 'nobody', uid: 65534 }, { name: 'x', uid: 999 }], 'ana').map((u) => u.name), ['bob']);
 eq('paths', [M.tidyPath('/home/ana/P', '/home/ana'), M.tidyPath('/home/anabel/P', '/home/ana'), M.tidyPath('/x', '')], ['~/P', '/home/anabel/P', '/x']);
 
+// ---- paused on another network
+const net = (here, ...n) => ({ on: true, net: { here, networks: n } });
+const cafe = { wifi: true, name: 'Cafe', state: 'open' }, home = { wifi: true, name: 'Home', state: 'known' }, cable = { wifi: false, name: '', state: 'new' };
+eq('at home', M.pausedBy(net(true, home)), null);
+eq('off, or nothing looked yet', [M.pausedBy({ on: false, net: net(false, cable).net }), M.pausedBy({ on: true, net: null }), M.pausedBy(null)], [null, null, null]);
+eq('no network at all', M.pausedBy(net(false)), null);
+eq('known, about to start', M.pausedBy(net(false, home)), null);
+eq('a cable elsewhere', M.pausedBy(net(false, cable)), { name: '', can: true, key: 'e:' });
+eq('a new Wi-Fi', M.pausedBy(net(false, { wifi: true, name: 'Work', state: 'new' })), { name: 'Work', can: true, key: 'w:Work' });
+eq('an open one can\'t be shared on', M.pausedBy(net(false, cafe)), { name: 'Cafe', can: false, key: 'w:Cafe' });
+eq('home by cable and an open one', M.pausedBy(net(false, { ...home }, cafe)), { name: 'Cafe', can: false, key: 'w:Cafe' });
+eq('a new one and one without a router', M.pausedBy(net(false, cable, { wifi: false, name: '', state: 'router' })).can, false);
+
 // ---- the person's only: no agent at any level, no isolated app
 const src = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 yes('the page is never open to an agent', settingsPageNever('sharing') && settingsPageDeny('sharing') === 'never');

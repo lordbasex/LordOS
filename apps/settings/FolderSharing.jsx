@@ -170,6 +170,7 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
   };
 
   const on = live.on || turning;
+  const paused = FS.pausedBy(live);
   const users = peopleHere();
   const others = FS.others(users, user);
   const named = [{ name: user }, ...others].filter((u) => u.name);
@@ -195,7 +196,13 @@ export function FolderSharingSection({ isAdmin, ips, user, hostname }) {
         {draft ? <FolderForm key={draft.path} draft={draft} people={others} busy={!!busy} onCancel={cancel} onSave={saveFolder} /> : null}
         {pwFor ? <PasswordForm key={pwFor} user={pwFor} busy={!!busy} onCancel={cancel} onSave={savePassword} /> : null}
       </Section>
-      {live.on && !live.listening && !busy && <Note tone="warn">{tr('settings.sharing.fs.notRunning')}</Note>}
+      {paused ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m }}>
+          <Note tone="warn" style={{ flex: 1 }}>{`${paused.name ? tr('settings.sharing.fs.pausedOn', { name: paused.name }) : tr('settings.sharing.fs.paused')} ${tr('settings.sharing.fs.pausesElsewhere')}`}</Note>
+          {isAdmin ? <Button small label={tr('settings.sharing.fs.shareHere')} disabled={!!busy} onClick={() => act(() => admin.run('fileshare-set', 'on'))} /> : null}
+        </View>
+      ) : null}
+      {live.on && !live.listening && !paused && !busy && (!live.net || live.net.here) && <Note tone="warn">{tr('settings.sharing.fs.notRunning')}</Note>}
       <Message msg={msg} />
       {shows ? (
         <Section title={tr('settings.sharing.fs.folders')}>

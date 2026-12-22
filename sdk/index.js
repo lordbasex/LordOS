@@ -234,6 +234,7 @@ export { help } from './help.js';
 import { NotificationBanner } from './notify.js';
 import { startAlarms } from './alarms.js';
 import { startDiskWatch } from './diskwatch.js';
+import { startFileshareNotice } from './fileshare.js';
 import { startSoundCards } from './soundcards.js';
 import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
@@ -672,6 +673,7 @@ export function startShell(element) {
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
+  startFileshareNotice();               // folder sharing paused on another network (fileshare.js, docs/FOLDER-SHARING.md)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSoundCards();                    // (#332) a sound card found on "pro-audio" or "off", a default output with nothing connected
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)

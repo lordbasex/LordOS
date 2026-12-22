@@ -17,8 +17,11 @@
   const click = (label, i = 0) => { const l = textIds(label); if (!l.length) return false; press(l[i < 0 ? l.length + i : i]); return true; };
   const T = (k, v) => sdk.t(`settings.sharing.fs.${k}`, v);
   let n = 0;
+  // down to the end of the page, where the section is
+  const down = async () => { const id = textIds(T('title'))[0]; const b = id && box(id); for (let i = 0; b && i < 40; i++) { ev('wheel', id, b[0] + 5, b[1] + 5, -3); await sleep(16); } await sleep(300); };
   const shot = async (name) => {
     n++;
+    await down();
     await sleep(500);
     const id = await sdk.media.screenshot('screenshots');
     const r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-${n}.png`, { format: 'png' }) : null;
@@ -92,7 +95,17 @@
     click(sdk.t('settings.sharing.save'), -1);
     await sleep(1200);
     step('it is saved as it was', P.asked.some((a) => a === `fileshare-folder set|Photos|${home}/Photos|rw|bob:ro|0`), P.asked.slice(-3).join(' ; '));
-    if (P.paused) await P.paused({ step, shot, sleep, shown, has, click, T });
+    P.net = { here: false, networks: [{ wifi: true, name: 'Café del puerto', state: 'new' }] };
+    await sleep(2600);
+    step('paused says where and offers to share there', has(T('pausedOn', { name: 'Café del puerto' })) && shown(T('shareHere')));
+    await shot('paused');
+    const asked = P.asked.length;
+    click(T('shareHere'));
+    await sleep(900);
+    step('Share here too asks for it', P.asked.slice(asked).includes('fileshare-set on'));
+    P.net = { here: true, networks: [{ wifi: true, name: 'Café del puerto', state: 'known' }] };
+    await sleep(2600);
+    step('and then it is not paused', !has(T('pausedOn', { name: 'Café del puerto' })));
     click(T('removeAll'));
     await sleep(600);
     step('removing asks first', shown(T('removeConfirm')) && !P.asked.includes('fileshare-remove'));

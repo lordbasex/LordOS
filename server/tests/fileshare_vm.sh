@@ -22,11 +22,13 @@ port() { ss -ltnH | grep -c ':445 '; }
 mounts() { grep -c ' /run/lordos-fileshare/s/' /proc/self/mountinfo; }
 state() { systemctl is-active lordos-fileshare.service; }
 P=/home/ana/Photos
+again() { systemctl reset-failed lordos-fileshare lordos-fileshare.path 2>/dev/null; systemctl restart lordos-fileshare; for _ in 1 2 3 4 5 6 7 8 9 10; do systemctl is-active -q lordos-fileshare && break; sleep 0.3; done; }
 new() { date +%N > /tmp/new; }
 
 part "the machine"
 install -D -m 755 "$B/lord-sharemount" /usr/lib/lordos/bin/lord-sharemount
-install -D -m 644 "$B/lordos-fileshare.service" /usr/lib/systemd/system/lordos-fileshare.service
+install -D -m 755 "$B/lord-sharenet" /usr/lib/lordos/bin/lord-sharenet
+for u in lordos-fileshare.service lordos-fileshare-net.service lordos-fileshare.path; do install -D -m 644 "$B/$u" /usr/lib/systemd/system/$u; done
 install -D -m 644 "$B/lordos-fileshare.conf" /usr/lib/sysusers.d/lordos-fileshare.conf
 systemd-sysusers /usr/lib/sysusers.d/lordos-fileshare.conf 2>/dev/null
 systemctl daemon-reload
@@ -161,17 +163,17 @@ got=0
 for i in $(seq 40); do F ana 'set\nRace\n/home/ana/race/real\nrw\n\n0' | grep -q OK && got=$((got + 1)); done
 echo "   (accepted $got of 40 while it was swapped)"
 wrong=0
-for i in $(seq 25); do systemctl reset-failed lordos-fileshare 2>/dev/null; systemctl restart lordos-fileshare; for m in /run/lordos-fileshare/s/*; do [ -e "$m/w.txt" ] && [ "$(stat -c %i "$m")" = "$(stat -c %i /home/bob/Work)" ] && [ "$m" != "/run/lordos-fileshare/s/2" ] && wrong=$((wrong + 1)); done; done
+for i in $(seq 25); do again; for m in /run/lordos-fileshare/s/*; do [ -e "$m/w.txt" ] && [ "$(stat -c %i "$m")" = "$(stat -c %i /home/bob/Work)" ] && [ "$m" != "/run/lordos-fileshare/s/2" ] && wrong=$((wrong + 1)); done; done
 : > /tmp/stop-race; wait $RC
 yes "never bob's folder" "$wrong" 0
 chmod 700 /home/bob
 U ana 'mv Handouts H2; mkdir Handouts'
-systemctl restart lordos-fileshare
+again
 like "a folder that was replaced is left out" "$(A ana fileshare-status | grep Handouts)" '"state":"moved"'
 like "and says so in the journal" "$(journalctl -u lordos-fileshare --no-pager -n 40)" "is left out: moved"
 U ana 'rmdir Handouts; mv H2 Handouts'
 F ana 'remove\nRace' >/dev/null
-systemctl restart lordos-fileshare
+again
 like "back" "$(A ana fileshare-status | grep Handouts)" '"state":"ok"'
 
 part "older devices, restart, crash"
@@ -187,10 +189,10 @@ yes "each mounted once" "$(mounts)" "$(ls /run/lordos-fileshare/s | wc -l)"
 
 part "a change left halfway: off, and put right by the next one"
 echo 'password bob' > /etc/lordos/fileshare/pending; chmod 600 /etc/lordos/fileshare/pending
-systemctl restart lordos-fileshare 2>/dev/null; yes "it doesn't start" "$(state) $(port)" "inactive 0"
+systemctl restart lordos-fileshare-net; sleep 3; yes "it doesn't start" "$(state) $(port)" "inactive 0"
 like "status" "$(A ana fileshare-status)" '"on":false,"active":false,"broken":true'
 yes "the next action" "$(R ana fileshare-prepare)" "OK fileshare.saved"
-yes "off, and bob's password is gone" "$(state) $(systemctl is-enabled lordos-fileshare) $(A ana fileshare-status | grep -o '"passwords":[^ ]*\]')" 'inactive disabled "passwords":["ana"]'
+yes "off, and bob's password is gone" "$(state) $(systemctl is-enabled lordos-fileshare-net) $(A ana fileshare-status | grep -o '"passwords":[^ ]*\]')" 'inactive disabled "passwords":["ana"]'
 yes "bob's again" "$(sleep 2; W bob sharing-of-bob)" "OK fileshare.saved"
 yes "and on" "$(R ana fileshare-set on)" "OK fileshare.on"
 like "works" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
@@ -209,10 +211,10 @@ into() { case $1 in                     # leaves the service in that state, with
 ExecStartPre=/bin/sleep 6'; systemctl --no-block restart lordos-fileshare; sleep 1; yes "it is starting" "$(state)" activating ;;
     waiting) drop '[Service]
 RestartSec=6'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; yes "it waits to be restarted" "$(systemctl show -p SubState --value lordos-fileshare)" auto-restart ;;
-    path) printf '[Path]\nPathExists=/run/fileshare-test-here\nUnit=lordos-fileshare.service\n' > /usr/lib/systemd/system/lordos-fileshare.path; systemctl daemon-reload; : > /run/fileshare-test-here; systemctl start lordos-fileshare.path
+    path)                                       # its own .path unit, and somebody starting it again and again
         ( while [ ! -e /tmp/stop-path ]; do systemctl start --no-block lordos-fileshare 2>/dev/null; sleep 0.05; done ) & PP=$! ;;
     esac; }
-out() { case $1 in path) : > /tmp/stop-path; wait $PP; rm -f /tmp/stop-path; systemctl stop lordos-fileshare.path; rm -f /usr/lib/systemd/system/lordos-fileshare.path /run/fileshare-test-here; systemctl daemon-reload ;; esac; }
+out() { case $1 in path) : > /tmp/stop-path; wait $PP; rm -f /tmp/stop-path; ;; esac; }
 refused() {                             # NAME share file: bob, now and after everything that was on its way is through
     for w in 0 8; do sleep $w; o=$(smb //$H/$2 -U "$BO" -c "get $3 -"); case $o in *public*|*"getting file"*) bad=$((bad + 1)); printf 'FAIL %s: still there after %s s\n   %s\n' "$1" "$w" "$o" ;; *) ok=$((ok + 1)) ;; esac; done; }
 for s in running starting waiting path; do
@@ -237,6 +239,75 @@ back
 F ana 'remove\nGone' >/dev/null; rm -f $D/slow.conf; rmdir $D; systemctl daemon-reload
 
 rm -f /run/lordos/same-as-login.*
+part "networks"
+snet() { cat /run/lordos-fileshare-net/state 2>/dev/null | tr '\n' ';'; }
+wait_for() { for _ in $(seq 40); do [ "$(eval "$2")" = "$3" ] && break; sleep 0.25; done; yes "$1" "$(eval "$2")" "$3"; }
+W=$(systemctl show -p MainPID --value lordos-fileshare-net)
+yes "lord-sharenet: nobody, no capability" "$(grep -E '^(CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs)' /proc/$W/status | tr -s '\t\n' '  ') $(awk '/^Uid/ { print ($2 > 60000 && $2 < 65535) ? "own" : $2 }' /proc/$W/status)" "CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1  own"
+yes "no home, no list but the one it is given" "$(nsenter -t $W -m sh -c 'ls /home | wc -l') $(ls -ld /run/lordos-fileshare-net | cut -c1-10)" "0 drwxr-xr-x"
+yes "the state says no address" "$(snet)" "here 1;wired known -;"
+yes "the list is root's" "$(stat -c '%U %a' /etc/lordos/fileshare/networks)" "root 600"
+kill -9 $W; sleep 0.4; yes "it dies: smbd stops with it" "$(port)" 0
+wait_for "and comes back with it" state active
+echo garbage > /etc/lordos/fileshare/networks; systemctl restart lordos-fileshare-net; sleep 3
+yes "a list that can't be read: paused" "$(state) $(snet)" "inactive here 0;wired new -;"
+systemctl start lordos-fileshare 2>/dev/null; yes "and it can't be started by hand" "$(state)" inactive
+yes "share here" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "it is on" "$(state)" active
+ip route del default; ip neigh flush all 2>/dev/null
+wait_for "no router any more: paused" state inactive
+yes "it says why" "$(snet)" "here 0;wired router -;"
+yes "and can't be turned on" "$(R ana fileshare-set on)" "ERR fileshare.networkUnknown"
+yes "which leaves it as it was: on, paused" "$(systemctl is-enabled lordos-fileshare-net) $(state)" "enabled inactive"
+networkctl renew "$(ip -o link | grep -i 52:54:00:52:80:01 | cut -d: -f2 | tr -d ' ')" 2>/dev/null; systemctl restart systemd-networkd
+wait_for "the router is back: on by itself" state active
+if [ "$FILESHARE_LINKS" = 1 ]; then     # the host plugs a second card in and out: it waits for a word from here
+    ask() { echo "ASK $1" > /dev/ttyS0; echo "ASK $1" >> /tmp/asked; }
+    ask "nicb on"; wait_for "a cable to another network: paused" state inactive; yes "within" "$(port)" 0
+    yes "both are told" "$(snet)" "here 0;wired known -;wired new -;"
+    yes "share here too" "$(sleep 2; R ana fileshare-set on)" "OK fileshare.on"; yes "on in both" "$(state) $(snet)" "active here 1;wired known -;wired known -;"
+    ask "nicb off"; sleep 3; yes "unplugged: still on" "$(state)" active
+    ask "nicc on"; wait_for "a third one: paused" state inactive
+    ask "nicc off"; wait_for "unplugged: on by itself" state active
+    ask "nicb on"; sleep 4; yes "the second one again: on" "$(state)" active
+    ask "nicb off"; sleep 2
+    R ana fileshare-set off >/dev/null; R ana fileshare-set on >/dev/null
+    ask "nicb on"; wait_for "turned off and on without it: it isn't known any more" state inactive
+    ask "nicb off"; wait_for "back" state active
+fi
+
+part "Wi-Fi: a real access point and a copied name (mac80211_hwsim)"
+if modprobe mac80211_hwsim radios=2 2>/dev/null && command -v hostapd >/dev/null; then
+    sleep 1
+    systemctl stop wpa_supplicant 2>/dev/null
+    PH=$(ls /sys/class/ieee80211 | tail -1); AP=$(ls /sys/class/ieee80211/$PH/device/net); ST=$(ls /sys/class/net | grep '^wlan' | grep -v "^$AP$" | head -1)
+    ip netns add ap; iw phy $PH set netns name ap; ip netns exec ap ip link set $AP up
+    # ap NAME BRIDGE-MAC security…: the access point comes up with that name, that router
+    apup() { ip netns exec ap ip link set $AP down; ip netns exec ap ip link set $AP address $2; { printf 'interface=%s\ndriver=nl80211\nssid=%s\nhw_mode=g\nchannel=1\n' $AP "$1"; shift 2; printf '%s\n' "$@"; } > /tmp/ap.conf
+        ip netns exec ap hostapd -B -P /tmp/ap.pid /tmp/ap.conf > /tmp/ap.log 2>&1; ip netns exec ap ip addr replace 192.168.77.1/24 dev $AP; }
+    apdown() { kill "$(cat /tmp/ap.pid)" 2>/dev/null; sleep 1; }
+    join() { { printf 'network={\n ssid="%s"\n scan_ssid=1\n' "$1"; shift; printf ' %s\n' "$@"; echo '}'; } > /tmp/st.conf; wpa_supplicant -B -i $ST -c /tmp/st.conf -P /tmp/st.pid > /tmp/st.log 2>&1
+        for _ in $(seq 40); do iw dev $ST link | grep -q Connected && break; sleep 0.5; done; ip addr replace 192.168.77.2/24 dev $ST; ip route replace default via 192.168.77.1 dev $ST metric 3000; ping -c1 -W2 -I $ST 192.168.77.1 >/dev/null; iw dev $ST link | grep -c Connected; }
+    leave() { kill "$(cat /tmp/st.pid)" 2>/dev/null; sleep 1; ip addr flush dev $ST; ip link set $ST down; }
+    WPA2='wpa=2 wpa_key_mgmt=WPA-PSK rsn_pairwise=CCMP wpa_passphrase=the-home-key'
+    wait_for "on before it" state active
+    apup Home 02:00:00:aa:00:01 $WPA2; yes "joined Home" "$(join Home 'psk="the-home-key"')" 1
+    wait_for "a Wi-Fi with a password, new: paused" state inactive; yes "told by its name" "$(snet | grep -c "wifi new 486f6d65")" 1
+    yes "share here too" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "on" "$(state)" active
+    leave; apdown; sleep 1
+    apup Home 02:00:00:aa:00:01; yes "the same name and router, open" "$(join Home key_mgmt=NONE)" 1
+    wait_for "paused" state inactive; yes "it is not the same" "$(snet | grep -c "wifi open 486f6d65")" 1
+    yes "nor can it be turned on" "$(R ana fileshare-set on)" "ERR fileshare.networkOpen name=Home"
+    leave; apdown; sleep 1
+    apup Home 02:00:00:aa:00:01 'wpa=2 wpa_key_mgmt=WPA-PSK rsn_pairwise=CCMP wpa_passphrase=another-key'; yes "the same name with a password that isn't it: never connected" "$(join Home 'psk="the-home-key"')" 0
+    leave; apdown; sleep 1
+    apup Home 02:00:00:bb:00:02 $WPA2; yes "the name, the password and another router" "$(join Home 'psk="the-home-key"')" 1
+    wait_for "paused" state inactive
+    leave; apdown; sleep 1; wait_for "gone: on" state active
+    apup Home 02:00:00:aa:00:01 $WPA2; yes "home again" "$(join Home 'psk="the-home-key"')" 1
+    sleep 4; yes "on, with nobody asking" "$(state) $(snet | grep -c "wifi known 486f6d65")" "active 1"
+    leave; apdown; ip netns del ap; sleep 1; rmmod mac80211_hwsim 2>/dev/null
+else echo "   (no mac80211_hwsim or hostapd here: not tried)"; fi
+
 part "ten wrong passwords"
 for i in $(seq 10); do smb //$H/Work -U bob%wrong$i -c ls >/dev/null; done
 like "blocked with the right one" "$(smb //$H/Work -U "$BO" -c ls)" LOCKED_OUT
@@ -277,7 +348,7 @@ yes "ana's still work" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -' | head -1)"
 part "off"
 ( sleep 5 ) | timeout 10 smbclient //$H/Photos -U "$AN" >/tmp/o 2>&1 & sleep 1
 yes "off with somebody connected" "$(R ana fileshare-set off)" "OK fileshare.off"
-yes "no port, no mount, no announcement" "$(port) $(mounts) $(ls /etc/avahi/services | grep -c fileshare) $(systemctl is-enabled lordos-fileshare 2>&1)" "0 0 0 disabled"
+yes "no port, no mount, no announcement" "$(port) $(mounts) $(ls /etc/avahi/services | grep -c fileshare) $(systemctl is-enabled lordos-fileshare-net 2>&1)" "0 0 0 disabled"
 yes "the folders are whole" "$(ls $P | tr '\n' ' ')" "a.txt big bob600 bob644 d in link ren.txt usb "
 yes "on again: folders and passwords were kept" "$(R ana fileshare-set on)" "OK fileshare.on"
 like "works" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public

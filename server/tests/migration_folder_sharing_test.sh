@@ -33,6 +33,24 @@ has 'IPAddressDeny=any'
 has 'IPAddressAllow=127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10'
 has 'SystemCallFilter=~@resources @privileged @keyring'
 check "unit: one allow line, one bind line" "$(grep -c '^IPAddressAllow=\|^SocketBindAllow=' "$U")" 2
+# lord-sharenet: no privilege, no address, netlink only (AGENTS.md, "Folder sharing")
+N=../packaging/systemd/lordos-fileshare-net.service
+hasn() { check "net unit: $1" "$(grep -cxF -- "$1" "$N")" 1; }
+hasn 'DynamicUser=yes'
+hasn 'CapabilityBoundingSet='
+hasn 'AmbientCapabilities='
+hasn 'NoNewPrivileges=yes'
+hasn 'IPAddressDeny=any'
+hasn 'SocketBindDeny=any'
+hasn 'RestrictAddressFamilies=AF_NETLINK'
+hasn 'ProtectHome=yes'
+check "net unit: nothing allowed, nothing as root" "$(grep -c '^IPAddressAllow\|^SocketBindAllow\|=+\|^User=root\|^ReadWritePaths' "$N")" 0
+# smbd lives only while it does, only on a known network, never with a change halfway; and only the path unit starts it
+has 'BindsTo=lordos-fileshare-net.service'
+has 'ConditionPathExists=/run/lordos-fileshare-net/here'
+has 'ConditionPathExists=!/etc/lordos/fileshare/pending'
+check "unit: nothing enables it" "$(grep -c '^WantedBy' "$U")" 0
+check "path unit" "$(grep -cxF -e 'PathExists=/run/lordos-fileshare-net/here' -e 'Unit=lordos-fileshare.service' ../packaging/systemd/lordos-fileshare.path)" 2
 check "unit: only lord-sharemount runs as root" "$(grep -c '=+' "$U") $(grep -c '=+/usr/lib/lordos/bin/lord-sharemount \(up\|down\)$' "$U")" "2 2"
 echo "migration_folder_sharing: $ok checks passed, $bad failed"
 [ $bad = 0 ]

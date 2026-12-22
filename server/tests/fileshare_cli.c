@@ -52,6 +52,7 @@ int admin_run_capture(const char *const argv[], char *out, size_t cap) {
     waitpid(p, &st, 0);
     return WIFEXITED(st) ? WEXITSTATUS(st) : 128;
 }
+int net_ssid_text(const unsigned char *raw, size_t len, char *out, size_t n) { snprintf(out, n, "%.*s", (int)len, (const char *)raw); return 1; }
 int droid_user_gone(uid_t uid) { (void)uid; return 0; }
 
 int main(int argc, char **argv) {

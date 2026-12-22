@@ -4,7 +4,10 @@
 [Unit]
 Description=LordOS folder sharing (Settings → Sharing)
 Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
-After=network.target local-fs.target
+# only while lord-sharenet is alive and says that every network is a known one; it is what stops this on any other
+BindsTo=lordos-fileshare-net.service
+After=network.target local-fs.target lordos-fileshare-net.service
+ConditionPathExists=/run/lordos-fileshare-net/here
 # a change left halfway (the helper was killed, the power went): off until the next change in Settings puts it right
 ConditionPathExists=!/etc/lordos/fileshare/pending
 ConditionPathExists=/etc/lordos/fileshare/smb.conf
@@ -60,6 +63,4 @@ IPAddressAllow=127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0
 TasksMax=512
 MemoryHigh=512M
 MemoryMax=1G
-
-[Install]
-WantedBy=multi-user.target
+# no [Install]: lordos-fileshare.path starts it

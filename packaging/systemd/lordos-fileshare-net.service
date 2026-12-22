@@ -1,0 +1,55 @@
+# Folder sharing only where it was turned on (GitHub #528; docs/FOLDER-SHARING.md section 11.2; approved in AGENTS.md, "Folder
+# sharing"): lord-sharenet looks at which networks are connected. It has no privilege at all and starts and stops nothing:
+# systemd does, from the file it makes (lordos-fileshare.path) and from it being alive (BindsTo= in lordos-fileshare.service).
+# Settings → Sharing enables it; off until then.
+[Unit]
+Description=LordOS folder sharing: only on the networks where it was turned on
+Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
+After=network.target
+ConditionPathExists=/etc/lordos/fileshare/networks
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/lordos/bin/lord-sharenet
+DynamicUser=yes
+LoadCredential=networks:/etc/lordos/fileshare/networks
+RuntimeDirectory=lordos-fileshare-net
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=1
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_NETLINK
+IPAddressDeny=any
+SocketBindDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/media -/mnt -/srv -/boot -/run/dbus -/run/lordos -/run/lordos-fileshare -/var/log
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources @privileged @keyring @mount
+SystemCallErrorNumber=EPERM
+TasksMax=4
+MemoryMax=32M
+
+[Install]
+WantedBy=multi-user.target

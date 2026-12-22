@@ -3,7 +3,9 @@
  *
  *   fileshare-prepare                 Debian's own Samba units are masked before Samba is installed; refused when this
  *                                     computer already uses Samba by itself
- *   fileshare-set on|off              LordOS's own unit, lordos-fileshare.service, and its announcement
+ *   fileshare-set on|off              LordOS's own units and the announcement. "on" also notes the networks connected now
+ *                                     (/etc/lordos/fileshare/networks): sharing is paused on any other. Said again while
+ *                                     it is on, it adds the ones it is on to them ("Share here too")
  *   fileshare-folder set \n name \n path \n ro|rw \n people \n 0|1        one share of the calling administrator's
  *   fileshare-folder remove \n name
  *   fileshare-password set \n user \n password  |  remove \n user         Samba's own database, never the login password
@@ -27,8 +29,10 @@
  * /etc/samba and /var/lib/samba are only looked at, to see that Samba is in use. */
 #include "fileshare_admin.h"
 #include "shconf.h"
+#include "shnet.h"
 #include "shfile.h"
 #include "shfolder.h"
+#include "../net/net.h"
 #include "../sec/json.h"
 #include "../users/users_admin.h"
 
@@ -55,11 +59,12 @@
 #define PDBEDIT    "/usr/bin/pdbedit"
 #define SMBD       "/usr/sbin/smbd"
 #define UNIT       "lordos-fileshare.service"
-#define PATH_UNIT  "lordos-fileshare.path"      /* starts the service on a known network (docs/FOLDER-SHARING.md 11.2), where it is */
-#define PATH_FILE  SH_PREFIX "/usr/lib/systemd/system/" PATH_UNIT
+#define PATH_UNIT  "lordos-fileshare.path"      /* starts the service when it is (docs/FOLDER-SHARING.md section 11.2) */
 #define CGROUP     SH_PREFIX "/sys/fs/cgroup/system.slice/" UNIT "/cgroup.events"
 #define UNITS_DIR  SH_PREFIX "/etc/systemd/system"
-#define UNIT_WANTS UNITS_DIR "/multi-user.target.wants/" UNIT
+#define NET_UNIT   "lordos-fileshare-net.service"       /* lord-sharenet: is this a network where it was turned on? */
+#define UNIT_WANTS UNITS_DIR "/multi-user.target.wants/" NET_UNIT
+#define NETWORKS   SH_ETC "/networks"
 #define MASKED     SH_ETC "/masked"
 #define PASSDB     SH_VAR "/passdb.tdb"
 #define LOCK_DIR   SH_PREFIX "/run/lordos"
@@ -77,6 +82,7 @@
 int fileshare_test_step(const char *what);
 int fileshare_test_run(const char *const argv[], const char *input, char *out, size_t cap);
 int fileshare_test_have(const char *program);
+int fileshare_test_networks(ShSeen *v);
 #define STEP(what) fileshare_test_step(what)
 #define HAVE(program) fileshare_test_have(program)
 #define ROOT_UID geteuid()
@@ -329,8 +335,7 @@ static int at_rest(void) {
 static int stop_all(void) {
     /* somebody else's start can take a stop's place in systemd's queue: with the note there it won't start, so once more */
     for (int i = 0; i < 5; i++) {
-        if (!access(PATH_FILE, F_OK)) ctl("stop", NULL, PATH_UNIT);
-        int rc = ctl("stop", NULL, UNIT);
+        int rc = ctl("stop", NULL, PATH_UNIT) | ctl("stop", NULL, NET_UNIT) | ctl("stop", NULL, UNIT);
         if (STEP("at rest")) return -1;
         if (!rc && at_rest()) return 0;
     }
@@ -341,7 +346,7 @@ static int stop_all(void) {
 static int turn_off(void) {
     int bad = gone(AVAHI_FILE);
     unlink(AVAHI_FILE ".new");
-    if (is_on() && ctl("disable", NULL, UNIT)) bad = -1;
+    if (is_on() && (ctl("disable", NULL, PATH_UNIT) || ctl("disable", NULL, NET_UNIT))) bad = -1;
     if (stop_all()) bad = -1;
     return is_on() ? -1 : bad;
 }
@@ -349,8 +354,63 @@ static int turn_off(void) {
 /* systemd stops trying after a few starts close together, so that a service that fails doesn't loop; the person's own
  * changes, one after another, are not that */
 static void forget_starts(void) {
-    const char *const a[] = { SYSTEMCTL, "reset-failed", UNIT, NULL };
-    admin_run_quiet(a);
+    static const char *const u[] = { UNIT, NET_UNIT, PATH_UNIT, NULL };
+    for (int i = 0; u[i]; i++) { const char *const a[] = { SYSTEMCTL, "reset-failed", u[i], NULL }; admin_run_quiet(a); }
+}
+
+/* ---- the networks where it is on ---- */
+
+/* the ones this computer is on now, as lord-sharenet will see them. A router may not have been heard from yet, right after
+ * connecting: a few seconds are given. How many; -1: it couldn't be asked */
+static int networks_now(ShSeen *v) {
+#ifdef FILESHARE_TEST
+    return fileshare_test_networks(v);
+#endif
+    static ShLook k;
+    int n = -1;
+    if (shn_open(&k)) return -1;
+    for (int i = 0; i < 20; i++) {
+        n = shn_look(&k, v, SHN_SEEN);
+        int wait = 0;
+        for (int j = 0; j < n; j++) wait |= v[j].why == SHN_ROUTER;
+        if (n > 0 && !wait) break;
+        usleep(200000);
+    }
+    shn_close(&k);
+    return n;
+}
+static int networks_read(ShNet *v) {
+    size_t len = 0;
+    char *t = shfile_read(NETWORKS, SHN_FILE_MAX, &len);
+    int n = t ? shn_parse(t, len, v, SHN_KNOWN) : 0;
+    free(t);
+    return n < 0 ? 0 : n;                       /* unreadable: none, so it is paused everywhere */
+}
+static int is_known(const ShNet *k, int n, const ShSeen *s) {
+    for (int i = 0; i < n; i++) if (s->why == SHN_FULL && shn_same(&k[i], &s->net)) return 1;
+    return 0;
+}
+/* will lord-sharenet say "here"? */
+static int on_known_network(void) {
+    static ShNet k[SHN_KNOWN];
+    static ShSeen v[SHN_SEEN];
+    int nk = networks_read(k), n = nk ? networks_now(v) : 0;
+    for (int i = 0; i < n; i++) if (!is_known(k, nk, &v[i])) return 0;
+    return n > 0;
+}
+/* adds the networks of now to the ones there were (keep), or to none: turned on anew, only this one counts. The oldest one
+ * goes when there are too many. 0, or -1 */
+static int networks_add(const ShSeen *v, int n, int keep) {
+    static ShNet k[SHN_KNOWN];
+    static char t[SHN_FILE_MAX];
+    int nk = keep ? networks_read(k) : 0;
+    for (int i = 0; i < n; i++) {
+        if (is_known(k, nk, &v[i])) continue;
+        if (nk == SHN_KNOWN) memmove(k, k + 1, sizeof k[0] * (size_t)--nk);
+        k[nk++] = v[i].net;
+    }
+    size_t len = shn_format(k, nk, t, sizeof t);
+    return !len || STEP("write") || shfile_write(NETWORKS, t, len, 0600, (gid_t)-1) ? -1 : 0;
 }
 
 static int make_dirs(const ShAcct *a);
@@ -367,15 +427,21 @@ static int change_open(const ShAcct *a, const char *what) {
     return make_dirs(a);
 }
 
-/* it is whole: the note goes, and the service starts again if sharing is on; with nothing left to share it is off */
+/* it is whole: the note goes, and if sharing is on it starts again, by its own way: lord-sharenet looks at the network,
+ * and systemd starts smbd if it is a known one. Elsewhere it stays paused, which is no failure. With nothing left to share,
+ * or with Samba removed meanwhile, it is off */
 static int change_close(const ShList *l) {
-    if (is_on() && !l->count && turn_off()) return -1;
+    if (is_on() && (!l->count || !smbd_here()) && turn_off()) return -1;
     if (gone(SH_PENDING)) return -1;
     shfile_sync(SH_PENDING);
     if (!is_on()) return 0;
     forget_starts();
-    if (!access(PATH_FILE, F_OK) && ctl("start", NULL, PATH_UNIT)) return failed("starting the service");
-    return ctl("restart", NULL, UNIT) ? failed("starting the service") : 0;
+    if (ctl("restart", NULL, NET_UNIT) || ctl("restart", NULL, PATH_UNIT)) return failed("starting the service");
+    for (int i = 0; i < 80 && on_known_network(); i++) {
+        if (unit_active(UNIT)) return 0;
+        usleep(100000);
+    }
+    return on_known_network() ? failed("starting the service") : 0;
 }
 
 /* it can't be made whole: off. The note stays, so nothing starts, and the next action puts it right */
@@ -519,15 +585,26 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     if (with_password(&a, set, sizeof set)) { admin_err("fileshare.notReady", NULL); return; }
     for (int i = 0; i < list.count; i++) if (has(set, list.s[i].user)) ready = 1;
     if (!ready) { admin_err("fileshare.needsPassword", "name", r->user, NULL); return; }
+    /* where: every network of now must be one that can be recognised later. Otherwise it isn't turned on at all, rather than
+     * on in a place that any other network could pass for */
+    static ShSeen now[SHN_SEEN];
+    int nn = networks_now(now), keep = is_on();
+    for (int i = 0; i < nn; i++) if (now[i].why == SHN_OPEN) {
+        char name[33];
+        admin_err("fileshare.networkOpen", "name", net_ssid_text(now[i].net.ssid, (size_t)now[i].net.ssid_len, name, sizeof name) ? name : "Wi-Fi", NULL);
+        return;
+    }
+    for (int i = 0; i < nn; i++) if (now[i].why != SHN_FULL) nn = -1;
+    if (nn <= 0) { admin_err("fileshare.networkUnknown", NULL); return; }
     /* enabled while the note keeps it from starting, and started when all of it is there */
     int touched;
     struct stat st;
     if (change_open(&a, "on")) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
     if ((e = save_list(&a, &list, &touched))) { change_broken(); admin_err(e, NULL); return; }
-    int bad = ctl("enable", NULL, UNIT);
+    int bad = networks_add(now, nn, keep) || ctl("enable", NULL, PATH_UNIT) || ctl("enable", NULL, NET_UNIT);
     /* being found by name is a comfort: without the announcement the address works */
     if (!bad && !lstat(AVAHI_DIR, &st) && S_ISDIR(st.st_mode) && !STEP("write")) shfile_write(AVAHI_FILE, avahi_text, strlen(avahi_text), 0644, (gid_t)-1);
-    if (bad || change_close(&list) || !unit_active(UNIT)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }
+    if (bad || change_close(&list)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }
     admin_ok("fileshare.on", NULL);
 }
 
@@ -789,7 +866,7 @@ static int remove_everything(int *kept) {
     int bad = 0;
     struct stat s, u;
     char p[PATH_MAX];
-    static const char *const files[] = { SH_CONF, SH_CONF ".try", SH_CONF ".try.new", SH_SHARES, SH_SHARES ".new", MASKED ".new", NULL };
+    static const char *const files[] = { SH_CONF, SH_CONF ".try", SH_CONF ".try.new", SH_SHARES, SH_SHARES ".new", NETWORKS, NETWORKS ".new", MASKED ".new", NULL };
     for (int i = 0; files[i]; i++) if (gone(files[i])) bad = 1;
     for (int n = 1; n <= SH_MAX; n++) {
         snprintf(p, sizeof p, SH_MOUNTS "/%d", n);
