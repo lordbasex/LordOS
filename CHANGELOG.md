@@ -40,6 +40,38 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Changed
+- **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
+  decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
+  fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
+  and `android-image-install` copied them from the person's `~/.cache/lordos/android/images`; neither was ever
+  published. Now the image is one APT package with its own version (`17.0~b25b` for the current b25b image), signed by
+  the LordOS APT repository like every other package, and it installs the same two files in
+  `/var/lib/lordos/android/images/`, where `lord-droid` already reads them. `lordos-bridge-android` declares in its
+  Depends the image versions its `lord-droid` runs (for Android 17, `>= 17.0~b25b` and `<< 18~`), so a new image
+  reaches people through Store → Updates without a LordOS release, and the two packages never meet in an untested
+  combination.
+  - **Turning Android on** (Settings → Android) is one `pkg-install lordos-bridge-android lordos-android-image` through
+    LordOS's package engine, then the binder modules. Before it asks root, the SDK compares the plan's download and
+    installed size, plus 1 GB, with the free space under `/var/lib`, and refuses with "There isn't enough free space to
+    download Android ({need} GB needed)" (`androidRoom` in `sdk/androidsysmodel.js`).
+  - **Remove Android completely** still runs `android-remove all`: it stops the person's Android, deletes their data,
+    is an administrator's, and is refused while another person's Android runs. It no longer deletes the images folder
+    behind dpkg; Settings then removes the installed ones of both packages with `pkg-remove` (`androidRemoveNames`).
+  - **Offered** (`lord.android.store.available()`): when the bridge is installed, or when a configured source carries
+    both packages.
+  - **Removed:** the admin helper's `android-image-get` (X11) and `android-image-install` (X2), with the compiled-in
+    URL, the release-key check of the list, the staging folder, their nine error and status texts and two progress steps in every
+    language. Root migration 018 removes their temporary files in `/var/lib/lordos/android/images` (`.sums.get`,
+    `.sig.get`, `.get.lock`, a cut `.system.img.get.part` that could hold gigabytes, and so on). It never touches the
+    images or `.image-info`, and never follows a link. arm64 isn't offered: neither package is built for it.
+  - Design: `docs/ANDROID-IMAGE-PACKAGE.md`; release steps: `docs/RELEASING.md` "lordos-android-image". Tests:
+    `build/droid-admin-test` (the images stay on `all`), `tests/android_sys_model_test.mjs` (room and removal names),
+    `android_offer_scene.mjs` (one `pkg-install` of both packages, never an image download, the free-space refusal,
+    `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks), and `build/pkg-test`
+    (the resolver with the Depends range: the bridge brings the newest image in range, an image of the next series or
+    below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
+
 ### Fixed
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
@@ -80,6 +112,31 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/installer_disk_model_test.mjs` (the new lines read by `apps/installer/diskmodel.js`). `docs/ISO.md`,
   `docs/PACKAGES.md`, `grubmeta.h`, the paper (§5.6), `docs/PAPER-VALIDATION.md` and the installing feature page say
   the new rule.
+
+### Documentation
+- **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-21).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#487, ASUS K53SV** (0.8.10.1-beta, installed on a mechanical disk, legacy BIOS): Core i3-2310M, Intel HD
+    Graphics 3000 (Sandy Bridge, `8086:0116`) composing on the GPU, the 1366×768 LVDS panel, Intel Wi-Fi, audio, power
+    and isolation all *works*. The first accepted report with the optional toolkits section (98.6 %; Qt 5 and Qt 6 on
+    native Wayland at 93.4 % and 94 %, drag and drop failed). Its NVIDIA GT 540M (Fermi, `10de:0df4`) is on the PCI bus
+    with no driver bound, so it is the second hybrid laptop.
+  - **#415, ASUS M3N78-EM desktop** (0.8.9-beta, a live session from USB): Athlon 64 X2 5200+ (K8), the GeForce 8300
+    chipset graphics (C77, Tesla, `10de:0848`) on `nouveau` composing on the GPU (`NVAA`), a 4K Samsung TV on HDMI at
+    1920×1080; everything present works. The oldest CPU generation reported, the first NVIDIA chipset graphics and the first
+    report file made in a live session.
+  - **#366, VirtualBox** (0.8.10-beta, upgraded in place): VMSVGA (`vmwgfx`) composed on the CPU (`llvmpipe`, GPU
+    *limits*) and a virtual screen without EDID (display *limits*); storage, Ethernet, audio and isolation work. Listed
+    under "Virtual machines"; the reporter's SMB shared folders not opening from Files is noted as open (#390).
+  Two graphics card reports go to the doc and the draft tested-graphics-cards page (`web/content/hardware/gpus.*.md`):
+  **#489** (sent three times with #485 and #486), a GeForce GTX 650 (GK107, Kepler) on `nouveau`, composed on the GPU
+  (`NVE7`) and smooth, the second Kepler card on `nouveau`; and **#457**, a GeForce 210 (GT218, Tesla) on `nouveau`,
+  smooth, whose report doesn't say how it was composed (NVIDIA's legacy 340 driver isn't in Debian 13). Both stay
+  *Experimental*. `assets/hwreport/snapshot.json` is rebuilt (22 reports, 134 device entries; not signed here) and
+  `tests/hwreport_test.mjs` expects it (228 checks). Counts: 40 physical machines (18 with a report's data, 12 from
+  other issues, 9 graphics card reports), 5 virtual machines, 40 people; 24 Intel, 5 AMD and 7 NVIDIA GPUs; 24 Intel
+  and 4 AMD CPUs; 18 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and
+  `docs/GPU.md` follow.
 
 ## [0.8.10.2-beta] - 2026-12-21
 

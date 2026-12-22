@@ -189,7 +189,6 @@
   "install.bios.notRestored": "无法恢复磁盘开头部分",
   "android.binderReady": "Android 的系统模块已就绪",
   "android.binderTightened": "Android 的 {node} 设备已重新加固",
-  "android.imageInstalled": "已安装 Android 镜像（{slot}）",
   "android.running": "Android 正在运行",
   "android.started": "Android 正在启动",
   "android.stopped": "Android 已停止",

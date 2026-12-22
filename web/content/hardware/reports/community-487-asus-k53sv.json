@@ -1,0 +1,667 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-17",
+  "source": "community",
+  "lordos": "0.8.10.1-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "ASUSTeK Computer Inc.",
+      "product": "K53SV",
+      "version": "1.0",
+      "boardVendor": "ASUSTeK Computer Inc.",
+      "boardName": "K53SV",
+      "chassis": "laptop",
+      "model": "",
+      "biosVendor": "American Megatrends Inc.",
+      "biosVersion": "K53SV.315",
+      "biosDate": "09/26/2011",
+      "firmware": "bios",
+      "secureBoot": null,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "Intel(R) Core(TM) i3-2310M CPU @ 2.10GHz",
+      "vendor": "GenuineIntel",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 2,
+      "threads": 4,
+      "minMHz": 800,
+      "maxMHz": 2100,
+      "governor": "schedutil",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 256,
+      "l3KB": 3072
+    },
+    "memory": {
+      "totalKB": 3925588,
+      "swapKB": 6156792,
+      "zram": [
+        {
+          "sizeKB": 1962496,
+          "algorithm": "zstd"
+        }
+      ]
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "8086",
+        "deviceId": "0116",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family Integrated Graphics Controller",
+        "driver": "i915",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 4,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "LVDS-1",
+        "enabled": true,
+        "name": "",
+        "manufacturer": "LGD",
+        "product": "02dc",
+        "year": 2010,
+        "widthCm": 34,
+        "heightCm": 19,
+        "diagonalTenths": 153,
+        "nativeWidth": 1366,
+        "nativeHeight": 768,
+        "mode": "1366x768"
+      }
+    ],
+    "storage": [
+      {
+        "model": "ST9250320AS",
+        "vendor": "ATA",
+        "bytes": 250059350016,
+        "rotational": true,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      },
+      {
+        "model": "DVDRAM GT34N",
+        "vendor": "HL-DT-ST",
+        "bytes": 1073741312,
+        "rotational": false,
+        "removable": true,
+        "transport": "sata",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "8086",
+        "deviceId": "0104",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family DRAM Controller",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "0101",
+        "vendor": "Intel Corporation",
+        "device": "Xeon E3-1200/2nd Generation Core Processor Family PCI Express Root Port",
+        "driver": "pcieport"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "8086",
+        "deviceId": "0116",
+        "vendor": "Intel Corporation",
+        "device": "2nd Generation Core Processor Family Integrated Graphics Controller",
+        "driver": "i915"
+      },
+      {
+        "class": "078000",
+        "className": "Communication controller",
+        "vendorId": "8086",
+        "deviceId": "1c3a",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family MEI Controller #1",
+        "driver": "mei_me"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c2d",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Enhanced Host Controller #2",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "8086",
+        "deviceId": "1c20",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family High Definition Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "1c10",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family PCI Express Root Port 1",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "1c12",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family PCI Express Root Port 2",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "8086",
+        "deviceId": "1c1a",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family PCI Express Root Port 6",
+        "driver": "pcieport"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "1c26",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family USB Enhanced Host Controller #1",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "8086",
+        "deviceId": "1c49",
+        "vendor": "Intel Corporation",
+        "device": "HM65 Express Chipset LPC Controller",
+        "driver": "lpc_ich"
+      },
+      {
+        "class": "010601",
+        "className": "SATA controller",
+        "vendorId": "8086",
+        "deviceId": "1c03",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family 6 port Mobile SATA AHCI Controller",
+        "driver": "ahci"
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "8086",
+        "deviceId": "1c22",
+        "vendor": "Intel Corporation",
+        "device": "6 Series/C200 Series Chipset Family SMBus Controller",
+        "driver": "i801_smbus"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "10de",
+        "deviceId": "0df4",
+        "vendor": "NVIDIA Corporation",
+        "device": "GF108M [GeForce GT 540M]",
+        "driver": ""
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "10de",
+        "deviceId": "0bea",
+        "vendor": "NVIDIA Corporation",
+        "device": "GF108 High Definition Audio Controller",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "028000",
+        "className": "Network controller",
+        "vendorId": "8086",
+        "deviceId": "08ae",
+        "vendor": "Intel Corporation",
+        "device": "Centrino Wireless-N 100",
+        "driver": "iwlwifi"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "10ec",
+        "deviceId": "8168",
+        "vendor": "Realtek Semiconductor Co., Ltd.",
+        "device": "RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet Controller",
+        "driver": "r8169"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "8087",
+        "productId": "0024",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "093a",
+        "productId": "2510",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 1,
+        "driver": "usbhid"
+      },
+      {
+        "vendorId": "8087",
+        "productId": "0024",
+        "vendor": "",
+        "product": "",
+        "class": "09",
+        "speedMbps": 480,
+        "driver": "hub"
+      },
+      {
+        "vendorId": "058f",
+        "productId": "a014",
+        "vendor": "",
+        "product": "",
+        "class": "ef",
+        "speedMbps": 480,
+        "driver": "uvcvideo"
+      },
+      {
+        "vendorId": "0bda",
+        "productId": "0139",
+        "vendor": "",
+        "product": "",
+        "class": "ff",
+        "speedMbps": 480,
+        "driver": "rtsx_usb"
+      }
+    ],
+    "network": [
+      {
+        "kind": "ethernet",
+        "driver": "r8169",
+        "up": false,
+        "speedMbps": null
+      },
+      {
+        "kind": "wifi",
+        "driver": "iwlwifi",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HDA Intel PCH"
+    ],
+    "bluetooth": [],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 0
+      },
+      {
+        "kind": "battery",
+        "vendor": "[MKF_CUSTOMER]",
+        "model": "[MKF_BASEBOARD_ID]",
+        "technology": "Li-ion",
+        "status": "Discharging",
+        "capacity": 72,
+        "health": 100,
+        "online": null
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "acpitz",
+        "milliC": 45000,
+        "fans": 0
+      },
+      {
+        "sensor": "x86_pkg_temp",
+        "milliC": 48000,
+        "fans": 0
+      },
+      {
+        "sensor": "acpitz",
+        "milliC": 45000,
+        "fans": 0
+      },
+      {
+        "sensor": "BAT0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "drivetemp",
+        "milliC": 25000,
+        "fans": 0
+      },
+      {
+        "sensor": "AC0",
+        "milliC": null,
+        "fans": 0
+      },
+      {
+        "sensor": "asus",
+        "milliC": 45050,
+        "fans": 0
+      },
+      {
+        "sensor": "coretemp",
+        "milliC": 48000,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.121+deb13-amd64",
+      "lordos": "0.8.10.1-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "internal",
+      "bootLinkMbps": null,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "Mesa Intel(R) HD Graphics 3000 (SNB GT2)",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "works",
+      "note": "batteryHealth"
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null,
+  "toolkits": {
+    "v": 1,
+    "at": "2026-12-17",
+    "score": 98.6,
+    "ran": 9,
+    "combos": [
+      {
+        "id": "gtk3-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 42,
+        "total": 42,
+        "skipped": 1,
+        "ms": 10815,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 18,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk3-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "3.24.49",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 11899,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "gtk4-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "wayland",
+        "score": 100,
+        "points": 50,
+        "total": 50,
+        "skipped": 1,
+        "ms": 14593,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "protocol": {
+          "bound": 26,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "gtk4-x11",
+        "status": "ran",
+        "fatal": null,
+        "version": "4.18.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 11009,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt5-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "wayland",
+        "score": 93.4,
+        "points": 43,
+        "total": 46,
+        "skipped": 0,
+        "ms": 14697,
+        "failed": [
+          "dnd"
+        ],
+        "skippedChecks": [],
+        "protocol": {
+          "bound": 19,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt5-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "5.15.15",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 24,
+        "total": 24,
+        "skipped": 1,
+        "ms": 12644,
+        "failed": [],
+        "skippedChecks": [
+          "dnd"
+        ],
+        "recommend": null
+      },
+      {
+        "id": "qt6-wayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "wayland",
+        "score": 94,
+        "points": 47,
+        "total": 50,
+        "skipped": 0,
+        "ms": 14753,
+        "failed": [
+          "dnd"
+        ],
+        "skippedChecks": [],
+        "protocol": {
+          "bound": 23,
+          "failed": 0,
+          "extra": 0,
+          "errors": 0,
+          "unattributed": 0
+        },
+        "recommend": null
+      },
+      {
+        "id": "qt6-xcb",
+        "status": "ran",
+        "fatal": null,
+        "version": "6.8.2",
+        "backendSeen": "",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 10696,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      },
+      {
+        "id": "x11-xwayland",
+        "status": "ran",
+        "fatal": null,
+        "version": "24.1.6",
+        "backendSeen": "x11",
+        "score": 100,
+        "points": 27,
+        "total": 27,
+        "skipped": 0,
+        "ms": 9070,
+        "failed": [],
+        "skippedChecks": [],
+        "recommend": null
+      }
+    ]
+  }
+}

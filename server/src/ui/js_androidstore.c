@@ -7,7 +7,8 @@
  *
  *   available()                  → x86-64, lord-fdroid and lord-fetch are installed next to lord-server, and Android is
  *                                  really offered here: lord-droid (the lordos-bridge-android package) is installed, or
- *                                  a configured source carries that package (js_pkg_has_candidate). Otherwise Android
+ *                                  a configured source carries that package and the images' (lordos-android-image,
+ *                                  docs/ANDROID-IMAGE-PACKAGE.md; js_pkg_has_candidate). Otherwise Android
  *                                  is "in development" on this system and the Store and Settings say "Soon" (QA RC1-01:
  *                                  a release without Android offered 6090 apps and a switch that could only fail)
  *   device()                     → { arch: 'x86_64', sdk: 36 }
@@ -62,6 +63,7 @@
 
 /* the package that brings Android (sdk/androidsys.js ANDROID_PACKAGE) */
 #define ANDROID_BRIDGE_PKG "lordos-bridge-android"
+#define ANDROID_IMAGE_PKG  "lordos-android-image"     /* the images, a package of their own (bridge Depends) */
 
 static char last_error[ASJ_ERR_MAX];
 static int person_depth;
@@ -157,7 +159,7 @@ static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst 
     if (!x86_64() || bin_path("lord-fdroid", p, sizeof p) || bin_path("lord-fetch", p, sizeof p)) return JS_FALSE;
     struct stat st;
     int bridge = !stat(DROIDA_PROG, &st) && S_ISREG(st.st_mode);
-    return JS_NewBool(c, bridge || js_pkg_has_candidate(ANDROID_BRIDGE_PKG));
+    return JS_NewBool(c, bridge || (js_pkg_has_candidate(ANDROID_BRIDGE_PKG) && js_pkg_has_candidate(ANDROID_IMAGE_PKG)));
 }
 
 static JSValue f_device(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

@@ -189,7 +189,6 @@
   "install.bios.notRestored": "ディスクの先頭部分を元に戻せませんでした",
   "android.binderReady": "Android のシステムモジュールの準備ができました",
   "android.binderTightened": "Android のデバイス {node} を再び保護しました",
-  "android.imageInstalled": "Android イメージをインストールしました（{slot}）",
   "android.running": "Android は実行中です",
   "android.started": "Android を起動しています",
   "android.stopped": "Android を停止しました",

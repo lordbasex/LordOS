@@ -189,7 +189,6 @@
   "install.bios.notRestored": "Bahagian awal cakera tidak dapat dipulihkan",
   "android.binderReady": "Modul sistem Android sudah sedia",
   "android.binderTightened": "Peranti Android {node} dilindungi semula",
-  "android.imageInstalled": "Imej Android dipasang ({slot})",
   "android.running": "Android sedang berjalan",
   "android.started": "Android sedang bermula",
   "android.stopped": "Android berhenti",

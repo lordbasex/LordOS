@@ -198,7 +198,6 @@
   "install.bios.notRestored": "No s’ha pogut restaurar l’inici del disc",
   "android.binderReady": "Els mòduls de sistema d'Android estan a punt",
   "android.binderTightened": "El dispositiu {node} d'Android s'ha tornat a protegir",
-  "android.imageInstalled": "Imatge d'Android instal·lada ({slot})",
   "android.running": "Android s'està executant",
   "android.started": "Android s'està iniciant",
   "android.stopped": "Android s'ha aturat",

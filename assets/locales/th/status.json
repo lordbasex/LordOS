@@ -189,7 +189,6 @@
   "install.bios.notRestored": "ไม่สามารถคืนส่วนต้นของดิสก์ได้",
   "android.binderReady": "โมดูลระบบของ Android พร้อมแล้ว",
   "android.binderTightened": "ป้องกันอุปกรณ์ {node} ของ Android อีกครั้งแล้ว",
-  "android.imageInstalled": "ติดตั้งอิมเมจ Android แล้ว ({slot})",
   "android.running": "Android กำลังทำงาน",
   "android.started": "Android กำลังเริ่ม",
   "android.stopped": "Android หยุดแล้ว",
