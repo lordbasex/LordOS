@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Ако не ги запишете, ще бъдат загубени.",
   "unsavedClose.discard": "Не записвай",
   "unsavedClose.cancel": "Отказ",
-  "unsavedClose.save": "Запиши"
+  "unsavedClose.save": "Запиши",
+  "widgets.color": "Цвят",
+  "widgets.color.default": "По подразбиране",
+  "widgets.color.accent": "Цвят за акцент",
+  "widgets.color.blue": "Син",
+  "widgets.color.purple": "Лилав",
+  "widgets.color.pink": "Розов",
+  "widgets.color.red": "Червен",
+  "widgets.color.orange": "Оранжев",
+  "widgets.color.yellow": "Жълт",
+  "widgets.color.green": "Зелен",
+  "widgets.color.teal": "Синьо-зелен",
+  "widgets.color.graphite": "Графит"
 }

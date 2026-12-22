@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "Não na tela de bloqueio.",
   "dock.cube.why.agent": "Não enquanto um agente de IA trabalha na área de trabalho.",
   "section.android": "Android",
-  "keywords.android": "android apps telefone celular apk f-droid google play contêiner microfone pasta compartilhada"
+  "keywords.android": "android apps telefone celular apk f-droid google play contêiner microfone pasta compartilhada",
+  "appearance.accentCustom": "Cor própria",
+  "appearance.accentPicker": "Escolher uma cor de destaque própria",
+  "appearance.accentHex": "Código hexadecimal",
+  "appearance.accentUse": "Usar",
+  "appearance.widgetColor": "Cor dos widgets",
+  "appearance.widgetColorHint": "Tinge os cartões dos widgets da área de trabalho, no modo escuro e claro. A cor própria de um widget, no seu menu de contexto, tem prioridade.",
+  "appearance.focusBorder": "Borda de destaque na janela ativa",
+  "appearance.focusBorderHint": "Uma borda na cor de destaque mostra qual janela tem o teclado, também nos apps do Linux.",
+  "appearance.focusBorderWidth": "Largura da borda",
+  "appearance.focusBorderPx": "{n} px"
 }

@@ -1414,5 +1414,15 @@
   "dock.cube.why.locked": "Ne užrakinimo ekrane.",
   "dock.cube.why.agent": "Ne tada, kai darbalaukyje dirba DI agentas.",
   "section.android": "Android",
-  "keywords.android": "android programos telefonas mobilusis apk f-droid google play konteineris mikrofonas bendrinamas aplankas"
+  "keywords.android": "android programos telefonas mobilusis apk f-droid google play konteineris mikrofonas bendrinamas aplankas",
+  "appearance.accentCustom": "Sava spalva",
+  "appearance.accentPicker": "Pasirinkite savo akcento spalvą",
+  "appearance.accentHex": "Šešioliktainis kodas",
+  "appearance.accentUse": "Naudoti",
+  "appearance.widgetColor": "Valdiklių spalva",
+  "appearance.widgetColorHint": "Nuspalvina darbalaukio valdiklių korteles tamsiuoju ir šviesiuoju režimu. Valdiklio sava spalva iš jo kontekstinio meniu turi pirmenybę.",
+  "appearance.focusBorder": "Akcento spalvos rėmelis aktyviame lange",
+  "appearance.focusBorderHint": "Akcento spalvos rėmelis rodo, kuris langas turi klaviatūrą, taip pat ir Linux programose.",
+  "appearance.focusBorderWidth": "Rėmelio plotis",
+  "appearance.focusBorderPx": "{n} px"
 }

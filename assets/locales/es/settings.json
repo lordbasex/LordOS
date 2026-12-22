@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "No en la pantalla de bloqueo.",
   "dock.cube.why.agent": "No mientras un agente de IA trabaja en el escritorio.",
   "section.android": "Android",
-  "keywords.android": "android apps teléfono celular móvil apk f-droid google play contenedor micrófono carpeta compartida"
+  "keywords.android": "android apps teléfono celular móvil apk f-droid google play contenedor micrófono carpeta compartida",
+  "appearance.accentCustom": "Color propio",
+  "appearance.accentPicker": "Elegir un color de acento propio",
+  "appearance.accentHex": "Código hexadecimal",
+  "appearance.accentUse": "Usar",
+  "appearance.widgetColor": "Color de los widgets",
+  "appearance.widgetColorHint": "Tiñe las tarjetas de los widgets del escritorio, en modo oscuro y claro. El color propio de un widget, desde su menú contextual, tiene prioridad.",
+  "appearance.focusBorder": "Borde de acento en la ventana activa",
+  "appearance.focusBorderHint": "Un borde del color de acento muestra qué ventana tiene el teclado, también en las apps de Linux.",
+  "appearance.focusBorderWidth": "Ancho del borde",
+  "appearance.focusBorderPx": "{n} px"
 }

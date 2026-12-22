@@ -65,6 +65,8 @@ import { VideoBody, videoSetup } from './videowidget.jsx';
 import { dock, dockIdOf } from './dock.js';
 import { locale } from './i18n.js';
 import { regionCountry } from './localename.js';
+import { runningTheme } from './runningtheme.js';
+import { widgetTint, widgetSurface, widgetColorMenu } from './stylecolorsmodel.js';
 
 // ---- the catalog ----
 const kinds = [];
@@ -187,12 +189,16 @@ export function startDeskWidgets() {
 }
 
 // ---- the look (TangoOS's widget tokens) ----
-function look(th) {
+// tint (0.8.10.3, GitHub #481): the card's colour from Style settings → Widgets color or the widget's own menu, in a
+// theme that lists "widgetColor" (sdk/stylecolorsmodel.js widgetSurface: mixed into the mode's glass, the text as usual)
+function look(th, tint = null) {
   const dark = th.mode !== 'light';
+  const tinted = widgetSurface(tint, dark);
   return {
     dark,
-    bg: dark ? 'rgba(36,36,42,0.55)' : 'rgba(250,250,252,0.62)',
-    solid: dark ? 'rgba(36,36,42,0.92)' : 'rgba(250,250,252,0.94)',
+    bg: tinted ? tinted.bg : dark ? 'rgba(36,36,42,0.55)' : 'rgba(250,250,252,0.62)',
+    solid: tinted ? tinted.solid : dark ? 'rgba(36,36,42,0.92)' : 'rgba(250,250,252,0.94)',
+    edge: tinted ? tinted.border : dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.12)',
     text: dark ? '#f4f4f6' : '#1c1c1f',
     dim: dark ? 'rgba(244,244,246,0.55)' : 'rgba(28,28,31,0.55)',
     faint: dark ? 'rgba(244,244,246,0.36)' : 'rgba(28,28,31,0.38)',
@@ -210,7 +216,9 @@ const toneOf = (L, v) => (v > 0.85 ? L.crit : v > 0.6 ? L.warn : L.accent);
 export const widgetDrag = createStore(null);   // { id, rect } while a widget is dragged: where it will land
 function WidgetCard({ widget }) {
   const th = useTheme() || {};
-  const L = look(th);
+  const colored = !!(runningTheme().supports || []).includes('widgetColor');
+  const tint = useStore(settings, (st) => widgetTint(st, widget.opts, runningTheme().supports, th.accent));
+  const L = look(th, tint);
   const [live, setLive] = useState(null);
   const [menu, setMenu] = useState(null);
   const drag = useRef(null);
@@ -247,6 +255,9 @@ function WidgetCard({ widget }) {
   const items = [
     ...(sizes.length > 1 ? [{ label: t('shell.widgets.size'), submenu: sizes.map((sz) => ({ label: t(`shell.widgets.size.${sz}`), checked: sz === widget.size, onClick: () => resizeDeskWidget(widget.id, sz) })) }] : []),
     ...(KIND_MENU[widget.kind] ? KIND_MENU[widget.kind](widget) : []),
+    // (#481) its own colour, over Style settings → Widgets color's; only in a theme that lists "widgetColor"
+    ...(colored && !bare ? [{ label: t('shell.widgets.color'), submenu: widgetColorMenu().map(([v, key]) => ({ label: t(key),
+      checked: (widget.opts?.color ?? null) === v, onClick: () => setDeskWidget(widget.id, { opts: { color: v } }) })) }] : []),
     { label: t('shell.widgets.pin.bottomCenter'), checked: widget.opts?.pin === 'bottom-center',
       onClick: () => setDeskWidget(widget.id, { opts: { pin: widget.opts?.pin === 'bottom-center' ? null : 'bottom-center' } }) },
     '-',
@@ -264,7 +275,7 @@ function WidgetCard({ widget }) {
           ...(live ? { border: `1px dashed ${L.dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)'}` } : null) }
         : { position: 'absolute', left: g.x, top: g.y, width: widget.w, height: widget.h, borderRadius: 22, overflow: 'hidden',
           backgroundColor: L.blur ? L.bg : L.solid, ...(L.blur ? { backdropFilter: `blur(${L.blur}px)` } : null),
-          border: `0.5px solid ${L.dark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.12)'}`,
+          border: `0.5px solid ${L.edge}`,
           boxShadow: live ? '0 24px 60px rgba(0,0,0,0.32)' : '0 8px 28px rgba(0,0,0,0.16)', transform: live ? 'scale(1.03)' : undefined }}>
         <View style={bare ? { flex: 1 } : { flex: 1, paddingTop: 13, paddingHorizontal: 15, paddingBottom: 14 }}>
           {Body ? <WidgetIdContext.Provider value={widget.id}><Body w={widget} L={L} /></WidgetIdContext.Provider> : null}

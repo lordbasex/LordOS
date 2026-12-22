@@ -10,6 +10,12 @@ const DEFAULTS = {
   modeAuto: false,       // 0.8.9.6.3, Settings → Appearance → Mode → Automatic: dark from sunset to sunrise (sdk/automode.js); new key, no migration
   themeModes: {},        // 0.8.9.6.3, the mode last used in each theme, by id: themes.use brings it back, else the theme's theme.json "mode" (sdk/thememeta.js themeModePatch); new key, no migration
   accent: null,          // 0.8.9: null = the theme's default (azul; Workspaces: rosa, to go with its wallpaper), migration 7
+  accentCustom: null,    // 0.8.10.3 (#481), Style settings → General → Accent color → "+": '#rrggbb', the person's own accent, only in a theme
+                         // that lists "accentCustom" in its theme.json "supports" (sdk/stylecolorsmodel.js); null = the preset; new key, no migration
+  focusBorder: null,     // 0.8.10.3 (#481), Style settings → Windows: { on, width } the accent border on the active window ("focusBorder"
+                         // in "supports", sdk/stylecolorsmodel.js focusBorderPrefs); null = off; new key, no migration
+  widgetColor: null,     // 0.8.10.3 (#481), Style settings → General → Widgets color: null automatic | 'accent' | a WIDGET_COLORS name
+                         // ("widgetColor" in "supports"); a widget's own opts.color comes first; new key, no migration
   effects: true,         // transparency with blur
   reduceMotion: false,   // decorative animations off (Settings → Appearance)
   browserTabsInTitlebar: true,   // 0.8.4, Settings → Appearance: Chromium and Firefox draw their own bar (browserframe.js)

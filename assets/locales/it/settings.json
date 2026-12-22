@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "Non nella schermata di blocco.",
   "dock.cube.why.agent": "Non mentre un agente IA lavora sulla scrivania.",
   "section.android": "Android",
-  "keywords.android": "android app telefono cellulare apk f-droid google play contenitore microfono cartella condivisa"
+  "keywords.android": "android app telefono cellulare apk f-droid google play contenitore microfono cartella condivisa",
+  "appearance.accentCustom": "Colore personale",
+  "appearance.accentPicker": "Scegli un colore di accento personale",
+  "appearance.accentHex": "Codice esadecimale",
+  "appearance.accentUse": "Usa",
+  "appearance.widgetColor": "Colore dei widget",
+  "appearance.widgetColorHint": "Colora le schede dei widget della scrivania, in modalità scura e chiara. Il colore proprio di un widget, dal suo menu contestuale, ha la precedenza.",
+  "appearance.focusBorder": "Bordo di accento sulla finestra attiva",
+  "appearance.focusBorderHint": "Un bordo nel colore di accento mostra quale finestra ha la tastiera, anche per le app Linux.",
+  "appearance.focusBorderWidth": "Spessore del bordo",
+  "appearance.focusBorderPx": "{n} px"
 }

@@ -392,6 +392,7 @@ EOF
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
     if have node; then run "theme-mode-test (theme.json mode: the mode follows the theme, sdk/thememeta.js themeModePatch)" node tests/theme_mode_test.mjs; fi
     if have node; then run "theme-supports-test (theme.json \"supports\": what Settings shows per style; the hero's Preview)" node tests/theme_supports_test.mjs; fi
+    if have node; then run "style-colors-model-test (#481: custom accent, active window border, widgets colour; sdk/stylecolorsmodel.js)" node tests/style_colors_model_test.mjs; fi
     if have node; then run "theme-carry-model-test (QA Round 12 TL-1: unsaved work across a theme switch, the editor's tabs; sdk/themecarrymodel.js)" node tests/theme_carry_model_test.mjs; fi
     if have node; then run "theme-catalog-model-test (sdk/themecatalog.js: Settings → Appearance's gallery with the verified styles catalog)" node tests/theme_catalog_model_test.mjs; fi
     # lord-upscale end to end on the processor (a converted random model against NumPy), its refusals and its sandbox
@@ -2076,6 +2077,18 @@ EOF
             0) ok "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
             77) skip "dock-click-scene $th" "build/lord-server, build/deco-client and themes/$th/theme.bundle.js (make, npm run build)" ;;
             *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
+        esac
+    done
+    # (0.8.10.3, GitHub #481) the optional Style colours: the accent border on the active window (a LordOS window and two
+    # Linux windows, client.sh), a colour of one's own, the widgets' colour; none of it in a theme that doesn't list them
+    for c in "default en dark" "classic ar light" "workspaces en dark"; do
+        th=${c%% *} rest=${c#* } lg=${rest% *} md=${rest#* }
+        [ -x build/deco-client ] || { skip "style-colors-scene $th $lg $md" "build/deco-client (make build/deco-client)"; continue; }
+        SCENE_TIMEOUT=170 sh tests/app_scene_headless.sh style_colors_scene "$T/scene" "$th" "$lg" "$md" >"$T/out" 2>&1
+        case $? in
+            0) ok "style-colors-scene $th $lg $md (tests/style_colors_scene, headless lord-server)" ;;
+            77) skip "style-colors-scene $th $lg $md" "build/lord-server and themes/$th/theme.bundle.js (make, npm run build)" ;;
+            *) bad "style-colors-scene $th $lg $md (tests/style_colors_scene, headless lord-server)" ;;
         esac
     done
     # (0.8.9.6.1) Workspaces' top band: the activity strip never over the status cluster (Arabic at 1600 px, German

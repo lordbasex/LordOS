@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "保存しないと、変更内容は失われます。",
   "unsavedClose.discard": "保存しない",
   "unsavedClose.cancel": "キャンセル",
-  "unsavedClose.save": "保存"
+  "unsavedClose.save": "保存",
+  "widgets.color": "色",
+  "widgets.color.default": "デフォルト",
+  "widgets.color.accent": "アクセントカラー",
+  "widgets.color.blue": "ブルー",
+  "widgets.color.purple": "パープル",
+  "widgets.color.pink": "ピンク",
+  "widgets.color.red": "レッド",
+  "widgets.color.orange": "オレンジ",
+  "widgets.color.yellow": "イエロー",
+  "widgets.color.green": "グリーン",
+  "widgets.color.teal": "ティール",
+  "widgets.color.graphite": "グラファイト"
 }

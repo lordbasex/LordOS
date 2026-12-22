@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Jos et tallenna niitä, ne menetetään.",
   "unsavedClose.discard": "Älä tallenna",
   "unsavedClose.cancel": "Kumoa",
-  "unsavedClose.save": "Tallenna"
+  "unsavedClose.save": "Tallenna",
+  "widgets.color": "Väri",
+  "widgets.color.default": "Oletus",
+  "widgets.color.accent": "Korostusväri",
+  "widgets.color.blue": "Sininen",
+  "widgets.color.purple": "Violetti",
+  "widgets.color.pink": "Pinkki",
+  "widgets.color.red": "Punainen",
+  "widgets.color.orange": "Oranssi",
+  "widgets.color.yellow": "Keltainen",
+  "widgets.color.green": "Vihreä",
+  "widgets.color.teal": "Sinivihreä",
+  "widgets.color.graphite": "Grafiitti"
 }

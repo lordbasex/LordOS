@@ -1392,5 +1392,15 @@
   "dock.cube.why.locked": "잠금 화면에서는 안 됩니다.",
   "dock.cube.why.agent": "AI 에이전트가 데스크톱에서 작업하는 동안에는 안 됩니다.",
   "section.android": "Android",
-  "keywords.android": "android 앱 전화 휴대폰 모바일 apk f-droid google play 컨테이너 마이크 공유 폴더"
+  "keywords.android": "android 앱 전화 휴대폰 모바일 apk f-droid google play 컨테이너 마이크 공유 폴더",
+  "appearance.accentCustom": "사용자 색상",
+  "appearance.accentPicker": "사용자 강조 색상 선택",
+  "appearance.accentHex": "16진수 코드",
+  "appearance.accentUse": "사용",
+  "appearance.widgetColor": "위젯 색상",
+  "appearance.widgetColorHint": "데스크톱 위젯 카드를 다크 모드와 라이트 모드에서 물들입니다. 위젯의 오른쪽 클릭 메뉴에서 고른 개별 색상이 우선합니다.",
+  "appearance.focusBorder": "활성 창의 강조 색상 테두리",
+  "appearance.focusBorderHint": "강조 색상 테두리로 키보드를 받는 창을 알 수 있습니다. Linux 앱도 포함됩니다.",
+  "appearance.focusBorderWidth": "테두리 두께",
+  "appearance.focusBorderPx": "{n}px"
 }

@@ -42,7 +42,7 @@ eq('universal: always, declared or not', UNIVERSAL_SETTINGS.map((k) => [themeSup
 eq('a theme that says nothing: only the universal ones', SUPPORTS.map((k) => themeSupports({ supports: null }, k)), SUPPORTS.map(() => false));
 eq('an unknown key is never shown', [themeSupports({ supports: SUPPORTS }, 'wobbly'), themeSupports({ supports: ['wobbly'] }, 'wobbly')], [false, false]);
 eq('what a tab leaves out', [themeHides(meridian, WINDOWS_SUPPORTS), themeHides(meridian, GENERAL_SUPPORTS), themeHides({ supports: SUPPORTS }, WINDOWS_SUPPORTS)],
-  [['windowButtonSize'], ['accent'], []]);
+  [['windowButtonSize', 'focusBorder'], ['accent', 'accentCustom', 'widgetColor'], []]);
 
 // ---- through the gallery: an installed theme keeps its list, a catalog style not installed here says nothing ----
 const g = galleryEntry({ id: 'meridian', name: 'Meridian', community: true, ...cleanThemeMeta({ community: true, supports: meridian.supports }) });
@@ -127,8 +127,9 @@ eq('no official theme of 0.8.10 declares cube (inert without the Cube theme)',
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
   // (0.8.10) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
-  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],
-  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],
+  // (0.8.10.3, #481) Flow and Classic opt into the custom accent, the active window's border and the widgets' colour
+  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize', 'accentCustom', 'focusBorder', 'widgetColor'],
+  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize', 'accentCustom', 'focusBorder', 'widgetColor'],
   workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
   luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],

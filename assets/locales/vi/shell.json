@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "Nếu bạn không lưu, các thay đổi sẽ bị mất.",
   "unsavedClose.discard": "Không lưu",
   "unsavedClose.cancel": "Hủy",
-  "unsavedClose.save": "Lưu"
+  "unsavedClose.save": "Lưu",
+  "widgets.color": "Màu",
+  "widgets.color.default": "Mặc định",
+  "widgets.color.accent": "Màu nhấn",
+  "widgets.color.blue": "Xanh dương",
+  "widgets.color.purple": "Tím",
+  "widgets.color.pink": "Hồng",
+  "widgets.color.red": "Đỏ",
+  "widgets.color.orange": "Cam",
+  "widgets.color.yellow": "Vàng",
+  "widgets.color.green": "Xanh lá",
+  "widgets.color.teal": "Xanh mòng két",
+  "widgets.color.graphite": "Than chì"
 }

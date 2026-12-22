@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "Ei lukitusnäytöllä.",
   "dock.cube.why.agent": "Ei, kun tekoälyagentti työskentelee työpöydällä.",
   "section.android": "Android",
-  "keywords.android": "android sovellukset puhelin mobiili apk f-droid google play säiliö mikrofoni jaettu kansio"
+  "keywords.android": "android sovellukset puhelin mobiili apk f-droid google play säiliö mikrofoni jaettu kansio",
+  "appearance.accentCustom": "Oma väri",
+  "appearance.accentPicker": "Valitse oma korostusväri",
+  "appearance.accentHex": "Heksakoodi",
+  "appearance.accentUse": "Käytä",
+  "appearance.widgetColor": "Pienoisohjelmien väri",
+  "appearance.widgetColorHint": "Sävyttää työpöydän pienoisohjelmien kortit tummassa ja vaaleassa tilassa. Pienoisohjelman oma väri sen pikavalikosta menee edelle.",
+  "appearance.focusBorder": "Korostusvärinen reuna aktiivisessa ikkunassa",
+  "appearance.focusBorderHint": "Korostusvärinen reuna näyttää, millä ikkunalla on näppäimistö, myös Linux-sovelluksissa.",
+  "appearance.focusBorderWidth": "Reunan leveys",
+  "appearance.focusBorderPx": "{n} px"
 }

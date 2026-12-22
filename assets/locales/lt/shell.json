@@ -1130,5 +1130,17 @@
   "unsavedClose.body": "Jei jų neišsaugosite, jie bus prarasti.",
   "unsavedClose.discard": "Neišsaugoti",
   "unsavedClose.cancel": "Atšaukti",
-  "unsavedClose.save": "Išsaugoti"
+  "unsavedClose.save": "Išsaugoti",
+  "widgets.color": "Spalva",
+  "widgets.color.default": "Numatytoji",
+  "widgets.color.accent": "Akcento spalva",
+  "widgets.color.blue": "Mėlyna",
+  "widgets.color.purple": "Violetinė",
+  "widgets.color.pink": "Rožinė",
+  "widgets.color.red": "Raudona",
+  "widgets.color.orange": "Oranžinė",
+  "widgets.color.yellow": "Geltona",
+  "widgets.color.green": "Žalia",
+  "widgets.color.teal": "Žalsvai mėlyna",
+  "widgets.color.graphite": "Grafito"
 }

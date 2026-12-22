@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "लॉक स्क्रीन पर नहीं।",
   "dock.cube.why.agent": "जब कोई AI एजेंट डेस्कटॉप पर काम कर रहा हो तब नहीं।",
   "section.android": "Android",
-  "keywords.android": "android ऐप्स फ़ोन मोबाइल apk f-droid google play कंटेनर माइक्रोफ़ोन साझा फ़ोल्डर"
+  "keywords.android": "android ऐप्स फ़ोन मोबाइल apk f-droid google play कंटेनर माइक्रोफ़ोन साझा फ़ोल्डर",
+  "appearance.accentCustom": "अपना रंग",
+  "appearance.accentPicker": "अपना एक्सेंट रंग चुनें",
+  "appearance.accentHex": "हेक्स कोड",
+  "appearance.accentUse": "इस्तेमाल करें",
+  "appearance.widgetColor": "विजेट का रंग",
+  "appearance.widgetColorHint": "डेस्कटॉप विजेट के कार्ड को डार्क और लाइट मोड में रंगता है। किसी विजेट का अपना रंग, उसके राइट-क्लिक मेनू से, पहले आता है।",
+  "appearance.focusBorder": "सक्रिय विंडो पर एक्सेंट बॉर्डर",
+  "appearance.focusBorderHint": "एक्सेंट रंग का बॉर्डर दिखाता है कि कीबोर्ड किस विंडो के पास है, Linux ऐप्स में भी।",
+  "appearance.focusBorderWidth": "बॉर्डर की चौड़ाई",
+  "appearance.focusBorderPx": "{n} px"
 }

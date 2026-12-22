@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "หากคุณไม่บันทึก การเปลี่ยนแปลงจะสูญหาย",
   "unsavedClose.discard": "ไม่บันทึก",
   "unsavedClose.cancel": "ยกเลิก",
-  "unsavedClose.save": "บันทึก"
+  "unsavedClose.save": "บันทึก",
+  "widgets.color": "สี",
+  "widgets.color.default": "ค่าเริ่มต้น",
+  "widgets.color.accent": "สีเน้น",
+  "widgets.color.blue": "น้ำเงิน",
+  "widgets.color.purple": "ม่วง",
+  "widgets.color.pink": "ชมพู",
+  "widgets.color.red": "แดง",
+  "widgets.color.orange": "ส้ม",
+  "widgets.color.yellow": "เหลือง",
+  "widgets.color.green": "เขียว",
+  "widgets.color.teal": "เขียวน้ำทะเล",
+  "widgets.color.graphite": "แกรไฟต์"
 }

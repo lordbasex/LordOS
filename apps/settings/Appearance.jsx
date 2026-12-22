@@ -23,7 +23,8 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
-  themeSupports, themeHides, Hairline, gtkMenusTheme, DenyView } from '@lordos/sdk';
+  themeSupports, themeHides, Hairline, gtkMenusTheme, DenyView, ColorGridPicker, accentPresetPatch, accentCustomPatch, validHex, inkOn,
+  WIDGET_COLORS, WIDGET_COLOR_NAMES, widgetColorChoice } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry, themeIssueUrl } from '../../sdk/themegallery.js';
@@ -658,6 +659,70 @@ function ModeCards({ e }) {
   );
 }
 
+// A round swatch of the accent and widget rows: a colour (or none: a dashed ring, "Automatic"), checked with a dot.
+function Swatch({ color, on, label, onPick, plus = false }) {
+  const t = useTheme();
+  const keys = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; };
+  return (
+    <View focusable onClick={onPick} onKeyDown={keys} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: !!on }}
+      style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+        ...(color ? { background: `linear-gradient(180deg, ${shade(color, 1.15)}, ${color})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }
+          : { border: `1.5px dashed ${t.textDim}` }) }}>
+      {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color ? inkOn(color) : t.text }} />
+        : plus ? <Text style={{ fontSize: 14, lineHeight: 16, fontWeight: 600, color: color ? inkOn(color) : t.textDim }}>+</Text> : null}
+    </View>
+  );
+}
+
+// Accent color: the style's presets and, for a style that lists "accentCustom" (GitHub #481), a "+" swatch for a colour
+// of one's own (settings.accentCustom, sdk/stylecolorsmodel.js), which opens the picker under the row. A preset clears it.
+function AccentRows({ e }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const custom = themeSupports(e, 'accentCustom');
+  const mine = custom && validHex(s.accentCustom) ? s.accentCustom.toLowerCase() : null;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SettingRow label={tr('shell.cc.accent')}>
+        <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
+          {Object.entries(t.accents || {}).map(([name, c]) => (
+            <Swatch key={name} color={c} label={name} on={!mine && (s.accent || t.accentName) === name} onPick={() => set(accentPresetPatch(name))} />
+          ))}
+          {custom ? <Swatch color={mine} plus on={!!mine && !open} label={tr('settings.appearance.accentCustom')} onPick={() => setOpen(!open)} /> : null}
+        </View>
+      </SettingRow>
+      {custom && open ? (
+        <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+          <ColorGridPicker value={mine || t.accent} label={tr('settings.appearance.accentPicker')} hexLabel={tr('settings.appearance.accentHex')}
+            useLabel={tr('settings.appearance.accentUse')} onPick={(hex) => { const p = accentCustomPatch(hex); if (p) set(p); }} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+// Widgets color (GitHub #481, a style that lists "widgetColor"): Automatic (the cards as they always were), the accent,
+// or one of nine colours; a widget's own colour from its right-click menu comes first (sdk/deskwidgets.jsx).
+function WidgetColorRow() {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const cur = widgetColorChoice(s.widgetColor);
+  return (
+    <SettingRow label={tr('settings.appearance.widgetColor')} hint={tr('settings.appearance.widgetColorHint')}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, direction: 'ltr', justifyContent: 'flex-end' }}>
+        <Swatch color={null} on={!cur} label={tr('settings.appearance.mode.auto')} onPick={() => set({ widgetColor: null })} />
+        <Swatch color={t.accent} on={cur === 'accent'} label={tr('shell.widgets.color.accent')} onPick={() => set({ widgetColor: 'accent' })} />
+        {WIDGET_COLOR_NAMES.map((n) => (
+          <Swatch key={n} color={WIDGET_COLORS[n]} on={cur === n} label={tr(`shell.widgets.color.${n}`)} onPick={() => set({ widgetColor: n })} />
+        ))}
+      </View>
+    </SettingRow>
+  );
+}
+
 function GeneralTab({ e }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -667,25 +732,13 @@ function GeneralTab({ e }) {
     <Stack gap={16}>
       <ModeCards e={e} />
       <Section>
-        {themeSupports(e, 'accent') ? (
-          <SettingRow label={tr('shell.cc.accent')}>
-            <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
-              {Object.entries(t.accents || {}).map(([name, c]) => (
-                <View key={name} focusable onClick={() => set({ accent: name })} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { set({ accent: name }); return true; } return false; }}
-                  accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: (s.accent || t.accentName) === name }}
-                  style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                    background: `linear-gradient(180deg, ${shade(c, 1.15)}, ${c})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }}>
-                  {(s.accent || t.accentName) === name ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-                </View>
-              ))}
-            </View>
-          </SettingRow>
-        ) : null}
+        {themeSupports(e, 'accent') ? <AccentRows e={e} /> : null}
         {themeSupports(e, 'transparency') ? (
           <SettingRow label={tr('settings.effects')} hint={tr('settings.effectsHint')}>
             <Toggle small on={s.effects} onChange={(effects) => set({ effects })} />
           </SettingRow>
         ) : null}
+        {themeSupports(e, 'widgetColor') ? <WidgetColorRow /> : null}
         <SettingRow label={tr('settings.reduceMotion')} hint={tr('settings.reduceMotionHint')}>
           <Toggle small on={!!s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </SettingRow>
@@ -718,7 +771,8 @@ function HiddenNote({ e, keys }) {
 function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)} />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)}
+        focusBorder={themeSupports(e, 'focusBorder')} />
       {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
       <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>

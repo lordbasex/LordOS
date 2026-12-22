@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "저장하지 않으면 변경 사항이 사라집니다.",
   "unsavedClose.discard": "저장 안 함",
   "unsavedClose.cancel": "취소",
-  "unsavedClose.save": "저장"
+  "unsavedClose.save": "저장",
+  "widgets.color": "색상",
+  "widgets.color.default": "기본값",
+  "widgets.color.accent": "강조 색상",
+  "widgets.color.blue": "파랑",
+  "widgets.color.purple": "보라",
+  "widgets.color.pink": "분홍",
+  "widgets.color.red": "빨강",
+  "widgets.color.orange": "주황",
+  "widgets.color.yellow": "노랑",
+  "widgets.color.green": "초록",
+  "widgets.color.teal": "청록",
+  "widgets.color.graphite": "흑연"
 }

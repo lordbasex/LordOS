@@ -1414,5 +1414,15 @@
   "dock.cube.why.locked": "Nu pe ecranul de blocare.",
   "dock.cube.why.agent": "Nu cât timp un agent IA lucrează pe birou.",
   "section.android": "Android",
-  "keywords.android": "android aplicații telefon mobil apk f-droid google play container microfon dosar partajat"
+  "keywords.android": "android aplicații telefon mobil apk f-droid google play container microfon dosar partajat",
+  "appearance.accentCustom": "Culoare proprie",
+  "appearance.accentPicker": "Alege o culoare de accent proprie",
+  "appearance.accentHex": "Cod hexazecimal",
+  "appearance.accentUse": "Folosește",
+  "appearance.widgetColor": "Culoarea widgeturilor",
+  "appearance.widgetColorHint": "Colorează cardurile widgeturilor de pe desktop, în modul întunecat și luminos. Culoarea proprie a unui widget, din meniul său contextual, are prioritate.",
+  "appearance.focusBorder": "Chenar de accent pe fereastra activă",
+  "appearance.focusBorderHint": "Un chenar în culoarea de accent arată ce fereastră are tastatura, inclusiv aplicațiile Linux.",
+  "appearance.focusBorderWidth": "Lățimea chenarului",
+  "appearance.focusBorderPx": "{n} px"
 }

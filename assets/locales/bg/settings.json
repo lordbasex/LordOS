@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "Не на заключения екран.",
   "dock.cube.why.agent": "Не докато агент с ИИ работи на работния плот.",
   "section.android": "Android",
-  "keywords.android": "android приложения телефон мобилен apk f-droid google play контейнер микрофон споделена папка"
+  "keywords.android": "android приложения телефон мобилен apk f-droid google play контейнер микрофон споделена папка",
+  "appearance.accentCustom": "Собствен цвят",
+  "appearance.accentPicker": "Изберете собствен цвят за акцент",
+  "appearance.accentHex": "Шестнадесетичен код",
+  "appearance.accentUse": "Използване",
+  "appearance.widgetColor": "Цвят на джаджите",
+  "appearance.widgetColorHint": "Оцветява картите на джаджите на работния плот в тъмен и светъл режим. Собственият цвят на джаджа от контекстното ѝ меню е с предимство.",
+  "appearance.focusBorder": "Рамка в цвета за акцент около активния прозорец",
+  "appearance.focusBorderHint": "Рамка в цвета за акцент показва кой прозорец има клавиатурата, включително при Linux приложенията.",
+  "appearance.focusBorderWidth": "Дебелина на рамката",
+  "appearance.focusBorderPx": "{n} px"
 }

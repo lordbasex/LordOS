@@ -465,6 +465,17 @@ claimed to work for users; nothing was tried on real hardware.
 | 4.4 | `es_ES.UTF-8` starts in es-ES, any other Spanish country in es; plain Spanish without a region gets `es_AR` | Test (`tests/localename_test.mjs`, `build/webapp-test`'s `weblang_id`, `build/firstrun-test`); Code (installer plan, `lordos-live-prep`, the Pi's `firstboot`) | Holds in tests; the ISO and Pi paths not booted |
 | 4.4 | A text es-ES lacks comes from es before the other preferred languages and English | Test (`tests/lang_chain_test.mjs`, over the real catalogs) | Holds in tests |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-22): Style colours of one's own (GitHub #481)
+
+§8 gets one bullet, marked in development (after 0.8.10.2). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 8 | The three options show and apply only for a style whose `theme.json` lists them; Flow and Classic do, Workspaces and Luna don't | Test (`theme_supports_test.mjs`: the names, the tabs' lists, each official theme's list; `style_colors_model_test.mjs`: nothing applies without the name); headless scene `style_colors_scene` with Workspaces: the settings on, no border, no tint, no rows in Settings | Holds in tests |
+| 8 | A custom accent reaches the apps and the theme's chrome, and a preset brings the theme's back | Test (`style_colors_model_test.mjs`: `styleTokens`, `accentPresetPatch`); scene: the border takes `#ff00aa`, then the preset's colour again, in Flow and Classic | Holds in tests |
+| 8 | The accent border goes around the window that has the keyboard, Linux windows included, with no lord-server change; inside the frame when maximized or snapped; none in full screen | Scene `style_colors_scene` (Flow en dark, Classic ar light): one border, just outside the focused window's frame, on a LordOS window, a Linux window framed by the theme and one with its own frame (`build/deco-client`), following the focus and the width, just inside the frame when snapped and maximized, absent in full screen. An Xwayland window was not in the scene: it is framed by the same `WindowShell` | Holds in a headless scene; not on the VM or real hardware |
+| 8 | Widgets color tints the cards, a widget's own colour comes first, and the text keeps its contrast in both modes | Test (`style_colors_model_test.mjs`: a dark card stays dark and a light one light for all nine colours); scene: tinted, the widget's own wins, Automatic gives the usual card back | Holds in tests |
+
 ## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
 
 §5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.

@@ -1240,7 +1240,9 @@ $(foreach p,$(CLIENT_PROTO),$(eval $(call wl_client_proto,$(p))))
 build/dmabuf-client: tests/dmabuf_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/dmabuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 # Who draws the frame: xdg-decoration and KDE's server-decoration modes, also switched live
-# (tests/deco_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/deco-client)
+# (tests/deco_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/deco-client). Built by `make test` since
+# 0.8.10.3: tests/style_colors_scene opens two Linux windows with it (#481)
+test: build/deco-client
 build/deco-client: tests/deco_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/deco_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 # (GitHub #427) tests/dock_click_scene's Linux window

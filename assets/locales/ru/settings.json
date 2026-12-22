@@ -1414,5 +1414,15 @@
   "dock.cube.why.locked": "Не на экране блокировки.",
   "dock.cube.why.agent": "Не пока на рабочем столе работает ИИ-агент.",
   "section.android": "Android",
-  "keywords.android": "android приложения телефон смартфон apk f-droid google play контейнер микрофон общая папка"
+  "keywords.android": "android приложения телефон смартфон apk f-droid google play контейнер микрофон общая папка",
+  "appearance.accentCustom": "Свой цвет",
+  "appearance.accentPicker": "Выбрать свой цвет акцента",
+  "appearance.accentHex": "Шестнадцатеричный код",
+  "appearance.accentUse": "Применить",
+  "appearance.widgetColor": "Цвет виджетов",
+  "appearance.widgetColorHint": "Окрашивает карточки виджетов рабочего стола в тёмном и светлом режиме. Собственный цвет виджета из его контекстного меню важнее.",
+  "appearance.focusBorder": "Рамка цвета акцента у активного окна",
+  "appearance.focusBorderHint": "Рамка цвета акцента показывает, у какого окна клавиатура, в том числе у приложений Linux.",
+  "appearance.focusBorderWidth": "Толщина рамки",
+  "appearance.focusBorderPx": "{n} пкс"
 }

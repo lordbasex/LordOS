@@ -1403,5 +1403,15 @@
   "dock.cube.why.locked": "Kilit ekranında olmaz.",
   "dock.cube.why.agent": "Bir yapay zekâ ajanı masaüstünde çalışırken olmaz.",
   "section.android": "Android",
-  "keywords.android": "android uygulamalar telefon mobil apk f-droid google play kapsayıcı mikrofon paylaşılan klasör"
+  "keywords.android": "android uygulamalar telefon mobil apk f-droid google play kapsayıcı mikrofon paylaşılan klasör",
+  "appearance.accentCustom": "Kendi rengin",
+  "appearance.accentPicker": "Kendi vurgu rengini seç",
+  "appearance.accentHex": "Onaltılık kod",
+  "appearance.accentUse": "Kullan",
+  "appearance.widgetColor": "Widget rengi",
+  "appearance.widgetColorHint": "Masaüstü widget kartlarını koyu ve açık modda renklendirir. Bir widget’ın sağ tık menüsündeki kendi rengi önceliklidir.",
+  "appearance.focusBorder": "Etkin pencerede vurgu kenarlığı",
+  "appearance.focusBorderHint": "Vurgu renginde bir kenarlık, klavyenin hangi pencerede olduğunu gösterir; Linux uygulamaları dahil.",
+  "appearance.focusBorderWidth": "Kenarlık kalınlığı",
+  "appearance.focusBorderPx": "{n} px"
 }

@@ -1392,5 +1392,15 @@
   "dock.cube.why.locked": "Tidak pada skrin kunci.",
   "dock.cube.why.agent": "Tidak semasa ejen AI bekerja di desktop.",
   "section.android": "Android",
-  "keywords.android": "android apl telefon mudah alih apk f-droid google play bekas mikrofon folder kongsi"
+  "keywords.android": "android apl telefon mudah alih apk f-droid google play bekas mikrofon folder kongsi",
+  "appearance.accentCustom": "Warna sendiri",
+  "appearance.accentPicker": "Pilih warna aksen sendiri",
+  "appearance.accentHex": "Kod heks",
+  "appearance.accentUse": "Guna",
+  "appearance.widgetColor": "Warna widget",
+  "appearance.widgetColorHint": "Mewarnakan kad widget desktop, dalam mod gelap dan cerah. Warna sendiri sesuatu widget, daripada menu klik kanannya, didahulukan.",
+  "appearance.focusBorder": "Sempadan aksen pada tetingkap aktif",
+  "appearance.focusBorderHint": "Sempadan berwarna aksen menunjukkan tetingkap mana yang memegang papan kekunci, termasuk aplikasi Linux.",
+  "appearance.focusBorderWidth": "Lebar sempadan",
+  "appearance.focusBorderPx": "{n} px"
 }

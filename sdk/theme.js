@@ -7,6 +7,7 @@ import { createStore, useStore } from './store.js';
 import { windowButtonsFor, gtkButtonLayout, gtkButtonStyle } from './windowbuttons.js';
 import { runningTheme } from './runningtheme.js';
 import { appearanceTokens } from './appearancemodel.js';
+import { styleTokens, nearestGnomeAccent } from './stylecolorsmodel.js';
 
 // Minimal tokens every theme must provide (see themes/README.md).
 export const DEFAULT_TOKENS = {
@@ -91,8 +92,10 @@ function syncPortal(value) {
   try {
     if (typeof lord === 'undefined' || !lord.portal) return;
     const name = settings.get().accent || value.accentName || '';
-    const msg = { dark: value.mode !== 'light', accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : '#0a84ff',
-      accentName: GNOME_ACCENTS[name] || 'blue', buttons: gtkButtonLayout(buttonsPref(), value.gtkButtons),
+    const hex = /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : '#0a84ff';
+    // (#481) a colour of the person's own: GNOME has named accents only, so the nearest of them
+    const msg = { dark: value.mode !== 'light', accent: hex,
+      accentName: value.accentName === 'custom' ? nearestGnomeAccent(hex) : GNOME_ACCENTS[name] || 'blue', buttons: gtkButtonLayout(buttonsPref(), value.gtkButtons),
       buttonStyle: gtkButtonStyle(value.gtkButtonStyle) };
     setAndroidLook(msg.dark, msg.accent);   // Android follows the same mode and accent (androidsys.js)
     const json = JSON.stringify(msg);
@@ -119,15 +122,28 @@ function settingTokens() {
 export function ThemeProvider({ tokens, children }) {
   useStore(settings, (s) => `${s.scrollBars || 'auto'}|${!!s.reduceMotion}`);   // settingTokens(), when only they change
   useStore(settings, () => buttonsPref());   // the portal's button side (syncPortal below), when only it changes
-  const made = { ...DEFAULT_TOKENS, ...settingTokens(), ...tokens };
+  useStore(settings, (s) => s.accentCustom || '');   // the person's own accent (themeStyleTokens), when only it changes
+  const outermost = useContext(ThemeContext) === DEFAULT_TOKENS;
+  // the person's own accent goes into the theme's tokens only: a nested provider keeps what its app chose (it is made
+  // from the theme's tokens, which already carry it)
+  const own = { ...DEFAULT_TOKENS, ...settingTokens(), ...tokens };
+  const made = outermost ? themeStyleTokens(own) : own;
   const kept = useRef(null);
   if (!kept.current || !sameTokens(kept.current, made)) kept.current = made;
   const value = kept.current;
-  const outermost = useContext(ThemeContext) === DEFAULT_TOKENS;
   useEffect(() => { if (!outermost) return; publishTokens(value); shellTokens.set(value); }, [value, outermost]);
   // the portal also follows settings outside the tokens (the title bars' buttons): small, compared before it is sent
   useEffect(() => { if (outermost) syncPortal(value); });
   return createElement(ThemeContext.Provider, { value }, children);
+}
+
+// (0.8.10.3, GitHub #481) The tokens with the person's own accent (Style settings → Accent color → "+") in place of the
+// preset's, when the running theme lists "accentCustom" in its theme.json "supports" (sdk/stylecolorsmodel.js); the
+// same tokens otherwise. ThemeProvider applies it for the apps; a theme that draws its chrome from its own tokens (Flow,
+// Classic: makeTheme) passes them through it too. In an isolated app no theme runs here: the published tokens already
+// carry the colour.
+export function themeStyleTokens(tokens, s = settings.get()) {
+  return styleTokens(tokens, s, runningTheme().supports);
 }
 
 // Tokens are plain data (colors, sizes, lists of wallpapers): equal when every value is, a few levels down; functions
