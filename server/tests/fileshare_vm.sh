@@ -240,6 +240,9 @@ F ana 'remove\nGone' >/dev/null; rm -f $D/slow.conf; rmdir $D; systemctl daemon-
 
 rm -f /run/lordos/same-as-login.*
 part "networks"
+# something talks to that router, as anything on the computer does with the network it uses; without it the kernel doesn't
+# know its hardware address and the network isn't recognised (docs/FOLDER-SHARING.md section 11.2, "Limits")
+talk() { python3 -c 'import socket,sys; socket.socket(2,2).sendto(b"x",(sys.argv[1],9))' $1; sleep 1; }
 snet() { cat /run/lordos-fileshare-net/state 2>/dev/null | tr '\n' ';'; }
 wait_for() { for _ in $(seq 40); do [ "$(eval "$2")" = "$3" ] && break; sleep 0.25; done; yes "$1" "$(eval "$2")" "$3"; }
 W=$(systemctl show -p MainPID --value lordos-fileshare-net)
@@ -255,7 +258,7 @@ systemctl start lordos-fileshare 2>/dev/null; yes "and it can't be started by ha
 yes "share here" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "it is on" "$(state)" active
 ip route del default; ip neigh flush all 2>/dev/null
 wait_for "no router any more: paused" state inactive
-yes "it says why" "$(snet)" "here 0;wired router -;"
+wait_for "it says why" snet "here 0;wired router -;"
 yes "and can't be turned on" "$(R ana fileshare-set on)" "ERR fileshare.networkUnknown"
 yes "which leaves it as it was: on, paused" "$(systemctl is-enabled lordos-fileshare-net) $(state)" "enabled inactive"
 networkctl renew "$(ip -o link | grep -i 52:54:00:52:80:01 | cut -d: -f2 | tr -d ' ')" 2>/dev/null; systemctl restart systemd-networkd
@@ -263,12 +266,12 @@ wait_for "the router is back: on by itself" state active
 if [ "$FILESHARE_LINKS" = 1 ]; then     # the host plugs a second card in and out: it waits for a word from here
     ask() { echo "ASK $1" > /dev/ttyS0; echo "ASK $1" >> /tmp/asked; }
     ask "nicb on"; wait_for "a cable to another network: paused" state inactive; yes "within" "$(port)" 0
-    yes "both are told" "$(snet)" "here 0;wired known -;wired new -;"
+    wait_for "its router isn't known until something talks to it" snet "here 0;wired known -;wired router -;"; talk 10.71.0.2; wait_for "both are told" snet "here 0;wired known -;wired new -;"
     yes "share here too" "$(sleep 2; R ana fileshare-set on)" "OK fileshare.on"; yes "on in both" "$(state) $(snet)" "active here 1;wired known -;wired known -;"
     ask "nicb off"; sleep 3; yes "unplugged: still on" "$(state)" active
     ask "nicc on"; wait_for "a third one: paused" state inactive
     ask "nicc off"; wait_for "unplugged: on by itself" state active
-    ask "nicb on"; sleep 4; yes "the second one again: on" "$(state)" active
+    ask "nicb on"; sleep 4; talk 10.71.0.2; wait_for "the second one again: on" state active
     ask "nicb off"; sleep 2
     R ana fileshare-set off >/dev/null; R ana fileshare-set on >/dev/null
     ask "nicb on"; wait_for "turned off and on without it: it isn't known any more" state inactive
@@ -286,16 +289,16 @@ if modprobe mac80211_hwsim radios=2 2>/dev/null && command -v hostapd >/dev/null
         ip netns exec ap hostapd -B -P /tmp/ap.pid /tmp/ap.conf > /tmp/ap.log 2>&1; ip netns exec ap ip addr replace 192.168.77.1/24 dev $AP; }
     apdown() { kill "$(cat /tmp/ap.pid)" 2>/dev/null; sleep 1; }
     join() { { printf 'network={\n ssid="%s"\n scan_ssid=1\n' "$1"; shift; printf ' %s\n' "$@"; echo '}'; } > /tmp/st.conf; wpa_supplicant -B -i $ST -c /tmp/st.conf -P /tmp/st.pid > /tmp/st.log 2>&1
-        for _ in $(seq 40); do iw dev $ST link | grep -q Connected && break; sleep 0.5; done; ip addr replace 192.168.77.2/24 dev $ST; ip route replace default via 192.168.77.1 dev $ST metric 3000; ping -c1 -W2 -I $ST 192.168.77.1 >/dev/null; iw dev $ST link | grep -c Connected; }
+        for _ in $(seq 40); do iw dev $ST link | grep -q Connected && break; sleep 0.5; done; ip addr replace 192.168.77.2/24 dev $ST; ip route replace default via 192.168.77.1 dev $ST metric 3000; talk 192.168.77.1; iw dev $ST link | grep -c Connected; }
     leave() { kill "$(cat /tmp/st.pid)" 2>/dev/null; sleep 1; ip addr flush dev $ST; ip link set $ST down; }
     WPA2='wpa=2 wpa_key_mgmt=WPA-PSK rsn_pairwise=CCMP wpa_passphrase=the-home-key'
     wait_for "on before it" state active
     apup Home 02:00:00:aa:00:01 $WPA2; yes "joined Home" "$(join Home 'psk="the-home-key"')" 1
-    wait_for "a Wi-Fi with a password, new: paused" state inactive; yes "told by its name" "$(snet | grep -c "wifi new 486f6d65")" 1
+    wait_for "a Wi-Fi with a password, new: paused" state inactive; wait_for "told by its name" "snet | grep -c 'wifi new 486f6d65'" 1
     yes "share here too" "$(R ana fileshare-set on)" "OK fileshare.on"; yes "on" "$(state)" active
     leave; apdown; sleep 1
     apup Home 02:00:00:aa:00:01; yes "the same name and router, open" "$(join Home key_mgmt=NONE)" 1
-    wait_for "paused" state inactive; yes "it is not the same" "$(snet | grep -c "wifi open 486f6d65")" 1
+    wait_for "paused" state inactive; wait_for "it is not the same" "snet | grep -c 'wifi open 486f6d65'" 1
     yes "nor can it be turned on" "$(R ana fileshare-set on)" "ERR fileshare.networkOpen name=Home"
     leave; apdown; sleep 1
     apup Home 02:00:00:aa:00:01 'wpa=2 wpa_key_mgmt=WPA-PSK rsn_pairwise=CCMP wpa_passphrase=another-key'; yes "the same name with a password that isn't it: never connected" "$(join Home 'psk="the-home-key"')" 0

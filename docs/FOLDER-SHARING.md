@@ -555,6 +555,11 @@ starts once the router has been heard from. One exception: a router that was hea
 connection that hasn't gone down since, is still the same one (the kernel forgets the hardware address of a router nobody
 talks to). With no network at all it pauses after five seconds.
 
+**Limit: two networks at once.** The kernel learns a router's hardware address when something talks to that router, and
+with a cable and a Wi-Fi at once almost everything goes through one of them. The other's router may not have been heard
+from, and then sharing stays paused though both are known, and can't be turned on there. `lord-sharenet` has no address it
+may talk to, so it can't ask. What to do about it is the maintainer's decision.
+
 **How it is done, without more root.** `lord-netd` may only do network actions (`AGENTS.md`), so it isn't used.
 
 - **`lordos-fileshare-net.service`** runs `lord-sharenet`: libc only, a throw-away user (`DynamicUser=yes`), no
