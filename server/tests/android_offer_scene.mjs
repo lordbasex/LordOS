@@ -34,8 +34,21 @@ lord.android = {
   store: new Proxy({ available: () => st.installed || offeredBySource, repos: () => [], catalog: () => [], categories: () => ({}),
     device: () => ({ arch: 'x86_64', sdk: 36 }), installed: () => ({}), take: () => [] }, { get: (o, k) => (k in o ? o[k] : () => undefined) }),
 };
-lord.admin = new Proxy({ available: () => true, request: (action, arg) => { asked.push(`${action} ${arg}`); return 0; } },
-  { get: (o, k) => (k in o ? o[k] : () => undefined) });
+// requests answered OK on the next turn once answering is on (0: "not sent", the refusals' part of the scene)
+let answer = false, nextId = 1;
+lord.admin = new Proxy({ available: () => true, request: (action, arg) => {
+  asked.push(`${action} ${arg}`);
+  if (!answer) return 0;
+  const id = nextId++;
+  setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0);
+  return id;
+} }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
+// the package engine's plan and the free space (0.8.10.3: the images are the lordos-android-image package)
+const GB = 1024 ** 3;
+let freeBytes = 100 * GB;
+const planned = [];
+lord.pkg = { plan: (o) => { planned.push(JSON.stringify(o)); return { ok: true, items: [], download: 1.2 * GB, installedDelta: 2.6 * GB }; } };
+lord.fs = { free: (path) => ({ total: 500 * GB, free: path === '/var/lib' ? freeBytes : 0 }) };
 
 // 1. x86-64, nothing installed, no source carries the bridge: in development here
 refreshAndroidSys();
@@ -61,6 +74,35 @@ await flush();
 check('offered by a source: Settings mode off (the switch)', androidOfferNow() === 'off', androidOfferNow());
 check('offered by a source: the switch is shown', shown('android.settings.turnOnHint') && !shown('android.settings.soon'));
 check('offered by a source: the Store starts its Android apps', storeState.get().available === true, JSON.stringify(storeState.get().available));
+
+// 2b. turning it on: one pkg-install of the launcher and the image package, never the old download (X11), after a
+// free-space check against the plan
+answer = true;
+asked.length = 0;
+freeBytes = 2 * GB;
+err = null;
+try { await turnOnAndroid(); } catch (e) { err = e; }
+check('too little space: android.noSpace, nothing asked', !!err && err.code === 'android.noSpace' && asked.length === 0,
+  JSON.stringify({ code: err && err.code, params: err && err.params, asked }));
+check('too little space: the need is the download, the installed size and 1 GB', !!err && err.params && String(err.params.need) === '5',
+  JSON.stringify(err && err.params));
+freeBytes = 100 * GB;
+err = null;
+try { await turnOnAndroid(); } catch (e) { err = e; }
+check('turn on: no error', !err, String(err && err.message));
+check('turn on: the two packages in one pkg-install, then the binder',
+  JSON.stringify(asked) === JSON.stringify(['pkg-install lordos-bridge-android lordos-android-image', 'android-binder ']), JSON.stringify(asked));
+check('turn on: planned both before asking', planned.some((x) => x === JSON.stringify({ install: ['lordos-bridge-android', 'lordos-android-image'] })), JSON.stringify(planned));
+check('turn on: never the old image download', !asked.some((a) => a.startsWith('android-image-')), JSON.stringify(asked));
+// removing completely: android-remove all (data, the others-running check), then the package engine removes both packages
+asked.length = 0;
+await AS.removeAndroid(true);
+check('remove all: android-remove all, then pkg-remove of both packages',
+  JSON.stringify(asked) === JSON.stringify(['android-remove all', 'pkg-remove lordos-bridge-android lordos-android-image']), JSON.stringify(asked));
+asked.length = 0;
+await AS.removeAndroid(false);
+check('remove data: no package removed', JSON.stringify(asked) === JSON.stringify(['android-remove data']), JSON.stringify(asked));
+answer = false;
 
 // 3. installed (the maintainer's PC), no source carries it: still offered
 offeredBySource = false;

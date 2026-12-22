@@ -23,8 +23,9 @@
  *     mic         the person's saved microphone choice is on (root's /var/lib/lordos/android/.<uid>.mic, written
  *                 only by the admin helper's android-mic, X28, 2026-12-21; read here, never written)
  *
- * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions
- * (droid/droid_admin.h), asked through lord.admin.request like every other one. The object is shared with the other
+ * Starting, stopping, freezing and the removal are the admin helper's closed android-* actions
+ * (droid/droid_admin.h), asked through lord.admin.request like every other one; the images are the lordos-android-image
+ * package's files, installed by the package engine (docs/ANDROID-IMAGE-PACKAGE.md). The object is shared with the other
  * lord.android members (Files' share, js_android.c): each adds its functions to the same object. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE

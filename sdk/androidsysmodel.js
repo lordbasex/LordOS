@@ -431,6 +431,31 @@ export function androidOffer({ supported, offered, on } = {}) {
   return offered === true ? 'off' : 'soon';
 }
 
+// ---- the image is a package (0.8.10.3; docs/ANDROID-IMAGE-PACKAGE.md) ----
+// lordos-android-image carries /var/lib/lordos/android/images/{system,vendor}.img; lordos-bridge-android depends on the
+// versions its lord-droid runs. Turning Android on installs both through the package engine (pkg-install).
+export const ANDROID_IMAGE_PACKAGE = 'lordos-android-image';
+export const ANDROID_FREE_KEEP = 1024 ** 3;          // left free after the install, as the old download kept
+// Whether the install fits: plan is lord.pkg.plan({ install }) ({ ok, download, installedDelta } in bytes), free the
+// bytes free where the images go (lord.fs.free('/var/lib').free). Unknown numbers never block: the engine and dpkg
+// still fail on a full disk. needGb: what must be free, in GB rounded up (android.noSpace's {need}).
+export function androidRoom({ plan, free } = {}) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  if (!plan || plan.ok !== true) return { ok: true, needGb: 0 };
+  const dl = num(plan.download), add = num(plan.installedDelta), fr = num(free);
+  if (dl === null || fr === null) return { ok: true, needGb: 0 };
+  const need = dl + (add === null ? 0 : add) + ANDROID_FREE_KEEP;
+  return { ok: fr >= need, needGb: Math.ceil(need / 1024 ** 3) };
+}
+// What "Remove Android completely" hands to pkg-remove: the bridge and the image, those of them installed. canRemove(names)
+// says whether the engine can plan removing exactly those (lord.pkg.plan({ remove }).ok). [] when neither is installed.
+export function androidRemoveNames(canRemove, bridge = 'lordos-bridge-android') {
+  const ok = (names) => { try { return canRemove(names) === true; } catch (e) { return false; } };
+  const both = [bridge, ANDROID_IMAGE_PACKAGE];
+  if (ok(both)) return both;
+  return both.filter((n) => ok([n]));
+}
+
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
 // → 'zh-Hant-TW', a region of another language is left out ('en' + 'es_AR' → 'en'). '' when the language isn't one

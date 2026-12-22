@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Mwanzo wa diski haukuweza kurudishwa",
   "android.binderReady": "Moduli za mfumo za Android ziko tayari",
   "android.binderTightened": "Kifaa cha Android {node} kimelindwa tena",
-  "android.imageInstalled": "Picha ya Android imesakinishwa ({slot})",
   "android.running": "Android inafanya kazi",
   "android.started": "Android inaanza",
   "android.stopped": "Android imesimama",
