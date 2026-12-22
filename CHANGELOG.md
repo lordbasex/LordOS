@@ -257,6 +257,27 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
+  in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
+  in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
+  compressed swap 0.96, 1.85 and 1.03 s (4 runs each). Three causes, all ours:
+  - *The compressed swap (zram, on by default since 0.8.10.1) was turned off while the session's programs were still in
+    it*, so everything in it was decompressed for programs about to be ended: 0.6 s for 1.2 GB, and about 60 ms when
+    empty. systemd stopped it through the slice it makes for `systemd-zram-setup@.service` and through swap units it
+    derives from the device's `/dev/disk/by-*` links. A drop-in puts the unit in `system.slice` and a udev rule gives
+    zram devices no such links (`packaging/systemd/zram-setup-lordos-slice.conf`, `packaging/udev/61-lordos-zram.rules`);
+    `systemd-shutdown` turns it off at the end, once it is empty. Disk swap is not touched. In effect from the first
+    boot after the update.
+  - *lord-server freed the whole JavaScript heap object by object* just before ending (70 to 90 ms on a fast PC, and the
+    bundle has grown since 0.8.8). `js_exit()` leaves it to the kernel; a theme switch and AddressSanitizer builds still
+    free it. The isolated apps end the same way.
+  - *The Cloud code waited at least 50 ms*, with no account too: it now looks every 2 ms.
+
+  compositor.log says how long closing a session took and where it went ("the session closed in N ms (apps, cloud
+  folders, JavaScript)"). A log out shows the login screen later than in 0.8.8 (1.45 s against 0.69 s): that is the login
+  screen's own loading, not changed here; with the QuickJS indexes of pull request #556 it took 0.82 and 0.93 s. Tests: `tests/exit_speed.sh` (a headless session told to end: exit 0, saved
+  clean, the JavaScript part under 20 ms; it fails without the change) and `tests/zram_shutdown_test.sh` (both files
+  and where the package puts them).
 - **A headless session starts with the desktop its own home chose.** `chosen_theme` (`server/src/main.c`) read the chosen
   desktop from the account's home in the password database instead of `$HOME`, as every other setting is read. A real
   session is not affected (its `HOME` is the account's home), but every headless test followed the desktop of whoever ran

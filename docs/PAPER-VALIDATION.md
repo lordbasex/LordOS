@@ -378,6 +378,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 |---|---|---|---|
 | 8 | Home, the Trash and each kind of disk have their own icon; a system's mark comes only from partition types and labels; external and internal disks have a switch each | Test (`tests/diskicon_test.mjs`, 60; `tests/desk_icons_model_test.mjs`); headless scene over made-up disks in Flow, Classic, Luna (Arabic), Workspaces and Cube (`tests/desk_places_scene`) | Holds; not checked with real disks holding other systems |
 
+## In development after 0.8.10.2: shutdown time (#500)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 7.1 | From the confirmation to the power-off with six LordOS apps open: 0.95 s in 0.8.8, 1.28 s in 0.8.10.2, 0.96 s with the change | Measured on 2026-12-22 on the development PC (QEMU, 4 vCPU, 4 GB, std VGA; the 0.8.8 and 0.8.10.2 OVA disks; medians of 8), the Enter on Shut Down against QEMU's SHUTDOWN event; "with the change" is 0.8.10.2 with `lord-server` built from its tag plus the patch, and the two packaging files | Measured |
+| 7.1 | The same with 1.2 GB of a session process swapped: 0.96 s (0.8.8, no swap: it stays in RAM), 1.85 s, 1.03 s | Measured the same way, from `systemctl poweroff`; a test process in `lordos.service`'s cgroup, pushed out with `memory.reclaim` (medians of 4) | Measured |
+| 7.1 | The swap is turned off after every process has ended | The shutdown's journal on that VM (no stop of `dev-zram0.swap`); `server/tests/zram_shutdown_test.sh` checks the two files and the package | Measured; the files by test |
+| 7.1 | lord-server leaves its JavaScript heap to the kernel | Test (`server/tests/exit_speed.sh`; fails without it) | Holds |
+
 ## In development after 0.8.10.2: Minimize on click (#427; the paper's edition of 2026-12-21)
 
 | § | Claim | How | State |

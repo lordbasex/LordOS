@@ -1,0 +1,5 @@
+# LordOS: no /dev/disk/by-diskseq, by-label or by-uuid link for zram devices (compressed swap in RAM; docs/SESSIONS.md,
+# "Memory"; #500). systemd makes a swap unit out of each link, with its default dependencies, and stopping those at a
+# shutdown turned the swap off while the session's programs were still in it. Nothing looks for a zram device by them:
+# its label and id are new at every boot. After 60-persistent-storage.rules, which adds them.
+SUBSYSTEM=="block", KERNEL=="zram[0-9]*", SYMLINK=""

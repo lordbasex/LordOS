@@ -661,7 +661,7 @@ built from the theme's tokens:
   disk by kind: internal, external, stick, card, optical, image, network. Sources in `assets/brand/desktop/*.svg`,
   rendered to `assets/icons/desktop/*.png` by `tools/gen-desktop-icons.sh` (PNG, as the Trash and the logo, so they are
   there on the first frame and don't wait for lord-media). A style pack overrides them under `icons.files`:
-  `place-home`, `place-trash-empty`, `place-trash-full`, `disk-<kind>`.
+  `place-home`, `place-trash-empty`, `place-trash-full`, `disk-<kind>`.  Under 24 px a disk has no system mark (it would be a blot); its label still names the system.
 - **Which system.** `sdk/diskicon.js` reads only `lord.disks.list()`: partition types, file systems and labels. Windows:
   the first large NTFS partition of a disk that has Windows' Recovery partition. Linux: the root partition type, a label
   that starts with a distribution's name (on a Linux file system or a disc image), or the first Linux partition of 4 GB
