@@ -5,8 +5,9 @@
 // resize once, at the end). Moving either one, minimizing, maximizing or closing it ends the pair.
 //
 // It reads the SDK's window store on each change and writes it only for a window that follows (one windows.set);
-// nothing runs per frame or polls. Its own write is ignored when it comes back, so it can't loop.
-import { windows, activeDesktop, displayFor, workAreaOf, getApp, snapRect, createStore } from '@lordos/sdk';
+// nothing runs per frame or polls. Its own write is ignored when it comes back, so it can't loop. In apps mode (a
+// Machines guest, sdk/guestwin.js) the host places each window: there are no pairs, and none is offered.
+import { windows, activeDesktop, displayFor, workAreaOf, getApp, snapRect, createStore, guestAppsMode } from '@lordos/sdk';
 import { assistFor, follow, other, SIDES } from './model/magnet.js';
 import { tileable, layoutOf, keyOfDisplay, windowLocked } from './tiler.js';
 
@@ -55,6 +56,7 @@ export function choose(pick) {
 const remember = () => { before = {}; for (const w of windows.get()) before[w.id] = frameOf(w); };
 
 function changed(ws) {
+  if (guestAppsMode.get()) { pairs = []; assist.set(null); remember(); return; }
   const desk = activeDesktop.get();
   const prev = before;
   const now = {};

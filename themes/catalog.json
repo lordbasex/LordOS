@@ -498,8 +498,8 @@
     },
     {
      "path": "magnet.js",
-     "size": 5578,
-     "sha256": "002ef3f650a441e1fe3e4297c4a3d09588a85b67c2eb21f0c447de289bd05527"
+     "size": 5796,
+     "sha256": "1ebee11c7d3bbd8f31a9b12c22778c9840a0bb794d7a5b03a0caf6d4642077cc"
     },
     {
      "path": "model/activities.js",
@@ -553,8 +553,8 @@
     },
     {
      "path": "tiler.js",
-     "size": 27688,
-     "sha256": "2db1f544315f058925c9d7e414da8a4ca2ee80bdc79ffd4039c4884f3417a56f"
+     "size": 28237,
+     "sha256": "fe961fbddfec6d545e22380ecc7b1d757bc43a24456d1d568f70e8891fe2e01f"
     },
     {
      "path": "tokens.js",

@@ -257,6 +257,17 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Machines' apps mode: a window of a LordOS guest whose desktop is Workspaces lands where the host puts it.** Workspaces'
+  tiler keeps every window off its display's frame header (a window whose top is above the work area goes down to it), and
+  it kept doing so in apps mode, where the header isn't drawn and the host places each window over its own: a window put
+  higher than the header's bottom went down to it, by 3 px in the `guestwin` test and by more the higher it was put, and
+  one merely moved on a tiled display went back to a slot. The host's answer (`insideWork`) knows only its own bars. The
+  tiler (`themes/workspaces/tiler.js`) and the magnet's pairs (`magnet.js`) now stand aside while the shell is in apps
+  mode (`guestAppsMode`), and each display is laid out again when it ends. Flow, Classic, Luna and Cube place nothing by
+  themselves and were right. Themes pinned to LordOS-themes-official with the fix. Tests: `tests/guestwin_headless.sh`
+  now runs over the five official desktops, and over Workspaces with its display tiled, with apps mode on as the host has
+  it: three moves each, exact to the pixel, and still there 0.4 s later; `tests/workspaces_scene.mjs` (apps mode on and
+  off, free and tiled). Checked headless, not in a running guest.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
