@@ -274,8 +274,10 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
       <PrivacyIndicators />
       {/* as tall as the bar's buttons, so a status item's panel opens clear of the bar (sdk/statusplace.js) */}
       {vert ? null : <StatusItems color={t.text} height={40} />}
-      {!vert && bar.keyboard && keyboard.configured().length > 1 ? (
-        <BarButton t={t} width={36} onClick={() => keyboard.next()}>
+      {/* the input source (US, あ…), with two or more of them: a click goes to the next one, as ⌃⌥Space does. On a
+          taskbar at the left or right too (#529: it showed only at the top or bottom, so nothing told which source typed) */}
+      {bar.keyboard && keyboard.configured().length > 1 ? (
+        <BarButton t={t} vert={vert} width={vert ? 44 : 36} onClick={() => keyboard.next()}>
           <Text style={{ fontSize: 11, fontWeight: 600, color: t.text }}>{keyboard.label(keyboard.active())}</Text>
         </BarButton>
       ) : null}

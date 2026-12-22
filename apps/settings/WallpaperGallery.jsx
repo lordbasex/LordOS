@@ -15,7 +15,7 @@ import {
   slideshowPatch, slideshowPrefs, themes, displayLabel, displayFor, WALLPAPER_CATEGORIES, GREETER_WALLPAPER, themeDefaultWallpaper, setLoginStill, setLoginImage,
   addWallpaperImage, removeWallpaperImage, userWallpaperName, MOTION_RATES, motionBusy, motionItems, motionThumb, motionPoster, motionDownloads, useCodecs,
   downloadMotion, removeMotion, setLoginMotion, variantFor as motionVariantFor, userVideoProblem, media, screenDisplays, errorText,
-  stillItems, twinItems, stillThumb, stillStore, stillFiles, fetchCatalogFile, removeCatalogFile, formatBytes,
+  stillItems, twinItems, stillThumb, stillStore, stillFiles, fetchCatalogFile, removeCatalogFile, formatBytes, MAX_WALLPAPER_IMAGES, fs,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -327,37 +327,70 @@ function Sheet({ e, ctx, onClose, onStep }) {
   );
 }
 
-// Your own pictures (My photos): add one, choose it, remove it. On the desktop a copy in your home is enough; the login
-// screen gets one of its own.
-const MAX_IMAGES = 12;
+// Your own pictures (My photos): add them, choose one, remove one, or go through them as a slideshow. On the desktop a copy
+// in your home is enough; the login screen gets one of its own. Since 0.8.10.3 (GitHub #478) several pictures can be
+// chosen at once or a whole folder added (its PNG and JPEG files, each through the same wallpaper-image action, one at
+// a time), and with two or more a theme that has the slideshow offers Use as slideshow. Only the copies are kept: the
+// folder itself is never remembered nor read again.
+const IMAGE_FILE = /\.(png|jpe?g)$/i;
 function MyPhotos({ entries, ctx }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
-  const win = useAppWindow();
-  const [picking, setPicking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(null);         // 'files' | 'folder' | null
+  const [busy, setBusy] = useState(null);               // null, or { done, total } while adding
   const ids = s.wallpaperImages || [];
-  const add = (path) => {
-    setPicking(false);
-    if (!path) return;
-    setBusy(true);
+  // adds the pictures one after another; one picture also becomes the wallpaper, as before
+  const addAll = async (paths) => {
+    setPicking(null);
+    const list = paths.filter((p) => typeof p === 'string' && IMAGE_FILE.test(p)).slice(0, MAX_WALLPAPER_IMAGES);
+    if (!list.length) return;
     ctx.setNote('');
-    addWallpaperImage(path).then((id) => {
-      set({ wallpaperImages: [id, ...ids.filter((x) => x !== id)].slice(0, MAX_IMAGES) });
-      return ctx.use(mineEntry({ id }, ''), ctx.login ? 'login' : 'desktop', 'auto');
-    }).catch((e) => ctx.setNote(errorText(e))).finally(() => setBusy(false));
+    const added = [];
+    let failed = null;
+    for (let i = 0; i < list.length; i++) {
+      setBusy({ done: i, total: list.length });
+      try { added.push(await addWallpaperImage(list[i])); } catch (e) { failed = failed || e; }
+    }
+    setBusy(null);
+    if (added.length) {
+      const now = settingsNow();
+      const before = now.wallpaperImages || [];
+      const next = [...added.reverse(), ...before.filter((x) => !added.includes(x))].slice(0, MAX_WALLPAPER_IMAGES);
+      set({ wallpaperImages: next });
+      // the oldest that left the list leave the disk too, unless a display or the login screen still shows them
+      const shown = new Set([now.wallpaper, now.loginWallpaper, ...Object.values(now.wallpapers || {})]);
+      for (const id of before) if (!next.includes(id) && !shown.has(id)) removeWallpaperImage(id).catch(() => {});
+      if (list.length === 1) await ctx.use(mineEntry({ id: added[0] }, ''), ctx.login ? 'login' : 'desktop', 'auto');
+    }
+    if (failed) ctx.setNote(errorText(failed));
   };
+  // a folder: its PNG and JPEG files (not the ones in folders inside it), by name
+  const addFolder = (dir) => {
+    setPicking(null);
+    if (!dir) return;
+    let names = [];
+    try { names = (fs.list(dir, { hidden: false }) || []).filter((e) => !e.dir && IMAGE_FILE.test(e.name)).map((e) => e.name).sort(); } catch (e) { names = []; }
+    if (!names.length) { ctx.setNote(tr('settings.wallpaperImage.folderEmpty')); return; }
+    addAll(names.map((n) => `${dir.replace(/\/+$/, '')}/${n}`));
+  };
+  const showing = slideshowPrefs(s).on && slideshowPrefs(s).category === 'mine';
   return (
-    <Section title={tr('settings.wallpaperCategory.mine')} footer={tr('settings.wallpaperImage.hint')}>
+    <Section title={tr('settings.wallpaperCategory.mine')} footer={`${tr('settings.wallpaperImage.hint')} ${tr('settings.wallpaperImage.limit', { max: MAX_WALLPAPER_IMAGES })}`}>
       {entries.length ? <Grid entries={entries} ctx={ctx} /> : null}
       <Actions style={{ paddingVertical: spacing.s }}>
-        <Button small disabled={busy} label={tr(busy ? 'settings.wallpaperImage.working' : 'settings.wallpaperImage.choose')} onClick={() => setPicking(true)} />
+        <Button small disabled={!!busy} label={busy ? tr('settings.wallpaperImage.adding', { done: busy.done + 1, total: busy.total }) : tr('settings.wallpaperImage.choose')} onClick={() => setPicking('files')} />
+        <Button small disabled={!!busy} label={tr('settings.wallpaperImage.chooseFolder')} onClick={() => setPicking('folder')} />
+        {ctx.slideshow && !ctx.login && ids.length >= 2 ? (
+          <Button small disabled={!!busy || showing} label={tr('settings.wallpaperGallery.useSlideshow')} onClick={() => set(slideshowPatch(s, { on: true, category: 'mine' }))} />
+        ) : null}
         {ctx.login && userWallpaperName(s.loginWallpaper) ? <Button small label={tr('settings.motion.loginDefault')} onClick={ctx.loginDefault} /> : null}
       </Actions>
       {picking ? (
         <WindowSheet>
           <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
-            <FilePicker computer title={tr('settings.wallpaperImage.pick')} filter={/\.(png|jpe?g)$/i} onClose={() => setPicking(false)} onPick={(p) => add([].concat(p)[0])} />
+            {picking === 'folder'
+              ? <FilePicker computer mode="folder" title={tr('settings.wallpaperImage.pickFolder')} onClose={() => setPicking(null)} onPick={(p) => addFolder([].concat(p)[0])} />
+              : <FilePicker computer multiple title={tr('settings.wallpaperImage.pick')} filter={IMAGE_FILE} onClose={() => setPicking(null)} onPick={(p) => addAll([].concat(p))} />}
           </View>
         </WindowSheet>
       ) : null}

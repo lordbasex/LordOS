@@ -310,6 +310,8 @@ export function idsInUse(s, items, defaults = []) {
   if (s && s.motion && Object.values(s.motion).includes('random')) for (const id of Object.keys(s.motionFiles || {})) add(id);
   const sl = s && s.slideshow;
   if (sl && sl.on === true && typeof sl.category === 'string') for (const it of items || []) if (isStill(it) && it.section === sl.category) add(it.id);
+  // a slideshow of Your pictures (0.8.10.3, GitHub #478): every one of them is in use, so none is offered for removal
+  if (sl && sl.on === true && sl.category === 'mine' && Array.isArray(s.wallpaperImages)) for (const id of s.wallpaperImages) add(id);
   return out;
 }
 // What "Free up space" deletes: every catalog file on disk whose item isn't in use. [{ it, v, size }]

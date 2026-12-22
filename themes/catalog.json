@@ -58,8 +58,8 @@
     },
     {
      "path": "components/ControlCenter.jsx",
-     "size": 20517,
-     "sha256": "133a04ca4f3e03202379a2a03977e40e662370e8f836b6d6df31f721203cb7ef"
+     "size": 20562,
+     "sha256": "8f0af22b40075e2500847de5f392463d0ce6c8d8f8a91f082a0fc60de6ede7de"
     },
     {
      "path": "components/Dock.jsx",
@@ -93,8 +93,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 21199,
-     "sha256": "4cf5991bc2d23f7198c7eecd4cb524b68e91d2b8ebbc40b560209df2c5e6f2a1"
+     "size": 21515,
+     "sha256": "c85af8e45a43d6e0cf9edd590f76ffd7ec1b2257cd46580596a41c36f833eeae"
     },
     {
      "path": "minimize.js",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 666,
-     "sha256": "534bdfa958904726458b4773285b134c9d796a4192adbcc560270b7e5f592f4e"
+     "size": 685,
+     "sha256": "33b369b285e01884d2b3ca8bfad43176e6236bb33ceff7e32346c4830925a402"
     },
     {
      "path": "tokens.js",
@@ -253,8 +253,8 @@
     },
     {
      "path": "components/Taskbar.jsx",
-     "size": 21446,
-     "sha256": "30360a93e9c0e897171e27ca4a4d17fccb3ffaacf8fd2a01100d652587211089"
+     "size": 21711,
+     "sha256": "28240d27152f19d5f84f47ce7a88e6cb0a0c0831db520b51794e2808a60c4820"
     },
     {
      "path": "components/Window.jsx",

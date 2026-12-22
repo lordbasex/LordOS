@@ -151,6 +151,10 @@ eq('in use: desktop, login, motion', [...idsInUse(s, catalog)].sort(), ['abstrac
 eq('free up space never deletes one in use', freeUpPlan(catalog, disk, idsInUse(s, catalog)).map((f) => f.it.id), []);
 eq('free up space: the rest', freeUpPlan(catalog, disk, idsInUse({ wallpaper: 'cat:epic-01-king' }, catalog)).map((f) => f.it.id), ['earth-orbit', 'abstract-lake']);
 eq('a slideshow keeps its collection', [...idsInUse({ slideshow: { on: true, category: 'abstract' } }, catalog)], ['abstract-lake']);
+// (0.8.10.3, GitHub #478) a slideshow of your own pictures keeps every one of them
+eq('a slideshow of your pictures keeps them', [...idsInUse({ slideshow: { on: true, category: 'mine' }, wallpaperImages: ['image:0000000000000001', 'image:0000000000000002'] }, catalog)].sort(),
+  ['image:0000000000000001', 'image:0000000000000002']);
+eq('stopped, they are free again', [...idsInUse({ slideshow: { on: false, category: 'mine' }, wallpaperImages: ['image:0000000000000001'] }, catalog)], []);
 eq('a slideshow that is off keeps nothing', [...idsInUse({ slideshow: { on: false, category: 'abstract' } }, catalog)], []);
 eq('random keeps every downloaded video', [...idsInUse({ motion: { '*': 'random' }, motionFiles: { 'earth-orbit': '1080.hevc' } }, catalog)].sort(), ['earth-orbit', 'random']);
 
