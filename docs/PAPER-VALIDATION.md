@@ -370,6 +370,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.10.2: login and theme load time (#500)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 4.2 | The default theme weighs about 6 MB (1.8 MB compressed) since 0.8.10 | Measured (`wc -c`, `gzip -9` of `themes/default/theme.bundle.js` on 2026-12-21: 6,012,966 and 1,819,037 bytes) | Holds |
+| 4.2 | 0.8.10.1's desktop came 8.1–8.6 s after the password, 0.8.8.7's 2.2–2.4 s; with QuickJS's indexes 1.9–2.1 s, a theme switch 2.6 s instead of 8.7 s | Measured on PROXMOX2's VM 500 (4 vCPU Xeon Silver 4108, 4 GB, std VGA, live ISOs; `lord-server` alone swapped for the patched build), QMP screendumps against the Enter on the password | Measured |
+| 4.2 | Loading the theme is linear in its number of variables | Test (`build/qjs-scale-test`: a 40,000-variable function under 1.5 s; 13.5 s without the patch) | Holds |
+| 4.2 | Settings → Session shows what opens at login and how long the desktop took | Test (`tests/login_items_model_test.mjs`, `tests/settings_session_scene/`) | Holds |
+
 ## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
 
 Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no
