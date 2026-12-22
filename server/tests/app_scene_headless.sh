@@ -113,6 +113,8 @@
 # pointer on the lights, focused and unfocused, then the tiling menu from it; run it with default, dark and light, and ar).
 # settings_motion_add_scene (GitHub #468: Settings → Wallpaper → "Add video…" opens its file dialog over the window, in
 # sight, not inside its section far down the scrolled page; the GPU codecs are stubbed, nothing is played).
+# settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
+# apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

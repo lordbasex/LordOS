@@ -157,6 +157,10 @@ static void dump_exception(JSContext *c) {
  * calls are timed too (js_prof_wrap) and logged by name past SLOW_CALL_MS; layout and paint report through
  * js_stall_note (main.c). At most STALL_LINES lines per STALL_WINDOW_MS; the rest are counted. The counts are in
  * lord.stats() (stalls, stallWorstMs, slowCalls). LORD_STALL_MS overrides the threshold (tests). */
+/* How long the desktop took to come (#500), for lord.stats(): the last theme's load (the session's start or a switch)
+ * and its compile, and how long after lord-server started its first frame was on the display. */
+static struct { double load_ms, compile_ms, shown_ms; } startup = { -1, -1, -1 };
+
 #define STALL_MS 50
 #define SLOW_CALL_MS 20
 #define STALL_LINES 30
@@ -855,6 +859,12 @@ static JSValue f_stats(JSContext *c, JSValueConst this_val, int argc, JSValueCon
     JS_SetPropertyStr(c, o, "stalls", JS_NewInt32(c, stall.count));             /* main-thread pauses past STALL_MS */
     JS_SetPropertyStr(c, o, "stallWorstMs", JS_NewFloat64(c, stall.worst));
     JS_SetPropertyStr(c, o, "slowCalls", JS_NewInt32(c, stall.slow_calls));
+    /* #500: how long the desktop took to come; null when not known (no display yet, headless) */
+    JSValue st = JS_NewObject(c);
+    JS_SetPropertyStr(c, st, "themeLoadMs", startup.load_ms >= 0 ? JS_NewFloat64(c, startup.load_ms) : JS_NULL);
+    JS_SetPropertyStr(c, st, "themeCompileMs", startup.compile_ms >= 0 ? JS_NewFloat64(c, startup.compile_ms) : JS_NULL);
+    JS_SetPropertyStr(c, st, "shownMs", startup.shown_ms >= 0 ? JS_NewFloat64(c, startup.shown_ms) : JS_NULL);
+    JS_SetPropertyStr(c, o, "startup", st);
     int32_t more = 0;
     if (argc > 0) JS_ToInt32(c, &more, argv[0]);
     if (more >= 1) {                    /* lord.stats(1): the main thread's busy totals and longest run since the last such call */
@@ -915,6 +925,30 @@ static const JSCFunctionListEntry lord_funcs[] = {
 /* Runs JS code. Only used with the internal prelude and with the theme bundle that
  * is passed on the command line (trusted local file); never with external data. */
 static double eval_compile_ms;          /* the last eval's compile (the rest of its time ran the code) */
+
+
+/* ms since this process started (its start time in /proc/self/stat against CLOCK_BOOTTIME), -1 if unknown */
+static double process_age_ms(void) {
+    char b[1024];
+    FILE *f = fopen("/proc/self/stat", "r");
+    size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0;
+    if (f) fclose(f);
+    b[n] = 0;
+    char *p = strrchr(b, ')');           /* the command name may hold spaces and parentheses */
+    unsigned long long start = 0;
+    /* after ") ": state, then fields 4..21; field 22 is starttime */
+    if (!p || sscanf(p + 2, "%*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %*u %*u %*d %*d %*d %*d %*d %*d %llu", &start) != 1)
+        return -1;
+    long hz = sysconf(_SC_CLK_TCK);
+    struct timespec ts;
+    if (hz <= 0 || clock_gettime(CLOCK_BOOTTIME, &ts)) return -1;
+    double age = ts.tv_sec * 1e3 + ts.tv_nsec / 1e6 - (double)start * 1000.0 / (double)hz;
+    return age >= 0 ? age : -1;
+}
+
+void js_session_shown(void) {
+    if (startup.shown_ms < 0) startup.shown_ms = process_age_ms();
+}
 
 static int eval(const char *src, size_t len, const char *name) {
     /* a theme's start (and the prelude) is the shell's own: what it sets runs as the shell's, even after a switch the
@@ -1268,8 +1302,9 @@ static int run_theme(const char *bundle_path, const char *src, size_t len, const
     if (!r) r = eval(src, len, community ? hp : bundle_path);
     double compile_ms = eval_compile_ms;
     if (!r && community) r = start_community(cm);
-    fprintf(stderr, "js: theme %s loaded in %.1f ms (%zu KB; compiled in %.1f ms)\n", bundle_path, now_ms() - t0, len / 1024,
-            compile_ms);
+    double ms = now_ms() - t0;
+    if (!r) { startup.load_ms = ms; startup.compile_ms = compile_ms; }
+    fprintf(stderr, "js: theme %s loaded in %.1f ms (%zu KB; compiled in %.1f ms)\n", bundle_path, ms, len / 1024, compile_ms);
     return r;
 }
 

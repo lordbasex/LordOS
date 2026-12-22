@@ -232,3 +232,26 @@ export function minimizedSection(entries, on) {
   }
   return out;
 }
+
+// ---- What starts at login (Settings → Session, GitHub #500) ----
+// settings.loginApps (the Dock's Open at Login) as rows: each valid id once, in its order, with the installed app it opens
+// (apps: the launcher's list, { id, kind, name, package }) or app null when it is no longer installed, so the row can
+// still be removed. Linux, web and Flatpak apps are listed under "<kind>:<key>", LordOS's own under their key, as the
+// Dock looks them up.
+const LOGIN_OUTSIDE = ['desktop', 'web', 'flatpak'];
+export function loginAppItems(ids, apps) {
+  const byId = new Map((Array.isArray(apps) ? apps : []).filter((a) => a && typeof a.id === 'string').map((a) => [a.id, a]));
+  const seen = new Set();
+  const out = [];
+  for (const id of Array.isArray(ids) ? ids : []) {
+    const p = parseDockId(id);
+    if (!p || p.kind === 'shell' || seen.has(id)) continue;
+    seen.add(id);
+    let app = LOGIN_OUTSIDE.includes(p.kind) ? byId.get(`${p.kind}:${p.key}`) : byId.get(p.key);
+    if (app && !LOGIN_OUTSIDE.includes(p.kind) && (app.kind === 'linux' || app.kind === 'flatpak' || (p.kind === 'lpk') !== !!app.package)) app = null;
+    out.push({ id, key: p.key, app: app || null });
+  }
+  return out;
+}
+// the list without one id (the Dock's menu and Settings' Remove)
+export const withoutLoginApp = (ids, id) => (Array.isArray(ids) ? ids : []).filter((x) => x !== id);

@@ -1064,6 +1064,8 @@ EOF
     if have node; then run "gtk-defaults-test (assets/gtk, #52)" node tests/gtk_defaults_test.mjs; fi
     if have node; then run "dock-model-test (sdk/dockmodel.js)" node tests/dock_model_test.mjs
     else skip "dock-model-test" "node"; fi
+    if have node; then run "login-items-model-test (Settings → Session's Open at Login, #500)" node tests/login_items_model_test.mjs
+    else skip "login-items-model-test" "node"; fi
     if have node; then run "machines-meta-keys-test (apps/machines/meta.js reads back every key it writes, #267)" node tests/machines_meta_keys_test.mjs; fi
     # (#267) app.json's cache: a copy older than the file (same mtime, another copy of meta.js) never written back
     if have node; then
