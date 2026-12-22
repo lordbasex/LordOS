@@ -402,7 +402,8 @@ is unchecked in every hardware report; the only report after waking is #14's Wi-
   inside its `ThemeProvider`) says what will happen and counts down 60 seconds; at zero it does it,
   as if confirmed. Cancel, Escape or a click outside stops it. It lists the apps that are open
   (they are closed; there is no "unsaved changes" signal to read yet) and the other users with a
-  session open.
+  session open. While `dpkg` is installing (`lord.pkg.installing()`: someone holds its front-end lock) it says so, and
+  at zero it cancels: only the person's own click or Enter cuts an update (0.8.10.3).
 - **The request:** `session.restart()` / `session.shutdown()` → `lord.session.power('reboot'|'poweroff')`
   (`js_sys.c`), which only knows those two words and sends a fixed `RP_SESSION`
   `{"a":"power","p":"reboot"|"poweroff"}`. lord-server runs nothing.

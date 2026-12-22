@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Leállítja most a számítógépet?",
   "power.shuttingDown": "Leállítás…",
+  "power.updating": "Éppen frissítések települnek. Ha folytatja, félbemaradnak: jobb megvárni, amíg befejeződnek.",
   "power.unavailable": "Ez a munkamenet nem tudja újraindítani vagy leállítani a számítógépet.",
   "recent.none": "Nincsenek legutóbbi elemek",
   "remote.blockedBody": "A(z) {ip} címről háromszor sikertelen volt a bejelentkezés, ezért {minutes} percre letiltva.",

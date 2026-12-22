@@ -26,6 +26,7 @@
 #include "idx.h"
 #include "pgp.h"
 #include "resolve.h"
+#include "progline.h"
 #include "runlines.h"
 #include "status.h"
 #include "xz.h"
@@ -94,7 +95,10 @@ static int lock_pkg(void) {
     return fd;
 }
 
+/* At most one line per PROGRESS_MS and phase (progline.h): the index's steps came in hundreds, dpkg's too. */
 static void progress(const char *phase, uint64_t done, uint64_t total) {
+    static ProgLine pl;
+    if (!progline_due(&pl, phase, done, total, runlines_now_ms())) return;
     admin_say("LOG", "progress %s %llu %llu", phase, (unsigned long long)done, (unsigned long long)total);   /* i18n-ok: protocol line parsed by apps/store */
 }
 
@@ -931,14 +935,10 @@ static int lock_dpkg(void) {
     return fd;
 }
 
-/* If a previous installation was cut short, dpkg accepts nothing new until it's finished. */
+/* If a previous installation was cut short, dpkg accepts nothing new until it's finished. (0.8.10.3) Its journal isn't
+ * the only sign: packages can be left unpacked or not configured in its status too (dpkg_unfinished). */
 static void dpkg_pending(void) {
-    DIR *d = opendir("/var/lib/dpkg/updates");
-    struct dirent *e;
-    int pending = 0;
-    while (d && (e = readdir(d))) if (e->d_name[0] != '.') pending = 1;
-    if (d) closedir(d);
-    if (!pending) return;
+    if (!dpkg_unfinished("/var/lib/dpkg", NULL, 0, NULL)) return;
     admin_log("pkg.dpkgInterrupted", NULL);
     const char *const argv[] = { "/usr/bin/dpkg", "--force-confdef", "--force-confold", "--configure", "-a", NULL };
     run_dpkg(argv, NULL);
@@ -1148,6 +1148,7 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
         free(order);
         free(group);
     }
+    if (!rc) dpkg_pending();            /* what an earlier update that was cut short left waiting for these */
     close(lk);
     pkg_sources_handover("");           /* a vendor package that now has its own source: LordOS's bootstrap one goes */
     if (rc) {
@@ -1218,6 +1219,21 @@ static void run_plan_action(const char *const *ins, int ni, const char *const *r
     int lk = lock_pkg();
     if (lk == -2) { admin_err("pkg.busy", NULL); return; }
     if (lk < 0) { admin_err("pkg.prepareFailed", "path", PKG_DIR, NULL); return; }
+    /* (0.8.10.3) Update All after an update that was cut short (the computer restarted in the middle of it) first finishes
+     * that one: dpkg's status is only right afterwards, and the packages it left half installed are installed again with
+     * the upgrades. Before, those packages already counted as upgraded, so nothing ever configured them. */
+    static char half[64][129];
+    const char *again[64];
+    if (o->upgrade_all && !ni && !nr && dpkg_unfinished("/var/lib/dpkg", NULL, 0, NULL)) {
+        int dl = lock_dpkg(), nh = 0;
+        if (dl < 0) { admin_err(dl == -2 ? "pkg.dpkgBusy" : "pkg.dpkgLockFailed", NULL); close(lk); return; }
+        dpkg_pending();
+        close(dl);
+        admin_event("pkg changed");
+        dpkg_unfinished("/var/lib/dpkg", half, 64, &nh);
+        for (int i = 0; i < nh; i++) again[i] = half[i];
+        if (nh) { ins = again; ni = nh; }
+    }
     Idx x;
     Status st;
     if (open_db(&x, &st, ni > 0 || o->upgrade_all)) { close(lk); return; }
@@ -1237,6 +1253,10 @@ static void run_plan_action(const char *const *ins, int ni, const char *const *r
         if (!p.ok) { plan_free(&p); gm = NULL; }
     }
     if (!gm) plan_make(&x, &st, ins, ni, rem, nr, &po, &p);
+    if (!p.ok && ins == again) {        /* a half-installed package no source has any more: the upgrades go on without it */
+        plan_free(&p);
+        plan_make(&x, &st, NULL, 0, rem, nr, &po, &p);
+    }
     auto_free(&al);
     say_plan(&p, &x);
     if (!p.ok) admin_say("ERR", "%s", p.err);   /* i18n-ok: already a code line */

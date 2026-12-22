@@ -1872,7 +1872,7 @@ build/resize-test: tests/resize_test.c src/disk/resize.c src/install/freespace.c
 # the privileged helper's reply lines (src/adminline.h, GitHub #280): a disk with seven partitions is one whole line,
 # a longer text is cut but stays one line, a reader drops a line too long for it whole and keeps the next one
 test: build/adminline-test
-build/adminline-test: tests/adminline_test.c src/adminline.h src/admin.h
+build/adminline-test: tests/adminline_test.c src/adminline.h src/adminwait.h src/admin.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/adminline_test.c
 	./$@ || { rm -f $@; exit 1; }

@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Shut down the computer now?",
   "power.shuttingDown": "Shutting down…",
+  "power.updating": "Updates are being installed right now. If you go on, they are left half done: it is better to wait until they finish.",
   "power.unavailable": "This session can’t restart or shut down the computer.",
   "recent.none": "No recent items",
   "remote.blockedBody": "{ip} failed to sign in 3 times and is blocked for {minutes} min.",

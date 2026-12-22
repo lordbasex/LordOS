@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "I-shut down na ang computer?",
   "power.shuttingDown": "Nagsa-shut down…",
+  "power.updating": "May mga update na ini-install ngayon. Kung magpapatuloy ka, maiiwan silang hindi tapos: mas mabuting hintaying matapos ang mga ito.",
   "power.unavailable": "Hindi kayang i-restart o i-shut down ng session na ito ang computer.",
   "recent.none": "Walang kamakailang item",
   "remote.blockedBody": "Nabigong mag-sign in nang 3 beses ang {ip} at naka-block ito nang {minutes} min.",

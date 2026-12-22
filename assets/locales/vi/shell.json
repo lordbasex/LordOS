@@ -295,6 +295,7 @@
   },
   "power.shutdownTitle": "Tắt máy tính ngay?",
   "power.shuttingDown": "Đang tắt máy…",
+  "power.updating": "Các bản cập nhật đang được cài đặt. Nếu tiếp tục, chúng sẽ dở dang: tốt hơn là đợi đến khi hoàn tất.",
   "power.unavailable": "Phiên này không thể khởi động lại hoặc tắt máy tính.",
   "recent.none": "Không có mục gần đây",
   "remote.blockedBody": "{ip} đăng nhập thất bại 3 lần và bị chặn trong {minutes} phút.",

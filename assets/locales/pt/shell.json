@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Desligar o computador agora?",
   "power.shuttingDown": "Desligando…",
+  "power.updating": "Há atualizações sendo instaladas neste momento. Se você continuar, elas ficam pela metade: é melhor esperar que terminem.",
   "power.unavailable": "Esta sessão não pode reiniciar nem desligar o computador.",
   "recent.none": "Nenhum item recente",
   "remote.blockedBody": "{ip} errou a entrada 3 vezes e foi bloqueado por {minutes} min.",

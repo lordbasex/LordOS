@@ -1,4 +1,8 @@
 {
+  "job.keepOn": "Stäng inte av och starta inte om datorn förrän detta är klart.",
+  "unfinished.title": "En uppdatering avbröts",
+  "unfinished.text": "Några paket är bara halvt uppdaterade, troligen för att datorn startade om mitt i en uppdatering. Slutför den nu; de andra uppdateringarna installeras också.",
+  "unfinished.finish": "Slutför uppdateringen",
   "ai.addSource": "Lägg till tillverkarens förråd",
   "ai.adding": "Lägger till…",
   "ai.intro": "LordOS urval av AI-verktyg: agenter som kodar med dig, redigerare och motorer som kör modeller och gör om tal till text på den här datorn. Appar vars tillverkare har ett signerat förråd kommer därifrån, med tillverkarens nyckel fäst av LordOS; de andra kommer från LordOS signerade förråd, byggda av LordOS från verifierade källor eller kopierade efter att tillverkarens signatur har kontrollerats.",

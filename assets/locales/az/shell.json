@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Kompüter indi söndürülsün?",
   "power.shuttingDown": "Söndürülür…",
+  "power.updating": "Hazırda yeniləmələr quraşdırılır. Davam etsəniz, yarımçıq qalacaqlar: bitməsini gözləmək daha yaxşıdır.",
   "power.unavailable": "Bu seans kompüteri yenidən başlada və ya söndürə bilməz.",
   "recent.none": "Son element yoxdur",
   "remote.blockedBody": "{ip} 3 dəfə daxil ola bilmədi və {minutes} dəq. bloklanıb.",

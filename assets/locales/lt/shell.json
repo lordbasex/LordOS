@@ -309,6 +309,7 @@
   },
   "power.shutdownTitle": "Išjungti kompiuterį dabar?",
   "power.shuttingDown": "Išjungiama…",
+  "power.updating": "Šiuo metu diegiami naujinimai. Jei tęsite, jie liks nebaigti: geriau palaukite, kol bus baigta.",
   "power.unavailable": "Šis seansas negali paleisti kompiuterio iš naujo ar jo išjungti.",
   "recent.none": "Naujausių elementų nėra",
   "remote.blockedBody": "{ip} 3 kartus nesėkmingai bandė prisijungti ir užblokuotas {minutes} min.",
