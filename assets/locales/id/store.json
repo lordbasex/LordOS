@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Jangan matikan atau mulai ulang komputer sampai ini selesai.",
   "unfinished.title": "Sebuah pembaruan terputus",
   "unfinished.text": "Beberapa paket baru setengah diperbarui, mungkin karena komputer dimulai ulang di tengah pembaruan. Selesaikan sekarang; pembaruan lainnya juga dipasang.",
   "unfinished.finish": "Selesaikan Pembaruan",

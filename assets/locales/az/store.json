@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Bu bitənə qədər kompüteri söndürməyin və yenidən başlatmayın.",
   "unfinished.title": "Yeniləmə yarımçıq kəsildi",
   "unfinished.text": "Bəzi paketlər yarımçıq yenilənib, çox güman ki, kompüter yeniləmənin ortasında yenidən başlayıb. İndi tamamlayın; digər yeniləmələr də quraşdırılır.",
   "unfinished.finish": "Yeniləməni tamamla",

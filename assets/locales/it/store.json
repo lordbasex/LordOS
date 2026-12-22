@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Non spegnere né riavviare il computer finché non ha finito.",
   "unfinished.title": "Un aggiornamento è stato interrotto",
   "unfinished.text": "Alcuni pacchetti sono rimasti aggiornati a metà, probabilmente perché il computer si è riavviato durante un aggiornamento. Completalo ora; vengono installati anche gli altri aggiornamenti.",
   "unfinished.finish": "Completa l’aggiornamento",

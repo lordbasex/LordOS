@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "No apagues ni reinicies la computadora hasta que termine.",
   "unfinished.title": "Una actualización quedó interrumpida",
   "unfinished.text": "Algunos paquetes quedaron a medio actualizar, probablemente porque la computadora se reinició en medio de una actualización. Podés terminarla ahora; también se instalan las demás actualizaciones.",
   "unfinished.finish": "Terminar la actualización",

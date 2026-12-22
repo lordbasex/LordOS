@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "N’éteignez pas et ne redémarrez pas l’ordinateur avant la fin.",
   "unfinished.title": "Une mise à jour a été interrompue",
   "unfinished.text": "Certains paquets sont restés à moitié mis à jour, sans doute parce que l’ordinateur a redémarré pendant une mise à jour. Terminez-la maintenant ; les autres mises à jour sont installées aussi.",
   "unfinished.finish": "Terminer la mise à jour",

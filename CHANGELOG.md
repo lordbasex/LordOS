@@ -574,6 +574,30 @@ In development (the latest release is 0.8.10.2-beta).
   and its status bar's folder (the shell's own title gets the address replaced by the name; `sdk/sharename.js`, shared
   with Files). Not done: the shell's prompt still shows the folder's real path, which carries the address because
   share-mount never resolves a name as root.
+- **The Store no longer freezes the desktop while it checks for updates or installs them (#498).** "Check for updates"
+  and "Update all" blocked the whole desktop for seconds at a time. Reproduced on 0.8.10.2 in a virtual machine with 420
+  updates pending: during one "Update all" the main loop was away for 147 s of 287 s, in stretches of up to 10.8 s,
+  while `dpkg` went on with its work. The first fix (next entry) left four pages reading the whole job state, so
+  Installed, a section's Settings, the suggestions and an AI app's page were still drawn for every progress line (and
+  Flathub's page while it is being turned on). Now only the progress box reads it. The other causes:
+  - The root helper sends at most one progress line every 200 ms per phase (`server/src/pkg/progline.h`), plus each
+    phase's first and last ones. The progress box changes at most every 250 ms.
+  - A job's end changes the Store once. The rows of Updates and Installed, and the cards of Discover, are drawn again
+    only when what they show changes.
+  - Installed and Discover draw their first part at once and the rest a few pieces per turn of the main loop, so opening
+    them doesn't hold the pointer.
+  - Which package brought each app (for Remove, in Installed) is read from `dpkg`'s lists on a worker thread
+    (`lord.pkg.warmOwnersAsync`). It took up to 770 ms of the interface's thread.
+- **An update that was cut short is noticed and finished.** Restarting the computer in the middle of an update leaves
+  packages unpacked but not configured, and one can be left half installed. The Store said nothing about it. Now
+  Updates says "An update was interrupted", and "Finish the Update" (the existing `pkg-upgrade` action) configures
+  what was waiting, installs again what was left half installed, and then the other updates. In a terminal the same
+  repair is `sudo dpkg --configure -a`, then `sudo apt update && sudo apt --fix-broken install`.
+- **LordOS warns before a restart cuts an update.** While `dpkg` works, the Store's progress box says not to turn off or
+  restart the computer. Restart and Shut Down say that updates are being installed, and their 60 s countdown then
+  cancels instead of going on. The person can still confirm.
+- **The Store no longer says "Updating" for good when the root helper is gone.** Every request it hadn't answered now
+  fails with a message (`server/src/adminwait.h`). `dpkg` still finishes what it had started.
 - **The Store's package job no longer redraws the whole Store for each progress line (#498).** A LordOS 0.8.9 machine
   froze while its Store downloaded the update to 0.8.10.1 (the reporter's first picture shows the job unpacking, the
   second downloading). Its previous session's log has the watchdog's two stacks, and the C stack, resolved against a

@@ -219,7 +219,7 @@ int dpkg_unfinished(const char *admin, char (*half)[129], int max, int *nhalf) {
     snprintf(path, sizeof path, "%s/updates", admin);
     DIR *d = opendir(path);
     struct dirent *e;
-    while (d && (e = readdir(d))) if (e->d_name[0] != '.') found = 1;
+    while (d && (e = readdir(d))) if (e->d_name[0] != '.') found = 2;
     if (d) closedir(d);
     snprintf(path, sizeof path, "%s/status", admin);
     FILE *f = fopen(path, "re");
@@ -239,7 +239,8 @@ int dpkg_unfinished(const char *admin, char (*half)[129], int max, int *nhalf) {
         if (!st) continue;
         st++;
         int halfinst = again || !strncmp(st, "half-installed", 14);
-        if (halfinst || !strncmp(st, "unpacked", 8) || !strncmp(st, "half-configured", 15) || !strncmp(st, "triggers-", 9)) found = 1;
+        if (halfinst || !strncmp(st, "unpacked", 8) || !strncmp(st, "half-configured", 15)) found = 2;
+        else if (!found && !strncmp(st, "triggers-", 9)) found = 1;
         if (halfinst && half && !strncmp(want, "install ", 8) && k < max && deb_valid_name(name, strlen(name)))
             snprintf(half[k++], sizeof half[0], "%s", name);
     }

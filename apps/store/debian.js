@@ -14,7 +14,7 @@ import { sysPkgKey, snapshotDate, companionsOf, qemuUpdateRisk } from './syspkg.
 import { AdminRescue, isNotAdmin } from './rescue.js';
 import { search } from './search.js';
 import { knownSize, ownDescription } from './lordosmodel.js';
-import { MoreButton, usePaged } from './endless.js';
+import { MoreButton, usePaged, useSteps } from './endless.js';
 
 const available = () => typeof lord.pkg !== 'undefined';
 const ready = () => available() && lord.pkg.available();
@@ -33,14 +33,15 @@ const useBusy = () => useStore(state, (s) => !!s.job);
 const useFailed = () => useStore(state, (s) => !!(s.msg && !s.msg.ok));
 const bump = () => state.set((s) => ({ ...s, gen: s.gen + 1 }));
 admin.onEvent((text) => {
-  if (text === 'pkg index' || text === 'pkg changed') { bump(); if (text === 'pkg changed') refreshApps(); }
+  // the Store's own job says it just before it ends, and its end reads everything again: once, not twice
+  if ((text === 'pkg index' || text === 'pkg changed') && !state.get().job) { bump(); if (text === 'pkg changed') refreshApps(); }
 });
 
 // Runs a package action showing its progress ("progress <phase> <done> <total>"). The other LOG
 // lines and the final OK are status code lines (server/src/pkg/pkg.c), shown with statusText().
 // The lines are gathered and the box changes at most every JOB_MS: dpkg writes hundreds a second and only the last few
 // are shown.
-const JOB_MS = 120;
+const JOB_MS = 250;
 function runJob(action, arg, title) {
   state.set((s) => ({ ...s, job: { title, phase: '', done: 0, total: 0, log: [] }, msg: null }));
   let now = null, log = [], timer = null, at = 0;
@@ -136,6 +137,8 @@ function Progress() {
     h(View, { style: { height: 6, borderRadius: 3, backgroundColor: th.control, direction: 'ltr' } },
       h(View, { style: { width: `${Math.round(f * 100)}%`, height: 6, borderRadius: 3, backgroundColor: th.accent } })),
     job.phase === 'download' && job.total ? h(Text, { style: { fontSize: 11, color: th.textDim } }, `${formatBytes(job.done)} / ${formatBytes(job.total)}`) : null,
+    // while dpkg works, a restart leaves packages half done; a download can be cut at no cost
+    ['unpack', 'configure', 'remove'].includes(job.phase) ? h(Text, { style: { fontSize: 12, fontWeight: 500, color: '#ff9f0a', textAlign: 'start' } }, t('store.job.keepOn')) : null,
     ...job.log.map((l, i) => h(Text, { key: i, style: { fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden' } }, l)));
 }
 
@@ -274,13 +277,21 @@ export const CATS = ['AudioVideo', 'Development', 'Education', 'Game', 'Graphics
 // The package index's answers, kept until it (or what is installed) changes (gen) or the language does: each one walks
 // the whole index on lord-server's thread and builds thousands of objects, and pages asked again on every render, so
 // a hover froze the pointer and the heap grew until the Store was closed (2026-11-20)
+// An answer that says the same after a change keeps its objects, so the memoized cards it feeds aren't drawn again.
 const memo = new Map();
-let memoGen = -1;
+let memoGen = -1, memoOld = new Map();
 function cached(key, fn) {
   const g = state.get().gen;
-  if (g !== memoGen) { memo.clear(); memoGen = g; }
+  if (g !== memoGen) { memoOld = new Map(memo); memo.clear(); memoGen = g; }
   const k = `${lang2()}|${key}`;
-  if (!memo.has(k)) { if (memo.size > 64) memo.clear(); memo.set(k, fn()); }
+  if (!memo.has(k)) {
+    if (memo.size > 64) memo.clear();
+    let v = fn();
+    const old = memoOld.get(k);
+    memoOld.delete(k);
+    if (old && JSON.stringify(old) === JSON.stringify(v)) v = old;
+    memo.set(k, v);
+  }
   return memo.get(k);
 }
 const categoryCounts = () => (ready() ? cached('cats', () => lord.pkg.categories()) : {});
@@ -330,13 +341,14 @@ function Discover({ query, onOpen, onCategory, top, hide }) {
   const gen = useGen();
   void gen;
   const q = query.trim();
+  const steps = useSteps(CATS.length, `shelves|${q}`, 0, 1);       // the shelves come one by one, after the page's top
   if (!ready()) return h(View, { style: { gap: 26 } }, top, h(NoIndex));
   if (q) return h(View, { style: { gap: 26 } }, top, h(Results, { q, onOpen, more: !!top, hide }));
   const counts = categoryCounts();
   return h(View, { style: { gap: 26 } },
     h(Progress),
     top,
-    ...CATS.filter((c) => counts[c]).map((c) => h(Shelf, { key: c, title: t(`store.cat.${c}`), more: t('store.seeAll', { count: counts[c] }), onMore: () => onCategory(c) },
+    ...CATS.filter((c) => counts[c]).slice(0, steps).map((c) => h(Shelf, { key: c, title: t(`store.cat.${c}`), more: t('store.seeAll', { count: counts[c] }), onMore: () => onCategory(c) },
       h(Grid, { items: cached(`top:${c}`, () => lord.pkg.apps({ category: c, limit: 4, lang: lang2() })), onOpen }))));
 }
 
@@ -481,7 +493,7 @@ function Updates() {
         onClick: () => !job && setPlan(lord.pkg.plan({ upgrade: true })) }) : null),
     h(Progress),
     unfinished ? h(UnfinishedCard) : null,
-    need ? h(RestartCard, { need }) : null,
+    need && !unfinished ? h(RestartCard, { need }) : null,
     qemuRisk ? h(View, { style: boxStyle(th) },
       h(Text, { style: { fontSize: typeScale.body, fontWeight: 600, color: th.text, textAlign: 'start' } }, t('store.updates.qemuTitle', { count: qemuRisk })),
       h(Text, { style: { fontSize: typeScale.caption, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, t('store.updates.qemuText'))) : null,

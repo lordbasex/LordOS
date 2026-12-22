@@ -736,7 +736,7 @@ static JSValue f_warm_owners_async(JSContext *c, JSValueConst this_val, int argc
  * Updates offers to finish it. Read-only, no arguments. */
 static JSValue f_unfinished(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
-    return JS_NewBool(c, dpkg_unfinished("/var/lib/dpkg", NULL, 0, NULL) && !dpkg_running("/var/lib/dpkg"));
+    return JS_NewBool(c, dpkg_unfinished("/var/lib/dpkg", NULL, 0, NULL) == 2 && !dpkg_running("/var/lib/dpkg"));
 }
 
 /* installing() -> true while someone holds dpkg's front-end lock (sdk/power.jsx: Restart and Shut Down warn). */

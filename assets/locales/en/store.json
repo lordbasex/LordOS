@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Don’t turn off or restart the computer until this finishes.",
   "unfinished.title": "An update was interrupted",
   "unfinished.text": "Some packages were left half updated, probably because the computer restarted in the middle of an update. Finish it now; the other updates are installed too.",
   "unfinished.finish": "Finish the Update",

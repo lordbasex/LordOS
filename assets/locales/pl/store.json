@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Nie wyłączaj ani nie uruchamiaj ponownie komputera, dopóki to się nie zakończy.",
   "unfinished.title": "Aktualizacja została przerwana",
   "unfinished.text": "Niektóre pakiety są zaktualizowane tylko częściowo, prawdopodobnie dlatego, że komputer uruchomił się ponownie w trakcie aktualizacji. Dokończ ją teraz; pozostałe aktualizacje też zostaną zainstalowane.",
   "unfinished.finish": "Dokończ aktualizację",

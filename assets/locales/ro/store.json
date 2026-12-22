@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Nu opriți și nu reporniți computerul până la final.",
   "unfinished.title": "O actualizare a fost întreruptă",
   "unfinished.text": "Unele pachete au rămas actualizate pe jumătate, probabil pentru că computerul a repornit în mijlocul unei actualizări. Finalizați-o acum; se instalează și celelalte actualizări.",
   "unfinished.finish": "Finalizați actualizarea",

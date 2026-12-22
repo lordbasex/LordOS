@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Ne kapcsolja ki és ne indítsa újra a számítógépet, amíg ez be nem fejeződik.",
   "unfinished.title": "Egy frissítés megszakadt",
   "unfinished.text": "Néhány csomag csak félig frissült, valószínűleg azért, mert a számítógép frissítés közben újraindult. Fejezze be most; a többi frissítés is települ.",
   "unfinished.finish": "Frissítés befejezése",

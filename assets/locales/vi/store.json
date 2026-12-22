@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Đừng tắt hoặc khởi động lại máy tính cho đến khi hoàn tất.",
   "unfinished.title": "Một bản cập nhật đã bị gián đoạn",
   "unfinished.text": "Một số gói mới được cập nhật một nửa, có thể vì máy tính khởi động lại giữa chừng. Hãy hoàn tất ngay; các bản cập nhật khác cũng được cài đặt.",
   "unfinished.finish": "Hoàn tất cập nhật",

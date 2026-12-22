@@ -966,7 +966,7 @@ static void test_unfinished(const char *dir) {
     for (int i = 0; i < 4; i++) {
         snprintf(p, sizeof p, "Package: a\nStatus: install ok %s\nVersion: 1\n\n", st[i]);
         write_list(a, "status", p);
-        CHECK(dpkg_unfinished(a, half, 4, &nh) && nh == 0, "%s", st[i]);
+        CHECK(dpkg_unfinished(a, half, 4, &nh) == (i < 2 ? 2 : 1) && nh == 0, "%s", st[i]);
     }
     write_list(a, "status", "Package: aa\nStatus: install reinstreq half-installed\n\nPackage: bb\nStatus: deinstall ok half-installed\n\n"
                             "Package: ../x\nStatus: install ok half-installed\n\nPackage: cc\nStatus: install reinstreq half-configured\n");

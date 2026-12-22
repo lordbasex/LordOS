@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Stäng inte av och starta inte om datorn förrän detta är klart.",
   "unfinished.title": "En uppdatering avbröts",
   "unfinished.text": "Några paket är bara halvt uppdaterade, troligen för att datorn startade om mitt i en uppdatering. Slutför den nu; de andra uppdateringarna installeras också.",
   "unfinished.finish": "Slutför uppdateringen",

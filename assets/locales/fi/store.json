@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Älä sammuta tai käynnistä tietokonetta uudelleen, ennen kuin tämä on valmis.",
   "unfinished.title": "Päivitys keskeytyi",
   "unfinished.text": "Jotkin paketit jäivät puoliksi päivitetyiksi, luultavasti siksi, että tietokone käynnistyi uudelleen kesken päivityksen. Viimeistele se nyt; myös muut päivitykset asennetaan.",
   "unfinished.finish": "Viimeistele päivitys",

@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Huwag i-shut down o i-restart ang computer hangga’t hindi ito tapos.",
   "unfinished.title": "Naputol ang isang update",
   "unfinished.text": "May mga package na hindi natapos ang update, marahil dahil nag-restart ang computer sa kalagitnaan nito. Tapusin ito ngayon; mai-install din ang iba pang update.",
   "unfinished.finish": "Tapusin ang Update",

@@ -46,6 +46,7 @@ for (let i = 1; i <= 20; i++) {
 await new Promise((res) => setTimeout(res, 150));
 check('20 progress lines: the Store itself is not drawn again', roots === before, `${roots - before} renders`);
 check('… the progress box follows them', shownLike(/store\.phase\.download/), JSON.stringify([...texts.values()].filter((s) => /store\./.test(String(s))).slice(0, 20)));
+check('a download says nothing about restarting', !shownLike(/store\.job\.keepOn/));
 let changes = 0;
 const off = debian.state.subscribe(() => { changes++; });
 for (let i = 0; i < 30; i++) globalThis.__lordAdmin(JOB, 'LOG', `Unpacking package-${i} (1.0) ...`);
@@ -53,6 +54,10 @@ await new Promise((res) => setTimeout(res, 200));
 await flush();
 check('30 lines in a burst: the box changes once or twice, with the last ones', changes >= 1 && changes <= 2 && shownLike(/package-29/) && !shownLike(/package-20 /), `${changes} changes`);
 check("dpkg's lines: the Store itself is not drawn again", roots === before, `${roots - before} renders`);
+globalThis.__lordAdmin(JOB, 'LOG', 'progress unpack 3 9');
+await new Promise((res) => setTimeout(res, 200));
+await flush();
+check('while dpkg works the box says not to restart', shownLike(/store\.job\.keepOn/));
 changes = 0;
 globalThis.__lordAdmin(JOB, 'LOG', 'Setting up package-29 (1.0) ...');
 globalThis.__lordAdmin(JOB, 'OK', '');

@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Schalte den Computer nicht aus und starte ihn nicht neu, bis dies fertig ist.",
   "unfinished.title": "Ein Update wurde unterbrochen",
   "unfinished.text": "Einige Pakete sind nur halb aktualisiert, wahrscheinlich weil der Computer mitten in einem Update neu gestartet wurde. Schließe es jetzt ab; die anderen Updates werden ebenfalls installiert.",
   "unfinished.finish": "Update abschließen",

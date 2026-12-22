@@ -32,9 +32,10 @@ typedef struct {
  * files on the system (installed, unpacked, half-configured, triggers-*). 0 ok. */
 int  status_load(Status *s, const char *path, const char *arch);
 void status_free(Status *s);
-/* 1 when dpkg was cut short (a power cut, a restart in the middle of an update): it left its journal (<admin>/updates) or
+/* 2 when dpkg was cut short (a power cut, a restart in the middle of an update): it left its journal (<admin>/updates) or
  * packages half installed, unpacked or not configured in <admin>/status. half gets the names of those cut in the middle
- * of their files (half-installed, or marked reinstreq; up to max): dpkg can only install them again; *nhalf how many. half may be NULL. */
+ * of their files (half-installed, or marked reinstreq; up to max): dpkg can only install them again; *nhalf how many. half may be NULL.
+ * 1 when only triggers are waiting: a whole dpkg run can end like that, and the next one runs them. 0: nothing. */
 int  dpkg_unfinished(const char *admin, char (*half)[129], int max, int *nhalf);
 /* 1 while someone holds dpkg's front-end lock (an update running here, or apt in a terminal): what is unfinished then
  * is being done. Reads /proc/locks. */

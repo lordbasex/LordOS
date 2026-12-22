@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "No apaguis ni reiniciïs l’ordinador fins que acabi.",
   "unfinished.title": "S’ha interromput una actualització",
   "unfinished.text": "Alguns paquets han quedat a mig actualitzar, probablement perquè l’ordinador s’ha reiniciat enmig d’una actualització. Acaba-la ara; també s’instal·len les altres actualitzacions.",
   "unfinished.finish": "Acaba l’actualització",

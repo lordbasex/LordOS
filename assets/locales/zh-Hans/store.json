@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "完成之前，请不要关闭或重新启动电脑。",
   "unfinished.title": "有一次更新被中断",
   "unfinished.text": "部分软件包只更新了一半，可能是因为电脑在更新过程中重新启动。请立即完成更新；其他更新也会一并安装。",
   "unfinished.finish": "完成更新",

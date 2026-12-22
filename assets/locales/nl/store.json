@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Zet de computer niet uit en start hem niet opnieuw op tot dit klaar is.",
   "unfinished.title": "Een update is onderbroken",
   "unfinished.text": "Sommige pakketten zijn half bijgewerkt, waarschijnlijk omdat de computer midden in een update opnieuw is gestart. Rond de update nu af; de andere updates worden ook geïnstalleerd.",
   "unfinished.finish": "Update afronden",

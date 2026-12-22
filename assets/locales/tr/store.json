@@ -1,4 +1,5 @@
 {
+  "job.keepOn": "Bu işlem bitene kadar bilgisayarı kapatmayın veya yeniden başlatmayın.",
   "unfinished.title": "Bir güncelleme yarıda kesildi",
   "unfinished.text": "Bazı paketler yarım güncellenmiş kaldı; büyük olasılıkla bilgisayar güncellemenin ortasında yeniden başladı. Şimdi tamamlayın; diğer güncellemeler de yüklenir.",
   "unfinished.finish": "Güncellemeyi Tamamla",
