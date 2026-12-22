@@ -109,7 +109,8 @@ export function PowerDialog() {
     const id = setInterval(() => {
       if (Date.now() >= powerAsk.get()?.until) {
         clearInterval(id);
-        const p = { ...powerAsk.get(), updating: updating() };
+        const p = powerAsk.get();
+        if (p && !p.updating) p.updating = updating();            // started after the dialog opened
         if (countdownEnds(p) === 'cancel') { console.log(p.updating ? 'power: updates are being installed: the countdown ran out and was cancelled' : 'power: the countdown a community theme or an agent started ran out: cancelled'); cancel(); } else confirm();
       } else tick((n) => n + 1);
     }, 250);
@@ -146,7 +147,8 @@ export function PowerDialog() {
     if (info?.others.length) say(t('shell.power.others', { count: info.others.length, list: info.others.join(', ') }));
     say(t(reboot ? 'shell.power.needAdminRestart' : 'shell.power.needAdminShutdown'), '#e5483f');
   } else {
-    say(t(reboot ? 'shell.power.restartCountdown' : 'shell.power.shutdownCountdown', { count: left }));
+    // with updates being installed the clock never restarts it (countdownEnds), so it isn't said
+    if (!ask.updating) say(t(reboot ? 'shell.power.restartCountdown' : 'shell.power.shutdownCountdown', { count: left }));
     if (ask.updating) say(t('shell.power.updating'), '#e5483f');
     if (apps.length) say(t('shell.power.apps', { list: apps.join(', ') }));
     if (info?.others.length) say(t('shell.power.others', { count: info.others.length, list: info.others.join(', ') }));
