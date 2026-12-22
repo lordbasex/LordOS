@@ -62,8 +62,10 @@ In development (the latest release is 0.8.10.2-beta).
   (new, in `make -C server test`) runs closures shared and per iteration, `let` in loops, captured arguments with the
   `arguments` object, redeclarations, closures that outlive their frame, an exception out of the frame, recursion, a
   generator, an async function, direct `eval` and block scopes, each in a small function and in one padded past the
-  threshold, and then a function with 40,000 variables that must compile and run in under 1.5 s (13.5 s without the
-  change, 0.2 s with it); clean under AddressSanitizer.
+  threshold, and then functions with 10,000 and 40,000 variables, timed in processor time: four times the variables
+  must cost at most eight times as much, and never more than 5 s (without the change 0.5 s and 9.0 s, so it fails;
+  with it 36 ms and 163 ms); clean under AddressSanitizer. The startup numbers keep the login's theme load, not a
+  later switch's.
 - **lord-server says how long the theme took (#500).** `compositor.log`'s "js: theme … loaded in" line now also gives
   the bundle's size and how much of the time was the compile, and `lord.stats().startup` gives `themeLoadMs`,
   `themeCompileMs` and `shownMs` (from the process's start to the first frame of the session on a monitor; null
@@ -91,8 +93,8 @@ In development (the latest release is 0.8.10.2-beta).
   how many machines start with the session with a button to Machines, and how long this session's desktop took to
   appear and how much of that was the theme's code. They all start after the desktop is on screen (the Dock's 3 s
   after the theme, machines later), so none of them delays the login. The list's model is `loginAppItems` in
-  `sdk/dockmodel.js` (`tests/login_items_model_test.mjs`, 12 checks); `tests/settings_session_scene/` checks the page
-  headless (an installed and a missing app, the machines, the time, Remove, the empty list) in English and Arabic. No
+  `sdk/dockmodel.js` (`tests/login_items_model_test.mjs`, 12 checks); `tests/settings_session_scene/` (run by hand with
+  `tests/app_scene_headless.sh`) checks the page headless (an installed and a missing app, the machines, the time, Remove, the empty list) in English and Arabic. No
   new permission: it reads and writes the same `loginApps` setting the Dock's menu does.
 
 ## [0.8.10.2-beta] - 2026-12-21

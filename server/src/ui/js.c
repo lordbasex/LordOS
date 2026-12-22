@@ -1303,7 +1303,7 @@ static int run_theme(const char *bundle_path, const char *src, size_t len, const
     double compile_ms = eval_compile_ms;
     if (!r && community) r = start_community(cm);
     double ms = now_ms() - t0;
-    if (!r) { startup.load_ms = ms; startup.compile_ms = compile_ms; }
+    if (!r && startup.load_ms < 0) { startup.load_ms = ms; startup.compile_ms = compile_ms; }   /* the login's, not a later switch's */
     fprintf(stderr, "js: theme %s loaded in %.1f ms (%zu KB; compiled in %.1f ms)\n", bundle_path, ms, len / 1024, compile_ms);
     return r;
 }

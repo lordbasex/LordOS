@@ -18,9 +18,10 @@
 
 static int fails;
 
+/* processor time, not the wall clock: the suite runs beside other suites and builds */
 static double now_ms(void) {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
     return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
 }
 
@@ -72,7 +73,7 @@ static void check(const char *what, const char *body, const char *want) {
     }
 }
 
-static void scale(int n) {
+static double scale(int n) {
     /* (function () { var v0 = 0; …; var fs = [function () { return v0++; }, …]; return …; })() */
     size_t cap = (size_t)n * 64 + 256;
     char *src = malloc(cap);
@@ -92,11 +93,11 @@ static void scale(int n) {
     char want[64];
     snprintf(want, sizeof want, "%.0f", (double)n * n);
     if (strcmp(res, want)) { printf("FAIL scale %d: %s, want %s\n", n, res, want); fails++; }
-    printf("scale: %d variables captured: compiled and ran in %.1f ms\n", n, ms);
-    if (ms > 1500) { printf("FAIL scale %d: %.1f ms (quadratic again?)\n", n, ms); fails++; }
+    printf("scale: %d variables captured: compiled and ran in %.1f ms of processor time\n", n, ms);
     JS_FreeContext(c);
     JS_FreeRuntime(rt);
     free(src);
+    return ms;
 }
 
 int main(void) {
@@ -144,7 +145,9 @@ int main(void) {
     check("a closure made before and after a block variable closes",
           "var fs = []; { let b = 1; fs.push(function () { return b; }); b = 2; } { let b = 3; fs.push(function () { return b; }); } return fs[0]() + fs[1]();",
           "5");
-    scale(40000);
+      /* 4 times the variables: about 4 times the time when linear, 16 when quadratic (13.5 s at 40,000 before #500) */
+    double t1 = scale(10000), t4 = scale(40000);
+    if (t4 > 8 * t1 + 100 || t4 > 5000) { printf("FAIL scale: %.1f ms for 10,000, %.1f ms for 40,000 (quadratic again?)\n", t1, t4); fails++; }
     if (fails) { printf("qjs-scale-test: %d failed\n", fails); return 1; }
     printf("qjs-scale-test: all passed\n");
     return 0;
