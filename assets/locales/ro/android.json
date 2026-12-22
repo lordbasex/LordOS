@@ -52,7 +52,7 @@
   "settings.removed": "Android a fost eliminat.",
   "settings.removing": "Se elimină Android…",
   "settings.needsPc": "Deocamdată, aplicațiile Android au nevoie de un PC pe 64 de biți (x86-64).",
-  "settings.soon": "În curând: aplicațiile Android sunt încă în dezvoltare și vin într-o versiune viitoare a LordOS. Deocamdată nu e nimic de activat.",
+  "settings.soon": "În curând: aplicațiile Android nu sunt încă disponibile. Când vor fi, comutatorul apare aici singur, fără o versiune nouă de LordOS.",
   "settings.start": "Pornește Android",
   "settings.starting": "Se pornește Android…",
   "settings.openAndroidSettings": "Deschide setările Android",

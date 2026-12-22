@@ -51,7 +51,7 @@
   "settings.removed": "Android was removed.",
   "settings.removing": "Removing Android…",
   "settings.needsPc": "Android apps need a 64-bit PC (x86-64) for now.",
-  "settings.soon": "Coming soon: Android apps are still in development and arrive in a later version of LordOS. There is nothing to turn on yet.",
+  "settings.soon": "Coming soon: Android apps aren't available yet. When they are, the switch appears here by itself, without a new version of LordOS.",
   "settings.start": "Start Android",
   "settings.starting": "Starting Android…",
   "settings.openAndroidSettings": "Open Android settings",

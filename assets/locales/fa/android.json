@@ -51,7 +51,7 @@
   "settings.removed": "Android حذف شد.",
   "settings.removing": "در حال حذف Android…",
   "settings.needsPc": "فعلاً برنامه‌های Android به یک رایانهٔ ۶۴ بیتی (x86-64) نیاز دارند.",
-  "settings.soon": "به‌زودی: برنامه‌های Android هنوز در حال توسعه‌اند و در نسخه‌ی بعدی LordOS می‌آیند. فعلاً چیزی برای روشن کردن نیست.",
+  "settings.soon": "به‌زودی: برنامه‌های Android هنوز در دسترس نیستند. وقتی در دسترس باشند، کلید خودبه‌خود همین‌جا ظاهر می‌شود، بدون نسخه‌ی جدید LordOS.",
   "settings.start": "راه‌اندازی Android",
   "settings.starting": "در حال راه‌اندازی Android…",
   "settings.openAndroidSettings": "باز کردن تنظیمات Android",

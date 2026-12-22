@@ -51,7 +51,7 @@
   "settings.removed": "Android is verwijderd.",
   "settings.removing": "Android verwijderen…",
   "settings.needsPc": "Android-apps hebben voorlopig een 64-bits pc (x86-64) nodig.",
-  "settings.soon": "Binnenkort: Android-apps zijn nog in ontwikkeling en komen in een latere versie van LordOS. Er valt nog niets in te schakelen.",
+  "settings.soon": "Binnenkort: Android-apps zijn nog niet beschikbaar. Zodra ze er zijn, verschijnt de schakelaar hier vanzelf, zonder nieuwe versie van LordOS.",
   "settings.start": "Android starten",
   "settings.starting": "Android starten…",
   "settings.openAndroidSettings": "Android-instellingen openen",

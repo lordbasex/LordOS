@@ -50,7 +50,7 @@
   "settings.removed": "Android を削除しました。",
   "settings.removing": "Android を削除中…",
   "settings.needsPc": "現在、Android アプリには 64 ビット PC (x86-64) が必要です。",
-  "settings.soon": "近日公開：Android アプリはまだ開発中で、今後の LordOS のバージョンで登場します。今はまだオンにするものはありません。",
+  "settings.soon": "近日公開：Android アプリはまだ利用できません。利用できるようになると、LordOS の新しいバージョンがなくても、ここにスイッチが自動で表示されます。",
   "settings.start": "Android を起動",
   "settings.starting": "Android を起動中…",
   "settings.openAndroidSettings": "Android の設定を開く",

@@ -51,7 +51,7 @@
   "settings.removed": "S'ha tret Android.",
   "settings.removing": "S'està traient Android…",
   "settings.needsPc": "De moment, les aplicacions d'Android necessiten un PC de 64 bits (x86-64).",
-  "settings.soon": "Aviat: les apps d'Android encara són en desenvolupament i arriben en una versió futura de LordOS. De moment no hi ha res per activar.",
+  "settings.soon": "Aviat: les apps d'Android encara no estan disponibles. Quan ho estiguin, l'interruptor apareixerà aquí tot sol, sense una versió nova de LordOS.",
   "settings.start": "Inicia Android",
   "settings.starting": "S'està iniciant Android…",
   "settings.openAndroidSettings": "Obre la configuració d'Android",

@@ -51,7 +51,7 @@
   "settings.removed": "Android সরানো হয়েছে।",
   "settings.removing": "Android সরানো হচ্ছে…",
   "settings.needsPc": "আপাতত Android অ্যাপের জন্য একটি 64-বিট পিসি (x86-64) দরকার।",
-  "settings.soon": "শীঘ্রই আসছে: Android অ্যাপ এখনও তৈরি হচ্ছে এবং LordOS-এর পরের সংস্করণে আসবে। এখনই চালু করার মতো কিছু নেই।",
+  "settings.soon": "শীঘ্রই আসছে: Android অ্যাপ এখনও পাওয়া যাচ্ছে না। পাওয়া গেলে সুইচটি এখানে নিজে থেকেই দেখা যাবে, LordOS-এর নতুন সংস্করণ ছাড়াই।",
   "settings.start": "Android চালু করুন",
   "settings.starting": "Android চালু হচ্ছে…",
   "settings.openAndroidSettings": "Android সেটিংস খুলুন",

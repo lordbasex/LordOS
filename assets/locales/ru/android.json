@@ -52,7 +52,7 @@
   "settings.removed": "Android удалён.",
   "settings.removing": "Удаление Android…",
   "settings.needsPc": "Пока что приложениям Android нужен 64-битный ПК (x86-64).",
-  "settings.soon": "Скоро: приложения Android ещё в разработке и появятся в будущей версии LordOS. Пока включать нечего.",
+  "settings.soon": "Скоро: приложения Android пока недоступны. Когда они появятся, переключатель появится здесь сам, без новой версии LordOS.",
   "settings.start": "Запустить Android",
   "settings.starting": "Запуск Android…",
   "settings.openAndroidSettings": "Открыть настройки Android",

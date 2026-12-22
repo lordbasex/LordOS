@@ -385,6 +385,10 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   generated again. A card's name and its line pick it too (and a double click there applies, as on the picture;
   an agent's only picks). Tests: `tests/appearance_bar_scene.mjs` (Apply in the hero and the bar, not on the card), the
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
+- **Settings → Android's "Soon" note says how Android arrives.** While no package source carries Android's two packages, the
+  page said that Android apps "arrive in a later version of LordOS". They don't need one: when the packages are available,
+  the switch appears there by itself, and the note says so now, in every language. Test: `tests/android_offer_scene.mjs`
+  ("Soon" with no source, then the switch as soon as one carries both packages).
 - **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-23).** Paper en, es and pt (meta "0.8.10.3
   Beta"): the abstract, §10.1 with an "In 0.8.10.3" paragraph, §10.2 with its limits, §10.3's Android section written again
   for what ships and what was tried, and the release table; every "in development" label of this version's work is now
