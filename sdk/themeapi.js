@@ -585,7 +585,10 @@ const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'for
   'cubeOn', 'cubeSupported', 'CubeBackground', 'liveBackgroundOn', 'cubeAvailable', 'cubeSwitchEffect', 'openCube', 'closeCube', 'cubeState', 'cubeKeys', 'cubeFaces',
   'cubeWhyKey', 'cubePrefs', 'CUBE_WHY', 'CUBE_QUALITY', 'DESKTOP_EFFECTS',
   'barLookPrefs', 'barSurface', 'barStrip', 'savedBarOrder', 'barOrder', 'shownStatusIds', 'minimizedSection', 'useDockCovered',
-  'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont'];
+  'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont',
+  // (0.8.10.3, GitHub #481) a theme that lists "accentCustom" passes its own tokens through it, so its chrome takes the
+  // person's own accent as the apps do (plain data in and out; nothing is written)
+  'themeStyleTokens'];
 // read access to a system model, by the capability theme.json declares; undeclared, a neutral value
 const CAPABILITY = {
   wifi: ['wifiTile', 'wifiTileView', 'wifiBars'],

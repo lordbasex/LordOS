@@ -13,6 +13,7 @@ import {
   useSound, defaultSink, sound, NowPlayingTile, findWallpaper, wallpaperThumb, wallpaperIdFor, wallpaperPatch, screenDisplays, menuBarPrefs, SoundOutputList, useSoundOutputs, useBluetooth, setBluetoothPower,
   panelLeft, inBar, ScrollView, screen, nightActive, setNightManual, notifyPrefs, dndActive, useBacklight, wifiTile, wifiTileView, admin, DisclosureGlyph,
   MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph,
+  accentPresetPatch,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
@@ -292,8 +293,9 @@ export function ControlCenter({ t, top, onClose, area = null, at = null }) {
           <TileTitle t={t} onClick={() => openSettings(onClose, 'appearance')}>{tr('shell.cc.accent')}</TileTitle>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {Object.entries(t.accents).map(([name, c]) => (
-              <View key={name} onClick={() => set({ accent: name })} style={{ width: 22, height: 22, borderRadius: 11,
-                backgroundColor: c, border: (s.accent || t.accentName) === name ? `2px solid ${t.text}` : '0 solid transparent' }} />
+              // a preset clears a colour of one's own (t.accentName is then 'custom': no preset is ringed; LordOS #481)
+              <View key={name} onClick={() => set(accentPresetPatch(name))} style={{ width: 22, height: 22, borderRadius: 11,
+                backgroundColor: c, border: t.accentName === name ? `2px solid ${t.text}` : '0 solid transparent' }} />
             ))}
           </View>
         </Tile>

@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Nem a zárolási képernyőn.",
   "dock.cube.why.agent": "Nem, amíg egy MI-ügynök dolgozik az asztalon.",
   "section.android": "Android",
-  "keywords.android": "android alkalmazások telefon mobil apk f-droid google play konténer mikrofon megosztott mappa"
+  "keywords.android": "android alkalmazások telefon mobil apk f-droid google play konténer mikrofon megosztott mappa",
+  "appearance.accentCustom": "Saját szín",
+  "appearance.accentPicker": "Saját kiemelőszín választása",
+  "appearance.accentHex": "Hexadecimális kód",
+  "appearance.accentUse": "Használat",
+  "appearance.widgetColor": "Widgetek színe",
+  "appearance.widgetColorHint": "Színezi az asztali widgetek kártyáit sötét és világos módban. Egy widget saját színe, a helyi menüjéből, elsőbbséget élvez.",
+  "appearance.focusBorder": "Kiemelőszínű keret az aktív ablakon",
+  "appearance.focusBorderHint": "A kiemelőszínű keret mutatja, melyik ablaké a billentyűzet, a Linux-alkalmazásoknál is.",
+  "appearance.focusBorderWidth": "Keret vastagsága",
+  "appearance.focusBorderPx": "{n} px"
 }

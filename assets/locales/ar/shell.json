@@ -1151,5 +1151,17 @@
   "unsavedClose.body": "إن لم تحفظها فستضيع.",
   "unsavedClose.discard": "عدم الحفظ",
   "unsavedClose.cancel": "إلغاء",
-  "unsavedClose.save": "حفظ"
+  "unsavedClose.save": "حفظ",
+  "widgets.color": "اللون",
+  "widgets.color.default": "الافتراضي",
+  "widgets.color.accent": "لون التمييز",
+  "widgets.color.blue": "أزرق",
+  "widgets.color.purple": "بنفسجي",
+  "widgets.color.pink": "وردي",
+  "widgets.color.red": "أحمر",
+  "widgets.color.orange": "برتقالي",
+  "widgets.color.yellow": "أصفر",
+  "widgets.color.green": "أخضر",
+  "widgets.color.teal": "أزرق مخضر",
+  "widgets.color.graphite": "رمادي فحمي"
 }

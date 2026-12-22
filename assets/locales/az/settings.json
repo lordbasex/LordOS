@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Kilid ekranında olmaz.",
   "dock.cube.why.agent": "Süni intellekt agenti iş masasında işləyəndə olmaz.",
   "section.android": "Android",
-  "keywords.android": "android tətbiqlər telefon mobil apk f-droid google play konteyner mikrofon paylaşılan qovluq"
+  "keywords.android": "android tətbiqlər telefon mobil apk f-droid google play konteyner mikrofon paylaşılan qovluq",
+  "appearance.accentCustom": "Öz rəngin",
+  "appearance.accentPicker": "Öz vurğu rəngini seç",
+  "appearance.accentHex": "Onaltılıq kod",
+  "appearance.accentUse": "İstifadə et",
+  "appearance.widgetColor": "Vidjetlərin rəngi",
+  "appearance.widgetColorHint": "Masaüstü vidjetlərinin kartlarını tünd və açıq rejimdə rəngləyir. Vidjetin kontekst menyusundakı öz rəngi üstündür.",
+  "appearance.focusBorder": "Aktiv pəncərədə vurğu çərçivəsi",
+  "appearance.focusBorderHint": "Vurğu rəngində çərçivə klaviaturanın hansı pəncərədə olduğunu göstərir, Linux tətbiqləri də daxil.",
+  "appearance.focusBorderWidth": "Çərçivənin qalınlığı",
+  "appearance.focusBorderPx": "{n} px"
 }

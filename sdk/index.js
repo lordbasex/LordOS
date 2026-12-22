@@ -243,7 +243,12 @@ export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
 export { useDirectory } from './fs.js';
-export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } from './theme.js';
+export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance, themeStyleTokens } from './theme.js';
+// (0.8.10.3, GitHub #481) the optional Style colours: a custom accent, the active window's border, the widgets' colour
+export { STYLE_COLOR_SUPPORTS, validHex, parseHex, inkOn, customAccentOf, styleTokens, accentPresetPatch, accentCustomPatch, pickerColors,
+  pickerMove, PICKER_COLUMNS, FOCUS_BORDER_WIDTHS, focusBorderPrefs, focusBorderPatch, focusBorderWidth, WIDGET_COLORS, WIDGET_COLOR_NAMES,
+  widgetColorChoice, widgetTint, widgetSurface, widgetColorMenu } from './stylecolorsmodel.js';
+export { ColorGridPicker } from './colorgrid.jsx';
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
   Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,

@@ -1412,5 +1412,15 @@
   "dock.cube.why.locked": "Nie na ekranie blokady.",
   "dock.cube.why.agent": "Nie, gdy agent AI pracuje na pulpicie.",
   "section.android": "Android",
-  "keywords.android": "android aplikacje telefon komórka apk f-droid google play kontener mikrofon folder udostępniony"
+  "keywords.android": "android aplikacje telefon komórka apk f-droid google play kontener mikrofon folder udostępniony",
+  "appearance.accentCustom": "Własny kolor",
+  "appearance.accentPicker": "Wybierz własny kolor akcentu",
+  "appearance.accentHex": "Kod szesnastkowy",
+  "appearance.accentUse": "Użyj",
+  "appearance.widgetColor": "Kolor widżetów",
+  "appearance.widgetColorHint": "Barwi karty widżetów pulpitu w trybie ciemnym i jasnym. Własny kolor widżetu, z jego menu kontekstowego, ma pierwszeństwo.",
+  "appearance.focusBorder": "Ramka w kolorze akcentu wokół aktywnego okna",
+  "appearance.focusBorderHint": "Ramka w kolorze akcentu pokazuje, które okno ma klawiaturę, także w aplikacjach Linuksa.",
+  "appearance.focusBorderWidth": "Szerokość ramki",
+  "appearance.focusBorderPx": "{n} px"
 }

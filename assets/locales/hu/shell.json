@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Ha nem menti őket, elvesznek.",
   "unsavedClose.discard": "Nem mentem",
   "unsavedClose.cancel": "Mégse",
-  "unsavedClose.save": "Mentés"
+  "unsavedClose.save": "Mentés",
+  "widgets.color": "Szín",
+  "widgets.color.default": "Alapértelmezett",
+  "widgets.color.accent": "Kiemelőszín",
+  "widgets.color.blue": "Kék",
+  "widgets.color.purple": "Lila",
+  "widgets.color.pink": "Rózsaszín",
+  "widgets.color.red": "Piros",
+  "widgets.color.orange": "Narancs",
+  "widgets.color.yellow": "Sárga",
+  "widgets.color.green": "Zöld",
+  "widgets.color.teal": "Kékeszöld",
+  "widgets.color.graphite": "Grafit"
 }

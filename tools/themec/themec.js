@@ -33,7 +33,8 @@
   // server/tests/theme_supports_test.mjs compares them). A name this LordOS doesn't know is only a warning: a theme made
   // for a newer one still installs, and Settings drops the name.
   const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons', 'fullscreenDesktops', 'cube'];
+    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons', 'fullscreenDesktops', 'cube',
+    'accentCustom', 'focusBorder', 'widgetColor'];
   // Names only LordOS's own themes may declare (sdk/thememeta.js OFFICIAL_ONLY): an error in a community theme. Empty
   // since 2026-12-06: community themes may list "cube" (AGENTS.md "The desktop cube"); they reach it through the SDK
   // (openCube, closeCube, cubeState), never through lord.cube itself (below).

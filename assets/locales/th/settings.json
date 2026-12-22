@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "ไม่ได้บนหน้าจอล็อก",
   "dock.cube.why.agent": "ไม่ได้ขณะที่เอเจนต์ AI ทำงานบนเดสก์ท็อป",
   "section.android": "Android",
-  "keywords.android": "android แอป โทรศัพท์ มือถือ apk f-droid google play คอนเทนเนอร์ ไมโครโฟน โฟลเดอร์ที่แชร์"
+  "keywords.android": "android แอป โทรศัพท์ มือถือ apk f-droid google play คอนเทนเนอร์ ไมโครโฟน โฟลเดอร์ที่แชร์",
+  "appearance.accentCustom": "สีของคุณเอง",
+  "appearance.accentPicker": "เลือกสีเน้นของคุณเอง",
+  "appearance.accentHex": "รหัสฐานสิบหก",
+  "appearance.accentUse": "ใช้",
+  "appearance.widgetColor": "สีของวิดเจ็ต",
+  "appearance.widgetColorHint": "แต่งสีการ์ดของวิดเจ็ตบนเดสก์ท็อปทั้งในโหมดมืดและสว่าง สีของวิดเจ็ตเองจากเมนูคลิกขวาจะมาก่อน",
+  "appearance.focusBorder": "ขอบสีเน้นที่หน้าต่างที่ใช้งานอยู่",
+  "appearance.focusBorderHint": "ขอบสีเน้นแสดงว่าหน้าต่างใดมีแป้นพิมพ์อยู่ รวมถึงแอป Linux",
+  "appearance.focusBorderWidth": "ความกว้างของขอบ",
+  "appearance.focusBorderPx": "{n} px"
 }

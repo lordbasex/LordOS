@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "اگر آپ انہیں محفوظ نہیں کرتے تو یہ ضائع ہو جائیں گی۔",
   "unsavedClose.discard": "محفوظ نہ کریں",
   "unsavedClose.cancel": "منسوخ کریں",
-  "unsavedClose.save": "محفوظ کریں"
+  "unsavedClose.save": "محفوظ کریں",
+  "widgets.color": "رنگ",
+  "widgets.color.default": "طے شدہ",
+  "widgets.color.accent": "نمایاں رنگ",
+  "widgets.color.blue": "نیلا",
+  "widgets.color.purple": "جامنی",
+  "widgets.color.pink": "گلابی",
+  "widgets.color.red": "سرخ",
+  "widgets.color.orange": "نارنجی",
+  "widgets.color.yellow": "پیلا",
+  "widgets.color.green": "سبز",
+  "widgets.color.teal": "فیروزی",
+  "widgets.color.graphite": "گریفائٹ"
 }

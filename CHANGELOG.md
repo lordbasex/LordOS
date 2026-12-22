@@ -40,6 +40,44 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Added
+- **Style settings: a custom accent color, an accent border on the active window and a color for the widgets (GitHub
+  #481).** Three optional settings, each offered and applied only for a style that lists its name in its theme.json
+  `supports`. Flow and Classic list all three. A community style opts in by declaring the names (`lord-themec` knows
+  them). Workspaces, Luna and any style that doesn't declare them never show the rows and never get the effects,
+  whatever `settings.json` says. All are off by default, under new keys, so there is no migration.
+  - **Accent color → "+"** (`accentCustom`, General tab): a swatch after the style's presets opens a color picker
+    under the row. It has 12 hues in five tones, a row of greys and a hex code field with **Use**. The arrow keys move
+    over the grid; Enter picks. It is drawn left to right in every language (`sdk/colorgrid.jsx` `ColorGridPicker`).
+    The color is saved as `settings.accentCustom` (`#rrggbb`) and `settings.accent` stays the preset's name, so another
+    style keeps its own preset. Picking a preset (in Settings or Flow's Control Center) clears it
+    (`accentPresetPatch`). The SDK's `ThemeProvider` puts the color into the tokens for every app, isolated apps
+    included through the published tokens, with `accentName: 'custom'`, so no preset shows as chosen. Flow's and
+    Classic's own chrome takes it through `themeStyleTokens(makeTheme(s), s)`, which community styles can call too.
+    GNOME and GTK apps get the hex through the portal, and the nearest of GNOME's named accents as the accent name.
+  - **Accent border on the active window** (`focusBorder`, Windows tab): a border in the accent, 1, 2, 3, 4 or 6 px
+    wide (`settings.focusBorder { on, width }`, 2 px when first turned on), around the window that has the keyboard.
+    The SDK's `WindowShell` draws it for every window a style frames, so Linux (Wayland and Xwayland) windows are
+    included, whether the theme frames them or they draw their own title bar. lord-server needed no change. The
+    border sits on the resize edge just outside the frame and covers nothing of the window; a maximized window gets
+    it just inside, and a full-screen one, the overview and a window in the middle of an effect get none. Only the
+    window that gains or loses the keyboard draws again (a boolean read from the windows' store).
+  - **Widgets color** (`widgetColor`, General tab): Automatic (the cards as before), the accent, or one of nine colors
+    (blue, purple, pink, red, orange, yellow, green, teal, graphite) for every desktop widget's card. Each widget can
+    also take its own color from **Color** in its right-click menu (`opts.color`; Default follows the Style setting).
+    One color serves day and night: it is mixed into the mode's own glass (`widgetSurface`), so a dark card stays
+    dark and a light one light, and the text keeps its contrast.
+  - The pure parts are in `sdk/stylecolorsmodel.js`, tested by `server/tests/style_colors_model_test.mjs` (45
+    checks). `server/tests/style_colors_scene` is a headless lord-server scene: with Flow (en, dark) and Classic (ar,
+    light) the border is off by default. Once on, there is exactly one border, just outside the focused window: a
+    LordOS window, a Linux window framed by the theme and a Linux window with its own frame (`build/deco-client`, now
+    built by `make test`). It follows the focus and the width, is absent in full screen, takes a custom accent and
+    goes back to the preset's. The widget card is tinted, the widget's own color wins, and Automatic brings the usual
+    card back. Settings shows the three rows and the picker opens. With Workspaces none of this happens and the rows
+    are absent. `theme_supports_test.mjs` checks the new names, the tabs' lists and Flow's and Classic's
+    declarations. Every text is in all 35 languages. Flow and Classic change in LordOS-themes-official and are pinned
+    here (`themes/upstream.json`).
+
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`

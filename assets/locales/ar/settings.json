@@ -1445,5 +1445,15 @@
   "dock.cube.why.locked": "ليس على شاشة القفل.",
   "dock.cube.why.agent": "ليس أثناء عمل وكيل ذكاء اصطناعي على سطح المكتب.",
   "section.android": "Android",
-  "keywords.android": "android تطبيقات هاتف جوال apk f-droid google play حاوية ميكروفون مجلد مشترك"
+  "keywords.android": "android تطبيقات هاتف جوال apk f-droid google play حاوية ميكروفون مجلد مشترك",
+  "appearance.accentCustom": "لون خاص بك",
+  "appearance.accentPicker": "اختر لون تمييز خاصًا بك",
+  "appearance.accentHex": "الرمز السداسي عشري",
+  "appearance.accentUse": "استخدام",
+  "appearance.widgetColor": "لون الأدوات",
+  "appearance.widgetColorHint": "يلوّن بطاقات أدوات سطح المكتب في الوضعين الداكن والفاتح. اللون الخاص بأداة من قائمتها السياقية له الأولوية.",
+  "appearance.focusBorder": "حدّ بلون التمييز حول النافذة النشطة",
+  "appearance.focusBorderHint": "حدّ بلون التمييز يبيّن أي نافذة لديها لوحة المفاتيح، بما فيها تطبيقات لينكس.",
+  "appearance.focusBorderWidth": "عرض الحدّ",
+  "appearance.focusBorderPx": "{n} بكسل"
 }

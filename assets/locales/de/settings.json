@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Nicht auf dem Sperrbildschirm.",
   "dock.cube.why.agent": "Nicht, während ein KI-Agent auf dem Schreibtisch arbeitet.",
   "section.android": "Android",
-  "keywords.android": "android apps telefon handy apk f-droid google play container mikrofon geteilter ordner"
+  "keywords.android": "android apps telefon handy apk f-droid google play container mikrofon geteilter ordner",
+  "appearance.accentCustom": "Eigene Farbe",
+  "appearance.accentPicker": "Eigene Akzentfarbe wählen",
+  "appearance.accentHex": "Hex-Code",
+  "appearance.accentUse": "Verwenden",
+  "appearance.widgetColor": "Farbe der Widgets",
+  "appearance.widgetColorHint": "Färbt die Karten der Schreibtisch-Widgets im dunklen und hellen Modus. Die eigene Farbe eines Widgets aus seinem Kontextmenü hat Vorrang.",
+  "appearance.focusBorder": "Akzentrahmen am aktiven Fenster",
+  "appearance.focusBorderHint": "Ein Rahmen in der Akzentfarbe zeigt, welches Fenster die Tastatur hat, auch bei Linux-Apps.",
+  "appearance.focusBorderWidth": "Rahmenbreite",
+  "appearance.focusBorderPx": "{n} px"
 }

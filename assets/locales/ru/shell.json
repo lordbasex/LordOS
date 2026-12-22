@@ -1130,5 +1130,17 @@
   "unsavedClose.body": "Если их не сохранить, они будут потеряны.",
   "unsavedClose.discard": "Не сохранять",
   "unsavedClose.cancel": "Отмена",
-  "unsavedClose.save": "Сохранить"
+  "unsavedClose.save": "Сохранить",
+  "widgets.color": "Цвет",
+  "widgets.color.default": "По умолчанию",
+  "widgets.color.accent": "Цвет акцента",
+  "widgets.color.blue": "Синий",
+  "widgets.color.purple": "Фиолетовый",
+  "widgets.color.pink": "Розовый",
+  "widgets.color.red": "Красный",
+  "widgets.color.orange": "Оранжевый",
+  "widgets.color.yellow": "Жёлтый",
+  "widgets.color.green": "Зелёный",
+  "widgets.color.teal": "Бирюзовый",
+  "widgets.color.graphite": "Графитовый"
 }

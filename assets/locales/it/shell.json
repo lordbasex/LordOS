@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Se non le salvi, andranno perse.",
   "unsavedClose.discard": "Non salvare",
   "unsavedClose.cancel": "Annulla",
-  "unsavedClose.save": "Salva"
+  "unsavedClose.save": "Salva",
+  "widgets.color": "Colore",
+  "widgets.color.default": "Predefinito",
+  "widgets.color.accent": "Colore di accento",
+  "widgets.color.blue": "Blu",
+  "widgets.color.purple": "Viola",
+  "widgets.color.pink": "Rosa",
+  "widgets.color.red": "Rosso",
+  "widgets.color.orange": "Arancione",
+  "widgets.color.yellow": "Giallo",
+  "widgets.color.green": "Verde",
+  "widgets.color.teal": "Verde acqua",
+  "widgets.color.graphite": "Grafite"
 }

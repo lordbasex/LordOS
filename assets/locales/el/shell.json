@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Αν δεν τις αποθηκεύσετε, θα χαθούν.",
   "unsavedClose.discard": "Χωρίς αποθήκευση",
   "unsavedClose.cancel": "Ακύρωση",
-  "unsavedClose.save": "Αποθήκευση"
+  "unsavedClose.save": "Αποθήκευση",
+  "widgets.color": "Χρώμα",
+  "widgets.color.default": "Προεπιλογή",
+  "widgets.color.accent": "Χρώμα έμφασης",
+  "widgets.color.blue": "Μπλε",
+  "widgets.color.purple": "Μωβ",
+  "widgets.color.pink": "Ροζ",
+  "widgets.color.red": "Κόκκινο",
+  "widgets.color.orange": "Πορτοκαλί",
+  "widgets.color.yellow": "Κίτρινο",
+  "widgets.color.green": "Πράσινο",
+  "widgets.color.teal": "Γαλαζοπράσινο",
+  "widgets.color.graphite": "Γραφίτης"
 }

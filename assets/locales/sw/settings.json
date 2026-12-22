@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Si kwenye skrini ya kufunga.",
   "dock.cube.why.agent": "Si wakati wakala wa AI anafanya kazi kwenye eneo-kazi.",
   "section.android": "Android",
-  "keywords.android": "android programu simu rununu apk f-droid google play kontena maikrofoni folda inayoshirikiwa"
+  "keywords.android": "android programu simu rununu apk f-droid google play kontena maikrofoni folda inayoshirikiwa",
+  "appearance.accentCustom": "Rangi yako",
+  "appearance.accentPicker": "Chagua rangi yako ya msisitizo",
+  "appearance.accentHex": "Msimbo wa heksa",
+  "appearance.accentUse": "Tumia",
+  "appearance.widgetColor": "Rangi ya wijeti",
+  "appearance.widgetColorHint": "Hupaka rangi kadi za wijeti za eneo-kazi, katika hali nyeusi na angavu. Rangi ya wijeti yenyewe, kutoka menyu yake ya kubofya kulia, hutangulia.",
+  "appearance.focusBorder": "Mpaka wa rangi ya msisitizo kwenye dirisha amilifu",
+  "appearance.focusBorderHint": "Mpaka wa rangi ya msisitizo huonyesha dirisha lenye kibodi, programu za Linux pia.",
+  "appearance.focusBorderWidth": "Upana wa mpaka",
+  "appearance.focusBorderPx": "{n} px"
 }

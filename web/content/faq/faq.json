@@ -806,6 +806,19 @@
           }
         },
         {
+          "id": "accent-focus-border",
+          "q": {
+            "en": "Can I pick my own accent color, see which window is active or color the widgets?",
+            "es": "¿Puedo elegir mi propio color de acento, ver qué ventana está activa o darles color a los widgets?",
+            "pt": "Posso escolher minha própria cor de destaque, ver qual janela está ativa ou dar cor aos widgets?"
+          },
+          "a": {
+            "en": "Yes, in development after 0.8.10.2 (the latest release), in the styles that offer it: Flow and Classic, and community styles that opt in. In Settings → Appearance → Style Settings, Accent color has a \"+\" for a color of your own (a palette or a hex code); the Windows tab has \"Accent border on the active window\", with its width, which also outlines Linux apps' windows; and Widgets color tints the desktop widgets, each of which can also take its own color from its right-click menu. All three are off until you choose them.",
+            "es": "Sí, en desarrollo después de la 0.8.10.2 (la última versión), en los estilos que lo ofrecen: Flow y Classic, y los estilos de la comunidad que lo adopten. En Ajustes → Apariencia → Ajustes del estilo, Color de acento tiene un \"+\" para un color propio (una paleta o un código hexadecimal); la pestaña Ventanas tiene \"Borde de acento en la ventana activa\", con su ancho, que también rodea las ventanas de las apps de Linux; y Color de los widgets tiñe los widgets del escritorio, cada uno de los cuales puede además tomar su propio color desde su menú contextual. Los tres están apagados hasta que los elijas.",
+            "pt": "Sim, em desenvolvimento depois da 0.8.10.2 (a versão mais recente), nos estilos que oferecem: Flow e Classic, e os estilos da comunidade que aderirem. Em Ajustes → Aparência → Ajustes do estilo, Cor de destaque tem um \"+\" para uma cor própria (uma paleta ou um código hexadecimal); a aba Janelas tem \"Borda de destaque na janela ativa\", com a largura, que também contorna as janelas dos apps do Linux; e Cor dos widgets tinge os widgets da área de trabalho, e cada um também pode ter a própria cor pelo menu de contexto. Os três ficam desligados até você escolher."
+          }
+        },
+        {
           "id": "desktop-icons",
           "q": {
             "en": "Can I put files and icons on the desktop?",

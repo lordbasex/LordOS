@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "ロック画面では使えません。",
   "dock.cube.why.agent": "AI エージェントがデスクトップで作業している間は使えません。",
   "section.android": "Android",
-  "keywords.android": "android アプリ 電話 スマホ apk f-droid google play コンテナ マイク 共有フォルダ"
+  "keywords.android": "android アプリ 電話 スマホ apk f-droid google play コンテナ マイク 共有フォルダ",
+  "appearance.accentCustom": "独自の色",
+  "appearance.accentPicker": "独自のアクセントカラーを選択",
+  "appearance.accentHex": "16進コード",
+  "appearance.accentUse": "使用",
+  "appearance.widgetColor": "ウィジェットの色",
+  "appearance.widgetColorHint": "デスクトップのウィジェットのカードを、ダークモードとライトモードで色付けします。ウィジェットの右クリックメニューで選んだ個別の色が優先されます。",
+  "appearance.focusBorder": "アクティブウインドウのアクセント枠",
+  "appearance.focusBorderHint": "アクセントカラーの枠で、キーボード入力を受けているウインドウがわかります。Linux アプリも対象です。",
+  "appearance.focusBorderWidth": "枠の太さ",
+  "appearance.focusBorderPx": "{n} px"
 }

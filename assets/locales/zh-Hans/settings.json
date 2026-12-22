@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "锁定屏幕上不可用。",
   "dock.cube.why.agent": "AI 智能体在桌面上工作时不可用。",
   "section.android": "Android",
-  "keywords.android": "android 应用 手机 移动 apk f-droid google play 容器 麦克风 共享文件夹"
+  "keywords.android": "android 应用 手机 移动 apk f-droid google play 容器 麦克风 共享文件夹",
+  "appearance.accentCustom": "自定颜色",
+  "appearance.accentPicker": "选择自定强调色",
+  "appearance.accentHex": "十六进制代码",
+  "appearance.accentUse": "使用",
+  "appearance.widgetColor": "小组件颜色",
+  "appearance.widgetColorHint": "在深色和浅色模式下为桌面小组件的卡片着色。小组件右键菜单中设定的颜色优先。",
+  "appearance.focusBorder": "活动窗口的强调色边框",
+  "appearance.focusBorderHint": "强调色边框显示哪个窗口拥有键盘，包括 Linux 应用。",
+  "appearance.focusBorderWidth": "边框宽度",
+  "appearance.focusBorderPx": "{n} 像素"
 }

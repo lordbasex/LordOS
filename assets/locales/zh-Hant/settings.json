@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "鎖定畫面上無法使用。",
   "dock.cube.why.agent": "AI 代理在桌面上工作時無法使用。",
   "section.android": "Android",
-  "keywords.android": "android app 手機 行動 apk f-droid google play 容器 麥克風 共享資料夾"
+  "keywords.android": "android app 手機 行動 apk f-droid google play 容器 麥克風 共享資料夾",
+  "appearance.accentCustom": "自訂顏色",
+  "appearance.accentPicker": "選擇自訂強調色",
+  "appearance.accentHex": "十六進位代碼",
+  "appearance.accentUse": "使用",
+  "appearance.widgetColor": "小工具顏色",
+  "appearance.widgetColorHint": "在深色與淺色模式下為桌面小工具的卡片著色。小工具右鍵選單中設定的顏色優先。",
+  "appearance.focusBorder": "作用中視窗的強調色邊框",
+  "appearance.focusBorderHint": "強調色邊框顯示哪個視窗擁有鍵盤，包括 Linux 應用程式。",
+  "appearance.focusBorderWidth": "邊框寬度",
+  "appearance.focusBorderPx": "{n} 像素"
 }

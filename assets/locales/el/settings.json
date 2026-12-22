@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Όχι στην οθόνη κλειδώματος.",
   "dock.cube.why.agent": "Όχι όσο ένας πράκτορας ΤΝ εργάζεται στην επιφάνεια εργασίας.",
   "section.android": "Android",
-  "keywords.android": "android εφαρμογές τηλέφωνο κινητό apk f-droid google play κοντέινερ μικρόφωνο κοινόχρηστος φάκελος"
+  "keywords.android": "android εφαρμογές τηλέφωνο κινητό apk f-droid google play κοντέινερ μικρόφωνο κοινόχρηστος φάκελος",
+  "appearance.accentCustom": "Δικό σας χρώμα",
+  "appearance.accentPicker": "Επιλέξτε δικό σας χρώμα έμφασης",
+  "appearance.accentHex": "Δεκαεξαδικός κωδικός",
+  "appearance.accentUse": "Χρήση",
+  "appearance.widgetColor": "Χρώμα των widget",
+  "appearance.widgetColorHint": "Χρωματίζει τις κάρτες των widget της επιφάνειας εργασίας, σε σκοτεινή και φωτεινή λειτουργία. Το δικό χρώμα ενός widget, από το μενού περιβάλλοντός του, έχει προτεραιότητα.",
+  "appearance.focusBorder": "Περίγραμμα έμφασης στο ενεργό παράθυρο",
+  "appearance.focusBorderHint": "Ένα περίγραμμα στο χρώμα έμφασης δείχνει ποιο παράθυρο έχει το πληκτρολόγιο, και στις εφαρμογές Linux.",
+  "appearance.focusBorderWidth": "Πάχος περιγράμματος",
+  "appearance.focusBorderPx": "{n} px"
 }

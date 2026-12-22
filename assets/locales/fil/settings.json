@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Hindi sa lock screen.",
   "dock.cube.why.agent": "Hindi habang may AI agent na gumagawa sa desktop.",
   "section.android": "Android",
-  "keywords.android": "android mga app telepono mobile apk f-droid google play container mikropono shared na folder"
+  "keywords.android": "android mga app telepono mobile apk f-droid google play container mikropono shared na folder",
+  "appearance.accentCustom": "Sariling kulay",
+  "appearance.accentPicker": "Pumili ng sariling accent color",
+  "appearance.accentHex": "Hex code",
+  "appearance.accentUse": "Gamitin",
+  "appearance.widgetColor": "Kulay ng mga widget",
+  "appearance.widgetColorHint": "Kinukulayan ang mga card ng mga widget sa desktop, sa dark at light mode. Mauuna ang sariling kulay ng isang widget, mula sa right-click menu nito.",
+  "appearance.focusBorder": "Accent na border sa aktibong window",
+  "appearance.focusBorderHint": "Ipinapakita ng border na kulay-accent kung aling window ang may keyboard, kasama ang mga Linux app.",
+  "appearance.focusBorderWidth": "Kapal ng border",
+  "appearance.focusBorderPx": "{n} px"
 }

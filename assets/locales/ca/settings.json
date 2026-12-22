@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "No a la pantalla de bloqueig.",
   "dock.cube.why.agent": "No mentre un agent d'IA treballa a l'escriptori.",
   "section.android": "Android",
-  "keywords.android": "android apps telèfon mòbil apk f-droid google play contenidor micròfon carpeta compartida"
+  "keywords.android": "android apps telèfon mòbil apk f-droid google play contenidor micròfon carpeta compartida",
+  "appearance.accentCustom": "Color propi",
+  "appearance.accentPicker": "Tria un color d’accent propi",
+  "appearance.accentHex": "Codi hexadecimal",
+  "appearance.accentUse": "Utilitza",
+  "appearance.widgetColor": "Color dels ginys",
+  "appearance.widgetColorHint": "Tenyeix les targetes dels ginys de l’escriptori, en mode fosc i clar. El color propi d’un giny, des del menú contextual, té prioritat.",
+  "appearance.focusBorder": "Vora d’accent a la finestra activa",
+  "appearance.focusBorderHint": "Una vora del color d’accent mostra quina finestra té el teclat, també a les apps de Linux.",
+  "appearance.focusBorderWidth": "Amplada de la vora",
+  "appearance.focusBorderPx": "{n} px"
 }

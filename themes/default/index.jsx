@@ -11,6 +11,7 @@ import {
   openOverview, closeOverview, toggleOverview, LevelHud, useStore, notifyHistory, menuBarEveryDisplay, hasBar, displayAt, keepWindowsInWorkAreas,
   barHideMode, useHiddenBars,
   snapPreview, titleBarPx,
+  themeStyleTokens,
   guestAppsMode,
   windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
   DesktopIcons, setDesktopFocus, deskIconsPrefs,
@@ -160,7 +161,8 @@ function App() {
   const [s] = useTrackedSettings();   // the desktop renders again only for the settings it reads (sdk/settings.js)
   // the same tokens until a setting they read changes: a window's title or a timer re-rendering the desktop must not
   // re-render every window and widget with it (0.8.9.6.2 QA: ~4300 nodes a second while a terminal's title spun)
-  const t = useMemo(() => makeTheme(s), [s]);
+  // the person's own accent, when chosen (Style settings → Accent color → "+"; theme.json "accentCustom", LordOS #481)
+  const t = useMemo(() => themeStyleTokens(makeTheme(s), s), [s]);
   const { windows, mounted, focused } = useWindows();
   const preview = useStore(snapPreview);
   const top = mounted[mounted.length - 1];

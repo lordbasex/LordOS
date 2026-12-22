@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Inte på låsskärmen.",
   "dock.cube.why.agent": "Inte medan en AI-agent arbetar på skrivbordet.",
   "section.android": "Android",
-  "keywords.android": "android appar telefon mobil apk f-droid google play container mikrofon delad mapp"
+  "keywords.android": "android appar telefon mobil apk f-droid google play container mikrofon delad mapp",
+  "appearance.accentCustom": "Egen färg",
+  "appearance.accentPicker": "Välj en egen accentfärg",
+  "appearance.accentHex": "Hexkod",
+  "appearance.accentUse": "Använd",
+  "appearance.widgetColor": "Widgetarnas färg",
+  "appearance.widgetColorHint": "Tonar skrivbordswidgetarnas kort i mörkt och ljust läge. En widgets egen färg, från dess snabbmeny, går först.",
+  "appearance.focusBorder": "Accentram runt det aktiva fönstret",
+  "appearance.focusBorderHint": "En ram i accentfärgen visar vilket fönster som har tangentbordet, även för Linux-appar.",
+  "appearance.focusBorderWidth": "Ramens bredd",
+  "appearance.focusBorderPx": "{n} px"
 }

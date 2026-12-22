@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "Tidak di layar kunci.",
   "dock.cube.why.agent": "Tidak saat agen AI bekerja di desktop.",
   "section.android": "Android",
-  "keywords.android": "android aplikasi ponsel apk f-droid google play wadah mikrofon folder bersama"
+  "keywords.android": "android aplikasi ponsel apk f-droid google play wadah mikrofon folder bersama",
+  "appearance.accentCustom": "Warna sendiri",
+  "appearance.accentPicker": "Pilih warna aksen sendiri",
+  "appearance.accentHex": "Kode heksadesimal",
+  "appearance.accentUse": "Gunakan",
+  "appearance.widgetColor": "Warna widget",
+  "appearance.widgetColorHint": "Mewarnai kartu widget desktop, dalam mode gelap dan terang. Warna milik sebuah widget, dari menu klik kanannya, didahulukan.",
+  "appearance.focusBorder": "Bingkai aksen pada jendela aktif",
+  "appearance.focusBorderHint": "Bingkai berwarna aksen menunjukkan jendela mana yang memegang keyboard, termasuk aplikasi Linux.",
+  "appearance.focusBorderWidth": "Lebar bingkai",
+  "appearance.focusBorderPx": "{n} px"
 }

@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Saxlamasanız, itəcəklər.",
   "unsavedClose.discard": "Saxlama",
   "unsavedClose.cancel": "Ləğv et",
-  "unsavedClose.save": "Saxla"
+  "unsavedClose.save": "Saxla",
+  "widgets.color": "Rəng",
+  "widgets.color.default": "Standart",
+  "widgets.color.accent": "Vurğu rəngi",
+  "widgets.color.blue": "Mavi",
+  "widgets.color.purple": "Bənövşəyi",
+  "widgets.color.pink": "Çəhrayı",
+  "widgets.color.red": "Qırmızı",
+  "widgets.color.orange": "Narıncı",
+  "widgets.color.yellow": "Sarı",
+  "widgets.color.green": "Yaşıl",
+  "widgets.color.teal": "Firuzəyi",
+  "widgets.color.graphite": "Qrafit"
 }

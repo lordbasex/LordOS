@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "Jika tidak disimpan, perubahan akan hilang.",
   "unsavedClose.discard": "Jangan simpan",
   "unsavedClose.cancel": "Batal",
-  "unsavedClose.save": "Simpan"
+  "unsavedClose.save": "Simpan",
+  "widgets.color": "Warna",
+  "widgets.color.default": "Bawaan",
+  "widgets.color.accent": "Warna aksen",
+  "widgets.color.blue": "Biru",
+  "widgets.color.purple": "Ungu",
+  "widgets.color.pink": "Merah muda",
+  "widgets.color.red": "Merah",
+  "widgets.color.orange": "Oranye",
+  "widgets.color.yellow": "Kuning",
+  "widgets.color.green": "Hijau",
+  "widgets.color.teal": "Hijau toska",
+  "widgets.color.graphite": "Grafit"
 }

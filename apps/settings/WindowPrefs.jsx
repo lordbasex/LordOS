@@ -10,6 +10,9 @@
 //   Tiling menu on the maximize button   (0.8.10) on by default (sdk/maximizemenu.jsx), next to the tiling switch
 //   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
 //   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
+//   Accent border on the active window   (0.8.10.3, GitHub #481) off by default, with its width (1–6 px): only for a style
+//                       that lists "focusBorder" in its theme.json "supports" (`focusBorder`); drawn by the SDK's WindowShell
+//                       (sdk/stylecolorsmodel.js), Linux apps' windows included
 //   Menus for GNOME apps in the menu bar   (0.8.10) on by default, only for a style whose window menu opens from a menu
 //                       bar (Flow: sdk/gtkmenusmodel.js gtkMenusTheme), GTK apps' menus from LordOS's map (sdk/gtkmenus.js)
 // (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",
@@ -22,7 +25,7 @@ import {
   View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, Stepper, Button, spacing, direction, themeSupports,
   WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling, maximizeMenuOn,
   titleBarDefault, titleBarRange, titleBarHeight, titleBarHeightPref, titleBarHeightPatch, themeTitleBar, runningTheme, gtkMenusOn,
-  WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch,
+  WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, FOCUS_BORDER_WIDTHS, focusBorderPrefs, focusBorderPatch,
 } from '@lordos/sdk';
 import { Section, SettingRow } from './ui.jsx';
 
@@ -127,7 +130,29 @@ export function WindowSideRow({ theme, hint }) {
   );
 }
 
-export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, gtkMenus: showGtkMenus = false, theme = null }) {
+// The accent border on the active window and, while it is on, its width.
+function FocusBorderRows() {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const p = focusBorderPrefs(s.focusBorder);
+  return (
+    <>
+      <SettingRow label={tr('settings.appearance.focusBorder')} hint={tr('settings.appearance.focusBorderHint')}>
+        <Toggle small on={p.on} onChange={(on) => set(focusBorderPatch(s, { on }))} />
+      </SettingRow>
+      {p.on ? (
+        <SettingRow label={tr('settings.appearance.focusBorderWidth')}>
+          <View style={{ direction: 'ltr' }}>
+            <Segmented small appearance="neutral" value={p.width} onChange={(width) => set(focusBorderPatch(s, { width }))}
+              options={FOCUS_BORDER_WIDTHS.map((v) => [v, tr('settings.appearance.focusBorderPx', { n: v })])} />
+          </View>
+        </SettingRow>
+      ) : null}
+    </>
+  );
+}
+
+export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, gtkMenus: showGtkMenus = false, focusBorder: showBorder = false, theme = null }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const size = windowButtonSizePref(s);
@@ -160,6 +185,7 @@ export function WindowPrefs({ size: showSize = true, tiling: showTiling = true, 
           <Toggle small on={maximizeMenuOn(s)} onChange={(windowMaximizeMenu) => set({ windowMaximizeMenu })} />
         </SettingRow>
       ) : null}
+      {showBorder ? <FocusBorderRows /> : null}
       {showGtkMenus ? (
         <SettingRow label={tr('settings.dock.gtkMenus.label')} hint={tr('settings.dock.gtkMenus.footer')}>
           <Toggle small on={gtkMenusOn(s)} onChange={(gtkAppMenus) => set({ gtkAppMenus })} />

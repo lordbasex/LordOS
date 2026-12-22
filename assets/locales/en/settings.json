@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Not on the lock screen.",
   "dock.cube.why.agent": "Not while an AI agent is working on the desktop.",
   "section.android": "Android",
-  "keywords.android": "android apps phone mobile apk f-droid google play container microphone shared folder"
+  "keywords.android": "android apps phone mobile apk f-droid google play container microphone shared folder",
+  "appearance.accentCustom": "Your own color",
+  "appearance.accentPicker": "Choose your own accent color",
+  "appearance.accentHex": "Hex code",
+  "appearance.accentUse": "Use",
+  "appearance.widgetColor": "Widgets color",
+  "appearance.widgetColorHint": "Tints the desktop widgets' cards, in dark and light mode. A widget's own color, from its right-click menu, comes first.",
+  "appearance.focusBorder": "Accent border on the active window",
+  "appearance.focusBorderHint": "A border in the accent color shows which window has the keyboard, Linux apps included.",
+  "appearance.focusBorderWidth": "Border width",
+  "appearance.focusBorderPx": "{n} px"
 }

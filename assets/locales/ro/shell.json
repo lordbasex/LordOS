@@ -1130,5 +1130,17 @@
   "unsavedClose.body": "Dacă nu le salvați, se vor pierde.",
   "unsavedClose.discard": "Nu salva",
   "unsavedClose.cancel": "Anulează",
-  "unsavedClose.save": "Salvează"
+  "unsavedClose.save": "Salvează",
+  "widgets.color": "Culoare",
+  "widgets.color.default": "Implicit",
+  "widgets.color.accent": "Culoare de accent",
+  "widgets.color.blue": "Albastru",
+  "widgets.color.purple": "Mov",
+  "widgets.color.pink": "Roz",
+  "widgets.color.red": "Roșu",
+  "widgets.color.orange": "Portocaliu",
+  "widgets.color.yellow": "Galben",
+  "widgets.color.green": "Verde",
+  "widgets.color.teal": "Turcoaz",
+  "widgets.color.graphite": "Grafit"
 }

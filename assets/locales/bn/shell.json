@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "সংরক্ষণ না করলে এগুলো হারিয়ে যাবে।",
   "unsavedClose.discard": "সংরক্ষণ করবেন না",
   "unsavedClose.cancel": "বাতিল",
-  "unsavedClose.save": "সংরক্ষণ করুন"
+  "unsavedClose.save": "সংরক্ষণ করুন",
+  "widgets.color": "রং",
+  "widgets.color.default": "ডিফল্ট",
+  "widgets.color.accent": "অ্যাকসেন্ট রং",
+  "widgets.color.blue": "নীল",
+  "widgets.color.purple": "বেগুনি",
+  "widgets.color.pink": "গোলাপি",
+  "widgets.color.red": "লাল",
+  "widgets.color.orange": "কমলা",
+  "widgets.color.yellow": "হলুদ",
+  "widgets.color.green": "সবুজ",
+  "widgets.color.teal": "নীলচে সবুজ",
+  "widgets.color.graphite": "গ্রাফাইট"
 }

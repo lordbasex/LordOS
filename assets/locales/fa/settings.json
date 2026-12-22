@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "نه روی صفحهٔ قفل.",
   "dock.cube.why.agent": "نه وقتی یک عامل هوش مصنوعی روی میزکار کار می‌کند.",
   "section.android": "Android",
-  "keywords.android": "android برنامه‌ها تلفن موبایل apk f-droid google play کانتینر میکروفون پوشه مشترک"
+  "keywords.android": "android برنامه‌ها تلفن موبایل apk f-droid google play کانتینر میکروفون پوشه مشترک",
+  "appearance.accentCustom": "رنگ دلخواه",
+  "appearance.accentPicker": "انتخاب رنگ تأکید دلخواه",
+  "appearance.accentHex": "کد هگز",
+  "appearance.accentUse": "استفاده",
+  "appearance.widgetColor": "رنگ ابزارک‌ها",
+  "appearance.widgetColorHint": "کارت‌های ابزارک‌های میزکار را در حالت تیره و روشن رنگی می‌کند. رنگ خودِ هر ابزارک، از منوی راست‌کلیک آن، اولویت دارد.",
+  "appearance.focusBorder": "حاشیهٔ رنگ تأکید دور پنجرهٔ فعال",
+  "appearance.focusBorderHint": "حاشیه‌ای به رنگ تأکید نشان می‌دهد صفحه‌کلید در اختیار کدام پنجره است، برنامه‌های لینوکس هم.",
+  "appearance.focusBorderWidth": "ضخامت حاشیه",
+  "appearance.focusBorderPx": "{n} پیکسل"
 }

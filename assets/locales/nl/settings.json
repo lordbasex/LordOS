@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "Niet op het vergrendelscherm.",
   "dock.cube.why.agent": "Niet terwijl een AI-agent op het bureaublad werkt.",
   "section.android": "Android",
-  "keywords.android": "android apps telefoon mobiel apk f-droid google play container microfoon gedeelde map"
+  "keywords.android": "android apps telefoon mobiel apk f-droid google play container microfoon gedeelde map",
+  "appearance.accentCustom": "Eigen kleur",
+  "appearance.accentPicker": "Kies een eigen accentkleur",
+  "appearance.accentHex": "Hexcode",
+  "appearance.accentUse": "Gebruiken",
+  "appearance.widgetColor": "Kleur van de widgets",
+  "appearance.widgetColorHint": "Kleurt de kaarten van de bureaubladwidgets, in donkere en lichte modus. De eigen kleur van een widget, uit het contextmenu, gaat voor.",
+  "appearance.focusBorder": "Accentrand om het actieve venster",
+  "appearance.focusBorderHint": "Een rand in de accentkleur laat zien welk venster het toetsenbord heeft, ook bij Linux-apps.",
+  "appearance.focusBorderWidth": "Randbreedte",
+  "appearance.focusBorderPx": "{n} px"
 }

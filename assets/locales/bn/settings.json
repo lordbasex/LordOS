@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "লক স্ক্রিনে নয়।",
   "dock.cube.why.agent": "কোনো এআই এজেন্ট ডেস্কটপে কাজ করার সময় নয়।",
   "section.android": "Android",
-  "keywords.android": "android অ্যাপ ফোন মোবাইল apk f-droid google play কন্টেইনার মাইক্রোফোন শেয়ার করা ফোল্ডার"
+  "keywords.android": "android অ্যাপ ফোন মোবাইল apk f-droid google play কন্টেইনার মাইক্রোফোন শেয়ার করা ফোল্ডার",
+  "appearance.accentCustom": "নিজের রং",
+  "appearance.accentPicker": "নিজের অ্যাকসেন্ট রং বেছে নিন",
+  "appearance.accentHex": "হেক্স কোড",
+  "appearance.accentUse": "ব্যবহার করুন",
+  "appearance.widgetColor": "উইজেটের রং",
+  "appearance.widgetColorHint": "ডেস্কটপ উইজেটের কার্ডগুলো ডার্ক ও লাইট মোডে রাঙায়। কোনো উইজেটের নিজের রং, তার রাইট-ক্লিক মেনু থেকে, আগে প্রাধান্য পায়।",
+  "appearance.focusBorder": "সক্রিয় উইন্ডোতে অ্যাকসেন্ট সীমানা",
+  "appearance.focusBorderHint": "অ্যাকসেন্ট রঙের সীমানা দেখায় কোন উইন্ডোর কাছে কীবোর্ড আছে, Linux অ্যাপসহ।",
+  "appearance.focusBorderWidth": "সীমানার প্রস্থ",
+  "appearance.focusBorderPx": "{n} px"
 }

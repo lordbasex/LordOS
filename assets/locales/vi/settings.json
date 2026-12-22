@@ -1390,5 +1390,15 @@
   "dock.cube.why.locked": "Không trên màn hình khóa.",
   "dock.cube.why.agent": "Không khi một tác tử AI đang làm việc trên màn hình nền.",
   "section.android": "Android",
-  "keywords.android": "android ứng dụng điện thoại di động apk f-droid google play vùng chứa micrô thư mục chia sẻ"
+  "keywords.android": "android ứng dụng điện thoại di động apk f-droid google play vùng chứa micrô thư mục chia sẻ",
+  "appearance.accentCustom": "Màu riêng",
+  "appearance.accentPicker": "Chọn màu nhấn riêng",
+  "appearance.accentHex": "Mã hex",
+  "appearance.accentUse": "Dùng",
+  "appearance.widgetColor": "Màu tiện ích",
+  "appearance.widgetColorHint": "Tô màu thẻ của các tiện ích trên màn hình, ở chế độ tối và sáng. Màu riêng của một tiện ích, từ menu chuột phải của nó, được ưu tiên.",
+  "appearance.focusBorder": "Viền màu nhấn trên cửa sổ đang hoạt động",
+  "appearance.focusBorderHint": "Viền màu nhấn cho biết cửa sổ nào đang nhận bàn phím, kể cả ứng dụng Linux.",
+  "appearance.focusBorderWidth": "Độ dày viền",
+  "appearance.focusBorderPx": "{n} px"
 }

@@ -1401,5 +1401,15 @@
   "dock.cube.why.locked": "لاک اسکرین پر نہیں۔",
   "dock.cube.why.agent": "جب کوئی اے آئی ایجنٹ ڈیسک ٹاپ پر کام کر رہا ہو تو نہیں۔",
   "section.android": "Android",
-  "keywords.android": "android ایپس فون موبائل apk f-droid google play کنٹینر مائیکروفون مشترکہ فولڈر"
+  "keywords.android": "android ایپس فون موبائل apk f-droid google play کنٹینر مائیکروفون مشترکہ فولڈر",
+  "appearance.accentCustom": "اپنا رنگ",
+  "appearance.accentPicker": "اپنا نمایاں رنگ منتخب کریں",
+  "appearance.accentHex": "ہیکس کوڈ",
+  "appearance.accentUse": "استعمال کریں",
+  "appearance.widgetColor": "ویجٹس کا رنگ",
+  "appearance.widgetColorHint": "ڈیسک ٹاپ ویجٹس کے کارڈز کو تاریک اور روشن موڈ میں رنگتا ہے۔ کسی ویجٹ کا اپنا رنگ، اس کے رائٹ کلک مینو سے، پہلے آتا ہے۔",
+  "appearance.focusBorder": "فعال ونڈو پر نمایاں رنگ کا بارڈر",
+  "appearance.focusBorderHint": "نمایاں رنگ کا بارڈر دکھاتا ہے کہ کی بورڈ کس ونڈو کے پاس ہے، لینکس ایپس سمیت۔",
+  "appearance.focusBorderWidth": "بارڈر کی چوڑائی",
+  "appearance.focusBorderPx": "{n} px"
 }

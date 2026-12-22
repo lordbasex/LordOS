@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "اگر ذخیره‌شان نکنید، از دست می‌روند.",
   "unsavedClose.discard": "ذخیره نکن",
   "unsavedClose.cancel": "لغو",
-  "unsavedClose.save": "ذخیره"
+  "unsavedClose.save": "ذخیره",
+  "widgets.color": "رنگ",
+  "widgets.color.default": "پیش‌فرض",
+  "widgets.color.accent": "رنگ تأکید",
+  "widgets.color.blue": "آبی",
+  "widgets.color.purple": "بنفش",
+  "widgets.color.pink": "صورتی",
+  "widgets.color.red": "قرمز",
+  "widgets.color.orange": "نارنجی",
+  "widgets.color.yellow": "زرد",
+  "widgets.color.green": "سبز",
+  "widgets.color.teal": "فیروزه‌ای",
+  "widgets.color.graphite": "گرافیتی"
 }
