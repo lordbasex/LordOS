@@ -7,6 +7,11 @@
  * memory, as gpu_tex_read_rows does. Its context is never left current: whatever context was current before a call
  * (gpu.c's) is current again after it.
  *
+ * The CPU path's second user (wl.c, GitHub #398): a Linux app that renders on the GPU (Chromium, Brave) keeps sending
+ * tiled dmabufs when the desktop is composed on the CPU (a session in the background that a remote viewer watches, a
+ * lock, screen recording, protected windows with a viewer). They are read back here (dmaread_rows_alpha) instead of
+ * being refused, which killed the app, or held unshown, which froze it until the GPU came back.
+ *
  * Built without Mesa (no -DLORD_GPU) dmaread_import and dmaread_out_new return NULL, the rest -1. */
 #ifndef LORD_GPU_DMAREAD_H
 #define LORD_GPU_DMAREAD_H
@@ -27,6 +32,8 @@ int dmaread_node_valid(const char *node);
  * render node node (dmaread_node_valid). The node's device and context are made on first use and kept; a node that
  * failed once isn't tried again. NULL if it can't be imported. */
 DmaImg *dmaread_import(const char *node, int fd, int w, int h, int stride, uint32_t fourcc, uint64_t mod);
+/* The same with the plane's offset in its dmabuf (a Wayland client's buffer may not start at 0) */
+DmaImg *dmaread_import_at(const char *node, int fd, uint32_t offset, int w, int h, int stride, uint32_t fourcc, uint64_t mod);
 /* Rows [y, y + h) of the picture into px (w × h of the import, w * 4 bytes a row, rows top to bottom), as the B, G, R, X
  * bytes of x8r8g8b8 (X 255); flip: the buffer's first row is the picture's bottom. 0 on success, -1 on failure. */
 int  dmaread_rows(DmaImg *im, uint8_t *px, int y, int h, int flip);
@@ -34,6 +41,10 @@ int  dmaread_rows(DmaImg *im, uint8_t *px, int y, int h, int flip);
  * still holds that picture, the rows are first compared with it on the GPU (GL_EXT_occlusion_query_boolean) and not read
  * when nothing in them changed. 1 read, 0 the same (px untouched), -1 failure. key NULL: always read */
 int  dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void *key);
+/* The whole picture into px (w × h, w * 4 bytes a row, top to bottom) with its own alpha: the B, G, R, A bytes of
+ * a8r8g8b8 as the buffer holds them (premultiplied stays premultiplied); a format without alpha reads A 255. For the
+ * CPU path's Wayland buffers (wl.c: a GPU app's dmabuf while the desktop is composed on the CPU). 0 or -1. */
+int  dmaread_rows_alpha(DmaImg *im, uint8_t *px);
 void dmaread_free(DmaImg *im);
 
 /* Linear copies for the desktop's GPU (docs/MACHINES-GPU.md, "A vGPU's picture without a readback"): a buffer of the
