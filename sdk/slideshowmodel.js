@@ -1,10 +1,11 @@
 // slideshowmodel.js — the wallpaper slideshow's decisions, as plain functions with no imports (0.8.9; tests:
 // server/tests/slideshow_model_test.mjs). The SDK draws it (sdk/slideshow.jsx); a theme turns it on by declaring
-// "wallpaper": { "slideshow": true } in its theme.json (sdk/thememeta.js). Workspaces is the only one today.
+// "wallpaper": { "slideshow": true } in its theme.json (sdk/thememeta.js): Workspaces since 0.8.9, Flow since 0.8.10.3.
 //
 // settings.slideshow = { on, category, every, perDisplay }:
 //   on          off by default
-//   category    a wallpaper category (sdk/wallpapers.js), its pictures in turn
+//   category    a wallpaper category (sdk/wallpapers.js), its pictures in turn; 'mine' is the person's own pictures
+//               (settings.wallpaperImages, Settings → Wallpaper → Your pictures; since 0.8.10.3, GitHub #478)
 //   every       seconds between changes, one of SLIDESHOW_EVERY
 //   perDisplay  several displays: each its own picture and its own shuffled order, changes staggered
 
@@ -35,10 +36,12 @@ export function slideshowPatch(s, change) {
 // Choosing a still picture or a video (Settings, the Control Center) ends the slideshow; nothing when it is off.
 export const slideshowStop = (s) => (slideshowPrefs(s).on ? { slideshow: { ...slideshowPrefs(s), on: false } } : {});
 
-// The categories it can go through: two pictures or more, in the order given (WALLPAPER_CATEGORIES first).
+// The categories it can go through: two pictures or more, in the order given (WALLPAPER_CATEGORIES first). The person's
+// own pictures ('mine') are one too since 0.8.10.3 (GitHub #478), when the list carries them (sdk/slideshow.jsx
+// withDownloadedStills).
 export function slideshowCategories(list, order = []) {
   const count = {};
-  for (const w of list || []) if (w && w.category && w.category !== 'mine') count[w.category] = (count[w.category] || 0) + 1;
+  for (const w of list || []) if (w && w.category) count[w.category] = (count[w.category] || 0) + 1;
   const cats = Object.keys(count).filter((c) => count[c] >= 2);
   const at = (c) => (order.includes(c) ? order.indexOf(c) : order.length);
   return cats.sort((a, b) => at(a) - at(b) || (a < b ? -1 : a > b ? 1 : 0));

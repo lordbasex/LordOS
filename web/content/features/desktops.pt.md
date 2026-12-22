@@ -20,6 +20,7 @@ Os quatro rodam sobre o mesmo servidor gráfico, o mesmo motor de interface e os
 - **Sempre no topo** no menu da janela deixa uma janela por cima das outras enquanto você digita em outra (desde a 0.8.9.5, em todos os desktops do LordOS; os apps X11 também podem pedir isso).
 - **Minimizar ao clicar** (em desenvolvimento, GitHub #427; desativado por padrão). Ajustes → Mesa e Dock: um clique no ícone do Dock ou da barra de tarefas do app que está na frente minimiza todas as suas janelas, e outro clique as traz de volta; um app que está atrás de outro continua vindo para a frente. No Flow, Classic, Luna e Cube, igual para apps do LordOS, isolados e Linux.
 - **Alt+F4 fecha a janela que está na frente** em todos os desktops do LordOS (desde a 0.8.10.2; antes, só no Classic e no Luna), seja um app do LordOS, do Linux ou do Android (os apps Android continuam em desenvolvimento). É a tecla que o Fechar do menu da janela mostra.
+- **Uma apresentação de fundos** (desde a 0.8.10.3, em desenvolvimento; antes, só no Workspaces). Ajustes → Papel de parede → *Mudar o fundo automaticamente* percorre uma categoria com uma transição lenta, e a categoria pode ser **Suas imagens**: escolha várias imagens de uma vez, ou *Adicionar uma pasta…* para incluir cada PNG e JPEG de uma pasta (até 60 imagens), e depois *Usar como apresentação*.
 - **Desktops** com uma Visão geral, desde a 0.8.7, e um seletor de apps no ❖Tab.
 
 **Para quem é:** quem quer começar a trabalhar sem aprender nada novo.

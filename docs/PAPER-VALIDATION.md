@@ -378,6 +378,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 |---|---|---|---|
 | 8 | Settings → Desktop & Dock → Minimize on click, off by default: a click on the Dock or taskbar icon of the app in front minimizes all its windows on the desktop in view, the next click brings back the ones it minimized (or else the most recent), an app behind another one comes forward as before; the menu's Open and keyboard shortcuts never minimize; Flow, Classic, Luna and Cube, community themes through `"supports"` `dockClickMinimize`; LordOS, isolated and Linux windows alike | Test (`dock-model-test`: `dockClickAction` and the wiring; `theme-supports-test`; `tests/app_scene_headless.sh bar_dock_options_scene`: a native window through `dockActivate`; `dock_click_scene` in Flow, Classic and Luna: a real Wayland client's window, a real pointer press on Flow's Dock item) | Holds in the tests and headless; Cube, an isolated app's window and an Xwayland window not exercised by a scene (same `wm.minimize`/`wm.focus` path) |
 
+## In development after 0.8.10.2: login and theme load time (#500)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 4.2 | The default theme weighs about 6 MB (1.8 MB compressed) since 0.8.10 | Measured (`wc -c`, `gzip -9` of `themes/default/theme.bundle.js` on 2026-12-21: 6,012,966 and 1,819,037 bytes) | Holds |
+| 4.2 | 0.8.10.1's desktop came 8.1–8.6 s after the password, 0.8.8.7's 2.2–2.4 s; with QuickJS's indexes 1.9–2.1 s, a theme switch 2.6 s instead of 8.7 s | Measured on PROXMOX2's VM 500 (4 vCPU Xeon Silver 4108, 4 GB, std VGA, live ISOs; `lord-server` alone swapped for the patched build), QMP screendumps against the Enter on the password | Measured |
+| 4.2 | Loading the theme is linear in its number of variables | Test (`build/qjs-scale-test`: 40,000 variables at most 8 times the processor time of 10,000 and under 5 s; 18 times and 9.0 s without the patch) | Holds |
+| 4.2 | Settings → Session shows what opens at login and how long the desktop took | Test (`tests/login_items_model_test.mjs`); the page itself by hand with `tests/app_scene_headless.sh settings_session_scene` (headless, English and Arabic, the startup numbers stubbed) | Partly tested |
+
 ## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
 
 Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no

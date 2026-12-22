@@ -16,11 +16,10 @@
 //             original can't go to the Trash the rotated picture stays as such a copy: the original is never lost.
 import {
   notify, updateNotification, enhanceImage, upscaleModels, imageMenu, media, imageEdit, fs, wm, t, errorText, settings,
-  addWallpaperImage, wallpaperPatch, slideshowStop, openFileWithApps,
+  addWallpaperImage, wallpaperPatch, slideshowStop, openFileWithApps, MAX_WALLPAPER_IMAGES,
 } from '@lordos/sdk';
 
 const APP = 'files';
-const MAX_WALLPAPER_IMAGES = 12;          // Settings → Wallpaper keeps this many of your own pictures (WallpaperGallery.jsx)
 const exists = (p) => { try { fs.stat(p); return true; } catch (e) { return false; } };
 
 // The menu rows for the selection `list` (Files' entries), or []. ctx: { writable, say(text), changed() }

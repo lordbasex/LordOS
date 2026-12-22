@@ -20,6 +20,7 @@ The four run on the same display server, the same interface engine and the same 
 - **Always on Top** in the window menu keeps a window over the others while you type in another one (since 0.8.9.5, in every LordOS desktop; X11 apps can ask for it too).
 - **Minimize on click** (in development, GitHub #427; off by default). Settings → Desktop & Dock: a click on the Dock or taskbar icon of the app in front minimizes all its windows, and another click brings them back; an app behind another one still comes forward. In Flow, Classic, Luna and Cube, for LordOS, isolated and Linux apps alike.
 - **Alt+F4 closes the window in front** in every LordOS desktop (since 0.8.10.2; before, in Classic and Luna only), over LordOS, Linux and Android apps alike (Android apps are still in development). It is the key the window menu's Close shows.
+- **A wallpaper slideshow** (since 0.8.10.3, in development; before, in Workspaces only). Settings → Wallpaper → *Change the wallpaper automatically* goes through a category with a slow crossfade, and the category can be **Your pictures**: choose several pictures at once, or *Add a Folder…* to add every PNG and JPEG in a folder (up to 60 pictures), then *Use as slideshow*.
 - **Desktops** with an Overview, since 0.8.7, and an app switcher on ❖Tab.
 
 **Who it's for:** anyone who wants to start working without learning anything new.

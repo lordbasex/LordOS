@@ -1712,6 +1712,7 @@ static void display_attach(const int *fds, int n, int flags) {
     s->lx = s->cx;
     s->ly = s->cy;
     full_damage(s);
+    js_session_shown();                 /* the first time only: lord.stats().startup.shownMs (#500) */
     fprintf(stderr, "monitor: the session is shown (%d display(s), %dx%d, %s)\n", out_count(s), s->W, s->H, gpu_active() ? "GPU" : "CPU");
 }
 

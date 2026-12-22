@@ -50,7 +50,7 @@ import { defaultOpenerId } from './defaults.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
   LAUNCHER, LOCKED, FIRST, withDefaultBrowser, dockClickAction, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
-  DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX,
+  DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, withoutLoginApp,
 } from './dockmodel.js';
 
 export { LAUNCHER as DOCK_LAUNCHER, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dockBadgeMetrics };
@@ -423,7 +423,7 @@ export function dockMenu(e, opts = {}) {
     // Open at Login (0.8.5): started through the same safe path as a Dock click, once per session
     if (p.kind !== 'shell') {
       const on = loginApps().includes(e.id);
-      options.push({ label: t('shell.dock.openAtLogin'), checked: on, onClick: () => settings.set({ loginApps: on ? loginApps().filter((x) => x !== e.id) : [...loginApps(), e.id] }) });
+      options.push({ label: t('shell.dock.openAtLogin'), checked: on, onClick: () => settings.set({ loginApps: on ? withoutLoginApp(loginApps(), e.id) : [...loginApps(), e.id] }) });
     }
     // Assign to a display (0.8.5): its new windows open there; by the display's connector (two monitors
     // of the same model share a name), kept across boots
