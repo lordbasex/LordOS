@@ -121,8 +121,25 @@ function later(fn, sync, path) {
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
 }
 // [{ name, link, dir, locked?, size, mtime, mode, user, group, atime, ctime }] (as lord.fs.list, with what the list
-// view's columns would ask lord.fs.stat for)
-export const listAsync = (path) => later('listAsync', (p) => ({ entries: lord.fs.list(p) }), path).then((r) => r.entries || []);
+// view's columns would ask lord.fs.stat for). At most 5000 entries; opts.all (Files) lists the whole folder, up to
+// 50 000 (server/src/fsasync.h), and opts.lean with it gives only lord.fs.list's fields (no mode, user, group, atime,
+// ctime). The array's `truncated` is true when the folder had more than were listed.
+export function listAsync(path, opts) {
+  const all = !!(opts && opts.all);
+  let p;
+  let req = null;
+  if (typeof lord.fs.listAsync === 'function') {
+    try { req = all ? lord.fs.listAsync(path, { all: true, lean: !!opts.lean }) : lord.fs.listAsync(path); } catch (e) { return Promise.reject(e); }
+  }
+  // no worker request (an older lord-server, a test's stub lord): lord.fs.list, on this thread
+  if (req == null) p = Promise.resolve().then(() => ({ entries: lord.fs.list(path) }));
+  else p = new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));
+  return p.then((r) => {
+    const out = Array.isArray(r.entries) ? r.entries : [];
+    if (r.truncated || (r.entries && r.entries.truncated)) out.truncated = true;
+    return out;
+  });
+}
 export const statAsync = (path) => later('statAsync', (p) => ({ stat: lord.fs.stat(p) }), path).then((r) => r.stat);
 export const trashAsync = (path) => later('trashAsync', (p) => ({ ok: lord.fs.trash(p) }), path).then(() => true);
 export const freeAsync = (path) => later('freeAsync', (p) => lord.fs.free(p), path).then((r) => ({ total: r.total, free: r.free }));
@@ -134,6 +151,44 @@ export function duAsync(path, ms) {
   let req;
   try { req = lord.fs.duAsync(path, ms); } catch (e) { return Promise.reject(e); }
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r))));
+}
+// Files' search by name on lord-server's workers, in slices (lord.fs.searchAsync, server/src/fssearch.c): searching a big
+// home folder with search() held the whole desktop for the walk. onHits(hits) for each slice's hits ({ path, name, dir,
+// size, mtime }, as search()), then onEnd({ stopped, count, ms } | { error }) once: stopped is null (all of it), 'limit'
+// (more not shown), 'entries' (100 000 looked at) or 'time' (opts.ms, 10 s by default). Returns cancel(): the walk stops
+// on lord-server and nothing more is called. Isolated apps (no searchAsync in the broker) get search() at once.
+export function searchStream(dir, text, opts = {}, { onHits, onEnd } = {}) {
+  let over = false;
+  const end = (r) => { if (!over) { over = true; if (onEnd) onEnd(r); } };
+  if (typeof lord === 'undefined' || typeof lord.fs?.searchAsync !== 'function') {
+    Promise.resolve().then(() => {
+      if (over) return;
+      let hits;
+      try { hits = lord.fs.search(dir, text, opts); } catch (e) { end({ error: e }); return; }
+      if (onHits && hits.length) onHits(hits);
+      end({ stopped: hits.length >= (opts.limit || 200) ? 'limit' : null, count: hits.length });
+    });
+    return () => { over = true; };
+  }
+  let id;
+  try { id = lord.fs.searchAsync(dir, text, opts); } catch (e) { Promise.resolve().then(() => end({ error: e })); return () => { over = true; }; }
+  const next = () => {
+    let req;
+    try { req = lord.fs.searchNext(id); } catch (e) { end({ error: e }); return; }
+    waiting.set(req, (r) => {
+      if (over) return;
+      if (!r || r.error) { end({ error: codeError(r ? r.error : 'sys.outOfMemory') }); return; }
+      if (onHits && r.hits && r.hits.length) onHits(r.hits);
+      if (r.done) end({ stopped: r.stopped || null, count: r.count, ms: r.ms });
+      else next();
+    });
+  };
+  next();
+  return () => {
+    if (over) return;
+    over = true;
+    try { lord.fs.searchCancel(id); } catch (e) { /* already ended */ }
+  };
 }
 // lord.fs.write on a worker (0.8.9.6.2): the same checks; resolves true once the file is on the disk (written to a
 // temporary file, fsync'd, renamed over it). Writes to one file land in the order asked, and a later lord.fs.write waits

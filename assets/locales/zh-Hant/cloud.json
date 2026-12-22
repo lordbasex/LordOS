@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "搜尋提前停止：顯示前 {count} 個"
   },
-  "listCapped": "顯示前 {count} 個項目",
   "trust.others": {
     "other": "我在這部伺服器上的其他帳號也使用新的金鑰（{count}）"
   },

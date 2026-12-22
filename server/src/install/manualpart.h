@@ -44,4 +44,11 @@ const char *mpp_apply(const char *disk, const char *tag, MpPlan *pl, MppResult *
  * systems' boot loaders. Returns how many were put in `names`. */
 int mpp_esp_loaders(const char *part, char names[][33], int max);
 
+/* Whether EFI/BOOT exists (in any case) on an EFI partition, mounted read-only: 1 yes, 0 no, -1 unreadable. The
+ * installer's dry run says it writes LordOS's fallback there only when it doesn't (src/pkg/efifallback.h). */
+int mpp_esp_has_boot(const char *part);
+#ifdef FP_TEST
+extern int mpp_test_esp_boot;      /* 1: act as if EFI/BOOT exists; -1: as if it doesn't */
+#endif
+
 #endif

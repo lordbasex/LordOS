@@ -4603,6 +4603,12 @@ int main(int argc, char **argv) {
                 if (delay < 0 || left < delay) delay = left;
             }
         }
+        {   /* a size an app refused once or twice: asked again soon, painted or not (wl.c wl_resync_wait), never only at
+             * the next change something else makes to the tree (the clock's minute) */
+            double rsd = wl_resync_wait();
+            if (rsd == 0) { if (ui.root && ui.root->layout_ok) wl_sync_sizes(ui.root); }
+            else if (rsd > 0 && (delay < 0 || rsd < delay)) delay = rsd;
+        }
         js_input_flush();                   /* the on-screen keyboard's taps (js_input.c), as physical keys */
         /* the frame pipeline (fpipe.h): a prepared frame whose flip is done is submitted, and the next one may
          * be painted while every display waits for its flip */

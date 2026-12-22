@@ -16,6 +16,9 @@
 //                               one shown that is still there) goes back on top of those too, so the window the person
 //                               was using keeps the keyboard. The same array when nothing moves.
 //   holdsFront(saved, key)      whether a window announced again is one the saved order places (then it is put back)
+//   minimizedOf(windows)        (QA 0.8.10.2 RC1-06) the keys of the minimized Linux, Android and isolated app windows, for
+//                               settings.themeMinimized: lord-server announces them again as ordinary windows, and they all
+//                               came back shown (the LordOS app windows' minimized state goes in themeReopen)
 //   raiseDropped(saved, key, android)  (QA Round 10 TS-1) an app's 'activate' that is dropped while the order is held: an
 //                               Android window the saved order places. Android's composer asks to raise the task Android
 //                               focuses, and Android moves its focus when a window is given the keyboard or configured
@@ -74,3 +77,12 @@ export function restack(windows, saved, front = false) {
 export const holdsFront = (saved, key) => typeof key === 'string' && cleanStack(saved).includes(key);
 
 export const raiseDropped = (saved, key, android) => android === true && holdsFront(saved, key);
+
+export function minimizedOf(windows) {
+  const keys = [];
+  for (const w of Array.isArray(windows) ? windows : []) {
+    const k = w && w.minimized ? stackKey(w) : null;
+    if (k && k.startsWith('s:')) keys.push(k);
+  }
+  return cleanStack(keys);
+}

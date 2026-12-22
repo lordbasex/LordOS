@@ -73,7 +73,7 @@ export { OskPanel, OskIcon, OskStatus, oskLift } from './osk.jsx';
 export { trackpad, useTrackpads, hasTouchpad, registerGestureActions, lastSwipe, TRACKPAD_DEFAULTS, trackpadConfig, setTrackpad } from './trackpad.js';
 export { ime, useIme } from './ime.js';
 export { wayland, x11SelfScale, setX11Scaling } from './wayland.js';
-export { useLauncherApps, launchApp, refreshApps, guestLauncherApps, isLinuxApp, linuxAppFor, shortAppName, windowAppName, windowPixelIcons, LetterIcon, iconFromFile, webAppIcon, webProfileIcon, APP_CATEGORIES, appCategory } from './apps.js';
+export { useLauncherApps, launchApp, refreshApps, guestLauncherApps, isLinuxApp, linuxAppFor, shortAppName, windowAppName, windowPixelIcons, LetterIcon, iconFromFile, webAppIcon, webProfileIcon, APP_CATEGORIES, appCategory, appSearch, appSearchFields, appMatchesQuery } from './apps.js';
 export { isTerminalProgram, launcherGrid, TERMINAL_EMULATOR_IDS } from './launchergridmodel.js';
 export { APP_GROUPS, launcherGroup, groupApps, startView, groupRows, groupKey, keepSelection } from './appgroupsmodel.js';   // Classic's start menu by category
 // Web apps (docs/WEBAPPS.md): the registry through lord.webapps, profiles, the probe, the permission questions
@@ -97,7 +97,7 @@ export { canShareWithAndroid, AndroidShareSheet } from './androidsharepick.jsx';
 export { shareWith as shareWithAndroid, shareTargets as androidShareTargets } from './androidshare.js';
 export * as androidShareModel from './androidsharemodel.js';
 import { startAndroidReceived } from './androidreceived.js';
-export { compareNames } from './collate.js';
+export { compareNames, nameParts, compareParts, nameSortKey } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
 import { startOsk } from './osk.js';
@@ -147,7 +147,7 @@ import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
-import { startAndroidSys } from './androidsys.js';
+import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
@@ -196,7 +196,7 @@ export {
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
 import { startDesktops, desktopsForThemeSwitch, desktopAt, indexOfDesktop } from './desktops.js';
-import { themeStackForSwitch, startThemeStack, reapplyThemeStack } from './themestack.js';
+import { themeStackForSwitch, themeMinimizedForSwitch, startThemeStack, reapplyThemeStack } from './themestack.js';
 // the brief level indicator of the volume, brightness and keyboard-light keys (docs/SHORTCUTS.md)
 export { LevelHud, showLevel } from './levelhud.js';
 export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, toggleAppWindows, overviewOpen, setDesktopDecor } from './overview.jsx';
@@ -237,7 +237,7 @@ import { startSentinela } from './sentinela.js';
 import { maybeStartTour } from './help.js';
 import { FirstStart, startFirstStart } from './firststart.jsx';
 import { liveStartWindow } from './livestart.js';
-import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, runBeforeThemeSwitch } from './windows.js';
+import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore, unsavedWorkOf, unsavedWorkIds, runBeforeThemeSwitch } from './windows.js';
 import { planSwitch, encodeCarry, decodeCarry, unsavedApps, CARRY_FILE, CARRY_DIR } from './themecarrymodel.js';
 export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
@@ -247,7 +247,7 @@ export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } fro
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
   Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
-  AppHost, useAppWindow, useUnsavedWork, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
+  AppHost, useAppWindow, useUnsavedWork, useUnsavedClose, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
 export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
@@ -304,7 +304,7 @@ export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
-export { androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid } from './androidsys.js';
+export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid } from './androidsys.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
 export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel } from './androidsysmodel.js';
 export { cleanerPalette, CLEANER_THEMES } from './cleanertheme.js';
@@ -326,7 +326,8 @@ export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAc
 export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';
 export { accountInitials } from './mailnamemodel.js';
 export { davServices, calSelection, calendarRows, hasNewCalendars, pickPatch, paneServiceRows } from './mailservicesmodel.js';   // #241: what an account syncs
-export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay } from './calendar.js';
+export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay, pimCache, usePimLocked } from './calendar.js';
+export { saveErrorKey as pimSaveErrorKey } from './pimlockmodel.js';   // QA RC2-03: the keyring locked
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
@@ -497,6 +498,9 @@ export const themes = {
     // (QA Round 9 TS-1) the windows' order too: the window the person was using keeps the front and the keyboard
     let stack = null;
     try { stack = themeStackForSwitch(); } catch (e) { stack = null; }
+    // (QA 0.8.10.2 RC1-06) the minimized windows that stay connected (Linux, Android, isolated apps: Mail's) stay minimized
+    let mins = null;
+    try { mins = themeMinimizedForSwitch(); } catch (e) { mins = null; }
     // the carried states on the disk before lord-server is asked: one that can't be written is unsaved work like any other
     const carried = encodeCarry(plan.carry);
     if (carried && !writeCarry(carried)) {
@@ -504,16 +508,25 @@ export const themes = {
       // Switch anyway discards only what the dialog listed: a window whose state failed to be written just now wasn't
       if (lost.length && (!opts.discard || lost.some((w) => !listed.has(w.id)))) { carryFailed = lost.map((w) => ({ id: w.id, app: w.app })); unmarkThemeSwitch(); return false; }
     }
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null, ...modes });
-    lord.settings.save(JSON.stringify(settings.get(), null, 2));
-    showThemeSwitch(entry?.name || id);
-    if (lord.themes.use(id)) return true;
+    // (QA Round 14 N-9R) the mode or accent the new theme brings reaches Android from the new context, once it answers
+    // its Wayland clients: sent now, Android's apps relaunch into a compositor that reads nothing for the whole load
+    holdAndroidSettings(true);
+    let switched = false;
+    try {
+      settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), themeStack: stack && stack.length ? stack : null,
+        themeMinimized: mins && mins.length ? mins : null, ...modes });
+      lord.settings.save(JSON.stringify(settings.get(), null, 2));
+      showThemeSwitch(entry?.name || id);
+      switched = !!lord.themes.use(id);
+    } catch (e) { holdAndroidSettings(false); throw e; }   // never left held by a throw (a false answer: released below)
+    if (switched) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     if (carried) writeCarry('');
     hideThemeSwitch();
     settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null, themeStack: before.themeStack ?? null,
-      mode: before.mode, themeModes: before.themeModes ?? {} });
+      themeMinimized: before.themeMinimized ?? null, mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
+    holdAndroidSettings(false);
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }
     notifyThemeNotApplied(entry || { id });
@@ -563,6 +576,30 @@ export function takeCarried(id) {
   carriedIn.delete(id);
   return s;
 }
+
+// (QA Round 15, TL-1 check) A change of language or region remounts the whole interface (LocaleRoot below): every
+// window's React state goes, and the Text Editor came back with one empty "Untitled", its unsaved text lost with no
+// "Save changes?" at the close. Just before that remount the windows are asked for their carried states as a theme
+// switch asks them (wm.setUnsavedWork carry), and each gets its own back once with takeCarried(id) as it mounts again.
+// In memory only (the same JS context goes on); what no window took within REMOUNT_KEEP_MS is dropped, so a window
+// opened later with the same id never gets an old state. Stores that save a moment after the last change write now.
+const REMOUNT_KEEP_MS = 5000;
+export function carryAcrossRemount() {
+  runBeforeThemeSwitch();
+  const kept = [];
+  for (const id of unsavedWorkIds()) {
+    const hooks = unsavedWorkOf(id);
+    if (!hooks || typeof hooks.carry !== 'function') continue;
+    let s = null;
+    // a copy: the state must not change with the old tree's objects while it waits
+    try { const c = hooks.carry(); s = c == null ? null : JSON.parse(JSON.stringify(c)); } catch (e) { console.error(`carry across the language change (${id}):`, e?.message || e); s = null; }
+    if (!s || typeof s !== 'object') continue;
+    carriedIn.set(id, s);
+    kept.push([id, s]);
+  }
+  if (kept.length) setTimeout(() => { for (const [id, s] of kept) if (carriedIn.get(id) === s) carriedIn.delete(id); }, REMOUNT_KEEP_MS);
+}
+let localeKeyShown = null;   // the language and region LocaleRoot last drew with
 
 // Session: log out, lock the screen or go back to the login screen so another
 // user can sign in without closing this one (docs/SESSIONS.md). Locking and switching user need
@@ -700,14 +737,17 @@ function reopenAfterThemeSwitch() {
   if (top) setTimeout(() => { if (!reapplyThemeStack() && windowsStore.get().some((w) => w.id === top.id)) wmOf.raise(top.id); }, 900);
 }
 
-// Changing the language remounts the whole interface (windows, tabs and
-// sessions live in stores and are not lost).
-function LocaleRoot({ children }) {
+// Changing the language remounts the whole interface (windows, tabs and sessions live in stores and are not lost; a
+// window's state held only in React is carried across when its app can: carryAcrossRemount above).
+export function LocaleRoot({ children }) {
   const { lang, region } = useStore(locale);
   const rev = useStore(screenRev);
+  const key = `${lang}|${region}`;
+  if (localeKeyShown !== null && localeKeyShown !== key) carryAcrossRemount();
+  localeKeyShown = key;
   // the SDK's own surfaces, each in its layer (sdk/layers.js); the theme's tree is the base
   const at = (name, ...kids) => createElement(Layer, { name }, ...kids.map((k, i) => createElement(k, { key: i })));
-  return createElement(Fragment, { key: `${lang}|${region}` }, rev ? cloneElement(children, { screenRev: rev }) : children,
+  return createElement(Fragment, { key }, rev ? cloneElement(children, { screenRev: rev }) : children,
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),

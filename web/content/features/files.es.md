@@ -1,4 +1,4 @@
-**La vista dividida está en desarrollo (la última versión publicada es la 0.8.10.1-beta).**
+**La vista dividida está en desarrollo (la última versión publicada es la 0.8.10.2-beta).**
 
 ## En pocas palabras
 

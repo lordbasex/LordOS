@@ -17,7 +17,10 @@ export function useCloudFiles(paths) {
   const st = useCloud();
   const accounts = M.liveAccounts(st && st.accounts);     // one turned off isn't mounted: nothing of it in Files
   const [status, setStatus] = useState({});
-  const key = paths.join('\n');
+  // a new list of paths is a new key (not the paths joined on every draw: 4 MB for a folder of 100 000 files)
+  const seen = useRef({ paths: null, n: 0 });
+  if (seen.current.paths !== paths) seen.current = { paths, n: seen.current.n + 1 };
+  const key = seen.current.n;
   useEffect(() => {
     const ask = M.pathsToAsk(paths, accounts);
     if (!ask.length) { setStatus((s) => (Object.keys(s).length ? {} : s)); return; }

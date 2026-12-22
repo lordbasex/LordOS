@@ -7,7 +7,8 @@
 //   isPrevious(name)         → true for "<name>.log.prev" (the previous session's, kept at login)
 //   isOlder(name)            → true for "<name>.log.old" (the older part the 16 MB cap moved aside)
 //   levelMatch(p, level)     → the level filter: 'all', or exactly 'error' (0..3), 'warning' (4), 'info' (5, 6)
-//   cloudAccounts(rows)      → cloud.log's rows with the account each one is about (acct), rclone's copies folded
+//   cloudAccounts(rows)      → cloud.log's rows with the account each one is about (acct), rclone's copies folded,
+//                              rclone's note on each file LordOS freed left out (#409)
 //   inRange(rows, since)     → the time filter for a file's rows (since in µs, 0 all); unstamped lines go with the line before
 //   rowText(row, label)      → a row's message as one line, after its account's label: the list and the export alike
 //   exportLine(row, when, level, label) → a row of the exported file
@@ -125,8 +126,15 @@ export function cloudAccounts(rows) {
     const m = /(?:^|[\s'"(\[])(c[0-9a-f]{8}):/.exec(r.m);
     if (m) r.acct = m[1];
   }
+  // #409: "<file>: vfs cache: detected external removal of cache file" is rclone noticing that LordOS freed that file's
+  // cached copy (Free Up Space, the automatic pass, an account used only in the cloud after an upload): rclone has no
+  // call to drop a file from its cache (vfs/forget only forgets listings), so LordOS removes the copy itself and rclone
+  // says so, as an error, the next time the file is opened, then fetches it again as it should. One line per file freed
+  // is not an error of the person's: left out
+  for (let i = 0; i < out.length; i++) if (out[i].id === 'rclone' && EXTERNAL_REMOVAL.test(out[i].m)) drop.add(i);
   return drop.size ? out.filter((_, i) => !drop.has(i)) : out;
 }
+const EXTERNAL_REMOVAL = /: vfs cache: detected external removal of cache file\s*$/;
 
 // #194: the time filter (15 minutes, an hour, a day) for LordOS's files; it only asked the journal before, so a file
 // showed everything under each choice. A row without a time of its own (the rest of a message, a Linux app's line) takes

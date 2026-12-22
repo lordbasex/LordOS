@@ -21,6 +21,7 @@
 #include "crypto.h"
 #include "deb.h"
 #include "grubmeta.h"
+#include "efifallback.h"
 #include "http.h"
 #include "idx.h"
 #include "pgp.h"
@@ -727,6 +728,9 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     char sum[65];
     wanted_sum(w, nw, sum);
     if (!changed && sources_changed(sum)) changed = 1;
+    /* a Packages list that failed to download last time (#462): the index was built without it, and with every
+     * InRelease unchanged (Debian's main changes only at point releases) it would never be fetched again */
+    for (int k = 0; k < nw && !changed; k++) if (w[k].kind == 0 && access(w[k].path, F_OK)) changed = 1;
     Idx cur;
     if (!changed && !failures && !idx_open(&cur, PKG_DIR)) {
         /* no list changed since last time: the index is already up to date */
@@ -864,7 +868,8 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
     if (wrote) write_featured(feat, feat_len, banner, banner_len);
     free(feat);
     free(banner);
-    if (wrote && !failures) sources_save(sum);
+    if (wrote && pk_missing) unlink(SOURCES_SUM);   /* an index missing a list (#462) is built again next time */
+    else if (wrote && !failures) sources_save(sum);
     free(notes);
     uint32_t count = idxb_count(b);
     idxb_free(b);
@@ -1150,6 +1155,10 @@ static int apply_plan(const Idx *x, const Status *st, const Plan *p, int purge, 
         free(files);
         return -1;
     }
+    /* a GRUB update rewrote EFI/LordOS: LordOS's copy on the removable path follows, only while the marker and the
+     * hash say it is ours (efifallback.h); another system's EFI/BOOT, or none, is left alone */
+    { int fb = efifb_refresh(EFIFB_ESP, EFIFB_SOURCE);
+      if (fb <= 0) admin_say("LOG", "efi fallback %s", fb ? "refresh failed" : "refreshed"); }   /* i18n-ok */
     auto_update(p);
     for (int i = 0; i < p->n; i++) if (p->items[i].rec >= 0 && browser_prefs_dir(p->items[i].name)) browser_defaults(p->items[i].name);
     if (extra_deb && browser_prefs_dir(extra_name)) browser_defaults(extra_name);

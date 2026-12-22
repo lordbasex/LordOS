@@ -2,15 +2,15 @@
 // CalDAV): see docs/MAIL.md. Data comes from the SDK (calendars, calendarEvents); every call is a
 // promise and usePim() changes whenever something changes, so views re-query on it.
 import {
-  View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, calendars, calendarEvents,
+  View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, usePimLocked, calendars, calendarEvents,
   Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts, davAccountBase,
-  SidebarOverlay,
+  SidebarOverlay, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { startHandsEvents, sayView, sayLoaded, sayLoadFailed, saySheet } from './handsevents.js';
 import {
-  RED, sod, addDays, addMonths, sameDay, startOfWeek, ymd, parseYmd, minutesOf, monthYear, MiniMonth, ColorCheck, Layers, Popover, MenuList,
-  useLoad, useNow,
+  RED, sod, addDays, addMonths, sameDay, startOfWeek, ymd, parseYmd, minutesOf, monthYear, MiniMonth, ColorCheck, Layers, Popover, MenuList, Sheet,
+  useLoad, useNow, LockedNote,
 } from './ui.jsx';
 import { EventSheet, CalendarSheet } from './editor.jsx';
 import { compareNames } from '../../sdk/collate.js';
@@ -101,7 +101,13 @@ export default function CalendarApp() {
   const narrow = rootW < 760;
   const showSidebar = narrow ? narrowSidebar : sidebar;
   const toggleSidebar = () => (narrow ? setNarrowSidebar(!narrowSidebar) : setSidebar(!sidebar));
-  const [sheet, setSheet] = useState(null);        // { ev, isNew } | { cal } | { newCal: true }
+  // (TL-1 follow-up) a change of language remounts the app (runtime/app-host.js): an event being edited is handed over
+  // (useUnsavedWork carry) with what was typed in it, and taken back once as the window mounts again
+  const [carried] = useState(() => { const c = takeCarried(win.id); return c && c.v === 1 && c.sheet?.ev && typeof c.sheet.ev === 'object' ? c : null; });
+  const [sheet, setSheet] = useState(() => (carried ? { ev: carried.sheet.ev, isNew: !!carried.sheet.isNew } : null));        // { ev, isNew } | { cal } | { newCal: true } | { delCal }
+  const editing = useRef(null);                     // the event sheet's state now: { d, dirty }
+  useUnsavedWork(() => !!sheet?.ev && !!editing.current?.dirty,
+    () => (sheet?.ev ? { v: 1, sheet: { ev: sheet.ev, isNew: !!sheet.isNew }, d: editing.current?.d || null } : null));
   const now = useNow(30000);
   const cursor = new Date(cursorMs);
   const rangeFrom = view === 'day' ? sod(cursor) : view === 'week' ? startOfWeek(cursor) : startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
@@ -165,6 +171,7 @@ export default function CalendarApp() {
   });
 
   const unavailable = calsQ.error && !calsQ.data;
+  const locked = usePimLocked();       // the session keyring locked: the calendars can't be read yet (QA RC2-03)
   let title;
   if (view === 'day') title = formatDate(cursor, 'long');
   else if (view === 'week') title = monthYear(addDays(startOfWeek(cursor), 3));
@@ -173,7 +180,7 @@ export default function CalendarApp() {
   // a narrow window (a Workspaces tile) lays the sidebar over the views; picking a day there closes it
   const sidebarView = (
     <Sidebar cals={eventCals} cursor={cursor} days={days} onPick={(d) => { setCursor(sod(d).getTime()); if (narrow) setNarrowSidebar(false); }}
-      onNew={() => setSheet({ newCal: true })} onEdit={(c) => setSheet({ cal: c })} />
+      onNew={() => setSheet({ newCal: true })} onEdit={(c) => setSheet({ cal: c })} onDelete={(c) => setSheet({ delCal: c })} />
   );
 
   return (
@@ -199,6 +206,7 @@ export default function CalendarApp() {
             <ToolbarButton icon={rtl ? '‹' : '›'} iconSize={18} small title={t('calendar.next')} onClick={() => go(1)} />
           </ToolbarGroup>
         </View>
+        {locked && !unavailable ? <LockedNote title={t('calendar.lockedTitle')} hint={t('calendar.lockedHint')} /> : null}
         {unavailable ? (
           <EmptyState mascot="confused" title={t('calendar.unavailable')} hint={t('calendar.unavailableHint')} />
         ) : view === 'month' ? (
@@ -211,8 +219,23 @@ export default function CalendarApp() {
         )}
       </View>
       {showSidebar && narrow ? <SidebarOverlay width={216} onClose={() => setNarrowSidebar(false)}>{sidebarView}</SidebarOverlay> : null}
-      {sheet && sheet.ev ? <EventSheet ev={sheet.ev} isNew={sheet.isNew} cals={eventCals} onClose={() => setSheet(null)} /> : null}
+      {sheet && sheet.ev ? <EventSheet ev={sheet.ev} isNew={sheet.isNew} cals={eventCals} onClose={() => setSheet(null)} report={editing}
+        carried={carried && carried.sheet.ev === sheet.ev ? carried.d : null} /> : null}
       {sheet && (sheet.newCal || sheet.cal) ? <CalendarSheet cal={sheet.cal} onClose={() => setSheet(null)} /> : null}
+      {/* a local calendar and every event in it, deleted for good (no Trash): the person's own press, final everywhere
+          (docs/HANDS.md "Final controls"); the menu row only asks, since an isolated app's menu can't carry a final row */}
+      {sheet && sheet.delCal ? (
+        <Sheet width={360} title={t('calendar.deleteCalendarTitle', { name: sheet.delCal.name })} footer={[
+          <View key="sp" style={{ flex: 1 }} />,
+          <Button key="c" label={t('calendar.cancel')} onClick={() => setSheet(null)} />,
+          <Button key="d" primary destructive final label={t('calendar.delete')} onClick={() => {
+            const id = sheet.delCal.id;
+            setSheet(null);
+            calendars.remove(id).catch(() => {});
+          }} />]}>
+          <Text style={{ fontSize: 13, color: th.textDim }}>{t('calendar.deleteCalendarHint')}</Text>
+        </Sheet>
+      ) : null}
       <Layers />
     </View>
   );
@@ -220,7 +243,7 @@ export default function CalendarApp() {
 
 // ---- sidebar: calendars by account, and a month to jump around ----
 
-function Sidebar({ cals, cursor, days, onPick, onNew, onEdit }) {
+function Sidebar({ cals, cursor, days, onPick, onNew, onEdit, onDelete }) {
   const th = useTheme();
   const groups = [];
   for (const c of cals) {
@@ -246,7 +269,7 @@ function Sidebar({ cals, cursor, days, onPick, onNew, onEdit }) {
             <View key={g.key} style={{ gap: 2, marginBottom: 14 }}>
               {g.key ? <AccountHeader name={g.name} acct={g.key} />
                 : <Text style={{ fontSize: 11, fontWeight: 600, color: th.textDim, marginHorizontal: 8, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden' }}>{g.name}</Text>}
-              {g.list.map((c) => <CalRow key={c.id} cal={c} onEdit={onEdit} />)}
+              {g.list.map((c) => <CalRow key={c.id} cal={c} onEdit={onEdit} onDelete={onDelete} />)}
             </View>
           ))}
           {!cals.length ? <Text style={{ fontSize: 12, color: th.textDim, margin: 6 }}>{t('calendar.noCalendars')}</Text> : null}
@@ -295,7 +318,7 @@ function AccountHeader({ name, acct, style }) {
   );
 }
 
-function CalRow({ cal, onEdit }) {
+function CalRow({ cal, onEdit, onDelete }) {
   const th = useTheme();
   const ref = useRef(null);
   const [menu, setMenu] = useState(false);
@@ -312,7 +335,7 @@ function CalRow({ cal, onEdit }) {
             { label: t('calendar.editCalendar'), onClick: () => onEdit(cal) },
             { label: cal.hidden ? t('calendar.show') : t('calendar.hide'), onClick: toggle },
             '-',
-            { label: t('calendar.deleteCalendar'), destructive: true, disabled: cal.kind !== 'local', onClick: () => calendars.remove(cal.id).catch(() => {}) },
+            { label: t('calendar.deleteCalendar'), destructive: true, disabled: cal.kind !== 'local', onClick: () => onDelete(cal) },
           ]} />
         </Popover>
       )}

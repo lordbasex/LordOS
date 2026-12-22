@@ -8,6 +8,8 @@
   "defaultList": "Anımsatıcılar",
   "delete": "Sil",
   "deleteList": "Listeyi sil",
+  "deleteListTitle": "“{name}” silinsin mi?",
+  "deleteListHint": "İçindeki tüm anımsatıcılar da silinir. Bu işlem geri alınamaz.",
   "done": "Bitti",
   "due": "Bitiş",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Öncelik",
   "save": "Kaydet",
   "saveFailed": "Kaydedilemedi",
+  "lockedSave": "Oturum anahtarlığı kilitliyken kaydedilemez. Parolanızla kilidini açıp yeniden deneyin.",
   "showCompleted": "Tamamlananları göster",
   "smart.all": "Tümü",
   "smart.completed": "Tamamlanan",
@@ -42,5 +45,7 @@
   "smart.today": "Bugün",
   "unavailable": "Anımsatıcılar kullanılamıyor",
   "unavailableHint": "Posta ve takvim hizmeti (lord-maild) çalışmıyor veya yüklü değil.",
+  "lockedTitle": "Anımsatıcılarınız şifreli",
+  "lockedHint": "Oturum anahtarlığı kilitli, bu yüzden henüz açılamıyorlar. Ekranı kilitleyip parolanızla açın ya da parolanızla oturum açın: kendiliğinden görünürler.",
   "untitled": "Yeni Anımsatıcı"
 }

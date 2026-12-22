@@ -1,6 +1,6 @@
 {
   "id": "photos",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "name": "Photos",
   "description": "Image viewer and library: zoom, rotate, slideshow and basic editing saved as a copy",
   "size": [

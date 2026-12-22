@@ -77,6 +77,7 @@ static WpDisk v_wp;                         /* the disk's warnings as install-ru
 #include "../hw/tabletpower.h"
 #include "../localename.h"
 #include "../pkg/grubmeta.h"
+#include "../pkg/efifallback.h"
 
 #include <crypt.h>
 #include <ctype.h>
@@ -906,6 +907,8 @@ static int disk_busy(const char *disk) {
 /* Mode free: what a failed install has to give back. Empty in mode erase. */
 static FpUndo undo;
 static int undo_boot_folder;
+/* LordOS's copy on the removable path, written because EFI/BOOT didn't exist (src/pkg/efifallback.h) */
+static int undo_fallback;
 /* Mode manual: the same, from manualpart.c. */
 static MppResult mres;
 /* Legacy BIOS on a shared disk: the first sector and the bios_grub partition as they were just before
@@ -914,6 +917,10 @@ static FpBoot bootsave;
 
 static void free_abort(void) {
     if (bootsave.active && fp_boot_restore(&bootsave)) admin_log("install.bios.notRestored", NULL);
+    if (undo_fallback) {                        /* only ever ours: efifb_remove checks the marker and the hash */
+        efifb_remove(TARGET "/boot/efi");
+        undo_fallback = 0;
+    }
     if (undo_boot_folder) {                     /* EFI/LordOS didn't exist before (freespace.c): it's all ours */
         const char *const a[] = { "/usr/bin/rm", "-rf", "--", TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, NULL };
         run(a);
@@ -1147,6 +1154,10 @@ static void dry_run(const Plan *pl) {
 #endif
     } else if (uefi) {
         dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"EFI/" FP_BOOT_FOLDER "\"}", esp);
+        /* the removable path: an EFI partition manual mode formats is LordOS's alone; on any other, LordOS's copy only
+         * when EFI/BOOT doesn't exist there (efifallback.h). Unreadable now: said, since install-run may write it */
+        if ((mode == 2 && v_mpl.slot[MP_ESP].format) || mpp_esp_has_boot(esp) != 1)
+            dry_line("{\"op\":\"efi\",\"dev\":\"%s\",\"folder\":\"" EFIFB_DIR "\"}", esp);
         dry_line("{\"op\":\"nvram\",\"entry\":\"LordOS\"}");
     } else {
         dry_line("{\"op\":\"biosgrub\",\"dev\":\"%s\",\"bytes\":%llu}", bios, (unsigned long long)bios_len);
@@ -1436,8 +1447,8 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
     progress("configure", steps, steps);
 
     /* 4. boot: grub for UEFI (removable path, works on any firmware) and, on x86-64, for BIOS.
-     * Shared modes on UEFI: their own folder and their own firmware entry; never the removable path,
-     * which may be another system's. Shared modes on Legacy BIOS: grub i386-pc into the disk's one
+     * Shared modes on UEFI: their own folder and their own firmware entry, and the removable path only
+     * when nobody has it (EFI/BOOT absent: LordOS's marked copy; another system's is never touched). Shared modes on Legacy BIOS: grub i386-pc into the disk's one
      * bios_grub partition and the boot code of its first sector, as the very last step, saved before
      * and put back on failure (AGENTS.md, exception E1) */
     if (bios_shared) {
@@ -1472,11 +1483,17 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         undo_boot_folder = beside || mres.esp_formatted || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER, F_OK) != 0;
         const char *const a[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--bootloader-id=" FP_BOOT_FOLDER, "--no-nvram", NULL };
         if (in_target(a) || access(TARGET "/boot/efi/EFI/" FP_BOOT_FOLDER "/" GRUB_EFI_FILE, R_OK)) FAIL("install.grubEfiFailed");
-        /* an EFI partition LordOS formatted holds nobody else's loader: the removable path too, so it
-         * boots on firmware that forgets its entries */
+        /* the removable path too, so it boots on firmware that forgets its entries (or after someone deletes ours):
+         * an EFI partition LordOS formatted holds nobody else's loader, so GRUB's own --removable; on any other, a
+         * copy only when EFI/BOOT doesn't exist there, marked as ours (src/pkg/efifallback.h, decided 2026-12-21).
+         * Another system's EFI/BOOT is never written to. A failed copy isn't fatal: the firmware entry still boots */
         if (manual && mres.esp_formatted) {
             const char *const b[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
             if (in_target(b)) FAIL("install.grubEfiFailed");
+        } else {
+            int w = efifb_write(TARGET "/boot/efi", "EFI/" FP_BOOT_FOLDER "/" GRUB_EFI_FILE);
+            undo_fallback = w == 0;
+            admin_say("LOG", "efi fallback %s", w == 0 ? "written" : w == 1 ? "skipped: EFI/BOOT exists" : "failed");   /* i18n-ok */
         }
     } else {
     { const char *const a[] = { "/usr/sbin/grub-install", GRUB_EFI_TARGET, "--efi-directory=/boot/efi", "--removable", "--no-nvram", NULL };
@@ -1505,9 +1522,11 @@ void install_act_run(const AdminReq *r, const char *arg, size_t len) {
         fp_commit(&undo);
         fp_commit(&mres.undo);
         mres.kept_new_table = 0;
+        undo_fallback = 0;
     }
-    /* the firmware this live system booted with is the one the new system boots with; the removable path where the
-     * installer wrote it: a disk that was LordOS's alone, or an EFI partition it formatted */
+    /* the firmware this live system booted with is the one the new system boots with; Debian's removable path where
+     * the installer gave it all of EFI/BOOT: a disk that was LordOS's alone, or an EFI partition it formatted. The
+     * marked copy on a shared one (efifallback.h) is refreshed by the package engine instead, only while it is ours */
     install_grub_meta(pl.disk, fp_booted_uefi(), !shared || (manual && mres.esp_formatted));
     drop_grub_debs();
     umount_target();

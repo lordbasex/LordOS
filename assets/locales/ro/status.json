@@ -207,7 +207,6 @@
   "install.bios.notRestored": "Nu s-a putut pune la loc începutul discului",
   "android.binderReady": "Modulele de sistem Android sunt pregătite",
   "android.binderTightened": "Dispozitivul Android {node} a fost protejat din nou",
-  "android.imageInstalled": "Imagine Android instalată ({slot})",
   "android.running": "Android rulează",
   "android.started": "Android pornește",
   "android.stopped": "Android s-a oprit",

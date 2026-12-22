@@ -419,6 +419,22 @@ answer". `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves 
 Left open: a server that dies inside the 3 seconds an answer is trusted, and paths other than `lord.fs`'s (Quick
 Preview's helpers, thumbnails) opened right after it, can still block for the kernel's time.
 
+**Big folders and every folder off the thread (0.8.10.x).** Files listed a local folder with `lord.fs.list` on the
+interface's thread, which stopped at 5000 entries in `readdir`'s order and only then sorted, with no word: in a folder
+of more, files seemed to have vanished (the notice was shown only in a Cloud account). Now every folder is listed with
+`lord.fs.listAsync(path, { all: true, lean })` on `fsasync.c`'s workers (a slow USB disk doesn't freeze the desktop),
+whole up to 50 000 entries (`FSA_LIST_ALL_MAX`, and 24 MB of answer), past which the answer says `truncated`; a local
+folder's answer is lean (only `lord.fs.list`'s fields). `lord.fs.list` and `lord.fs.trashList` say `truncated` too
+(at most 5000 a folder, a trash), a search stops at 300 results and lord-doc lists a huge archive in part: any cut list
+shows a bar over the items and a line in the status bar (`files.status.listCapped`, `searchCapped`,
+`archiveCapped`; `remotedirs.js` `cappedNotice`). The ceiling is the desktop's JS heap (256 MB for the shell and every
+app): at 50 000 entries Files draws in about half a second at most and holds about 35 MB; at 100 000 a second window ran
+it out of memory. To get there: each name's sort key (`sdk/collate.js` `nameSortKey`, whose plain order is
+`compareNames`') is made in steps of 4000 as the listing arrives, the list is sorted without a comparison function, a
+listing drawn again keeps its sorted array, and the icon, list and column views make only what is within two screens of
+the visible part (one empty box above and one below). `remotedirs.js` keeps at most 100 000 entries over every Files
+window. Test: `tests/files_bigdir_scene` (headless lord-server, BIGDIR_N files).
+
 **A server that is only slow (0.8.8.7).** A share that answers, but in seconds, passes `fsops_share_down`, and a Cloud
 account (rclone, under `~/Cloud`) isn't one of those shares at all: deleting a file in an iCloud folder froze the
 desktop until rclone finished, because Files listed the folder again (and asked its `stat`, and one `stat` per row for
@@ -517,6 +533,22 @@ Cloud → an account) are in docs/CLOUD.md section 19; Files shows every account
 Tests: `server/tests/cloud_model_test.mjs` (in `run_suites.sh`). Screenshots of every screen, light and dark, were taken
 on VM 116 with the development stand-in for `lord.cloud` (`sdk/cloudmock.js`, `"cloudDevMock": true` in settings.json).
 
+## Folders kept up to date (in development)
+
+A file downloaded, or made by the Terminal or another app, appears in the folder on screen without re-entering it
+(`apps/files/livewatch.js`; the rules in `apps/files/livewatchmodel.js`, tests in `server/tests/files_live_test.mjs`):
+
+- Watched with the read-only `lord.fs.watch` (`server/src/fswatch.c`): each window's shown folder (its active tab;
+  a background tab is listed when it is picked), then the column view's deeper folders and the list's unfolded ones.
+  One watch per folder for every Files window, at most `MAX_WATCHES` (8) for all of them, out of the session's 16.
+- Bursts are coalesced: listed again 250 ms after the last change, and at least once a second while changes go on.
+- Only that window lists again (its own counter is added to its `version`), so the selection, the scroll and a rename
+  in progress stay; the rename ends only if its file went away. A selected `.crdownload`/`.part` file stays selected
+  as the finished file when the download renames it.
+- Not watched (the limit reached, or a network share, refused with `fs.watchRemote`): the shown folder is listed with
+  `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
+  watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
+  columns and unfolded folders that don't fit are listed again only with the shown folder.
 ## Split view (in development)
 
 F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
@@ -695,9 +727,6 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
 - Selection rectangle by dragging on empty space.
 - PDF, video and SVG thumbnails in the icon view (PDF already shows in Quick Preview); app icons per
   file type.
-- Watching folders with inotify: today the view reloads on re-entering or after one of its own
-  operations. The read-only `lord.fs.watch` it needs now exists (`sdk/fs.js` `watch`/`useWatch`, used by the desktop
-  icons; since 0.8.10); Files doesn't use it yet.
 - The status bar and the path bar end up behind the Dock with the window maximized, as on other
   desktop systems when the Dock doesn't hide.
 - On the VM, ❖C opened Settings, because some ❖ shortcut of the theme or another part of the

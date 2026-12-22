@@ -8,6 +8,8 @@
   "defaultList": "リマインダー",
   "delete": "削除",
   "deleteList": "リストを削除",
+  "deleteListTitle": "「{name}」を削除しますか？",
+  "deleteListHint": "その中のリマインダーもすべて削除されます。この操作は取り消せません。",
   "done": "完了",
   "due": "期限",
   "dueAt": "{date} {time}",
@@ -34,6 +36,7 @@
   "priority": "優先度",
   "save": "保存",
   "saveFailed": "保存できませんでした",
+  "lockedSave": "セッションのキーリングがロックされている間は保存できません。パスワードでロックを解除して、もう一度お試しください。",
   "showCompleted": "完了した項目を表示",
   "smart.all": "すべて",
   "smart.completed": "完了済み",
@@ -42,5 +45,7 @@
   "smart.today": "今日",
   "unavailable": "リマインダーを利用できません",
   "unavailableHint": "メールとカレンダーのサービス（lord-maild）が動作していないか、インストールされていません。",
+  "lockedTitle": "リマインダーは暗号化されています",
+  "lockedHint": "セッションのキーリングがロックされているため、まだ開けません。画面をロックしてパスワードでロック解除するか、パスワードでログインしてください。自動的に表示されます。",
   "untitled": "新規リマインダー"
 }

@@ -808,8 +808,11 @@ with, never both (they conflict):
   loader is written, the installer (`install.c` `install_grub_meta`) writes the debconf answers and installs
   `grub-pc` (Legacy BIOS: `grub-pc/install_devices` = the disk by its `/dev/disk/by-id` name) or `grub-efi-amd64`
   (UEFI: `grub2/update_nvram` false, so the firmware entries stay as the installer left them;
-  `grub2/force_efi_extra_removable` true only where the installer wrote the removable path: a disk LordOS had alone or
-  an EFI partition it formatted). The package's postinst runs `grub-install` and `update-grub` once more, to the same
+  `grub2/force_efi_extra_removable` true only where the installer gave GRUB the whole removable path: a disk LordOS had
+  alone or an EFI partition it formatted). On a shared EFI partition where `EFI/BOOT` didn't exist, the installer puts a
+  marked copy there instead (`server/src/pkg/efifallback.h`, in development after 0.8.10.2) and the answer stays false:
+  the package engine refreshes that copy after its dpkg runs, only while the marker and the loader's SHA-256 say it is
+  LordOS's, so another system's `EFI/BOOT` is never rewritten. The package's postinst runs `grub-install` and `update-grub` once more, to the same
   place. A failure is logged (`install.grubMetaWarning`), the package is removed again (never purged: its purge deletes
   `/etc/default/grub`), and the system boots as before. The copies are then removed from the installed system.
 - **Systems installed before.** Migration `014-0.8.10-grub-meta.sh` finds the firmware and the boot loader without

@@ -198,7 +198,6 @@
   "install.bios.notRestored": "The start of the disk could not be put back",
   "android.binderReady": "Android's system modules are ready",
   "android.binderTightened": "Android's {node} device was locked down again",
-  "android.imageInstalled": "Android image installed ({slot})",
   "android.running": "Android is running",
   "android.started": "Android is starting",
   "android.stopped": "Android stopped",

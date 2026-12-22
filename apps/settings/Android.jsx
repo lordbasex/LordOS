@@ -12,7 +12,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -54,6 +54,9 @@ export function AndroidSettings() {
   const openAndroidApp = (pkg) => { setMsg(null); launchApp(`desktop:waydroid.${pkg}`); };
   // x86-64 only for now: elsewhere the switch stays off and says why (an Android already on keeps its other rows)
   const supported = androidSupported();
+  // 'soon': no source carries lordos-bridge-android and it isn't installed (a release without Android, QA RC1-01): the
+  // page says it is in development, with no switch that could only fail
+  const offer = androidOfferNow(st);
   const home = homeDir();
   const shared = home ? `${home}/Android` : '';
 
@@ -110,9 +113,12 @@ export function AndroidSettings() {
   return (
     <Stack>
       <Section title={tr('android.settings.title')} footer={tr('android.settings.footer')}>
-        <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
-          <Toggle small pending on={on || !!step} disabled={busy || on || !supported || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
-        </SettingRow>
+        {offer === 'soon' ? <ValueRow label={tr('android.settings.turnOn')} value={tr('store.soon')} /> : (
+          <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
+            <Toggle small pending on={on || !!step} disabled={busy || on || !supported || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
+          </SettingRow>
+        )}
+        {offer === 'soon' ? <Note>{tr('android.settings.soon')}</Note> : null}
         {!supported && !on ? <Note>{tr('android.settings.needsPc')}</Note> : null}
         {step ? <Note>{tr(`android.settings.step.${step}`)}</Note> : null}
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
@@ -181,8 +187,11 @@ export function AndroidSettings() {
       ) : null}
       {on ? (
         <Section title={tr('android.settings.privacyTitle')}>
+          {/* the microphone is the person's at every Hands level, `full` included ('never', like the other capture
+              controls; setAndroidMic refuses an agent's input before it asks anything). The choice is root's
+              (android-mic, X28): lord.android.state().mic */}
           <SettingRow label={tr('android.settings.mic')} hint={tr('android.settings.micHint')} handsFinal>
-            <Toggle small on={prefs.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+            <Toggle small handsDeny="never" on={st.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
           </SettingRow>
         </Section>
       ) : null}

@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Levyn alkua ei voitu palauttaa",
   "android.binderReady": "Androidin järjestelmämoduulit ovat valmiina",
   "android.binderTightened": "Androidin laite {node} suojattiin uudelleen",
-  "android.imageInstalled": "Android-levykuva asennettu ({slot})",
   "android.running": "Android on käynnissä",
   "android.started": "Android käynnistyy",
   "android.stopped": "Android pysäytettiin",

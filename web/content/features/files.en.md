@@ -1,4 +1,4 @@
-**The split view is in development (the latest release is 0.8.10.1-beta).**
+**The split view is in development (the latest release is 0.8.10.2-beta).**
 
 ## The short version
 

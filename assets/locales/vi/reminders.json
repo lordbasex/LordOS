@@ -8,6 +8,8 @@
   "defaultList": "Lời nhắc",
   "delete": "Xóa",
   "deleteList": "Xóa danh sách",
+  "deleteListTitle": "Xóa “{name}”?",
+  "deleteListHint": "Mọi lời nhắc trong đó cũng bị xóa. Không thể hoàn tác thao tác này.",
   "done": "Xong",
   "due": "Hạn",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Mức ưu tiên",
   "save": "Lưu",
   "saveFailed": "Không thể lưu",
+  "lockedSave": "Không thể lưu khi chuỗi khóa của phiên đang bị khóa. Hãy mở khóa bằng mật khẩu của bạn rồi thử lại.",
   "showCompleted": "Hiện mục đã hoàn thành",
   "smart.all": "Tất cả",
   "smart.completed": "Đã hoàn thành",
@@ -42,5 +45,7 @@
   "smart.today": "Hôm nay",
   "unavailable": "Lời nhắc không khả dụng",
   "unavailableHint": "Dịch vụ thư và lịch (lord-maild) không chạy hoặc chưa được cài.",
+  "lockedTitle": "Lời nhắc của bạn đã được mã hóa",
+  "lockedHint": "Chuỗi khóa của phiên đang bị khóa nên chưa thể mở. Hãy khóa màn hình rồi mở khóa bằng mật khẩu của bạn, hoặc đăng nhập bằng mật khẩu: chúng sẽ tự hiện ra.",
   "untitled": "Lời nhắc mới"
 }

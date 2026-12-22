@@ -437,7 +437,6 @@
     "few": "Paieška sustabdyta anksčiau laiko: rodomi pirmieji {count}",
     "other": "Paieška sustabdyta anksčiau laiko: rodoma pirmųjų {count}"
   },
-  "listCapped": "Rodomi pirmieji elementai: {count}",
   "trust.others": {
     "one": "Naują raktą naudoti ir kitai mano paskyrai šiame serveryje ({count})",
     "few": "Naują raktą naudoti ir kitoms mano paskyroms šiame serveryje ({count})",

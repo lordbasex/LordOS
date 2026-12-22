@@ -167,7 +167,8 @@ export function FilesSettings({ onClose, start }) {
     <Sheet t={t} width={480}>
       <Title t={t}>{tr('files.settings.title')}</Title>
       <Segmented small value={tab} onChange={setTab} options={['general', 'tags', 'sidebar', 'advanced'].map((k) => [k, tr(`files.settings.${k}`)])} />
-      <ScrollView style={{ height: 330 }}>
+      {/* (GitHub #407) the scroll bar runs in its own strip, in the sheet's padding beside the switches, not over them */}
+      <ScrollView style={{ height: 330, marginInlineEnd: -14 }} contentStyle={{ paddingInlineEnd: 14 }}>
         {tab === 'general' && (
           <View style={{ gap: spacing.xs, paddingVertical: spacing.s }}>
             <Dim t={t}>{tr('files.settings.newWindow')}</Dim>

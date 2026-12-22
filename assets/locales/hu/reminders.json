@@ -8,6 +8,8 @@
   "defaultList": "Emlékeztetők",
   "delete": "Törlés",
   "deleteList": "Lista törlése",
+  "deleteListTitle": "Törli: „{name}”?",
+  "deleteListHint": "Az összes benne lévő emlékeztető is törlődik. Ez nem vonható vissza.",
   "done": "Kész",
   "due": "Határidő",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Prioritás",
   "save": "Mentés",
   "saveFailed": "Nem sikerült menteni",
+  "lockedSave": "Nem lehet menteni, amíg a munkamenet kulcstartója zárolva van. Oldja fel a jelszavával, és próbálja újra.",
   "showCompleted": "Elvégzettek megjelenítése",
   "smart.all": "Mind",
   "smart.completed": "Elvégzett",
@@ -42,5 +45,7 @@
   "smart.today": "Ma",
   "unavailable": "Az emlékeztetők nem érhetők el",
   "unavailableHint": "A levelezési és naptárszolgáltatás (lord-maild) nem fut, vagy nincs telepítve.",
+  "lockedTitle": "Az emlékeztetői titkosítva vannak",
+  "lockedHint": "A munkamenet kulcstartója zárolva van, ezért még nem nyithatók meg. Zárolja a képernyőt, és oldja fel a jelszavával, vagy jelentkezzen be a jelszavával: maguktól megjelennek.",
   "untitled": "Új emlékeztető"
 }
