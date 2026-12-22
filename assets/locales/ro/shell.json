@@ -1048,6 +1048,7 @@
   "deskIcons.copying": "Se copiază pe birou…",
   "deskIcons.desktop": "Birou",
   "deskIcons.disconnect": "Deconectează",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Copiază aici",
   "deskIcons.dropFailed": "Nu a putut fi copiat pe birou: {error}",
   "deskIcons.dropMove": "Mută aici",

@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "İş masasına kopyalanır…",
   "deskIcons.desktop": "İş masası",
   "deskIcons.disconnect": "Ayrıl",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Bura kopyala",
   "deskIcons.dropFailed": "İş masasına kopyalana bilmədi: {error}",
   "deskIcons.dropMove": "Bura köçür",

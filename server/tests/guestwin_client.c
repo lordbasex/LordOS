@@ -9,8 +9,9 @@
  *                                   through lordos-guest to lord-server's clipboard, and the next lordos-guest hands it
  *                                   back; a peer that doesn't hold the port gets no clipboard (--direct, at its end)
  * Then: the hello says "windows", the app list and the window list arrive; launching a token that isn't listed opens
- * nothing; launching a listed app opens its window; a move puts its content where asked; an action on an id that
- * isn't listed changes nothing; close takes it away. Exit 0 when all of it held. */
+ * nothing; launching a listed app opens its window; apps mode goes on, as the host has it before it moves anything, and
+ * each move puts the content exactly where asked and leaves it there, under where the guest's own bars were too; an
+ * action on an id that isn't listed changes nothing; close takes it away. Exit 0 when all of it held. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -94,8 +95,9 @@ static int grew(void) {
     return 1;
 }
 static const LagWinEntry *find(uint32_t id) { for (int i = 0; i < wl.n; i++) if (wl.w[i].id == id) return &wl.w[i]; return NULL; }
-static int tx = 100, ty = 140, tw = 420, th = 300;      /* where the move puts the content (another place through the relay) */
-static int moved(void) { const LagWinEntry *w = find(new_id); return w && abs(w->x - tx) <= 2 && abs(w->y - ty) <= 2 && abs(w->w - tw) <= 2 && abs(w->h - th) <= 2; }
+static int tx, ty, tw, th;          /* where the move puts the content */
+/* exact at 100 %, what the test runs at: the host draws its window over these very pixels */
+static int moved(void) { const LagWinEntry *w = find(new_id); return w && w->x == tx && w->y == ty && w->w == tw && w->h == th; }
 static int gone(void) { return !find(new_id); }
 
 static void launch(const char *tok) { uint8_t b[LAG_TOKEN_MAX + 2]; size_t n = lag_launch_write(tok, b, sizeof b); send_frame(LAG_LAUNCH, b, n); }
@@ -191,18 +193,29 @@ int main(int argc, char **argv) {
     CHECK(pump(10000, grew), "launching a listed app opens its window (id %u, %d windows)", new_id, wl.n);
     const LagWinEntry *w = find(new_id);
     if (w) printf("  window: \"%s\" (%s) %d,%d %dx%d flags %u\n", w->title, w->app, w->x, w->y, w->w, w->h, w->flags);
-    if (strcmp(argv[1], "--direct")) { tx = 230; ty = 210; tw = 480; th = 360; }
-    act(new_id, LAGA_MOVE, tx, ty, tw, th);
-    CHECK(pump(5000, moved), "a move puts the content at %d,%d %dx%d", tx, ty, tw, th);
+    pump(500, NULL);                        /* where the desktop's own placing leaves it (a tile) */
     w = find(new_id);
-    if (w) printf("  now: %d,%d %dx%d\n", w->x, w->y, w->w, w->h);
+    if (w) printf("  settled: %d,%d %dx%d\n", w->x, w->y, w->w, w->h);
+    uint8_t on = 1;
+    send_frame(LAG_APPS, &on, 1);
+    pump(500, NULL);
+    /* the second one puts the title bar where the desktop's own top bar was; the third only moves, its size kept */
+    static const int to[2][3][4] = { { { 100, 140, 420, 300 }, { 60, 66, 420, 320 }, { 330, 90, 420, 320 } },
+                                     { { 230, 210, 480, 360 }, { 40, 70, 480, 340 }, { 300, 96, 480, 340 } } };
+    const int via = strcmp(argv[1], "--direct") != 0;
+    for (int i = 0; i < 3; i++) {
+        tx = to[via][i][0]; ty = to[via][i][1]; tw = to[via][i][2]; th = to[via][i][3];
+        act(new_id, LAGA_MOVE, tx, ty, tw, th);
+        int there = pump(5000, moved);
+        pump(400, NULL);                    /* and stays: the desktop's own placing would answer a moment later */
+        w = find(new_id);
+        CHECK(there && moved(), "a move puts the content at %d,%d %dx%d and it stays (now %d,%d %dx%d)", tx, ty, tw, th,
+              w ? w->x : -1, w ? w->y : -1, w ? w->w : 0, w ? w->h : 0);
+    }
     int before = wl.n;
     act(424242, LAGA_CLOSE, 0, 0, 0, 0);
     pump(800, NULL);
     CHECK(wl.n == before, "an action on an id that isn't listed changes nothing");
-    uint8_t on = 1;
-    send_frame(LAG_APPS, &on, 1);
-    pump(500, NULL);
     act(new_id, LAGA_CLOSE, 0, 0, 0, 0);
     CHECK(pump(5000, gone), "close takes the window away");
     on = 0;

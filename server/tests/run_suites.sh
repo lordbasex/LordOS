@@ -450,6 +450,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
+    if have node; then run "diskicon-test (sdk/diskicon.js and the desktop's place icons, #410)" node tests/diskicon_test.mjs; fi
     if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.10)" node tests/disks_resize_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
     if have node; then run "greeter-inbox-test (themes/greeter/inbox.js, #172)" node tests/greeter_inbox_test.mjs; fi
@@ -1813,6 +1814,12 @@ EOF
             run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
         done
     else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3) a Machines guest's apps mode: every theme draws only its windows, and its desktop comes back afterwards
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "guest-apps-scene-$th (sdk/guestwin.js guestAppsMode over themes/$th)" node tests/workspaces_test.mjs guest_apps_scene.mjs "$th"
+        done
+    else skip "guest-apps-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10.3, GitHub #478) the wallpaper slideshow in Flow: theme.json declares it and the desktop draws it
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "flow-slideshow-scene (sdk/slideshow.jsx over themes/default)" node tests/workspaces_test.mjs flow_slideshow_scene.mjs default
@@ -2070,6 +2077,15 @@ EOF
         77) skip "files-bigdir-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)" ;;
     esac
+    # (0.8.10.3, #410) Home, the Trash and made-up disks on the desktop, each with its own picture; and right to left
+    for v in "default en" "luna ar"; do
+        SCENE_TIMEOUT=75 SCENE_SIZE=1280x900 sh tests/app_scene_headless.sh desk_places_scene "$T/scene" $v >"$T/out" 2>&1
+        case $? in
+            0) ok "desk-places-scene $v (tests/desk_places_scene, headless lord-server)" ;;
+            77) skip "desk-places-scene $v" "build/lord-server and the theme bundles (make, npm run build)" ;;
+            *) bad "desk-places-scene $v (tests/desk_places_scene, headless lord-server)" ;;
+        esac
+    done
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
     for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1

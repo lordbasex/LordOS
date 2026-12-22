@@ -41,6 +41,22 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Added
+- **The desktop's Home, Trash and disks have icons of their own (GitHub #410, in development).** They were on the
+  desktop since 0.8.10 but as a folder with a small house, a line drawing of a bin that never looked full, and one same
+  outline for every disk. Now Home is the blue folder with a large house; the Trash is the Dock's, empty or full; and
+  each disk shows what it is: internal, external, USB stick (a USB disk of up to 300 GB; the kernel doesn't say which),
+  memory card, disc, disk image or network place. A disk with a system on it carries a small mark and the system's name
+  after the disk's: a terminal prompt for Linux, the crown for LordOS, and marks of LordOS's own for the others. All are LordOS's own drawings (`assets/brand/desktop/*.svg`, rendered by `tools/gen-desktop-icons.sh`),
+  the same in light and dark; no other system's logo is used (`docs/TRADEMARKS.md`). The system is told only from what
+  `lord.disks.list()` already gave Files and Disks (partition types and labels, `sdk/diskicon.js`): Linux by
+  the root partition type, a distribution's label or the first large Linux partition of a disk a computer starts from,
+  the others by the recovery or boot partitions only their installers make; nothing on the disk is opened, and a disk that merely
+  uses NTFS, exFAT or APFS gets no mark. Settings → Desktop & Dock → Desktop Icons has **External disks** and **Internal
+  disks** apart; until you choose, internal ones follow the old Disks switch, so nothing appears or goes by itself. The
+  desktop also stops drawing its icons again every 5 s while a mounted disk is being written to (their free space was
+  part of the comparison). In the SDK (`DesktopPlaceIcon`, `diskIconOf`), so every desktop style has them, and a style
+  pack can bring its own. No new root action, broker verb, helper or library. Tests: `tests/diskicon_test.mjs`, two
+  more checks in `tests/desk_icons_model_test.mjs`, and `tests/desk_places_scene` (headless, over made-up disks).
 - **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
   Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
   its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
@@ -241,6 +257,23 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Machines' apps mode: a LordOS guest whose desktop is Luna shows only its windows.** Luna never read `guestAppsMode`, so
+  its wallpaper (or its sky), the desktop icons, the widgets and the taskbar stayed in apps mode, and its taskbar could
+  show over a guest's window on the host. They now go, over black, and come back when apps mode ends, as in Flow, Classic,
+  Workspaces and Cube. Themes pinned to LordOS-themes-official with the fix. Test: the new `tests/guest_apps_scene.mjs`,
+  over each of the five official desktops, with a picture as the wallpaper and with none: in apps mode nothing is painted
+  outside the windows, whatever it is called, and afterwards all of it is back. Not checked in a running guest.
+- **Machines' apps mode: a window of a LordOS guest whose desktop is Workspaces lands where the host puts it.** Workspaces'
+  tiler keeps every window off its display's frame header (a window whose top is above the work area goes down to it), and
+  it kept doing so in apps mode, where the header isn't drawn and the host places each window over its own: a window put
+  higher than the header's bottom went down to it, by 3 px in the `guestwin` test and by more the higher it was put, and
+  one merely moved on a tiled display went back to a slot. The host's answer (`insideWork`) knows only its own bars. The
+  tiler (`themes/workspaces/tiler.js`) and the magnet's pairs (`magnet.js`) now stand aside while the shell is in apps
+  mode (`guestAppsMode`), and each display is laid out again when it ends. Flow, Classic, Luna and Cube place nothing by
+  themselves and were right. Themes pinned to LordOS-themes-official with the fix. Tests: `tests/guestwin_headless.sh`
+  now runs over the five official desktops, and over Workspaces with its display tiled, with apps mode on as the host has
+  it: three moves each, exact to the pixel, and still there 0.4 s later; `tests/workspaces_scene.mjs` (apps mode on and
+  off, free and tiled). Checked headless, not in a running guest.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
