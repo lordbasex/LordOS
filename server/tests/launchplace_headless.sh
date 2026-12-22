@@ -137,6 +137,14 @@ sys.exit(1 if bad else 0)
 PY
 R=$?
 kill -0 $P 2>/dev/null || { echo "FAIL: lord-server died"; logs | tail -20; R=1; }
+# on a failure, what the fake Chrome itself did and is doing (its picker staying up can be the app or lord-server)
+if [ $R != 0 ]; then
+    echo "-- the app's own log:"; cat "$D/home/.cache/lordos/apps/fakechrome.log" 2>/dev/null || echo "(none)"
+    for q in $(pgrep -f "$D/launchplace-client" 2>/dev/null) $P; do
+        echo "-- process $q: $(tr '\0' ' ' <"/proc/$q/cmdline" 2>/dev/null | cut -c1-90) $(grep -s '^State' "/proc/$q/status") wchan $(cat "/proc/$q/wchan" 2>/dev/null)"
+        command -v ss >/dev/null 2>&1 && ss -xp 2>/dev/null | grep "pid=$q," | grep -v ' 0      0 '
+    done
+fi
 [ -n "$LAUNCHPLACE_DEBUG" ] && logs | grep -E "SCENE|launchplace|error|Error" | tail -60
 [ $R = 0 ] && echo "launch placement headless ($LANG_UI): ok, screenshots in $SHOTS" || logs | grep -E "SCENE|launchplace|rror" | tail -40
 exit $R
