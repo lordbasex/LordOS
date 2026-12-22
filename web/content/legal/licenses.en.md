@@ -49,7 +49,7 @@ Since 0.8.8 `lordos` also depends on polkit (`polkitd` and `pkexec`, LGPL-2.0-or
 
 ## Android image
 
-LordOS's Android image for x86-64 PCs (since 0.8.10.3, the package `lordos-android-image`, which LordOS installs only when you turn on Android apps) is based on [LineageOS](https://lineageos.org) and the [Android Open Source Project](https://source.android.com), with parts of [Waydroid](https://waydro.id). Each keeps its own license, mostly the Apache License 2.0. We build the image ourselves, so LordOS shows it under our own name ("Android 17 · LordOS (build 26)"); it is not an official LineageOS build and is not endorsed by the LineageOS project. Android is a trademark of Google LLC.
+LordOS's Android image for x86-64 PCs (the package `lordos-android-image`, not published yet; LordOS will install it only when you turn on Android apps) is based on [LineageOS](https://lineageos.org) and the [Android Open Source Project](https://source.android.com), with parts of [Waydroid](https://waydro.id). Each keeps its own license, mostly the Apache License 2.0. We build the image ourselves, so LordOS shows it under our own name ("Android 17 · LordOS (build 26)"); it is not an official LineageOS build and is not endorsed by the LineageOS project. Android is a trademark of Google LLC.
 
 ## Source code
 

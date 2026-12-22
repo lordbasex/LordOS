@@ -1703,13 +1703,15 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   - another architecture (arm64 on a PC, amd64 on the Pi) through TCG emulation: it works, but 5–20×
     slower;
   - later, a lightweight engine of our own only for Linux guests (like crosvm/Firecracker).
-- [x] **Android apps** (shipped in 0.8.10.3, x86-64 PCs only; LordBridge's stage A1, `docs/LORDBRIDGE.md`). Direction
+- [ ] **Android apps** (LordOS's side is in 0.8.10.3, x86-64 PCs only; not available until `lordos-bridge-android` and
+  `lordos-android-image` are published, which needs no new LordOS version; LordBridge's stage A1, `docs/LORDBRIDGE.md`). Direction
   approved 2026-12-06: Android in an unprivileged user-namespace container started by LordBridge's own `lord-droid`
   launcher (not Waydroid's privileged container, not a Machines VM); it replaced the 2026-11-22 "Android only as a
   Machines VM" decision. Every LordOS hook for it is recorded in `AGENTS.md`. Android runs from our own image,
   `lordos-android-image` (Android 17, from LineageOS 24.0), a package with its own versions
   (`docs/ANDROID-IMAGE-PACKAGE.md`); the Store installs from F-Droid, IzzyOnDroid and vendors' own servers; microG is
   opt-in. Google Play only on the person's decision, never hosted by us. Left:
+  - [ ] publish the two packages (the signed image first);
   - [ ] a run on real hardware (every check so far was on virtual machines without a graphics card);
   - [ ] the graphics card for Android (`android-start` takes `gpu=`, nothing passes it yet);
   - [ ] the camera and the location through LordOS's permissions (A3), apps built only for ARM (A2), arm64 (A4), the

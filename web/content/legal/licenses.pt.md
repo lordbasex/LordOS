@@ -49,7 +49,7 @@ Desde a 0.8.8 o `lordos` também depende do polkit (`polkitd` e `pkexec`, LGPL-2
 
 ## Imagem Android
 
-A imagem Android do LordOS para PCs x86-64 (desde a 0.8.10.3, o pacote `lordos-android-image`, que o LordOS instala só quando você ativa os apps Android) é baseada no [LineageOS](https://lineageos.org) e no [Android Open Source Project](https://source.android.com), com partes do [Waydroid](https://waydro.id). Cada um mantém a sua própria licença, principalmente a Apache License 2.0. Nós mesmos compilamos a imagem, então o LordOS a mostra com o nosso próprio nome ("Android 17 · LordOS (compilação 26)"); ela não é uma compilação oficial do LineageOS nem tem o endosso do projeto LineageOS. Android é uma marca da Google LLC.
+A imagem Android do LordOS para PCs x86-64 (o pacote `lordos-android-image`, ainda não publicado; o LordOS vai instalá-lo só quando você ativar os apps Android) é baseada no [LineageOS](https://lineageos.org) e no [Android Open Source Project](https://source.android.com), com partes do [Waydroid](https://waydro.id). Cada um mantém a sua própria licença, principalmente a Apache License 2.0. Nós mesmos compilamos a imagem, então o LordOS a mostra com o nosso próprio nome ("Android 17 · LordOS (compilação 26)"); ela não é uma compilação oficial do LineageOS nem tem o endosso do projeto LineageOS. Android é uma marca da Google LLC.
 
 ## Código-fonte
 

@@ -40,7 +40,6 @@ been reported on (40 so far: 24 with Intel graphics, 5 with AMD, 7 with NVIDIA) 
 | **[Mail, Calendar, Contacts](https://lordos.org/features/mail-calendar/)** | Native apps for your accounts, with remote images blocked until you say so. |
 | **[LordOS Web Runtime](https://lordos.org/features/web-apps/)** | Web apps installed as LordOS apps, with their own window, Dock icon and unread count. Each app and each profile runs in its own sandboxed process, and the Store offers a catalog of 37. |
 | **[Your Linux apps too](https://lordos.org/features/linux-apps/)** | Chromium, Firefox and GTK apps fit right in, with the same window frame and dark mode. |
-| **Android apps** | On 64-bit PCs, since 0.8.10.3 and off until you turn them on: LordOS's own Android 17 in a container of its own, each app in its own window, from F-Droid, IzzyOnDroid and vendors' own servers through the Store. New, and tried so far on virtual machines only. |
 | **AI apps in the Store** | A curated catalog: Claude Code, Claude Desktop, Visual Studio Code, Cursor, Codex CLI, goose, opencode, and llama.cpp and whisper.cpp to run models on your own computer, each from a pinned, verified source. The Store downloads over HTTPS. |
 | **System Information** | Every piece of hardware and what LordOS makes of it, a report you can read before you copy it, and checks that try LordOS's security claims on your own computer. A Performance tab runs LordBench: quick and full tests shown against reference machines, never as one score. Community hardware reports: share yours on GitHub with your own account (LordOS sends nothing); the Compatibility panel shows the accepted ones, and [`docs/HARDWARE-REPORT.md`](docs/HARDWARE-REPORT.md) compares every machine reported so far (40). |
 | **Cleaner** | See what uses the disk and remove what can safely go. A scan only reads, and nothing changes until you review and confirm a plan. |
@@ -59,8 +58,8 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 ## Get LordOS
 
 The latest release is **[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)**
-(2026-12-23), with new amd64 images; installed systems get it through Store → Updates and `apt`. It is the first one with
-Android apps, on 64-bit PCs, tried so far on virtual machines only. Until its arm64 images are published, the arm64 images below are
+(2026-12-22), with new amd64 images; installed systems get it through Store → Updates and `apt`. Android apps
+are not available yet: they appear by themselves in Settings when their packages are published. Until its arm64 images are published, the arm64 images below are
 [0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
 and on [lordos.org](https://lordos.org/#download). Before you download, see
 [what LordOS needs](https://lordos.org/requirements/) and

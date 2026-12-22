@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-22, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -404,14 +404,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 
 ## 0.8.10.3 (first in the paper's edition of 2026-12-07, in development): Android apps
 
-Released with 0.8.10.3 Beta (2026-12-23), on x86-64 PCs only: the packages `lordos-android-image` and
-`lordos-bridge-android`. §10.3 was written again for that edition: what ships, and a paragraph on what was tried and what
-was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
+0.8.10.3 Beta (2026-12-22) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
+`lordos-bridge-android` are not published yet, so nobody can turn it on. §10.3 was written again for that edition: what is
+ready, what is missing, and a paragraph on what was tried and what was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
 is the first. Nothing here was tried on real hardware by the project.
 
 | § | Claim | How | State |
 |---|---|---|---|
 | 10.3 | What was tried with Android before 0.8.10.3: turning it on from the two packages, the three Store origins, windows and resize, sound, the clipboard, files both ways, sharing, pause, stop and removal | By hand on virtual machines without a graphics card, with TEST images (Android 17, builds b25 and b25b): QA rounds 14 and 15 (2026-12-20) and the round on 0.8.10.3~rc1 (2026-12-22, from the packages). Memory at rest 2.26 to 2.44 GiB (the service cgroup, 60 s after the checks, four boots of b25b-series images) | Holds on virtual machines; no real hardware; the signed release image did not exist yet when this row was written |
+| 10.3 | While no source carries the two packages, Settings and the Store say "Soon" and turning Android on is refused; once one does, the switch appears with no restart | Test (`tests/android_offer_scene.mjs`); by hand on 2026-12-22, headless, with the real theme, `lord-server` and package index and no `lord-droid`: LordOS's live index, then the same with both packages added while Settings was open | Holds |
 | 10.3 | Android draws with the processor in 0.8.10.3 | `sdk/androidsysmodel.js` `startArgOf` passes only the language and the time zone to `android-start`; `lord-droid` renders in software unless it gets `gpu=` | Holds (code) |
 | 0, 10.3 | Android apps on x86-64 PCs in LordOS's own unprivileged container: `lord-droid`, started only through `admin.c`, puts Android in a user-namespace container (subordinate uid range, own scope, seccomp, device filter), not Waydroid's privileged container nor a Machines VM | `docs/ROADMAP.md` ("Android apps"); `docs/LORDBRIDGE.md`; LordBridge's `docs/PHASES.md` (A0 part 2, A1) | Design approved 2026-12-06; in development; not in `main` |
 | 10.3 | Android runs from LordOS's own image `lordos-android` (LineageOS 23.2, Android 16; LineageOS 24.0 / Android 17 chosen 2026-12-14 as the only image, in development, `ro.build.version.sdk=37` in the 24.0 TEST image's build.prop, and the Store's Vendor apps list targets SDK 37); in its TEST images each app opens as its own LordOS window with LordOS's frames, resizes, and copy and paste work both ways | LordBridge's `docs/PHASES.md` ("Status 2026-12-07", A5) | Seen only in TEST images on test VMs and the build host; no release build yet |
@@ -528,7 +529,7 @@ The paper's edition names 0.8.10.2 Beta as the latest release (with new images, 
 development: §10.3 and the section above) and turns the "in development (after 0.8.10.1)" labels of the work merged since
 into "since 0.8.10.2" (§5.1 Files and Mail, §6.2, §6.7 Hands, §8, §9); §10.1 gets an "In 0.8.10.2" paragraph and the
 release table a row. §10.2's "Switching theme ... unsaved text is lost, with no warning" is replaced by what is still lost.
-Still in development or awaiting approval at that time, and labelled so: Android apps (released in 0.8.10.3), Sentinela and its model packages, the Brain on
+Still in development or awaiting approval at that time, and labelled so: Android apps, Sentinela and its model packages, the Brain on
 the GPU, `alma corregir`, `lord-nvgpu` on NVIDIA hardware.
 
 | § | Claim | How | State |

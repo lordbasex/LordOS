@@ -10,16 +10,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-## [0.8.10.3-beta] - 2026-12-23
+## [0.8.10.3-beta] - 2026-12-22
 
-The release after 0.8.10.2-beta, with new amd64 images: Android apps on 64-bit PCs, from LordOS's own Android 17 image; the
-desktop comes seconds sooner after the password and a style switches faster (#500), and shutting down is as fast as in
-0.8.8 again; the Store no longer freezes the desktop while it checks for updates or installs them (#498); the lock screen
+The release after 0.8.10.2-beta, with new amd64 images: the desktop comes seconds sooner after the password and a style
+switches faster (#500), and shutting down is as fast as in 0.8.8 again; the Store no longer freezes the desktop while it checks for updates or installs them (#498); the lock screen
 lights up after every wake, the first one of a boot included (#534); Files gets a split view, Undo and Redo, faster copies
 and a search that never holds the desktop; Chromium and Brave no longer die or freeze in a session watched remotely off
 its monitor (#398); Spanish (Spain) is a language of its own (#405); Minimize on click, icons for the desktop's disks, a
-custom accent and Flow's wallpaper slideshow. Themes pinned to LordOS-themes-official@fb3a7fc39ec7.
-The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the FAQ describe it.
+custom accent and Flow's wallpaper slideshow. **Android apps are not available yet**: LordOS is ready for them on
+64-bit PCs, and they appear by themselves in Settings → Android when their packages are published, without a new version of
+LordOS. Themes pinned to LordOS-themes-official@fb3a7fc39ec7.
+The paper's edition of 2026-12-22 ("0.8.10.3 Beta"), the feature pages and the FAQ describe it.
 
 ### Upgrading
 
@@ -70,7 +71,11 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
 
 ### Added
 
-- **Android apps, on 64-bit PCs (x86-64).** Settings → Android → "Turn on Android apps" installs LordOS's own Android 17
+- **Android apps, on 64-bit PCs (x86-64): LordOS's side is ready; the apps are not available yet.** Their two packages
+  aren't published with this version. Until they are, Settings → Android says "Soon" with no switch, the Store keeps its
+  Android row at "Soon", and nothing is downloaded. When they are published, the switch appears by itself after LordOS's
+  next check for updates (once a day, or Store → Updates → Check for updates), without a new version of LordOS. How it
+  works then: Settings → Android → "Turn on Android apps" installs LordOS's own Android 17
   and its launcher, two packages from LordOS's signed APT repository (`lordos-android-image` and `lordos-bridge-android`,
   the second made in LordBridge, a separate project). Nothing of it is installed until you turn it on, and "Remove Android
   Completely" takes it away. Each Android app opens in a window of its own, with its icon in the launcher and the Dock,
@@ -78,9 +83,9 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   Store's Android section has free apps from F-Droid and IzzyOnDroid and, in "Vendor apps", 28 official apps from their
   vendors' own servers, each checked by its signature before it is installed; only your own click installs one. Android
   runs in LordOS's own unprivileged container, pauses when its last window closes and stops after 10 minutes; its
-  microphone is off until you turn it on, and its apps see only `~/Android`. microG is an option, off by default. This is
-  the first release with it: everything the entries of 0.8.10-beta, 0.8.10.1-beta and 0.8.10.2-beta call "in development"
-  under Android ships now, with the changes below. Its limits are under "Known issues and limitations".
+  microphone is off until you turn it on, and its apps see only `~/Android`. microG is an option, off by default. The
+  Android entries below, and those of 0.8.10-beta, 0.8.10.1-beta and 0.8.10.2-beta, describe it. Tests:
+  `tests/android_offer_scene.mjs` ("Soon" with no source, then the switch as soon as a source carries both packages).
 - **The desktop's Home, Trash and disks have icons of their own (GitHub #410).** They were on the
   desktop since 0.8.10 but as a folder with a small house, a line drawing of a bin that never looked full, and one same
   outline for every disk. Now Home is the blue folder with a large house; the Trash is the Dock's, empty or full; and
@@ -389,9 +394,9 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   page said that Android apps "arrive in a later version of LordOS". They don't need one: when the packages are available,
   the switch appears there by itself, and the note says so now, in every language. Test: `tests/android_offer_scene.mjs`
   ("Soon" with no source, then the switch as soon as one carries both packages).
-- **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-23).** Paper en, es and pt (meta "0.8.10.3
+- **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-22).** Paper en, es and pt (meta "0.8.10.3
   Beta"): the abstract, §10.1 with an "In 0.8.10.3" paragraph, §10.2 with its limits, §10.3's Android section written again
-  for what ships and what was tried, and the release table; every "in development" label of this version's work is now
+  for what is ready, what is missing and what was tried, and the release table; every "in development" label of this version's work is now
   "since 0.8.10.3" in the paper, the feature pages, the FAQ, the legal pages and the docs. lordos.org/language lists 36
   languages.
 
@@ -1026,12 +1031,13 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
 
 ### Known issues and limitations
 
-- **Android has run on virtual machines only.** The project has not tried it on real hardware yet. It draws with the
+- **Android apps are not available yet** (see "Added"). What is known of them: they have run on virtual machines only, not
+  on real hardware by the project. Android draws with the
   processor in this version (LordOS doesn't lend it the graphics card yet), so games and heavy apps are slow; it took about
   2.3 GB of memory at rest on a test machine; apps built only for ARM don't install; the camera and the location don't
   reach it; with microG, the delivery of a notification has not been checked.
 - **arm64 stays at 0.8.10.1-beta for now.** This version is published for 64-bit PCs first; the arm64 live ISO, the
-  Raspberry Pi 5 image and the arm64 packages come later. Android is not offered on arm64.
+  Raspberry Pi 5 image and the arm64 packages come later. Android will not be offered on arm64 for now.
 - **Not tried on the hardware they are about:** the lock screen's wake on a laptop's power button (#534, checked in virtual
   machines), a folder shared by a real desktop system's computer opened as a guest (#390, checked against Samba), a USB scanner
   with the `scanner` group (#370), the slideshow on a real monitor (#478), Chromium in a session that moved from the
