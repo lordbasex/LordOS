@@ -10,6 +10,7 @@ import { View, Image } from '@lordos/runtime';
 import { PackIcon } from './appskins.jsx';
 
 const KINDS = ['internal', 'external', 'stick', 'card', 'optical', 'image'];
+const MARK_MIN = 24;
 const MARKS = ['windows', 'linux', 'lordos', 'other'];
 
 function Drawn({ name, size }) {
@@ -24,7 +25,8 @@ export function DesktopPlaceIcon({ place, size = 48, full = false, disk }) {
       fallback={<Image src={`asset:icons/trash-${s}.png`} style={{ width: size, height: size }} />} />;
   }
   const kind = place === 'network' ? 'network' : KINDS.includes(disk?.kind) ? disk.kind : 'external';
-  const mark = place === 'drive' && MARKS.includes(disk?.system) ? disk.system : null;
+  // under MARK_MIN a mark is a blot: the disk alone (its label still names the system)
+  const mark = size >= MARK_MIN && place === 'drive' && MARKS.includes(disk?.system) ? disk.system : null;
   const m = Math.round(size * 0.46);
   return (
     <View style={{ width: size, height: size }}>
