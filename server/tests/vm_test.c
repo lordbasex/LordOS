@@ -368,7 +368,7 @@ static void test_schema(void) {
         {
             VmMachine pm = m;
             int ag, xf;
-            pm.agent = 0; pm.transfer = 0;
+            pm.devices = VM_DEV_VIRTIO; pm.agent = 0; pm.transfer = 0;
             ag = -1; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 1 && xf == 1);    /* folder on: agent on */
             ag = 0; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == -1);                      /* both at once: refused */
             ag = -1; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == -1 && xf == -1);   /* nothing asked */
@@ -378,6 +378,12 @@ static void test_schema(void) {
             ag = -1; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == -1 && xf == 1);    /* agent already on */
             pm.transfer = 0;
             ag = 0; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 0 && xf == -1);    /* no folder to turn off */
+            /* a Windows machine: the folder on still brings the agent, the agent off leaves the folder */
+            pm.devices = VM_DEV_WINDOWS; pm.agent = 1; pm.transfer = 1;
+            ag = 0; xf = -1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 0 && xf == -1);
+            ag = 0; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 0 && xf == 1);
+            pm.agent = 0; pm.transfer = 0;
+            ag = -1; xf = 1; CHECK(vm_transfer_agent_pair(&pm, &ag, &xf) == 0 && ag == 1 && xf == 1);
         }
         /* where it is: <library>/Transfer/<folder name without .lordvm>; nothing for a folder that isn't <name>.lordvm */
         char xp[PATH_MAX];

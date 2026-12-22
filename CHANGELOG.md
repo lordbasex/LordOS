@@ -41,40 +41,45 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Fixed
-- **The desktop no longer freezes while the Store shows a package job's progress (#498).** A LordOS 0.8.9 machine froze
-  while its Store downloaded the update to 0.8.10.1 (the reporter's first picture shows the job unpacking, the second
-  downloading). Its previous session's log has the watchdog's two stacks, and the C stack, resolved against a 0.8.9 build
-  of `lord-server` from `v0.8.9-beta` (whose offsets matched), runs `main` → `admin_dispatch` (`admin.c`) →
+- **The Store's package job no longer redraws the whole Store for each progress line (#498).** A LordOS 0.8.9 machine
+  froze while its Store downloaded the update to 0.8.10.1 (the reporter's first picture shows the job unpacking, the
+  second downloading). Its previous session's log has the watchdog's two stacks, and the C stack, resolved against a
+  0.8.9 build of `lord-server` from `v0.8.9-beta` (whose offsets matched), runs `main` → `admin_dispatch` (`admin.c`) →
   `js_admin_event` → `drain_jobs` → React's sync render (`bailoutOnAlreadyFinishedWork`, `performWorkOnRoot`) of the
-  default theme's bundle. The guest itself kept running (its `qemu-ga` answered every 5 s throughout). Cause: every reply
-  line of the root helper ran its promise jobs, and the Store's `runJob` changes its shared state for every line (a
-  download line every 250 ms from `pkg.c`, every line of dpkg's output while it unpacks), which every part of the Store
-  subscribed to whole: the root (`useDebian`, sidebar and all), the Updates page with its list, the LordOS card, the
-  status line. A render per line, and `admin_dispatch` kept reading the socket until it was empty, so with lines coming
-  faster than the Store drew them the main loop never came back; after 10 s the watchdog stopped the render halfway,
-  and 0.8.9 had no way to put React back in order (since 0.8.10, `__lordStopped`, 5fedfb1c0), so the desktop showed no
-  new frame until the restart. The guest's 0.8.9 code can't be changed; three changes keep it from happening now:
-  every part of the Store but its progress box selects only what it shows (`useGen`, `useBusy`: the generation, whether
-  a job runs), so a progress line redraws the box alone; `js_admin_event` no longer runs the jobs per line, the main
-  loop runs them once after `admin_dispatch` (`js_admin_events_done`), so the lines of one read make one render; and
-  `admin_dispatch` reads at most four buffers per call, leaving the rest for the next poll. Every reply still reaches
-  JavaScript in order; all of them come in as the same origin (no Hands origin changes). Test:
-  `tests/store_progress_scene.mjs` (the real Store with a counting sidebar stub on the Updates page: 20 progress lines
-  and 30 of dpkg's draw the progress box and never the Store; with the old `debian.js` the Store drew itself 20 and 21
-  times). Not checked: a whole 0.8.10.2 → newer update in a machine, since no newer release exists yet.
+  default theme's bundle. The guest itself kept running (its `qemu-ga` answered every 5 s throughout). After 10 s the
+  watchdog stopped that render halfway, and 0.8.9 had no way to put React back in order (since 0.8.10, `__lordStopped`,
+  5fedfb1c0), so the desktop showed no new frame until the restart. What is established: the stall entered through the
+  root helper's reply lines, and each line ran its promise jobs, in which the Store's `runJob` changed the shared state
+  every part of the Store subscribed to whole (the root through `useDebian`, sidebar and all, the Updates page with
+  its list, the LordOS card, the status line): a whole-Store render per line, a download line every 250 ms from
+  `pkg.c` and every line of dpkg's output while it unpacks, and `admin_dispatch` read the socket until it was empty.
+  What is not: why that render ran for 10 s after the job had shown 82 MB of 194; lines arriving faster than the Store
+  drew them would keep `admin_dispatch` reading, but 0.8.9 logged no per-run times to show it, and it wasn't
+  reproduced. The guest's 0.8.9 code can't be changed; three changes remove that path now: every part of the Store but
+  its progress box selects only what it shows (`useGen`, `useBusy`: the generation, whether a job runs), so a progress
+  line redraws the box alone; `js_admin_event` no longer runs the jobs per line, the main loop runs them once after
+  `admin_dispatch` (`js_admin_events_done`), so the lines of one read make one render; and `admin_dispatch` reads at
+  most four buffers per call, leaving the rest for the next poll. Every reply still reaches JavaScript in order, all
+  as the same origin (no Hands origin changes). Test: `tests/store_progress_scene.mjs` (the real Store with a counting
+  sidebar stub on the Updates page: 20 progress lines and 30 of dpkg's draw the progress box and never the Store; with
+  the old `debian.js` the Store drew itself 20 and 21 times). Not checked: a whole update in a machine, since no
+  release newer than 0.8.10.2 exists yet.
 - **Machines: the transfer folder needs the guest agent, and Configure says so (#498).** A Linux guest mounts the
-  transfer folder, and a Windows guest's VirtIO-FS service is set up and looked at, through qemu-guest-agent, so a
-  machine with the folder on and the agent off never got it (the reporter's imported 0.8.9 OVA: `--create` turned the
-  folder on and the agent stayed off). Configure → Sharing's switch now turns the agent on with the folder, the guest
-  agent's switch turns the folder off with the agent (with the clipboard, as before), and Security's "Guest can see"
-  rows do the same (`model.js` `channelSet`); the folder's note says it (`machines.cfg.transferNeedsAgent`, in all 35
-  languages). `lord-vm` does the same: `--set --transfer on` turns the agent on, `--set --agent off` turns the folder
-  off, both at once are refused, before the saved state's check (`vm_transfer_agent_pair`, machine.c), and
-  `--create` turns the folder off for a machine made without the agent (an imported OVA; the assistant's machines get
-  the agent with the clipboard, and a profile's transfer folder turns it on through `--set`). A machine already in
-  that state keeps it until it is changed; its window's menu says the agent is off (#508). Tests: `vm-test` (the
-  pairing, 7 cases), `vm_model_test.mjs` (5 cases). The write error in the folder with another uid in the guest is a
-  separate fix (pull request #513).
+  transfer folder through qemu-guest-agent, so a machine with the folder on and the agent off never got it (the
+  reporter's imported 0.8.9 OVA: `--create` turned the folder on and the agent stayed off). Configure → Sharing's switch
+  now turns the agent on with the folder, the guest agent's switch turns the folder off with the agent (with the
+  clipboard, as before), and Security's "Guest can see" rows do the same (`model.js` `channelSet`); the folder's note
+  says it (`machines.cfg.transferNeedsAgent`, in all 35 languages). `lord-vm` does the same: `--set --transfer on` turns
+  the agent on, `--set --agent off` turns the folder off, both at once are refused, before the saved state's check
+  (`vm_transfer_agent_pair`, machine.c), and `--create` turns the folder off for a machine made without the agent (an
+  imported disk; the assistant's profiles have the clipboard both ways, which brings the agent, and a profile's
+  transfer folder turns it on through `--set`). A machine with the windows devices keeps one rule only, the folder on
+  brings the agent: its VirtIO-FS service is set up and started (Automatic) through the agent and then serves the
+  drive without it, so the agent off leaves its folder alone and its note stays the one about WinFsp. A machine already
+  in that state keeps it until it is changed; its window's menu says the agent is off (#508). Tests: `vm-test` (the
+  pairing, 10 cases with the windows devices), `vm_model_test.mjs` (6 cases), and a live `lord-vm --create`/`--set`
+  run (made without the agent: no folder; `--transfer on`: agent and folder on; `--agent off`: both off; both at once:
+  refused). The write error in the folder with another uid in the guest is a separate fix (pull request #513).
 - **Machines: Logs → Save says where it saved the log (#498).** It said "Saved as LordOS 0.8.9 machine log.txt" and
   nothing else. It now shows the whole path (from `~`), saved in the person's Documents folder as xdg-user-dirs names
   it (it was always `~/Documents`, missing on a system whose folder has another name), with a Show in Files link

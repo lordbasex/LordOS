@@ -1156,9 +1156,9 @@ static void dispatch_one(char *line, size_t n, void *arg) {
     line_id = 0;
 }
 
-/* A few reads per call, never "until the socket is empty": the helper may write lines faster than the session handles
- * them (a job's progress, dpkg's output), and the main loop then never came back to draw or read input (#498). What is
- * left wakes the next poll. */
+/* A few reads per call, never "until the socket is empty": were the helper to write lines faster than the session
+ * handles them (a job's progress, dpkg's output), the main loop would never come back to draw or read input (#498).
+ * What is left wakes the next poll. */
 #define ADMIN_READS_PER_CALL 4
 
 void admin_dispatch(void (*fn)(int id, const char *kind, const char *text)) {

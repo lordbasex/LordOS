@@ -1056,7 +1056,7 @@
   "drop.skipped": "Pois jätetyt kansiot: {count}",
   "cfg.transfer": "Siirtokansio",
   "cfg.transferNote": "Tämän tietokoneen kansio, jonka kautta tiedostot kulkevat koneeseen ja koneesta täydellä nopeudella: mitä pudotat sen ikkunaan, kulkee sen kautta, ja mitä kone tallentaa siihen, näkyy täällä. Linux-koneessa se on LordOS-kansio kunkin käyttäjän kotikansiossa. Kone kirjoittaa siihen vain, jos sallit sen; mitään siinä olevaa ei avata tai suoriteta itsestään. Kone käyttää vähän enemmän tämän tietokoneen muistia, kun se on käynnissä sen kanssa.",
-  "cfg.transferNeedsAgent": "Se tarvitsee vieraan agentin: sen käyttöönotto ottaa myös agentin käyttöön, ja agentin poistaminen käytöstä poistaa sen käytöstä.",
+  "cfg.transferNeedsAgent": "Se tarvitsee vierasagentin: sen käyttöönotto ottaa myös vierasagentin käyttöön, ja vierasagentin poistaminen käytöstä poistaa sen käytöstä.",
   "xferAsk.title": "Saako ”{name}” kirjoittaa siirtokansioonsa?",
   "xferAsk.text": "{name} voi silloin tallentaa tiedostoja siirtokansioonsa tällä tietokoneella. Sen tallentamat tiedostot pysyvät karanteenissa: mitään sen kirjoittamaa ei voi suorittaa täällä ohjelmana, ja Tiedostot merkitsee jokaisen tiedoston tulleeksi koneesta {name}. Voit muuttaa tätä kohdassa Määritä → Jakaminen.",
   "xferAsk.write": "Salli kirjoittaminen",

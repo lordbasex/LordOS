@@ -688,9 +688,9 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   else if (sec === 'sharing') pane = <>
     {/* the transfer folder (6.7.1): on for new machines; a device of the machine, so it changes with the machine off */}
     <Group>
-      {/* it needs the guest agent (#498): on, it turns the agent on too; the agent's switch off turns it off */}
-      <Row label={tr('machines.cfg.transfer')} note={tr('machines.cfg.transferNote') + (m.windowsDevices ? ` ${tr('machines.win.transferNote')}` : '') + ` ${tr('machines.cfg.transferNeedsAgent')}` + (offNote ? ` ${offNote}` : '')}>
-        <Off off={running}><Toggle on={!!cur.transfer} onChange={(x) => set(channelSet('transfer', x, cur))} /></Off>
+      {/* it needs the guest agent (#498): on, it turns the agent on too; the agent's switch off turns it off (model.js channelSet) */}
+      <Row label={tr('machines.cfg.transfer')} note={tr('machines.cfg.transferNote') + (m.windowsDevices ? ` ${tr('machines.win.transferNote')}` : ` ${tr('machines.cfg.transferNeedsAgent')}`) + (offNote ? ` ${offNote}` : '')}>
+        <Off off={running}><Toggle on={!!cur.transfer} onChange={(x) => set(channelSet('transfer', x, cur, m))} /></Off>
       </Row>
       <Row label={tr('machines.cfg.transferWrite')} note={tr('machines.cfg.transferWriteNote')}>
         <DenyView handsDeny="never">
@@ -758,7 +758,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   else if (sec === 'agent') pane = <>
     <Group>
       <Row label={tr('machines.cfg.agent')} note={tr('machines.cfg.agentNote') + (offNote ? ` ${offNote}` : '')}>
-        <Off off={running}><Toggle on={!!cur.agent} onChange={(x) => set({ ...channelSet('agent', x, cur), ...(!x ? { clipboard: 'off' } : {}) })} /></Off>
+        <Off off={running}><Toggle on={!!cur.agent} onChange={(x) => set({ ...channelSet('agent', x, cur, m), ...(!x ? { clipboard: 'off' } : {}) })} /></Off>
       </Row>
       <Row label={tr('machines.cfg.agentInstall')} note={tr('machines.cfg.agentInstallNote')} />
       {/* the guest's performance profile (7.1.4, machine.json perf_profile): applied by the LordOS tools for Windows (w11;
@@ -840,7 +840,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
     })()}
   </>;
   else if (sec === 'security') pane = <><GuestCanSee rows={guestChannels(cur, m, { running, agentState: m.agentState })} running={running} cur={cur}
-    onSet={(id, on) => (id === 'automation' && on ? setAskAuto(true) : set(channelSet(id, on, cur)))} onShow={setSec} />
+    onSet={(id, on) => (id === 'automation' && on ? setAskAuto(true) : set(channelSet(id, on, cur, m)))} onShow={setSec} />
   {askAuto ? <ConfirmDialog handsDeny="never" title={tr('machines.cfg.automationAsk')} detail={tr('machines.cfg.automationAskDetail', { name: m.name })} okLabel={tr('machines.cfg.automationAllow')}
     cancelLabel={tr('machines.cancel')} onOk={() => { setAskAuto(false); set({ automation: true }); }} onCancel={() => setAskAuto(false)} /> : null}
   <Group>

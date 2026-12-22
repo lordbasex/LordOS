@@ -1023,6 +1023,7 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('see: agent off turns the transfer folder off', M.channelSet('agent', false, { agent: true, transfer: true }), { agent: false, transfer: false });
   eq('see: agent off without the folder', M.channelSet('agent', false, { agent: true, transfer: false }), { agent: false });
   eq('see: agent on', M.channelSet('agent', true, { agent: false, transfer: false }), { agent: true });
+  eq('see: agent off in a Windows machine leaves its drive', M.channelSet('agent', false, { agent: true, transfer: true }, { windowsDevices: true }), { agent: false });
 }
 
 // ---- Start Linux directly (6.1, schema 21): when the switch is refused ----

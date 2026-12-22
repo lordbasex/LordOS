@@ -188,9 +188,12 @@ int vm_share_allowed(const char *path, const char *home, const char *user, const
 }
 
 int vm_transfer_agent_pair(const VmMachine *m, int *agent, int *xfer) {
-    if (*agent == 0 && *xfer == 1) return -1;
+    /* a Windows guest's VirtIO-FS service, once set up and started (Automatic) through the agent, serves the drive
+     * with the agent off: the folder turned on still brings the agent for that setup, and nothing else is paired */
+    int win = m->devices == VM_DEV_WINDOWS;
+    if (!win && *agent == 0 && *xfer == 1) return -1;
     if (*xfer == 1 && !m->agent && *agent < 0) *agent = 1;
-    if (*agent == 0 && m->transfer && *xfer < 0) *xfer = 0;
+    if (!win && *agent == 0 && m->transfer && *xfer < 0) *xfer = 0;
     return 0;
 }
 

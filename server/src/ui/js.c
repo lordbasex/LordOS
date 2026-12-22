@@ -1903,8 +1903,8 @@ void js_hw_event(const char *kind, const char *json) {
 /* Privileged helper responses: kind = LOG | OK | ERR. The promise jobs they leave (React's render of what a line
  * changed) run once for all the lines of a read, at js_admin_events_done: a job's progress lines arrive several a
  * second, and dpkg's output many more while it unpacks. Until 0.8.10.3 each line ran them, so the Store drew itself
- * again for every line; when that took longer than the lines took to come, admin_dispatch never got back to the main
- * loop and the watchdog stopped the render halfway (#498, a 0.8.9 guest updating to 0.8.10.1: the desktop froze). */
+ * again for every line from inside admin_dispatch (#498: a 0.8.9 guest's desktop froze there while it updated to
+ * 0.8.10.1, until the watchdog stopped the render halfway). */
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */

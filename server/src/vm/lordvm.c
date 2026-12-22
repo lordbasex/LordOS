@@ -1009,7 +1009,6 @@ static int cmd_create(const char *dir, int argc, char **argv) {
     m.disposable = disp_s;
     if (agent >= 0) m.agent = agent;
     if (unatt) m.agent = 1;              /* the installs bring qemu-guest-agent: Shut Down asks it first (6.1) */
-    if (!m.agent) m.transfer = 0;        /* the transfer folder needs the agent (vm_transfer_agent_pair, #498) */
     if (clip >= 0) m.clipboard = clip;
     if (name) snprintf(m.name, sizeof m.name, "%s", name);
     if (accel >= 0) m.accel = accel;
@@ -1023,6 +1022,8 @@ static int cmd_create(const char *dir, int argc, char **argv) {
     m.secure_boot = sb; m.tpm = tpm; m.hyperv = hv;
     if (rtc >= 0) m.rtc = rtc;
     if (devs >= 0) m.devices = devs;
+    /* the transfer folder needs the agent in a Linux guest (vm_transfer_agent_pair, #498) */
+    if (!m.agent && m.devices != VM_DEV_WINDOWS) m.transfer = 0;
     if (m.devices == VM_DEV_WINDOWS) m.nic_model = VM_NIC_VIRTIO;
     if (gfx >= 0) m.graphics = gfx;
     if (vk > 0) { m.vulkan = 1; m.schema = VM_SCHEMA; }
