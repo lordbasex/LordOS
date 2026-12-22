@@ -728,8 +728,8 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   most four buffers per call, leaving the rest for the next poll. Every reply still reaches JavaScript in order, all
   as the same origin (no Hands origin changes). Test: `tests/store_progress_scene.mjs` (the real Store with a counting
   sidebar stub on the Updates page: 20 progress lines and 30 of dpkg's draw the progress box and never the Store; with
-  the old `debian.js` the Store drew itself 20 and 21 times). Not checked: a whole update in a machine, since no
-  release newer than 0.8.10.2 exists yet.
+  the old `debian.js` the Store drew itself 20 and 21 times). That was
+  only part of it: a whole update still froze the desktop, which the entry about the Store's freeze fixes.
 - **Machines: the transfer folder needs the guest agent, and Configure says so (#498).** A Linux guest mounts the
   transfer folder through qemu-guest-agent, so a machine with the folder on and the agent off never got it (the
   reporter's imported 0.8.9 OVA: `--create` turned the folder on and the agent stayed off). Configure → Sharing's switch
