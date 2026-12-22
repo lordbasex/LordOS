@@ -6,11 +6,15 @@
  *   - a session that is not on the screen is not told and does not delay the sleep;
  *   - PrepareForSleep(false) tells "resume" with the seconds asleep, turns the screen back on (GitHub #214) and asks
  *     for a new inhibitor;
- *   - the signal from anyone but logind's own connection, or with the wrong signature, is ignored. */
+ *   - the signal from anyone but logind's own connection, or with the wrong signature, is ignored;
+ *   - while the theme hears "resume" the display says it is waking, so a lock then is not handed on dark (GitHub #534);
+ *   - without the bus (the login screen), a wake is seen from CLOCK_BOOTTIME growing over CLOCK_MONOTONIC
+ *     (src/hw/resumewatch.c, GitHub #534): the rule, and the timerfd that wakes the loop is made and armed. */
 #include "hw/sleeplock.h"
 #include "hw/sysbus.h"
 #include "hw/display.h"
 #include "hw/hw.h"
+#include "hw/resumewatch.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -62,10 +66,14 @@ void display_activity(double now) { activity_calls++; activity_at = now; idle_at
 /* display_resumed: the monitors are probed again (one may have been plugged in or out while asleep) */
 static int resumed_calls, idle_at_resumed;
 void display_resumed(void) { resumed_calls++; idle_at_resumed = idle_events; }
+/* display_waking: set around the theme's "resume" only */
+static int waking, waking_at_resume = -1, waking_calls;
+void display_waking(int on) { waking = on; waking_calls++; }
 void hw_emit(const char *kind, const char *json) {
     if (strcmp(kind, "idle")) return;
     idle_events++;
     snprintf(last_idle, sizeof last_idle, "%s", json);
+    if (strstr(json, "\"resume\"")) waking_at_resume = waking;
     if (strstr(json, "\"suspend\"") && theme_locks) sleeplock_lock_sent();   /* lord.session.lock() */
 }
 
@@ -136,6 +144,8 @@ int main(void) {
     /* a monitor plugged in or out while asleep may send no uevent: the wake asks for the connectors to be probed */
     check(resumed_calls == 1, "waking has the monitors probed again (display_resumed), once");
     check(idle_at_resumed == 1, "before the theme hears resume");
+    /* GitHub #534: a lock asked for on waking is not reported dark, or the login screen would stay off until input */
+    check(waking_at_resume == 1 && waking == 0 && waking_calls == 2, "the display is waking while the theme hears resume, and only then");
     check(give_inhibitor(&wr) == 0 && sleeplock_inhibitor() >= 0, "kept again");
 
     /* the monitor is never taken: let go after at most 4 s */
@@ -156,6 +166,24 @@ int main(void) {
     prepare(":1.4", 0, "b");
     give_inhibitor(&wr);
 
+    /* GitHub #534: the theme's idle sleep locks first and then asks for the sleep; the theme says nothing more at
+     * "suspend" (a longer lock delay), yet the lock just sent holds the sleep until the monitor is taken, so the login
+     * screen is on the screen when the computer wakes */
+    theme_locks = 0;
+    sleeplock_lock_sent();
+    prepare(":1.4", 1, "b");
+    check(sleeplock_inhibitor() >= 0 && !closed(wr) && sleeplock_timeout(0) > 0, "a lock sent just before the sleep holds it");
+    sleeplock_monitor_taken();
+    check(sleeplock_inhibitor() < 0 && closed(wr), "until the monitor is taken");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+    prepare(":1.4", 1, "b");
+    check(sleeplock_inhibitor() < 0 && closed(wr), "that lock holds no later sleep");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+
     /* a session that is not on the screen is not told and does not delay the sleep */
     theme_locks = 1;
     on_monitor = 0;
@@ -165,8 +193,8 @@ int main(void) {
     close(wr);
     prepare(":1.4", 0, "b");
     check(idle_events == before, "not on the screen: no resume either");
-    check(activity_calls == 3, "not on the screen: its screen is not turned on (another session has the monitor)");
-    check(resumed_calls == 4, "every wake asks for the probe (without the card it waits for the next look at it)");
+    check(activity_calls == 5, "not on the screen: its screen is not turned on (another session has the monitor)");
+    check(resumed_calls == 6, "every wake asks for the probe (without the card it waits for the next look at it)");
 
     /* logind restarts: a new owner, a new inhibitor */
     int calls = inhibit_calls;
@@ -176,6 +204,24 @@ int main(void) {
     on_monitor = 1;
     prepare(":1.4", 1, "b");
     check(idle_events == before, "the old owner's signal is ignored");
+
+    check(sleeplock_running(), "running on the bus: the clock watch is not needed (hw.c)");
+
+    /* GitHub #534: the wake seen from the clocks, without the bus (the login screen) */
+    double last = -1;
+    check(resume_slept_ms(&last, 1000, RESUME_MIN_MS) == 0 && last == 1000, "the first gap is the base");
+    check(resume_slept_ms(&last, 1001, RESUME_MIN_MS) == 0 && last == 1000, "a millisecond of jitter is no sleep");
+    check(resume_slept_ms(&last, 1000 + RESUME_MIN_MS - 1, RESUME_MIN_MS) == 0, "less than the minimum is no sleep");
+    check(resume_slept_ms(&last, 61000, RESUME_MIN_MS) == 60000 && last == 61000, "the gap grew a minute: a minute asleep");
+    check(resume_slept_ms(&last, 61000, RESUME_MIN_MS) == 0, "seen once");
+    check(resume_slept_ms(&last, 500, RESUME_MIN_MS) == 0 && last == 500, "a smaller gap (a new boot base) is taken as the base");
+    check(resume_slept_ms(&last, 500 + RESUME_MIN_MS, RESUME_MIN_MS) == RESUME_MIN_MS, "exactly the minimum counts");
+    check(resumewatch_start() == 0 && resumewatch_fd() >= 0, "the wake timer is made (CLOCK_REALTIME, cancel on set)");
+    check(resumewatch_check() == 0, "no sleep right after it starts");
+    resumewatch_read();                 /* nothing to read: drained and armed again, still there */
+    check(resumewatch_fd() >= 0, "read with nothing pending keeps the timer");
+    resumewatch_stop();
+    check(resumewatch_fd() < 0 && resumewatch_check() == 0, "stopped");
 
     printf("sleeplock-test: %d/%d\n", total - fails, total);
     return fails ? 1 : 0;

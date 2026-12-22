@@ -222,7 +222,7 @@ export { notify, dismissNotification, updateNotification, openNotification, useN
 export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
-export { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, outputChoices, monthCells, monthWeeks, weekStartFor, wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from './menubarmodel.js';   // what the bar shows (issue #58)
+export { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, netItemPatch, netItemHidden, netItemSideBySide, cleanerItemShown, outputChoices, monthCells, monthWeeks, weekStartFor, wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from './menubarmodel.js';   // what the bar shows (issue #58)
 export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
 export { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, MENU_MAX_W, menuWidth, holdsPersonRow, rowDeny, rowFinal, SUBMENU_MARK_STYLE } from './menunav.js';   // menus from the keyboard
 export { sharedTicker, idleStore } from './ticker.js';
@@ -243,7 +243,12 @@ export const windowIcon = (w) => windowIconOf(w, getAppOf);
 export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
 export { useDirectory } from './fs.js';
-export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance } from './theme.js';
+export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver, AppAppearance, themeStyleTokens } from './theme.js';
+// (0.8.10.3, GitHub #481) the optional Style colours: a custom accent, the active window's border, the widgets' colour
+export { STYLE_COLOR_SUPPORTS, validHex, parseHex, inkOn, customAccentOf, styleTokens, accentPresetPatch, accentCustomPatch, pickerColors,
+  pickerMove, PICKER_COLUMNS, FOCUS_BORDER_WIDTHS, focusBorderPrefs, focusBorderPatch, focusBorderWidth, WIDGET_COLORS, WIDGET_COLOR_NAMES,
+  widgetColorChoice, widgetTint, widgetSurface, widgetColorMenu } from './stylecolorsmodel.js';
+export { ColorGridPicker } from './colorgrid.jsx';
 export { APPEARANCES, appearanceOf, appearanceTokens } from './appearancemodel.js';
 export {
   Button, Toggle, RowLabelContext, Spinner, usePending, afterPaint, useAppFocused, Segmented, SidebarItem, SectionTitle, ScrollView, TextInput, TextArea, FormFields, hasTextFocus, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, Stepper, Slider,
@@ -256,7 +261,7 @@ export { useLoginSecret } from './loginsecret.js';   // a sign-in form's passwor
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';
-export { agentRefused, handsKeyNode } from './focus.js';
+export { agentRefused, handsKeyNode, keyFocused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
 // Files' clipboard, copy/move jobs and free names, shared with the desktop's icons (sdk/fileops.js)
 export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPaste as canPasteFiles, freeName, jobState as fileJobState, jobsWaiting as fileJobsWaiting,
@@ -304,7 +309,7 @@ export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
 export { cleaner } from './cleaner.js';   // Cleaner (docs/CLEANER-ARCHITECTURE.md)
 export { statusWord } from './cleanerstatus.jsx';
-export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid } from './androidsys.js';
+export { androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs, ANDROID_PACKAGE, restartAndroid } from './androidsys.js';
 export { microgAvailable, setMicrog, microgLeftoversNow } from './microg.js';
 export { IDLE_CHOICES as ANDROID_IDLE_CHOICES, androidVersionLabel } from './androidsysmodel.js';
 export { cleanerPalette, CLEANER_THEMES } from './cleanertheme.js';

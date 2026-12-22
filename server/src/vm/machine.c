@@ -1,5 +1,6 @@
 /* machine.c — machine.json: parse, check, write (see machine.h). */
 #include "machine.h"
+#include "vmvfsargs.h"
 #include "../sec/json.h"
 #include "../doc/wire.h"
 
@@ -184,6 +185,16 @@ int vm_share_allowed(const char *path, const char *home, const char *user, const
     if (!place) return fail(err, n, -1, "only a folder inside the home folder (not all of it) or on a disk under /media or /mnt can be shared");
     if (library && *library && (under_or_is(real, library) || under_or_is(library, real)))
         return fail(err, n, -1, "the machines' library can't be shared, nor a folder holding it");
+    return 0;
+}
+
+int vm_transfer_agent_pair(const VmMachine *m, int *agent, int *xfer) {
+    /* a Windows guest's VirtIO-FS service, once set up and started (Automatic) through the agent, serves the drive
+     * with the agent off: the folder turned on still brings the agent for that setup, and nothing else is paired */
+    int win = m->devices == VM_DEV_WINDOWS;
+    if (!win && *agent == 0 && *xfer == 1) return -1;
+    if (*xfer == 1 && !m->agent && *agent < 0) *agent = 1;
+    if (!win && *agent == 0 && m->transfer && *xfer < 0) *xfer = 0;
     return 0;
 }
 
@@ -703,6 +714,9 @@ int vm_machine_check(const VmMachine *m, char *err, size_t n) {
     if (m->vulkan && m->graphics != VM_GFX_3D) return fail(err, n, VM_E_RANGE, "vulkan needs graphics 3d");
     if (m->kernel_boot & ~1) return fail(err, n, VM_E_RANGE, "kernel_boot is true or false");
     if (m->schema < 23 && m->kernel_boot) return fail(err, n, VM_E_FIELD, "kernel_boot needs schema 23");
+    if ((m->share_owner_uid && !vfs_owner_ok(m->share_owner_uid)) || (m->share_owner_gid && !vfs_owner_ok(m->share_owner_gid)))
+        return fail(err, n, VM_E_RANGE, "share_owner_uid and share_owner_gid are 1 to %d", VFS_OWNER_MAX);
+    if (m->schema < 24 && (m->share_owner_uid || m->share_owner_gid)) return fail(err, n, VM_E_FIELD, "share_owner_uid needs schema 24");
     /* a directly started kernel skips the boot loader: secure boot's chain would be skipped too (refused, not weakened);
      * the virtio-win devices are another system's; an encrypted machine's boot files would lie on the disk in the clear;
      * a group's member keeps its anonymity profile's boot */
@@ -874,7 +888,7 @@ static const char *const KEYS[] = {
     "shares", "secure_boot", "tpm", "hyperv", "drivers", "graphics", "bridge", "ports", "sound", "volume", "microphone", "resolution",
     "boot_order", "boot_menu", "transfer", "sound_out", "sound_in", "clipboard_ask", "pointer", "gpu", "capture_fullscreen", "perf_profile", "cpu_pin",
     "group", "role", "uplink", "link_mac", "profile_lock", "timers", "guest_links", "guest_notify", "disposable", "encrypted", "disk_format", "backup", "automation", "cpu_model", "heads",
-    "guest_files", "usb_auto", "usb", "vulkan", "kernel_boot", NULL,
+    "guest_files", "usb_auto", "usb", "vulkan", "kernel_boot", "share_owner_uid", "share_owner_gid", NULL,
 };
 
 static int get_str(const JVal *o, const char *k, char *out, size_t cap, int required, char *err, size_t n) {
@@ -1204,6 +1218,11 @@ int vm_machine_parse(const char *text, size_t len, VmMachine *m, char *err, size
         const JVal *kb = json_get(o, "kernel_boot");
         if (kb && kb->type != J_BOOL) { r = fail(err, n, VM_E_FIELD, "kernel_boot must be true or false"); goto out; }
         m->kernel_boot = kb ? json_bool(o, "kernel_boot", 0) : 0;
+        /* schema 24: missing means not set (the guest's uid and gid 1000) */
+        m->share_owner_uid = m->share_owner_gid = 0;
+        if (json_get(o, "share_owner_uid") && (r = get_int(o, "share_owner_uid", &m->share_owner_uid, err, n))) goto out;
+        if (json_get(o, "share_owner_gid") && (r = get_int(o, "share_owner_gid", &m->share_owner_gid, err, n))) goto out;
+        if ((json_get(o, "share_owner_uid") && !m->share_owner_uid) || (json_get(o, "share_owner_gid") && !m->share_owner_gid)) { r = fail(err, n, VM_E_RANGE, "share_owner_uid and share_owner_gid are 1 to %d", VFS_OWNER_MAX); goto out; }
         /* schema 13: missing means this computer's default (vmpin_default_on) */
         char pin[8];
         if ((r = get_str(o, "cpu_pin", pin, sizeof pin, 0, err, n))) goto out;
@@ -1351,6 +1370,8 @@ char *vm_machine_json(const VmMachine *m) {
     }
     if (m->schema >= 22 && m->vulkan) jb_raw(&b, ",\n  \"vulkan\": true");
     if (m->schema >= 23 && m->kernel_boot) jb_raw(&b, ",\n  \"kernel_boot\": true");
+    if (m->schema >= 24 && m->share_owner_uid) jb_printf(&b, ",\n  \"share_owner_uid\": %d", m->share_owner_uid);
+    if (m->schema >= 24 && m->share_owner_gid) jb_printf(&b, ",\n  \"share_owner_gid\": %d", m->share_owner_gid);
     if (m->schema >= 13 && m->cpu_pin) { jb_raw(&b, ",\n  \"cpu_pin\": "); jb_str(&b, VM_PIN_NAMES[m->cpu_pin]); }
     if (m->schema >= 14 && m->group[0]) {
         jb_raw(&b, ",\n  \"group\": "); jb_str(&b, m->group);

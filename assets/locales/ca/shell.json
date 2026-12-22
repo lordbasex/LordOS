@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Si no els deses, es perdran.",
   "unsavedClose.discard": "No desis",
   "unsavedClose.cancel": "Cancel·la",
-  "unsavedClose.save": "Desa"
+  "unsavedClose.save": "Desa",
+  "widgets.color": "Color",
+  "widgets.color.default": "Per defecte",
+  "widgets.color.accent": "Color d’accent",
+  "widgets.color.blue": "Blau",
+  "widgets.color.purple": "Violeta",
+  "widgets.color.pink": "Rosa",
+  "widgets.color.red": "Vermell",
+  "widgets.color.orange": "Taronja",
+  "widgets.color.yellow": "Groc",
+  "widgets.color.green": "Verd",
+  "widgets.color.teal": "Turquesa",
+  "widgets.color.graphite": "Grafit"
 }

@@ -31,10 +31,11 @@ export const RAM_ADVICE = [
 // program knows the language (an older one would refuse the whole file).
 export const LANGUAGES = [
   { id: 'en', name: 'English', english: 'English', locale: 'en_US.UTF-8', core: true },
-  { id: 'es', name: 'Español', english: 'Spanish', locale: 'es_ES.UTF-8', core: true },
+  { id: 'es', name: 'Español', english: 'Spanish', locale: 'es_AR.UTF-8', core: true },
   { id: 'pt', name: 'Português', english: 'Portuguese', locale: 'pt_BR.UTF-8', core: true },
   { id: 'fr', name: 'Français', english: 'French', locale: 'fr_FR.UTF-8', since: '0.8.8' },
   { id: 'it', name: 'Italiano', english: 'Italian', locale: 'it_IT.UTF-8', since: '0.8.9' },
+  { id: 'es-ES', name: 'Español (España)', english: 'Spanish (Spain)', locale: 'es_ES.UTF-8', since: '0.8.10.3' },
 ];
 
 const vparts = (v) => String(v || '').replace(/^v/, '').split('-')[0].split('.').map((x) => Number(x) || 0);

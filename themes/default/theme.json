@@ -5,9 +5,9 @@
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
   "license": "MIT",
-  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "dock", "menuBar", "controlCenter", "windowMenu", "desktopIcons", "fullscreenDesktops"],
+  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "dock", "menuBar", "controlCenter", "windowMenu", "desktopIcons", "fullscreenDesktops", "dockClickMinimize", "accentCustom", "focusBorder", "widgetColor"],
   "windowMenu": { "opener": ["menuBar", "titlebarRightClick", "altSpace"], "linuxMenuRow": false },
   "windowButtonsDefault": "left",
-  "wallpaper": { "id": "lumo-celestial" },
+  "wallpaper": { "id": "lumo-celestial", "slideshow": true },
   "desktopIcons": {"default": true, "places": ["drives"]}
 }

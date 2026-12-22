@@ -512,6 +512,20 @@ eq('new rule: ssh on 2222', M.newPortRule([]), ssh);
 eq('new rule: next free', M.newPortRule([ssh, { ...ssh, host: 2223 }, { ...ssh, proto: 'udp', host: 2224 }]).host, 2224);
 eq('host-only closes lan', M.portsForMode([{ ...ssh, open: 'lan' }], 'hostonly'), [ssh]);
 eq('shared keeps lan', M.portsForMode([{ ...ssh, open: 'lan' }], 'shared')[0].open, 'lan');
+// a rule's comment (#488): app.json portNotes keyed by protocol and this computer's port
+eq('note key', [M.portNoteKey(ssh), M.portNoteKey({ proto: 'udp', host: '5000' }), M.portNoteKey(null)], ['tcp:2222', 'udp:5000', 'tcp:0']);
+eq('note cleaned: controls and direction overrides out', M.cleanPortNote('SSH\u202e\n\tbox\u0000'), 'SSHbox');
+eq('note capped', M.cleanPortNote('x'.repeat(200)).length, M.PORT_NOTE_MAX);
+eq('note: not a string', [M.cleanPortNote(5), M.cleanPortNote(null)], ['', '']);
+eq('old machine: no comments', M.withPortNotes([ssh], undefined), [{ ...ssh, note: '' }]);
+eq('comments joined to their rules', M.withPortNotes([ssh, { ...ssh, proto: 'udp' }], { 'tcp:2222': 'SSH', 'udp:9999': 'gone' }).map((r) => r.note), ['SSH', '']);
+eq('saved comments: trimmed, empty ones left out', M.portNotesOf([{ ...ssh, note: '  SSH ' }, { ...ssh, host: 8080, note: '   ' }, { ...ssh, host: 8081 }]), { 'tcp:2222': 'SSH' });
+eq('a changed port takes its comment', M.portNotesOf([{ ...ssh, host: 2200, note: 'SSH' }]), { 'tcp:2200': 'SSH' });
+eq('read back: bad keys, low ports and non-strings dropped', M.cleanPortNotes({ 'tcp:2222': 'SSH', 'udp:80': 'low', 'icmp:3000': 'x', 'tcp:70000': 'x', 'tcp:3000': 7, __proto__: { a: 1 } }), { 'tcp:2222': 'SSH' });
+eq('read back: not an object', [M.cleanPortNotes(null), M.cleanPortNotes(['x']), M.cleanPortNotes('x')], [{}, {}, {}]);
+eq('read back: at most 32', Object.keys(M.cleanPortNotes(Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`tcp:${3000 + i}`, 'n'])))).length, 32);
+eq('a mode change keeps the comment', M.portsForMode([{ ...ssh, open: 'lan', note: 'SSH' }], 'hostonly'), [{ ...ssh, note: 'SSH' }]);
+eq('lord.vm.set never gets the comment', M.portRule({ ...ssh, note: 'SSH' }), ssh);
 eq('port input', [M.portInput('22a2'), M.portInput(''), M.portInput('1234567'), M.portInput('-80')], [222, 0, 12345, 80]);
 const cards = [{ name: 'wlan0', kind: 'wifi', up: true }, { name: 'enp4s0', kind: 'wired', up: false }, { name: 'enp3s0', kind: 'wired', up: true }];
 eq('card: the one it had', M.defaultCard(cards, 'enp4s0'), 'enp4s0');
@@ -1017,6 +1031,13 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('see: network back on is shared', M.channelSet('network', true, { network: 'isolated' }), { network: 'shared' });
   eq('see: files', M.channelSet('files', false, {}), { guestFiles: false });
   eq('see: unknown', M.channelSet('display', true, {}), {});
+  // the transfer folder needs the guest agent (#498): on turns the agent on, the agent off turns the folder off
+  eq('see: transfer on turns the agent on', M.channelSet('transfer', true, { agent: false }), { transfer: true, agent: true });
+  eq('see: transfer off leaves the agent', M.channelSet('transfer', false, { agent: true, transfer: true }), { transfer: false });
+  eq('see: agent off turns the transfer folder off', M.channelSet('agent', false, { agent: true, transfer: true }), { agent: false, transfer: false });
+  eq('see: agent off without the folder', M.channelSet('agent', false, { agent: true, transfer: false }), { agent: false });
+  eq('see: agent on', M.channelSet('agent', true, { agent: false, transfer: false }), { agent: true });
+  eq('see: agent off in a Windows machine leaves its drive', M.channelSet('agent', false, { agent: true, transfer: true }, { windowsDevices: true }), { agent: false });
 }
 
 // ---- Start Linux directly (6.1, schema 21): when the switch is refused ----
@@ -1031,6 +1052,22 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('kboot: group member', M.kbootBlocked({ groupId: 'x' }), 'group');
   for (const k of ['secureBoot', 'windows', 'encrypted', 'group']) eq(`kboot: why ${k} has words`, typeof en[`cfg.kboot.no.${k}`], 'string');
   eq('kboot: draft fields in the boot section', [M.FIELD_SECTION.kernelBoot, M.FIELD_SECTION.cmdline], ['boot', 'boot']);
+}
+
+// ---- the folders' owner in the guest (machine.json share_owner_uid/gid, schema 24, #498) ----
+{
+  const en = JSON.parse(readSrc(path.join(here, '../../assets/locales/en/machines.json'), 'utf8'));
+  for (const x of [1, 1000, 1001, 60000]) eq(`owner: ${x} is a person's id`, M.ownerIdOk(x), true);
+  for (const x of [0, -1, 60001, 65534, 4294967295, 1000.5, NaN, '1000', null, undefined]) eq(`owner: ${x} refused`, M.ownerIdOk(x), false);
+  eq('owner: a field keeps its digits', M.ownerIdInput('10a01'), 1001);
+  eq('owner: at most 5 digits', M.ownerIdInput('1234567'), 12345);
+  eq('owner: empty is 0 (refused by ownerIdOk)', M.ownerIdInput(''), 0);
+  eq('owner: in the sharing section', [M.FIELD_SECTION.shareOwnerUid, M.FIELD_SECTION.shareOwnerGid], ['sharing', 'sharing']);
+  for (const k of ['cfg.shareOwner', 'cfg.shareOwnerNote', 'cfg.shareOwnerUid', 'cfg.shareOwnerGid', 'win.ownerOffer', 'win.ownerUse', 'win.ownerLater', 'win.ownerSaved', 'win.ownerFailed'])
+    eq(`owner: ${k} has words`, typeof en[k], 'string');
+  eq('owner: the offer names the uid', /\{uid\}/.test(en['win.ownerOffer']), true);
+  // #498 follow-up: making another uid the owner takes rewriting away from uid 1000 in the guest, and both places say so
+  eq('owner: the warning names the owner and uid 1000', /\{uid\}/.test(en['cfg.shareOwnerWarn'] || '') && /\b1000\b/.test(en['cfg.shareOwnerWarn'] || ''), true);
 }
 
 // ---- the LordOS Guest Tools disc (6.17, lordvm.c VAG_DISC): when the popover offers it, and what it shows ----

@@ -29,6 +29,8 @@ import { setKeyFilter, addListener } from '@lordos/runtime';
 import { createStore } from './store.js';
 import { t } from './i18n.js';
 import { keyboard } from './keyboard.js';
+import { settings } from './settings.js';
+import { grabNameWithSources } from './switchermodel.js';
 import { spotlight, spotlightOpen } from './spotlight.js';
 import { toggleClipboardPanel, clipboardPanel } from './clipboard.js';
 import { toggleEmojiPanel } from './emoji.jsx';
@@ -265,7 +267,18 @@ export function resetShortcuts() {
   setKeyFilter(filter);
   changed();
 }
-function setGrabs(name) { if (typeof lord.wayland !== 'undefined') lord.wayland.grabKeys(name); }
+// The theme's grabs plus "+kbd" while the person has two or more input sources (#529: ⌃⌥Space over a Linux app);
+// sent again when a source is added or removed in Settings → Keyboard
+let grabsName = '', grabsSent = null;
+function sendGrabs() {
+  const name = grabNameWithSources(grabsName, severalKeyboards() ? 2 : 1);
+  if (name === grabsSent || typeof lord.wayland === 'undefined') return;
+  grabsSent = name;
+  // an older lord-server (updated, not yet restarted) refuses "+kbd": keep the theme's own table then
+  if (!lord.wayland.grabKeys(name) && name !== grabsName) lord.wayland.grabKeys(grabsName);
+}
+function setGrabs(name) { grabsName = name; grabsSent = null; sendGrabs(); }
+settings.subscribe(sendGrabs);
 
 // A theme's shortcuts. The table is read when the grabs change: `run` should be stable or go through a ref.
 export function useShortcuts({ grabs = '', table = [], onSuperTap: tap = null, appsPaste: paste = false }) {

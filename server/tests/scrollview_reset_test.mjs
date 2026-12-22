@@ -18,14 +18,14 @@ for (const p of nodePaths) { try { esbuild = createRequire(path.join(p, 'x.js'))
 if (!esbuild) { console.log('needs node_modules (esbuild)'); process.exit(1); }
 
 // A stub lord: nodes and their styles; any other native call is a no-op. getLayout: the node that is
-// translated (the scrolled content) is 1000 px high, every other one 100 px.
+// translated (the scrolled content) is 1000 px high (or globalThis.__contentH), every other one 100 px.
 const MOCK = `globalThis.__lordTest = (() => {
   const styles = new Map();
   let nextId = 1;
   const base = {
     screen: { width: 1920, height: 1080, displays: [], mirror: false },
     version: 'test', now: () => Date.now(), stats: () => ({}),
-    getLayout: (id) => [0, 0, 300, 'translateY' in (styles.get(id) || {}) ? 1000 : 100],
+    getLayout: (id) => [0, 0, 300, 'translateY' in (styles.get(id) || {}) ? (globalThis.__contentH ?? 1000) : 100],
     createNode: () => { const id = nextId++; styles.set(id, {}); return id; },
     setStyle: (id, k, v) => { const s = styles.get(id); if (!s) return; if (v === undefined) delete s[k]; else s[k] = v; },
     locale: { languages: () => ['en'], get: () => 'en' },

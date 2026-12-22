@@ -1080,6 +1080,8 @@
   "android.micFailed": "Android'in mikrofon ayarı değiştirilemedi",
   "android.othersRunning": "Bu bilgisayardaki başka biri Android'i kullanıyor",
   "android.removeFailed": "Android'in verileri kaldırılamadı",
+  "android.pkgBusy": "Başka bir program yazılım kuruyor veya kaldırıyor. Hiçbir şey kaldırılmadı: bittiğinde yeniden deneyin.",
+  "android.removePending": "Android'in verileri kaldırıldı ama sistemi kaldırılamadı: başka bir program yazılım kuruyor veya kaldırıyor. Bittiğinde \"Android'i tamamen kaldır\" düğmesine yeniden basın.",
   "android.notInstalled": "Android desteği kurulu değil",
   "android.badPerson": "Android yalnızca kişi hesapları içindir",
   "android.noSpace": "Android'i indirmek için yeterli boş alan yok ({need} GB gerekli)",

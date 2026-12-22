@@ -1081,6 +1081,8 @@
   "android.micFailed": "Nepavyko pakeisti Android mikrofono nustatymo",
   "android.othersRunning": "Android naudoja kitas šio kompiuterio žmogus",
   "android.removeFailed": "Nepavyko pašalinti Android duomenų",
+  "android.pkgBusy": "Kita programa diegia arba šalina programinę įrangą. Niekas nepašalinta: bandykite dar kartą, kai ji baigs.",
+  "android.removePending": "Android duomenys pašalinti, bet jo sistema – ne: kita programa diegia arba šalina programinę įrangą. Kai ji baigs, dar kartą paspauskite „Visiškai pašalinti Android“.",
   "android.notInstalled": "Android palaikymas neįdiegtas",
   "android.badPerson": "Android skirtas tik žmonių paskyroms",
   "android.noSpace": "Nepakanka laisvos vietos Android atsisiųsti (reikia {need} GB)",

@@ -287,6 +287,8 @@ EOF
     run "migration 017 memory-guard" sh tests/migration_memguard_test.sh
     # (0.8.10.3) the Android images became a package: the removed image actions' temporary files go, the images stay
     run "migration 018 android-image leftovers" sh tests/migration_android_images_test.sh
+    # (0.8.10.3) USB scanners: the scanner group made and every person's account in it (GitHub #370)
+    run "migration 019 scanner-group" sh tests/migration_scanner_group_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -351,7 +353,9 @@ EOF
     if have node; then run "installer-templates-test (apps/installer/templates.js, Simple / Separate /home / Server, 20 GB to 4 TB, 2 to 64 GB of RAM)" node tests/installer_templates_test.mjs; fi
     if have node; then run "filepicker-model-test (sdk/filepickermodel.js, the system file dialog)" node tests/filepicker_model_test.mjs; fi
     if have node; then run "folder-kinds-test (sdk/folderkinds.js + folderglyphs.js, the special folders' glyphs, #303)" node tests/folder_kinds_test.mjs; fi
+    if have node; then run "files-scrollmemo-test (apps/files/scrollmemo.js, each tab's scroll per place, #407)" node tests/files_scrollmemo_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi
+    if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi
     if have node; then run "statusplace-test (sdk/statusplace.js)" node tests/statusplace_test.mjs; fi
@@ -390,6 +394,7 @@ EOF
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
     if have node; then run "theme-mode-test (theme.json mode: the mode follows the theme, sdk/thememeta.js themeModePatch)" node tests/theme_mode_test.mjs; fi
     if have node; then run "theme-supports-test (theme.json \"supports\": what Settings shows per style; the hero's Preview)" node tests/theme_supports_test.mjs; fi
+    if have node; then run "style-colors-model-test (#481: custom accent, active window border, widgets colour; sdk/stylecolorsmodel.js)" node tests/style_colors_model_test.mjs; fi
     if have node; then run "theme-carry-model-test (QA Round 12 TL-1: unsaved work across a theme switch, the editor's tabs; sdk/themecarrymodel.js)" node tests/theme_carry_model_test.mjs; fi
     if have node; then run "theme-catalog-model-test (sdk/themecatalog.js: Settings → Appearance's gallery with the verified styles catalog)" node tests/theme_catalog_model_test.mjs; fi
     # lord-upscale end to end on the processor (a converted random model against NumPy), its refusals and its sandbox
@@ -437,6 +442,7 @@ EOF
     if have node; then run "sound-pending-test (sdk/sound.js: a refused profile switch leaves nothing waiting)" node tests/sound_pending_test.mjs; fi
     if have node; then run "bt-list-model-test (sdk/btlistmodel.js)" node tests/bt_list_model_test.mjs; fi
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
+    if have node; then run "grab-name-test (sdk/switchermodel.js grabNameWithSources, #529)" node tests/grab_name_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
     if have node; then run "maximize-menu-model-test (sdk/maximizemenumodel.js: the tiling menu on the maximize button, 0.8.10)" node tests/maximize_menu_model_test.mjs; fi
@@ -1111,6 +1117,12 @@ EOF
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi
+    # the order texts are looked up in: es-ES → es → the other preferred languages → English (sdk/langchain.js, #405)
+    if have node; then run "lang-chain-test (sdk/langchain.js)" node tests/lang_chain_test.mjs
+    else skip "lang-chain-test" "node"; fi
+    # Spanish (Spain): vos → tú conversion and the check that no vos form is left in es-ES (tools/es-es, #405)
+    if have node; then run "es-es-test (tools/es-es/convert.mjs, tools/voseo-check.mjs)" node tests/es_es_test.mjs
+    else skip "es-es-test" "node"; fi
     # plural rules against CLDR and every bundled language's meta.json and format.json (sdk/plurals.js)
     if have node; then run "locales-test (sdk/plurals.js, assets/locales)" node tests/locales_test.mjs
     else skip "locales-test" "node"; fi
@@ -1605,6 +1617,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs
     else skip "store-skin-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3, #498) a package job's progress lines redraw the Store's progress box, not the whole Store
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "store-progress-scene (apps/store/debian.js: a progress line doesn't redraw the Store, #498)" node tests/menubar_test.mjs store_progress_scene.mjs
+    else skip "store-progress-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) Notes with every region a theme may draw stubbed (tests/app_skin_helpers.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "notes-skin-scene (apps/notes regions)" node tests/menubar_test.mjs notes_skin_scene.mjs
@@ -1726,10 +1742,26 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-sidebar-scene (apps/files/index.jsx sidebar, sidebarmodel.js, sdk/trashmenumodel.js)" node tests/menubar_test.mjs files_sidebar_scene.mjs
     else skip "files-sidebar-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#407 point 2) Files: each tab finds its list where it was left; another folder opens at the top
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-tabscroll-scene (apps/files/index.jsx, scrollmemo.js, sdk ScrollView resetTo)" node tests/menubar_test.mjs files_tabscroll_scene.mjs
+    else skip "files-tabscroll-scene" "node and the repository's node_modules (npm install)"; fi
     # (#263) Files: a name already taken where an item is dragged asks; Replace trashes the one there first, Escape cancels
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
     else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files' split view: F3, Tab between the panes, a folder opened in one pane only, F5/F6 into the other pane's folder
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs
+    else skip "files-split-scene" "node and the repository's node_modules (npm install)"; fi
+    # Files looks at the disks every 4 s: their free bytes moving draws nothing, a disk that comes or goes shows
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-volumes-scene (apps/files/index.jsx, sidebarmodel.js sameVolumes)" node tests/menubar_test.mjs files_volumes_scene.mjs
+    else skip "files-volumes-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#407 point 2 with #506) Files' split view: each pane keeps its scroll through F3 and Tab (scrollmemo.js OTHER)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-splitscroll-scene (apps/files/index.jsx, splitpane.jsx, scrollmemo.js swapScroll/copyScroll)" node tests/menubar_test.mjs files_splitscroll_scene.mjs
+    else skip "files-splitscroll-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' Undo and Redo: Move to Trash comes back from the Trash, a move goes back, a taken name refuses the undo
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-undo-scene (apps/files/undo.js, sdk/fileundomodel.js)" node tests/menubar_test.mjs files_undo_scene.mjs
@@ -2046,6 +2078,30 @@ EOF
             0) ok "bar-dock-options-scene $lg $md (tests/bar_dock_options_scene, headless lord-server)" ;;
             77) skip "bar-dock-options-scene $lg $md" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
             *) bad "bar-dock-options-scene $lg $md (tests/bar_dock_options_scene, headless lord-server)" ;;
+        esac
+    done
+    # (GitHub #427) Desktop & Dock → Minimize on click over a real Linux window (build/deco-client): off nothing changes,
+    # on a click minimizes the app in front and the next brings it back; a real press on Flow's Dock item, the SDK's
+    # dockActivate (what their taskbars call) in Classic and Luna
+    for th in default classic luna; do
+        [ -x build/deco-client ] || { skip "dock-click-scene $th" "build/deco-client (make build/deco-client)"; continue; }
+        SCENE_TIMEOUT=60 sh tests/app_scene_headless.sh dock_click_scene "$T/scene" "$th" en >"$T/out" 2>&1
+        case $? in
+            0) ok "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
+            77) skip "dock-click-scene $th" "build/lord-server, build/deco-client and themes/$th/theme.bundle.js (make, npm run build)" ;;
+            *) bad "dock-click-scene $th (tests/dock_click_scene, headless lord-server + deco-client)" ;;
+        esac
+    done
+    # (0.8.10.3, GitHub #481) the optional Style colours: the accent border on the active window (a LordOS window and two
+    # Linux windows, client.sh), a colour of one's own, the widgets' colour; none of it in a theme that doesn't list them
+    for c in "default en dark" "classic ar light" "workspaces en dark"; do
+        th=${c%% *} rest=${c#* } lg=${rest% *} md=${rest#* }
+        [ -x build/deco-client ] || { skip "style-colors-scene $th $lg $md" "build/deco-client (make build/deco-client)"; continue; }
+        SCENE_TIMEOUT=170 sh tests/app_scene_headless.sh style_colors_scene "$T/scene" "$th" "$lg" "$md" >"$T/out" 2>&1
+        case $? in
+            0) ok "style-colors-scene $th $lg $md (tests/style_colors_scene, headless lord-server)" ;;
+            77) skip "style-colors-scene $th $lg $md" "build/lord-server and themes/$th/theme.bundle.js (make, npm run build)" ;;
+            *) bad "style-colors-scene $th $lg $md (tests/style_colors_scene, headless lord-server)" ;;
         esac
     done
     # (0.8.9.6.1) Workspaces' top band: the activity strip never over the status cluster (Arabic at 1600 px, German

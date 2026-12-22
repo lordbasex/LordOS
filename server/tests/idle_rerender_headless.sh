@@ -12,7 +12,7 @@
 #     graphs and the machine's load don't move the number (0.8.10: Flow 51, Classic 58, Luna 82, Workspaces 36, after the
 #     desktop icons, the status items and the bars' glyphs stopped drawing again for another window's title);
 # and after the four switches, Flow's quiet phase changes no more nodes than at the start (nothing left running by the
-# desktops before it). Run from server/ (tests/run_suites.sh does). Exit 77 without build/lord-server or node and
+# desktops before it). Neither phase holds the minute's change (the clocks and the calendar draw then, rightly). Run from server/ (tests/run_suites.sh does). Exit 77 without build/lord-server or node and
 # esbuild (npm install), 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
 [ -x build/lord-server ] || { echo "needs build/lord-server"; exit 77; }

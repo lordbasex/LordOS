@@ -1080,6 +1080,8 @@
   "android.micFailed": "Androidin mikrofoniasetusta ei voitu muuttaa",
   "android.othersRunning": "Toinen tämän tietokoneen käyttäjä käyttää Androidia",
   "android.removeFailed": "Androidin tietoja ei voitu poistaa",
+  "android.pkgBusy": "Toinen ohjelma asentaa tai poistaa ohjelmistoja. Mitään ei poistettu: yritä uudelleen, kun se on valmis.",
+  "android.removePending": "Androidin tiedot poistettiin, mutta sen järjestelmää ei: toinen ohjelma asentaa tai poistaa ohjelmistoja. Paina Poista Android kokonaan uudelleen, kun se on valmis.",
   "android.notInstalled": "Android-tukea ei ole asennettu",
   "android.badPerson": "Android on vain henkilöiden tileille",
   "android.noSpace": "Vapaata tilaa ei ole tarpeeksi Androidin lataamiseen (tarvitaan {need} Gt)",

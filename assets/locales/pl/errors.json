@@ -1081,6 +1081,8 @@
   "android.micFailed": "Nie udało się zmienić ustawienia mikrofonu Androida",
   "android.othersRunning": "Inna osoba na tym komputerze używa Androida",
   "android.removeFailed": "Nie udało się usunąć danych Androida",
+  "android.pkgBusy": "Inny program instaluje lub usuwa oprogramowanie. Nic nie zostało usunięte: spróbuj ponownie, gdy skończy.",
+  "android.removePending": "Dane Androida zostały usunięte, ale jego system nie: inny program instaluje lub usuwa oprogramowanie. Gdy skończy, naciśnij ponownie „Usuń Androida całkowicie”.",
   "android.notInstalled": "Obsługa Androida nie jest zainstalowana",
   "android.badPerson": "Android jest tylko dla kont osób",
   "android.noSpace": "Za mało wolnego miejsca, aby pobrać Androida (potrzeba {need} GB)",

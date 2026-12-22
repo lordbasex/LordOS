@@ -9,7 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
+  keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -28,8 +28,9 @@ import { NetGlyph, isShareFs, shareTitle, rememberHostName, ConnectSheet, Remote
 import { connectedEntries, netGroups } from './netplaces.js';
 import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
-import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder } from './prefs.js';
-import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath } from './sidebarmodel.js';
+import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder, setSidebarShown } from './prefs.js';
+import { placeKey, scrollFor, noteScroll, forgetScroll, swapScroll, copyScroll, OTHER } from './scrollmemo.js';
+import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections, sameVolumes } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
 import { columnEntries, columnRange, columnAll, byFolder, folderReadOnly, colWidthsWith, chainStep, historyStep, newFolderDir, listEntries, readOnlyWhy } from './colview.js';
@@ -42,6 +43,8 @@ import { createRemoteDirs, cappedNotice } from './remotedirs.js';
 import { createLocalSearch, searchNotice } from './localsearch.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
+import { splitToggle, swapPanes, paneOrder, splitStacked, otherDir, transferPlan, transferCheck, otherNavigate, cleanSplit, splitKey } from './splitmodel.js';
+import { PaneStrip, OtherPane } from './splitpane.jsx';
 import { createUndo } from './undo.js';
 import { opKey } from '../../sdk/fileundomodel.js';
 
@@ -127,7 +130,10 @@ registerDockActions('files', () => {
 const argView = (args) => (VIEWS.includes(args?.view) ? args.view : null);
 
 const tagName = (color) => filesPrefs().tagNames[color]?.trim() || tr(`files.tag.${color}`);
-function locTitle(loc, dirs) {
+// a mounted share's own folder ("<share> on <address>", share_leaf) under the name its server is known by (GitHub #490),
+// wherever a folder is named: the window, its tabs, the path bar
+const shareRootTitle = (path, volumes) => { const v = (volumes || []).find((x) => x.path === path && isShareFs(x.fs)); return v ? shareTitle(v.name) : null; };
+function locTitle(loc, dirs, volumes) {
   switch (loc.type) {
     case 'recent': return tr('files.place.recent');
     case 'apps': return tr('files.place.apps');
@@ -139,6 +145,8 @@ function locTitle(loc, dirs) {
     default: {
       if (loc.path === fs.home()) return tr('files.place.home');
       if (loc.path === '/') return computerName();
+      const share = shareRootTitle(loc.path, volumes);
+      if (share) return share;
       const d = dirs.find((x) => x.path === loc.path);
       return d ? tr(`files.place.${d.label}`) : fs.basename(loc.path);
     }
@@ -190,15 +198,23 @@ export default function Files() {
     return [{ ...newTab(l), ...v, sortChosen: !!viewKey(l) && !!prefs.folderViews[viewKey(l)], view: argView(args) || v.view }];
   });
   const [active, setActive] = useState(() => saved?.active || 0);
+  // where each tab's list was scrolled to, per place (#407, scrollmemo.js): a ref, a scroll draws nothing again
+  const scrollMemo = useRef(null);
+  if (!scrollMemo.current) scrollMemo.current = new Map();
   const tab = tabs[Math.min(active, tabs.length - 1)];
-  useEffect(() => { winStates.set(wid, { tabs, active }); }, [tabs, active]);
+  // the split view (splitmodel.js): the other pane's place, history, view and selection, and on which side the active
+  // pane is; null when the window shows one pane. Kept per window, as its tabs are
+  const [split, setSplit] = useState(() => cleanSplit(saved?.split));
+  useEffect(() => { winStates.set(wid, { tabs, active, split }); }, [tabs, active, split]);
   useEffect(() => () => { if (!wm.get(wid)) winStates.delete(wid); }, []);
   // the sidebar's width, dragged from its edge and kept
   const [dragW, setDragW] = useState(null);
   const sideW = clampSide(dragW ?? prefs.sideWidth);
   // a narrow window (a Workspaces tile): the sidebar hides behind a toolbar button and lays over the files when shown
   const sb = useSidebar(640);
-  const sideInW = sb.narrow ? 0 : sideW;
+  // #411: the sidebar switched off altogether (Files → Settings → Sidebar, View → Show Sidebar)
+  const sideOn = sidebarShown(prefs);
+  const sideInW = sb.narrow || !sideOn ? 0 : sideW;
   const startSide = (e) => {
     const x0 = e.x, w0 = sideW;
     const off = [addListener('pointermove', (m) => setDragW(clampSide(w0 + (m.x - x0)))),
@@ -441,7 +457,8 @@ export default function Files() {
     let live = true;
     const dir = curDir;
     const put = (p) => { if (live) setRemoteInfo((x) => ({ ...(x && x.path === dir ? x : { path: dir }), ...p })); };
-    fs.statAsync(dir).then((s) => put({ writable: !!(s && s.writable) }), () => put({ writable: false }));
+    // a share that doesn't answer in time leaves it unknown, not read-only (GitHub #491): its listing says it is down
+    fs.statAsync(dir).then((s) => put({ writable: !!(s && s.writable) }), () => put({ writable: null }));
     // not in a cloud account: its status bar tells its own space, and statfs there waits for the provider
     if (!curAcc && !dir.includes('/.local/share/lordos/remote/')) fs.freeAsync(dir).then((f) => put({ free: f }), () => {});
     return () => { live = false; };
@@ -455,7 +472,9 @@ export default function Files() {
   // why it is only browsed (GitHub #139): a bar says so, and an action that would change it says why instead of doing
   // nothing; lord.fs's rules are not widened (server/src/fsops.c)
   const roWhy = readOnlyWhy(curDir, readOnly, fs.home(), userName());
-  const title = (() => { const v = loc.type === 'dir' ? volumes.find((x) => x.path === loc.path && isShareFs(x.fs)) : null; return v ? shareTitle(v.name) : locTitle(loc, dirs); })();
+  // a place's name: a mounted share by its own name, else locTitle's (both panes of the split view use it)
+  const placeTitle = (l) => locTitle(l, dirs, volumes);
+  const title = placeTitle(loc);
 
   const viewOf = (l) => { const k = viewKey(l); return { ...viewFor(filesPrefs(), l), sortChosen: !!k && !!filesPrefs().folderViews[k] }; };
   // what this place shows is kept for it, across windows and restarts (in settings.json, never as a file in the folder)
@@ -505,13 +524,20 @@ export default function Files() {
     if (args.ask === 'restoreAll') askRestoreAll();
     if (args.sheet === 'trashSettings') setSheet('settings:advanced');
   }, [args?.nonce]);
-  // the disks are looked at every 4 s; the window draws again only when they changed (the list is a new array each time:
+  const freeLook = useRef(null);                         // { dir, text }: the local folder whose free space is shown, and how
+  const [freeTick, setFreeTick] = useState(0);
+  // the disks are looked at every 4 s; the window draws again only when they changed, their free bytes aside
+  // (sameVolumes: those move with every write on the computer; the list is a new array each time:
   // every look drew the whole window, 231 nodes, and gave its menus again; ws216 QA, bug L)
   useEffect(() => {
     const id = setInterval(() => {
       let next;
       try { next = fs.volumes(); } catch (e) { return; }
-      setVolumes((old) => { try { return JSON.stringify(old) === JSON.stringify(next) ? old : next; } catch (e) { return next; } });
+      setVolumes((old) => (sameVolumes(old, next) ? old : next));
+      // the status bar's free space: asked again too, and drawn only when the text it shows would be another one
+      const f = freeLook.current;
+      if (!f) return;
+      try { if (formatBytes(fs.free(f.dir).free) !== f.text) setFreeTick((n) => n + 1); } catch (e) { /* the folder went away: the list says so */ }
     }, 4000);
     return () => clearInterval(id);
   }, []);
@@ -575,7 +601,7 @@ export default function Files() {
   // to change it (the Terminal there), instead of being greyed out or doing nothing. true when it was shown.
   const blocked = (why = roWhy, dir = curDir) => {
     if (!why || !dir) return false;
-    setConfirm({ text: tr('files.readOnly.title', { name: fs.basename(dir) }), detail: tr(`files.readOnly.${why}`), ok: tr('files.menu.openTerminal'),
+    setConfirm({ text: tr('files.readOnly.title', { name: shareRootTitle(dir, volumes) || fs.basename(dir) }), detail: tr(`files.readOnly.${why}`), ok: tr('files.menu.openTerminal'),
       run: () => openTerminal(dir) });
     return true;
   };
@@ -873,10 +899,80 @@ export default function Files() {
   const newTabAt = (l) => { setTabs((ts) => [...ts, newTab(l || tab.loc, tab)]); setActive(tabs.length); setSelected(new Set()); };
   const closeTab = (i) => {
     if (tabs.length === 1) { wm.close(wid); return; }
+    if (tabs[i]) forgetScroll(scrollMemo.current, tabs[i].id);
     setTabs((ts) => ts.filter((_, j) => j !== i));
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
-  const setView = (view) => { patchTab({ view }); keepView(view, tab.sort); };
+  // ---- split view (splitmodel.js, splitpane.jsx) ----
+  // F3 / View → Split View; Tab makes the other pane the active one: the two swap, so the tab is always the pane with
+  // the keys and every action, menu and skin works on it unchanged
+  const pendingMenu = useRef(null);
+  const toggleSplit = () => {
+    if (renaming) commitRename();
+    // #407: a new other pane opens where the active pane is scrolled to (both show the same place); closed, its record goes
+    if (split) forgetScroll(scrollMemo.current, OTHER);
+    else copyScroll(scrollMemo.current, tab.id, OTHER);
+    setSplit((s) => splitToggle(s, tab));
+  };
+  // how: { select, ev } an item of the other pane pressed (selected, and dragged if the pointer moves on), { context: ev }
+  // a right click there (the menu opens once the pane is the active one), { select, open } a double click
+  const activatePane = (how = {}) => {
+    if (!split) return;
+    if (renaming) commitRename();
+    cancelSlow();
+    const r = swapPanes(tab, split, selected);
+    // #407: the scroll offsets swap with the panes, so each list stays where it was
+    swapScroll(scrollMemo.current, tab.id);
+    let picked = r.selected;
+    if (how.select) picked = picked.includes(how.select) ? picked : [how.select];
+    setTabs((ts) => ts.map((x, i) => (i === active ? r.tab : x)));
+    setSplit(r.split);
+    setSelected(new Set(picked));
+    anchor.current = how.select || null;
+    setQuery(''); setDebounced('');
+    // what was unfolded on the Network page comes back with it, as navigate() does
+    if (tab.loc.type === 'network') netExpanded.current = expanded;
+    setExpanded(r.tab.loc.type === 'network' ? netExpanded.current : new Set());
+    setQuick(false);
+    // the newly active pane is drawn by the active pane's view, which opens at the top: its selected item is scrolled
+    // into sight (reveal, as "Show in folder" does)
+    if (picked.length) setRevealed({ path: how.select || picked[0], at: Date.now() });
+    const at = r.tab.loc.type;
+    if (how.ev && !how.ev.button && how.select && at !== 'trash' && at !== 'network' && at !== 'apps') press.current = { paths: picked, x: how.ev.x, y: how.ev.y };
+    if (how.context) { const p = local(how.context); pendingMenu.current = { x: p.x, y: p.y, path: how.select || null }; }
+    if (how.open) pendingMenu.current = { open: how.select };
+  };
+  // the right click or double click that made the other pane active acts once it is drawn as the active one
+  useEffect(() => {
+    const p = pendingMenu.current;
+    if (!p) return;
+    pendingMenu.current = null;
+    const e = p.path || p.open ? byPath.get(p.path || p.open) : null;
+    if (p.open) { if (e) open(e); return; }
+    setMenu({ x: p.x, y: p.y, items: e ? itemMenu(e) : bgMenu() });
+  });
+  // F5 / F6, "Copy to Other Pane" and "Move to Other Pane": the selection goes to the other pane's folder through the
+  // same copy engine as a drag (names taken there are asked about, conflicts.js); a move from a folder Files only browses
+  // says why instead, and so does a folder there that takes no changes
+  const toOther = (move, paths = selPaths) => {
+    if (!split || !paths.length) return;
+    const plan = transferCheck(split, paths);
+    if (plan.reason === 'noFolder') { setMsg(tr('files.split.noFolder')); return; }
+    if (plan.reason) { if (plan.reason === 'same') setMsg(tr('files.split.sameFolder')); return; }
+    if (move && blocked()) return;
+    if (move && readOnly) return;
+    const dir = plan.dir;
+    if (!fs.isRemote(dir) && folderReadOnly(dir, fs.home(), fs.stat)) { blocked(readOnlyWhy(dir, true, fs.home(), userName()), dir); return; }
+    send(plan.paths, dir, move, knownNames(dir));
+  };
+  // a folder's "Open in Other Pane": the other pane goes there and stays the one without the keys
+  const openInOther = (path) => setSplit((s) => otherNavigate(s, dirLoc(path), viewOf, sameLoc));
+  const otherTarget = split ? otherDir(split) : null;
+  // a slow folder (a cloud account, a share) in the other pane is listed again when something changed, as the active
+  // pane's is: a copy, a move or a drop into it shows up there
+  useEffect(() => { if (otherTarget && fs.isRemote(otherTarget) && rdirs.has(otherTarget)) rdirs.refresh(otherTarget); }, [otherTarget, version]);
+  // another view lays the items out anew: its list opens at the top (#407 keeps an offset for one view)
+  const setView = (view) => { if (view !== tab.view) forgetScroll(scrollMemo.current, tab.id); patchTab({ view }); keepView(view, tab.sort); };
   // zoom (issue #33): icon and text size of the icon and list views, a step per view, kept with the place
   const zoomable = ZOOM_VIEWS.includes(shownView);
   const zoom = zoomOf(tab.zoom, shownView);
@@ -1095,6 +1191,10 @@ export default function Files() {
       { label: tr('files.menu.copy'), hint: '❖C', onClick: () => copyFiles(paths) },
       { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(paths), disabled: readOnly && !roWhy },
       { label: tr('files.menu.copyPath'), onClick: () => clipboard.set(paths.join('\n')) },
+      // the split view: the other pane's folder (splitmodel.js transferPlan leaves out an item already there)
+      ...(split ? [{ label: tr('files.split.copy'), hint: 'F5', onClick: () => toOther(false, paths), disabled: !transferPlan(split, paths) },
+        { label: tr('files.split.move'), hint: 'F6', onClick: () => toOther(true, paths), disabled: !transferPlan(split, paths) || (readOnly && !roWhy) },
+        ...(e.dir && list.length === 1 ? [{ label: tr('files.split.openOther'), onClick: () => openInOther(e.path) }] : [])] : []),
       ...(wDir ? [{ label: tr('files.menu.newFolderWith', { count: paths.length }), onClick: () => newFolder(paths, here) }] : []),
       '-',
       { header: tr('files.menu.tags') }, tagSwatches(paths),
@@ -1151,7 +1251,7 @@ export default function Files() {
   const onBgContext = (ev) => { setSelected(new Set()); const p = local(ev); setMenu({ x: p.x, y: p.y, items: bgMenu() }); };
 
   // ---- keyboard ----
-  const cols = () => iconColumns(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600, zoom);
+  const cols = () => iconColumns(paneWidth(root.current ? lord.getLayout(root.current.id)[2] - sideInW : 600), zoom);
   // Select All: the column the selection is in (not the first one, GitHub #170), every row the list shows (an unfolded
   // folder's items too), else the folder's items
   const selectAll = () => setSelected(new Set((colItems ? columnAll(colItems, anchor.current, selected) : listItems || flat).map((x) => x.path)));
@@ -1179,6 +1279,12 @@ export default function Files() {
       return;
     }
     if (e.meta && e.ctrl) return;                 // ❖⌃K and the like belong to the shell
+    // the split view (splitmodel.js splitKey): F3 splits, Tab goes to the other pane (unless the keyboard is moving
+    // through the controls, its ring showing), F5 copies and F6 moves the selection there
+    const sk = splitKey(e, { split: !!split, ringed: !!keyFocused() });
+    if (sk === 'toggle') { toggleSplit(); return; }
+    if (sk === 'switch') { e.preventDefault?.(); activatePane(); return; }
+    if (sk === 'copy' || sk === 'move') { toOther(sk === 'move'); return; }
     if (mod && e.shift && GO_KEYS[b]) { GO_KEYS[b](); return; }
     if (mod && e.alt && b === 'l') { goDir('downloads'); return; }
     if (mod && !e.shift && b === 'k') { setSheet('connect'); return; }
@@ -1251,6 +1357,9 @@ export default function Files() {
         { label: tr('files.menu.cut'), hint: '❖X', onClick: () => cutSel(), disabled: !sel.length || (readOnly && !roWhy) },
         { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) || (!wDir && !roWhy) },
         { label: tr('files.menu.selectAll'), hint: '❖A', onClick: () => selectAll() },
+        ...(split ? ['-',
+          { label: tr('files.split.copy'), hint: 'F5', onClick: () => toOther(false), disabled: !sel.length || !otherTarget },
+          { label: tr('files.split.move'), hint: 'F6', onClick: () => toOther(true), disabled: !sel.length || !otherTarget || (readOnly && !roWhy) }] : []),
       ] },
       { label: tr('files.menu.view'), items: [
         ...VIEWS.map((v, i) => ({ label: tr(`files.view.${v}`), hint: `❖${i + 1}`, checked: tab.view === v, onClick: () => setView(v) })), '-',
@@ -1258,6 +1367,9 @@ export default function Files() {
         { label: tr('files.zoom.out'), hint: 'Ctrl+-', onClick: () => zoomStep(-1), disabled: !zoomable || zoom <= ZOOM_MIN },
         { label: tr('files.zoom.reset'), hint: 'Ctrl+0', onClick: () => setZoom(0), disabled: !zoomable || zoom === 0 }, '-',
         { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) },
+        { label: tr('files.menu.showSidebar'), checked: sideOn, onClick: () => setSidebarShown(!sideOn) }, '-',
+        { label: tr('files.split.toggle'), hint: 'F3', checked: !!split, onClick: toggleSplit },
+        { label: tr('files.split.switch'), hint: 'Tab', onClick: () => activatePane(), disabled: !split },
       ] },
       { label: tr('files.menu.go'), items: [
         { label: tr('files.menu.back'), hint: '⌥←', onClick: goBack, disabled: !tab.back.length },
@@ -1276,7 +1388,7 @@ export default function Files() {
       ] },
       { label: tr('files.settings.title'), items: [{ label: tr('files.settings.open'), hint: '❖,', onClick: () => setSheet('settings') }] },
     ]));
-  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, undoTick]);
+  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick, sideOn]);
 
   // ---- view ----
   const columns = columnsOf(prefs);
@@ -1287,14 +1399,24 @@ export default function Files() {
     setMenu({ x: p.x, y: p.y, items: ALL_COLUMNS.map((k) => ({ label: tr(`files.col.${k}`), checked: columns.shown.includes(k), onClick: () => setPrefs({ columns: toggleColumn(columnsOf(filesPrefs()), k) }) })) });
   };
   const content = (rootWidthRef.current || 960) - sideInW;
+  // split: each pane gets half the files' area, or all its width when the panes go one above the other (a narrow window)
+  const paneWidth = (w) => (split && !splitStacked(w) ? Math.floor(w / 2) : w);
+  const paneW = paneWidth(content);
+  const stacked = !!split && splitStacked(content);
   const toggleExpanded = (p) => setExpanded((x) => { const n = new Set(x); if (n.has(p)) n.delete(p); else n.add(p); return n; });
   const cut = new Set(clip?.mode === 'cut' ? clip.paths : []);
   // a cloud account waiting for a new sign-in is not tried again by itself: its folder says so instead of "empty", with
   // the way to Sign In Again in Settings and, for a provider with a known problem in rclone, why and rclone's issue
   const waitAcc = curAcc && loc.type === 'dir' && curAcc.state === 'signin' ? curAcc : null;
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
+  // #407: each tab's list opens where it was left (scrollmemo.js), a new place at the top
+  const placeK = placeKey(loc);
   const viewCtx = {
-    scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    scrollAt: scrollFor(scrollMemo.current, tab.id, placeK),
+    onScrollAt: (y) => noteScroll(scrollMemo.current, tab.id, placeK, y),
+    // a new place opens at the top; the split view's side is in it, so a swap of two panes at one place still takes each
+    // pane's own offset (the views move with their side, scrollmemo.js swapScroll)
+    scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}|${split ? split.side : ''}`,
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
@@ -1308,7 +1430,7 @@ export default function Files() {
     onItemDown, onOpen: (e) => { cancelSlow(); open(e); }, onContext, statOf, zoom, onZoomWheel,
     onMarquee: (next) => { setSelected(next); if (next.size) anchor.current = [...next][next.size - 1]; },     // the rubber band (views.jsx, #233)
     cloud: { on: !!curAcc && loc.type === 'dir', status: cf.status }, cloudOnly: cf.cloudOnly,
-    kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: content,
+    kidsOf: (e) => (e.netHost ? e.ways.map((w) => ({ name: w.label, path: `${e.path}/${w.id}`, dir: false, size: 0, mtime: 0, netWay: w, netParent: e.netHost, sub: w.sub || w.label })) : null), sortOpts, columns, contentW: paneW,
     onColumns: (c) => setPrefs({ columns: c }), onHeaderMenu,
     shownName: (e) => shownFileName(e, prefs.showExtensions),     // never the raw name: bidi controls reorder it (names.js)
     onRenameChange: (v) => setRenaming((r) => (r ? { ...r, value: v } : r)), onRenameCommit: commitRename, onRenameCancel: () => setRenaming(null),
@@ -1329,13 +1451,14 @@ export default function Files() {
   const freeSpace = useMemo(() => {
     if (curRemote) return remoteInfo && remoteInfo.path === curDir ? remoteInfo.free || null : null;
     try { return curDir && !curAcc && !curDir.includes('/.local/share/lordos/remote/') ? fs.free(curDir) : null; } catch (e) { return null; }
-  }, [curDir, version, !!curAcc, curRemote, remoteInfo]);
+  }, [curDir, version, !!curAcc, curRemote, remoteInfo, freeTick]);
+  freeLook.current = freeSpace && !curRemote ? { dir: curDir, text: formatBytes(freeSpace.free) } : null;
   const quickEntry = quick ? (first || flat[0]) : null;
   const infoEntry = info ? (first || (curDir ? { name: fs.basename(curDir), path: curDir, dir: true, size: 0 } : null)) : null;
   const job = jobs[0];
   const crumbs = (() => {
     if (loc.type !== 'dir') return [{ label: title, loc }];
-    return pathCrumbs(loc.path, fs.home()).map((c) => ({ label: c.home ? tr('files.place.home') : c.label, loc: { type: 'dir', path: c.path } }));
+    return pathCrumbs(loc.path, fs.home()).map((c) => ({ label: c.home ? tr('files.place.home') : shareRootTitle(c.path, volumes) || c.label, loc: { type: 'dir', path: c.path } }));
   })();
   const sideSel = (l) => sameLoc(l, baseLoc) && !debounced;
   const dirLoc = (p) => ({ type: 'dir', path: p });
@@ -1412,45 +1535,53 @@ export default function Files() {
       setMenu((m) => (m && m.trashAt === shown ? { ...m, items: make(info, !!full || info.count > 0) } : m));
     }, () => {});
   };
+  // #411 point 2: a section with nothing in it has no title either (rows that render nothing don't count)
+  const favRows = visibleFavorites(favOrder, prefs.hiddenSide).map(favRow).filter(Boolean);
+  const locRows = [
+    side('computer') && <SideItem key="computer" t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />,
+    lan.available() && side('network') && <SideItem key="network" t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />,
+    ...(side('volumes') ? volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
+      const rel = volumeRelease(diskList, v.path, v.fs);
+      return (
+        <DropSideItem key={v.path} dnd={dnd} t={t} label={isShareFs(v.fs) ? shareTitle(v.name) : v.name} icon={<DriveGlyph color={t.accent} />} selected={sideSel(dirLoc(v.path))} onClick={() => navigate(dirLoc(v.path))}
+          drop={{ dropPath: v.path }} trail={rel ? { glyph: '⏏', onClick: () => release(rel, v.path) } : null}
+          onContext={isShareFs(v.fs) ? (ev) => pinMenu(ev, v) : undefined}
+          onPress={(ev) => { press.current = { paths: [v.path], x: ev.x, y: ev.y, favOnly: true }; }} />
+      );
+    }) : []),
+    ...(side('volumes') ? prefs.pins.filter((p) => !volumes.some((v) => v.path === p.path)).map((p) => (
+      <SideItem key={p.path} t={t} dim label={shareTitle(p.name)} icon={<DriveGlyph color={t.textDim} />} onClick={() => reconnect(p)}
+        onContext={(ev) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [{ label: tr('files.pin.remove'), onClick: () => togglePin(p) }] }); }} />
+    )) : []),
+    ...(side('volumes') ? unmountedDisks(diskList).map((p) => (
+      <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
+        onClick={() => mount(p)} />
+    )) : []),
+    // the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu
+    side('trash') && <DropSideItem key="trash" dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
+      drop={{ dropTrash: true }} onContext={trashMenuAt} />,
+  ].filter(Boolean);
+  const tagRows = side('tags') ? Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)) : [];
+  const sections = shownSections({ favorites: favRows.length, locations: locRows.length, tags: tagRows.length });
   const sideScroll = (
     <ScrollView style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
-        <SideTitle t={t} first>{tr('files.favorites')}</SideTitle>
-        {visibleFavorites(favOrder, prefs.hiddenSide).map(favRow)}
-        <FavDropSlot dnd={dnd} t={t} label={tr('files.fav.add')} icon={<PlaceGlyph ch="+" t={t} />} />
-        <SideTitle t={t}>{tr('files.locations')}</SideTitle>
-        {side('computer') && <SideItem t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />}
-        {lan.available() && side('network') && <SideItem t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />}
-        {side('volumes') && volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
-          const rel = volumeRelease(diskList, v.path, v.fs);
-          return (
-            <DropSideItem key={v.path} dnd={dnd} t={t} label={isShareFs(v.fs) ? shareTitle(v.name) : v.name} icon={<DriveGlyph color={t.accent} />} selected={sideSel(dirLoc(v.path))} onClick={() => navigate(dirLoc(v.path))}
-              drop={{ dropPath: v.path }} trail={rel ? { glyph: '⏏', onClick: () => release(rel, v.path) } : null}
-              onContext={isShareFs(v.fs) ? (ev) => pinMenu(ev, v) : undefined}
-              onPress={(ev) => { press.current = { paths: [v.path], x: ev.x, y: ev.y, favOnly: true }; }} />
-          );
-        })}
-        {side('volumes') && prefs.pins.filter((p) => !volumes.some((v) => v.path === p.path)).map((p) => (
-          <SideItem key={p.path} t={t} dim label={shareTitle(p.name)} icon={<DriveGlyph color={t.textDim} />} onClick={() => reconnect(p)}
-            onContext={(ev) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [{ label: tr('files.pin.remove'), onClick: () => togglePin(p) }] }); }} />
-        ))}
-        {side('volumes') && unmountedDisks(diskList).map((p) => (
-          <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
-            onClick={() => mount(p)} />
-        ))}
-        {/* the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu */}
-        {side('trash') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
-          drop={{ dropTrash: true }} onContext={trashMenuAt} />}
+        {sections.includes('favorites') ? <SideTitle t={t} first>{tr('files.favorites')}</SideTitle> : null}
+        {favRows}
+        {/* with no Favorites shown, the title comes back with the drop slot while a folder is dragged */}
+        <FavDropSlot dnd={dnd} t={t} label={tr('files.fav.add')} icon={<PlaceGlyph ch="+" t={t} />} title={sections.includes('favorites') ? null : tr('files.favorites')} />
+        {sections.includes('locations') ? <SideTitle t={t} first={!sections.includes('favorites')}>{tr('files.locations')}</SideTitle> : null}
+        {locRows}
         {/* the cloud accounts after the local places: further away (#303) */}
-        <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
+        {side('cloud') && <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
           onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
             { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
             { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
             // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
-            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
+            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />}
         {/* #303 point 6: a right click on the section's title takes it out, like a built-in item; Settings → Sidebar brings it back */}
-        {side('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
-        {side('tags') && Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)).map(([color, hex]) => (
+        {sections.includes('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
+        {tagRows.map(([color, hex]) => (
           <SideItem key={color} t={t} label={tagName(color)} icon={<Dot color={hex} />} selected={sideSel({ type: 'tag', color })} onClick={() => navigate({ type: 'tag', color })} />
         ))}
       </View>
@@ -1536,6 +1667,11 @@ export default function Files() {
     zoom: (d) => zoomStep(d > 0 ? 1 : -1),
     search: (q) => setQuery(String(q || '')),
     newWindow: () => wm.open('files', { new: true }),
+    // the split view (splitmodel.js): the skin's item view is the active pane's; the other pane is drawn by Files
+    toggleSplit: () => toggleSplit(),
+    switchPane: () => activatePane(),
+    copyToOther: () => toOther(false),
+    moveToOther: () => toOther(true),
   };
   if (skinned && !skinActions.current.stable) {
     const stable = {};
@@ -1548,12 +1684,13 @@ export default function Files() {
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
     places: skinPlaces(), statusText, message: msg, job: job ? { label: tr(job.move ? 'files.job.moving' : 'files.job.copying', { name: fs.basename(job.src) }), fraction: job.total ? Math.min(1, job.bytes / job.total) : 0 } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
+    split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,
   }, skinActions.current.stable) : null;
 
   return (
     <View ref={root} style={{ flex: 1, flexDirection: 'row' }}>
       {/* sidebar (source list) */}
-      {sb.narrow ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
+      {sb.narrow || !sideOn ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />
         <SkinRegion app="files" region="sidebar" model={vm}>{sideScroll}</SkinRegion>
         <View onMouseDown={startSide} accessibilityLabel={tr('files.sidebar.resize')} style={{ position: 'absolute', top: 0, bottom: 0, ...(direction() === 'rtl' ? { left: 0 } : { right: 0 }), width: 6, cursor: 'ew-resize' }} />
@@ -1563,7 +1700,7 @@ export default function Files() {
         {/* toolbar */}
         <SkinRegion app="files" region="toolbar" model={vm}>
         <Toolbar>
-          {sb.narrow ? <SidebarToggle shown={sb.shown} onClick={sb.toggle} /> : null}
+          {sb.narrow && sideOn ? <SidebarToggle shown={sb.shown} onClick={sb.toggle} /> : null}
           <ToolbarGroup>
             <ToolbarButton icon={direction() === 'rtl' ? '›' : '‹'} iconName="back" iconSize={20} small title={tr('files.menu.back')} onClick={goBack} disabled={!tab.back.length} />
             <ToolbarButton icon={direction() === 'rtl' ? '‹' : '›'} iconName="forward" iconSize={20} small title={tr('files.menu.forward')} onClick={goForward} disabled={!tab.fwd.length} />
@@ -1595,7 +1732,7 @@ export default function Files() {
             <Text style={{ fontSize: typeScale.callout, color: t.textDim, marginHorizontal: spacing.xs }}>{tr('files.searchIn')}</Text>
             {(baseLoc.type === 'dir' ? ['home', 'here'] : ['home']).map((sc) => (
               <ScopeChip key={sc} t={t} on={scope === sc || baseLoc.type !== 'dir'} onClick={() => { setScope(sc); setPrefs({ lastScope: sc }); }}
-                label={sc === 'here' ? `“${locTitle(baseLoc, dirs)}”` : tr('files.place.home')} />
+                label={sc === 'here' ? `“${locTitle(baseLoc, dirs, volumes)}”` : tr('files.place.home')} />
             ))}
             {searchAcc && cs && (cs.busy || !cs.complete) ? (
               <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -1637,7 +1774,7 @@ export default function Files() {
                 <View onClick={(ev) => { ev.stopPropagation(); closeTab(i); }} style={{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 9, color: t.textDim }}>✕</Text>
                 </View>
-                <Text style={{ flex: 1, fontSize: typeScale.callout, fontWeight: i === active ? 600 : 400, color: i === active ? t.text : t.textDim, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{locTitle(x.loc, dirs)}</Text>
+                <Text style={{ flex: 1, fontSize: typeScale.callout, fontWeight: i === active ? 600 : 400, color: i === active ? t.text : t.textDim, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{locTitle(x.loc, dirs, volumes)}</Text>
                 <View style={{ width: 16 }} />
               </View>
               )}</DropHot>
@@ -1648,17 +1785,49 @@ export default function Files() {
             </View>
           </View>
         )}
-        {/* content */}
-        <View style={{ flex: 1 }} onMouseDown={() => { if (renaming) commitRename(); setSelected(new Set()); }} onContextMenu={onBgContext}
-          {...(curDir ? { dropPath: curDir } : {})}>
-          <SkinRegion app="files" region="itemView" model={vm}>
-            {view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
-            {view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
-            {view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
-              widths={prefs.colWidths} onWidth={onColWidth} />}
-            {view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
-          </SkinRegion>
-        </View>
+        {/* content: one pane, or two side by side (the split view, splitmodel.js; one above the other when narrow) */}
+        {(() => {
+          const body = (
+            <View key="active-body" style={{ flex: 1 }} onMouseDown={() => { if (renaming) commitRename(); setSelected(new Set()); }} onContextMenu={onBgContext}
+              {...(curDir ? { dropPath: curDir } : {})}>
+              <SkinRegion app="files" region="itemView" model={vm}>
+                {view === 'icons' && <IconView groups={groups} ctx={viewCtx} />}
+                {view === 'list' && <ListView groups={groups} ctx={viewCtx} sort={sortBy} onSort={setSort} />}
+                {view === 'columns' && <ColumnView root={curDir || fs.home()} chain={tab.chain} setChain={(chain) => patchTab((x) => chainStep(x, chain, viewCtx.isDir))} entriesOf={entriesOf} ctx={viewCtx} sort={tab.sort}
+                  widths={prefs.colWidths} onWidth={onColWidth} />}
+                {view === 'gallery' && <GalleryView entries={flat} ctx={viewCtx} />}
+              </SkinRegion>
+            </View>
+          );
+          if (!split) return body;
+          const order = paneOrder(split);
+          const otherTitle = placeTitle(split.other.loc);
+          const panes = {
+            active: (
+              <View key="active" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                <PaneStrip title={title} active />
+                {body}
+              </View>
+            ),
+            other: (
+              <View key="other" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                <Hairline edge={stacked ? (order[0] === 'other' ? 'bottom' : 'top') : (order[0] === 'other' ? 'end' : 'start')} />
+                <PaneStrip title={otherTitle} active={false} onPress={() => activatePane()} />
+                <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
+                  showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
+                  remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
+                  side={split.side} scrollAt={scrollFor(scrollMemo.current, OTHER, placeKey(split.other.loc))}
+                  onScrollAt={(y) => noteScroll(scrollMemo.current, OTHER, placeKey(split.other.loc), y)}
+                  emptyText={split.other.loc.type === 'network' || split.other.loc.type === 'search' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />
+              </View>
+            ),
+          };
+          return (
+            <View style={{ flex: 1, minHeight: 0, flexDirection: stacked ? 'column' : 'row' }}>
+              {order.map((k) => panes[k])}
+            </View>
+          );
+        })()}
         {/* path bar and status bar */}
         <SkinRegion app="files" region="statusBar" model={vm}>
         <View style={{ height: 26, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.m, overflow: 'hidden' }}>
@@ -1691,7 +1860,7 @@ export default function Files() {
         </SkinRegion>
       </View>
 
-      {sb.narrow && sb.shown ? <SidebarOverlay width={sideW} onClose={sb.close}>{sideScroll}</SidebarOverlay> : null}
+      {sb.narrow && sb.shown && sideOn ? <SidebarOverlay width={sideW} onClose={sb.close}>{sideScroll}</SidebarOverlay> : null}
       {/* what is being dragged (dnd.jsx): above every window, following the pointer into another app */}
       <DragGhost dnd={dnd} root={root} t={t} />
       {quickEntry && <QuickLook e={quickEntry} index={flat.indexOf(quickEntry)} count={flat.length} onClose={() => setQuick(false)} />}

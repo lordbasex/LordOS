@@ -1079,6 +1079,8 @@
   "android.micFailed": "Không thể đổi cài đặt micrô của Android",
   "android.othersRunning": "Một người khác trên máy tính này đang dùng Android",
   "android.removeFailed": "Không thể gỡ dữ liệu Android",
+  "android.pkgBusy": "Một chương trình khác đang cài hoặc gỡ phần mềm. Chưa gỡ gì cả: hãy thử lại khi nó xong.",
+  "android.removePending": "Dữ liệu của Android đã được gỡ, nhưng hệ thống thì chưa: một chương trình khác đang cài hoặc gỡ phần mềm. Hãy bấm lại Gỡ Android hoàn toàn khi nó xong.",
   "android.notInstalled": "Chưa cài hỗ trợ Android",
   "android.badPerson": "Android chỉ dành cho tài khoản của người dùng",
   "android.noSpace": "Không đủ dung lượng trống để tải Android (cần {need} GB)",

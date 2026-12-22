@@ -40,6 +40,127 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Added
+- **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
+  Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
+  its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
+  click on an app whose windows on this desktop are all minimized brings back the ones that click minimized, in their
+  order with the most recent on top (when none of them is left, only the most recent window comes back); an app behind
+  another one, or with windows only on another desktop, is brought up or jumped to as before, and an app that is closed
+  opens. With several windows it replaces the click that moved to the app's next window (❖` still does that). A window
+  that asked for attention still comes first, and picture in picture is never minimized or brought back by it. The
+  decision is the pure `dockClickAction` in `sdk/dockmodel.js`, used by `dockActivate` in `sdk/dock.js`, so every theme
+  whose Dock or taskbar goes through `dockActivate` follows it: Flow, Classic (with the switch off its taskbar keeps
+  minimizing a single focused window, as always; on, an app with several windows minimizes and comes back too), Luna and
+  Cube; a community theme opts in with the new `"supports"` name `dockClickMinimize` (`sdk/thememeta.js`,
+  `tools/themec/themec.js`), which also shows the row in its Desktop & Dock page. It minimizes and restores only through
+  `wm.minimize` and `wm.focus`, the paths of the window buttons and the switcher, so it works the same for LordOS apps,
+  isolated apps and Linux windows (Wayland and Xwayland) and keeps every guard of those paths (locked windows, an AI
+  agent's restore refusals). Clicks that aren't on the item never minimize: the menu's Open, an app's keyboard binding,
+  Classic's ❖+number and its overflow menu call `dockActivate(entry, { toggle: false })`. New setting
+  `dockClickMinimize` (a new key that defaults to off: no migration). The row is translated into every UI language.
+  It acts only in a theme that lists `dockClickMinimize`, so a theme where the row is hidden never minimizes on a click.
+  Tests: `server/tests/dock_model_test.mjs` (the decision: off, one and several windows, some minimized, other desktops,
+  picture in picture, remembered windows, junk; and the wiring), `theme_supports_test.mjs` and
+  `workspaces_model_test.mjs` (the themes' `supports`), `bar_dock_options_scene` (a LordOS window through
+  `dockActivate` in a headless session) and the new `dock_click_scene` (a real Wayland client's window from
+  `build/deco-client`, in Flow with real pointer presses on its Dock item, in Classic and Luna through `dockActivate`;
+  in `make test`). Not exercised by a scene: Cube, an isolated app's window and an Xwayland window, which go through
+  the same `wm.minimize` and `wm.focus`. Settings' search finds the row (`apps/settings/searchkeys.js`).
+- **Files: more sidebar options (GitHub #411).** Files → Settings → Sidebar gains, each one click:
+  - **Show the Sidebar**, a master switch (`settings.files.sidebarOff`, false by default: a new key with the old
+    behaviour, so no migration). Off, the window has no sidebar at all, nor its toolbar button and overlay in a narrow
+    window, and the files take the whole width; **View → Show Sidebar** brings it back too.
+  - **Show All Items**, on while no item is taken out: switching it turns every item of the sidebar on or off at once
+    (`setAllItems` in `apps/files/sidebarmodel.js`; anything else in `hiddenSide` is left alone).
+  - **Cloud**, a switch for the cloud accounts' section, the one section that couldn't be hidden (`cloud` joins
+    `SIDEBAR_ITEMS` and `hiddenSide`).
+  - A section with nothing left to show (every Favorite or every Location switched off, every tag colour hidden) no
+    longer keeps its title over nothing. With no Favorite shown, the title comes back with "Add to Favorites" while a
+    folder is dragged.
+  Three new texts in all 35 languages (`menu.showSidebar`, `settings.sidebarShow`, `settings.sidebarAll`). Tests:
+  `tests/files_sidebar_model_test.mjs` (master switch, all on/off, empty sections) and four new checks in
+  `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
+  on).
+- **Spanish (Spain), `es-ES`, as its own interface language (#405).** LordOS's Spanish is Rioplatense (voseo:
+  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español" on the login
+  screen, in the installer, in Settings → Language & Region → Add language… and in the Imager. The live ISO and the
+  Raspberry Pi's first start take `lordos.lang=es-ES` on the kernel line; the ISO's boot menu gets no entry of its own,
+  because its theme shows at most eight entries and has no scrollbar (`tests/livestart_test.mjs`). It is complete, like every LordOS
+  language: all 19,189 keys of `assets/locales/es-ES` (i18n-check `19189/19189`), the 46 Help articles
+  (`assets/help/es-ES`) and the sandboxed apps' catalogs, in tú ("Mantén", "arrastra", "puedes") and with the words
+  Spain uses: ordenador (with its gender: "este ordenador"), ratón, móvil, portátil, aquí, añadir, pulsar, vídeo,
+  tarjeta gráfica and tarjeta de red. The first draft was made by `tools/es-es/convert.mjs` from the Spanish texts, word
+  by word from a reviewed table (stem changes and irregular forms: "volvé" → "vuelve", "hacé" → "haz", "apagala" →
+  "apágala") plus per-key corrections, and then spot-checked (not every string was read; it awaits a native review from Spain); run without arguments, it adds to es-ES only the keys es gains
+  later, so the language stays complete each release. `tools/voseo-check.mjs`, run by `tools/i18n-check.mjs`, fails
+  on any vos form or Rioplatense word left in es-ES.
+  - **Fallback:** a text es-ES lacks is taken from Spanish, then from the other preferred languages and English
+    (`sdk/langchain.js`: es-ES → es → … → en; before, a regional id went straight to the next preferred language).
+    Help shows es-ES's own articles, and lord-server's Help reader now accepts an upper-case language folder.
+  - **Region:** es-ES's region is `es_ES`, and `es_ES.UTF-8` now means es-ES wherever LordOS picks the language from
+    the locale (a first session with no saved language, the login screen, which follows `/etc/default/locale`, and
+    the command-line tools' messages); every other Spanish country (`es_AR`, `es_MX`…) stays Spanish. Plain Spanish
+    without a region chosen now gets its own region, `es_AR` (its `meta.json`), instead of `es_ES`: the installer, the
+    live ISO, the Raspberry Pi's first boot and the Imager's first-run file. **A computer installed in Spanish before
+    with `es_ES` keeps Spanish on its desktop (the language is saved in settings.json) and on its login screen: per-user
+    settings migration 13 marks a login screen that showed Spanish (`loginCarryEs`), and on an `es_ES` computer with no
+    pick of its own the screen keeps Spanish as its pick (`themes/greeter/language.js`; picking es-ES or the computer's
+    language in its menu follows the computer again).** What does change there: a new account's first session, the
+    command-line tools' messages and lord-web's catalogs follow `es_ES` into Spanish (Spain); Settings changes either.
+    Launched Linux apps get `LANGUAGE=es_ES:es`.
+  - **Everywhere a language is named:** Alma and Hands name it "Spanish (Spain)" (`llm/agent.c`, the closed table, and
+    `sdk/almahandsmodel.js`); ✨ AI can translate into it and answers Mail summaries in it (`llm/writing.c`), and Alma's
+    command line takes `es-es`; Android starts in `es-ES`; OCR and dictation use Spanish; every `languages.json` names
+    it ("Español de España", "European Spanish"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
+    file (`lordos-firstrun`) takes `lang=es-ES`.
+  - **Tests:** `tests/lang_chain_test.mjs` (the fallback order over the real catalogs), `tests/es_es_test.mjs` (the
+    conversion, the issue's examples, the check), and new cases in `localename_test.mjs`, `uilangenv_test.c`,
+    `webapp_test.c`, `firstrun_test.c`, `llm_engine_test.c`, `android_sys_model_test.mjs`, `writing_model_test.mjs`,
+    `ai_store_test.mjs`, `greeter_language_test.mjs` (the carry) and `keyboard_default_test.mjs` (migration 13).
+- **Style settings: a custom accent color, an accent border on the active window and a color for the widgets (GitHub
+  #481).** Three optional settings, each offered and applied only for a style that lists its name in its theme.json
+  `supports`. Flow and Classic list all three. A community style opts in by declaring the names (`lord-themec` knows
+  them). Workspaces, Luna and any style that doesn't declare them never show the rows and never get the effects,
+  whatever `settings.json` says. All are off by default, under new keys, so there is no migration.
+  - **Accent color → "+"** (`accentCustom`, General tab): a swatch after the style's presets opens a color picker
+    under the row. It has 12 hues in five tones, a row of greys and a hex code field with **Use**. The arrow keys move
+    over the grid; Enter picks. It is drawn left to right in every language (`sdk/colorgrid.jsx` `ColorGridPicker`).
+    The color is saved as `settings.accentCustom` (`#rrggbb`) and `settings.accent` stays the preset's name, so another
+    style keeps its own preset. Picking a preset (in Settings or Flow's Control Center) clears it
+    (`accentPresetPatch`), and so does a community style's own picker writing `accent` (`sdk/themeapi.js`
+    `settingsPatch`; a community style can't write `accentCustom`). The SDK's `ThemeProvider` puts the color into the
+    tokens for every app, isolated apps included through the published tokens, with `accentName: 'custom'`, so no
+    preset shows as chosen. Flow's and Classic's own chrome takes it through `themeStyleTokens(makeTheme(s), s)`. That
+    helper is not in the community theme facade (it would be a new facade entry, which needs the maintainer's review):
+    a community style's apps get the color, and its own chrome can read `settings.accentCustom`.
+    GNOME and GTK apps get the hex through the portal, and the nearest of GNOME's named accents as the accent name.
+  - **Accent border on the active window** (`focusBorder`, the tab for windows): a border in the accent, 1, 2, 3, 4 or 6 px
+    wide (`settings.focusBorder { on, width }`, 2 px when first turned on), around the window that has the keyboard.
+    The SDK's `WindowShell` draws it for every window a style frames, so Linux windows are included, whether the
+    theme frames them or they draw their own title bar (checked with Wayland windows; an Xwayland window is framed by
+    the same `WindowShell` but was not in the test). lord-server needed no change. The border sits on the resize edge
+    just outside the frame and covers nothing of the window. A maximized or snapped window gets it just inside the
+    frame, so it never falls off the screen's edge or onto the window tiled beside it. A full-screen window, the
+    overview and a window in the middle of an effect get none. Only the
+    window that gains or loses the keyboard draws again (a boolean read from the windows' store).
+  - **Widgets color** (`widgetColor`, General tab): Automatic (the cards as before), the accent, or one of nine colors
+    (blue, purple, pink, red, orange, yellow, green, teal, graphite) for every desktop widget's card. Each widget can
+    also take its own color from **Color** in its right-click menu (`opts.color`; Default follows the Style setting).
+    One color serves day and night: it is mixed into the mode's own glass (`widgetSurface`), so a dark card stays
+    dark and a light one light, and the text keeps its contrast.
+  - The pure parts are in `sdk/stylecolorsmodel.js`, tested by `server/tests/style_colors_model_test.mjs` (47
+    checks). `server/tests/style_colors_scene` is a headless lord-server scene: with Flow (en, dark) and Classic (ar,
+    light) the border is off by default. Once on, there is exactly one border, just outside the focused window: a
+    LordOS window, a Linux window framed by the theme and a Linux window with its own frame (`build/deco-client`, now
+    built by `make test`). It follows the focus and the width, sits just inside the frame when snapped or maximized,
+    is absent in full screen, takes a custom accent and
+    goes back to the preset's. The widget card is tinted, the widget's own color wins, and Automatic brings the usual
+    card back. Settings shows the three rows and the picker opens. With Workspaces none of this happens and the rows
+    are absent. `theme_supports_test.mjs` checks the new names, the tabs' lists and Flow's and Classic's
+    declarations. Every text is in all 35 languages. Flow and Classic change in LordOS-themes-official and are pinned
+    here (`themes/upstream.json`).
+
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
@@ -91,6 +212,15 @@ In development (the latest release is 0.8.10.2-beta).
   a partial `copy_file_range`, a Cancel in a large file and among small files, a read-only folder, preserved dates and
   an unreadable file (the copy is removed, a move keeps its source).
 
+- **Settings → Appearance: one place to apply a style (GitHub #530).** A gallery card no longer darkens under the pointer
+  with "See How It Looks", which suggested a preview while a click only picked the card; it still lifts. A picked card
+  no longer repeats **Apply ‹style›** (or In use) under its name: the bar under the page keeps Apply and Style Settings,
+  as the panel at the top of the page does. A community card that isn't picked still has its Install, Update and Remove
+  and their notes. The `settings.appearance.seeHow` text is gone from every language; Settings' search keys were
+  generated again. A card's name and its line pick it too (and a double click there applies, as on the picture;
+  an agent's only picks). Tests: `tests/appearance_bar_scene.mjs` (Apply in the hero and the bar, not on the card), the
+  headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
+
 ### Fixed
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
@@ -110,9 +240,111 @@ In development (the latest release is 0.8.10.2-beta).
 
   compositor.log says how long closing a session took and where it went ("the session closed in N ms (apps, cloud
   folders, JavaScript)"). A log out shows the login screen later than in 0.8.8 (1.45 s against 0.69 s): that is the login
-  screen's own loading, not changed here. Tests: `tests/exit_speed.sh` (a headless session told to end: exit 0, saved
+  screen's own loading, not changed here; with the QuickJS indexes of pull request #556 it took 0.82 and 0.93 s. Tests: `tests/exit_speed.sh` (a headless session told to end: exit 0, saved
   clean, the JavaScript part under 20 ms; it fails without the change) and `tests/zram_shutdown_test.sh` (both files
   and where the package puts them).
+- **Files no longer draws its whole window again while something writes to a disk.** Files looks at the disks every 4 s
+  and was meant to draw again only when they changed, but it compared their free bytes too, which move with every write
+  anywhere on the computer (a download, a build, a log): about 250 to 360 nodes, every sidebar row included, at each look,
+  for a number Files doesn't show from there. It now compares everything but the free bytes (`sameVolumes` in
+  `apps/files/sidebarmodel.js`); a disk that comes or goes still shows at the next look. The free space in the
+  status bar, the only one Files shows, is asked for as before when the folder changes or something changes in it, and
+  now at each look too, drawn only when its rounded text would be another one: a download into another folder left it
+  old before. Found by `tests/idle_rerender_headless.sh`, which failed now and then when a build
+  was writing to the disk; its quiet phases now also stay clear of the minute's change, when the clocks and the calendar
+  draw once, rightly, so the two it compares are alike (its limit is the same). Tests: the new
+  `tests/files_volumes_scene.mjs` (free bytes moving: not one node; the status bar's text at 20 GB less; a disk coming and going) and
+  `tests/files_sidebar_model_test.mjs`.
+- **⌃⌥Space (and ❖⌥Space) switch the input source over a Linux app too (GitHub #529).** With a Wayland app in front
+  (Chromium, Firefox, Brave, foot) the key went to the app (foot rang its bell) and the source never changed: it worked
+  only over LordOS's own apps, because `nextKeyboard` in `sdk/shortcuts.js` was in no table of
+  `server/src/wl/keygrab.c`. Now, while the person has two or more input sources, the shell adds `+kbd` at the end of the
+  name it gives `lord.wayland.grabKeys` (`grabNameWithSources` in `sdk/switchermodel.js`, sent again when a source is
+  added or removed in Settings → Keyboard) and `keygrab_match` keeps ⌃⌥Space and ❖⌥Space from the app in front, in
+  every table and with none, as it keeps ⌥Space; with one source nothing changes and the app keeps the key. A machine or
+  remote desktop holding the shortcuts (`kbi_route`, `sdk/kbinhibit.js`, asked first) still gets it. No new key can be
+  added from JS: `+kbd` is one more fixed flag of the closed name. Tests: `build/keygrab-test` (one source passes, two
+  take, exact modifiers, every table, refused names), `build/kbinhibit-test` and `kbinhibit_model_test.mjs` (an active
+  inhibitor still gets it), the new `grab_name_test.mjs`, and the headless `inputsource_bar_scene` (the grab name with
+  one and two sources, the indicator, the shell's ⌃⌥Space to the next source, Classic at the left, the network item;
+  its keys go to the shell directly, so the compositor's side is `build/keygrab-test`'s; not yet tried with a real Linux
+  app on a VM).
+- **Classic: the input-source indicator on a taskbar at the left or right too (GitHub #529).** It showed only with the
+  taskbar at the top or bottom, so at a side nothing said which source typed and there was nothing to click (the one gap
+  found: at the bottom, the default, it shows with two sources; Luna and Workspaces have none yet). Made in
+  LordOS-themes-official and pinned here (`themes/upstream.json`).
+- **Menu bar network activity: one switch is enough, and it can read side by side (GitHub #476).** The item needs
+  Settings → Privacy → Monitor → "Network activity in the menu bar" and Settings → Desktop & Dock → Menu Bar → "Network";
+  with the second off, turning the first on showed nothing and said nothing. Now turning the Privacy switch on (or the
+  Monitor's View menu item) also turns "Network" on (`netItemPatch` in `sdk/menubarmodel.js`); if "Network" is turned off
+  later, the Privacy section says the item is hidden and offers **Show**; and Desktop & Dock's "Network" row says what it
+  needs. A new "Upload and download side by side" switch (`settings.monitor.menuSideBySide`, off unless chosen, so no
+  migration) draws ↑ and ↓ in one larger line instead of two small ones. Every text in all 35 languages. Tests:
+  `menubar_model_test.mjs`.
+- **Waking from sleep lights the lock screen too (GitHub #534; leftover of #214).** With "Require password after the
+  display turns off" set to Immediately, the screen turning off locks the session and the login screen takes the
+  monitor dark (`lord.display.blank()`, kept off until input); its own sleep deadline then suspends the computer. On
+  waking with the power button the screen stayed black until the trackpad was touched (seen on an HP EliteBook 850 G6):
+  the #214 fix turns the screen on from the session's `PrepareForSleep(false)` (`hw/sleeplock.c`), but only for the
+  session on the monitor, and the login screen runs without the system bus, so nobody heard the wake; the power button
+  that woke the computer never arrives as input. Fixed in four places, with no new process, bus, admin action or
+  permission:
+  - `lord-server` processes that don't run sleeplock (the login screen) notice the wake themselves from
+    `CLOCK_BOOTTIME` growing over `CLOCK_MONOTONIC` by at least 1.5 s (`hw/resumewatch.c`, the same signal as
+    `lord-netd`'s), woken right after resume by a `CLOCK_REALTIME` timerfd armed with `TFD_TIMER_CANCEL_ON_SET` (the
+    kernel cancels those timers on resume; setting the clock also wakes it, but the gap doesn't grow then) and checked
+    again on every loop turn; the monitors are probed again and the screen comes on (`display_woke`), also when the
+    wake comes before the login screen has the card, and a "stay dark" that arrives in the 10 s after a wake is not
+    taken (it was sent before the sleep).
+  - A lock the theme asks for while it hears `resume` (a longer lock delay, `lockAfterWake`) no longer hands the login
+    screen a `dark` flag: `display_waking` is set around the `resume` event and `display_idle_state` reports the screen
+    lit.
+  - A sleep timer shorter than the lock delay: the theme locks and then asks for the sleep, but sleeplock only held
+    the sleep for a lock asked at `suspend`, so the computer slept in the middle of the hand-off (seen on the VM: 52 s
+    from the lock to the login screen, which then took the monitor dark after the wake). A lock sent up to 4 s before
+    `PrepareForSleep(true)` now holds the sleep until the monitor is taken, once.
+  - `lord-sessiond` notes `CLOCK_BOOTTIME - CLOCK_MONOTONIC` at a lock and drops the lock's `dark` when the computer
+    slept before the login screen got the mode (a hand-off that still spans a sleep, past logind's delay).
+  Tests: `sleeplock-test` (42 checks: the wake rule, the timer, the waking flag around `resume`, the lock sent just
+  before a sleep), `lid-test` (66: `display_waking`, `display_woke` and the blank after a wake on the real
+  `display.c`). Reproduced and checked on a PROXMOX2 test VM booted from the 0.8.10.1 live ISO (power `offAC` 20 s,
+  `sleepAC` 45 s), woken with QMP `system_wakeup` (no input) and read from the connector's DPMS: with `lockDelay` 0,
+  stock `Off` until the mouse moved, fixed `On` with the lock screen shown; with `lockDelay` 60, stock `Off`, fixed `On`;
+  setting the clock with the screen dark left it `Off`. Not yet checked on a laptop's power button.
+- **Files: each tab keeps its scroll position (GitHub #407, point 2).** Going from one tab to another and back put the
+  list at the top again: the files' view had one scroll position, reset whenever the tab or the place changed. Now each
+  tab remembers where its list was left, per place, and opens there when the person comes back to it; a tab that went to
+  another folder opens that folder at the top, as before. The offsets are kept in `apps/files/scrollmemo.js` (one record
+  per tab, at most 64, in a ref rather than the tabs' React state, so a scroll draws nothing more; a closed tab's record
+  goes); the icon and list views pass it to the SDK's `ScrollView`, which gains `resetTo` (where a new `resetKey` opens,
+  stopping at the end if the content is shorter and going on to that spot once it grows) and a third `onScroll` argument
+  with the offset it was asked for, so a folder still being listed doesn't overwrite the kept spot with a shorter one.
+  Changing the view (icons, list) opens the new one at the top. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
+  scrolled to different spots, each found where it was left; another folder at the top), and seven new checks in
+  `tests/scrollview_reset_scene.mjs`. The column and gallery views keep their own behaviour.
+  With the split view (#506) each pane keeps its own spot too: F3 opens the other pane where the active one is
+  scrolled to (`copyScroll`), Tab swaps the two records with the panes (`swapScroll`, and the active side is part of
+  both scroll keys, so two panes at one place still take their own offset), F3 off drops the other pane's record, and
+  the other pane's list reports and opens at its offset in the `OTHER` slot (`apps/files/splitpane.jsx`). Test:
+  `tests/files_splitscroll_scene.mjs` (8 checks: F3 at the active pane's spot, Documents and Images scrolled apart
+  through two Tabs, F3 off and on; 5 of them fail without the wiring).
+- **Mail: Password, Sign-in and Removal… opens the accounts panel again, and Ask Alma hides while Alma is off; the
+  search field can go in the toolbar (GitHub #449, the small points).** In Mail's Settings → Accounts the button asked
+  Mail's main window for its accounts panel (`wm.open('mail', { args: { accounts } })`). From the code (not reproduced
+  in a live session): Mail runs isolated, and an isolated app can't raise one of its own windows over another
+  (`lord.appWindows` has no raise), so the panel opened in the main window behind Settings and the button seemed to do
+  nothing. Now the panel (`AccountsPanel`, with its Change
+  Password, Sign In Again, Add Account and Remove sheets) opens as a sheet of the Settings window itself, through the
+  sheet host its pages already use, still person-only (`handsDeny: 'never'` on the Accounts page); no new broker request
+  or raise call. Ask Alma showed in the command bar and the command palette even with Alma off or without a model,
+  though `docs/MAIL.md` already said it shows only where Alma can write: it now follows `writingReady()`, as Summarize
+  Inbox does. And Settings → Appearance → *Search field* (new; *In the title band* by default, *In the toolbar*) puts
+  the search field at the end of the command bar and drops the colored band, one row less (`search` in Mail's view
+  file, validated by `prefsmodel.js`; no migration: a file without it reads the default); in a window narrower than
+  860 px the band comes back, as the command bar has no room for the field there. Four new texts in every
+  language. Tests: `mail_window_scene.mjs` (no Ask Alma with Alma off, the band and the field in both places, the
+  accounts panel opening and closing in the Settings window) and `mail_prefs_model_test.mjs`. The issue's larger points
+  (Inbox Care per account, a local archive, sync choices and disk use per account) are not part of this change.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
@@ -134,6 +366,113 @@ In development (the latest release is 0.8.10.2-beta).
   source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
   it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
   every other rclone line stays. 4 checks in `logfile_test.mjs`.
+- **Android: "Remove Android Completely" never leaves Android half removed (in development; VM test of the
+  `lordos-android-image` package, 2026-12-21).** With another package job holding dpkg (an update, apt in a terminal),
+  the removal deleted the person's Android data first, then `pkg-remove` failed with "dpkg is busy (is apt or another
+  installer running?)" and both packages stayed installed. Now `android-remove all` first checks the package engine's
+  own lock (`/var/lib/lordos/pkg/lock`, held while the Store downloads or updates) and dpkg's `lock-frontend` and
+  `lock` (`F_GETLK`; `droida_dpkg_busy`) and, while any is held, answers the new `android.pkgBusy` before it touches
+  anything: no microG or microphone choice cleared, no stop, no data deleted.
+  Settings says "Another program is installing or removing software. Nothing was removed: try again when it finishes."
+  A job that starts in the moment between `android-remove` and `pkg-remove` is waited for: `pkg-remove`'s busy answer
+  (`pkg.dpkgBusy` or `pkg.busy`) is tried again 5 times, 3 s apart, and then Settings says `android.removePending`
+  (the data is gone, the packages stay; pressing Remove Android Completely again removes them). No new admin action:
+  the check is inside the existing X5 action. `build/droid-admin-test` holds each of the three locks from a child
+  process and checks that nothing is touched; `android_offer_scene.mjs` checks the refusal, the retries,
+  `android.removePending` and that other errors aren't retried. On the test VM: with dpkg's two locks held, Android
+  kept running, its data, `~/Android` and both packages stayed, and the message showed; with the locks released, the
+  same button removed Android's data and both packages. (`~/Android` itself is not moved to the Trash, before this
+  change too: it holds the protected `~/Android/From LordOS`, so Trash refuses it.)
+- **Android: no stale "Android settings" after removing Android and turning it on again (in development; same VM
+  test).** `lord-droid-wm` writes the person's launcher entries (`~/.local/share/applications/waydroid.*.desktop`),
+  which a removal can't delete (that folder is protected for `lord-server`, and root doesn't write in a home), so
+  Settings → Android listed the removed Android's "Android settings" before the new one had ever started.
+  `lord.android.state()` gains `data` (the person's `/var/lib/lordos/android/<uid>`, made at Android's first start and
+  deleted by `android-remove`), and the launcher, the Dock's list and Settings leave Android's entries out while Android
+  isn't installed, has no images or has no data (`androidEntriesShown`, `sdk/androidentries.js`); they come back at the
+  first start, and its first sync sweeps the stale ones (between the start and that sync, an entry of an app the
+  removed Android had and the new one doesn't can show for a moment). Checked on the test VM: after the removal and turning on again, "The Android apps you install
+  appear here."; after Start Android, Android settings is listed again.
+- **Android: the switch's hint says the real download (in development).** "Turn on Android apps" said it "downloads
+  the Android system (about 2 GB)"; the b25b image package is 630,506,048 bytes to download and 2,605,004 KiB installed.
+  The hint now takes both numbers from the package engine's plan of the two packages and their dependencies
+  (`androidTurnOnSize`, `lord.pkg.plan`: "602 MB to download, 2.5 GB once installed" on the test VM), and says it
+  without numbers ("which takes a few GB once installed") when the plan can't, in all 35 languages.
+- **Files: a desktop system's shares open as a guest (GitHub #390, #366).** "Connect as guest" sent only an anonymous session
+  (the kernel's `guest` mount option is ignored by the kernel itself, so the mount had no name and no password).
+  The common desktop system never lets an anonymous session reach a share; with password-protected sharing off it lets
+  guests in through its Guest account, which is what Kubuntu's client does. Now, when the anonymous session is refused, `lord-lan` lists
+  the shares through the server's `Guest` account with an empty password on the same connection (a new helper request,
+  `LQ_SMB_GUEST`, only when the person pressed "As guest"; a pass over the network still only tries the anonymous
+  session), and `share-mount` mounts with `username=Guest` and no password after a refused anonymous mount (`EACCES`,
+  `EPERM`, `EKEYREJECTED`, or `EKEYREVOKED`, the kernel's answer to a disabled account, which now also reads "denied").
+  "Guest" is a fixed name, never the person's. A list refused to guests no longer ends the sheet with "This computer
+  does not accept guests": it asks for the folder's name and the mount tries, because desktop systems and Samba often refuse
+  the list (IPC$) to guests while they let them into a folder (new string `files.net.noGuestList` in every language;
+  `files.net.noGuest` is gone). `build/lan-guest-test` plays a desktop system's server that refuses the anonymous session and
+  takes the Guest account; against Samba 4.22 on a PROXMOX2 test machine the mount went in as Guest and wrote. Not yet
+  tried against a real desktop system's share.
+- **Files: a folder on a slow SMB share is no longer shown read-only (GitHub #491).** `lord.fs.stat` asks a share
+  whether it answers before going in (`fsops_share_down`, at most 800 ms, and at once "down" for every other call while
+  that question is pending); when the share was slow or merely busy, it fell back to its read-only answer, so Files
+  showed "This folder is read-only" and refused to copy while the Terminal wrote there fine. That fallback also walked
+  into the share with `realpath`, the wait `fsops_share_down` spares the interface's thread. It now answers "doesn't
+  answer" as `lord.fs.list` does, and Files leaves the folder's writability unknown instead of read-only. Reproduced
+  against Samba on a PROXMOX2 test machine with a delayed link: a share at 300 ms per round trip read as `writable:false`
+  whenever another `lord.fs` call was asking at the same time, and at 1 s per round trip always; with the fix neither.
+  Not changed: the kernel's client still takes the write bits off a folder the server marks read-only (an attribute the
+  server's own system ignores on folders), and the mount keeps enforcing the session user's 0600/0700 permissions; the
+  `noperm` option that would lift that was left out because it lets any local user who reaches the folder use the
+  session's credentials (`build/share-opts-test` checks it never appears).
+- **Files and Terminal: a share shows its server's name, not its address (GitHub #490).** Only the sidebar
+  and the window's title used the name; the tabs, the path bar and the read-only dialog showed "docs on
+  192.168.1.25". They use the name now too, and a Terminal opened in a share names its tab and window after the server
+  and its status bar's folder (the shell's own title gets the address replaced by the name; `sdk/sharename.js`, shared
+  with Files). Not done: the shell's prompt still shows the folder's real path, which carries the address because
+  share-mount never resolves a name as root.
+- **The Store's package job no longer redraws the whole Store for each progress line (#498).** A LordOS 0.8.9 machine
+  froze while its Store downloaded the update to 0.8.10.1 (the reporter's first picture shows the job unpacking, the
+  second downloading). Its previous session's log has the watchdog's two stacks, and the C stack, resolved against a
+  0.8.9 build of `lord-server` from `v0.8.9-beta` (whose offsets matched), runs `main` → `admin_dispatch` (`admin.c`) →
+  `js_admin_event` → `drain_jobs` → React's sync render (`bailoutOnAlreadyFinishedWork`, `performWorkOnRoot`) of the
+  default theme's bundle. The guest itself kept running (its `qemu-ga` answered every 5 s throughout). After 10 s the
+  watchdog stopped that render halfway, and 0.8.9 had no way to put React back in order (since 0.8.10, `__lordStopped`,
+  5fedfb1c0), so the desktop showed no new frame until the restart. What is established: the stall entered through the
+  root helper's reply lines, and each line ran its promise jobs, in which the Store's `runJob` changed the shared state
+  every part of the Store subscribed to whole (the root through `useDebian`, sidebar and all, the Updates page with
+  its list, the LordOS card, the status line): a whole-Store render per line, a download line every 250 ms from
+  `pkg.c` and every line of dpkg's output while it unpacks, and `admin_dispatch` read the socket until it was empty.
+  What is not: why that render ran for 10 s after the job had shown 82 MB of 194; lines arriving faster than the Store
+  drew them would keep `admin_dispatch` reading, but 0.8.9 logged no per-run times to show it, and it wasn't
+  reproduced. The guest's 0.8.9 code can't be changed; three changes remove that path now: every part of the Store but
+  its progress box selects only what it shows (`useGen`, `useBusy`: the generation, whether a job runs), so a progress
+  line redraws the box alone; `js_admin_event` no longer runs the jobs per line, the main loop runs them once after
+  `admin_dispatch` (`js_admin_events_done`), so the lines of one read make one render; and `admin_dispatch` reads at
+  most four buffers per call, leaving the rest for the next poll. Every reply still reaches JavaScript in order, all
+  as the same origin (no Hands origin changes). Test: `tests/store_progress_scene.mjs` (the real Store with a counting
+  sidebar stub on the Updates page: 20 progress lines and 30 of dpkg's draw the progress box and never the Store; with
+  the old `debian.js` the Store drew itself 20 and 21 times). Not checked: a whole update in a machine, since no
+  release newer than 0.8.10.2 exists yet.
+- **Machines: the transfer folder needs the guest agent, and Configure says so (#498).** A Linux guest mounts the
+  transfer folder through qemu-guest-agent, so a machine with the folder on and the agent off never got it (the
+  reporter's imported 0.8.9 OVA: `--create` turned the folder on and the agent stayed off). Configure → Sharing's switch
+  now turns the agent on with the folder, the guest agent's switch turns the folder off with the agent (with the
+  clipboard, as before), and Security's "Guest can see" rows do the same (`model.js` `channelSet`); the folder's note
+  says it (`machines.cfg.transferNeedsAgent`, in all 35 languages). `lord-vm` does the same: `--set --transfer on` turns
+  the agent on, `--set --agent off` turns the folder off, both at once are refused, before the saved state's check
+  (`vm_transfer_agent_pair`, machine.c), and `--create` turns the folder off for a machine made without the agent (an
+  imported disk; the assistant's profiles have the clipboard both ways, which brings the agent, and a profile's
+  transfer folder turns it on through `--set`). A machine with the windows devices keeps one rule only, the folder on
+  brings the agent: its VirtIO-FS service is set up and started (Automatic) through the agent and then serves the
+  drive without it, so the agent off leaves its folder alone and its note stays the one about WinFsp. A machine already
+  in that state keeps it until it is changed; its window's menu says the agent is off (#508). Tests: `vm-test` (the
+  pairing, 10 cases with the windows devices), `vm_model_test.mjs` (6 cases), and a live `lord-vm --create`/`--set`
+  run (made without the agent: no folder; `--transfer on`: agent and folder on; `--agent off`: both off; both at once:
+  refused). The write error in the folder with another uid in the guest is a separate fix (pull request #513).
+- **Machines: Logs → Save says where it saved the log (#498).** It said "Saved as LordOS 0.8.9 machine log.txt" and
+  nothing else. It now shows the whole path (from `~`), saved in the person's Documents folder as xdg-user-dirs names
+  it (it was always `~/Documents`, missing on a system whose folder has another name), with a Show in Files link
+  beside it; no new text (`machines.logs.savedAs` with the path, `machines.cmd.showInFiles`).
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
@@ -196,8 +535,81 @@ In development (the latest release is 0.8.10.2-beta).
   the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
   slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
   errors, the fallback, and the search bar's notices).
+- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
+  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
+  so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
+  machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
+  each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
+  squash-guest:0:<your uid>:4294967295` and the same for the gid (approved by the maintainer on 2026-12-20; AGENTS.md):
+  whatever any guest user creates belongs to your account on this computer, never to another id, and your files show in
+  the guest as the machine's *owner in the guest*, who works there as on a disk of its own (rewrite in place, folders
+  with files, `cp -r`, `chmod`). The other guest users can create, copy and delete files, but not rewrite them nor fill
+  folders they made; the guest's root can do everything. The `host:` part is left out when the owner is your own uid.
+  The owner is per machine, 1000 by default (`machine.json` schema 24 `share_owner_uid`/`share_owner_gid`, each 1 to
+  60000; 0, 65534 and anything else refused), in Configure → Sharing → "Owner in the machine", or `lord-vm --set DIR
+  --share-owner UID:GID|default`; `lord-vm --share-owner DIR UID:GID` also works while the machine runs (`VM_OWNER` to
+  its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
+  (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
+  machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
+  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). Both places warn that this takes
+  rewriting away from uid 1000 (a Linux guest's first user): with another owner, everything there shows as the owner's
+  in the guest, so uid 1000 can no longer change any file there, neither the owner's nor its own, only add and delete
+  (`machines.cfg.shareOwnerWarn`, shown under "Owner in the machine" whenever the owner isn't 1000 and after the
+  offer's question; `vm_model_test.mjs` checks it names the owner and 1000). New strings in all 35 languages. The
+  command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
+  `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
+  the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
+  `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
+  the options gets the command line from before, and the machine's log says why a guest user of another uid can't
+  create files. Checked on a real Debian 13 guest under KVM started by this build's lord-vm on a fresh Debian 13 VM
+  (virtiofsd 1.13.2, host uid 1000; guest users 1000, 1001, 1002 and root): before, "Invalid argument"; the agent
+  listed 1000 and 1001 and lord-vm offered 1001; `lord-vm --share-owner` while it ran saved it; at the next start uid
+  1001 had full use, 1000 and 1002 the limits above, root's `chown` worked, and all 21 files on the host were the
+  account's. The window's Use and Restart is covered by the theme build and `vm_model_test.mjs`, not yet run on a
+  desktop. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
+  writes".
+- **USB scanners work without adding yourself to the scanner group by hand (GitHub #370).** A LordOS session comes from
+  lord-sessiond, not logind, so the `uaccess` ACLs a Debian desktop gets for a scanner never reach it; libsane1's udev
+  rule gives a scanner SANE knows to the `scanner` group instead (`setfacl g:scanner:rw`), and nobody was in it: a
+  scanner listed by `lsusb` was found only with `sudo scanimage -L`, or after `usermod -aG scanner`, a udev reload and a
+  new sign-in. Now root migration `019-0.8.10.3-scanner-group` makes the `scanner` system group where it is missing (it
+  only came with `sane-utils`, whose postinst keeps an existing one) and, on an update from an earlier version, adds every
+  person's account (uid 1000–59999) to it and has udev apply its rules again to the USB devices already connected; Settings → Users (`user-add`), the ISO
+  installer, `install.sh`, the Raspberry Pi first-run setup and the live session's user add it too, each only when the
+  group exists (`scanner` is also a reserved name for the first-run account). It takes effect after a restart (the
+  person's services keep their old groups across a sign-out). A
+  member gets the scanner's device node and nothing else; no new admin action. Finding USB scanners inside the Scanner
+  app (SANE; it still finds eSCL network scanners only) is separate work and not part of this. Tests:
+  `tests/migration_scanner_group_test.sh` (the group made once, only the people's accounts, members already in it
+  skipped, odd names never passed to `usermod`, a new install adding nobody, no `/etc/passwd`, run again), in `make
+  test`. Not yet tried with a real USB scanner.
+- **Monitor → GPU no longer warns about an NVIDIA card on nouveau (GitHub #457).** A GeForce 210 that works with the free
+  driver showed "Couldn't read NVIDIA data" ("The card uses the nouveau driver…") with Copy report, as if something had
+  failed. NVIDIA's monitoring library only works with NVIDIA's own driver, so there was nothing to report. Now, when every
+  NVIDIA card is bound to nouveau, `nvFailure` returns nothing (`nvAllFree` in `apps/monitor/nvreport.js`) and the card's
+  line under its name reads "nouveau (free driver)" next to Mesa's version, in every language
+  (`monitor.gpu.freeDriver`). A card bound to another driver (`vfio-pci`, lent to a machine) or to none still shows the
+  card, naming that driver before nouveau. Tests: `tests/nv_report_test.mjs` (one and two nouveau cards, nouveau with
+  `vfio-pci`, nouveau with an unbound card).
+
+### Added
+- **Machines: a comment on each forwarded port (GitHub #488).** Configure → Network has a field under each rule for the
+  person's own words ("SSH", "web server"), at most 60 characters, without control or direction-override characters. It
+  is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's port (`{ "tcp:2222": "SSH" }`,
+  unique per rule), and checked again on every read; it is never written to `machine.json` and never reaches lord-vm,
+  QEMU or passt (an older LordOS refuses an unknown key inside a rule, so `machine.json` stays readable by it, and a
+  machine moved to another computer keeps its comments in `app.json`). A machine made before simply has empty fields;
+  changing a rule's port takes its comment along, removing the rule removes it, and a change to comments only is saved
+  by Save straight to `app.json`, without a lord-vm job (Done closes right away); with other changes they are written
+  only once lord-vm saved the rules (into the machine's new folder when the same Save renamed it), never by a later job. Like the rest of the rules, the field
+  can change only while the machine is off. Tests: `tests/vm_model_test.mjs` (`portNoteKey`, `cleanPortNote`,
+  `withPortNotes`, `portNotesOf`, `cleanPortNotes`: an old machine, a changed port, bad keys and values read back, at
+  most 32, the mode change keeping it, `portRule` never sending it).
 
 ### Documentation
+- `docs/ANDROID-IMAGE-PACKAGE.md`: the measured sizes of `lordos-android-image_17.0~b25b` (`system.img`
+  2,314,706,944 bytes, `vendor.img` 352,804,864 bytes, the `.deb` 630,506,048 bytes, `Installed-Size: 2605004` KiB)
+  instead of "to be measured", and the removal's dpkg check and the hidden launcher entries.
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
   2026-12-21).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
   - **#487, ASUS K53SV** (0.8.10.1-beta, installed on a mechanical disk, legacy BIOS): Core i3-2310M, Intel HD
@@ -223,6 +635,31 @@ In development (the latest release is 0.8.10.2-beta).
   `docs/GPU.md` follow.
 
 ### Added
+
+- **Files: split view, two panes side by side (in development).** F3, or View → Split View, splits the window into two
+  panes. Each has its own place, Back/Forward history, view, sort and selection; a strip above each names its place and
+  the active pane's is bold and underlined in the accent colour. Tab moves to the other pane (only while no control
+  shows the keyboard's focus ring; Shift+Tab is left to the keyboard focus, so it enters the toolbar and fields and Tab
+  then walks them as usual; Ctrl+Tab stays the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
+  Files dragged from one pane onto the other (or onto a folder in it) are moved, or copied with ⌥, as anywhere in Files.
+  F5 copies and F6 moves the selection into the other pane's folder, also in the Edit menu and the item menu, next to
+  "Open in Other Pane" for a folder; they use the same copy engine and "name already taken" dialog as a drag; a move
+  out of a folder Files only browses, or a copy or move into one, says why, and items already in that folder (or a folder into its
+  own subfolder) are left out. A right click on an item of the other pane makes it active and opens that item's menu;
+  a slow folder (a cloud account, a share) in the other pane is listed again after a copy or move into it. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
+  or the inside of an archive. The split is kept per window (it survives a language change), the panes go one above
+  the other when the files' area is under 640 px (a Workspaces tile), and in right-to-left languages the row flips and
+  the strips' text keeps to the start. The pane with the keys is always the window's tab, drawn with all of Files'
+  machinery; the other pane is drawn with Files' own icon or list view and swaps in when activated, so every menu,
+  key and app skin keeps working on the active one. App skins (Luna's included) get `split` in the view model (`on`,
+  `side`, the other pane's `type`, `path` and `title`, `canTransfer`) and the actions `toggleSplit`, `switchPane`,
+  `copyToOther` and `moveToOther`; a skin's item view is the active pane's. F3, F5 and F6 are free in every theme
+  (Flow, Classic, Luna, Cube, Workspaces). No new permission: the second pane makes the same `lord.fs` calls. Pure
+  logic in `apps/files/splitmodel.js` (`tests/files_split_model_test.mjs`), the panes in `apps/files/splitpane.jsx`,
+  a scene with the real Files component (`tests/files_split_scene.mjs`: F3, Tab, a folder opened in one pane only,
+  F5/F6 recorded as `lord.fs.copy` calls, a press in the other pane, F3 to close) and the skin's view model in
+  `appskin_test.mjs`. Eight texts in all 35 languages (F5 right after F3 says the items are already there). Known limit: a pane
+  that becomes active opens at the top, scrolled to its selected item; each pane's exact scroll offset is not kept yet. The site has a Files feature page; the paper lists it.
 - **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
   last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
   app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where

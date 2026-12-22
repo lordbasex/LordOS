@@ -1080,6 +1080,8 @@
   "android.micFailed": "Az Android mikrofonbeállítását nem sikerült módosítani",
   "android.othersRunning": "A számítógép egy másik felhasználója használja az Androidot",
   "android.removeFailed": "Az Android adatait nem sikerült eltávolítani",
+  "android.pkgBusy": "Egy másik program éppen szoftvert telepít vagy távolít el. Semmi sem lett eltávolítva: próbáld újra, ha végzett.",
+  "android.removePending": "Az Android adatai törlődtek, de a rendszere nem: egy másik program éppen szoftvert telepít vagy távolít el. Ha végzett, nyomd meg újra „Az Android teljes eltávolítása” gombot.",
   "android.notInstalled": "Az Android-támogatás nincs telepítve",
   "android.badPerson": "Az Android csak személyek fiókjaihoz érhető el",
   "android.noSpace": "Nincs elég szabad hely az Android letöltéséhez ({need} GB kell)",

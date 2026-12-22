@@ -119,7 +119,7 @@ if wait_serial "SH-DONE" 400; then
     BIG=$(grep -a "SH-BIG" "$D/log/serial.log" | sed 's/.*SH-BIG //' | tr -d '\r')
     t "the 200 MB file out through the transfer folder is whole here" '[ "$(sha256sum "$XF/big.bin" 2>/dev/null | cut -d" " -f1)" = "$(echo "$BIG" | cut -d" " -f1)" ]' "$BIG"
     XS=$(grep -a "SH-XFSCRIPT" "$D/log/serial.log" | sed 's/.*SH-XFSCRIPT //' | tr -d '\r')
-    t "the agent's script moves an older guest to /media/<person>/LordOS (nosuid,nodev; link moved)" 'echo "$XS" | grep -q "^0 mounted virtiofs .*nosuid.*nodev.* old-gone /media/xfperson/LordOS"' "$XS"
+    t "the agent's script moves an older guest to /media/<person>/LordOS (nosuid,nodev; link moved)" 'echo "$XS" | grep -Eq "^0 mounted( [0-9]+:[0-9]+)* virtiofs .*nosuid.*nodev.* old-gone /media/xfperson/LordOS"' "$XS"
     t "the person writes through ~/LordOS, here at once" 'grep -aq "SH-XFPERSON ok" "$D/log/serial.log" && [ "$(cat "$XF/person.txt" 2>/dev/null)" = "from-person" ]'
     sleep 3
     t "lord-vm: writable by the person's answer, the quarantine child running" 'grep -q "transfer: the machine may write into it" "$D/log/lord-vm.log" && grep -q "transfer: quarantine child" "$D/log/lord-vm.log"'

@@ -140,7 +140,7 @@ static int bus_error(const DMsg *m) {
 
 static int cmd_help(FILE *f) {
     /* the command words: Spanish first in Spanish, English first otherwise; both always work */
-    int es = !strcmp(lang, "es");
+    int es = !strncmp(lang, "es", 2) && (!lang[2] || lang[2] == '-');   /* es or es-ES */
     static const char *const ROWS[][3] = {
         { "correct, fix", "corregir", "help.fix" },
         { "improve", "mejorar", "help.improve" },

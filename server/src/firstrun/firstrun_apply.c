@@ -238,8 +238,11 @@ static void apply_hostname(const FirstRun *fr) {
     say("computer name: %s", fr->hostname);
 }
 
+/* the region each language's texts are written for (assets/locales/<id>/meta.json): Spanish is Rioplatense (es_AR),
+ * Spanish (Spain) es_ES (#405) */
 static const char *locale_of(const char *lang) {
-    if (!strcmp(lang, "es")) return "es_ES.UTF-8";
+    if (!strcmp(lang, "es")) return "es_AR.UTF-8";
+    if (!strcmp(lang, "es-ES")) return "es_ES.UTF-8";
     if (!strcmp(lang, "pt")) return "pt_BR.UTF-8";
     if (!strcmp(lang, "fr")) return "fr_FR.UTF-8";
     if (!strcmp(lang, "it")) return "it_IT.UTF-8";
@@ -410,7 +413,7 @@ static int apply_user(const FirstRun *fr) {
     }
     /* administrator: sudo, or wheel where there is no sudo group (Arch, Fedora): the same choice as
      * Settings → Users, from the one list of administrator groups (users/admingroups.h) */
-    static const char *const GROUPS[] = { "audio", "video", "input", "render", "pipewire", "plugdev", "lpadmin", "bluetooth", "netdev" };
+    static const char *const GROUPS[] = { "audio", "video", "input", "render", "pipewire", "plugdev", "scanner", "lpadmin", "bluetooth", "netdev" };
     char groups[160] = "";
     const char *admin = admin_group_for_new(group_exists);
     if (admin) strcat(groups, admin);

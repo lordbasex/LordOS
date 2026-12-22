@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Kung hindi mo ise-save ang mga ito, mawawala ang mga ito.",
   "unsavedClose.discard": "Huwag i-save",
   "unsavedClose.cancel": "Kanselahin",
-  "unsavedClose.save": "I-save"
+  "unsavedClose.save": "I-save",
+  "widgets.color": "Kulay",
+  "widgets.color.default": "Default",
+  "widgets.color.accent": "Accent color",
+  "widgets.color.blue": "Asul",
+  "widgets.color.purple": "Lila",
+  "widgets.color.pink": "Rosas",
+  "widgets.color.red": "Pula",
+  "widgets.color.orange": "Kahel",
+  "widgets.color.yellow": "Dilaw",
+  "widgets.color.green": "Berde",
+  "widgets.color.teal": "Teal",
+  "widgets.color.graphite": "Graphite"
 }

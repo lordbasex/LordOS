@@ -1,7 +1,7 @@
 // appearance_bar_scene.mjs — a scene of tests/menubar_test.mjs (not run by itself): Settings → Appearance keeps the
 // picked style and its buttons in a bar under the page (apps/settings/Appearance.jsx AppearanceBar), so Apply is in
 // view however far down the gallery is scrolled. No bar before a card is picked; a click on a card shows it with the
-// style's name and Apply; the picked card shows its buttons too; a double click applies; the bar goes on a style's
+// style's name and Apply; the picked card doesn't repeat them (#530); a double click applies; the bar goes on a style's
 // own page and when another section opens. The stub lord has no catalogs: texts are their keys.
 // Prints "ok <name>" or "FAIL <name> <detail>".
 import React from 'react';
@@ -58,8 +58,8 @@ let picture = 0;
   }
 }
 check("a click on the card's picture picks it", picture > 0);
-// picked: Apply in the hero, on the card and in the bar under the page; Style Settings in the hero and in the bar
-check('a card picked: Apply in the hero, on the card and in the bar', count(APPLY) === 3, String(count(APPLY)));
+// picked: Apply in the hero and in the bar under the page, not again on the card (GitHub #530); Style Settings in both
+check('a card picked: Apply in the hero and the bar, not on the card', count(APPLY) === 2, String(count(APPLY)));
 check('a card picked: Style Settings in the hero and in the bar', count(SET) === 2, String(count(SET)));
 check('picking applies nothing', used.length === 0, used.join());
 // the bar's Apply is the last one drawn (it is after the page)

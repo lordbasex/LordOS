@@ -447,6 +447,14 @@ export function androidRoom({ plan, free } = {}) {
   const need = dl + (add === null ? 0 : add) + ANDROID_FREE_KEEP;
   return { ok: fr >= need, needGb: Math.ceil(need / 1024 ** 3) };
 }
+// What the switch's hint says turning Android on takes (0.8.10.3: it said "about 2 GB"; the image package is ~0.6 GB to
+// download and ~2.6 GB once installed): the package engine's plan of both packages → { download, installed } in bytes,
+// or null when the plan isn't ok or either number is unknown or zero (the hint then says it without numbers).
+export function androidSizeOf(plan) {
+  const pos = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  if (!plan || plan.ok !== true || !pos(plan.download) || !pos(plan.installedDelta)) return null;
+  return { download: plan.download, installed: plan.installedDelta };
+}
 // What "Remove Android completely" hands to pkg-remove: the bridge and the image, those of them installed. canRemove(names)
 // says whether the engine can plan removing exactly those (lord.pkg.plan({ remove }).ok). [] when neither is installed.
 export function androidRemoveNames(canRemove, bridge = 'lordos-bridge-android') {
@@ -456,12 +464,31 @@ export function androidRemoveNames(canRemove, bridge = 'lordos-bridge-android') 
   return both.filter((n) => ok([n]));
 }
 
+// "Remove Android completely" (0.8.10.3 VM test): android-remove all refuses while another package job holds dpkg's
+// locks (android.pkgBusy, nothing touched); between it and pkg-remove another job may still start, so pkg-remove's
+// "busy" answer is tried again REMOVE_PKG_TRIES times, REMOVE_PKG_WAIT_MS apart, before Settings says the removal must
+// be finished (android.removePending: pressing Remove Android completely again does it).
+export const REMOVE_PKG_TRIES = 5;
+export const REMOVE_PKG_WAIT_MS = 3000;
+export const pkgBusyCode = (code) => code === 'pkg.dpkgBusy' || code === 'pkg.busy';
+
+// Whether the launcher lists lord-droid-wm's Android entries (~/.local/share/applications/waydroid.*.desktop, which a
+// removal can't delete: that folder is protected). They belong to the person's Android: hidden while it isn't installed,
+// has no images, or has no data (removed, and not started since: 0.8.10.3 VM test, a stale "Android settings" in
+// Settings right after turning Android on again). Before lord.android.state() was first read (known false), shown.
+export function androidEntriesShown(st) {
+  if (!st || st.known !== true) return true;
+  return st.installed === true && st.images === true && st.data === true;
+}
+
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
 // → 'zh-Hant-TW', a region of another language is left out ('en' + 'es_AR' → 'en'). '' when the language isn't one
 // Android's grammar takes (the root side checks it again).
+// A language of one country ('es-ES', #405) is already a whole tag: it wins over the formats region.
 const LANG_RE = /^([a-z]{2,3})(-[A-Z][a-z]{3})?$/;
 export function androidLocaleTag(lang, region) {
+  if (/^[a-z]{2,3}-(?:[A-Z]{2}|[0-9]{3})$/.test(String(lang || ''))) return String(lang);
   const m = LANG_RE.exec(String(lang || ''));
   if (!m) return '';
   const r = /^([a-z]{2,3})_([A-Z]{2}|[0-9]{3})$/.exec(String(region || ''));

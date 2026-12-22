@@ -52,6 +52,8 @@ static void test_lang_id(void) {
         { "zh_HK", "zh-Hant" }, { "zh_MO.UTF-8", "zh-Hant" }, { "zh_CN.UTF-8", "zh-Hans" }, { "zh_SG", "zh-Hans" },
         { "zh", "zh-Hans" }, { "C.UTF-8", "en" }, { "C", "en" }, { "POSIX", "en" }, { "", "en" }, { "e", "en" },
         { "filx_PH", "en" }, { "Fil_PH", "en" }, { "pt-BR", "en" }, { "../x", "en" }, { "en_US.UTF-8", "en" },
+        { "es_ES.UTF-8", "es-ES" }, { "es_ES", "es-ES" }, { "es_ES@euro", "es-ES" }, { "es_AR.UTF-8", "es" }, { "es_MX", "es" },
+        { "es_ESX", "es" }, { "es", "es" },
     };
     char out[WEBLANG_ID_MAX];
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {

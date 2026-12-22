@@ -19,7 +19,8 @@
     "barOpacity",
     "desktopIcons",
     "cube",
-    "fullscreenDesktops"
+    "fullscreenDesktops",
+    "dockClickMinimize"
   ],
   "background": "aquarium",
   "windowMenu": {

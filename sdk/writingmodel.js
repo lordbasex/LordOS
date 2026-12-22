@@ -4,11 +4,12 @@
 //
 // The shell runs it, never the app: a text field hands over its selection and gets the final text back only when the
 // person clicks Replace. The prompts are fixed in lord-server (server/src/llm/writing.c); nothing here builds one.
+import { parentLanguage } from './langchain.js';
 
 export const WRITE_ACTIONS = ['fix', 'improve', 'shorter'];
 export const WRITE_MAX_CHARS = 4000;          // the selection; the engine's context is 4,096 tokens (docs/SENTINELA.md)
 // the translation targets: LordOS's interface languages (writing.c's closed list)
-export const TRANSLATE_LANGS = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja',
+export const TRANSLATE_LANGS = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'es-ES', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja',
   'ko', 'lt', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
 const COMMON = ['en', 'es', 'pt', 'fr', 'de', 'it', 'zh-Hans', 'ja'];
 export const TARGETS_MAX = 10;
@@ -32,7 +33,7 @@ export const tooLong = (text) => [...String(text || '')].length > WRITE_MAX_CHAR
 // "Translate to": the interface language, the spelling languages (en_US → en), then the common ones; at most 10
 export function translateTargets(uiLang, spellTags = []) {
   const fromTag = (t) => { const l = String(t).split(/[_-]/)[0]; return l === 'zh' ? null : l; };
-  const order = [uiLang, ...spellTags.map(fromTag), ...COMMON];
+  const order = [uiLang, parentLanguage(uiLang), ...spellTags.map(fromTag), ...COMMON];   // es-ES: Spanish first (#405)
   return [...new Set(order.filter((l) => TRANSLATE_LANGS.includes(l)))].slice(0, TARGETS_MAX);
 }
 

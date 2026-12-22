@@ -1080,6 +1080,8 @@
   "android.micFailed": "Androids mikrofoninställning kunde inte ändras",
   "android.othersRunning": "En annan person på datorn använder Android",
   "android.removeFailed": "Androids data kunde inte tas bort",
+  "android.pkgBusy": "Ett annat program installerar eller tar bort programvara. Inget togs bort: försök igen när det är klart.",
+  "android.removePending": "Androids data togs bort, men inte systemet: ett annat program installerar eller tar bort programvara. Tryck på Ta bort Android helt igen när det är klart.",
   "android.notInstalled": "Stöd för Android är inte installerat",
   "android.badPerson": "Android är bara för personers konton",
   "android.noSpace": "Det finns inte tillräckligt med ledigt utrymme för att hämta Android ({need} GB behövs)",

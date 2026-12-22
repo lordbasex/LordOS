@@ -11,11 +11,13 @@
 //
 // A window of a hidden desktop that is still mounted (a LordOS app, useWindows mounted) stays here with
 // display: none, so it keeps its state; in the overview the window takes its place in the grid.
-import { createElement as h, useEffect, useRef } from 'react';
+import { createElement as h, useContext, useEffect, useRef } from 'react';
 import { View } from '@lordos/runtime';
 import { frameRadius } from './cornermodel.js';
 import { useStore } from './store.js';
-import { wm, fxNodes, frameRadii, activeDesktop, windowChrome, leavingDesktop } from './windows.js';
+import { wm, windows, fxNodes, frameRadii, activeDesktop, windowChrome, leavingDesktop } from './windows.js';
+import { focusBorderWidth, focusBorderBox } from './stylecolorsmodel.js';
+import { ThemeContext } from './theme.js';
 import { onDesktop, FIRST_DESKTOP } from './desktopmodel.js';
 import { desktopFx } from './desktops.js';
 import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview.jsx';
@@ -132,6 +134,17 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
   useEffect(() => { frameRadii.set(win.id, radius); }, [win.id, radius]);
   useEffect(() => () => { frameRadii.delete(win.id); ownRadius.delete(win.id); }, [win.id]);
   const place = tv ? { transform: `translate(${tv.x - geo.x}px, ${tv.y - geo.y}px) scale(${tv.scale})`, transformOrigin: 'left top' } : fx && here ? fx : null;
+  // (0.8.10.3, GitHub #481) the accent border on the window that has the keyboard: only in a theme that lists
+  // "focusBorder" in its theme.json "supports", once the person turns it on (sdk/stylecolorsmodel.js). Every window the
+  // theme frames gets it here, a Linux (Wayland or Xwayland) one and one that draws its own title bar too; drawn over the
+  // edge outside the frame, so nothing of the window is covered (just inside it when maximized or snapped). Only the
+  // window that gains or loses the keyboard draws again (a boolean read from the windows' store).
+  const front = useStore(windows, () => wm.focused() === win.id);
+  const accent = useContext(ThemeContext).accent;
+  const bw = useStore(settings, (s) => focusBorderWidth(s, runningTheme().supports, { focused: front, fullscreen: win.fullscreen, overview: !!tv }));
+  // not while the theme's effects move the frame (a desktop sliding, the minimize effect, the cube folding): the border
+  // is on the outer box, which they don't move
+  const ring = bw > 0 && !win.minimized && !place && !leaving && !folding ? focusBorderBox(bw, m, radius, !!win.snapped) : null;
   return (
     // the press focuses the window in the capture phase: a sheet, a dialog or a control inside that stops the press still
     // brings its window forward, so the keyboard follows (a Linux window in front kept it while a Settings sheet was typed into)
@@ -145,6 +158,7 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
         {children}
         {tv ? h(OverviewCover, { id: win.id, scale: tv.scale, radius: win.fullscreen ? 0 : 8 }) : null}
       </View>
+      {ring ? <View style={{ position: 'absolute', ...ring, border: `${bw}px solid ${accent}`, pointerEvents: 'none' }} /> : null}
       {m > 0 && GRIPS.map(([edges, cursor, at]) => (
         <View key={edges} style={{ position: 'absolute', cursor, ...at(m + INSIDE) }}
           onMouseDown={(e) => { e.stopPropagation(); wm.focus(win.id); wm.beginResize(win.id, edges); }} />

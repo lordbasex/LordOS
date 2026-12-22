@@ -1080,6 +1080,8 @@
   "android.micFailed": "Hindi mabago ang setting ng mikropono ng Android",
   "android.othersRunning": "May ibang tao sa computer na ito na gumagamit ng Android",
   "android.removeFailed": "Hindi maalis ang data ng Android",
+  "android.pkgBusy": "May ibang program na nag-i-install o nag-aalis ng software. Walang naalis: subukan ulit kapag tapos na ito.",
+  "android.removePending": "Naalis ang data ng Android, pero hindi ang system nito: may ibang program na nag-i-install o nag-aalis ng software. Pindutin ulit ang Alisin nang buo ang Android kapag tapos na ito.",
   "android.notInstalled": "Hindi naka-install ang suporta sa Android",
   "android.badPerson": "Para lang sa mga account ng tao ang Android",
   "android.noSpace": "Kulang ang libreng espasyo para i-download ang Android ({need} GB ang kailangan)",

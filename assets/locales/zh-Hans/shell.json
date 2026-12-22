@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "如果不保存，你的更改将会丢失。",
   "unsavedClose.discard": "不保存",
   "unsavedClose.cancel": "取消",
-  "unsavedClose.save": "保存"
+  "unsavedClose.save": "保存",
+  "widgets.color": "颜色",
+  "widgets.color.default": "默认",
+  "widgets.color.accent": "强调色",
+  "widgets.color.blue": "蓝色",
+  "widgets.color.purple": "紫色",
+  "widgets.color.pink": "粉色",
+  "widgets.color.red": "红色",
+  "widgets.color.orange": "橙色",
+  "widgets.color.yellow": "黄色",
+  "widgets.color.green": "绿色",
+  "widgets.color.teal": "青色",
+  "widgets.color.graphite": "石墨色"
 }

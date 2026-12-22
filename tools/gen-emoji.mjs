@@ -82,4 +82,6 @@ for (const lang of ['en', 'es', 'pt', 'fr', 'it']) {
   fs.writeFileSync(path.join(root, `assets/locales/${lang}/emojikw.json`), `${JSON.stringify(out, null, 0).replace(/","/g, '",\n"')}\n`);
   console.log(`${lang}: ${Object.keys(out).length} emojis`);
 }
+// Spanish (Spain), es-ES (#405): CLDR's "es" is Spain's Spanish already, so its keywords are the same file
+fs.copyFileSync(path.join(root, 'assets/locales/es/emojikw.json'), path.join(root, 'assets/locales/es-ES/emojikw.json'));
 console.log(`groups: ${[...groups].map(([g, l]) => `${g} ${l.length}`).join(', ')}; toned: ${toned.size}`);

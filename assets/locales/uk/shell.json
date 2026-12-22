@@ -1130,5 +1130,17 @@
   "unsavedClose.body": "Якщо їх не зберегти, їх буде втрачено.",
   "unsavedClose.discard": "Не зберігати",
   "unsavedClose.cancel": "Скасувати",
-  "unsavedClose.save": "Зберегти"
+  "unsavedClose.save": "Зберегти",
+  "widgets.color": "Колір",
+  "widgets.color.default": "Типовий",
+  "widgets.color.accent": "Колір акценту",
+  "widgets.color.blue": "Синій",
+  "widgets.color.purple": "Фіолетовий",
+  "widgets.color.pink": "Рожевий",
+  "widgets.color.red": "Червоний",
+  "widgets.color.orange": "Помаранчевий",
+  "widgets.color.yellow": "Жовтий",
+  "widgets.color.green": "Зелений",
+  "widgets.color.teal": "Бірюзовий",
+  "widgets.color.graphite": "Графітовий"
 }

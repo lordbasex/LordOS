@@ -11,8 +11,8 @@
 //   ~/.local/share/lordos/locales/<language>/<namespace>.json   (the user's language packs)
 // The namespace is the first part of the key ('terminal', 'files', 'shell'…). A new
 // language is a folder with those files and a meta.json; no code changes are needed.
-// If a key is missing, the user's other preferred languages are tried in order (settings.languages),
-// then English and, if it isn't there either, the key itself.
+// If a key is missing, the language it belongs to is tried (es-ES → es), then the user's other preferred
+// languages in order (settings.languages), then English and, if it isn't there either, the key itself.
 //
 // There is no Intl in QuickJS: plurals and date/number formats come from our own rules
 // and data (each language's format.json).
@@ -22,6 +22,7 @@ import { fromGlibc, regionFromEnv } from './regionformat.js';
 import { compareNames } from './collate.js';
 import { PLURALS } from './plurals.js';
 import { languageOfLocale } from './localename.js';
+import { lookupChain } from './langchain.js';
 import { protectLabel } from './protectmodel.js';
 
 export const FALLBACK = 'en';
@@ -125,14 +126,9 @@ function lookup(lang, key) {
 
 const fill = (str, vars) => String(str).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : m));
 
-// The languages to look a text up in: the interface language, the other preferred ones, English.
-function chain(lang) {
-  const out = [lang];
-  const p = settings.get().languages;
-  if (Array.isArray(p)) for (const x of p) if (typeof x === 'string' && !out.includes(x)) out.push(x);
-  if (!out.includes(FALLBACK)) out.push(FALLBACK);
-  return out;
-}
+// The languages to look a text up in: the interface language and its parent (es-ES → es, #405), the other preferred
+// ones, English (sdk/langchain.js)
+const chain = (lang) => lookupChain(lang, settings.get().languages, FALLBACK);
 
 function find(key) {
   for (const l of chain(locale.get().lang)) {

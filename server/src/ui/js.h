@@ -66,6 +66,7 @@ void   js_cloud_reply(int req, const char *json);   /* Cloud: a link's answer â†
 void   js_fswatch_dispatch(double now);  /* every pass: lord.fs.watch's calls that are due (fswatch.c) */
 void   js_fs_dispatch(void);             /* fsasync_fd() is readable: lord.fs.*Async answers â†’ __lordFsReply */
 void   js_admin_event(int id, const char *kind, const char *text);
+void   js_admin_events_done(void);
 void   js_logs_event(const char *kind, int id, const char *name);   /* app Registros */
 void   js_clipboard_poll(void);
 void   js_remote_event(const char *json);

@@ -1,0 +1,14 @@
+{
+  "openTitle": "«{app}» quiere abrir un archivo",
+  "saveTitle": "«{app}» quiere guardar un archivo",
+  "open": "Abrir",
+  "save": "Guardar",
+  "cancel": "Cancelar",
+  "up": "Subir",
+  "name": "Nombre",
+  "folder": "Carpeta",
+  "pick.title": "{app} buscó «{query}» en tus archivos",
+  "pick.body": "Marca lo que {app} puede leer. Recibe solo los nombres y fragmentos que marques aquí, nada del resto.",
+  "pick.none": "No se encontró nada. A {app} no se le dice nada más.",
+  "pick.share": "Compartir lo marcado ({count})"
+}

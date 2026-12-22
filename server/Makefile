@@ -1240,9 +1240,13 @@ $(foreach p,$(CLIENT_PROTO),$(eval $(call wl_client_proto,$(p))))
 build/dmabuf-client: tests/dmabuf_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/dmabuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 # Who draws the frame: xdg-decoration and KDE's server-decoration modes, also switched live
-# (tests/deco_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/deco-client)
+# (tests/deco_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/deco-client). Built by `make test` since
+# 0.8.10.3: tests/style_colors_scene opens two Linux windows with it (#481)
+test: build/deco-client
 build/deco-client: tests/deco_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/deco_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+# (GitHub #427) tests/dock_click_scene's Linux window
+test: build/deco-client
 # A dialog over another process's window: xdg-foreign-v2 and xdg-dialog-v1
 # (tests/dialog_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/dialog-client)
 build/dialog-client: tests/dialog_client.c $(CLIENT_GEN)
@@ -1647,7 +1651,7 @@ SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/re
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/sec/memguard.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \
-                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o
+                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o build/obj/hw/resumewatch.o
 # The remote desktop shows the screen only over WebRTC (docs/REMOTE.md, "Video (WebRTC)"): our own peer in
 # the bridge, on Debian's libsrtp2 and usrsctp (and OpenSSL's DTLS). lord-sessiond can't be built without
 # them (libsrtp2-dev, libusrsctp-dev).

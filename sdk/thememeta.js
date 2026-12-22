@@ -74,6 +74,9 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     and the text's tone (barLookPrefs, barSurface); not listed: those rows are hidden for it
 //   dockMinimized     (0.8.10, GitHub #314) its Dock shows minimized windows in a section of their own when the
 //                     person asks for it (dockPrefs().dockMinimized, minimizedSection)
+//   dockClickMinimize (0.8.10.3, GitHub #427) a click on its Dock or taskbar item goes through dockActivate(entry), so
+//                     Desktop & Dock → "Minimize on click" applies (the SDK minimizes and brings back; the theme does
+//                     nothing more); not listed: that row is hidden for it
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
@@ -88,9 +91,17 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     community themes too since 2026-12-06 (maintainer's decision): lord-server's guards are the
 //                     protection (the cube opens only right after the person's own key, click or gesture, checked in C:
 //                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
+//   accentCustom      (0.8.10.3, GitHub #481) its colours follow an accent of the person's own (Accent color → "+",
+//                     settings.accentCustom): the SDK's ThemeProvider gives it to the apps; an official theme's chrome
+//                     takes it through themeStyleTokens, a community theme's reads settings.accentCustom
+//   focusBorder       (0.8.10.3, #481) the SDK's WindowShell draws a border in the accent around the active window when
+//                     the person turns it on (Windows → "Accent border on the active window"); nothing to do in the
+//                     theme's code but frame its windows with WindowShell
+//   widgetColor       (0.8.10.3, #481) the desktop widgets' cards take the colour of General → Widgets color and of each
+//                     widget's own right-click menu (sdk/deskwidgets.jsx); nothing to do in the theme's code
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
   'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons',
-  'fullscreenDesktops', 'cube'];
+  'fullscreenDesktops', 'cube', 'dockClickMinimize', 'accentCustom', 'focusBorder', 'widgetColor'];
 // The names only LordOS's own themes may declare: a community theme's "supports" never keeps them. Empty since
 // 2026-12-06 ("cube" was the only one, and community themes may support the cube now); kept as the place for the next.
 export const OFFICIAL_ONLY = Object.freeze([]);
@@ -233,8 +244,8 @@ export function themeSupports(theme, key) {
 // Of `keys`, the ones Settings leaves out for this theme (for the note under a tab that lost rows).
 export const themeHides = (theme, keys) => keys.filter((k) => !themeSupports(theme, k));
 // Which of the rows a style's General and Windows tabs can lose (Appearance.jsx), in their order.
-export const GENERAL_SUPPORTS = ['accent', 'transparency'];
-export const WINDOWS_SUPPORTS = ['windowButtonSide', 'windowButtonSize', 'windowMenuTiling', 'browserTabs'];
+export const GENERAL_SUPPORTS = ['accent', 'transparency', 'accentCustom', 'widgetColor'];
+export const WINDOWS_SUPPORTS = ['windowButtonSide', 'windowButtonSize', 'windowMenuTiling', 'browserTabs', 'focusBorder'];
 
 // (0.8.9.6.2) Does LordOS `current` (package.json's version: "0.8.9.6.2", "0.9.0-beta", "0.8.9.6.1+ws155") run a
 // theme that needs `min`? Numbers are compared one by one, a missing one is 0 and the suffix is ignored; true when

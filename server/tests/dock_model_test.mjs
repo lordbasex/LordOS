@@ -220,6 +220,62 @@ eq('badge: never more than 60 % of the icon at the minimum', dockBadgeMetrics(20
   eq('minimized section: nothing minimized, junk entries', [minimizedSection([{ id: 'a', windows: [w('x', false)] }], true), minimizedSection(null, true), minimizedSection([null, {}, { id: 'a', windows: [null, { minimized: true }] }], true)], [[], [], []]);
 }
 
+// ---- "Minimize on click" (GitHub #427, 0.8.10.3) ----
+{
+  const { dockClickAction } = M;
+  const w = (id, o = {}) => ({ id, desktop: 1, minimized: false, ...o });
+  const on = (wins, focused, extra = {}) => dockClickAction(wins, { on: true, focused, active: 1, ...extra });
+  const one = [w('files')];
+  const three = [w('term#1'), w('term#2'), w('term#3')];
+  // off (the default): always the usual click
+  eq('click: off is the default', [dockClickAction(one, { focused: 'files', active: 1 }), dockClickAction(one), dockClickAction(one, { on: 1, focused: 'files' })], [null, null, null]);
+  eq('click: off with every window minimized is the usual too', dockClickAction([w('files', { minimized: true })], { on: false, focused: null, active: 1 }), null);
+  // in front: minimize
+  eq('click: the only window in front minimizes', on(one, 'files'), { action: 'minimize', ids: ['files'] });
+  eq('click: several windows, one in front: all of them on this desktop minimize', on(three, 'term#3'), { action: 'minimize', ids: ['term#1', 'term#2', 'term#3'] });
+  eq('click: the focused window being any of them is enough', on(three, 'term#1'), { action: 'minimize', ids: ['term#1', 'term#2', 'term#3'] });
+  eq('click: an already minimized one is not minimized again', on([w('a', { minimized: true }), w('b')], 'b'), { action: 'minimize', ids: ['b'] });
+  eq('click: windows on another desktop stay as they are', on([w('a', { desktop: 2 }), w('b')], 'b'), { action: 'minimize', ids: ['b'] });
+  eq('click: picture in picture is never minimized', on([w('player', { pip: true }), w('media')], 'media'), { action: 'minimize', ids: ['media'] });
+  // behind another app: the usual (focus)
+  eq('click: another app in front: the usual', on(three, 'files'), null);
+  eq('click: nothing focused, windows showing: the usual', on(three, null), null);
+  eq('click: some minimized, one showing, not in front: the usual', on([w('a', { minimized: true }), w('b')], 'files'), null);
+  // all minimized: restore
+  const mins = [w('a', { minimized: true }), w('b', { minimized: true }), w('c', { minimized: true })];
+  eq('click: all minimized, nothing remembered: the most recent comes back', on(mins, 'files'), { action: 'restore', ids: ['c'] });
+  eq('click: all minimized: what the last click minimized comes back, in stacking order', on(mins, null, { remembered: ['c', 'a'] }), { action: 'restore', ids: ['a', 'c'] });
+  eq('click: remembered windows that closed: the most recent', on(mins, null, { remembered: ['gone'] }), { action: 'restore', ids: ['c'] });
+  eq('click: a stale focused id of a minimized window does not minimize again', on([w('a', { minimized: true })], 'a'), { action: 'restore', ids: ['a'] });
+  // only elsewhere, junk
+  eq('click: windows only on another desktop: the usual jump', on([w('a', { desktop: 2 }), w('b', { desktop: 3, minimized: true })], 'x'), null);
+  eq('click: only picture in picture here: the usual', on([w('p', { pip: true })], 'p'), null);
+  eq('click: junk', [on([], 'a'), on(null, 'a'), on([null, {}], 'a'), dockClickAction(undefined, undefined)], [null, null, null, null]);
+}
+
+// ---- "Minimize on click": wiring (GitHub #427) ----
+{
+  const fs = await import('node:fs');
+  const src = (f) => fs.readFileSync(path.join(here, '../..', f), 'utf8').replace(/\/\/.*$/gm, '');
+  const dock = src('sdk/dock.js');
+  eq('wiring: the pref is off by default and read as a boolean', [/dockClickMinimize: false/.test(dock), /p\.dockClickMinimize = p\.dockClickMinimize === true/.test(dock)], [true, true]);
+  eq('wiring: dockActivate minimizes and restores only through wm.minimize and wm.focus',
+    /for \(const id of act\.ids\) wm\.minimize\(id\)/.test(dock) && /for \(const id of act\.ids\) wm\.focus\(id\)/.test(dock), true);
+  eq('wiring: the menu\'s Open never minimizes', /shell\.dock\.open'\), onClick: \(\) => dockActivate\(e, \{ toggle: false \}\)/.test(dock), true);
+  eq('wiring: an app\'s keyboard binding never minimizes', /dockActivate\([^;]*\{ toggle: false \}\)/.test(src('sdk/appshortcuts.js')), true);
+  eq('wiring: Classic\'s ❖+number and overflow menu never minimize', (src('themes/classic/index.jsx').match(/dockActivate\(entry, \{ toggle: false \}\)/g) || []).length === 1
+    && /dockActivate\(e, \{ toggle: false \}\)/.test(src('themes/classic/components/Taskbar.jsx')), true);
+  const meta = await import(path.join(here, '../../sdk/thememeta.js'));
+  eq('wiring: dockClickMinimize is a supports name', meta.SUPPORTS.includes('dockClickMinimize'), true);
+  eq('wiring: a community theme may declare it', meta.communitySupports(['dock', 'dockClickMinimize']).includes('dockClickMinimize'), true);
+  eq('wiring: only a theme that lists it minimizes on a click (the row is hidden elsewhere)',
+    /dockClickMinimizeOn = \(\) => dockPrefs\(\)\.dockClickMinimize && \(runningTheme\(\)\.supports \|\| \[\]\)\.includes\('dockClickMinimize'\)/.test(dock)
+    && /on: dockClickMinimizeOn\(\)/.test(dock), true);
+  for (const th of ['default', 'classic', 'luna', 'cube'])
+    eq(`wiring: the ${th} theme declares dockClickMinimize`, JSON.parse(fs.readFileSync(path.join(here, '../../themes', th, 'theme.json'), 'utf8')).supports.includes('dockClickMinimize'), true);
+  eq('wiring: Settings has the row', /settings\.dock\.clickMinimize'/.test(src('apps/settings/Dock.jsx')), true);
+}
+
 // ---- the default browser in the defaults (QA ws231) ----
 {
   const { withDefaultBrowser, LAUNCHER } = M;

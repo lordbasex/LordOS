@@ -192,7 +192,11 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
   | `barOpacity` | Bar opacity, usual look under a window, bar text (Desktop & Dock → Menu Bar, 0.8.10) | its bar draws with `barSurface(base, barLookPrefs(settings), { effects, covered })` |
   | `dockMinimized` | Show minimized windows in their own section (Desktop & Dock, 0.8.10) | its Dock adds `minimizedSection(entries, dockPrefs(s).dockMinimized)` before the Trash |
+  | `dockClickMinimize` | Minimize on click (Desktop & Dock, in development, #427) | a click on its Dock or taskbar item calls `dockActivate(entry)`; the SDK minimizes and brings back, nothing more to draw |
   | `fullscreenDesktops` | Full screen in its own desktop (Desktop & Dock → Desktops, 0.8.10; official themes only for now) | its bars hide over a full-screen desktop and come back at their edge: `useFullscreenBars()` passed to `useEdgeReveal` (Flow), or the bar wrapped in `<FullscreenEdge display edge size show>` (Classic, Luna) |
+  | `accentCustom` | Accent color's "+" swatch: a colour of one's own from a picker or a hex code (General, 0.8.10.3, #481) | the apps get it through the SDK's `ThemeProvider`. An official theme's own chrome gets it when its tokens go through `themeStyleTokens(tokens, settings)` (Flow, Classic: `themeStyleTokens(makeTheme(s), s)`); a community theme reads `settings.accentCustom` (`'#rrggbb'` or null). A preset clears it: an official theme's picker writes `accentPresetPatch(name)`, and a community theme's write of `accent` clears it by itself |
+  | `focusBorder` | Accent border on the active window, and its width (Windows, 0.8.10.3, #481; off by default) | nothing: the SDK's `WindowShell` draws it around every window it frames, Linux windows included, just outside the frame (just inside when maximized or snapped) |
+  | `widgetColor` | Widgets color (General, 0.8.10.3, #481), and Color in each desktop widget's right-click menu | nothing: the SDK's desktop widgets (`<DesktopWidgets />`) tint their cards |
   | `windowMenu` | (no row: a behaviour, 0.8.9.6.3) | it opens the SDK's window menu for every window, so a Linux app gets no LordOS menu row (below) |
 
   Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
@@ -753,12 +757,17 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
 - `status`: `{ text, message, job: { label, fraction } | null }`; `empty` (the text for an empty folder), `loading`,
   `canPaste`;
 - `FileIcon`: a component `({ item, size })` that draws the item's own icon (a thumbnail, the pack's, or ours);
+- `split` (in development): `{ on, side, other: { type, path, title } | null, canTransfer }`, Files' split view
+  (`apps/files/splitmodel.js`): whether it is on, on which side the active pane is (`start` or `end`), the other pane's
+  place (`path` only for a folder) and whether Copy/Move to Other Pane has a folder to go to. The `itemView` region is
+  always the active pane's; Files draws the other pane, with its strip, itself;
 - `actions`: `back()`, `forward()`, `up()`, `goPlace(id)`, `goCrumb(index)`, `goAddress(text)` (`~`, `~/…`, an absolute
   path or one under the folder shown; false and a status message when there is no folder there), `open(key)`,
   `openSelection()`, `select(key, { add, range })`, `selectAll()`, `clearSelection()`, `menu(key | null, event)` (Files'
   context menu at the event's place), `newFolder()`, `rename(key?)`, `renameChange(text)`, `renameCommit()`,
   `renameCancel()`, `copy()`, `cut()`, `paste()`, `trash()`, `duplicate()`, `info()`, `quickLook()`, `terminal()`,
-  `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`. The object stays the same
+  `emptyTrash()`, `setView(view)`, `sortBy(by)`, `zoom(±1)`, `search(text)`, `newWindow()`, and for the split view
+  `toggleSplit()`, `switchPane()`, `copyToOther()`, `moveToOther()` (F3, Tab, F5, F6 in Files). The object stays the same
   across renders; each call runs what the current render offers, exactly as Files' own button would (a new folder in a
   folder Files only browses shows Files' read-only notice; Move to Trash in a cloud folder asks first).
 

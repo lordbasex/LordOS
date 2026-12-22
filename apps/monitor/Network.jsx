@@ -14,7 +14,7 @@
 import {
   View, Text, ScrollView, useTheme, useLocale, useStore, monitor, monitorConnections, useMonitor,
   formatBytes, formatNumber, tOptional, useSystemInfo, wm, direction, firewall, firewallState, useLauncherApps, Alma, Button, useAppWindow, useSettings,
-  netModel, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow, DenyView } from '@lordos/sdk';
+  netModel, netItemPatch, ConfirmDialog, Disclosure, DisclosureGlyph, ToolbarButton, useNarrow, DenyView } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { C, fmt, AppGlyph, useCardStyle } from './index.jsx';
 import { Glyph } from './icons.jsx';
@@ -840,6 +840,7 @@ export function NetworkTab({ last, prefs }) {
   else if (bridge) bridge.name = tr('monitor.net.remoteDesktop');
   const apps = [...fwApps.filter((g) => !(rdg && g.key === REMOTE_KEY)), ...(rdg ? [rdg] : []), ...(vpn ? [vpn] : [])].sort((a, b) => b.sent + b.recv - (a.sent + a.recv) || b.conns.length - a.conns.length);
   const [view, setView, mprefs, setPrefs] = useNetView();
+  const [allSettings, setSettings] = useSettings();
   const [chips, setChips] = useState([]);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(() => new Set());
@@ -929,7 +930,7 @@ export function NetworkTab({ last, prefs }) {
   const showDetail = !tight || detailOne;
   const roots = live ? tree : histRoots;
   const extra = [
-    { label: tr('monitor.net.view.menuItem'), checked: mprefs.menuItem === true, onClick: () => setPrefs({ menuItem: mprefs.menuItem !== true }) },
+    { label: tr('monitor.net.view.menuItem'), checked: mprefs.menuItem === true, onClick: () => setSettings(netItemPatch(allSettings, mprefs.menuItem !== true)) },
     { label: tr('monitor.net.view.blocklists'), onClick: () => wm.open('settings', { args: { section: 'privacy', nonce: Date.now() } }) },
   ];
   return (

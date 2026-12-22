@@ -155,6 +155,8 @@ eq('busySince cleared when not busy', M.step({ phase: 'running', windows: 1, idl
 eq('locale es + es_AR', M.androidLocaleTag('es', 'es_AR'), 'es-AR');
 eq('locale zh-Hant + zh_TW', M.androidLocaleTag('zh-Hant', 'zh_TW'), 'zh-Hant-TW');
 eq('locale en + es_AR: the region left out', M.androidLocaleTag('en', 'es_AR'), 'en');
+eq('locale es-ES + es_AR: the language wins (#405)', M.androidLocaleTag('es-ES', 'es_AR'), 'es-ES');
+eq('locale es-ES alone', M.androidLocaleTag('es-ES', ''), 'es-ES');
 eq('locale es + es_419', M.androidLocaleTag('es', 'es_419'), 'es-419');
 eq('locale junk', [M.androidLocaleTag('english', ''), M.androidLocaleTag('', 'es_AR'), M.androidLocaleTag('es;x', '')], ['', '', '']);
 eq('settings of', M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }),
@@ -484,6 +486,30 @@ eq('offer: only true counts', M.androidOffer({ supported: true, offered: 1, on: 
   eq('remove: only the bridge (an older one)', M.androidRemoveNames(can(['lordos-bridge-android'])), ['lordos-bridge-android']);
   eq('remove: neither', M.androidRemoveNames(can([])), []);
   eq('remove: a throwing plan is no', M.androidRemoveNames(() => { throw new Error('x'); }), []);
+}
+// 0.8.10.3 VM test: pkg-remove's busy answers are tried again; anything else is not
+{
+  eq('busy: dpkgBusy', M.pkgBusyCode('pkg.dpkgBusy'), true);
+  eq('busy: engine busy', M.pkgBusyCode('pkg.busy'), true);
+  eq('busy: other codes', [M.pkgBusyCode('pkg.notInstalled'), M.pkgBusyCode(''), M.pkgBusyCode(undefined)], [false, false, false]);
+  eq('busy: bounded retries', M.REMOVE_PKG_TRIES >= 2 && M.REMOVE_PKG_TRIES * M.REMOVE_PKG_WAIT_MS <= 30000, true);
+}
+// 0.8.10.3 VM test: a removed Android's launcher entries stay out until its data is there again
+{
+  const on = { known: true, installed: true, images: true, data: true };
+  eq('entries: shown before the state was read', M.androidEntriesShown({ known: false }), true);
+  eq('entries: shown with no state', M.androidEntriesShown(null), true);
+  eq('entries: on and started', M.androidEntriesShown(on), true);
+  eq('entries: data removed (or never started since)', M.androidEntriesShown({ ...on, data: false }), false);
+  eq('entries: package removed', M.androidEntriesShown({ ...on, installed: false }), false);
+  eq('entries: images removed', M.androidEntriesShown({ ...on, images: false }), false);
+}
+// 0.8.10.3: the switch's hint says the plan's sizes, never a fixed "about 2 GB"
+{
+  eq('size: the plan', M.androidSizeOf({ ok: true, download: 630506048, installedDelta: 2605004 * 1024 }), { download: 630506048, installed: 2667524096 });
+  eq('size: a failed plan', M.androidSizeOf({ ok: false, download: 1, installedDelta: 1 }), null);
+  eq('size: nothing to download', M.androidSizeOf({ ok: true, download: 0, installedDelta: 5 }), null);
+  eq('size: unknown numbers', [M.androidSizeOf({ ok: true, download: NaN, installedDelta: 5 }), M.androidSizeOf({ ok: true, download: 5 }), M.androidSizeOf(null)], [null, null, null]);
 }
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }

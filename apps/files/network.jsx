@@ -111,7 +111,10 @@ export function ConnectSheet({ ask, onClose, onMounted }) {
     const r = await lan.listShares({ addr: ask.addr, ...who(g) });
     setBusy(false);
     if (r.state === 'done' && r.shares.length) { setList(r.shares); return; }
-    if (r.state === 'denied') { setError(tr(g ? 'files.net.noGuest' : 'files.net.badLogin')); return; }
+    // a guest the server won't show its list to may still be let into a folder (Windows and Samba refuse the list to
+    // anonymous sessions more often than the folders, GitHub #390): its name is typed and the mount tries
+    if (r.state === 'denied' && g) { setTyped(true); setError(tr('files.net.noGuestList')); return; }
+    if (r.state === 'denied') { setError(tr('files.net.badLogin')); return; }
     if (r.state === 'done') { setError(tr('files.net.noShares')); return; }
     if (r.state === 'off-link') { setTyped(true); setError(tr('files.net.offLink')); return; }   // lan.c only speaks to its own link
     setTyped(true);                                       // an old server, another subnet, a refused dialect

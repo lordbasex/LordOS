@@ -1079,6 +1079,8 @@
   "android.micFailed": "Android のマイク設定を変更できませんでした",
   "android.othersRunning": "このコンピュータの別のユーザーが Android を使用中です",
   "android.removeFailed": "Android のデータを削除できませんでした",
+  "android.pkgBusy": "別のプログラムがソフトウェアをインストールまたは削除しています。何も削除されていません。終わってからもう一度お試しください。",
+  "android.removePending": "Android のデータは削除されましたが、システムは削除できませんでした。別のプログラムがソフトウェアをインストールまたは削除しています。終わってから「Android を完全に削除」をもう一度押してください。",
   "android.notInstalled": "Android サポートがインストールされていません",
   "android.badPerson": "Android は人のアカウント専用です",
   "android.noSpace": "Android をダウンロードするための空き容量が足りません（{need} GB 必要です）",

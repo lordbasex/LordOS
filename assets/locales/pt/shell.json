@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Se não salvar, elas serão perdidas.",
   "unsavedClose.discard": "Não salvar",
   "unsavedClose.cancel": "Cancelar",
-  "unsavedClose.save": "Salvar"
+  "unsavedClose.save": "Salvar",
+  "widgets.color": "Cor",
+  "widgets.color.default": "Padrão",
+  "widgets.color.accent": "Cor de destaque",
+  "widgets.color.blue": "Azul",
+  "widgets.color.purple": "Roxo",
+  "widgets.color.pink": "Rosa",
+  "widgets.color.red": "Vermelho",
+  "widgets.color.orange": "Laranja",
+  "widgets.color.yellow": "Amarelo",
+  "widgets.color.green": "Verde",
+  "widgets.color.teal": "Azul-petróleo",
+  "widgets.color.graphite": "Grafite"
 }

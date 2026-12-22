@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Als je ze niet bewaart, gaan ze verloren.",
   "unsavedClose.discard": "Bewaar niet",
   "unsavedClose.cancel": "Annuleer",
-  "unsavedClose.save": "Bewaar"
+  "unsavedClose.save": "Bewaar",
+  "widgets.color": "Kleur",
+  "widgets.color.default": "Standaard",
+  "widgets.color.accent": "Accentkleur",
+  "widgets.color.blue": "Blauw",
+  "widgets.color.purple": "Paars",
+  "widgets.color.pink": "Roze",
+  "widgets.color.red": "Rood",
+  "widgets.color.orange": "Oranje",
+  "widgets.color.yellow": "Geel",
+  "widgets.color.green": "Groen",
+  "widgets.color.teal": "Blauwgroen",
+  "widgets.color.graphite": "Grafiet"
 }

@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Usipoyahifadhi, yatapotea.",
   "unsavedClose.discard": "Usihifadhi",
   "unsavedClose.cancel": "Ghairi",
-  "unsavedClose.save": "Hifadhi"
+  "unsavedClose.save": "Hifadhi",
+  "widgets.color": "Rangi",
+  "widgets.color.default": "Chaguo-msingi",
+  "widgets.color.accent": "Rangi ya msisitizo",
+  "widgets.color.blue": "Bluu",
+  "widgets.color.purple": "Zambarau",
+  "widgets.color.pink": "Waridi",
+  "widgets.color.red": "Nyekundu",
+  "widgets.color.orange": "Chungwa",
+  "widgets.color.yellow": "Njano",
+  "widgets.color.green": "Kijani",
+  "widgets.color.teal": "Kijani-bluu",
+  "widgets.color.graphite": "Grafiti"
 }

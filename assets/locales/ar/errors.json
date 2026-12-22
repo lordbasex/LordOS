@@ -1084,6 +1084,8 @@
   "android.micFailed": "تعذّر تغيير إعداد ميكروفون Android",
   "android.othersRunning": "شخص آخر على هذا الحاسوب يستخدم Android",
   "android.removeFailed": "تعذّرت إزالة بيانات Android",
+  "android.pkgBusy": "برنامج آخر يثبّت برامج أو يزيلها. لم يُزل أي شيء: حاول مجددًا عندما ينتهي.",
+  "android.removePending": "أُزيلت بيانات Android، لكن تعذّرت إزالة نظامه: برنامج آخر يثبّت برامج أو يزيلها. اضغط «إزالة Android بالكامل» مجددًا عندما ينتهي.",
   "android.notInstalled": "دعم Android غير مثبّت",
   "android.badPerson": "Android متاح لحسابات الأشخاص فقط",
   "android.noSpace": "لا توجد مساحة فارغة كافية لتنزيل Android (يلزم {need} غ.ب)",

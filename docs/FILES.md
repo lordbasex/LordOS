@@ -44,7 +44,9 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   icon and gallery views, and with nothing selected, in the folder shown (`newFolderDir`, `apps/files/colview.js`).
   What is selected inside an unfolded folder of the list is part of the selection (Copy, Rename, Move to Trash).
 - **Tabs** inside the window and **new windows** (`wm.open('files', { new: true, args:
-  { path } })`). A file can be dropped onto a folder's tab.
+  { path } })`). A file can be dropped onto a folder's tab. Each tab keeps where its list was scrolled to (0.8.10.3,
+  #407; `apps/files/scrollmemo.js`): back on a tab, the icon or list view opens there; a tab that went to another
+  folder opens it at the top.
 - **Sidebar** (0.8.10, GitHub #303: the sections go Favorites, Locations, the cloud accounts, Tags; see
   "The sidebar's order and the folder glyphs" below):
   - Favorites: Recents, Home, Applications, the user's folders (xdg-user-dirs) and the folders the person dragged there,
@@ -284,6 +286,13 @@ folder of the person's goes last, and Settings → Sidebar → Restore the Usual
 Files → Settings → Sidebar has a switch for it, set apart from the Locations (`hiddenSide` holds `tags`). Shown by
 default; the colors a person hid one by one (Settings → Tags) stay as they were.
 
+**More sidebar options** (0.8.10.3, #411), each one click in Files → Settings → Sidebar: **Show the Sidebar** turns
+the whole sidebar off (`files.sidebarOff`; no toolbar button or overlay in a narrow window either; View → Show Sidebar
+brings it back), **Show All Items** turns every item on or off at once (`setAllItems`), and **Cloud** hides the cloud
+accounts' section (`hiddenSide` holds `cloud`). A section with nothing to show (every Favorite or Location off, every
+tag colour hidden) has no title either; with no Favorite shown, its title comes back with "Add to Favorites" while a
+folder is dragged (`shownSections`).
+
 **Locations are the local places**: This Computer, Network, the disks and servers, the Trash last. **The cloud
 accounts follow** as their own section (they are further away), then Tags. The file dialog has the same order.
 
@@ -399,9 +408,16 @@ same `share-mount`. *Remember the password* keeps it for the server (service `sm
 `cifs` and `nfs` clients do the work through the new mount API, one `fsconfig()` per option: no option string, no
 program, no shell. **No package is needed** beyond the kernel's modules: `cifs-utils` and `nfs-common` are not used
 (Debian's and the Pi kernel both ship the modules; the client side was tested on Debian's). Addresses are IPv4 and private, never names, so nothing
-resolves as root. SMB tries the password given, or the guest; NFS tries 4.2, 4.1, 4.0 and 3 (`nolock`, without
+resolves as root. SMB tries the password given, or the guest: first the anonymous session (no name, no password), then, when the server refuses it, the server's `Guest` account with an empty password, a fixed name that is never the person's, which is how Windows lets guests in once password-protected sharing is off (it never lets an anonymous session reach a share; GitHub #390). NFS tries 4.2, 4.1, 4.0 and 3 (`nolock`, without
 `rpc.statd` its locks stay local), `sec=sys`, and has no sign-in: the server decides by address. The folder is
-`/media/<user>/<share> on <address>`, `nosuid,nodev`; on SMB the files are the session user's, 0600 and 0700.
+`/media/<user>/<share> on <address>`, `nosuid,nodev`; on SMB the files are the session user's, 0600 and 0700. The client keeps enforcing those permissions and never gets `noperm`, which would let any local user who reaches the folder use the session's credentials (`build/share-opts-test`). One limit comes with that: the kernel's client takes the write bits off every item the server marks read-only, folders included, though the server's own system ignores that attribute on folders, so nothing can be written in such a folder from this computer (seen against Samba with a folder marked `+r`).
+
+The folder keeps the server's address in its name (no name is resolved as root), so Files shows it under the name the
+server was found or typed under, kept by address in `settings.netHostNames` (`sdk/sharename.js`): in the sidebar, the
+window's title, its tabs and the path bar, and the Terminal's tab and window title in that folder, where the shell's own
+title has the address replaced by the name (#490). The shell's prompt still shows the folder's real path.
+
+"Connect as guest" first lists the shares the same way: the anonymous session in `lord-lan`, and, only because the person asked to go in as a guest (`LQ_SMB_GUEST`), the `Guest` account with an empty password on the same connection, unsigned (nothing in it is secret; a server that requires signing can't take a guest). A pass over the network (`LQ_SMB`) never signs in as anyone. Windows and Samba often refuse the list to guests (IPC$) while they let them into a folder, so a refused list no longer ends the sheet: it asks for the folder's name and the mount tries (`files.net.noGuestList`). `build/lan-guest-test` plays a Windows server that refuses the anonymous session and takes the Guest account.
 
 The password goes from the sheet to the action with `{ quiet: true }` and from there to one `fsconfig()`, and is
 wiped; it was not in `/proc/mounts`, the session's log, the journal or any command line. *Remember the password*
@@ -415,7 +431,7 @@ session that has this mount. So `fsops_share_down` runs in `resolve_readable`, `
 `resolve_target`, before `realpath`: a thread of its own asks the server (`statvfs`), the caller waits at most 800 ms,
 and while that question hangs the share counts as down at once. With the same dead link the thread was never
 blocked again (24 samples, one a second, all in `poll`), and the page shows "The computer sharing this does not
-answer". `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves out a share that doesn't answer.
+answer". `lord.fs.stat` answers the same for a share that didn't answer in time instead of describing the folder read-only, which also walked into the share with `realpath`; Files leaves the folder's writability unknown then, not read-only (#491). `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves out a share that doesn't answer.
 Left open: a server that dies inside the 3 seconds an answer is trusted, and paths other than `lord.fs`'s (Quick
 Preview's helpers, thumbnails) opened right after it, can still block for the kernel's time.
 
@@ -467,6 +483,7 @@ app's cgroup, and reconnects from a kernel thread, so it can't be a firewall app
 | Share list, export list | test server on VM 125 | Samba's `Public` and `Private`, its export; reached over a veth to a network namespace, not over the LAN |
 | `share-mount` / `share-unmount` | VM 125 (kernel 6.12) against that server | guest, password, wrong password (`share.denied`), NFS 4.2, writing as the user, refusals (public address, `..`, a folder that isn't a share) |
 | The page and the sheet in a real `lord-server` | VM 125, a private headless session (as root with `--user`, so with the admin helper), built with `LAN_ANY_LINK` so the veth counted | the list, Connect as guest, with a typed password, NFS, ⏏, the keyring's "not remembered" note, a dead server |
+| Guest, and a slow share (#390, #491; in development) | a PROXMOX2 test machine (kernel 7.0), Samba 4.22 in a private network namespace; `build/lan-guest-test` | the Guest account after a refused anonymous session (mount and write), the anonymous session still first, a share delayed with `netem` (300 ms per round trip with another call asking, and 1 s) no longer stat'd read-only, a wrong password and a guest with nowhere to go refused, another local user can't reach the mount; the list through Guest only against the fake server (Samba refuses IPC$ to guests whenever it refuses anonymous sessions) |
 | Parsers | `build/lan-test` under ASan/UBSan | every format against crafted, truncated and 40,000 damaged answers |
 
 **Not tested:** a real SMB or NFS server on the LAN (the only ones there refuse anonymous sessions, and the
@@ -549,6 +566,37 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
+## Split view (in development)
+
+F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
+
+- **Each pane is its own place:** location, Back/Forward history, view, sort, group and selection. A strip above each
+  names its place; the active pane's is bold and underlined in the accent colour.
+- **The active pane is the window's tab.** It is drawn with all of Files' machinery (menus, keys, rename, the
+  skin's item view). The other pane is drawn by `OtherPane` with Files' own icon view (or the list, for the list,
+  column and gallery views) and is read-only: a press anywhere in it swaps the two (`swapPanes`), so it becomes the
+  tab, with the item pressed selected and ready to drag; a right click there opens the menu once it is active.
+- **Keys:** Tab switches panes (`splitKey`; Shift+Tab is left to `sdk/focus.js`, so it enters the controls; Tab switches only while no control shows the keyboard's focus ring, so Tab
+  still walks the controls when one does; the listener calls `preventDefault` so the focus doesn't move too); F5 copies
+  and F6 moves the selection into the other pane's folder. Ctrl+Tab stays the tabs' key.
+- **Copy and move to the other pane** (F5, F6, the Edit menu, the item menu, and "Open in Other Pane" for a folder):
+  `transferPlan` keeps only a disk folder as the target (never the Recents, a tag, the Trash, the Network page or an
+  archive's inside) and leaves out items already there, the folder itself and a folder into its own subfolder. The
+  rest goes through `transferAsking`, the same engine and conflict dialog as a drag; a move out of a folder Files only
+  browses, or a copy or move into one, shows the read-only notice (GitHub #139). Drags between the panes need nothing
+  new: the other pane and its folders carry `dropPath`.
+- **Layout:** side by side, each pane half the files' area; one above the other below 640 px (`SPLIT_STACK_W`, a
+  Workspaces tile). The row flips in right-to-left languages and the strips' text is aligned to the start.
+- **Scrolling:** a pane that becomes active is drawn by the active pane's view, which opens at the top and scrolls its
+  selected item into sight (`revealed`); the exact offset of each pane is not kept across a switch yet.
+- **Kept per window** in `winStates` with the tabs (it survives a remount, such as a language change); a malformed
+  state reads back as no split (`cleanSplit`).
+- **App skins:** the view model has `split` (`on`, `side`, `other: { type, path, title }`, `canTransfer`) and the
+  actions `toggleSplit`, `switchPane`, `copyToOther`, `moveToOther` (docs/THEMES-GUIDE.md). A skin's item view is the
+  active pane's; Files draws the other pane.
+- Tests: `tests/files_split_model_test.mjs` (the model, the wiring and the 35 catalogs), `tests/files_split_scene.mjs`
+  (the real component: F3, Tab, a folder opened in one pane only, F5/F6 as `lord.fs.copy` calls, a press in the other
+  pane, F3 to close), `appskin_test.mjs` (the skin's view model).
 
 ## Shortcuts
 
@@ -570,6 +618,9 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
 | ❖⇧. | Show hidden files |
 | ❖A | Select all |
 | Arrows, Home, End | Move the selection (in the list, → and ← expand and collapse) |
+| F3 | Split View: two panes side by side (see "Split view") |
+| Tab | With the split view on: the other pane (while no control shows the focus ring; ⇧Tab enters the controls) |
+| F5 / F6 | With the split view on: copy / move the selection into the other pane's folder |
 
 ## API (`lord.fs`, `sdk/fs.js`)
 
@@ -687,6 +738,10 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
   drag that reorders and is kept, the Trash's menu counted on the workers, Put Back All asks) and the headless
   `tests/files_sidebar_headless_scene` (screenshots: the home folder in three views, both menus, Settings → Sidebar;
   run it in every desktop, dark and light, and Arabic).
+- Each tab's scroll (#407) and the sidebar options (#411): `tests/files_scrollmemo_test.mjs` (one record per tab and
+  place, the split view's swap, at most 64), `tests/files_tabscroll_scene.mjs` (two tabs scrolled to different spots,
+  each found where it was left, another folder at the top), `tests/scrollview_reset_scene.mjs` (`resetTo`), and the
+  #411 blocks of `tests/files_sidebar_model_test.mjs` and `tests/files_sidebar_scene.mjs`.
 
 ## Pending
 

@@ -1,5 +1,6 @@
 /* lan_list.c — lord-lan's sign-in against one test server, a tool, not part of make test:
  *   LAN_PW=... build/lan-list 127.0.0.1 4445 user [domain]
+ *   build/lan-list 127.0.0.1 4445 --guest      (as Files' "As guest": anonymous, then the Guest account)
  * The password comes from the environment so it never is on a command line. */
 #include "../src/doc/wire.h"
 #include "../src/lan/lanproto.h"
@@ -22,6 +23,14 @@ int main(int argc, char **argv) {
     struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(argv[2])) };
     inet_pton(AF_INET, argv[1], &a.sin_addr);
     if (connect(fd, (struct sockaddr *)&a, sizeof a)) { perror("connect"); return 1; }
+    if (!strcmp(argv[3], "--guest")) {
+        doc_send(sv[0], LQ_SMB_GUEST, 1, argv[1], strlen(argv[1]), &fd, 1);
+        DocMsg g;
+        if (doc_recv(sv[0], &g)) { puts("no reply"); return 1; }
+        printf("op %u: %s\n", g.h.op, g.json ? g.json : "");
+        doc_send(sv[0], LQ_END, 0, "{}", 2, NULL, 0);
+        return g.h.op == LR_SMB && g.json && strstr(g.json, "\"listed\":1") ? 0 : 1;
+    }
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"addr\":"); jb_str(&b, argv[1]);

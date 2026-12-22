@@ -6,12 +6,13 @@ languages, each one complete too (every one of the 12,486 keys; see "26 language
 "Catalan, Filipino and Swahili":
 Indonesian, Japanese, German, Hindi, Malay, Bengali, Simplified and Traditional Chinese, Ukrainian, Polish, Arabic,
 Vietnamese, Swedish, Greek, Dutch, Turkish, Hungarian, Persian, Russian, Romanian, Finnish, Urdu, Bulgarian, Korean,
-Thai and Azerbaijani; then Catalan, Filipino and Swahili): 35 languages. The project's rule (maintainer's business rule, 2026-11-15) is that a language
+Thai and Azerbaijani; then Catalan, Filipino and Swahili), and since 0.8.10.3 (in development) in **Spanish (Spain)**,
+`es-ES` (see "Spanish (Spain)" below): 36 languages. The project's rule (maintainer's business rule, 2026-11-15) is that a language
 ships complete, never partial, and that every text added or changed in English reaches every language in the same
 release or pre-release. More languages are added with packs, without touching code.
 
 **Settings → Language & Region → Preferred languages** lists English, Español and Português by
-default. The section's header says how many languages LordOS is in ("LordOS is in 35 languages"), counted from the
+default. The section's header says how many languages LordOS is in ("LordOS is in 36 languages"), counted from the
 languages the session really has (the bundled ones translated in full, the number lordos.org/language gives; never a
 number written in the page). Each row names the language in itself and in English, and says its place: **Primary**,
 **Second**, **Third**, and nothing from the fourth on (the SDK has no ordinal numbers). Under the rows, buttons with
@@ -31,7 +32,7 @@ language's own region, it_IT for Italian), and that is never saved as a choice, 
 es_AR back (`apps/settings/langmodel.js` `followRegion`; until build 228 of 0.8.10 the first move was saved and the
 region stayed on the added language's). A region picked with Change… is saved (`settings.region`) and no language
 change moves it.
-The card under the list, **Isn't your language here?**, has two links: **See all 35 languages** opens the same list
+The card under the list, **Isn't your language here?**, has two links: **See all 36 languages** opens the same list
 with every language, the ones already in the person's list too (marked "already in the list"; picking one only selects
 its row), and **Ask for a language** opens [lordos.org/language](https://lordos.org/language/) in the default browser,
 at the part that explains how languages are chosen and holds the request form's button; without a browser the page
@@ -294,7 +295,8 @@ maintainer's rule that a language ships complete, and `"partial"` was dropped: e
 | `th` | ไทย | th_TH | none | ltr | 0–9 | Noto Sans Thai |
 | `az` | Azərbaycan | az_AZ | one-other | ltr | 0–9 | Inter |
 
-- **Ids.** A language is its ISO 639 code; Chinese is split by script, BCP 47 style: `zh-Hans` and `zh-Hant`
+- **Ids.** A language is its ISO 639 code; Chinese is split by script, BCP 47 style: `zh-Hans` and `zh-Hant`, and a
+  language of one country has the country, as Spanish (Spain), `es-ES` (#405)
   (the same ids the CJK font choice already knew, `textlayout.c`). glibc regions keep their own names (`zh_CN`,
   `zh_TW`): a computer with `zh_TW.UTF-8`, `zh_HK` or `zh_MO` starts in `zh-Hant` and one with `zh_CN` or `zh_SG` in
   `zh-Hans` (`languageOfLocale` in `sdk/localename.js`), the installer lists every `zh_` region for both, and
@@ -667,3 +669,30 @@ translates the desktop, Settings, Files, About and the Calculator; the Terminal 
 | `libthai-data` | dictionary for Thai word breaking (it was already installed as a dependency; the `th` language pack installs it too) |
 | `libthai-dev` | only for the `tests/thbrk_compare.sh` test (compares with libthai); LordOS doesn't use it |
 | `fonts-noto-core` | already installed: provides Noto Sans Khmer, Myanmar, Sinhala, Balinese, Javanese, Mongolian…, Noto Serif Tibetan (the km, my, bo, si, mn, jv… language packs require it) |
+
+## Spanish (Spain)
+
+LordOS's Spanish (`es`) is Rioplatense: it uses vos ("Mantené", "arrastrá", "podés") and Argentina's words
+(computadora, mouse, acá). Since 0.8.10.3 (in development, GitHub #405) **Spanish (Spain)**, `es-ES`, is a language of
+its own, complete like every other: tú ("Mantén", "arrastra", "puedes") and Spain's words (ordenador, ratón, aquí,
+móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
+
+| Id | Name | Region | Plural | Direction | Digits | Script font |
+|---|---|---|---|---|---|---|
+| `es-ES` | Español (España) | es_ES | one-other | ltr | 0–9 | Inter |
+
+- **Which one starts.** `es_ES.UTF-8` gives es-ES; every other Spanish country (`es_AR`, `es_MX`, `es_US`…) gives es
+  (`languageOfLocale` in `sdk/localename.js`: the id of the language for that very country first, then the language;
+  the same rule in C, `server/src/web/weblangid.h`). Spanish without a region chosen gets `es_AR`, its own region.
+- **The update.** Before 0.8.10.3, `es_ES` meant Spanish and was the region plain Spanish got. A login screen that
+  showed Spanish keeps it: settings migration 13 sets `loginCarryEs`, and on an `es_ES` computer with no pick of its own
+  the screen takes Spanish as its pick (`themes/greeter/language.js`, tested in `greeter_language_test.mjs`). The
+  desktop keeps its saved language. A new account's first session and the command-line tools follow `es_ES` into es-ES.
+- **Fallback.** A text es-ES lacks comes from es, then from the other preferred languages and English
+  (`sdk/langchain.js` `lookupChain`: a regional id falls back to its language first; a script, as `zh-Hant`, doesn't).
+  The Help app reads `assets/help/es-ES` and an article it lacks from `assets/help/es`.
+- **Keeping it complete.** `node tools/es-es/convert.mjs` adds to es-ES every key es gained, converted from vos to tú
+  with `tools/es-es/words.mjs` and the per-key corrections in `tools/es-es/fixes.json`, and lists them to be read;
+  `--help` does the same for the Help articles. `tools/voseo-check.mjs` (run by `tools/i18n-check.mjs`) fails on a vos
+  form or a Rioplatense word left in es-ES. A correction a reviewer makes in es-ES stays: the converter only adds.
+- **Linux apps.** `LANGUAGE=es_ES:es` (`server/src/uilangenv.h`), so a program with only `es` texts still shows them.

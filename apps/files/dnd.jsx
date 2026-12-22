@@ -6,7 +6,7 @@
 // enters. tests/files_drag_scene.mjs counts it.
 import { View, Text, createStore, useStore, Layer, shellLayers } from '@lordos/sdk';
 import { FolderGlyph, DocGlyph } from './glyphs.jsx';
-import { SideItem } from '../../sdk/fileparts.jsx';
+import { SideItem, SideTitle } from '../../sdk/fileparts.jsx';
 
 // ghost: what is dragged and where, { paths, x, y, alt, favOnly, takes, dir } (screen coordinates), or null.
 // target: the drop place under the pointer ('trash:', 'fav:' or a folder's path), or null.
@@ -31,9 +31,12 @@ export function DropSideItem({ dnd, sideKey, ...p }) {
 }
 
 // "Add to Favorites", shown in the sidebar only while a folder (or a disk) is dragged
-export function FavDropSlot({ dnd, t, label, icon }) {
+// title: the Favorites' title, drawn with the slot when the section is otherwise hidden (#411: no Favorites shown)
+export function FavDropSlot({ dnd, t, label, icon, title }) {
   const shown = useStore(dnd.ghost, (g) => !!g && !!(g.favOnly || g.dir));
-  return shown ? <DropSideItem dnd={dnd} t={t} dim label={label} icon={icon} drop={{ dropPath: 'fav:' }} /> : null;
+  if (!shown) return null;
+  const slot = <DropSideItem dnd={dnd} t={t} dim label={label} icon={icon} drop={{ dropPath: 'fav:' }} />;
+  return title ? <><SideTitle t={t} first>{title}</SideTitle>{slot}</> : slot;
 }
 
 // What is being dragged: in the desktop's drag layer, above every window, so it follows the pointer into another app
