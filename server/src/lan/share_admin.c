@@ -9,8 +9,9 @@
  * option: no option string to inject into, no program, no shell, no argv. The password arrives on
  * the helper's own channel (the UI sends it with { quiet: true }), goes to one fsconfig() and is wiped; it
  * never reaches a command line, a file or a log. Options are fixed: nosuid, nodev, the session
- * user's uid and gid for SMB, soft mounts with short timeouts (lord.fs reads on the interface's
- * thread, so a server that went away holds it for that long), SMB 2 or later only.
+ * user's uid and gid for SMB (never noperm), soft mounts with short timeouts (lord.fs reads on the interface's
+ * thread, so a server that went away holds it for that long), SMB 2 or later only. A guest is the anonymous
+ * session first and the server's Guest account second.
  * The mount goes only under /media/<user>, like disks, and only a cifs or nfs mount there comes off
  * through share-unmount. */
 #include "share_admin.h"
@@ -54,7 +55,11 @@ static int fs_place(int fd, const char *dir) {
     return r;
 }
 
-static int mount_smb(const AdminReq *r, const ShareReq *q, const char *dir) {
+/* One try at the SMB mount: user NULL is the anonymous session (no user name, no password: the kernel's "guest"
+ * option is ignored by the kernel itself, so leaving the name out is what makes it anonymous). The client keeps
+ * enforcing its own permissions (the session user's, 0600 and 0700): never noperm, which would let any local user
+ * who reaches the folder use the session's credentials (build/share-opts-test checks it stays out). */
+static int mount_smb_as(const AdminReq *r, const ShareReq *q, const char *dir, const char *user, const char *domain, const char *password) {
     int fd = fs_open("cifs");
     if (fd < 0) return -1;
     char src[300], uid[16], gid[16];
@@ -63,19 +68,28 @@ static int mount_smb(const AdminReq *r, const ShareReq *q, const char *dir) {
     snprintf(gid, sizeof gid, "%u", (unsigned)r->gid);
     int bad = fs_str(fd, "source", src) || fs_str(fd, "ip", q->addr) || fs_str(fd, "vers", "default") ||
               fs_str(fd, "uid", uid) || fs_str(fd, "gid", gid) || fs_flag(fd, "forceuid") || fs_flag(fd, "forcegid") ||
-              fs_str(fd, "file_mode", "0600") || fs_str(fd, "dir_mode", "0700") || fs_flag(fd, "soft") || fs_str(fd, "echo_interval", "3");
-    if (!bad) {
-        if (q->user[0]) {
-            bad = fs_str(fd, "username", q->user) || (q->password[0] && fs_str(fd, "password", q->password));
-            if (!bad && q->domain[0]) bad = fs_str(fd, "domain", q->domain);
-            if (!bad) bad = fs_str(fd, "sec", "ntlmssp");
-        } else bad = fs_flag(fd, "guest");
+              fs_str(fd, "file_mode", "0600") || fs_str(fd, "dir_mode", "0700") ||
+              fs_flag(fd, "soft") || fs_str(fd, "echo_interval", "3");
+    if (!bad && user) {
+        bad = fs_str(fd, "username", user) || (password[0] && fs_str(fd, "password", password));
+        if (!bad && domain[0]) bad = fs_str(fd, "domain", domain);
+        if (!bad) bad = fs_str(fd, "sec", "ntlmssp");
     }
     int rc = bad ? -1 : fs_place(fd, dir);
     int e = errno;
     close(fd);
     errno = e;
     return rc;
+}
+
+/* The password given; without a user, the guest: first the anonymous session, then, if the server refuses that, its
+ * Guest account with an empty password, the way Windows lets guests in once password-protected sharing is off
+ * (anonymous sessions never reach a share there; GitHub #390). "Guest" is a fixed name, never the person's. */
+static int mount_smb(const AdminReq *r, const ShareReq *q, const char *dir) {
+    if (q->user[0]) return mount_smb_as(r, q, dir, q->user, q->domain, q->password);
+    if (!mount_smb_as(r, q, dir, NULL, "", "")) return 0;
+    if (errno != EACCES && errno != EPERM && errno != EKEYREJECTED && errno != EKEYREVOKED) return -1;
+    return mount_smb_as(r, q, dir, "Guest", "", "");
 }
 
 /* The NFS versions, newest first. NFSv3's lock daemon isn't there without nfs-common, so its locks
@@ -130,7 +144,7 @@ void share_act_mount(const AdminReq *r, const char *arg, size_t len) {
     explicit_bzero(buf, sizeof buf);
     if (rc) {
         rmdir(dir);
-        if (e == EACCES || e == EPERM || e == EKEYREJECTED) admin_err("share.denied", "name", q.share, NULL);
+        if (e == EACCES || e == EPERM || e == EKEYREJECTED || e == EKEYREVOKED) admin_err("share.denied", "name", q.share, NULL);
         else if (e == ENODEV) admin_err("share.noKernelSupport", NULL);
         else admin_err("share.mountFailed", "name", q.share, "errno", lerr_errno(e), NULL);
         return;

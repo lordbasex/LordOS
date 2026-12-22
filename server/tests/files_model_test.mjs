@@ -3,6 +3,7 @@ import { clampSide, SIDE_MIN, SIDE_MAX, viewFor, viewKey, folderViewsWith, clamp
 import { parseAddress, sshLine, remoteUri, hostAddress, looksDav, davOf } from '../../apps/files/connect.js';
 import { offersWay, foundHosts, connectedEntries, shareKind, netGroups, withHostName, shareParts } from '../../apps/files/netplaces.js';
 import { compareNames } from '../../sdk/collate.js';
+import { shareFolderParts, withShareNames } from '../../sdk/sharename.js';
 import { revealedPath, revealOffset } from '../../apps/files/reveal.js';
 import { normalColumns, visible, toggleColumn, moveColumn, resize, dropBefore, totalWidth, MIN_W, MAX_W } from '../../apps/files/columns.js';
 
@@ -143,6 +144,18 @@ for (const bad of ['', '.', '..', 'a/b', '../x', 'a\0b', null, 3]) eq(`reveal re
 eq('reveal relative dir', revealedPath('home', 'x'), null);
 eq('in sight', revealOffset({ y: 100, h: 30 }, 400, 0), null);
 eq('in sight scrolled', revealOffset({ y: 900, h: 30 }, 400, 700), null);
+// GitHub #490: the server's name wherever a share's folder is named (Files' tabs and path bar, the Terminal's title)
+const nas = { '192.168.1.25': 'NAS-SALON' };
+eq('share folder: its own folder', shareFolderParts('/media/alex/docs on 192.168.1.25', nas), { share: 'docs', host: 'NAS-SALON' });
+eq('share folder: a trailing slash', shareFolderParts('/run/media/alex/docs on 192.168.1.25/', nas), { share: 'docs', host: 'NAS-SALON' });
+eq('share folder: a folder inside is not it', shareFolderParts('/media/alex/docs on 192.168.1.25/2026', nas), null);
+eq('share folder: elsewhere is not it', shareFolderParts('/home/alex/docs on 192.168.1.25', nas), null);
+eq('share folder: no name known', shareFolderParts('/media/alex/docs on 10.0.0.9', nas), { share: 'docs', host: '10.0.0.9' });
+eq('names: a shell title', withShareNames('alex@pc: /media/alex/docs on 192.168.1.25/2026', nas), 'alex@pc: /media/alex/docs on NAS-SALON/2026');
+eq('names: at the end', withShareNames('docs on 192.168.1.25', nas), 'docs on NAS-SALON');
+eq('names: an unknown address kept', withShareNames('docs on 10.0.0.9/x', nas), 'docs on 10.0.0.9/x');
+eq('names: not an address followed by more', withShareNames('on 192.168.1.250', nas), 'on 192.168.1.250');
+eq('names: nothing known', withShareNames('docs on 192.168.1.25', undefined), 'docs on 192.168.1.25');
 eq('below: centred', revealOffset({ y: 1000, h: 30 }, 400, 0), 815);
 eq('above: centred, not below 0', revealOffset({ y: 50, h: 30 }, 400, 600), 0);
 eq('cut at the bottom', revealOffset({ y: 390, h: 30 }, 400, 0), 205);

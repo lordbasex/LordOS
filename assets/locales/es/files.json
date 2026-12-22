@@ -254,7 +254,7 @@
   "confirm.pasteMore": "y {count} más",
   "net.pickShare": "Elegí la carpeta a la que conectarte.",
   "net.badLogin": "No se aceptó ese usuario o contraseña.",
-  "net.noGuest": "Esta computadora no acepta invitados.",
+  "net.noGuestList": "Esta computadora no les muestra sus carpetas a los invitados. Escribí el nombre de la carpeta para conectarte como invitado.",
   "net.cantList": "Esta computadora no pudo listar sus carpetas acá. Escribí el nombre de la carpeta.",
   "connect.recent": "Recientes",
   "connect.services": "Servicios",

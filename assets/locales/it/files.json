@@ -254,7 +254,7 @@
   "confirm.pasteMore": "e altri {count}",
   "net.pickShare": "Scegli la cartella a cui connetterti.",
   "net.badLogin": "Utente o password non accettati.",
-  "net.noGuest": "Questo computer non accetta ospiti.",
+  "net.noGuestList": "Questo computer non mostra le sue cartelle agli ospiti. Digita il nome della cartella per connetterti come ospite.",
   "net.cantList": "Questo computer non ha potuto elencare qui le sue cartelle. Digita il nome della cartella.",
   "connect.recent": "Recenti",
   "connect.services": "Servizi",

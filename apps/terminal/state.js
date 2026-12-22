@@ -1,7 +1,8 @@
 // state.js — estado de la Terminal fuera de React: ventanas → pestañas → árbol de paneles
 // → sesiones. Vive a nivel de módulo para que minimizar una ventana (que desmonta su
 // contenido) no pierda pestañas ni shells; al cerrar la ventana se cierran sus sesiones.
-import { createStore, wm, term, clipboard, windows as wmWindows, workArea, errorText, t as T } from '@lordos/sdk';
+import { createStore, wm, term, clipboard, windows as wmWindows, workArea, errorText, settings, t as T } from '@lordos/sdk';
+import { shareFolderParts, withShareNames } from '../../sdk/sharename.js';
 import { getProfile, terminalSettings, saveTerminalSettings, toConfig, profileName } from './profiles.js';
 import { initialKeys, programExitOf } from './profilefields.js';
 import { ruleScore } from './autorules.js';
@@ -95,7 +96,12 @@ export const activeSid = (w) => activeTab(w)?.focus ?? null;
 
 export function sessionTitle(sid) {
   const m = meta.get()[sid] || {};
-  const base = m.title || (m.cwd ? basename(m.cwd.replace(/^\/home\/[^/]+/, '~')) || '~' : 'Terminal');   // nombre propio, igual en todos los idiomas
+  // a share's folder under its server's name, as Files shows it (GitHub #490), in the shell's title too; the prompt
+  // itself keeps the folder's real path
+  const names = settings.get().netHostNames;
+  const share = !m.title && m.cwd ? shareFolderParts(m.cwd, names) : null;
+  const base = m.title ? withShareNames(m.title, names) : share ? T('files.net.shareOn', { name: share.share, host: share.host })
+    : m.cwd ? withShareNames(basename(m.cwd.replace(/^\/home\/[^/]+/, '~')), names) || '~' : 'Terminal';   // nombre propio, igual en todos los idiomas
   return m.busy && m.process ? `${base} — ${m.process}` : base;
 }
 

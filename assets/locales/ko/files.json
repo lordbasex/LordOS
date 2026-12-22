@@ -246,7 +246,7 @@
   "confirm.pasteMore": "외 {count}개",
   "net.pickShare": "연결할 폴더를 선택하십시오.",
   "net.badLogin": "사용자 또는 암호가 받아들여지지 않았습니다.",
-  "net.noGuest": "이 컴퓨터는 게스트를 허용하지 않습니다.",
+  "net.noGuestList": "이 컴퓨터는 게스트에게 폴더를 보여 주지 않습니다. 게스트로 연결하려면 폴더 이름을 입력하십시오.",
   "net.cantList": "이 컴퓨터는 여기에서 폴더 목록을 보여 줄 수 없습니다. 폴더 이름을 입력하십시오.",
   "connect.recent": "최근 항목",
   "connect.services": "서비스",

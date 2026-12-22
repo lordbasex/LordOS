@@ -1157,8 +1157,12 @@ int fsops_name_too_long(const char *path) {
 }
 
 int fsops_resolve_stat(const char *path, char *target, size_t n, int *down) {
-    int r = fsops_resolve_target(path, target, n, NULL, 0, down);
-    if (r != -1) return r;
+    int d = 0;
+    int r = fsops_resolve_target(path, target, n, NULL, 0, &d);
+    if (down) *down = d;
+    /* a share that didn't answer in time is down, not read-only: the read-only answer below would realpath() into it
+     * (the wait fsops_share_down spares this thread) and tell Files the folder takes no changes (GitHub #491) */
+    if (r != -1 || d) return r;
     /* outside the writable roots: the same answer, read-only, where reading is allowed
      * (its folder resolved, the last name kept, so a link is described, not followed) */
     char full[PATH_MAX * 2], rdir[PATH_MAX];

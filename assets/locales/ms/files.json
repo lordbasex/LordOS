@@ -246,7 +246,7 @@
   "confirm.pasteMore": "dan {count} lagi",
   "net.pickShare": "Pilih folder untuk disambungkan.",
   "net.badLogin": "Pengguna atau kata laluan itu tidak diterima.",
-  "net.noGuest": "Komputer ini tidak menerima tetamu.",
+  "net.noGuestList": "Komputer ini tidak menunjukkan foldernya kepada tetamu. Taip nama folder untuk bersambung sebagai tetamu.",
   "net.cantList": "Komputer ini tidak dapat menyenaraikan foldernya di sini. Taip nama folder.",
   "connect.recent": "Terkini",
   "connect.services": "Perkhidmatan",

@@ -254,7 +254,7 @@
   "confirm.pasteMore": "na {count} zaidi",
   "net.pickShare": "Chagua folda ya kuunganisha nayo.",
   "net.badLogin": "Mtumiaji au nenosiri hilo halikukubaliwa.",
-  "net.noGuest": "Kompyuta hii haikubali wageni.",
+  "net.noGuestList": "Kompyuta hii haionyeshi wageni folda zake. Andika jina la folda ili uunganishe kama mgeni.",
   "net.cantList": "Kompyuta hii haikuweza kuorodhesha folda zake hapa. Andika jina la folda.",
   "connect.recent": "Za hivi karibuni",
   "connect.services": "Huduma",

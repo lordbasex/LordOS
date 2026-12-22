@@ -254,7 +254,7 @@
   "confirm.pasteMore": "e mais {count}",
   "net.pickShare": "Escolha a pasta à qual se conectar.",
   "net.badLogin": "Esse usuário ou senha não foi aceito.",
-  "net.noGuest": "Este computador não aceita convidados.",
+  "net.noGuestList": "Este computador não mostra as suas pastas a convidados. Digite o nome da pasta para se conectar como convidado.",
   "net.cantList": "Este computador não pôde listar suas pastas aqui. Digite o nome da pasta.",
   "connect.recent": "Recentes",
   "connect.services": "Serviços",

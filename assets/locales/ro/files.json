@@ -262,7 +262,7 @@
   "confirm.pasteMore": "și încă {count}",
   "net.pickShare": "Alegeți dosarul la care să vă conectați.",
   "net.badLogin": "Utilizatorul sau parola nu au fost acceptate.",
-  "net.noGuest": "Acest computer nu acceptă invitați.",
+  "net.noGuestList": "Acest computer nu își arată folderele oaspeților. Tastați numele folderului pentru a vă conecta ca oaspete.",
   "net.cantList": "Acest computer nu și-a putut lista dosarele aici. Scrieți numele dosarului.",
   "connect.recent": "Recente",
   "connect.services": "Servicii",
