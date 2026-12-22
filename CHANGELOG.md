@@ -40,6 +40,23 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Added
+- **Files: more sidebar options (GitHub #411).** Files → Settings → Sidebar gains, each one click:
+  - **Show the Sidebar**, a master switch (`settings.files.sidebarOff`, false by default: a new key with the old
+    behaviour, so no migration). Off, the window has no sidebar at all, nor its toolbar button and overlay in a narrow
+    window, and the files take the whole width; **View → Show Sidebar** brings it back too.
+  - **Show All Items**, on while no item is taken out: switching it turns every item of the sidebar on or off at once
+    (`setAllItems` in `apps/files/sidebarmodel.js`; anything else in `hiddenSide` is left alone).
+  - **Cloud**, a switch for the cloud accounts' section, the one section that couldn't be hidden (`cloud` joins
+    `SIDEBAR_ITEMS` and `hiddenSide`).
+  - A section with nothing left to show (every Favorite or every Location switched off, every tag colour hidden) no
+    longer keeps its title over nothing. With no Favorite shown, the title comes back with "Add to Favorites" while a
+    folder is dragged.
+  Three new texts in all 35 languages (`menu.showSidebar`, `settings.sidebarShow`, `settings.sidebarAll`). Tests:
+  `tests/files_sidebar_model_test.mjs` (master switch, all on/off, empty sections) and four new checks in
+  `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
+  on).
+
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
@@ -73,6 +90,18 @@ In development (the latest release is 0.8.10.2-beta).
     below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
 
 ### Fixed
+- **Files: each tab keeps its scroll position (GitHub #407, point 2).** Going from one tab to another and back put the
+  list at the top again: the files' view had one scroll position, reset whenever the tab or the place changed. Now each
+  tab remembers where its list was left, per place, and opens there when the person comes back to it; a tab that went to
+  another folder opens that folder at the top, as before. The offsets are kept in `apps/files/scrollmemo.js` (one record
+  per tab, at most 64, in a ref rather than the tabs' React state, so a scroll draws nothing more; a closed tab's record
+  goes); the icon and list views pass it to the SDK's `ScrollView`, which gains `resetTo` (where a new `resetKey` opens,
+  stopping at the end if the content is shorter and going on to that spot once it grows) and a third `onScroll` argument
+  with the offset it was asked for, so a folder still being listed doesn't overwrite the kept spot with a shorter one.
+  The split view (#506, not merged yet) can carry each pane's record when the panes swap: `swapScroll` and `copyScroll`
+  are in the model for it. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
+  scrolled to different spots, each found where it was left; another folder at the top), and seven new checks in
+  `tests/scrollview_reset_scene.mjs`. The column and gallery views keep their own behaviour.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
