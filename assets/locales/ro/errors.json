@@ -1081,6 +1081,8 @@
   "android.micFailed": "Setarea microfonului Android nu a putut fi schimbată",
   "android.othersRunning": "O altă persoană de pe acest computer folosește Android",
   "android.removeFailed": "Datele Android nu au putut fi eliminate",
+  "android.pkgBusy": "Alt program instalează sau elimină software. Nu s-a eliminat nimic: încearcă din nou când termină.",
+  "android.removePending": "Datele Android au fost eliminate, dar sistemul nu: alt program instalează sau elimină software. Apasă din nou „Elimină complet Android” când termină.",
   "android.notInstalled": "Suportul Android nu este instalat",
   "android.badPerson": "Android este doar pentru conturile persoanelor",
   "android.noSpace": "Nu există destul spațiu liber pentru a descărca Android (sunt necesari {need} GB)",

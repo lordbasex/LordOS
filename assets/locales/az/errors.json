@@ -1080,6 +1080,8 @@
   "android.micFailed": "Android-in mikrofon ayarı dəyişdirilə bilmədi",
   "android.othersRunning": "Bu kompüterdə başqa bir şəxs Android-dən istifadə edir",
   "android.removeFailed": "Android-in məlumatları silinə bilmədi",
+  "android.pkgBusy": "Başqa bir proqram proqram təminatı quraşdırır və ya silir. Heç nə silinmədi: o bitəndə yenidən cəhd edin.",
+  "android.removePending": "Android-in məlumatları silindi, amma sistemi silinmədi: başqa bir proqram proqram təminatı quraşdırır və ya silir. O bitəndə \"Android-i tamamilə sil\" düyməsini yenidən basın.",
   "android.notInstalled": "Android dəstəyi quraşdırılmayıb",
   "android.badPerson": "Android yalnız şəxslərin hesabları üçündür",
   "android.noSpace": "Android-i endirmək üçün kifayət qədər boş yer yoxdur ({need} GB lazımdır)",

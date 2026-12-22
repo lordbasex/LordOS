@@ -167,6 +167,38 @@ In development (the latest release is 0.8.10.2-beta).
   source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
   it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
   every other rclone line stays. 4 checks in `logfile_test.mjs`.
+- **Android: "Remove Android Completely" never leaves Android half removed (in development; VM test of the
+  `lordos-android-image` package, 2026-12-21).** With another package job holding dpkg (an update, apt in a terminal),
+  the removal deleted the person's Android data first, then `pkg-remove` failed with "dpkg is busy (is apt or another
+  installer running?)" and both packages stayed installed. Now `android-remove all` first checks the package engine's
+  own lock (`/var/lib/lordos/pkg/lock`, held while the Store downloads or updates) and dpkg's `lock-frontend` and
+  `lock` (`F_GETLK`; `droida_dpkg_busy`) and, while any is held, answers the new `android.pkgBusy` before it touches
+  anything: no microG or microphone choice cleared, no stop, no data deleted.
+  Settings says "Another program is installing or removing software. Nothing was removed: try again when it finishes."
+  A job that starts in the moment between `android-remove` and `pkg-remove` is waited for: `pkg-remove`'s busy answer
+  (`pkg.dpkgBusy` or `pkg.busy`) is tried again 5 times, 3 s apart, and then Settings says `android.removePending`
+  (the data is gone, the packages stay; pressing Remove Android Completely again removes them). No new admin action:
+  the check is inside the existing X5 action. `build/droid-admin-test` holds each of the three locks from a child
+  process and checks that nothing is touched; `android_offer_scene.mjs` checks the refusal, the retries,
+  `android.removePending` and that other errors aren't retried. On the test VM: with dpkg's two locks held, Android
+  kept running, its data, `~/Android` and both packages stayed, and the message showed; with the locks released, the
+  same button removed Android's data and both packages. (`~/Android` itself is not moved to the Trash, before this
+  change too: it holds the protected `~/Android/From LordOS`, so Trash refuses it.)
+- **Android: no stale "Android settings" after removing Android and turning it on again (in development; same VM
+  test).** `lord-droid-wm` writes the person's launcher entries (`~/.local/share/applications/waydroid.*.desktop`),
+  which a removal can't delete (that folder is protected for `lord-server`, and root doesn't write in a home), so
+  Settings → Android listed the removed Android's "Android settings" before the new one had ever started.
+  `lord.android.state()` gains `data` (the person's `/var/lib/lordos/android/<uid>`, made at Android's first start and
+  deleted by `android-remove`), and the launcher, the Dock's list and Settings leave Android's entries out while Android
+  isn't installed, has no images or has no data (`androidEntriesShown`, `sdk/androidentries.js`); they come back at the
+  first start, and its first sync sweeps the stale ones (between the start and that sync, an entry of an app the
+  removed Android had and the new one doesn't can show for a moment). Checked on the test VM: after the removal and turning on again, "The Android apps you install
+  appear here."; after Start Android, Android settings is listed again.
+- **Android: the switch's hint says the real download (in development).** "Turn on Android apps" said it "downloads
+  the Android system (about 2 GB)"; the b25b image package is 630,506,048 bytes to download and 2,605,004 KiB installed.
+  The hint now takes both numbers from the package engine's plan of the two packages and their dependencies
+  (`androidTurnOnSize`, `lord.pkg.plan`: "602 MB to download, 2.5 GB once installed" on the test VM), and says it
+  without numbers ("which takes a few GB once installed") when the plan can't, in all 35 languages.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
@@ -264,6 +296,9 @@ In development (the latest release is 0.8.10.2-beta).
   writes".
 
 ### Documentation
+- `docs/ANDROID-IMAGE-PACKAGE.md`: the measured sizes of `lordos-android-image_17.0~b25b` (`system.img`
+  2,314,706,944 bytes, `vendor.img` 352,804,864 bytes, the `.deb` 630,506,048 bytes, `Installed-Size: 2605004` KiB)
+  instead of "to be measured", and the removal's dpkg check and the hidden launcher entries.
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
   2026-12-21).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
   - **#487, ASUS K53SV** (0.8.10.1-beta, installed on a mechanical disk, legacy BIOS): Core i3-2310M, Intel HD

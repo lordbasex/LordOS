@@ -1080,6 +1080,8 @@
   "android.micFailed": "Não foi possível mudar o microfone do Android",
   "android.othersRunning": "Outra pessoa deste computador está usando o Android",
   "android.removeFailed": "Não foi possível remover os dados do Android",
+  "android.pkgBusy": "Outro programa está instalando ou removendo software. Nada foi removido: tente de novo quando ele terminar.",
+  "android.removePending": "Os dados do Android foram removidos, mas o sistema não: outro programa está instalando ou removendo software. Clique em “Remover o Android por completo” de novo quando ele terminar.",
   "android.notInstalled": "O suporte a Android não está instalado",
   "android.badPerson": "O Android é só para contas de pessoas",
   "android.noSpace": "Não há espaço livre suficiente para baixar o Android (são necessários {need} GB)",

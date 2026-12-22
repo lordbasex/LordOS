@@ -1079,6 +1079,8 @@
   "android.micFailed": "无法更改 Android 的麦克风设置",
   "android.othersRunning": "这台电脑上的其他人正在使用 Android",
   "android.removeFailed": "无法移除 Android 的数据",
+  "android.pkgBusy": "另一个程序正在安装或移除软件。没有移除任何内容：请在它完成后重试。",
+  "android.removePending": "Android 的数据已移除，但其系统未能移除：另一个程序正在安装或移除软件。请在它完成后再次点按“完全移除 Android”。",
   "android.notInstalled": "Android 支持未安装",
   "android.badPerson": "Android 仅供个人账户使用",
   "android.noSpace": "可用空间不足，无法下载 Android（需要 {need} GB）",

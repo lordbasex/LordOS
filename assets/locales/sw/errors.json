@@ -1080,6 +1080,8 @@
   "android.micFailed": "Mpangilio wa maikrofoni wa Android haukuweza kubadilishwa",
   "android.othersRunning": "Mtu mwingine kwenye kompyuta hii anatumia Android",
   "android.removeFailed": "Data ya Android haikuweza kuondolewa",
+  "android.pkgBusy": "Programu nyingine inasakinisha au kuondoa programu. Hakuna kilichoondolewa: jaribu tena itakapomaliza.",
+  "android.removePending": "Data ya Android imeondolewa, lakini mfumo wake haujaondolewa: programu nyingine inasakinisha au kuondoa programu. Bonyeza Ondoa Android kabisa tena itakapomaliza.",
   "android.notInstalled": "Usaidizi wa Android haujasakinishwa",
   "android.badPerson": "Android ni kwa akaunti za watu pekee",
   "android.noSpace": "Hakuna nafasi ya kutosha kupakua Android (inahitajika GB {need})",

@@ -36,11 +36,15 @@ lord.android = {
 };
 // requests answered OK on the next turn once answering is on (0: "not sent", the refusals' part of the scene)
 let answer = false, nextId = 1;
+// refuse: action → the code line its next answers carry (each entry used once per answer while its count lasts)
+const refuse = {};
 lord.admin = new Proxy({ available: () => true, request: (action, arg) => {
   asked.push(`${action} ${arg}`);
   if (!answer) return 0;
   const id = nextId++;
-  setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0);
+  const r = refuse[action];
+  if (r && r.left > 0) { r.left--; setTimeout(() => globalThis.__lordAdmin(id, 'ERR', r.code), 0); }
+  else setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0);
   return id;
 } }, { get: (o, k) => (k in o ? o[k] : () => undefined) });
 // the package engine's plan and the free space (0.8.10.3: the images are the lordos-android-image package)
@@ -72,7 +76,10 @@ offeredBySource = true;
 refreshAndroidSys();
 await flush();
 check('offered by a source: Settings mode off (the switch)', androidOfferNow() === 'off', androidOfferNow());
-check('offered by a source: the switch is shown', shown('android.settings.turnOnHint') && !shown('android.settings.soon'));
+check('offered by a source: the switch is shown', (shown('android.settings.turnOnHint') || shown('android.settings.turnOnHintSize')) && !shown('android.settings.soon'));
+// 0.8.10.3: the hint says the plan's sizes (never a fixed "about 2 GB")
+check('the hint: the plan\'s download and installed size', shown('android.settings.turnOnHintSize') && AS.androidTurnOnSize() !== null
+  && AS.androidTurnOnSize().download === 1.2 * GB, JSON.stringify(AS.androidTurnOnSize()));
 check('offered by a source: the Store starts its Android apps', storeState.get().available === true, JSON.stringify(storeState.get().available));
 
 // 2b. turning it on: one pkg-install of the launcher and the image package, never the old download (X11), after a
@@ -102,6 +109,36 @@ check('remove all: android-remove all, then pkg-remove of both packages',
 asked.length = 0;
 await AS.removeAndroid(false);
 check('remove data: no package removed', JSON.stringify(asked) === JSON.stringify(['android-remove data']), JSON.stringify(asked));
+// 0.8.10.3 (VM test): dpkg busy. android-remove all refuses before it touches anything: no pkg-remove follows
+const noWait = () => Promise.resolve();
+asked.length = 0;
+refuse['android-remove'] = { code: 'android.pkgBusy', left: 1 };
+err = null;
+try { await AS.removeAndroid(true, { wait: noWait }); } catch (e) { err = e; }
+check('remove all while dpkg is busy: android.pkgBusy, no pkg-remove', !!err && err.code === 'android.pkgBusy'
+  && JSON.stringify(asked) === JSON.stringify(['android-remove all']), JSON.stringify({ code: err && err.code, asked }));
+// a job that starts between the two: pkg-remove is tried again and then goes through
+asked.length = 0;
+refuse['pkg-remove'] = { code: 'pkg.dpkgBusy', left: 2 };
+err = null;
+try { await AS.removeAndroid(true, { wait: noWait }); } catch (e) { err = e; }
+check('remove all: a busy pkg-remove is tried again until it works', !err && asked.filter((a) => a.startsWith('pkg-remove')).length === 3,
+  JSON.stringify({ err: err && err.code, asked }));
+// still busy after every try: android.removePending (the data is gone; the button finishes it later)
+asked.length = 0;
+refuse['pkg-remove'] = { code: 'pkg.busy', left: 99 };
+err = null;
+try { await AS.removeAndroid(true, { wait: noWait }); } catch (e) { err = e; }
+check('remove all: still busy after the tries: android.removePending', !!err && err.code === 'android.removePending'
+  && asked.filter((a) => a.startsWith('pkg-remove')).length === 5, JSON.stringify({ code: err && err.code, asked }));
+// any other refusal of pkg-remove is said as it is, never retried
+asked.length = 0;
+refuse['pkg-remove'] = { code: 'pkg.notInstalled', left: 1 };
+err = null;
+try { await AS.removeAndroid(true, { wait: noWait }); } catch (e) { err = e; }
+check('remove all: another pkg-remove error is not retried', !!err && err.code === 'pkg.notInstalled'
+  && asked.filter((a) => a.startsWith('pkg-remove')).length === 1, JSON.stringify({ code: err && err.code, asked }));
+delete refuse['pkg-remove'];
 answer = false;
 
 // 3. installed (the maintainer's PC), no source carries it: still offered
