@@ -1736,6 +1736,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-split-scene (apps/files/splitmodel.js, splitpane.jsx)" node tests/menubar_test.mjs files_split_scene.mjs
     else skip "files-split-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#407 point 2 with #506) Files' split view: each pane keeps its scroll through F3 and Tab (scrollmemo.js OTHER)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-splitscroll-scene (apps/files/index.jsx, splitpane.jsx, scrollmemo.js swapScroll/copyScroll)" node tests/menubar_test.mjs files_splitscroll_scene.mjs
+    else skip "files-splitscroll-scene" "node and the repository's node_modules (npm install)"; fi
     # Files' Undo and Redo: Move to Trash comes back from the Trash, a move goes back, a taken name refuses the undo
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-undo-scene (apps/files/undo.js, sdk/fileundomodel.js)" node tests/menubar_test.mjs files_undo_scene.mjs

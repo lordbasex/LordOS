@@ -202,6 +202,12 @@ In development (the latest release is 0.8.10.2-beta).
   Changing the view (icons, list) opens the new one at the top. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
   scrolled to different spots, each found where it was left; another folder at the top), and seven new checks in
   `tests/scrollview_reset_scene.mjs`. The column and gallery views keep their own behaviour.
+  With the split view (#506) each pane keeps its own spot too: F3 opens the other pane where the active one is
+  scrolled to (`copyScroll`), Tab swaps the two records with the panes (`swapScroll`, and the active side is part of
+  both scroll keys, so two panes at one place still take their own offset), F3 off drops the other pane's record, and
+  the other pane's list reports and opens at its offset in the `OTHER` slot (`apps/files/splitpane.jsx`). Test:
+  `tests/files_splitscroll_scene.mjs` (8 checks: F3 at the active pane's spot, Documents and Images scrolled apart
+  through two Tabs, F3 off and on; 5 of them fail without the wiring).
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error

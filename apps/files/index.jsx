@@ -29,7 +29,7 @@ import { connectedEntries, netGroups } from './netplaces.js';
 import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
 import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder, setSidebarShown } from './prefs.js';
-import { placeKey, scrollFor, noteScroll, forgetScroll } from './scrollmemo.js';
+import { placeKey, scrollFor, noteScroll, forgetScroll, swapScroll, copyScroll, OTHER } from './scrollmemo.js';
 import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
@@ -902,6 +902,9 @@ export default function Files() {
   const pendingMenu = useRef(null);
   const toggleSplit = () => {
     if (renaming) commitRename();
+    // #407: a new other pane opens where the active pane is scrolled to (both show the same place); closed, its record goes
+    if (split) forgetScroll(scrollMemo.current, OTHER);
+    else copyScroll(scrollMemo.current, tab.id, OTHER);
     setSplit((s) => splitToggle(s, tab));
   };
   // how: { select, ev } an item of the other pane pressed (selected, and dragged if the pointer moves on), { context: ev }
@@ -911,6 +914,8 @@ export default function Files() {
     if (renaming) commitRename();
     cancelSlow();
     const r = swapPanes(tab, split, selected);
+    // #407: the scroll offsets swap with the panes, so each list stays where it was
+    swapScroll(scrollMemo.current, tab.id);
     let picked = r.selected;
     if (how.select) picked = picked.includes(how.select) ? picked : [how.select];
     setTabs((ts) => ts.map((x, i) => (i === active ? r.tab : x)));
@@ -1402,7 +1407,9 @@ export default function Files() {
   const viewCtx = {
     scrollAt: scrollFor(scrollMemo.current, tab.id, placeK),
     onScrollAt: (y) => noteScroll(scrollMemo.current, tab.id, placeK, y),
-    scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    // a new place opens at the top; the split view's side is in it, so a swap of two panes at one place still takes each
+    // pane's own offset (the views move with their side, scrollmemo.js swapScroll)
+    scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}|${split ? split.side : ''}`,
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
@@ -1801,6 +1808,8 @@ export default function Files() {
                 <OtherPane pane={split.other} sel={split.sel} dnd={dnd} hidden={hidden} launcherApps={launcherApps} foldersFirst={prefs.foldersFirst}
                   showExtensions={prefs.showExtensions} columns={columns} contentW={paneW} cut={cut} statOf={statOf} onActivate={activatePane}
                   remote={(dir) => (fs.isRemote(dir) ? rdirs.get(dir) : null)}
+                  side={split.side} scrollAt={scrollFor(scrollMemo.current, OTHER, placeKey(split.other.loc))}
+                  onScrollAt={(y) => noteScroll(scrollMemo.current, OTHER, placeKey(split.other.loc), y)}
                   emptyText={split.other.loc.type === 'network' || split.other.loc.type === 'search' ? tr('files.split.clickToShow') : split.other.loc.type === 'trash' ? tr('files.trashEmpty') : tr('files.empty')} />
               </View>
             ),

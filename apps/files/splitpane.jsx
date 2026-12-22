@@ -33,8 +33,10 @@ const noop = () => {};
 
 // The pane without the keys. pane: its fields (splitmodel.js paneOf); sel: its selection (paths); onActivate(how):
 // { select, ev } for an item pressed, { context: ev, select? } for a right click, {} for the empty space.
-// remote(dir): the last listing of a slow folder (Files' rdirs), or null for a local one.
-export function OtherPane({ pane, sel, dnd, hidden, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, emptyText, onActivate, statOf }) {
+// remote(dir): the last listing of a slow folder (Files' rdirs), or null for a local one. side: the active pane's side
+// (splitmodel.js), in the scroll key so a swap takes the kept offset again. scrollAt / onScrollAt: the offset its list
+// opens at and the callback for a scroll (scrollmemo.js, slot OTHER, #407).
+export function OtherPane({ pane, sel, dnd, hidden, launcherApps, foldersFirst, showExtensions, columns, contentW, cut, remote, emptyText, onActivate, statOf, side, scrollAt, onScrollAt }) {
   const version = useStore(fsVersion);
   const tags = useStore(tagStore);
   const arcVer = useStore(archiveVersion);
@@ -51,7 +53,9 @@ export function OtherPane({ pane, sel, dnd, hidden, launcherApps, foldersFirst, 
   const groups = useMemo(() => groupEntries(sortEntries(entries, sort, sortOpts), pane.group || 'none', tr), [entries, sort.by, sort.desc, foldersFirst, pane.group]);
   const selected = useMemo(() => new Set(sel || []), [sel]);
   const ctx = {
-    scrollKey: `other|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}`,
+    scrollKey: `other|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${side || ''}`,
+    // where this pane's list was left (scrollmemo.js, slot OTHER, #407): it comes back after a swap of the panes
+    scrollAt: scrollAt || 0, onScrollAt,
     selected, cut: cut || NO_SET, renaming: null, dnd, hidden, expanded: NO_SET, showFolder: loc.type === 'recent' || loc.type === 'tag',
     emptyText: r && !r.entries ? tr('files.loading') : emptyText,
     // a right press waits for its context menu event (fired on release over the same node: runtime/events.js)
