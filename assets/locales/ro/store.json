@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "O actualizare a fost întreruptă",
+  "unfinished.text": "Unele pachete au rămas actualizate pe jumătate, probabil pentru că computerul a repornit în mijlocul unei actualizări. Finalizați-o acum; se instalează și celelalte actualizări.",
+  "unfinished.finish": "Finalizați actualizarea",
   "ai.addSource": "Adaugă depozitul producătorului",
   "ai.adding": "Se adaugă…",
   "ai.intro": "Selecția LordOS de unelte IA: agenți care programează alături de dvs., editoare și motoare care rulează modele și transformă vorbirea în text pe acest computer. Aplicațiile al căror producător are un depozit semnat provin din acesta, cu cheia producătorului fixată de LordOS; celelalte provin din depozitul semnat al LordOS, compilate de LordOS din surse verificate sau copiate după verificarea semnăturii producătorului.",

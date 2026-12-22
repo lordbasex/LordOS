@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Una actualización quedó interrumpida",
+  "unfinished.text": "Algunos paquetes quedaron a medio actualizar, probablemente porque el ordenador se reinició en medio de una actualización. Puedes terminarla ahora; también se instalan las demás actualizaciones.",
+  "unfinished.finish": "Terminar la actualización",
   "ai.addSource": "Añadir el repositorio del fabricante",
   "ai.adding": "Añadiendo…",
   "ai.intro": "La selección de herramientas de IA de LordOS: agentes que programan contigo, editores, y motores que corren modelos y pasan voz a texto en este equipo. Las apps cuyo fabricante tiene un repositorio firmado vienen de ese repositorio, con la clave del fabricante fijada por LordOS; las demás vienen del repositorio firmado de LordOS, armadas por LordOS desde fuentes verificadas o copiadas después de comprobar la firma del fabricante.",

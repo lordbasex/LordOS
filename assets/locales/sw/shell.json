@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Zima kompyuta sasa?",
   "power.shuttingDown": "Inazima…",
+  "power.updating": "Masasisho yanasakinishwa sasa hivi. Ukiendelea, yataachwa nusu: ni bora kusubiri hadi yamalizike.",
   "power.unavailable": "Kipindi hiki hakiwezi kuwasha upya wala kuzima kompyuta.",
   "recent.none": "Hakuna vipengee vya hivi karibuni",
   "remote.blockedBody": "{ip} imeshindwa kuingia mara 3 na imezuiwa kwa dakika {minutes}.",

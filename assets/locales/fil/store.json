@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Naputol ang isang update",
+  "unfinished.text": "May mga package na hindi natapos ang update, marahil dahil nag-restart ang computer sa kalagitnaan nito. Tapusin ito ngayon; mai-install din ang iba pang update.",
+  "unfinished.finish": "Tapusin ang Update",
   "ai.addSource": "Idagdag ang repository ng gumawa",
   "ai.adding": "Idinadagdag…",
   "ai.intro": "Ang pinili ng LordOS na mga AI tool: mga agent na nagko-code kasama mo, mga editor, at mga engine na nagpapatakbo ng mga model at ginagawang teksto ang pagsasalita sa computer na ito. Ang mga app na may naka-sign na repository ang gumawa ay doon nanggagaling, kasama ang key ng gumawa na naka-pin ng LordOS; ang iba ay mula sa naka-sign na repository ng LordOS, binuo ng LordOS mula sa mga verified na source o kinopya pagkatapos suriin ang signature ng gumawa.",

@@ -315,7 +315,7 @@ function InstalledPage({ query, filter: initial, only = null, empty = null, onNa
   const [removing, setRemoving] = useState(null);
   const [msg, setMsg] = useState(null);
   useEffect(() => { if (initial) setFilter(filterOk(initial)); }, [initial]);
-  useStore(debian.state);
+  debian.useGen(); debian.useOwners();   // which package brought an app (canRemove); never a job's progress lines (0.8.10.3)
   const fhJob = useStore(flathub.state, (st) => st.job);
   const mine = only ? apps.filter((a) => systemOf(a) === only) : apps;
   const shown = filterInstalled(mine, only ? 'all' : filter).filter((a) => matches(query, [a.name, a.id, a.genericName], [a.comment]));

@@ -295,6 +295,7 @@
   },
   "power.shutdownTitle": "要立即将电脑关机吗？",
   "power.shuttingDown": "正在关机…",
+  "power.updating": "正在安装更新。如果继续，更新将只完成一半：最好等待更新完成。",
   "power.unavailable": "此会话无法重新启动电脑或将其关机。",
   "recent.none": "没有最近使用的项目",
   "remote.blockedBody": "{ip} 登录失败 3 次，已被阻止 {minutes} 分钟。",

@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Yeniləmə yarımçıq kəsildi",
+  "unfinished.text": "Bəzi paketlər yarımçıq yenilənib, çox güman ki, kompüter yeniləmənin ortasında yenidən başlayıb. İndi tamamlayın; digər yeniləmələr də quraşdırılır.",
+  "unfinished.finish": "Yeniləməni tamamla",
   "ai.addSource": "İstehsalçının repozitoriyasını əlavə et",
   "ai.adding": "Əlavə edilir…",
   "ai.intro": "LordOS-un süni intellekt alətləri seçimi: sizinlə birlikdə kod yazan agentlər, redaktorlar və bu kompüterdə modelləri işlədən və nitqi mətnə çevirən mühərriklər. İstehsalçısının imzalanmış repozitoriyası olan tətbiqlər oradan gəlir, istehsalçının açarı LordOS tərəfindən sabitlənir; digərləri LordOS-un imzalanmış repozitoriyasından gəlir, LordOS tərəfindən yoxlanılmış mənbələrdən qurulur və ya istehsalçının imzası yoxlandıqdan sonra kopyalanır.",

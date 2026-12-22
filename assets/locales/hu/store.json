@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Egy frissítés megszakadt",
+  "unfinished.text": "Néhány csomag csak félig frissült, valószínűleg azért, mert a számítógép frissítés közben újraindult. Fejezze be most; a többi frissítés is települ.",
+  "unfinished.finish": "Frissítés befejezése",
   "ai.addSource": "A készítő tárolójának hozzáadása",
   "ai.adding": "Hozzáadás…",
   "ai.intro": "A LordOS MI-eszköz-válogatása: Önnel együtt kódoló ügynökök, szerkesztők, valamint modelleket futtató és beszédet szöveggé alakító motorok ezen a számítógépen. Azok az alkalmazások, amelyek készítőjének aláírt tárolója van, onnan érkeznek, a készítő LordOS által rögzített kulcsával; a többi a LordOS aláírt tárolójából érkezik, amelyeket a LordOS ellenőrzött forrásokból épít, vagy a készítő aláírásának ellenőrzése után másol át.",

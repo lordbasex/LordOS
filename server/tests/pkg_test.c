@@ -17,6 +17,7 @@
 #include "pkg/pin.h"
 #include "pkg/pkg.h"
 #include "pkg/resolve.h"
+#include "pkg/progline.h"
 #include "pkg/status.h"
 #include "pkg/xz.h"
 #include "errcode.h"
@@ -24,6 +25,7 @@
 #include <fcntl.h>
 #include <pwd.h>
 #include <stdarg.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -873,6 +875,7 @@ static void touch_dir(const char *dir, long sec) {
     struct timespec ts[2] = { { sec, 0 }, { sec, 0 } };
     utimensat(AT_FDCWD, dir, ts, 0);
 }
+static void *warm_thread(void *info) { dpkg_owner_warm(info); return NULL; }
 static void test_dpkg_owner(const char *dir) {
     char info[512], out[128];
     snprintf(info, sizeof info, "%s/dpkg-info", dir);
@@ -931,6 +934,63 @@ static void test_dpkg_owner(const char *dir) {
     unlink(nodir);
     touch_dir(info, 3000);
     CHECK(dpkg_owner(info, "/usr/share/applications/vlc.desktop", out, sizeof out), "removed package: no owner");
+    /* (0.8.10.3) read by a worker: the next question uses its table, even while dpkg goes on writing the folder */
+    write_list(info, "vlc.list", "/usr/share/applications/vlc.desktop\n");
+    touch_dir(info, 4000);
+    pthread_t th;
+    CHECK(!pthread_create(&th, NULL, warm_thread, info) && !pthread_join(th, NULL), "the worker");
+    touch_dir(info, 5000);
+    write_list(info, "vlc.list", "/usr/bin/cvlc\n");
+    CHECK(!dpkg_owner(info, "/usr/share/applications/vlc.desktop", out, sizeof out) && !strcmp(out, "vlc"), "the worker's table: [%s]", out);
+    dpkg_owner_warm(NULL);
+    dpkg_owner_warm("/nonexistent-dir");
+}
+
+/* (0.8.10.3) an update that was cut short: dpkg's journal, or packages it left between two states */
+static void test_unfinished(const char *dir) {
+    char a[512], p[700], half[4][129];
+    int nh = -1;
+    snprintf(a, sizeof a, "%s/dpkgadm", dir);
+    mkdir(a, 0755);
+    CHECK(!dpkg_unfinished(a, half, 4, &nh) && nh == 0, "nothing there");
+    write_list(a, "status", "Package: a\nStatus: install ok installed\nVersion: 1\n\nPackage: b\nStatus: deinstall ok config-files\n\n");
+    CHECK(!dpkg_unfinished(a, half, 4, &nh) && nh == 0, "installed and config-files are whole");
+    snprintf(p, sizeof p, "%s/updates", a);
+    mkdir(p, 0755);
+    CHECK(!dpkg_unfinished(a, NULL, 0, NULL), "an empty journal");
+    write_list(p, "0001", "Package: a\n");
+    CHECK(dpkg_unfinished(a, NULL, 0, NULL), "a journal: cut short");
+    snprintf(p, sizeof p, "%s/updates/0001", a);
+    unlink(p);
+    static const char *const st[] = { "unpacked", "half-configured", "triggers-awaited", "triggers-pending" };
+    for (int i = 0; i < 4; i++) {
+        snprintf(p, sizeof p, "Package: a\nStatus: install ok %s\nVersion: 1\n\n", st[i]);
+        write_list(a, "status", p);
+        CHECK(dpkg_unfinished(a, half, 4, &nh) && nh == 0, "%s", st[i]);
+    }
+    write_list(a, "status", "Package: aa\nStatus: install reinstreq half-installed\n\nPackage: bb\nStatus: deinstall ok half-installed\n\n"
+                            "Package: ../x\nStatus: install ok half-installed\n\nPackage: cc\nStatus: install reinstreq half-configured\n");
+    CHECK(dpkg_unfinished(a, half, 4, &nh) && nh == 2 && !strcmp(half[0], "aa") && !strcmp(half[1], "cc"), "half installed: %d", nh);
+    CHECK(dpkg_unfinished(a, half, 1, &nh) && nh == 1, "no more than asked");
+    CHECK(!dpkg_running(a), "no lock file");
+    snprintf(p, sizeof p, "%s/lock-frontend", a);
+    int fd = open(p, O_RDWR | O_CREAT, 0600);
+    CHECK(fd >= 0 && !dpkg_running(a), "nobody holds it");
+    struct flock fl = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    CHECK(!fcntl(fd, F_SETLK, &fl) && dpkg_running(a), "held");
+    close(fd);
+    CHECK(!dpkg_running(a), "let go");
+}
+
+/* (0.8.10.3) which progress lines the helper sends (progline.h) */
+static void test_progline(void) {
+    ProgLine p = { 0 };
+    int sent = 0;
+    for (int i = 0; i < 1000; i++) sent += progline_due(&p, "index", (uint64_t)i, 1000, 5000 + i);
+    CHECK(sent == 5, "1000 steps in a second: %d lines", sent);
+    CHECK(progline_due(&p, "index", 1000, 1000, 6000), "the end always goes");
+    CHECK(progline_due(&p, "unpack", 1, 9, 6001) && !progline_due(&p, "unpack", 2, 9, 6002), "a new phase at once, its next step not");
+    CHECK(progline_due(&p, "unpack", 3, 9, 100), "a clock that went back never silences it");
 }
 
 /* (0.8.8.9) i386 multiarch (docs/PACKAGES.md, "Multiarch"): the i386 lists as their own "name:i386"
@@ -1550,6 +1610,8 @@ int main(int argc, char **argv) {
     test_android_image(dir);
     test_pins(dir);
     test_dpkg_owner(dir);
+    test_progline();
+    test_unfinished(dir);
     test_multiarch(dir);
     test_steam_vulkan(dir);
     test_handover(dir);

@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Computer jetzt ausschalten?",
   "power.shuttingDown": "Wird ausgeschaltet …",
+  "power.updating": "Gerade werden Updates installiert. Wenn du fortfährst, bleiben sie unvollständig: Warte besser, bis sie fertig sind.",
   "power.unavailable": "Diese Sitzung kann den Computer nicht neu starten oder ausschalten.",
   "recent.none": "Keine benutzten Objekte",
   "remote.blockedBody": "{ip} hat sich 3-mal falsch angemeldet und ist für {minutes} min gesperrt.",

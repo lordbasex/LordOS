@@ -32,6 +32,13 @@ typedef struct {
  * files on the system (installed, unpacked, half-configured, triggers-*). 0 ok. */
 int  status_load(Status *s, const char *path, const char *arch);
 void status_free(Status *s);
+/* 1 when dpkg was cut short (a power cut, a restart in the middle of an update): it left its journal (<admin>/updates) or
+ * packages half installed, unpacked or not configured in <admin>/status. half gets the names of those cut in the middle
+ * of their files (half-installed, or marked reinstreq; up to max): dpkg can only install them again; *nhalf how many. half may be NULL. */
+int  dpkg_unfinished(const char *admin, char (*half)[129], int max, int *nhalf);
+/* 1 while someone holds dpkg's front-end lock (an update running here, or apt in a terminal): what is unfinished then
+ * is being done. Reads /proc/locks. */
+int  dpkg_running(const char *admin);
 /* Installed package with that key, or NULL: "name" is the native (or all) one, "name:i386" the i386 one. */
 const StPkg *status_find(const Status *s, const char *name, size_t n);
 
@@ -46,6 +53,8 @@ const StPkg *status_find(const Status *s, const char *name, size_t n);
 #define DPKG_OWNER_MAX_LISTS 50000
 #define DPKG_OWNER_MAX_ENTRIES 20000
 int dpkg_owner(const char *info, const char *path, char *out, size_t n);
+/* On any thread: reads the lists now, for the dpkg_owner calls that follow (which then don't, unless they changed). */
+void dpkg_owner_warm(const char *info);
 
 /* dpkg's native architecture (amd64, arm64…), according to the machine. */
 const char *pkg_native_arch(void);

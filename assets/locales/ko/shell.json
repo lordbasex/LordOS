@@ -295,6 +295,7 @@
   },
   "power.shutdownTitle": "지금 컴퓨터를 종료하겠습니까?",
   "power.shuttingDown": "시스템 종료 중…",
+  "power.updating": "지금 업데이트를 설치하고 있습니다. 계속하면 업데이트가 중간에 끊깁니다. 끝날 때까지 기다리는 것이 좋습니다.",
   "power.unavailable": "이 세션에서는 컴퓨터를 재시동하거나 종료할 수 없습니다.",
   "recent.none": "최근 사용 항목 없음",
   "remote.blockedBody": "{ip}이(가) 로그인에 3번 실패하여 {minutes}분 동안 차단되었습니다.",

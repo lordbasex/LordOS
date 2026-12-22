@@ -29,6 +29,7 @@
  * closes the connection, and with it the resident processes (wpa_supplicant, VPN, DHCP). */
 #include "admin.h"
 #include "adminline.h"
+#include "adminwait.h"
 #include "lordlog.h"
 #include "pkg/pkg.h"
 #include "net/net.h"
@@ -1113,6 +1114,8 @@ static int write_all(const char *p, size_t n) {
     return 0;
 }
 
+static AdminWait waiting;                /* sent and not answered yet (adminwait.h) */
+
 int admin_send(const char *action, const char *arg, size_t len) {
     if (sock < 0 || !admin_known(action) || len > ADMIN_ARG_MAX || memchr(arg, 0, len)) return -1;
     char head[128];
@@ -1120,6 +1123,7 @@ int admin_send(const char *action, const char *arg, size_t len) {
     if (next_id > 1 << 30) next_id = 1;
     int n = snprintf(head, sizeof head, "%d %s %zu\n", id, action, len);
     if (write_all(head, (size_t)n) || write_all(arg, len)) return -1;
+    adminwait_sent(&waiting, id);
     return id;
 }
 
@@ -1151,6 +1155,7 @@ static void dispatch_one(char *line, size_t n, void *arg) {
         line_id = id;
         memmove(fdq, fdq + 1, (size_t)(--fdq_n) * sizeof *fdq);
     }
+    adminwait_line(&waiting, id, kind);
     if (sp) { *sp = 0; fn(id, kind, sp + 1); } else fn(id, kind, "");
     if (line_fd >= 0) { close(line_fd); line_fd = -1; }
     line_id = 0;
@@ -1176,7 +1181,15 @@ void admin_dispatch(void (*fn)(int id, const char *kind, const char *text)) {
                 if (fdq_n < (int)(sizeof fdq / sizeof *fdq)) fdq[fdq_n++] = fd; else close(fd);
             }
         }
-        if (r <= 0) { if (r == 0) { close(sock); sock = -1; } break; }
+        if (r <= 0) {
+            if (r == 0 || (errno != EAGAIN && errno != EINTR)) {
+                close(sock);
+                sock = -1;
+                fprintf(stderr, "admin: the privileged helper is gone: %d request(s) answered as failed\n", waiting.n);
+                adminwait_fail(&waiting, fn);
+            }
+            break;
+        }
         AdminLineRd rd = { rbuf, sizeof rbuf, rlen + (size_t)r, rskip };
         adminline_scan(&rd, dispatch_one, &fn);
         rlen = rd.len;

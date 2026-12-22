@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Une mise à jour a été interrompue",
+  "unfinished.text": "Certains paquets sont restés à moitié mis à jour, sans doute parce que l’ordinateur a redémarré pendant une mise à jour. Terminez-la maintenant ; les autres mises à jour sont installées aussi.",
+  "unfinished.finish": "Terminer la mise à jour",
   "ai.addSource": "Ajouter le dépôt de l’éditeur",
   "ai.adding": "Ajout…",
   "ai.intro": "La sélection d’outils d’IA de LordOS : des agents qui codent avec vous, des éditeurs et des moteurs qui exécutent des modèles et transcrivent la voix sur cet ordinateur. Les apps dont l’éditeur dispose d’un dépôt signé en proviennent, avec la clé de l’éditeur épinglée par LordOS ; les autres viennent du dépôt signé de LordOS, compilées par LordOS à partir de sources vérifiées ou copiées après vérification de la signature de l’éditeur.",

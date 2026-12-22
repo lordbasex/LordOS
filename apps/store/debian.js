@@ -6,7 +6,7 @@ import { createElement as h, memo as memoComponent, useCallback, useEffect, useR
 import {
   View, Text, Image, Button, EmptyState, GroupBox, useTheme, useStore, createStore, admin, formatBytes, formatDate,
   refreshApps, launchApp, useLauncherApps, LetterIcon, typeScale, spacing, direction, t, locale, errorText, statusText,
-  Markdown, Toggle, LordOSLogo, session, lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs,
+  Markdown, Toggle, fs, LordOSLogo, session, lordosUpdate, restartNeeded, updatePrefs, setUpdatePrefs,
 } from '@lordos/sdk';
 import { Suggested } from './suggested.js';
 import { Card, CardGrid, Facts, Pill, Shelf } from './ui.js';
@@ -24,10 +24,13 @@ const lang2 = () => (locale.get().lang || 'en').split('-')[0];
 // A job's progress changes state.job several times a second (pkg.c: a download line every 250 ms, and every line of
 // dpkg's output while it unpacks): only Progress reads all of it. Every other part selects what it shows (the
 // generation, whether a job runs), so a progress line re-renders the progress box, not the whole Store (#498: a
-// 0.8.9 guest's desktop froze while it downloaded its update).
+// 0.8.9 guest's desktop froze while it downloaded its update). No module of the Store subscribes to all of it: they use
+// debian.useGen, useBusy and useFailed (0.8.10.3: Installed, the sections' Settings, the suggestions and an AI app's
+// page still did, and Installed drew itself again for every line; tests/store_progress_scene.mjs goes through the pages).
 const state = createStore({ gen: 0, job: null, msg: null });
 const useGen = () => useStore(state, (s) => s.gen);
 const useBusy = () => useStore(state, (s) => !!s.job);
+const useFailed = () => useStore(state, (s) => !!(s.msg && !s.msg.ok));
 const bump = () => state.set((s) => ({ ...s, gen: s.gen + 1 }));
 admin.onEvent((text) => {
   if (text === 'pkg index' || text === 'pkg changed') { bump(); if (text === 'pkg changed') refreshApps(); }
@@ -35,24 +38,47 @@ admin.onEvent((text) => {
 
 // Runs a package action showing its progress ("progress <phase> <done> <total>"). The other LOG
 // lines and the final OK are status code lines (server/src/pkg/pkg.c), shown with statusText().
+// The lines are gathered and the box changes at most every JOB_MS: dpkg writes hundreds a second and only the last few
+// are shown.
+const JOB_MS = 120;
 function runJob(action, arg, title) {
   state.set((s) => ({ ...s, job: { title, phase: '', done: 0, total: 0, log: [] }, msg: null }));
+  let now = null, log = [], timer = null, at = 0;
+  const show = () => {
+    timer = null;
+    at = Date.now();
+    const lines = log.map((l) => statusText(l));
+    state.set((s) => (s.job ? { ...s, job: { ...s.job, ...now, log: lines } } : s));
+  };
   const onLog = (line) => {
     const m = /^progress (\w+) (\d+) (\d+)$/.exec(line);
-    state.set((s) => ({ ...s, job: s.job && (m
-      ? { ...s.job, phase: m[1], done: Number(m[2]), total: Number(m[3]) }
-      : /^plan /.test(line) ? s.job : { ...s.job, log: [...s.job.log, statusText(line)].slice(-4) }) }));
+    if (m) now = { phase: m[1], done: Number(m[2]), total: Number(m[3]) };
+    else if (/^plan /.test(line)) return;
+    else log = [...log, line].slice(-4);
+    if (!timer) timer = setTimeout(show, Math.max(0, JOB_MS - (Date.now() - at)));
   };
+  // the job's end: its message and what changed in one state change (one render)
+  const end = (msg) => { clearTimeout(timer); state.set((s) => ({ ...s, job: null, msg, gen: s.gen + 1 })); };
   return admin.run(action, arg, onLog).then(
-    (ok) => { state.set((s) => ({ ...s, job: null, msg: { ok: true, text: statusText(ok) } })); bump(); refreshApps(); return true; },
-    (e) => { state.set((s) => ({ ...s, job: null, msg: { ok: false, text: e.message, notAdmin: isNotAdmin(e) } })); bump(); return false; },
+    (ok) => { end({ ok: true, text: statusText(ok) }); refreshApps(); return true; },
+    (e) => { end({ ok: false, text: e.message, notAdmin: isNotAdmin(e) }); return false; },
   );
+}
+
+// What can be upgraded, resolved once per change (gen) for everything that shows it: the engine compares every installed
+// package on lord-server's thread. Asked again after UPGRADES_MS, for what a terminal's apt changed meanwhile.
+const UPGRADES_MS = 5000;
+let ups = { gen: -1, at: 0, list: [] };
+function upgradesNow() {
+  const gen = state.get().gen, at = Date.now();
+  if (ups.gen !== gen || at - ups.at > UPGRADES_MS || at < ups.at) ups = { gen, at, list: lord.pkg.upgrades() };
+  return ups.list;
 }
 
 // the Store's root: the updates' count, read again when the generation changes (never on a progress line)
 export const useDebian = () => {
   const gen = useGen();
-  const upgrades = ready() ? lord.pkg.upgrades() : [];
+  const upgrades = ready() ? upgradesNow() : [];
   return { gen, upgrades };
 };
 
@@ -401,13 +427,39 @@ function RestartCard({ need }) {
     canRestart ? h(Button, { primary: true, label: t('store.restart.now'), onClick: () => session.restart() }) : null);
 }
 
+// memo, by what it shows: hundreds of rows aren't drawn again when a job starts or ends (0.8.10.3)
+const UpdateRow = memoComponent(function UpdateRow(u) {
+  const th = useTheme();
+  return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 } },
+    h(PkgIcon, { name: u.name, size: 32 }),
+    h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
+      h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' } }, pkgLabel(u.name)),
+      h(Text, { style: { fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' } }, pkgLine(u))),
+    h(Text, { style: { fontSize: 11, color: th.textDim } }, formatBytes(u.size)));
+});
+
+// An update that was cut short (the computer restarted in the middle of it): packages are unpacked but not configured,
+// and no list of updates says so. Update All finishes them first (pkg.c run_plan_action).
+function unfinishedNow() {
+  try { return ready() && typeof lord.pkg.unfinished === 'function' && lord.pkg.unfinished(); } catch (e) { return false; }
+}
+function UnfinishedCard() {
+  const th = useTheme();
+  const isAdmin = admin.available();
+  return h(View, { style: boxStyle(th, { flexDirection: 'row', alignItems: 'center', gap: spacing.l, borderColor: '#ff9f0a' }) },
+    h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
+      h(Text, { style: { fontSize: typeScale.body, fontWeight: 600, color: th.text, textAlign: 'start' } }, t('store.unfinished.title')),
+      h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, t('store.unfinished.text'))),
+    h(Button, { primary: true, label: t('store.unfinished.finish'), disabled: !isAdmin, onClick: () => isAdmin && !state.get().job && runJob('pkg-upgrade', '', t('store.job.upgrade')) }));
+}
+
 function Updates() {
   const th = useTheme();
   const gen = useGen(), job = useBusy();
   const [plan, setPlan] = useState(null);
   const [prefs, setPrefs] = useState(updatePrefs);
   void gen;
-  const ups = ready() ? lord.pkg.upgrades() : [];
+  const ups = ready() ? upgradesNow() : [];
   const others = ups.filter((u) => u.name !== 'lordos');
   // machines suspended while QEMU itself is updated: their saved sessions may not load in the new build (Machines then
   // offers Resume anyway or Discard saved state)
@@ -419,6 +471,7 @@ function Updates() {
   if (!ready()) return h(NoIndex);
   const own = lordosUpdate(lang2());
   const need = !job ? restartNeeded() : null;
+  const unfinished = !job && unfinishedNow();
   const auto = (on) => { setUpdatePrefs({ autoCheck: on }); setPrefs(updatePrefs()); };
   return h(View, { style: { gap: 12 } },
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
@@ -427,6 +480,7 @@ function Updates() {
       ups.length ? h(Button, { primary: !own?.available, label: t('store.updates.all'), disabled: !!job,
         onClick: () => !job && setPlan(lord.pkg.plan({ upgrade: true })) }) : null),
     h(Progress),
+    unfinished ? h(UnfinishedCard) : null,
     need ? h(RestartCard, { need }) : null,
     qemuRisk ? h(View, { style: boxStyle(th) },
       h(Text, { style: { fontSize: typeScale.body, fontWeight: 600, color: th.text, textAlign: 'start' } }, t('store.updates.qemuTitle', { count: qemuRisk })),
@@ -442,15 +496,10 @@ function Updates() {
     own?.available ? h(LordOSCard, { up: own }) : null,
     own && !own.available && !ups.length ? h(Text, { style: { fontSize: typeScale.callout, color: th.textDim, textAlign: 'start' } },
       t('store.system.current', { version: own.installed })) : null,
-    ups.length === 0 ? h(EmptyState, { mascot: 'celebrate', title: t('store.updates.none'), style: { minHeight: 260 } }) : null,
+    ups.length === 0 && !unfinished ? h(EmptyState, { mascot: 'celebrate', title: t('store.updates.none'), style: { minHeight: 260 } }) : null,
     others.length ? h(View, { style: { marginTop: spacing.s } },
       h(Header, { th }, t('store.updates.debian', { count: others.length })),
-      h(GroupBox, null, ...others.slice(0, limit).map((u) => h(View, { key: u.name, style: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 } },
-        h(PkgIcon, { name: u.name, size: 32 }),
-        h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
-          h(Text, { style: { fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' } }, pkgLabel(u.name)),
-          h(Text, { style: { fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' } }, pkgLine(u))),
-        h(Text, { style: { fontSize: 11, color: th.textDim } }, formatBytes(u.size))))),
+      h(GroupBox, null, ...others.slice(0, limit).map((u) => h(UpdateRow, { key: u.name, name: u.name, from: u.from, to: u.to, summary: u.summary, size: u.size, lang: locale.get().lang }))),
       h(MoreButton, { left: others.length - limit, onMore: more })) : null,
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, marginTop: spacing.m, paddingHorizontal: spacing.xs } },
       h(View, { style: { flex: 1, minWidth: 0, gap: 2 } },
@@ -472,12 +521,23 @@ function Status() {
 // Debian package that brings an installed Linux app (for "Remove" in Installed): { name, essential } or
 // null. First the index (AppStream names the app's .desktop), then dpkg's own file lists
 // (lord.pkg.ownerOfApp: a .deb installed from a file, or an app the index doesn't name, like VLC's).
-// Read once per change of the index or of what is installed (state.gen).
-let ownersGen = -1, byApp = null;
+// Read once per change of the index or of what is installed (state.gen). dpkg's lists are read on one of lord-server's
+// workers first (lord.pkg.warmOwnersAsync): over a thousand files, 770 ms of the interface's thread on a slow computer.
+// Until they are, what was known before the change is answered (nothing the first time: no Remove for a moment).
+let ownersGen = -1, byApp = null, warmGen = -1, warming = false;
 const owners = new Map();
+const ownersReady = createStore({ n: 0 });
+function warmOwners(gen) {
+  if (warming) return;
+  warming = true;
+  let p;
+  try { p = fs.workerReply(lord.pkg.warmOwnersAsync()); } catch (e) { p = Promise.resolve(); }
+  p.catch(() => null).then(() => { warming = false; warmGen = gen; ownersReady.set((s) => ({ n: s.n + 1 })); });
+}
 function packageOfApp(a) {
   if (!ready() || !a || a.kind !== 'linux' || !a.desktopId) return null;
   const gen = state.get().gen;
+  if (gen !== warmGen && typeof lord.pkg.warmOwnersAsync === 'function') { warmOwners(gen); return owners.get(a.desktopId) || null; }
   if (gen !== ownersGen) { ownersGen = gen; byApp = null; owners.clear(); }
   if (owners.has(a.desktopId)) return owners.get(a.desktopId);
   if (!byApp) {
@@ -544,4 +604,9 @@ export const debian = {
   PlanView,
   state,
   runJob,
+  useGen,
+  useBusy,
+  useFailed,
+  // which package brought each app is known (again): Installed's Remove buttons
+  useOwners: () => useStore(ownersReady),
 };

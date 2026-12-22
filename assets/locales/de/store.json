@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Ein Update wurde unterbrochen",
+  "unfinished.text": "Einige Pakete sind nur halb aktualisiert, wahrscheinlich weil der Computer mitten in einem Update neu gestartet wurde. Schließe es jetzt ab; die anderen Updates werden ebenfalls installiert.",
+  "unfinished.finish": "Update abschließen",
   "ai.addSource": "Repository des Herstellers hinzufügen",
   "ai.adding": "Wird hinzugefügt …",
   "ai.intro": "Die Auswahl an KI-Werkzeugen von LordOS: Agenten, die mit dir programmieren, Editoren und Engines, die Modelle ausführen und Sprache auf diesem Computer in Text umwandeln. Apps, deren Hersteller ein signiertes Repository hat, kommen von dort, mit dem von LordOS festgelegten Schlüssel des Herstellers; die anderen kommen aus dem signierten Repository von LordOS, von LordOS aus geprüften Quellen gebaut oder nach Prüfung der Signatur des Herstellers kopiert.",

@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "Bilgisayar şimdi kapatılsın mı?",
   "power.shuttingDown": "Kapatılıyor…",
+  "power.updating": "Şu anda güncellemeler yükleniyor. Devam ederseniz yarım kalırlar: bitmelerini beklemek daha iyidir.",
   "power.unavailable": "Bu oturum bilgisayarı yeniden başlatamaz veya kapatamaz.",
   "recent.none": "Son öğe yok",
   "remote.blockedBody": "{ip} 3 kez oturum açamadı ve {minutes} dk boyunca engellendi.",

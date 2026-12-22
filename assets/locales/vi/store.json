@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Một bản cập nhật đã bị gián đoạn",
+  "unfinished.text": "Một số gói mới được cập nhật một nửa, có thể vì máy tính khởi động lại giữa chừng. Hãy hoàn tất ngay; các bản cập nhật khác cũng được cài đặt.",
+  "unfinished.finish": "Hoàn tất cập nhật",
   "ai.addSource": "Thêm kho của nhà phát triển",
   "ai.adding": "Đang thêm…",
   "ai.intro": "Bộ công cụ AI do LordOS chọn lọc: các tác nhân cùng bạn viết mã, trình soạn thảo, và các công cụ chạy mô hình cũng như chuyển giọng nói thành văn bản ngay trên máy tính này. Ứng dụng nào có kho được nhà phát triển ký thì được lấy từ đó, với khóa của nhà phát triển được LordOS ghim; các ứng dụng khác đến từ kho đã ký của LordOS, do LordOS dựng từ mã nguồn đã xác minh hoặc sao chép sau khi kiểm tra chữ ký của nhà phát triển.",

@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "An update was interrupted",
+  "unfinished.text": "Some packages were left half updated, probably because the computer restarted in the middle of an update. Finish it now; the other updates are installed too.",
+  "unfinished.finish": "Finish the Update",
   "ai.addSource": "Add the maker's repository",
   "ai.adding": "Adding…",
   "ai.intro": "LordOS's selection of AI tools: agents that code with you, editors, and engines that run models and turn speech into text on this computer. Apps whose maker has a signed repository come from it, with the maker's key pinned by LordOS; the others come from LordOS's signed repository, built by LordOS from verified sources or copied after checking the maker's signature.",

@@ -302,6 +302,7 @@
   },
   "power.shutdownTitle": "De computer nu uitzetten?",
   "power.shuttingDown": "Uitzetten…",
+  "power.updating": "Er worden nu updates geïnstalleerd. Als je doorgaat, blijven ze half af: wacht liever tot ze klaar zijn.",
   "power.unavailable": "Deze sessie kan de computer niet herstarten of uitzetten.",
   "recent.none": "Geen recente onderdelen",
   "remote.blockedBody": "{ip} kon 3 keer niet inloggen en is {minutes} min geblokkeerd.",

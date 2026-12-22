@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Sebuah pembaruan terputus",
+  "unfinished.text": "Beberapa paket baru setengah diperbarui, mungkin karena komputer dimulai ulang di tengah pembaruan. Selesaikan sekarang; pembaruan lainnya juga dipasang.",
+  "unfinished.finish": "Selesaikan Pembaruan",
   "ai.addSource": "Tambahkan repositori pembuatnya",
   "ai.adding": "Menambahkan…",
   "ai.intro": "Pilihan alat AI dari LordOS: agen yang menulis kode bersama Anda, editor, dan mesin yang menjalankan model serta mengubah ucapan menjadi teks di komputer ini. Aplikasi yang pembuatnya memiliki repositori bertanda tangan berasal dari repositori itu, dengan kunci pembuatnya yang disematkan oleh LordOS; yang lain berasal dari repositori bertanda tangan LordOS, dibangun oleh LordOS dari sumber terverifikasi atau disalin setelah memeriksa tanda tangan pembuatnya.",

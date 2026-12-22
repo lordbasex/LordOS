@@ -36,7 +36,7 @@ export function Row({ label, hint, control }) {
 // The package lists (Debian's and LordOS's repository, one index): when they were last checked, Check now, and the
 // automatic check (the same preference as Store → Updates).
 function ListsGroup() {
-  const { job } = useStore(debian.state);
+  const job = debian.useBusy();
   const [prefs, setPrefs] = useState(updatePrefs);
   let at = 0;
   try { at = debian.available() ? lord.pkg.lastUpdate() : 0; } catch (e) { at = 0; }

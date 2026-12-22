@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Un aggiornamento è stato interrotto",
+  "unfinished.text": "Alcuni pacchetti sono rimasti aggiornati a metà, probabilmente perché il computer si è riavviato durante un aggiornamento. Completalo ora; vengono installati anche gli altri aggiornamenti.",
+  "unfinished.finish": "Completa l’aggiornamento",
   "ai.addSource": "Aggiungi il repository dell’autore",
   "ai.adding": "Aggiunta…",
   "ai.intro": "La selezione di strumenti di IA di LordOS: agenti che programmano con te, editor e motori che eseguono modelli e trasformano la voce in testo su questo computer. Le app il cui autore ha un repository firmato provengono da lì, con la chiave dell’autore fissata da LordOS; le altre provengono dal repository firmato di LordOS, compilate da LordOS da sorgenti verificati o copiate dopo aver controllato la firma dell’autore.",

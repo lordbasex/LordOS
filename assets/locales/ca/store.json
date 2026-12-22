@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "S’ha interromput una actualització",
+  "unfinished.text": "Alguns paquets han quedat a mig actualitzar, probablement perquè l’ordinador s’ha reiniciat enmig d’una actualització. Acaba-la ara; també s’instal·len les altres actualitzacions.",
+  "unfinished.finish": "Acaba l’actualització",
   "ai.addSource": "Afegeix el repositori del fabricant",
   "ai.adding": "S’està afegint…",
   "ai.intro": "La selecció d’eines d’IA de LordOS: agents que programen amb tu, editors i motors que executen models i converteixen la veu en text en aquest ordinador. Les aplicacions el fabricant de les quals té un repositori signat en provenen, amb la clau del fabricant fixada per LordOS; les altres provenen del repositori signat de LordOS, compilades per LordOS a partir de fonts verificades o copiades després de comprovar la signatura del fabricant.",

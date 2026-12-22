@@ -1,4 +1,7 @@
 {
+  "unfinished.title": "Naujinimas buvo nutrauktas",
+  "unfinished.text": "Kai kurie paketai liko atnaujinti tik iš dalies, tikriausiai todėl, kad kompiuteris paleistas iš naujo naujinimo metu. Užbaikite jį dabar; bus įdiegti ir kiti naujinimai.",
+  "unfinished.finish": "Užbaigti naujinimą",
   "ai.addSource": "Pridėti kūrėjo saugyklą",
   "ai.adding": "Pridedama…",
   "ai.intro": "LordOS atrinkti dirbtinio intelekto įrankiai: agentai, kurie programuoja kartu su jumis, rengyklės ir varikliai, kurie šiame kompiuteryje vykdo modelius ir paverčia kalbą tekstu. Programos, kurių kūrėjas turi pasirašytą saugyklą, gaunamos iš jos, o kūrėjo raktą prisega LordOS; kitos gaunamos iš pasirašytos LordOS saugyklos – LordOS jas sukompiliuoja iš patikrintų šaltinių arba nukopijuoja patikrinusi kūrėjo parašą.",
