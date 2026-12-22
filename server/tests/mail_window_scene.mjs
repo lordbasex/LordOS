@@ -64,8 +64,18 @@ check('Alma off: no Ask Alma in the command bar', !shown(mailEn['alma.panel']) &
   const bands = () => [...globalThis.__lordTest.styles].filter(([id, st]) => st.height === 40 && st.flexDirection === 'row' && st.paddingLeft === 10 && st.paddingRight === 10 && st.backgroundColor && inTree(id) && parents.has(id)).length;
   check('search: the title band by default', mailPrefs.get().search === 'band' && bands() === 1 && shown(mailEn['search.placeholder']), `band ${bands()}`);
   setMailPref('search', 'toolbar');
+  await new Promise((res) => setTimeout(res, 900));       // the window's size is read every 400 ms (List.jsx useSize)
   await flush();
   check('search: in the toolbar, no band and the field still there', bands() === 0 && shown(mailEn['search.placeholder']), `band ${bands()}`);
+  // a window too narrow for it in the command bar: the band comes back
+  const realLayout = lord.getLayout;
+  lord.getLayout = () => [0, 0, 700, 600];
+  await new Promise((res) => setTimeout(res, 900));
+  await flush();
+  check('search: in a narrow window the band comes back', bands() === 1, `band ${bands()}`);
+  lord.getLayout = realLayout;
+  await new Promise((res) => setTimeout(res, 900));
+  await flush();
   setMailPref('search', 'band');
   await flush();
   check('search: back in the band', bands() === 1);
