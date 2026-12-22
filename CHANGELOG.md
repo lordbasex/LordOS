@@ -222,6 +222,11 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **A headless session starts with the desktop its own home chose.** `chosen_theme` (`server/src/main.c`) read the chosen
+  desktop from the account's home in the password database instead of `$HOME`, as every other setting is read. A real
+  session is not affected (its `HOME` is the account's home), but every headless test followed the desktop of whoever ran
+  it: `guestwin` failed as soon as the developer's own desktop was Workspaces. Test: the new
+  `tests/theme_home_headless.sh` (Classic chosen in a private home, and none chosen).
 - **Files no longer draws its whole window again while something writes to a disk.** Files looks at the disks every 4 s
   and was meant to draw again only when they changed, but it compared their free bytes too, which move with every write
   anywhere on the computer (a download, a build, a log): about 250 to 360 nodes, every sidebar row included, at each look,
