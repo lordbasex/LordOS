@@ -47,6 +47,7 @@ static struct {
     double last;
     int done_off, done_lock, done_sleep, off;
     int blank_pending;                  /* display_blank: turn off as soon as there is a card */
+    int waking;                         /* display_waking: the theme hears "resume", the screen comes on next */
     int sleep_first_s;                  /* the first sleep deadline when it differs (until the next input) */
     double off_at;                      /* when the screen went off after idle (CLOCK_MONOTONIC ms) */
     /* automatic rotation (accel.h) */
@@ -880,9 +881,11 @@ static double sleep_deadline(void) { return deadline(D.sleep_first_s ? D.sleep_f
 
 void display_blank(void) { D.blank_pending = 1; }
 
+void display_waking(int on) { D.waking = on != 0; }
+
 void display_idle_state(int *dark, int *off_s, int *sleep_s, int *sleep_left_s) {
     double now = now_ms(), slp = sleep_deadline();
-    *dark = D.off;
+    *dark = D.off && !D.waking;         /* a lock on waking: the screen is about to come on (GitHub #534) */
     *off_s = D.off_s;
     *sleep_s = D.sleep_s;
     /* due now: this process sleeps right after this lock (display_tick), it is not handed on */

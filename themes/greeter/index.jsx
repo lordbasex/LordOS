@@ -36,7 +36,8 @@ const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } c
 // screen goes off after `off` seconds without input, and the computer sleeps when the session's time is up
 // (`sleepLeft` seconds after the lock, then `sleep` after the last input; lord-sessiond suspends,
 // sdk/hardware.jsx onIdle). Locked because the screen had turned off (`dark`): this screen stays off
-// until a key, the mouse or the trackpad. Any other showing has none.
+// until a key, the mouse or the trackpad, or until the computer wakes from sleep (lord-server turns it on, #534).
+// Any other showing has none.
 function idleOnLock(m) {
   try {
     const lock = m.mode === 'lock';

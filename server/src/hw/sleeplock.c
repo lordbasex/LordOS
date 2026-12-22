@@ -16,7 +16,7 @@
 /* logind waits for a delay inhibitor at most InhibitDelayMaxSec (5 s by default): ours is let go before */
 #define HOLD_MS 4000.0
 
-static int inhibit_fd = -1, asking, lock_sent, holding;
+static int inhibit_fd = -1, asking, lock_sent, holding, started;
 static char owner[128];                 /* logind's unique name; "" while it has none */
 static double hold_until;               /* CLOCK_MONOTONIC ms */
 static double asleep_at, dark_before;   /* CLOCK_BOOTTIME ms at PrepareForSleep(true); ms dark before it */
@@ -96,7 +96,11 @@ static void woke(void) {
     if (display_on_monitor()) {
         char j[64];
         snprintf(j, sizeof j, "{\"stage\":\"resume\",\"slept\":%.0f}", slept > 0 ? slept / 1000.0 : 0.0);
+        /* a lock the theme asks for now hands the login screen a screen that is lit, not dark (GitHub #534): it
+         * would stay dark until input (lord.display.blank), as the wake itself is no input */
+        display_waking(1);
         hw_emit("idle", j);
+        display_waking(0);
         /* the screen comes back on by itself (GitHub #214): opening the lid or the power button is the person
          * returning, as a key would be. The theme heard "resume" first, so a lock it asks for (lockAfterWake) is
          * what the screen shows, and the idle timers start again from now. */
@@ -120,10 +124,13 @@ static void on_signal(const DMsg *m) {
 
 void sleeplock_start(void) {
     if (!sysbus_up()) return;
+    started = 1;
     sysbus_on_signal(on_signal);
     sysbus_add_match("type='signal',sender='" LOGIN1 "',path='" LOGIN1_PATH "',interface='" LOGIN1_MGR "',member='PrepareForSleep'");
     sysbus_watch_name(LOGIN1, on_owner);
 }
+
+int sleeplock_running(void) { return started; }
 
 void sleeplock_lock_sent(void) { lock_sent = 1; }
 

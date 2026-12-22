@@ -41,6 +41,25 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Fixed
+- **Waking from sleep lights the lock screen too (GitHub #534; leftover of #214).** With "Require password after the
+  display turns off" set to Immediately, the screen turning off locks the session and the login screen takes the
+  monitor dark (`lord.display.blank()`, kept off until input); its own sleep deadline then suspends the computer. On
+  waking with the power button the screen stayed black until the trackpad was touched (seen on an HP EliteBook 850 G6):
+  the #214 fix turns the screen on from the session's `PrepareForSleep(false)` (`hw/sleeplock.c`), but only for the
+  session on the monitor, and the login screen runs without the system bus, so nobody heard the wake; the power button
+  that woke the computer never arrives as input. Now `lord-server` processes that don't run sleeplock (the login screen)
+  notice the wake from `CLOCK_BOOTTIME` growing over `CLOCK_MONOTONIC` by at least 1.5 s (`hw/resumewatch.c`, the same
+  signal as `lord-netd`'s), woken right after resume by a `CLOCK_REALTIME` timerfd armed with `TFD_TIMER_CANCEL_ON_SET`
+  (the kernel cancels those timers on resume; setting the clock also wakes it, but the gap doesn't grow then) and
+  checked again on every loop turn; then the monitors are probed again and the screen comes on (`display_activity`),
+  as a key would. Also, a lock the theme asks for while it hears `resume` (a longer lock delay, `lockAfterWake`) no
+  longer hands the login screen a `dark` flag, which kept that screen blank after the wake: `display_waking` is set
+  around the `resume` event and `display_idle_state` reports the screen lit. No new process, bus, admin action or
+  permission. Tests: `sleeplock-test` (39 checks: the wake rule, the timer, the waking flag around `resume`).
+  Reproduced and checked on a PROXMOX2 test VM booted from the 0.8.10.1 live ISO (power `offAC` 20 s, `sleepAC` 45 s,
+  `lockDelay` 0): stock, after the session locked dark, the login screen suspended the VM and QMP `system_wakeup` (no
+  input) left the connector's DPMS `Off` until the mouse moved; with this build, `On` and the lock screen shown, the
+  greeter's log saying "the computer woke up (5 s asleep): the screen comes on". Not yet checked on a laptop.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of

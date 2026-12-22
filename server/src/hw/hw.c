@@ -16,6 +16,7 @@
 #include "sysbus.h"
 #include "pkagent.h"
 #include "sleeplock.h"
+#include "resumewatch.h"
 #include "logindlock.h"
 #include "lid.h"
 #include "uevent.h"
@@ -125,6 +126,8 @@ void hw_start(const DisplayHost *h, int with_bus) {
         /* and locks when logind is asked to (loginctl lock-session, lock-sessions) */
         if (getenv("LORDOS_SESSIOND")) logindlock_start();
     }
+    /* without logind's word (the login screen has no system bus): the wake is seen from the clocks (GitHub #534) */
+    if (!sleeplock_running() && resumewatch_start()) fprintf(stderr, "hw: no timer for the wake from sleep (it is seen on the next loop turn)\n");
 }
 
 int hw_pollfds(struct pollfd *p, int max) {
@@ -137,6 +140,7 @@ int hw_pollfds(struct pollfd *p, int max) {
     if (n < max && fpspawn_fd() >= 0) p[n++] = (struct pollfd){ fpspawn_fd(), (short)(POLLIN | (fpspawn_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && camuse_fd() >= 0) p[n++] = (struct pollfd){ camuse_fd(), POLLIN, 0 };
     if (n < max && fplent_fd() >= 0) p[n++] = (struct pollfd){ fplent_fd(), POLLIN, 0 };
+    if (n < max && resumewatch_fd() >= 0) p[n++] = (struct pollfd){ resumewatch_fd(), POLLIN, 0 };
     /* the security-critical fds first: pwguard enforces each app's microphone, camera and screen restrictions and the
      * polkit agent answers admin prompts, so a growing list (one Spawn helper per running Flatpak app) must never push
      * them out of the poll set (a restriction would fail open). The helpers come last; those that don't fit are
@@ -167,6 +171,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
         else if (p[i].fd == fpspawn_fd()) fpspawn_dispatch();
         else if (p[i].fd == camuse_fd()) camuse_dispatch();
         else if (p[i].fd == fplent_fd()) fplent_dispatch();
+        else if (p[i].fd == resumewatch_fd()) resumewatch_read();
     }
     pkagent_dispatch(p, n);
     fpspawn_dispatch_views();
@@ -205,7 +210,19 @@ static void memguard_tick(double now_ms) {
     }
 }
 
+/* The computer woke up and nobody here heard logind say so (the login screen; resumewatch.h, GitHub #534): the
+ * monitors are probed again and the screen comes on, as a key would turn it on. The wake from the power button or
+ * the lid is no input, so a login screen kept dark for a lock (lord.display.blank) stayed black until the trackpad. */
+static void resume_tick(void) {
+    double slept = resumewatch_check();
+    if (slept <= 0) return;
+    fprintf(stderr, "sleep: the computer woke up (%.0f s asleep): the screen comes on\n", slept / 1000.0);
+    display_resumed();
+    if (display_on_monitor()) display_activity(hw_now_ms());
+}
+
 void hw_events(void) {
+    resume_tick();
     memguard_tick(hw_now_ms());
     if (power_next > 0 && hw_now_ms() >= power_next) power_changed();
     sleeplock_tick(hw_now_ms());
