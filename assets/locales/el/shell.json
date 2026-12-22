@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Αντιγραφή στην επιφάνεια εργασίας…",
   "deskIcons.desktop": "Επιφάνεια εργασίας",
   "deskIcons.disconnect": "Αποσύνδεση",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Αντιγραφή εδώ",
   "deskIcons.dropFailed": "Δεν ήταν δυνατή η αντιγραφή στην επιφάνεια εργασίας: {error}",
   "deskIcons.dropMove": "Μετακίνηση εδώ",

@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Копиране на работния плот…",
   "deskIcons.desktop": "Работен плот",
   "deskIcons.disconnect": "Прекъсни",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Копирай тук",
   "deskIcons.dropFailed": "Не можа да се копира на работния плот: {error}",
   "deskIcons.dropMove": "Премести тук",

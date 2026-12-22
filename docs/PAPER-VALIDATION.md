@@ -372,6 +372,12 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.10.2: icons of the desktop's places and disks (#410; the paper's edition of 2026-12-22)
+
+| Section | Claim | Evidence | Verdict |
+|---|---|---|---|
+| 8 | Home, the Trash and each kind of disk have their own icon; a system's mark comes only from partition types and labels; external and internal disks have a switch each | Test (`tests/diskicon_test.mjs`, 60; `tests/desk_icons_model_test.mjs`); headless scene over made-up disks in Flow, Classic, Luna (Arabic), Workspaces and Cube (`tests/desk_places_scene`) | Holds; not checked with real disks holding other systems |
+
 ## In development after 0.8.10.2: shutdown time (#500)
 
 | § | Claim | How | State |

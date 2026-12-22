@@ -1069,6 +1069,7 @@
   "deskIcons.copying": "جارٍ النسخ إلى سطح المكتب…",
   "deskIcons.desktop": "سطح المكتب",
   "deskIcons.disconnect": "قطع الاتصال",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "نسخ هنا",
   "deskIcons.dropFailed": "تعذّر النسخ إلى سطح المكتب: {error}",
   "deskIcons.dropMove": "نقل هنا",

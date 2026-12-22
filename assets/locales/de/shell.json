@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Auf den Schreibtisch kopieren …",
   "deskIcons.desktop": "Schreibtisch",
   "deskIcons.disconnect": "Trennen",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Hierher kopieren",
   "deskIcons.dropFailed": "Konnte nicht auf den Schreibtisch kopiert werden: {error}",
   "deskIcons.dropMove": "Hierher bewegen",

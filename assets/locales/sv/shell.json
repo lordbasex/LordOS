@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Kopierar till skrivbordet…",
   "deskIcons.desktop": "Skrivbord",
   "deskIcons.disconnect": "Koppla från",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Kopiera hit",
   "deskIcons.dropFailed": "Det gick inte att kopiera till skrivbordet: {error}",
   "deskIcons.dropMove": "Flytta hit",

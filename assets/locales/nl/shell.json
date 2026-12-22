@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Kopiëren naar het bureaublad…",
   "deskIcons.desktop": "Bureaublad",
   "deskIcons.disconnect": "Verbreek verbinding",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Hierheen kopiëren",
   "deskIcons.dropFailed": "Kan niet naar het bureaublad kopiëren: {error}",
   "deskIcons.dropMove": "Hierheen verplaatsen",

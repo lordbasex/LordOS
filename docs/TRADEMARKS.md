@@ -3,6 +3,8 @@
 LordOS names other systems in text where it has to say what something downloads or runs (Machines' catalog, the New Machine
 assistant). It ships **no third-party logo**: not in the repository, the packages, the site, screenshots, the paper or any
 marketing. Machines draws its own marks for every system (`apps/machines/ui.jsx` `OsMark`, `assets/machines/marks`).
+The desktop's disk icons (`assets/brand/desktop/system-*.svg`, GitHub #410) follow the same rule: marks drawn for LordOS,
+and a generic one with the system's name where there is none.
 
 ## Official logos, opt-in (approved by the maintainer 2026-11-22)
 

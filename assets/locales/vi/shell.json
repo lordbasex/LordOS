@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "Đang sao chép vào màn hình nền…",
   "deskIcons.desktop": "Màn hình nền",
   "deskIcons.disconnect": "Ngắt kết nối",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Sao chép vào đây",
   "deskIcons.dropFailed": "Không thể sao chép vào màn hình nền: {error}",
   "deskIcons.dropMove": "Di chuyển vào đây",

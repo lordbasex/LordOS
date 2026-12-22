@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Másolás az asztalra…",
   "deskIcons.desktop": "Asztal",
   "deskIcons.disconnect": "Leválasztás",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Másolás ide",
   "deskIcons.dropFailed": "Nem másolható az asztalra: {error}",
   "deskIcons.dropMove": "Áthelyezés ide",

@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "デスクトップにコピー中…",
   "deskIcons.desktop": "デスクトップ",
   "deskIcons.disconnect": "接続解除",
+  "deskIcons.diskSystem": "{name}（{system}）",
   "deskIcons.dropCopy": "ここにコピー",
   "deskIcons.dropFailed": "デスクトップにコピーできませんでした: {error}",
   "deskIcons.dropMove": "ここに移動",

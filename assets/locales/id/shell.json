@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "Menyalin ke desktop…",
   "deskIcons.desktop": "Desktop",
   "deskIcons.disconnect": "Putuskan",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Salin ke Sini",
   "deskIcons.dropFailed": "Tidak dapat menyalin ke desktop: {error}",
   "deskIcons.dropMove": "Pindahkan ke Sini",
