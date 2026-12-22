@@ -101,7 +101,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 12;
+export const SETTINGS_SCHEMA = 13;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -168,6 +168,13 @@ const MIGRATIONS = [
   [12, (s) => {           // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
     if (s && s.android && s.android.mic === true) androidMicCarried = true;
     return dropAndroidMic(s);
+  }],
+  [13, (s) => {           // 0.8.10.3 (#405): es_ES.UTF-8 now means Spanish (Spain), es-ES. The login screen follows the
+    // computer's language (themes/greeter/language.js), so one that showed Spanish on an es_ES computer would switch to
+    // es-ES after the update while the desktop, whose language is saved, stays in Spanish. A screen that showed Spanish
+    // without a pick of its own keeps Spanish once: the carry becomes its pick only if the computer is es_ES
+    // (loginLanguage carryEs). In a person's settings the key does nothing (only the login screen reads it).
+    return s && s.language === 'es' && !s.loginLanguage ? { ...s, loginCarryEs: true } : s;
   }],
 ];
 // Migration 12: settings.android.mic leaves the settings. A true one is remembered for this session only

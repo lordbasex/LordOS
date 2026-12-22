@@ -68,15 +68,15 @@ eq('a chosen list is kept', s.keyboard.active(), { layout: 'latam', variant: '' 
 s = await session(JSON.stringify({ schema: 4, keyboard: 'br' }), { layouts: 'us', variants: '' });
 eq('a pre-M5 choice other than the default is kept', s.keyboard.active(), { layout: 'br', variant: '' });
 
-eq('migration 4: latam without a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: null }), { schema: 12, keyboard: null, keyboards: null });
+eq('migration 4: latam without a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: null }), { schema: 13, keyboard: null, keyboards: null });
 eq('migration 4: latam with a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: [{ layout: 'latam' }] }).keyboard, 'latam');
 eq('migration 4: runs once', migrateSettings({ schema: 4, keyboard: 'latam', keyboards: null }).keyboard, 'latam');
 
 // migration 5 (0.8.9): the saved Alma Celestial default becomes the theme's default (null; Workspaces shows its own)
-eq('migration 5: the saved default', migrateSettings({ schema: 4, wallpaper: 'lumo-celestial' }), { schema: 12, wallpaper: null });
+eq('migration 5: the saved default', migrateSettings({ schema: 4, wallpaper: 'lumo-celestial' }), { schema: 13, wallpaper: null });
 eq('migration 5: another picture stays', migrateSettings({ schema: 4, wallpaper: 'crystal-crown' }).wallpaper, 'crystal-crown');
 eq('migration 5: a picture of the user\'s own stays', migrateSettings({ schema: 4, wallpaper: 'image:0123456789abcdef' }).wallpaper, 'image:0123456789abcdef');
-eq('migration 7: the saved default accent', migrateSettings({ schema: 6, accent: 'azul' }), { schema: 12, accent: null });
+eq('migration 7: the saved default accent', migrateSettings({ schema: 6, accent: 'azul' }), { schema: 13, accent: null });
 eq('migration 7: a chosen accent stays', migrateSettings({ schema: 6, accent: 'verde' }).accent, 'verde');
 // migration 9 (0.8.9.1, #193): each weather widget keeps the city it showed (the shared one) as its own
 eq('migration 9: the shared city becomes each widget\'s own', migrateSettings({ schema: 8, weather: { on: true, city: { id: 3002280, name: 'Le Rouret', cc: 'FR' } },
@@ -87,7 +87,7 @@ s = await session('', { layouts: 'us', variants: '' });
 eq('new user: no wallpaper chosen (the theme\'s default)', s.settings.get().wallpaper, null);
 
 // migration 8 (0.8.9.1, #201): Flow's ⌃ arrows are off by default, so apps get ⌃← ⌃→ for moving by word
-eq('migration 8: the saved default (on) turns off', migrateSettings({ schema: 7, desktopArrows: true }), { schema: 12, desktopArrows: false });
+eq('migration 8: the saved default (on) turns off', migrateSettings({ schema: 7, desktopArrows: true }), { schema: 13, desktopArrows: false });
 eq('migration 8: turned off stays off', migrateSettings({ schema: 7, desktopArrows: false }).desktopArrows, false);
 eq('migration 8: runs once (turned on again later)', migrateSettings({ schema: 8, desktopArrows: true }).desktopArrows, true);
 eq('new user: ⌃ arrows off', s.settings.get().desktopArrows, false);
@@ -100,28 +100,31 @@ eq('a file without the key gets the new default', s.settings.get().desktopArrows
 
 // migration 10 (0.8.9.6.3): Celeste left LordOS (a community theme now): its users get Flow, with every other setting
 eq('migration 10: Celeste becomes Flow', migrateSettings({ schema: 9, theme: 'celeste', wallpaper: 'image:0123456789abcdef', accent: 'rosa', themeOptions: { celeste: { scheme: 'mint' } } }),
-  { schema: 12, theme: 'default', wallpaper: 'image:0123456789abcdef', accent: 'rosa', themeOptions: { celeste: { scheme: 'mint' } }, themeMoved: 'celeste' });
-eq('migration 10: another theme stays', migrateSettings({ schema: 9, theme: 'luna' }), { schema: 12, theme: 'luna' });
+  { schema: 13, theme: 'default', wallpaper: 'image:0123456789abcdef', accent: 'rosa', themeOptions: { celeste: { scheme: 'mint' } }, themeMoved: 'celeste' });
+eq('migration 10: another theme stays', migrateSettings({ schema: 9, theme: 'luna' }), { schema: 13, theme: 'luna' });
 eq('migration 10: runs once (a community Celeste chosen later stays)', migrateSettings({ schema: 10, theme: 'celeste' }).theme, 'celeste');
 // migration 11 (0.8.10): GTK apps' menus became on by default; the prototype's saved false (no switch existed) turns on
-eq('migration 11: the prototype\'s saved false turns on', migrateSettings({ schema: 10, gtkAppMenus: false }), { schema: 12, gtkAppMenus: true });
-eq('migration 11: nothing saved, nothing added', migrateSettings({ schema: 10 }), { schema: 12 });
-eq('migration 11: runs once (the switch turned off later stays off)', migrateSettings({ schema: 12, gtkAppMenus: false }).gtkAppMenus, false);
+eq('migration 11: the prototype\'s saved false turns on', migrateSettings({ schema: 10, gtkAppMenus: false }), { schema: 13, gtkAppMenus: true });
+eq('migration 11: nothing saved, nothing added', migrateSettings({ schema: 10 }), { schema: 13 });
+eq('migration 13: the login screen showed Spanish: carry it (#405)', migrateSettings({ schema: 12, language: 'es' }), { schema: 13, language: 'es', loginCarryEs: true });
+eq('migration 13: a pick of its own: nothing', migrateSettings({ schema: 12, language: 'es', loginLanguage: 'es' }), { schema: 13, language: 'es', loginLanguage: 'es' });
+eq('migration 13: another language: nothing', migrateSettings({ schema: 12, language: 'pt' }), { schema: 13, language: 'pt' });
+eq('migration 11: runs once (the switch turned off later stays off)', migrateSettings({ schema: 13, gtkAppMenus: false }).gtkAppMenus, false);
 // migration 12 (Android release, 2026-12-21): the Android microphone choice became root's (android-mic, X28): it leaves
 // the settings; a true one is remembered for this session only (takeAndroidMicCarry, handed to root once at the
 // desktop's start), never written back; idempotent
 takeAndroidMicCarry();
 eq('migration 12: mic on leaves the settings', migrateSettings({ schema: 11, android: { idleMinutes: 5, mic: true, background: ['a.b'] } }),
-  { schema: 12, android: { idleMinutes: 5, background: ['a.b'] } });
+  { schema: 13, android: { idleMinutes: 5, background: ['a.b'] } });
 eq('migration 12: and is remembered for this session, taken once', [takeAndroidMicCarry(), takeAndroidMicCarry()], [true, false]);
-eq('migration 12: mic off just leaves', migrateSettings({ schema: 11, android: { mic: false, microgPush: true } }), { schema: 12, android: { microgPush: true } });
+eq('migration 12: mic off just leaves', migrateSettings({ schema: 11, android: { mic: false, microgPush: true } }), { schema: 13, android: { microgPush: true } });
 eq('migration 12: mic off is never carried', takeAndroidMicCarry(), false);
-eq('migration 12: no Android settings, nothing added', migrateSettings({ schema: 11 }), { schema: 12 });
+eq('migration 12: no Android settings, nothing added', migrateSettings({ schema: 11 }), { schema: 13 });
 {
   const once = migrateSettings({ schema: 11, android: { mic: true } });
   eq('migration 12: runs once (applied again, the same)', migrateSettings(once), once);
   takeAndroidMicCarry();
-  eq('migration 12: a mic written after it is never carried', [migrateSettings({ schema: 12, android: { mic: true } }), takeAndroidMicCarry()], [{ schema: 12, android: { mic: true } }, false]);
+  eq('migration 12: a mic written after it is never carried', [migrateSettings({ schema: 13, android: { mic: true } }), takeAndroidMicCarry()], [{ schema: 13, android: { mic: true } }, false]);
 }
 s = await session(JSON.stringify({ schema: 9, theme: 'celeste', mode: 'light' }), { layouts: 'us', variants: '' });
 eq('a Celeste user after the update: Flow, the mode kept', [s.settings.get().theme, s.settings.get().mode, s.settings.get().themeMoved], ['default', 'light', 'celeste']);

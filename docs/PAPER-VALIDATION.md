@@ -418,7 +418,7 @@ claimed to work for users; nothing was tried on real hardware.
 
 | § | Claim | How | State |
 |---|---|---|---|
-| 4.4 | Spanish (Spain) is complete: 19,188 keys, tú, no vos form; its own 46 Help articles | Test (`node tools/i18n-check.mjs`: `es-ES: 19188/19188 keys`, placeholders and plurals checked; `tools/voseo-check.mjs` run by it: no vos form or Rioplatense word; `tests/es_es_test.mjs`) | Holds for the catalogs; read by the author, not reviewed by a native speaker from Spain yet; not seen on screen |
+| 4.4 | Spanish (Spain) is complete: 19,189 keys, tú, no vos form; its own 46 Help articles | Test (`node tools/i18n-check.mjs`: `es-ES: 19189/19189 keys`, placeholders and plurals checked; `tools/voseo-check.mjs` run by it: no vos form or Rioplatense word; `tests/es_es_test.mjs`) | Holds for the catalogs; spot-checked by the author, not reviewed by a native speaker from Spain yet; not seen on screen |
 | 4.4 | `es_ES.UTF-8` starts in es-ES, any other Spanish country in es; plain Spanish without a region gets `es_AR` | Test (`tests/localename_test.mjs`, `build/webapp-test`'s `weblang_id`, `build/firstrun-test`); Code (installer plan, `lordos-live-prep`, the Pi's `firstboot`) | Holds in tests; the ISO and Pi paths not booted |
 | 4.4 | A text es-ES lacks comes from es before the other preferred languages and English | Test (`tests/lang_chain_test.mjs`, over the real catalogs) | Holds in tests |
 

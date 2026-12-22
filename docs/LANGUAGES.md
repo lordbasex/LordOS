@@ -684,6 +684,10 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 - **Which one starts.** `es_ES.UTF-8` gives es-ES; every other Spanish country (`es_AR`, `es_MX`, `es_US`…) gives es
   (`languageOfLocale` in `sdk/localename.js`: the id of the language for that very country first, then the language;
   the same rule in C, `server/src/web/weblangid.h`). Spanish without a region chosen gets `es_AR`, its own region.
+- **The update.** Before 0.8.10.3, `es_ES` meant Spanish and was the region plain Spanish got. A login screen that
+  showed Spanish keeps it: settings migration 13 sets `loginCarryEs`, and on an `es_ES` computer with no pick of its own
+  the screen takes Spanish as its pick (`themes/greeter/language.js`, tested in `greeter_language_test.mjs`). The
+  desktop keeps its saved language. A new account's first session and the command-line tools follow `es_ES` into es-ES.
 - **Fallback.** A text es-ES lacks comes from es, then from the other preferred languages and English
   (`sdk/langchain.js` `lookupChain`: a regional id falls back to its language first; a script, as `zh-Hant`, doesn't).
   The Help app reads `assets/help/es-ES` and an article it lacks from `assets/help/es`.

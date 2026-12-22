@@ -19,13 +19,16 @@ const FALLBACK = 'en';
 // the languages LordOS ships. hasTexts(id): this screen has its texts in that language (a partial language may not).
 // → { lang: what to show, system: the computer's language as this screen can show it (English when it can't),
 //     pick: the pick to keep (null when there is none or LordOS no longer has that language) }
-export function loginLanguage({ pick, locale, shipped, hasTexts }) {
+// carryEs: settings.loginCarryEs (settings migration 13, #405): this screen showed Spanish before es_ES meant Spanish
+// (Spain); on an es_ES computer, with no pick, Spanish becomes the pick, so the update changes nothing on screen.
+export function loginLanguage({ pick, locale, shipped, hasTexts, carryEs }) {
   const ids = Array.isArray(shipped) ? shipped : [];
   const sys = languageOfLocale(typeof locale === 'string' ? locale : '', ids);
   let ok = false;
   try { ok = !!sys && !!hasTexts(sys); } catch (e) { ok = false; }
   const system = ok ? sys : FALLBACK;
-  const kept = typeof pick === 'string' && pick && ids.includes(pick) ? pick : null;
+  let kept = typeof pick === 'string' && pick && ids.includes(pick) ? pick : null;
+  if (!kept && carryEs === true && system === 'es-ES' && ids.includes('es')) kept = 'es';
   return { lang: kept || system, system, pick: kept };
 }
 

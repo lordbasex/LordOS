@@ -330,9 +330,10 @@ function Greeter() {
         // language: the computer's, at every hello, unless one was picked in this screen's menu (language.js, #341;
         // zh_TW → zh-Hant; no catalog, or a partial language without this screen's texts yet: English)
         const lng = loginLanguage({ pick: settings.get().loginLanguage, locale: m.lang, shipped: languages().filter((l) => !l.user).map((l) => l.id),
-          hasTexts: (id) => !!lord.locale.catalog(id, 'greeter') });
+          hasTexts: (id) => !!lord.locale.catalog(id, 'greeter'), carryEs: settings.get().loginCarryEs });
         systemLang = lng.system;
         if ((settings.get().loginLanguage || null) !== lng.pick) settings.set({ loginLanguage: lng.pick });
+        if (settings.get().loginCarryEs) settings.set({ loginCarryEs: false });   // once (#405)
         if (settings.get().language !== lng.lang) setLanguage(lng.lang);
         // region: the computer's, for the clock and the date (lt_LT: 24 hours, #45). This screen has no
         // choice of its own, so it follows /etc/default/locale even when that changes while it shows.

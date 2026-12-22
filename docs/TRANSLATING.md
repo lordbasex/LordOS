@@ -8,7 +8,7 @@ files.
 released only when every key is translated (`node tools/i18n-check.mjs` shows `N/N keys`), and every text that is
 added or changed in English goes to every language in the same release or pre-release. All 36 languages LordOS has
 today (English, Spanish, Portuguese, French, Italian, Lithuanian, the 29 new in 0.8.8.9 and Spanish (Spain) in 0.8.10.3)
-are complete, 19,188 keys each. A language can be built in several pull requests, marked partial while it is under way
+are complete, 19,189 keys each. A language can be built in several pull requests, marked partial while it is under way
 (step 2), but it is not released until it is whole.
 
 The languages LordOS ships, and how new ones are chosen, are on [lordos.org/language](https://lordos.org/language/).
