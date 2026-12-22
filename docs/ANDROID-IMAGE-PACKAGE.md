@@ -33,10 +33,13 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
 
 - **Turn on** (Settings → Android, `turnOnAndroid`): one `pkg-install lordos-bridge-android lordos-android-image`
   through LordOS's own package engine, then `android-binder`. The engine already downloads each `.deb` checked against
-  the signed `Packages` (size and SHA-256) and installs it with `dpkg`. The image package is the large download (about
-  2.5 GB unpacked: the first Android 17 TEST build had a 2.2 GB `system.img` and a 336 MB `vendor.img`, LordOS-bridge
-  `docs/ANDROID-IMAGE.md`; b25b's own sizes are to be measured when its package is built). The page shows "Downloading the Android system…"
-  and the engine's progress.
+  the signed `Packages` (size and SHA-256) and installs it with `dpkg`. The image package is the large download. Measured
+  for `lordos-android-image_17.0~b25b_amd64.deb` (2026-12-21): `system.img` 2,314,706,944 bytes, `vendor.img`
+  352,804,864 bytes, the `.deb` 630,506,048 bytes (about 0.63 GB, xz) and `Installed-Size: 2605004` KiB (about 2.67 GB
+  unpacked). The switch's hint says what the package engine's plan says for both packages and their dependencies
+  (`androidTurnOnSize`, `lord.pkg.plan`: "602 MB to download, 2.5 GB once installed" on the test VM, in the SDK's binary
+  units), and says it without numbers when the plan can't (no source read yet). The page shows "Downloading the Android
+  system…" and the engine's progress.
 - **Disk space.** Before it asks root, the SDK reads `lord.pkg.plan` (the download and the installed size) and
   `lord.fs.free('/var/lib')`. With less free space than the download plus the installed size plus 1 GB, it refuses with
   `android.noSpace` ("{need} GB needed"), as X11 did. Nothing in the package engine changes.
@@ -50,6 +53,17 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
   and refuses while another person's Android runs, as before, but it **no longer deletes the images folder**. Deleting
   it would remove files dpkg owns behind dpkg's back. Settings then runs `pkg-remove lordos-bridge-android
   lordos-android-image`, the existing action that every package removal uses.
+- **Never half removed** (0.8.10.3, found by the VM test of this package): while another package job holds dpkg's
+  `lock-frontend` or `lock`, `android-remove all` answers `android.pkgBusy` before it touches anything (no choice, no stop,
+  no data), and Settings says so ("Another program is installing or removing software. Nothing was removed: try again
+  when it finishes."). The check only reads the locks (`F_GETLK`), so a job can still start in the moment between
+  `android-remove` and `pkg-remove`: Settings tries `pkg-remove` again 5 times, 3 s apart, and if dpkg is still busy says
+  `android.removePending` (the data is gone; pressing Remove Android Completely again removes the packages).
+- **The launcher entries.** `lord-droid-wm` writes the person's `waydroid.<package>.desktop` entries into
+  `~/.local/share/applications`, which a removal can't delete (that folder is protected, and root doesn't write in a
+  home). Until the person's Android data is there again (`lord.android.state().data`: `/var/lib/lordos/android/<uid>`,
+  made at the first start), the launcher and Settings leave those entries out (`androidEntriesShown`); the first sync
+  after a start sweeps the stale ones.
 
 ## How activation finds it
 

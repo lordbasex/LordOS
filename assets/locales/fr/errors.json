@@ -1080,6 +1080,8 @@
   "android.micFailed": "Le réglage du micro d’Android n’a pas pu être changé",
   "android.othersRunning": "Une autre personne de cet ordinateur utilise Android",
   "android.removeFailed": "Les données d’Android n’ont pas pu être supprimées",
+  "android.pkgBusy": "Un autre programme installe ou supprime des logiciels. Rien n’a été supprimé : réessayez quand il aura fini.",
+  "android.removePending": "Les données d’Android ont été supprimées, mais pas son système : un autre programme installe ou supprime des logiciels. Appuyez de nouveau sur « Supprimer complètement Android » quand il aura fini.",
   "android.notInstalled": "La prise en charge d’Android n’est pas installée",
   "android.badPerson": "Android est réservé aux comptes de personnes",
   "android.noSpace": "Pas assez d’espace libre pour télécharger Android ({need} Go nécessaires)",

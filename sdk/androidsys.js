@@ -3,7 +3,8 @@
 // (stage A1)"). Everything privileged is one of the admin helper's closed android-* actions (server/src/droid/
 // droid_admin.h); the state is lord.android.state() (read-only). The rules of the lifecycle are in androidsysmodel.js.
 //
-//   androidSys                  store: { offered, installed, images, running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
+//   androidSys                  store: { known (lord.android.state() was read), offered, installed, images, data (the
+//                               person's Android data is there: androidsysmodel.js androidEntriesShown), running, frozen, memoryMiB, tasks, shared, ready, androidBusy,
 //                               microg, mic (the microphone choice root saved, X28), version ({ android, lineage, build } of
 //                               the installed images, or null), busy, error }
 //   setAndroidJobsBusy(on)      the Store's Android install or removal jobs run: Android is not frozen or stopped meanwhile
@@ -27,6 +28,7 @@
 //   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
 //   androidOfferNow()           what Settings → Android offers: 'on', 'soon' (no source carries lordos-bridge-android and
 //                               it isn't installed: Android is in development here), 'needsPc' or 'off' (androidOffer)
+//   androidTurnOnSize()         { download, installed } bytes turning it on takes (the package engine's plan), or null
 //   turnOnAndroid(onStep)       the "Turn on Android apps" switch: lordos-bridge-android and lordos-android-image (the
 //                               images, a package of their own: docs/ANDROID-IMAGE-PACKAGE.md) in one pkg-install, after a
 //                               free-space check, then the binder modules
@@ -42,7 +44,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidRemoveNames, ANDROID_IMAGE_PACKAGE, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -52,7 +54,7 @@ import { codeError } from './errors.js';
 import { refuseAgentInput } from './handsdeny.js';
 
 export const ANDROID_PACKAGE = 'lordos-bridge-android';
-const EMPTY = { offered: false, installed: false, images: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
+const EMPTY = { known: false, offered: false, installed: false, images: false, data: false, running: false, frozen: false, memoryMiB: 0, tasks: 0, shared: '', ready: false, androidBusy: '', microg: false, microgSupported: false, version: null, busy: null, error: null };
 export const androidSys = createStore({ ...EMPTY });
 
 const native = () => (typeof lord !== 'undefined' && lord.android && typeof lord.android.state === 'function' ? lord.android : null);
@@ -63,10 +65,11 @@ const storeOffered = () => { try { return !!(lord.android.store && lord.android.
 
 export function refreshAndroidSys() {
   const n = native();
-  let st = {};
-  try { st = n ? n.state() || {} : {}; } catch (e) { st = {}; }
+  let st = {}, read = false;
+  // known: the state was really read (a realm that refuses lord.android throws: the launcher then shows Android's entries)
+  try { const o = n ? n.state() : null; if (o && typeof o === 'object') { st = o; read = true; } } catch (e) { st = {}; }
   const cur = androidSys.get();
-  const next = { ...cur, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, running: !!st.running, frozen: !!st.frozen,
+  const next = { ...cur, known: read, offered: !!st.installed || storeOffered(), installed: !!st.installed, images: !!st.images, data: st.data === true, running: !!st.running, frozen: !!st.frozen,
     memoryMiB: Number(st.memoryMiB) || 0, tasks: Number(st.tasks) || 0, shared: typeof st.shared === 'string' ? st.shared : '',
     // the launcher is up (never frozen before), and what Android itself says it is busy with (lord-droid's busy=)
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
@@ -336,6 +339,14 @@ export function androidSupported() {
 // what Settings → Android shows (androidsysmodel.js androidOffer): 'on', 'soon', 'needsPc' or 'off'
 export const androidOfferNow = (st = androidSys.get()) => androidOffer({ supported: androidSupported(), offered: st.offered, on: st.installed && st.images });
 
+// What turning Android on takes now (the switch's hint): { download, installed } in bytes from the package engine's plan
+// of both packages, or null (already on, or the plan can't say)
+export function androidTurnOnSize() {
+  const st = androidSys.get();
+  if (st.installed && st.images) return null;
+  return androidSizeOf(planOf({ install: [ANDROID_PACKAGE, ANDROID_IMAGE_PACKAGE] }));
+}
+
 // The switch: the images, the package, the binder modules. onStep(key) names the step for the page.
 export async function turnOnAndroid(onStep = () => {}, onLog) {
   // nothing is downloaded or installed on a computer the images aren't built for (Settings shows why)
@@ -364,14 +375,28 @@ export async function turnOnAndroid(onStep = () => {}, onLog) {
   } finally { refreshAndroidSys(); }
 }
 
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+// pkg-remove, tried again while another package job holds dpkg (androidsysmodel.js REMOVE_PKG_TRIES); still busy after
+// the last try: android.removePending (the data is gone, the packages stay; Remove Android completely again finishes it)
+async function removePackages(names) {
+  for (let i = 1; ; i++) {
+    try { return await admin.run('pkg-remove', names.join(' ')); } catch (e) {
+      if (!pkgBusyCode(e && e.code)) throw e;
+      if (i >= REMOVE_PKG_TRIES) throw codeError('android.removePending');
+    }
+    await wait(REMOVE_PKG_WAIT_MS);
+  }
+}
+
 export async function removeAndroid(all) {
   busy('removing');
   try {
+    // "all": refused with android.pkgBusy, before anything is touched, while another package job holds dpkg's locks
     await admin.run('android-remove', all ? 'all' : 'data');
     // the images are the lordos-android-image package's files: android-remove leaves them, the package engine removes them
     if (all) {
       const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
-      if (names.length) await admin.run('pkg-remove', names.join(' '));
+      if (names.length) await removePackages(names);
     }
     life = initial();
     busy(null);

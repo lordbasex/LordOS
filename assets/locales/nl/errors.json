@@ -1080,6 +1080,8 @@
   "android.micFailed": "De microfooninstelling van Android kon niet worden gewijzigd",
   "android.othersRunning": "Iemand anders op deze computer gebruikt Android",
   "android.removeFailed": "De gegevens van Android konden niet worden verwijderd",
+  "android.pkgBusy": "Een ander programma installeert of verwijdert software. Er is niets verwijderd: probeer het opnieuw als het klaar is.",
+  "android.removePending": "De gegevens van Android zijn verwijderd, maar het systeem niet: een ander programma installeert of verwijdert software. Druk opnieuw op ‘Android volledig verwijderen’ als het klaar is.",
   "android.notInstalled": "De Android-ondersteuning is niet geïnstalleerd",
   "android.badPerson": "Android is alleen voor persoonlijke accounts",
   "android.noSpace": "Er is niet genoeg vrije ruimte om Android te downloaden ({need} GB nodig)",

@@ -33,7 +33,8 @@ import { refreshOptionalApps } from './optionalapps.js';
 import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps.js';
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
-import { androidPackageOfDesktop } from './androidsysmodel.js';
+import { androidPackageOfDesktop, androidEntriesShown } from './androidsysmodel.js';
+import { androidSys } from './androidsys.js';
 import { androidOfEntry, androidCommentKey, launcherEntriesSame, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, launchAndroidEntry, raiseAndroidWindow, LOADING_APP } from './android.js';
@@ -142,10 +143,14 @@ function readFlatpak() {
 // An Android app (LordOS-bridge's lord-droid-wm writes its "waydroid.<package>" entry; sdk/androidmodel.js) stays a Linux
 // entry, marked `android`: its icon is LordOS's squircle with the green "A" badge (sdk/androidicon.js), in the launcher,
 // the Dock and its window's title bar alike.
+// Android's entries are left out while the person's Android is removed or never started since (androidEntriesShown: a
+// removal can't delete them, ~/.local/share/applications is protected; lord-droid-wm's next sync sweeps them).
 function readLinux() {
   if (typeof lord.apps === 'undefined' || typeof lord.apps.linux !== 'function') return [];   // not in app mode
+  const androidShown = androidEntriesShown(androidSys.get());
   return lord.apps.linux(locale.get().lang).map((a) => {
     const android = androidOfEntry({ desktopId: a.id, categories: a.categories });
+    if (android && !androidShown) return null;
     // icon: '' — the exported file is never a picture as it is (a theme drawing `icon` would decode it); only the
     // re-encoded one, through Icon (sdk/androidicon.js)
     if (android) {
@@ -158,7 +163,7 @@ function readLinux() {
     }
     const Icon = iconFromFile(a.icon, a.name);
     return { ...a, id: DESKTOP + a.id, desktopId: a.id, kind: 'linux', terminal: !!a.terminal, Icon: a.terminal ? withTerminalMark(Icon) : Icon };
-  });
+  }).filter(Boolean);
 }
 
 // Re-reads the .desktop files (after installing or removing packages; it's cheap: the server
@@ -174,6 +179,14 @@ export function refreshApps() {
 // The installed Linux apps' ids, or null if the list can't be read or came back empty.
 export function linuxIds() { refreshApps(); const l = linux.get(); return l.length ? new Set(l.map((a) => a.desktopId)) : null; }
 locale.subscribe(refreshApps);
+// the person's Android removed, turned on again or started for the first time since: its entries out of or into the list
+let androidShownWas = null;
+androidSys.subscribe(() => {
+  const now = androidEntriesShown(androidSys.get());
+  if (now === androidShownWas) return;
+  androidShownWas = now;
+  refreshApps();
+});
 
 // Deactivated built-in apps (Store → Installed, sdk/appsoffmodel.js) are left out; { all: true } keeps
 // them, marked off: true (the Store's Installed page, which turns them back on).

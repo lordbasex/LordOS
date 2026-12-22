@@ -1080,6 +1080,8 @@
   "android.micFailed": "Android-এর মাইক্রোফোন সেটিং বদলানো যায়নি",
   "android.othersRunning": "এই কম্পিউটারে অন্য কেউ Android ব্যবহার করছেন",
   "android.removeFailed": "Android-এর ডেটা সরানো যায়নি",
+  "android.pkgBusy": "অন্য একটি প্রোগ্রাম সফটওয়্যার ইনস্টল বা সরাচ্ছে। কিছুই সরানো হয়নি: এটি শেষ হলে আবার চেষ্টা করুন।",
+  "android.removePending": "Android-এর ডেটা সরানো হয়েছে, কিন্তু এর সিস্টেম সরানো যায়নি: অন্য একটি প্রোগ্রাম সফটওয়্যার ইনস্টল বা সরাচ্ছে। এটি শেষ হলে আবার \"Android পুরোপুরি সরান\" চাপুন।",
   "android.notInstalled": "Android সমর্থন ইনস্টল নেই",
   "android.badPerson": "Android শুধু মানুষের অ্যাকাউন্টের জন্য",
   "android.noSpace": "Android ডাউনলোড করার মতো যথেষ্ট খালি জায়গা নেই ({need} GB দরকার)",

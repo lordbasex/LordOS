@@ -51,6 +51,7 @@
 #define DROIDA_CGROUP    "build/droida/cgroup"
 #define DROIDA_DEV       "build/droida/dev"
 #define DROIDA_RUN       "build/droida/run"
+#define DROIDA_DPKG      "build/droida/dpkg"
 #endif
 #ifndef DROIDA_RUN
 #define DROIDA_RUN       "/run/lordos-android"               /* lord-droid's DROID_RUNDIR: <uid>/state */
@@ -72,6 +73,9 @@
 #endif
 #ifndef DROIDA_DEV
 #define DROIDA_DEV       "/dev"
+#endif
+#ifndef DROIDA_DPKG
+#define DROIDA_DPKG      "/var/lib/dpkg"                    /* dpkg's lock-frontend and lock (android-remove all) */
 #endif
 #define DROIDA_UID_MIN   1000u                              /* lord-droid's DROID_UID_MIN..MAX: people only */
 #define DROIDA_UID_MAX   (1000u + 1023u)
@@ -165,6 +169,10 @@ int  droida_image_version_parse(const char *rec, size_t len, unsigned long long 
 int  droida_image_version(DroidaVersion *v);
 /* 1 if some other uid's Android service runs */
 int  droida_others_running(uid_t uid);
+/* 1 when another process holds dpkg's lock-frontend or lock (DROIDA_DPKG; F_GETLK, nothing is taken), or a lock file
+ * can't be opened (fail closed); 0 when both are free or absent. android-remove all asks it before anything is touched:
+ * its pkg-remove would fail with pkg.dpkgBusy after the person's data was already gone (0.8.10.3 VM test) */
+int  droida_dpkg_busy(void);
 /* removes name under dirfd and everything in it: links never followed, entries on another file system refused (left).
  * 0 when it is gone (or was never there), -1 */
 uint64_t droida_mnt_of(int at, const char *name);

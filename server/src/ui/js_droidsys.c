@@ -2,10 +2,12 @@
  * (sdk/androidsys.js) need to know about the person's Android, read without root and without running anything
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
- *   lord.android.state() → { installed, images, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg,
+ *   lord.android.state() → { installed, images, data, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg,
  *                            version }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
+ *     data        the person's /var/lib/lordos/android/<uid> is there (made at Android's first start, deleted by
+ *                 android-remove): the launcher hides lord-droid-wm's entries while it isn't (sdk/apps.js)
  *     running     the service lordos-android-<this uid>.service has a cgroup; frozen: Android is paused (droida_running: its child cgroup, or the unit, frozen)
  *     memoryMiB   its memory.current, tasks its pids.current (0 when stopped)
  *     shared      whether ~/Android is shared with it (lord-droid's state file): "on", "on readonly", "off limit", "off refused",
@@ -86,6 +88,12 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     JS_SetPropertyStr(c, o, "installed", JS_NewBool(c, regular(DROIDA_PROG)));
     int images = regular(DROIDA_VAR "/images/system.img") && regular(DROIDA_VAR "/images/vendor.img");
     JS_SetPropertyStr(c, o, "images", JS_NewBool(c, images));
+    /* the person's Android data (DROIDA_VAR/<uid>, made at its first start, deleted by android-remove): until it is
+     * there again, the launcher entries lord-droid-wm left in the home belong to a removed Android (0.8.10.3 VM test) */
+    char dp[sizeof DROIDA_VAR + 16];
+    struct stat dst;
+    snprintf(dp, sizeof dp, "%s/%u", DROIDA_VAR, (unsigned)uid);
+    JS_SetPropertyStr(c, o, "data", JS_NewBool(c, !lstat(dp, &dst) && S_ISDIR(dst.st_mode)));
     DroidaVersion ver;
     if (images && droida_image_version(&ver)) {
         JSValue vo = JS_NewObject(c);

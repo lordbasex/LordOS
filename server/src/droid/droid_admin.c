@@ -837,12 +837,27 @@ void droid_act_microg(const AdminReq *r, const char *arg, size_t len) {
 
 /* ---- X5: remove ---- */
 
+static int lock_held(const char *name) {
+    char p[256];
+    snprintf(p, sizeof p, "%s/%s", DROIDA_DPKG, name);
+    int fd = open(p, O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return errno == ENOENT ? 0 : 1;
+    struct flock fl = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+    int held = fcntl(fd, F_GETLK, &fl) ? 1 : fl.l_type != F_UNLCK;
+    close(fd);
+    return held;
+}
+int droida_dpkg_busy(void) { return lock_held("lock-frontend") || lock_held("lock"); }
+
 static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
     int all = droida_remove_arg(arg, len);
     if (all < 0) { admin_err("admin.invalidArgument", NULL); return; }
     if (!person_ok(r)) return;
     if (all && !r->admin) { admin_err("admin.notAdmin", "user", r->user ? r->user : "", NULL); return; }
     if (all && droida_others_running(r->uid)) { admin_err("android.othersRunning", NULL); return; }
+    /* "all" goes on with pkg-remove: while another package job holds dpkg's locks nothing is touched (no choice, no
+     * stop, no data), so a refused removal leaves Android as it was and the person can try again */
+    if (all && droida_dpkg_busy()) { admin_err("android.pkgBusy", NULL); return; }
     int vfd = open(DROIDA_VAR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (vfd < 0) {
         if (errno != ENOENT) { admin_err("android.removeFailed", NULL); return; }

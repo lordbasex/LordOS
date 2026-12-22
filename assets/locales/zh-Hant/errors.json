@@ -1079,6 +1079,8 @@
   "android.micFailed": "無法變更 Android 的麥克風設定",
   "android.othersRunning": "這部電腦上的其他人正在使用 Android",
   "android.removeFailed": "無法移除 Android 的資料",
+  "android.pkgBusy": "另一個程式正在安裝或移除軟體。沒有移除任何內容：請在它完成後再試一次。",
+  "android.removePending": "Android 的資料已移除，但其系統無法移除：另一個程式正在安裝或移除軟體。請在它完成後再次點按「完全移除 Android」。",
   "android.notInstalled": "Android 支援未安裝",
   "android.badPerson": "Android 僅供個人帳號使用",
   "android.noSpace": "可用空間不足，無法下載 Android（需要 {need} GB）",

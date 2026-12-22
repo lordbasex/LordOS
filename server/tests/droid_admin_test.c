@@ -12,7 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <signal.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -134,6 +136,28 @@ static void reset(void) {
     put(DROIDA_PROG, "#!/bin/sh\n", 10, 0755);
     clear();
 }
+
+/* a child that holds D/dpkg/<name> as dpkg does (fcntl write lock) until killed; its pid, or -1 */
+static pid_t hold_lock(const char *name) {
+    char p[256];
+    snprintf(p, sizeof p, D "/dpkg/%s", name);
+    int ready[2];
+    if (pipe(ready)) return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        int fd = open(p, O_RDWR | O_CREAT, 0640);
+        struct flock fl = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
+        char ok = fd >= 0 && !fcntl(fd, F_SETLK, &fl) ? 'y' : 'n';
+        if (write(ready[1], &ok, 1) != 1) _exit(1);
+        for (;;) pause();
+    }
+    close(ready[1]);
+    char ok = 0;
+    if (pid < 0 || read(ready[0], &ok, 1) != 1 || ok != 'y') { if (pid > 0) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); } pid = -1; }
+    close(ready[0]);
+    return pid;
+}
+static void release_lock(pid_t pid) { if (pid > 0) { kill(pid, SIGKILL); waitpid(pid, NULL, 0); } }
 
 int main(void) {
     umask(022);                                 /* the fakes stand for root's folders: never group-writable, whatever the shell's umask */
@@ -739,6 +763,29 @@ int main(void) {
     clear();
     droid_act_remove(&me, "all", 3);
     CHECK(said_is("ERR android.othersRunning") && exists(D "/var/android/images/system.img"), "all while another person's runs: %s", said);
+    /* "all" while another package job holds dpkg's locks (0.8.10.3 VM test: the data went, then pkg-remove failed with
+     * pkg.dpkgBusy): refused before anything is touched, the choices included */
+    sh("mkdir -p " D "/dpkg && rm -rf " D "/cgroup/lordos-android-1001.service");
+    CHECK(droida_dpkg_busy() == 0, "no dpkg lock files: free");
+    put(D "/dpkg/lock-frontend", "", 0, 0640);
+    put(D "/dpkg/lock", "", 0, 0640);
+    CHECK(droida_dpkg_busy() == 0, "lock files nobody holds: free");
+    static const char *const locks[] = { "lock-frontend", "lock" };
+    for (int i = 0; i < 2; i++) {
+        pid_t holder = hold_lock(locks[i]);
+        CHECK(holder > 0, "a child holds %s", locks[i]);
+        CHECK(droida_dpkg_busy() == 1, "%s held: busy", locks[i]);
+        mkdir(D "/cgroup/lordos-android-1000.service", 0755);
+        clear();
+        droid_act_remove(&me, "all", 3);
+        CHECK(said_is("ERR android.pkgBusy") && !ran[0] && exists(D "/var/android/1000/data/app/a.apk") &&
+              droida_microg(1000) == 1 && droida_mic(1000) == 1 && exists(D "/var/android/images/system.img"),
+              "all while %s is held: nothing touched, not even the stop: %s / %s", locks[i], said, ran);
+        sh("rm -rf " D "/cgroup/lordos-android-1000.service");
+        release_lock(holder);
+    }
+    CHECK(droida_dpkg_busy() == 0, "released: free");
+    mkdir(D "/cgroup/lordos-android-1001.service", 0755);
     clear();
     droid_act_remove(&nobody, "data", 4);
     CHECK(said_is("ERR android.badPerson") && exists(D "/var/android/1000/data/app/a.apk"), "uid range on remove");
