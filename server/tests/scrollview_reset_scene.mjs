@@ -17,13 +17,15 @@ const shift = () => {
 };
 const check = (name, got, want) => console.log(got === want ? `ok ${name}` : `FAIL ${name} got ${got}, want ${want}`);
 
-let setKey = null;
+let setKey = null, setTo = null;
 const ref = { current: null };
+const seen = [];
 function Scene() {
   const [key, set] = React.useState('a');
-  setKey = set;
+  const [to, setT] = React.useState(undefined);
+  setKey = set; setTo = setT;
   return h(rt.View, { style: { width: 300, height: 100 } },
-    h(ScrollView, { scrollRef: ref, resetKey: key }, h(rt.View, { style: { height: 1000 } })));
+    h(ScrollView, { scrollRef: ref, resetKey: key, resetTo: to, onScroll: (y, view, wanted) => seen.push(wanted) }, h(rt.View, { style: { height: 1000 } })));
 }
 
 rt.render(h(Scene));
@@ -45,4 +47,26 @@ check('it scrolls again after a reset', shift(), 300);
 setKey('a');
 await flush();
 check('back to an earlier key also starts at the top', shift(), 0);
+
+// 0.8.10.3 (GitHub #407): resetTo, where a new key opens (Files: each tab's own spot)
+setTo(450); setKey('c');
+await flush();
+check('resetTo opens a new key at that spot', shift(), 450);
+check('onScroll says where it was asked to be', seen[seen.length - 1], 450);
+ref.current.scrollTo(700);
+await flush();
+check('it scrolls on from there', shift(), 700);
+setTo(450);
+await flush();
+check('a new resetTo alone (same key) moves nothing', shift(), 700);
+setTo(5000); setKey('d');
+await flush();
+check('resetTo past the end stops at the end', shift(), 900);
+check('and onScroll keeps the wanted spot', seen[seen.length - 1], 5000);
+setTo(-20); setKey('e');
+await flush();
+check('a negative resetTo is the top', shift(), 0);
+setTo(undefined); setKey('f');
+await flush();
+check('no resetTo: the top, as before', shift(), 0);
 process.exit(0);
