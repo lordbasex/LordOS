@@ -370,6 +370,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.10.2: shutdown time (#500)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 7.1 | From the confirmation to the power-off with six LordOS apps open: 0.95 s in 0.8.8, 1.28 s in 0.8.10.2, 0.96 s with the change | Measured on 2026-12-22 on the development PC (QEMU, 4 vCPU, 4 GB, std VGA; the 0.8.8 and 0.8.10.2 OVA disks; medians of 8), the Enter on Shut Down against QEMU's SHUTDOWN event; "with the change" is 0.8.10.2 with `lord-server` built from its tag plus the patch, and the two packaging files | Measured |
+| 7.1 | The same with 1.2 GB of a session process swapped: 0.96 s (0.8.8, no swap: it stays in RAM), 1.85 s, 1.03 s | Measured the same way, from `systemctl poweroff`; a test process in `lordos.service`'s cgroup, pushed out with `memory.reclaim` (medians of 4) | Measured |
+| 7.1 | The swap is turned off after every process has ended | The shutdown's journal on that VM (no stop of `dev-zram0.swap`); `server/tests/zram_shutdown_test.sh` checks the two files and the package | Measured; the files by test |
+| 7.1 | lord-server leaves its JavaScript heap to the kernel | Test (`server/tests/exit_speed.sh`; fails without it) | Holds |
+
 ## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
 
 Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no

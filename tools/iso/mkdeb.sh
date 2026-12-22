@@ -59,6 +59,8 @@
 #   /usr/lib/systemd/system/system.slice.d/lordos-memory.conf  MemoryLow= for system.slice (docs/SESSIONS.md, "Memory")
 #   /usr/lib/systemd/zram-generator.conf.d/50-lordos.conf  zram swap by default (systemd-zram-generator, a Depends;
 #                                         docs/SESSIONS.md, "Memory")
+#   /usr/lib/systemd/system/systemd-zram-setup@.service.d/50-lordos.conf, /usr/lib/udev/rules.d/61-lordos-zram.rules
+#                                         that swap turned off last at a shutdown (docs/SESSIONS.md, "Memory")
 #   /usr/lib/systemd/system/lordos-text-login.service  a login prompt on tty1 in text mode (docs/SESSIONS.md)
 #   /etc/grub.d/11_lordos_text            the boot menu's "LordOS (text mode)" entry
 #   /usr/bin/startlordos                  the desktop from a text console, as startx
@@ -510,6 +512,9 @@ install -D -m 644 packaging/systemd/system-slice-lordos-memory.conf "$PKG/usr/li
 # compressed swap in RAM by default (0.8.10.1, docs/SESSIONS.md "Memory"): Debian's systemd-zram-generator (a Depends,
 # below) reads this drop-in at boot; packaging/migrations/016-0.8.10.1-zram.sh starts it on an installed system
 install -D -m 644 packaging/systemd/zram-generator-lordos.conf "$PKG/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf"
+# ...and at a shutdown it is turned off last, once it is empty (#500): the unit in a slice systemd doesn't stop, no alias units
+install -D -m 644 packaging/systemd/zram-setup-lordos-slice.conf "$PKG/usr/lib/systemd/system/systemd-zram-setup@.service.d/50-lordos.conf"
+install -m 644 packaging/udev/61-lordos-zram.rules "$PKG/usr/lib/udev/rules.d/61-lordos-zram.rules"
 # text mode (docs/SESSIONS.md, "Text mode"): a login prompt on tty1 when lordos.text=1 or /etc/lordos/text-mode,
 # the boot menu's "LordOS (text mode)" entry, and startlordos to start the desktop from a console (as startx)
 install -m 644 tools/iso/rootfs/etc/systemd/system/lordos-text-login.service "$PKG/usr/lib/systemd/system/lordos-text-login.service"

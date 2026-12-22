@@ -3241,7 +3241,8 @@ void cloud_stop(void) {
     Job *j = new_job(J_STOP, "", NULL, NULL);
     if (j) push_job(j);
     /* the thread unmounts every account (each busy one lazily after 1.5 s) and waits for rclone: up to 15 s */
-    for (int i = 0; i < 300 && !worker_done; i++) { struct timespec ts = { 0, 50 * 1000 * 1000 }; nanosleep(&ts, NULL); }
+    /* 2 ms at a time: without an account it is done at once, and every log out and shutdown waits here (#500) */
+    for (long long end = mono_ms() + 15000; !worker_done && mono_ms() < end; ) { struct timespec ts = { 0, 2 * 1000 * 1000 }; nanosleep(&ts, NULL); }
     /* whatever is still there (the thread was stuck in a call): detached here */
     for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) { char d[PATH_MAX]; mount_dir(&cl_acc[i], d, sizeof d); if (is_mounted(d)) fusermount_u(d); }
 }
