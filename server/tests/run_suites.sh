@@ -241,6 +241,7 @@ EOF
     run "net-test wifi-status" build/net-test wifi-status
     run "net-test wifi-hidden" build/net-test wifi-hidden
     run "pkg-test" build/pkg-test
+    run "pkg-asan-test (pkg-test under AddressSanitizer, #462)" build/pkg-asan-test
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
@@ -257,6 +258,8 @@ EOF
     if have dbus-run-session; then run "webalive-test (a web app that hangs is started again, over a private bus)" dbus-run-session -- build/webalive-test
     else skip "webalive-test" "dbus-run-session"; fi
     run "fsasync-test" build/fsasync-test
+    run "fssearch-test" build/fssearch-test
+    run "netcache-test" build/netcache-test
     run "droidshare-test" build/droidshare-test
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
@@ -280,6 +283,8 @@ EOF
     run "migration 016 zram" sh tests/migration_zram_test.sh
     # (0.8.10.1) the memory pressure guard on by default: written once, a later "off" stays off
     run "migration 017 memory-guard" sh tests/migration_memguard_test.sh
+    # (0.8.10.3) the Android images became a package: the removed image actions' temporary files go, the images stay
+    run "migration 018 android-image leftovers" sh tests/migration_android_images_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -300,6 +305,7 @@ EOF
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
     if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "android-share-model-test (sdk/androidsharemodel.js)" node tests/android_share_model_test.mjs; fi
+    if have node; then run "settings-region-status-test (QA Round 15 TZ-1: Language & Region's admin replies translated, every language)" node tests/settings_region_status_test.mjs; fi
     if have node; then run "theme-stack-model-test (sdk/themestackmodel.js: the windows' order across a theme switch)" node tests/theme_stack_model_test.mjs; fi
     if have node; then run "android-sys-model-test (sdk/androidsysmodel.js: the Android lifecycle)" node tests/android_sys_model_test.mjs; fi
     if have node; then run "android-microg-model-test (sdk/microgmodel.js: microG's switch, M2–M6)" node tests/android_microg_model_test.mjs; fi
@@ -315,6 +321,7 @@ EOF
     if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "gtk-menus-model-test (sdk/gtkmenusmodel.js, GTK apps' menus in the menu bar)" node tests/gtk_menus_model_test.mjs; fi
     if have node; then run "launcher-grid-model-test (sdk/launchergridmodel.js, terminal programs off the launcher)" node tests/launcher_grid_model_test.mjs; fi
+    if have node; then run "app-search-test (sdk/appsearchmodel.js and every app's search words in every language)" node tests/app_search_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-app-model-test (sdk/handsappmodel.js, an isolated app's tree for Hands)" node tests/hands_app_model_test.mjs; fi
     if have node; then run "hands-event-model-test (sdk/handsevent.js: an app's event for Hands is closed words and numbers, paused while Hands is off)" node tests/hands_event_model_test.mjs; fi
@@ -882,6 +889,8 @@ EOF
     # the Dock's pinned-list model (sdk/dockmodel.js)
     if have node; then run "files-model-test (apps/files)" node tests/files_model_test.mjs; fi
     if have node; then run "files-remote-test (apps/files/remotedirs.js)" node tests/files_remote_test.mjs; fi
+    if have node; then run "i18n-plural-test (sdk/i18n.js t plural)" node tests/i18n_plural_test.mjs; fi
+    if have node; then run "files-live-test (apps/files/livewatchmodel.js)" node tests/files_live_test.mjs; fi
     if have node; then run "textfield-model-test (sdk/textfieldmodel.js)" node tests/textfield_model_test.mjs; fi
     if have node; then run "textfield-defer-test (sdk/textfieldmodel.js: a search field whose list is drawn later, S-2)" node tests/textfield_defer_test.mjs; fi
     # a field's caret by grapheme cluster and on screen in mixed directions (sdk/textfieldmodel.js, lord.text.carets)
@@ -1184,6 +1193,9 @@ EOF
     # a paste of many items: the copies past lord-server's job slots wait their turn (apps/files/jobqueue.js, GitHub #104)
     if have node; then run "files-jobqueue-test (apps/files/jobqueue.js)" node tests/files_jobqueue_test.mjs
     else skip "files-jobqueue-test" "node"; fi
+    # Files' search on this computer as the hits come, cancelled by a new text (sdk/fs.js searchStream, apps/files/localsearch.js)
+    if have node; then run "files-search-test (sdk/fs.js searchStream, apps/files/localsearch.js)" node tests/files_search_test.mjs
+    else skip "files-search-test" "node"; fi
     # a name already taken where items go: the answers offered and what each does (apps/files/conflicts.js, #263)
     if have node; then run "files-conflicts-test (apps/files/conflicts.js, #263)" node tests/files_conflicts_test.mjs
     else skip "files-conflicts-test" "node"; fi
@@ -1302,6 +1314,8 @@ EOF
     else skip "optional-apps-test" "node"; fi
     if have node; then run "store-lordos-test (apps/store/lordosmodel.js)" node tests/store_lordos_test.mjs
     else skip "store-lordos-test" "node"; fi
+    if have node; then run "pim-locked-test (sdk/pimlockmodel.js: Calendar and Reminders with the keyring locked, QA RC2-03)" node tests/pim_locked_test.mjs
+    else skip "pim-locked-test" "node"; fi
     # (0.8.7) what the live ISO opens by itself, the "Check this computer" boot entry and the menu's height
     if have node; then run "livestart-test (sdk/livestart.js, the ISO's boot menu)" node tests/livestart_test.mjs
     else skip "livestart-test" "node"; fi
@@ -1466,6 +1480,7 @@ EOF
         run "launch-gate-scene (sdk/windows.js agentLaunchRefused: a person-only app never opens from an agent's input)" node tests/focus_scene_test.mjs launch_gate_scene.mjs
         run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
         run "hands-scope-scene (sdk/handsscope.js: a person-only surface's sheets, dialogs and lists are person-only too; QA 2026-12-13)" node tests/focus_scene_test.mjs hands_scope_scene.mjs
+        run "modal-sheet-scene (QA Round 15 ED-1: a window's sheet keeps Tab; nothing behind it takes Space or Enter)" node tests/focus_scene_test.mjs modal_sheet_scene.mjs
     else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi
     # (security) a key typed while another window, a full-screen window's neighbour or a system prompt has the keyboard
     # never reaches a virtual machine's guest (wm.hasKeyboard, AppHost, apps/machines/model.js guestKeys)
@@ -1551,6 +1566,32 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "editor-skin-scene (apps/editor regions, sdk/appskins.jsx)" node tests/menubar_test.mjs editor_skin_scene.mjs
     else skip "editor-skin-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA Round 15, TL-1 check) the Text Editor's unsaved text across a live change of language (LocaleRoot remounts)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "editor-locale-scene (sdk/index.js carryAcrossRemount: unsaved text kept across a language change)" node tests/menubar_test.mjs editor_locale_scene.mjs
+    else skip "editor-locale-scene" "node and the repository's node_modules (npm install)"; fi
+    # (TL-1 follow-up) the other apps' unsaved work across a live change of language and a theme switch: PDF annotations,
+    # a Photos edit, a contact, an event and a compose window (isolated apps: runtime/app-host.js), a Databases form
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "pdf-carry-model-test (apps/pdf/carrymodel.js: order, password fields never through the file)" node tests/pdf_carry_model_test.mjs
+        run "pdf-carry-scene (apps/pdf/carrymodel.js: annotations kept across a language change and a theme switch; closing asks)" node tests/menubar_test.mjs pdf_carry_scene.mjs
+        run "photos-carry-scene (apps/photos/carrymodel.js: an edit kept across a language change and a theme switch, also minimized; closing asks)" node tests/menubar_test.mjs photos_carry_scene.mjs
+        run "pim-carry-scene calendar (apps/calendar: an event being edited kept across a language change)" env PIM_APP=calendar node tests/menubar_test.mjs pim_carry_scene.mjs
+        run "pim-carry-scene contacts (apps/contacts: a contact being edited kept across a language change)" env PIM_APP=contacts node tests/menubar_test.mjs pim_carry_scene.mjs
+        # QA 0.8.10.2 RC2 Low findings: About's Android credit, Disk Formats' Store pages, Calendar/Reminders with the keyring locked
+        run "rc2-low-scene (RC2-01 About Android credit, RC2-02 Disk Formats name/size/text, RC2-03 PIM keyring locked note)" node tests/menubar_test.mjs rc2_low_scene.mjs
+        run "mail-compose-carry-scene (apps/mail/Compose.jsx: a compose window's text kept across a language change)" node tests/textfield_menu_test.mjs mail_compose_carry_scene.mjs
+        run "databases-carry-scene (apps/databases/connect.jsx: a connection form's edits kept across a language change)" node tests/menubar_test.mjs databases_carry_scene.mjs
+    else skip "pdf-carry-scene, photos-carry-scene, pim-carry-scene, mail-compose-carry-scene, databases-carry-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA Round 15, SH-3) a share to Android the person started wakes a paused Android and never starts a stopped one
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs
+        run "android-offer-scene (sdk/androidsys.js, apps/settings/Android.jsx: Android offered only where it is, RC1-01)" node tests/menubar_test.mjs android_offer_scene.mjs
+    else skip "android-share-wake-scene, android-offer-scene" "node and the repository's node_modules (npm install)"; fi
+    # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
+    else skip "android-mic-hands-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs
@@ -1738,6 +1779,12 @@ EOF
             run "spotlight-keys-scene-$th (sdk/spotlight.js over themes/$th)" node tests/workspaces_test.mjs spotlight_keys_scene.mjs "$th"
         done
     else skip "spotlight-keys-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA round 14 SR-1) an app found by its localized name and the catalogs' words, in the system search and the launchers' grids
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "app-search-scene-$th (sdk/apps.js appSearch over themes/$th)" node tests/workspaces_test.mjs app_search_scene.mjs "$th"
+        done
+    else skip "app-search-scene" "node and the repository's node_modules (npm install)"; fi
     # (ws170 QA BUG-11) the shell's glyph-only buttons (Flow's Dock and menu bar, Workspaces' column) have accessible names
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default workspaces; do
@@ -1780,6 +1827,13 @@ EOF
             run "own-size-scene-$th (sdk/desktopmodel.js ownSizeFrame, sdk/wayland.js over themes/$th)" node tests/workspaces_test.mjs own_size_scene.mjs "$th"
         done
     else skip "own-size-scene" "node and the repository's node_modules (npm install)"; fi
+    # (QA 0.8.10.2 RC1-04, RC1-06) an isolated app window keeps its own title across a change of language, and a minimized
+    # connected window stays minimized across a theme switch
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "surface-carry-scene-$th (sdk/wayland.js titles, sdk/themestack.js themeMinimized over themes/$th)" node tests/workspaces_test.mjs surface_carry_scene.mjs "$th"
+        done
+    else skip "surface-carry-scene" "node and the repository's node_modules (npm install)"; fi
     # (QA 2026-12-13, O-2) a new window is never put exactly on one that shows: Android/Linux windows and LordOS's own apps
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces; do
@@ -1944,6 +1998,16 @@ EOF
             *) bad "files-slowrename-scene $th (tests/files_slowrename_scene, headless lord-server)" ;;
         esac
     done
+    # (0.8.10.x) Files on a folder past its 50 000-entry ceiling: listed off the thread, the notice shown, the list, icon
+    # and column views drawn and scrolled with no stall past the watchdog, a closed window's memory given back; a folder
+    # of exactly 5000 is whole, a Trash past 5000 says its list is cut (about four minutes)
+    rm -f "$T/scene"/files_bigdir_scene-*server.log; BIGDIR_N=60000 SCENE_LOG=1 SCENE_TIMEOUT=300 sh tests/app_scene_headless.sh files_bigdir_scene "$T/scene" default >"$T/out" 2>&1
+    case $? in
+        0) if grep -aq "main loop has not been back" "$T/scene"/*server.log 2>/dev/null; then bad "files-bigdir-scene (a stall past 2 s)"
+           else ok "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)"; fi ;;
+        77) skip "files-bigdir-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+        *) bad "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)" ;;
+    esac
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
     for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1
@@ -2010,5 +2074,10 @@ else run "mail kinds scenario (each request reaches its own kind of collection)"
 if ! have python3; then skip "mail trash scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "mail trash scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "mail trash scenario (deleting for good is the person's)" python3 -I tests/mail_fixture/trash_scenario.py; fi
+# (issue #503) local calendars and reminders survive a restart when the cache key comes after lord-maild started (pim.c
+# pim_cache_unlocked; the real lord-maild, maild-cli playing a keyring that opens late, a temporary home, no network)
+if ! have python3; then skip "pim persist scenario" "python3"
+elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
+else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

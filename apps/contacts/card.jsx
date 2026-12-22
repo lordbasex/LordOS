@@ -150,10 +150,16 @@ function buildContact(d) {
   return c;
 }
 
-export function Editor({ contact, groups, onCancel, onSave, onDelete }) {
+// report: a ref the window reads its state from (index.jsx: carried across a change of language); carried: that state
+// handed back once, { d, photo }
+export function Editor({ contact, groups, onCancel, onSave, onDelete, report, carried }) {
   const th = useTheme();
-  const [d, setD] = useState(() => ({ ...blankContact(), ...contact, n: { ...(contact.n || {}) } }));
-  const [photo, setPhoto] = useState('keep');           // 'keep' | 'remove' | a path
+  const [start] = useState(() => ({ ...blankContact(), ...contact, n: { ...(contact.n || {}) } }));
+  const [d, setD] = useState(() => (carried?.d && typeof carried.d === 'object' ? { ...start, ...carried.d, n: { ...start.n, ...(carried.d.n || {}) } } : start));
+  const [photo, setPhoto] = useState(() => (carried?.photo === 'remove' ? 'remove' : 'keep'));           // 'keep' | 'remove' | a path
+  const me = useRef({});
+  if (report) report.current = { d, photo, dirty: photo !== 'keep' || JSON.stringify(d) !== JSON.stringify(start), owner: me.current };
+  useEffect(() => () => { if (report && report.current?.owner === me.current) report.current = null; }, []);
   const [photoMenu, setPhotoMenu] = useState(false);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);

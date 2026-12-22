@@ -434,6 +434,97 @@ out:
     cl_changed();
 }
 
+/* ---- #408: "Only in the cloud" keeps nothing here by itself: what went up through the mount goes once clean ----
+ * record_done (cloud.c) lists each file rclone reported uploaded without error; this pass, every 2 s while the account
+ * is mounted and not paused, frees those that are clean (cloud_upfree_step) once the cloud has an object of the
+ * cached copy's size (cloud_upfree_verified). Nothing is freed before then: a file changed again, still in vfs/queue,
+ * being sent or open waits, and one the cloud can't confirm stays. Right before each one goes, who has what open is
+ * looked at again and evict() reads its vfsMeta once more (a write since the check makes it dirty: it stays). */
+#define UPFREE_PER_PASS 16
+
+static int sending(const char *id, const char *rel) {
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = cl_find(id);
+    int y = 0;
+    for (int i = 0; a && i < a->nt && !y; i++) y = a->t[i].up && !strcmp(a->t[i].name, rel);
+    pthread_mutex_unlock(&cl_mu);
+    return y;
+}
+
+static void upfree_drop(const char *id, const char *rel) {
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = cl_find(id);
+    if (a) cl_upfree_drop(a, rel);
+    pthread_mutex_unlock(&cl_mu);
+}
+
+void cf_free_uploaded(const char *id) {
+    char *rel[UPFREE_PER_PASS];
+    long long age[UPFREE_PER_PASS];
+    int n = 0;
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = cl_find(id);
+    time_t now = time(NULL);
+    /* a list longer than one pass goes around: each pass starts where the last one ended */
+    int start = a && a->nupf ? a->upf_at % a->nupf : 0;
+    for (int j = 0; a && j < a->nupf && n < UPFREE_PER_PASS; j++) {
+        int i = (start + j) % a->nupf;
+        rel[n] = strdup(a->upf[i].rel);
+        if (!rel[n]) break;
+        age[n++] = (long long)(now - a->upf[i].since);
+    }
+    if (a) a->upf_at = a->nupf ? (start + n) % a->nupf : 0;
+    pthread_mutex_unlock(&cl_mu);
+    if (!n) return;
+    Snap s;
+    if (snap(NULL, id, &s)) { for (int i = 0; i < n; i++) free(rel[i]); return; }
+    if (!s.mounted || s.paused || s.offline) goto out;      /* the cloud can't confirm it now: later */
+    OpenSet o;
+    open_scan(&o);
+    int ok[UPFREE_PER_PASS] = { 0 };
+    for (int i = 0; i < n; i++) {
+        CloudCand c;
+        CloudMeta m;
+        judge(&s, &o, rel[i], &c, &m);
+        CloudMeta m2;
+        int have = !read_meta(s.id, rel[i], &m2);           /* a vfsMeta entry that reads: judge zeroes m without one */
+        struct stat st;
+        int step = cloud_upfree_step(have, &c, sending(s.id, rel[i]), age[i]);
+        if (step == UF_DROP) { upfree_drop(s.id, rel[i]); continue; }
+        if (step != UF_CHECK) continue;
+        char data[PATH_MAX * 2];
+        cl_pf(data, sizeof data, "%s/vfs/%s/%s", cl_cache, s.id, rel[i]);
+        long long dsz = !lstat(data, &st) && S_ISREG(st.st_mode) ? (long long)st.st_size : -1;
+        if (dsz < 0) { upfree_drop(s.id, rel[i]); continue; }   /* no cached data: nothing to free */
+        ok[i] = cloud_upfree_verified(cl_remote_size(s.id, rel[i]), m.size, dsz, m.dirty);
+    }
+    open_free(&o);
+    int any = 0;
+    for (int i = 0; i < n; i++) any |= ok[i];
+    if (any) {
+        open_scan(&o);                                      /* again: the cloud's answers took a while */
+        long long got = 0;
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            if (!ok[i]) continue;
+            CloudCand c;
+            CloudMeta m;
+            judge(&s, &o, rel[i], &c, &m);
+            if (cloud_evict_why(&c) != CE_OK || sending(s.id, rel[i])) continue;
+            long long b = evict(&s, rel[i]);
+            if (b < 0) continue;
+            got += b;
+            k++;
+            upfree_drop(s.id, rel[i]);
+        }
+        open_free(&o);
+        if (k) { fprintf(stderr, "cloud: %s: %d uploaded file%s freed from this computer (only in the cloud), %lld KB\n", s.id, k, k == 1 ? "" : "s", got >> 10); cl_changed(); }
+    }
+out:
+    snap_free(&s);
+    for (int i = 0; i < n; i++) free(rel[i]);
+}
+
 static long long rm_bytes;
 static int rm_one(const char *p, const struct stat *st, int flag, struct FTW *f) {
     (void)f;

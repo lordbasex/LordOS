@@ -146,7 +146,9 @@ export function t(key, vars) {
   let [v, from] = find(key);
   if (v === undefined) return fill(key, vars);
   if (v && typeof v === 'object') {
-    const n = Math.abs(Number(vars?.count ?? 0));
+    // vars.plural: the number that picks the plural form when {count} is given already formatted
+    // (t('files.items', { count: formatNumber(n), plural: n }) → "50.000 elementos")
+    const n = Math.abs(Number(vars?.plural ?? vars?.count ?? 0));
     const rule = PLURALS[meta(from).plural] || PLURALS['one-other'];
     v = v[rule(n)] ?? v.other ?? Object.values(v)[0];
   }

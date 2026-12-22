@@ -41,10 +41,20 @@ export function within(n, root) {
 }
 
 // Where Tab goes: inside the last open node with the modal prop (a sheet drawn in the window), else the whole root.
+// A modal node with no Tab stop in it (a sheet still empty, or of plain rows only) is passed over: Tab, Space and Enter
+// never go dead in the window because of it.
 export function tabArea(root) {
   const list = treeOrder(root);
-  for (let i = list.length - 1; i > 0; i--) if (list[i].props?.modal) return list[i];
+  for (let i = list.length - 1; i > 0; i--) if (list[i].props?.modal && treeOrder(list[i]).some(canFocus)) return list[i];
   return root;
+}
+
+// Whether n is behind a modal node that is open over it (a sheet drawn in the window): Space or Enter must not press it
+// (ED-1, QA Round 15: the Editor's save sheet let Tab reach the "…" button behind it, and Space opened a folder as a
+// project, which took the sheet away and abandoned the close).
+export function behindModal(n, root) {
+  const area = tabArea(root);
+  return area !== root && !within(n, area);
 }
 
 // The Tab stops under root, in tree order.

@@ -154,6 +154,16 @@ function importRefused(d) {
   notify({ app: 'settings', title: t(n.title), body: t(n.body, n.vars), timeout: 15000,
     actions: [{ id: 'gpus', label: t('settings.section.gpus'), run: () => wm.open('settings', { args: { section: 'gpus', nonce: Date.now() } }) }] });
 }
+// (QA 0.8.10.2 RC1-04) window id → the title its client last gave (its map, then each 'title'): a change of language
+// put the app's name over every isolated app window's title, so a Mail compose window became "Mail"; now only a window
+// whose own title is empty or its app id (the one shown with the app's name) takes the name in the new language
+const clientTitles = new Map();
+// the title shown for a packaged or isolated LordOS app's window: its own, or the app's name when it gives none
+function pkgWindowTitle(appId, raw) {
+  const pkg = appId ? getApp(appId) : null;
+  if (!pkg || !(pkg.package || pkg.isolated) || (raw && raw !== appId)) return null;
+  return pkg.isolated ? appName(pkg) : pkg.name;
+}
 // A Linux window lord-server announced (its first map, or again after a theme switch): its LordOS window
 function linuxMap(sid, id, d) {
   // X11 (Xwayland): the WM_CLASS class, or its instance when only that names a .desktop
@@ -225,7 +235,8 @@ function linuxMap(sid, id, d) {
   if (d.layer) wm.setLayer(id, layerName(d.layer));
   if (kept?.maximized) wm.toggleMaximize(id);
   // app .lpk aislada: su nombre (del manifest) en vez del id
-  { const pkg = d.appId ? getApp(d.appId) : null; wm.setTitle(id, isAndroidAppId(d.appId) ? androidTitle(d.appId, d.title) : pkg && (pkg.package || pkg.isolated) && (!d.title || d.title === d.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || args.tagDescription || d.appId || null)); }
+  clientTitles.set(id, d.title || '');
+  wm.setTitle(id, isAndroidAppId(d.appId) ? androidTitle(d.appId, d.title) : pkgWindowTitle(d.appId, d.title) || (d.title || args.tagDescription || d.appId || null));
   // a built-in isolated app that asks for it (manifest "protected": Passwords) is the protected fill in captures
   if (d.appId && getApp(d.appId)?.isolated && getApp(d.appId)?.protected) wm.setProtected(id, true);
   wm.setCloseGuard(id, () => { lord.wayland.close(sid); return false; });   // la app decide cuándo cierra
@@ -277,7 +288,7 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       linuxMap(sid, id, d);
       break;
     }
-    case 'unmap': mappedAt.delete(id); if (win) wm.close(id, true); if (windowPixelIcons.get()[id]) windowOwnIcon(-1, id); break;
+    case 'unmap': mappedAt.delete(id); clientTitles.delete(id); if (win) wm.close(id, true); if (windowPixelIcons.get()[id]) windowOwnIcon(-1, id); break;
     case 'icon': windowOwnIcon(sid, id); break;       // xdg_toplevel_icon_manager_v1.set_icon, committed (X11: _NET_WM_ICON)
     case 'taskbar': if (win) wm.setArgs(id, { skipTaskbar: !!d.skip }); break;   // X11 _NET_WM_STATE_SKIP_TASKBAR changed
     case 'pager': if (win) wm.setArgs(id, { skipPager: !!d.skip }); break;       // X11 _NET_WM_STATE_SKIP_PAGER changed
@@ -298,10 +309,10 @@ globalThis.__lordWayland = (sid, type, d = {}) => {
       if (!win) break;
       // a window taken for a notification popup that names itself is a normal window after all
       if (win.args?.notice && d.title) { wm.setArgs(id, { notice: false }); wm.setPip(id, null); }
-      const pkg = win.args?.pkg ? getApp(win.args.appId) : null;
+      clientTitles.set(id, d.title || '');
       // an Android app's window: its own label, never "Waydroid" (apps.js androidTitle)
       if (isAndroidAppId(win.args?.appId)) { wm.setTitle(id, androidTitle(win.args.appId, d.title)); break; }
-      wm.setTitle(id, pkg && (!d.title || d.title === win.args.appId) ? (pkg.isolated ? appName(pkg) : pkg.name) : (d.title || null));
+      wm.setTitle(id, (win.args?.pkg && pkgWindowTitle(win.args.appId, d.title)) || (d.title || null));
       break;
     }
     case 'geometry': {                     // la app cambió su tamaño por su cuenta
@@ -589,14 +600,16 @@ export const wayland = {
   },
 };
 
-// Apps .lpk aisladas: su título es el nombre del paquete en el idioma actual; al cambiar de idioma
-// se actualiza (refreshPackages recalcula los nombres en el mismo cambio).
+// Isolated and packaged apps: a window titled with its app's name gets that name in the new language when the language
+// changes (refreshPackages works the names out again in the same change). A window with a title of its own (a compose
+// window's subject, RC1-04) keeps it: that title is the app's to translate.
 locale.subscribe(() => setTimeout(() => {
   for (const w of windows.get()) {
     if (!w.args?.pkg) continue;
-    const pkg = getApp(w.args.appId);
-    if (pkg && pkg.name) wm.setTitle(w.id, pkg.isolated ? appName(pkg) : pkg.name);
+    const name = pkgWindowTitle(w.args.appId, clientTitles.get(w.id) || '');
+    if (name) wm.setTitle(w.id, name);
   }
+  for (const id of [...clientTitles.keys()]) if (!wm.get(id)) clientTitles.delete(id);
 }, 0));
 
 // Compositor: una app .lpk aislada publicó sus menús por el broker. Se ponen en la ventana de esa

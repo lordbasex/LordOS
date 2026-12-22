@@ -3,7 +3,7 @@
 // the production / read-only switches; Test Connection and Connect. The password is asked in a sheet when Passwords
 // doesn't keep it or the server refuses it; a certificate that doesn't check asks to be trusted by its sha256. The first
 // run (and File > Import Connections) offers Sequel Ace's and Sequel Pro's favorites.
-import { View, Text, ScrollView, TextInput, FilePicker, ConfirmDialog, AutofillButton, ContextMenu, useStore, sqlAvailable, sqlPasswords, t as tr,
+import { View, Text, ScrollView, TextInput, FilePicker, ConfirmDialog, AutofillButton, ContextMenu, useStore, sqlAvailable, sqlPasswords, t as tr, onBeforeThemeSwitch,
   useSidebar, SidebarToggle, SidebarOverlay, PasswordField, useLoginSecret } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePal, Icons, Dot, Btn, IconBtn, Check, Popup, Field, Box, Note, Sheet, MONO, MenuGlyph } from './ui.jsx';
@@ -16,6 +16,12 @@ import { useUnsavedPart } from './unsaved.js';
 
 // asks from the window's menu (File > Import Connections…)
 export const connectAsks = { importNow: null };
+// (TL-1 follow-up) a change of language remounts every window (sdk/index.js carryAcrossRemount, which runs the
+// onBeforeThemeSwitch hooks first): a connection form with edits is kept here, in memory, and put back once when the
+// form mounts again within STASH_MS. Never the password: it is in lord-server (useLoginSecret), not in the form.
+let formStash = null;               // { sel, draft, at }
+const STASH_MS = 5000;
+const takeStash = () => { const st = formStash; formStash = null; return st && Date.now() - st.at < STASH_MS ? st : null; };
 
 const QUICK = '__quick';
 // a small window (a Workspaces tile): below SIDE_AT the favorites hide behind a button over the form
@@ -27,12 +33,20 @@ export function Connect({ onConnected }) {
   const st = useStore(store);
   const file = useMemo(() => readFavorites(), [rev]);
   const avail = sqlAvailable();
-  const [sel, setSel] = useState(() => file.favorites.find((f) => !f.quick)?.id || QUICK);
+  const stash = useRef(undefined);
+  if (stash.current === undefined) stash.current = takeStash();
+  const [sel, setSel] = useState(() => stash.current?.sel || file.favorites.find((f) => !f.quick)?.id || QUICK);
   const side = useSidebar(SIDE_AT, 'favorites');
   const pickFav = (id) => { setSel(id); if (side.narrow) side.close(); };
   const [draft, setDraft] = useState(null);           // the form: a copy of the selected favorite
   const [dirty, setDirty] = useState(false);
   useUnsavedPart(dirty);
+  const formNow = useRef(null);
+  formNow.current = { sel, draft, dirty };
+  useEffect(() => onBeforeThemeSwitch(() => {
+    const c = formNow.current;
+    if (c.dirty && c.draft) formStash = { sel: c.sel, draft: JSON.parse(JSON.stringify(c.draft)), at: Date.now() };
+  }), []);
   // the password: a secret field when it can be, kept in lord-server for the test, the connection and the keyring
   // (useLoginSecret, docs/TEXT-INPUT-SECRET.md); the sheet that asks again has its own, owned here so that it outlives it
   const sec = useLoginSecret('sql');
@@ -51,12 +65,17 @@ export function Connect({ onConnected }) {
 
   // the form follows the selection
   useEffect(() => {
+    const st = stash.current;
+    stash.current = null;
+    if (st && st.sel === sel) { setDraft(st.draft); setDirty(true); restored.current = true; return; }      // the form as it was before the remount
     const f = sel === QUICK ? null : file.favorites.find((x) => x.id === sel);
     setDraft(f ? normalizeFavorite(f) : blankFavorite({ quick: true, host: '127.0.0.1' }));
     setDirty(false); wipe(); setStatus(nextStatus.current); nextStatus.current = null;
   }, [sel]);
   // the file changed (saved here, an import): the form shows what was saved, unless it has edits of its own
+  const restored = useRef(false);
   useEffect(() => {
+    if (restored.current) { restored.current = false; return; }     // (its first run, just after the form came back)
     if (sel === QUICK || dirty) return;
     const f = file.favorites.find((x) => x.id === sel);
     if (f) setDraft(normalizeFavorite(f));

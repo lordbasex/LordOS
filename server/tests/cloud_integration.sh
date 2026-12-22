@@ -241,9 +241,39 @@ r=$(cmd free "$M/paused.txt")
 check "Free Up Space refuses it: waiting to go up" has "$r" '"reason":"pending"'
 r=$(cmd wait '"up":{"files":1' 10)
 check "rclone's queue holds it" has "$r" '"ok"' 
+check "#408: a file held back by Pause keeps its only copy here" test -s "$H/.cache/lordos/cloud/vfs/$ID/paused.txt"
 r=$(cmd resume "$ID")
 for i in $(seq 40); do [ -e "$S/paused.txt" ] && break; sleep 0.5; done
 check "Resume lets it go up" test "$(cat "$S/paused.txt" 2>/dev/null)" = "made while paused"
+# #408: the account is used only in the cloud (nothing kept): what went up through the mount leaves this computer once
+# its upload has ended, and reads back from the cloud
+for i in $(seq 80); do [ ! -e "$H/.cache/lordos/cloud/vfs/$ID/paused.txt" ] && break; sleep 0.5; done
+check "#408: once up, its copy here is freed by itself" test ! -e "$H/.cache/lordos/cloud/vfs/$ID/paused.txt"
+r=$(cmd status "$M/paused.txt")
+check "#408: status: in the cloud" has "$r" '"st":"cloud"'
+check "#408: and it reads back from the cloud" test "$(cat "$M/paused.txt")" = "made while paused"
+# #408: a folder of six files copied in (the issue's own steps)
+mkdir -p "$T/six"; for n in 1 2 3 4 5 6; do head -c $((n * 70000)) /dev/urandom >"$T/six/photo$n.jpg"; done
+cp -r "$T/six" "$M/Six"
+for i in $(seq 120); do
+    left=0; for n in 1 2 3 4 5 6; do [ -e "$H/.cache/lordos/cloud/vfs/$ID/Six/photo$n.jpg" ] && left=$((left + 1)); done
+    [ "$left" = 0 ] && break; sleep 0.5
+done
+check "#408: a copied folder's six files all freed here once up ($left left)" test "$left" = 0
+same=0; for n in 1 2 3 4 5 6; do cmp -s "$T/six/photo$n.jpg" "$S/Six/photo$n.jpg" && same=$((same + 1)); done
+check "#408: and all six are whole in the cloud" test "$same" = 6
+r=$(cmd status "$M/Six/photo3.jpg")
+check "#408: each one says in the cloud" has "$r" '"st":"cloud"'
+check "#408: and reads back whole" cmp -s "$T/six/photo6.jpg" "$M/Six/photo6.jpg"
+# #408: a file still open once its upload ended stays until it is closed
+echo "held open" >"$M/held.txt"
+exec 7<"$M/held.txt"
+for i in $(seq 60); do [ "$(cat "$S/held.txt" 2>/dev/null)" = "held open" ] && break; sleep 0.5; done
+sleep 6
+check "#408: up, but open: its copy stays" test -e "$H/.cache/lordos/cloud/vfs/$ID/held.txt"
+exec 7<&-
+for i in $(seq 80); do [ ! -e "$H/.cache/lordos/cloud/vfs/$ID/held.txt" ] && break; sleep 0.5; done
+check "#408: and goes once closed" test ! -e "$H/.cache/lordos/cloud/vfs/$ID/held.txt"
 
 r=$(cmd link "$M/notes.txt" 7d)
 check "a link on WebDAV: unsupported" has "$r" 'unsupported'
@@ -360,6 +390,10 @@ for i in $(seq 70); do r=$(cmd state); case $r in *'"keptSizes":['[1-9]*) break 
 check "#206: keptSizes gives the kept folder's bytes on this computer" sh -c 'case "$1" in *"\"keptSizes\":["[1-9]*) exit 0;; esac; exit 1' x "$r"
 r=$(cmd free "$M/Projects")
 check "Free Up Space leaves kept files" has "$r" '"reason":"kept"'
+echo "made in a kept folder" >"$M/Projects/kept-new.txt"
+for i in $(seq 60); do [ "$(cat "$S/Projects/kept-new.txt" 2>/dev/null)" = "made in a kept folder" ] && break; sleep 0.5; done
+sleep 8
+check "#408: what goes up into a kept folder stays on this computer" test -e "$H/.cache/lordos/cloud/vfs/$ID/Projects/kept-new.txt"
 r=$(cmd unkeep "$M/Projects")
 
 P1=$(rcd_pid)
@@ -418,7 +452,7 @@ done
 r=$(cmd wait '"running":false,' 30)
 r=$(cmd state)
 check "after crashes: the service is down with its error (cloud.crashed or startFailed)" sh -c 'case "$1" in *"\"running\":false"*"\"error\":\"cloud.crashed\""*|*"\"running\":false"*"\"error\":\"cloud.startFailed\""*) exit 0;; esac; exit 1' x "$r"
-check "and the account is in error with the service's error, not syncing" sh -c 'case "$1" in *"\"accounts\":[{"*"\"state\":\"error\",\"error\":\"cloud.crashed\""*|*"\"accounts\":[{"*"\"state\":\"error\",\"error\":\"cloud.startFailed\""*) exit 0;; esac; exit 1' x "$r"
+check "and the account is in error with the service's error, not syncing" sh -c 'case "$1" in *"\"accounts\":[{"*"\"state\":\"error\","*"\"error\":\"cloud.crashed\""*|*"\"accounts\":[{"*"\"state\":\"error\","*"\"error\":\"cloud.startFailed\""*) exit 0;; esac; exit 1' x "$r"
 r=$(cmd restart)
 r=$(cmd wait '"mounted":true,"state":"ok"' 40)
 check "Restart after the crashes: mounted again" has "$r" '"ok"'

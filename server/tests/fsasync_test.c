@@ -256,6 +256,36 @@ int main(void) {
     CHECK(has(j, "\"name\":\"b.txt\""));
     CHECK(has(wait_for(slow_trash, 5000), "\"ok\":true"));
     CHECK(!exists("slow2/c.txt") && exists("slow/b.txt"));
+
+    /* 2b. a big folder (0.8.10.x: Files showed 5000 entries in readdir's order, with no word, of a folder that had more):
+     * listAsync(path) still lists FSA_LIST_MAX and says "truncated"; listAsync(path, { all: true }) lists it whole; a
+     * folder of exactly FSA_LIST_MAX entries is whole (Files used to take length == 5000 for a cut list) */
+    {
+        snprintf(p, sizeof p, "%s/big", H); mkdir(p, 0755);
+        snprintf(p, sizeof p, "%s/exact", H); mkdir(p, 0755);
+        for (int k = 0; k < FSA_LIST_MAX + 3; k++) {
+            char rel[64];
+            snprintf(rel, sizeof rel, "big/f%05d", k); put(rel, "");
+            if (k < FSA_LIST_MAX) { snprintf(rel, sizeof rel, "exact/f%05d", k); put(rel, ""); }
+        }
+        int n1 = submit(FSA_LIST, "big"), n3 = submit(FSA_LIST, "exact");
+        char err[256] = "";
+        snprintf(p, sizeof p, "%s/big", H);
+        int n2 = fsasync_submit_list(p, 1, 0, err, sizeof err), n4 = fsasync_submit_list(p, 1, 1, err, sizeof err);
+        const char *j1 = wait_for(n1, 10000), *j2 = wait_for(n2, 10000), *j3 = wait_for(n3, 10000), *j4 = wait_for(n4, 10000);
+        int c4 = 0;
+        for (const char *q = j4; q && (q = strstr(q, "\"name\":")); q++) c4++;
+        /* lean: the whole folder with lord.fs.list's fields only */
+        CHECK(c4 == FSA_LIST_MAX + 3 && has(j4, "\"mtime\":") && !has(j4, "\"user\":") && !has(j4, "\"mode\":") && !has(j4, "truncated"));
+        CHECK(has(j2, "\"user\":") && has(j2, "\"mode\":"));
+        int c1 = 0, c2 = 0, c3 = 0;
+        for (const char *q = j1; q && (q = strstr(q, "\"name\":")); q++) c1++;
+        for (const char *q = j2; q && (q = strstr(q, "\"name\":")); q++) c2++;
+        for (const char *q = j3; q && (q = strstr(q, "\"name\":")); q++) c3++;
+        CHECK(c1 == FSA_LIST_MAX && has(j1, "],\"truncated\":true}"));
+        CHECK(c2 == FSA_LIST_MAX + 3 && !has(j2, "truncated"));
+        CHECK(c3 == FSA_LIST_MAX && !has(j3, "truncated"));
+    }
     int back = 0;
     for (int i = 0; i < n; i++) if (ids[i] <= MAXR && wait_for(ids[i], 5000)) back++;
     int expect = 0;

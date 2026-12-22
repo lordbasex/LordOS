@@ -5,6 +5,7 @@
  * Each request waits for its answer; events are printed as they come. The accounts come from
  * ~/.config/lordos/mail/accounts.json; a password can be given with {"op":"auth",…}. */
 #include "mail/mailc.h"
+#include "mail/mailcache.h"
 #include "sec/netconn.h"
 
 #include <stdio.h>
@@ -13,6 +14,22 @@
 #include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
+
+/* The cache key the way lord-server's keyring gives it (mailcache.c), for the scenarios: without
+ * LORD_TEST_CACHEKEY there is no keyring (plain cache, as before); with it (64 hex digits) that key, after
+ * LORD_TEST_CACHEKEY_LOCKED answers of "locked" (the keyring that opens after lord-maild started, issue #503). */
+int mail_cache_key(uint8_t key[32]) {
+    static int calls;
+    const char *hex = getenv("LORD_TEST_CACHEKEY"), *locked = getenv("LORD_TEST_CACHEKEY_LOCKED");
+    if (!hex || strlen(hex) != 64) return MC_NOKEYRING;
+    if (locked && calls++ < atoi(locked)) return MC_LOCKED;
+    for (int i = 0; i < 32; i++) {
+        unsigned v;
+        if (sscanf(hex + 2 * i, "%2x", &v) != 1) return MC_ERROR;
+        key[i] = (uint8_t)v;
+    }
+    return MC_KEY;
+}
 
 static struct timespec t_start;
 static double since_start(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (t.tv_sec - t_start.tv_sec) + (t.tv_nsec - t_start.tv_nsec) / 1e9; }

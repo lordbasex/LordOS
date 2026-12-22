@@ -416,7 +416,6 @@
     "one": "Axtarış erkən dayandı: ilk {count} göstərilir",
     "other": "Axtarış erkən dayandı: ilk {count} göstərilir"
   },
-  "listCapped": "İlk {count} element göstərilir",
   "trust.others": {
     "one": "Yeni açarı bu serverdəki digər hesabım üçün də istifadə et ({count})",
     "other": "Yeni açarı bu serverdəki digər hesablarım üçün də istifadə et ({count})"

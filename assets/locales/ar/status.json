@@ -234,7 +234,6 @@
   "install.bios.notRestored": "تعذّرت إعادة بداية القرص",
   "android.binderReady": "وحدات نظام Android جاهزة",
   "android.binderTightened": "أُعيدت حماية جهاز Android ‏{node}",
-  "android.imageInstalled": "ثُبّتت صورة Android ‏({slot})",
   "android.running": "Android قيد التشغيل",
   "android.started": "Android يبدأ",
   "android.stopped": "توقف Android",

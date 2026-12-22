@@ -721,7 +721,8 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   const en = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales/en/cloud.json'), 'utf8'));
   eq('conflicts: ours keeps the name, the cloud copy next to it', [/Your version kept its name/.test(en['notify.conflictBody']), en.cloudCopy, 'thisComputer' in en], [true, 'cloud copy', false]);
   const files = fs.readFileSync(path.join(root, 'apps/files/index.jsx'), 'utf8'), locs = fs.readFileSync(path.join(root, 'apps/files/locations.js'), 'utf8');
-  eq('Files: cloud search through cloud.search, the 5000 cap told', [/cloud\.search\(loc\.root, loc\.query\)/.test(files), /out\.capped = raw\.length === LIST_CAP/.test(locs), /cloud\.listCapped/.test(files)], [true, true, true]);
+  // a cut list is told from the listing's own `truncated` (a folder of exactly 5000 is whole), in every kind of place
+  eq('Files: cloud search through cloud.search, a cut list told', [/cloud\.search\(loc\.root, loc\.query\)/.test(files), /out\.capped = !!r\.truncated/.test(files), /out\.capped = !!raw\.truncated/.test(locs), /cappedNotice\(entries, loc\.type/.test(files)], [true, true, true, true]);
   const panels = fs.readFileSync(path.join(root, 'apps/files/panels.jsx'), 'utf8');
   eq('Get Info never spins on a mount (du answers { remote: true })', /du\.remote \|\| du\.failed/.test(panels), true);
 }

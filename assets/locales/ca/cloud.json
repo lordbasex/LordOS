@@ -416,7 +416,6 @@
     "one": "La cerca s’ha aturat abans d’hora: es mostra el primer {count}",
     "other": "La cerca s’ha aturat abans d’hora: es mostren els primers {count}"
   },
-  "listCapped": "Es mostren els primers {count} elements",
   "trust.others": {
     "one": "Fes servir també la clau nova per al meu altre compte en aquest servidor ({count})",
     "other": "Fes servir també la clau nova per als meus altres comptes en aquest servidor ({count})"

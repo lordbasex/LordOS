@@ -9,7 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
-  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
@@ -17,7 +17,8 @@ import { filesViewModel, addressPath, SKIN_PLACES } from './skinmodel.js';
 import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
 import { shownFileName } from './names.js';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
-import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs, LIST_CAP } from './locations.js';
+import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs } from './locations.js';
+import { useLiveFolders, carryPartials } from './livewatch.js';
 import {
   fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
   openersFor, openEntry,
@@ -37,7 +38,8 @@ import { pathCrumbs } from '../../sdk/filepickermodel.js';
 import { pasteAsk } from './clipfiles.js';
 import { revealedPath } from './reveal.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
-import { createRemoteDirs } from './remotedirs.js';
+import { createRemoteDirs, cappedNotice } from './remotedirs.js';
+import { createLocalSearch, searchNotice } from './localsearch.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
 import { createUndo } from './undo.js';
@@ -172,7 +174,8 @@ export default function Files() {
   const focusedRef = useRef(winFocused);
   focusedRef.current = winFocused;
   const launcherApps = useLauncherApps();
-  const version = useStore(fsVersion);
+  const [liveVer, setLiveVer] = useState(0);          // the folders on screen changed outside Files (livewatch.js)
+  const version = useStore(fsVersion) + liveVer;
   const tags = useStore(tagStore);
   const arcVer = useStore(archiveVersion);
   const clip = useStore(fileClipboard);
@@ -245,9 +248,26 @@ export default function Files() {
   const [offlineAsk, setOfflineAsk] = useState(null);     // Cloud: a file that isn't here, with the cloud out of reach
   const [userSettings] = useSettings();
   // folders on a Cloud account or a network share: listed, created, renamed and sent to the Trash off lord-server's
-  // thread (fs.*Async, server/src/fsasync.c), so a provider that takes seconds never freezes the desktop (0.8.8.7)
+  // thread (fs.*Async, server/src/fsasync.c), so a provider that takes seconds never freezes the desktop (0.8.8.7).
+  // Every folder is listed there, whole (`all`: up to 50 000 entries, past which the list says it is cut), so a slow
+  // USB disk or a folder of 50 000 files doesn't hold the desktop up either
   const [remoteVer, setRemoteVer] = useState(0);
-  const rdirs = useMemo(() => createRemoteDirs({ list: (dir) => fs.listAsync(dir), onChange: () => setRemoteVer((n) => n + 1) }), []);
+  // (a local folder's listing is lean: lord.fs.list's fields, the columns ask lord.fs.stat; each entry gets its path
+  // once, here, not a copy of every entry each time the window draws)
+  const rdirs = useMemo(() => createRemoteDirs({
+    list: (dir) => fs.listAsync(dir, { all: true, lean: !fs.isRemote(dir) }).then(async (list) => {
+      // and its name's sort key (sdk nameSortKey), 4000 entries at a time with a pause between: a folder of 100 000
+      // files is about a second of keys, never in one run that would hold the desktop
+      const pre = dir === '/' ? '' : dir;
+      for (let i = 0; i < list.length; i += 4000) {
+        if (i) await new Promise((r) => setTimeout(r, 0));
+        for (let k = i; k < Math.min(list.length, i + 4000); k++) { const e = list[k]; e.path = `${pre}/${e.name}`; e.sortKey = nameSortKey(e.name); }
+      }
+      return list;
+    }),
+    onChange: () => setRemoteVer((n) => n + 1),
+  }), []);
+  useEffect(() => () => rdirs.dispose(), [rdirs]);
   // the names in a slow folder, as last listed (copies and new folders pick free names from them); undefined elsewhere
   const knownNames = (dir) => (fs.isRemote(dir) ? (rdirs.get(dir).entries || []).map((e) => e.name) : undefined);
   const root = useRef(null);
@@ -278,6 +298,17 @@ export default function Files() {
       if (csKey.current === searchKey) setCs({ key: searchKey, busy: false, hits: (r && r.hits) || [], complete: !r || r.complete !== false, error: r && r.error });
     });
   }, [searchKey]);
+  // a search on this computer runs on lord-server's workers and fills the list as it goes (localsearch.js); typing
+  // again (before the new text is searched), leaving the search or closing Files cancels the walk that runs
+  const [, setLsTick] = useState(0);
+  const lsRef = useRef(null);
+  if (!lsRef.current) lsRef.current = createLocalSearch(fs.searchStream, () => setLsTick((n) => n + 1));
+  // (a change in the folders, `version`, searches again behind the hits shown: a renamed or trashed hit isn't left)
+  const localBase = loc.type === 'search' && !searchAcc && loc.query && query.trim() === loc.query ? `${loc.root}|${loc.query}` : '';
+  const localKey = localBase ? `${localBase}|${version}` : '';
+  useEffect(() => { lsRef.current.run(localKey, loc.root, loc.query, { limit: 300, depth: 10 }, localBase); }, [localKey]);
+  useEffect(() => () => lsRef.current.stop(), []);
+  const ls = loc.type === 'search' && !searchAcc ? lsRef.current.get() : null;
   // a folder of a cloud account (docs/CLOUD.md 7.3): listed from rclone's listing, which the cloud side keeps current in
   // the background (cloud.browse), and listed again here when that one changed (the account's `listed`) or once a minute,
   // not on the 4-second volumes tick that local folders get: every listing of a mount is a call to rclone per file, and
@@ -290,18 +321,25 @@ export default function Files() {
     const id = setInterval(() => { cloud.browse(loc.path); setCloudTick((n) => n + 1); }, 60000);
     return () => clearInterval(id);
   }, [listAcc ? loc.path : null]);
-  // a folder whose file system may be slow (fs.isRemote: rclone's Cloud mounts, Connect to Server, SMB/NFS): its listing
-  // comes from rdirs, which asks lord-server's workers and shows the last listing meanwhile
+  // every folder's listing comes from rdirs, which asks lord-server's workers and shows the last listing meanwhile. A
+  // folder whose file system may be slow (fs.isRemote: rclone's Cloud mounts, Connect to Server, SMB/NFS) is listed again
+  // when something changed (version); a local one is only marked old then (invalidate, here while drawing, before the
+  // listings below are read), so the folders the column view and the list's unfolded folders show are listed again too,
+  // and the next rdirs.get lists each once
   const remoteDir = loc.type === 'dir' && fs.isRemote(loc.path);
+  const asyncDir = loc.type === 'dir';
+  const verSeen = useRef(version);
+  if (verSeen.current !== version) { verSeen.current = version; rdirs.invalidate((d) => !fs.isRemote(d)); }
   const remoteSeen = useRef(null);
   useEffect(() => {
-    if (!remoteDir) { remoteSeen.current = null; return; }
+    if (!asyncDir) { remoteSeen.current = null; return; }
     const first = remoteSeen.current !== loc.path;
     remoteSeen.current = loc.path;
     // the first look at a folder lists it (rdirs.get); one seen before (going back) is listed again behind its last
-    // listing, and so is the shown one when something changed
-    if (!first || rdirs.has(loc.path)) rdirs.refresh(loc.path);
-  }, [remoteDir, loc.path, version, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, listAcc ? null : volumes]);
+    // listing (unless rdirs.get, drawing it, already started that), and so is the shown one when something changed
+    if (first ? rdirs.has(loc.path) && !rdirs.busy(loc.path) : true) rdirs.refresh(loc.path);
+  }, [asyncDir, loc.path, remoteDir ? version : 0, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, listAcc ? null : volumes]);
+  const shownList = useRef({ raw: null, hidden: null, out: null });
   const [entries, error] = useMemo(() => {
     if (loc.type === 'network') {
       // the places this person is connected to first, then what was found (netplaces.js, issue #59)
@@ -313,17 +351,30 @@ export default function Files() {
       return [all, null];
     }
     if (searchAcc) return [cloudModel.searchEntries(cs && cs.hits), cs && cs.error ? errorText(cs.error) : null];
-    if (remoteDir) {
+    if (loc.type === 'search') {
+      // (until this text's walk has started: what the last one found while typing, "Searching…" once it starts)
+      const fresh = !!ls && ls.base === `${loc.root}|${loc.query}`;
+      const out = ls ? ls.hits.slice() : [];
+      out.loading = fresh ? ls.busy && !ls.hits.length : !!localKey;
+      out.busy = fresh ? ls.busy : !!localKey;
+      return [out, ls && ls.error ? ls.error : null];
+    }
+    if (asyncDir) {
       const r = rdirs.get(loc.path);
       const raw = r.entries || [];
-      const out = raw.filter((e) => hidden || !e.name.startsWith('.')).map((e) => ({ ...e, path: `${loc.path === '/' ? '' : loc.path}/${e.name}` }));
-      out.capped = raw.length === LIST_CAP;
+      // the same listing drawn again keeps its array (so it isn't sorted again: a folder of 100 000 files)
+      const c = shownList.current;
+      const out = c.raw === raw && c.hidden === hidden ? c.out : raw.filter((e) => hidden || e.name.charCodeAt(0) !== 46);    // (46: ".")
+      shownList.current = { raw, hidden, out };
+      // the folder had more than were listed (50 000, or less on a huge listing): Files says so (capAt: how many)
+      out.capped = !!r.truncated;
+      out.capAt = raw.length;
       out.loading = !r.entries;
       out.busy = r.busy;
       return [out, r.error && !raw.length ? r.error : null];
     }
     try { return [loadEntries(loc, { hidden, launcherApps }), null]; } catch (e) { return [[], e.message]; }
-  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, remoteDir, remoteVer,
+  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, asyncDir, remoteVer, ls,
     loc.type === 'network' ? prefs.pins : null, loc.type === 'network' ? !!prefs.netAllDevices : null, loc.type === 'network' ? cloudSt : null, loc.type === 'network' ? userSettings.cloudHidden : null]);
   // a slow folder still being listed: the status bar says so once it takes longer than a blink (no flicker on a fast one)
   const listBusy = !!entries.busy;
@@ -355,7 +406,8 @@ export default function Files() {
     if (!m.has(e.path)) {
       let st = null;
       // a slow folder's listing already brings what the columns need (fs.listAsync): its files aren't asked one by one
-      if (e.mode != null && e.user != null) st = e;
+      // (a local file is: its stat has the creation date too, which a listing lacks)
+      if (e.mode != null && e.user != null && fs.isRemote(e.path)) st = e;
       else if (!e.trash && !e.app && !e.arc && !e.netHost && !e.netWay && !fs.isRemote(e.path)) { try { st = lord.fs.stat(e.path); } catch (err) { /* gone */ } }
       m.set(e.path, st);
     }
@@ -468,9 +520,17 @@ export default function Files() {
   useEffect(() => { if (errs.length) { setMsg(errs[errs.length - 1]); jobErrors.set([]); } }, [errs]);
   useEffect(() => { wm.setTitle(wid, title); }, [title]);
 
-  // what a folder in the column view or an unfolded one in the list shows: a slow one from rdirs, never on this thread
-  const listOf = (dir) => (fs.isRemote(dir) ? rdirs.get(dir).entries || [] : lord.fs.list(dir));
-  const entriesOf = (dir) => { try { return listOf(dir).filter((x) => hidden || !x.name.startsWith('.')).map((x) => ({ ...x, path: `${dir}/${x.name}` })); } catch (e) { return []; } };
+  // what a folder in the column view or an unfolded one in the list shows: from rdirs, never on this thread
+  const listOf = (dir) => rdirs.get(dir).entries || [];
+  // (the same listing gives the same array, so a column or an unfolded folder isn't sorted again on every draw)
+  const shownOf = useRef(new WeakMap());
+  const entriesOf = (dir) => {
+    let raw;
+    try { raw = listOf(dir); } catch (e) { return []; }
+    let c = shownOf.current.get(raw);
+    if (!c || c.hidden !== hidden) { c = { hidden, out: raw.filter((x) => hidden || x.name.charCodeAt(0) !== 46) }; shownOf.current.set(raw, c); }
+    return c.out;
+  };
   // the column view shows the folders down its chain too: what is picked in a deeper column is part of the selection
   // (GitHub #100: it was looked up only among the first column's items, so Copy, Move to Trash… had nothing to act on)
   const colView = tab.view === 'columns' && loc.type === 'dir';
@@ -481,7 +541,29 @@ export default function Files() {
   const listItems = useMemo(() => (shownView === 'list' && expanded.size && loc.type !== 'network'
     ? listEntries(flat, expanded, (e) => (e.trash || e.app || e.arc || e.netHost ? null : sortEntries(entriesOf(e.path), sortBy, sortOpts))) : null),
   [shownView, flat, expanded, loc.type, hidden, version, remoteVer, sortBy.by, sortBy.desc, prefs.foldersFirst]);
-  const sel = (colItems || listItems || flat).filter((e) => selected.has(e.path));
+  // changed outside Files (a download, the Terminal, another app): the folders on screen are watched, the shown one listed
+  // on a timer when it can't be (livewatch.js); a rename in progress ends only if its file went away
+  const liveDirs = loc.type === 'dir' ? [remoteDir ? null : loc.path, ...[...(colView ? tab.chain || [] : []), ...(shownView === 'list' ? expanded : [])].filter((d) => !fs.isRemote(d))] : [];
+  const liveTick = useLiveFolders(liveDirs, loc.type === 'dir' && !listAcc ? { dir: loc.path, remote: remoteDir } : null);
+  useEffect(() => { if (liveTick) setLiveVer(liveTick); }, [liveTick]);
+  useEffect(() => {
+    if (!liveVer || remoteDir) return;
+    const paths = (colItems || listItems || flat).map((e) => e.path);
+    const carried = carryPartials(selected, paths);
+    if (carried) setSelected(carried);
+    if (renaming && !paths.includes(renaming.path)) setRenaming(null);
+  }, [liveVer]);
+  // the selected items in the list's order: looked up by path (a walk of the whole list on every draw was ~100 ms with
+  // 100 000 entries; a few selected items are then a few lookups)
+  const shownItems = colItems || listItems || flat;
+  const shownAt = useMemo(() => { const m = new Map(); shownItems.forEach((e, i) => { if (!m.has(e.path)) m.set(e.path, i); }); return m; }, [shownItems]);
+  const sel = useMemo(() => {
+    if (!selected.size) return [];
+    if (selected.size * 8 > shownItems.length) return shownItems.filter((e) => selected.has(e.path));
+    const at = [];
+    for (const p of selected) { const i = shownAt.get(p); if (i !== undefined) at.push(i); }
+    return at.sort((x, y) => x - y).map((i) => shownItems[i]);
+  }, [selected, shownItems, shownAt]);
   const selPaths = sel.map((e) => e.path);
   const first = sel[0];
   const local = (ev) => (root.current ? ev.local(root.current) : { x: ev.x, y: ev.y });
@@ -655,9 +737,12 @@ export default function Files() {
     const slow = split.local.filter((p) => fs.isRemote(p));
     const quick = split.local.length - slow.length;
     const noteTrash = undo.trashing();
-    const went = [];
-    for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; went.push(p); } catch (e) { report(e); } }
-    noteTrash(went);
+    const gone = [];
+    for (const p of split.local) { if (slow.includes(p)) continue; try { fs.trash(p); n++; gone.push(p); } catch (e) { report(e); } }
+    // a local folder is listed off the thread too: what went leaves the view now, not when the new listing comes (a
+    // second Delete meanwhile would ask for it again)
+    noteTrash(gone);
+    if (gone.length) { rdirs.hide(gone); rdirs.settle(gone); const g = new Set(gone); setSelected((s) => (s.size ? new Set([...s].filter((p) => !g.has(p))) : s)); }
     if (n) { setMsg(tr('files.trashed', { count: n })); bump(); }
     // told to Hands' events bus (docs/HANDS.md "App events"): how many items went to the Trash and how many did not, never
     // their names. Deleting for good and emptying the Trash are the person's own and are not told
@@ -1212,7 +1297,7 @@ export default function Files() {
     scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
-    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? tr('files.loading') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
+    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,
     emptyAction: waitAcc ? (
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -1234,6 +1319,7 @@ export default function Files() {
       toggleExpanded(p);
     },
     listOf: (dir) => listOf(dir),
+    entriesOf: (dir) => entriesOf(dir),
     isDir: (p) => { const e = byPath.get(p); if (e) return e.dir; try { return lord.fs.stat(p).dir; } catch (err) { return false; } },
     entryAt: (p) => byPath.get(p) || (() => { try { const s = lord.fs.stat(p); return { name: s.name, path: s.path, dir: s.dir, size: s.size, mtime: s.mtime }; } catch (err) { return null; } })(),
   };
@@ -1374,9 +1460,13 @@ export default function Files() {
   // ---- app skins (docs/THEMES-GUIDE.md, "App skins → Files") ----
   // A theme may draw the toolbar, the address bar, the sidebar, the items, the status bar and the context menu; it gets
   // this view model and asks for these actions, which do exactly what Files' own buttons do, with the same checks.
-  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: sel.length, total: flat.length }) : tr('files.items', { count: flat.length }),
-    waitShown ? tr('files.status.waiting') : '',
-    curAcc && entries.capped ? tr('cloud.listCapped', { count: formatNumber(LIST_CAP) }) : '',
+  // a list cut at any cap (a folder past 50 000 entries, a trash past 5000, a search's 300 results, a huge archive):
+  // a bar over the items says so, in every kind of place and under every skin (it looked as if files had vanished)
+  const cappedText = cappedNotice(entries, loc.type, tr, formatNumber);
+  // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
+  // slider mid-sentence, RC1-02)
+  const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(flat.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
+    waitShown && loc.type !== 'search' ? tr('files.status.waiting') : '',
     curAcc ? footerLine(curAcc) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
   const skinned = useSkinned('files');
   const iconRef = useRef(null);
@@ -1511,6 +1601,10 @@ export default function Files() {
               <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {cs.busy ? tr('cloud.search.running', { name: searchAcc.name }) : tr('cloud.search.partial', { count: cs.hits.length })}</Text>
             ) : null}
+            {!searchAcc && localBase && ls && ls.base === localBase && searchNotice(ls, tr, formatNumber) ? (
+              <Text key={ls.busy ? 'busy' : 'end'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                {searchNotice(ls, tr, formatNumber)}</Text>
+            ) : null}
           </View>
         )}
         {/* a folder Files only browses says so, and how to change it (GitHub #139) */}
@@ -1520,6 +1614,14 @@ export default function Files() {
             <Hairline edge="bottom" />
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{tr(`files.readOnly.${roWhy}`)}</Text>
             {!tight ? <Button label={tr('files.menu.openTerminal')} onClick={() => openTerminal()} /> : null}
+          </View>
+        ) : null}
+        {/* a list cut at a cap says so (remotedirs.js cappedNotice) */}
+        {cappedText ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: spacing.m, paddingVertical: 5, minHeight: 32,
+            backgroundColor: t.mode === 'dark' ? 'rgba(255,214,10,0.10)' : 'rgba(255,204,0,0.13)' }}>
+            <Hairline edge="bottom" />
+            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{cappedText}</Text>
           </View>
         ) : null}
         {/* tabs */}
@@ -1579,7 +1681,9 @@ export default function Files() {
               <View onClick={() => cancelJob(job.id)} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.textDim }}>✕</Text></View>
             </View>
           ) : (
-            <Text style={{ fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+            <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.caption, color: msg ? t.accent : t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              // kept clear of the zoom control at the bar's end (both sides, so the text stays centred)
+              marginHorizontal: zoomable ? (narrow ? 40 : 128) + spacing.s : 0 }}>
               {statusText}
             </Text>
           )}

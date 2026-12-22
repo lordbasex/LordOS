@@ -144,6 +144,7 @@ export function WindowSheet({ children }) {
   // opened from a person-only surface (a Settings page): the sheet is that surface's too (sdk/handsscope.js)
   return createPortal(h(View, {
     protected: !!win.protected,
+    modal: true,                        // Tab stays in the sheet; nothing behind it takes Space or Enter (sdk/focus.js, ED-1)
     ...scopeProps(scope),
     style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none', direction: direction() },
   }, body), host);

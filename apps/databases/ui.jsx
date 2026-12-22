@@ -276,7 +276,8 @@ export function Sheet({ title, children, actions, width = 520, onCancel, onEnter
     else if (e.key === 'Enter' && !e.ctrl && onEnter) onEnter();
   }), [onCancel, onEnter]);
   return (
-    <View onClick={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)', zIndex: 50 }}>
+    // modal: Tab stays in the sheet, nothing behind it takes Space or Enter (sdk/focus.js)
+    <View modal onClick={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)', zIndex: 50 }}>
       <View style={{ width, maxWidth: '94%', maxHeight: '94%', paddingHorizontal: 22, paddingVertical: 20, gap: 12, borderRadius: 14, backgroundColor: p.bg,
         border: `1px solid ${p.line}`, boxShadow: '0 18px 48px rgba(0,0,0,0.5)' }}>
         {title ? <Text style={{ fontSize: 15, fontWeight: 700, color: p.text, textAlign: 'start' }}>{title}</Text> : null}

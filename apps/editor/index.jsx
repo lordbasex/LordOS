@@ -152,7 +152,8 @@ function FileDialog({ t, tr, mode, start, initialName, onPick, onCancel }) {
   const title = tr(`editor.dialog.${mode}`);
   const pickDir = mode === 'folder';
   return (
-    <View onClick={onCancel} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
+    // modal: Tab stays in the dialog, and nothing behind it takes Space or Enter (sdk/focus.js, ED-1)
+    <View modal onClick={onCancel} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
       <View onClick={(e) => e.stopPropagation()} style={{ marginTop: 40, width: 480, maxWidth: '92%', height: 400, maxHeight: '86%', padding: 20, gap: 12, borderRadius: 12,
         backgroundColor: t.windowBg, border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
         <Text style={{ fontSize: 15, fontWeight: 600, color: t.text }}>{title}</Text>
@@ -195,7 +196,7 @@ function Picker({ t, title, placeholder, items, onPick, onCancel, render = (x) =
     return items.map((x) => [x, fuzzy(q, x.key)]).filter(([, s]) => s >= 0).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([x]) => x);
   }, [q, items]);
   return (
-    <View onClick={onCancel} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' }}>
+    <View modal onClick={onCancel} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' }}>
       <View onClick={(e) => e.stopPropagation()} style={{ marginTop: 30, width: 480, maxWidth: '92%', padding: 12, gap: 8, borderRadius: 12,
         backgroundColor: t.windowBg, border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
         {title && <Text style={{ fontSize: 11, fontWeight: 600, color: t.textDim, marginLeft: 4 }}>{title}</Text>}
@@ -667,7 +668,7 @@ export default function Editor() {
           render={(x, on) => <Text style={{ fontSize: 12, color: on ? '#fff' : t.text }}>{x.key}</Text>} />
       )}
       {overlay === 'gotoLine' && (
-        <View onClick={() => setOverlay(null)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' }}>
+        <View modal onClick={() => setOverlay(null)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center' }}>
           <View onClick={(e) => e.stopPropagation()} style={{ marginTop: 30, width: 320, maxWidth: '92%', padding: 12, gap: 8, borderRadius: 12, backgroundColor: t.windowBg,
             border: `1px solid ${t.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
             <Text style={{ fontSize: 11, fontWeight: 600, color: t.textDim, marginLeft: 4 }}>{tr('editor.gotoLine.title', { count: doc.lineCount })}</Text>
@@ -682,8 +683,10 @@ export default function Editor() {
         </View>
       )}
       {confirmTab && (
-        // role "dialog": close_window tells an AI agent the window is asking (docs/HANDS.md, close_window's dialog:true)
-        <View accessibilityRole="dialog" accessibilityLabel={tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}
+        // role "dialog": close_window tells an AI agent the window is asking (docs/HANDS.md, close_window's dialog:true).
+        // modal: Tab goes round its three buttons only; before, it reached the "…" button behind it and Space opened a
+        // folder as a project, which took the sheet away (ED-1, QA Round 15)
+        <View modal accessibilityRole="dialog" accessibilityLabel={tr('editor.confirm.title', { name: confirmTab.path ? baseName(confirmTab.path) : tr('editor.untitled') })}
           style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
           <View style={{ marginTop: 60, width: 400, maxWidth: '92%', padding: 20, gap: 8, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`,
             boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>

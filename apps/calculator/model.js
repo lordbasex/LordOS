@@ -5,6 +5,8 @@
 //                        anywhere else b% is b / 100 (200 × 10% = 20, 50% = 0.5)
 //   addPercent(expr)     the % key: after a number or a ")" only
 //   toggleSign(expr)     the ± key: the sign of the entry being typed (the last number), or a leading − to start one
+//   fitSize(text, width, measure)  the display's big line (GitHub #368): the largest of DISPLAY_SIZES at which the text
+//                        fits the width; measure(text, size) → its width in px (lord.measureText in the app)
 
 const NUM = /\d*\.?\d+|\d+\./;
 
@@ -70,4 +72,18 @@ export function toggleSign(expr) {
   if (e === '-' || /[-+×÷*/(]-$/.test(e)) return e.slice(0, -1);
   if (e === '' || /[-+×÷*/(]$/.test(e)) return `${e}-`;
   return e;
+}
+
+// (GitHub #368) What is typed shows on the display's big line, as large as the result: the largest size that fits,
+// down to the smallest of these (a 40-character expression in a narrow window), never larger than 44 px.
+export const DISPLAY_SIZES = [44, 38, 34, 30, 26, 22, 19, 16];
+export function fitSize(text, width, measure) {
+  const s = String(text || '');
+  const room = Math.max(0, Number(width) || 0);
+  for (const size of DISPLAY_SIZES) {
+    let w;
+    try { w = measure(s, size); } catch (e) { w = s.length * size * 0.6; }
+    if (!(w > room)) return size;
+  }
+  return DISPLAY_SIZES[DISPLAY_SIZES.length - 1];
 }

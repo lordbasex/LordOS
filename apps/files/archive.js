@@ -38,7 +38,9 @@ export function archiveEntries(loc) {
   if (a.state === 'error') throw new Error(a.error === 'invalid' ? 'archive-invalid' : a.message);
   if (a.state !== 'ok') return [];
   const list = a.dirs.get(loc.inner || '') || [];
-  return list.map((x) => ({ name: x.name, path: `archive:${loc.path}::${x.path}`, dir: x.dir, size: x.size, mtime: x.mtime, arc: { file: loc.path, inner: x.path }, enc: x.enc }));
+  const out = list.map((x) => ({ name: x.name, path: `archive:${loc.path}::${x.path}`, dir: x.dir, size: x.size, mtime: x.mtime, arc: { file: loc.path, inner: x.path }, enc: x.enc }));
+  out.capped = !!(a.info && a.info.truncated);       // lord-doc listed only part of a very big archive
+  return out;
 }
 export const archiveState = (path) => lists.get(path) || null;
 

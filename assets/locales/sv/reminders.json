@@ -36,6 +36,7 @@
   "priority": "Prioritet",
   "save": "Spara",
   "saveFailed": "Kunde inte spara",
+  "lockedSave": "Det går inte att spara medan sessionens nyckelring är låst. Lås upp den med ditt lösenord och försök igen.",
   "showCompleted": "Visa slutförda",
   "smart.all": "Alla",
   "smart.completed": "Slutförda",
@@ -44,5 +45,7 @@
   "smart.today": "Idag",
   "unavailable": "Påminnelser är inte tillgängliga",
   "unavailableHint": "E-post- och kalendertjänsten (lord-maild) körs inte eller är inte installerad.",
+  "lockedTitle": "Dina påminnelser är krypterade",
+  "lockedHint": "Sessionens nyckelring är låst, så de kan inte öppnas än. Lås skärmen och lås upp den med ditt lösenord, eller logga in med ditt lösenord: de visas av sig själva.",
   "untitled": "Ny påminnelse"
 }

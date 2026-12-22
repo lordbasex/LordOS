@@ -101,7 +101,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 11;
+export const SETTINGS_SCHEMA = 12;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -165,7 +165,23 @@ const MIGRATIONS = [
     // a saved false is never a choice: it turns on. The switch in Settings → Appearance → Window options is the choice.
     return s.gtkAppMenus === false ? { ...s, gtkAppMenus: true } : s;
   }],
+  [12, (s) => {           // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
+    if (s && s.android && s.android.mic === true) androidMicCarried = true;
+    return dropAndroidMic(s);
+  }],
 ];
+// Migration 12: settings.android.mic leaves the settings. A true one is remembered for this session only
+// (takeAndroidMicCarry), never written back: sdk/androidsys.js carryMicChoice hands it to root once (android-mic on) at
+// the desktop's start. Nothing in the settings stays to turn the microphone on later; if that one ask fails, the
+// microphone stays off (the person turns it on again). Anything else in settings.android stays.
+let androidMicCarried = false;
+export function takeAndroidMicCarry() { const v = androidMicCarried; androidMicCarried = false; return v; }
+export function dropAndroidMic(s) {
+  const a = s && s.android;
+  if (!a || typeof a !== 'object' || !('mic' in a)) return s;
+  const { mic, ...rest } = a;
+  return { ...s, android: rest };
+}
 // a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
 function userThemeInstalled(id) {
   try { return typeof lord !== 'undefined' && !!lord.themes && lord.themes.list().some((t) => t && t.id === id && t.user === true); } catch (e) { return false; }

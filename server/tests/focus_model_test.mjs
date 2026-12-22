@@ -2,7 +2,7 @@
 // next and the previous stop skipping hidden and disabled ones, a modal node keeping Tab inside, the focus-visible
 // state, and what the keys do to a slider, a stepper, a row of choices, a menu and a scroll view (right to left too).
 import {
-  isHidden, canFocus, treeOrder, within, tabArea, tabStops, nextStop, tabKey, activates, NO_FOCUS, focusAfter, pressFocus,
+  isHidden, canFocus, treeOrder, within, tabArea, behindModal, tabStops, nextStop, tabKey, activates, NO_FOCUS, focusAfter, pressFocus,
   rangeKey, choiceKey, menuStep, scrollKey,
 } from '../../sdk/focusmodel.js';
 
@@ -80,8 +80,20 @@ eq('modal: the area', tabArea(win).name, 'sheet');
 eq('modal: its stops only', names(tabStops(win)), ['s1', 's2']);
 eq('modal: from outside starts inside', nextStop(win, win.first, false)?.name, 's1');
 eq('modal: wraps inside', nextStop(win, s2, false)?.name, 's1');
+eq('modal: a control behind it is not pressed (ED-1)', behindModal(win.first, win), true);
+eq('modal: its own controls are', behindModal(s1, win), false);
 sheet.style = { display: 'none' };
+eq('modal: hidden, nothing is behind it', behindModal(win.first, win), false);
 eq('modal: hidden, the whole window again', names(tabStops(win)), ['w1']);
+// a sheet with no Tab stop in it (empty, or plain rows only): passed over, the window's keys still work
+const bare = node('bare', { modal: true }, [node('row')]);
+const win2 = node('win2', {}, [node('w2', { focusable: true }), bare]);
+eq('modal without a stop: the whole window', tabArea(win2).name, 'win2');
+eq('modal without a stop: nothing is behind it', behindModal(win2.first, win2), false);
+// two sheets, one over the other: the last one drawn has the keys
+const over = node('over', { modal: true }, [node('o1', { focusable: true })]);
+const win3 = node('win3', {}, [node('w3', { focusable: true }), node('under', { modal: true }, [node('u1', { focusable: true })]), over]);
+eq('modal over modal: the top one', tabArea(win3).name, 'over');
 
 // the keys that move and press
 eq('tabKey: Tab', tabKey(key('Tab')), 1);

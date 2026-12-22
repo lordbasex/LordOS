@@ -416,7 +416,6 @@
     "one": "Utafutaji umesimama mapema: inaonyesha {count} ya kwanza",
     "other": "Utafutaji umesimama mapema: inaonyesha {count} za kwanza"
   },
-  "listCapped": "Inaonyesha vipengee {count} vya kwanza",
   "trust.others": {
     "one": "Tumia ufunguo mpya pia kwa akaunti yangu nyingine kwenye seva hii ({count})",
     "other": "Tumia ufunguo mpya pia kwa akaunti zangu zingine kwenye seva hii ({count})"

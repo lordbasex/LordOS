@@ -366,6 +366,8 @@ function MyPhotos({ entries, ctx }) {
 }
 
 // The moving wallpapers' own options: speed, random, an added video, none, credits.
+// the files "Add video…" lists: the containers H.264 and HEVC come in (lord-media then says whether this GPU plays it)
+const VIDEO_FILES = /\.(mp4|m4v|mov|mkv|ts|mts|m2ts|hevc|h265|h264|264|265)$/i;
 function MotionOptions({ ctx }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -376,13 +378,14 @@ function MotionOptions({ ctx }) {
   const addFile = (path) => {
     setPick(false);
     if (!path) return;
+    ctx.setNote('');
     media.probe(path).then((info) => {
       const why = userVideoProblem(info, ctx.codecs);
       if (why) { ctx.setNote(tr(`settings.motion.problem.${why}`)); return; }
       const id = `user:${Date.now()}`;
       const m = { ...motion, [ctx.scopeKey]: id };
       set({ motionUser: [...(s.motionUser || []), { id, name: path.split('/').pop(), path }], motion: m, ...slideshowStop(s) });
-    });
+    }).catch(() => ctx.setNote(tr('settings.motion.problem.unreadable')));   // lord-media couldn't read it: say so, not nothing
   };
   const choose = (id) => { const m = { ...motion }; if (id) m[ctx.scopeKey] = id; else delete m[ctx.scopeKey]; set({ motion: m, ...(id ? slideshowStop(s) : null) }); };
   return (
@@ -426,7 +429,15 @@ function MotionOptions({ ctx }) {
           ))}
         </View>
       ) : null}
-      {pick ? <FilePicker onPick={(p) => addFile(Array.isArray(p) ? p[0] : p)} onClose={() => setPick(false)} /> : null}
+      {/* (GitHub #468) over the window, as My photos' picker: drawn inside this section it opened far down the scrolled
+          page, out of sight, and "Add video…" seemed to do nothing */}
+      {pick ? (
+        <WindowSheet>
+          <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+            <FilePicker filter={VIDEO_FILES} onPick={(p) => addFile(Array.isArray(p) ? p[0] : p)} onClose={() => setPick(false)} />
+          </View>
+        </WindowSheet>
+      ) : null}
     </Section>
   );
 }

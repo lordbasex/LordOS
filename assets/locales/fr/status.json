@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Impossible de rétablir le début du disque",
   "android.binderReady": "Les modules système d’Android sont prêts",
   "android.binderTightened": "Le périphérique {node} d’Android a été de nouveau protégé",
-  "android.imageInstalled": "Image Android installée ({slot})",
   "android.running": "Android est en marche",
   "android.started": "Android démarre",
   "android.stopped": "Android s’est arrêté",

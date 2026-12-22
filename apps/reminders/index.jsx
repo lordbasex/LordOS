@@ -2,14 +2,14 @@
 // docs/MAIL.md. Smart lists (Today, Scheduled, All, Flagged, Completed) are filters over
 // reminders.items(); their alarms ring with the app closed (sdk/calendar.js, startReminders).
 import {
-  View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, reminders, calendars,
+  View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, usePimLocked, pimCache, pimSaveErrorKey, reminders, calendars,
   Button, Toggle, Segmented, TextInput, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarSpacer, EmptyState, addListener,
   formatDate, formatTime, direction, t, useSidebar, SidebarToggle, SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RED, COLORS, sod, addDays, ymd, parseYmd, minutesOf, atMinutes, Sheet, Field, Choice, TextArea, DateField, TimeField, ColorSwatches,
-  Popover, MenuList, useLoad, useNow,
+  Popover, MenuList, useLoad, useNow, LockedNote,
 } from './ui.jsx';
 
 // ---- icon: a white rounded square with three colored dots and lines ----
@@ -91,6 +91,7 @@ export default function RemindersApp() {
   });
 
   const unavailable = listsQ.error && !listsQ.data;
+  const locked = usePimLocked();       // the session keyring locked: the lists can't be read yet (QA RC2-03)
   const title = curList ? curList.name : t(`reminders.smart.${sel}`);
   const color = curList ? curList.color || '#007aff' : SMART[sel] || th.text;
   // a narrow window (a Workspaces tile): the sidebar hides behind a toolbar button and lays over the list when shown
@@ -112,6 +113,7 @@ export default function RemindersApp() {
           ) : null}
           <ToolbarButton icon="+" iconSize={20} title={t('reminders.newReminder')} disabled={unavailable || sel === 'completed'} onClick={() => newRow.current?.()} />
         </Toolbar>
+        {locked && !unavailable ? <LockedNote title={t('reminders.lockedTitle')} hint={t('reminders.lockedHint')} /> : null}
         {unavailable ? (
           <EmptyState mascot="confused" title={t('reminders.unavailable')} hint={t('reminders.unavailableHint')} />
         ) : (
@@ -431,7 +433,7 @@ function NewRow({ sel, target, color, registerFocus }) {
       if (sel === 'today' || sel === 'scheduled') { todo.due = sod(Date.now()).getTime(); todo.dueAllDay = true; }
       await reminders.save(list, todo);
       setError('');
-    } catch (e) { setError(t('reminders.saveFailed')); }
+    } catch (e) { setError(t(pimSaveErrorKey('reminders', await pimCache.locked()))); }
   };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6, paddingHorizontal: 8 }}>
@@ -463,7 +465,7 @@ function ListSheet({ list, onClose, onCreated }) {
       if (list) await calendars.update(list.id, { name: name.trim(), color });
       else { const r = await calendars.create({ name: name.trim(), color, todos: true, events: false }); if (r && r.uid) onCreated(r.uid); }
       onClose();
-    } catch (e) { setError(t('reminders.saveFailed')); }
+    } catch (e) { setError(t(pimSaveErrorKey('reminders', await pimCache.locked()))); }
   };
   return (
     <Sheet width={380} title={list ? t('reminders.editList') : t('reminders.newList')} footer={[

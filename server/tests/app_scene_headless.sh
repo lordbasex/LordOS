@@ -111,6 +111,8 @@
 #   persists across a new session.
 # flow_green_glyph_scene (0.8.10, Flow: the green light's tiling glyph at the four button sizes, at rest and with the
 # pointer on the lights, focused and unfocused, then the tiling menu from it; run it with default, dark and light, and ar).
+# settings_motion_add_scene (GitHub #468: Settings → Wallpaper → "Add video…" opens its file dialog over the window, in
+# sight, not inside its section far down the scrolled page; the GPU codecs are stubbed, nothing is played).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

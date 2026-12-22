@@ -36,6 +36,7 @@
   "priority": "Prioritas",
   "save": "Simpan",
   "saveFailed": "Tidak dapat menyimpan",
+  "lockedSave": "Tidak dapat menyimpan selama gantungan kunci sesi terkunci. Buka dengan kata sandi Anda lalu coba lagi.",
   "showCompleted": "Tampilkan yang selesai",
   "smart.all": "Semua",
   "smart.completed": "Selesai",
@@ -44,5 +45,7 @@
   "smart.today": "Hari Ini",
   "unavailable": "Pengingat tidak tersedia",
   "unavailableHint": "Layanan email dan kalender (lord-maild) tidak berjalan atau tidak terpasang.",
+  "lockedTitle": "Pengingat Anda terenkripsi",
+  "lockedHint": "Gantungan kunci sesi terkunci, jadi belum bisa dibuka. Kunci layar lalu buka dengan kata sandi Anda, atau masuk dengan kata sandi Anda: semuanya muncul sendiri.",
   "untitled": "Pengingat Baru"
 }

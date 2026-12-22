@@ -9,7 +9,7 @@
 import { trySaveNow, isRefused } from './savemodel.js';
 import { withShown, withBlocked, withReport } from './safetymodel.js';
 import {
-  View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
+  View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm, windows,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
   accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale, errorText,
@@ -27,6 +27,7 @@ import { panes, sideMin, listMin, estimate } from './layoutmodel.js';
 import { ScheduledList, useOutbox } from './Scheduled.jsx';
 import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
+import { orphanSettings } from './panemodel.js';
 import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
@@ -80,6 +81,8 @@ export function MailMain() {
   const almaPrefs = useMailAlma();             // Alma: Focused / Other as taught (alma.json)
   const tools = useTools();                  // Mail stage 7: screener, VIP, snooze, reply later, quick steps (tools.json)
   useEffect(() => { startTools(); startLabels(); }, []);
+  // (GitHub #482) the last main window closing takes the Settings window with it (compose windows stay: panemodel.js)
+  useEffect(() => () => { setTimeout(() => { for (const id of orphanSettings(windows.get())) wm.close(id); }, 0); }, []);
   // (labels) spoken alerts are for when Mail is not the window in front
   useEffect(() => { setMailFront(focused); }, [focused]);
   const labelsSt = useLabels();
@@ -133,9 +136,11 @@ export function MailMain() {
   useEffect(() => { saySheet(sheet); }, [sheet]);
   // another mailbox: a small window's sidebar closes and the list comes back (not for a message opened from elsewhere)
   const keepOpen = useRef(false);
+  const openSeq = useRef(0);                            // which openItem() is the latest: an older answer is dropped
   useEffect(() => {
     if (side.narrow && side.shown) side.close();
-    if (keepOpen.current) keepOpen.current = false; else setOpened(false);
+    // (GitHub #450) and the reading pane empties: the message read before belongs to the mailbox left
+    if (keepOpen.current) keepOpen.current = false; else { openSeq.current++; setOpened(false); setSel(null); setMsg(null); setThread([]); setLoadErr(''); }
   }, [srcKey]);
   // the folder list as lord-maild has it now; the same answer as before keeps the same state (nothing is drawn again)
   const loadFolders = () => mailRequest('folders').then((r) => {
@@ -187,11 +192,13 @@ export function MailMain() {
   }, [args?.nonce]);
 
   const openItem = async (it) => {
+    const seq = ++openSeq.current;
     setSel(it);
     setLoadErr('');
     setExpanded({});
     try {
       const m = await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid });
+      if (seq !== openSeq.current) return;          // another message, or another mailbox, since (GitHub #450)
       setMsg(m);
       sayOpened(m);
       // the optional domain age (Settings → Privacy & Security): lord-maild looks up the domains it had no answer for,
@@ -204,6 +211,7 @@ export function MailMain() {
       }
       if (it.n > 1 && it.tk) {
         const r = await mailRequest('thread', { acct: it.acct, tk: it.tk }).catch(() => ({ items: [] }));
+        if (seq !== openSeq.current) return;
         setThread(r.items || []);
       } else setThread([]);
       // marked as read after a moment, like other mail apps (Settings → Reading: right away, or never)
@@ -212,7 +220,7 @@ export function MailMain() {
         .then(() => setSel((x) => (sameMessage(x, it) ? openedRead(x) : x))).catch(() => {});
       if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
       else if (!m.seen && prefs.markRead === 'open') mark();
-    } catch (e) { sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
+    } catch (e) { if (seq !== openSeq.current) return; sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
       : e.code === 'bad-json' || e.code === 'memory' ? t('mail.openFailed', { error: e.code }) : e.message); }
   };
 
@@ -620,7 +628,9 @@ export function MailMain() {
           <Segmented small appearance="neutral" value={prefs.tab} onChange={(v) => setMailPref('tab', v)}
             options={[['focused', t('mail.tab.focused')], ['other', t('mail.tab.other')]]} />
         ) : null}
-        <Text style={{ flex: 1, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
+        {/* a title wider than what the tabs leave ends in "…": aligned to the end without it, it lost its first letters
+            ("odas las bandejas de entrada", RC1-03) */}
+        <Text style={{ flex: 1, minWidth: 0, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
       </View>
       <View style={{ height: 1, backgroundColor: th.separator }} />
       {/* a change the server didn't make: said here, over the list it was put back in (click to dismiss) */}
