@@ -69,6 +69,9 @@
 # apps, a Linux app's .eml), desk_icons_all_scene (the same icon checks in every official theme: drawn, clear of a widget,
 # F2 rename, opening) and desk_icons_switch_scene (Settings → Desktop & Dock → Desktop icons' switch: on, off and on again
 # in every official theme, the icons following it; run it in es and ar too).
+# desk_places_scene (0.8.10.3, #410: Home, the Trash empty and full, made-up disks and a network place on the desktop, each with
+# its own picture and a system's mark only where one is known; Empty Trash asks, internal and external disks switched apart,
+# Settings' rows; run it with every official theme, dark and light, ar too; SCENE_SIZE=1280x900).
 # settings_wifi_held_scene (#350: Settings → Network → Wi-Fi while ifupdown holds the card: the kernel's view read-only, no
 # scan, no "not in range", the hand-over button; then net-manage and the scan; over a made-up lord.net; run it in es too).
 # fullscreen_desktops_headless_scene (0.8.10: full screen in its own desktop: the Text Editor's own desktop, the bars away and
@@ -121,6 +124,8 @@
 # a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
+# small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
+# results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

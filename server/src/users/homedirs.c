@@ -1,5 +1,6 @@
 /* homedirs.c — the user's common folders and xdg-user-dirs (see homedirs.h). */
 #include "homedirs.h"
+#include "../web/weblangid.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -10,24 +11,34 @@
 #include <unistd.h>
 
 /* The same list as tools/iso/rootfs/usr/lib/lordos/lordos-live-prep (there with _ for spaces). */
-static const char *const names[5][HOMEDIRS_COUNT] = {
+static const char *const names[6][HOMEDIRS_COUNT] = {
     { "Escritorio", "Documentos", "Descargas", "Música", "Imágenes", "Videos" },   /* i18n-ok */
     { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos" },
     { "Área de trabalho", "Documentos", "Downloads", "Música", "Imagens", "Vídeos" },   /* i18n-ok */
     { "Bureau", "Documents", "Téléchargements", "Musique", "Images", "Vidéos" },   /* i18n-ok */
     { "Scrivania", "Documenti", "Scaricati", "Musica", "Immagini", "Video" },   /* i18n-ok */
+    { "Escritorio", "Documentos", "Descargas", "Música", "Imágenes", "Vídeos" },   /* i18n-ok */
 };
+/* the interface language of each row of names, and the locale it stands for */
+static const struct { const char *ui, *loc; } rows[6] = { { "es", "es_AR" }, { "en", "en_US" }, { "pt", "pt_BR" },
+                                                          { "fr", "fr_FR" }, { "it", "it_IT" }, { "es-ES", "es_ES" } };
+/* the interface languages LordOS ships, assets/locales (tests/homedirs_test.c compares them) */
+static const char *const shipped[] = { "ar", "az", "bg", "bn", "ca", "de", "el", "en", "es", "es-ES", "fa", "fi", "fil", "fr",
+    "hi", "hu", "id", "it", "ja", "ko", "lt", "ms", "nl", "pl", "pt", "ro", "ru", "sv", "sw", "th", "tr", "uk", "ur", "vi",
+    "zh-Hans", "zh-Hant" };
 static const char *const xdg_keys[HOMEDIRS_COUNT] = { "DESKTOP", "DOCUMENTS", "DOWNLOAD", "MUSIC", "PICTURES", "VIDEOS" };
 
 const char *homedirs_ui_lang(const char *locale) {
-    if (locale && !strncmp(locale, "es", 2)) return "es";
-    if (locale && !strncmp(locale, "pt", 2)) return "pt";
-    if (locale && !strncmp(locale, "fr", 2)) return "fr";
-    if (locale && !strncmp(locale, "it", 2)) return "it";
+    char id[WEBLANG_ID_MAX];
+    weblang_id(locale, id);             /* the same id the command-line tools and the web apps take */
+    for (size_t i = 0; i < sizeof shipped / sizeof *shipped; i++) if (!strcmp(shipped[i], id)) return shipped[i];
     return "en";                        /* English is the default language */
 }
 
-static int lang_index(const char *ui) { return !strcmp(ui, "es") ? 0 : !strcmp(ui, "pt") ? 2 : !strcmp(ui, "fr") ? 3 : !strcmp(ui, "it") ? 4 : 1; }
+static int lang_index(const char *ui) {
+    for (int i = 0; i < 6; i++) if (!strcmp(rows[i].ui, ui)) return i;
+    return 1;                           /* a language without folder names of its own: the English ones */
+}
 
 const char *homedirs_name(const char *ui_lang, int i) {
     if (i < 0 || i >= HOMEDIRS_COUNT) return NULL;
@@ -57,8 +68,7 @@ int homedirs_create(const char *home, uid_t uid, gid_t gid, const char *locale) 
     int bad = 0;
     int hfd = open(home, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (hfd < 0) return -1;
-    const char *ui = homedirs_ui_lang(locale);
-    int li = lang_index(ui);
+    int li = lang_index(homedirs_ui_lang(locale));
     for (int i = 0; i < HOMEDIRS_COUNT; i++) {
         int d = mkdir_owned(hfd, names[li][i], uid, gid);
         if (d < 0) bad = -1; else close(d);
@@ -74,8 +84,8 @@ int homedirs_create(const char *home, uid_t uid, gid_t gid, const char *locale) 
         if (write_new(cfd, "user-dirs.dirs", text, uid, gid)) bad = -1;
         /* the language they were named in (xdg-user-dirs-update compares it when the language changes) */
         char loc[64];
-        snprintf(loc, sizeof loc, "%s", li == 1 ? "en_US" : li == 2 ? "pt_BR" : li == 3 ? "fr_FR" : li == 4 ? "it_IT" : "es_ES");
-        if (locale && !strncmp(locale, ui, 2)) { snprintf(loc, sizeof loc, "%s", locale); loc[strcspn(loc, ".@")] = 0; }
+        snprintf(loc, sizeof loc, "%s", rows[li].loc);
+        if (locale && !strncmp(locale, rows[li].ui, 2)) { snprintf(loc, sizeof loc, "%s", locale); loc[strcspn(loc, ".@")] = 0; }
         snprintf(text, sizeof text, "%s\n", loc);
         if (write_new(cfd, "user-dirs.locale", text, uid, gid)) bad = -1;
         close(cfd);

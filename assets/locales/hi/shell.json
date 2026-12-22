@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "डेस्कटॉप पर कॉपी हो रहा है…",
   "deskIcons.desktop": "डेस्कटॉप",
   "deskIcons.disconnect": "डिस्कनेक्ट करें",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "यहाँ कॉपी करें",
   "deskIcons.dropFailed": "डेस्कटॉप पर कॉपी नहीं हो सका: {error}",
   "deskIcons.dropMove": "यहाँ ले जाएँ",

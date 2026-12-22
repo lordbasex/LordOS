@@ -103,6 +103,16 @@ export function restoreSplit(decision, list) {
   return { run: list.filter((e) => !asksFirst(e)), ask: list.filter(asksFirst) };
 }
 
+// The entries of the question that are already being answered by Open at Login (settings.loginApps, each app once): not
+// shown as rows, since the app opens anyway and a tick on it did nothing (QA 0.8.10.3: Terminal offered with its window
+// already there). Their indexes; the first window of each app only, a second one is still asked about.
+export function openedAtLogin(list, loginApps) {
+  const left = new Set(Array.isArray(loginApps) ? loginApps : []);
+  const out = new Set();
+  (Array.isArray(list) ? list : []).forEach((e, i) => { if (e && left.delete(e.id)) out.add(i); });
+  return out;
+}
+
 // A Flatpak app is launched once whatever its window count: each launch is a view of its own (docs/FLATPAK.md, open
 // question 4), so a second one never reaches the first (Chromium's and Electron's single-instance lock, Firefox's
 // profile lock) and became a second copy of the app on the same profile ("Profile error occurred", databases locked).

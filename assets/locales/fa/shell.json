@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "در حال رونوشت روی میز کار…",
   "deskIcons.desktop": "میز کار",
   "deskIcons.disconnect": "قطع اتصال",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "رونوشت در اینجا",
   "deskIcons.dropFailed": "رونوشت روی میز کار ممکن نشد: {error}",
   "deskIcons.dropMove": "انتقال به اینجا",

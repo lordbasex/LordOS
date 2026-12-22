@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "正在拷貝到桌面…",
   "deskIcons.desktop": "桌面",
   "deskIcons.disconnect": "中斷連線",
+  "deskIcons.diskSystem": "{name}（{system}）",
   "deskIcons.dropCopy": "拷貝到這裡",
   "deskIcons.dropFailed": "無法拷貝到桌面：{error}",
   "deskIcons.dropMove": "搬移到這裡",

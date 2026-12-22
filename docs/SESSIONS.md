@@ -491,6 +491,34 @@ answer that for it, and an app with no such feature loses what it had open (only
 What doesn't come back: the state inside a Linux app, a Files window's current folder when it wasn't the one it
 opened with (only `args` are saved), a Terminal's shells after a reboot (a new one opens in its window).
 
+### What starts at login
+
+The Dock's Open at Login apps (`settings.loginApps`, `sdk/dock.js`) and the machines that start with the session
+(`settings.machinesAtLogin`, `apps/machines/ties.js`) start **once per session**. The interface's JavaScript asks each
+time it starts, and that is not only the login: a theme switch discards it and starts it again. Until 0.8.10.3 every
+theme switch therefore opened the login apps again, and started a machine the person had just turned off.
+
+- **Who remembers.** lord-server (`server/src/loginonce.c`, `lord.login`): per kind, the ids still to start.
+  `lord.login.begin(kind, ids)` takes the list only the first time in the session, `lord.login.next(kind)` gives the next
+  id and takes it off before it starts. `sdk/loginonce.js` is the SDK's side. An empty list counts as begun, so an app or a
+  machine turned on in the middle of a session waits for the next login. The third kind, `kvm`, has no ids: Machines'
+  quiet request for `/dev/kvm` (`apps/machines/kvmready.js`), also once per session.
+- **What it survives.** A theme switch, a language change and a restart of the interface in the same process: the list is
+  in lord-server's memory. lord-server dying: it is also in `$XDG_RUNTIME_DIR/lordos/login-started` (0600, replaced by a
+  rename, never through a link), so the session signed in after a crash doesn't start them again; what was open is
+  Session restore's question.
+- **When it ends.** `login_end()`, first thing after the main loop: a log out, Restart, Shut Down or a signal. A power cut
+  or a reset empties the folder, which is in memory.
+- **Who can touch it.** The list says what is left to start, never what may start: an id is started only if the
+  person's own list in `settings.json` still has it, through the same path as a Dock click. `lord.fs` neither reads nor
+  writes `/run`, an isolated app's sandbox and a Flatpak don't have the folder, the broker has no `lord.login`, and a
+  community theme is refused it (`jst_policy` has no rule for it).
+- **Session restore.** An app that comes back with its windows isn't opened by Open at Login too, also when its turn (one
+  window every 450 ms) comes after Open at Login's 3 s.
+
+Tests: `build/loginonce-test`; `tests/loginonce_headless.sh` (the real Flow and Classic: the login, a theme switch, a
+language change, lord-server killed, the next session, eight windows that come back).
+
 ## cgroups: one subtree per session
 
 Each app in a session goes into its own cgroup v2 (a «scope») so monitoring can attribute traffic
@@ -669,7 +697,9 @@ Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the C
 ## Autologin
 
 It's configured in `/etc/lordos/session.conf`: `AUTOLOGIN=user`, or empty to use the login
-screen.
+screen. lord-sessiond, the `user-*` actions and Settings read it with the same code (`server/src/conffile.h`,
+`build/conffile-test`): the key starts its line (a comment or `AUTOLOGIN = user` isn't it), quotes are allowed, and the
+last line with it wins, also when it is empty. There is no drop-in folder.
 
 - **Installed system:** the installer writes an empty `AUTOLOGIN=`. You log in through the login
   screen.

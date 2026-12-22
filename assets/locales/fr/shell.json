@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Copie sur le bureau…",
   "deskIcons.desktop": "Bureau",
   "deskIcons.disconnect": "Se déconnecter",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Copier ici",
   "deskIcons.dropFailed": "Impossible de copier sur le bureau : {error}",
   "deskIcons.dropMove": "Déplacer ici",

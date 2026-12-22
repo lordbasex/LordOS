@@ -393,7 +393,7 @@
   "write.why": "Ce s-a întâmplat",
   "general.moreLanguages": "Mai multe limbi",
   "general.langSince": "{name} necesită o imagine LordOS {v} sau mai nouă.",
-  "err.langImage": "Această imagine nu poate porni în acea limbă: alegeți English, Español sau Português ori o imagine mai nouă.",
+  "err.langImage": "Această imagine nu poate porni în acea limbă: alegeți English, Español (Argentina) sau Português ori o imagine mai nouă.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} modele acceptate",
   "device.piNext": "Apoi alegeți modelul. Folosesc aceeași imagine LordOS; modelul stabilește sfaturile potrivite și opțiunile de răcire.",

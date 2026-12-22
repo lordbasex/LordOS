@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "กำลังคัดลอกไปที่เดสก์ท็อป…",
   "deskIcons.desktop": "เดสก์ท็อป",
   "deskIcons.disconnect": "ตัดการเชื่อมต่อ",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "คัดลอกมาที่นี่",
   "deskIcons.dropFailed": "คัดลอกไปที่เดสก์ท็อปไม่ได้: {error}",
   "deskIcons.dropMove": "ย้ายมาที่นี่",

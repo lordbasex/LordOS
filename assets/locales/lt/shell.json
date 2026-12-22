@@ -1048,6 +1048,7 @@
   "deskIcons.copying": "Kopijuojama į darbalaukį…",
   "deskIcons.desktop": "Darbalaukis",
   "deskIcons.disconnect": "Atsijungti",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Kopijuoti čia",
   "deskIcons.dropFailed": "Nepavyko nukopijuoti į darbalaukį: {error}",
   "deskIcons.dropMove": "Perkelti čia",

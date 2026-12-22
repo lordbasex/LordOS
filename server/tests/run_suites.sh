@@ -264,6 +264,7 @@ EOF
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
     run "fswatch-test" build/fswatch-test
+    run "loginonce-test (what starts with the session starts once)" build/loginonce-test
     if have node; then run "fs-watch-sdk-test (sdk/fs.js watch)" node tests/fs_watch_sdk_test.mjs; fi
     if have node; then run "desk-icons-watch-test (sdk/deskicons.js follows the Desktop folder)" node tests/desk_icons_watch_test.mjs; fi
     run "sign-test" build/sign-test
@@ -450,6 +451,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
+    if have node; then run "diskicon-test (sdk/diskicon.js and the desktop's place icons, #410)" node tests/diskicon_test.mjs; fi
     if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.10)" node tests/disks_resize_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
     if have node; then run "greeter-inbox-test (themes/greeter/inbox.js, #172)" node tests/greeter_inbox_test.mjs; fi
@@ -696,6 +698,14 @@ EOF
         0) ok "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)" ;;
         77) skip "theme-switch-fails" "build/lord-server (make)" ;;
         *) bad "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # what starts with the session (Open at Login, the machines) starts once: not at a theme switch, a language change or
+    # after a crash, again after a log out (QA 0.8.10.3 R3)
+    TMPDIR=$T sh tests/loginonce_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "loginonce-headless (tests/loginonce_headless.sh, headless lord-server)" ;;
+        77) skip "loginonce-headless" "build/lord-server (make), node with esbuild (npm install)" ;;
+        *) bad "loginonce-headless (tests/loginonce_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
     # a task the watchdog stopped in a timer, a render, a commit's mutations, a layout and a passive effect: the shell
     # draws on (2026-12-06, the clock frozen after a memory stall)
@@ -1134,6 +1144,12 @@ EOF
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi
+    # the computer's locale means the same language everywhere: new accounts, the desktop, the live system, the Pi
+    if have node; then run "locale-language-test (users/homedirs.c, sdk/localename.js, lordos-live-prep, firstboot)" node tests/locale_language_test.mjs
+    else skip "locale-language-test" "node"; fi
+    # Settings → Keyboard → Add: a layout by its language or country in the interface's language, accents or not
+    if have node; then run "kb-search-test (apps/settings/kbsearchmodel.js)" node tests/kb_search_test.mjs
+    else skip "kb-search-test" "node"; fi
     # the order texts are looked up in: es-ES → es → the other preferred languages → English (sdk/langchain.js, #405)
     if have node; then run "lang-chain-test (sdk/langchain.js)" node tests/lang_chain_test.mjs
     else skip "lang-chain-test" "node"; fi
@@ -1625,11 +1641,15 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs
         run "android-offer-scene (sdk/androidsys.js, apps/settings/Android.jsx: Android offered only where it is, RC1-01)" node tests/menubar_test.mjs android_offer_scene.mjs
-    else skip "android-share-wake-scene, android-offer-scene" "node and the repository's node_modules (npm install)"; fi
+        run "android-entries-scene (sdk/androidwatch.js: Settings, the launcher, the Dock and the Store follow Android's entries, R5)" node tests/menubar_test.mjs android_entries_scene.mjs
+    else skip "android-share-wake-scene, android-offer-scene, android-entries-scene" "node and the repository's node_modules (npm install)"; fi
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
-    else skip "android-mic-hands-scene" "node and the repository's node_modules (npm install)"; fi
+        # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
+        run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
+        run "mail-accounts-esc-scene (apps/mail/Setup.jsx: Escape closes the accounts sheet)" node tests/menubar_test.mjs mail_accounts_esc_scene.mjs
+    else skip "android-mic-hands-scene, android-remove-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs
@@ -1813,6 +1833,12 @@ EOF
             run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
         done
     else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3) a Machines guest's apps mode: every theme draws only its windows, and its desktop comes back afterwards
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces cube luna; do
+            run "guest-apps-scene-$th (sdk/guestwin.js guestAppsMode over themes/$th)" node tests/workspaces_test.mjs guest_apps_scene.mjs "$th"
+        done
+    else skip "guest-apps-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.10.3, GitHub #478) the wallpaper slideshow in Flow: theme.json declares it and the desktop draws it
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "flow-slideshow-scene (sdk/slideshow.jsx over themes/default)" node tests/workspaces_test.mjs flow_slideshow_scene.mjs default
@@ -2070,6 +2096,15 @@ EOF
         77) skip "files-bigdir-scene" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
         *) bad "files-bigdir-scene (tests/files_bigdir_scene, headless lord-server)" ;;
     esac
+    # (0.8.10.3, #410) Home, the Trash and made-up disks on the desktop, each with its own picture; and right to left
+    for v in "default en" "luna ar"; do
+        SCENE_TIMEOUT=75 SCENE_SIZE=1280x900 sh tests/app_scene_headless.sh desk_places_scene "$T/scene" $v >"$T/out" 2>&1
+        case $? in
+            0) ok "desk-places-scene $v (tests/desk_places_scene, headless lord-server)" ;;
+            77) skip "desk-places-scene $v" "build/lord-server and the theme bundles (make, npm run build)" ;;
+            *) bad "desk-places-scene $v (tests/desk_places_scene, headless lord-server)" ;;
+        esac
+    done
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
     for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1

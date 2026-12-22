@@ -1034,6 +1034,7 @@
   "deskIcons.copying": "데스크톱에 복사하는 중…",
   "deskIcons.desktop": "데스크톱",
   "deskIcons.disconnect": "연결 해제",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "여기에 복사",
   "deskIcons.dropFailed": "데스크톱에 복사할 수 없습니다: {error}",
   "deskIcons.dropMove": "여기로 이동",

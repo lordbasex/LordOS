@@ -397,6 +397,13 @@ export function barOrder(known, saved) {
   const first = saved.filter((x) => ids.includes(x));
   return [...first.filter((x, i) => first.indexOf(x) === i), ...ids.filter((x) => !saved.includes(x))];
 }
+// The name's text key of each of LordOS's own items that can be moved, by id: Settings' order list shows them, and
+// tools/i18n-check.mjs fails when a registered item (registerStatusItem) has none here or its key isn't in the catalogs
+// (the Android item showed "settings.dock.menubar.android", QA 0.8.10.3 R6). An app's own items (app:, tray:,
+// machines:) are named by their app. null for an id that isn't here: the list shows the id, never a raw key.
+const BAR_ITEM_KEYS = { cloud: 'settings.section.cloud', clock: 'clock.tab.alarms', android: 'settings.section.android',
+  ...Object.fromEntries(['keyboard', 'osk', 'search', 'bell', 'clipboard', 'backup', 'cleaner', 'battery', 'network'].map((id) => [id, `settings.dock.menubar.${id}`])) };
+export const barItemKey = (id) => (Object.prototype.hasOwnProperty.call(BAR_ITEM_KEYS, id) ? BAR_ITEM_KEYS[id] : null);
 // The status items to draw (sdk/statusitems.js), in order: list is the registry ([{ id }], registered order); one whose
 // switch is off is left out, and the person's order applies to the rest.
 export function shownStatusIds(list, s) {

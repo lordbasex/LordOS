@@ -655,3 +655,20 @@ built from the theme's tokens:
   first (`themes/README.md`): a local commit there, then `tools/themes-sync.mjs --from` pins it here.
 - **New scene:** `desk_icons_switch_scene` turns the icons off and on again from Settings in every official style.
 
+### 12.2 Icons of the places and disks (GitHub #410, in development)
+
+- **Drawings.** `sdk/placeicons.jsx` `<DesktopPlaceIcon />`: Home, the Trash (the Dock's picture, empty or full), and a
+  disk by kind: internal, external, stick, card, optical, image, network. Sources in `assets/brand/desktop/*.svg`,
+  rendered to `assets/icons/desktop/*.png` by `tools/gen-desktop-icons.sh` (PNG, as the Trash and the logo, so they are
+  there on the first frame and don't wait for lord-media). A style pack overrides them under `icons.files`:
+  `place-home`, `place-trash-empty`, `place-trash-full`, `disk-<kind>`.  Under 24 px a disk has no system mark (it would be a blot); its label still names the system.
+- **Which system.** `sdk/diskicon.js` reads only `lord.disks.list()`: partition types, file systems and labels. Windows:
+  the first large NTFS partition of a disk that has Windows' Recovery partition. Linux: the root partition type, a label
+  that starts with a distribution's name (on a Linux file system or a disc image), or the first Linux partition of 4 GB
+  or more on a disk with an EFI or BIOS boot partition. macOS: APFS or HFS+ beside Apple's boot partitions. Otherwise no
+  mark. **Known limits:** reading a mounted disk's `/etc/os-release` would name more systems, but nothing reads other
+  disks' files today and that wasn't part of the approval; an encrypted volume isn't in `lord.disks.list()` and shows as
+  a plain external disk; stick or external disk is decided by size (300 GB).
+- **Switches.** The place `internal` joins `drives` (now "External disks"). A theme or a saved choice that doesn't name it
+  means both, as before, so there is no migration.
+- **Checks.** `tests/diskicon_test.mjs`, `tests/desk_icons_model_test.mjs`, `tests/desk_places_scene`.

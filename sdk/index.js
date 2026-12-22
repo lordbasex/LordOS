@@ -17,7 +17,7 @@ export { themeNamespace, themeText, themeLabel, lordosAtLeast, themeNeedsNewer, 
 export { settings, useSettings, useTrackedSettings } from './settings.js';
 export { t, tOptional, tEnglish, useLocale, locale, languages, preferredLanguages, setPreferredLanguages, CORE_LANGUAGES, appName, formatDate, formatTime, formatNumber, weekdayName, monthName, setLanguage, reloadCatalogs, refreshRegion, direction, textDirection } from './i18n.js';
 export { keyboard } from './keyboard.js';
-export { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, regionLabel } from './localename.js';   // glibc region names (installer, Settings)
+export { regionOf, localeOf, regionCountry, languageOfLocale, regionOfLanguage, localeLanguage, regionLanguageCode, regionLabel, uiLanguageName } from './localename.js';   // glibc region names (installer, Settings)
 export { LANGUAGE_NAMES } from './langnames.js';   // languages not translated yet (Settings → Language & Region)
 export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys, comboLabel, comboWords, shortcutWords } from './shortcuts.js';
 export { ContextMenu } from './contextmenu.jsx';
@@ -73,6 +73,7 @@ export { OskPanel, OskIcon, OskStatus, oskLift } from './osk.jsx';
 export { trackpad, useTrackpads, hasTouchpad, registerGestureActions, lastSwipe, TRACKPAD_DEFAULTS, trackpadConfig, setTrackpad } from './trackpad.js';
 export { ime, useIme } from './ime.js';
 export { wayland, x11SelfScale, setX11Scaling } from './wayland.js';
+export { loginItems, loginFirst } from './loginonce.js';
 export { useLauncherApps, launchApp, refreshApps, guestLauncherApps, isLinuxApp, linuxAppFor, shortAppName, windowAppName, windowPixelIcons, LetterIcon, iconFromFile, webAppIcon, webProfileIcon, APP_CATEGORIES, appCategory, appSearch, appSearchFields, appMatchesQuery } from './apps.js';
 export { isTerminalProgram, launcherGrid, TERMINAL_EMULATOR_IDS } from './launchergridmodel.js';
 export { APP_GROUPS, launcherGroup, groupApps, startView, groupRows, groupKey, keepSelection } from './appgroupsmodel.js';   // Classic's start menu by category
@@ -148,6 +149,7 @@ import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
 import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
+import { startAndroidWatch } from './androidwatch.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
@@ -223,7 +225,7 @@ export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatus
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
 export { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, netItemPatch, netItemHidden, netItemSideBySide, cleanerItemShown, outputChoices, monthCells, monthWeeks, weekStartFor, wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from './menubarmodel.js';   // what the bar shows (issue #58)
-export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
+export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barItemKey, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
 export { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, MENU_MAX_W, menuWidth, holdsPersonRow, rowDeny, rowFinal, SUBMENU_MARK_STYLE } from './menunav.js';   // menus from the keyboard
 export { sharedTicker, idleStore } from './ticker.js';
 export { companion, statusItem, companionEvent, statusItemEvent } from './companion.js';
@@ -274,6 +276,8 @@ export { createJobQueue } from './jobqueue.js';
 // (sdk/deskicons.jsx, its API for theme authors is at the top), the runtime (sdk/deskicons.js) and the model
 // (sdk/deskiconsmodel.js)
 export { DesktopIcons, desktopIconsMenuItems, deskDropTarget, dropOnDesktop, deskIconDrag, deskSelection, deskIconsShown } from './deskicons.jsx';
+export { DesktopPlaceIcon } from './placeicons.jsx';
+export { diskIconOf } from './diskicon.js';
 export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFolder, useDeskFolder, resolveDeskFolder, addToDesktop, removeFromDesktop, launcherIdOfApp } from './deskicons.js';
 export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';
@@ -679,6 +683,7 @@ export function startShell(element) {
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
   startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
+  startAndroidWatch();                  // the launcher's list follows Android's entries while it runs (androidwatch.js)
   startAndroidSys(registerAndroidStatus); // Android's lifecycle and its item while it runs (androidsys.js, androidstatus.jsx)
   startAndroidStore();                  // the Store's Android apps over lord.android.store, when it is there (androidstore.js)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)

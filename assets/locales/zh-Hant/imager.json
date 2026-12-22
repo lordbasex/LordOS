@@ -393,7 +393,7 @@
   "write.why": "發生了什麼事",
   "general.moreLanguages": "更多語言",
   "general.langSince": "{name} 需要 LordOS {v} 或更新版本的映像檔。",
-  "err.langImage": "這個映像檔無法以該語言啟動：請選擇 English、Español 或 Português，或使用較新的映像檔。",
+  "err.langImage": "這個映像檔無法以該語言啟動：請選擇 English、Español (Argentina) 或 Português，或使用較新的映像檔。",
   "device.pi": "Raspberry Pi",
   "device.piCount": "支援 {n} 種型號",
   "device.piNext": "接下來請選擇型號。它們使用相同的 LordOS 映像檔；型號決定適當的提示和散熱選項。",

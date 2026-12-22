@@ -18,7 +18,12 @@
 // and an app that answers with another size (a minimum size, a character grid) keeps it and stays in its tile
 // (model/layouts.js judgeFrame); at most MOVES_PER_SEC moves per window and MAX_PASSES passes per second, whatever
 // changes the windows meanwhile: past that the pass waits a second.
-import { windows, locksChanged, activeDesktop, desktopList, settings, launchApp, isProfileBrowser, profileChoice, noteLaunchedProfile, forgetLaunchedProfile, refreshBrowserProfiles, getApp, launcherIdOf, screen, screenDisplays, displayFor, workAreaOf, createStore, wm, openDisplayApps } from '@lordos/sdk';
+//
+// Inside a Machines guest in apps mode (sdk/guestwin.js) nothing is placed here: the host puts each window where its own
+// window is, to the pixel, and the frame header, the band and the tiles aren't drawn. The pass that keeps windows off
+// the header moved every window the host put higher than the work area down to it. Back from apps mode, each display is
+// laid out again.
+import { windows, locksChanged, activeDesktop, desktopList, settings, launchApp, isProfileBrowser, profileChoice, noteLaunchedProfile, forgetLaunchedProfile, refreshBrowserProfiles, getApp, launcherIdOf, screen, screenDisplays, displayFor, workAreaOf, createStore, wm, openDisplayApps, guestAppsMode } from '@lordos/sdk';
 import { tileRects, fitTile, cleanLayout, cleanRatio, defaultRatio, orderFor, homeFor, displayKeys, savedDisplay, foldMissing, judgeFrame, underBudget, slotStacks, shownIn, dropInto, slotAt, dropSlot, slotLimits, trimSlots } from './model/layouts.js';
 import { shownDisplays } from './model/geometry.js';
 import { addLaunch, claim, gone, pending as pendingOf, LAUNCH_MS } from './model/launches.js';
@@ -240,7 +245,7 @@ export function schedule(ms = 0) {
 const warnOnce = (what) => { if (!warned) { warned = true; console.warn(`workspaces: tiler: ${what}`); } };
 
 export function retile() {
-  if (applying) return;
+  if (applying || guestAppsMode.get()) return;      // apps mode: the host places the windows
   const now = Date.now();
   passes = passes.filter((t) => now - t < 1000 && t <= now);
   if (passes.length >= MAX_PASSES) { warnOnce(`more than ${MAX_PASSES} passes in a second; waiting`); schedule(1000); return; }
@@ -442,6 +447,7 @@ export function startTiler() {
   if (wired) return;
   wired = true;
   windows.subscribe(schedule);
+  guestAppsMode.subscribe(() => { if (!guestAppsMode.get()) areasChanged(); });
   activeDesktop.subscribe(schedule);
   activities.subscribe(schedule);
   // a padlock read from the settings (the session's start, another activity's) reaches the Linux apps too

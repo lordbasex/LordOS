@@ -7,9 +7,10 @@
 
 #include <sys/types.h>
 
-/* UI language for a locale ("es_AR.UTF-8" → "es"): es, en, pt, fr or it (English otherwise). */
+/* The interface language for a locale, one LordOS ships: "es_ES.UTF-8" → "es-ES", "es_AR.UTF-8" → "es", "de_DE.UTF-8" →
+ * "de", "zh_TW.UTF-8" → "zh-Hant" (web/weblangid.h, as sdk/localename.js languageOfLocale); English otherwise. */
 const char *homedirs_ui_lang(const char *locale);
-/* Visible name of each folder (0..5: desktop, documents, downloads, music, pictures, videos). */
+/* Visible name of each folder, in English for a language without its own names (0..5: desktop, documents, downloads, music, pictures, videos). */
 const char *homedirs_name(const char *ui_lang, int i);
 #define HOMEDIRS_COUNT 6
 /* Creates the missing folders in home (owner uid:gid, 0755) and writes ~/.config/user-dirs.dirs and

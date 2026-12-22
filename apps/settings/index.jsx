@@ -8,7 +8,7 @@ import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, shortcutWords, themes, session, keyboard, admin, languages, setLanguage, useLocale,
   reloadCatalogs, refreshRegion, tOptional, statusText, fs, useStore, SidebarItem, Toggle, Button, TextInput, ScrollView, SearchField, Hairline, useSystemInfo, useAppWindow, useVisitHistory, useTrackpads,
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
-  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
+  restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, uiLanguageName, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
   DenyView, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
@@ -17,7 +17,7 @@ import { pageEvent, searchEvent } from './handseventsmodel.js';
 import { HandsColumn, useHandsColumn } from './HandsPage.jsx';
 import { handsLast, handsPlaceFor } from './handsnav.js';
 import { isHandsPlace, handsPlace } from './handspagemodel.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SoundSettings } from './Sound.jsx';
 import { SharingSettings } from './Sharing.jsx';
 import { CloudSettings, CloudHeaderAction, CloudSheets } from './Cloud.jsx';
@@ -52,6 +52,7 @@ import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
 import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
 import { foldSearch, sectionWords, handsSearchFor } from './searchmodel.js';
+import { layoutWords, rowMatches } from './kbsearchmodel.js';
 
 export function Icon({ size: s }) {
   const dark = '#3b3e46';
@@ -71,8 +72,8 @@ export function Icon({ size: s }) {
 function SearchList({ items, value, onPick, placeholder, height = 180 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
-  const needle = q.trim().toLowerCase();
-  const shown = (needle ? items.filter(([id, label]) => `${id} ${label}`.toLowerCase().includes(needle)) : items).slice(0, 300);
+  // an item is [id, label, extra, words]: words are found but not shown (kbsearchmodel.js)
+  const shown = (q.trim() ? items.filter(([id, label, , words]) => rowMatches([id, label, words], q, foldSearch)) : items).slice(0, 300);
   return (
     <View style={{ gap: spacing.s, paddingVertical: spacing.s }}>
       <SearchField value={q} onChange={setQ} placeholder={placeholder} autoFocus />
@@ -307,7 +308,7 @@ function AddLanguage({ langs, have, all, count, onAdd, onPick, escCleared }) {
   const t = useTheme();
   const { t: tr, lang } = useLocale();
   const [missing, setMissing] = useState(null);
-  const local = (id) => tOptional(`languages.${id}`) || tOptional(`languages.${id.split('-')[0]}`);   // es-ES: «Español de España»
+  const local = (id) => uiLanguageName(id, tOptional);   // es: «Español (Argentina)», es-ES: «Español (España)»
   const ready = langs.filter((l) => all || !have.includes(l.id)).map((l) => ({ id: l.id, name: l.name, english: l.english, local: local(l.id),
     right: have.includes(l.id) ? tr('settings.lang.inList') : l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '' }));
   // zh is listed while neither zh-Hans nor zh-Hant is installed
@@ -393,7 +394,7 @@ function ShortcutsList() {
 }
 
 function Keyboard() {
-  const { t: tr } = useLocale();
+  const { t: tr, lang } = useLocale();
   const [s, set] = useSettings();
   const [sample, setSample] = useState('');
   const [adding, setAdding] = useState(false);
@@ -405,7 +406,15 @@ function Keyboard() {
     const v = l?.variants.find((x) => x.id === k.variant);
     return v ? v.name : l ? l.name : k.layout;
   };
-  const items = all.flatMap((l) => [[l.id, l.name, l.id], ...l.variants.map((v) => [`${l.id}(${v.id})`, v.name, `${l.id}(${v.id})`])]);
+  // each layout, found by its language and country in the interface's language too; worked out only while adding
+  const items = useMemo(() => {
+    if (!adding) return [];
+    let english = {};
+    try { english = JSON.parse(lord.locale.catalog('en', 'languages')) || {}; } catch (e) { /* only xkb's names */ }
+    const words = layoutWords(english);
+    return all.flatMap((l) => [[l.id, l.name, l.id, words(l.id, l.name, tOptional)],
+      ...l.variants.map((v) => [`${l.id}(${v.id})`, v.name, `${l.id}(${v.id})`, words(l.id, v.name, tOptional)])]);
+  }, [adding, all, lang]);
   const add = (id) => {
     const m = /^([\w-]+)(?:\(([\w-]+)\))?$/.exec(id);
     if (!m) return;

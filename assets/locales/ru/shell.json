@@ -1048,6 +1048,7 @@
   "deskIcons.copying": "Копирование на рабочий стол…",
   "deskIcons.desktop": "Рабочий стол",
   "deskIcons.disconnect": "Отключиться",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Копировать сюда",
   "deskIcons.dropFailed": "Не удалось скопировать на рабочий стол: {error}",
   "deskIcons.dropMove": "Переместить сюда",

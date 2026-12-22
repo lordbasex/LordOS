@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Masaüstüne kopyalanıyor…",
   "deskIcons.desktop": "Masaüstü",
   "deskIcons.disconnect": "Bağlantıyı kes",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Buraya kopyala",
   "deskIcons.dropFailed": "Masaüstüne kopyalanamadı: {error}",
   "deskIcons.dropMove": "Buraya taşı",

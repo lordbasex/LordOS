@@ -1048,6 +1048,7 @@
   "deskIcons.copying": "Kopiowanie na biurko…",
   "deskIcons.desktop": "Biurko",
   "deskIcons.disconnect": "Rozłącz",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Kopiuj tutaj",
   "deskIcons.dropFailed": "Nie można skopiować na biurko: {error}",
   "deskIcons.dropMove": "Przenieś tutaj",

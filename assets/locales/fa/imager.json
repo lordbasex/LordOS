@@ -393,7 +393,7 @@
   "write.why": "چه اتفاقی افتاد",
   "general.moreLanguages": "زبان‌های بیشتر",
   "general.langSince": "{name} به ایمیج LordOS {v} یا جدیدتر نیاز دارد.",
-  "err.langImage": "این ایمیج نمی‌تواند با این زبان شروع شود: English، Español یا Português را انتخاب کنید، یا ایمیج جدیدتری.",
+  "err.langImage": "این ایمیج نمی‌تواند با این زبان شروع شود: English، Español (Argentina) یا Português را انتخاب کنید، یا ایمیج جدیدتری.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} مدل پشتیبانی‌شده",
   "device.piNext": "سپس مدل را انتخاب می‌کنید. همه از یک ایمیج LordOS استفاده می‌کنند؛ مدل، نکته‌های درست و گزینه‌های خنک‌کننده را تعیین می‌کند.",

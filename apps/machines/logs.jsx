@@ -109,9 +109,12 @@ export function Logs({ dir, name }) {
   if (m?.agent) sources.push(['journal', tr('machines.logs.journal')]);
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <View style={{ minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: narrow ? 8 : 0, borderBottomWidth: 1, borderColor: p.line }}>
+      {/* 56 px with one row: the title's 32 (as the filter's) and the padding; a minHeight left a lone row at the top */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: narrow ? 8 : 12, borderBottomWidth: 1, borderColor: p.line }}>
         <Sym name="logs" size={20} color={p.text} />
-        <Text style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: p.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{tr('machines.logs.title', { name })}</Text>
+        <View style={{ flex: 1, minWidth: 0, height: 32, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 15, fontWeight: 700, color: p.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{tr('machines.logs.title', { name })}</Text>
+        </View>
         <Segmented small value={which} onChange={(x) => { setWhich(x); setPaused(false); setUnit(''); }} options={sources} />
         {jr && unit ? <Btn label={tr('machines.logs.unitOnly', { unit })} onClick={() => setUnit('')} style={{ height: 30 }} /> : null}
         {which !== 'overview' ? <>

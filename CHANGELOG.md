@@ -41,6 +41,22 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Added
+- **The desktop's Home, Trash and disks have icons of their own (GitHub #410, in development).** They were on the
+  desktop since 0.8.10 but as a folder with a small house, a line drawing of a bin that never looked full, and one same
+  outline for every disk. Now Home is the blue folder with a large house; the Trash is the Dock's, empty or full; and
+  each disk shows what it is: internal, external, USB stick (a USB disk of up to 300 GB; the kernel doesn't say which),
+  memory card, disc, disk image or network place. A disk with a system on it carries a small mark and the system's name
+  after the disk's: a terminal prompt for Linux, the crown for LordOS, and marks of LordOS's own for the others. All are LordOS's own drawings (`assets/brand/desktop/*.svg`, rendered by `tools/gen-desktop-icons.sh`),
+  the same in light and dark; no other system's logo is used (`docs/TRADEMARKS.md`). The system is told only from what
+  `lord.disks.list()` already gave Files and Disks (partition types and labels, `sdk/diskicon.js`): Linux by
+  the root partition type, a distribution's label or the first large Linux partition of a disk a computer starts from,
+  the others by the recovery or boot partitions only their installers make; nothing on the disk is opened, and a disk that merely
+  uses NTFS, exFAT or APFS gets no mark. Settings → Desktop & Dock → Desktop Icons has **External disks** and **Internal
+  disks** apart; until you choose, internal ones follow the old Disks switch, so nothing appears or goes by itself. The
+  desktop also stops drawing its icons again every 5 s while a mounted disk is being written to (their free space was
+  part of the comparison). In the SDK (`DesktopPlaceIcon`, `diskIconOf`), so every desktop style has them, and a style
+  pack can bring its own. No new root action, broker verb, helper or library. Tests: `tests/diskicon_test.mjs`, two
+  more checks in `tests/desk_icons_model_test.mjs`, and `tests/desk_places_scene` (headless, over made-up disks).
 - **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
   Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
   its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
@@ -83,7 +99,7 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
   on).
 - **Spanish (Spain), `es-ES`, as its own interface language (#405).** LordOS's Spanish is Rioplatense (voseo:
-  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español" on the login
+  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español (Argentina)" on the login
   screen, in the installer, in Settings → Language & Region → Add language… and in the Imager. The live ISO and the
   Raspberry Pi's first start take `lordos.lang=es-ES` on the kernel line; the ISO's boot menu gets no entry of its own,
   because its theme shows at most eight entries and has no scrollbar (`tests/livestart_test.mjs`). It is complete, like every LordOS
@@ -112,7 +128,7 @@ In development (the latest release is 0.8.10.2-beta).
   - **Everywhere a language is named:** Alma and Hands name it "Spanish (Spain)" (`llm/agent.c`, the closed table, and
     `sdk/almahandsmodel.js`); ✨ AI can translate into it and answers Mail summaries in it (`llm/writing.c`), and Alma's
     command line takes `es-es`; Android starts in `es-ES`; OCR and dictation use Spanish; every `languages.json` names
-    it ("Español de España", "European Spanish"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
+    it ("Español (España)", "Spanish (Spain)"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
     file (`lordos-firstrun`) takes `lang=es-ES`.
   - **Tests:** `tests/lang_chain_test.mjs` (the fallback order over the real catalogs), `tests/es_es_test.mjs` (the
     conversion, the issue's examples, the check), and new cases in `localename_test.mjs`, `uilangenv_test.c`,
@@ -162,6 +178,20 @@ In development (the latest release is 0.8.10.2-beta).
     here (`themes/upstream.json`).
 
 ### Changed
+- **LordOS's Spanish is now called "Español (Argentina)" wherever a language is picked.** It is written for Argentina
+  (vos, "Mantené", computadora), and with "Español (España)" next to it (#405) a plain "Español" no longer said which one
+  it was. The new name shows on the login screen, in the installer and the first start, in Settings → Language & Region,
+  in the Imager (the new system's language and the desktop app's own), on the ISO's boot menu and on
+  lordos.org/language. The other languages follow: "Spanish (Argentina)", "Espanhol (Argentina)", "Spanisch
+  (Argentinien)"…, and Spanish (Spain) reads the same way in all 36 ("Spanish (Spain)", not "European Spanish"). Only the
+  name changes: the language's code is still `es`, every saved choice stays, and nothing is migrated. The search finds
+  both with "español" or "spanish", Argentina first, and one of them with "argentina" or "españa"; sorted by name they
+  are next to each other. The login screen's list is 24 px wider, so the row shows its English name whole. What means Spanish in general still says only "Spanish": the regions ("Spanish · Mexico
+  (es_MX)"), the spelling dictionaries (each with its own country), the voices, the text recognition package, the language
+  a mail is written in, and ✨ AI's and Alma's translation into Spanish, whose request asks for Spanish and not for
+  Argentina's. New `languages.es-AR` in every catalog (`tools/gen-language-names.mjs`) and `uiLanguageName` in
+  `sdk/localename.js`, which the three lists share. Tests: new cases in `localename_test.mjs`, `lang_picker_test.mjs`,
+  `imager_core_test.mjs` (the Imager's names are the catalogs') and `livestart_test.mjs` (so are the boot menu's).
 - **Flow: the wallpaper slideshow, and Your pictures as a slideshow (GitHub #478).** Settings → Wallpaper → *Change the
   wallpaper automatically* was offered only in Workspaces, and it never went through the person's own pictures. Now
   Flow's `theme.json` declares `"wallpaper": { "slideshow": true }` and its desktop draws the SDK's
@@ -249,6 +279,77 @@ In development (the latest release is 0.8.10.2-beta).
   their limit (`tests/inflight.h`), so `wlfds` also passes from a shell with the usual 1024; the fake browser says when
   its connection fails. Beside `wlfds`: 6 of 6 runs failed before, none of 6 after. The kernel's rule is in
   `docs/WAYLAND.md`: an app that never reads what it asked for can cause the same to others in a session.
+- **Machines' apps mode: a LordOS guest whose desktop is Luna shows only its windows.** Luna never read `guestAppsMode`, so
+  its wallpaper (or its sky), the desktop icons, the widgets and the taskbar stayed in apps mode, and its taskbar could
+  show over a guest's window on the host. They now go, over black, and come back when apps mode ends, as in Flow, Classic,
+  Workspaces and Cube. Themes pinned to LordOS-themes-official with the fix. Test: the new `tests/guest_apps_scene.mjs`,
+  over each of the five official desktops, with a picture as the wallpaper and with none: in apps mode nothing is painted
+  outside the windows, whatever it is called, and afterwards all of it is back. Not checked in a running guest.
+- **Machines' apps mode: a window of a LordOS guest whose desktop is Workspaces lands where the host puts it.** Workspaces'
+  tiler keeps every window off its display's frame header (a window whose top is above the work area goes down to it), and
+  it kept doing so in apps mode, where the header isn't drawn and the host places each window over its own: a window put
+  higher than the header's bottom went down to it, by 3 px in the `guestwin` test and by more the higher it was put, and
+  one merely moved on a tiled display went back to a slot. The host's answer (`insideWork`) knows only its own bars. The
+  tiler (`themes/workspaces/tiler.js`) and the magnet's pairs (`magnet.js`) now stand aside while the shell is in apps
+  mode (`guestAppsMode`), and each display is laid out again when it ends. Flow, Classic, Luna and Cube place nothing by
+  themselves and were right. Themes pinned to LordOS-themes-official with the fix. Tests: `tests/guestwin_headless.sh`
+  now runs over the five official desktops, and over Workspaces with its display tiled, with apps mode on as the host has
+  it: three moves each, exact to the pixel, and still there 0.4 s later; `tests/workspaces_scene.mjs` (apps mode on and
+  off, free and tiled). Checked headless, not in a running guest.
+- **Fixes from the 0.8.10.3 QA round (R2, R4, R6 to R11).**
+  - *A new account on a computer set to Spain is in Spanish (Spain).* `es_ES` still meant LordOS's own Spanish for
+    accounts made in Settings → Users, while the login screen and the desktop took it as es-ES. A new account now starts
+    in the computer's language whichever of the 36 it is (only en, es, pt, fr and it before), by the rule everything else
+    uses, and its folders on `es_ES` are named as on the live system (Vídeos). Also: the Raspberry Pi's
+    `lordos-user.txt` takes `lang=es-ES` (it was ignored), and the installer no longer keeps an `es_AR` region when
+    Spanish (Spain) is chosen on a system started in Spanish. Accounts and login screens already in Spanish keep it.
+    `tests/locale_language_test.mjs` compares every place that maps a locale to a language; `build/homedirs-test`.
+  - *Settings → Users shows automatic login as it is.* The switch said off while it was on: Settings found the key in the
+    comment LordOS itself writes above it. lord-sessiond, the administrator actions and Settings now read
+    `session.conf` with one parser (`server/src/conffile.h`); with the key twice, the last line wins everywhere
+    (`build/conffile-test`).
+  - *The login screen's process gets the computer's language.* `/etc/default/locale` is a link on Debian 13 and
+    lord-sessiond refused links, so that process ran in en_US (nothing seen on screen). A link in a person's own
+    `~/.config/locale.conf` is still refused.
+  - *Settings → Desktop & Dock → Order of the items names Android's item* (it showed `settings.dock.menubar.android`).
+  - *Spanish (Spain) says what Spanish says now.* "About 2 GB" had stayed in Settings → Android, and an article of Help
+    differed. es-ES is now always made from es by `tools/es-es/convert.mjs`, its corrections kept in `fixes.json`.
+  - *`tools/i18n-check.mjs` catches both*: an item of the bar with no name, a key put together in the code that no text
+    can match, and a text of es-ES left behind.
+  - *A page that gets shorter while scrolled down no longer stays blank* (Settings → Android after Remove Android): every
+    scrolled view of LordOS measures its contents again after a change and stops at their end.
+  - *Settings → Android answers beside what was pressed.* "Nothing was removed" was at the end of the page, out of sight.
+  - *Smaller ones.* Escape closes Mail's accounts sheet, and goes back from its Remove question. Files' notice about the
+    first 300 results wraps instead of being cut (it was in German). Machines → Configure opens each section at its top,
+    and the header of a machine's Logs is centred. Settings → Keyboard finds a layout by its language or country in the
+    interface's language, accents or not ("espanol"). In Spanish (Spain) the points of a desktop style are in Spanish, not
+    English. "Reopen your windows?" leaves out an app that Open at Login opens anyway. Help says there are 36 languages.
+  Tests: `scrollview_reset_test`, `android_remove_scene`, `mail_accounts_esc_scene`, `kb_search_test`, `es_es_test`,
+  `session_model_test`, `menubar_model_test`, `theme_catalog_model_test`, `localename_test` and, on a headless screen in
+  Spanish, Spanish (Spain), German and Arabic, `small_layouts_scene`; each fails without its fix.
+- **A theme switch no longer opens the "Open at Login" apps again (QA of 0.8.10.3, R3; an old bug).** The interface's
+  JavaScript starts again at every theme switch, and `sdk/dock.js` opened the login apps each time it started (3 of 3
+  switches in QA: a new Terminal some 3 s after each). The machines that start with the session did the same: one the
+  person had turned off started again. Now lord-server keeps what is left to start, per session (`lord.login`,
+  `server/src/loginonce.c`, `sdk/loginonce.js`): the login takes the list once and each app or machine is taken off it
+  before it starts. The mark survives a theme switch, a language change and lord-server dying
+  (`$XDG_RUNTIME_DIR/lordos/login-started`, 0600, in memory), and goes when the session ends (a log out, Restart, Shut
+  Down) or the computer loses power. An app or a machine turned on during the session waits for the next login instead of
+  starting at the next theme switch. The mark never says what may start: only what `settings.json` still lists starts, and
+  neither an isolated app nor a community theme can read or write it. Machines' quiet request for `/dev/kvm` is really
+  once per session too. Also fixed: with many windows coming back at the login, an app that was also in Open at Login
+  opened twice when its turn came after the first 3 s. Tests: `build/loginonce-test` (22 checks) and
+  `tests/loginonce_headless.sh` (the real Flow and Classic, 8 checks; 5 fail without the change).
+- **Android: the lists of apps follow Android's own at once (QA of 0.8.10.3, R5; in development).** After Android was
+  removed, turned on again and started, a Settings → Android page left open kept listing the old Android's apps, which
+  didn't open, though `lord-droid-wm` had removed their entries: nothing read the folder again until the page was opened
+  anew. Now that folder is watched while Android runs (`sdk/androidwatch.js`, `lord.fs.watch`: read-only, no polling) and
+  the list is read when Android starts and stops, so Settings, every launcher, the Dock and Store → Installed drop an
+  app that went and show one installed inside Android. Where the folder can't be watched (a home on the network) it
+  is read when Android's state changes. The Store's Android page follows the same list, and its record of what it had
+  installed (`installed.tsv`), which outlived the removal, is forgotten once the person's Android data is gone
+  (`asj_forget_installed`, never while a job writes it). Tests: `android_entries_scene.mjs` (18 checks, 12 fail without the
+  change) and 5 more in `astore-test`.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
@@ -325,7 +426,9 @@ In development (the latest release is 0.8.10.2-beta).
     `CLOCK_BOOTTIME` growing over `CLOCK_MONOTONIC` by at least 1.5 s (`hw/resumewatch.c`, the same signal as
     `lord-netd`'s), woken right after resume by a `CLOCK_REALTIME` timerfd armed with `TFD_TIMER_CANCEL_ON_SET` (the
     kernel cancels those timers on resume; setting the clock also wakes it, but the gap doesn't grow then) and checked
-    again on every loop turn; the monitors are probed again and the screen comes on (`display_woke`), also when the
+    again on every loop turn, together with the kernel's count of finished sleeps (`/sys/power/suspend_stats/success`,
+    readable by anyone, looked at twice a second at most, on turns the login screen's clock makes anyway) for computers
+    whose clocks go on during s2idle and for sleeps too short for the clocks; the monitors are probed again and the screen comes on (`display_woke`), also when the
     wake comes before the login screen has the card, and a "stay dark" that arrives in the 10 s after a wake is not
     taken (it was sent before the sleep).
   - A lock the theme asks for while it hears `resume` (a longer lock delay, `lockAfterWake`) no longer hands the login
@@ -335,14 +438,24 @@ In development (the latest release is 0.8.10.2-beta).
     the sleep for a lock asked at `suspend`, so the computer slept in the middle of the hand-off (seen on the VM: 52 s
     from the lock to the login screen, which then took the monitor dark after the wake). A lock sent up to 4 s before
     `PrepareForSleep(true)` now holds the sleep until the monitor is taken, once.
-  - `lord-sessiond` notes `CLOCK_BOOTTIME - CLOCK_MONOTONIC` at a lock and drops the lock's `dark` when the computer
+  - `lord-sessiond` notes the same two measures at a lock (`resume_mark`) and drops the lock's `dark` when the computer
     slept before the login screen got the mode (a hand-off that still spans a sleep, past logind's delay).
-  Tests: `sleeplock-test` (42 checks: the wake rule, the timer, the waking flag around `resume`, the lock sent just
-  before a sleep), `lid-test` (66: `display_waking`, `display_woke` and the blank after a wake on the real
+  - The first version of this fix, in development only, missed the first sleep of every boot: on a boot that never slept
+    the two clocks read a few ns apart, so the gap came out as -0.000095 ms, and any value below 0 meant "not started"
+    in `resumewatch.c` and in `lord-sessiond`. The second sleep of the same boot worked, and the check on the VM had been
+    made on a boot that had already slept. Now a flag of its own says whether there is a measure (`ResumeMark.set`), and
+    the gap is never below 0. `lord-netd`'s own clock check (`net/actions.c`) was looked at and never had this.
+  Tests: `sleeplock-test` (83 checks: the wake rule, whole boots on replaced clocks with the first and the second sleep
+  from a gap of -95 ns, 0 and a boot that slept before, for the login screen and for `lord-sessiond`, the kernel's count,
+  the timer, the waking flag around `resume`, the lock sent just before a sleep), `lid-test` (66: `display_waking`, `display_woke` and the blank after a wake on the real
   `display.c`). Reproduced and checked on a PROXMOX2 test VM booted from the 0.8.10.1 live ISO (power `offAC` 20 s,
   `sleepAC` 45 s), woken with QMP `system_wakeup` (no input) and read from the connector's DPMS: with `lockDelay` 0,
   stock `Off` until the mouse moved, fixed `On` with the lock screen shown; with `lockDelay` 60, stock `Off`, fixed `On`;
-  setting the clock with the screen dark left it `Off`. Not yet checked on a laptop's power button.
+  setting the clock with the screen dark left it `Off`. The first sleep of a boot, checked again on a local QEMU VM booted
+  afresh from the 0.8.10.2 live ISO for each build (S3, unlocked between the two sleeps, no input at the wake): with the
+  first version `Off` after the first sleep and `On` after the second; now `On` after both, also with `lockDelay` 60.
+  With s2idle and no cpuidle driver (the clocks' gap stayed at 0; woken with the ACPI power button only): before, still
+  `Off`; now `On` within a second of the wake, with the lock screen shown, after each of two sleeps. Not yet checked on a laptop's power button.
 - **Files: each tab keeps its scroll position (GitHub #407, point 2).** Going from one tab to another and back put the
   list at the top again: the files' view had one scroll position, reset whenever the tab or the place changed. Now each
   tab remembers where its list was left, per place, and opens there when the person comes back to it; a tab that went to
@@ -413,8 +526,15 @@ In development (the latest release is 0.8.10.2-beta).
   process and checks that nothing is touched; `android_offer_scene.mjs` checks the refusal, the retries,
   `android.removePending` and that other errors aren't retried. On the test VM: with dpkg's two locks held, Android
   kept running, its data, `~/Android` and both packages stayed, and the message showed; with the locks released, the
-  same button removed Android's data and both packages. (`~/Android` itself is not moved to the Trash, before this
-  change too: it holds the protected `~/Android/From LordOS`, so Trash refuses it.)
+  same button removed Android's data and both packages. (`~/Android` stays: it holds the protected
+  `~/Android/From LordOS`; Settings says so since the change below.)
+- **Android: "Remove Android Completely" and "Remove My Android Data" no longer promise that `~/Android` goes to the
+  Trash (in development).** It never did: the folder holds the protected `~/Android/From LordOS`, so the move was refused
+  every time, without a word. The protection stays as it is. Both questions and the page's note now say that the Android
+  folder (`~/Android`) stays and that you can delete your files in it, in all 36 languages, and Settings no longer asks
+  for the move, so there is nothing to refuse, show or log. Tests: `tests/android_remove_scene.mjs` (new: the real
+  page over a file system that refuses the move; it fails on the page before this change) and
+  `tests/android_sys_model_test.mjs` (the three texts name the folder in every language).
 - **Android: no stale "Android settings" after removing Android and turning it on again (in development; same VM
   test).** `lord-droid-wm` writes the person's launcher entries (`~/.local/share/applications/waydroid.*.desktop`),
   which a removal can't delete (that folder is protected for `lord-server`, and root doesn't write in a home), so

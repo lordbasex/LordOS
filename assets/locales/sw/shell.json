@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Inanakili kwenye eneo-kazi…",
   "deskIcons.desktop": "Eneo-kazi",
   "deskIcons.disconnect": "Tenganisha",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Nakili hapa",
   "deskIcons.dropFailed": "Imeshindwa kunakili kwenye eneo-kazi: {error}",
   "deskIcons.dropMove": "Hamishia hapa",
