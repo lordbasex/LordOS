@@ -10,6 +10,7 @@
   "settings.footer": "Las apps de Android corren en un contenedor propio, solo mientras usas una. Nada de Android se instala ni corre hasta que lo activas.",
   "settings.turnOn": "Activar las apps de Android",
   "settings.turnOnHint": "Instala el soporte de Android de LordOS y descarga el sistema Android (unos 2 GB). Necesita un administrador.",
+  "settings.turnOnHintSize": "Instala el soporte de Android de LordOS y descarga el sistema Android ({download} de descarga, {size} una vez instalado). Necesita un administrador.",
   "settings.step.binder": "Preparando el sistema…",
   "settings.step.system": "Descargando el sistema Android…",
   "settings.ready": "Las apps de Android están activadas. Instálalas desde la Tienda.",
