@@ -20,6 +20,7 @@ Los cuatro corren sobre el mismo servidor gráfico, el mismo motor de interfaz y
 - **Siempre encima** en el menú de la ventana deja una ventana sobre las demás mientras escribís en otra (desde la 0.8.9.5, en todos los escritorios de LordOS; las apps X11 también pueden pedirlo).
 - **Minimizar al hacer clic** (en desarrollo, GitHub #427; desactivado por defecto). Ajustes → Escritorio y Dock: un clic en el icono del Dock o de la barra de tareas de la app que está al frente minimiza todas sus ventanas, y otro clic las trae de vuelta; una app que está detrás de otra sigue pasando al frente. En Flow, Classic, Luna y Cube, igual para apps de LordOS, aisladas y de Linux.
 - **Alt+F4 cierra la ventana que está al frente** en todos los escritorios de LordOS (desde la 0.8.10.2; antes, solo en Classic y Luna), sea una app de LordOS, de Linux o de Android (las apps Android siguen en desarrollo). Es la tecla que muestra Cerrar en el menú de la ventana.
+- **Una presentación de fondos** (desde la 0.8.10.3, en desarrollo; antes, solo en Workspaces). Ajustes → Fondo de pantalla → *Cambiar el fondo automáticamente* recorre una categoría con un fundido lento, y la categoría puede ser **Tus imágenes**: elegí varias imágenes a la vez, o *Agregar una carpeta…* para sumar cada PNG y JPEG de una carpeta (hasta 60 imágenes), y después *Usar como presentación*.
 - **Escritorios** con una Vista general, desde la 0.8.7, y un selector de apps con ❖Tab.
 
 **Para quién es:** quien quiere ponerse a trabajar sin aprender nada nuevo.

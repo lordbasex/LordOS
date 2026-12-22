@@ -119,6 +119,11 @@
 # inputsource_bar_scene (0.8.10.3, #529 and #476: the "+kbd" grab with two input sources and not with one, the indicator, ⌃⌥Space
 # to the next source, Classic's indicator on a taskbar at the left, and the network item: Privacy's switch turns Desktop &
 # Dock's Network on, stacked and side by side; run it with default and classic).
+# flow_slideshow_mine_scene (0.8.10.3, GitHub #478: Flow's slideshow on Your pictures: two copies where wallpaper-image
+# keeps them, drawn through "thumb:" sources, Settings → Wallpaper offering the slideshow in Flow, the next change after
+# a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
+# settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
+# apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}

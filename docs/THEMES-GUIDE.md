@@ -163,6 +163,9 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     `findWallpaper` and `wallpaperIdFor` (`themeDefaultWallpaper`), so the theme needs no code for it; a choice of the
     person's always wins. `"default"` is its old name (0.8.9 to 0.8.9.6.2). Every official theme names one (Flow
     `lumo-celestial`, Classic `royal-waves`, Workspaces `cyberpunk-panorama`, Luna `abstract-07-paper-hills`).
+    `"slideshow": true` turns on Settings → Wallpaper's slideshow; the theme then draws `<SlideshowWallpapers list
+    displays onContextMenu>` in place of its still pictures while `slideshowPrefs(settings).on` (Workspaces and, since
+    0.8.10.3, Flow).
 
   - `"mode": "light"` or `"dark"`: (0.8.9.6.3) the mode the theme starts in. When the person switches to it,
     `themes.use` brings back the mode they last used in that theme, and only when they never used it uses this one;
@@ -912,7 +915,9 @@ node tools/build-theme.mjs <id>       # only themes/<id>
 `@lordos/runtime` (`runtime/index.js`) and `@lordos/sdk` (`sdk/index.js`) are **bundled into it**, and
 so is every native app: the virtual module `@lordos/apps` imports `apps/<id>/index.jsx` and
 `manifest.json` for each app (and checks that each has a semver `version`). That is why a theme
-bundle is 1.5–1.8 MB and why every theme carries the same apps. Apps with `"process": "isolated"`
+bundle is about 6 MB since 0.8.10 (1.8 MB compressed; 1.5–1.8 MB before 0.8.9) and why every theme carries the same
+apps. Its top-level function holds tens of thousands of variables; lord-server's QuickJS indexes such functions
+(`LordOS patch`, `THIRD_PARTY.md`), so the load stays linear in the bundle's size (#500). Apps with `"process": "isolated"`
 (Passwords, Mail…) run as their own processes; in the theme they are only a starter
 (`isolatedApp` in `sdk/packages.js`).
 

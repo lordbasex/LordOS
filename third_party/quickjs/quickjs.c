@@ -320,6 +320,10 @@ typedef struct JSStackFrame {
     JSValue *arg_buf; /* arguments */
     JSValue *var_buf; /* variables */
     struct list_head var_ref_list; /* list of JSVarRef.var_ref_link */
+    /* LordOS patch: for a non-async frame with many locals (a bundle's top-level function), the JSVarRef of each
+       argument and local by index, so get_var_ref doesn't walk var_ref_list (quadratic in the number of captured
+       variables). Each entry holds one reference of its own, dropped when the frame ends or the variable is closed. */
+    struct JSVarRef **var_ref_tab;
     const uint8_t *cur_pc; /* only used in bytecode functions : PC of the
                         instruction after the call */
     int arg_count;
@@ -15831,17 +15835,71 @@ static JSValueConst JS_GetActiveFunction(JSContext *ctx)
     return ctx->rt->current_stack_frame->cur_func;
 }
 
+/* LordOS patch (var_ref_tab): frames with at least this many arguments and locals index their JSVarRefs */
+#define VAR_REF_TAB_MIN 64
+
+static JSFunctionBytecode *var_ref_tab_func(JSStackFrame *sf)
+{
+    if (sf->js_mode & JS_MODE_ASYNC || JS_VALUE_GET_TAG(sf->cur_func) != JS_TAG_OBJECT)
+        return NULL;
+    return JS_VALUE_GET_OBJ(sf->cur_func)->u.func.function_bytecode;
+}
+
+/* the slot of an argument or a local in sf->var_ref_tab, -1 when the frame has no table */
+static int var_ref_tab_slot(JSStackFrame *sf, int var_idx, BOOL is_arg)
+{
+    JSFunctionBytecode *b;
+    if (!sf->var_ref_tab || !(b = var_ref_tab_func(sf)))
+        return -1;
+    if (is_arg ? var_idx >= b->arg_count : var_idx >= b->var_count)
+        return -1;
+    return is_arg ? var_idx : b->arg_count + var_idx;
+}
+
+/* the frame ends: every JSVarRef is closed already (close_var_refs); drop the table's own references */
+static void var_ref_tab_free(JSRuntime *rt, JSStackFrame *sf)
+{
+    JSFunctionBytecode *b = var_ref_tab_func(sf);
+    int i, n;
+    if (!sf->var_ref_tab)
+        return;
+    n = b ? b->arg_count + b->var_count : 0;
+    for(i = 0; i < n; i++) {
+        if (sf->var_ref_tab[i])
+            free_var_ref(rt, sf->var_ref_tab[i]);
+    }
+    js_free_rt(rt, sf->var_ref_tab);
+    sf->var_ref_tab = NULL;
+}
+
 static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf,
                              int var_idx, BOOL is_arg)
 {
     JSVarRef *var_ref;
     struct list_head *el;
     JSValue *pvalue;
+    JSFunctionBytecode *b;
+    int slot;
 
     if (is_arg)
         pvalue = &sf->arg_buf[var_idx];
     else
         pvalue = &sf->var_buf[var_idx];
+
+    if (!sf->var_ref_tab && (b = var_ref_tab_func(sf)) &&
+        b->arg_count + b->var_count >= VAR_REF_TAB_MIN && list_empty(&sf->var_ref_list)) {
+        /* only from the frame's first JSVarRef, so the table always holds all of them (none was made before it) */
+        sf->var_ref_tab = js_mallocz(ctx, sizeof(sf->var_ref_tab[0]) * (b->arg_count + b->var_count));
+    }
+    slot = var_ref_tab_slot(sf, var_idx, is_arg);
+    if (slot >= 0) {
+        var_ref = sf->var_ref_tab[slot];
+        if (var_ref) {
+            var_ref->header.ref_count++;
+            return var_ref;
+        }
+        goto create;
+    }
 
     list_for_each(el, &sf->var_ref_list) {
         var_ref = list_entry(el, JSVarRef, var_ref_link);
@@ -15851,10 +15909,15 @@ static JSVarRef *get_var_ref(JSContext *ctx, JSStackFrame *sf,
         }
     }
     /* create a new one */
+ create:
     var_ref = js_malloc(ctx, sizeof(JSVarRef));
     if (!var_ref)
         return NULL;
     var_ref->header.ref_count = 1;
+    if (slot >= 0) {
+        sf->var_ref_tab[slot] = var_ref;     /* the table's own reference */
+        var_ref->header.ref_count++;
+    }
     add_gc_object(ctx->rt, &var_ref->header, JS_GC_OBJ_TYPE_VAR_REF);
     var_ref->is_detached = FALSE;
     list_add_tail(&var_ref->var_ref_link, &sf->var_ref_list);
@@ -16130,6 +16193,14 @@ static void close_lexical_var(JSContext *ctx, JSStackFrame *sf, int var_idx)
             var_ref->pvalue = &var_ref->value;
             /* the reference is no longer to a local variable */
             var_ref->is_detached = TRUE;
+        }
+    }
+    {   /* LordOS patch: the next capture of this variable is a new JSVarRef, as without the table */
+        int slot = var_ref_tab_slot(sf, var_idx, FALSE);
+        if (slot >= 0 && sf->var_ref_tab[slot]) {
+            var_ref = sf->var_ref_tab[slot];
+            sf->var_ref_tab[slot] = NULL;
+            free_var_ref(ctx->rt, var_ref);
         }
     }
 }
@@ -16410,6 +16481,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
     sf->arg_count = argc;
     sf->cur_func = (JSValue)func_obj;
     init_list_head(&sf->var_ref_list);
+    sf->var_ref_tab = NULL;
     var_refs = p->u.func.var_refs;
 
     local_buf = alloca(alloca_size);
@@ -18941,6 +19013,7 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
             /* variable references reference the stack: must close them */
             close_var_refs(rt, sf);
         }
+        var_ref_tab_free(rt, sf);
         /* free the local variables and stack */
         for(pval = local_buf; pval < sp; pval++) {
             JS_FreeValue(ctx, *pval);
@@ -20269,6 +20342,12 @@ typedef struct JSFunctionDef {
     JSVarDef *vars;
     int var_size; /* allocated size for vars[] */
     int var_count;
+    /* LordOS patch: find_var's index of the function-level variables (scope_level 0) by name, for a function with
+       many of them (a bundle's top-level function); vars[0..vars_htab_count) are in it. Entries: var index + 1. */
+    uint32_t *vars_htab;
+    uint32_t vars_htab_size; /* a power of two, 0 when there is no index */
+    uint32_t vars_htab_used;
+    int vars_htab_count;
     JSVarDef *args;
     int arg_size; /* allocated size for args[] */
     int arg_count; /* number of arguments */
@@ -22064,9 +22143,78 @@ static int find_arg(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
     return -1;
 }
 
+/* LordOS patch: find_var's index (vars_htab). Only variables already complete are indexed (their scope_level is set
+   right after add_var), and a later variable of the same name replaces an earlier one, as the backward search finds
+   the last one. */
+#define VARS_HTAB_MIN 64
+
+static uint32_t vars_htab_hash(JSAtom name, uint32_t size)
+{
+    return ((uint32_t)name * 0x9E3779B1u) & (size - 1);
+}
+
+static void vars_htab_put(JSFunctionDef *fd, int idx)
+{
+    JSAtom name = fd->vars[idx].var_name;
+    uint32_t h = vars_htab_hash(name, fd->vars_htab_size);
+    for(;;) {
+        uint32_t e = fd->vars_htab[h];
+        if (e == 0) {
+            fd->vars_htab[h] = idx + 1;
+            fd->vars_htab_used++;
+            return;
+        }
+        if (fd->vars[e - 1].var_name == name) {
+            fd->vars_htab[h] = idx + 1;
+            return;
+        }
+        h = (h + 1) & (fd->vars_htab_size - 1);
+    }
+}
+
+/* brings the index up to date: 0, or -1 when it can't be made (find_var then searches as before) */
+static int vars_htab_update(JSContext *ctx, JSFunctionDef *fd)
+{
+    int i;
+    if (fd->var_count < VARS_HTAB_MIN)
+        return -1;
+    if (fd->vars_htab_size == 0 ||
+        (fd->vars_htab_used + (uint32_t)(fd->var_count - fd->vars_htab_count)) * 2 > fd->vars_htab_size) {
+        uint32_t size = 256, *tab;
+        while (size < (uint32_t)fd->var_count * 4)
+            size <<= 1;
+        tab = js_mallocz(ctx, sizeof(tab[0]) * size);
+        if (!tab)
+            return -1;
+        js_free(ctx, fd->vars_htab);
+        fd->vars_htab = tab;
+        fd->vars_htab_size = size;
+        fd->vars_htab_used = 0;
+        fd->vars_htab_count = 0;
+    }
+    for(i = fd->vars_htab_count; i < fd->var_count; i++) {
+        if (fd->vars[i].scope_level == 0)
+            vars_htab_put(fd, i);
+    }
+    fd->vars_htab_count = fd->var_count;
+    return 0;
+}
+
 static int find_var(JSContext *ctx, JSFunctionDef *fd, JSAtom name)
 {
     int i;
+    if (vars_htab_update(ctx, fd) == 0) {
+        uint32_t h = vars_htab_hash(name, fd->vars_htab_size);
+        for(;;) {
+            uint32_t e = fd->vars_htab[h];
+            if (e == 0)
+                break;
+            if (fd->vars[e - 1].var_name == name)
+                return e - 1;
+            h = (h + 1) & (fd->vars_htab_size - 1);
+        }
+        return find_arg(ctx, fd, name);
+    }
     for(i = fd->var_count; i-- > 0;) {
         if (fd->vars[i].var_name == name && fd->vars[i].scope_level == 0)
             return i;
@@ -29983,6 +30131,7 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
         JS_FreeAtom(ctx, fd->vars[i].var_name);
     }
     js_free(ctx, fd->vars);
+    js_free(ctx, fd->vars_htab);
     for(i = 0; i < fd->arg_count; i++) {
         JS_FreeAtom(ctx, fd->args[i].var_name);
     }
@@ -33980,6 +34129,7 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         list_del(&fd->link);
     }
 
+    js_free(ctx, fd->vars_htab);    /* LordOS patch: find_var's index */
     js_free(ctx, fd);
     return JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b);
  fail:
