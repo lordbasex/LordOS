@@ -90,7 +90,7 @@ yes('an AI agent\'s key never runs one, and the check comes before anything is o
   /lord\.hands\.injecting\(\)/.test(run) && run.indexOf('if (agentKey()) return false;') > 0 && run.indexOf('if (agentKey()) return false;') < run.indexOf('runAppShortcut(b);\n  return true;'));
 yes('the only way a binding opens anything is launchApp or the Dock\'s activate', !/lord\.apps\.|lord\.term|wm\.open/.test(run.replace(/\/\/.*$/gm, '')) && /launchApp\(app\.id\)/.test(run) && /dockActivate\(/.test(run));
 yes('the app is resolved again at every press, from the launcher\'s list', /resolveBinding\(b, launcherAppsNow\(\)\)/.test(run));
-yes('settings.json is closed to lord.fs', /\/\.config\/lordos\/settings\.json/.test(src('server/src/fsops.c')));
+yes('settings.json is closed to lord.fs', /\/\.config\/lordos\/settings\.json/.test(src('server/src/fsprotect.h')));
 yes('the pane offers apps from the launcher only and records keys in the shared field',
   /appShortcutPickable\(apps, list\)/.test(src('apps/settings/AppShortcuts.jsx')) && /<KeyComboField /.test(src('apps/settings/AppShortcuts.jsx')) &&
   !/TextInput/.test(src('apps/settings/AppShortcuts.jsx')));

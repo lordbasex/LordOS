@@ -354,7 +354,7 @@ yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root
   yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && !admin_js_refused\(a\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
     /static const char \*const no\[\] = \{ "user-verify", "android-app-install", "android-app-remove", NULL \};/.test(readFileSync(`${root}server/src/adminjs.h`, 'utf8')) &&
     !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
-  yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsops.c`, 'utf8')));
+  yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsprotect.h`, 'utf8')));
 }
 // the person-only controls outside the denied pages and apps (security scan F1, F5)
 const has = (f, re) => re.test(readFileSync(`${root}${f}`, 'utf8'));

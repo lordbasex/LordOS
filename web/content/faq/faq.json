@@ -1089,6 +1089,19 @@
           }
         },
         {
+          "id": "share-folders",
+          "q": {
+            "en": "Can other computers open folders of my LordOS computer?",
+            "es": "¿Otras computadoras pueden abrir carpetas de mi computadora con LordOS?",
+            "pt": "Outros computadores podem abrir pastas do meu computador com LordOS?"
+          },
+          "a": {
+            "en": "Not in the latest release (0.8.10.2-beta); it is in development. Settings → Sharing → Folder sharing will offer folders of your home over SMB, with a sharing password that isn't your sign-in one. It is off until an administrator turns it on, installs Samba the first time, runs it without root and lets in only addresses of the local network and of your VPNs. It pauses by itself on networks where you didn't turn it on, and can't be turned on over a Wi-Fi without a password. So far it was tried with Linux computers only.",
+            "es": "No en la última versión (0.8.10.2-beta); está en desarrollo. Ajustes → Compartir → Compartir carpetas va a ofrecer carpetas de tu carpeta personal por SMB, con una contraseña para compartir que no es la de inicio de sesión. Está apagado hasta que un administrador lo enciende, instala Samba la primera vez, lo ejecuta sin root y solo deja entrar direcciones de la red local y de tus VPN. Se pone en pausa solo en las redes donde no lo activaste, y no se puede activar en un Wi-Fi sin contraseña. Hasta ahora se probó solo con computadoras Linux.",
+            "pt": "Não na última versão (0.8.10.2-beta); está em desenvolvimento. Ajustes → Compartilhar → Compartilhamento de pastas vai oferecer pastas da sua pasta pessoal por SMB, com uma senha de compartilhamento que não é a de login. Fica desativado até um administrador ativá-lo, instala o Samba na primeira vez, executa-o sem root e só deixa entrar endereços da rede local e das suas VPNs. Ele pausa sozinho nas redes onde você não o ativou, e não pode ser ativado em um Wi-Fi sem senha. Até agora foi testado só com computadores Linux."
+          }
+        },
+        {
           "id": "remote-desktop",
           "q": {
             "en": "Is remote desktop on by default?",

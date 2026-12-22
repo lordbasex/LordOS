@@ -127,6 +127,9 @@ program that `lord-server` starts on demand for X11 apps (`WAYLAND.md`, "X11 app
 The X window manager inside `lord-server` speaks the X11 protocol itself (`server/src/wl/xwm.c`,
 `x11wire.c`): no libxcb or libX11. Without the package, X11 apps simply don't open.
 
+**Samba** (Debian's `samba` package, in development) is not linked by anything either: Settings → Sharing → Folder sharing
+installs it on demand, and LordOS's own unit runs its `smbd` without root (`FOLDER-SHARING.md`).
+
 **systemd-zram-generator** (Debian's package, 1.2.1; 0.8.10.1, approved by the maintainer on 2026-12-07) is a
 packaging `Depends` of `lordos`, not linked by anything: systemd runs it at boot to make `/dev/zram0`, sized by
 LordOS's drop-in `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf` (`packaging/systemd/zram-generator-lordos.conf`;

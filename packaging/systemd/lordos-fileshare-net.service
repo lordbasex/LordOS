@@ -6,6 +6,8 @@
 Description=LordOS folder sharing: only on the networks where it was turned on
 Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
 After=network.target
+# off in Settings is off: it can't be started by hand either
+ConditionPathExists=/etc/systemd/system/multi-user.target.wants/lordos-fileshare-net.service
 ConditionPathExists=/etc/lordos/fileshare/networks
 StartLimitIntervalSec=0
 

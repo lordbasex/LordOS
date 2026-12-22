@@ -2006,7 +2006,7 @@ static void native_guard(void) {
         CHECK(hands_native_guard("secret.check") == HANDS_G_NONE && hands_native_guard("secret.close") == HANDS_G_NONE, "lord.secret.check and close: not refused");
         /* (stage 3) lord-vault into a field, a kept password, the keyring written from one, and the network's requests
          * built in C; dropping a kept password is never refused */
-        static const char *const s3[] = { "secret.fill", "secret.keep", "secret.store", "secret.keepSave", "net.wifiConnect", "net.vpnSave", "net.vpnCredentials", "lan.mount" };
+        static const char *const s3[] = { "secret.fill", "secret.keep", "secret.store", "secret.keepSave", "net.wifiConnect", "net.vpnSave", "net.vpnCredentials", "lan.mount", "fileshare.setPassword", "fileshare.status" };
         for (size_t i = 0; i < sizeof s3 / sizeof s3[0]; i++) CHECK(hands_native_guard(s3[i]) == HANDS_G_REFUSE, s3[i]);
         CHECK(hands_native_guard("secret.keepDrop") == HANDS_G_NONE && hands_native_guard("net.interfaces") == HANDS_G_NONE && hands_native_guard("lan.listShares") == HANDS_G_NONE
               && hands_native_guard("mail.authKept") == HANDS_G_NONE, "the natives beside them: as before (a source that is not text is refused inside, js_secsrc.c)");

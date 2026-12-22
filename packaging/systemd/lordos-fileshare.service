@@ -7,6 +7,8 @@ Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.
 # only while lord-sharenet is alive and says that every network is a known one; it is what stops this on any other
 BindsTo=lordos-fileshare-net.service
 After=network.target local-fs.target lordos-fileshare-net.service
+# off in Settings is off: it can't be started by hand either
+ConditionPathExists=/etc/systemd/system/multi-user.target.wants/lordos-fileshare-net.service
 ConditionPathExists=/run/lordos-fileshare-net/here
 # a change left halfway (the helper was killed, the power went): off until the next change in Settings puts it right
 ConditionPathExists=!/etc/lordos/fileshare/pending

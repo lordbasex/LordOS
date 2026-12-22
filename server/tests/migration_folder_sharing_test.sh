@@ -48,6 +48,7 @@ check "net unit: nothing allowed, nothing as root" "$(grep -c '^IPAddressAllow\|
 # smbd lives only while it does, only on a known network, never with a change halfway; and only the path unit starts it
 has 'BindsTo=lordos-fileshare-net.service'
 has 'ConditionPathExists=/run/lordos-fileshare-net/here'
+has 'ConditionPathExists=/etc/systemd/system/multi-user.target.wants/lordos-fileshare-net.service'
 has 'ConditionPathExists=!/etc/lordos/fileshare/pending'
 check "unit: nothing enables it" "$(grep -c '^WantedBy' "$U")" 0
 check "path unit" "$(grep -cxF -e 'PathExists=/run/lordos-fileshare-net/here' -e 'Unit=lordos-fileshare.service' ../packaging/systemd/lordos-fileshare.path)" 2

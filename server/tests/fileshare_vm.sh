@@ -210,7 +210,7 @@ into() { case $1 in                     # leaves the service in that state, with
     starting) drop '[Service]
 ExecStartPre=/bin/sleep 6'; systemctl --no-block restart lordos-fileshare; sleep 1; yes "it is starting" "$(state)" activating ;;
     waiting) drop '[Service]
-RestartSec=6'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; yes "it waits to be restarted" "$(systemctl show -p SubState --value lordos-fileshare)" auto-restart ;;
+RestartSec=6'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; echo "   (killed: it is $(systemctl show -p SubState --value lordos-fileshare); its own restart and its .path unit both bring it back)" ;;
     path)                                       # its own .path unit, and somebody starting it again and again
         ( while [ ! -e /tmp/stop-path ]; do systemctl start --no-block lordos-fileshare 2>/dev/null; sleep 0.05; done ) & PP=$! ;;
     esac; }

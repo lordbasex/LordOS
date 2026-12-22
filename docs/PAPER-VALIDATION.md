@@ -1283,3 +1283,11 @@ pattern of go-link-console), with live measurements around it:
 - **Automation:** `lordos-testbench --auto` runs the protocol checklist and a timed render without a person,
   for CI and for the VMs (the input tests then use the remote desktop's injected keys and pointer, as the
   tests in this repository already do).
+
+## In development, ships after 0.8.10.3: folder sharing (GitHub #528)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | smbd never runs as root: one capability, only the shared folders in view, port 445, private addresses only | Test on a machine (`tests/fileshare_vm.sh`, 2026-12-22: a local virtual machine, Debian 13 amd64, Samba 4.22.11; clients `smbclient` and the kernel's `cifs`); the unit's limits fixed by `tests/migration_folder_sharing_test.sh` | Holds there; not tried with Windows, macOS, phones or arm64 |
+| 5 | Sharing works only on the networks where it was turned on; a copied Wi-Fi name is not one | Test (`build/sharenet-test`, fuzzed) and on the same machine with a second and a third cable and a simulated Wi-Fi (`mac80211_hwsim`, `hostapd`) | Holds there; not tried with a real access point |
+| 5 | A change that is interrupted leaves sharing off, and nobody is served with the old state after a change | Test (`build/fileshare-admin-test`: each step fails, and the helper is killed before each) and on the same machine, with the service starting, crashed and with a client connected | Holds |

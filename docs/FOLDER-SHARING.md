@@ -1,7 +1,8 @@
-# Sharing folders on the local network (design, GitHub #528)
+# Sharing folders on the local network (GitHub #528)
 
-**Status: approved by the maintainer on 2026-12-22, in development. No release has it.** It ships in the version after
-0.8.10.3. It lives in Settings → Sharing and is handled the way SSH is there today ([REMOTE.md](REMOTE.md), "Remote
+**Status: approved by the maintainer on 2026-12-22. Stages 0 to 2 are built and in development: no release has it.** It
+ships in the version after 0.8.10.3. What has been tried, and on what, is in section 4.3; Windows, macOS, phones and
+arm64 have not. It lives in Settings → Sharing and is handled the way SSH is there today ([REMOTE.md](REMOTE.md), "Remote
 login (SSH)"). The security exception is in `AGENTS.md`, "Folder sharing (GitHub #528)"; where the two differ,
 `AGENTS.md` wins.
 
@@ -167,23 +168,40 @@ The configuration of section 6.1 was run as written (paths and port aside).
 
 A stale `smbd.pid` stopped the next start once, so lock, cache and pid folders go under `/run` and start empty.
 
-**Not tried:** the unit below with its full sandbox, port 445, a real Windows, macOS or phone, id-mapped mounts on
-ext4 and btrfs as real root, arm64. That is stage 0, before any product code.
+### 4.3 On a machine: tried
+
+On 2026-12-22, on a local virtual machine (Debian 13, kernel 6.12, systemd 257, Samba 4.22.11, amd64), with the units as
+they are, port 445, ext4 and btrfs, as real root. The clients were `smbclient`, the kernel's `cifs` and Linux network
+namespaces. `server/tests/fileshare_vm.sh` does all of it again on a throw-away machine: the table above through the real
+actions, Debian's packages installed with port 445 staying closed, changes and revocations while the service is starting,
+crashed or connected, folders swapped for links, networks plugged in and out, Wi-Fi with a copied name, accounts removed,
+and the machine compared before and after.
+
+It needed three corrections to the design (section 16), none of them a new privilege. It also showed that:
+
+- systemd takes a service's run folder away a moment **after** a stop has answered, so `pdbedit` and `testparm` have a
+  folder of their own for their locks;
+- `pdbedit` can't add an account that is switched off: `-a` always leaves it usable. So it is the last step (section 6.2).
+
+**Not tried:** a real Windows, macOS, phone, television or scanner; arm64; a system that isn't Debian 13.
 
 **If stage 0 fails** on something that can't be fixed, the work stops and comes back to the maintainer. Running
 `smbd` as root is not a fallback: the approval says never.
 
 ## 5. The service
 
-`/usr/lib/systemd/system/lordos-fileshare.service`, shipped by the `lordos` package, disabled:
+`/usr/lib/systemd/system/lordos-fileshare.service` (`packaging/systemd/`), shipped by the `lordos` package, off:
 
 ```ini
 [Unit]
 Description=LordOS folder sharing (Settings → Sharing)
-Documentation=file:/usr/share/doc/lordos/FOLDER-SHARING.md
+Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
+# only while lord-sharenet is alive and says that every network is a known one; it is what stops this on any other
 BindsTo=lordos-fileshare-net.service
 After=network.target local-fs.target lordos-fileshare-net.service
 ConditionPathExists=/run/lordos-fileshare-net/here
+# a change left halfway (the helper was killed, the power went): off until the next change in Settings puts it right
+ConditionPathExists=!/etc/lordos/fileshare/pending
 ConditionPathExists=/etc/lordos/fileshare/smb.conf
 ConditionPathExists=/usr/sbin/smbd
 
@@ -196,9 +214,11 @@ ExecStartPre=+/usr/lib/lordos/bin/lord-sharemount up
 ExecStart=/usr/sbin/smbd --configfile=/etc/lordos/fileshare/smb.conf --foreground --no-process-group --debug-stdout
 ExecStopPost=+/usr/lib/lordos/bin/lord-sharemount down
 Restart=on-failure
+RestartSec=1
 StateDirectory=lordos-fileshare
 StateDirectoryMode=0700
-RuntimeDirectory=lordos-fileshare
+# only the locks: the shared folders are mounted beside them, in s/, and systemd's cleaning never goes there
+RuntimeDirectory=lordos-fileshare/lock
 RuntimeDirectoryMode=0755
 
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -224,7 +244,10 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 SystemCallArchitectures=native
+# refused calls get an answer instead of killing smbd: it asks for disk quotas (quotactl) and goes on without them
 SystemCallFilter=@system-service
+SystemCallFilter=~@resources @privileged @keyring
+SystemCallErrorNumber=EPERM
 SocketBindDeny=any
 SocketBindAllow=tcp:445
 IPAddressDeny=any
@@ -232,13 +255,17 @@ IPAddressAllow=127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0
 TasksMax=512
 MemoryHigh=512M
 MemoryMax=1G
+# no [Install]: lordos-fileshare.path starts it
 ```
 
 It has no `[Install]`: section 11.2 says what starts it.
 
 The shares are mounted under `/run/lordos-fileshare/s/<n>`. smbd starts its own RPC helpers
 (`/usr/libexec/samba/samba-dcerpcd`, `rpcd_*`) to answer "what do you share?", so the unit can't forbid exec; they stay
-in the same sandbox. Stage 0 tightens the system-call list and corrects whatever here turns out not to work.
+in the same sandbox.
+
+When Samba is updated, a trigger of the `lordos` package restarts the service, so a security fix is the one that runs
+(Debian's own restart does nothing: its unit is masked).
 
 `lordos-share` is a system user with no home, no shell and no other group, made by `systemd-sysusers` from a file the
 package ships (`/usr/lib/sysusers.d/lordos-fileshare.conf`). A migration runs it on an update.
@@ -248,6 +275,10 @@ package ships (`/usr/lib/sysusers.d/lordos-fileshare.conf`). A migration runs it
 A small C program, libc only, started by the unit and by nothing else. Its one argument is `up` or `down`. It reads
 only `/etc/lordos/fileshare/shares` (root's regular file, not a link, not writable by group or others).
 
+First of all it enters PID 1's mount namespace: systemd gives a unit's `+` lines a namespace of their own, where a mount
+would vanish with the process. From there on every name (the list, the homes, the folders) is looked up, checked, opened
+and mounted in that one namespace. It refuses to go on while a change is halfway (section 6.2).
+
 `up`, for each share:
 
 1. In a child with the **owner's** uid, gid and groups, it opens the folder with `openat2`
@@ -255,7 +286,7 @@ only `/etc/lordos/fileshare/shares` (root's regular file, not a link, not writab
 2. It checks again everything in section 7: the owner, the inode recorded when it was shared, the file system and the
    deny list. A share that fails is skipped and reported as unavailable; the others go on.
 3. From that descriptor: `open_tree(OPEN_TREE_CLONE)` **without** `AT_RECURSIVE` (disks mounted inside are not
-   brought along), `mount_setattr` with the owner→`lordos-share` id map, `nosuid`, `nodev`, `noexec`, and read-only
+   brought along, and as the mount is private neither are the ones mounted later), `mount_setattr` with the owner→`lordos-share` id map, `nosuid`, `nodev`, `noexec`, and read-only
    when nobody may write, then `move_mount` to `/run/lordos-fileshare/s/<n>`. No path is looked up twice.
 
 `down` unmounts what is under that fixed folder. It runs no program and opens no socket.
@@ -281,29 +312,6 @@ Installing Samba is not one of them. The page calls the existing `pkg-install sa
 **Programs, all at fixed paths with fixed arguments:** `/usr/bin/systemctl`, `/usr/bin/testparm`, `/usr/bin/pdbedit`
 (as `lordos-share`, never root). No shell. The only text from the person in an argv is an account name already found
 in `/etc/passwd`.
-
-**Checks on the root side** (the page's own are only hints):
-
-- **Name:** 1–32 characters of letters and digits in any language, space, `-`, `_` and `.`; not starting or ending
-  with a space or a dot; valid UTF-8; no control or direction characters; not `global`, `homes`, `printers`, `print$`,
-  `ipc$` or `admin$` in any case; not used already. This set has no `[`, `]`, `%`, `=`, `;`, `#`, `\`, `/`, `"` or
-  line break, so a name can't become configuration.
-- **Path:** absolute, at most 4095 bytes, already resolved, and everything in section 7. It is **never written to
-  `smb.conf`**: Samba sees only `/run/lordos-fileshare/s/<n>`.
-- **People:** up to 16 `name:ro` or `name:rw`, comma separated, each a person's account here and not the owner.
-- **Guests** `1` is accepted only with `ro` for everyone.
-- At most 32 shares.
-
-**Files**, all written whole to a temporary file, `fsync` and `rename`:
-
-| Path | Owner, mode | What |
-|---|---|---|
-| `/etc/lordos/fileshare/shares` | root, 0600 | the shares: number, owner's uid and name, name, path, inode, access |
-| `/etc/lordos/fileshare/smb.conf` | root:lordos-share, 0640 | generated, never edited |
-| `/etc/lordos/fileshare/networks` | root, 0600 | the networks where it is on (section 11.2) |
-| `/etc/lordos/fileshare/masked` | root, 0600 | the masks LordOS made |
-| `/etc/avahi/services/lordos-fileshare.service` | root, 0644 | the announcement, only while on |
-| `/var/lib/lordos-fileshare/` | lordos-share, 0700 | the password database and Samba's state |
 
 ### 6.1 The configuration
 
@@ -353,6 +361,56 @@ in `/etc/passwd`.
 Encryption is required per share and not for the whole server on purpose: the list of shares must be readable by
 clients that only sign, and `lord-lan`'s own reader is one of them. LordOS must be able to open LordOS's shares.
 
+### 6.2 Whole or off
+
+A change is made of several steps, and the helper can be killed, or the power can go, between any two. Every action that
+changes something, one at a time on the whole computer (a lock):
+
+1. notes it in `/etc/lordos/fileshare/pending`, on the disk. From then on nothing starts smbd: its unit has
+   `ConditionPathExists=!` on that file and `lord-sharemount` looks again;
+2. stops the service whatever state it seems to be in, also one that was starting or waiting to be restarted after a
+   crash, and goes on only when its state is one of rest and its control group holds no process. So once a change is
+   made, nobody is being served with what was there before;
+3. makes the change, each file whole; the configuration is tried with `testparm` first;
+4. removes the note, and starts the service again if sharing is on.
+
+If a step fails in a way that can't be taken back, or the helper dies, sharing is **off** and the note stays. The next
+action finds it, takes back or finishes what it names, and leaves sharing off for the person to turn on.
+
+**A password** is added last, after the old one is gone and with the limit on guessing already there: `pdbedit -a` writes
+the account, its password and that it may be used in one transaction, so there is nothing to finish after it. **If
+anything fails, that person has no sharing password** and is told so: never the old one still working without a word,
+never one half made. If even that can't be made sure of, sharing is off and the message says it.
+
+`build/fileshare-admin-test` makes each step of each action fail, and kills the helper before each one, and looks at the
+files, the database and what could start, then and after the next action.
+
+### 6.3 What root checks
+
+**Checks on the root side** (the page's own are only hints):
+
+- **Name:** 1–32 characters of letters and digits in any language, space, `-`, `_` and `.`; not starting or ending
+  with a space or a dot; valid UTF-8; no control or direction characters; not `global`, `homes`, `printers`, `print$`,
+  `ipc$` or `admin$` in any case; not used already. This set has no `[`, `]`, `%`, `=`, `;`, `#`, `\`, `/`, `"` or
+  line break, so a name can't become configuration.
+- **Path:** absolute, at most 4095 bytes, already resolved, and everything in section 7. It is **never written to
+  `smb.conf`**: Samba sees only `/run/lordos-fileshare/s/<n>`.
+- **People:** up to 16 `name:ro` or `name:rw`, comma separated, each a person's account here and not the owner.
+- **Guests** `1` is accepted only with `ro` for everyone.
+- At most 32 shares.
+
+**Files**, all written whole to a temporary file, `fsync` and `rename`:
+
+| Path | Owner, mode | What |
+|---|---|---|
+| `/etc/lordos/fileshare/shares` | root, 0600 | the shares: number, owner's uid and name, name, path, inode, access |
+| `/etc/lordos/fileshare/smb.conf` | root:lordos-share, 0640 | generated, never edited |
+| `/etc/lordos/fileshare/networks` | root, 0600 | the networks where it is on (section 11.2) |
+| `/etc/lordos/fileshare/masked` | root, 0600 | the masks LordOS made |
+| `/etc/lordos/fileshare/pending` | root, 0600 | a change is halfway (section 6.2) |
+| `/etc/avahi/services/lordos-fileshare.service` | root, 0644 | the announcement, only while on |
+| `/var/lib/lordos-fileshare/` | lordos-share, 0700 | the password database and Samba's state |
+
 ## 7. Which folders
 
 **May be shared:** a folder the calling administrator owns, inside their home. In stage 3, also inside their own disks
@@ -390,7 +448,7 @@ Samba can't check a login password: the protocol needs an **NT hash**, kept in S
 MD4 without salt, so whoever steals the database tries guesses very fast. Therefore:
 
 - The sharing password is **a different one**. Root compares it with the login password (`users_check_password`, under
-  `verify_limit.h`'s limit) and refuses it if they match (`fileshare.sameAsLogin`). At least 10 characters.
+  `verify_limit.h`'s limit, in a count of its own) and refuses it if they match (`fileshare.sameAsLogin`). At least 10 characters.
 - The database is `lordos-share`'s, 0700, apart from `/var/lib/samba`. A break-in to smbd does reach these hashes.
   That is the main reason for a separate password.
 - Changing the login password doesn't change it, and the page says so.
@@ -405,6 +463,9 @@ then the text does pass through JavaScript, as documented there.
 **Guessing from the network:** 10 wrong passwords block that account for 5 minutes (`pdbedit -P`, set by
 `fileshare-prepare`). A device on the network can use this to lock someone out for those minutes: accepted, since it
 only affects sharing.
+
+**An administrator who no longer is one** keeps the folders they shared, and nobody else can remove just those: any
+administrator can turn sharing off, or remove the account. To be decided by the maintainer.
 
 **Accounts:** `user-del` also removes that person's shares and password, and `user-add` clears anything left for that
 uid, inside the existing actions, as Android's data is today. Someone without an account on this computer can only be
@@ -489,8 +550,10 @@ pauses. Looked at: every interface with an address that is a network card, or a 
 machines' and containers' own bridges and VPN tunnels don't count; a VPN's peers are local, as in 11.1. A network
 without a router can't be recognised, and sharing doesn't start on it.
 
-**When in doubt it is paused:** no router seen yet, an unreadable list, an error reading the network. After a boot it
-starts once the router has been seen.
+**When in doubt it is paused:** no router heard from yet, an unreadable list, an error reading the network. After a boot it
+starts once the router has been heard from. One exception: a router that was heard from and is quiet now, on a
+connection that hasn't gone down since, is still the same one (the kernel forgets the hardware address of a router nobody
+talks to). With no network at all it pauses after five seconds.
 
 **How it is done, without more root.** `lord-netd` may only do network actions (`AGENTS.md`), so it isn't used.
 
@@ -533,8 +596,7 @@ shares belong to people:
   something else listens on port 445, `fileshare-prepare` changes nothing and the page explains that this computer
   already shares with its own Samba. LordOS never adopts or edits it.
 
-**Every change restarts the service**, and a copy in progress has to be retried. The sheet warns when someone is
-connected.
+**Every change restarts the service**, and a copy in progress has to be retried. The page shows who is connected.
 
 ## 13. Off, and gone
 
@@ -625,6 +687,11 @@ installed on demand, linked by nothing.
 - **Hands:** every new native and action refused to an agent.
 - Claude Security on the whole change before it is merged.
 
+What runs where: the first, the second and `build/fileshare-admin-test` (section 6.2) are part of `make test`, with
+`tests/fileshare_model_test.mjs` and `tests/migration_folder_sharing_test.sh`, which also fixes the units' limits. The two
+end-to-end ones became one script for a throw-away machine, `tests/fileshare_vm.sh`, because the sandbox, the port and the
+mounts need the real thing. `tests/app_scene_headless.sh settings_fileshare_scene` draws the page.
+
 ## 18. Stages
 
 Times are for agents at the pace of this project, tests and documents included, without the maintainer's review or
@@ -637,6 +704,9 @@ waiting for real devices. They are estimates, not measurements.
 | 2 | The page, secret fields, the pause on other networks, all languages, install and remove, VM tests, real clients, Claude Security | 6–9 h |
 | 3 | The guests' switch on the page, disks under `/media`, Files' menu item and badge | 3–4 h |
 | 4 | Windows' Network window (WS-Discovery), if approved | 2–3 h |
+
+**Done:** 0, 1 and 2, except arm64 and the real clients. In stage 2 the page asks for what is missing in order (Samba,
+a folder, a password), and there is no guests' switch yet: root accepts it, the page doesn't offer it.
 
 Stages 0 to 2 are useful on their own and can ship: folders with a password, on the networks where they were shared.
 Nothing of it goes to `main` before 0.8.10.3 is released. The change log, the

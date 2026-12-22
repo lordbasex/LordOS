@@ -65,7 +65,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [TRACKPAD.md](TRACKPAD.md) | Touchpads, gestures and touchscreens |
 | [SESSIONS.md](SESSIONS.md) | Login screen, sessions, user switching, boot splash hand-off |
 | [REMOTE.md](REMOTE.md) | Remote desktop on the LAN (off by default, port 5673), SSH and root over SSH (0.8.5, advanced) |
-| [FOLDER-SHARING.md](FOLDER-SHARING.md) | Sharing folders on the local network over SMB: design approved on 2026-12-22, in development (GitHub #528) |
+| [FOLDER-SHARING.md](FOLDER-SHARING.md) | Sharing folders on the local network over SMB (Settings → Sharing): the service without root, the pause on other networks, what was tried; in development (GitHub #528) |
 | [SCREEN-SHARING.md](SCREEN-SHARING.md) | The screen-sharing API for third-party apps: its own socket, consent prompt, indicator and grants (0.8.8) |
 | [LANGUAGES.md](LANGUAGES.md) | Languages, regions, complex scripts, input methods, error messages |
 | [TRANSLATING.md](TRANSLATING.md) | Translators' guide: adding or finishing a language, from the English files to the pull request |

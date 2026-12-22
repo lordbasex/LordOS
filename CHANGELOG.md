@@ -41,6 +41,32 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Added
+- **Folder sharing: other computers open folders of this one (GitHub #528, in development; ships after 0.8.10.3).**
+  Settings → Sharing gains **Folder sharing**, under Remote login. An administrator turns it on, picks a folder of their
+  home, says who may read or write it, and sets a sharing password; the page then shows the address other computers open.
+  Off by default. How it is built (`docs/FOLDER-SHARING.md`; the exception was approved by the maintainer on 2026-12-22):
+  - **Without root.** Debian's Samba is installed the first time and runs from LordOS's own unit as a user of its own that
+    sees only the shared folders, on port 445, reachable only from private addresses. Debian's own Samba units are masked
+    before it is installed, so its default shares never open. A computer that already uses Samba is left as it is.
+  - **Only where you turned it on.** On any other network sharing pauses by itself, and says so with a button to share
+    there too. A Wi-Fi's name is not enough to be recognised: it takes a personal password (WPA2 or WPA3), the exact name
+    and the same router. On a Wi-Fi without a password it can't be turned on.
+  - **A password of its own.** The sharing password is never the one for signing in (refused if equal), is typed in a
+    secret field and never reaches the desktop's JavaScript. Ten wrong tries from the network block that person for five
+    minutes.
+  - **What can't be shared:** the home folder itself, hidden folders, the Machines library, anything of LordOS's own or
+    that holds it, somebody else's folders, network and cloud folders. Checked by root when shared and at every start.
+  - **Encrypted**, with SMB 3; an "Older too" choice for televisions and scanners goes down to SMB 2.1, signed. Never SMB 1.
+  - **Whole or off.** A change that fails or is interrupted leaves sharing off, never half changed, and nobody goes on
+    being served with what was there before it.
+  - Removing it takes away Samba, the list and the passwords; the folders stay. Removing an account takes away its shared
+    folders and its sharing password. No AI agent reaches any of it at any level.
+  - Not there yet: read-only access for guests, disks, and "Share" in Files' menu. Tried with Linux clients; not yet with
+    other systems, phones or televisions.
+  Tests: `build/fileshare-test` and `build/sharenet-test` (both fuzzed), `build/fileshare-admin-test` (every step failing
+  and the helper killed before each), `tests/fileshare_model_test.mjs`, `tests/migration_folder_sharing_test.sh`,
+  `tests/app_scene_headless.sh settings_fileshare_scene`, and `tests/fileshare_vm.sh` on a throw-away machine.
+  Migration 020 makes the `lordos-share` account.
 - **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
   Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
   its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
