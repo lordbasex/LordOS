@@ -423,6 +423,15 @@ claimed to work for users; nothing was tried on real hardware.
 | 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
 | 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-22): Machines' shared folders for another guest uid (#498)
+
+§5.1's Machines bullet gains one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | Every guest user can create files in a writable share or the transfer folder, each one the person's own on this computer; the chosen owner in the guest has full use, the others create and delete but don't rewrite | Test (`build/vmvfsargs-test`, `build/xferguest-test`, `build/vm-test`); a real Debian 13 guest under KVM on a PROXMOX2 test VM (virtiofsd 1.13.2, guest uids 1000, 1001, 1002, root) | Holds in tests and on one test VM |
+| 5.1 | An owner other than 1000 takes rewriting away from uid 1000, its own files included, and Configure and the window's offer say so | The same test VM (uid 1000 couldn't rewrite with owner 1001); the warning's text and its key in `vm_model_test.mjs` | Holds on one test VM; the warning not seen on a desktop |
+
 ## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
 
 §5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.

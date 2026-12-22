@@ -1033,6 +1033,22 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('kboot: draft fields in the boot section', [M.FIELD_SECTION.kernelBoot, M.FIELD_SECTION.cmdline], ['boot', 'boot']);
 }
 
+// ---- the folders' owner in the guest (machine.json share_owner_uid/gid, schema 24, #498) ----
+{
+  const en = JSON.parse(readSrc(path.join(here, '../../assets/locales/en/machines.json'), 'utf8'));
+  for (const x of [1, 1000, 1001, 60000]) eq(`owner: ${x} is a person's id`, M.ownerIdOk(x), true);
+  for (const x of [0, -1, 60001, 65534, 4294967295, 1000.5, NaN, '1000', null, undefined]) eq(`owner: ${x} refused`, M.ownerIdOk(x), false);
+  eq('owner: a field keeps its digits', M.ownerIdInput('10a01'), 1001);
+  eq('owner: at most 5 digits', M.ownerIdInput('1234567'), 12345);
+  eq('owner: empty is 0 (refused by ownerIdOk)', M.ownerIdInput(''), 0);
+  eq('owner: in the sharing section', [M.FIELD_SECTION.shareOwnerUid, M.FIELD_SECTION.shareOwnerGid], ['sharing', 'sharing']);
+  for (const k of ['cfg.shareOwner', 'cfg.shareOwnerNote', 'cfg.shareOwnerUid', 'cfg.shareOwnerGid', 'win.ownerOffer', 'win.ownerUse', 'win.ownerLater', 'win.ownerSaved', 'win.ownerFailed'])
+    eq(`owner: ${k} has words`, typeof en[k], 'string');
+  eq('owner: the offer names the uid', /\{uid\}/.test(en['win.ownerOffer']), true);
+  // #498 follow-up: making another uid the owner takes rewriting away from uid 1000 in the guest, and both places say so
+  eq('owner: the warning names the owner and uid 1000', /\{uid\}/.test(en['cfg.shareOwnerWarn'] || '') && /\b1000\b/.test(en['cfg.shareOwnerWarn'] || ''), true);
+}
+
 // ---- the LordOS Guest Tools disc (6.17, lordvm.c VAG_DISC): when the popover offers it, and what it shows ----
 {
   const fsm = await import('node:fs');

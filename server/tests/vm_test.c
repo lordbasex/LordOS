@@ -694,6 +694,49 @@ static void test_schema(void) {
             CHECK(vm_machine_check(&k, err, sizeof err) == VM_OK);
             CHECK(VM_SCHEMA >= 23);
         }
+        /* schema 24: share_owner_uid, share_owner_gid (6.7, #498), whole numbers 1 to 60000, written only when set, never
+         * below 24; missing reads as 0 (the default owner 1000) */
+        {
+            struct { const char *add; int schema, want, u, g; } s24[] = {
+                { "\"share_owner_uid\":1001,\"share_owner_gid\":1001", 24, VM_OK, 1001, 1001 },
+                { "\"share_owner_uid\":1,\"share_owner_gid\":60000", 24, VM_OK, 1, 60000 },
+                { "\"share_owner_uid\":1001", 24, VM_OK, 1001, 0 },
+                { "\"share_owner_uid\":0", 24, VM_E_RANGE, 0, 0 },
+                { "\"share_owner_uid\":65534", 24, VM_E_RANGE, 0, 0 },
+                { "\"share_owner_uid\":60001", 24, VM_E_RANGE, 0, 0 },
+                { "\"share_owner_gid\":-5", 24, VM_E_RANGE, 0, 0 },
+                { "\"share_owner_uid\":4294967295", 24, VM_E_FIELD, 0, 0 },
+                { "\"share_owner_uid\":1001.5", 24, VM_E_FIELD, 0, 0 },
+                { "\"share_owner_uid\":\"1001\"", 24, VM_E_FIELD, 0, 0 },
+                { "\"share_owner_uid\":1001", 23, VM_E_FIELD, 0, 0 },
+                { "\"share_owner_uid\":1001", VM_SCHEMA + 1, VM_E_NEWER, 0, 0 },
+            };
+            for (size_t i = 0; i < sizeof s24 / sizeof s24[0]; i++) {
+                char t[4096];
+                const char *at = strstr(GOOD, "\"schema\":1");
+                snprintf(t, sizeof t, "%.*s\"schema\":%d%.*s,%s}", (int)(at - GOOD), GOOD, s24[i].schema, (int)(strlen(at) - 10 - 1), at + 10, s24[i].add);
+                int r = vm_machine_parse(t, strlen(t), &m, err, sizeof err);
+                if (r != s24[i].want) fprintf(stderr, "  schema 24 %s (%d): got %d (%s)\n", s24[i].add, s24[i].schema, r, err);
+                CHECK(r == s24[i].want);
+                if (r != VM_OK) continue;
+                CHECK(m.share_owner_uid == s24[i].u && m.share_owner_gid == s24[i].g);
+                char *jj = vm_machine_json(&m);
+                CHECK(jj && !!strstr(jj, "\"share_owner_uid\"") == !!s24[i].u && !!strstr(jj, "\"share_owner_gid\"") == !!s24[i].g);
+                CHECK(jj && vm_machine_parse(jj, strlen(jj), &m2, err, sizeof err) == VM_OK && !memcmp(&m, &m2, sizeof m));
+                free(jj);
+            }
+            CHECK(vm_machine_parse(GOOD, strlen(GOOD), &m, err, sizeof err) == VM_OK && !m.share_owner_uid && !m.share_owner_gid);
+            char *jg = vm_machine_json(&m);
+            CHECK(jg && !strstr(jg, "share_owner"));
+            free(jg);
+            m.share_owner_uid = 1001;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_E_FIELD);      /* GOOD is schema 1 */
+            m.schema = VM_SCHEMA;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_OK);
+            m.share_owner_gid = 65534;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_E_RANGE);
+            CHECK(VM_SCHEMA >= 24);
+        }
         /* schema 17: automation (6.15), true or false, written only when true, never below 17, never for anonymity */
         {
             struct { const char *add; int schema, want, on; } s16[] = {

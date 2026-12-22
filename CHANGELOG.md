@@ -175,6 +175,39 @@ In development (the latest release is 0.8.10.2-beta).
   the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
   slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
   errors, the fallback, and the search bar's notices).
+- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
+  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
+  so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
+  machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
+  each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
+  squash-guest:0:<your uid>:4294967295` and the same for the gid (approved by the maintainer on 2026-12-20; AGENTS.md):
+  whatever any guest user creates belongs to your account on this computer, never to another id, and your files show in
+  the guest as the machine's *owner in the guest*, who works there as on a disk of its own (rewrite in place, folders
+  with files, `cp -r`, `chmod`). The other guest users can create, copy and delete files, but not rewrite them nor fill
+  folders they made; the guest's root can do everything. The `host:` part is left out when the owner is your own uid.
+  The owner is per machine, 1000 by default (`machine.json` schema 24 `share_owner_uid`/`share_owner_gid`, each 1 to
+  60000; 0, 65534 and anything else refused), in Configure → Sharing → "Owner in the machine", or `lord-vm --set DIR
+  --share-owner UID:GID|default`; `lord-vm --share-owner DIR UID:GID` also works while the machine runs (`VM_OWNER` to
+  its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
+  (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
+  machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
+  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). Both places warn that this takes
+  rewriting away from uid 1000 (a Linux guest's first user): with another owner, everything there shows as the owner's
+  in the guest, so uid 1000 can no longer change any file there, neither the owner's nor its own, only add and delete
+  (`machines.cfg.shareOwnerWarn`, shown under "Owner in the machine" whenever the owner isn't 1000 and after the
+  offer's question; `vm_model_test.mjs` checks it names the owner and 1000). New strings in all 35 languages. The
+  command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
+  `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
+  the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
+  `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
+  the options gets the command line from before, and the machine's log says why a guest user of another uid can't
+  create files. Checked on a real Debian 13 guest under KVM started by this build's lord-vm on a fresh Debian 13 VM
+  (virtiofsd 1.13.2, host uid 1000; guest users 1000, 1001, 1002 and root): before, "Invalid argument"; the agent
+  listed 1000 and 1001 and lord-vm offered 1001; `lord-vm --share-owner` while it ran saved it; at the next start uid
+  1001 had full use, 1000 and 1002 the limits above, root's `chown` worked, and all 21 files on the host were the
+  account's. The window's Use and Restart is covered by the theme build and `vm_model_test.mjs`, not yet run on a
+  desktop. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
+  writes".
 
 ### Documentation
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated

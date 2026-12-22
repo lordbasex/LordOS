@@ -37,6 +37,7 @@
 #include "../vm/vmpace.h"
 #include "../vm/vmkboot.h"
 #include "../vm/machine.h"
+#include "../vm/vmvfsargs.h"
 #include "../vm/xferwrite.h"
 #include "../vm/vmgroup.h"
 #include "../vm/vmlink.h"
@@ -524,6 +525,9 @@ static JSValue list_one(JSContext *c, const char *dir, const char *folder, const
             /* direct kernel boot (schema 23, 6.1): the switch, and what disks/boot holds (the files' presence, the
              * command line when it is one lord-vm would pass) */
             JS_SetPropertyStr(c, o, "kernelBoot", JS_NewBool(c, m.kernel_boot));
+            /* the guest user who owns what it writes in its shared and transfer folders (schema 24, #498) */
+            set_int(c, o, "shareOwnerUid", vfs_owner_ok(m.share_owner_uid) ? m.share_owner_uid : VFS_OWNER_DEFAULT);
+            set_int(c, o, "shareOwnerGid", vfs_owner_ok(m.share_owner_gid) ? m.share_owner_gid : VFS_OWNER_DEFAULT);
             char kp[PATH_MAX + 64], kc[VM_KBOOT_CMDLINE_MAX + 1] = "";
             struct stat kst;
             snprintf(kp, sizeof kp, "%s/disks/" VM_KBOOT_KERNEL, dir);
@@ -1612,7 +1616,7 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     char dir[PATH_MAX];
     if (argc < 2 || !JS_IsObject(argv[1]) || machine_dir(c, argv[0], dir, sizeof dir)) return JS_NewInt32(c, 0);
     char ua[VM_USB_AUTO][VM_USB_RULE_MAX + 1];
-    char *args[102 + 2 * VM_SHARES + 2 * VM_PORTS + 2 * VM_USB_AUTO], hds[4] = "", shv[VM_SHARES][VM_TAG_MAX + VM_PATH_MAX + 8], pv[VM_PORTS][48], br[VM_IFNAME_MAX + 1] = "", sv[16], sm[16], sd[16], name[VM_NAME_MAX + 8] = "", net[16] = "", iso[PATH_MAX] = "";
+    char *args[104 + 2 * VM_SHARES + 2 * VM_PORTS + 2 * VM_USB_AUTO], hds[4] = "", shv[VM_SHARES][VM_TAG_MAX + VM_PATH_MAX + 8], pv[VM_PORTS][48], br[VM_IFNAME_MAX + 1] = "", sv[16], sm[16], sd[16], name[VM_NAME_MAX + 8] = "", net[16] = "", iso[PATH_MAX] = "";
     int n = 0, ok = 1;
     args[n++] = "lord-vm"; args[n++] = "--set"; args[n++] = dir;
     JSValue v = JS_GetPropertyStr(c, argv[1], "name");
@@ -1868,6 +1872,22 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     v = JS_GetPropertyStr(c, argv[1], "kernelBoot");
     if (JS_IsBool(v)) { args[n++] = "--kernel-boot"; args[n++] = JS_ToBool(c, v) ? "on" : "off"; }
     else if (!JS_IsUndefined(v)) ok = 0;
+    JS_FreeValue(c, v);
+    /* the guest user who owns what the machine writes in its shared and transfer folders (schema 24, #498):
+     * shareOwnerUid and shareOwnerGid, 1 to 60000 each (gid the uid when left out), or 0 for the default (1000) */
+    char own[32];
+    v = JS_GetPropertyStr(c, argv[1], "shareOwnerUid");
+    if (JS_IsNumber(v)) {
+        int64_t ou = -1, og = -1;
+        JS_ToInt64(c, &ou, v);
+        JSValue w = JS_GetPropertyStr(c, argv[1], "shareOwnerGid");
+        if (JS_IsNumber(w)) JS_ToInt64(c, &og, w); else if (JS_IsUndefined(w)) og = ou; else ok = 0;
+        JS_FreeValue(c, w);
+        if (ou == 0 && og == 0) snprintf(own, sizeof own, "default");
+        else if (vfs_owner_ok(ou) && vfs_owner_ok(og)) snprintf(own, sizeof own, "%d:%d", (int)ou, (int)og);
+        else ok = 0;
+        if (ok) { args[n++] = "--share-owner"; args[n++] = own; }
+    } else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     char kfile[PATH_MAX], ifile[PATH_MAX], kcmd[VM_KBOOT_CMDLINE_MAX + 1];
     v = JS_GetPropertyStr(c, argv[1], "kernel");
@@ -4479,7 +4499,7 @@ static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     }
     set_str(c, o, "cdMessage", s->cd_msg);
     set_str(c, o, "notice", s->notice == VMN_NET_LOST ? "network-lost" : s->notice == VMN_RECOVERED ? "recovered" : s->notice == VMN_NET_BACK ? "network-back"
-                          : s->notice == VMN_IDENTITY ? "identity" : s->notice == VMN_SHARE_LOST ? "share-lost" : "");
+                          : s->notice == VMN_IDENTITY ? "identity" : s->notice == VMN_SHARE_LOST ? "share-lost" : s->notice == VMN_OWNER ? "owner" : "");
     set_int(c, o, "noticeCode", s->notice_code);
     set_int(c, o, "noticeSeq", s->notice_seq);
     if (s->job_kind) {
@@ -4768,6 +4788,23 @@ static JSValue f_rename(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     if (s) JS_FreeCString(c, s);
     if (!ok) return JS_NewInt32(c, 0);
     char *args[] = { "lord-vm", "--rename", dir, name, NULL };
+    return JS_NewInt32(c, spawn_job(args, dir));
+}
+
+/* shareOwner(dir, uid, gid) → job id: lord-vm --share-owner, the guest user who owns what the machine writes in its
+ * shared and transfer folders (schema 24, #498), also while it runs (through its lord-vm); applied at the next start.
+ * uid and gid 1 to 60000, or both 0 for the default (1000) */
+static JSValue f_share_owner(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX], own[32];
+    int64_t u = -1, g = -1;
+    if (argc < 3 || machine_dir(c, argv[0], dir, sizeof dir) || !JS_IsNumber(argv[1]) || !JS_IsNumber(argv[2])) return JS_NewInt32(c, 0);
+    JS_ToInt64(c, &u, argv[1]);
+    JS_ToInt64(c, &g, argv[2]);
+    if (u == 0 && g == 0) snprintf(own, sizeof own, "default");
+    else if (vfs_owner_ok(u) && vfs_owner_ok(g)) snprintf(own, sizeof own, "%d:%d", (int)u, (int)g);
+    else return JS_NewInt32(c, 0);
+    char *args[] = { "lord-vm", "--share-owner", dir, own, NULL };
     return JS_NewInt32(c, spawn_job(args, dir));
 }
 
@@ -6833,7 +6870,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("cloneInfo", 1, f_clone_info), JS_CFUNC_DEF("clone", 2, f_clone), JS_CFUNC_DEF("compact", 2, f_compact),
     JS_CFUNC_DEF("storage", 0, f_storage), JS_CFUNC_DEF("record", 1, f_record), JS_CFUNC_DEF("console", 1, f_console),
     JS_CFUNC_DEF("shell", 3, f_shell), JS_CFUNC_DEF("guestNotes", 1, f_guest_notes), JS_CFUNC_DEF("guestLinkAnswer", 3, f_guest_link_answer),
-    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("transferWrite", 1, f_transfer_write), JS_CFUNC_DEF("setTransferWrite", 2, f_set_transfer_write), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
+    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("transferWrite", 1, f_transfer_write), JS_CFUNC_DEF("setTransferWrite", 2, f_set_transfer_write), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("shareOwner", 3, f_share_owner), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
     JS_CFUNC_DEF("clipboardApply", 2, f_clip_apply), JS_CFUNC_DEF("clipboardSendHost", 2, f_clip_send_host),
     JS_CFUNC_DEF("clipboardGate", 3, f_clip_gate), JS_CFUNC_DEF("clipboardAnswer", 3, f_clip_answer), JS_CFUNC_DEF("clipboardPreview", 2, f_clip_preview), JS_CFUNC_DEF("sendFile", 3, f_send_file), JS_CFUNC_DEF("files", 1, f_files), JS_CFUNC_DEF("received", 1, f_received), JS_CFUNC_DEF("receiveCancel", 2, f_receive_cancel), JS_CFUNC_DEF("fileCancel", 2, f_file_cancel), JS_CFUNC_DEF("removeBase", 1, f_remove_base),
     JS_CFUNC_DEF("importPlan", 2, f_import_plan), JS_CFUNC_DEF("importMachine", 1, f_import), JS_CFUNC_DEF("importInfo", 1, f_import_info),
