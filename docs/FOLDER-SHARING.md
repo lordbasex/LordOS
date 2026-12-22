@@ -1,9 +1,13 @@
 # Sharing folders on the local network (design, GitHub #528)
 
-**Status: design, waiting for the maintainer's approval. Nothing here is built.** The maintainer said yes to the
-feature on one condition: it lives in Settings → Sharing and is handled the way SSH is there today
-([REMOTE.md](REMOTE.md), "Remote login (SSH)"). It needs a new security exception, so this document is what there is
-to approve. The exact text proposed for `AGENTS.md` is in [section 16](#16-proposed-agentsmd-text).
+**Status: approved by the maintainer on 2026-12-22, in development. No release has it.** It ships in the version after
+0.8.10.3. It lives in Settings → Sharing and is handled the way SSH is there today ([REMOTE.md](REMOTE.md), "Remote
+login (SSH)"). The security exception is in `AGENTS.md`, "Folder sharing (GitHub #528)"; where the two differ,
+`AGENTS.md` wins.
+
+The maintainer's four decisions (section 19): `smbd` never runs as root; the sharing password is separate from the login
+password; guests only read and are off by default; and sharing pauses by itself away from the network where it was
+turned on, from the first version that ships.
 
 LordOS is already an SMB **client**: Files → Network finds shares (`lord-lan`) and mounts them (`share-mount`,
 [FILES.md](FILES.md), "Network"). This is the other direction: a **server**, so that Windows, macOS, Linux and phones
@@ -11,7 +15,7 @@ open a folder of this computer.
 
 ## 1. Summary
 
-| Question | Proposal |
+| Question | Answer |
 |---|---|
 | Engine | Debian's Samba, installed on demand by the package engine. Not ksmbd, not our own |
 | How it runs | LordOS's own unit, `lordos-fileshare.service`, as the unprivileged system user `lordos-share`, **never as root**. Debian's `smbd`, `nmbd` and `samba-ad-dc` stay masked |
@@ -21,7 +25,9 @@ open a folder of this computer.
 | Guests | Off by default, per folder, read only |
 | Protocol | SMB 3 and encryption by default; an "older devices" choice goes down to SMB 2.1, signed. Never SMB 1 |
 | Network | Private and link-local addresses only, enforced by the kernel on the unit's cgroup |
+| Other networks | Sharing pauses by itself away from the network where it was turned on |
 | New root code | Seven closed `admin.c` actions and one small mount helper started only by the unit |
+| New unprivileged code | `lord-sharenet`, which recognises the network (section 11.2) |
 | New linked libraries | None |
 
 ## 2. What was asked
@@ -92,7 +98,9 @@ All of it is in **Settings → Sharing**, after "Remote login (SSH)".
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-6. **Files** (stage 3): "Share on the Network…" in a folder's menu only opens this page with the folder filled in. It
+6. **On another network** the switch stays on and the page says "Paused: this isn't a network where you share", with
+   the network's name and **Share here too**. A notice says it once per network.
+7. **Files** (stage 3): "Share on the Network…" in a folder's menu only opens this page with the folder filled in. It
    changes nothing by itself, so Files gets no new power. A shared folder shows a small badge.
 
 Someone who isn't an administrator sees the switch's state and the administrator note, as on the SSH section. All
@@ -163,7 +171,7 @@ A stale `smbd.pid` stopped the next start once, so lock, cache and pid folders g
 ext4 and btrfs as real root, arm64. That is stage 0, before any product code.
 
 **If stage 0 fails** on something that can't be fixed, the work stops and comes back to the maintainer. Running
-`smbd` as root is not a fallback covered by this approval.
+`smbd` as root is not a fallback: the approval says never.
 
 ## 5. The service
 
@@ -173,7 +181,9 @@ ext4 and btrfs as real root, arm64. That is stage 0, before any product code.
 [Unit]
 Description=LordOS folder sharing (Settings → Sharing)
 Documentation=file:/usr/share/doc/lordos/FOLDER-SHARING.md
-After=network.target local-fs.target
+BindsTo=lordos-fileshare-net.service
+After=network.target local-fs.target lordos-fileshare-net.service
+ConditionPathExists=/run/lordos-fileshare-net/here
 ConditionPathExists=/etc/lordos/fileshare/smb.conf
 ConditionPathExists=/usr/sbin/smbd
 
@@ -222,10 +232,9 @@ IPAddressAllow=127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0
 TasksMax=512
 MemoryHigh=512M
 MemoryMax=1G
-
-[Install]
-WantedBy=multi-user.target
 ```
+
+It has no `[Install]`: section 11.2 says what starts it.
 
 The shares are mounted under `/run/lordos-fileshare/s/<n>`. smbd starts its own RPC helpers
 (`/usr/libexec/samba/samba-dcerpcd`, `rpcd_*`) to answer "what do you share?", so the unit can't forbid exec; they stay
@@ -259,11 +268,11 @@ In a new `server/src/share/fileshare_admin.c`, table `FILESHARE_ADMIN_ACTIONS`. 
 | Action | Argument | What it does |
 |---|---|---|
 | `fileshare-prepare` | none | Refuses with `fileshare.otherSamba` if Samba is already in use here (section 12). Else links `smbd`, `nmbd`, `samba-ad-dc` and `winbind` `.service` in `/etc/systemd/system` to `/dev/null` where nothing is there yet, and notes which ones it made |
-| `fileshare-set` | `on` or `off` | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, `systemctl enable --now lordos-fileshare.service` and the announcement. off: `disable --now`, announcement removed |
+| `fileshare-set` | `on` or `off` | on: needs smbd, at least one share and a password for its owner; writes the configuration, checks it, remembers the networks connected now (section 11.2), `systemctl enable --now` of the two units of section 11.2 and the announcement. Sent again on another network, it adds that one ("Share here too"). off: `disable --now`, announcement removed, networks forgotten |
 | `fileshare-folder` | `set`, name, path, `ro`\|`rw`, people, `0`\|`1` (guests) — or `remove`, name | adds, changes or removes one share of the **calling** user |
 | `fileshare-password` | `set`, user, password — or `remove`, user | the sharing password of a person's account (uid 1000–59999) |
 | `fileshare-devices` | `recent` or `older` | section 9 |
-| `fileshare-status` | none | read only: on or off, the shares and whether each is available, who has a password (never a hash), the devices choice |
+| `fileshare-status` | none | read only: on, paused or off, the shares and whether each is available, who has a password (never a hash), the devices choice |
 | `fileshare-remove` | none | section 13 |
 
 Installing Samba is not one of them. The page calls the existing `pkg-install samba`, as SSH does, between
@@ -291,6 +300,7 @@ in `/etc/passwd`.
 |---|---|---|
 | `/etc/lordos/fileshare/shares` | root, 0600 | the shares: number, owner's uid and name, name, path, inode, access |
 | `/etc/lordos/fileshare/smb.conf` | root:lordos-share, 0640 | generated, never edited |
+| `/etc/lordos/fileshare/networks` | root, 0600 | the networks where it is on (section 11.2) |
 | `/etc/lordos/fileshare/masked` | root, 0600 | the masks LordOS made |
 | `/etc/avahi/services/lordos-fileshare.service` | root, 0644 | the announcement, only while on |
 | `/var/lib/lordos-fileshare/` | lordos-share, 0700 | the password database and Samba's state |
@@ -443,16 +453,61 @@ the kernel runs on every packet of the service, and nothing in smbd can turn it 
 
 The ranges are fixed in the unit. No action or field changes them.
 
+### 11.2 Only where it was turned on
+
 **A private address is not a trusted network.** A café's Wi-Fi also uses 192.168.x.x. There, the password, signing and
-encryption protect the folders, but the computer is visible and guest folders are open. Stage 3 adds **"Only on this
-network"**, on by default: when sharing is turned on, LordOS remembers the current network (the Wi-Fi name and its
-security, or the wired gateway's address and hardware address) and stops the service on any other, with a notice: "Folder sharing is paused
-on *Café*. [Share here too]". `lord-netd` knows when the network changes. Until stage 3 ships, a release doesn't
-offer guests.
+encryption protect the folders, but the computer is visible and guest folders are open. So sharing runs only on the
+networks where an administrator turned it on. On any other it pauses, and **it never starts on a new network alone**.
 
-These identities can be imitated by someone who tries, so it is a convenience against forgetting, not a wall.
+**How a network is recognised.** A Wi-Fi name is not enough: anyone can give a phone the name of your home. These must
+all match:
 
-### 11.2 Being found
+| | Wi-Fi | Wired |
+|---|---|---|
+| Kind | the network has a personal password: WPA2 or WPA3 (PSK or SAE), read from the access point in use | a cable |
+| Name | the exact bytes of its name | none |
+| Router | the default gateway's address and hardware address | the same |
+
+- **What stops a copied name is the password.** In WPA2 and WPA3 both ends prove they know it, without sending it. An
+  access point with your network's name and not its password never finishes connecting, so the computer has no address
+  there and there is nothing to recognise. LordOS never joins an open network with the saved entry of one that has a
+  password.
+- **A Wi-Fi without a personal password is never remembered**: open, OWE ("enhanced open"), WEP, the first WPA, or a
+  company sign-in (802.1X). In the first ones nobody proves anything; in the last the proof depends on a certificate
+  check LordOS can't see from here. Turning sharing on there is refused, and the page says why.
+- **The router's hardware address** tells apart two networks that share a name and kind, such as a maker's default
+  name. It can be read off the air and copied, so it is an addition and not the proof.
+- **What is left:** someone who knows the Wi-Fi password can imitate the network completely, and a cable proves
+  nothing, so someone who controls the wired network can imitate it if they know the router's address. Passwords,
+  signing and encryption still stand there.
+- The access point's own address (BSSID) isn't used: homes with several access points would pause on walking about.
+
+**Every network counts.** smbd listens on all of them, so with a cable at home and a café's Wi-Fi at once, sharing
+pauses. Looked at: every interface with an address that is a network card, or a bridge, bond or VLAN over one. Virtual
+machines' and containers' own bridges and VPN tunnels don't count; a VPN's peers are local, as in 11.1. A network
+without a router can't be recognised, and sharing doesn't start on it.
+
+**When in doubt it is paused:** no router seen yet, an unreadable list, an error reading the network. After a boot it
+starts once the router has been seen.
+
+**How it is done, without more root.** `lord-netd` may only do network actions (`AGENTS.md`), so it isn't used.
+
+- **`lordos-fileshare-net.service`** runs `lord-sharenet`: libc only, a throw-away user (`DynamicUser=yes`), no
+  capability, `IPAddressDeny=any`, netlink sockets only, no homes in view. systemd hands it the list of networks
+  (`LoadCredential`). It asks the kernel what is connected, and creates `/run/lordos-fileshare-net/here` while every
+  network is a known one. When that stops being true it exits. It starts nothing and stops nothing itself.
+- **`lordos-fileshare.path`** starts smbd's unit when that file appears.
+- **smbd's unit** has `BindsTo=` on the first: systemd stops it as soon as `lord-sharenet` exits, for whatever reason,
+  a crash included. `ConditionPathExists=` keeps it from being started by hand on another network.
+- systemd restarts `lord-sharenet`, which waits for a known network again.
+
+It writes what it sees to `/run/lordos-fileshare-net/state` (the kind and name of the network and whether it is known)
+for the page and the notice: "Folder sharing is paused on *Café*. [Share here too]". The button is
+`fileshare-set on`, by an administrator. Root works out the network again by itself: nothing from the page or from
+`lord-sharenet` is written to the list. At most 16 networks. Turning sharing off forgets them all, so turning it on
+again starts with the network of that moment.
+
+### 11.3 Being found
 
 | | mDNS (`_smb._tcp`) | WS-Discovery |
 |---|---|---|
@@ -513,6 +568,7 @@ connected.
 | A hole in smbd used from the network before signing in | not root, one capability, no home in view, private addresses only | reads and changes the shared folders (all owners'), steals the sharing hashes |
 | From there, towards the system | sandbox, no new privileges, no namespaces, no devices, D-Bus not in view | kernel holes, as with any process |
 | Someone on the internet | the address filter | none by this path; a VPN peer counts as local |
+| A Wi-Fi that copies the name of yours | the password both ends prove, the kind of network, the router's address | someone who knows the Wi-Fi password; a wired network someone else controls |
 | Guessing passwords | 10 characters, block after 10 tries, not the login password | slow guessing of a weak password |
 | Listening or changing traffic | encryption or signing | "older" devices and guests can be read |
 | A stolen password database | separate password | the shares, if the guess works |
@@ -524,39 +580,14 @@ connected.
 | Ransomware on another computer | read only unless chosen | a visitor who may write may destroy; Backups |
 | Filling the disk | only people who may write | no quota |
 
-## 16. Proposed AGENTS.md text
+## 16. The approved exception
 
-To be added only once approved, with the date filled in:
+The maintainer approved the exception on 2026-12-22. Its text is in `AGENTS.md`, "Folder sharing (GitHub #528)", which
+is the binding one: this section no longer keeps a copy that could drift from it. The addition to the proposal is the
+pause on other networks, from the first version.
 
-> - **Folder sharing (GitHub #528, `server/src/share/`, docs/FOLDER-SHARING.md; approved by the maintainer on
->   YYYY-MM-DD).** Settings → Sharing shares folders over SMB with Debian's Samba, installed by `pkg-install samba`,
->   linked by nothing of LordOS.
->   - **smbd never runs as root.** LordOS's own `lordos-fileshare.service` runs `/usr/sbin/smbd` as the system user
->     `lordos-share` with only `CAP_NET_BIND_SERVICE`, TCP 445 only, `ProtectHome=yes`, and `IPAddressDeny=any` with
->     loopback, RFC 1918, link-local and unique-local addresses allowed. Never widen the addresses, the capabilities or
->     the view, never make them configurable, and never unmask or configure Debian's `smbd`, `nmbd`, `winbind` or
->     `samba-ad-dc`. `/etc/samba` and `/var/lib/samba` are never read or written, except to see that Samba is in use.
->   - **Admin actions** (`fileshare_admin.c`, `FILESHARE_ADMIN_ACTIONS`; administrators only, never `A_ANYONE`):
->     `fileshare-prepare`, `fileshare-set on|off`, `fileshare-folder set|remove`, `fileshare-password set|remove`,
->     `fileshare-devices recent|older`, the read-only `fileshare-status`, `fileshare-remove`. They run only
->     `/usr/bin/systemctl`, `/usr/bin/testparm` and, as `lordos-share`, `/usr/bin/pdbedit`, with fixed arguments and an
->     account name found in passwd. `smb.conf` is generated from closed fields; a path or any other text of the person
->     is never written to it, except a share name from the closed character set. No option for extra Samba settings.
->   - **Folders:** the calling administrator's own, inside their home (and their disks under `/media/<user>`), never the
->     home itself, a hidden component, the Machines library, a network or FUSE mount, or anything
->     `fsops_protected_resolved` refuses. Checked on the root side when shared and at every start.
->   - **`lord-sharemount up|down`** (root, libc only; started only by the unit, `+` lines): reads the root-owned
->     `/etc/lordos/fileshare/shares`, opens each folder as its owner without following links, and mounts it, not
->     recursively, id-mapped from the owner to `lordos-share`, `nosuid,nodev,noexec`, under
->     `/run/lordos-fileshare/s/<n>`. No other source, target or option; no program, no socket.
->   - **Passwords:** Samba's own database in `/var/lib/lordos-fileshare` (0700), never the login password (refused when
->     equal). Typed into secret fields: `lord.fileshare.setPassword(user, handle, repeat)` is a consumer that builds the
->     request in C; the text goes to `pdbedit` on standard input, never in argv, a file or a log.
->   - **Guests:** off by default, per folder, always read only. SMB 1, NTLMv1, NetBIOS and unsigned sessions of people
->     with a password: never.
->   - **Discovery:** one fixed avahi service file, only while on. WS-Discovery is a separate approval.
->   - `user-del` and `user-add` drop a uid's shares and password. `fileshare.` and `fileshare-*` are person-only
->     (`hands_native_guard`); Settings → Sharing stays in `NEVER_SETTINGS`. No broker verb, no app reaches it.
+If the sandboxed unit needs any capability, address, path or privilege that isn't in that entry, the work stops and
+asks.
 
 The dependency table in [ARCHITECTURE.md](ARCHITECTURE.md) gets a note beside Xwayland's: Samba is a separate program,
 installed on demand, linked by nothing.
@@ -570,9 +601,12 @@ installed on demand, linked by nothing.
   during `up`, a nested mount, a file system without id maps, `down` leaving nothing.
 - **`tests/fileshare_smb_e2e.sh`** (network namespace, needs Samba; else "skipped: needs samba"): everything in 4.2's
   table with the generated configuration, plus lockout, and `lord-lan` with `share-mount` as a client.
+- **`build/sharenet-test`** (no root): what counts as the same network, over recorded kernel answers: copied name on an
+  open network, the same name with another router, no router, two networks at once, bridges and tunnels, hostile and cut
+  netlink messages and access point data (fuzzed), the list of networks.
 - **JS model test:** states of the page, texts, guests forcing read only.
 - **On a local test VM:** unit under its full sandbox, `systemd-analyze security`, a source address outside the allowed
-  ranges dropped, install never opening port 445 before we do, restart, two users, `user-del`, remove and compare.
+  ranges dropped, the pause when the network changes and at a boot on another one, install never opening port 445 before we do, restart, two users, `user-del`, remove and compare.
 - **Real clients:** Windows 11 24H2, macOS, a phone, LordOS to LordOS. What can't be tested is written as not tested.
 - **Hands:** every new native and action refused to an agent.
 - Claude Security on the whole change before it is merged.
@@ -586,24 +620,23 @@ waiting for real devices. They are estimates, not measurements.
 |---|---|---|
 | 0 | Prove it on a VM: the unit as written, port 445, id maps on ext4 and btrfs, a real Windows client, arm64. Goes back to the maintainer if it needs more privilege | 2–3 h |
 | 1 | Root side: actions, `lord-sharemount`, configuration, unit, user, migration, `user-del`, announcement, tests | 5–7 h |
-| 2 | The page, secret fields, all languages, install and remove, VM tests, real clients, Claude Security | 4–6 h |
-| 3 | "Only on this network", guests, disks under `/media`, Files' menu item and badge | 4–5 h |
+| 2 | The page, secret fields, the pause on other networks, all languages, install and remove, VM tests, real clients, Claude Security | 6–9 h |
+| 3 | The guests' switch on the page, disks under `/media`, Files' menu item and badge | 3–4 h |
 | 4 | Windows' Network window (WS-Discovery), if approved | 2–3 h |
 
-Stages 0 to 2 are useful on their own and can ship: folders with a password, on local networks. The change log, the
+Stages 0 to 2 are useful on their own and can ship: folders with a password, on the networks where they were shared.
+Nothing of it goes to `main` before 0.8.10.3 is released. The change log, the
 paper, FAQ and features pages go with the stage that ships.
 
-## 19. Questions
+## 19. Decisions
 
-For the maintainer, with the recommended answer first:
+By the maintainer, on 2026-12-22:
 
-1. **The exception as a whole** (section 16): Samba without root, in our own unit, with one new root helper.
-   *Recommended: yes.* The alternative is Debian's root smbd, less code and a much worse break-in.
-2. **The password:** *a separate sharing password (recommended)*, or allow the login password, easier to remember but
-   kept as a weak hash.
-3. **Guests:** *yes, read only, off by default, in stage 3 (recommended)*, or never.
-4. **Other networks:** *pause outside the network where it was turned on (recommended, stage 3)*, or share on any
-   private network until turned off.
+1. **The exception:** yes, with `smbd` never as root, in our own unit, with one new root helper.
+2. **The password:** a separate sharing password, never the login one.
+3. **Guests:** yes, read only and off by default.
+4. **Other networks:** sharing pauses by itself away from the network where it was turned on, with a button to share
+   there too, **from the first version that ships** (the design had it in stage 3; it is in stage 2).
 
-Taken as decided unless the maintainer says otherwise: administrators only, as with SSH; home folders first and disks
-later; no sharing-only accounts; no guest writing; WS-Discovery left for its own approval.
+Taken as decided with them: administrators only, as with SSH; home folders first and disks later; no sharing-only
+accounts; no guest writing; WS-Discovery left for its own approval.
