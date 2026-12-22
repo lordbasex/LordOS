@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Det gick inte att återställa början av disken",
   "android.binderReady": "Androids systemmoduler är redo",
   "android.binderTightened": "Androids enhet {node} skyddades igen",
-  "android.imageInstalled": "Android-avbild installerad ({slot})",
   "android.running": "Android körs",
   "android.started": "Android startar",
   "android.stopped": "Android stoppades",

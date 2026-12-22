@@ -28,6 +28,8 @@ community**: we don't own every card, so your compatibility reports are how a mo
 | Intel Iris Xe Graphics (Tiger Lake-LP GT2) | `i915`, Mesa `iris` | The desktop works, smooth, with no glitches, composed on the GPU (a Dell Inspiron 15 3511, also in [#272](https://github.com/lordbasex/LordOS/issues/272)) | ◐ Experimental | One community report ([#284](https://github.com/lordbasex/LordOS/issues/284)) |
 | Intel UHD Graphics 600 (Gemini Lake) | `i915`, Mesa `iris` | The desktop works, smooth, with no glitches, composed on the GPU; games were tried | ◐ Experimental | One community report ([#331](https://github.com/lordbasex/LordOS/issues/331)) |
 | Intel Iris Xe Graphics (Raptor Lake-P) | `i915`, Mesa `iris` | Draws the desktop, composed on the GPU, with Secure Boot on; the report says it works with "quite a bit of lag" and doesn't say where | ◐ Experimental | One community report ([#346](https://github.com/lordbasex/LordOS/issues/346)) |
+| NVIDIA GeForce GTX 650 (GK107, Kepler) | `nouveau`, Mesa | The desktop works, smooth, with no glitches, composed on the GPU (`NVE7`); the form ticks AI or compute, but CUDA isn't installed and no compute run is shown | ◐ Experimental | One community report ([#489](https://github.com/lordbasex/LordOS/issues/489), sent three times with [#485](https://github.com/lordbasex/LordOS/issues/485) and [#486](https://github.com/lordbasex/LordOS/issues/486)) |
+| NVIDIA GeForce 210 (GT218, Tesla) | `nouveau`, Mesa | The desktop works, smooth, with no glitches; the report was made from the command line, so it doesn't say how the session was composed. NVIDIA's legacy 340 driver isn't in Debian 13 | ◐ Experimental | One community report ([#457](https://github.com/lordbasex/LordOS/issues/457)) |
 
 More Intel and AMD graphics run LordOS in the community's
 [hardware reports](https://github.com/lordbasex/LordOS/blob/main/docs/HARDWARE-REPORT.md); this page lists the cards
@@ -36,8 +38,9 @@ checked for graphics specifically.
 ## NVIDIA: what works today
 
 - **The free driver is the default.** Any NVIDIA card shows the desktop on Mesa's `nouveau` driver. Settings →
-  Graphics cards marks it *Experimental — not verified on your card model yet*. One community report shows it composing
-  the desktop on the GPU, smooth (a GT 730, Kepler, [#283](https://github.com/lordbasex/LordOS/issues/283)).
+  Graphics cards marks it *Experimental — not verified on your card model yet*. Two community reports show it composing
+  the desktop on the GPU, smooth (a GT 730 and a GTX 650, both Kepler, [#283](https://github.com/lordbasex/LordOS/issues/283), [#489](https://github.com/lordbasex/LordOS/issues/489)), and a third
+  says it is smooth on a GeForce 210 (Tesla, [#457](https://github.com/lordbasex/LordOS/issues/457)).
 - **NVIDIA's own driver is an opt-in**: Store → For this computer offers it for an NVIDIA card while the free driver
   is in use.
 - **The desktop on NVIDIA's driver is experimental.** One community report shows it composed on the GPU, smooth (a GTX

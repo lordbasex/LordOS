@@ -207,7 +207,6 @@
   "install.bios.notRestored": "Nepavyko atkurti disko pradžios",
   "android.binderReady": "Android sistemos moduliai paruošti",
   "android.binderTightened": "Android įrenginys {node} vėl apsaugotas",
-  "android.imageInstalled": "Android atvaizdas įdiegtas ({slot})",
   "android.running": "Android veikia",
   "android.started": "Android paleidžiamas",
   "android.stopped": "Android sustabdytas",

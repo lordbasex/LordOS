@@ -231,12 +231,33 @@ int main(void) {
       T(mp_decide(f, &v_mpl) == NULL);
       dp.swap = 2048;
       fp_test_uefi = 1;
+      mpp_test_esp_boot = 1;          /* another system's EFI/BOOT on that EFI partition: never written to */
       said[0] = 0;
       dry_run(&dp);
       T(strstr(said, "\"-n\",\"2:206848:63121407\",\"-t\",\"2:8304\"") && strstr(said, "\"-n\",\"3:63121408:71510015\",\"-t\",\"3:8300\",\"-c\",\"3:varlog\""));
       T(strstr(said, "{\"op\":\"fstab\",\"mount\":\"/boot/efi\",\"dev\":\"/dev/sda1\",\"fs\":\"vfat\"}") != NULL);
       T(strstr(said, "{\"op\":\"swapfile\",\"mib\":2048}") != NULL);
       T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\nLOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
+      T(!strstr(said, "EFI/BOOT"));
+      /* no EFI/BOOT there (2026-12-21): LordOS's copy on the removable path, between its folder and its entry */
+      mpp_test_esp_boot = -1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\n"
+                     "LOG write {\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/BOOT\"}\n"
+                     "LOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
+      if (!strstr(said, "\"folder\":\"EFI/BOOT\"}\nLOG write {\"op\":\"nvram\"")) printf("dry run said:\n%s", said);
+      /* an EFI partition manual mode formats is LordOS's alone: the removable path whatever was there before */
+      mpp_test_esp_boot = 1;
+      v_mpl.slot[MP_ESP].format = 1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/BOOT\"}\nLOG write {\"op\":\"nvram\"") != NULL);
+      v_mpl.slot[MP_ESP].format = 0;
+      mpp_test_esp_boot = 1;
+      said[0] = 0;
+      dry_run(&dp);                   /* the kept EFI partition's list again, for the checks below */
+      mpp_test_esp_boot = 0;
       T(!strstr(said, "bootcode") && !strstr(said, "biosgrub"));
       T(!strstr(said, "\"op\":\"format\",\"dev\":\"/dev/sda1\""));    /* the kept ESP is never formatted */
 
