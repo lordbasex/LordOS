@@ -67,11 +67,11 @@ In development (the latest release is 0.8.10.2-beta).
     with no driver bound, so it is the second hybrid laptop.
   - **#415, ASUS M3N78-EM desktop** (0.8.9-beta, a live session from USB): Athlon 64 X2 5200+ (K8), the GeForce 8300
     chipset graphics (C77, Tesla, `10de:0848`) on `nouveau` composing on the GPU (`NVAA`), a 4K Samsung TV on HDMI at
-    1920×1080; everything present works. The oldest CPU reported, the first NVIDIA chipset graphics and the first
+    1920×1080; everything present works. The oldest CPU generation reported, the first NVIDIA chipset graphics and the first
     report file made in a live session.
   - **#366, VirtualBox** (0.8.10-beta, upgraded in place): VMSVGA (`vmwgfx`) composed on the CPU (`llvmpipe`, GPU
     *limits*) and a virtual screen without EDID (display *limits*); storage, Ethernet, audio and isolation work. Listed
-    under "Virtual machines"; the reporter's SMB shared folders not opening from Files is noted as open.
+    under "Virtual machines"; the reporter's SMB shared folders not opening from Files is noted as open (#390).
   Two graphics card reports go to the doc and the draft tested-graphics-cards page (`web/content/hardware/gpus.*.md`):
   **#489** (sent three times with #485 and #486), a GeForce GTX 650 (GK107, Kepler) on `nouveau`, composed on the GPU
   (`NVE7`) and smooth, the second Kepler card on `nouveau`; and **#457**, a GeForce 210 (GT218, Tesla) on `nouveau`,
