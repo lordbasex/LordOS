@@ -587,6 +587,7 @@ and on again starts a new list with the network of that moment; said while it is
 | Proposal | **stage 1** | **stage 4**, only if wanted: our own unit, tighter, same address filter |
 
 The announcement carries the computer's name and the port, no folder or person. avahi announces the name already.
+While sharing is paused on another network it is still announced, and the port is closed.
 Without avahi, or before stage 4 in Windows, `\\address` works; the page shows it first.
 
 ## 12. One per computer
