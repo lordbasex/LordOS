@@ -281,6 +281,8 @@ EOF
     run "migration 015 grub-gop" sh tests/migration_grub_gop_test.sh
     # (0.8.10.1) zram swap by default: started once on a running system, never fstab or the swap file
     run "migration 016 zram" sh tests/migration_zram_test.sh
+    # (0.8.10.3) that swap is turned off last at a shutdown: both files, as the package installs them (#500)
+    run "zram at shutdown" sh tests/zram_shutdown_test.sh
     # (0.8.10.1) the memory pressure guard on by default: written once, a later "off" stays off
     run "migration 017 memory-guard" sh tests/migration_memguard_test.sh
     # (0.8.10.3) the Android images became a package: the removed image actions' temporary files go, the images stay
@@ -467,6 +469,13 @@ EOF
         0) ok "files-info-nofreeze (tests/files_info_nofreeze.sh, headless lord-server: Files → Get Info)" ;;
         77) skip "files-info-nofreeze" "build/lord-server, node and the default theme (make, npm run build)" ;;
         *) bad "files-info-nofreeze (tests/files_info_nofreeze.sh, headless lord-server: Files → Get Info)" ;;
+    esac
+    # the end of a session: exit 0, saved clean, and the JavaScript heap not freed object by object (#500)
+    sh tests/exit_speed.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "exit-speed (tests/exit_speed.sh, headless lord-server: SIGTERM, #500)" ;;
+        77) skip "exit-speed" "build/lord-server and the default theme (make, npm run build)" ;;
+        *) bad "exit-speed (tests/exit_speed.sh, headless lord-server: SIGTERM, #500)" ;;
     esac
     # a popup opened again on the same wl_surface, as GTK 4's popovers, against a headless lord-server (#159)
     sh tests/popup_headless.sh >"$T/out" 2>&1
