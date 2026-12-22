@@ -54,9 +54,12 @@ In development (the latest release is 0.8.10.2-beta).
   exception. Up to 60 pictures are kept (`MAX_WALLPAPER_IMAGES`, shared with Files' Set as Wallpaper; 12 before); the
   oldest pushed out of the list now also leave the home folder unless a display or the login screen shows them, and
   while a slideshow of Your pictures runs none of them offers Remove (`idsInUse`). Five new texts in every language.
+  The rule for which pictures stay and which copies are deleted is `myPicturesAfterAdd` in `sdk/wallpapergallery.js`.
   Tests: `slideshow_model_test.mjs` (Your pictures as a category, their ids, a saved `mine`), `wallpaper_gallery_test.mjs`
-  (in use while the slideshow runs) and the new `flow_slideshow_scene.mjs` (Flow draws the slideshow per display and for
-  every display, and a chosen picture ends it). Not checked yet on a real monitor or in a full session.
+  (in use while the slideshow runs; what stays and what is deleted after adding), the new `flow_slideshow_scene.mjs`
+  (Flow draws the slideshow per display and for every display, and a chosen picture ends it) and the new headless
+  `flow_slideshow_mine_scene` (a real `lord-server` drawing two copies in the home folder through `thumb:` sources, then
+  the next change; screenshots checked). Not checked yet on a real monitor, on the GPU path or in a full session.
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
   fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
