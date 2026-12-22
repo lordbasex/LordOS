@@ -99,6 +99,27 @@ In development (the latest release is 0.8.10.2-beta).
   needs. A new "Upload and download side by side" switch (`settings.monitor.menuSideBySide`, off unless chosen, so no
   migration) draws ↑ and ↓ in one larger line instead of two small ones. Every text in all 35 languages. Tests:
   `menubar_model_test.mjs`.
+- **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
+  from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
+  nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
+  (`core/transferred`, the VFS's own remote, not inside a kept folder), and a pass every 2 s while the account is
+  mounted, answering and not paused frees each one only once its upload has fully ended: not changed again (vfsMeta
+  not dirty), not in `vfs/queue`, not being sent, not open by any process of the person's (and not used in the last
+  10 s), not kept; then `operations/stat` must find the cloud's object with the cached copy's size. Who has what open
+  is looked at again right before the copy goes, and `evict()` reads its vfsMeta once more. A file held back by Pause,
+  offline or still uploading keeps its only copy here; one not clean an hour after its upload stays (Free Up Space
+  frees it); at most 4096 waiting per account, 16 checked per pass. An account in sync (all of it kept) and kept
+  folders are unchanged. `cloud_upfree_step`/`cloud_upfree_verified` in `cloud_pure.c` with 16 checks in
+  `cloud-test`; `tests/cloud_integration.sh` gains 11 checks against a local `rclone serve webdav` (a file held by
+  Pause stays, freed once up and read back, a copied folder of six files all freed and whole on the server, a file
+  still open stays until closed, an upload into a kept folder stays), and its U7 check of an account's state after
+  rclone's crashes reads the state again as it is written now (`disabled` and `offWaiting` come between).
+- **Logs: no rclone error per file LordOS freed (#409).** Keeping a folder of files that had been freed logged
+  "<file>: vfs cache: detected external removal of cache file" as an error once per file, though everything worked.
+  rclone has no call to drop a file from its cache (`vfs/forget` only forgets listings; checked in rclone 1.76's
+  source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
+  it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
+  every other rclone line stays. 4 checks in `logfile_test.mjs`.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
@@ -138,6 +159,29 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/installer_disk_model_test.mjs` (the new lines read by `apps/installer/diskmodel.js`). `docs/ISO.md`,
   `docs/PACKAGES.md`, `grubmeta.h`, the paper (§5.6), `docs/PAPER-VALIDATION.md` and the installing feature page say
   the new rule.
+- **Files: searching a big home folder no longer freezes Files and the desktop.** `lord.fs.search` walked the folder on
+  `lord-server`'s interface thread (up to 100,000 entries, 10 folders deep, with no time limit), so typing in Files'
+  search field held input, painting and every window until the walk ended. Files now searches through the new
+  `lord.fs.searchAsync` / `searchNext` / `searchCancel` (`server/src/fssearch.c`): the same walk (`fsops.c`
+  `fs_search_open` / `fs_search_step`, which `lord.fs.search` now also runs, so its answers are unchanged) runs in
+  slices of at most 120 ms or 100 hits on `fsasync.c`'s workers as `FSA_FN` jobs, and the list fills as the hits come.
+  A new keystroke (before the 280 ms pause that starts the new search), leaving the search, closing Files or another
+  scope cancels the walk that runs; a running slice stops between two entries. A change made from Files (a hit renamed,
+  moved to the Trash, a file added) searches again behind the hits shown and swaps them in when that walk ends. The limits stay `lord.fs.search`'s
+  (300 hits in Files, 10 folders deep, 100,000 entries, no hidden names, no links followed, no other filesystem, cloud
+  and network mounts never walked) plus a 10-second limit (30 s at most). The search bar says "Searching…" while it
+  runs, "Showing the first N results; type more of the name to narrow it down" when the limit or the 100,000 entries
+  cut it short, and "Stopped after N s; there may be more results" when the time did (three new `files.*` texts in
+  all 35 languages). No new exception: the folder is resolved and checked on the worker by `fsops_resolve_readable`,
+  as `lord.fs.search` does; only names, sizes and dates come back; JS passes only a search id, and at most four
+  searches are held at once so they never take all six file workers (a fifth is `fs.busy` unless one was left idle
+  for 5 s). Isolated apps (no broker verb) and Search's file results keep the synchronous call. Tests:
+  `build/fssearch-test` (48 checks: hits in several slices, the same count as `lord.fs.search`, depth, limit, the time
+  limit with a test clock, cancel between slices and during one held on its worker, `/proc` and a missing folder
+  refused as before, an empty or over-long text, the four-search cap and the idle drop, and the 100,000-entry stop of
+  the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
+  slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
+  errors, the fallback, and the search bar's notices).
 
 ### Documentation
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
