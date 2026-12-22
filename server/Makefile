@@ -1291,6 +1291,13 @@ build/moddrag-x11: tests/moddrag_x11.c
 build/fsub-client: tests/fsub_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/fsub_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 test: build/fsub-client
+# a GPU app's buffers (GBM, ABGR8888, the driver's layout) on the CPU path, read back on a render node (GitHub #398;
+# tests/gpudmabuf_headless.sh)
+ifeq ($(GPU),1)
+build/gpudmabuf-client: tests/gpudmabuf_client.c $(CLIENT_GEN)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/gpudmabuf_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client $(shell pkg-config --libs gbm)
+test: build/gpudmabuf-client
+endif
 # an X11 app's menus (override-redirect and POPUP_MENU windows) shown, clicked and hidden (GitHub #209; tests/xpopup_headless.sh)
 build/xpopup-x11: tests/xpopup_x11.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE $(WARN) -std=c11 -o $@ tests/xpopup_x11.c -lxcb
