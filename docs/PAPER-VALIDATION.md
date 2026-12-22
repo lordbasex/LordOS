@@ -455,6 +455,16 @@ claimed to work for users; nothing was tried on real hardware.
 | 5.1 | Every guest user can create files in a writable share or the transfer folder, each one the person's own on this computer; the chosen owner in the guest has full use, the others create and delete but don't rewrite | Test (`build/vmvfsargs-test`, `build/xferguest-test`, `build/vm-test`); a real Debian 13 guest under KVM on a PROXMOX2 test VM (virtiofsd 1.13.2, guest uids 1000, 1001, 1002, root) | Holds in tests and on one test VM |
 | 5.1 | An owner other than 1000 takes rewriting away from uid 1000, its own files included, and Configure and the window's offer say so | The same test VM (uid 1000 couldn't rewrite with owner 1001); the warning's text and its key in `vm_model_test.mjs` | Holds on one test VM; the warning not seen on a desktop |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21): Spanish (Spain), `es-ES` (#405)
+
+§4.4's paragraph ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 4.4 | Spanish (Spain) is complete: 19,189 keys, tú, no vos form; its own 46 Help articles | Test (`node tools/i18n-check.mjs`: `es-ES: 19189/19189 keys`, placeholders and plurals checked; `tools/voseo-check.mjs` run by it: no vos form or Rioplatense word; `tests/es_es_test.mjs`) | Holds for the catalogs; spot-checked by the author, not reviewed by a native speaker from Spain yet; not seen on screen |
+| 4.4 | `es_ES.UTF-8` starts in es-ES, any other Spanish country in es; plain Spanish without a region gets `es_AR` | Test (`tests/localename_test.mjs`, `build/webapp-test`'s `weblang_id`, `build/firstrun-test`); Code (installer plan, `lordos-live-prep`, the Pi's `firstboot`) | Holds in tests; the ISO and Pi paths not booted |
+| 4.4 | A text es-ES lacks comes from es before the other preferred languages and English | Test (`tests/lang_chain_test.mjs`, over the real catalogs) | Holds in tests |
+
 ## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
 
 §5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.

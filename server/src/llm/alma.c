@@ -72,6 +72,7 @@ int alma_lang(const char *word, char code[16]) {
         if (!strcmp(f, NAMES[i][0])) { strcpy(code, NAMES[i][1]); return 0; }
     if (!strcmp(f, "zh-hans") || !strcmp(f, "zh") || !strcmp(f, "zh_cn") || !strcmp(f, "zh-cn")) { strcpy(code, "zh-Hans"); return 0; }
     if (!strcmp(f, "zh-hant") || !strcmp(f, "zh_tw") || !strcmp(f, "zh-tw")) { strcpy(code, "zh-Hant"); return 0; }
+    if (!strcmp(f, "es-es") || !strcmp(f, "es_es")) { strcpy(code, "es-ES"); return 0; }   /* Spanish (Spain), #405 */
     /* a code, with a region dropped: "pt_BR", "en-US" */
     char c[8];
     size_t k = strcspn(f, "_-.");

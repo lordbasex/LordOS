@@ -82,6 +82,42 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/files_sidebar_model_test.mjs` (master switch, all on/off, empty sections) and four new checks in
   `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
   on).
+- **Spanish (Spain), `es-ES`, as its own interface language (#405).** LordOS's Spanish is Rioplatense (voseo:
+  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español" on the login
+  screen, in the installer, in Settings → Language & Region → Add language… and in the Imager. The live ISO and the
+  Raspberry Pi's first start take `lordos.lang=es-ES` on the kernel line; the ISO's boot menu gets no entry of its own,
+  because its theme shows at most eight entries and has no scrollbar (`tests/livestart_test.mjs`). It is complete, like every LordOS
+  language: all 19,189 keys of `assets/locales/es-ES` (i18n-check `19189/19189`), the 46 Help articles
+  (`assets/help/es-ES`) and the sandboxed apps' catalogs, in tú ("Mantén", "arrastra", "puedes") and with the words
+  Spain uses: ordenador (with its gender: "este ordenador"), ratón, móvil, portátil, aquí, añadir, pulsar, vídeo,
+  tarjeta gráfica and tarjeta de red. The first draft was made by `tools/es-es/convert.mjs` from the Spanish texts, word
+  by word from a reviewed table (stem changes and irregular forms: "volvé" → "vuelve", "hacé" → "haz", "apagala" →
+  "apágala") plus per-key corrections, and then spot-checked (not every string was read; it awaits a native review from Spain); run without arguments, it adds to es-ES only the keys es gains
+  later, so the language stays complete each release. `tools/voseo-check.mjs`, run by `tools/i18n-check.mjs`, fails
+  on any vos form or Rioplatense word left in es-ES.
+  - **Fallback:** a text es-ES lacks is taken from Spanish, then from the other preferred languages and English
+    (`sdk/langchain.js`: es-ES → es → … → en; before, a regional id went straight to the next preferred language).
+    Help shows es-ES's own articles, and lord-server's Help reader now accepts an upper-case language folder.
+  - **Region:** es-ES's region is `es_ES`, and `es_ES.UTF-8` now means es-ES wherever LordOS picks the language from
+    the locale (a first session with no saved language, the login screen, which follows `/etc/default/locale`, and
+    the command-line tools' messages); every other Spanish country (`es_AR`, `es_MX`…) stays Spanish. Plain Spanish
+    without a region chosen now gets its own region, `es_AR` (its `meta.json`), instead of `es_ES`: the installer, the
+    live ISO, the Raspberry Pi's first boot and the Imager's first-run file. **A computer installed in Spanish before
+    with `es_ES` keeps Spanish on its desktop (the language is saved in settings.json) and on its login screen: per-user
+    settings migration 13 marks a login screen that showed Spanish (`loginCarryEs`), and on an `es_ES` computer with no
+    pick of its own the screen keeps Spanish as its pick (`themes/greeter/language.js`; picking es-ES or the computer's
+    language in its menu follows the computer again).** What does change there: a new account's first session, the
+    command-line tools' messages and lord-web's catalogs follow `es_ES` into Spanish (Spain); Settings changes either.
+    Launched Linux apps get `LANGUAGE=es_ES:es`.
+  - **Everywhere a language is named:** Alma and Hands name it "Spanish (Spain)" (`llm/agent.c`, the closed table, and
+    `sdk/almahandsmodel.js`); ✨ AI can translate into it and answers Mail summaries in it (`llm/writing.c`), and Alma's
+    command line takes `es-es`; Android starts in `es-ES`; OCR and dictation use Spanish; every `languages.json` names
+    it ("Español de España", "European Spanish"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
+    file (`lordos-firstrun`) takes `lang=es-ES`.
+  - **Tests:** `tests/lang_chain_test.mjs` (the fallback order over the real catalogs), `tests/es_es_test.mjs` (the
+    conversion, the issue's examples, the check), and new cases in `localename_test.mjs`, `uilangenv_test.c`,
+    `webapp_test.c`, `firstrun_test.c`, `llm_engine_test.c`, `android_sys_model_test.mjs`, `writing_model_test.mjs`,
+    `ai_store_test.mjs`, `greeter_language_test.mjs` (the carry) and `keyboard_default_test.mjs` (migration 13).
 
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's

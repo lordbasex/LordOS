@@ -48,6 +48,17 @@ eq('a language LordOS lacks', languageOfLocale('de_DE.UTF-8', IDS), '');
 eq('C locale', languageOfLocale('C.UTF-8', IDS), '');
 eq('empty locale', languageOfLocale('', IDS), '');
 eq('no ids', languageOfLocale('es_AR.UTF-8', null), '');
+// Spanish (Spain), es-ES (#405): its own country goes to it, every other Spanish country to es (voseo)
+const ES = ['en', 'es', 'es-ES', 'pt'];
+eq('Spanish of Spain', languageOfLocale('es_ES.UTF-8', ES), 'es-ES');
+eq('Spanish of Spain, no codeset', languageOfLocale('es_ES', ES), 'es-ES');
+eq('Spanish of Argentina', languageOfLocale('es_AR.UTF-8', ES), 'es');
+eq('Spanish of Mexico', languageOfLocale('es_MX.UTF-8', ES), 'es');
+eq('Spanish without a country', languageOfLocale('es', ES), 'es');
+eq('Spanish of Spain without es-ES', languageOfLocale('es_ES.UTF-8', ['en', 'es']), 'es');
+eq('Spanish of Mexico with only es-ES', languageOfLocale('es_MX.UTF-8', ['en', 'es-ES']), 'es-ES');
+eq('Catalan of Spain is not es-ES', languageOfLocale('ca_ES.UTF-8', ES), '');
+eq('language of es-ES', localeLanguage('es-ES'), 'es');
 eq('glibc language of zh-Hant', localeLanguage('zh-Hant'), 'zh');
 eq('glibc language of pt', localeLanguage('pt'), 'pt');
 

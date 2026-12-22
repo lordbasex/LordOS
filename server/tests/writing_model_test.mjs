@@ -42,6 +42,7 @@ item.submenu[6].onClick();
 eq('each row names a fixed action', picks, [['fix', null], ['translate', 'en']]);
 eq('too long: disabled, no submenu', writingMenuItem({ tr, langName: String, targets: [], onAction() {}, long: true }), { label: '✨ writing.menu.ai', disabled: true, hint: 'writing.menu.tooLong' });
 eq('targets: interface language, spelling languages, then common ones, at most ten', translateTargets('pt', ['pt_BR', 'de_DE', 'xx_YY']), ['pt', 'de', 'en', 'es', 'fr', 'it', 'zh-Hans', 'ja']);
+eq('targets: Spanish (Spain) offers itself, then Spanish (#405)', translateTargets('es-ES', []).slice(0, 2), ['es-ES', 'es']);
 eq('every target is one lord-server knows', translateTargets('ar', ['fa', 'ur']).every((l) => TRANSLATE_LANGS.includes(l)), true);
 const here = fileURLToPath(new URL('../../assets/locales', import.meta.url));
 eq('the targets are the interface languages', [...TRANSLATE_LANGS].sort(), readdirSync(here).filter((d) => !d.startsWith('.')).sort());

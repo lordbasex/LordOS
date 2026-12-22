@@ -155,6 +155,8 @@ eq('busySince cleared when not busy', M.step({ phase: 'running', windows: 1, idl
 eq('locale es + es_AR', M.androidLocaleTag('es', 'es_AR'), 'es-AR');
 eq('locale zh-Hant + zh_TW', M.androidLocaleTag('zh-Hant', 'zh_TW'), 'zh-Hant-TW');
 eq('locale en + es_AR: the region left out', M.androidLocaleTag('en', 'es_AR'), 'en');
+eq('locale es-ES + es_AR: the language wins (#405)', M.androidLocaleTag('es-ES', 'es_AR'), 'es-ES');
+eq('locale es-ES alone', M.androidLocaleTag('es-ES', ''), 'es-ES');
 eq('locale es + es_419', M.androidLocaleTag('es', 'es_419'), 'es-419');
 eq('locale junk', [M.androidLocaleTag('english', ''), M.androidLocaleTag('', 'es_AR'), M.androidLocaleTag('es;x', '')], ['', '', '']);
 eq('settings of', M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }),

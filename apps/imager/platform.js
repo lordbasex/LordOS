@@ -126,7 +126,7 @@ export const platform = {
   defaults() {
     const s = settings.get();
     const kb = keyboard.active?.() || {};
-    const lang = ['en', 'es', 'pt', 'fr', 'it'].includes(s.language) ? s.language : 'en';
+    const lang = ['en', 'es', 'pt', 'fr', 'it', 'es-ES'].includes(s.language) ? s.language : 'en';
     let zone = '';
     try { zone = lord.time.zone() || ''; } catch { /* keep empty */ }
     const region = (s.region || '').split('_')[1] || '';

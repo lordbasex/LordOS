@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
 import { makeInbox } from './inbox.js';
 import { loginLanguage, menuPick } from './language.js';
+import { parentLanguage } from '../../sdk/langchain.js';
 import { ROW_H, PAD, BORDER, ANCHOR_BOTTOM, listHeight, viewHeight, offsetToShow, openOffset, navItems, pageIndex, searchListHeight, searchPanelWidth } from './popup.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
@@ -330,9 +331,10 @@ function Greeter() {
         // language: the computer's, at every hello, unless one was picked in this screen's menu (language.js, #341;
         // zh_TW → zh-Hant; no catalog, or a partial language without this screen's texts yet: English)
         const lng = loginLanguage({ pick: settings.get().loginLanguage, locale: m.lang, shipped: languages().filter((l) => !l.user).map((l) => l.id),
-          hasTexts: (id) => !!lord.locale.catalog(id, 'greeter') });
+          hasTexts: (id) => !!lord.locale.catalog(id, 'greeter'), carryEs: settings.get().loginCarryEs });
         systemLang = lng.system;
         if ((settings.get().loginLanguage || null) !== lng.pick) settings.set({ loginLanguage: lng.pick });
+        if (settings.get().loginCarryEs) settings.set({ loginCarryEs: false });   // once (#405)
         if (settings.get().language !== lng.lang) setLanguage(lng.lang);
         // region: the computer's, for the clock and the date (lt_LT: 24 hours, #45). This screen has no
         // choice of its own, so it follows /etc/default/locale even when that changes while it shows.
@@ -407,11 +409,12 @@ function Greeter() {
   // the languages LordOS ships: English, Español and Português first, then the others (Français,
   // Italiano…) after a separator; a user's packs aren't readable from the login screen
   const shipped = languages().filter((l) => !l.user);
-  const core = CORE_LANGUAGES.map((id) => shipped.find((l) => l.id === id)).filter(Boolean);
-  const langs = [...core, ...shipped.filter((l) => !CORE_LANGUAGES.includes(l.id))];
+  // a regional language right after its own (Español, Español (España), #405)
+  const core = CORE_LANGUAGES.flatMap((id) => [shipped.find((l) => l.id === id), ...shipped.filter((l) => parentLanguage(l.id) === id)]).filter(Boolean);
+  const langs = [...core, ...shipped.filter((l) => !core.includes(l))];
   const langName = shipped.find((l) => l.id === lang)?.name || lang.toUpperCase();
   // a row of the language list: its own name, the English one and (to be found by it) the name in the screen's language
-  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id.split('-')[0]}`) });
+  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id}`) || tOptional(`languages.${l.id.split('-')[0]}`) });
   const locked = info.mode === 'lock' && user && user.name === info.user;
   // the column rises so the password stays above the on-screen keyboard
   const lift = oskLift(Math.round(H * 0.6) + 104 + (locked ? 16 : 0), H);

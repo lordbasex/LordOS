@@ -71,5 +71,20 @@ eq(menuPick('en', 'en'), null, 'menu: English on an English computer');
   eq(hello('pt_BR.UTF-8'), 'pt', 'installed in Portuguese');
 }
 
+// #405: es_ES.UTF-8 became Spanish (Spain). A screen that showed Spanish before the update (settings migration 13 gave
+// it loginCarryEs) keeps Spanish on an es_ES computer, as a pick; elsewhere the carry does nothing.
+{
+  const es = [...shipped, 'es-ES'];
+  const carry = (pick, locale, carryEs) => loginLanguage({ pick, locale, shipped: es, hasTexts: all, carryEs });
+  eq(carry(null, 'es_ES.UTF-8'), { lang: 'es-ES', system: 'es-ES', pick: null }, '#405: es_ES, no carry: Spanish (Spain)');
+  eq(carry(null, 'es_ES.UTF-8', true), { lang: 'es', system: 'es-ES', pick: 'es' }, '#405: es_ES with the carry: Spanish, kept as a pick');
+  eq(carry(null, 'es_AR.UTF-8', true), { lang: 'es', system: 'es', pick: null }, '#405: es_AR with the carry: follows the computer');
+  eq(carry(null, 'pt_BR.UTF-8', true), { lang: 'pt', system: 'pt', pick: null }, '#405: another language with the carry: follows the computer');
+  eq(carry('fr', 'es_ES.UTF-8', true), { lang: 'fr', system: 'es-ES', pick: 'fr' }, '#405: a real pick wins over the carry');
+  eq(carry(null, 'es_ES.UTF-8', 'yes'), { lang: 'es-ES', system: 'es-ES', pick: null }, '#405: only a true carry counts');
+  eq(loginLanguage({ pick: null, locale: 'es_ES.UTF-8', shipped: ['en', 'es-ES'], hasTexts: all, carryEs: true }),
+    { lang: 'es-ES', system: 'es-ES', pick: null }, '#405: no plain Spanish to keep');
+}
+
 if (fails) { console.error(`greeter-language: ${n} checks, ${fails} failed`); process.exit(1); }
 console.log(`greeter-language: ${n} checks, ok`);

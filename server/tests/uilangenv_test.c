@@ -30,6 +30,8 @@ int main(void) {
     CHECK(lang_is("zh-Hans", "zh_CN"));
     CHECK(lang_is("zh-Hant", "zh_TW"));
     CHECK(lang_is("en", "en"));
+    CHECK(lang_is("es-ES", "es_ES:es"));               /* #405: Spain's texts first, then any Spanish */
+    CHECK(lang_is("es", "es"));
     CHECK(lang_is("xx-Yy", "xx_Yy"));                   /* a language pack's id: gettext's spelling */
     char v[32];
     CHECK(!uilang_language("", v, sizeof v));
@@ -47,6 +49,9 @@ int main(void) {
     CHECK(!strcmp(cands("de", "fr_DE.UTF-8", NULL), "de_DE.UTF-8"));      /* the same as its own: once */
     /* a script variant never takes the session's region */
     CHECK(!strcmp(cands("zh-Hans", "en_TW.UTF-8", NULL), "zh_CN.UTF-8"));
+    /* Spanish (Spain) under C or English: es_ES, never the session's country */
+    CHECK(!strcmp(cands("es-ES", "C.UTF-8", NULL), "es_ES.UTF-8"));
+    CHECK(!strcmp(cands("es-ES", "en_US.UTF-8", NULL), "es_ES.UTF-8"));
     /* already that language: nothing to set */
     CHECK(!strcmp(cands("es", "es_MX.UTF-8", NULL), ""));
     CHECK(!strcmp(cands("fr", "C.UTF-8", "fr_CA.UTF-8"), ""));

@@ -130,7 +130,7 @@ function Language() {
       <Field label={tr('installer.language.language')}>
         {/* the SDK's language list (sdk/langpicker.jsx, as on the login screen and in Settings): found by its own name, its
             English one, its name in the language shown and its code; ↑ ↓ and Enter; the chosen one is highlighted */}
-        <LanguagePicker groups={[{ key: 'all', items: langs.map((l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id.split('-')[0]}`) })) }]}
+        <LanguagePicker groups={[{ key: 'all', items: langs.map((l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id}`) || tOptional(`languages.${l.id.split('-')[0]}`) })) }]}
           value={lang} uiLang={lang} height={112} rowHeight={26} checkMarks={false} placeholder={tr('installer.language.search')} emptyText={tr('installer.language.none')}
           listStyle={{ borderRadius: 8, border: `1px solid ${t.separator}`, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)' }}
           onPick={(id) => { set({ lang: id, region: '' }); setLanguage(id); }} />
@@ -734,8 +734,8 @@ const plan = (s) => {
   const region = s.region || (locale.get().region && locale.get().region.startsWith(`${localeLanguage(lang)}_`) ? locale.get().region : '');
   const kb = s.kb || keyboard.active() || { layout: 'us', variant: '' };
   return {
-    // without a choice: the language's own region (its meta.json: lt → lt_LT), not en_US
-    lang, region: region || ({ es: 'es_ES', en: 'en_US', pt: 'pt_BR', fr: 'fr_FR', it: 'it_IT' }[lang] || languages().find((l) => l.id === lang)?.region || 'en_US'),
+    // without a choice: the language's own region (its meta.json: lt → lt_LT, es → es_AR, es-ES → es_ES, #405), not en_US
+    lang, region: region || ({ en: 'en_US', pt: 'pt_BR', fr: 'fr_FR', it: 'it_IT' }[lang] || languages().find((l) => l.id === lang)?.region || 'en_US'),
     zone: s.zone || lord.time.zone() || 'UTC', kb,
   };
 };
