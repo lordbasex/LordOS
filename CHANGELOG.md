@@ -345,8 +345,8 @@ In development (the latest release is 0.8.10.2-beta).
   setting the clock with the screen dark left it `Off`. The first sleep of a boot, checked again on a local QEMU VM booted
   afresh from the 0.8.10.2 live ISO for each build (S3, unlocked between the two sleeps, no input at the wake): with the
   first version `Off` after the first sleep and `On` after the second; now `On` after both, also with `lockDelay` 60.
-  With s2idle and no cpuidle driver (the clocks' gap stayed at 0; woken by the RTC alarm): before, `Off` until the mouse
-  moved; now `On` within about a second of each of two sleeps. Not yet checked on a laptop's power button.
+  With s2idle and no cpuidle driver (the clocks' gap stayed at 0; woken with the ACPI power button only): before, still
+  `Off`; now `On` within a second of the wake, with the lock screen shown, after each of two sleeps. Not yet checked on a laptop's power button.
 - **Files: each tab keeps its scroll position (GitHub #407, point 2).** Going from one tab to another and back put the
   list at the top again: the files' view had one scroll position, reset whenever the tab or the place changed. Now each
   tab remembers where its list was left, per place, and opens there when the person comes back to it; a tab that went to
