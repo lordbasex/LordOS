@@ -72,7 +72,8 @@ const UPGRADES_MS = 5000;
 let ups = { gen: -1, at: 0, list: [] };
 function upgradesNow() {
   const gen = state.get().gen, at = Date.now();
-  if (ups.gen !== gen || at - ups.at > UPGRADES_MS || at < ups.at) ups = { gen, at, list: lord.pkg.upgrades() };
+  // while a job runs the list stays as it was: dpkg rewrites its status all along, and each reading drew new rows
+  if (ups.gen !== gen || (!state.get().job && (at - ups.at > UPGRADES_MS || at < ups.at))) ups = { gen, at, list: lord.pkg.upgrades() };
   return ups.list;
 }
 
