@@ -97,6 +97,7 @@ user_dirs() {         # user folders by language, like Settings' user-add
         pt) set -- "$1" "Área de trabalho" Documentos Downloads Música Imagens Vídeos ;;
         fr) set -- "$1" Bureau Documents Téléchargements Musique Images Vidéos ;;
         it) set -- "$1" Scrivania Documenti Scaricati Musica Immagini Video ;;
+        es-ES) set -- "$1" Escritorio Documentos Descargas Música Imágenes Vídeos ;;
         *)  set -- "$1" Escritorio Documentos Descargas Música Imágenes Videos ;;
     esac
     u=$1; shift
@@ -169,7 +170,7 @@ if [ -e "$STATE/firstboot-pending" ]; then
     if [ -n "$F" ]; then
         U=$(kv user "$F"); FULL=$(kv fullname "$F" | tr -d ':,' | tr -d '\000-\037')
         HASH=$(kv password_hash "$F"); PASS=$(kv password "$F"); HOST=$(kv hostname "$F")
-        L=$(kv lang "$F"); case "$L" in es|en|pt|fr|it) LANG_UI=$L ;; esac
+        L=$(kv lang "$F"); case "$L" in es|es-ES|en|pt|fr|it) LANG_UI=$L ;; esac
         TZ_=$(kv timezone "$F"); KB=$(kv keyboard "$F"); KBV=$(kv keyboard_variant "$F")
         wifi_from "$F"
     elif [ -f "$BOOT/userconf.txt" ]; then

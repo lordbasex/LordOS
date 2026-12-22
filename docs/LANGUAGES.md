@@ -11,7 +11,7 @@ Thai and Azerbaijani; then Catalan, Filipino and Swahili), and since 0.8.10.3 (i
 ships complete, never partial, and that every text added or changed in English reaches every language in the same
 release or pre-release. More languages are added with packs, without touching code.
 
-**Settings → Language & Region → Preferred languages** lists English, Español and Português by
+**Settings → Language & Region → Preferred languages** lists English, Español (Argentina) and Português by
 default. The section's header says how many languages LordOS is in ("LordOS is in 36 languages"), counted from the
 languages the session really has (the bundled ones translated in full, the number lordos.org/language gives; never a
 number written in the page). Each row names the language in itself and in English, and says its place: **Primary**,
@@ -39,7 +39,7 @@ at the part that explains how languages are chosen and holds the request form's 
 says so and gives the address. The rules (the count, the places, when each button is on) are
 `apps/settings/langmodel.js`, tested by `server/tests/lang_model_test.mjs`; the page is checked by the headless scene
 `server/tests/settings_language_scene` (es, en, ar, fr and de).
-The login screen's language button (a globe and the language's name) shows English, Español and
+The login screen's language button (a globe and the language's name) shows English, Español (Argentina) and
 Português first and then the other languages LordOS ships. The list is never taller than the main display
 allows and scrolls (the wheel, its bar, ↑ ↓, Home, End, Page Up and Page Down, a name's first letters; Enter
 chooses, Esc closes), and it opens with the language in use in sight (`themes/greeter/popup.js`; since
@@ -113,7 +113,7 @@ formatNumber(1234.5, 2)            // "1.234,50" (es_AR) / "1,234.50" (en_US)
 - App names come from `apps.json` (`appName(app)`); if there is no translation, from
   `manifest.json` (whose `name` and `description` are English).
 - **English is the default language** and the fallback: a new user, the greeter, the live system
-  (unless GRUB's Español, Português or Français entry passes `lordos.lang`; Italian is chosen in Settings, the boot menu has no room for another entry) and the installer start in English.
+  (unless GRUB's Español (Argentina), Português or Français entry passes `lordos.lang`; Italian is chosen in Settings, the boot menu has no room for another entry) and the installer start in English.
   A language saved in `settings.json` is always kept.
 - Changing the language remounts the whole interface. Windows, tabs and sessions live in stores
   and are kept. That's why lists containing text can't be module-level constants: they are built
@@ -679,11 +679,25 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 
 | Id | Name | Region | Plural | Direction | Digits | Script font |
 |---|---|---|---|---|---|---|
+| `es` | Español (Argentina) | es_AR | one-other | ltr | 0–9 | Inter |
 | `es-ES` | Español (España) | es_ES | one-other | ltr | 0–9 | Inter |
 
+- **The names.** Since 0.8.10.3 (in development) `es` is called **Español (Argentina)**, "Spanish (Argentina)" in English,
+  everywhere a language is picked or shown: the login screen, the installer and the first start, Settings, the Imager, the
+  ISO's boot menu and lordos.org/language. Until then it was "Español". Only the name changed: the code is still `es`, and
+  no saved setting changes. It comes from `assets/locales/es/meta.json`; its name in another language is
+  `languages.es-AR` in that language's `languages.json` (`uiLanguageName` in `sdk/localename.js`, CLDR's name in its
+  "language (country)" form, as `languages.es-ES` is too). `languages.es` stays plain "Spanish", for what isn't one
+  country's: a region's row ("Spanish · Argentina (es_AR)"), a spelling dictionary (named with its own country), a voice,
+  a text recognition package, the language a mail is written in, and ✨ AI's and Alma's translation into Spanish, whose
+  request asks the model for Spanish, not for Argentina's.
 - **Which one starts.** `es_ES.UTF-8` gives es-ES; every other Spanish country (`es_AR`, `es_MX`, `es_US`…) gives es
   (`languageOfLocale` in `sdk/localename.js`: the id of the language for that very country first, then the language;
-  the same rule in C, `server/src/web/weblangid.h`). Spanish without a region chosen gets `es_AR`, its own region.
+  the same rule in C, `server/src/web/weblangid.h`, which the command-line tools, the web apps and a new account use;
+  `tests/locale_language_test.mjs` compares them all, the live system's and the Pi's scripts included). A new account
+  starts in the computer's language whichever of the 36 it is; its folders have names in es, es-ES, pt, fr and it, and
+  English ones in any other (`server/src/users/homedirs.c`). The installer keeps the live system's region only when it
+  means the language chosen (`regionOfLanguage`): es-ES chosen on a system started in es gets `es_ES`. Spanish without a region chosen gets `es_AR`, its own region.
 - **The update.** Before 0.8.10.3, `es_ES` meant Spanish and was the region plain Spanish got. A login screen that
   showed Spanish keeps it: settings migration 13 sets `loginCarryEs`, and on an `es_ES` computer with no pick of its own
   the screen takes Spanish as its pick (`themes/greeter/language.js`, tested in `greeter_language_test.mjs`). The
@@ -691,8 +705,9 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 - **Fallback.** A text es-ES lacks comes from es, then from the other preferred languages and English
   (`sdk/langchain.js` `lookupChain`: a regional id falls back to its language first; a script, as `zh-Hant`, doesn't).
   The Help app reads `assets/help/es-ES` and an article it lacks from `assets/help/es`.
-- **Keeping it complete.** `node tools/es-es/convert.mjs` adds to es-ES every key es gained, converted from vos to tú
-  with `tools/es-es/words.mjs` and the per-key corrections in `tools/es-es/fixes.json`, and lists them to be read;
-  `--help` does the same for the Help articles. `tools/voseo-check.mjs` (run by `tools/i18n-check.mjs`) fails on a vos
-  form or a Rioplatense word left in es-ES. A correction a reviewer makes in es-ES stays: the converter only adds.
+- **Keeping it complete and up to date.** es-ES holds no text of its own: `node tools/es-es/convert.mjs` writes its
+  catalogs and Help articles from es, from vos to tú, with `tools/es-es/words.mjs` and the per-key corrections in
+  `tools/es-es/fixes.json`, and lists every text that changed, to be read. A correction goes in one of those two files,
+  not in es-ES. `tools/i18n-check.mjs` fails when a text of es-ES isn't what es says now, converted (`--check` lists
+  them), and, with `tools/voseo-check.mjs`, on a vos form or a Rioplatense word left in it.
 - **Linux apps.** `LANGUAGE=es_ES:es` (`server/src/uilangenv.h`), so a program with only `es` texts still shows them.

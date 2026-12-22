@@ -99,7 +99,7 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/files_sidebar_scene.mjs` (no titles with every item off, Locations' title gone alone, the master switch off and
   on).
 - **Spanish (Spain), `es-ES`, as its own interface language (#405).** LordOS's Spanish is Rioplatense (voseo:
-  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español" on the login
+  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español (Argentina)" on the login
   screen, in the installer, in Settings → Language & Region → Add language… and in the Imager. The live ISO and the
   Raspberry Pi's first start take `lordos.lang=es-ES` on the kernel line; the ISO's boot menu gets no entry of its own,
   because its theme shows at most eight entries and has no scrollbar (`tests/livestart_test.mjs`). It is complete, like every LordOS
@@ -128,7 +128,7 @@ In development (the latest release is 0.8.10.2-beta).
   - **Everywhere a language is named:** Alma and Hands name it "Spanish (Spain)" (`llm/agent.c`, the closed table, and
     `sdk/almahandsmodel.js`); ✨ AI can translate into it and answers Mail summaries in it (`llm/writing.c`), and Alma's
     command line takes `es-es`; Android starts in `es-ES`; OCR and dictation use Spanish; every `languages.json` names
-    it ("Español de España", "European Spanish"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
+    it ("Español (España)", "Spanish (Spain)"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
     file (`lordos-firstrun`) takes `lang=es-ES`.
   - **Tests:** `tests/lang_chain_test.mjs` (the fallback order over the real catalogs), `tests/es_es_test.mjs` (the
     conversion, the issue's examples, the check), and new cases in `localename_test.mjs`, `uilangenv_test.c`,
@@ -178,6 +178,20 @@ In development (the latest release is 0.8.10.2-beta).
     here (`themes/upstream.json`).
 
 ### Changed
+- **LordOS's Spanish is now called "Español (Argentina)" wherever a language is picked.** It is written for Argentina
+  (vos, "Mantené", computadora), and with "Español (España)" next to it (#405) a plain "Español" no longer said which one
+  it was. The new name shows on the login screen, in the installer and the first start, in Settings → Language & Region,
+  in the Imager (the new system's language and the desktop app's own), on the ISO's boot menu and on
+  lordos.org/language. The other languages follow: "Spanish (Argentina)", "Espanhol (Argentina)", "Spanisch
+  (Argentinien)"…, and Spanish (Spain) reads the same way in all 36 ("Spanish (Spain)", not "European Spanish"). Only the
+  name changes: the language's code is still `es`, every saved choice stays, and nothing is migrated. The search finds
+  both with "español" or "spanish", Argentina first, and one of them with "argentina" or "españa"; sorted by name they
+  are next to each other. The login screen's list is 24 px wider, so the row shows its English name whole. What means Spanish in general still says only "Spanish": the regions ("Spanish · Mexico
+  (es_MX)"), the spelling dictionaries (each with its own country), the voices, the text recognition package, the language
+  a mail is written in, and ✨ AI's and Alma's translation into Spanish, whose request asks for Spanish and not for
+  Argentina's. New `languages.es-AR` in every catalog (`tools/gen-language-names.mjs`) and `uiLanguageName` in
+  `sdk/localename.js`, which the three lists share. Tests: new cases in `localename_test.mjs`, `lang_picker_test.mjs`,
+  `imager_core_test.mjs` (the Imager's names are the catalogs') and `livestart_test.mjs` (so are the boot menu's).
 - **Flow: the wallpaper slideshow, and Your pictures as a slideshow (GitHub #478).** Settings → Wallpaper → *Change the
   wallpaper automatically* was offered only in Workspaces, and it never went through the person's own pictures. Now
   Flow's `theme.json` declares `"wallpaper": { "slideshow": true }` and its desktop draws the SDK's
@@ -274,6 +288,37 @@ In development (the latest release is 0.8.10.2-beta).
   now runs over the five official desktops, and over Workspaces with its display tiled, with apps mode on as the host has
   it: three moves each, exact to the pixel, and still there 0.4 s later; `tests/workspaces_scene.mjs` (apps mode on and
   off, free and tiled). Checked headless, not in a running guest.
+- **Fixes from the 0.8.10.3 QA round (R2, R4, R6 to R11).**
+  - *A new account on a computer set to Spain is in Spanish (Spain).* `es_ES` still meant LordOS's own Spanish for
+    accounts made in Settings → Users, while the login screen and the desktop took it as es-ES. A new account now starts
+    in the computer's language whichever of the 36 it is (only en, es, pt, fr and it before), by the rule everything else
+    uses, and its folders on `es_ES` are named as on the live system (Vídeos). Also: the Raspberry Pi's
+    `lordos-user.txt` takes `lang=es-ES` (it was ignored), and the installer no longer keeps an `es_AR` region when
+    Spanish (Spain) is chosen on a system started in Spanish. Accounts and login screens already in Spanish keep it.
+    `tests/locale_language_test.mjs` compares every place that maps a locale to a language; `build/homedirs-test`.
+  - *Settings → Users shows automatic login as it is.* The switch said off while it was on: Settings found the key in the
+    comment LordOS itself writes above it. lord-sessiond, the administrator actions and Settings now read
+    `session.conf` with one parser (`server/src/conffile.h`); with the key twice, the last line wins everywhere
+    (`build/conffile-test`).
+  - *The login screen's process gets the computer's language.* `/etc/default/locale` is a link on Debian 13 and
+    lord-sessiond refused links, so that process ran in en_US (nothing seen on screen). A link in a person's own
+    `~/.config/locale.conf` is still refused.
+  - *Settings → Desktop & Dock → Order of the items names Android's item* (it showed `settings.dock.menubar.android`).
+  - *Spanish (Spain) says what Spanish says now.* "About 2 GB" had stayed in Settings → Android, and an article of Help
+    differed. es-ES is now always made from es by `tools/es-es/convert.mjs`, its corrections kept in `fixes.json`.
+  - *`tools/i18n-check.mjs` catches both*: an item of the bar with no name, a key put together in the code that no text
+    can match, and a text of es-ES left behind.
+  - *A page that gets shorter while scrolled down no longer stays blank* (Settings → Android after Remove Android): every
+    scrolled view of LordOS measures its contents again after a change and stops at their end.
+  - *Settings → Android answers beside what was pressed.* "Nothing was removed" was at the end of the page, out of sight.
+  - *Smaller ones.* Escape closes Mail's accounts sheet, and goes back from its Remove question. Files' notice about the
+    first 300 results wraps instead of being cut (it was in German). Machines → Configure opens each section at its top,
+    and the header of a machine's Logs is centred. Settings → Keyboard finds a layout by its language or country in the
+    interface's language, accents or not ("espanol"). In Spanish (Spain) the points of a desktop style are in Spanish, not
+    English. "Reopen your windows?" leaves out an app that Open at Login opens anyway. Help says there are 36 languages.
+  Tests: `scrollview_reset_test`, `android_remove_scene`, `mail_accounts_esc_scene`, `kb_search_test`, `es_es_test`,
+  `session_model_test`, `menubar_model_test`, `theme_catalog_model_test`, `localename_test` and, on a headless screen in
+  Spanish, Spanish (Spain), German and Arabic, `small_layouts_scene`; each fails without its fix.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
@@ -438,8 +483,15 @@ In development (the latest release is 0.8.10.2-beta).
   process and checks that nothing is touched; `android_offer_scene.mjs` checks the refusal, the retries,
   `android.removePending` and that other errors aren't retried. On the test VM: with dpkg's two locks held, Android
   kept running, its data, `~/Android` and both packages stayed, and the message showed; with the locks released, the
-  same button removed Android's data and both packages. (`~/Android` itself is not moved to the Trash, before this
-  change too: it holds the protected `~/Android/From LordOS`, so Trash refuses it.)
+  same button removed Android's data and both packages. (`~/Android` stays: it holds the protected
+  `~/Android/From LordOS`; Settings says so since the change below.)
+- **Android: "Remove Android Completely" and "Remove My Android Data" no longer promise that `~/Android` goes to the
+  Trash (in development).** It never did: the folder holds the protected `~/Android/From LordOS`, so the move was refused
+  every time, without a word. The protection stays as it is. Both questions and the page's note now say that the Android
+  folder (`~/Android`) stays and that you can delete your files in it, in all 36 languages, and Settings no longer asks
+  for the move, so there is nothing to refuse, show or log. Tests: `tests/android_remove_scene.mjs` (new: the real
+  page over a file system that refuses the move; it fails on the page before this change) and
+  `tests/android_sys_model_test.mjs` (the three texts name the folder in every language).
 - **Android: no stale "Android settings" after removing Android and turning it on again (in development; same VM
   test).** `lord-droid-wm` writes the person's launcher entries (`~/.local/share/applications/waydroid.*.desktop`),
   which a removal can't delete (that folder is protected for `lord-server`, and root doesn't write in a home), so

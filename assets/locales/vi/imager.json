@@ -393,7 +393,7 @@
   "write.why": "Chuyện gì đã xảy ra",
   "general.moreLanguages": "Thêm ngôn ngữ",
   "general.langSince": "{name} cần ảnh LordOS {v} hoặc mới hơn.",
-  "err.langImage": "Ảnh này không thể khởi động bằng ngôn ngữ đó: hãy chọn English, Español hoặc Português, hoặc một ảnh mới hơn.",
+  "err.langImage": "Ảnh này không thể khởi động bằng ngôn ngữ đó: hãy chọn English, Español (Argentina) hoặc Português, hoặc một ảnh mới hơn.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "Hỗ trợ {n} mẫu",
   "device.piNext": "Tiếp theo bạn chọn mẫu máy. Chúng dùng cùng ảnh LordOS; mẫu máy quyết định các mẹo phù hợp và tùy chọn làm mát.",

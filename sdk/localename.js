@@ -40,9 +40,26 @@ export function languageOfLocale(name, ids) {
   return variants.length ? variants[0] : '';
 }
 
+// The region in use when it means this very interface language, '' when it doesn't: es_AR isn't Spanish (Spain)'s, nor
+// es_ES the Argentine one's. The installer keeps the live system's region with it, or a computer installed in Spanish
+// (Spain) from a system started in Spanish was es_AR, whose login screen and new accounts speak `es`.
+export const regionOfLanguage = (region, lang, ids) => (region && languageOfLocale(region, ids) === lang ? region : '');
+
 // The glibc language part of an interface language: "zh-Hant" → "zh", "es-ES" → "es", "pt" → "pt" (regions
 // are named with it: zh_TW, es_ES, pt_BR).
 export const localeLanguage = (id) => String(id || '').split('-')[0];
+
+// An interface language's name in the language being shown, for the lists where the person picks LordOS's language (the
+// login screen, the installer, Settings). `es` is the Spanish written in Argentina, next to `es-ES`, so here it is
+// "Spanish (Argentina)" (`languages.es-AR`); `languages.es` stays plain Spanish, for a dictionary, a voice, a
+// translation's language or a region's row (regionLabel), which aren't one country's. `name(key)` as in regionLabel;
+// '' when there is no name.
+const UI_LANGUAGE_TAGS = { es: 'es-AR' };
+export function uiLanguageName(id, name) {
+  const code = String(id || '');
+  const look = (c) => { try { return (c && typeof name === 'function' && name(`languages.${c}`)) || ''; } catch (e) { return ''; } };
+  return look(Object.prototype.hasOwnProperty.call(UI_LANGUAGE_TAGS, code) ? UI_LANGUAGE_TAGS[code] : '') || look(code) || look(localeLanguage(code));
+}
 
 // The glibc language of a region ("eu_FR" → "eu", "ast_ES" → "ast", "ca_ES@valencia" → "ca"), '' when it has none.
 export const regionLanguageCode = (region) => (/^([a-z]{2,3})(?=[_.@]|$)/.exec(regionOf(region)) || [])[1] || '';

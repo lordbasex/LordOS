@@ -669,7 +669,9 @@ Measured on VM 146 (`build/cgmem-test` checks the numbers; the runs are in the C
 ## Autologin
 
 It's configured in `/etc/lordos/session.conf`: `AUTOLOGIN=user`, or empty to use the login
-screen.
+screen. lord-sessiond, the `user-*` actions and Settings read it with the same code (`server/src/conffile.h`,
+`build/conffile-test`): the key starts its line (a comment or `AUTOLOGIN = user` isn't it), quotes are allowed, and the
+last line with it wins, also when it is empty. There is no drop-in folder.
 
 - **Installed system:** the installer writes an empty `AUTOLOGIN=`. You log in through the login
   screen.

@@ -40,7 +40,7 @@ motherboard. It works with **UEFI** and with **BIOS/Legacy**. **Secure Boot** ha
 | LordOS · live | normal, in English (the default language) |
 | Check this computer · nothing is installed | `lordos.check=1`: the session opens System Information on its Performance tab instead of the installer (0.8.7). Nothing is measured until the user asks. The interface is in English, like the first entry |
 | LordOS · safe mode: no GPU | passes `lordos.gpu=0` → `LORD_GPU=0`: lord-server doesn't use the GPU path and composites on the CPU |
-| LordOS · Español / LordOS · Português / LordOS · Français | `lordos.lang=es` / `lordos.lang=pt` / `lordos.lang=fr`: the interface in that language the first time |
+| LordOS · Español (Argentina) / LordOS · Português / LordOS · Français | `lordos.lang=es` / `lordos.lang=pt` / `lordos.lang=fr`: the interface in that language the first time |
 | LordOS · copy to RAM | `toram`: copies the system to memory and the USB stick can be removed. The ISO is about 1.1 GB and all of it goes to memory, so give the machine at least 4 GB |
 | Install automatically · lordos-auto.conf: erases the disk it names | `lordos.auto=1` (in the package since 0.8.8.1; on the ISO from 0.8.9): the unattended install from a configuration file on a disk labelled `LORDOSAUTO`, in text, also on the first serial port. Never the default; it stops before touching any disk when something is missing or doesn't match. See [UNATTENDED.md](UNATTENDED.md) |
 
@@ -193,7 +193,7 @@ text in between.
   fonts): the navy background, a small crown, the entries in the brand colours with the selected one
   on a rounded violet band,. The ISO copies it to
   `/boot/grub/themes/lordos/`; the package installs it in `/usr/share/grub/themes/lordos/` (on arm64
-  too since 0.8.7) and the disk installer sets `GRUB_THEME` to it. The entries (English, Español, Português, Français,
+  too since 0.8.7) and the disk installer sets `GRUB_THEME` to it. The entries (English, Español (Argentina) since 0.8.10.3, Español before, Português, Français,
   safe mode, copy to RAM) are the same as before; *Check this computer* joined them in 0.8.7, and the menu's height
   went from 290 to 344 for its six lines, to 396 for the seven since French joined them, and to 410 with 12 px between
   lines (18 before) for the eight since *Install automatically* joined them, which keeps the menu above the key hints. GRUB's theme has no scrollbar and takes the padding and the selection
@@ -1237,7 +1237,7 @@ Idle (after a minute without input):
 
 1. **English live session with the Latin American keyboard.** The SDK's default layout is `latam`,
    and `lordos-live-prep` only wrote the language. It now also writes `keyboards` for the live user
-   from the boot entry: English → `us`, Español → `latam`, Português → `br`, Français → `fr`.
+   from the boot entry: English → `us`, Español (Argentina) → `latam`, Português → `br`, Français → `fr`.
 2. **GTK 3 apps drew light Adwaita.** lord-server writes `gtk-theme` to the GSettings keyfile, but
    without `gsettings-desktop-schemas` GTK 3 can't read it. The ISO installs it and the package
    recommends it.
@@ -1292,7 +1292,7 @@ It boots from the CD first.
 - Optional persistence on the USB stick (live-boot's `persistence`). (The installer to disk is done:
   "Installing to disk" above.)
 - **Keyboard:** `lordos-live-prep` sets the live user's layout from the boot entry's language
-  (English: US, Español: Latin American, Português: Brazilian, Français: French) and it's changed in Settings →
+  (English: US, Español (Argentina): Latin American, Português: Brazilian, Français: French) and it's changed in Settings →
   Keyboard. A selector on first boot is missing.
 - **NVIDIA GPUs:** no report yet (`HARDWARE-REPORT.md`, "Untested combinations"); Intel and AMD cards compose on
   the GPU on every machine reported. The ISO ships Mesa and the firmware, and the "safe mode" entry passes

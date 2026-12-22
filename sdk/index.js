@@ -17,7 +17,7 @@ export { themeNamespace, themeText, themeLabel, lordosAtLeast, themeNeedsNewer, 
 export { settings, useSettings, useTrackedSettings } from './settings.js';
 export { t, tOptional, tEnglish, useLocale, locale, languages, preferredLanguages, setPreferredLanguages, CORE_LANGUAGES, appName, formatDate, formatTime, formatNumber, weekdayName, monthName, setLanguage, reloadCatalogs, refreshRegion, direction, textDirection } from './i18n.js';
 export { keyboard } from './keyboard.js';
-export { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, regionLabel } from './localename.js';   // glibc region names (installer, Settings)
+export { regionOf, localeOf, regionCountry, languageOfLocale, regionOfLanguage, localeLanguage, regionLanguageCode, regionLabel, uiLanguageName } from './localename.js';   // glibc region names (installer, Settings)
 export { LANGUAGE_NAMES } from './langnames.js';   // languages not translated yet (Settings → Language & Region)
 export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys, comboLabel, comboWords, shortcutWords } from './shortcuts.js';
 export { ContextMenu } from './contextmenu.jsx';
@@ -223,7 +223,7 @@ export { registerStatusItem, StatusItems, statusItems, shownStatusIds, setStatus
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
 export { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, netItemPatch, netItemHidden, netItemSideBySide, cleanerItemShown, outputChoices, monthCells, monthWeeks, weekStartFor, wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue } from './menubarmodel.js';   // what the bar shows (issue #58)
-export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
+export { menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay, BAR_PROTECTED, statusItemShown, savedBarOrder, barItemKey, barOrder, barOrderMove, barOrderReset, BAR_TEXT_TONES, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip } from './menubarmodel.js';   // a bar on every display, hidden over a maximized window
 export { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, barIndex, barHover, MENU_MAX_W, menuWidth, holdsPersonRow, rowDeny, rowFinal, SUBMENU_MARK_STYLE } from './menunav.js';   // menus from the keyboard
 export { sharedTicker, idleStore } from './ticker.js';
 export { companion, statusItem, companionEvent, statusItemEvent } from './companion.js';

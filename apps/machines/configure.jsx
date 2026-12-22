@@ -932,7 +932,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
           </View>
         ) : <PaneHeader icon={ICONS[sec]} title={tr(sec === 'group' ? 'machines.group.cfg.title' : `machines.cfg.sec.title.${sec}`)} detail={summary[sec]} />}
         {running ? <View style={{ padding: 10, borderRadius: 10, backgroundColor: p.warnBg }}><Text style={{ fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.cfg.runningBanner')}</Text></View> : null}
-        <ScrollView style={{ flex: 1 }} contentStyle={{ gap: 14 }}>{pane}</ScrollView>
+        <ScrollView resetKey={sec} style={{ flex: 1 }} contentStyle={{ gap: 14 }}>{pane}</ScrollView>
         {msg ? <Text style={{ fontSize: 13, color: msg.ok ? p.dim : '#ff453a', textAlign: 'start' }}>{msg.text}</Text> : null}
         {onClose ? (
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>

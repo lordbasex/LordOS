@@ -34,6 +34,7 @@
 #include "rsec.h"
 #include "lord_version.h"           /* build/gen: version, channel and build (Makefile) */
 #include "../bench/boottest.h"
+#include "../conffile.h"
 #include "../lordlog.h"
 #include "../users/admingroups.h"
 #include "startlogin.h"
@@ -420,21 +421,7 @@ static void avatar_color(const char *user, char out[8]) {
     memcpy(out, c, 8);
 }
 
-static void file_value(const char *path, const char *key, char *out, size_t n) {
-    out[0] = 0;
-    FILE *f = fopen(path, "r");
-    char line[256];
-    size_t kl = strlen(key);
-    while (f && fgets(line, sizeof line, f)) {
-        if (strncmp(line, key, kl) || line[kl] != '=') continue;
-        char *v = line + kl + 1;
-        if (*v == '"') v++;
-        size_t k = 0;
-        while (v[k] && v[k] != '"' && v[k] != '\n' && (isalnum((unsigned char)v[k]) || strchr(",._@-", v[k])) && k + 1 < n) { out[k] = v[k]; k++; }
-        out[k] = 0;
-    }
-    if (f) fclose(f);
-}
+static void file_value(const char *path, const char *key, char *out, size_t n) { conf_file_value(path, key, 1, out, n); }
 
 static char greeter_mode[8] = "login", greeter_user[33];
 /* A lock's idle state (docs/SETTINGS.md, "Display off, lock, sleep"): the locked session's screen was

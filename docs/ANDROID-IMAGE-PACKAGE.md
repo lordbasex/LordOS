@@ -65,8 +65,11 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
   home). Until the person's Android data is there again (`lord.android.state().data`: `/var/lib/lordos/android/<uid>`,
   made at the first start), the launcher and Settings leave those entries out (`androidEntriesShown`); the first sync
   after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show).
-- **`~/Android` stays.** Settings asks to move it to the Trash after the removal, but it holds the protected
-  `~/Android/From LordOS` (S2), so `fsops_rename` refuses it (`fs.protected`) and the folder stays, as before 0.8.10.3.
+- **`~/Android` stays.** It holds the protected `~/Android/From LordOS` (S2), so `fsops_rename` refuses to move it
+  (`fs.protected`). Until 0.8.10.3 Settings said the folder went to the Trash and asked for that move, which was refused
+  without a word. Since 0.8.10.3 it doesn't ask, and both questions (Remove My Android Data, Remove Android Completely) and
+  the page say that the folder stays and that the person can delete their files in it. The protection is unchanged.
+  Tested by `server/tests/android_remove_scene.mjs`.
 
 ## How activation finds it
 

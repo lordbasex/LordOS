@@ -2,11 +2,13 @@
 // peninsular Spanish (tú), and tools/voseo-check.mjs catches a vos form left in es-ES (i18n-check runs it).
 //
 //   node tests/es_es_test.mjs        (from server/; run_suites.sh runs it when node exists)
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const { convert } = await import(path.join(root, 'tools/es-es/convert.mjs'));
+const { convert, staleTexts } = await import(path.join(root, 'tools/es-es/convert.mjs'));
 const { voseoWord, checkVoseo } = await import(path.join(root, 'tools/voseo-check.mjs'));
 
 let n = 0, bad = 0;
@@ -41,6 +43,26 @@ eq('not voseo: a tú future', voseoWord('verás'), false);
 eq('not voseo: está', voseoWord('está'), false);
 eq('not voseo: inglés', voseoWord('inglés'), false);
 eq('es-ES has no vos form', checkVoseo({ quiet: true }).problems.length, 0);
+
+// QA 0.8.10.3 R7: a text changed in es after es-ES had it is out of date (Settings → Android kept "unos 2 GB")
+eq('es-ES says what es says', staleTexts(), []);
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lord-es-es-')), made = [];
+  const put = (f, text) => { const p = path.join(dir, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); made.push(p); };
+  const both = (es, own) => { put('assets/locales/es/a.json', JSON.stringify(es)); put('assets/locales/es-ES/a.json', JSON.stringify(own)); };
+  fs.mkdirSync(path.join(dir, 'assets/help/es'), { recursive: true });
+  both({ k: 'Activá Android.', p: { one: 'uno', other: 'otros' } }, { k: 'Activa Android.', p: { one: 'uno', other: 'otros' } });
+  eq('the same text: nothing', staleTexts(dir), []);
+  both({ k: 'Activá Android, que ocupa unos GB.', p: { one: 'uno', other: 'varios' } }, { k: 'Activa Android.', p: { one: 'uno', other: 'otros' } });
+  eq('es changed: both keys', staleTexts(dir), ['a.k', 'a.p.other']);
+  both({ k: 'Hola', nuevo: 'Elegí' }, { k: 'Hola' });
+  eq('a new key', staleTexts(dir), ['a.nuevo']);
+  both({ k: 'Hola' }, { k: 'Hola' });
+  put('assets/help/es/x.md', 'Elegí uno.\n'); put('assets/help/es-ES/x.md', 'Escoge uno.\n');
+  eq('a Help article', staleTexts(dir), ['assets/help/es-ES/x.md']);
+  for (const f of new Set(made)) fs.unlinkSync(f);
+  for (const d of ['assets/locales/es', 'assets/locales/es-ES', 'assets/locales', 'assets/help/es', 'assets/help/es-ES', 'assets/help', 'assets', '.']) fs.rmdirSync(path.join(dir, d));
+}
 
 console.log(bad ? `es-es: ${bad} of ${n} failed` : `es-es: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

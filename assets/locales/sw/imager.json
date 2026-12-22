@@ -393,7 +393,7 @@
   "write.why": "Kilichotokea",
   "general.moreLanguages": "Lugha zaidi",
   "general.langSince": "{name} inahitaji taswira ya LordOS {v} au mpya zaidi.",
-  "err.langImage": "Taswira hii haiwezi kuanza katika lugha hiyo: chagua English, Español au Português, au taswira mpya zaidi.",
+  "err.langImage": "Taswira hii haiwezi kuanza katika lugha hiyo: chagua English, Español (Argentina) au Português, au taswira mpya zaidi.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "Miundo {n} inaauniwa",
   "device.piNext": "Kisha unachagua muundo. Inatumia taswira ileile ya LordOS; muundo huweka vidokezo sahihi na chaguo za kupoza.",
