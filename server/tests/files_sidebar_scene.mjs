@@ -10,6 +10,7 @@ import * as rt from '@lordos/runtime';
 import { AppWindowContext } from '../../sdk/components.jsx';
 import { settings } from '../../sdk/settings.js';
 import Files from '../../apps/files/index.jsx';
+import { SIDEBAR_ITEMS } from '../../apps/files/sidebarmodel.js';
 
 const { styles, parents, texts, removed } = globalThis.__lordTest;
 const h = React.createElement;
@@ -87,4 +88,22 @@ const pb = nodeOf('files.trash.restoreAll');
 ev('down', pb, 60, 450, 0); ev('up', pb, 60, 450, 0);
 await flush();
 check('Put Back All asks first', shown().includes('files.confirm.restoreAll'), JSON.stringify(shown().slice(-10)));
+
+// #411: every item off in one click leaves no empty section titles; the master switch hides the whole sidebar
+const setFiles = (p) => settings.set({ files: { ...(settings.get().files || {}), ...p } });
+setFiles({ hiddenSide: [...SIDEBAR_ITEMS] });
+await flush();
+let all = shown();
+check('every item off: no Favorites, Locations or Tags titles', !all.includes('files.favorites') && !all.includes('files.locations') && !all.includes('files.tags'), JSON.stringify(all.slice(0, 20)));
+setFiles({ hiddenSide: ['computer', 'network', 'volumes', 'trash'] });
+await flush();
+all = shown();
+check('Locations empty: its title goes, the others stay', all.includes('files.favorites') && !all.includes('files.locations') && all.includes('files.tags'), JSON.stringify(all.slice(0, 20)));
+setFiles({ hiddenSide: [], sidebarOff: true });
+await flush();
+all = shown();
+check('the master switch off: no sidebar at all', !all.includes('files.favorites') && !all.includes('files.place.trash') && !all.includes('files.locations'), JSON.stringify(all.slice(0, 20)));
+setFiles({ sidebarOff: false });
+await flush();
+check('and on again: it comes back', shown().includes('files.favorites') && shown().includes('files.place.trash'));
 process.exit(0);
