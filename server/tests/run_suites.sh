@@ -347,6 +347,7 @@ EOF
     if have node; then run "installer-templates-test (apps/installer/templates.js, Simple / Separate /home / Server, 20 GB to 4 TB, 2 to 64 GB of RAM)" node tests/installer_templates_test.mjs; fi
     if have node; then run "filepicker-model-test (sdk/filepickermodel.js, the system file dialog)" node tests/filepicker_model_test.mjs; fi
     if have node; then run "folder-kinds-test (sdk/folderkinds.js + folderglyphs.js, the special folders' glyphs, #303)" node tests/folder_kinds_test.mjs; fi
+    if have node; then run "files-scrollmemo-test (apps/files/scrollmemo.js, each tab's scroll per place, #407)" node tests/files_scrollmemo_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi
@@ -1712,6 +1713,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-sidebar-scene (apps/files/index.jsx sidebar, sidebarmodel.js, sdk/trashmenumodel.js)" node tests/menubar_test.mjs files_sidebar_scene.mjs
     else skip "files-sidebar-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#407 point 2) Files: each tab finds its list where it was left; another folder opens at the top
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-tabscroll-scene (apps/files/index.jsx, scrollmemo.js, sdk ScrollView resetTo)" node tests/menubar_test.mjs files_tabscroll_scene.mjs
+    else skip "files-tabscroll-scene" "node and the repository's node_modules (npm install)"; fi
     # (#263) Files: a name already taken where an item is dragged asks; Replace trashes the one there first, Escape cancels
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs

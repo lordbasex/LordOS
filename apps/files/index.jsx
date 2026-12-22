@@ -29,6 +29,7 @@ import { connectedEntries, netGroups } from './netplaces.js';
 import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
 import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide, hideSideItem, setSideOrder, setSidebarShown } from './prefs.js';
+import { placeKey, scrollFor, noteScroll, forgetScroll } from './scrollmemo.js';
 import { FAV_BUILTIN, favoritesOrder, visibleFavorites, moveFavorite, dropSide, favPath, sidebarShown, shownSections } from './sidebarmodel.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
 import { ALL_COLUMNS, toggleColumn } from './columns.js';
@@ -187,6 +188,9 @@ export default function Files() {
     return [{ ...newTab(l), ...v, sortChosen: !!viewKey(l) && !!prefs.folderViews[viewKey(l)], view: argView(args) || v.view }];
   });
   const [active, setActive] = useState(() => saved?.active || 0);
+  // where each tab's list was scrolled to, per place (#407, scrollmemo.js): a ref, a scroll draws nothing again
+  const scrollMemo = useRef(null);
+  if (!scrollMemo.current) scrollMemo.current = new Map();
   const tab = tabs[Math.min(active, tabs.length - 1)];
   useEffect(() => { winStates.set(wid, { tabs, active }); }, [tabs, active]);
   useEffect(() => () => { if (!wm.get(wid)) winStates.delete(wid); }, []);
@@ -822,6 +826,7 @@ export default function Files() {
   const newTabAt = (l) => { setTabs((ts) => [...ts, newTab(l || tab.loc, tab)]); setActive(tabs.length); setSelected(new Set()); };
   const closeTab = (i) => {
     if (tabs.length === 1) { wm.close(wid); return; }
+    if (tabs[i]) forgetScroll(scrollMemo.current, tabs[i].id);
     setTabs((ts) => ts.filter((_, j) => j !== i));
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
@@ -1240,7 +1245,11 @@ export default function Files() {
   // the way to Sign In Again in Settings and, for a provider with a known problem in rclone, why and rclone's issue
   const waitAcc = curAcc && loc.type === 'dir' && curAcc.state === 'signin' ? curAcc : null;
   const known = waitAcc ? cloudModel.knownIssue(waitAcc.kind) : null;
+  // #407: each tab's list opens where it was left (scrollmemo.js), a new place at the top
+  const placeK = placeKey(loc);
   const viewCtx = {
+    scrollAt: scrollFor(scrollMemo.current, tab.id, placeK),
+    onScrollAt: (y) => noteScroll(scrollMemo.current, tab.id, placeK, y),
     scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
