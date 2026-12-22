@@ -55,6 +55,8 @@ static void send_frame(uint16_t kind, const uint8_t *p, size_t n) {
     if (write(fd, h, AG_HEAD) != AG_HEAD || (n && write(fd, p, n) != (ssize_t)n)) { fprintf(stderr, "write failed\n"); exit(1); }
 }
 
+static void note_place(void);
+
 /* reads frames for up to ms; returns early once done() says so */
 static int pump(int ms, int (*done)(void)) {
     long long end = now_ms() + ms;
@@ -76,7 +78,7 @@ static int pump(int ms, int (*done)(void)) {
             if (!k) break;
             if (f.kind == AGK_HELLO) { hello_windows = memmem(f.data, f.len, " windows", 8) != NULL; hello_clip = (ag_hello_caps(f.data, f.len) & AG_HELLO_CLIPBOARD) && !(ag_hello_caps(f.data, f.len) & AG_HELLO_CLIPX); }
             else if (f.kind == AGK_CLIP) { clip_in = 1; snprintf(clip_text, sizeof clip_text, "%.*s", (int)(f.len < 255 ? f.len : 255), (const char *)f.data); }
-            else if (f.kind == LAG_WINDOWS) { if (lag_winlist_read(f.data, f.len, &wl)) { fprintf(stderr, "a window list that doesn't parse\n"); fails++; } else have_list = 1; }
+            else if (f.kind == LAG_WINDOWS) { if (lag_winlist_read(f.data, f.len, &wl)) { fprintf(stderr, "a window list that doesn't parse\n"); fails++; } else { have_list = 1; note_place(); } }
             else if (f.kind == LAG_APPLIST) { if (lag_applist_read(f.data, f.len, &al)) { fprintf(stderr, "an app list that doesn't parse\n"); fails++; } else have_apps = 1; }
             else if (f.kind == LAG_WINICON) { uint32_t id; uint16_t w, h; const uint8_t *px; if (lag_winicon_parse(f.data, f.len, &id, &w, &h, &px)) fails++; else icons++; }
             memmove(buf, buf + k, have - (size_t)k);
@@ -88,6 +90,24 @@ static int pump(int ms, int (*done)(void)) {
 static int ready(void) { return hello_windows && have_list && have_apps; }
 static int base_n;
 static uint32_t new_id;
+/* every place the watched window was seen at since the last move was asked, for a failure's report: a window that never
+ * got there, one that got there and left, and one that came late are three different faults */
+static struct { long long t; int x, y, w, h; } seen[24];
+static int nseen;
+static long long asked;
+static void note_place(void) {
+    if (!new_id || !asked) return;
+    for (int i = 0; i < wl.n; i++) {
+        const LagWinEntry *w = &wl.w[i];
+        if (w->id != new_id) continue;
+        const int k = nseen - 1;
+        if (k >= 0 && seen[k].x == w->x && seen[k].y == w->y && seen[k].w == w->w && seen[k].h == w->h) return;
+        if (nseen == (int)(sizeof seen / sizeof *seen)) return;
+        seen[nseen].t = now_ms() - asked;
+        seen[nseen].x = w->x; seen[nseen].y = w->y; seen[nseen].w = w->w; seen[nseen].h = w->h;
+        nseen++;
+    }
+}
 static int grew(void) {
     if (wl.n <= base_n) return 0;
     for (int i = 0; i < wl.n; i++) if (wl.w[i].flags & LAGW_FOCUSED) { new_id = wl.w[i].id; return 1; }
@@ -163,6 +183,7 @@ static int clip_test(const char *bin, const char *link) {
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);       /* in order with the failures (stderr), into a file too */
     if (argc == 4 && !strcmp(argv[1], "--clip")) { clip_test(argv[2], argv[3]); printf("guestwin-client --clip: %d failed\n", fails); return fails ? 1 : 0; }
     if (argc != 3) { fprintf(stderr, "usage: guestwin-client --direct|--host PATH\n"); return 2; }
     struct sockaddr_un a = { .sun_family = AF_UNIX };
@@ -205,13 +226,23 @@ int main(int argc, char **argv) {
     const int via = strcmp(argv[1], "--direct") != 0;
     for (int i = 0; i < 3; i++) {
         tx = to[via][i][0]; ty = to[via][i][1]; tw = to[via][i][2]; th = to[via][i][3];
+        nseen = 0;
+        asked = now_ms();
+        note_place();                       /* where it was */
         act(new_id, LAGA_MOVE, tx, ty, tw, th);
         int there = pump(5000, moved);
+        const long long took = now_ms() - asked;
         pump(400, NULL);                    /* and stays: the desktop's own placing would answer a moment later */
         w = find(new_id);
         CHECK(there && moved(), "a move puts the content at %d,%d %dx%d and it stays (now %d,%d %dx%d)", tx, ty, tw, th,
               w ? w->x : -1, w ? w->y : -1, w ? w->w : 0, w ? w->h : 0);
+        if (there && moved()) continue;
+        printf("FAIL  %s; where it was seen:", there ? "it got there and left" : w ? "it never got there" : "the window is gone");
+        if (there) printf(" (there after %lld ms)", took);
+        for (int k = 0; k < nseen; k++) printf(" %lld ms %d,%d %dx%d;", seen[k].t, seen[k].x, seen[k].y, seen[k].w, seen[k].h);
+        printf("\n");
     }
+    asked = 0;
     int before = wl.n;
     act(424242, LAGA_CLOSE, 0, 0, 0, 0);
     pump(800, NULL);
