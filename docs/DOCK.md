@@ -196,8 +196,8 @@ minimizes on a click, even with the switch on from another style. Tests: `server
 Flow, with real presses on its Dock item, Classic and Luna); Cube, isolated and Xwayland windows not by a scene yet.
 
 **Open at Login and Assign To (0.8.5).** Options › **Open at Login** (every item except the
-shell's own) adds the item to `settings.loginApps`; once per session, about 3 s after it starts, each
-one is opened through `launchDockItem`, the same paths as a Dock click (never in the live system's
+shell's own) adds the item to `settings.loginApps`; once per session (not again at a theme switch or after a
+crash: `SESSIONS.md`, "What starts at login"), about 3 s after it starts, each one is opened through `launchDockItem`, the same paths as a Dock click (never in the live system's
 first run, in the sign-in screen or in an isolated app's process; an uninstalled one is skipped).
 With more than one display, Options › **Assign To** lists them ("None" follows the pointer): the
 app's new windows open on that display, kept in `settings.appDisplays` by the display's connector

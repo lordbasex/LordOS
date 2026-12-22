@@ -179,6 +179,8 @@ export function refreshApps() {
 // The installed Linux apps' ids, or null if the list can't be read or came back empty.
 export function linuxIds() { refreshApps(); const l = linux.get(); return l.length ? new Set(l.map((a) => a.desktopId)) : null; }
 locale.subscribe(refreshApps);
+// fn() after each change of the installed Linux and Android apps' list (androidstore.js)
+export const onLinuxApps = (fn) => linux.subscribe(fn);
 // the person's Android removed, turned on again or started for the first time since: its entries out of or into the list
 androidEntries.subscribe(refreshApps);
 

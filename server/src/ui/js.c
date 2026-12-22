@@ -59,6 +59,7 @@
 #include "js_disk.h"
 #include "../fsasync.h"
 #include "../fswatch.h"
+#include "js_login.h"
 #include "js_imager.h"
 #include "js_logs.h"
 #include "js_flatpak.h"
@@ -1120,6 +1121,7 @@ static void session_context(void) {
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_sys_init();
     js_sys_register(ctx, lord);
+    js_login_register(ctx, lord);      /* lord.login: what starts with the session starts once (loginonce.h) */
     js_term_register(ctx, lord);
     js_pkg_register(ctx, lord);
     js_pkg_set_app_file(apps_system_file);

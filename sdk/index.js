@@ -73,6 +73,7 @@ export { OskPanel, OskIcon, OskStatus, oskLift } from './osk.jsx';
 export { trackpad, useTrackpads, hasTouchpad, registerGestureActions, lastSwipe, TRACKPAD_DEFAULTS, trackpadConfig, setTrackpad } from './trackpad.js';
 export { ime, useIme } from './ime.js';
 export { wayland, x11SelfScale, setX11Scaling } from './wayland.js';
+export { loginItems, loginFirst } from './loginonce.js';
 export { useLauncherApps, launchApp, refreshApps, guestLauncherApps, isLinuxApp, linuxAppFor, shortAppName, windowAppName, windowPixelIcons, LetterIcon, iconFromFile, webAppIcon, webProfileIcon, APP_CATEGORIES, appCategory, appSearch, appSearchFields, appMatchesQuery } from './apps.js';
 export { isTerminalProgram, launcherGrid, TERMINAL_EMULATOR_IDS } from './launchergridmodel.js';
 export { APP_GROUPS, launcherGroup, groupApps, startView, groupRows, groupKey, keepSelection } from './appgroupsmodel.js';   // Classic's start menu by category
@@ -148,6 +149,7 @@ import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
 import { startBackupStatus } from './backupstatus.jsx';
 import { startAndroidSys, holdAndroidSettings } from './androidsys.js';
+import { startAndroidWatch } from './androidwatch.js';
 import { startAndroidStore } from './androidstore.js';
 import { registerAndroidStatus } from './androidstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
@@ -681,6 +683,7 @@ export function startShell(element) {
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
   startBackupStatus();                  // (0.8.10) Backups' item, off until turned on (backupstatus.jsx)
+  startAndroidWatch();                  // the launcher's list follows Android's entries while it runs (androidwatch.js)
   startAndroidSys(registerAndroidStatus); // Android's lifecycle and its item while it runs (androidsys.js, androidstatus.jsx)
   startAndroidStore();                  // the Store's Android apps over lord.android.store, when it is there (androidstore.js)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)

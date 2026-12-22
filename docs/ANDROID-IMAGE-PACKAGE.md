@@ -64,7 +64,10 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
   `~/.local/share/applications`, which a removal can't delete (that folder is protected, and root doesn't write in a
   home). Until the person's Android data is there again (`lord.android.state().data`: `/var/lib/lordos/android/<uid>`,
   made at the first start), the launcher and Settings leave those entries out (`androidEntriesShown`); the first sync
-  after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show).
+  after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show). While
+  Android runs the folder is watched (`sdk/androidwatch.js`, `lord.fs.watch`), so Settings, the launchers, the Dock and
+  the Store drop them, and show what Android gained, at once. The Store's own record of what it installed
+  (`installed.tsv`) is forgotten when it is read with the person's Android data gone (`asj_forget_installed`).
 - **`~/Android` stays.** It holds the protected `~/Android/From LordOS` (S2), so `fsops_rename` refuses to move it
   (`fs.protected`). Until 0.8.10.3 Settings said the folder went to the Trash and asked for that move, which was refused
   without a word. Since 0.8.10.3 it doesn't ask, and both questions (Remove My Android Data, Remove Android Completely) and

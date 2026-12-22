@@ -1616,6 +1616,17 @@ int asj_installed(AsInst *out, int max) {
     return k;
 }
 
+int asj_forget_installed(void) {
+    AsInst one;
+    if (!asj_installed(&one, 1)) return 0;
+    pthread_mutex_lock(&mu);
+    int busy = busy_locked(), store = busy ? -1 : open_store(), r = -1;
+    if (store >= 0) { r = as_write_file(store, "installed.tsv", "", 0); close(store); }
+    pthread_mutex_unlock(&mu);
+    if (!busy && r) fprintf(stderr, "android store: Android was removed, but the record of its apps couldn't be cleared\n");
+    return !busy && !r;
+}
+
 const AcList *asj_comm_list(void) { return clist; }
 
 void asj_comm_info(const char *pkg, int *update, char latest[AC_CAPTURE_MAX + 1], char sha[65], char host[254]) {
