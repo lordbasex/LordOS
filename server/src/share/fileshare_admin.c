@@ -249,10 +249,20 @@ static int stop_service(void) {
     return admin_run(a);
 }
 
+/* systemd stops trying after a few starts close together, so that a service that fails doesn't loop; the person's own
+ * changes, one after another, are not that */
+static void forget_starts(void) {
+    const char *const a[] = { SYSTEMCTL, "reset-failed", UNIT, NULL };
+    admin_run_quiet(a);
+}
+
 /* a change reaches the service that runs; one with nothing left to share is turned off */
 static void apply_change(const ShList *l) {
     if (!l->count) { if (is_on()) stop_service(); return; }
-    const char *const a[] = { SYSTEMCTL, "try-restart", UNIT, NULL };
+    if (!is_on()) return;
+    forget_starts();
+    /* restart and not try-restart: one that failed starts again with what was just corrected */
+    const char *const a[] = { SYSTEMCTL, "restart", UNIT, NULL };
     admin_run(a);
 }
 
@@ -358,6 +368,7 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     for (int i = 0; i < list.count; i++) if (has(set, list.s[i].user)) ready = 1;
     if (!ready) { admin_err("fileshare.needsPassword", "name", r->user, NULL); return; }
     if ((e = save_list(&a, &list))) { admin_err(e, NULL); return; }
+    forget_starts();
     const char *const on[] = { SYSTEMCTL, "enable", "--now", "--quiet", UNIT, NULL };
     if (admin_run(on) || !unit_active(UNIT)) { stop_service(); admin_err("fileshare.startFailed", NULL); return; }
     struct stat st;
@@ -456,6 +467,9 @@ static void password_set(const ShAcct *a, const char *user, const char *pass) {
     const char *const add[] = { PDBEDIT, "-s", SH_CONF, "-t", "-a", "-u", user, NULL };
     int rc = n > 0 && (size_t)n < sizeof in ? run_share(a, add, in, NULL, 0) : -1;
     explicit_bzero(in, sizeof in);
+    /* and an account blocked by wrong ones is open again with the new one */
+    const char *const open_it[] = { PDBEDIT, "-s", SH_CONF, "-c", "[]", "-u", user, NULL };
+    if (!rc) rc = run_share(a, open_it, NULL, NULL, 0);
     if (rc) { admin_err("fileshare.passwordFailed", NULL); return; }
     /* ten wrong ones block that account for five minutes, from the network only */
     static const char *const policy[][2] = { { "bad lockout attempt", "10" }, { "lockout duration", "5" }, { "reset count minutes", "5" } };

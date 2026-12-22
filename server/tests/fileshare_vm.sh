@@ -1,0 +1,250 @@
+#!/bin/sh
+# fileshare_vm.sh — folder sharing for real, on a throw-away Debian 13 machine (GitHub #528; docs/FOLDER-SHARING.md section
+# 17): the real actions (build/fileshare-cli), lord-sharemount as root, the unit in its full sandbox on port 445, Debian's
+# Samba installed from its packages, and smbclient, the kernel's cifs and other network namespaces as clients.
+#
+# NOT part of make test, and never on a computer somebody uses: it adds accounts, installs Samba, makes file systems on
+# FILESHARE_DISK and changes systemd. It refuses to start without /etc/lordos-throwaway-vm.
+#
+#   FILESHARE_DISK=/dev/vdb sh fileshare_vm.sh <folder with fileshare-cli, lord-sharemount, the unit and the sysusers file> <folder with samba's .deb files>
+[ -e /etc/lordos-throwaway-vm ] && [ "$(id -u)" = 0 ] || { echo "only as root on a throw-away machine (touch /etc/lordos-throwaway-vm there)" >&2; exit 2; }
+B=$1 DEBS=$2 DISK=${FILESHARE_DISK:-}
+export LC_ALL=C.UTF-8
+ok=0 bad=0
+yes() { if [ "$2" = "$3" ]; then ok=$((ok + 1)); else bad=$((bad + 1)); printf 'FAIL %s\n   wanted [%s]\n   got    [%s]\n' "$1" "$3" "$2"; fi; }
+like() { case $2 in *"$3"*) ok=$((ok + 1)) ;; *) bad=$((bad + 1)); printf 'FAIL %s\n   wanted *%s*\n   got    [%s]\n' "$1" "$3" "$2" ;; esac; }
+unlike() { case $2 in *"$3"*) bad=$((bad + 1)); printf 'FAIL %s\n   unwanted %s in [%s]\n' "$1" "$3" "$2" ;; *) ok=$((ok + 1)) ;; esac; }
+part() { echo "== $1"; }
+A() { u=$1; shift; "$B/fileshare-cli" "$u" "$@"; }                # an action of that administrator's: all its lines
+R() { A "$@" | grep -E '^(OK|ERR) ' | tail -1; }                   # only its answer
+smb() { timeout 25 smbclient "$@" 2>&1; }
+port() { ss -ltnH | grep -c ':445 '; }
+mounts() { grep -c ' /run/lordos-fileshare/s/' /proc/self/mountinfo; }
+state() { systemctl is-active lordos-fileshare.service; }
+P=/home/ana/Photos
+new() { date +%N > /tmp/new; }
+
+part "the machine"
+install -D -m 755 "$B/lord-sharemount" /usr/lib/lordos/bin/lord-sharemount
+install -D -m 644 "$B/lordos-fileshare.service" /usr/lib/systemd/system/lordos-fileshare.service
+install -D -m 644 "$B/lordos-fileshare.conf" /usr/lib/sysusers.d/lordos-fileshare.conf
+systemd-sysusers /usr/lib/sysusers.d/lordos-fileshare.conf 2>/dev/null
+systemctl daemon-reload
+for u in ana bob carla; do id $u >/dev/null 2>&1 || useradd -m -s /bin/bash $u; echo "$u:login-of-$u" | chpasswd; chmod 700 /home/$u; done
+U() { u=$1; shift; setpriv --reuid $u --regid $u --init-groups env HOME=/home/$u sh -c "cd /home/$u && { $*; }"; }
+U ana 'mkdir -p Photos/in Handouts Btr .ssh Machines; echo hello > Photos/a.txt; echo h > Handouts/h.txt; ln -sfn /etc/passwd Photos/link; echo k > .ssh/k'
+echo secret > $P/bob600; echo public > $P/bob644; chown bob:bob $P/bob6*; chmod 600 $P/bob600; chmod 644 $P/bob644
+U bob 'mkdir -p Work; echo w > Work/w.txt'
+if [ -n "$DISK" ]; then mountpoint -q /home/ana/Btr || { mkfs.btrfs -q -f "$DISK" && mount "$DISK" /home/ana/Btr && chown ana:ana /home/ana/Btr; }; fi
+mkdir -p /etc/lordos
+snap() { { find /etc /var/lib/lordos* /run/lordos-fileshare /etc/systemd -xdev -not -path '/etc/ld.so.cache' 2>/dev/null | sort; systemctl list-unit-files --no-legend | sort; cut -d: -f1 /etc/passwd | sort; findmnt -rno TARGET; ss -ltnH; } 2>/dev/null; }
+snap > /tmp/before
+
+part "nothing there yet"
+yes "status without anything" "$(A ana fileshare-status | grep -c '^LOG share')" 0
+like "status says not installed" "$(A ana fileshare-status)" '"installed":false,"on":false,"active":false,"broken":false'
+yes "on without Samba" "$(R ana fileshare-set on)" "ERR fileshare.notInstalled"
+
+part "another Samba is never touched"
+printf '[Unit]\nDescription=mine\n[Service]\nExecStart=/bin/true\n' > /etc/systemd/system/smbd.service
+yes "somebody's own smbd.service" "$(R ana fileshare-prepare)" "ERR fileshare.otherSamba"
+yes "and it stays" "$(grep -c mine /etc/systemd/system/smbd.service)" 1
+rm -f /etc/systemd/system/smbd.service
+python3 -c 'import socket,time
+s=socket.socket(); s.setsockopt(1,2,1); s.bind(("127.0.0.1",445)); s.listen(); time.sleep(30)' & L=$!
+sleep 1
+yes "something else on port 445" "$(R ana fileshare-prepare)" "ERR fileshare.otherSamba"
+kill $L; wait $L 2>/dev/null
+yes "no mask was made" "$(ls /etc/systemd/system | grep -c 'smbd\|nmbd\|winbind\|samba')" 0
+
+part "prepare, then Debian's packages: port 445 never opens"
+yes "an argument is refused" "$(R ana fileshare-prepare x)" "ERR admin.invalidArgument"
+yes "prepare" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "prepare again" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "four masks" "$(find /etc/systemd/system -maxdepth 1 -lname /dev/null -name '*bd.service' -o -maxdepth 1 -lname /dev/null -name winbind.service -o -maxdepth 1 -lname /dev/null -name samba-ad-dc.service | wc -l)" 4
+( while [ ! -e /tmp/installed ]; do ss -ltnH | grep -q ':445 \|:139 ' && echo open >> /tmp/opened; sleep 0.05; done ) & W=$!
+DEBIAN_FRONTEND=noninteractive dpkg --skip-same-version -i "$DEBS"/*.deb > /tmp/dpkg.log 2>&1; yes "samba installed" "$?" 0
+: > /tmp/installed; wait $W
+yes "445 and 139 stayed closed" "$(cat /tmp/opened 2>/dev/null)" ""
+yes "no smbd nor nmbd runs" "$(pgrep -c 'smbd|nmbd')" 0
+yes "prepare after installing" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+
+part "folders and passwords"
+F() { u=$1; shift; R "$u" fileshare-folder "$@"; }
+yes "on without a folder" "$(R ana fileshare-set on)" "ERR fileshare.needsFolder"
+yes "the home" "$(F ana 'set\nHome\n/home/ana\nrw\n\n0')" "ERR fileshare.folderHome"
+yes "a hidden folder" "$(F ana 'set\nKeys\n/home/ana/.ssh\nrw\n\n0')" "ERR admin.invalidArgument"
+yes "somebody else's" "$(F ana 'set\nW\n/home/bob/Work\nrw\n\n0')" "ERR fileshare.folderHome"
+yes "machines" "$(F ana 'set\nM\n/home/ana/Machines\nrw\n\n0')" "ERR fileshare.folderProtected"
+yes "the system" "$(F ana 'set\nE\n/etc\nro\n\n0')" "ERR fileshare.folderHome"
+U ana 'ln -sfn Photos plink; ln -sfn /home/bob/Work blink; mkdir -p shm'
+yes "a link" "$(F ana 'set\nL\n/home/ana/plink\nrw\n\n0')" "ERR fileshare.folderGone"
+yes "a link out" "$(F ana 'set\nL\n/home/ana/blink\nrw\n\n0')" "ERR fileshare.folderGone"
+mount -t ramfs x /home/ana/shm; chown ana:ana /home/ana/shm
+yes "a file system that is not on the list" "$(F ana 'set\nS\n/home/ana/shm\nrw\n\n0')" "ERR fileshare.folderFs"
+umount /home/ana/shm
+yes "a name that is configuration" "$(F ana 'set\n[global]\n/home/ana/Photos\nrw\n\n0')" "ERR fileshare.badName"
+yes "nobody of that name" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\nzoe:ro\n0')" "ERR users.invalid"
+yes "an account of the system" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\nlordos-share:ro\n0')" "ERR users.invalid"
+yes "guests who write" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\n\n1')" "ERR admin.invalidArgument"
+yes "ana shares" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\nbob:ro\n0')" "OK fileshare.saved"
+yes "bob can't take the name" "$(F bob 'set\nphotos\n/home/bob/Work\nrw\n\n0')" 'ERR fileshare.nameTaken name=photos'
+yes "bob can't remove it" "$(F bob 'remove\nPhotos')" "ERR admin.invalidArgument"
+yes "bob shares" "$(F bob 'set\nWork\n/home/bob/Work\nrw\n\n0')" "OK fileshare.saved"
+yes "a folder for guests" "$(F ana 'set\nHandouts\n/home/ana/Handouts\nro\n\n1')" "OK fileshare.saved"
+[ -n "$DISK" ] && yes "one on btrfs" "$(F ana 'set\nBtr\n/home/ana/Btr\nrw\n\n0')" "OK fileshare.saved"
+yes "on without a password" "$(R ana fileshare-set on)" "ERR fileshare.needsPassword name=ana"
+W() { printf 'set\n%s\n%s\n' "$1" "$2" | A ana fileshare-password - | grep -E '^(OK|ERR)'; }
+yes "short" "$(W ana short)" "ERR fileshare.passwordShort count=10"
+yes "the login password" "$(W ana login-of-ana)" "ERR fileshare.sameAsLogin"
+yes "root" "$(W root long-enough-1)" "ERR users.invalid"
+yes "ana's" "$(W ana 'sharing % ana ñ')" "OK fileshare.passwordSet name=ana"
+yes "bob's" "$(W bob sharing-of-bob)" "OK fileshare.passwordSet name=bob"
+yes "nothing of it in the journal" "$(journalctl --no-pager | grep -c 'sharing % ana\|sharing-of-bob')" 0
+yes "guessing the login password is limited" "$(for i in 1 2 3 4 5 6; do W carla guess-number-$i; done | sort | uniq -c | tr -s ' ' | sed 's/seconds=.*/seconds/' | tr '\n' ';')" " 1 ERR users.verifyLocked seconds; 5 OK fileshare.passwordSet name=carla;"
+yes "carla's is taken away" "$(R ana fileshare-password 'remove\ncarla')" "OK fileshare.saved"
+yes "the database is the account's" "$(stat -c '%U %a' /var/lib/lordos-fileshare)" "lordos-share 700"
+
+part "on"
+yes "on" "$(R ana fileshare-set on)" "OK fileshare.on"
+yes "active, one port, its mounts" "$(state) $(ss -ltnH | grep -c smbd) $(ss -ltnpH | grep smbd | grep -vc ':445 ')" "active 0 0"
+yes "listens" "$(port)" 2
+M=$(systemctl show -p MainPID --value lordos-fileshare.service)
+yes "not root, one capability" "$(grep -E '^(Uid|CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs)' /proc/$M/status | tr -s '\t\n' '  ' | sed "s/$(id -u lordos-share)/N/g")" "Uid: N N N N CapPrm: 0000000000000400 CapEff: 0000000000000400 CapBnd: 0000000000000400 CapAmb: 0000000000000400 NoNewPrivs: 1 "
+yes "no home in its view" "$(nsenter -t $M -m ls /home | wc -l)" 0
+yes "announced" "$(grep -c '_smb._tcp' /etc/avahi/services/lordos-fileshare.service)" 1
+S=$(A ana fileshare-status)
+like "status" "$S" '"on":true,"active":true,"broken":false,"devices":"recent","passwords":["ana","bob"]'
+like "mine with its path" "$S" '"name":"Photos","owner":"ana","mine":true,"access":"rw","guests":false,"state":"ok","path":"/home/ana/Photos","people":{"bob":"ro"}'
+like "bob's without one" "$S" '"name":"Work","owner":"bob","mine":false'
+unlike "no path of bob's" "$S" "/home/bob"
+
+part "a client"
+AN='ana%sharing % ana ñ' BO='bob%sharing-of-bob' H=127.0.0.1
+new
+like "list" "$(smb -L $H -U "$AN")" "Photos          Disk"
+like "read" "$(smb //$H/Photos -U "$AN" -c 'get a.txt -')" hello
+O=$(smb //$H/Photos -U "$AN" -c 'put /tmp/new new.txt; mkdir d; put /tmp/new d/x; put /tmp/new a.txt; rename new.txt ren.txt; put /tmp/new gone; del gone')
+unlike "write, folder, overwrite, rename, delete" "$O" NT_STATUS
+yes "the files are ana's, not executable" "$(stat -c '%U:%G %a' $P/ren.txt $P/d/x $P/a.txt | sort -u)" "ana:ana 644"
+yes "what was written" "$(cat $P/a.txt)" "$(cat /tmp/new)"
+like "another person's private file" "$(smb //$H/Photos -U "$AN" -c 'get bob600 -')" ACCESS_DENIED
+like "a link" "$(smb //$H/Photos -U "$AN" -c 'get link -')" STOPPED_ON_SYMLINK
+like "bob reads" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
+like "bob doesn't write" "$(smb //$H/Photos -U "$BO" -c 'put /tmp/new b')" ACCESS_DENIED
+like "ana isn't on bob's" "$(smb //$H/Work -U "$AN" -c ls)" ACCESS_DENIED
+like "the login password" "$(smb //$H/Photos -U 'ana%login-of-ana' -c ls)" LOGON_FAILURE
+like "nobody" "$(smb //$H/Photos -N -c ls)" ACCESS_DENIED
+like "a guest reads" "$(smb //$H/Handouts -N -c 'get h.txt -')" "h"
+like "a guest doesn't write" "$(smb //$H/Handouts -N -c 'put /tmp/new g')" ACCESS_DENIED
+like "nor ana there" "$(smb //$H/Handouts -U "$AN" -c 'put /tmp/new g')" ACCESS_DENIED
+like "SMB 2.1 with recent" "$(smb //$H/Photos -U "$AN" -m SMB2_10 -c ls)" NOT_SUPPORTED
+like "mount options" "$(findmnt -rno OPTIONS /run/lordos-fileshare/s/1)" "nosuid,nodev,noexec"
+yes "guests' folder is mounted read only" "$(grep ' /run/lordos-fileshare/s/3 ' /proc/self/mountinfo | cut -d' ' -f6 | cut -d, -f1)" ro
+yes "bob can't pass through the mounts" "$(U bob 'cat /run/lordos-fileshare/s/1/a.txt 2>&1 | grep -c denied')" 1
+if [ -n "$DISK" ]; then
+    n=$(ls /run/lordos-fileshare/s | tail -1)
+    unlike "btrfs: write" "$(smb //$H/Btr -U "$AN" -c 'put /tmp/new n.txt; put /tmp/new n.txt; mkdir d')" NT_STATUS
+    yes "btrfs: ana's" "$(stat -c %U /home/ana/Btr/n.txt)" ana
+fi
+
+part "what is mounted later, and links swapped"
+U ana 'mkdir -p Photos/usb'
+mount -t tmpfs x $P/usb; echo inside > $P/usb/f
+like "a disk mounted later inside is an empty folder" "$(smb //$H/Photos -U "$AN" -c 'get usb/f -')" NOT_FOUND
+umount $P/usb
+# a program of ana's swaps the folder for a link to somebody else's while the service starts again and again
+U ana 'mkdir -p race/real race2; echo r > race/real/r; mv race/real race/x'
+chmod 755 /home/bob; chmod 755 /home/bob/Work
+U ana 'cd race; ln -s /home/bob/Work l; while [ ! -e /tmp/stop-race ]; do mv -T x real; mv -T real x; mv -T l real; mv -T real l; done' 2>/dev/null & RC=$!
+got=0
+for i in $(seq 40); do F ana 'set\nRace\n/home/ana/race/real\nrw\n\n0' | grep -q OK && got=$((got + 1)); done
+echo "   (accepted $got of 40 while it was swapped)"
+wrong=0
+for i in $(seq 25); do systemctl reset-failed lordos-fileshare 2>/dev/null; systemctl restart lordos-fileshare; for m in /run/lordos-fileshare/s/*; do [ -e "$m/w.txt" ] && [ "$(stat -c %i "$m")" = "$(stat -c %i /home/bob/Work)" ] && [ "$m" != "/run/lordos-fileshare/s/2" ] && wrong=$((wrong + 1)); done; done
+: > /tmp/stop-race; wait $RC
+yes "never bob's folder" "$wrong" 0
+chmod 700 /home/bob
+U ana 'mv Handouts H2; mkdir Handouts'
+systemctl restart lordos-fileshare
+like "a folder that was replaced is left out" "$(A ana fileshare-status | grep Handouts)" '"state":"moved"'
+like "and says so in the journal" "$(journalctl -u lordos-fileshare --no-pager -n 40)" "is left out: moved"
+U ana 'rmdir Handouts; mv H2 Handouts'
+F ana 'remove\nRace' >/dev/null
+systemctl restart lordos-fileshare
+like "back" "$(A ana fileshare-status | grep Handouts)" '"state":"ok"'
+
+part "older devices, restart, crash"
+yes "older" "$(R ana fileshare-devices older)" "OK fileshare.saved"
+unlike "SMB 2.1 now" "$(smb //$H/Photos -U "$AN" -m SMB2_10 -c 'get a.txt -')" NT_STATUS
+like "SMB 1 never" "$(smb //$H/Photos -U "$AN" --option='client min protocol=NT1' -m NT1 -c ls)" NT_STATUS
+yes "recent" "$(R ana fileshare-devices recent)" "OK fileshare.saved"
+yes "anything else" "$(R ana fileshare-devices smb1)" "ERR admin.invalidArgument"
+kill -9 "$(systemctl show -p MainPID --value lordos-fileshare.service)"; sleep 2
+yes "smbd killed: it comes back" "$(state)" active
+like "with its folders" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
+yes "each mounted once" "$(mounts)" "$(ls /run/lordos-fileshare/s | wc -l)"
+
+part "ten wrong passwords"
+for i in $(seq 10); do smb //$H/Work -U bob%wrong$i -c ls >/dev/null; done
+like "blocked with the right one" "$(smb //$H/Work -U "$BO" -c ls)" LOCKED_OUT
+unlike "ana isn't" "$(smb //$H/Photos -U "$AN" -c ls)" NT_STATUS
+yes "a new password" "$(sleep 1; W bob another-of-bob)" "OK fileshare.passwordSet name=bob"
+unlike "lifts the block" "$(smb //$H/Work -U bob%another-of-bob -c ls)" NT_STATUS
+
+part "addresses"
+ip netns add c; ip link add v0 type veth peer name v1 netns c; ip link set v0 up; ip netns exec c ip link set v1 up
+for n in 10.9.0 203.0.113; do ip addr add $n.1/24 dev v0; ip netns exec c ip addr add $n.2/24 dev v1; done
+ip -6 addr add 2001:db8:9::1/64 dev v0 nodad; ip netns exec c ip -6 addr add 2001:db8:9::2/64 dev v1 nodad
+sleep 1
+N() { ip netns exec c timeout 15 smbclient "//$1/Photos" -U "$AN" -t 4 -c 'get bob644 -' 2>&1; }
+like "a private address" "$(N 10.9.0.1)" public
+like "a public one" "$(N 203.0.113.1)" TIMEOUT
+like "a public IPv6 one" "$(N 2001:db8:9::1)" TIMEOUT
+mkdir -p /tmp/cifs
+printf 'username=ana\npassword=sharing %% ana ñ\n' > /tmp/cred; chmod 600 /tmp/cred
+if mount -t cifs -o "credentials=/tmp/cred,vers=3.1.1,seal,iocharset=utf8" //127.0.0.1/Photos /tmp/cifs 2>/dev/null; then
+    yes "the kernel's client, encrypted" "$(cat /tmp/cifs/bob644; dd if=/dev/zero of=/tmp/cifs/big bs=1M count=64 2>/dev/null; stat -c '%s %U' $P/big)" "public
+67108864 ana"
+    umount /tmp/cifs
+else echo "   (no cifs client in this kernel)"; fi
+
+ip link del v0; ip netns del c
+
+part "accounts that go"
+yes "carla is on ana's" "$(W carla sharing-of-carla >/dev/null; F ana 'set\nPhotos\n/home/ana/Photos\nrw\nbob:ro,carla:rw\n0')" "OK fileshare.saved"
+BU=$(id -u bob); userdel -r bob 2>/dev/null
+"$B/fileshare-cli" ana user-gone "$BU" bob >/dev/null; yes "bob's things go" "$?" 0
+S=$(A ana fileshare-status)
+unlike "no share of bob's" "$S" '"owner":"bob"'
+unlike "nor his name on ana's" "$S" '"bob"'
+useradd -m -u "$BU" -s /bin/bash bob
+like "a new bob has no password" "$(smb //$H/Photos -U bob%another-of-bob -c ls)" NT_STATUS
+yes "ana's still work" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -' | head -1)" public
+
+part "off"
+( sleep 5 ) | timeout 10 smbclient //$H/Photos -U "$AN" >/tmp/o 2>&1 & sleep 1
+yes "off with somebody connected" "$(R ana fileshare-set off)" "OK fileshare.off"
+yes "no port, no mount, no announcement" "$(port) $(mounts) $(ls /etc/avahi/services | grep -c fileshare) $(systemctl is-enabled lordos-fileshare 2>&1)" "0 0 0 disabled"
+yes "the folders are whole" "$(ls $P | tr '\n' ' ')" "a.txt big bob600 bob644 d in link ren.txt usb "
+yes "on again: folders and passwords were kept" "$(R ana fileshare-set on)" "OK fileshare.on"
+like "works" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
+yes "removing the last folders turns it off" "$(F ana 'remove\nPhotos'; F ana 'remove\nHandouts'; [ -n "$DISK" ] && F ana 'remove\nBtr' >/dev/null; state)" "OK fileshare.saved
+OK fileshare.saved
+inactive"
+
+part "gone"
+F ana 'set\nPhotos\n/home/ana/Photos\nrw\n\n0' >/dev/null; R ana fileshare-set on >/dev/null
+# what a break-in to smbd could leave in its own folder
+setpriv --reuid lordos-share --regid lordos-share --clear-groups sh -c 'mkdir -p /var/lib/lordos-fileshare/a/b; ln -s /home/ana /var/lib/lordos-fileshare/a/b/home; ln -s /etc /var/lib/lordos-fileshare/etc'
+yes "removed with Samba still here: its masks stay" "$(R ana fileshare-remove)" "OK fileshare.removedKept"
+yes "masked" "$(systemctl is-enabled smbd 2>&1)" masked
+yes "nothing outside was touched" "$(ls $P | wc -l) $(test -e /etc/passwd && echo y)" "9 y"
+dpkg --purge samba samba-common-bin >/dev/null 2>&1
+yes "removed" "$(R ana fileshare-remove)" "OK fileshare.removed"
+umount /run/netns 2>/dev/null; snap > /tmp/after
+diff /tmp/before /tmp/after | grep -v 'samba\|/ucf\|smb\|nmb\|winbind\|passwd\|shadow\|group\|subuid\|subgid\|gshadow\|/etc$\|^---\|^[0-9]' > /tmp/left
+yes "the machine is as it was" "$(cat /tmp/left)" ""
+[ -s /tmp/left ] || true
+echo "fileshare_vm: $ok checks passed, $bad failed"
+[ $bad = 0 ]
