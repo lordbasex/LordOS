@@ -89,6 +89,31 @@ In development (the latest release is 0.8.10.2-beta).
   Workspaces kept every id, size and the focus on Settings; Android's queue peaked at 25 KiB (213 KiB, full, before);
   Android's mode and accent changed 5 to 6 s after each load.
 
+### Documentation
+- **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-21).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#487, ASUS K53SV** (0.8.10.1-beta, installed on a mechanical disk, legacy BIOS): Core i3-2310M, Intel HD
+    Graphics 3000 (Sandy Bridge, `8086:0116`) composing on the GPU, the 1366×768 LVDS panel, Intel Wi-Fi, audio, power
+    and isolation all *works*. The first accepted report with the optional toolkits section (98.6 %; Qt 5 and Qt 6 on
+    native Wayland at 93.4 % and 94 %, drag and drop failed). Its NVIDIA GT 540M (Fermi, `10de:0df4`) is on the PCI bus
+    with no driver bound, so it is the second hybrid laptop.
+  - **#415, ASUS M3N78-EM desktop** (0.8.9-beta, a live session from USB): Athlon 64 X2 5200+ (K8), the GeForce 8300
+    chipset graphics (C77, Tesla, `10de:0848`) on `nouveau` composing on the GPU (`NVAA`), a 4K Samsung TV on HDMI at
+    1920×1080; everything present works. The oldest CPU generation reported, the first NVIDIA chipset graphics and the first
+    report file made in a live session.
+  - **#366, VirtualBox** (0.8.10-beta, upgraded in place): VMSVGA (`vmwgfx`) composed on the CPU (`llvmpipe`, GPU
+    *limits*) and a virtual screen without EDID (display *limits*); storage, Ethernet, audio and isolation work. Listed
+    under "Virtual machines"; the reporter's SMB shared folders not opening from Files is noted as open (#390).
+  Two graphics card reports go to the doc and the draft tested-graphics-cards page (`web/content/hardware/gpus.*.md`):
+  **#489** (sent three times with #485 and #486), a GeForce GTX 650 (GK107, Kepler) on `nouveau`, composed on the GPU
+  (`NVE7`) and smooth, the second Kepler card on `nouveau`; and **#457**, a GeForce 210 (GT218, Tesla) on `nouveau`,
+  smooth, whose report doesn't say how it was composed (NVIDIA's legacy 340 driver isn't in Debian 13). Both stay
+  *Experimental*. `assets/hwreport/snapshot.json` is rebuilt (22 reports, 134 device entries; not signed here) and
+  `tests/hwreport_test.mjs` expects it (228 checks). Counts: 40 physical machines (18 with a report's data, 12 from
+  other issues, 9 graphics card reports), 5 virtual machines, 40 people; 24 Intel, 5 AMD and 7 NVIDIA GPUs; 24 Intel
+  and 4 AMD CPUs; 18 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and
+  `docs/GPU.md` follow.
+
 ## [0.8.10.2-beta] - 2026-12-21
 
 The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
