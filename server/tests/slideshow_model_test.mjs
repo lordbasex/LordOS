@@ -36,8 +36,15 @@ const list = index.map((e) => ({ id: e.id, category: e.category }));
 const cyber = list.filter((w) => w.category === 'cyberpunk').map((w) => w.id);
 eq('Cyberpunk City HD has seventeen pictures', cyber.length, 17);
 eq('the panorama is one of them', cyber.includes('cyberpunk-panorama'), true);
-eq('categories with two pictures or more, in order', slideshowCategories([...list, { id: 'mine1', category: 'mine' }, { id: 'mine2', category: 'mine' }], ['signature', 'lumo', 'cosmos', 'cyberpunk', 'gradients']),
+eq('categories with two pictures or more, in order', slideshowCategories(list, ['signature', 'lumo', 'cosmos', 'cyberpunk', 'gradients']),
   ['signature', 'lumo', 'cosmos', 'cyberpunk']);
+// (0.8.10.3, GitHub #478) the person's own pictures are a category too, once there are two
+eq('your pictures are a category', slideshowCategories([...list, { id: 'image:0000000000000001', category: 'mine' }, { id: 'image:0000000000000002', category: 'mine' }], ['signature', 'lumo', 'cosmos', 'cyberpunk', 'gradients']),
+  ['signature', 'lumo', 'cosmos', 'cyberpunk', 'mine']);
+eq('one picture of your own is not', slideshowCategories([...list, { id: 'image:0000000000000001', category: 'mine' }]).includes('mine'), false);
+eq('their ids', slideshowIds([...list, { id: 'image:0000000000000001', category: 'mine' }, { id: 'image:0000000000000002', category: 'mine' }], 'mine'),
+  ['image:0000000000000001', 'image:0000000000000002']);
+eq('a saved mine category is kept', slideshowPrefs({ slideshow: { on: true, category: 'mine' } }).category, 'mine');
 eq('a category of one is left out', slideshowCategories([{ id: 'a', category: 'x' }, { id: 'b', category: 'y' }, { id: 'c', category: 'y' }]), ['y']);
 eq('ids of a category', slideshowIds(list, 'cyberpunk'), cyber);
 eq('an unknown category: the first with pictures', slideshowIds(list, 'gone').length >= 2, true);

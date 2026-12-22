@@ -770,6 +770,13 @@ EOF
         77) skip "shellx" "build/lord-server, build/shellx-client and the default theme (make, npm run build)" ;;
         *) bad "shellx (tests/shellx_client.c, headless lord-server: globals, tag, bell, blur, session)" ;;
     esac
+    # a session starts with the desktop its own home chose, never the one of the account running the tests
+    sh tests/theme_home_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "theme-home (tests/theme_home_headless.sh, headless lord-server: the desktop of its own home)" ;;
+        77) skip "theme-home" "build/lord-server and the themes' bundles (make, npm run build)" ;;
+        *) bad "theme-home (tests/theme_home_headless.sh, headless lord-server: the desktop of its own home)" ;;
+    esac
     # apps mode's guest side: lord-server's window endpoint, directly and through lordos-guest (tests/guestwin_client.c)
     sh tests/guestwin_headless.sh >"$T/out" 2>&1
     case $? in
@@ -1074,6 +1081,8 @@ EOF
     if have node; then run "gtk-defaults-test (assets/gtk, #52)" node tests/gtk_defaults_test.mjs; fi
     if have node; then run "dock-model-test (sdk/dockmodel.js)" node tests/dock_model_test.mjs
     else skip "dock-model-test" "node"; fi
+    if have node; then run "login-items-model-test (Settings → Session's Open at Login, #500)" node tests/login_items_model_test.mjs
+    else skip "login-items-model-test" "node"; fi
     if have node; then run "machines-meta-keys-test (apps/machines/meta.js reads back every key it writes, #267)" node tests/machines_meta_keys_test.mjs; fi
     # (#267) app.json's cache: a copy older than the file (same mtime, another copy of meta.js) never written back
     if have node; then
@@ -1787,6 +1796,10 @@ EOF
             run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
         done
     else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3, GitHub #478) the wallpaper slideshow in Flow: theme.json declares it and the desktop draws it
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "flow-slideshow-scene (sdk/slideshow.jsx over themes/default)" node tests/workspaces_test.mjs flow_slideshow_scene.mjs default
+    else skip "flow-slideshow-scene" "node and the repository's node_modules (npm install)"; fi
     # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
     # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

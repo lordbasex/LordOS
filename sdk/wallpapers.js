@@ -71,6 +71,14 @@ function userWallpaper(id) {
   return e;
 }
 
+// How many of their own pictures a person keeps (settings.wallpaperImages, newest first): Settings → Wallpaper and Files'
+// Set as Wallpaper add to the front and the oldest leave the list. 12 until 0.8.10.3, when Your pictures became a
+// slideshow and a folder can be added at once (GitHub #478).
+export const MAX_WALLPAPER_IMAGES = 60;
+// The person's own pictures that are still on disk, as wallpaper entries (category 'mine'): Settings' Your pictures and
+// the slideshow (sdk/slideshow.jsx withDownloadedStills).
+export const myWallpapers = (s) => (Array.isArray(s && s.wallpaperImages) ? s.wallpaperImages : []).map((id) => userWallpaper(id)).filter(Boolean);
+
 // A still picture of the catalog (Settings → Wallpaper's Abstract, Epic and Anime collections, 0.8.9.6.2): the id is
 // `cat:<catalog id>`, and its files are the ones wallpaper-get keeps in /var/lib/lordos/wallpapers/<sha256>.jpg (shared
 // by every user, read-only for them). Only the variants on disk are offered, so each display draws the one that covers

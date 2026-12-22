@@ -373,7 +373,8 @@ and `findWallpaper(list, id, def)` take it). Flow and Classic pass none and keep
   only case it gets wrong: someone who picked Celestial on purpose sees the panorama the first time they switch to
   Workspaces, a theme no release had, and picking Celestial again keeps it for good (the migration runs once).
 
-**The slideshow** (Settings → Wallpaper, only while this theme is in use: theme.json `"slideshow": true`; off by
+**The slideshow** (Settings → Wallpaper, only while a theme that declares it is in use: theme.json `"slideshow": true`,
+here and in Flow since 0.8.10.3; off by
 default). Controls: **Change the wallpaper automatically**, the category (any with two pictures or more; Cyberpunk City
 HD first chosen), the interval (1, 5, 15 or 30 minutes, or an hour; a minute when turned on) and, with several
 displays, **Different picture on each display**. Stored in `settings.slideshow = { on, category, every, perDisplay }`

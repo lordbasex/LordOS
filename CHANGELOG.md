@@ -162,6 +162,25 @@ In development (the latest release is 0.8.10.2-beta).
     here (`themes/upstream.json`).
 
 ### Changed
+- **Flow: the wallpaper slideshow, and Your pictures as a slideshow (GitHub #478).** Settings → Wallpaper → *Change the
+  wallpaper automatically* was offered only in Workspaces, and it never went through the person's own pictures. Now
+  Flow's `theme.json` declares `"wallpaper": { "slideshow": true }` and its desktop draws the SDK's
+  `SlideshowWallpapers` in place of its still pictures while it is on (LordOS-themes-official, pinned in
+  `themes/upstream.json`); a quick picture in Flow's Control Center ends it, as a choice in Settings does. Your pictures
+  (`settings.wallpaperImages`) are the slideshow category `mine` once there are two: `slideshowCategories` no longer
+  leaves them out, and `withDownloadedStills` adds them (`myWallpapers` in `sdk/wallpapers.js`). Settings → Wallpaper →
+  Your pictures gains *Use as slideshow*; *Choose picture…* takes several files at once, and *Add a Folder…* adds every
+  PNG and JPEG directly inside a folder, by name. Each picture still goes through the same `wallpaper-image` action, one
+  at a time, and only its copy is kept: the folder is never remembered or read again, so there is no new root action or
+  exception. Up to 60 pictures are kept (`MAX_WALLPAPER_IMAGES`, shared with Files' Set as Wallpaper; 12 before); the
+  oldest pushed out of the list now also leave the home folder unless a display or the login screen shows them, and
+  while a slideshow of Your pictures runs none of them offers Remove (`idsInUse`). Five new texts in every language.
+  The rule for which pictures stay and which copies are deleted is `myPicturesAfterAdd` in `sdk/wallpapergallery.js`.
+  Tests: `slideshow_model_test.mjs` (Your pictures as a category, their ids, a saved `mine`), `wallpaper_gallery_test.mjs`
+  (in use while the slideshow runs; what stays and what is deleted after adding), the new `flow_slideshow_scene.mjs`
+  (Flow draws the slideshow per display and for every display, and a chosen picture ends it) and the new headless
+  `flow_slideshow_mine_scene` (a real `lord-server` drawing two copies in the home folder through `thumb:` sources, then
+  the next change; screenshots checked). Not checked yet on a real monitor, on the GPU path or in a full session.
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
   fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
@@ -222,6 +241,11 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **A headless session starts with the desktop its own home chose.** `chosen_theme` (`server/src/main.c`) read the chosen
+  desktop from the account's home in the password database instead of `$HOME`, as every other setting is read. A real
+  session is not affected (its `HOME` is the account's home), but every headless test followed the desktop of whoever ran
+  it: `guestwin` failed as soon as the developer's own desktop was Workspaces. Test: the new
+  `tests/theme_home_headless.sh` (Classic chosen in a private home, and none chosen).
 - **Files no longer draws its whole window again while something writes to a disk.** Files looks at the disks every 4 s
   and was meant to draw again only when they changed, but it compared their free bytes too, which move with every write
   anywhere on the computer (a download, a build, a log): about 250 to 360 nodes, every sidebar row included, at each look,
@@ -452,6 +476,36 @@ In development (the latest release is 0.8.10.2-beta).
   nothing else. It now shows the whole path (from `~`), saved in the person's Documents folder as xdg-user-dirs names
   it (it was always `~/Documents`, missing on a system whose folder has another name), with a Show in Files link
   beside it; no new text (`machines.logs.savedAs` with the path, `machines.cmd.showInFiles`).
+- **Login and theme switches are fast again: QuickJS compiles and runs a large function in linear time (#500).** Since
+  0.8.9 the password was followed by 6–10 s of black screen and a theme switch took 4–5 s (about 2 s and 1 s in 0.8.8).
+  Measured on PROXMOX2's VM 500 (4 vCPU of a Xeon Silver 4108 at 1.8 GHz, 4 GB, std VGA so the CPU path, live ISOs),
+  from the Enter on the password to the desktop's first frame: 0.8.8.7 2.24–2.42 s; 0.8.10.1 8.1–8.6 s over 5 runs
+  (its theme took 7.7 s to load); 0.8.10.1 with only `lord-server` rebuilt with this change 1.92–2.07 s over 4 runs
+  (theme 1.46 s). A switch Flow → Classic drew the new theme after 8.7 s, now 2.66 s (Classic → Flow 2.58 s). Cause:
+  the theme bundle is one esbuild IIFE, and since 0.8.9 it holds tens of thousands of top-level variables (5.9 MB, from
+  3.2 MB in 0.8.8.9: Mail 87 → 589 KB, Settings 275 → 536 KB, Machines 151 → 492 KB). Two places in QuickJS walk a
+  list as long as that function's variables once per variable: at run time `get_var_ref` searches the frame's
+  `var_ref_list` for every closure that captures one (3.2 s of a 4.4 s headless theme load on the development PC), and
+  at compile time `find_var` scans the function's variables for every name it resolves (about 42 % of the compile).
+  Both now use an index, only in a function with at least 64 arguments and variables: a frame keeps a table of its
+  open `JSVarRef`s by slot (not for generators and async functions, whose frames outlive the call; the table holds its
+  own reference, a closed variable leaves it, and the frame frees it at its end), and a function being compiled keeps
+  a hash of its function-level variables' names (a later variable of the same name wins, as the backward scan did;
+  block-scoped ones still go through the scope chain). Small functions take the code paths they always took. Headless
+  theme load on the development PC (median of 5): 0.8.8.9 1.27 s, main 4.5 s, now 0.78 s. Both patches are marked
+  `LordOS patch` in `third_party/quickjs/quickjs.c` and listed in `THIRD_PARTY.md`. Tests: `build/qjs-scale-test`
+  (new, in `make -C server test`) runs closures shared and per iteration, `let` in loops, captured arguments with the
+  `arguments` object, redeclarations, closures that outlive their frame, an exception out of the frame, recursion, a
+  generator, an async function, direct `eval` and block scopes, each in a small function and in one padded past the
+  threshold, and then functions with 10,000 and 40,000 variables, timed in processor time: four times the variables
+  must cost at most eight times as much, and never more than 5 s (without the change 0.5 s and 9.0 s, so it fails;
+  with it 36 ms and 163 ms); clean under AddressSanitizer. The startup numbers keep the login's theme load, not a
+  later switch's.
+- **lord-server says how long the theme took (#500).** `compositor.log`'s "js: theme … loaded in" line now also gives
+  the bundle's size and how much of the time was the compile, and `lord.stats().startup` gives `themeLoadMs`,
+  `themeCompileMs` and `shownMs` (from the process's start to the first frame of the session on a monitor; null
+  headless).
+
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
@@ -667,6 +721,16 @@ In development (the latest release is 0.8.10.2-beta).
   is `apps/files/undo.js`, and `tests/files_undo_scene.mjs` drives the real Files component over a disk in memory
   (Delete then Ctrl+Z and Ctrl+Shift+Z, a taken name refusing the undo with nothing touched, a dragged move undone and
   redone). Texts in all 35 languages.
+
+### Added
+- **Settings → Session → Open at Login (#500).** What starts with the session, in one place: the apps set to
+  Open at Login from the Dock (each with Remove; an app no longer installed is listed by its id so it can be removed),
+  how many machines start with the session with a button to Machines, and how long this session's desktop took to
+  appear and how much of that was the theme's code. They all start after the desktop is on screen (the Dock's 3 s
+  after the theme, machines later), so none of them delays the login. The list's model is `loginAppItems` in
+  `sdk/dockmodel.js` (`tests/login_items_model_test.mjs`, 12 checks); `tests/settings_session_scene/` (run by hand with
+  `tests/app_scene_headless.sh`) checks the page headless (an installed and a missing app, the machines, the time, Remove, the empty list) in English and Arabic. No
+  new permission: it reads and writes the same `loginApps` setting the Dock's menu does.
 
 ## [0.8.10.2-beta] - 2026-12-21
 
