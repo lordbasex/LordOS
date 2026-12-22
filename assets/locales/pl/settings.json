@@ -76,6 +76,8 @@
   "dock.recentsHint": "Trzy ostatnio używane aplikacje, które nie są przypięte, za separatorem.",
   "dock.minimized": "Pokazuj zminimalizowane okna w osobnej sekcji",
   "dock.minimizedHint": "Każde zminimalizowane okno dostaje własny element obok Kosza, a kliknięcie je przywraca. Wyłączone: okno minimalizuje się do ikony swojej aplikacji.",
+  "dock.clickMinimize": "Minimalizuj po kliknięciu",
+  "dock.clickMinimizeHint": "Kliknięcie ikony aplikacji na pierwszym planie minimalizuje wszystkie jej okna, a kolejne kliknięcie je przywraca.",
   "dock.launcher": "Program uruchamiający",
   "dock.launcherTerminal": "Pokazuj programy terminalowe w programie uruchamiającym",
   "dock.launcherTerminalHint": "Programy działające w terminalu (htop, mc, fish…) i inne terminale, np. XTerm i Foot. Ukryte nadal otwierają się z Docka, a wyszukiwanie je znajduje.",

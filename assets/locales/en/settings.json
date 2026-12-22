@@ -71,6 +71,8 @@
   "dock.recentsHint": "The last three apps used that aren't pinned, after a divider.",
   "dock.minimized": "Show minimized windows in their own section",
   "dock.minimizedHint": "Each minimized window gets its own item next to the Trash, and a click brings it back. Off, a window minimizes into its app’s icon.",
+  "dock.clickMinimize": "Minimize on click",
+  "dock.clickMinimizeHint": "A click on the icon of the app in front minimizes all its windows, and another click brings them back.",
   "dock.launcher": "App launcher",
   "dock.launcherTerminal": "Show terminal programs in the launcher",
   "dock.launcherTerminalHint": "Programs that run in a terminal (htop, mc, fish…) and other terminals such as XTerm and Foot. Hidden, they still open from the Dock and the search still finds them.",

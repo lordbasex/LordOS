@@ -71,6 +71,8 @@
   "dock.recentsHint": "Sabitlenmemiş, son kullanılan üç uygulama, bir ayırıcıdan sonra.",
   "dock.minimized": "Simge durumundaki pencereleri kendi bölümünde göster",
   "dock.minimizedHint": "Simge durumuna küçültülen her pencere Çöp Kutusu’nun yanında kendi öğesini alır ve bir tıklama onu geri getirir. Kapalıyken pencere, uygulamasının simgesine küçülür.",
+  "dock.clickMinimize": "Tıklayınca simge durumuna küçült",
+  "dock.clickMinimizeHint": "Öndeki uygulamanın simgesine tıklamak tüm pencerelerini küçültür, bir tıklama daha onları geri getirir.",
   "dock.launcher": "Uygulama başlatıcı",
   "dock.launcherTerminal": "Terminal programlarını başlatıcıda göster",
   "dock.launcherTerminalHint": "Terminalde çalışan programlar (htop, mc, fish…) ve XTerm ile Foot gibi diğer terminaller. Gizliyken de Dock’tan açılırlar ve arama onları bulur.",

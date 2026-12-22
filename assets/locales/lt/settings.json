@@ -76,6 +76,8 @@
   "dock.recentsHint": "Trys paskutinės naudotos neprisegtos programos, po skirtuko.",
   "dock.minimized": "Rodyti sumažintus langus atskiroje dalyje",
   "dock.minimizedHint": "Kiekvienas sumažintas langas gauna savo elementą šalia Šiukšlinės, o spustelėjus jis grįžta. Išjungus langas sumažinamas į savo programos piktogramą.",
+  "dock.clickMinimize": "Sumažinti spustelėjus",
+  "dock.clickMinimizeHint": "Spustelėjus priekyje esančios programos piktogramą sumažinami visi jos langai, o dar kartą spustelėjus jie grąžinami.",
   "dock.launcher": "Programų paleidyklė",
   "dock.launcherTerminal": "Rodyti terminalo programas paleidyklėje",
   "dock.launcherTerminalHint": "Programos, veikiančios terminale (htop, mc, fish…), ir kiti terminalai, pvz., XTerm ir Foot. Paslėptos jos vis tiek atsidaro iš Dock, o paieška jas randa.",

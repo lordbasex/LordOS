@@ -232,3 +232,26 @@ export function minimizedSection(entries, on) {
   }
   return out;
 }
+
+// ---- click to minimize (GitHub #427, 0.8.10.3) ----
+// With Settings → Desktop & Dock → "Minimize on click" on, what a click on a running app's Dock or taskbar item does
+// beyond the usual: { action: 'minimize', ids } when the app is in front (the focused window is one of its windows):
+// every one of its windows on this desktop that is showing minimizes, so the whole app steps aside, not one window;
+// { action: 'restore', ids } when all of its windows on this desktop are minimized: the ones the last such click
+// minimized come back (`remembered`, in stacking order so the most recent ends on top), or else only the most recent;
+// null for the usual (the app is behind another one, or only on another desktop: focus or jump as always). Off (the
+// default): always null. Picture in picture is neither minimized nor brought back by it.
+// wins: the entry's windows in stacking order; focused: wm.focused(); active: the showing desktop.
+export function dockClickAction(wins, { on = false, focused = null, active = 1, remembered = null } = {}) {
+  if (on !== true || !Array.isArray(wins) || !wins.length) return null;
+  const here = wins.filter((w) => w && w.id != null && !w.pip && onDesktop(w, active));
+  if (!here.length) return null;
+  if (focused != null && here.some((w) => w.id === focused && !w.minimized)) {
+    return { action: 'minimize', ids: here.filter((w) => !w.minimized).map((w) => w.id) };
+  }
+  if (here.every((w) => w.minimized)) {
+    const back = Array.isArray(remembered) ? here.filter((w) => remembered.includes(w.id)) : [];
+    return { action: 'restore', ids: (back.length ? back : [here[here.length - 1]]).map((w) => w.id) };
+  }
+  return null;
+}

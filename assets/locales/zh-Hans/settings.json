@@ -66,6 +66,8 @@
   "dock.recentsHint": "最近使用但未固定的三个应用，显示在分隔线之后。",
   "dock.minimized": "在单独的区域显示最小化的窗口",
   "dock.minimizedHint": "每个最小化的窗口在废纸篓旁都有自己的项目，点按即可恢复。关闭时，窗口最小化到其应用的图标。",
+  "dock.clickMinimize": "点按时最小化",
+  "dock.clickMinimizeHint": "点按最前面的应用的图标会最小化它的所有窗口，再点按一次会将它们恢复。",
   "dock.launcher": "应用启动器",
   "dock.launcherTerminal": "在启动器中显示终端程序",
   "dock.launcherTerminalHint": "在终端中运行的程序（htop、mc、fish 等）以及 XTerm、Foot 等其他终端。隐藏后仍可从程序坞打开，搜索也能找到它们。",

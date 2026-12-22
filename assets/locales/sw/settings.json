@@ -71,6 +71,8 @@
   "dock.recentsHint": "Programu tatu za mwisho zilizotumika ambazo hazijabanwa, baada ya kitenganishi.",
   "dock.minimized": "Onyesha madirisha yaliyopunguzwa katika sehemu yake",
   "dock.minimizedHint": "Kila dirisha lililopunguzwa hupata kipengee chake karibu na Tupio, na mbofyo mmoja hulirudisha. Ikizimwa, dirisha hupunguzwa kwenye aikoni ya programu yake.",
+  "dock.clickMinimize": "Punguza ukibofya",
+  "dock.clickMinimizeHint": "Kubofya aikoni ya programu iliyo mbele hupunguza madirisha yake yote, na kubofya tena huyarudisha.",
   "dock.launcher": "Kizinduzi cha programu",
   "dock.launcherTerminal": "Onyesha programu za terminal kwenye kizinduzi",
   "dock.launcherTerminalHint": "Programu zinazoendeshwa kwenye terminal (htop, mc, fish…) na terminal nyingine kama XTerm na Foot. Zikifichwa, bado hufunguka kutoka Dock na utafutaji huzipata.",

@@ -1243,6 +1243,8 @@ build/dmabuf-client: tests/dmabuf_client.c $(CLIENT_GEN)
 # (tests/deco_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/deco-client)
 build/deco-client: tests/deco_client.c $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/deco_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
+# (GitHub #427) tests/dock_click_scene's Linux window
+test: build/deco-client
 # A dialog over another process's window: xdg-foreign-v2 and xdg-dialog-v1
 # (tests/dialog_client.c; run inside a session: WAYLAND_DISPLAY=wayland-0 build/dialog-client)
 build/dialog-client: tests/dialog_client.c $(CLIENT_GEN)

@@ -371,6 +371,12 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.10.2: Minimize on click (#427; the paper's edition of 2026-12-21)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 8 | Settings → Desktop & Dock → Minimize on click, off by default: a click on the Dock or taskbar icon of the app in front minimizes all its windows on the desktop in view, the next click brings back the ones it minimized (or else the most recent), an app behind another one comes forward as before; the menu's Open and keyboard shortcuts never minimize; Flow, Classic, Luna and Cube, community themes through `"supports"` `dockClickMinimize`; LordOS, isolated and Linux windows alike | Test (`dock-model-test`: `dockClickAction` and the wiring; `theme-supports-test`; `tests/app_scene_headless.sh bar_dock_options_scene`: a native window through `dockActivate`; `dock_click_scene` in Flow, Classic and Luna: a real Wayland client's window, a real pointer press on Flow's Dock item) | Holds in the tests and headless; Cube, an isolated app's window and an Xwayland window not exercised by a scene (same `wm.minimize`/`wm.focus` path) |
+
 ## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
 
 Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no

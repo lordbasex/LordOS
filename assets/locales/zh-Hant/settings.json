@@ -66,6 +66,8 @@
   "dock.recentsHint": "最近使用但未釘選的三個 App，顯示在分隔線之後。",
   "dock.minimized": "在獨立的區域顯示已縮小的視窗",
   "dock.minimizedHint": "每個已縮小的視窗在垃圾桶旁都有自己的項目，點一下即可還原。關閉時，視窗會縮小到其 App 的圖像。",
+  "dock.clickMinimize": "按一下時縮小",
+  "dock.clickMinimizeHint": "按一下最前方 App 的圖像會將它的所有視窗縮小，再按一下即可將它們恢復。",
   "dock.launcher": "應用程式啟動器",
   "dock.launcherTerminal": "在啟動器中顯示終端機程式",
   "dock.launcherTerminalHint": "在終端機中執行的程式（htop、mc、fish 等）以及 XTerm、Foot 等其他終端機。隱藏後仍可從 Dock 開啟，搜尋也找得到。",

@@ -71,6 +71,8 @@
   "dock.recentsHint": "Az utoljára használt három nem kitűzött alkalmazás, egy elválasztó után.",
   "dock.minimized": "Kis méretű ablakok megjelenítése saját szakaszban",
   "dock.minimizedHint": "Minden kis méretűre tett ablak saját elemet kap a Kuka mellett, és egy kattintás visszahozza. Kikapcsolva az ablak az alkalmazása ikonjába kerül.",
+  "dock.clickMinimize": "Kis méret kattintásra",
+  "dock.clickMinimizeHint": "Az előtérben lévő alkalmazás ikonjára kattintva minden ablaka kis méretre vált, egy újabb kattintás pedig visszahozza őket.",
   "dock.launcher": "Alkalmazásindító",
   "dock.launcherTerminal": "Terminálprogramok megjelenítése az indítóban",
   "dock.launcherTerminalHint": "Terminálban futó programok (htop, mc, fish…) és más terminálok, például az XTerm és a Foot. Elrejtve is megnyílnak a Dockból, és a keresés megtalálja őket.",

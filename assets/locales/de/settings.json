@@ -71,6 +71,8 @@
   "dock.recentsHint": "Die drei zuletzt verwendeten, nicht angehefteten Apps, nach einer Trennlinie.",
   "dock.minimized": "Minimierte Fenster in einem eigenen Bereich anzeigen",
   "dock.minimizedHint": "Jedes minimierte Fenster erhält ein eigenes Element neben dem Papierkorb, und ein Klick holt es zurück. Ausgeschaltet wird ein Fenster in das Symbol seiner App minimiert.",
+  "dock.clickMinimize": "Beim Klicken minimieren",
+  "dock.clickMinimizeHint": "Ein Klick auf das Symbol der App im Vordergrund minimiert alle ihre Fenster, ein weiterer Klick holt sie zurück.",
   "dock.launcher": "App-Starter",
   "dock.launcherTerminal": "Terminalprogramme im Starter anzeigen",
   "dock.launcherTerminalHint": "Programme, die in einem Terminal laufen (htop, mc, fish…), und andere Terminals wie XTerm und Foot. Ausgeblendet öffnen sie sich weiterhin über das Dock, und die Suche findet sie.",

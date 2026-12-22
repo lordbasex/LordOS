@@ -66,6 +66,8 @@
   "dock.recentsHint": "Ba ứng dụng dùng gần nhất chưa được ghim, sau một vạch ngăn.",
   "dock.minimized": "Hiện các cửa sổ đã thu nhỏ trong một phần riêng",
   "dock.minimizedHint": "Mỗi cửa sổ đã thu nhỏ có một mục riêng cạnh Thùng rác, và một cú nhấp sẽ đưa nó trở lại. Khi tắt, cửa sổ thu nhỏ vào biểu tượng ứng dụng của nó.",
+  "dock.clickMinimize": "Thu nhỏ khi bấm",
+  "dock.clickMinimizeHint": "Bấm vào biểu tượng của ứng dụng đang ở phía trước sẽ thu nhỏ mọi cửa sổ của nó, và bấm lần nữa sẽ đưa chúng trở lại.",
   "dock.launcher": "Trình khởi chạy ứng dụng",
   "dock.launcherTerminal": "Hiện chương trình terminal trong trình khởi chạy",
   "dock.launcherTerminalHint": "Các chương trình chạy trong terminal (htop, mc, fish…) và các terminal khác như XTerm và Foot. Khi bị ẩn, chúng vẫn mở được từ Dock và tìm kiếm vẫn thấy chúng.",

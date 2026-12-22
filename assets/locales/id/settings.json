@@ -66,6 +66,8 @@
   "dock.recentsHint": "Tiga aplikasi terakhir yang dipakai dan tidak disematkan, setelah pemisah.",
   "dock.minimized": "Tampilkan jendela yang diminimalkan di bagiannya sendiri",
   "dock.minimizedHint": "Setiap jendela yang diminimalkan mendapat itemnya sendiri di samping Sampah, dan satu klik mengembalikannya. Jika mati, jendela diminimalkan ke ikon aplikasinya.",
+  "dock.clickMinimize": "Minimalkan saat diklik",
+  "dock.clickMinimizeHint": "Klik pada ikon aplikasi yang ada di depan meminimalkan semua jendelanya, dan klik lagi mengembalikannya.",
   "dock.launcher": "Peluncur aplikasi",
   "dock.launcherTerminal": "Tampilkan program terminal di peluncur",
   "dock.launcherTerminalHint": "Program yang berjalan di terminal (htop, mc, fish…) dan terminal lain seperti XTerm dan Foot. Saat disembunyikan, program tetap terbuka dari Dock dan pencarian tetap menemukannya.",

@@ -71,6 +71,8 @@
   "dock.recentsHint": "Les tres darreres apps utilitzades que no estan fixades, després d’un separador.",
   "dock.minimized": "Mostra les finestres minimitzades en una secció pròpia",
   "dock.minimizedHint": "Cada finestra minimitzada té el seu propi element al costat de la Paperera, i un clic la torna. Desactivat, una finestra es minimitza a la icona de la seva app.",
+  "dock.clickMinimize": "Minimitza en fer clic",
+  "dock.clickMinimizeHint": "Un clic a la icona de l’app que és al davant en minimitza totes les finestres, i un altre clic les torna a mostrar.",
   "dock.launcher": "Llançador d’apps",
   "dock.launcherTerminal": "Mostra els programes de terminal al llançador",
   "dock.launcherTerminalHint": "Programes que s’executen en un terminal (htop, mc, fish…) i altres terminals com XTerm i Foot. Amagats, encara s’obren des del Dock i la cerca els troba.",
