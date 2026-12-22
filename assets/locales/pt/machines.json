@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Até você responder, a máquina só lê a pasta. O que ela grava fica em quarentena: nada pode ser executado como programa aqui, e o Arquivos marca cada arquivo como vindo da máquina. Vale a partir do próximo início.",
   "cfg.shareOwner": "Dono na máquina",
   "cfg.shareOwnerNote": "O usuário da máquina dono do que ela salva na pasta de transferência e nas pastas compartilhadas, por ID de usuário e ID de grupo (de 1 a 60000; normalmente 1000, o primeiro usuário). Neste computador tudo continua sendo seu. Os outros usuários da máquina podem adicionar e apagar arquivos ali, mas não alterá-los. Vale a partir da próxima inicialização.",
+  "cfg.shareOwnerWarn": "Com o usuário {uid} como dono, o usuário 1000 desta máquina não pode mais alterar nenhum arquivo ali, nem os que o usuário {uid} salvou nem os seus; ainda pode adicionar e apagar arquivos.",
   "cfg.shareOwnerUid": "ID de usuário",
   "cfg.shareOwnerGid": "ID de grupo",
   "cfg.xferw.ask": "Perguntar",

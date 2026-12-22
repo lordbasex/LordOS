@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Kol neatsakysite, mašina aplanką tik skaito. Tai, ką ji parašo, lieka karantine: niekas negali čia veikti kaip programa, o Failai kiekvieną failą pažymi kaip atkeliavusį iš mašinos. Galioja nuo kito paleidimo.",
   "cfg.shareOwner": "Savininkas mašinoje",
   "cfg.shareOwnerNote": "Mašinos naudotojas, kuriam priklauso tai, ką mašina išsaugo perdavimo aplanke ir bendrinamuose aplankuose, pagal naudotojo ID ir grupės ID (nuo 1 iki 60000; paprastai 1000, pirmasis naudotojas). Šiame kompiuteryje viskas lieka jūsų. Kiti mašinos naudotojai gali ten pridėti ir ištrinti failus, bet ne jų keisti. Įsigalioja kitą kartą paleidus.",
+  "cfg.shareOwnerWarn": "Kai savininkas yra naudotojas {uid}, naudotojas 1000 šioje mašinoje nebegali keisti jokio failo ten: nei naudotojo {uid} įrašytų, nei savo; failus pridėti ir ištrinti jis vis dar gali.",
   "cfg.shareOwnerUid": "Naudotojo ID",
   "cfg.shareOwnerGid": "Grupės ID",
   "cfg.xferw.ask": "Klausti",

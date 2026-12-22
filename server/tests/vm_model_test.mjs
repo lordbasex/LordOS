@@ -1045,6 +1045,8 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   for (const k of ['cfg.shareOwner', 'cfg.shareOwnerNote', 'cfg.shareOwnerUid', 'cfg.shareOwnerGid', 'win.ownerOffer', 'win.ownerUse', 'win.ownerLater', 'win.ownerSaved', 'win.ownerFailed'])
     eq(`owner: ${k} has words`, typeof en[k], 'string');
   eq('owner: the offer names the uid', /\{uid\}/.test(en['win.ownerOffer']), true);
+  // #498 follow-up: making another uid the owner takes rewriting away from uid 1000 in the guest, and both places say so
+  eq('owner: the warning names the owner and uid 1000', /\{uid\}/.test(en['cfg.shareOwnerWarn'] || '') && /\b1000\b/.test(en['cfg.shareOwnerWarn'] || ''), true);
 }
 
 // ---- the LordOS Guest Tools disc (6.17, lordvm.c VAG_DISC): when the popover offers it, and what it shows ----

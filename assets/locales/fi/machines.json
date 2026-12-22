@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Kunnes vastaat, kone vain lukee kansiota. Sen kirjoittamat tiedostot pysyvät karanteenissa: mitään ei voi suorittaa täällä ohjelmana, ja Tiedostot merkitsee jokaisen tiedoston koneesta tulleeksi. Tulee voimaan seuraavalla käynnistyksellä.",
   "cfg.shareOwner": "Omistaja koneessa",
   "cfg.shareOwnerNote": "Koneen käyttäjä, joka omistaa sen, mitä kone tallentaa siirtokansioon ja jaettuihin kansioihin, käyttäjä- ja ryhmätunnuksen mukaan (1–60000; yleensä 1000, sen ensimmäinen käyttäjä). Tällä tietokoneella kaikki pysyy sinun. Koneen muut käyttäjät voivat lisätä ja poistaa tiedostoja siellä, mutta eivät muuttaa niitä. Tulee voimaan seuraavalla käynnistyksellä.",
+  "cfg.shareOwnerWarn": "Kun omistaja on käyttäjä {uid}, tämän koneen käyttäjä 1000 ei voi enää muuttaa siellä yhtään tiedostoa, ei käyttäjän {uid} tallentamia eikä omiaan; tiedostoja se voi yhä lisätä ja poistaa.",
   "cfg.shareOwnerUid": "Käyttäjätunnus (ID)",
   "cfg.shareOwnerGid": "Ryhmätunnus (ID)",
   "cfg.xferw.ask": "Kysy",

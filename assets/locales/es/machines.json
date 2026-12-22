@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Hasta que respondas, la máquina solo lee la carpeta. Lo que escribe queda en cuarentena: nada puede ejecutarse como programa acá, y Archivos marca cada archivo como venido de la máquina. Se aplica en el próximo inicio.",
   "cfg.shareOwner": "Dueño en la máquina",
   "cfg.shareOwnerNote": "El usuario de la máquina dueño de lo que guarda en la carpeta de transferencia y en las carpetas compartidas, por ID de usuario e ID de grupo (de 1 a 60000; normalmente 1000, su primer usuario). En esta computadora todo sigue siendo tuyo. Los demás usuarios de la máquina pueden agregar y borrar archivos ahí, pero no cambiarlos. Se aplica en el próximo arranque.",
+  "cfg.shareOwnerWarn": "Con el usuario {uid} como dueño, el usuario 1000 de esta máquina ya no puede cambiar ningún archivo ahí, ni los que guardó el usuario {uid} ni los suyos; todavía puede agregar y borrar archivos.",
   "cfg.shareOwnerUid": "ID de usuario",
   "cfg.shareOwnerGid": "ID de grupo",
   "cfg.xferw.ask": "Preguntar",

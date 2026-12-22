@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Fins que no responguis, la màquina només llegeix la carpeta. El que hi escriu queda en quarantena: res no es pot executar com a programa aquí, i Fitxers marca cada fitxer com a vingut de la màquina. S’aplica a la propera engegada.",
   "cfg.shareOwner": "Propietari a la màquina",
   "cfg.shareOwnerNote": "L'usuari de la màquina propietari del que desa a la carpeta de transferència i a les carpetes compartides, per ID d'usuari i ID de grup (d'1 a 60000; normalment 1000, el primer usuari). En aquest ordinador tot continua sent teu. Els altres usuaris de la màquina hi poden afegir i esborrar fitxers, però no canviar-los. S'aplica a la propera arrencada.",
+  "cfg.shareOwnerWarn": "Amb l'usuari {uid} com a propietari, l'usuari 1000 d'aquesta màquina ja no pot canviar cap fitxer d'allà, ni els que ha desat l'usuari {uid} ni els seus; encara pot afegir i esborrar fitxers.",
   "cfg.shareOwnerUid": "ID d'usuari",
   "cfg.shareOwnerGid": "ID de grup",
   "cfg.xferw.ask": "Pregunta",

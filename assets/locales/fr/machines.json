@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Tant que vous n’avez pas répondu, la machine ne fait que lire le dossier. Ce qu’elle écrit reste en quarantaine : rien ne peut s’exécuter ici comme un programme, et Fichiers marque chaque fichier comme venant de la machine. Prend effet au prochain démarrage.",
   "cfg.shareOwner": "Propriétaire dans la machine",
   "cfg.shareOwnerNote": "L'utilisateur de la machine propriétaire de ce qu'elle enregistre dans le dossier de transfert et les dossiers partagés, par identifiant d'utilisateur et de groupe (de 1 à 60000 ; en général 1000, son premier utilisateur). Sur cet ordinateur, tout reste à vous. Les autres utilisateurs de la machine peuvent y ajouter et supprimer des fichiers, mais pas les modifier. Prend effet au prochain démarrage.",
+  "cfg.shareOwnerWarn": "Avec l'utilisateur {uid} comme propriétaire, l'utilisateur 1000 de cette machine ne peut plus modifier aucun fichier à cet endroit, ni ceux enregistrés par l'utilisateur {uid}, ni les siens ; il peut encore ajouter et supprimer des fichiers.",
   "cfg.shareOwnerUid": "ID d'utilisateur",
   "cfg.shareOwnerGid": "ID de groupe",
   "cfg.xferw.ask": "Demander",

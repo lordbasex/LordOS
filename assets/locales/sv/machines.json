@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Tills du svarar läser maskinen bara mappen. Det den skriver ligger kvar i karantän: inget kan köras som program här, och Filer märker varje fil som kommen från maskinen. Gäller från nästa start.",
   "cfg.shareOwner": "Ägare i maskinen",
   "cfg.shareOwnerNote": "Användaren i maskinen som äger det den sparar i överföringsmappen och de delade mapparna, efter användar-ID och grupp-ID (1 till 60000; oftast 1000, dess första användare). På den här datorn förblir allt ditt. Andra användare i maskinen kan lägga till och ta bort filer där, men inte ändra dem. Gäller från nästa start.",
+  "cfg.shareOwnerWarn": "Med användare {uid} som ägare kan användare 1000 i den här maskinen inte längre ändra någon fil där, varken de som användare {uid} sparat eller sina egna; den kan fortfarande lägga till och ta bort filer.",
   "cfg.shareOwnerUid": "Användar-ID",
   "cfg.shareOwnerGid": "Grupp-ID",
   "cfg.xferw.ask": "Fråga",

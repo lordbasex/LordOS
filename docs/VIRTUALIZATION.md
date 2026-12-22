@@ -3278,6 +3278,14 @@ the squash is the pair that does both. The guest kernel checks permissions itsel
   (`cp -r` makes the folder only);
 - **the guest's root** can do everything, `chown` included (the file stays this account's here).
 
+**Warning: an owner other than 1000 takes rewriting away from uid 1000.** A Linux guest's first user is uid 1000. Once
+another uid (1001, say) is the owner, everything in the share and the transfer folder shows as 1001's in the guest,
+including what uid 1000 itself saves (the squash makes it this account's here, and `host:` shows that as 1001), so uid
+1000 can no longer rewrite any file there, neither those 1001 created nor its own; it can still create, copy and delete.
+Configure → Sharing says so under "Owner in the machine" whenever the owner isn't 1000, and the window's offer says it
+before Use and Restart (`machines.cfg.shareOwnerWarn`, all 35 languages). Setting the owner back to 1000 (`default`)
+gives uid 1000 its rewriting back at the next start, and takes it from the other uid.
+
 The owner is per machine: `machine.json` `share_owner_uid`, `share_owner_gid` (schema 24, written only when set, each 1
 to 60000; 0, 65534 and anything else refused; missing means 1000, a Linux guest's usual first user). Configure → Sharing
 → "Owner in the machine" changes it (Save sends `lord-vm --set DIR --share-owner UID:GID`, `default` for 1000); while the

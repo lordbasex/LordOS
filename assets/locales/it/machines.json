@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Finché non rispondi, la macchina legge soltanto la cartella. Ciò che scrive resta in quarantena: niente può essere eseguito qui come programma, e File segna ogni file come proveniente dalla macchina. Vale dal prossimo avvio.",
   "cfg.shareOwner": "Proprietario nella macchina",
   "cfg.shareOwnerNote": "L'utente della macchina proprietario di ciò che salva nella cartella di trasferimento e nelle cartelle condivise, per ID utente e ID gruppo (da 1 a 60000; di solito 1000, il suo primo utente). Su questo computer tutto resta tuo. Gli altri utenti della macchina possono aggiungere ed eliminare file lì, ma non modificarli. Ha effetto al prossimo avvio.",
+  "cfg.shareOwnerWarn": "Con l'utente {uid} come proprietario, l'utente 1000 di questa macchina non può più modificare alcun file lì, né quelli salvati dall'utente {uid} né i propri; può ancora aggiungere ed eliminare file.",
   "cfg.shareOwnerUid": "ID utente",
   "cfg.shareOwnerGid": "ID gruppo",
   "cfg.xferw.ask": "Chiedi",

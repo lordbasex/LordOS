@@ -560,7 +560,11 @@ In development (the latest release is 0.8.10.1-beta).
   its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
   (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
   machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
-  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). New strings in all 35 languages. The
+  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). Both places warn that this takes
+  rewriting away from uid 1000 (a Linux guest's first user): with another owner, everything there shows as the owner's
+  in the guest, so uid 1000 can no longer change any file there, neither the owner's nor its own, only add and delete
+  (`machines.cfg.shareOwnerWarn`, shown under "Owner in the machine" whenever the owner isn't 1000 and after the
+  offer's question; `vm_model_test.mjs` checks it names the owner and 1000). New strings in all 35 languages. The
   command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
   `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
   the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,

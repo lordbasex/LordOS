@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Siz yanıt verene kadar makine klasörü yalnızca okur. Yazdıkları karantinada kalır: burada hiçbir şey program olarak çalışamaz ve Dosyalar her dosyayı makineden gelmiş olarak işaretler. Bir sonraki başlatmada geçerli olur.",
   "cfg.shareOwner": "Makinedeki sahip",
   "cfg.shareOwnerNote": "Makinenin aktarım klasörüne ve paylaşılan klasörlere kaydettiklerinin sahibi olan makine kullanıcısı, kullanıcı kimliği ve grup kimliğiyle (1 ile 60000 arası; genellikle 1000, ilk kullanıcısı). Bu bilgisayarda her şey sizin olmaya devam eder. Makinenin diğer kullanıcıları orada dosya ekleyip silebilir ama değiştiremez. Bir sonraki başlatmada geçerli olur.",
+  "cfg.shareOwnerWarn": "Sahip {uid} kullanıcısı olduğunda, bu makinedeki 1000 kullanıcısı oradaki hiçbir dosyayı artık değiştiremez; ne {uid} kullanıcısının kaydettiklerini ne de kendi dosyalarını. Dosya eklemeye ve silmeye devam edebilir.",
   "cfg.shareOwnerUid": "Kullanıcı kimliği",
   "cfg.shareOwnerGid": "Grup kimliği",
   "cfg.xferw.ask": "Sor",

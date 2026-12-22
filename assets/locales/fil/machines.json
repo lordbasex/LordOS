@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Hangga't hindi ka sumasagot, binabasa lang ng makina ang folder. Nananatiling naka-quarantine ang isinusulat nito: walang puwedeng tumakbo bilang program dito, at minamarkahan ng Files ang bawat file na galing sa makina. Magkakabisa sa susunod na pag-start.",
   "cfg.shareOwner": "May-ari sa makina",
   "cfg.shareOwnerNote": "Ang user sa makina na may-ari ng sine-save ng makina sa transfer folder at sa mga shared folder, ayon sa user ID at group ID (1 hanggang 60000; karaniwang 1000, ang una nitong user). Sa computer na ito, sa iyo pa rin ang lahat. Ang ibang user sa makina ay puwedeng magdagdag at magbura ng file doon, pero hindi ito mababago. Magkakabisa sa susunod na pagsisimula.",
+  "cfg.shareOwnerWarn": "Kapag ang user {uid} ang may-ari, hindi na mababago ng user 1000 sa makinang ito ang anumang file doon, pati ang mga na-save ng user {uid} at ang sarili nito; puwede pa rin itong magdagdag at magbura ng mga file.",
   "cfg.shareOwnerUid": "User ID",
   "cfg.shareOwnerGid": "Group ID",
   "cfg.xferw.ask": "Itanong",

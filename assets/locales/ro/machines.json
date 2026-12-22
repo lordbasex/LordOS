@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Până când răspundeți, mașina doar citește dosarul. Ce scrie rămâne în carantină: nimic nu poate rula aici ca program, iar Fișiere marchează fiecare fișier ca venind de la mașină. Se aplică de la următoarea pornire.",
   "cfg.shareOwner": "Proprietar în mașină",
   "cfg.shareOwnerNote": "Utilizatorul din mașină care deține ce salvează aceasta în dosarul de transfer și în dosarele partajate, după ID de utilizator și ID de grup (de la 1 la 60000; de obicei 1000, primul utilizator). Pe acest computer totul rămâne al tău. Ceilalți utilizatori ai mașinii pot adăuga și șterge fișiere acolo, dar nu le pot modifica. Se aplică la următoarea pornire.",
+  "cfg.shareOwnerWarn": "Cu utilizatorul {uid} ca proprietar, utilizatorul 1000 din această mașină nu mai poate modifica niciun fișier de acolo, nici pe cele salvate de utilizatorul {uid}, nici pe ale sale; poate încă adăuga și șterge fișiere.",
   "cfg.shareOwnerUid": "ID utilizator",
   "cfg.shareOwnerGid": "ID grup",
   "cfg.xferw.ask": "Întreabă",

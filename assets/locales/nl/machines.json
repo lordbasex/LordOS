@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Tot je antwoordt, leest de machine de map alleen. Wat ze schrijft, blijft in quarantaine: niets kan hier als programma worden uitgevoerd, en Bestanden markeert elk bestand als afkomstig van de machine. Geldt vanaf de volgende start.",
   "cfg.shareOwner": "Eigenaar in de machine",
   "cfg.shareOwnerNote": "De gebruiker in de machine die eigenaar is van wat ze opslaat in de overdrachtsmap en de gedeelde mappen, op gebruikers-ID en groeps-ID (1 tot 60000; meestal 1000, de eerste gebruiker). Op deze computer blijft alles van jou. Andere gebruikers in de machine kunnen daar bestanden toevoegen en verwijderen, maar niet wijzigen. Geldt vanaf de volgende start.",
+  "cfg.shareOwnerWarn": "Met gebruiker {uid} als eigenaar kan gebruiker 1000 in deze machine daar geen enkel bestand meer wijzigen, niet die van gebruiker {uid} en ook niet de eigen bestanden; bestanden toevoegen en verwijderen kan nog wel.",
   "cfg.shareOwnerUid": "Gebruikers-ID",
   "cfg.shareOwnerGid": "Groeps-ID",
   "cfg.xferw.ask": "Vragen",

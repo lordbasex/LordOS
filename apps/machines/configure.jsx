@@ -702,7 +702,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
       </Row>
       {/* who owns what the machine writes here and in the shared folders (machine.json share_owner_uid/gid, schema 24,
           #498): a user of the guest by its ids; this computer keeps everything as the person's own */}
-      <Row label={tr('machines.cfg.shareOwner')} note={tr('machines.cfg.shareOwnerNote') + (offNote ? ` ${offNote}` : '')}>
+      <Row label={tr('machines.cfg.shareOwner')} note={tr('machines.cfg.shareOwnerNote') + (ownerIdOk(cur.shareOwnerUid) && cur.shareOwnerUid !== 1000 ? ` ${tr('machines.cfg.shareOwnerWarn', { uid: cur.shareOwnerUid })}` : '') + (offNote ? ` ${offNote}` : '')}>
         <Off off={running}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, direction: 'ltr' }}>
             <Text style={{ fontSize: 12, color: p.dim }}>{tr('machines.cfg.shareOwnerUid')}</Text>

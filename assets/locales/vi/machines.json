@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Cho đến khi bạn trả lời, máy ảo chỉ đọc thư mục. Những gì nó ghi được cách ly: không gì có thể chạy như chương trình ở đây, và Tệp đánh dấu mỗi tệp là đến từ máy ảo. Có hiệu lực từ lần khởi động sau.",
   "cfg.shareOwner": "Chủ sở hữu trong máy",
   "cfg.shareOwnerNote": "Người dùng trong máy sở hữu những gì máy lưu vào thư mục chuyển và các thư mục chia sẻ, theo ID người dùng và ID nhóm (từ 1 đến 60000; thường là 1000, người dùng đầu tiên). Trên máy tính này mọi thứ vẫn là của bạn. Những người dùng khác trong máy có thể thêm và xóa tệp ở đó, nhưng không thể sửa chúng. Có hiệu lực từ lần khởi động tới.",
+  "cfg.shareOwnerWarn": "Khi người dùng {uid} là chủ sở hữu, người dùng 1000 trong máy này không còn sửa được tệp nào ở đó, kể cả tệp người dùng {uid} đã lưu lẫn tệp của chính mình; vẫn có thể thêm và xóa tệp.",
   "cfg.shareOwnerUid": "ID người dùng",
   "cfg.shareOwnerGid": "ID nhóm",
   "cfg.xferw.ask": "Hỏi",

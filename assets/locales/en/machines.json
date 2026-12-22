@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Until you answer, the machine only reads the folder. What it writes stays in quarantine: nothing can run as a program here, and Files marks each file as coming from the machine. Takes effect at the next start.",
   "cfg.shareOwner": "Owner in the machine",
   "cfg.shareOwnerNote": "The user in the machine who owns what it saves in the transfer folder and the shared folders, by user ID and group ID (1 to 60000; usually 1000, its first user). On this computer everything stays yours. Other users in the machine can add and delete files there, but not change them. Takes effect at the next start.",
+  "cfg.shareOwnerWarn": "With user {uid} as the owner, user 1000 in this machine can no longer change any file there, neither the ones user {uid} saved nor its own; it can still add and delete files.",
   "cfg.shareOwnerUid": "User ID",
   "cfg.shareOwnerGid": "Group ID",
   "cfg.xferw.ask": "Ask",

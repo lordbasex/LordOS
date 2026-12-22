@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Bis du antwortest, liest die Maschine den Ordner nur. Was sie schreibt, bleibt in Quarantäne: Nichts kann hier als Programm laufen, und Dateien kennzeichnet jede Datei als von der Maschine stammend. Gilt ab dem nächsten Start.",
   "cfg.shareOwner": "Eigentümer in der Maschine",
   "cfg.shareOwnerNote": "Der Benutzer in der Maschine, dem gehört, was sie im Übertragungsordner und in den freigegebenen Ordnern speichert, nach Benutzer- und Gruppen-ID (1 bis 60000; meist 1000, ihr erster Benutzer). Auf diesem Computer gehört weiterhin alles dir. Andere Benutzer der Maschine können dort Dateien hinzufügen und löschen, aber nicht ändern. Gilt ab dem nächsten Start.",
+  "cfg.shareOwnerWarn": "Mit Benutzer {uid} als Eigentümer kann Benutzer 1000 in dieser Maschine dort keine Datei mehr ändern, weder die von Benutzer {uid} gespeicherten noch seine eigenen; Dateien hinzufügen und löschen kann er weiterhin.",
   "cfg.shareOwnerUid": "Benutzer-ID",
   "cfg.shareOwnerGid": "Gruppen-ID",
   "cfg.xferw.ask": "Fragen",

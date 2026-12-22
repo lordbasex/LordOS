@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Dopóki nie odpowiesz, maszyna tylko odczytuje folder. To, co zapisze, pozostaje w kwarantannie: nic nie może zostać tu uruchomione jako program, a Pliki oznaczają każdy plik jako pochodzący z maszyny. Obowiązuje od następnego uruchomienia.",
   "cfg.shareOwner": "Właściciel w maszynie",
   "cfg.shareOwnerNote": "Użytkownik maszyny, do którego należy to, co zapisuje ona w folderze transferu i folderach udostępnionych, według ID użytkownika i ID grupy (od 1 do 60000; zwykle 1000, jej pierwszy użytkownik). Na tym komputerze wszystko nadal należy do Ciebie. Inni użytkownicy maszyny mogą tam dodawać i usuwać pliki, ale nie mogą ich zmieniać. Obowiązuje od następnego uruchomienia.",
+  "cfg.shareOwnerWarn": "Gdy właścicielem jest użytkownik {uid}, użytkownik 1000 w tej maszynie nie może już zmienić tam żadnego pliku, ani zapisanych przez użytkownika {uid}, ani własnych; nadal może dodawać i usuwać pliki.",
   "cfg.shareOwnerUid": "ID użytkownika",
   "cfg.shareOwnerGid": "ID grupy",
   "cfg.xferw.ask": "Pytaj",

@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Hadi utakapojibu, mashine husoma folda tu. Inachoandika hubaki karantini: hakuna kinachoweza kuendeshwa kama programu hapa, na Faili huweka alama kwenye kila faili kuwa imetoka kwenye mashine. Hutumika kuanzia uanzishaji ujao.",
   "cfg.shareOwner": "Mmiliki ndani ya mashine",
   "cfg.shareOwnerNote": "Mtumiaji wa mashine anayemiliki kile ambacho mashine huhifadhi kwenye folda ya uhamisho na folda zinazoshirikiwa, kwa kitambulisho cha mtumiaji na kitambulisho cha kikundi (1 hadi 60000; kwa kawaida 1000, mtumiaji wake wa kwanza). Kwenye kompyuta hii kila kitu kinabaki chako. Watumiaji wengine wa mashine wanaweza kuongeza na kufuta faili hapo, lakini hawawezi kuzibadilisha. Inaanza kutumika wakati ujao mashine inapowashwa.",
+  "cfg.shareOwnerWarn": "Mtumiaji {uid} akiwa mmiliki, mtumiaji 1000 katika mashine hii hawezi tena kubadilisha faili yoyote hapo, wala zilizohifadhiwa na mtumiaji {uid} wala zake mwenyewe; bado anaweza kuongeza na kufuta faili.",
   "cfg.shareOwnerUid": "Kitambulisho cha mtumiaji",
   "cfg.shareOwnerGid": "Kitambulisho cha kikundi",
   "cfg.xferw.ask": "Uliza",

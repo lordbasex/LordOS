@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Amíg nem válaszol, a gép csak olvassa a mappát. Amit ír, karanténban marad: semmi sem futhat itt programként, és a Fájlok minden fájlt a gépről érkezettként jelöl meg. A következő indítástól érvényes.",
   "cfg.shareOwner": "Tulajdonos a gépen",
   "cfg.shareOwnerNote": "A gép azon felhasználója, akié mindaz, amit a gép az átviteli mappába és a megosztott mappákba ment, felhasználói és csoportazonosító szerint (1–60000; általában 1000, az első felhasználó). Ezen a számítógépen minden a tiéd marad. A gép többi felhasználója ott fájlokat adhat hozzá és törölhet, de nem módosíthat. A következő indításkor lép életbe.",
+  "cfg.shareOwnerWarn": "Ha a(z) {uid} felhasználó a tulajdonos, a gép 1000-es felhasználója ott már egyetlen fájlt sem módosíthat, sem a(z) {uid} felhasználó mentetteket, sem a sajátjait; fájlokat hozzáadni és törölni továbbra is tud.",
   "cfg.shareOwnerUid": "Felhasználói azonosító",
   "cfg.shareOwnerGid": "Csoportazonosító",
   "cfg.xferw.ask": "Kérdezzen",

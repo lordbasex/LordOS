@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Sehingga anda menjawab, mesin hanya membaca folder itu. Apa yang ditulisnya kekal dalam kuarantin: tiada apa-apa boleh berjalan sebagai program di sini, dan Fail menandakan setiap fail sebagai datang daripada mesin. Berkuat kuasa pada permulaan seterusnya.",
   "cfg.shareOwner": "Pemilik dalam mesin",
   "cfg.shareOwnerNote": "Pengguna dalam mesin yang memiliki apa yang disimpan oleh mesin dalam folder pemindahan dan folder kongsi, mengikut ID pengguna dan ID kumpulan (1 hingga 60000; biasanya 1000, pengguna pertamanya). Pada komputer ini semuanya kekal milik anda. Pengguna lain dalam mesin boleh menambah dan memadam fail di situ, tetapi tidak boleh mengubahnya. Berkuat kuasa pada permulaan seterusnya.",
+  "cfg.shareOwnerWarn": "Dengan pengguna {uid} sebagai pemilik, pengguna 1000 dalam mesin ini tidak lagi boleh mengubah sebarang fail di situ, sama ada yang disimpan oleh pengguna {uid} atau miliknya sendiri; ia masih boleh menambah dan memadam fail.",
   "cfg.shareOwnerUid": "ID pengguna",
   "cfg.shareOwnerGid": "ID kumpulan",
   "cfg.xferw.ask": "Tanya",

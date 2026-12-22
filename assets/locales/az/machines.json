@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Siz cavab verənə qədər maşın qovluğu yalnız oxuyur. Yazdıqları karantində qalır: burada heç nə proqram kimi işə düşə bilməz, Fayllar isə hər faylı maşından gəlmiş kimi işarələyir. Növbəti başlatmadan qüvvəyə minir.",
   "cfg.shareOwner": "Maşındakı sahib",
   "cfg.shareOwnerNote": "Maşının ötürmə qovluğuna və paylaşılan qovluqlara saxladıqlarının sahibi olan maşın istifadəçisi, istifadəçi ID və qrup ID ilə (1-dən 60000-ə qədər; adətən 1000, ilk istifadəçisi). Bu kompüterdə hər şey sizin olaraq qalır. Maşının digər istifadəçiləri orada fayl əlavə edib silə bilər, amma dəyişə bilməz. Növbəti başlanğıcda qüvvəyə minir.",
+  "cfg.shareOwnerWarn": "Sahib {uid} istifadəçisi olduqda, bu maşındakı 1000 istifadəçisi oradakı heç bir faylı artıq dəyişə bilməz: nə {uid} istifadəçisinin saxladıqlarını, nə də özününkülərini; fayl əlavə edə və silə bilər.",
   "cfg.shareOwnerUid": "İstifadəçi ID",
   "cfg.shareOwnerGid": "Qrup ID",
   "cfg.xferw.ask": "Soruş",

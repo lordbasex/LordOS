@@ -1069,6 +1069,7 @@
   "cfg.transferWriteNote": "Sampai Anda menjawab, mesin hanya membaca folder itu. Yang ditulisnya tetap dikarantina: tidak ada yang bisa berjalan sebagai program di sini, dan Berkas menandai setiap berkas sebagai berasal dari mesin. Berlaku pada mulai berikutnya.",
   "cfg.shareOwner": "Pemilik di mesin",
   "cfg.shareOwnerNote": "Pengguna di mesin yang memiliki apa yang disimpan mesin di folder transfer dan folder bersama, berdasarkan ID pengguna dan ID grup (1 sampai 60000; biasanya 1000, pengguna pertamanya). Di komputer ini semuanya tetap milik Anda. Pengguna lain di mesin dapat menambah dan menghapus file di sana, tetapi tidak dapat mengubahnya. Berlaku pada mulai berikutnya.",
+  "cfg.shareOwnerWarn": "Dengan pengguna {uid} sebagai pemilik, pengguna 1000 di mesin ini tidak bisa lagi mengubah file apa pun di sana, baik yang disimpan pengguna {uid} maupun miliknya sendiri; ia masih bisa menambah dan menghapus file.",
   "cfg.shareOwnerUid": "ID pengguna",
   "cfg.shareOwnerGid": "ID grup",
   "cfg.xferw.ask": "Tanya",
