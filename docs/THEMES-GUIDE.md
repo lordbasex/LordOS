@@ -915,7 +915,9 @@ node tools/build-theme.mjs <id>       # only themes/<id>
 `@lordos/runtime` (`runtime/index.js`) and `@lordos/sdk` (`sdk/index.js`) are **bundled into it**, and
 so is every native app: the virtual module `@lordos/apps` imports `apps/<id>/index.jsx` and
 `manifest.json` for each app (and checks that each has a semver `version`). That is why a theme
-bundle is 1.5–1.8 MB and why every theme carries the same apps. Apps with `"process": "isolated"`
+bundle is about 6 MB since 0.8.10 (1.8 MB compressed; 1.5–1.8 MB before 0.8.9) and why every theme carries the same
+apps. Its top-level function holds tens of thousands of variables; lord-server's QuickJS indexes such functions
+(`LordOS patch`, `THIRD_PARTY.md`), so the load stays linear in the bundle's size (#500). Apps with `"process": "isolated"`
 (Passwords, Mail…) run as their own processes; in the theme they are only a starter
 (`isolatedApp` in `sdk/packages.js`).
 

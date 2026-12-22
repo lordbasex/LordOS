@@ -171,7 +171,7 @@ export {
   dockDrag, dockPoof, beginDockDrag, registerDockTarget, dockDragJustEnded,
 } from './dock.js';
 export { cleanWindowLabel, WINDOW_LABEL_MAX } from './windowlistmodel.js';
-export { minimizedSection } from './dockmodel.js';   // (GitHub #314) minimized windows in the Dock's own section
+export { minimizedSection, loginAppItems, withoutLoginApp } from './dockmodel.js';   // (GitHub #314) minimized windows in the Dock's own section; (#500) Settings → Session's Open at Login list
 export { trashMenuItems, trashInfoLine } from './trashmenumodel.js';     // the Trash's quick menu (#303): Files' sidebar and the Dock's
 // Chromium-family browsers' profiles (sdk/browserprofilemodel.js): read from their Local State as untrusted data
 export { browserProfiles, refreshBrowserProfiles, windowProfile, noteLaunchedProfile, forgetLaunchedProfile, launchedProfiles } from './browserprofiles.js';

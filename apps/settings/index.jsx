@@ -10,7 +10,7 @@ import {
   spacing, typeScale, registerDockActions, hasTouchpad, errorText, wm, Segmented, osk, handsEvent,
   restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers, preferredLanguages, setPreferredLanguages, LANGUAGE_NAMES, LanguagePicker, Overlay, regionOf, localeOf, regionLabel, compareNames,
   useSidebar, SidebarToggle, SidebarOverlay, battery, deviceList, SkinRegion, useSkin, useSkinned, openUrl, direction,
-  DenyView } from '@lordos/sdk';
+  DenyView, settings, useLauncherApps, shortAppName, loginAppItems, withoutLoginApp } from '@lordos/sdk';
 import { settingsViewModel } from './skinmodel.js';
 import { LANGUAGE_REQUEST_URL, followRegion, shippedCount, positionOf, canRemove, canPromote, canMove, promoted, moved, removed, added } from './langmodel.js';
 import { pageEvent, searchEvent } from './handseventsmodel.js';
@@ -462,12 +462,48 @@ function Keyboard() {
   );
 }
 
+// What starts at login (#500): the Dock's Open at Login apps (each removable here), the machines that start with the
+// session, and how long this session's desktop took to come (lord.stats().startup, from lord-server).
+const secs = (ms) => (ms / 1000).toFixed(1);
+function AtLogin() {
+  const { t: tr } = useLocale();
+  const [s] = useSettings();
+  const apps = useLauncherApps();
+  const items = loginAppItems(s.loginApps, apps);
+  const machines = Array.isArray(s.machinesAtLogin) ? s.machinesAtLogin.length : 0;
+  let st = null;
+  try { st = lord.stats().startup || null; } catch (e) { /* no stats */ }
+  const nameOf = (it) => (it.app ? (it.app.kind === 'linux' ? shortAppName(it.app) : it.app.name) : tr('settings.session.atLogin.missing', { name: it.key }));
+  return (
+    <>
+      <Section title={tr('settings.session.atLogin')} footer={tr('settings.session.atLogin.hint')}>
+        {items.length ? items.map((it) => (
+          <SettingRow key={it.id} label={nameOf(it)}>
+            <Button small label={tr('settings.session.atLogin.remove')} onClick={() => settings.set({ loginApps: withoutLoginApp(settings.get().loginApps, it.id) })} />
+          </SettingRow>
+        )) : <SettingRow label={tr('settings.session.atLogin.none')} />}
+        {machines ? (
+          <SettingRow label={tr('settings.session.atLogin.machines', { count: machines })}>
+            <Button small label={tr('machines.title')} onClick={() => wm.open('machines')} />
+          </SettingRow>
+        ) : null}
+      </Section>
+      {st && st.shownMs != null ? (
+        <Section footer={st.themeLoadMs != null ? tr('settings.session.startup.hint', { load: secs(st.themeLoadMs), compile: secs(st.themeCompileMs || 0) }) : null}>
+          <ValueRow label={tr('settings.session.startup')} value={tr('settings.session.startup.value', { s: secs(st.shownMs) })} />
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
 function Session() {
   const { t: tr } = useLocale();
   useSettings();
   const mode = restoreMode();
   return (
     <Stack>
+      <AtLogin />
       <Section footer={tr('settings.session.restoreHint')}>
         <SettingRow label={tr('settings.session.restore')}>
           <PopUp value={mode} onChange={setRestoreMode} options={['always', 'ask', 'off'].map((m) => [m, tr(`settings.session.restore.${m}`)])} />

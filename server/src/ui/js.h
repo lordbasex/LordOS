@@ -23,6 +23,7 @@ int    js_init_app(const char *host_bundle, const char *app_id);   /* lord-serve
 int    js_init_recovery(int greeter);   /* the built-in "component was modified" screen */
 int    js_app_recovery(void);           /* the same in an isolated app's window */
 void   js_shutdown(void);
+void js_session_shown(void);       /* the session's first frame is on a display: lord.stats().startup.shownMs (#500) */
 double js_tick(double now);        /* runs expired timers; ms until the next one or -1 */
 int    js_wants_frame(void);       /* there are pending requestAnimationFrame callbacks */
 void   js_frame(double now);
