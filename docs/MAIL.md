@@ -136,7 +136,8 @@ desktop client, with LordOS's own look (`apps/mail/Main.jsx`). The window button
   middle. It searches mail; questions go to Ask Alma (below, "Alma in Mail"). Since 0.8.10.3 (GitHub #449) Settings →
   Appearance → Search field → *In the toolbar* puts the field at the end of the command bar instead (260 px from
   1,180 px, 180 px narrower) and drops the band, one row less (`search` in Mail's view file, `prefsmodel.js`; the band
-  stays the default). The command bar shows on the Mail rail only, so the other rails then have no search field.
+  stays the default). The command bar shows on the Mail rail only, so the other rails then have no search field; in a
+  window narrower than 860 px the command bar has no room for it and the band comes back.
 - **The command bar:** New Message, Delete, Archive, Move To (the account's folders), Flag (with a due date: today,
   tomorrow, next week, clear), Read / Unread, Sync, More (Reply, Reply All, Forward, Pin, Category, Move to Junk,
   Settings), Summarize Inbox and Ask Alma (only where Alma can write, `writingReady()`; "Alma in Mail" below; until
@@ -223,9 +224,9 @@ most 2,000), and Mail's **appearance** (below). Isolated, Mail keeps it in its o
 ❖, or File → Settings opens a Mail window with one section per subject (`apps/mail/Settings.jsx`): General (Focused and
 Other, My Day), Accounts (label, sending name, color, the icon made of its initials, new-mail notifications; profiles;
 the password, the sign-in and removing stay in the accounts panel, which *Password, Sign-in and Removal…* opens as a
-sheet of the Settings window since 0.8.10.3: before it asked Mail's main window for it, and as an isolated app cannot
-raise one of its own windows over another the panel opened behind Settings and the button seemed to do nothing, GitHub
-#449), Reading, Composing, Signatures, Notifications (Mail's,
+sheet of the Settings window since 0.8.10.3: before it asked Mail's main window for it, and, as read from the code, an
+isolated app cannot raise one of its own windows over another, so the panel opened behind Settings and the button
+seemed to do nothing, GitHub #449), Reading, Composing, Signatures, Notifications (Mail's,
 each account's, each profile's), Privacy & Security (the senders whose remote images load, each removable) and Keyboard
 Shortcuts. Only the sections with something to set today are listed; Rules, Automatic replies, Spelling & languages,
 Alma and Calendar join with the stages that bring them. Accounts and Privacy & Security are the person's own

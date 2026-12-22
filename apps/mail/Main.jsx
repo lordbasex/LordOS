@@ -58,6 +58,9 @@ import RemindersApp from '../reminders/index.jsx';
 const SIDE_AT = 820, ONE_AT = 640, MYDAY_AT = 1080;
 const MARK_DELAY = 1200;
 
+// (GitHub #449) the narrowest window whose command bar holds the search field (Settings → Appearance → Search field)
+const SEARCH_BAR_MIN = 860;
+
 export const openSettings = (section) => wm.open('mail', { new: true, args: { settings: section || 'general' } });
 
 // the title band: the search field in the middle, on the current account's color (the theme's accent without one)
@@ -509,8 +512,10 @@ export function MailMain() {
   // off or has no model (GitHub #449: Ask Alma stayed in the command bar with Alma off)
   const alma = !!writingReady();
   // (GitHub #449) Settings → Appearance → Search field: in the command bar, with no title band (only on the Mail rail,
-  // where the command bar is; the other rails then have no search field, as the band searched mail only)
-  const searchInBar = prefs.search === 'toolbar';
+  // where the command bar is; the other rails then have no search field, as the band searched mail only). Narrower than
+  // SEARCH_BAR_MIN the command bar has no room for it (its buttons take about 480 px with Alma, 570 reading a message
+  // alone), so the band comes back there.
+  const searchInBar = prefs.search === 'toolbar' && rootW >= SEARCH_BAR_MIN;
   const cancelSearch = () => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); };
   const commandBar = (
     <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
