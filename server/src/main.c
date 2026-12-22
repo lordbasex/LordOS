@@ -3561,14 +3561,20 @@ static int render_frame(Server *s) {
 
 /* The theme the person chose (settings.json "theme"), next to the one asked for: a session starts with it instead of
  * loading the default theme only for its startShell to switch (0.8.8.10: one whole theme less evaluated at every
- * login, ~1.2 s and its memory). Read as the session user, after dropping privileges; the id is checked as
- * lord.themes.use checks it, and an unknown or missing one keeps the theme asked for. */
+ * login, ~1.2 s and its memory). Read as the session user, after dropping privileges (which sets HOME to the account's
+ * home), from HOME as every other setting is: a headless session with a home of its own (the tests) must not follow
+ * the desktop of whoever runs it. The id is checked as lord.themes.use checks it, and an unknown or missing one keeps
+ * the theme asked for. */
 static void chosen_theme(const char *asked, char *out, size_t n) {
     snprintf(out, n, "%s", asked);
-    struct passwd *pw = getpwuid(getuid());
-    if (!pw || !pw->pw_dir) return;
+    const char *home = getenv("HOME");
+    if (!home || *home != '/') {
+        struct passwd *pw = getpwuid(getuid());
+        home = pw ? pw->pw_dir : NULL;
+    }
+    if (!home) return;
     char path[PATH_MAX];
-    if ((size_t)snprintf(path, sizeof path, "%s/.config/lordos/settings.json", pw->pw_dir) >= sizeof path) return;
+    if ((size_t)snprintf(path, sizeof path, "%s/.config/lordos/settings.json", home) >= sizeof path) return;
     FILE *f = fopen(path, "rb");
     if (!f) return;
     char *text = malloc(4u << 20);
