@@ -594,6 +594,8 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
         {e.current ? <View style={{ position: 'absolute', top: 8, insetInlineEnd: 8 }}><Pill label={tr('settings.style.inUse')} color={tint.ok} solid /></View> : null}
       </View>
       <View style={{ padding: 10, paddingTop: 8, gap: 4 }}>
+        {/* the name and its line pick the card too (no label over the picture says to click it, #530); its buttons don't */}
+        <View onClick={onPick} style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
           {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
@@ -602,6 +604,7 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
           {wall && wall.aquarium ? tr('settings.appearance.cardLineAquarium', { author: e.author || tr('settings.style.unknownAuthor') })
             : wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
         </Text>
+        </View>
         {/* the picked card's buttons are the bar's under the page (AppearanceBar: Apply and Style Settings, GitHub #530);
             another community card keeps its Install, Update and Remove here, never a second Apply */}
         {!selected && e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)

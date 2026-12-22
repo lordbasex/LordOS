@@ -6,7 +6,7 @@ M=../packaging/migrations/019-0.8.10.3-scanner-group.sh
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ok=0; bad=0
 check() { if [ "$2" = "$3" ]; then ok=$((ok + 1)); else bad=$((bad + 1)); echo "FAIL $1: wanted [$3], got [$2]"; fi; }
-mig() { LORDOS_MIGRATION_ROOT=$1 sh -eu "$M"; echo "rc=$?"; }
+mig() { LORDOS_MIGRATION_ROOT=$1 LORDOS_OLD_VERSION=${2-0.8.10.2} sh -eu "$M"; echo "rc=$?"; }
 
 # no scanner group yet: it is made, and the people's accounts join it; system and out-of-range accounts don't
 R=$T/a; mkdir -p "$R/etc"
@@ -39,6 +39,10 @@ R=$T/c; mkdir -p "$R/etc"
 printf 'scanner:x:120:\n' > "$R/etc/group"
 printf -- '-o:x:1002:1002::/home/x:/bin/sh\nx y:x:1003:1003::/:/bin/sh\nok:x:abc:1::/:/bin/sh\ncarla:x:1004:1004::/home/carla:/bin/bash\n' > "$R/etc/passwd"
 check "odd entries skipped" "$(mig "$R")" "would run: usermod --append --groups scanner carla
+rc=0"
+
+# a new install (no previous version): only the group; the installers add the first account themselves
+check "new install: nobody added here" "$(mig "$T/a" "")" "would run: groupadd --system scanner
 rc=0"
 
 # no passwd at all (an image being built): only the group, never a failure

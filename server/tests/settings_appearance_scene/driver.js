@@ -84,7 +84,9 @@
     await sleep(800);
     step('Meridian in the hero: Community, Not installed, Install', has(t('appearance.communityBadge')) && has(t('appearance.notInstalled')) && has(t('appearance.install')));
     await shot('hero-meridian');
-    const install = textId(t('appearance.install'));
+    // the hero's Install, the topmost one (an unpicked community card below keeps its own, #530)
+    const installs = []; for (const [raw, s] of P.texts) if (s === t('appearance.install')) { const id = P.parent.get(raw); if (id && box(id)) installs.push(id); }
+    const install = installs.sort((a, b) => box(a)[1] - box(b)[1])[0] || null;
     if (install) { click(install); await sleep(600); }
     step('Install asks lord-server with the id only', P.installs.includes('meridian'), P.installs.join(','));
     // Style Settings: the style's page and its tabs

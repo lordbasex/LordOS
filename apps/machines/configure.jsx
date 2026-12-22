@@ -285,12 +285,13 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
       if (!r || !r.done) return;
       setJob(0);
       setSndDraft({});
+      const notes = pendingNotes.current;          // a ports job's comments (#488): written only if it saved, never kept for a later job
+      pendingNotes.current = null;
       // a new name (6.26): where its folder went, or why it stayed
       const out = renameOutcome(r.out);
       if (r.ok) {
-        // the comments of the rules lord-vm just saved (#488)
-        if (pendingNotes.current) { writeMeta(dir, { portNotes: pendingNotes.current }); setMeta(readMeta(dir)); }
-        pendingNotes.current = null;
+        // the comments of the rules lord-vm just saved (#488), in the machine's folder where a rename moved it
+        if (notes) { const to = out.folder === 'moved' && out.dir ? out.dir : dir; writeMeta(to, { portNotes: notes }); if (to === dir) setMeta(readMeta(dir)); }
         setDraft({});
         const text = out.folder === 'moved' ? tr('machines.cfg.rn.moved', { folder: folderOf(out.dir) }) + (out.why ? ` ${tr('machines.cfg.rn.note', { why: out.why })}` : '')
           : out.folder === 'kept' ? tr('machines.cfg.rn.kept', { why: out.why || '' })

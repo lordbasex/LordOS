@@ -168,14 +168,16 @@ In development (the latest release is 0.8.10.2-beta).
   rule gives a scanner SANE knows to the `scanner` group instead (`setfacl g:scanner:rw`), and nobody was in it: a
   scanner listed by `lsusb` was found only with `sudo scanimage -L`, or after `usermod -aG scanner`, a udev reload and a
   new sign-in. Now root migration `019-0.8.10.3-scanner-group` makes the `scanner` system group where it is missing (it
-  only came with `sane-utils`, whose postinst keeps an existing one), adds every person's account (uid 1000–59999) to it
-  and has udev apply its rules again to the USB devices already connected; Settings → Users (`user-add`), the ISO
+  only came with `sane-utils`, whose postinst keeps an existing one) and, on an update from an earlier version, adds every
+  person's account (uid 1000–59999) to it and has udev apply its rules again to the USB devices already connected; Settings → Users (`user-add`), the ISO
   installer, `install.sh`, the Raspberry Pi first-run setup and the live session's user add it too, each only when the
-  group exists (`scanner` is also a reserved name for the first-run account). It takes effect at the next sign-in. A
+  group exists (`scanner` is also a reserved name for the first-run account). It takes effect after a restart (the
+  person's services keep their old groups across a sign-out). A
   member gets the scanner's device node and nothing else; no new admin action. Finding USB scanners inside the Scanner
   app (SANE; it still finds eSCL network scanners only) is separate work and not part of this. Tests:
   `tests/migration_scanner_group_test.sh` (the group made once, only the people's accounts, members already in it
-  skipped, odd names never passed to `usermod`, no `/etc/passwd`, run again), in `make test`.
+  skipped, odd names never passed to `usermod`, a new install adding nobody, no `/etc/passwd`, run again), in `make
+  test`. Not yet tried with a real USB scanner.
 - **Monitor → GPU no longer warns about an NVIDIA card on nouveau (GitHub #457).** A GeForce 210 that works with the free
   driver showed "Couldn't read NVIDIA data" ("The card uses the nouveau driver…") with Copy report, as if something had
   failed. NVIDIA's monitoring library only works with NVIDIA's own driver, so there was nothing to report. Now, when every
@@ -193,7 +195,8 @@ In development (the latest release is 0.8.10.2-beta).
   QEMU or passt (an older LordOS refuses an unknown key inside a rule, so `machine.json` stays readable by it, and a
   machine moved to another computer keeps its comments in `app.json`). A machine made before simply has empty fields;
   changing a rule's port takes its comment along, removing the rule removes it, and a change to comments only is saved
-  by Save straight to `app.json`, without a lord-vm job (Done closes right away). Like the rest of the rules, the field
+  by Save straight to `app.json`, without a lord-vm job (Done closes right away); with other changes they are written
+  only once lord-vm saved the rules (into the machine's new folder when the same Save renamed it), never by a later job. Like the rest of the rules, the field
   can change only while the machine is off. Tests: `tests/vm_model_test.mjs` (`portNoteKey`, `cleanPortNote`,
   `withPortNotes`, `portNotesOf`, `cleanPortNotes`: an old machine, a changed port, bad keys and values read back, at
   most 32, the mode change keeping it, `portRule` never sending it).
