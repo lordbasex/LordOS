@@ -34,7 +34,8 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
 - **Turn on** (Settings → Android, `turnOnAndroid`): one `pkg-install lordos-bridge-android lordos-android-image`
   through LordOS's own package engine, then `android-binder`. The engine already downloads each `.deb` checked against
   the signed `Packages` (size and SHA-256) and installs it with `dpkg`. The image package is the large download (about
-  2.5 GB unpacked for b25b: `system.img` 2.2 GB, `vendor.img` 336 MB). The page shows "Downloading the Android system…"
+  2.5 GB unpacked: the first Android 17 TEST build had a 2.2 GB `system.img` and a 336 MB `vendor.img`, LordOS-bridge
+  `docs/ANDROID-IMAGE.md`; b25b's own sizes are to be measured when its package is built). The page shows "Downloading the Android system…"
   and the engine's progress.
 - **Disk space.** Before it asks root, the SDK reads `lord.pkg.plan` (the download and the installed size) and
   `lord.fs.free('/var/lib')`. With less free space than the download plus the installed size plus 1 GB, it refuses with
@@ -83,7 +84,7 @@ now" (`androidArchOk`), and `available()` is false there before any source is re
 ## Limits
 
 - The package engine keeps a `.deb`'s size in 32 bits (`idx.h`). The image `.deb` must stay under 4 GiB, and its build
-  must refuse a bigger one. b25b is about 2.5 GB before compression.
+  must refuse a bigger one. The Android 17 builds so far are about 2.5 GB before compression.
 - The engine doesn't resume a cut package download (X11 did), so a cut 1–2 GB download starts again. Resuming package
   downloads would change the package engine and needs its own approval.
 
