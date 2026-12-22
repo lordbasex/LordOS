@@ -71,6 +71,8 @@
   "dock.recentsHint": "Les trois dernières apps utilisées non épinglées, après un séparateur.",
   "dock.minimized": "Afficher les fenêtres réduites dans leur propre section",
   "dock.minimizedHint": "Chaque fenêtre réduite a son propre élément à côté de la Corbeille, et un clic la ramène. Désactivé, une fenêtre se réduit dans l’icône de son app.",
+  "dock.clickMinimize": "Réduire au clic",
+  "dock.clickMinimizeHint": "Un clic sur l’icône de l’app au premier plan réduit toutes ses fenêtres, et un autre clic les fait revenir.",
   "dock.launcher": "Lanceur d’apps",
   "dock.launcherTerminal": "Afficher les programmes de terminal dans le lanceur",
   "dock.launcherTerminalHint": "Les programmes qui s’exécutent dans un terminal (htop, mc, fish…) et les autres terminaux comme XTerm et Foot. Masqués, ils s’ouvrent toujours depuis le Dock et la recherche les trouve.",

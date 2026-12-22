@@ -103,7 +103,7 @@ const openSearch = () => spotlight.open();
 const captureArea = () => runShortcut('capture.area');
 function openTaskbarItem(e) {
   const entry = taskbarEntries()[e.code - 2];
-  if (entry) dockActivate(entry);
+  if (entry) dockActivate(entry, { toggle: false });
 }
 const SNAP_DIRS = { 103: 'up', 105: 'left', 106: 'right', 108: 'down' };     // physical sides, also in right-to-left languages
 

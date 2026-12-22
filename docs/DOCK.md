@@ -6,6 +6,8 @@ In **Settings → Desktop & Dock** you choose:
 - its size, magnification and how much it magnifies;
 - whether it hides: never, only while a window covers it, or always (0.8.8.6, issue #46);
 - whether it shows recent apps;
+- **Minimize on click** (in development, GitHub #427; off by default): a click on the app in front minimizes its
+  windows and another click brings them back (see "Minimize on click" below);
 - **Reset Dock to defaults** (the theme's apps, after a confirmation in the page).
 
 Which apps are in the Dock, and in which order, is up to you: see "Customizing the Dock" below.
@@ -36,6 +38,7 @@ Everything is applied live, without restarting, and is saved in
 | `dockAutohide` | `true`/`false`: the Dock hides | `false` |
 | `dockIntellihide` | `true`/`false`: with `dockAutohide`, it hides only while a window covers it (0.8.8.6) | `false` |
 | `dockRecents` | `true`/`false`: the last 3 used apps that are not pinned, after a separator line | `false` |
+| `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (in development, #427) | `false` |
 | `taskbarPosition` | `bottom`, `top`, `left`, `right` (Classic theme) | `bottom` |
 | `taskbarAlign` | `center`, `start`: where the taskbar's buttons go when it is at the bottom or top (Classic theme, 0.8.3) | `center` |
 | `loginApps` | Dock item ids opened when the session starts (Options › Open at Login, 0.8.5) | `[]` |
@@ -167,6 +170,29 @@ scrolls when it is taller than the screen.
 while it has windows: `fn(entry)` returns true when it handled the click. Machines uses it to open its library when only
 machines are open; every other app keeps the usual click. Its Window menu can start with the app's own items too
 (`registerWindowMenuItems(appId, fn)` in `sdk/windowmenu.js`, Machines: "Machines Library", ❖0).
+
+**Minimize on click (in development, GitHub #427).** With Settings → Desktop & Dock → **Minimize on click** on
+(`settings.dockClickMinimize`, off by default), `dockActivate` asks the pure `dockClickAction` (`sdk/dockmodel.js`)
+before the usual click:
+
+| The app's windows on the desktop in view | A click on its item |
+|---|---|
+| none (closed) | opens it, as always |
+| one of them is the focused window | every one of them that shows minimizes (the whole app, not one window) |
+| all minimized | the ones the last such click minimized come back, the most recent on top; with none of them left, only the most recent |
+| showing, but another app is in front | the usual: its most recent window comes forward |
+| none here, some on another desktop | the usual: it jumps to that desktop |
+
+A window that asked for attention still comes first; picture in picture is never minimized or brought back by it;
+an app's own click (`registerDockActivate`, below) comes after it, so Machines minimizes like any other app when it is in
+front. It replaces the click that moved to the app's next window (❖` still does that). Only `wm.minimize` and
+`wm.focus`, so LordOS apps, isolated apps and Linux windows (Wayland and Xwayland) behave the same and every guard of
+those paths still applies. What isn't a click on the item never minimizes: the menu's Open, an app's keyboard binding
+(`sdk/appshortcuts.js`), Classic's ❖+number and its overflow menu call `dockActivate(entry, { toggle: false })`.
+Classic's taskbar keeps minimizing a single focused window with the switch off, as it always has. Themes: Flow, Classic,
+Luna and Cube; a community theme lists `dockClickMinimize` in its `theme.json` `"supports"` when its Dock or taskbar
+calls `dockActivate(entry)` on a click, and its Desktop & Dock page then shows the row. Tests:
+`server/tests/dock_model_test.mjs`.
 
 **Open at Login and Assign To (0.8.5).** Options › **Open at Login** (every item except the
 shell's own) adds the item to `settings.loginApps`; once per session, about 3 s after it starts, each

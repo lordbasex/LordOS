@@ -269,8 +269,21 @@ function SnapSection() {
   );
 }
 
+// (GitHub #427) "Minimize on click": a click on the app in front minimizes its windows, another brings them back
+// (sdk/dock.js dockActivate, dockmodel.js dockClickAction). Off by default: a click only brings the app up.
+function ClickMinimizeRow() {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  return (
+    <SettingRow label={tr('settings.dock.clickMinimize')} hint={tr('settings.dock.clickMinimizeHint')}>
+      <Toggle small on={dockPrefs(s).dockClickMinimize} onChange={(dockClickMinimize) => set({ dockClickMinimize })} />
+    </SettingRow>
+  );
+}
+const ClickMinimizeSection = () => <Section><ClickMinimizeRow /></Section>;
+
 // Flow's Dock: its side, size, magnification, hiding and recent apps.
-function DockSections({ minimized = false }) {
+function DockSections({ minimized = false, clickMinimize = true }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = dockPrefs(s);
@@ -306,6 +319,7 @@ function DockSections({ minimized = false }) {
             <Toggle small on={p.dockMinimized} onChange={(dockMinimized) => set({ dockMinimized })} />
           </SettingRow>
         ) : null}
+        {clickMinimize ? <ClickMinimizeRow /> : null}
       </Section>
     </>
   );
@@ -325,7 +339,7 @@ function LauncherSection() {
   );
 }
 
-const PAGE_SUPPORTS = ['desktopIcons', 'dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
+const PAGE_SUPPORTS = ['desktopIcons', 'dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide', 'dockClickMinimize'];
 
 export function DockSettings() {
   const { t: tr } = useLocale();
@@ -344,7 +358,9 @@ export function DockSettings() {
         {/* a community style can't draw them yet (the theme facade has no <DesktopIcons />): no switch that does nothing */}
         {has('desktopIcons') && !info.community ? <DesktopIconsSection /> : null}
         <ThemeOptions theme={info} />
-        {has('dock') ? <DockSections minimized={has('dockMinimized')} /> : null}
+        {has('dock') ? <DockSections minimized={has('dockMinimized')} clickMinimize={has('dockClickMinimize')} /> : null}
+        {/* a Dock or taskbar of its own (Luna's taskbar, Cube's reef) that goes through dockActivate */}
+        {!has('dock') && has('dockClickMinimize') ? <ClickMinimizeSection /> : null}
         <LauncherSection />
         {has('menuBar') ? <MenuBarSection look={has('barOpacity')} /> : null}
         {has('controlCenter') ? <ControlCenterSection /> : null}
@@ -371,6 +387,7 @@ export function DockSettings() {
             </SettingRow>
           </Section>
         ) : null}
+        <ClickMinimizeSection />
         <LauncherSection />
         <MenuBarSection classic />
         <SnapSection />

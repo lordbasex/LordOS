@@ -71,6 +71,8 @@
   "dock.recentsHint": "De tre senast använda apparna som inte är fästa, efter en avdelare.",
   "dock.minimized": "Visa minimerade fönster i en egen sektion",
   "dock.minimizedHint": "Varje minimerat fönster får ett eget objekt bredvid Papperskorgen, och ett klick tar tillbaka det. Av: ett fönster minimeras till sin apps symbol.",
+  "dock.clickMinimize": "Minimera vid klick",
+  "dock.clickMinimizeHint": "Ett klick på symbolen för appen som ligger överst minimerar alla dess fönster, och ett till klick tar tillbaka dem.",
   "dock.launcher": "Appstartare",
   "dock.launcherTerminal": "Visa terminalprogram i appstartaren",
   "dock.launcherTerminalHint": "Program som körs i en terminal (htop, mc, fish…) och andra terminaler som XTerm och Foot. Dolda öppnas de fortfarande från Dock och sökningen hittar dem.",

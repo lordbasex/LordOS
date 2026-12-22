@@ -71,6 +71,8 @@
   "dock.recentsHint": "De laatste drie gebruikte apps die niet vastgezet zijn, na een scheidingslijn.",
   "dock.minimized": "Toon geminimaliseerde vensters in een eigen gedeelte",
   "dock.minimizedHint": "Elk geminimaliseerd venster krijgt een eigen onderdeel naast de Prullenmand, en een klik haalt het terug. Uit: een venster minimaliseert naar het symbool van zijn app.",
+  "dock.clickMinimize": "Minimaliseren bij klikken",
+  "dock.clickMinimizeHint": "Een klik op het symbool van de app op de voorgrond minimaliseert al haar vensters, en nog een klik haalt ze terug.",
   "dock.launcher": "App-starter",
   "dock.launcherTerminal": "Terminalprogramma’s in de starter tonen",
   "dock.launcherTerminalHint": "Programma’s die in een terminal draaien (htop, mc, fish…) en andere terminals zoals XTerm en Foot. Verborgen openen ze nog steeds vanuit het Dock en vindt de zoekfunctie ze.",

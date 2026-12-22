@@ -66,6 +66,8 @@
   "dock.recentsHint": "Tiga apl terakhir digunakan yang tidak disematkan, selepas pembahagi.",
   "dock.minimized": "Tunjukkan tetingkap yang diminimumkan dalam bahagiannya sendiri",
   "dock.minimizedHint": "Setiap tetingkap yang diminimumkan mendapat itemnya sendiri di sebelah Tong Sampah, dan satu klik membawanya kembali. Jika dimatikan, tetingkap diminimumkan ke ikon aplikasinya.",
+  "dock.clickMinimize": "Minimumkan apabila diklik",
+  "dock.clickMinimizeHint": "Klik pada ikon apl yang berada di hadapan meminimumkan semua tetingkapnya, dan klik sekali lagi membawanya kembali.",
   "dock.launcher": "Pelancar aplikasi",
   "dock.launcherTerminal": "Tunjukkan program terminal dalam pelancar",
   "dock.launcherTerminalHint": "Program yang berjalan dalam terminal (htop, mc, fish…) dan terminal lain seperti XTerm dan Foot. Apabila disembunyikan, ia masih dibuka dari Dock dan carian masih menemuinya.",

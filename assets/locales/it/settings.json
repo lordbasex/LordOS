@@ -71,6 +71,8 @@
   "dock.recentsHint": "Le ultime tre app usate che non sono fissate, dopo un divisore.",
   "dock.minimized": "Mostra le finestre ridotte in una sezione propria",
   "dock.minimizedHint": "Ogni finestra ridotta ha un proprio elemento accanto al Cestino, e un clic la riporta. Disattivato, una finestra si riduce nell’icona della sua app.",
+  "dock.clickMinimize": "Riduci con un clic",
+  "dock.clickMinimizeHint": "Un clic sull’icona dell’app in primo piano ne riduce a icona tutte le finestre, e un altro clic le riporta indietro.",
   "dock.launcher": "Avvio app",
   "dock.launcherTerminal": "Mostra i programmi da terminale nell’avvio app",
   "dock.launcherTerminalHint": "Programmi che girano in un terminale (htop, mc, fish…) e altri terminali come XTerm e Foot. Nascosti, si aprono ancora dal Dock e la ricerca li trova.",

@@ -40,6 +40,29 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Added
+- **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
+  Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
+  its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
+  click on an app whose windows on this desktop are all minimized brings back the ones that click minimized, in their
+  order with the most recent on top (when none of them is left, only the most recent window comes back); an app behind
+  another one, or with windows only on another desktop, is brought up or jumped to as before, and an app that is closed
+  opens. With several windows it replaces the click that moved to the app's next window (❖` still does that). A window
+  that asked for attention still comes first, and picture in picture is never minimized or brought back by it. The
+  decision is the pure `dockClickAction` in `sdk/dockmodel.js`, used by `dockActivate` in `sdk/dock.js`, so every theme
+  whose Dock or taskbar goes through `dockActivate` follows it: Flow, Classic (with the switch off its taskbar keeps
+  minimizing a single focused window, as always; on, an app with several windows minimizes and comes back too), Luna and
+  Cube; a community theme opts in with the new `"supports"` name `dockClickMinimize` (`sdk/thememeta.js`,
+  `tools/themec/themec.js`), which also shows the row in its Desktop & Dock page. It minimizes and restores only through
+  `wm.minimize` and `wm.focus`, the paths of the window buttons and the switcher, so it works the same for LordOS apps,
+  isolated apps and Linux windows (Wayland and Xwayland) and keeps every guard of those paths (locked windows, an AI
+  agent's restore refusals). Clicks that aren't on the item never minimize: the menu's Open, an app's keyboard binding,
+  Classic's ❖+number and its overflow menu call `dockActivate(entry, { toggle: false })`. New setting
+  `dockClickMinimize` (a new key that defaults to off: no migration). The row is translated into every UI language.
+  Tests: `server/tests/dock_model_test.mjs` (the decision: off, one and several windows, some minimized, other desktops,
+  picture in picture, remembered windows, junk; and the wiring), `theme_supports_test.mjs` and
+  `workspaces_model_test.mjs` (the themes' `supports`).
+
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`

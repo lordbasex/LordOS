@@ -71,6 +71,8 @@
   "dock.recentsHint": "Bərkidilməmiş son istifadə olunan üç tətbiq, ayırıcıdan sonra.",
   "dock.minimized": "Kiçildilmiş pəncərələri öz bölməsində göstər",
   "dock.minimizedHint": "Hər kiçildilmiş pəncərə Zibil qutusunun yanında öz elementini alır və bir klik onu geri gətirir. Söndürüldükdə pəncərə öz tətbiqinin nişanına kiçilir.",
+  "dock.clickMinimize": "Kliklədikdə kiçilt",
+  "dock.clickMinimizeHint": "Öndə olan tətbiqin ikonuna klik onun bütün pəncərələrini kiçildir, növbəti klik isə onları geri qaytarır.",
   "dock.launcher": "Tətbiq başladıcısı",
   "dock.launcherTerminal": "Terminal proqramlarını başladıcıda göstər",
   "dock.launcherTerminalHint": "Terminalda işləyən proqramlar (htop, mc, fish…) və XTerm, Foot kimi digər terminallar. Gizli olsalar da Dock-dan açılır və axtarış onları tapır.",

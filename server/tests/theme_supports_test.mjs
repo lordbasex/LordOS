@@ -127,11 +127,11 @@ eq('no official theme of 0.8.10 declares cube (inert without the Cube theme)',
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
   // (0.8.10) fullscreenDesktops: Flow's menu bar and Dock, Classic's and Luna's taskbars hide over a full-screen desktop
-  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
-  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
+  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],
+  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],
   workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons'],
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
-  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons', 'fullscreenDesktops'],
+  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu', 'desktopIcons', 'fullscreenDesktops', 'dockClickMinimize'],
 };
 const SIDE = { default: 'left', classic: 'right', workspaces: 'right', luna: 'right' };
 for (const [id, side] of Object.entries(SIDE)) {

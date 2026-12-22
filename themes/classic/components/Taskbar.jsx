@@ -302,7 +302,7 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
       <View style={{ flex: 1, flexDirection: vert ? 'column' : 'row', justifyContent: 'flex-end', alignItems: 'center' }}>{tray}</View>
       {dropLine && <View style={{ position: 'absolute', ...dropLine, backgroundColor: t.accent, pointerEvents: 'none' }} />}
       {more && hidden.length ? <Menu t={t} {...more} onClose={() => setMore(null)}
-        items={hidden.map((e) => ({ label: e.name, checked: e.focused, onClick: () => dockActivate(e) }))} /> : null}
+        items={hidden.map((e) => ({ label: e.name, checked: e.focused, onClick: () => dockActivate(e, { toggle: false }) }))} /> : null}
       {jump && <Menu t={t} {...jump.at} onClose={() => setJump(null)} items={jumpItems(entries.find((x) => x.id === jump.entry.id) || jump.entry)} />}
       {trashAt && <Menu t={t} {...trashAt} onClose={() => setTrashAt(null)} items={trashMenu({ onEmpty: onEmptyTrash })} />}
       {tip && (

@@ -74,6 +74,9 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     and the text's tone (barLookPrefs, barSurface); not listed: those rows are hidden for it
 //   dockMinimized     (0.8.10, GitHub #314) its Dock shows minimized windows in a section of their own when the
 //                     person asks for it (dockPrefs().dockMinimized, minimizedSection)
+//   dockClickMinimize (0.8.10.3, GitHub #427) a click on its Dock or taskbar item goes through dockActivate(entry), so
+//                     Desktop & Dock → "Minimize on click" applies (the SDK minimizes and brings back; the theme does
+//                     nothing more); not listed: that row is hidden for it
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
@@ -90,7 +93,7 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
   'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized', 'desktopIcons',
-  'fullscreenDesktops', 'cube'];
+  'fullscreenDesktops', 'cube', 'dockClickMinimize'];
 // The names only LordOS's own themes may declare: a community theme's "supports" never keeps them. Empty since
 // 2026-12-06 ("cube" was the only one, and community themes may support the cube now); kept as the place for the next.
 export const OFFICIAL_ONLY = Object.freeze([]);

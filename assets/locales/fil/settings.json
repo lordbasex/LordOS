@@ -71,6 +71,8 @@
   "dock.recentsHint": "Ang huling tatlong app na ginamit na hindi naka-pin, pagkatapos ng isang divider.",
   "dock.minimized": "Ipakita ang mga naka-minimize na window sa sarili nilang seksyon",
   "dock.minimizedHint": "Bawat naka-minimize na window ay may sariling item sa tabi ng Basurahan, at ibinabalik ito ng isang click. Kapag naka-off, nagmi-minimize ang window sa icon ng app nito.",
+  "dock.clickMinimize": "I-minimize kapag kinlik",
+  "dock.clickMinimizeHint": "Ang pag-click sa icon ng app na nasa harap ay nagmi-minimize sa lahat ng window nito, at ibinabalik ang mga ito ng isa pang click.",
   "dock.launcher": "Launcher ng app",
   "dock.launcherTerminal": "Ipakita ang mga terminal program sa launcher",
   "dock.launcherTerminalHint": "Mga program na tumatakbo sa terminal (htop, mc, fish…) at iba pang terminal gaya ng XTerm at Foot. Kahit nakatago, bumubukas pa rin sila mula sa Dock at nahahanap pa rin ng paghahanap.",

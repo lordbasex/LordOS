@@ -76,6 +76,8 @@
   "dock.recentsHint": "Ultimele trei aplicații folosite care nu sunt fixate, după un separator.",
   "dock.minimized": "Arată ferestrele minimizate într-o secțiune proprie",
   "dock.minimizedHint": "Fiecare fereastră minimizată primește un element propriu lângă Coșul de gunoi, iar un clic o aduce înapoi. Dezactivat, o fereastră se minimizează în pictograma aplicației sale.",
+  "dock.clickMinimize": "Minimizează la clic",
+  "dock.clickMinimizeHint": "Un clic pe pictograma aplicației din față îi minimizează toate ferestrele, iar alt clic le readuce.",
   "dock.launcher": "Lansator de aplicații",
   "dock.launcherTerminal": "Afișează programele de terminal în lansator",
   "dock.launcherTerminalHint": "Programe care rulează într-un terminal (htop, mc, fish…) și alte terminale precum XTerm și Foot. Ascunse, se deschid în continuare din Dock, iar căutarea le găsește.",

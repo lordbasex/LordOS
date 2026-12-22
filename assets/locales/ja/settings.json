@@ -66,6 +66,8 @@
   "dock.recentsHint": "ピン留めされていない最近使った 3 つのアプリを、区切り線の後に表示します。",
   "dock.minimized": "最小化したウインドウを専用のセクションに表示",
   "dock.minimizedHint": "最小化した各ウインドウはゴミ箱の隣に専用の項目として並び、クリックで元に戻ります。オフの場合、ウインドウはアプリのアイコンに最小化されます。",
+  "dock.clickMinimize": "クリックで最小化",
+  "dock.clickMinimizeHint": "手前にあるアプリのアイコンをクリックするとそのウインドウがすべて最小化され、もう一度クリックすると元に戻ります。",
   "dock.launcher": "アプリランチャー",
   "dock.launcherTerminal": "ランチャーに端末プログラムを表示",
   "dock.launcherTerminalHint": "端末で動くプログラム（htop、mc、fish など）と、XTerm や Foot などのほかの端末。非表示でも Dock から開け、検索でも見つかります。",
