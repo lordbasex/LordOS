@@ -14,7 +14,15 @@
  * smbd never runs as root and never runs here: only the unit starts it, as lordos-share. The programs are systemctl, and
  * testparm and pdbedit as lordos-share, at fixed paths with fixed arguments; the only text of a person in one is an
  * account name found in passwd. The password goes to pdbedit's standard input. smb.conf comes from shconf.c's closed
- * fields. /etc/samba and /var/lib/samba are only looked at, to see that Samba is in use. */
+ * fields.
+ *
+ * A change made of several steps (change_open … change_close). The service is stopped first and /etc/lordos/fileshare/pending
+ * is on the disk before anything changes; it goes when the change is whole, and only then does the service start again. The
+ * unit doesn't start while that file is there (ConditionPathExists=!), so a helper killed halfway, or a power cut, leaves
+ * sharing off and not half changed. The next action finds the file, takes back or finishes what it names, and leaves
+ * sharing off for the person to turn on again (recover).
+ *
+ * /etc/samba and /var/lib/samba are only looked at, to see that Samba is in use. */
 #include "fileshare_admin.h"
 #include "shconf.h"
 #include "shfile.h"
@@ -43,14 +51,33 @@
 #define PDBEDIT    "/usr/bin/pdbedit"
 #define SMBD       "/usr/sbin/smbd"
 #define UNIT       "lordos-fileshare.service"
-#define UNIT_WANTS "/etc/systemd/system/multi-user.target.wants/" UNIT
-#define UNITS_DIR  "/etc/systemd/system"
+#define UNITS_DIR  SH_PREFIX "/etc/systemd/system"
+#define UNIT_WANTS UNITS_DIR "/multi-user.target.wants/" UNIT
 #define MASKED     SH_ETC "/masked"
 #define PASSDB     SH_VAR "/passdb.tdb"
-#define LOCK       "/run/lordos/fileshare.lock"
-#define AVAHI_DIR  "/etc/avahi/services"
+#define LOCK_DIR   SH_PREFIX "/run/lordos"
+#define LOCK       LOCK_DIR "/fileshare.lock"
+#define AVAHI_DIR  SH_PREFIX "/etc/avahi/services"
 #define AVAHI_FILE AVAHI_DIR "/lordos-fileshare.service"
 #define PASS_MIN   10
+/* what every pdbedit and testparm starts with: the service's configuration, and a folder of their own for their locks. The
+ * service's (SH_LOCKDIR) is systemd's to make and to take away, and it takes it away a moment after a stop has answered */
+#define TOOL_LOCKS "--option=lock directory=" SH_TOOLS, "--option=cache directory=" SH_TOOLS, "--option=pid directory=" SH_TOOLS
+
+/* tests/fileshare_admin_test.c makes each step fail, or the helper die there, in turn: every step that changes something
+ * asks STEP first. In LordOS it is nothing */
+#ifdef FILESHARE_TEST
+int fileshare_test_step(const char *what);
+int fileshare_test_run(const char *const argv[], const char *input, char *out, size_t cap);
+int fileshare_test_have(const char *program);
+#define STEP(what) fileshare_test_step(what)
+#define HAVE(program) fileshare_test_have(program)
+#define ROOT_UID geteuid()
+#else
+#define STEP(what) 0
+#define HAVE(program) (!access(program, X_OK))
+#define ROOT_UID 0
+#endif
 
 static const char *const debian_units[] = { "smbd.service", "nmbd.service", "winbind.service", "samba-ad-dc.service", NULL };
 
@@ -81,6 +108,10 @@ static int share_account(ShAcct *a) {
 /* a program as lordos-share: no groups, no privileges, a clean environment; input (NULL: none) on its standard input,
  * and what it prints in out (NULL: thrown away). Its exit code */
 static int run_share(const ShAcct *a, const char *const argv[], const char *input, char *out, size_t cap) {
+#ifdef FILESHARE_TEST
+    (void)a;
+    return fileshare_test_run(argv, input, out, cap);
+#endif
     static char *const env[] = { "PATH=/usr/bin:/bin", "LANG=C.UTF-8", NULL };
     int in[2], o[2];
     if (out && cap) out[0] = 0;
@@ -133,16 +164,19 @@ static int run_share(const ShAcct *a, const char *const argv[], const char *inpu
     return WIFEXITED(st) ? WEXITSTATUS(st) : 128;
 }
 
+/* the administration log says which step it was (never a name, a path or a word of a password) */
+static int failed(const char *step) { fprintf(stderr, "admin: fileshare: %s failed (%s)\n", step, strerror(errno)); return -1; }
+
 /* ---- the system's state ---- */
 
 static int one_at_a_time(void) {
-    mkdir("/run/lordos", 0755);
+    mkdir(LOCK_DIR, 0755);
     int fd = open(LOCK, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd >= 0) while (flock(fd, LOCK_EX) && errno == EINTR) {}
     return fd;                                  /* the action's process ends with it */
 }
 
-static int smbd_here(void) { return !access(SMBD, X_OK) && !access(PDBEDIT, X_OK) && !access(TESTPARM, X_OK); }
+static int smbd_here(void) { return HAVE(SMBD) && HAVE(PDBEDIT) && HAVE(TESTPARM); }
 static int is_on(void) { struct stat st; return !lstat(UNIT_WANTS, &st); }
 static int unit_active(const char *unit) {
     const char *const a[] = { SYSTEMCTL, "is-active", "--quiet", unit, NULL };
@@ -155,15 +189,14 @@ static int own_dir(const char *path, mode_t mode, uid_t uid, gid_t gid) {
     if (mkdir(path, 0700) && errno != EEXIST) return -1;
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) return -1;
-    int bad = fstat(fd, &st) || (st.st_uid != 0 && st.st_uid != uid) || fchown(fd, uid, gid) || fchmod(fd, mode);
+    int bad = fstat(fd, &st) || (st.st_uid != ROOT_UID && st.st_uid != uid) || fchown(fd, uid, gid) || fchmod(fd, mode);
     close(fd);
     return bad ? -1 : 0;
 }
 static int make_dirs(const ShAcct *a) {
-    mkdir("/etc/lordos", 0755);
-    /* the run folders are the service's own while it runs; between runs pdbedit needs its locks somewhere */
-    return own_dir(SH_ETC, 0755, 0, 0) || own_dir(SH_VAR, 0700, a->uid, a->gid) || own_dir(SH_RUN, 0755, 0, 0) ||
-           own_dir(SH_LOCKDIR, 0755, a->uid, a->gid) ? -1 : 0;
+    mkdir(SH_PREFIX "/etc/lordos", 0755);
+        return own_dir(SH_ETC, 0755, ROOT_UID, 0) || own_dir(SH_VAR, 0700, a->uid, a->gid) || own_dir(SH_RUN, 0755, ROOT_UID, 0) ||
+           own_dir(SH_TOOLS, 0700, a->uid, a->gid) ? failed("making the folders") : 0;
 }
 
 /* does somebody listen on TCP 445? */
@@ -214,7 +247,7 @@ static int other_samba(void) {
         snprintf(w, sizeof w, UNITS_DIR "/multi-user.target.wants/%s", debian_units[i]);
         if (!lstat(w, &st) || unit_active(debian_units[i])) return 1;
     }
-    if (!access(SMBD, F_OK)) {
+    if (HAVE(SMBD)) {
         char *mine = small_file("/etc/samba/smb.conf", 65536), *theirs = small_file("/usr/share/samba/smb.conf", 65536);
         int differ = mine && theirs && strcmp(mine, theirs);
         free(mine);
@@ -226,27 +259,38 @@ static int other_samba(void) {
 
 /* ---- the list, the configuration and the service ---- */
 
-/* the configuration is written beside the old one and tried first; then the list, then the configuration takes its place.
- * NULL, or an error's code with nothing changed */
-static const char *save_list(const ShAcct *a, const ShList *l) {
-    size_t cap = SH_FILE_MAX;
-    char *t = malloc(cap);
+/* a step that changes the system: systemctl with these words */
+static int ctl(const char *verb, const char *more, const char *unit) {
+    const char *const a[] = { SYSTEMCTL, verb, more ? more : "--quiet", unit, NULL };
+    return STEP(verb) ? 1 : admin_run(a);
+}
+static int gone(const char *path) { return STEP("unlink") || (unlink(path) && errno != ENOENT) ? -1 : 0; }
+
+/* The configuration is written beside the old one and tried; then the list and the configuration take their places. Only
+ * between change_open and change_close. NULL; or an error's code, with *touched when something had already changed */
+static const char *save_list(const ShAcct *a, const ShList *l, int *touched) {
+    char *t = malloc(SH_FILE_MAX);
     const char *e = "fileshare.notReady";
-    size_t n = t ? sh_smbconf(l, t, cap) : 0;
-    if (n && !shfile_write(SH_CONF ".try", t, n, 0640, a->gid)) {
-        const char *const check[] = { TESTPARM, "-s", SH_CONF ".try", NULL };
-        int tried = access(TESTPARM, X_OK) || run_share(a, check, NULL, NULL, 0) == 0;
-        if (tried && (n = sh_format(l, t, cap)) && !shfile_write(SH_SHARES, t, n, 0600, (gid_t)-1) && !rename(SH_CONF ".try", SH_CONF)) e = NULL;
-        else unlink(SH_CONF ".try");
+    size_t n = t ? sh_smbconf(l, t, SH_FILE_MAX) : 0;
+    *touched = 0;
+    if (n && !STEP("write") && !shfile_write(SH_CONF ".try", t, n, 0640, a->gid)) {
+        const char *const check[] = { TESTPARM, TOOL_LOCKS, "-s", SH_CONF ".try", NULL };
+        int tried = !HAVE(TESTPARM) || (!STEP("testparm") && run_share(a, check, NULL, NULL, 0) == 0);
+        if (tried && (n = sh_format(l, t, SH_FILE_MAX)) && !STEP("write") && !shfile_write(SH_SHARES, t, n, 0600, (gid_t)-1)) {
+            *touched = 1;
+            if (!STEP("rename") && !rename(SH_CONF ".try", SH_CONF)) { shfile_sync(SH_CONF); e = NULL; }
+        }
+        if (e) { failed(tried ? "saving the list" : "testparm"); unlink(SH_CONF ".try"); }
     }
     free(t);
     return e;
 }
 
-static int stop_service(void) {
-    unlink(AVAHI_FILE);
-    const char *const a[] = { SYSTEMCTL, "disable", "--now", "--quiet", UNIT, NULL };
-    return admin_run(a);
+/* off, for good: not running, not at the next start, not announced. 0, or -1 when something of it stayed */
+static int turn_off(void) {
+    int bad = gone(AVAHI_FILE);
+    if ((is_on() || unit_active(UNIT)) && ctl("disable", "--now", UNIT)) bad = -1;
+    return is_on() || unit_active(UNIT) ? -1 : bad;
 }
 
 /* systemd stops trying after a few starts close together, so that a service that fails doesn't loop; the person's own
@@ -256,30 +300,49 @@ static void forget_starts(void) {
     admin_run_quiet(a);
 }
 
-/* a change reaches the service that runs; one with nothing left to share is turned off */
-static void apply_change(const ShList *l) {
-    if (!l->count) { if (is_on()) stop_service(); return; }
-    if (!is_on()) return;
-    forget_starts();
-    /* restart and not try-restart: one that failed starts again with what was just corrected */
-    const char *const a[] = { SYSTEMCTL, "restart", UNIT, NULL };
-    admin_run(a);
+static int make_dirs(const ShAcct *a);
+
+/* a change begins: noted on the disk, then the service stops (what it was sharing may be what changes). 0, or -1 with
+ * nothing changed */
+static int change_open(const ShAcct *a, const char *what) {
+    char line[128];
+    int n = snprintf(line, sizeof line, "%s\n", what);
+    if (n < 0 || (size_t)n >= sizeof line || STEP("write") || shfile_write(SH_PENDING, line, (size_t)n, 0600, (gid_t)-1)) return failed("noting the change");
+    if (unit_active(UNIT) && ctl("stop", NULL, UNIT)) { unlink(SH_PENDING); return failed("stopping the service"); }
+    return make_dirs(a);
 }
 
-/* the names with a sharing password, " ana bob " */
-static void with_password(const ShAcct *a, char *out, size_t cap) {
+/* it is whole: the note goes, and the service starts again if sharing is on; with nothing left to share it is off */
+static int change_close(const ShList *l) {
+    if (is_on() && !l->count && turn_off()) return -1;
+    if (gone(SH_PENDING)) return -1;
+    shfile_sync(SH_PENDING);
+    if (!is_on()) return 0;
+    forget_starts();
+    return ctl("start", NULL, UNIT) ? failed("starting the service") : 0;
+}
+
+/* it can't be made whole: off. The note stays, so nothing starts, and the next action puts it right */
+static void change_broken(void) { if (turn_off()) failed("turning it off"); }
+
+/* the names with a sharing password, " ana bob ". 0; -1 when the database is there and couldn't be read */
+static int with_password(const ShAcct *a, char *out, size_t cap) {
     char *t = malloc(65536);
     size_t n = 1;
     snprintf(out, cap, " ");
-    const char *const list[] = { PDBEDIT, "-s", SH_CONF, "-L", NULL };
-    if (t && !access(PASSDB, F_OK) && !access(PDBEDIT, X_OK) && !access(SH_CONF, F_OK) && run_share(a, list, NULL, t, 65536) == 0)
+    const char *const list[] = { PDBEDIT, TOOL_LOCKS, "-s", SH_CONF, "-L", NULL };
+    int r = access(PASSDB, F_OK) ? 0 : -1;
+    if (r && t && HAVE(PDBEDIT) && !access(SH_CONF, F_OK) && !STEP("pdbedit -L") && run_share(a, list, NULL, t, 65536) == 0) {
+        r = 0;
         for (char *save = NULL, *l = strtok_r(t, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
             char *c = strchr(l, ':');
             if (!c) continue;
             *c = 0;
             if (sh_user_ok(l) && n + strlen(l) + 2 < cap) n += (size_t)snprintf(out + n, cap - n, "%s ", l);
         }
+    }
     free(t);
+    return r;
 }
 static int has(const char *set, const char *name) {
     char w[SH_USER_MAX + 3];
@@ -291,14 +354,13 @@ static int has(const char *set, const char *name) {
  * whole database goes: nothing reads it, and a later account of that name must not find it */
 static int drop_password(const ShAcct *a, const char *name) {
     if (access(PASSDB, F_OK)) return 0;
-    if (access(PDBEDIT, X_OK)) return unlink(PASSDB) ? -1 : 0;
+    if (!HAVE(PDBEDIT)) return gone(PASSDB);
     char set[4096];
-    with_password(a, set, sizeof set);
+    if (!sh_user_ok(name) || with_password(a, set, sizeof set)) return -1;
     if (!has(set, name)) return 0;
-    const char *const del[] = { PDBEDIT, "-s", SH_CONF, "-x", "-u", name, NULL };
-    run_share(a, del, NULL, NULL, 0);
-    with_password(a, set, sizeof set);
-    return has(set, name) ? -1 : 0;
+    const char *const del[] = { PDBEDIT, TOOL_LOCKS, "-s", SH_CONF, "-x", "-u", name, NULL };
+    if (!STEP("pdbedit -x")) run_share(a, del, NULL, NULL, 0);
+    return with_password(a, set, sizeof set) || has(set, name) ? -1 : 0;
 }
 
 static struct passwd *person(const char *name) {
@@ -306,10 +368,36 @@ static struct passwd *person(const char *name) {
     return pw && pw->pw_uid >= 1000 && pw->pw_uid < 60000 ? pw : NULL;
 }
 
-/* what every action that changes something starts with: the account, the folders, the list. NULL, or the error's code */
+static int remove_everything(int *kept);
+static int forget_person(const ShAcct *a, ShList *l, uid_t uid, const char *name);
+
+/* A change that was left halfway (SH_PENDING). Off first, whatever it was; then:
+ *   password <user>     that person has none: which of the two would be there is not known
+ *   user <uid> <name>   the account's things go, as they were going
+ *   remove              the removal is finished
+ * and the configuration is made again from the list. 0, or -1: still halfway, still off */
+static int recover(const ShAcct *a, ShList *l) {
+    size_t n = 0;
+    char *t = shfile_read(SH_PENDING, 256, &n), name[SH_USER_MAX] = "";
+    unsigned uid = 0;
+    int kept, touched, bad = turn_off();
+    if (t && !strcmp(t, "remove\n")) { free(t); return bad || remove_everything(&kept) || make_dirs(a) || shfile_load(SH_SHARES, l) ? -1 : 0; }
+    if (bad || make_dirs(a) || shfile_load(SH_SHARES, l)) { free(t); return -1; }
+    if (t && sscanf(t, "password %32s", name) == 1) bad = drop_password(a, name);
+    else if (t && sscanf(t, "user %u %32s", &uid, name) == 2) bad = forget_person(a, l, (uid_t)uid, name);
+    free(t);
+    if (bad || save_list(a, l, &touched) || gone(SH_PENDING)) return -1;
+    shfile_sync(SH_PENDING);
+    return 0;
+}
+
+/* what every action that changes something starts with: the account, the folders, the list, and nothing left halfway.
+ * NULL, or the error's code */
 static const char *begin(ShAcct *a, ShList *l) {
-    if (one_at_a_time() < 0 || share_account(a) || make_dirs(a) || shfile_load(SH_SHARES, l)) return "fileshare.notReady";
-    return NULL;
+    struct stat st;
+    if (one_at_a_time() < 0 || share_account(a)) return "fileshare.notReady";
+    if (!lstat(SH_PENDING, &st)) return recover(a, l) ? "fileshare.notReady" : NULL;
+    return make_dirs(a) || shfile_load(SH_SHARES, l) ? "fileshare.notReady" : NULL;
 }
 
 static ShList list;                             /* 170 KB: not on the stack. An action is its own process */
@@ -332,18 +420,22 @@ void fileshare_act_prepare(const AdminReq *r, const char *arg, size_t len) {
         char p[128];
         if (mask_link(debian_units[i], p, sizeof p) != 0) continue;
         if (!strstr(text, debian_units[i])) { strncat(text, debian_units[i], sizeof text - strlen(text) - 1); strncat(text, "\n", sizeof text - strlen(text) - 1); }
-        if (shfile_write(MASKED, text, strlen(text), 0600, (gid_t)-1) || symlink("/dev/null", p)) { admin_err("fileshare.notReady", NULL); return; }
+        if (STEP("write") || shfile_write(MASKED, text, strlen(text), 0600, (gid_t)-1) || STEP("mask") || symlink("/dev/null", p)) { admin_err("fileshare.notReady", NULL); return; }
     }
     const char *const reload[] = { SYSTEMCTL, "daemon-reload", NULL };
     admin_run(reload);
-    if (access(SH_CONF, F_OK) && (e = save_list(&a, &list))) { admin_err(e, NULL); return; }
+    /* pdbedit needs a configuration; an interrupted one is only a file nothing uses yet */
+    int touched;
+    if (access(SH_CONF, F_OK) && (e = save_list(&a, &list, &touched))) { admin_err(e, NULL); return; }
     admin_ok("fileshare.prepared", NULL);
 }
 
-/* the masks must be there while Samba is: without one the package's own root smbd could start at the next boot */
+/* all the masks must be there while Samba is (a prepare killed halfway makes only some): without one, the package's own
+ * root smbd could start at the next boot */
 static int masks_ok(void) {
-    char p[128];
-    return mask_link("smbd.service", p, sizeof p) == 1 && mask_link("nmbd.service", p, sizeof p) == 1;
+    char p[PATH_MAX];
+    for (int i = 0; debian_units[i]; i++) if (mask_link(debian_units[i], p, sizeof p) != 1) return 0;
+    return 1;
 }
 
 void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
@@ -353,7 +445,11 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     memcpy(w, arg, len);
     if (sh_lines(w, len, f, 1) || (strcmp(w, "on") && strcmp(w, "off"))) { admin_err("admin.invalidArgument", NULL); return; }
     if (!strcmp(w, "off")) {
-        if (one_at_a_time() < 0 || (is_on() || unit_active(UNIT) ? stop_service() : (unlink(AVAHI_FILE), 0))) { admin_err("sys.programError", "program", "systemctl", NULL); return; }
+        /* noted while it is halfway, where there is something to note it in: a shutdown in the middle doesn't leave it on */
+        int noted = 0;
+        if (one_at_a_time() >= 0 && !access(SH_ETC, F_OK) && access(SH_PENDING, F_OK)) noted = !STEP("write") && !shfile_write(SH_PENDING, "off\n", 4, 0600, (gid_t)-1);
+        if (turn_off()) { admin_err("sys.programError", "program", "systemctl", NULL); return; }
+        if (noted) { gone(SH_PENDING); shfile_sync(SH_PENDING); }
         admin_ok("fileshare.off", NULL);
         return;
     }
@@ -364,15 +460,18 @@ void fileshare_act_set(const AdminReq *r, const char *arg, size_t len) {
     if (!list.count) { admin_err("fileshare.needsFolder", NULL); return; }
     char set[4096];
     int ready = 0;
-    with_password(&a, set, sizeof set);
+    if (with_password(&a, set, sizeof set)) { admin_err("fileshare.notReady", NULL); return; }
     for (int i = 0; i < list.count; i++) if (has(set, list.s[i].user)) ready = 1;
     if (!ready) { admin_err("fileshare.needsPassword", "name", r->user, NULL); return; }
-    if ((e = save_list(&a, &list))) { admin_err(e, NULL); return; }
-    forget_starts();
-    const char *const on[] = { SYSTEMCTL, "enable", "--now", "--quiet", UNIT, NULL };
-    if (admin_run(on) || !unit_active(UNIT)) { stop_service(); admin_err("fileshare.startFailed", NULL); return; }
+    /* enabled while the note keeps it from starting, and started when all of it is there */
+    int touched;
     struct stat st;
-    if (!lstat(AVAHI_DIR, &st) && S_ISDIR(st.st_mode)) shfile_write(AVAHI_FILE, avahi_text, strlen(avahi_text), 0644, (gid_t)-1);
+    if (change_open(&a, "on")) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
+    if ((e = save_list(&a, &list, &touched))) { change_broken(); admin_err(e, NULL); return; }
+    int bad = ctl("enable", NULL, UNIT);
+    /* being found by name is a comfort: without the announcement the address works */
+    if (!bad && !lstat(AVAHI_DIR, &st) && S_ISDIR(st.st_mode) && !STEP("write")) shfile_write(AVAHI_FILE, avahi_text, strlen(avahi_text), 0644, (gid_t)-1);
+    if (bad || change_close(&list) || !unit_active(UNIT)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }
     admin_ok("fileshare.on", NULL);
 }
 
@@ -384,6 +483,18 @@ static const char *folder_error(ShFolder f) {
     case SHF_FS: return "fileshare.folderFs";
     default: return "fileshare.folderGone";
     }
+}
+
+/* the list as it now is, whole or not at all; the answer to the person */
+static void save_change(const ShAcct *a, const char *what) {
+    int touched = 0;
+    if (change_open(a, what)) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
+    const char *e = save_list(a, &list, &touched);
+    if (e && touched) { change_broken(); admin_err(e, NULL); return; }
+    /* refused before anything changed: the old list and the old configuration go on together */
+    if (e && shfile_load(SH_SHARES, &list)) { change_broken(); admin_err(e, NULL); return; }
+    if (change_close(&list)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }
+    if (e) admin_err(e, NULL); else admin_ok("fileshare.saved", NULL);
 }
 
 static void folder_set(const AdminReq *r, const ShAcct *a, char *const f[5]) {
@@ -402,10 +513,7 @@ static void folder_set(const AdminReq *r, const ShAcct *a, char *const f[5]) {
     s.n = n;
     s.uid = r->uid;
     if (was) *was = s; else list.s[list.count++] = s;
-    const char *e = save_list(a, &list);
-    if (e) { admin_err(e, NULL); return; }
-    apply_change(&list);
-    admin_ok("fileshare.saved", NULL);
+    save_change(a, "folder");
 }
 
 void fileshare_act_folder(const AdminReq *r, const char *arg, size_t len) {
@@ -424,8 +532,7 @@ void fileshare_act_folder(const AdminReq *r, const char *arg, size_t len) {
         else {
             memmove(s, s + 1, (size_t)(&list.s[list.count] - (s + 1)) * sizeof *s);
             list.count--;
-            if ((e = save_list(&a, &list))) admin_err(e, NULL);
-            else { apply_change(&list); admin_ok("fileshare.saved", NULL); }
+            save_change(&a, "folder");
         }
     }
     free(buf);
@@ -461,23 +568,51 @@ static void password_set(const ShAcct *a, const char *user, const char *pass) {
         return;
     }
     if (same) { admin_err("fileshare.sameAsLogin", NULL); return; }
-    if (access(SH_CONF, F_OK) && save_list(a, &list)) { admin_err("fileshare.notReady", NULL); return; }
-    char in[2 * 256 + 3];
-    int n = snprintf(in, sizeof in, "%s\n%s\n", pass, pass);
-    const char *const add[] = { PDBEDIT, "-s", SH_CONF, "-t", "-a", "-u", user, NULL };
-    int rc = n > 0 && (size_t)n < sizeof in ? run_share(a, add, in, NULL, 0) : -1;
-    explicit_bzero(in, sizeof in);
-    /* and an account blocked by wrong ones is open again with the new one */
-    const char *const open_it[] = { PDBEDIT, "-s", SH_CONF, "-c", "[]", "-u", user, NULL };
-    if (!rc) rc = run_share(a, open_it, NULL, NULL, 0);
-    if (rc) { admin_err("fileshare.passwordFailed", NULL); return; }
-    /* ten wrong ones block that account for five minutes, from the network only */
+    /* The limit on guessing first, so no password is ever there without it: ten wrong ones block that account for five
+     * minutes, from the network only. Then the old one goes, and last the new one comes: pdbedit writes the account, its
+     * password and that it may be used in one transaction (it can't add one that is switched off: "-a" always leaves the
+     * account usable), so there is nothing to finish after it. The service is stopped all along. If anything fails, that
+     * person has no sharing password and is told so: never the old one still working, never one half made */
     static const char *const policy[][2] = { { "bad lockout attempt", "10" }, { "lockout duration", "5" }, { "reset count minutes", "5" } };
-    for (size_t i = 0; i < sizeof policy / sizeof policy[0]; i++) {
-        const char *const p[] = { PDBEDIT, "-s", SH_CONF, "-P", policy[i][0], "-C", policy[i][1], NULL };
-        if (run_share(a, p, NULL, NULL, 0)) { drop_password(a, user); admin_err("fileshare.passwordFailed", NULL); return; }
+    char what[64], in[2 * 256 + 3];
+    snprintf(what, sizeof what, "password %s", user);
+    int touched, rc = 0;
+    if (change_open(a, what)) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
+    if (access(SH_CONF, F_OK) && save_list(a, &list, &touched)) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
+    for (size_t i = 0; i < sizeof policy / sizeof policy[0] && !rc; i++) {
+        const char *const p[] = { PDBEDIT, TOOL_LOCKS, "-s", SH_CONF, "-P", policy[i][0], "-C", policy[i][1], NULL };
+        rc = STEP("pdbedit -P") ? 1 : run_share(a, p, NULL, NULL, 0);
     }
-    admin_ok("fileshare.passwordSet", "name", user, NULL);
+    if (!rc) rc = drop_password(a, user);
+    if (!rc) {
+        int n = snprintf(in, sizeof in, "%s\n%s\n", pass, pass);
+        const char *const add[] = { PDBEDIT, TOOL_LOCKS, "-s", SH_CONF, "-t", "-a", "-u", user, NULL };
+        rc = n > 0 && (size_t)n < sizeof in && !STEP("pdbedit -a") ? run_share(a, add, in, NULL, 0) : -1;
+        explicit_bzero(in, sizeof in);
+        char set[4096];
+        if (!rc && (with_password(a, set, sizeof set) || !has(set, user))) rc = -1;
+    }
+    if (rc && drop_password(a, user)) { change_broken(); admin_err("fileshare.passwordStuck", "name", user, NULL); return; }
+    if (change_close(&list)) {
+        /* saved, but sharing doesn't start with it: taken back like any other failure, under a note of its own again */
+        change_broken();
+        snprintf(in, sizeof in, "%s\n", what);
+        int held = !shfile_write(SH_PENDING, in, strlen(in), 0600, (gid_t)-1);
+        int stuck = make_dirs(a) || drop_password(a, user);
+        if (!stuck && held) { gone(SH_PENDING); shfile_sync(SH_PENDING); }
+        admin_err(stuck ? "fileshare.passwordStuck" : "fileshare.passwordFailed", "name", user, NULL);
+        return;
+    }
+    if (rc) admin_err("fileshare.passwordFailed", "name", user, NULL); else admin_ok("fileshare.passwordSet", "name", user, NULL);
+}
+
+static void password_remove(const ShAcct *a, const char *user) {
+    char what[64];
+    snprintf(what, sizeof what, "password %s", user);
+    if (change_open(a, what)) { change_broken(); admin_err("fileshare.notReady", NULL); return; }
+    if (drop_password(a, user)) { change_broken(); admin_err("fileshare.passwordStuck", "name", user, NULL); return; }
+    if (change_close(&list)) { change_broken(); admin_err("fileshare.startFailed", NULL); return; }     /* and whoever was connected with it is cut */
+    admin_ok("fileshare.saved", NULL);
 }
 
 void fileshare_act_password(const AdminReq *r, const char *arg, size_t len) {
@@ -492,8 +627,7 @@ void fileshare_act_password(const AdminReq *r, const char *arg, size_t len) {
     else if ((e = begin(&a, &list))) admin_err(e, NULL);
     else if (set) password_set(&a, f[1], f[2]);
     else if (!person(f[1])) admin_err("users.invalid", NULL);
-    else if (drop_password(&a, f[1])) admin_err("fileshare.passwordFailed", NULL);
-    else { apply_change(&list); admin_ok("fileshare.saved", NULL); }        /* and whoever is connected with it is cut */
+    else password_remove(&a, f[1]);
     explicit_bzero(buf, sizeof buf);
 }
 
@@ -505,10 +639,9 @@ void fileshare_act_devices(const AdminReq *r, const char *arg, size_t len) {
     memcpy(w, arg, len);
     if (sh_lines(w, len, f, 1) || (strcmp(w, "recent") && strcmp(w, "older"))) { admin_err("admin.invalidArgument", NULL); return; }
     const char *e = begin(&a, &list);
-    if (!e) { list.older = w[0] == 'o'; e = save_list(&a, &list); }
     if (e) { admin_err(e, NULL); return; }
-    apply_change(&list);
-    admin_ok("fileshare.saved", NULL);
+    list.older = w[0] == 'o';
+    save_change(&a, "devices");
 }
 
 /* Read only. LOG lines of JSON: "fileshare {…}" once, then "share {…}" for each. Another administrator's folders are named
@@ -518,14 +651,16 @@ void fileshare_act_status(const AdminReq *r, const char *arg, size_t len) {
     ShAcct a;
     if (len) { admin_err("admin.invalidArgument", NULL); return; }
     int lk = one_at_a_time();
-    int broken = lk < 0 || share_account(&a) || shfile_load(SH_SHARES, &list);
+    struct stat half;
+    /* a change left halfway reads as broken and off: the unit doesn't start, and the next change puts it right */
+    int broken = lk < 0 || share_account(&a) || shfile_load(SH_SHARES, &list) || !lstat(SH_PENDING, &half);
     char set[4096] = " ";
-    if (!broken) with_password(&a, set, sizeof set);
+    if (!broken && with_password(&a, set, sizeof set)) broken = 1;
     int active = unit_active(UNIT);
     char *o = malloc(ADMIN_LINE_MAX);
     if (!o) { admin_err("admin.actionFailed", NULL); return; }
     size_t n = (size_t)snprintf(o, ADMIN_LINE_MAX, "fileshare {\"installed\":%s,\"on\":%s,\"active\":%s,\"broken\":%s,\"devices\":\"%s\",\"passwords\":[",
-                                smbd_here() ? "true" : "false", is_on() ? "true" : "false", active ? "true" : "false", broken ? "true" : "false", list.older ? "older" : "recent");
+                                smbd_here() ? "true" : "false", is_on() && !broken ? "true" : "false", active ? "true" : "false", broken ? "true" : "false", list.older ? "older" : "recent");
     int k = 0;
     for (char *save = NULL, *u = strtok_r(set, " ", &save); u; u = strtok_r(NULL, " ", &save)) n += (size_t)snprintf(o + n, ADMIN_LINE_MAX - n, "%s\"%s\"", k++ ? "," : "", u);
     snprintf(o + n, ADMIN_LINE_MAX - n, "]}");
@@ -592,51 +727,74 @@ static int remove_dir(const char *path) {
     return empty_dir(fd, st.st_dev, 0) || rmdir(path) ? -1 : 0;
 }
 
-void fileshare_act_remove(const AdminReq *r, const char *arg, size_t len) {
-    (void)r; (void)arg;
-    if (len) { admin_err("admin.invalidArgument", NULL); return; }
-    if (one_at_a_time() < 0 || ((is_on() || unit_active(UNIT)) && stop_service()) || unit_active(UNIT)) { admin_err("sys.programError", "program", "systemctl", NULL); return; }
-    unlink(AVAHI_FILE);
+/* Off is already certain. The configuration goes first and the note last, so no step leaves something that can start */
+static int remove_everything(int *kept) {
     /* the shared folders are never here: the unit took its mounts off, and one that stayed keeps SH_MOUNTS from going */
     int bad = 0;
     struct stat s, u;
-    char p[128];
+    char p[PATH_MAX];
+    static const char *const files[] = { SH_CONF, SH_CONF ".try", SH_CONF ".try.new", SH_SHARES, SH_SHARES ".new", MASKED ".new", NULL };
+    for (int i = 0; files[i]; i++) if (gone(files[i])) bad = 1;
     for (int n = 1; n <= SH_MAX; n++) {
         snprintf(p, sizeof p, SH_MOUNTS "/%d", n);
         if (lstat(p, &s)) continue;
         if (lstat(SH_MOUNTS, &u) || s.st_dev != u.st_dev || rmdir(p)) bad = 1;
     }
     if (rmdir(SH_MOUNTS) && errno != ENOENT) bad = 1;
-    if (remove_dir(SH_LOCKDIR) || (rmdir(SH_RUN) && errno != ENOENT)) bad = 1;
-    if (remove_dir(SH_VAR)) bad = 1;
+    if (STEP("rmdir") || remove_dir(SH_LOCKDIR) || remove_dir(SH_TOOLS) || (rmdir(SH_RUN) && errno != ENOENT)) bad = 1;
+    if (STEP("rmdir") || remove_dir(SH_VAR)) bad = 1;
     /* Samba still here (something else needs it): LordOS's masks stay, so its root smbd doesn't start by itself */
-    int keep = !access(SMBD, F_OK);
-    if (!keep) {
+    *kept = HAVE(SMBD);
+    if (!*kept && !bad) {
         size_t n = 0;
         char *t = shfile_read(MASKED, 1024, &n);
-        for (int i = 0; t && debian_units[i]; i++) if (strstr(t, debian_units[i]) && mask_link(debian_units[i], p, sizeof p) == 1) unlink(p);
+        for (int i = 0; t && debian_units[i]; i++) if (strstr(t, debian_units[i]) && mask_link(debian_units[i], p, sizeof p) == 1 && gone(p)) bad = 1;
         free(t);
-        unlink(MASKED);
+        if (!bad && gone(MASKED)) bad = 1;
         const char *const reload[] = { SYSTEMCTL, "daemon-reload", NULL };
         admin_run(reload);
     }
-    static const char *const files[] = { SH_SHARES, SH_SHARES ".new", SH_CONF, SH_CONF ".try", SH_CONF ".try.new", MASKED ".new", NULL };
-    for (int i = 0; files[i]; i++) if (unlink(files[i]) && errno != ENOENT) bad = 1;
-    if (!keep && rmdir(SH_ETC) && errno != ENOENT) bad = 1;
-    if (bad) { admin_err("fileshare.notReady", NULL); return; }
-    admin_ok(keep ? "fileshare.removedKept" : "fileshare.removed", NULL);
+    if (bad || gone(SH_PENDING)) return -1;
+    shfile_sync(SH_PENDING);
+    if (!*kept && rmdir(SH_ETC) && errno != ENOENT) return -1;
+    return 0;
+}
+
+void fileshare_act_remove(const AdminReq *r, const char *arg, size_t len) {
+    (void)r; (void)arg;
+    ShAcct a;
+    int kept = 0;
+    struct stat st;
+    if (len) { admin_err("admin.invalidArgument", NULL); return; }
+    if (one_at_a_time() < 0 || share_account(&a)) { admin_err("fileshare.notReady", NULL); return; }
+    if (turn_off()) { admin_err("sys.programError", "program", "systemctl", NULL); return; }
+    int there = !lstat(SH_ETC, &st);
+    if ((there && (STEP("write") || shfile_write(SH_PENDING, "remove\n", 7, 0600, (gid_t)-1))) || remove_everything(&kept)) { admin_err("fileshare.notReady", NULL); return; }
+    admin_ok(kept ? "fileshare.removedKept" : "fileshare.removed", NULL);
 }
 
 /* ---- accounts that come and go ---- */
+
+/* their shares, their name on the others' and their password. Between change_open and change_close, or in recover */
+static int forget_person(const ShAcct *a, ShList *l, uid_t uid, const char *name) {
+    int touched, bad = 0;
+    if (sh_drop_user(l, uid, name) && save_list(a, l, &touched)) bad = 1;
+    if (sh_user_ok(name) && drop_password(a, name)) bad = 1;
+    return bad ? -1 : 0;
+}
 
 int fileshare_user_gone(uid_t uid, const char *name) {
     struct stat st;
     if (lstat(SH_ETC, &st) && lstat(SH_VAR, &st)) return 0;     /* never used here */
     ShAcct a;
-    const char *e = begin(&a, &list);
-    if (e) return -1;
-    int bad = 0;
-    if (sh_drop_user(&list, uid, name)) { if (save_list(&a, &list)) bad = 1; else apply_change(&list); }
-    if (sh_user_ok(name) && drop_password(&a, name)) bad = 1;
-    return bad ? -1 : 0;
+    char what[64], set[4096];
+    if (begin(&a, &list)) return -1;
+    /* nothing of theirs: the service isn't touched */
+    static ShList copy;
+    copy = list;
+    int unread = with_password(&a, set, sizeof set);
+    if (!sh_drop_user(&copy, uid, name) && !unread && !has(set, name) && (HAVE(PDBEDIT) || access(PASSDB, F_OK))) return 0;
+    snprintf(what, sizeof what, "user %u %s", (unsigned)uid, name);
+    if (change_open(&a, what) || forget_person(&a, &list, uid, name) || change_close(&list)) { change_broken(); return -1; }
+    return 0;
 }

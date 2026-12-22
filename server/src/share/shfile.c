@@ -58,5 +58,14 @@ int shfile_write(const char *path, const char *text, size_t n, mode_t mode, gid_
     int bad = o != n || (gid != (gid_t)-1 && fchown(fd, (uid_t)-1, gid)) || fchmod(fd, mode) || fsync(fd);
     if (close(fd)) bad = 1;
     if (bad || rename(tmp, path)) { unlink(tmp); return -1; }
+    shfile_sync(path);
     return 0;
+}
+
+void shfile_sync(const char *path) {
+    char d[PATH_MAX];
+    const char *s = strrchr(path, '/');
+    if (!s || snprintf(d, sizeof d, "%.*s", (int)(s - path), path) >= (int)sizeof d) return;
+    int fd = open(d, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd >= 0) { fsync(fd); close(fd); }
 }

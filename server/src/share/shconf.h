@@ -11,12 +11,18 @@
 #include <sys/types.h>
 
 #define SH_USER      "lordos-share"             /* the account smbd runs as (sysusers.d/lordos-fileshare.conf) */
-#define SH_ETC       "/etc/lordos/fileshare"
+/* only a test puts something before the paths (tests/fileshare_admin_test.c, a scratch folder) */
+#ifndef SH_PREFIX
+#define SH_PREFIX    ""
+#endif
+#define SH_ETC       SH_PREFIX "/etc/lordos/fileshare"
 #define SH_SHARES    SH_ETC "/shares"
 #define SH_CONF      SH_ETC "/smb.conf"
-#define SH_VAR       "/var/lib/lordos-fileshare"
-#define SH_RUN       "/run/lordos-fileshare"
+#define SH_PENDING   SH_ETC "/pending"          /* a change is halfway: the service doesn't start while it is there */
+#define SH_VAR       SH_PREFIX "/var/lib/lordos-fileshare"
+#define SH_RUN       SH_PREFIX "/run/lordos-fileshare"
 #define SH_LOCKDIR   SH_RUN "/lock"
+#define SH_TOOLS     SH_RUN "/tools"             /* pdbedit's and testparm's locks: the service's own go with it when it stops */
 #define SH_MOUNTS    SH_RUN "/s"
 
 #define SH_MAX       32                         /* shares */

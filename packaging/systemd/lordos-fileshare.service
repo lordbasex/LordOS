@@ -5,6 +5,8 @@
 Description=LordOS folder sharing (Settings → Sharing)
 Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
 After=network.target local-fs.target
+# a change left halfway (the helper was killed, the power went): off until the next change in Settings puts it right
+ConditionPathExists=!/etc/lordos/fileshare/pending
 ConditionPathExists=/etc/lordos/fileshare/smb.conf
 ConditionPathExists=/usr/sbin/smbd
 

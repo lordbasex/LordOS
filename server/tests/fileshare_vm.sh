@@ -185,6 +185,16 @@ yes "smbd killed: it comes back" "$(state)" active
 like "with its folders" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
 yes "each mounted once" "$(mounts)" "$(ls /run/lordos-fileshare/s | wc -l)"
 
+part "a change left halfway: off, and put right by the next one"
+echo 'password bob' > /etc/lordos/fileshare/pending; chmod 600 /etc/lordos/fileshare/pending
+systemctl restart lordos-fileshare 2>/dev/null; yes "it doesn't start" "$(state) $(port)" "inactive 0"
+like "status" "$(A ana fileshare-status)" '"on":false,"active":false,"broken":true'
+yes "the next action" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "off, and bob's password is gone" "$(state) $(systemctl is-enabled lordos-fileshare) $(A ana fileshare-status | grep -o '"passwords":[^ ]*\]')" 'inactive disabled "passwords":["ana"]'
+yes "bob's again" "$(sleep 2; W bob sharing-of-bob)" "OK fileshare.passwordSet name=bob"
+yes "and on" "$(R ana fileshare-set on)" "OK fileshare.on"
+like "works" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
+
 part "ten wrong passwords"
 for i in $(seq 10); do smb //$H/Work -U bob%wrong$i -c ls >/dev/null; done
 like "blocked with the right one" "$(smb //$H/Work -U "$BO" -c ls)" LOCKED_OUT

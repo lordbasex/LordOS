@@ -34,3 +34,12 @@ build/fileshare-test-asan: $(FILESHARE_TEST_SRC) $(SHARE_HDR)
 build/fileshare-cli: tests/fileshare_cli.c src/share/fileshare_admin.c $(SHARE_PURE) src/sec/json.c src/users/users_admin.c src/users/verify_limit.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c $(SHARE_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(filter %.c,$^) -lcrypt
+
+# every step of every action failing in turn, and the helper killed before each (tests/fileshare_admin_test.c): over a
+# made-up systemctl and pdbedit, in a scratch folder
+test: build/fileshare-admin-test
+FILESHARE_ADMIN_TEST_SRC := tests/fileshare_admin_test.c src/share/fileshare_admin.c src/share/shconf.c src/share/shfile.c src/sec/json.c
+build/fileshare-admin-test: $(FILESHARE_ADMIN_TEST_SRC) $(SHARE_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFILESHARE_TEST '-DSH_PREFIX="/tmp/lord-fileshare-admin-$(shell id -u)"' -o $@ $(FILESHARE_ADMIN_TEST_SRC)
+	./$@ || { rm -f $@; exit 1; }

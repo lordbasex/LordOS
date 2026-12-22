@@ -13,5 +13,7 @@ char *shfile_read(const char *path, size_t max, size_t *len);
 int shfile_load(const char *path, ShList *l);
 /* A temporary file beside it, fsync and rename: 0, or -1 with the old one untouched. gid (gid_t)-1: root's */
 int shfile_write(const char *path, const char *text, size_t n, mode_t mode, gid_t gid);
+/* the folder that holds path is on the disk: what was renamed or removed there stays so after a power cut */
+void shfile_sync(const char *path);
 
 #endif
