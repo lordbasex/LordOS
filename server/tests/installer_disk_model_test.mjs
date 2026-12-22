@@ -87,6 +87,8 @@ assert.equal(validDisk({ ...disk([part(1)]), parts: [{ name: 'sda1' }] }), false
     { op: 'fstab', mount: '/home', dev: '/dev/sda5', fs: 'ext4' },
     { op: 'fstab', mount: '/boot/efi', dev: '/dev/sda1', fs: 'vfat' },
     { op: 'biosgrub', dev: '/dev/sda1', bytes: 1048576 },
+    { op: 'efi', dev: '/dev/sda1', folder: 'EFI/LordOS' },
+    { op: 'efi', dev: '/dev/sda1', folder: 'EFI/BOOT' },          // LordOS's copy where EFI/BOOT didn't exist (2026-12-21)
     { op: 'nvram', entry: 'LordOS' },
   ];
   const locales = new URL('../../assets/locales/', here);

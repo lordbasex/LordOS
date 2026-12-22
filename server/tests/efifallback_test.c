@@ -1,0 +1,138 @@
+/* efifallback_test.c — LordOS's copy of GRUB on a shared EFI partition's removable path (src/pkg/efifallback.c), on a
+ * plain folder standing in for the mounted EFI partition: absent -> written, another system's -> untouched (with or
+ * without our marker), ours -> refreshed, and the undo removes only ours. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include "../src/pkg/efifallback.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int ok, bad;
+#define CHECK(c, what) do { if (c) ok++; else { bad++; printf("FAIL %s (line %d)\n", what, __LINE__); } } while (0)
+
+static char root[64];
+
+static void put(const char *rel, const char *text) {
+    char p[256];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "w");
+    if (f) { fputs(text, f); fclose(f); }
+}
+static int same(const char *rel, const char *text) {
+    char p[256], b[4096];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "r");
+    if (!f) return 0;
+    size_t n = fread(b, 1, sizeof b - 1, f);
+    fclose(f);
+    b[n] = 0;
+    return !strcmp(b, text);
+}
+static int exists(const char *rel) {
+    char p[256];
+    struct stat st;
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    return lstat(p, &st) == 0;
+}
+static void sub(const char *rel) {
+    char p[256];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    mkdir(p, 0755);
+}
+static void fresh(void) {
+    char cmd[128];
+    snprintf(cmd, sizeof cmd, "rm -rf -- '%s/EFI'", root);
+    if (system(cmd)) {}
+    sub("EFI");
+    sub("EFI/LordOS");
+    put(EFIFB_SOURCE, "GRUB one");
+}
+
+#define LOADER EFIFB_DIR "/" EFIFB_LOADER
+#define MARKER EFIFB_DIR "/" EFIFB_MARKER
+
+int main(void) {
+    snprintf(root, sizeof root, "/tmp/efifallback-test-XXXXXX");
+    if (!mkdtemp(root)) return 2;
+
+    /* absent -> written, with the marker; it is ours */
+    fresh();
+    CHECK(efifb_state(root) == EFIFB_ABSENT, "no EFI/BOOT: absent");
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "absent: written");
+    CHECK(same(LOADER, "GRUB one") && exists(MARKER), "the copy and its marker");
+    CHECK(!exists(EFIFB_DIR "/LORDOS.NEW") && !exists(EFIFB_DIR "/LORDOS.TMP"), "no temporary file left");
+    CHECK(efifb_state(root) == EFIFB_OURS, "written: ours");
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 1, "a second write: EFI/BOOT exists now, nothing written");
+
+    /* ours -> refreshed when GRUB changed, nothing when it didn't */
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1, "same GRUB: nothing to do");
+    put(EFIFB_SOURCE, "GRUB two, after an update");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 0, "ours: refreshed");
+    CHECK(same(LOADER, "GRUB two, after an update"), "the new GRUB is on the removable path");
+    CHECK(efifb_state(root) == EFIFB_OURS, "still ours after the refresh");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1, "refreshed once only");
+    CHECK(efifb_refresh(root, "EFI/LordOS/missing.efi") == 1, "no GRUB to copy: nothing");
+
+    /* another system replaced the loader and left our marker: not ours any more, never touched again */
+    put(LOADER, "Windows Boot Manager");
+    CHECK(efifb_state(root) == EFIFB_OTHER, "marker beside another loader: other");
+    put(EFIFB_SOURCE, "GRUB three");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1 && same(LOADER, "Windows Boot Manager"), "replaced loader: untouched by a refresh");
+    CHECK(efifb_remove(root) == 1 && same(LOADER, "Windows Boot Manager"), "replaced loader: untouched by the undo");
+
+    /* exists (another system's, no marker) -> untouched by every call */
+    fresh();
+    sub(EFIFB_DIR);
+    put(LOADER, "another system's loader");
+    CHECK(efifb_state(root) == EFIFB_OTHER, "another system's EFI/BOOT: other");
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 1, "exists: not written");
+    CHECK(efifb_refresh(root, EFIFB_SOURCE) == 1 && efifb_remove(root) == 1, "exists: no refresh, no removal");
+    CHECK(same(LOADER, "another system's loader") && !exists(MARKER), "exists: loader as it was, no marker added");
+
+    /* an empty EFI/BOOT, or a file named so, is someone's too */
+    fresh();
+    sub(EFIFB_DIR);
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 1 && !exists(LOADER), "empty EFI/BOOT: not written");
+    fresh();
+    put(EFIFB_DIR, "a file");
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 1 && same(EFIFB_DIR, "a file"), "a file named EFI/BOOT: not written");
+
+    /* a marker that isn't ours in format (forged, extra lines) makes nothing ours */
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "written again");
+    put(MARKER, "LordOS removable-path fallback (a copy of EFI/LordOS's GRUB)\nsha256 zz\n");
+    CHECK(efifb_state(root) == EFIFB_OTHER, "a broken marker: other");
+
+    /* the undo removes ours, and only when EFI/BOOT holds nothing else */
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "written for the undo");
+    put(EFIFB_DIR "/fbx64.efi", "added by another system");
+    CHECK(efifb_remove(root) == 1 && exists(LOADER), "another file beside ours: left");
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0 && efifb_remove(root) == 0 && !exists(EFIFB_DIR), "ours alone: removed with its folder");
+
+    /* nothing to copy: a failed write leaves no EFI/BOOT behind */
+    fresh();
+    CHECK(efifb_write(root, "EFI/LordOS/missing.efi") == -1 && !exists(EFIFB_DIR), "failed write: EFI/BOOT removed again");
+    /* a symlink as the loader is not read through */
+    fresh();
+    CHECK(efifb_write(root, EFIFB_SOURCE) == 0, "written before the link");
+    {
+        char p[256], t[256];
+        snprintf(p, sizeof p, "%s/%s", root, LOADER);
+        snprintf(t, sizeof t, "%s/%s", root, EFIFB_SOURCE);
+        unlink(p);
+        if (symlink(t, p)) perror(p);
+        CHECK(efifb_state(root) == EFIFB_OTHER, "a link as the loader: other");
+    }
+
+    char cmd[128];
+    snprintf(cmd, sizeof cmd, "rm -rf -- '%s'", root);
+    if (system(cmd)) {}
+    printf("efifallback-test: %d ok, %d failed\n", ok, bad);
+    return bad ? 1 : 0;
+}

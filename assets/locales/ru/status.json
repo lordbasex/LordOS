@@ -216,7 +216,6 @@
   "install.bios.notRestored": "Не удалось восстановить начало диска",
   "android.binderReady": "Системные модули Android готовы",
   "android.binderTightened": "Устройство Android {node} снова защищено",
-  "android.imageInstalled": "Образ Android установлен ({slot})",
   "android.running": "Android работает",
   "android.started": "Android запускается",
   "android.stopped": "Android остановлен",

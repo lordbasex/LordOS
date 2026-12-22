@@ -1,0 +1,499 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-12",
+  "source": "community",
+  "lordos": "0.8.9-beta",
+  "live": true,
+  "system": {
+    "machine": {
+      "vendor": "",
+      "product": "",
+      "version": "System Version",
+      "boardVendor": "ASUSTeK Computer INC.",
+      "boardName": "M3N78-EM",
+      "chassis": "desktop",
+      "model": "",
+      "biosVendor": "American Megatrends Inc.",
+      "biosVersion": "0511",
+      "biosDate": "01/13/2009",
+      "firmware": "bios",
+      "secureBoot": null,
+      "virtualization": ""
+    },
+    "cpu": {
+      "model": "AMD Athlon(tm) 64 X2 Dual Core Processor 5200+",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 2,
+      "threads": 2,
+      "minMHz": 1000,
+      "maxMHz": 2700,
+      "governor": "schedutil",
+      "l1dKB": 64,
+      "l1iKB": 64,
+      "l2KB": 512,
+      "l3KB": 0
+    },
+    "memory": {
+      "totalKB": 2917168,
+      "swapKB": 0,
+      "zram": []
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "10de",
+        "deviceId": "0848",
+        "vendor": "NVIDIA Corporation",
+        "device": "C77 [GeForce 8300]",
+        "driver": "nouveau",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 2,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "HDMI-A-1",
+        "enabled": true,
+        "name": "SAMSUNG",
+        "manufacturer": "SAM",
+        "product": "7016",
+        "year": 2020,
+        "widthCm": 95,
+        "heightCm": 54,
+        "diagonalTenths": 430,
+        "nativeWidth": 3840,
+        "nativeHeight": 2160,
+        "mode": "1920x1080"
+      }
+    ],
+    "storage": [
+      {
+        "model": "ST3250310AS",
+        "vendor": "ATA",
+        "bytes": 250059350016,
+        "rotational": true,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      },
+      {
+        "model": "Cruzer Switch",
+        "vendor": "SanDisk",
+        "bytes": 8004304896,
+        "rotational": true,
+        "removable": true,
+        "transport": "usb",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "050000",
+        "className": "RAM memory",
+        "vendorId": "10de",
+        "deviceId": "0754",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] Memory Controller",
+        "driver": ""
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "10de",
+        "deviceId": "075c",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] LPC Bridge",
+        "driver": ""
+      },
+      {
+        "class": "0c0500",
+        "className": "SMBus",
+        "vendorId": "10de",
+        "deviceId": "0752",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] SMBus",
+        "driver": "nForce2_smbus"
+      },
+      {
+        "class": "050000",
+        "className": "RAM memory",
+        "vendorId": "10de",
+        "deviceId": "0751",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] Memory Controller",
+        "driver": ""
+      },
+      {
+        "class": "0b4000",
+        "className": "Co-processor",
+        "vendorId": "10de",
+        "deviceId": "0753",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] Co-Processor",
+        "driver": ""
+      },
+      {
+        "class": "050000",
+        "className": "RAM memory",
+        "vendorId": "10de",
+        "deviceId": "0568",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] Memory Controller",
+        "driver": ""
+      },
+      {
+        "class": "0c0310",
+        "className": "USB controller",
+        "vendorId": "10de",
+        "deviceId": "077b",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] OHCI USB 1.1 Controller",
+        "driver": "ohci-pci"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "10de",
+        "deviceId": "077c",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] EHCI USB 2.0 Controller",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "0c0310",
+        "className": "USB controller",
+        "vendorId": "10de",
+        "deviceId": "077d",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] OHCI USB 1.1 Controller",
+        "driver": "ohci-pci"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "10de",
+        "deviceId": "077e",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] EHCI USB 2.0 Controller",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "01018a",
+        "className": "IDE interface",
+        "vendorId": "10de",
+        "deviceId": "0759",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] IDE",
+        "driver": "pata_amd"
+      },
+      {
+        "class": "040300",
+        "className": "Audio device",
+        "vendorId": "10de",
+        "deviceId": "0774",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP72XE/MCP72P/MCP78U/MCP78S High Definition Audio",
+        "driver": "snd_hda_intel"
+      },
+      {
+        "class": "060401",
+        "className": "PCI bridge",
+        "vendorId": "10de",
+        "deviceId": "075a",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] PCI Bridge",
+        "driver": ""
+      },
+      {
+        "class": "010185",
+        "className": "IDE interface",
+        "vendorId": "10de",
+        "deviceId": "0ad0",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] SATA Controller (non-AHCI mode)",
+        "driver": "ahci"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "10de",
+        "deviceId": "0760",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP77 Ethernet",
+        "driver": "forcedeth"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "10de",
+        "deviceId": "0569",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] PCI Express Bridge",
+        "driver": ""
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "10de",
+        "deviceId": "0778",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] PCI Express Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "10de",
+        "deviceId": "075b",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] PCI Express Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060400",
+        "className": "PCI bridge",
+        "vendorId": "10de",
+        "deviceId": "077a",
+        "vendor": "NVIDIA Corporation",
+        "device": "MCP78S [GeForce 8200] PCI Bridge",
+        "driver": "pcieport"
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1100",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "K8 [Athlon64/Opteron] HyperTransport Technology Configuration",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1101",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "K8 [Athlon64/Opteron] Address Map",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1102",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "K8 [Athlon64/Opteron] DRAM Controller",
+        "driver": ""
+      },
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "1022",
+        "deviceId": "1103",
+        "vendor": "Advanced Micro Devices, Inc. [AMD]",
+        "device": "K8 [Athlon64/Opteron] Miscellaneous Control",
+        "driver": "k8temp"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "10de",
+        "deviceId": "0848",
+        "vendor": "NVIDIA Corporation",
+        "device": "C77 [GeForce 8300]",
+        "driver": "nouveau"
+      },
+      {
+        "class": "0c0010",
+        "className": "FireWire (IEEE 1394)",
+        "vendorId": "197b",
+        "deviceId": "2380",
+        "vendor": "JMicron Technology Corp.",
+        "device": "IEEE 1394 Host Controller",
+        "driver": "firewire_ohci"
+      }
+    ],
+    "usb": [
+      {
+        "vendorId": "0bda",
+        "productId": "f179",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 480,
+        "driver": "rtl8xxxu"
+      },
+      {
+        "vendorId": "0781",
+        "productId": "5572",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 480,
+        "driver": "usb-storage"
+      },
+      {
+        "vendorId": "062a",
+        "productId": "5918",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 12,
+        "driver": "usbhid"
+      },
+      {
+        "vendorId": "413c",
+        "productId": "2113",
+        "vendor": "",
+        "product": "",
+        "class": "00",
+        "speedMbps": 1,
+        "driver": "usbhid"
+      }
+    ],
+    "network": [
+      {
+        "kind": "ethernet",
+        "driver": "forcedeth",
+        "up": false,
+        "speedMbps": null
+      },
+      {
+        "kind": "wifi",
+        "driver": "rtl8xxxu",
+        "up": true,
+        "speedMbps": null
+      }
+    ],
+    "audio": [
+      "HDA NVidia"
+    ],
+    "bluetooth": [],
+    "power": [],
+    "thermal": [
+      {
+        "sensor": "nouveau",
+        "milliC": 57000,
+        "fans": 0
+      },
+      {
+        "sensor": "drivetemp",
+        "milliC": 42000,
+        "fans": 0
+      },
+      {
+        "sensor": "atk0110",
+        "milliC": 38000,
+        "fans": 3
+      },
+      {
+        "sensor": "k8temp",
+        "milliC": 44000,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.117+deb13-amd64",
+      "lordos": "0.8.9-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": true,
+      "bootMedium": "usb",
+      "bootLinkMbps": 480,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu",
+      "gpuInit": "on",
+      "renderer": "NVAA",
+      "dmabuf": true,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "works",
+      "note": "gpuComposes"
+    },
+    {
+      "id": "display",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null
+}

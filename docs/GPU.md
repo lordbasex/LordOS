@@ -642,9 +642,10 @@ compositing is the GPU's work, and the CPU only uploads what changed in the UI.
   composed on the GPU with NVIDIA's OpenGL ES and smooth (#276, 0.8.9.5), and an RTX 5070 Ti on the open kernel
   modules, smooth, its composition not in the report (#235); a hybrid laptop's GTX 1650 Mobile sits next to the Intel
   GPU that draws (#274). Mesa's nouveau composes on the GPU on a GT 730 (Kepler), smooth (#283, 0.8.9.6.1, the first
-  report on it); NVK is included and untested; NVIDIA's driver is not yet a supported
+  report on it), on a GTX 650 (Kepler, #489) and on a GeForce 8300's chipset graphics (Tesla, #415, live), and a GeForce
+  210 (Tesla, #457) is smooth on it, its composition not in the report; NVK is included and untested; NVIDIA's driver is not yet a supported
   path for GPU composition, though #276 shows it can work. Real AMD and Intel cards compose on the GPU on every reported machine: an RX 580
-  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT and 23 Intel GPUs: a G41 of 2008 (#343), Ironlake to
+  every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT and 24 Intel GPUs: a G41 of 2008 (#343), Ironlake to
   Whiskey Lake, two Tiger Lake (#272, #274) and two Raptor Lake Iris Xe (#249; #346, which reports lag) (`HARDWARE-REPORT.md`, "By GPU vendor").
 - **Importing a GPU dmabuf via EGL:** virtio-gpu doesn't accept dmabufs from another source, so in
   the VM that import fails (`EGL_BAD_ALLOC`) and udmabufs are mapped.
