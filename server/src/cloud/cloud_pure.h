@@ -253,6 +253,18 @@ const char *cloud_skip_name(int why);                      /* "open" | "pending"
 /* the automatic pass: the least recently used that may go, oldest first, until need bytes; their indexes in pick */
 int  cloud_evict_lru(const CloudCand *c, int n, long long need, int *pick);
 
+/* #408: an account used "Only in the cloud" keeps nothing here by itself: a file that went up through the mount (a copy
+ * made in Files) is freed once its upload has fully ended, as Free Up Space would. Each one rclone reported uploaded
+ * (core/transferred, no error) waits in a list until it is clean (not kept, not changed again, not in vfs/queue, not
+ * being sent, not open); then the cloud is asked for it and only an object of the same size lets the copy go.
+ * UF_WAIT look again later, UF_CHECK ask the cloud, UF_DROP leave the list (kept, nothing cached, or given up). */
+enum { UF_WAIT = 0, UF_CHECK, UF_DROP };
+#define CLOUD_UPFREE_GIVEUP_S 3600   /* a file still not clean an hour after its upload stays (Free Up Space frees it) */
+int  cloud_upfree_step(int have_meta, const CloudCand *c, int sending, long long age_s);
+/* the cloud's answer: 1 when the copy may go (the object is there with the size the cached copy has, and nothing
+ * changed it here meanwhile) */
+int  cloud_upfree_verified(long long remote_size, long long meta_size, long long data_size, int dirty);
+
 /* ---- on and off ----
  * An account turned off ("Desactivada") is not given to rclone at all: not configured, not mounted, no token check, no
  * sign-in asked, nothing in Files or the menu bar. Its record (accounts.json, rclone.conf) and its secrets in the keyring

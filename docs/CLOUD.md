@@ -335,6 +335,14 @@ Context menu on files and folders of an account: **Keep on This Computer** / **F
     that account's mount with a size limit for one pass.
   - **Automatic**: when the disk holding the home has less than the threshold free (Settings → Cloud → "Free up space when this
     computer has less than 10 GB free", 5 to 100 GB, on by default), the least recently used clean, not kept files go first.
+  - **After an upload, only in the cloud** (#408, in development after 0.8.10.2): a file that went up through the mount and is not
+    in a kept folder is freed once its upload has fully ended: rclone reported it uploaded without error (`core/transferred`),
+    its vfsMeta is not dirty, it is not in `vfs/queue`, not being sent, not open and not used in the last 10 s, and
+    `operations/stat` finds the cloud's object with the cached copy's size (`cf_free_uploaded`). Until then, and if the cloud
+    can't confirm it within an hour, the copy stays.
+  - rclone notices each removal the next time the file is opened and logs "vfs cache: detected external removal of cache
+    file" as an error, then fetches the file again (`vfs/forget` doesn't drop cache items, and no rc call does). The Logs
+    app leaves that line out (#409, `sdk/logfile.js` `cloudAccounts`).
   - **Keep on This Computer**: the path goes in `~/.config/lordos/cloud/keep.json`; the manager reads the files once to bring them
     down (low priority, paused on battery like Backups), watches the folder for new ones (`vfs/refresh` + polling the remote
     every 5 minutes, or the provider's change notifications where rclone has them), and never evicts them.
