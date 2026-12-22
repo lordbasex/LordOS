@@ -143,11 +143,12 @@ export function focusBorderWidth(s, supports, { focused, fullscreen, overview } 
   return p.on ? p.width : 0;
 }
 // Where it is drawn in WindowShell's outer box, whose frame is inset by `margin` (its resize edge): outside the frame
-// when the edge has room for it (nothing of the window is covered, its corners rounded `radius` + width), else (a
-// maximized window, no edge) just inside the frame.
-export function focusBorderBox(width, margin, radius) {
+// when the edge has room for it (nothing of the window is covered, its corners rounded `radius` + width), else just
+// inside the frame: a maximized window (no edge) and, with `inside`, a snapped one (outside, it would fall off the
+// screen's edge, onto the next display or onto the window tiled beside it, and no longer tell which one is active).
+export function focusBorderBox(width, margin, radius, inside = false) {
   const r = Math.max(0, Number(radius) || 0);
-  if (margin >= width) { const at = margin - width; return { left: at, top: at, right: at, bottom: at, borderRadius: r > 0 ? r + width : 0 }; }
+  if (!inside && margin >= width) { const at = margin - width; return { left: at, top: at, right: at, bottom: at, borderRadius: r > 0 ? r + width : 0 }; }
   return { left: margin, top: margin, right: margin, bottom: margin, borderRadius: r };
 }
 

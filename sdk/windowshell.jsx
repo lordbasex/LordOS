@@ -137,14 +137,14 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
   // (0.8.10.3, GitHub #481) the accent border on the window that has the keyboard: only in a theme that lists
   // "focusBorder" in its theme.json "supports", once the person turns it on (sdk/stylecolorsmodel.js). Every window the
   // theme frames gets it here, a Linux (Wayland or Xwayland) one and one that draws its own title bar too; drawn over the
-  // edge outside the frame, so nothing of the window is covered (just inside it when maximized: no edge). Only the
+  // edge outside the frame, so nothing of the window is covered (just inside it when maximized or snapped). Only the
   // window that gains or loses the keyboard draws again (a boolean read from the windows' store).
   const front = useStore(windows, () => wm.focused() === win.id);
   const accent = useContext(ThemeContext).accent;
   const bw = useStore(settings, (s) => focusBorderWidth(s, runningTheme().supports, { focused: front, fullscreen: win.fullscreen, overview: !!tv }));
   // not while the theme's effects move the frame (a desktop sliding, the minimize effect, the cube folding): the border
   // is on the outer box, which they don't move
-  const ring = bw > 0 && !win.minimized && !place && !leaving && !folding ? focusBorderBox(bw, m, win.maximized || win.snapped ? 0 : radius) : null;
+  const ring = bw > 0 && !win.minimized && !place && !leaving && !folding ? focusBorderBox(bw, m, radius, !!win.snapped) : null;
   return (
     // the press focuses the window in the capture phase: a sheet, a dialog or a control inside that stops the press still
     // brings its window forward, so the keyboard follows (a Linux window in front kept it while a Settings sheet was typed into)

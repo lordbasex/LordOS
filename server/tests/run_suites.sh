@@ -2036,7 +2036,7 @@ EOF
     for c in "default en dark" "classic ar light" "workspaces en dark"; do
         th=${c%% *} rest=${c#* } lg=${rest% *} md=${rest#* }
         [ -x build/deco-client ] || { skip "style-colors-scene $th $lg $md" "build/deco-client (make build/deco-client)"; continue; }
-        SCENE_TIMEOUT=80 sh tests/app_scene_headless.sh style_colors_scene "$T/scene" "$th" "$lg" "$md" >"$T/out" 2>&1
+        SCENE_TIMEOUT=170 sh tests/app_scene_headless.sh style_colors_scene "$T/scene" "$th" "$lg" "$md" >"$T/out" 2>&1
         case $? in
             0) ok "style-colors-scene $th $lg $md (tests/style_colors_scene, headless lord-server)" ;;
             77) skip "style-colors-scene $th $lg $md" "build/lord-server and themes/$th/theme.bundle.js (make, npm run build)" ;;

@@ -89,8 +89,8 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //                     protection (the cube opens only right after the person's own key, click or gesture, checked in C:
 //                     server/src/cube/gate.c; snapshots never readable; Esc always closes), not the theme's origin
 //   accentCustom      (0.8.10.3, GitHub #481) its colours follow an accent of the person's own (Accent color → "+",
-//                     settings.accentCustom): its tokens go through styleTokens (sdk/stylecolorsmodel.js), as the SDK's
-//                     ThemeProvider does for the apps
+//                     settings.accentCustom): the SDK's ThemeProvider gives it to the apps; an official theme's chrome
+//                     takes it through themeStyleTokens, a community theme's reads settings.accentCustom
 //   focusBorder       (0.8.10.3, #481) the SDK's WindowShell draws a border in the accent around the active window when
 //                     the person turns it on (Windows → "Accent border on the active window"); nothing to do in the
 //                     theme's code but frame its windows with WindowShell

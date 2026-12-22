@@ -71,6 +71,8 @@ eq('not in a theme that does not, not when off, not unfocused, full screen or in
 eq('outside the frame when the edge has room, corners grown by the width', focusBorderBox(3, 6, 12), { left: 3, top: 3, right: 3, bottom: 3, borderRadius: 15 });
 eq('square corners stay square', focusBorderBox(2, 6, 0).borderRadius, 0);
 eq('no edge (maximized): just inside the frame', focusBorderBox(3, 0, 0), { left: 0, top: 0, right: 0, bottom: 0, borderRadius: 0 });
+eq('maximized keeps the frame\'s corners', focusBorderBox(3, 0, 12).borderRadius, 12);
+eq('snapped: inside the frame, though the edge has room', focusBorderBox(3, 6, 12, true), { left: 6, top: 6, right: 6, bottom: 6, borderRadius: 12 });
 
 // ---- the widgets' colour ----
 eq('nine colours, valid', [WIDGET_COLOR_NAMES.length, Object.values(WIDGET_COLORS).every(validHex)], [9, true]);

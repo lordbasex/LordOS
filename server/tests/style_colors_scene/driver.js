@@ -2,7 +2,8 @@
 // never shipped): the optional Style colours, driven through the settings Settings → Appearance writes.
 //   - the accent border on the active window: none by default; once on, exactly one, around the focused window just
 //     outside its frame, on a LordOS window, a Linux window framed by the theme and a Linux window with its own frame
-//     (client.sh), following the focus and the width; none in full screen; in the accent, and in the person's own
+//     (client.sh), following the focus and the width; just inside the frame when snapped or maximized; none in full
+//     screen; in the accent, and in the person's own
 //     accent once one is chosen; a preset brings the theme's back
 //   - the widgets' colour: a clock widget's card as it always was by default, tinted by Style settings → Widgets color,
 //     the widget's own colour over it, and back to the usual card
@@ -48,9 +49,12 @@
     return [...P.styles].filter(([id, s]) => s.borderWidth === bw && typeof s.borderColor === 'number' && (s.borderColor >>> 24) === 255
       && !s.backgroundColor && box(id) && top(id) === r).map(([id, s]) => ({ id, color: s.borderColor >>> 0, box: box(id) }));
   };
-  const anyBorder = () => [1, 2, 3, 4, 6].some((w) => borders(w).some((b) => sdk.windows.get().some((x) => around(b, x, w))));
+  const anyBorder = () => [1, 2, 3, 4, 6].some((w) => borders(w).some((b) => sdk.windows.get().some((x) => around(b, x, w) || inFrame(b, x))));
   // the border sits `bw` px outside the window's frame
   const around = (b, w, bw) => { const f = sdk.wm.frame(w); return near(b.box[0], f.x - bw) && near(b.box[1], f.y - bw) && near(b.box[2], f.w + 2 * bw) && near(b.box[3], f.h + 2 * bw); };
+  // a maximized or snapped window's: just inside its frame
+  const inFrame = (b, w) => { const f = sdk.wm.frame(w); return near(b.box[0], f.x) && near(b.box[1], f.y) && near(b.box[2], f.w) && near(b.box[3], f.h); };
+  const ringIn = (w, bw) => { const all = borders(bw).filter((b) => sdk.windows.get().some((x) => around(b, x, bw) || inFrame(b, x))); return all.length === 1 && inFrame(all[0], w) ? all[0] : null; };
   const ringOn = (w, bw) => { const all = borders(bw).filter((b) => sdk.windows.get().some((x) => around(b, x, bw))); return all.length === 1 && around(all[0], w, bw) ? all[0] : null; };
   const find = (pick) => (sdk.windows.get() || []).find(pick);
   const texts = (test) => { const out = []; for (const [raw, x] of P.texts) if (test(x)) { const id = P.parent.get(raw); if (id && box(id)) out.push(id); } return out; };
@@ -111,6 +115,23 @@
       }
       await set(sdk.focusBorderPatch(sdk.settings.get(), { width: 6 }));
       step('6 px: the border grows outward', !!(csd() && ringOn(csd(), 6)) && borders(3).filter((b) => sdk.windows.get().some((x) => around(b, x, 3))).length === 0);
+      // snapped to the left half: inside the frame (outside it would fall off the screen's edge or onto the window
+      // beside it), then restored; maximized: inside too
+      if (csd()) {
+        sdk.wm.snap(csd().id, 'left'); await sleep(1000);
+        const rs = csd() && csd().snapped ? ringIn(csd(), 6) : null;
+        step('snapped: the border just inside the frame', !!rs, rs ? rs.box.join(',') : `snapped ${csd() && csd().snapped}`);
+        await shot('border-snapped');
+        sdk.wm.snap(csd().id, 'restore'); await sleep(900);
+        step('…restored: outside again', !!(csd() && ringOn(csd(), 6)));
+      }
+      if (calc()) {
+        sdk.wm.focus(calc().id); sdk.wm.toggleMaximize(calc().id); await sleep(1000);
+        const rm = calc() && calc().maximized ? ringIn(calc(), 6) : null;
+        step('maximized: the border just inside the frame', !!rm, rm ? rm.box.join(',') : `maximized ${calc() && calc().maximized}`);
+        await shot('border-maximized');
+        sdk.wm.toggleMaximize(calc().id); await sleep(900);
+      }
       // full screen: nothing to tell it from
       if (calc()) {
         sdk.wm.focus(calc().id); await sleep(500);

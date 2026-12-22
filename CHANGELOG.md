@@ -51,27 +51,33 @@ In development (the latest release is 0.8.10.2-beta).
     over the grid; Enter picks. It is drawn left to right in every language (`sdk/colorgrid.jsx` `ColorGridPicker`).
     The color is saved as `settings.accentCustom` (`#rrggbb`) and `settings.accent` stays the preset's name, so another
     style keeps its own preset. Picking a preset (in Settings or Flow's Control Center) clears it
-    (`accentPresetPatch`). The SDK's `ThemeProvider` puts the color into the tokens for every app, isolated apps
-    included through the published tokens, with `accentName: 'custom'`, so no preset shows as chosen. Flow's and
-    Classic's own chrome takes it through `themeStyleTokens(makeTheme(s), s)`, which community styles can call too.
+    (`accentPresetPatch`), and so does a community style's own picker writing `accent` (`sdk/themeapi.js`
+    `settingsPatch`; a community style can't write `accentCustom`). The SDK's `ThemeProvider` puts the color into the
+    tokens for every app, isolated apps included through the published tokens, with `accentName: 'custom'`, so no
+    preset shows as chosen. Flow's and Classic's own chrome takes it through `themeStyleTokens(makeTheme(s), s)`. That
+    helper is not in the community theme facade (it would be a new facade entry, which needs the maintainer's review):
+    a community style's apps get the color, and its own chrome can read `settings.accentCustom`.
     GNOME and GTK apps get the hex through the portal, and the nearest of GNOME's named accents as the accent name.
   - **Accent border on the active window** (`focusBorder`, Windows tab): a border in the accent, 1, 2, 3, 4 or 6 px
     wide (`settings.focusBorder { on, width }`, 2 px when first turned on), around the window that has the keyboard.
-    The SDK's `WindowShell` draws it for every window a style frames, so Linux (Wayland and Xwayland) windows are
-    included, whether the theme frames them or they draw their own title bar. lord-server needed no change. The
-    border sits on the resize edge just outside the frame and covers nothing of the window; a maximized window gets
-    it just inside, and a full-screen one, the overview and a window in the middle of an effect get none. Only the
+    The SDK's `WindowShell` draws it for every window a style frames, so Linux windows are included, whether the
+    theme frames them or they draw their own title bar (checked with Wayland windows; an Xwayland window is framed by
+    the same `WindowShell` but was not in the test). lord-server needed no change. The border sits on the resize edge
+    just outside the frame and covers nothing of the window. A maximized or snapped window gets it just inside the
+    frame, so it never falls off the screen's edge or onto the window tiled beside it. A full-screen window, the
+    overview and a window in the middle of an effect get none. Only the
     window that gains or loses the keyboard draws again (a boolean read from the windows' store).
   - **Widgets color** (`widgetColor`, General tab): Automatic (the cards as before), the accent, or one of nine colors
     (blue, purple, pink, red, orange, yellow, green, teal, graphite) for every desktop widget's card. Each widget can
     also take its own color from **Color** in its right-click menu (`opts.color`; Default follows the Style setting).
     One color serves day and night: it is mixed into the mode's own glass (`widgetSurface`), so a dark card stays
     dark and a light one light, and the text keeps its contrast.
-  - The pure parts are in `sdk/stylecolorsmodel.js`, tested by `server/tests/style_colors_model_test.mjs` (45
+  - The pure parts are in `sdk/stylecolorsmodel.js`, tested by `server/tests/style_colors_model_test.mjs` (47
     checks). `server/tests/style_colors_scene` is a headless lord-server scene: with Flow (en, dark) and Classic (ar,
     light) the border is off by default. Once on, there is exactly one border, just outside the focused window: a
     LordOS window, a Linux window framed by the theme and a Linux window with its own frame (`build/deco-client`, now
-    built by `make test`). It follows the focus and the width, is absent in full screen, takes a custom accent and
+    built by `make test`). It follows the focus and the width, sits just inside the frame when snapped or maximized,
+    is absent in full screen, takes a custom accent and
     goes back to the preset's. The widget card is tinted, the widget's own color wins, and Automatic brings the usual
     card back. Settings shows the three rows and the picker opens. With Workspaces none of this happens and the rows
     are absent. `theme_supports_test.mjs` checks the new names, the tabs' lists and Flow's and Classic's

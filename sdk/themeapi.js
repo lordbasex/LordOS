@@ -410,6 +410,9 @@ function settingsPatch(id, patch) {
       if (mine && typeof mine === 'object') out.themeOptions = { ...(cur.themeOptions || {}), [id]: JSON.parse(JSON.stringify(mine)) };
     } else if (WRITABLE.test(k) && (v === null || ['string', 'number', 'boolean'].includes(typeof v))) out[k] = v;
   }
+  // (0.8.10.3, GitHub #481) a preset picked in the theme's own picker is the person's choice of a preset: it clears a
+  // colour of their own (accentPresetPatch), which the theme can't write
+  if ('accent' in out) out.accentCustom = null;
   if (Object.keys(out).length) SDK.settings.set(out);
 }
 
@@ -585,10 +588,7 @@ const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'for
   'cubeOn', 'cubeSupported', 'CubeBackground', 'liveBackgroundOn', 'cubeAvailable', 'cubeSwitchEffect', 'openCube', 'closeCube', 'cubeState', 'cubeKeys', 'cubeFaces',
   'cubeWhyKey', 'cubePrefs', 'CUBE_WHY', 'CUBE_QUALITY', 'DESKTOP_EFFECTS',
   'barLookPrefs', 'barSurface', 'barStrip', 'savedBarOrder', 'barOrder', 'shownStatusIds', 'minimizedSection', 'useDockCovered',
-  'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont',
-  // (0.8.10.3, GitHub #481) a theme that lists "accentCustom" passes its own tokens through it, so its chrome takes the
-  // person's own accent as the apps do (plain data in and out; nothing is written)
-  'themeStyleTokens'];
+  'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont'];
 // read access to a system model, by the capability theme.json declares; undeclared, a neutral value
 const CAPABILITY = {
   wifi: ['wifiTile', 'wifiTileView', 'wifiBars'],
