@@ -505,7 +505,13 @@ export function MailMain() {
   const reading1 = single && opened && !!sel;   // one pane at a time, showing the message
   const step = (d) => { const n = selKey ? listApi.current?.neighbour(selKey, d) : null; if (n) openItem(n.it); };
   const wide = rootW >= 1180;                   // the command bar's labels
-  const alma = !!writingReady();                // Summarize Inbox (Alma.jsx): only where Alma can write
+  // Summarize Inbox (Alma.jsx) and Ask Alma (AlmaPanel.jsx): only where Alma can write, so neither shows while Alma is
+  // off or has no model (GitHub #449: Ask Alma stayed in the command bar with Alma off)
+  const alma = !!writingReady();
+  // (GitHub #449) Settings → Appearance → Search field: in the command bar, with no title band (only on the Mail rail,
+  // where the command bar is; the other rails then have no search field, as the band searched mail only)
+  const searchInBar = prefs.search === 'toolbar';
+  const cancelSearch = () => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); };
   const commandBar = (
     <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
       <SidebarToggle shown={paneShown} onClick={togglePane} />
@@ -534,8 +540,9 @@ export function MailMain() {
         { label: t('mail.settings.title'), onClick: () => openSettings() },
       ]} />
       <ToolbarSpacer />
+      {searchInBar ? <SearchField value={q} onChange={onQ} onCancel={cancelSearch} placeholder={t('mail.search.placeholder')} width={wide ? 260 : 180} style={{ marginHorizontal: 4 }} /> : null}
       {alma ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} onClick={() => setSheet('almaInbox')} /> : null}
-      <ToolbarButton icon="✦" label={wide ? t('mail.alma.panel') : undefined} title={t('mail.alma.panel')} onClick={() => setSheet('almaPanel')} />
+      {alma ? <ToolbarButton icon="✦" label={wide ? t('mail.alma.panel') : undefined} title={t('mail.alma.panel')} onClick={() => setSheet('almaPanel')} /> : null}
       <ToolbarButton icon={<RailGlyph kind="panel" size={16} color={prefs.myDay ? th.accent : th.text} />} active={prefs.myDay} title={t('mail.myDay.title')}
         onClick={() => setMailPref('myDay', !prefs.myDay)} />
     </Toolbar>
@@ -571,7 +578,7 @@ export function MailMain() {
     { label: t('mail.archive'), run: () => act.archive() }, { label: t('mail.delete'), run: () => act.remove() },
     { label: t('mail.markUnread'), run: () => act.unread() }, { label: t('mail.junk'), run: () => act.junk() },
     { label: t('mail.menu.sync'), run: act.sync }, { label: t('mail.later.title'), run: () => setSheet('later') }, { label: t('mail.attachments.title'), run: () => setSheet('attachments') },
-    { label: t('mail.alma.panel'), run: () => setSheet('almaPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
+    ...(alma ? [{ label: t('mail.alma.panel'), run: () => setSheet('almaPanel') }] : []), { label: t('mail.settings.title'), run: () => openSettings() },
     ...(sel ? tools.steps.map((st) => ({ label: t('mail.palette.step', { name: st.name }), run: () => quick(st, sel) })) : []),
     ...(sel ? [{ label: t('mail.snooze.tomorrow'), run: () => snoozeItems(sel)[1].onClick() }, { label: isLater(tools, sel) ? t('mail.later.remove') : t('mail.later.add'), run: () => toggleLater(sel) }] : []),
     ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: names.get(a.id) || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
@@ -713,7 +720,7 @@ export function MailMain() {
   const View2 = views[rail];
   return (
     <View ref={rootRef} style={{ flex: 1, backgroundColor: th.windowBg }}>
-      <TitleBand color={band} q={q} onQ={onQ} onCancel={() => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); }} />
+      {searchInBar ? null : <TitleBand color={band} q={q} onQ={onQ} onCancel={cancelSearch} />}
       {rail === 'mail' ? commandBar : null}
       {rail === 'mail' ? <RecoveredDrafts /> : null}
       <View style={{ flex: 1, flexDirection: 'row' }}>

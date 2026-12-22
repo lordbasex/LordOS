@@ -56,6 +56,21 @@ check('no Scheduled row while nothing is scheduled', !shown(mailEn['folder.sched
 check('each account under its label', shown('Work') && shown('Personal'));
 check('the profile switcher (a profile exists)', shown(mailEn['profiles.all']));
 
+// (GitHub #449) no model here (Alma is off): no Ask Alma in the command bar, as no Summarize Inbox
+check('Alma off: no Ask Alma in the command bar', !shown(mailEn['alma.panel']) && !shown(`✦ ${mailEn['alma.panel']}`));
+// (GitHub #449) Settings → Appearance → Search field: the title band by default; In the toolbar, the field is in the
+// command bar and the colored band (40 px tall, its own background) is gone
+{
+  const bands = () => [...globalThis.__lordTest.styles].filter(([id, st]) => st.height === 40 && st.flexDirection === 'row' && st.paddingLeft === 10 && st.paddingRight === 10 && st.backgroundColor && inTree(id) && parents.has(id)).length;
+  check('search: the title band by default', mailPrefs.get().search === 'band' && bands() === 1 && shown(mailEn['search.placeholder']), `band ${bands()}`);
+  setMailPref('search', 'toolbar');
+  await flush();
+  check('search: in the toolbar, no band and the field still there', bands() === 0 && shown(mailEn['search.placeholder']), `band ${bands()}`);
+  setMailPref('search', 'band');
+  await flush();
+  check('search: back in the band', bands() === 1);
+}
+
 // ---- the list: Focused / Other, sections ----
 const first = lastList();
 check('the unified inbox asks for Focused with the date bounds', first && first.folder === '*inbox' && first.filter === 'focused' && Array.isArray(first.bounds) && first.bounds.length === 4, JSON.stringify(first));
@@ -181,6 +196,12 @@ check('Rules, Automatic Replies and Inbox Care (stage 6); Alma has its own (stag
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));
+// (GitHub #449) Password, Sign-in and Removal… opens the accounts panel in this window (it asked Mail's main window, which
+// an isolated app can't bring in front of this one, so nothing seemed to happen), on the account selected
+await clickText(mailEn['settings.manage'], () => shown(mailEn['accounts.remove']));
+check('Password, Sign-in and Removal opens the accounts panel here', shown(mailEn['accounts.remove']) && shown(mailEn['accounts.title']));
+await clickText(mailEn.close, () => !shown(mailEn['accounts.remove']), nodes(mailEn.close).length - 1);
+check('and Close puts it away', !shown(mailEn['accounts.remove']));
 // (QA ws216) a save lord-server refuses (an AI agent's input) is said in the window, and the next good one clears it
 const realSave = lord.mail.saveConfig;
 lord.mail.saveConfig = () => { throw Object.assign(new Error('refused for the test'), { code: 'hands.refused' }); };

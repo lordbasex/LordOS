@@ -27,6 +27,7 @@ export const COMPOSE = ['rich', 'markdown', 'plain'];
 export const APPEARANCE = ['system', 'light', 'dark'];
 export const RIBBON = ['simple', 'classic'];
 export const RIBBON_TABS = ['message', 'insert', 'format', 'draw', 'options'];
+export const SEARCH_PLACES = ['band', 'toolbar'];
 
 export const PREFS_DEFAULTS = Object.freeze({
   v: PREFS_VERSION,
@@ -55,6 +56,9 @@ export const PREFS_DEFAULTS = Object.freeze({
   // the compose window's ribbon (ribbon/Ribbon.jsx): the one-row bar or the classic ribbon, and the tab last shown
   ribbon: 'simple',          // 'simple' | 'classic'
   ribbonTab: 'message',      // 'message' | 'insert' | 'format' | 'draw' | 'options'
+  // (0.8.10.3, GitHub #449) the main window's search field: in the title band on the account's color, or at the end of the
+  // command bar, with no band (one row less)
+  search: 'band',            // 'band' | 'toolbar'
   // the panes' widths, the hidden folder pane and the grid's columns and sort, per window size class (layoutmodel.js)
   sizes: normalizeSizes(null),
 });
@@ -98,6 +102,7 @@ export function normalizePrefs(raw) {
     appearance: pick(p.appearance, APPEARANCE, PREFS_DEFAULTS.appearance),
     ribbon: pick(p.ribbon, RIBBON, PREFS_DEFAULTS.ribbon),
     ribbonTab: pick(p.ribbonTab, RIBBON_TABS, PREFS_DEFAULTS.ribbonTab),
+    search: pick(p.search, SEARCH_PLACES, PREFS_DEFAULTS.search),
     sizes: normalizeSizes(p.sizes),
   };
 }

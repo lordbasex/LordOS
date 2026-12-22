@@ -73,6 +73,21 @@ In development (the latest release is 0.8.10.2-beta).
     below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
 
 ### Fixed
+- **Mail: Password, Sign-in and Removal… opens the accounts panel again, and Ask Alma hides while Alma is off; the
+  search field can go in the toolbar (GitHub #449, the small points).** In Mail's Settings → Accounts the button asked
+  Mail's main window for its accounts panel (`wm.open('mail', { args: { accounts } })`). Mail runs isolated, and an
+  isolated app can't raise one of its own windows over another (`lord.appWindows` has no raise), so the panel opened in
+  the main window behind Settings and the button seemed to do nothing. Now the panel (`AccountsPanel`, with its Change
+  Password, Sign In Again, Add Account and Remove sheets) opens as a sheet of the Settings window itself, through the
+  sheet host its pages already use, still person-only (`handsDeny: 'never'` on the Accounts page); no new broker request
+  or raise call. Ask Alma showed in the command bar and the command palette even with Alma off or without a model,
+  though `docs/MAIL.md` already said it shows only where Alma can write: it now follows `writingReady()`, as Summarize
+  Inbox does. And Settings → Appearance → *Search field* (new; *In the title band* by default, *In the toolbar*) puts
+  the search field at the end of the command bar and drops the colored band, one row less (`search` in Mail's view
+  file, validated by `prefsmodel.js`; no migration: a file without it reads the default). Four new texts in every
+  language. Tests: `mail_window_scene.mjs` (no Ask Alma with Alma off, the band and the field in both places, the
+  accounts panel opening and closing in the Settings window) and `mail_prefs_model_test.mjs`. The issue's larger points
+  (Inbox Care per account, a local archive, sync choices and disk use per account) are not part of this change.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
