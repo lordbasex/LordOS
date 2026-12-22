@@ -1,17 +1,18 @@
 // Structure (the approved mock): the table's fields (type, length, unsigned, zerofill, binary, null, key, default, extra,
 // collation) and its indexes. A field or index added, changed or removed waits in the footer as ALTER TABLE …; Apply
 // shows the whole statement before it runs. A view's structure is read only.
-import { View, Text, TextInput, ConfirmDialog, t as tr } from '@lordos/sdk';
-import { useEffect, useState } from 'react';
+import { View, Text, TextInput, ConfirmDialog, t as tr, onBeforeThemeSwitch } from '@lordos/sdk';
+import { useEffect, useRef, useState } from 'react';
 import { usePal, Btn, IconBtn, Check, Popup, Field, Sheet, Foot, FootText, CodeBlock, Note, MONO } from './ui.jsx';
 import { Grid } from './grid.jsx';
 import { run } from './conn.js';
-import { tableMeta, forgetMeta } from './viewstate.js';
+import { tableMeta, forgetMeta, viewOf } from './viewstate.js';
 import { alterSql, alterClause, validateField, validateIndex, FIELD_TYPES, freeName, lengthRule } from './model.js';
 import { errText, defaultOptions, indexKindOptions, fieldProblems, n } from './texts.js';
 import { highlight } from './sqlview.js';
 import { useUnsavedPart } from './unsaved.js';
 
+const STASH_MS = 5000;
 export function Structure({ s, db, table, view, onChanged }) {
   const p = usePal();
   const [meta, setMeta] = useState(null);
@@ -24,10 +25,26 @@ export function Structure({ s, db, table, view, onChanged }) {
   const [sheet, setSheet] = useState(null);       // { kind: 'field', field, index } | { kind: 'index' } | { kind: 'apply' } | { kind: 'dropField' } | …
   const [applying, setApplying] = useState(false);
   useUnsavedPart(changes.length > 0 || sheet?.kind === 'field' || sheet?.kind === 'index');
+  // (TL-1 follow-up) a change of language remounts every window (sdk/index.js carryAcrossRemount, which runs the
+  // onBeforeThemeSwitch hooks first): the changes waiting for Apply are kept with the connection's tab (viewstate.js)
+  // and put back once on the same table when it mounts again within STASH_MS. A theme switch closes the connection
+  // anyway, and Settings asks first (unsaved.js).
+  const now = useRef(null);
+  now.current = { db, table, changes, fields, indexes };
+  useEffect(() => onBeforeThemeSwitch(() => {
+    const c = now.current;
+    if (c.changes.length) viewOf(s.key).structureStash = { ...c, at: Date.now() };
+  }), [s.key]);
 
   const load = (fresh) => {
     setError('');
-    tableMeta(s.key, db, table, { fresh, view }).then((m) => { setMeta(m); setFields(m.fields); setIndexes(m.indexes); setChanges([]); }).catch((e) => setError(errText(e)));
+    tableMeta(s.key, db, table, { fresh, view }).then((m) => {
+      setMeta(m);
+      const v = viewOf(s.key), st = v.structureStash;
+      v.structureStash = null;
+      if (!fresh && st && st.db === db && st.table === table && Date.now() - st.at < STASH_MS) { setFields(st.fields); setIndexes(st.indexes); setChanges(st.changes); return; }
+      setFields(m.fields); setIndexes(m.indexes); setChanges([]);
+    }).catch((e) => setError(errText(e)));
   };
   useEffect(() => { load(false); }, [db, table]);
   const editable = !view && !s.locked && !s.closed;

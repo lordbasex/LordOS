@@ -130,6 +130,8 @@ const guards = new Map();
 // Window id → { dirty, carry }: what a theme switch asks each LordOS app window (wm.setUnsavedWork; themecarrymodel.js)
 const unsavedWork = new Map();
 export const unsavedWorkOf = (id) => unsavedWork.get(id) || null;
+// the windows that said something about their unsaved work (sdk/index.js carryAcrossRemount: a change of language)
+export const unsavedWorkIds = () => [...unsavedWork.keys()];
 // Called once just before a theme switch discards this JS context (themes.use): a store that saves itself a moment
 // after the last change (Notes) writes now. Each runs on its own; one that throws doesn't stop the others.
 const beforeSwitch = new Set();
@@ -719,7 +721,8 @@ export const wm = {
       // it stays, and it may be asking something (unsaved changes): on another desktop that must be seen.
       // A Linux window always answers false here: its app closes it, or asks in a window of its own.
       const w = windows.get().find((x) => x.id === id);
-      if (w && !w.args?.surface && !onActiveDesktop(w)) wm.focus(id);
+      // (RC1-07) a minimized one too: its question would be drawn in a window nobody sees (the Dock's Close)
+      if (w && !w.args?.surface && (w.minimized || !onActiveDesktop(w))) wm.focus(id);
       return false;
     }
     guards.delete(id);

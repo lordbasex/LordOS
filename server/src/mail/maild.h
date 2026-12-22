@@ -421,6 +421,8 @@ unsigned char *img_thumb_jpeg(const unsigned char *data, size_t len, int max, si
 /* ---- CalDAV/CardDAV (dav.c) and the calendars/contacts store (pim.c) ---- */
 void *dav_worker(void *arg);
 void pim_init(void);
+void pim_cache_unlocked(void);                                    /* G held: the cache key came late (#503) */
+void pim_changed_all(void);                                       /* G not held: tells the apps everything changed */
 void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfds);   /* cal-*, ev-*, todo-*, book-*, contact-* */
 void pim_account_removed(const char *id);
 /* DAV sync callbacks */

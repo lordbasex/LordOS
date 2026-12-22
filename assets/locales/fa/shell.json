@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "برنامه بلافاصله پس از باز شدن بسته شد. دوباره امتحان کنید؛ اگر باز هم بسته شد، شاید روی این رایانه کار نکند.",
   "android.retry": "تلاش دوباره",
   "android.close": "بستن",
-  "category.Android": "برنامه‌های Android"
+  "category.Android": "برنامه‌های Android",
+  "unsavedClose.title": "تغییرات «{name}» ذخیره شود؟",
+  "unsavedClose.body": "اگر ذخیره‌شان نکنید، از دست می‌روند.",
+  "unsavedClose.discard": "ذخیره نکن",
+  "unsavedClose.cancel": "لغو",
+  "unsavedClose.save": "ذخیره"
 }

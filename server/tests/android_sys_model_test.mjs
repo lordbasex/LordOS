@@ -222,16 +222,16 @@ eq('lost once', M.sharedNotice('off lost', 'off lost'), null);
 eq('why firstboot, lost', [M.sharedOffWhy('off firstboot'), M.sharedOffWhy('off lost'), M.sharedOffWhy('off lost2'), M.sharedOffWhy('on lost')], ['firstboot', 'lost', '', '']);
 // B12: android-start's argument carries the language and time zone Android follows
 eq('start arg: nothing', M.startArgOf({}), '');
-eq('start arg: mic', M.startArgOf({ mic: true }), 'mic=on');
-eq('start arg: locale and tz', M.startArgOf({ mic: false, set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
-eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'mic=on locale=zh-Hant-TW tz=UTC');
+eq('start arg: never the microphone (root\'s saved choice, X28)', M.startArgOf({ mic: true }), '');
+eq('start arg: locale and tz', M.startArgOf({ set: M.androidSettingsOf({ lang: 'es', region: 'es_AR', zone: 'America/Argentina/Buenos_Aires', dark: true, accent: '0a84ff' }) }), 'locale=es-AR tz=America/Argentina/Buenos_Aires');
+eq('start arg: all', M.startArgOf({ mic: true, set: { locale: 'zh-Hant-TW', tz: 'UTC' } }), 'locale=zh-Hant-TW tz=UTC');
 eq('start arg: bad values left out', M.startArgOf({ set: { locale: 'es_AR', tz: '../etc/passwd' } }), '');
 // a root helper older than the bundle refuses locale=/tz=: once more without them, only for that error
-eq('start retry: without the language and zone', M.startRetryArg('mic=on locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'mic=on');
+eq('start retry: without the language and zone', M.startRetryArg('gpu=renderD128 locale=es-AR tz=America/Argentina/Buenos_Aires', { code: 'admin.invalidArgument' }), 'gpu=renderD128');
 eq('start retry: nothing left is the empty argument', M.startRetryArg('locale=es-AR', { code: 'admin.invalidArgument' }), '');
-eq('start retry: nothing to leave out, no retry', M.startRetryArg('mic=on', { code: 'admin.invalidArgument' }), null);
+eq('start retry: nothing to leave out, no retry', M.startRetryArg('gpu=renderD128', { code: 'admin.invalidArgument' }), null);
 eq('start retry: empty argument, no retry', M.startRetryArg('', { code: 'admin.invalidArgument' }), null);
-eq('start retry: another error, no retry', M.startRetryArg('mic=on locale=es-AR', { code: 'android.binderMissing' }), null);
+eq('start retry: another error, no retry', M.startRetryArg('locale=es-AR', { code: 'android.binderMissing' }), null);
 eq('start retry: a refusal to an agent, no retry', M.startRetryArg('locale=es-AR', { code: 'hands.refused' }), null);
 eq('start retry: no error, no retry', M.startRetryArg('locale=es-AR', null), null);
 eq('start retry: a code line as text', M.startRetryArg('tz=UTC', 'admin.invalidArgument'), '');
@@ -412,6 +412,78 @@ eq('busy: garbage', [M.storeJobsRunning(null), M.storeJobsRunning({ busy: 'yes' 
     }
     eq(`${lang}: no old version keys`, ['full', 'lineage', 'build', 'android'].filter((k) => `version.${k}` in cat), []);
   }
+}
+// (QA Round 14 N-9R) Android's look across a theme switch: the context being discarded sends nothing once the switch is
+// under way, and a new one waits SETTINGS_SETTLE_MS after its tick first ran (its next tick sends it, to a compositor that answers)
+{
+  const t = 5e6, S = M.SETTINGS_SETTLE_MS;
+  eq('settle is shorter than one 5 s tick', S > 0 && S < 5000, true);
+  eq('steady: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 0 }), true);
+  eq('held for a switch: never', M.settingsPushAllowed({ held: true, now: t, settleUntil: 0 }), false);
+  eq('held wins over a past settle', M.settingsPushAllowed({ held: true, now: t + 1e6, settleUntil: t }), false);
+  eq('new context, settling', M.settingsPushAllowed({ held: false, now: t, settleUntil: t + S }), false);
+  eq('new context, just before the end', M.settingsPushAllowed({ held: false, now: t + S - 1, settleUntil: t + S }), false);
+  eq('new context, settled', M.settingsPushAllowed({ held: false, now: t + S, settleUntil: t + S }), true);
+  eq('the tick\'s second run (5 s later) sends', M.settingsPushAllowed({ held: false, now: t + 5000, settleUntil: t + S }), true);
+  eq('no arguments: may go', M.settingsPushAllowed(), true);
+  eq('garbage settle: may go', M.settingsPushAllowed({ held: false, now: t, settleUntil: 'x' }), true);
+  eq('tick not run yet (Infinity): not yet', M.settingsPushAllowed({ held: false, now: t, settleUntil: Infinity }), false);
+}
+// (QA Round 15, SH-3) a share the person started holds Android awake; a hold never starts it
+{
+  const up = 1000000;
+  // started from Settings, no window, launcher up long ago: idle, so it would be frozen now
+  const idle = { ...M.initial(), phase: 'running', windows: 0, idleSince: up, readySince: up - M.START_GRACE_MS, runningSince: up - 60000 };
+  eq('SH-3: no hold, frozen after the grace', M.step(idle, { type: 'tick', now: up + M.FREEZE_GRACE_MS + 1, idleMinutes: 10 }).action, 'freeze');
+  let x = run(idle, [{ type: 'hold', key: 'share1', now: up + 100 }, { type: 'tick', now: up + M.FREEZE_GRACE_MS + 1, idleMinutes: 10 }, { type: 'tick', now: up + 120000, idleMinutes: 10 }]);
+  eq('SH-3: a hold keeps it awake', x.acts, [null, null, null]);
+  eq('SH-3: the idle clock waits for the hold', x.s.idleSince, 0);
+  // the hold ends: the idle clock starts then, and the grace counts from there
+  x = run(x.s, [{ type: 'hold-end', key: 'share1' }, { type: 'tick', now: up + 125000, idleMinutes: 10 }, { type: 'tick', now: up + 125000 + M.FREEZE_GRACE_MS - 1, idleMinutes: 10 }, { type: 'tick', now: up + 125000 + M.FREEZE_GRACE_MS, idleMinutes: 10 }]);
+  eq('SH-3: after the hold, the grace then the freeze', x.acts, [null, null, null, 'freeze']);
+  // two holds: one ending keeps the other
+  x = run(idle, [{ type: 'hold', key: 'a', now: up }, { type: 'hold', key: 'b', now: up }, { type: 'hold-end', key: 'a' }, { type: 'tick', now: up + 60000, idleMinutes: 10 }]);
+  eq('SH-3: another hold still holds', x.acts[3], null);
+  // a hold never told to end lets go after HOLD_MAX_MS
+  x = run(idle, [{ type: 'hold', key: 'lost', now: up }, { type: 'tick', now: up + M.HOLD_MAX_MS + 1, idleMinutes: 10 }, { type: 'tick', now: up + M.HOLD_MAX_MS + M.FREEZE_GRACE_MS + 2, idleMinutes: 10 }]);
+  eq('SH-3: a hold lets go after HOLD_MAX_MS', x.acts, [null, null, 'freeze']);
+  eq('SH-3: the old hold dropped', Object.keys(x.s.holds || {}).length, 0);
+  // paused: a hold keeps it from being stopped, but never thaws it by itself
+  const frozen = { ...idle, phase: 'frozen', idleSince: up };
+  x = run(frozen, [{ type: 'hold', key: 's', now: up + 1 }, { type: 'tick', now: up + 11 * 60000, idleMinutes: 10 }]);
+  eq('SH-3: frozen + hold: neither stopped nor thawed', x.acts, [null, null]);
+  eq('SH-3: still frozen', x.s.phase, 'frozen');
+  // stopped: a hold never starts Android
+  x = run(M.initial(), [{ type: 'hold', key: 's', now: 5 }, { type: 'tick', now: 10, idleMinutes: 10 }]);
+  eq('SH-3: stopped + hold: never started', x.acts, [null, null]);
+  eq('SH-3: still stopped', x.s.phase, 'stopped');
+  // a key that isn't one is ignored
+  eq('SH-3: a bad key holds nothing', Object.keys(M.step(idle, { type: 'hold', key: 'a b\n', now: up }).state.holds || {}).length, 0);
+}
+// what Settings → Android offers (QA RC1-01): a release without Android says "Soon", never a switch that can only fail
+eq('offer: x86-64, not offered, off', M.androidOffer({ supported: true, offered: false, on: false }), 'soon');
+eq('offer: x86-64, offered (a source carries the bridge, or it is installed)', M.androidOffer({ supported: true, offered: true, on: false }), 'off');
+eq('offer: on keeps its page, offered or not', [M.androidOffer({ supported: true, offered: false, on: true }), M.androidOffer({ supported: false, offered: false, on: true })], ['on', 'on']);
+eq('offer: arm64 says why, never soon', [M.androidOffer({ supported: false, offered: false }), M.androidOffer({ supported: false, offered: true })], ['needsPc', 'needsPc']);
+eq('offer: nothing known is soon', M.androidOffer({ supported: true }), 'soon');
+eq('offer: only true counts', M.androidOffer({ supported: true, offered: 1, on: 1 }), 'soon');
+// 0.8.10.3: the image is the lordos-android-image package (docs/ANDROID-IMAGE-PACKAGE.md)
+{
+  const G = 1024 ** 3;
+  eq('image package name', M.ANDROID_IMAGE_PACKAGE, 'lordos-android-image');
+  eq('room: fits', M.androidRoom({ plan: { ok: true, download: 1 * G, installedDelta: 3 * G }, free: 5 * G }), { ok: true, needGb: 5 });
+  eq('room: one byte short', M.androidRoom({ plan: { ok: true, download: 1 * G, installedDelta: 3 * G }, free: 5 * G - 1 }).ok, false);
+  eq('room: the need rounds up', M.androidRoom({ plan: { ok: true, download: 1, installedDelta: 0 }, free: 0 }), { ok: false, needGb: 2 });
+  eq('room: a shrinking delta counts as 0', M.androidRoom({ plan: { ok: true, download: 0, installedDelta: -5 * G }, free: 0 }).needGb, 1);
+  eq('room: no plan never blocks', M.androidRoom({ plan: { ok: false }, free: 0 }).ok, true);
+  eq('room: unknown free never blocks', M.androidRoom({ plan: { ok: true, download: G }, free: null }).ok, true);
+  eq('room: garbage', [M.androidRoom().ok, M.androidRoom({ plan: { ok: true, download: 'x' }, free: 1 }).ok], [true, true]);
+  const can = (set) => (names) => names.every((n) => set.includes(n));
+  eq('remove: both installed', M.androidRemoveNames(can(['lordos-bridge-android', 'lordos-android-image'])), ['lordos-bridge-android', 'lordos-android-image']);
+  eq('remove: only the image', M.androidRemoveNames(can(['lordos-android-image'])), ['lordos-android-image']);
+  eq('remove: only the bridge (an older one)', M.androidRemoveNames(can(['lordos-bridge-android'])), ['lordos-bridge-android']);
+  eq('remove: neither', M.androidRemoveNames(can([])), []);
+  eq('remove: a throwing plan is no', M.androidRemoveNames(() => { throw new Error('x'); }), []);
 }
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }

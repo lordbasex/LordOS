@@ -12,6 +12,7 @@ import { usePal, Btn, Foot, FootText, Note, MONO } from './ui.jsx';
 import { Grid } from './grid.jsx';
 import { run, run1, patchSession, prefs, setPrefs } from './conn.js';
 import { viewOf, patchView } from './viewstate.js';
+import { useUnsavedPart } from './unsaved.js';
 import {
   splitStatements, statementAt, offsetOf, isDangerous, isReadOnlySql, firstWord, wordBefore, completions, allColumnsSql, columnsByTable,
   pushHistory, redactSql, columnWidths, isNumericColumn, cellText, fmtMs, toCsv, toJson, toInserts, stripComments,
@@ -41,6 +42,10 @@ export function Query({ s, db, tables }) {
   compRef.current = comp;
   const [schema, setSchema] = useState(() => v.schema?.[db] || null);
   const safe = prefs().safeMode !== false;
+  // (TL-1 follow-up) query text typed and not run since is unsaved work: it stays with the connection's tab across a
+  // change of language (viewstate.js), but a theme switch closes the connection, so Settings asks first
+  const textNow = doc.lines.join('\n');
+  useUnsavedPart(!!textNow.trim() && textNow !== q.ranText);
 
   // a query handed over from the table list (Query the table)
   useEffect(() => {
@@ -165,6 +170,7 @@ export function Query({ s, db, tables }) {
     runList(list);
   };
   const runList = async (list) => {
+    q.ranText = doc.lines.join('\n');     // (what was run: no longer unsaved, above)
     setConfirm(null);
     setRunning(true);
     const results = [], messages = [];

@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "ऐप खुलते ही बंद हो गया। फिर से कोशिश करें; अगर यह बार-बार बंद होता है, तो शायद यह इस कंप्यूटर पर नहीं चलता।",
   "android.retry": "फिर से प्रयास करें",
   "android.close": "बंद करें",
-  "category.Android": "Android ऐप"
+  "category.Android": "Android ऐप",
+  "unsavedClose.title": "“{name}” में किए बदलाव सहेजें?",
+  "unsavedClose.body": "अगर आप इन्हें नहीं सहेजते, तो ये खो जाएँगे।",
+  "unsavedClose.discard": "न सहेजें",
+  "unsavedClose.cancel": "रद्द करें",
+  "unsavedClose.save": "सहेजें"
 }

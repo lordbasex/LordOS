@@ -15,7 +15,7 @@ import {
   rows as manualRows, review as manualReview, planFields, typedAll, BIOS_GRUB,
 } from './manualmodel.js';
 import { TEMPLATES, spaces as tplSpaces, applyTemplate } from './templates.js';
-import { diskCollector, dryCollector, busyReason } from './diskmodel.js';
+import { diskCollector, dryCollector, dryMessage, busyReason } from './diskmodel.js';
 // Windows / BitLocker warnings (agent C: warnings.jsx + warningsmodel.js, /var/tmp/lordos-install/winprobe.md): one
 // "I have read this" switch each, person-only; Next and Install stay off until every one is ticked.
 import { Warnings } from './warnings.jsx';
@@ -42,7 +42,7 @@ export function Icon({ size: s }) {
 // Wizard state: it survives the UI remounting when the language changes.
 const wiz = createStore({
   step: 0, lang: '', region: '', zone: '', kb: null, disk: null, mode: 'erase', confirmDisk: '', confirmBox: false, confirmFree: false, swap: 2048,
-  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, dry: null, asking: false,
+  manual: emptyManual(), confirmManual: false, typed: {}, tpl: '', space: '', acks: null, dry: null, asking: false, passAgain: false,
   fullname: '', user: '', userEdited: false, host: '', hostEdited: false,
   progress: null, log: [], error: null, done: false,
 });
@@ -693,6 +693,7 @@ function UserStep() {
   const show = (k) => ((k in typed ? typed[k] : s[k]) ? e[k] : null);
   return (
     <View>
+      {s.passAgain && <Text style={{ fontSize: typeScale.callout, color: '#ff453a', lineHeight: 1.4, marginBottom: 12 }}>{tr('installer.user.passAgain')}</Text>}
       <Field label={tr('installer.user.fullname')} error={show('fullname')}>
         <TextInput value={s.fullname} onChange={(fullname) => {
           const user = s.userEdited ? s.user : suggestUser(fullname);
@@ -781,20 +782,10 @@ function Summary() {
   );
 }
 
-// One write of the dry run, in words; the partition table's own command as it will run.
+// One write of the dry run, in words (diskmodel.js dryMessage); the partition table's own command as it will run.
 function dryText(w, tr) {
-  const role = (r) => mountName(ROLE_MOUNT[r] || r, tr);
-  switch (w.op) {
-    case 'table': return tr('installer.dry.table', { cmd: (w.argv || []).map((x) => String(x).replace(/^\/usr\/s?bin\//, '')).join(' ') });
-    case 'format': return w.erases ? tr('installer.dry.formatErases', { dev: w.dev, fs: fsName(w.fs), mount: role(w.role), erases: w.erases }) : tr('installer.dry.format', { dev: w.dev, fs: fsName(w.fs), mount: role(w.role) });
-    case 'copy': return tr('installer.dry.copy', { dev: w.dev });
-    case 'fstab': return tr('installer.dry.fstab', { dev: w.dev, mount: mountName(w.mount, tr), fs: fsName(w.fs) });
-    case 'bootcode': return tr('installer.dry.bootcode', { dev: w.dev, length: String(w.length) });
-    case 'biosgrub': return tr('installer.dry.biosgrub', { dev: w.dev, size: formatBytes(Number(w.bytes) || 0) });
-    case 'efi': return tr('installer.dry.efi', { dev: w.dev, folder: w.folder });
-    case 'swapfile': return tr('installer.dry.swapfile', { size: formatBytes((Number(w.mib) || 0) * MIB_B) });
-    default: return tr('installer.dry.nvram', { entry: w.entry });
-  }
+  const m = dryMessage(w, { fs: fsName, mount: (x) => mountName(x, tr), role: (r) => mountName(ROLE_MOUNT[r] || r, tr), bytes: (n) => formatBytes(Number(n) || 0) });
+  return m ? tr(m.key, m.vars) : tr('installer.dry.unreadable');
 }
 
 // install-run with "dryRun": every check of a real run, nothing written; the answer is the exact list of writes.
@@ -887,7 +878,9 @@ function startInstall() {
   const s = wiz.get();
   const p = plan(s);
   // nothing to send without the password (lord-server's time limit wiped it, or an attempt already used it): typed again
-  if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null }); return; }
+  // (0.8.10.2) the confirmation closes too, or it stayed on top of the account's step and Install seemed to do nothing,
+  // and the step says why the fields are empty
+  if (!passFilled() || !passSame()) { set({ step: STEPS.indexOf('user'), error: null, asking: false, passAgain: true }); return; }
   set({ step: STEPS.indexOf('install'), progress: null, log: [], error: null, done: false, asking: false });
   const job = FIRST_ACCOUNT ? {
     user: s.user, fullname: s.fullname.trim(), hostname: s.host,
@@ -980,7 +973,7 @@ function InstallerMain() {
           {name !== 'install' && s.step > 0 && <Button label={tr('installer.back')} onClick={() => set({ step: s.step - 1, dry: null })} />}
           {name === 'summary' && <Button primary disabled={!FIRST_ACCOUNT && !s.dry?.ok} label={tr(FIRST_ACCOUNT ? 'installer.account.create' : 'installer.summary.install')}
             onClick={() => (FIRST_ACCOUNT ? startInstall() : s.dry?.ok && set({ asking: true }))} />}
-          {name !== 'summary' && name !== 'install' && <Button primary disabled={!canNext} label={tr('installer.next')} onClick={() => canNext && set({ step: s.step + 1 })} />}
+          {name !== 'summary' && name !== 'install' && <Button primary disabled={!canNext} label={tr('installer.next')} onClick={() => canNext && set({ step: s.step + 1, passAgain: false })} />}
           {name === 'install' && s.error && <Button label={tr('installer.back')} onClick={() => set({ step: STEPS.indexOf('summary'), error: null })} />}
           {name === 'install' && s.done && <Button primary label={s.rebooting ? tr('installer.done.rebooting') : tr('installer.done.reboot')}
             onClick={() => { if (!s.rebooting) { set({ rebooting: true }); admin.run('install-reboot').catch((e) => set({ rebooting: false, error: e.message })); } }} />}

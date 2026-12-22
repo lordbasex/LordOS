@@ -11,6 +11,7 @@ import { createJobQueue } from './jobqueue.js';
 import { freeNameOf } from './filenames.js';
 import { planTransfer } from './fileconflicts.js';
 import { handsEvent } from './handsevent.js';
+import { newTrashId } from './fileundomodel.js';
 
 // Changes every time something changed on disk (a copy finished, the trash…): the views reload.
 export const fsVersion = createStore(0);
@@ -45,12 +46,52 @@ export function freeName(dir, name, existing) {
 // ---- copy / move jobs (server threads) ----
 export const jobState = createStore([]);                  // [{ id, src, dst, move, done, bytes, total, … }]
 // lord-server runs a few at a time: the rest wait here and start as those finish (sdk/jobqueue.js, GitHub #104)
-const queue = createJobQueue({ start: (src, dst, move) => (move ? fs.move(src, dst) : fs.copy(src, dst)), jobs: () => fs.jobs(), forget: (id) => fs.forgetJob(id) });
+// A caller that passes onDone (Files' Undo, apps/files/undo.js) hears once which of its items ended well, when the last
+// one ended (finished, failed, or dropped by a cancel): its items are found by their job id once started.
+const batchAt = new Map();                // `${src}\0${dst}` → [batches], first in first out, while the items wait to start
+const jobBatch = new Map();               // job id → { b, it }
+const itemKey = (src, dst) => `${src}\0${dst}`;
+function settleBatch(b) {
+  if (!b || b.left > 0 || b.fired) return;
+  b.fired = true;
+  try { b.onDone({ items: b.ok, replaced: b.replaced }); } catch (e) { console.log(`fileops: ${e?.message || e}`); }
+}
+function itemEnded(b, it, ok) { if (!b) return; if (ok) b.ok.push(it); b.left--; settleBatch(b); }
+// two asks for the same pair (a paste pressed twice while the first waits): each item to its own batch, in order
+function takeBatch(src, dst) {
+  const k = itemKey(src, dst);
+  const list = batchAt.get(k);
+  if (!list) return null;
+  const b = list.shift();
+  if (!list.length) batchAt.delete(k);
+  return b;
+}
+function startsFailed(failed) {
+  for (const f of failed) itemEnded(takeBatch(f.src, f.dst), null, false);
+}
+function startJob(src, dst, move) {
+  const id = move ? fs.move(src, dst) : fs.copy(src, dst);
+  const k = itemKey(src, dst);
+  const b = takeBatch(src, dst);
+  if (b) jobBatch.set(id, { b, it: { src, dst, move: !!move } });
+  return id;
+}
+function batchFor(items, onDone, replaced = []) {
+  if (typeof onDone !== 'function') return;
+  const b = { onDone, left: items.length, ok: [], replaced, fired: false };
+  for (const it of items) { const k = itemKey(it.src, it.dst); batchAt.set(k, [...(batchAt.get(k) || []), b]); }
+  settleBatch(b);                         // nothing to wait for
+}
+const queue = createJobQueue({ start: startJob, jobs: () => fs.jobs(), forget: (id) => fs.forgetJob(id) });
 export const jobsWaiting = createStore(0);
+// the copies and moves running or waiting now ([{ src, dst }]): Files' Undo waits for them
+export const jobsNow = () => { let now = []; try { now = fs.jobs().filter((j) => !j.done); } catch (e) { now = jobState.get(); } return [...now, ...queue.waiting()]; };
 const failText = (f) => `${fs.basename(f.src)}: ${f.error?.message || f.error}`;
 let polling = null;
 function poll() {
   const { finished, failed, running } = queue.drain();
+  for (const j of finished) { const r = jobBatch.get(j.id); if (r) { jobBatch.delete(j.id); itemEnded(r.b, r.it, !j.failed); } }
+  startsFailed(failed);
   const errs = [...finished.filter((j) => j.failed).map((j) => `${fs.basename(j.src)}: ${errorText(j.error)}`), ...failed.map(failText)];
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
@@ -64,7 +105,9 @@ export const jobErrors = createStore([]);
 function watchJobs() { if (!polling) polling = setInterval(poll, 250); poll(); }
 // the ✕ of the copy shown: it stops, and what waits behind it doesn't start
 export function cancelJob(id) {
+  const dropped = queue.waiting();
   queue.clear();
+  startsFailed(dropped);
   jobsWaiting.set(0);
   fs.cancelJob(id);
 }
@@ -72,7 +115,8 @@ export function cancelJob(id) {
 // Copy or move several paths to a folder. Copying to the same place = duplicate with a free name.
 // known: the names already in destDir when the caller has them (a slow folder's listing, apps/files/remotedirs.js),
 // so a Cloud or network folder isn't listed here on the interface's thread; a name taken since is refused (fs.exists)
-export function transfer(paths, destDir, move, known) {
+// onDone({ items: [{ src, dst, move }], replaced: [] }): once, when every item ended (the ones that ended well)
+export function transfer(paths, destDir, move, known, onDone) {
   const existing = known ? new Set(known) : new Set(lord.fs.list(destDir).map((e) => e.name));
   const errors = [];
   const items = [];
@@ -84,18 +128,34 @@ export function transfer(paths, destDir, move, known) {
     existing.add(target);                                                 // the name is taken now, even while it waits
     items.push({ src: p, dst: `${destDir}/${target}`, move });
   }
-  for (const f of queue.add(items)) errors.push(failText(f));
+  batchFor(items, onDone);
+  const failed = queue.add(items);
+  startsFailed(failed);
+  for (const f of failed) errors.push(failText(f));
   watchJobs();
   if (errors.length) jobErrors.set((e) => [...e, ...errors].slice(-5));
   return errors;
+}
+
+// One move to an exact place, never under another name (Files' Undo of a move across disks): lord-server refuses a name
+// that is taken (fs.exists). onDone as transfer's.
+export function moveExact(src, dst, onDone) {
+  const items = [{ src, dst, move: true }];
+  batchFor(items, onDone);
+  const failed = queue.add(items);
+  startsFailed(failed);
+  watchJobs();
+  if (failed.length) jobErrors.set((e) => [...e, ...failed.map(failText)].slice(-5));
 }
 
 // The same, asking when a name is taken (sdk/fileconflicts.js, #263): ask(conflict) → Promise<{ answer, all }> is the
 // window's dialog. Every answer comes first, then: each item Replace was chosen for goes to the Trash (never deleted;
 // one that can't be trashed is kept and its copy left out), and the copies start. canReplace(path): false where the
 // Trash would delete it (a cloud account's folder). Merge only between local folders, whose listings are quick.
+// onDone({ items, replaced: [{ path, id }] }): as transfer's; replaced are the items Replace sent to the Trash, with their
+// trash ids (null when it could not be told); called with nothing on a cancel.
 // → Promise<{ errors, cancelled }>
-export async function transferAsking(paths, destDir, move, known, ask, { canReplace = () => true, t } = {}) {
+export async function transferAsking(paths, destDir, move, known, ask, { canReplace = () => true, t, onDone } = {}) {
   const local = (p) => !fs.isRemote(p);
   const isDir = (p) => { if (!local(p)) return false; try { return !!lord.fs.stat(p).dir; } catch (e) { return false; } };
   const env = {
@@ -106,18 +166,30 @@ export async function transferAsking(paths, destDir, move, known, ask, { canRepl
   };
   const plan = await planTransfer({ paths, destDir, move, known, env, ask });
   const errors = [...plan.errors];
-  if (plan.cancelled) return { errors, cancelled: true };
+  if (plan.cancelled) { batchFor([], onDone); return { errors, cancelled: true }; }
   const items = [];
+  const replaced = [];
+  let before = null;
+  if (typeof onDone === 'function' && plan.items.some((it) => it.replace)) { try { before = new Set(fs.trashList().map((x) => x.id)); } catch (e) { before = null; } }
   for (const it of plan.items) {
     if (it.replace) {
       try { if (local(it.dst)) fs.trash(it.dst); else await fs.trashAsync(it.dst); } catch (e) {
         errors.push(t ? t('files.conflict.trashFailed', { name: fs.basename(it.dst) }) : fs.basename(it.dst));
         continue;
       }
+      replaced.push({ path: it.dst, id: null });
     }
     items.push({ src: it.src, dst: it.dst, move: it.move });
   }
-  for (const f of queue.add(items)) errors.push(failText(f));
+  if (before && replaced.length) {
+    let after = [];
+    try { after = fs.trashList(); } catch (e) { after = []; }
+    for (const r of replaced) r.id = newTrashId(before, after, r.path);
+  }
+  batchFor(items, onDone, replaced);
+  const failed = queue.add(items);
+  startsFailed(failed);
+  for (const f of failed) errors.push(failText(f));
   watchJobs();
   if (plan.items.some((it) => it.replace)) bump();
   if (errors.length) jobErrors.set((e) => [...e, ...errors].slice(-5));
@@ -129,9 +201,9 @@ export async function transferAsking(paths, destDir, move, known, ask, { canRepl
 export const pastePlan = () => pasteFrom(fileClipboard.get(), outside());
 // ask: the window's conflict dialog (transferAsking); without it, a taken name gets a free one (transfer)
 export function paste(destDir, known, c = pastePlan(), ask, opts) {
-  if (!c) return;
+  if (!c) { batchFor([], opts?.onDone); return; }
   // a cut stays on the clipboard when the person cancels at a conflict
   if (ask) return transferAsking(c.paths, destDir, c.move, known, ask, opts).then((r) => { if (c.move && !r.cancelled) fileClipboard.set(null); return r; });
-  transfer(c.paths, destDir, c.move, known);
+  transfer(c.paths, destDir, c.move, known, opts?.onDone);
   if (c.move) fileClipboard.set(null);
 }

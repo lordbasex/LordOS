@@ -24,11 +24,15 @@ export const isUnread = (it) => !!it && (it.unreadN !== undefined ? it.unreadN >
 export const withRead = (x, read) => ({ ...x, seen: !!read, ...(x.unreadN !== undefined ? { unreadN: read ? 0 : 1 } : {}) });
 export const openedRead = (x) => ({ ...x, seen: true, ...(x.unreadN !== undefined ? { unreadN: Math.max(0, x.unreadN - 1) } : {}) });
 
-// why a change was not made → { key, args } for t(): no connection has its own words; anything else shows what the
+// why a change was not made → { key, args } for t(): no connection and an agent's refused input have their own words;
+// anything else shows what the
 // server said, as one clean line of at most 160 characters (it is the server's text: never markup, never long)
 export function failure(e) {
   const code = e && typeof e.code === 'string' ? e.code : '';
   if (code === 'offline') return { key: 'mail.action.failedOffline', args: {} };
+  // refused to an AI agent's input (a permanent delete, maild.c/imap.c hands.refused): not the server's doing, and never
+  // the raw code (RC1-08)
+  if (code === 'hands.refused' || (e && e.message === 'hands.refused')) return { key: 'mail.crypto.err.hands', args: {} };
   const raw = e && typeof e.message === 'string' && e.message && e.message !== code ? e.message : code;
   const reason = String(raw || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
   return reason ? { key: 'mail.action.failed', args: { reason } } : { key: 'mail.action.failedPlain', args: {} };

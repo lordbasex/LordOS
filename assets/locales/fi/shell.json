@@ -1118,5 +1118,10 @@
   "android.appClosedHint": "Sovellus sulkeutui heti auettuaan. Yritä uudelleen; jos se sulkeutuu yhä, se ei ehkä toimi tällä tietokoneella.",
   "android.retry": "Yritä uudelleen",
   "android.close": "Sulje",
-  "category.Android": "Android-sovellukset"
+  "category.Android": "Android-sovellukset",
+  "unsavedClose.title": "Tallennetaanko muutokset tiedostoon ”{name}”?",
+  "unsavedClose.body": "Jos et tallenna niitä, ne menetetään.",
+  "unsavedClose.discard": "Älä tallenna",
+  "unsavedClose.cancel": "Kumoa",
+  "unsavedClose.save": "Tallenna"
 }

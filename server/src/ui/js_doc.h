@@ -5,5 +5,7 @@
 #include "quickjs.h"
 
 void js_doc_register(JSContext *c, JSValue lord);
+/* The context goes away (js_shutdown): its lord-doc helpers end with it (doc_close_all; the next context starts its own). */
+void js_doc_shutdown(void);
 
 #endif

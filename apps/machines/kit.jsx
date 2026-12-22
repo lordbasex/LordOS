@@ -22,7 +22,8 @@ export function Sheet({ width = 880, height = 640, onClose, modal, children }) {
   close.current = onClose;
   useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape' && !modal) close.current?.(); }), [modal]);
   return (
-    <View onClick={modal ? undefined : () => close.current?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
+    // (the host prop modal: Tab stays in the sheet, sdk/focus.js; the `modal` argument only says whether it may be dismissed)
+    <View modal onClick={modal ? undefined : () => close.current?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0,
       backgroundColor: p.dark ? 'rgba(0,0,0,0.5)' : 'rgba(30,30,40,0.28)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <View onClick={(e) => e.stopPropagation()} style={{ width, height, maxWidth: '100%', maxHeight: '100%', borderRadius: 16, overflow: 'hidden',
         backgroundColor: p.dark ? '#1f1f2b' : '#f6f6f8', border: `1px solid ${p.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)'}`,

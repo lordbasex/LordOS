@@ -402,9 +402,21 @@ What it does, in `server/src/install/freepart.c`; the decisions are in `freespac
 No existing partition is deleted, moved, resized or formatted, the EFI one included. The system is
 then copied and configured as in an erase install, except:
 
-- grub goes in `EFI/LordOS` on the existing EFI partition (`--bootloader-id=LordOS`, no `--removable`).
-  `EFI/BOOT` is another system's fallback loader and isn't touched, and nothing is written to the
-  disk's first sectors: no BIOS grub in this mode.
+- grub goes in `EFI/LordOS` on the existing EFI partition (`--bootloader-id=LordOS`, no `--removable`),
+  and nothing is written to the disk's first sectors: no BIOS grub in this mode.
+- The removable path (in development, after 0.8.10.2; decided 2026-12-21): **only when `EFI/BOOT` doesn't
+  exist** on that EFI partition (in any case; an empty folder or a file of that name counts as existing),
+  a copy of `EFI/LordOS/grubx64.efi` goes to `EFI/BOOT/BOOTX64.EFI` (`BOOTAA64.EFI` on arm64) with the
+  marker `EFI/BOOT/LORDOS.TXT`, which records the copy's SHA-256 (`server/src/pkg/efifallback.c`). So the
+  disk still boots on firmware that forgets its entries, or after the `LordOS` entry is deleted (QA
+  2026-12-20: without it the machine said "No bootable option or device was found"). An existing
+  `EFI/BOOT` (Windows' or another system's fallback loader) is never written to, renamed or removed. The
+  dry run lists the copy only when `EFI/BOOT` is absent (read-only probe mount). A copy that fails is
+  logged and removed; the install goes on, since the firmware entry boots. Debian's
+  `grub2/force_efi_extra_removable` stays false here: after each package run, LordOS's package engine
+  refreshes the copy from `EFI/LordOS` only while it is ours (the marker is there and the loader's
+  SHA-256 is one it records); a loader another system put there, even beside our marker, is never
+  touched again. A failed install removes the copy (only when ours and alone in the folder).
 - `efibootmgr -c` adds a `LordOS` entry, as the last step of all. The other entries stay; LordOS goes
   first in the boot order.
 - `GRUB_DISABLE_OS_PROBER=false` and a 5 second menu; when `os-prober` is in the image, grub lists the
@@ -561,7 +573,8 @@ first sectors), plus:
 
 - `/etc/fstab` gets `/home` (`UUID=… /home <type> defaults 0 2`, pass 0 for XFS and Btrfs) and the swap
   partition (`UUID=… none swap sw 0 0`). An EFI partition LordOS formatted is its own, as in an erase
-  install (`0 1`, and grub also at the removable path `EFI/BOOT`); one it kept is shared (`nofail`, `0 0`).
+  install (`0 1`, and grub also at the removable path `EFI/BOOT`); one it kept is shared (`nofail`, `0 0`),
+  and gets LordOS's marked copy at `EFI/BOOT` only when that folder doesn't exist (as in free space).
 - `/home` is mounted only after the live user's folder was removed, so that removal can never reach
   a kept `/home`.
 - A kept `/home` that already has a folder with the new user's name keeps it and its files. If its

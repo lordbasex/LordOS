@@ -13,6 +13,7 @@ import { Card, CardGrid, Facts, Pill, Shelf } from './ui.js';
 import { sysPkgKey, snapshotDate, companionsOf, qemuUpdateRisk } from './syspkg.js';
 import { AdminRescue, isNotAdmin } from './rescue.js';
 import { search } from './search.js';
+import { knownSize, ownDescription } from './lordosmodel.js';
 import { MoreButton, usePaged } from './endless.js';
 
 const available = () => typeof lord.pkg !== 'undefined';
@@ -157,7 +158,8 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
     else runJob('pkg-remove', [name, ...alsoRemove, ...(extra ? ['--cascade'] : [])].join(' '), t('store.job.remove', { name: (look && look.title) || app?.name || name })).then((ok) => { if (ok && onRemoved) onRemoved(name); });
     setPlan(null);
   };
-  const desc = (info.appDescription || info.description || '').trim();
+  // an Apps LordOS item's package text is English only: left out in other languages (lordosmodel.js, QA RC2-02)
+  const desc = look ? ownDescription(info.appDescription || info.description, lang2()) : (info.appDescription || info.description || '').trim();
   const busy = !!job;
   // look.removeBlocked(): why Remove is refused now ('' when it isn't: lordospages.js, Machines while a machine runs)
   const blocked = look && typeof look.removeBlocked === 'function' ? look.removeBlocked() : '';
@@ -183,7 +185,7 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
     info.installed && blocked ? h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, blocked) : null,
     h(Facts, { items: [
       [t('store.info.version'), info.version],
-      [t('store.info.size'), formatBytes(info.installedSize)],
+      [t('store.info.size'), knownSize(info.installedSize) ? formatBytes(info.installedSize) : ''],   // none declared: left out (QA RC2-02)
       [t('store.info.category'), catOf(app || {}) ? t(`store.cat.${catOf(app)}`) : ''],
       [t('store.info.suite'), info.suite ? `Debian ${info.suite}` : ''],
     ] }),

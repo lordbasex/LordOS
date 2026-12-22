@@ -10,7 +10,275 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-In development (the latest release is 0.8.10.1-beta).
+In development (the latest release is 0.8.10.2-beta).
+
+### Security
+- **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW; Android, in development).**
+  Settings → Android's microphone switch was marked only final, on a page that is person-only but not `'never'`, so an
+  AI agent at `full` could press it. `setAndroidMic` also saved `settings.android.mic` before the guarded
+  `android-mic` request: refused for an agent, or skipped while Android was stopped, the choice stayed saved, and the
+  next `android-start` passed it to root as `mic=on`, so Android started with the host microphone attached though the
+  person never pressed the switch. Now the switch is `handsDeny: 'never'`, like the other capture controls, and
+  `setAndroidMic` refuses an agent's input (`hands.refused`, said as `person-only`) before it saves anything; the
+  person's own press works as before. The choice is also root's now, as microG's (the maintainer approved the change to
+  AGENTS.md X28 on 2026-12-21): `android-mic on|off` saves or removes root's `/var/lib/lordos/android/.<uid>.mic`
+  (0640, the person's group, written through a temporary name, never through a link) under the person's lock, whether
+  Android runs or not, and then applies it to a running Android; `android-start` reads that file itself and no longer
+  takes `mic=on` in its argument (refused, `admin.invalidArgument`); `android-remove` and the account sweep clear it
+  with microG's choice; `lord.android.state()` gains `mic`, which the switch shows. With Android running but its
+  launcher not root's, `android-mic` saves the choice and answers an error instead of "done". Per-user settings
+  migration 12 removes `settings.android.mic`; a true one is remembered for that session only and the desktop's start
+  hands it to root once (`android-mic on`, never for an agent's input), so a person who had the microphone on keeps it
+  and nothing stays in the settings to turn it on later (if that one ask fails, it stays off). Tests:
+  `tests/android_mic_hands_scene.mjs` (the real Settings → Android page: the switch is `'never'`; an agent's click and
+  `set_value`, with the agent's flag only during the synchronous dispatch, ask root nothing and save nothing; the
+  person's click turns it on with Android stopped and root keeps it; the carry runs once and never for an agent; 9 of
+  its 15 checks fail without the change), `droid-admin-test` (`mic=on` refused in every position; the choice saved and
+  applied running, saved while stopped, read by `android-start`, an error when the launcher isn't root's, a
+  group-writable file or a link counted as off and never written through, cleared by `android-remove` and the account
+  sweep), migration 12 in `tests/keyboard_default_test.mjs` (the key removed, a true remembered once and never written
+  back, applied twice the same), two lines in
+  `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
+
+### Changed
+- **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
+  decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
+  fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
+  and `android-image-install` copied them from the person's `~/.cache/lordos/android/images`; neither was ever
+  published. Now the image is one APT package with its own version (`17.0~b25b` for the current b25b image), signed by
+  the LordOS APT repository like every other package, and it installs the same two files in
+  `/var/lib/lordos/android/images/`, where `lord-droid` already reads them. `lordos-bridge-android` declares in its
+  Depends the image versions its `lord-droid` runs (for Android 17, `>= 17.0~b25b` and `<< 18~`), so a new image
+  reaches people through Store → Updates without a LordOS release, and the two packages never meet in an untested
+  combination.
+  - **Turning Android on** (Settings → Android) is one `pkg-install lordos-bridge-android lordos-android-image` through
+    LordOS's package engine, then the binder modules. Before it asks root, the SDK compares the plan's download and
+    installed size, plus 1 GB, with the free space under `/var/lib`, and refuses with "There isn't enough free space to
+    download Android ({need} GB needed)" (`androidRoom` in `sdk/androidsysmodel.js`).
+  - **Remove Android completely** still runs `android-remove all`: it stops the person's Android, deletes their data,
+    is an administrator's, and is refused while another person's Android runs. It no longer deletes the images folder
+    behind dpkg; Settings then removes the installed ones of both packages with `pkg-remove` (`androidRemoveNames`).
+  - **Offered** (`lord.android.store.available()`): when the bridge is installed, or when a configured source carries
+    both packages.
+  - **Removed:** the admin helper's `android-image-get` (X11) and `android-image-install` (X2), with the compiled-in
+    URL, the release-key check of the list, the staging folder, their nine error and status texts and two progress steps in every
+    language. Root migration 018 removes their temporary files in `/var/lib/lordos/android/images` (`.sums.get`,
+    `.sig.get`, `.get.lock`, a cut `.system.img.get.part` that could hold gigabytes, and so on). It never touches the
+    images or `.image-info`, and never follows a link. arm64 isn't offered: neither package is built for it.
+  - Design: `docs/ANDROID-IMAGE-PACKAGE.md`; release steps: `docs/RELEASING.md` "lordos-android-image". Tests:
+    `build/droid-admin-test` (the images stay on `all`), `tests/android_sys_model_test.mjs` (room and removal names),
+    `android_offer_scene.mjs` (one `pkg-install` of both packages, never an image download, the free-space refusal,
+    `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks), and `build/pkg-test`
+    (the resolver with the Depends range: the bridge brings the newest image in range, an image of the next series or
+    below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
+- **Files: faster copies** (`server/src/fsops.c` `copy_data`, `Pool`; in development). Each file is now a reflink
+  (`FICLONE`) where the file system can (btrfs, XFS, bcachefs: nothing is copied, the blocks are shared), else
+  `copy_file_range` in 8 MiB chunks (the kernel copies; NFS and CIFS can copy on the server), else the old 1 MiB
+  read/write loop; each way falls to the next on any error (EXDEV, EOPNOTSUPP, EINVAL, ...) from the descriptors'
+  current offsets, so a fallback in the middle of a file loses and repeats nothing, and a real ENOSPC or EIO still comes
+  back from read/write. Files of 1 MiB or less go to a bounded queue served by 4 threads inside the same job (a Cloud
+  account or a network share stays one file at a time); folders, links and larger files are made by the job's walk,
+  in order. The first error or a Cancel stops the walk, the workers and a large file in progress; every worker is joined
+  before a half-done copy is removed or a cross-disk move deletes its source; folder modes and dates are set after the
+  last file is in (a read-only folder still takes its files, and on a failure it stays removable). Progress counters
+  and the cancel flag are atomic. No fsync, as before; O_EXCL, permissions, dates and Machines marks unchanged.
+  Measured on the development PC (10,000 files of 0.5 to 32 KiB, 166 MB, and one 2 GiB file; median of 3; time until
+  the job ends, page-cache writeback not included): with the source not cached, 10,000 files on one NVMe ext4 2.02 s →
+  0.68 s, NVMe to a hard disk 2.13 s → 0.70 s (3.82 s → 2.48 s including the final sync), on one hard disk 16.9 s →
+  13.1 s; with the source cached, 0.26 s → 0.13 s (NVMe) and 0.16 s → 0.06 s (tmpfs). The 2 GiB file takes the same
+  time as before (3.9 s → 3.7 s NVMe, 23.1 s → 22.7 s hard disk): it is bound by the disk. Reflink is tested through
+  `fsops-test`'s hooks only, as there is no btrfs or XFS on the test machine. `build/fsops-test` covers each fallback,
+  a partial `copy_file_range`, a Cancel in a large file and among small files, a read-only folder, preserved dates and
+  an unreadable file (the copy is removed, a move keeps its source).
+
+### Fixed
+- **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
+  from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
+  nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
+  (`core/transferred`, the VFS's own remote, not inside a kept folder), and a pass every 2 s while the account is
+  mounted, answering and not paused frees each one only once its upload has fully ended: not changed again (vfsMeta
+  not dirty), not in `vfs/queue`, not being sent, not open by any process of the person's (and not used in the last
+  10 s), not kept; then `operations/stat` must find the cloud's object with the cached copy's size. Who has what open
+  is looked at again right before the copy goes, and `evict()` reads its vfsMeta once more. A file held back by Pause,
+  offline or still uploading keeps its only copy here; one not clean an hour after its upload stays (Free Up Space
+  frees it); at most 4096 waiting per account, 16 checked per pass. An account in sync (all of it kept) and kept
+  folders are unchanged. `cloud_upfree_step`/`cloud_upfree_verified` in `cloud_pure.c` with 16 checks in
+  `cloud-test`; `tests/cloud_integration.sh` gains 11 checks against a local `rclone serve webdav` (a file held by
+  Pause stays, freed once up and read back, a copied folder of six files all freed and whole on the server, a file
+  still open stays until closed, an upload into a kept folder stays), and its U7 check of an account's state after
+  rclone's crashes reads the state again as it is written now (`disabled` and `offWaiting` come between).
+- **Logs: no rclone error per file LordOS freed (#409).** Keeping a folder of files that had been freed logged
+  "<file>: vfs cache: detected external removal of cache file" as an error once per file, though everything worked.
+  rclone has no call to drop a file from its cache (`vfs/forget` only forgets listings; checked in rclone 1.76's
+  source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
+  it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
+  every other rclone line stays. 4 checks in `logfile_test.mjs`.
+- **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
+  2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
+  dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
+  them instead of the window the person used (TS-1 back), once Markor at 1653x877 instead of 1384x741. Flow ↔ Classic
+  (dark to dark), a mode change alone and an accent change alone kept them. Cause: the theme being left pushed the new
+  mode (and accent) to Android just before `lord.themes.use`, so every Android activity relaunched and drew again while
+  lord-server read nothing from its Wayland clients during the new theme's load and first render (12 to 15 s on the QA
+  VM). Android's connection filled its socket (208 KiB, measured full 6 s into the load), the composer's next request
+  failed with EAGAIN ("Error sending request: Try again"), and it reconnected with new toplevels. Now the context being
+  discarded holds `lord.android.applySettings` from just before the switch changes the mode (released if the switch
+  doesn't happen, or the call throws), and a new context sends its first look 4.5 s after its 5 s tick first ran (a run
+  of the main loop, after the theme's first render), from the tick, to a compositor that answers (`settingsPushAllowed` in `sdk/androidsysmodel.js`, with tests in `android_sys_model_test.mjs`). Checked on
+  the QA VM with the same four apps and the CPU loaded: 6 of 6 switches Luna → Cube → Workspaces → Flow → Luna → Flow →
+  Workspaces kept every id, size and the focus on Settings; Android's queue peaked at 25 KiB (213 KiB, full, before);
+  Android's mode and accent changed 5 to 6 s after each load.
+- **The installer: a LordOS installed beside another system on UEFI boots without its firmware entry (decided by the
+  maintainer 2026-12-21; waits until after 0.8.10.2).** "Beside what is there" (and Advanced keeping an existing EFI
+  partition) put GRUB only in `EFI/LordOS` with a `LordOS` firmware entry; firmware that forgets its entries, or a
+  deleted entry, left the computer with "No bootable option or device was found" (installer QA 2026-12-20, u28; copying
+  GRUB to `EFI/BOOT/BOOTX64.EFI` by hand fixed it). Now, **only when `EFI/BOOT` doesn't exist** on that EFI partition,
+  the installer also copies `EFI/LordOS`'s GRUB to `EFI/BOOT/BOOTX64.EFI` (`BOOTAA64.EFI` on arm64) and writes the
+  marker `EFI/BOOT/LORDOS.TXT` with the copy's SHA-256 (new `server/src/pkg/efifallback.{c,h}`). `mkdirat` itself
+  decides: an existing folder (another system's fallback loader), an empty one or a file of that name, in
+  any case, means nothing is written, renamed or removed there. A copy that fails is logged and removed, and the install
+  goes on (the firmware entry boots); a failed install removes the copy again, only when it is ours and alone in the
+  folder. The dry run lists the copy (`{"op":"efi","folder":"EFI/BOOT"}`, already readable by the wizard, no new
+  strings) only when a read-only probe mount (`mpp_esp_has_boot`) finds no `EFI/BOOT`, or when it can't tell; manual
+  mode's formatted EFI partition, which already got GRUB's `--removable`, now lists that write too. Updates: Debian's
+  `grub2/force_efi_extra_removable` stays false on a shared EFI partition (its postinst would rewrite `EFI/BOOT`
+  without asking whose it is); instead the package engine (`pkg.c`) calls `efifb_refresh` after its dpkg runs, which
+  copies `EFI/LordOS`'s GRUB over the fallback only while the marker is there and the loader's SHA-256 is one it records
+  (the marker holds both hashes during a refresh, so a crash leaves it ours). A loader another system put there, even
+  beside our marker, is never touched again. Systems installed before keep what they have (no migration). Tests: new
+  `build/efifallback-test` (absent → written; existing, empty or a file → untouched; ours → refreshed once; a replaced
+  loader → untouched by refresh and undo; forged marker, symlinked loader, failed write), `build/install-plan-test`
+  (the free/manual UEFI dry run with and without `EFI/BOOT`, and with the EFI partition formatted),
+  `tests/installer_disk_model_test.mjs` (the new lines read by `apps/installer/diskmodel.js`). `docs/ISO.md`,
+  `docs/PACKAGES.md`, `grubmeta.h`, the paper (§5.6), `docs/PAPER-VALIDATION.md` and the installing feature page say
+  the new rule.
+- **Files: searching a big home folder no longer freezes Files and the desktop.** `lord.fs.search` walked the folder on
+  `lord-server`'s interface thread (up to 100,000 entries, 10 folders deep, with no time limit), so typing in Files'
+  search field held input, painting and every window until the walk ended. Files now searches through the new
+  `lord.fs.searchAsync` / `searchNext` / `searchCancel` (`server/src/fssearch.c`): the same walk (`fsops.c`
+  `fs_search_open` / `fs_search_step`, which `lord.fs.search` now also runs, so its answers are unchanged) runs in
+  slices of at most 120 ms or 100 hits on `fsasync.c`'s workers as `FSA_FN` jobs, and the list fills as the hits come.
+  A new keystroke (before the 280 ms pause that starts the new search), leaving the search, closing Files or another
+  scope cancels the walk that runs; a running slice stops between two entries. A change made from Files (a hit renamed,
+  moved to the Trash, a file added) searches again behind the hits shown and swaps them in when that walk ends. The limits stay `lord.fs.search`'s
+  (300 hits in Files, 10 folders deep, 100,000 entries, no hidden names, no links followed, no other filesystem, cloud
+  and network mounts never walked) plus a 10-second limit (30 s at most). The search bar says "Searching…" while it
+  runs, "Showing the first N results; type more of the name to narrow it down" when the limit or the 100,000 entries
+  cut it short, and "Stopped after N s; there may be more results" when the time did (three new `files.*` texts in
+  all 35 languages). No new exception: the folder is resolved and checked on the worker by `fsops_resolve_readable`,
+  as `lord.fs.search` does; only names, sizes and dates come back; JS passes only a search id, and at most four
+  searches are held at once so they never take all six file workers (a fifth is `fs.busy` unless one was left idle
+  for 5 s). Isolated apps (no broker verb) and Search's file results keep the synchronous call. Tests:
+  `build/fssearch-test` (48 checks: hits in several slices, the same count as `lord.fs.search`, depth, limit, the time
+  limit with a test clock, cancel between slices and during one held on its worker, `/proc` and a missing folder
+  refused as before, an empty or over-long text, the four-search cap and the idle drop, and the 100,000-entry stop of
+  the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
+  slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
+  errors, the fallback, and the search bar's notices).
+- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
+  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
+  so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
+  machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
+  each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
+  squash-guest:0:<your uid>:4294967295` and the same for the gid (approved by the maintainer on 2026-12-20; AGENTS.md):
+  whatever any guest user creates belongs to your account on this computer, never to another id, and your files show in
+  the guest as the machine's *owner in the guest*, who works there as on a disk of its own (rewrite in place, folders
+  with files, `cp -r`, `chmod`). The other guest users can create, copy and delete files, but not rewrite them nor fill
+  folders they made; the guest's root can do everything. The `host:` part is left out when the owner is your own uid.
+  The owner is per machine, 1000 by default (`machine.json` schema 24 `share_owner_uid`/`share_owner_gid`, each 1 to
+  60000; 0, 65534 and anything else refused), in Configure → Sharing → "Owner in the machine", or `lord-vm --set DIR
+  --share-owner UID:GID|default`; `lord-vm --share-owner DIR UID:GID` also works while the machine runs (`VM_OWNER` to
+  its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
+  (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
+  machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
+  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). Both places warn that this takes
+  rewriting away from uid 1000 (a Linux guest's first user): with another owner, everything there shows as the owner's
+  in the guest, so uid 1000 can no longer change any file there, neither the owner's nor its own, only add and delete
+  (`machines.cfg.shareOwnerWarn`, shown under "Owner in the machine" whenever the owner isn't 1000 and after the
+  offer's question; `vm_model_test.mjs` checks it names the owner and 1000). New strings in all 35 languages. The
+  command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
+  `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
+  the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
+  `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
+  the options gets the command line from before, and the machine's log says why a guest user of another uid can't
+  create files. Checked on a real Debian 13 guest under KVM started by this build's lord-vm on a fresh Debian 13 VM
+  (virtiofsd 1.13.2, host uid 1000; guest users 1000, 1001, 1002 and root): before, "Invalid argument"; the agent
+  listed 1000 and 1001 and lord-vm offered 1001; `lord-vm --share-owner` while it ran saved it; at the next start uid
+  1001 had full use, 1000 and 1002 the limits above, root's `chown` worked, and all 21 files on the host were the
+  account's. The window's Use and Restart is covered by the theme build and `vm_model_test.mjs`, not yet run on a
+  desktop. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
+  writes".
+
+### Documentation
+- **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated
+  2026-12-21).** Three report files join `web/content/hardware/reports` byte for byte (`index.json`):
+  - **#487, ASUS K53SV** (0.8.10.1-beta, installed on a mechanical disk, legacy BIOS): Core i3-2310M, Intel HD
+    Graphics 3000 (Sandy Bridge, `8086:0116`) composing on the GPU, the 1366×768 LVDS panel, Intel Wi-Fi, audio, power
+    and isolation all *works*. The first accepted report with the optional toolkits section (98.6 %; Qt 5 and Qt 6 on
+    native Wayland at 93.4 % and 94 %, drag and drop failed). Its NVIDIA GT 540M (Fermi, `10de:0df4`) is on the PCI bus
+    with no driver bound, so it is the second hybrid laptop.
+  - **#415, ASUS M3N78-EM desktop** (0.8.9-beta, a live session from USB): Athlon 64 X2 5200+ (K8), the GeForce 8300
+    chipset graphics (C77, Tesla, `10de:0848`) on `nouveau` composing on the GPU (`NVAA`), a 4K Samsung TV on HDMI at
+    1920×1080; everything present works. The oldest CPU generation reported, the first NVIDIA chipset graphics and the first
+    report file made in a live session.
+  - **#366, VirtualBox** (0.8.10-beta, upgraded in place): VMSVGA (`vmwgfx`) composed on the CPU (`llvmpipe`, GPU
+    *limits*) and a virtual screen without EDID (display *limits*); storage, Ethernet, audio and isolation work. Listed
+    under "Virtual machines"; the reporter's SMB shared folders not opening from Files is noted as open (#390).
+  Two graphics card reports go to the doc and the draft tested-graphics-cards page (`web/content/hardware/gpus.*.md`):
+  **#489** (sent three times with #485 and #486), a GeForce GTX 650 (GK107, Kepler) on `nouveau`, composed on the GPU
+  (`NVE7`) and smooth, the second Kepler card on `nouveau`; and **#457**, a GeForce 210 (GT218, Tesla) on `nouveau`,
+  smooth, whose report doesn't say how it was composed (NVIDIA's legacy 340 driver isn't in Debian 13). Both stay
+  *Experimental*. `assets/hwreport/snapshot.json` is rebuilt (22 reports, 134 device entries; not signed here) and
+  `tests/hwreport_test.mjs` expects it (228 checks). Counts: 40 physical machines (18 with a report's data, 12 from
+  other issues, 9 graphics card reports), 5 virtual machines, 40 people; 24 Intel, 5 AMD and 7 NVIDIA GPUs; 24 Intel
+  and 4 AMD CPUs; 18 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and
+  `docs/GPU.md` follow.
+
+### Added
+- **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
+  last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
+  app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where
+  they were and sends the then-empty folder to the Trash; the name typed in the new folder's field belongs to the same
+  entry). Undoing a send to the Trash puts the items back from the Trash where they were; undoing a copy sends the
+  copies to the Trash, never deleted, and Redo puts them back from there; a copy that replaced an item (the #263
+  dialog's Replace) brings that item back from the Trash too. The menu names the operation ("Undo Move to Trash"), and
+  the status line says what was undone or redone. Nothing is ever overwritten: before any step, every step is checked
+  against the disk as it will be when the steps before it have run, and the whole undo or redo is refused, with the
+  reason and the name, when its target changed meanwhile: the item is gone, its name is taken, its folder is gone, a
+  different item now has that name (its birth time differs), a new folder is no longer empty, the item left the Trash,
+  or a copy or move is still running there (that one is kept, to try again; Undo also waits while a copy of this window
+  is running). lord.fs refuses a taken name natively as well (`RENAME_NOREPLACE`, `fs.trashRestoreExists`, the copy
+  jobs' `fs.exists`). Deleting for good and emptying the Trash are never in the history and keep their warning. Only
+  the person's own places: what is on a Cloud account or a network share isn't recorded (their servers can't refuse a
+  taken name for sure, and a cloud's delete isn't a Trash). An undone move across disks runs as a move job to that
+  exact place. No new native, broker verb or `lord.fs` exception: the same rename, Trash and restore Files already
+  used. A Delete costs nothing more: the trash id of what it sent is looked up only when it is undone (the entry with
+  that original path sent within the Delete's own moment). An undone move across disks runs the steps after it only
+  once its job ended well, and every item that comes back is stamped again, so a later redo never acts on a different
+  item that took the name. Two asks for the same item and place (a paste pressed twice while the first waits) each keep
+  their own batch. For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
+  jobs (`sdk/fileops.js`) now tell a caller which of its items ended well (`onDone`, by job id, settled on a failure,
+  a cancel or a start that failed too), and Replace keeps the trash id of the item it sent away. The logic is pure
+  (`sdk/fileundomodel.js`: the history, the plan and its checks; `tests/file_undo_model_test.mjs`), the window's glue
+  is `apps/files/undo.js`, and `tests/files_undo_scene.mjs` drives the real Files component over a disk in memory
+  (Delete then Ctrl+Z and Ctrl+Shift+Z, a taken name refusing the undo with nothing touched, a dragged move undone and
+  redone). Texts in all 35 languages.
+
+## [0.8.10.2-beta] - 2026-12-21
+
+The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
+native app and Mail's sending is always the person's (Hands); Wayland limits per app (open files, a flood, a busy
+client); Files lists folders of more than 5000 items whole and shows files created outside it; unsaved work in the
+Text Editor, PDF Viewer, Photos, Mail, Contacts, Calendar and Databases survives a language or style change; local
+calendars and reminders survive a reboot (#503); the login screen no longer freezes after a wake with Broadcom Wi-Fi
+(#369); the installer erases a whole disk again and Install works after the password was cleared (#396); the Store
+installs Disk Formats again (#462); and the fixes of the QA rounds and of both release candidates. **Android apps are
+not part of this release**: they stay in development (no `lordos-bridge-android` package, no Android image; the Store
+and Settings no longer offer it), and the Android entries below are labelled "in development". Its arm64 images and
+packages follow in the same release.
+Themes pinned to LordOS-themes-official@0a5b07a72d3c.
+The paper's edition of 2026-12-21 ("0.8.10.2 Beta"), the Desktops, Mail and Calendar and Private by design pages and
+the FAQ describe it.
 
 ### Security
 
@@ -543,41 +811,308 @@ In development (the latest release is 0.8.10.1-beta).
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
-
-- **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
-  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
-  so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
-  machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
-  each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
-  squash-guest:0:<your uid>:4294967295` and the same for the gid (approved by the maintainer on 2026-12-20; AGENTS.md):
-  whatever any guest user creates belongs to your account on this computer, never to another id, and your files show in
-  the guest as the machine's *owner in the guest*, who works there as on a disk of its own (rewrite in place, folders
-  with files, `cp -r`, `chmod`). The other guest users can create, copy and delete files, but not rewrite them nor fill
-  folders they made; the guest's root can do everything. The `host:` part is left out when the owner is your own uid.
-  The owner is per machine, 1000 by default (`machine.json` schema 24 `share_owner_uid`/`share_owner_gid`, each 1 to
-  60000; 0, 65534 and anything else refused), in Configure → Sharing → "Owner in the machine", or `lord-vm --set DIR
-  --share-owner UID:GID|default`; `lord-vm --share-owner DIR UID:GID` also works while the machine runs (`VM_OWNER` to
-  its lord-vm). It takes effect at the next start. The agent's transfer mount script now lists the guest's people
-  (`mounted 1000:1000 1001:1001`): when exactly one of them has a uid other than 1000 and isn't the owner yet, the
-  machine's window asks "The user with ID 1001 in this machine can't change what they save in the transfer folder. Make
-  them the owner?" with Use and Restart and Not Now (`VMN_OWNER`, once per run). Both places warn that this takes
-  rewriting away from uid 1000 (a Linux guest's first user): with another owner, everything there shows as the owner's
-  in the guest, so uid 1000 can no longer change any file there, neither the owner's nor its own, only add and delete
-  (`machines.cfg.shareOwnerWarn`, shown under "Owner in the machine" whenever the owner isn't 1000 and after the
-  offer's question; `vm_model_test.mjs` checks it names the owner and 1000). New strings in all 35 languages. The
-  command line is built in `vm/vmvfsargs.h`, with its test (`build/vmvfsargs-test`: the exact arguments and order,
-  `host:` left out when the owner is your uid, the owner's range, only your ids on the host side, the `--help` check,
-  the suggestion's parsing); `build/xferguest-test` checks the people list, `build/vm-test` schema 24,
-  `vm_model_test.mjs` the Configure fields. lord-vm reads virtiofsd's `--help` once per start: an older virtiofsd without
-  the options gets the command line from before, and the machine's log says why a guest user of another uid can't
-  create files. Checked on a real Debian 13 guest under KVM started by this build's lord-vm on a fresh Debian 13 VM
-  (virtiofsd 1.13.2, host uid 1000; guest users 1000, 1001, 1002 and root): before, "Invalid argument"; the agent
-  listed 1000 and 1001 and lord-vm offered 1001; `lord-vm --share-owner` while it ran saved it; at the next start uid
-  1001 had full use, 1000 and 1002 the limits above, root's `chown` worked, and all 21 files on the host were the
-  account's. The window's Use and Restart is covered by the theme build and `vm_model_test.mjs`, not yet run on a
-  desktop. docs/VIRTUALIZATION.md 6.7, "Who owns what the guest
-  writes".
-
+- **RC2-01: About LordOS credits the Android image only where Android is (QA RC2, after 0.8.10.2-beta).** The line
+  "LordOS's Android image is based on LineageOS and the Android Open Source Project" showed at the bottom of About in
+  a release that ships without Android. It now shows only while Android is installed or offered on this computer
+  (`androidSys.offered`: `lordos-bridge-android` installed, or `lord.android.store.available()`), the same fact the
+  Store and Settings → Android use since RC1-01 (`apps/about/index.jsx`). The paper (en, es, pt, §10.3) says so, with
+  its row in `docs/PAPER-VALIDATION.md`.
+- **RC2-02: Store → Disk Formats speaks the person's language (QA RC2).** The licence page before installing was headed
+  by the catalog's English name ("Disk Formats" in a Spanish session): every page of an Apps LordOS catalog item now
+  takes the item's own translated name (`look.title`, `store.native.<id>.name`), the licence page, the optional
+  drivers' job and the "not in the lists" page too (`apps/store/ai.js`); its card in Store → Commercial and the
+  catalog search carry that name and open the same Apps LordOS page (`nativeOfPackage`, `apps/store/index.jsx`). The package page said "Size on disk: 0 B"
+  for `lordos-disk-formats`, a package that holds only a marker file and declares no installed size (its drivers are
+  its dependencies): a size that is not above zero is now unknown and left out, on every package page
+  (`knownSize`). Its Description was the package's English control text in every language: an Apps LordOS item's
+  package text (LordOS's repository has no translations) now shows only in English, since the item's translated
+  summary is already under its name (`ownDescription`, `apps/store/lordosmodel.js`, `apps/store/debian.js`).
+- **RC2-03: Calendar and Reminders say when the session keyring is locked (QA RC2).** After an automatic login whose
+  keyring prompt was cancelled, lord-maild can't open the encrypted local calendars and reminders (nothing is lost:
+  it writes nothing until the key comes), but the apps showed an empty "Personal" and an empty list with no reason,
+  and saving said "Could not save. Try again.", which could never work. Both now read lord-maild's `status` (its
+  `cache: "locked"`, allowed to every PIM app by `sec/brokermail.c`) and, once it has stayed locked for 20 s (lord-server
+  retries the key every 15 s after the first minute, so someone who has just unlocked is never told to unlock), show "Your calendars are encrypted" / "Your reminders are
+  encrypted" with how to open it: lock the screen and unlock it with the password, or log in with the password. The
+  note goes by itself when the keyring opens (lord-maild's unlock sends `pim-changed`; while locked the apps also ask
+  every 3 s). A refused save while locked now says "Can't save while the session keyring is locked. Unlock it with
+  your password and try again." (`sdk/pimlockmodel.js`, `sdk/calendar.js` `usePimLocked`/`pimCache`, new keys
+  `calendar.lockedTitle/lockedHint/lockedSave` and `reminders.*` in all 35 languages). No button opens the keyring
+  from these windows: they are isolated apps, and asking the session's keyring prompt from one would need a new
+  broker verb, which is not approved. No change to how lord-maild reads or writes.
+- Tests: `tests/rc2_low_scene.mjs` (About with Android absent, offered, installed; the Disk Formats licence and package
+  pages in Spanish and English; Calendar and Reminders locked and unlocked; a refused save while locked and while open; 8 of its first 19 checks fail before the fix),
+  `tests/pim_locked_test.mjs` (15 checks), `tests/store_lordos_test.mjs` (+11 checks).
+- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
+  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
+  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
+  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
+  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
+  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
+  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
+  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
+  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
+  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
+  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
+  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
+  it failed in the unseen session before the fix.
+- **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
+  "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
+  every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
+  CPU and the store's helpers. Turning it on could only fail: "the server answered 404" for the images on a fresh
+  install, "No package named lordos-bridge-android" where they were there. Availability now comes from facts:
+  `available()` is true only when `lord-droid` (the `lordos-bridge-android` package) is installed, or a configured
+  source carries that package for this computer (a candidate in lord-server's package index, new
+  `js_pkg_has_candidate()` in `js_pkg.c`). Otherwise Android is in development on that system: the Store keeps its
+  "Soon" row with no Android catalogue, and Settings → Android says "Soon" with a note that Android apps arrive in a
+  later version, and no switch (`androidsysmodel.js androidOffer`: `on`, `soon`, `needsPc`, `off`; new
+  `android.settings.soon` text in all 35 languages). `turnOnAndroid()` refuses before downloading anything there.
+  `androidSys.offered` is read again on the Android tick, and the Store starts its Android apps when it turns true, so
+  a source that starts carrying the package (the later Android release), or the package being installed, needs no new
+  session. Where the bridge is installed (the maintainer's PC) everything works as before. Tests: the model's cases
+  (`android_sys_model_test.mjs`) and a new scene (`android_offer_scene.mjs`, 13 checks: Settings and the Store with no
+  source, then with one, then installed, then arm64).
+- **RC1-02: Files' status bar with a folder of 60 000 items.** The cap notice ("Only part of this folder is shown
+  (limit: 50,000); it has more items.") was joined into the status bar mid-sentence (", Only…", "items.,"), ran under
+  the zoom slider and the count read "50000". The notice stays in its own bar over the items (outside every app skin
+  region); the status bar keeps the count, the selection and the free space, with the counts in the language's number
+  format ("50.000 elementos", "50,000 items"), and its text now ends in "…" before the zoom control instead of under
+  it. `sdk/i18n.js` `t()` takes `plural` (the number that picks the plural form) for a `{count}` that comes already
+  formatted. Test: `tests/i18n_plural_test.mjs` (en, es, pt).
+- **RC1-03: Mail's list title clipped at its start.** "Todas las bandejas de entrada", aligned to the end next to the
+  Focused/Other tabs and wider than the room left, lost its first letters ("odas las bandejas…"). It now shrinks and
+  ends in "…" (`minWidth: 0`, `textOverflow: 'ellipsis'`).
+- **RC1-08: Mail blamed the server for an agent's refused delete.** An agent's delete in the Trash (person-only since
+  HC-1) showed "The server didn't make that change, so Mail left it as it was: hands.refused". A `hands.refused`
+  answer now shows Mail's own person-only line ("Only you can do this: an AI agent's input never can.", existing
+  string, all languages). Test: `tests/mail_action_model_test.mjs`.
+- **RC1-10: Monitor listed the network connectors as "exe".** lord-server starts its connectors (lord-net-sql,
+  lord-net-store, lord-net-mail, lord-net-android-store) through `/proc/self/exe`, so the kernel names them "exe". The
+  Processes tab, Get Info and the connections list now show argv[0]'s base name when the kernel's name is "exe", or
+  when it is the 15-character cut of argv[0] ("lord-net-androi" → "lord-net-android-store"), and only when argv[0] is a
+  plain name (`proc_display_name`, `server/src/monitor/procctl.c`; the protected-process checks still use the kernel's
+  name). Test: `build/procctl-test`.
+- **PDF Viewer and Photos: closing a window with unsaved work asks first (QA 0.8.10.2 RC1, RC1-07).** PDF annotations
+  or form values not saved in a copy, and a Photos edit not saved as a copy, were lost at the close (the red button,
+  the Dock's Close, an agent's `close_window`) with no question; the Text Editor asked. A new SDK hook,
+  `useUnsavedClose(dirty, { name, saveLabel, onSave })` (`sdk/components.jsx`), takes the same `dirty()` the app gives
+  `useUnsavedWork` and sets a close guard that shows "Save changes to “name”?" with Don't save (the person's own press,
+  `final`), Cancel and the app's own save ("Save a copy", "Save as copy"): the window closes only once the copy is
+  written (both apps' save now answers whether it was), and stays when it couldn't be. The sheet is a dialog, so
+  `close_window` tells an agent the window is asking. A guarded window that is minimized comes forward when its close
+  is refused, so its question is seen (`wm.close`). New strings `shell.unsavedClose.*` in all 35 languages (the
+  Editor's own wording). Tests: `pdf_carry_scene.mjs` and `photos_carry_scene.mjs` (closing asks, Cancel keeps the
+  work, Don't save and Save as copy close; a clean window closes at once), failing before.
+- **Photos: a crop came back lost after a theme switch made with the window minimized (RC1-05).** The crop is kept in
+  the picture's pixels and turned into the viewer's when the window opens again, through the size of the viewer's
+  box. The new theme opens a minimized window and minimizes it before its first layout (`display: none`), so that
+  box was 0 × 0 and the crop became 0 × 0: the picture was back at its whole size. Now the carried crop waits for a
+  laid-out box, and a window that has none carries the last crop it showed. Test: `photos_carry_scene.mjs`.
+- **A minimized Mail window (or any window lord-server keeps connected: Linux, Android, isolated apps) came back shown
+  after a theme switch (RC1-06).** The LordOS app windows' minimized state already went in `themeReopen`; the windows
+  lord-server announces again had nothing. `themes.use` now saves which of them were minimized
+  (`settings.themeMinimized`, by surface, read and emptied once by the new context and put back if the switch didn't
+  happen) and each is minimized again as it is announced (`sdk/themestack.js`, `sdk/themestackmodel.js minimizedOf`).
+- **Mail: after a live change of language a compose window's title became "Mail" (RC1-04).** On a language change
+  the SDK put the app's name over the title of every isolated app window (`sdk/wayland.js`); the compose window's own
+  `setTitle` changed nothing (its title was the same), so the subject never came back. Now lord-server's last title for
+  each window is remembered, and only a window titled with nothing or its app id gets the app's name in the new
+  language. Test: `surface_carry_scene.mjs` (new, in `make test` for Flow, Classic and Workspaces), with RC1-06.
+- **lord-doc helpers were left running after theme switches (RC1-09).** A theme switch discards the JS context
+  without running its windows' close, and nothing closed its lord-doc sessions: every switch made with a PDF open left
+  its helper behind (QA counted three, about 86 MB, with no PDF window open). `js_shutdown` now ends them with the
+  context (`doc_close_all`: the helpers end, the events left for that context are dropped, its images and blobs
+  released; ids keep counting so nothing late matches a new session), and the next context starts its own. Test:
+  `tests/theme_switch_headless.sh` round 5 (a theme opens a PDF session, switches; no lord-doc child is left), failing
+  before.
+- **The Store could not install Disk Formats: "lordos-disk-formats depends on exfatprogs, which cannot be installed"
+  (#462).** exfatprogs is in Debian 13's main and apt installed it; the plan fails with exactly this message when the
+  package engine's own index lacks Debian's main (inferred: the report has no logs; with trixie's main in the index the
+  0.8.10.1 ISO's status plans exfatprogs fine). On a fresh 0.8.10.1 ntfs-3g, dosfstools and lordos are already
+  installed, so exfatprogs is the one name the item needs from main. How the index loses main: when one list download
+  fails (a dropped connection on a slow link, a mirror hiccup), pkg-update still writes the index from the lists it has
+  and reports "updated with problems", and it also saved the sources summary, so the next update, with every InRelease
+  unchanged (trixie's main changes only at point releases), answered "up to date" and never fetched the missing list
+  again. Now an update rebuilds whenever a Packages list the index is built from is not on disk, and an index built with
+  a missing list drops the sources summary (`pkg/pkg.c`). Building such a partial index also showed a use-after-free in
+  the root helper: `idxb_write` parsed each package's Provides straight from the string table while interning the
+  provided names into the same table, and when a name was new (as in an index without main) the table moved under the
+  parser; pkg-update crashed (SIGSEGV) or could read freed memory. The Provides text is now parsed from a copy
+  (`pkg/idx.c`). Checked by hand in a chroot of the 0.8.10.1 ISO's system with trixie's main Packages download refused
+  once: the old engine crashed building the partial index; with only the `idx.c` fix it said "updated with problems",
+  then "up to date" with the issue's message; with both, the next update fetched the 19 missing lists and the plan
+  installs exfatprogs. Tests: `build/pkg-test` `test_disk_formats` (a fixture modeled on trixie's and lordos.org's
+  entries and the ISO's status: without main, the issue's message; with main, exactly exfatprogs and
+  lordos-disk-formats; 4,000 provided names that grow the string table, each still pointing at its package), and a new
+  `build/pkg-asan-test` suite, the whole pkg-test under AddressSanitizer, which fails on the old `idxb_write`. The
+  refetch in `pkg.c` has no automatic test (pkg-update has no seam for a local repository and a fixed PKG_DIR).
+- **The login screen froze after a wake on a laptop with Broadcom (brcmfmac) Wi-Fi (issue #369).**
+  `lord.net.interfaces()` read `/proc/net/wireless` and asked nl80211 and rtnetlink on lord-server's only thread. A
+  Wi-Fi driver that hangs after resume leaves that read in D state (holding the RTNL lock), and every click and key
+  froze with it, on the login screen (its LAN address) and on the desktop (menu bar, Control Center, widgets). Now
+  `lord.net.interfaces()` and `lord.net.routes()` are read on a worker thread (`server/src/net/netcache.c`): the
+  interface's thread waits for a fresh answer at most 200 ms and otherwise gets the last list it had (`[]` before the
+  first one). A read that stays stuck holds one thread and is not waited for again; no second read starts until it
+  returns, and the next call after it does reads fresh. The table of root's network daemons in `/proc` that the read
+  uses is now kept under a lock, and the netlink sequence counter is atomic. New suite `build/netcache-test`: a source
+  blocked like the hung driver leaves the caller waiting at most the bound and then answering at once (with the old
+  synchronous read the same test hangs).
+- **Calendar and Reminders: local calendars, events and reminders vanished after a reboot (issue #503).** They are
+  kept by lord-maild in Mail's encrypted cache (`~/.local/share/lordos/mail/pim/`, sealed with the key in the session
+  keyring; not the apps' `appdata` folders). lord-maild starts with the session, usually before the keyring opens, so
+  its cache starts "locked" and the key comes a few seconds later (`MQ_CACHEKEY`). Calendars were read only once, at
+  that locked start: nothing could be opened, the three empty first-run collections ("Personal", "Reminders",
+  "Contacts") stood in, and when the key came only mail accounts were synced again. The apps showed empty calendars,
+  and the next change wrote that empty list over what was on disk (the collection list and the default calendar's and
+  list's index), so the data of the earlier session was lost for good. Now, when the key comes, lord-maild reads the
+  calendars, reminders lists and address books it kept, under the same lock that guards every save (no save runs in
+  between), fills the collections in place (a sync thread may hold one), drops a first-run placeholder that held
+  nothing when the disk has one of its kind, writes a collection made while locked, and tells the apps everything
+  changed (`pim-changed` `all`). While locked, deleting an item or a collection no longer removes a file or folder an
+  earlier session kept under the same name. New test: `tests/mail_fixture/pim_persist_scenario.py` (in `make test`),
+  the real lord-maild through `maild-cli`, whose `mail_cache_key` now plays a keyring that opens late
+  (`LORD_TEST_CACHEKEY`, `LORD_TEST_CACHEKEY_LOCKED`; a test tool, never installed): calendars, an event, a reminder
+  and a rename survive two restarts with a late key, a calendar made while locked is kept, and no placeholder is left
+  beside them. It failed before the fix (10 checks). Collections already overwritten on an affected system are not
+  restored by this change.
+- **The installer: Install did nothing after the password was cleared.** The account's password and its repeat are
+  secret fields that lord-server wipes five minutes after they were opened (a security limit, unchanged). Pressing
+  Install in "Install LordOS now?" after that went back to the account's step but left the confirmation on top, so the
+  press seemed to do nothing. Now the confirmation closes and the account's step says, in red, that the password was
+  cleared for safety (after five minutes, or after an attempt to install) and must be typed again in both fields; the
+  sentence goes away once the step is left. New string `installer.user.passAgain` in all 35 languages. Tested in
+  `tests/installer_secret_scene.mjs` (the first start's wizard: the sentence shows, then goes) and in the installer's
+  Advanced scene (`tests/installer_advanced_scene`, the confirmation closes).
+- **The installer could not erase a whole disk (since 0.8.10-beta, reported by a user).** In the summary of an
+  "Erase the whole disk" install the dry-run list read "1. Partition table: sgdisk --zap-all /dev/sda", then an empty
+  "2. Partition table:", and the red "Part of the installer's answer couldn't be read, so Install stays off", so Install
+  never turned on. `install.c`'s dry run says two writes for an erase that the wizard didn't know: `wipe` (`wipefs -a`
+  on the disk), which `apps/installer/diskmodel.js` didn't list among the ops it reads, so it counted as unreadable;
+  and the new table's layout line (`{"op":"table","layout":"efi+root"|"biosboot+efi+root","dev":…}`), which has no
+  command, so the sentence came out empty. Now `diskmodel.js` reads `wipe` and puts every write in words itself
+  (`dryMessage`, which the summary uses): "Erase the old file system and partition signatures on /dev/sda: wipefs -a
+  /dev/sda" and "New partition table on /dev/sda: a BIOS boot partition, an EFI system partition, then LordOS in the
+  rest" (on arm64 without the BIOS boot partition). A write without the fields its sentence needs, or a layout without
+  its sentence, is counted as unreadable instead of shown as a blank line. Three new strings in all 35 languages
+  (`installer.dry.wipe`, `installer.dry.layoutEfi`, `installer.dry.layoutBios`). The Advanced and "beside" plans were
+  checked against the same list (table with a command, format, fstab, copy, swapfile, efi, nvram, biosgrub, bootcode)
+  and were already readable.
+  - **Why the tests missed it.** `tests/install_plan_test.c` had golden lists only for the Advanced and free-space
+    plans, never the erase plan; `tests/installer_disk_model_test.mjs` had no dry-run case; and the installer scene's
+    stand-in for install-run wrote its own lines in JavaScript and had no erase plan. Now the C test has the erase plan's
+    exact list (sda with a swap file, nvme0n1 without), and the node test reads `install.c`'s `dry_run()` and fails on
+    any op or table layout it can say that `diskmodel.js` doesn't read (both `INSTALL_BIOS` branches, whatever the test
+    machine's architecture), feeds the erase lists of x86-64 and arm64 and the other plans' lines through the collector,
+    and checks that every placeholder of every sentence gets a value in all 35 languages. The scene's stand-in answers an
+    erase plan with the real lines.
+- **PDF annotations, Photos edits, Mail drafts, contacts, events and Databases forms survive a language change and a
+  theme switch (TL-1 follow-up, 2026-12-20; data loss, medium).** After the Text Editor fix below, the other apps that
+  keep unsaved work only in a window's React state still lost it on a live change of language or region, and PDF and
+  Photos lost it on a theme switch too (Settings asked first, but Switch anyway dropped it). Each now hands its work over
+  with the same `wm.setUnsavedWork` carry and takes it back once with `takeCarried(id)`:
+  - **PDF Viewer**: a journal of what was done to the document (each annotation as it was sent to lord-doc, the form
+    values in the order they were set, a note being typed, a stroke not finished) is played again on the same file when
+    the window opens it again, so Undo still takes the annotations back in order and the status line still says
+    unsaved. The document's password is never carried: a protected file asks again and the work waits (still carried on
+    by a further remount) until it is open; a file that can no longer be opened drops it. A value typed into a password
+    field of the form never goes to the theme-carry file: such a window carries nothing (Settings asks before a theme
+    switch, as before) and keeps its journal in memory only for a change of language. `apps/pdf/carrymodel.js` checks
+    what comes back.
+  - **Photos**: the edit (brightness, contrast, proportion, new size, rotation) and its crop, carried in the picture's
+    own pixels and mapped back once the picture's size is known; the window reopens the same picture with its
+    neighbours (`apps/photos/carrymodel.js`). A window that carried keeps its picture even when its arguments name the
+    one it first opened, and a picture that was shown alone (a note's attachment, GitHub #238) comes back alone.
+  - **Isolated apps** (Mail, Contacts, Calendar): their host (`runtime/app-host.js`) remounts the app on a change of
+    language as the theme does, and now calls the same `carryAcrossRemount` first. A compose window carries its draft
+    as a crash copy does (`srcOf`: recipients, subject, body in every format, options, its recovery slot) and stays
+    unsaved; the files it attached and the pictures in it are open descriptors, left open for the window that mounts
+    again and closed if none takes them within 6 s, and its recovery slot is claimed again only once the old window gave
+    it back. A contact or an event being edited comes back with what was typed. A theme switch never touched these apps
+    (their own processes). The isolated apps' bundles take the SDK from the host (`__lordos.require`), so the host's
+    `carryAcrossRemount` and the apps' `takeCarried` are the same instance; the scenes drive the apps under the theme's
+    `LocaleRoot`, not the host itself.
+  - **Databases**: a connection form with edits and a table's structure changes waiting for Apply are kept in memory
+    across the remount (`onBeforeThemeSwitch`, which `carryAcrossRemount` runs first) and put back once; they still
+    count as unsaved. Query text typed and not run since now counts as unsaved too (it stays with its tab across a
+    change of language, but a theme switch closes the connection), so Settings asks before a switch.
+  Still lost on a change of language: a single Databases cell being edited or a row being added, and a Reminders title
+  being typed (short, transient edits); the structure stash has no test of its own.
+  Notes saves itself (its store writes before the remount), the Terminal keeps its sessions in stores, and the Text
+  Editor was fixed below. Tests (each fails without its fix): `tests/pdf_carry_scene.mjs` (a note made with the note
+  tool, three language changes, then a theme switch through `encodeCarry` → `decodeCarry` into a fresh window and Undo
+  there), `tests/pdf_carry_model_test.mjs` (13 checks), `tests/photos_carry_scene.mjs` (a crop and the brightness, the same way), `tests/pim_carry_scene.mjs`
+  (Calendar and Contacts), `tests/mail_compose_carry_scene.mjs` (rich and plain text), `tests/databases_carry_scene.mjs`.
+- **Files: a folder of more than 5000 items is listed whole, off the interface's thread, and a cut list always says so
+  (2026-12-20).** A local or network folder was listed with `lord.fs.list` on lord-server's only thread, which stopped
+  at 5000 entries in `readdir`'s order and only then sorted: in a folder of more, Files showed 5000 arbitrary files with
+  no word, as if the rest had vanished (the "first 5,000 items" line showed only in a Cloud account, and only when the
+  listing had exactly 5000), and a slow USB disk or NFS share froze the desktop while it was read. Now:
+  (1) every folder is listed on `fsasync.c`'s workers with the new `lord.fs.listAsync(path, { all: true, lean })`, whole
+  up to 50 000 entries (`FSA_LIST_ALL_MAX`, and at most 24 MB of answer), and the answer says `truncated` past that;
+  a local folder's answer is lean (only `lord.fs.list`'s fields, about a third of the JSON). `lord.fs.list` (still
+  5000, on the thread) and `lord.fs.trashList` (5000 a trash) now say `truncated` too, and `fstrash_list` no longer
+  counts `.` and `..` (a trash of 5000 listed 4998). (2) Any cut list shows a bar over the items and a line in the
+  status bar, in every kind of place: a folder or the Trash ("Only part of this folder is shown (limit: N); it has
+  more items."), a search past its 300 results, an archive lord-doc listed in part (`files.status.listCapped`,
+  `searchCapped`, `archiveCapped`, in all 35 languages; Cloud's old `listCapped` key is gone). (3) The ceiling is the
+  desktop's JS heap (256 MB for the shell and every app): measured in a headless lord-server, a folder of 100 000 files
+  drew in a single window, but a second window ran the heap out (QuickJS throws `null` then and the window fell), so
+  the ceiling is 50 000. To keep 50 000 smooth: each name's sort key (`sdk/collate.js` `nameSortKey`, a string whose
+  plain order is `compareNames`', also past U+FFFF) is made 4000 names at a time as the listing arrives and the list
+  is sorted without a comparison function (sorting 100 000 names with `compareNames` took 8 s, then 3.7 s with its
+  numbers compared in place; now about 50 ms plus the keys); a listing drawn again keeps its array and its sorted order
+  (`sortEntries` keeps the last orders of a list); the icon view no longer makes an empty box per card out of sight
+  and the list view no longer makes every row's element before keeping those in sight (both made one per entry: at
+  20 000 entries the icon view took 10.5 s and the watchdog stopped it again and again); the column view's columns
+  draw only what is in sight too; the selection is looked up by path instead of a walk of the whole list on every
+  draw; Cloud's status hook no longer joins every path on every draw; the listing gets each entry's path once instead
+  of a copy of every entry per draw; `remotedirs.js` keeps at most 100 000 entries over every Files window and forgets
+  a closed window's folders. `compareParts` skips equal pieces and compares numbers without a regular expression (the
+  same order, checked against the old code on 300 000 random pairs). Measured on the development PC
+  (tests/files_bigdir_scene): 50 000 files: listed in 0.24 s (0.11 s on the thread), the window shows the count in
+  1.4–1.9 s with the longest stall 0.42–0.53 s, a scroll 40–75 ms, a click 60–110 ms, in the list, icon and column
+  views; 100 000: 2.5–3 s and stalls up to 1 s in one window. Local folders now show their last listing while a new one
+  comes and say "Loading…" only after 0.4 s, items moved to the Trash leave the view at once (as on a network
+  share), the icon view's "Show in folder" scrolls to an item out of sight by its index, and folders shown at the same
+  time are never forgotten by the 100 000-entry bound (that would list them again and again); the columns that need a file's `stat` (creation date, permissions, owner)
+  still ask it for local files. Tests: `fsasync-test` (a folder past 5000: cut and said by default, whole with `all`,
+  lean), `fsops-test` (a trash of 5000 and 5001), `files_remote_test.mjs` (truncated, invalidate, the bound over
+  every window, `cappedNotice`), `cloud_model_test.mjs`, and the new `tests/files_bigdir_scene` (headless, 60 000
+  files: the notice, the three views, no stall past 2 s, a closed window's memory given back; nameSortKey against
+  compareNames in QuickJS) in `run_suites.sh`.
+- **Text Editor: unsaved text is no longer lost when the language or region changes (QA Round 15, TL-1 check,
+  2026-12-20; data loss, medium).** An Untitled tab with unsaved text came back empty and not marked unsaved after the
+  round's live language change (Español → English → Español), and Alt+F4 then closed the window with no "Save
+  changes?" sheet. Cause: the SDK's root keys the whole interface on the language and region, so a change remounts every
+  window, and the Editor keeps its tabs in React state; theme carry (#475) was not involved (it kept the text through
+  five theme switches the same round). Now, just before that remount, the windows are asked for their carried states
+  (`wm.setUnsavedWork` carry, as a theme switch asks them) and each takes its own back once with `takeCarried(id)`;
+  what no window takes within 5 s is dropped. (The other apps: the entry above.) Test: `tests/editor_locale_scene.mjs`.
+- **Sheets keep the keyboard (QA Round 15, ED-1).** Tab went from the Text Editor's save sheet to the "…" button behind
+  it, and Space opened a folder as a project, which replaced the sheet and abandoned the close (no data loss). The focus
+  model's `modal` prop (Tab stays inside) had no user: every `WindowSheet` now sets it, and so do the Editor's save sheet
+  and file dialogs and the app-local sheet components (Machines, Databases, Disks, Imager, Clock, Backups, Monitor's
+  rule sheet, the Terminal's preferences and files sheets). A control behind an open sheet takes no Space or Enter, even
+  when it had the focus before the sheet opened, and a modal node with no Tab stop in it is passed over, so a sheet never
+  leaves a window with dead keys. Files' and Contacts' own sheets are not changed here. Tests: `focus_model_test`,
+  `tests/modal_sheet_scene.mjs`.
+- **Settings → Language & Region: the time zone status is translated (QA Round 15, TZ-1).** After a time zone pick the
+  page showed admin.c's raw reply "tz.set zone=Europe/Madrid"; OK replies now go through `statusText()`, which all 35
+  languages already had ("Zona horaria: Europe/Madrid"). The same holds for the system locale and language pack replies.
+  Test: `settings_region_status_test`.
+- **Store: a finished update of a vendor-list app stops offering itself (QA Round 15, ST-2).** After Signal was updated
+  to 179701 (8.39.5) the Store still offered "Update" and "Version 8.39.5 available". The vendor list's update flag and
+  latest version are lord-server's answer from when the catalog was read (`commercial/meta.tsv` against `latest.tsv`;
+  the `-1` in `latest.tsv` is the Content-Length field, not a versionCode, and the comparison already uses the vendor's
+  version), and after an install or removal only the installed record was read again. The catalog is now read again
+  when an install or removal of a vendor-list package ends. Test: `android_model_test`.
+- **Android: a share the person started keeps Android awake and wakes a paused one (QA Round 15, SH-3).** Started from
+  Settings with no window, Android paused itself about 35 s after its launcher came up, and a pick made in Files' "Share
+  with an Android app" sheet then only posted "Android is paused". The lifecycle now has holds (at most 10 minutes
+  each): the sheet holds while it is open, and the pick holds while it is sent and 30 s after, so the app's share screen
+  can map its window. A paused Android is thawed for the person's share (never for an AI agent's input), and a share
+  answered "off" while paused is thawed and sent once more. A stopped Android is never started by a share. Tests:
+  `android_sys_model_test`, `tests/android_share_wake_scene.mjs`.
 - **Mail: closing the main window closes its Settings window too (GitHub #482).** The Settings window (❖, or Mail →
   Settings) is a second window of Mail's own process and stayed on screen after the main window was closed. Now, when
   the last main Mail window closes, every Mail Settings window closes with it; compose windows stay (a draft keeps its
@@ -1640,7 +2175,26 @@ In development (the latest release is 0.8.10.1-beta).
     grammar, a fuzz, peer credentials, refused and slow requests, the worker limit, links in Android's export).
 
 ### Changed
-
+- **Web apps' Browser identity follows the current browsers** (docs/RELEASING.md step 1, 2026-12-21):
+  `WEBPAGE_CHROME_FULL` is `159.0.8154.112` (Chrome's stable update for Linux of 2026-12-17; the major moves to 159),
+  `WEBPAGE_EDGE_MAJOR` 159 (Edge 159.0.4402.55, stable since 2026-12-10) and `WEBPAGE_FIREFOX_MAJOR` 162 (Firefox 162,
+  2026-12-08), in `server/src/web/webpage.h`. A stale major is what makes sites treat a browser as outdated. With
+  the new major the Client Hints' brands follow Chromium's own order and GREASE brand for 159 (`"Google
+  Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`, computed by `webua_brands`). `build/webua-test`, `build/webapp-test` and docs/WEBAPPS.md ("Browser identity") quote the new numbers.
+- **Site: the header stays on one row and the footer lists the community channels.** The header and the footer are
+  now up to 1600px wide (the pages keep their width). The eleven links never wrap: they get tighter at 1500px and
+  1320px, and from 1240px down the drawer replaces them (it was 900px, with two rows in between and, in Spanish,
+  also above 1500px). Checked in Chrome at 17 widths from 360 to 2560px in en, es and pt, on the site and on the
+  blog, which takes this header and footer at build time. The footer has a new Community column: Reddit
+  (r/LordOS), the two Telegram addresses (t.me/LordOSOfficial, t.me/LordOSCommunity) and YouTube (@iperfex), each
+  with its mark (`icon` in `web/content/footer.json`).
+- **The paper and the site name 0.8.10.2-beta as the latest release (2026-12-21).** `web/content/paper/paper.{en,es,pt}.md`
+  and `meta.json` (version "0.8.10.2 Beta"): the work merged since 0.8.10.1 is labelled "since 0.8.10.2" (Files' live
+  folders, Mail's sending, Wayland limits per app, Hands' final deletes, unsaved work across a switch), Android apps stay in
+  development and the release ships without them; new text for big folders up to 50,000 items (with the development PC's
+  numbers), app search in every language, PDF and Photos asking before closing, and the fixes for #503, #369, #462 and the
+  installer's Erase; §10.2 no longer says a theme switch loses unsaved text, and lists what is still lost. A new section
+  in `docs/PAPER-VALIDATION.md`; features (desktops, mail-calendar, private-by-design) and the FAQ updated in en, es and pt.
 - Site and README: the arm64 downloads (the arm64 live ISO, the Raspberry Pi 5 image and the arm64 package) point at 0.8.10.1-beta, published for arm64 on 13 December 2026; the FAQ names 0.8.10.1 as the latest release.
 - **Settings → Android: the switch is for x86-64 PCs only, for now** (`sdk/androidsysmodel.js` `androidArchOk`,
   `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx`; in development). LordOS's Android images and the
@@ -23923,7 +24477,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...HEAD
+[0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta
 [0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta

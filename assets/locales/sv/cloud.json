@@ -416,7 +416,6 @@
     "one": "Sökningen avbröts i förtid: visar den första {count}",
     "other": "Sökningen avbröts i förtid: visar de första {count}"
   },
-  "listCapped": "Visar de första {count} objekten",
   "trust.others": {
     "one": "Använd också den nya nyckeln för mitt andra konto på den här servern ({count})",
     "other": "Använd också den nya nyckeln för mina andra konton på den här servern ({count})"

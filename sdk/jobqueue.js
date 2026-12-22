@@ -6,14 +6,14 @@
 // finished job's slot; busy(e): the error says no job is free now.
 export function createJobQueue({ start, jobs, forget, busy = (e) => !!e && e.code === 'fs.tooManyCopies' }) {
   const waiting = [];                       // [{ src, dst, move }], in the order asked
-  // starts what it can, in order; returns [{ src, error }] for the ones that could not start for another reason
+  // starts what it can, in order; returns [{ src, dst, error }] for the ones that could not start for another reason
   function pump() {
     const failed = [];
     while (waiting.length) {
       const it = waiting[0];
       try { start(it.src, it.dst, it.move); } catch (e) {
         if (busy(e)) break;                 // every job is taken: this one waits for the next pump
-        failed.push({ src: it.src, error: e });
+        failed.push({ src: it.src, dst: it.dst, error: e });
       }
       waiting.shift();
     }

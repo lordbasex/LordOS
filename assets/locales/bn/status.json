@@ -198,7 +198,6 @@
   "install.bios.notRestored": "ডিস্কের শুরুর অংশ ফিরিয়ে রাখা যায়নি",
   "android.binderReady": "Android-এর সিস্টেম মডিউল প্রস্তুত",
   "android.binderTightened": "Android-এর {node} ডিভাইস আবার সুরক্ষিত করা হয়েছে",
-  "android.imageInstalled": "Android ইমেজ ইনস্টল হয়েছে ({slot})",
   "android.running": "Android চলছে",
   "android.started": "Android শুরু হচ্ছে",
   "android.stopped": "Android বন্ধ হয়েছে",

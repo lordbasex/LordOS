@@ -94,6 +94,16 @@ static int in_system(const char *name) {
 
 static const char *base_of(const char *p) { const char *b = strrchr(p, '/'); return b ? b + 1 : p; }
 
+void proc_display_name(const char *comm, const char *argv0_base, char *out, size_t outsz) {
+    if (!outsz) return;
+    const char *c = comm ? comm : "", *a = argv0_base ? argv0_base : "";
+    size_t al = strlen(a), cl = strlen(c);
+    int plain = al > 0 && al < outsz;
+    for (size_t i = 0; plain && i < al; i++) plain = (unsigned char)a[i] > ' ' && (unsigned char)a[i] != 0x7f;
+    int use = plain && (!strcmp(c, "exe") || (cl == 15 && al > cl && !strncmp(a, c, cl)));
+    snprintf(out, outsz, "%s", use ? a : c);
+}
+
 const char *proc_protect_reason(int pid, unsigned flags, const char *comm, const char *exe, const char *argv1, int session_pid) {
     if (pid <= 1) return "init";
     if (pid == 2 || (flags & PF_KTHREAD_FLAG)) return "kernel";
@@ -121,6 +131,13 @@ static void read_argv1(int pid, char *out, size_t n) {
     if (k <= 0) return;
     size_t a0 = strnlen(cmd, (size_t)k);
     if ((long)a0 + 1 < k) snprintf(out, n, "%s", cmd + a0 + 1);
+}
+
+void proc_name_of(int pid, const char *comm, char *out, size_t outsz) {
+    char p[64], cmd[256] = "";
+    snprintf(p, sizeof p, "/proc/%d/cmdline", pid);
+    if (mon_read_small(p, cmd, sizeof cmd) <= 0) cmd[0] = 0;
+    proc_display_name(comm, base_of(cmd), out, outsz);
 }
 
 static void read_exe(int pid, char *out, size_t n) {
@@ -413,7 +430,9 @@ void proc_detail_json(Buf *b, int pid, unsigned long long start, int full, int s
     const char *u = strstr(st, "\nUid:");
     if (u) sscanf(u + 5, "%u %u", &ruid, &euid);
     mon_buf_printf(b, "{\"pid\":%d,\"gone\":false,\"start\":%llu,\"hz\":%ld,\"name\":", pid, s.start, hz);
-    mon_buf_str(b, s.comm);
+    char shown[64];
+    proc_name_of(pid, s.comm, shown, sizeof shown);
+    mon_buf_str(b, shown);
     mon_buf_printf(b, ",\"state\":\"%c\",\"ppid\":%d,\"pgid\":%d,\"sid\":%d,\"uid\":%u,\"euid\":%u,"
                       "\"utime\":%llu,\"stime\":%llu,\"minflt\":%llu,\"majflt\":%llu,\"prio\":%ld,\"nice\":%ld,\"threads\":%ld,"
                       "\"startMs\":%.0f,\"vsize\":%llu,\"rss\":%llu",

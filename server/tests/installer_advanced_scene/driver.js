@@ -200,8 +200,16 @@
     step('the refusal is shown and Back returns to the summary', has(t('installer.error.title')));
     click(find(t('installer.back')));
     await sleep(1500);
-    // ---- 2. UEFI with Windows ----
-    click(find(t('installer.back'))); await sleep(700);
+    // (0.8.10.2) the password is gone (the attempt used it; on a real install lord-server's five minutes do the same):
+    // Install in the confirmation goes back to the account's step, the confirmation closes and the step says why
+    click(find(t('installer.summary.install')));
+    await sleep(900);
+    for (const [id] of shown().filter(([, x]) => x === t('installer.summary.install'))) { click(id); await sleep(150); if (has(t('installer.user.passAgain'))) break; }
+    await sleep(600);
+    step('no password: back on the account\'s step, the confirmation closed, the reason said',
+      has(t('installer.user.passAgain')) && !has(t('installer.confirm.title')) && has(t('installer.user.fullname')));
+    await shot('bios-password-again');
+    // ---- 2. UEFI with Windows (from the account's step, one Back to the disk) ----
     click(find(t('installer.back'))); await sleep(900);
     P.inst.firmware = 'uefi';
     click(find(t('installer.disk.reload')));
