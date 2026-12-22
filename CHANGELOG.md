@@ -201,6 +201,36 @@ In development (the latest release is 0.8.10.2-beta).
   and 4 AMD CPUs; 18 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and
   `docs/GPU.md` follow.
 
+### Added
+- **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
+  last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
+  app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where
+  they were and sends the then-empty folder to the Trash; the name typed in the new folder's field belongs to the same
+  entry). Undoing a send to the Trash puts the items back from the Trash where they were; undoing a copy sends the
+  copies to the Trash, never deleted, and Redo puts them back from there; a copy that replaced an item (the #263
+  dialog's Replace) brings that item back from the Trash too. The menu names the operation ("Undo Move to Trash"), and
+  the status line says what was undone or redone. Nothing is ever overwritten: before any step, every step is checked
+  against the disk as it will be when the steps before it have run, and the whole undo or redo is refused, with the
+  reason and the name, when its target changed meanwhile: the item is gone, its name is taken, its folder is gone, a
+  different item now has that name (its birth time differs), a new folder is no longer empty, the item left the Trash,
+  or a copy or move is still running there (that one is kept, to try again; Undo also waits while a copy of this window
+  is running). lord.fs refuses a taken name natively as well (`RENAME_NOREPLACE`, `fs.trashRestoreExists`, the copy
+  jobs' `fs.exists`). Deleting for good and emptying the Trash are never in the history and keep their warning. Only
+  the person's own places: what is on a Cloud account or a network share isn't recorded (their servers can't refuse a
+  taken name for sure, and a cloud's delete isn't a Trash). An undone move across disks runs as a move job to that
+  exact place. No new native, broker verb or `lord.fs` exception: the same rename, Trash and restore Files already
+  used. A Delete costs nothing more: the trash id of what it sent is looked up only when it is undone (the entry with
+  that original path sent within the Delete's own moment). An undone move across disks runs the steps after it only
+  once its job ended well, and every item that comes back is stamped again, so a later redo never acts on a different
+  item that took the name. Two asks for the same item and place (a paste pressed twice while the first waits) each keep
+  their own batch. For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
+  jobs (`sdk/fileops.js`) now tell a caller which of its items ended well (`onDone`, by job id, settled on a failure,
+  a cancel or a start that failed too), and Replace keeps the trash id of the item it sent away. The logic is pure
+  (`sdk/fileundomodel.js`: the history, the plan and its checks; `tests/file_undo_model_test.mjs`), the window's glue
+  is `apps/files/undo.js`, and `tests/files_undo_scene.mjs` drives the real Files component over a disk in memory
+  (Delete then Ctrl+Z and Ctrl+Shift+Z, a taken name refusing the undo with nothing touched, a dragged move undone and
+  redone). Texts in all 35 languages.
+
 ## [0.8.10.2-beta] - 2026-12-21
 
 The release after 0.8.10.1-beta, with new amd64 images: an irreversible delete is the person's own press in every
