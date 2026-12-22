@@ -4974,6 +4974,7 @@ int main(int argc, char **argv) {
      * so closing the apps and unmounting the cloud folders below happens off the screen instead of behind a frozen
      * desktop for seconds */
     wdog_stop();                          /* closing the apps below may take seconds by design */
+    double end_t0 = now_ms(), end_apps, end_cloud, end_js;
     /* every way out of the loop says which it was (0.8.9.6.3): a session never ends without a line */
     fprintf(stderr, "lord-server: the session ends: %s\n", end_why ? end_why : ui.quit_requested ? "a log out was asked (the theme or LordOS)"
                     : s.quit ? "Ctrl+Alt+Backspace" : "the loop ended");
@@ -4989,8 +4990,12 @@ int main(int argc, char **argv) {
     if (ui.quit_requested && !s.headless) mirror_session("{\"a\":\"logout\"}");
     js_before_exit();                     /* what is open goes to settings.json, marked clean */
     bgsave_flush(NULL);                   /* every save still on bgsave.c's worker is on the disk before the session ends */
+    end_apps = now_ms();
     wl_close_all(LOGOUT_CLOSE_MS);        /* the apps close as if the user did it, before wl_stop() */
+    end_apps = now_ms() - end_apps;
+    end_cloud = now_ms();
     cloud_stop();                         /* B11: every cloud folder unmounted (lazily if busy), then rclone quits */
+    end_cloud = now_ms() - end_cloud;
     if (s.renders)
         fprintf(stderr, "lord-server: %ld frames, %ld UI renders, layout %.2f ms, paint %.2f ms (average)\n",
                 s.frames, s.renders, s.layout_total / s.renders, s.paint_total / s.renders);
@@ -5010,8 +5015,12 @@ int main(int argc, char **argv) {
     netrec_shutdown();
     wl_stop();
     snd_stop();
-    js_shutdown();
+    end_js = now_ms();
+    js_exit();
     bgsave_flush(NULL);
+    /* a slow log out or shutdown says where the time went (#500) */
+    fprintf(stderr, "lord-server: the session closed in %.0f ms (apps %.0f, cloud folders %.0f, JavaScript %.0f)\n",
+            now_ms() - end_t0, end_apps, end_cloud, now_ms() - end_js);
     if (vt_tty >= 0) { struct vt_mode m = { .mode = VT_AUTO }; ioctl(vt_tty, VT_SETMODE, &m); }
     if (vt >= 0) { ioctl(vt, KDSETMODE, KD_TEXT); close(vt); }
     for (int i = 0; i < OUT_MAX; i++) out_free(&s.out[i]);
