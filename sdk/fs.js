@@ -152,6 +152,44 @@ export function duAsync(path, ms) {
   try { req = lord.fs.duAsync(path, ms); } catch (e) { return Promise.reject(e); }
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r))));
 }
+// Files' search by name on lord-server's workers, in slices (lord.fs.searchAsync, server/src/fssearch.c): searching a big
+// home folder with search() held the whole desktop for the walk. onHits(hits) for each slice's hits ({ path, name, dir,
+// size, mtime }, as search()), then onEnd({ stopped, count, ms } | { error }) once: stopped is null (all of it), 'limit'
+// (more not shown), 'entries' (100 000 looked at) or 'time' (opts.ms, 10 s by default). Returns cancel(): the walk stops
+// on lord-server and nothing more is called. Isolated apps (no searchAsync in the broker) get search() at once.
+export function searchStream(dir, text, opts = {}, { onHits, onEnd } = {}) {
+  let over = false;
+  const end = (r) => { if (!over) { over = true; if (onEnd) onEnd(r); } };
+  if (typeof lord === 'undefined' || typeof lord.fs?.searchAsync !== 'function') {
+    Promise.resolve().then(() => {
+      if (over) return;
+      let hits;
+      try { hits = lord.fs.search(dir, text, opts); } catch (e) { end({ error: e }); return; }
+      if (onHits && hits.length) onHits(hits);
+      end({ stopped: hits.length >= (opts.limit || 200) ? 'limit' : null, count: hits.length });
+    });
+    return () => { over = true; };
+  }
+  let id;
+  try { id = lord.fs.searchAsync(dir, text, opts); } catch (e) { Promise.resolve().then(() => end({ error: e })); return () => { over = true; }; }
+  const next = () => {
+    let req;
+    try { req = lord.fs.searchNext(id); } catch (e) { end({ error: e }); return; }
+    waiting.set(req, (r) => {
+      if (over) return;
+      if (!r || r.error) { end({ error: codeError(r ? r.error : 'sys.outOfMemory') }); return; }
+      if (onHits && r.hits && r.hits.length) onHits(r.hits);
+      if (r.done) end({ stopped: r.stopped || null, count: r.count, ms: r.ms });
+      else next();
+    });
+  };
+  next();
+  return () => {
+    if (over) return;
+    over = true;
+    try { lord.fs.searchCancel(id); } catch (e) { /* already ended */ }
+  };
+}
 // lord.fs.write on a worker (0.8.9.6.2): the same checks; resolves true once the file is on the disk (written to a
 // temporary file, fsync'd, renamed over it). Writes to one file land in the order asked, and a later lord.fs.write waits
 // for them. Isolated apps (no writeAsync in the broker) write at once instead.

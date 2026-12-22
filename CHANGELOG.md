@@ -133,6 +133,29 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/installer_disk_model_test.mjs` (the new lines read by `apps/installer/diskmodel.js`). `docs/ISO.md`,
   `docs/PACKAGES.md`, `grubmeta.h`, the paper (§5.6), `docs/PAPER-VALIDATION.md` and the installing feature page say
   the new rule.
+- **Files: searching a big home folder no longer freezes Files and the desktop.** `lord.fs.search` walked the folder on
+  `lord-server`'s interface thread (up to 100,000 entries, 10 folders deep, with no time limit), so typing in Files'
+  search field held input, painting and every window until the walk ended. Files now searches through the new
+  `lord.fs.searchAsync` / `searchNext` / `searchCancel` (`server/src/fssearch.c`): the same walk (`fsops.c`
+  `fs_search_open` / `fs_search_step`, which `lord.fs.search` now also runs, so its answers are unchanged) runs in
+  slices of at most 120 ms or 100 hits on `fsasync.c`'s workers as `FSA_FN` jobs, and the list fills as the hits come.
+  A new keystroke (before the 280 ms pause that starts the new search), leaving the search, closing Files or another
+  scope cancels the walk that runs; a running slice stops between two entries. A change made from Files (a hit renamed,
+  moved to the Trash, a file added) searches again behind the hits shown and swaps them in when that walk ends. The limits stay `lord.fs.search`'s
+  (300 hits in Files, 10 folders deep, 100,000 entries, no hidden names, no links followed, no other filesystem, cloud
+  and network mounts never walked) plus a 10-second limit (30 s at most). The search bar says "Searching…" while it
+  runs, "Showing the first N results; type more of the name to narrow it down" when the limit or the 100,000 entries
+  cut it short, and "Stopped after N s; there may be more results" when the time did (three new `files.*` texts in
+  all 35 languages). No new exception: the folder is resolved and checked on the worker by `fsops_resolve_readable`,
+  as `lord.fs.search` does; only names, sizes and dates come back; JS passes only a search id, and at most four
+  searches are held at once so they never take all six file workers (a fifth is `fs.busy` unless one was left idle
+  for 5 s). Isolated apps (no broker verb) and Search's file results keep the synchronous call. Tests:
+  `build/fssearch-test` (48 checks: hits in several slices, the same count as `lord.fs.search`, depth, limit, the time
+  limit with a test clock, cancel between slices and during one held on its worker, `/proc` and a missing folder
+  refused as before, an empty or over-long text, the four-search cap and the idle drop, and the 100,000-entry stop of
+  the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
+  slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
+  errors, the fallback, and the search bar's notices).
 
 ### Documentation
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated

@@ -39,6 +39,7 @@ import { pasteAsk } from './clipfiles.js';
 import { revealedPath } from './reveal.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
 import { createRemoteDirs, cappedNotice } from './remotedirs.js';
+import { createLocalSearch, searchNotice } from './localsearch.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
 import { imageMenuItems } from './imageactions.js';
 
@@ -282,6 +283,17 @@ export default function Files() {
       if (csKey.current === searchKey) setCs({ key: searchKey, busy: false, hits: (r && r.hits) || [], complete: !r || r.complete !== false, error: r && r.error });
     });
   }, [searchKey]);
+  // a search on this computer runs on lord-server's workers and fills the list as it goes (localsearch.js); typing
+  // again (before the new text is searched), leaving the search or closing Files cancels the walk that runs
+  const [, setLsTick] = useState(0);
+  const lsRef = useRef(null);
+  if (!lsRef.current) lsRef.current = createLocalSearch(fs.searchStream, () => setLsTick((n) => n + 1));
+  // (a change in the folders, `version`, searches again behind the hits shown: a renamed or trashed hit isn't left)
+  const localBase = loc.type === 'search' && !searchAcc && loc.query && query.trim() === loc.query ? `${loc.root}|${loc.query}` : '';
+  const localKey = localBase ? `${localBase}|${version}` : '';
+  useEffect(() => { lsRef.current.run(localKey, loc.root, loc.query, { limit: 300, depth: 10 }, localBase); }, [localKey]);
+  useEffect(() => () => lsRef.current.stop(), []);
+  const ls = loc.type === 'search' && !searchAcc ? lsRef.current.get() : null;
   // a folder of a cloud account (docs/CLOUD.md 7.3): listed from rclone's listing, which the cloud side keeps current in
   // the background (cloud.browse), and listed again here when that one changed (the account's `listed`) or once a minute,
   // not on the 4-second volumes tick that local folders get: every listing of a mount is a call to rclone per file, and
@@ -324,6 +336,14 @@ export default function Files() {
       return [all, null];
     }
     if (searchAcc) return [cloudModel.searchEntries(cs && cs.hits), cs && cs.error ? errorText(cs.error) : null];
+    if (loc.type === 'search') {
+      // (until this text's walk has started: what the last one found while typing, "Searching…" once it starts)
+      const fresh = !!ls && ls.base === `${loc.root}|${loc.query}`;
+      const out = ls ? ls.hits.slice() : [];
+      out.loading = fresh ? ls.busy && !ls.hits.length : !!localKey;
+      out.busy = fresh ? ls.busy : !!localKey;
+      return [out, ls && ls.error ? ls.error : null];
+    }
     if (asyncDir) {
       const r = rdirs.get(loc.path);
       const raw = r.entries || [];
@@ -339,7 +359,7 @@ export default function Files() {
       return [out, r.error && !raw.length ? r.error : null];
     }
     try { return [loadEntries(loc, { hidden, launcherApps }), null]; } catch (e) { return [[], e.message]; }
-  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, asyncDir, remoteVer,
+  }, [netState, listAcc ? null : volumes, listAcc ? listAcc.listed : 0, listAcc ? cloudTick : 0, loc.type, loc.path, loc.color, loc.query, loc.root, loc.inner, hidden, version, tags, launcherApps, arcVer, cs, !!searchAcc, asyncDir, remoteVer, ls,
     loc.type === 'network' ? prefs.pins : null, loc.type === 'network' ? !!prefs.netAllDevices : null, loc.type === 'network' ? cloudSt : null, loc.type === 'network' ? userSettings.cloudHidden : null]);
   // a slow folder still being listed: the status bar says so once it takes longer than a blink (no flicker on a fast one)
   const listBusy = !!entries.busy;
@@ -1241,7 +1261,7 @@ export default function Files() {
     scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
-    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
+    emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (loc.type === 'search' ? tr('files.searching') : waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),
     emptyHint: known ? tr(known.key) : null,
     emptyAction: waitAcc ? (
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -1410,7 +1430,7 @@ export default function Files() {
   // (the cap notice has its own bar over the items, outside every skin region: in the status bar it ran into the zoom
   // slider mid-sentence, RC1-02)
   const statusText = msg || (loc.type === 'network' ? netStatus(netState, entries.foundCount || 0, entries.hiddenDevices || 0) : [sel.length ? tr('files.status.selected', { count: formatNumber(sel.length), total: formatNumber(flat.length), plural: sel.length }) : tr('files.items', { count: formatNumber(flat.length), plural: flat.length }),
-    waitShown ? tr('files.status.waiting') : '',
+    waitShown && loc.type !== 'search' ? tr('files.status.waiting') : '',
     curAcc ? footerLine(curAcc) : freeSpace ? tr('files.status.free', { free: formatBytes(freeSpace.free) }) : ''].filter(Boolean).join(curAcc ? ' · ' : ', '));
   const skinned = useSkinned('files');
   const iconRef = useRef(null);
@@ -1544,6 +1564,10 @@ export default function Files() {
             {searchAcc && cs && (cs.busy || !cs.complete) ? (
               <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {cs.busy ? tr('cloud.search.running', { name: searchAcc.name }) : tr('cloud.search.partial', { count: cs.hits.length })}</Text>
+            ) : null}
+            {!searchAcc && localBase && ls && ls.base === localBase && searchNotice(ls, tr, formatNumber) ? (
+              <Text key={ls.busy ? 'busy' : 'end'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                {searchNotice(ls, tr, formatNumber)}</Text>
             ) : null}
           </View>
         )}
