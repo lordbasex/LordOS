@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import {
   FAV_BUILTIN, LOCATION_ITEMS, SIDEBAR_ITEMS, SECTIONS, favoritesOrder, visibleFavorites, dropSide, moveFavorite, hideItem, showItem,
   cleanOrder, favKey, favPath, isFavKey, allItemsShown, setAllItems, sidebarShown, shownSections,
+  sameVolumes,
 } from '../../apps/files/sidebarmodel.js';
 
 // Home is a Favorite, right after Recents; Locations end with the Trash; sections: Favorites, Locations, Cloud, Tags
@@ -152,3 +153,16 @@ console.log('files-sidebar-model-test: ok');
   assert.match(idx, /<FavDropSlot [^\n]*title=\{sections\.includes\('favorites'\) \? null : tr\('files\.favorites'\)\}/);
 }
 console.log('files sidebar model (#411): ok');
+// the disks looked at every 4 s: only their free bytes moving is the same disks; anything else is a change
+{
+  const v = { path: '/mnt/a', name: 'a', fs: 'ext4', total: 100, free: 50 };
+  assert.equal(sameVolumes([v], [{ ...v, free: 49 }]), true);
+  assert.equal(sameVolumes([], []), true);
+  assert.equal(sameVolumes(null, []), true);
+  assert.equal(sameVolumes([v], []), false);
+  assert.equal(sameVolumes([v], [{ ...v, name: 'b' }]), false);
+  assert.equal(sameVolumes([v], [{ ...v, path: '/mnt/b' }]), false);
+  assert.equal(sameVolumes([v], [{ ...v, total: 101 }]), false);
+  assert.equal(sameVolumes([v], [v, { ...v, path: '/mnt/b' }]), false);
+}
+console.log('files disks poll (sameVolumes): ok');

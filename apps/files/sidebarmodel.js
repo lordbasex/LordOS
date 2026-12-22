@@ -12,6 +12,14 @@ export const SIDEBAR_ITEMS = [...FAV_BUILTIN, ...LOCATION_ITEMS, 'cloud', 'tags'
 // the sections, top to bottom
 export const SECTIONS = ['favorites', 'locations', 'cloud', 'tags'];
 
+// Whether two answers of lord.fs.volumes() are the same disks for Files: every field but their free bytes. Those move
+// with every write anywhere on the computer (a download, a build, a log), nothing in Files shows them from this list
+// (the status bar asks fs.free of the folder on screen), and counting them drew the whole window again at every look.
+export function sameVolumes(a, b) {
+  const key = (l) => JSON.stringify((Array.isArray(l) ? l : []).map(({ free, ...v }) => v));
+  return key(a) === key(b);
+}
+
 // a person's folder in the order: "fav:" and its path (a built-in id never has a colon)
 export const favKey = (path) => `fav:${path}`;
 export const isFavKey = (k) => typeof k === 'string' && k.startsWith('fav:');
