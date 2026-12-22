@@ -44,8 +44,9 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
+import { androidEntries } from './androidentries.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
 import { notify } from './notify.js';
@@ -84,6 +85,9 @@ export function refreshAndroidSys() {
   const sn = sharedNotice(cur.shared, next.shared);
   if (sn) notify({ app: 'settings', title: t(sn.title || 'android.shared.title'), body: t(sn.key), sticky: !sn.calm });
   if (JSON.stringify(next) !== JSON.stringify(cur)) androidSys.set(next);
+  // the launcher's Android entries (sdk/apps.js): out while this person's Android is removed or not started since
+  const shown = androidEntriesShown(next);
+  if (androidEntries.get() !== shown) androidEntries.set(shown);
   return next;
 }
 
@@ -378,17 +382,18 @@ export async function turnOnAndroid(onStep = () => {}, onLog) {
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 // pkg-remove, tried again while another package job holds dpkg (androidsysmodel.js REMOVE_PKG_TRIES); still busy after
 // the last try: android.removePending (the data is gone, the packages stay; Remove Android completely again finishes it)
-async function removePackages(names) {
+async function removePackages(names, pause = wait) {
   for (let i = 1; ; i++) {
     try { return await admin.run('pkg-remove', names.join(' ')); } catch (e) {
       if (!pkgBusyCode(e && e.code)) throw e;
       if (i >= REMOVE_PKG_TRIES) throw codeError('android.removePending');
     }
-    await wait(REMOVE_PKG_WAIT_MS);
+    await pause(REMOVE_PKG_WAIT_MS);
   }
 }
 
-export async function removeAndroid(all) {
+// { wait }: how pkg-remove's retries wait (tests: android_offer_scene.mjs, without the real 3 s)
+export async function removeAndroid(all, { wait: pause = wait } = {}) {
   busy('removing');
   try {
     // "all": refused with android.pkgBusy, before anything is touched, while another package job holds dpkg's locks
@@ -396,7 +401,7 @@ export async function removeAndroid(all) {
     // the images are the lordos-android-image package's files: android-remove leaves them, the package engine removes them
     if (all) {
       const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
-      if (names.length) await removePackages(names);
+      if (names.length) await removePackages(names, pause);
     }
     life = initial();
     busy(null);

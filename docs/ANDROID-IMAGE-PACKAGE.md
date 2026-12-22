@@ -53,17 +53,20 @@ replaces them when `lordos-android-image` is installed (dpkg only refuses files 
   and refuses while another person's Android runs, as before, but it **no longer deletes the images folder**. Deleting
   it would remove files dpkg owns behind dpkg's back. Settings then runs `pkg-remove lordos-bridge-android
   lordos-android-image`, the existing action that every package removal uses.
-- **Never half removed** (0.8.10.3, found by the VM test of this package): while another package job holds dpkg's
-  `lock-frontend` or `lock`, `android-remove all` answers `android.pkgBusy` before it touches anything (no choice, no stop,
+- **Never half removed** (0.8.10.3, found by the VM test of this package): while the package engine's own lock
+  (`/var/lib/lordos/pkg/lock`) or dpkg's `lock-frontend` or `lock` is held, `android-remove all` answers
+  `android.pkgBusy` before it touches anything (no choice, no stop,
   no data), and Settings says so ("Another program is installing or removing software. Nothing was removed: try again
-  when it finishes."). The check only reads the locks (`F_GETLK`), so a job can still start in the moment between
+  when it finishes."). The check doesn't hold the locks, so a job can still start in the moment between
   `android-remove` and `pkg-remove`: Settings tries `pkg-remove` again 5 times, 3 s apart, and if dpkg is still busy says
   `android.removePending` (the data is gone; pressing Remove Android Completely again removes the packages).
 - **The launcher entries.** `lord-droid-wm` writes the person's `waydroid.<package>.desktop` entries into
   `~/.local/share/applications`, which a removal can't delete (that folder is protected, and root doesn't write in a
   home). Until the person's Android data is there again (`lord.android.state().data`: `/var/lib/lordos/android/<uid>`,
   made at the first start), the launcher and Settings leave those entries out (`androidEntriesShown`); the first sync
-  after a start sweeps the stale ones.
+  after a start sweeps the stale ones (until it runs, an entry of an app only the removed Android had can show).
+- **`~/Android` stays.** Settings asks to move it to the Trash after the removal, but it holds the protected
+  `~/Android/From LordOS` (S2), so `fsops_rename` refuses it (`fs.protected`) and the folder stays, as before 0.8.10.3.
 
 ## How activation finds it
 

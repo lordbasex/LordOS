@@ -847,7 +847,15 @@ static int lock_held(const char *name) {
     close(fd);
     return held;
 }
-int droida_dpkg_busy(void) { return lock_held("lock-frontend") || lock_held("lock"); }
+/* the engine's flock: taken and given back at once when free (an engine job asking in that instant is told pkg.busy) */
+static int engine_busy(void) {
+    int fd = open(DROIDA_PKG_LOCK, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return errno == ENOENT ? 0 : 1;
+    int held = flock(fd, LOCK_EX | LOCK_NB) != 0;
+    close(fd);
+    return held;
+}
+int droida_dpkg_busy(void) { return engine_busy() || lock_held("lock-frontend") || lock_held("lock"); }
 
 static void remove_locked(const AdminReq *r, const char *arg, size_t len) {
     int all = droida_remove_arg(arg, len);

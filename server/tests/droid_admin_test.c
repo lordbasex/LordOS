@@ -785,6 +785,35 @@ int main(void) {
         release_lock(holder);
     }
     CHECK(droida_dpkg_busy() == 0, "released: free");
+    /* the package engine's own lock (a Store download: dpkg's are free, pkg-remove would say pkg.busy) */
+    sh("mkdir -p " D "/pkg");
+    put(D "/pkg/lock", "", 0, 0600);
+    CHECK(droida_dpkg_busy() == 0, "engine lock nobody holds: free");
+    {
+        int ready[2];
+        pid_t holder = -1;
+        if (!pipe(ready)) {
+            holder = fork();
+            if (holder == 0) {
+                int fd = open(D "/pkg/lock", O_RDWR);
+                char ok = fd >= 0 && !flock(fd, LOCK_EX | LOCK_NB) ? 'y' : 'n';
+                if (write(ready[1], &ok, 1) != 1) _exit(1);
+                for (;;) pause();
+            }
+            close(ready[1]);
+            char ok = 0;
+            if (holder < 0 || read(ready[0], &ok, 1) != 1 || ok != 'y') { release_lock(holder); holder = -1; }
+            close(ready[0]);
+        }
+        CHECK(holder > 0, "a child holds the engine's lock");
+        CHECK(droida_dpkg_busy() == 1, "engine lock held: busy");
+        clear();
+        droid_act_remove(&me, "all", 3);
+        CHECK(said_is("ERR android.pkgBusy") && !ran[0] && exists(D "/var/android/1000/data/app/a.apk") && droida_microg(1000) == 1,
+              "all while the engine works: nothing touched: %s", said);
+        release_lock(holder);
+    }
+    CHECK(droida_dpkg_busy() == 0, "engine released: free");
     mkdir(D "/cgroup/lordos-android-1001.service", 0755);
     clear();
     droid_act_remove(&nobody, "data", 4);

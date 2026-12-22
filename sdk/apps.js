@@ -33,8 +33,8 @@ import { refreshOptionalApps } from './optionalapps.js';
 import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps.js';
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
-import { androidPackageOfDesktop, androidEntriesShown } from './androidsysmodel.js';
-import { androidSys } from './androidsys.js';
+import { androidPackageOfDesktop } from './androidsysmodel.js';
+import { androidEntries } from './androidentries.js';
 import { androidOfEntry, androidCommentKey, launcherEntriesSame, isAndroidAppId, androidPackageOfAppId, androidWindowLabel, launcherSections } from './androidmodel.js';
 import { androidIcon } from './androidicon.js';
 import { openAndroidApp, launchAndroidEntry, raiseAndroidWindow, LOADING_APP } from './android.js';
@@ -143,11 +143,11 @@ function readFlatpak() {
 // An Android app (LordOS-bridge's lord-droid-wm writes its "waydroid.<package>" entry; sdk/androidmodel.js) stays a Linux
 // entry, marked `android`: its icon is LordOS's squircle with the green "A" badge (sdk/androidicon.js), in the launcher,
 // the Dock and its window's title bar alike.
-// Android's entries are left out while the person's Android is removed or never started since (androidEntriesShown: a
+// Android's entries are left out while the person's Android is removed or never started since (androidentries.js: a
 // removal can't delete them, ~/.local/share/applications is protected; lord-droid-wm's next sync sweeps them).
 function readLinux() {
   if (typeof lord.apps === 'undefined' || typeof lord.apps.linux !== 'function') return [];   // not in app mode
-  const androidShown = androidEntriesShown(androidSys.get());
+  const androidShown = androidEntries.get() !== false;
   return lord.apps.linux(locale.get().lang).map((a) => {
     const android = androidOfEntry({ desktopId: a.id, categories: a.categories });
     if (android && !androidShown) return null;
@@ -180,13 +180,7 @@ export function refreshApps() {
 export function linuxIds() { refreshApps(); const l = linux.get(); return l.length ? new Set(l.map((a) => a.desktopId)) : null; }
 locale.subscribe(refreshApps);
 // the person's Android removed, turned on again or started for the first time since: its entries out of or into the list
-let androidShownWas = null;
-androidSys.subscribe(() => {
-  const now = androidEntriesShown(androidSys.get());
-  if (now === androidShownWas) return;
-  androidShownWas = now;
-  refreshApps();
-});
+androidEntries.subscribe(refreshApps);
 
 // Deactivated built-in apps (Store → Installed, sdk/appsoffmodel.js) are left out; { all: true } keeps
 // them, marked off: true (the Store's Installed page, which turns them back on).
