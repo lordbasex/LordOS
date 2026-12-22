@@ -146,7 +146,7 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   screen, in the installer, in Settings → Language & Region → Add language… and in the Imager. The live ISO and the
   Raspberry Pi's first start take `lordos.lang=es-ES` on the kernel line; the ISO's boot menu gets no entry of its own,
   because its theme shows at most eight entries and has no scrollbar (`tests/livestart_test.mjs`). It is complete, like every LordOS
-  language: all 19,189 keys of `assets/locales/es-ES` (i18n-check `19189/19189`), the 46 Help articles
+  language: every key of `assets/locales/es-ES` (i18n-check), the 46 Help articles
   (`assets/help/es-ES`) and the sandboxed apps' catalogs, in tú ("Mantén", "arrastra", "puedes") and with the words
   Spain uses: ordenador (with its gender: "este ordenador"), ratón, móvil, portátil, aquí, añadir, pulsar, vídeo,
   tarjeta gráfica and tarjeta de red. The first draft was made by `tools/es-es/convert.mjs` from the Spanish texts, word
@@ -1008,7 +1008,7 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
 - **arm64 stays at 0.8.10.1-beta for now.** This version is published for 64-bit PCs first; the arm64 live ISO, the
   Raspberry Pi 5 image and the arm64 packages come later. Android is not offered on arm64.
 - **Not tried on the hardware they are about:** the lock screen's wake on a laptop's power button (#534, checked in virtual
-  machines), a folder shared by a real Windows computer opened as a guest (#390, checked against Samba), a USB scanner
+  machines), a folder shared by a real desktop system's computer opened as a guest (#390, checked against Samba), a USB scanner
   with the `scanner` group (#370), the slideshow on a real monitor (#478), Chromium in a session that moved from the
   graphics card to the processor (#398), and the boot loader's copy beside another system on a real computer.
 - **Spanish (Spain) awaits a review by a native speaker**, as the 29 languages added in 0.8.8.9 do.
@@ -1023,8 +1023,8 @@ calendars and reminders survive a reboot (#503); the login screen no longer free
 (#369); the installer erases a whole disk again and Install works after the password was cleared (#396); the Store
 installs Disk Formats again (#462); and the fixes of the QA rounds and of both release candidates. **Android apps are
 not part of this release**: they stay in development (no `lordos-bridge-android` package, no Android image; the Store
-and Settings no longer offer it), and the Android entries below are labelled "in development". Its arm64 images and
-packages follow in the same release.
+and Settings no longer offer it), and the Android entries below are labelled "in development". It has no arm64 images
+or packages: arm64 goes from 0.8.10.1-beta to a later version.
 Themes pinned to LordOS-themes-official@0a5b07a72d3c.
 The paper's edition of 2026-12-21 ("0.8.10.2 Beta"), the Desktops, Mail and Calendar and Private by design pages and
 the FAQ describe it.
