@@ -75,6 +75,9 @@
 #include "fsfocus.h"
 #include "toolkitenv.h"
 #include "tkdetect.h"
+#include "../gpu/dmaread.h"
+#include <dirent.h>
+#include <sys/sysmacros.h>
 #include "../ui/gtktheme.h"
 #include "urilist.h"
 #include "../droid/droidshare.h"
@@ -134,6 +137,8 @@ typedef struct Dmabuf {
     SobjPoint srel[4];
     int nsrel;
     WlfdsPlanes *planes;                /* its planes stay counted against the app that sent them until it is freed */
+    DmaImg *rd;                         /* off the GPU: its import on the CPU path's reader (dm_cpu_read), kept */
+    int rd_bad;                         /* that import failed once: not tried again */
 } Dmabuf;
 
 /* A commit's double-buffered state (Surf's p_* fields), moved out of the surface while the commit waits for its
@@ -921,6 +926,7 @@ static void dm_unref(Dmabuf *d) {
     if (!d || --d->refs > 0) return;
     for (int i = 0; i < d->nsrel; i++) sobj_release_after(&d->srel[i], d->d.fd[0]);
     gpu_tex_free(d->tex);
+    dmaread_free(d->rd);                /* (before its fds close) */
     for (int i = 0; i < d->d.nplanes; i++) if (d->d.fd[i] >= 0) close(d->d.fd[i]);
     wlfds_dmabuf_drop(d->planes, d->d.nplanes);
     free(d);
@@ -985,6 +991,93 @@ static int map_linear(Surf *s, Dmabuf *d) {
     sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
     ioctl(g->fd[0], DMA_BUF_IOCTL_SYNC, &sync);
     munmap(m, size);
+    return 0;
+}
+
+/* ---- the CPU path's reader of GPU buffers (GitHub #398) ----
+ * Off the GPU (a session in the background that a remote viewer watches, the monitor locked, screen recording, protected
+ * windows with a viewer, LORD_GPU=0) an app that renders on the GPU still sends tiled dmabufs: Chromium and Brave ignore
+ * the feedback's linear formats. They used to be refused at creation ("could not import": the app died, and would not
+ * start) or held unshown until the GPU came back (the window froze: its picture stayed, its buffers were never
+ * released, its clicks seemed lost). Now they are imported on a render node by gpu/dmaread.c's own surfaceless EGL
+ * context and read back as pixels, as map_linear copies a linear one. The same EGL import the GPU path makes of every
+ * client dmabuf; one plane of a 32-bit RGB format, at most 8192 × 8192, as map_linear. LORD_CPU_DMAREAD=0 turns it off, and
+ * so does LORD_GPU=0 (the way out of a broken GPU driver keeps lord-server off the driver altogether). */
+static int cpu_read_off = -1;
+static int cpu_read_is_off(void) {
+    if (cpu_read_off < 0) {
+        const char *e = getenv("LORD_CPU_DMAREAD"), *g = getenv("LORD_GPU");
+        cpu_read_off = (e && !strcmp(e, "0")) || (g && !strcmp(g, "0"));
+    }
+    return cpu_read_off;
+}
+
+/* the render node of the card lord-server shows on (drm_dev), else the lowest-numbered one; NULL if there is none */
+static const char *cpu_read_node(void) {
+    static char node[32];
+    static dev_t for_dev;
+    static int looked;
+    if (cpu_read_is_off()) return NULL;
+    if (looked && for_dev == drm_dev) return node[0] ? node : NULL;
+    looked = 1;
+    for_dev = drm_dev;
+    node[0] = 0;
+    char p[80];
+    /* the card's own render node first; a display-only card (the Raspberry Pi 5's vc4) has none: then any */
+    for (int pass = 0; pass < 2 && !node[0]; pass++) {
+        if (pass == 0 && !(drm_dev && major(drm_dev) == 226)) continue;
+        if (pass == 0) snprintf(p, sizeof p, "/sys/dev/char/%u:%u/device/drm", major(drm_dev), minor(drm_dev));
+        DIR *d = opendir(pass == 0 ? p : "/dev/dri");
+        int best = -1;
+        for (struct dirent *e; d && (e = readdir(d));) {
+            char cand[32];
+            if (strncmp(e->d_name, "renderD", 7) || strlen(e->d_name) > 11) continue;
+            snprintf(cand, sizeof cand, "/dev/dri/%s", e->d_name);
+            if (!dmaread_node_valid(cand)) continue;
+            int n = atoi(e->d_name + 7);
+            if (best < 0 || n < best) { best = n; snprintf(node, sizeof node, "%s", cand); }
+        }
+        if (d) closedir(d);
+    }
+    return node[0] ? node : NULL;
+}
+
+/* a dmabuf the reader may take: one plane of ARGB/XRGB/ABGR/XBGR8888, as big as the CPU path copies */
+static int dm_cpu_format(const GpuDmabuf *g) {
+    return g->nplanes == 1 && g->width > 0 && g->height > 0 && g->width <= 8192 && g->height <= 8192 &&
+           g->stride[0] >= (uint32_t)g->width * 4 && g->stride[0] <= 65536 &&
+           (g->fourcc == DRM_FORMAT_ARGB8888 || g->fourcc == DRM_FORMAT_XRGB8888 ||
+            g->fourcc == DRM_FORMAT_ABGR8888 || g->fourcc == DRM_FORMAT_XBGR8888);
+}
+
+/* its import on the reader, made once (NULL: it can't be read this way) */
+static DmaImg *dm_rd(Dmabuf *d) {
+    if (d->rd || d->rd_bad) return d->rd;
+    const GpuDmabuf *g = &d->d;
+    const char *node = dm_cpu_format(g) ? cpu_read_node() : NULL;
+    d->rd = node ? dmaread_import_at(node, g->fd[0], g->offset[0], g->width, g->height, (int)g->stride[0], g->fourcc, g->modifier) : NULL;
+    if (!d->rd) d->rd_bad = 1;
+    return d->rd;
+}
+
+/* Off the GPU: the dmabuf's picture read back into s->px (upright), its own alpha kept. 0, or -1 (nothing changed). */
+static int dm_cpu_read(Surf *s, Dmabuf *d) {
+    if (gpu_active()) return -1;
+    DmaImg *im = dm_rd(d);
+    if (!im) return -1;
+    int w = d->d.width, h = d->d.height;
+    uint32_t *px = malloc((size_t)w * (size_t)h * 4);
+    if (!px || dmaread_rows_alpha(im, (uint8_t *)px)) { free(px); return -1; }
+    upright(&px, &w, &h, s->tf);
+    free(s->px);
+    s->px = px;
+    s->w = w;
+    s->h = h;
+    s->tf_px = s->tf;
+    s->opaque = d->d.fourcc == DRM_FORMAT_XRGB8888 || d->d.fourcc == DRM_FORMAT_XBGR8888;
+    s->content = 1;
+    s->tex_dirty = 1;
+    s->dmg_full = 1;
     return 0;
 }
 
@@ -1117,6 +1210,10 @@ static void take_buffer(Surf *s, struct wl_resource *buf, BufBox dmg, SobjPoint 
     } else if (dm && map_linear(s, dm) == 0) {
         s->content = 1;
         s->tex_dirty = 1;
+        color_convert(s, cv);
+        wl_buffer_send_release(buf);
+    } else if (dm && dm_cpu_read(s, dm) == 0) {
+        /* off the GPU, a GPU app's tiled buffer: read back on a render node and released at once (#398) */
         color_convert(s, cv);
         wl_buffer_send_release(buf);
     } else if (dm && cv && dm_read_converted(s, dm, cv) == 0) {
@@ -7875,7 +7972,7 @@ static int dmabuf_usable(Dmabuf *d) {
      * accept it): if it is linear it is mapped and copied, as in the CPU path. Off the GPU, a
      * format the last GPU context imported is accepted too (an app may still be allocating with
      * the old feedback): it is held and imported once the GPU is back. */
-    return dm_linear(d) || (!gpu_active() && gpu_format_known(&d->d));
+    return dm_linear(d) || (!gpu_active() && (dm_rd(d) || gpu_format_known(&d->d)));
 }
 
 /* A dmabuf refused because the desktop is composed on the CPU (#291): the app that made it on its GPU usually stops on
@@ -8127,6 +8224,13 @@ static void wl_gpu_changed(void) {
         if (s->dmabuf && wlcolor_conv(s->res)) {           /* converted: read back once the GPU is here (wlcolor.h) */
             Dmabuf *d = s->dmabuf;
             if (dm_read_converted(s, d, wlcolor_conv(s->res)) == 0) { s->dmabuf = NULL; queue_release(d, &s->rel); apply_viewport(s); }
+            else if (dm_cpu_read(s, d) == 0) { color_convert(s, wlcolor_conv(s->res)); s->dmabuf = NULL; queue_release(d, &s->rel); apply_viewport(s); }
+        } else if (s->dmabuf && !gpu_active() && dm_cpu_read(s, s->dmabuf) == 0) {
+            /* now off the GPU: the buffer held on screen is read back and goes back to its app, which keeps drawing (#398) */
+            Dmabuf *d = s->dmabuf;
+            s->dmabuf = NULL;
+            queue_release(d, &s->rel);
+            apply_viewport(s);
         } else if (s->dmabuf && dm_tex(s->dmabuf)) {
             const GpuDmabuf *g = &s->dmabuf->d;
             s->w = g->width;

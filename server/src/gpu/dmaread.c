@@ -69,8 +69,13 @@ DmaImg *dmaread_import(const char *node, int fd, int w, int h, int stride, uint3
     (void)node; (void)fd; (void)w; (void)h; (void)stride; (void)fourcc; (void)mod;
     return NULL;
 }
+DmaImg *dmaread_import_at(const char *node, int fd, uint32_t offset, int w, int h, int stride, uint32_t fourcc, uint64_t mod) {
+    (void)node; (void)fd; (void)offset; (void)w; (void)h; (void)stride; (void)fourcc; (void)mod;
+    return NULL;
+}
 int  dmaread_rows(DmaImg *im, uint8_t *px, int y, int h, int flip) { (void)im; (void)px; (void)y; (void)h; (void)flip; return -1; }
 int  dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void *key) { (void)im; (void)px; (void)y; (void)h; (void)flip; (void)key; return -1; }
+int  dmaread_rows_alpha(DmaImg *im, uint8_t *px) { (void)im; (void)px; return -1; }
 DmaOut *dmaread_out_new(const DmaImg *like) { (void)like; return NULL; }
 int  dmaread_out_fd(const DmaOut *o, int *stride) { (void)o; (void)stride; return -1; }
 int  dmaread_copy(DmaImg *src, DmaOut *dst, int y, int h, int flip, const DmaOut *prev) { (void)src; (void)dst; (void)y; (void)h; (void)flip; (void)prev; return -1; }
@@ -109,7 +114,7 @@ typedef void (*BeginQuery)(GLenum, GLuint);
 typedef void (*EndQuery)(GLenum);
 typedef void (*GetQueryU)(GLuint, GLenum, GLuint *);
 
-#define DEV_MAX 2
+#define DEV_MAX 4                   /* Machines' Intel node and the CPU path's Wayland reader (wl.c) */
 
 typedef struct {
     char node[32];
@@ -119,7 +124,7 @@ typedef struct {
     EGLContext ctx;
     int mods, bgra;
     GLuint prog, fbo, ftex;
-    GLint u_tex;
+    GLint u_tex, u_alpha;               /* u_alpha 0 (the default): alpha read as 1.0 (X 255); 1: the buffer's own */
     int fw, fh;
     const void *fkey;                   /* whose picture the framebuffer holds (dmaread_rows_new), NULL: nobody's */
     /* the change test (GL_EXT_occlusion_query_boolean): a pass that keeps only the pixels that differ from the last
@@ -189,7 +194,8 @@ static const char *fs_src =
     "#extension GL_OES_EGL_image_external : require\n"
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
     "varying vec2 v_uv; uniform samplerExternalOES u_tex;\n"
-    "void main() { gl_FragColor = vec4(texture2D(u_tex, v_uv).rgb, 1.0); }\n";
+    "uniform float u_alpha;\n"
+    "void main() { vec4 c = texture2D(u_tex, v_uv); gl_FragColor = vec4(c.rgb, mix(1.0, c.a, u_alpha)); }\n";
 
 /* the change test: a pixel that's the same as the last picture's is dropped; prev holds that picture as drawn */
 static const char *dfs_src =
@@ -230,6 +236,7 @@ static int make_prog(Dev *v) {
     v->prog = link_prog(fs_src);
     if (!v->prog) return -1;
     v->u_tex = glGetUniformLocation(v->prog, "u_tex");
+    v->u_alpha = glGetUniformLocation(v->prog, "u_alpha");
     /* the change test is optional: without it every frame counts as changed */
     if (v->query && (v->dprog = link_prog(dfs_src))) {
         v->d_tex = glGetUniformLocation(v->dprog, "u_tex");
@@ -336,14 +343,14 @@ static Dev *dev_get(const char *node) {
     return NULL;
 }
 
-static EGLImageKHR import_image(Dev *v, int fd, int w, int h, int stride, uint32_t fourcc, uint64_t mod, int with_mod) {
+static EGLImageKHR import_image(Dev *v, int fd, uint32_t offset, int w, int h, int stride, uint32_t fourcc, uint64_t mod, int with_mod) {
     EGLint attr[24];
     int a = 0;
     attr[a++] = EGL_WIDTH; attr[a++] = w;
     attr[a++] = EGL_HEIGHT; attr[a++] = h;
     attr[a++] = EGL_LINUX_DRM_FOURCC_EXT; attr[a++] = (EGLint)fourcc;
     attr[a++] = EGL_DMA_BUF_PLANE0_FD_EXT; attr[a++] = fd;
-    attr[a++] = EGL_DMA_BUF_PLANE0_OFFSET_EXT; attr[a++] = 0;
+    attr[a++] = EGL_DMA_BUF_PLANE0_OFFSET_EXT; attr[a++] = (EGLint)offset;
     attr[a++] = EGL_DMA_BUF_PLANE0_PITCH_EXT; attr[a++] = stride;
     if (with_mod && v->mods && mod != DRM_FORMAT_MOD_INVALID) {
         attr[a++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT; attr[a++] = (EGLint)(mod & 0xffffffff);
@@ -354,14 +361,18 @@ static EGLImageKHR import_image(Dev *v, int fd, int w, int h, int stride, uint32
 }
 
 DmaImg *dmaread_import(const char *node, int fd, int w, int h, int stride, uint32_t fourcc, uint64_t mod) {
-    if (fd < 0 || w <= 0 || h <= 0 || w > 8192 || h > 8192 || stride < w * 4 || stride > 65536) return NULL;
+    return dmaread_import_at(node, fd, 0, w, h, stride, fourcc, mod);
+}
+
+DmaImg *dmaread_import_at(const char *node, int fd, uint32_t offset, int w, int h, int stride, uint32_t fourcc, uint64_t mod) {
+    if (fd < 0 || w <= 0 || h <= 0 || w > 8192 || h > 8192 || stride < w * 4 || stride > 65536 || offset > INT32_MAX) return NULL;
     Dev *v = dev_get(node);
     if (!v) return NULL;
     /* a tiled modifier the EGL doesn't take is refused by create_image; with modifiers unsupported, only linear */
     if (!v->mods && mod != DRM_FORMAT_MOD_LINEAR && mod != DRM_FORMAT_MOD_INVALID) return NULL;
-    EGLImageKHR img = import_image(v, fd, w, h, stride, fourcc, mod, 1);
+    EGLImageKHR img = import_image(v, fd, offset, w, h, stride, fourcc, mod, 1);
     /* linear without an explicit modifier: some drivers only accept the implicit one */
-    if (img == EGL_NO_IMAGE_KHR && mod == DRM_FORMAT_MOD_LINEAR) img = import_image(v, fd, w, h, stride, fourcc, mod, 0);
+    if (img == EGL_NO_IMAGE_KHR && mod == DRM_FORMAT_MOD_LINEAR) img = import_image(v, fd, offset, w, h, stride, fourcc, mod, 0);
     if (img == EGL_NO_IMAGE_KHR) return NULL;
     DmaImg *im = calloc(1, sizeof *im);
     Cur s;
@@ -438,7 +449,8 @@ static int diff_rows(Dev *v, const DmaImg *im, GLuint prev, int y, int h, int fl
     return glGetError() == GL_NO_ERROR ? 0 : -1;
 }
 
-int dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void *key) {
+/* dmaread_rows_new's work; alpha: the buffer's own alpha is kept (no change test then: key is NULL) */
+static int read_rows(DmaImg *im, uint8_t *px, int y, int h, int flip, const void *key, int alpha) {
     if (!im || !px || y < 0 || h <= 0 || y + h > im->h) return -1;
     Dev *v = im->dev;
     Cur s;
@@ -483,11 +495,13 @@ int dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_EXTERNAL_OES, im->tex);
         glUniform1i(v->u_tex, 0);
+        glUniform1f(v->u_alpha, alpha ? 1.0f : 0.0f);
         draw_rows(im, y, h, flip);
+        glUniform1f(v->u_alpha, 0.0f);     /* dmaread_copy and the other reads draw opaque */
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
         uint8_t *rows = px + (size_t)y * (size_t)im->w * 4;
         int done = 0;
-        if (v->bgra) {                      /* B, G, R, A straight from the GPU (A is 1.0: X 255) */
+        if (v->bgra) {                      /* B, G, R, A straight from the GPU (A is 1.0, X 255, unless alpha) */
             glReadPixels(0, y, im->w, h, GL_BGRA_EXT, GL_UNSIGNED_BYTE, rows);
             if (glGetError() == GL_NO_ERROR) done = 1;
             else v->bgra = 0;
@@ -495,23 +509,31 @@ int dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void
         if (!done) {
             glReadPixels(0, y, im->w, h, GL_RGBA, GL_UNSIGNED_BYTE, rows);
             ok = glGetError() == GL_NO_ERROR;
-            for (size_t i = 0, n = (size_t)im->w * (size_t)h; ok && i < n; i++) {     /* R, G, B, A → B, G, R, X */
+            for (size_t i = 0, n = (size_t)im->w * (size_t)h; ok && i < n; i++) {     /* R, G, B, A → B, G, R, X (A) */
                 uint8_t r = rows[i * 4];
                 rows[i * 4] = rows[i * 4 + 2];
                 rows[i * 4 + 2] = r;
-                rows[i * 4 + 3] = 255;
+                if (!alpha) rows[i * 4 + 3] = 255;
             }
         }
         /* only rows [y, y + h) are new in the framebuffer: it is key's picture only if the rest was key's already */
-        v->fkey = ok && key && (v->fkey == key || (y == 0 && h == im->h)) ? key : NULL;
+        v->fkey = ok && key && !alpha && (v->fkey == key || (y == 0 && h == im->h)) ? key : NULL;
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     leave(v, &s);
     return !ok ? -1 : same ? 0 : 1;
 }
 
+int dmaread_rows_new(DmaImg *im, uint8_t *px, int y, int h, int flip, const void *key) {
+    return read_rows(im, px, y, h, flip, key, 0);
+}
+
 int dmaread_rows(DmaImg *im, uint8_t *px, int y, int h, int flip) {
-    return dmaread_rows_new(im, px, y, h, flip, NULL) < 0 ? -1 : 0;
+    return read_rows(im, px, y, h, flip, NULL, 0) < 0 ? -1 : 0;
+}
+
+int dmaread_rows_alpha(DmaImg *im, uint8_t *px) {
+    return im && read_rows(im, px, 0, im->h, 0, NULL, 1) == 1 ? 0 : -1;
 }
 
 /* ---- linear copies for the desktop's GPU ---- */
@@ -533,8 +555,8 @@ DmaOut *dmaread_out_new(const DmaImg *like) {
     o->stride = (int)gbm_bo_get_stride(bo);
     o->fd = gbm_bo_get_fd(bo);
     if (o->fd < 0 || o->stride % 256 || o->stride < like->w * 4 || gbm_bo_get_modifier(bo) != DRM_FORMAT_MOD_LINEAR) goto fail;
-    o->img = import_image(v, o->fd, o->w, o->h, o->stride, DRM_FORMAT_XRGB8888, DRM_FORMAT_MOD_LINEAR, 1);
-    if (o->img == EGL_NO_IMAGE_KHR) o->img = import_image(v, o->fd, o->w, o->h, o->stride, DRM_FORMAT_XRGB8888, DRM_FORMAT_MOD_LINEAR, 0);
+    o->img = import_image(v, o->fd, 0, o->w, o->h, o->stride, DRM_FORMAT_XRGB8888, DRM_FORMAT_MOD_LINEAR, 1);
+    if (o->img == EGL_NO_IMAGE_KHR) o->img = import_image(v, o->fd, 0, o->w, o->h, o->stride, DRM_FORMAT_XRGB8888, DRM_FORMAT_MOD_LINEAR, 0);
     if (o->img == EGL_NO_IMAGE_KHR) goto fail;
     Cur s;
     if (enter(v, &s)) goto fail;
