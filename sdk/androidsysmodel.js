@@ -460,8 +460,10 @@ export function androidRemoveNames(canRemove, bridge = 'lordos-bridge-android') 
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
 // → 'zh-Hant-TW', a region of another language is left out ('en' + 'es_AR' → 'en'). '' when the language isn't one
 // Android's grammar takes (the root side checks it again).
+// A language of one country ('es-ES', #405) is already a whole tag: it wins over the formats region.
 const LANG_RE = /^([a-z]{2,3})(-[A-Z][a-z]{3})?$/;
 export function androidLocaleTag(lang, region) {
+  if (/^[a-z]{2,3}-(?:[A-Z]{2}|[0-9]{3})$/.test(String(lang || ''))) return String(lang);
   const m = LANG_RE.exec(String(lang || ''));
   if (!m) return '';
   const r = /^([a-z]{2,3})_([A-Z]{2}|[0-9]{3})$/.exec(String(region || ''));

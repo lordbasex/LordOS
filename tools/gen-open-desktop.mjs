@@ -48,7 +48,7 @@ const APPS = [
 ];
 
 // the freedesktop locale names for ours (both spellings for Chinese, as packaging/desktop/lordos-testbench.desktop)
-const LOCALE_KEYS = { 'zh-Hans': ['zh_CN', 'zh_Hans'], 'zh-Hant': ['zh_TW', 'zh_Hant'] };
+const LOCALE_KEYS = { 'zh-Hans': ['zh_CN', 'zh_Hans'], 'zh-Hant': ['zh_TW', 'zh_Hant'], 'es-ES': ['es_ES'] };
 
 function names(id) {
   const out = [];

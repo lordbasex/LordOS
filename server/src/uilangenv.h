@@ -23,7 +23,7 @@
 
 /* LordOS's language id → gettext's name and the region its texts are written for (assets/locales/<id>/meta.json) */
 static const struct { const char *id, *gettext, *region; } uilang_table[] = {
-    { "pt", "pt_BR:pt", "pt_BR" }, { "es", "es", "es_AR" }, { "en", "en", "en_US" },
+    { "pt", "pt_BR:pt", "pt_BR" }, { "es", "es", "es_AR" }, { "es-ES", "es_ES:es", "es_ES" }, { "en", "en", "en_US" },
     { "zh-Hans", "zh_CN", "zh_CN" }, { "zh-Hant", "zh_TW", "zh_TW" },
     { "ja", "ja", "ja_JP" }, { "ko", "ko", "ko_KR" }, { "ar", "ar", "ar_EG" }, { "fa", "fa", "fa_IR" },
     { "ur", "ur", "ur_PK" }, { "hi", "hi", "hi_IN" }, { "bn", "bn", "bn_BD" }, { "sv", "sv", "sv_SE" },

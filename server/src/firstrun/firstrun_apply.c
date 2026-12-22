@@ -238,8 +238,11 @@ static void apply_hostname(const FirstRun *fr) {
     say("computer name: %s", fr->hostname);
 }
 
+/* the region each language's texts are written for (assets/locales/<id>/meta.json): Spanish is Rioplatense (es_AR),
+ * Spanish (Spain) es_ES (#405) */
 static const char *locale_of(const char *lang) {
-    if (!strcmp(lang, "es")) return "es_ES.UTF-8";
+    if (!strcmp(lang, "es")) return "es_AR.UTF-8";
+    if (!strcmp(lang, "es-ES")) return "es_ES.UTF-8";
     if (!strcmp(lang, "pt")) return "pt_BR.UTF-8";
     if (!strcmp(lang, "fr")) return "fr_FR.UTF-8";
     if (!strcmp(lang, "it")) return "it_IT.UTF-8";

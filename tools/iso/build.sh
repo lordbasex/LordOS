@@ -324,6 +324,10 @@ menuentry "LordOS $VERSION · Español" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=es
     initrd /live/initrd.img
 }
+menuentry "LordOS $VERSION · Español (España)" {
+    linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=es-ES
+    initrd /live/initrd.img
+}
 menuentry "LordOS $VERSION · Português" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=pt
     initrd /live/initrd.img

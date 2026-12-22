@@ -192,6 +192,7 @@ static void full_valid(void) {
     CHECK(parses("version=1\nuser=ana\npassword_hash=$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1\n"));
     CHECK(parses("version=1\nwifi_ssid_hex=6162\n"));    /* open network */
     CHECK(parses("version=1\ncooler=none\nperformance=conservative\n"));
+    CHECK(parses("version=1\nlang=es-ES\n"));            /* Spanish (Spain), #405 */
 }
 
 static void replace_line(char *dst, size_t cap, const char *src, const char *key, const char *line) {
@@ -213,6 +214,7 @@ static void broken(void) {
         "version=1\nhostname=pi\nhostname=pi2\n", "version=1\nfoo=bar\n", "version=1\nhostname\n",
         "version=1\nhostname= pi\n", "version=1\nhostname=pi \n", "version=1\nhostname=\n", "version=1\nhostname=PI\n",
         "version=1\n hostname=pi\n", "version=1\nhostname=p\ti\n", "version=1\nlang=de\n", "version=1\nlang=EN\n",
+        "version=1\nlang=es-es\n", "version=1\nlang=es_ES\n", "version=1\nlang=es-ES-x\n",
         "version=1\ntimezone=../../etc/shadow\n", "version=1\nkeyboard=../x\n", "version=1\nkeyboard=US\n",
         "version=1\nkeyboard_variant=intl\n", "version=1\nwifi_country=ar\n", "version=1\nwifi_country=ARG\n",
         "version=1\nuser=root\npassword_hash=$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1\n",

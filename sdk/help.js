@@ -30,7 +30,11 @@ import { compareNames } from './collate.js';
 
 const DEFAULT_LANG = 'en';
 const has = () => typeof lord.help !== 'undefined';
-const langOf = () => String(locale.get().lang || DEFAULT_LANG).split('-')[0];
+// the interface language's articles: its own when it has them (es-ES, #405), else its language's (pt-BR → pt)
+const langOf = () => {
+  const l = String(locale.get().lang || DEFAULT_LANG);
+  return l.includes('-') && rawList(l).length ? l : l.split('-')[0];
+};
 const lists = new Map();                    // 'es' → raw list of that language
 const bodies = new Map();                   // 'es/clock' → parsed article (with the fallback applied)
 

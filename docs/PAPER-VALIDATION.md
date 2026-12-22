@@ -412,6 +412,16 @@ claimed to work for users; nothing was tried on real hardware.
 | 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
 | 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21): Spanish (Spain), `es-ES` (#405)
+
+§4.4's paragraph ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 4.4 | Spanish (Spain) is complete: 19,188 keys, tú, no vos form; its own 46 Help articles | Test (`node tools/i18n-check.mjs`: `es-ES: 19188/19188 keys`, placeholders and plurals checked; `tools/voseo-check.mjs` run by it: no vos form or Rioplatense word; `tests/es_es_test.mjs`) | Holds for the catalogs; read by the author, not reviewed by a native speaker from Spain yet; not seen on screen |
+| 4.4 | `es_ES.UTF-8` starts in es-ES, any other Spanish country in es; plain Spanish without a region gets `es_AR` | Test (`tests/localename_test.mjs`, `build/webapp-test`'s `weblang_id`, `build/firstrun-test`); Code (installer plan, `lordos-live-prep`, the Pi's `firstboot`) | Holds in tests; the ISO and Pi paths not booted |
+| 4.4 | A text es-ES lacks comes from es before the other preferred languages and English | Test (`tests/lang_chain_test.mjs`, over the real catalogs) | Holds in tests |
+
 ## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
 
 §5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.

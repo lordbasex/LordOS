@@ -40,6 +40,39 @@ In development (the latest release is 0.8.10.2-beta).
   back, applied twice the same), two lines in
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
+### Added
+- **Spanish (Spain), `es-ES`, as its own interface language (#405).** LordOS's Spanish is Rioplatense (voseo:
+  "Mantené", "arrastrá"), which reads unnaturally in Spain. "Español (España)" now sits next to "Español" on the login
+  screen, in the installer, in Settings → Language & Region → Add language…, in the Imager and in the ISO's boot menu
+  ("LordOS · Español (España)", `lordos.lang=es-ES`; on a Raspberry Pi image too). It is complete, like every LordOS
+  language: all 19,188 keys of `assets/locales/es-ES` (i18n-check `19188/19188`), the 46 Help articles
+  (`assets/help/es-ES`) and the sandboxed apps' catalogs, in tú ("Mantén", "arrastra", "puedes") and with the words
+  Spain uses: ordenador (with its gender: "este ordenador"), ratón, móvil, portátil, aquí, añadir, pulsar, vídeo,
+  tarjeta gráfica and tarjeta de red. The first draft was made by `tools/es-es/convert.mjs` from the Spanish texts, word
+  by word from a reviewed table (stem changes and irregular forms: "volvé" → "vuelve", "hacé" → "haz", "apagala" →
+  "apágala") plus per-key corrections, and then read; run without arguments, it adds to es-ES only the keys es gains
+  later, so the language stays complete each release. `tools/voseo-check.mjs`, run by `tools/i18n-check.mjs`, fails
+  on any vos form or Rioplatense word left in es-ES.
+  - **Fallback:** a text es-ES lacks is taken from Spanish, then from the other preferred languages and English
+    (`sdk/langchain.js`: es-ES → es → … → en; before, a regional id went straight to the next preferred language).
+    Help shows es-ES's own articles, and lord-server's Help reader now accepts an upper-case language folder.
+  - **Region:** es-ES's region is `es_ES`, and `es_ES.UTF-8` now means es-ES wherever LordOS picks the language from
+    the locale (a first session with no saved language, the login screen, which follows `/etc/default/locale`, and
+    the command-line tools' messages); every other Spanish country (`es_AR`, `es_MX`…) stays Spanish. Plain Spanish
+    without a region chosen now gets its own region, `es_AR` (its `meta.json`), instead of `es_ES`: the installer, the
+    live ISO, the Raspberry Pi's first boot and the Imager's first-run file. **A computer installed in Spanish before
+    with `es_ES` keeps its desktop in Spanish (the language is saved in settings.json), but its login screen now shows
+    Spanish (Spain)**; the login screen's language menu puts it back. Launched Linux apps get `LANGUAGE=es_ES:es`.
+  - **Everywhere a language is named:** Alma and Hands name it "Spanish (Spain)" (`llm/agent.c`, the closed table, and
+    `sdk/almahandsmodel.js`); ✨ AI can translate into it and answers Mail summaries in it (`llm/writing.c`), and Alma's
+    command line takes `es-es`; Android starts in `es-ES`; OCR and dictation use Spanish; every `languages.json` names
+    it ("Español de España", "European Spanish"…); the Linux file-handler entries get `Name[es_ES]`; the first-run
+    file (`lordos-firstrun`) takes `lang=es-ES`.
+  - **Tests:** `tests/lang_chain_test.mjs` (the fallback order over the real catalogs), `tests/es_es_test.mjs` (the
+    conversion, the issue's examples, the check), and new cases in `localename_test.mjs`, `uilangenv_test.c`,
+    `webapp_test.c`, `firstrun_test.c`, `llm_engine_test.c`, `android_sys_model_test.mjs`, `writing_model_test.mjs` and
+    `ai_store_test.mjs`.
+
 ### Changed
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`

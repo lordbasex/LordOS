@@ -19,15 +19,18 @@ export function localeOf(region) {
 // The country of a region ("en_AU" → "AU", "ca_ES@valencia" → "ES"), '' when it has none.
 export const regionCountry = (region) => (/^[a-z]{2,3}_([A-Z]{2})(?=[.@]|$)/.exec(String(region || '')) || [])[1] || '';
 
-// The interface language for a glibc locale, among the languages LordOS has (ids): its language part
-// ("pt_BR.UTF-8" → "pt"), or for Chinese the script the country writes ("zh_TW", "zh_HK", "zh_MO" →
-// "zh-Hant"; "zh_CN", "zh_SG" → "zh-Hans"), or the only id of that language with a script or variant
-// ("xx" → "xx-Yyyy"). '' when LordOS has none: the caller uses English.
+// The interface language for a glibc locale, among the languages LordOS has (ids): the id of that language
+// for that very country when LordOS has one ("es_ES.UTF-8" → "es-ES", #405), else its language part
+// ("pt_BR.UTF-8" → "pt", "es_AR" → "es"), or for Chinese the script the country writes ("zh_TW", "zh_HK",
+// "zh_MO" → "zh-Hant"; "zh_CN", "zh_SG" → "zh-Hans"), or the only id of that language with a script or
+// variant ("xx" → "xx-Yyyy"). '' when LordOS has none: the caller uses English.
 const TRADITIONAL = ['TW', 'HK', 'MO'];
 export function languageOfLocale(name, ids) {
   const r = regionOf(name);
   const ll = (/^([a-z]{2,3})(?=[_.@]|$)/.exec(r) || [])[1];
   if (!ll || !Array.isArray(ids)) return '';
+  const cc = regionCountry(r);
+  if (cc && ids.includes(`${ll}-${cc}`)) return `${ll}-${cc}`;
   if (ids.includes(ll)) return ll;
   if (ll === 'zh') {
     const want = TRADITIONAL.includes(regionCountry(r)) ? 'zh-Hant' : 'zh-Hans';
@@ -37,8 +40,8 @@ export function languageOfLocale(name, ids) {
   return variants.length ? variants[0] : '';
 }
 
-// The glibc language part of an interface language: "zh-Hant" → "zh", "pt" → "pt" (regions are
-// named with it: zh_TW, pt_BR).
+// The glibc language part of an interface language: "zh-Hant" → "zh", "es-ES" → "es", "pt" → "pt" (regions
+// are named with it: zh_TW, es_ES, pt_BR).
 export const localeLanguage = (id) => String(id || '').split('-')[0];
 
 // The glibc language of a region ("eu_FR" → "eu", "ast_ES" → "ast", "ca_ES@valencia" → "ca"), '' when it has none.
