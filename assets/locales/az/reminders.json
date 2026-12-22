@@ -8,6 +8,8 @@
   "defaultList": "Xatırlatmalar",
   "delete": "Sil",
   "deleteList": "Siyahını sil",
+  "deleteListTitle": "“{name}” silinsin?",
+  "deleteListHint": "İçindəki bütün xatırlatmalar da silinir. Bunu geri qaytarmaq olmaz.",
   "done": "Hazır",
   "due": "Son tarix",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Prioritet",
   "save": "Saxla",
   "saveFailed": "Saxlamaq mümkün olmadı",
+  "lockedSave": "Seansın açar dəsti kilidli olduqca saxlamaq mümkün deyil. Onu parolunuzla açın və yenidən cəhd edin.",
   "showCompleted": "Tamamlananları göstər",
   "smart.all": "Hamısı",
   "smart.completed": "Tamamlanmış",
@@ -42,5 +45,7 @@
   "smart.today": "Bu gün",
   "unavailable": "Xatırlatmalar mövcud deyil",
   "unavailableHint": "Poçt və təqvim xidməti (lord-maild) işləmir və ya quraşdırılmayıb.",
+  "lockedTitle": "Xatırlatmalarınız şifrələnib",
+  "lockedHint": "Seansın açar dəsti kilidlidir, ona görə hələ açıla bilmir. Ekranı kilidləyin və parolunuzla açın, ya da parolunuzla daxil olun: özləri görünəcək.",
   "untitled": "Yeni xatırlatma"
 }

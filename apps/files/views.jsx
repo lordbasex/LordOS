@@ -14,6 +14,7 @@ import { iconMetrics, listMetrics, iconColumns } from './viewprefs.js';
 import { when, listRowStyle, listHeaderCell, listCell } from '../../sdk/fileparts.jsx';
 import { DropHot } from './dnd.jsx';
 import { useMarquee, MarqueeBand } from './marqueeview.jsx';
+import { revealOffset } from './reveal.js';
 
 // folder of a search or Recents result (the last segment of the path)
 const where = (p) => { const parts = String(p).split('/'); return parts[parts.length - 2] || '/'; };
@@ -117,6 +118,28 @@ export function IconView({ groups, ctx }) {
   let top = 12;
   // a drag on the empty space selects what its rectangle touches (GitHub #233, marqueeview.jsx)
   const mq = useMarquee(ctx);
+  // "Show in folder" of an item out of sight in a big folder (it has no box yet): its row's place is worked out from
+  // its index and scrolled to; once drawn there, marqueeview.jsx scrolls to its own box as for any item
+  useEffect(() => {
+    const r = ctx.reveal;
+    if (!r || !windowed) return undefined;
+    const id = setTimeout(() => {
+      let y = 12;
+      for (const g of groups) {
+        if (g.label) y += GROUP_TITLE_H;
+        const i = g.items.findIndex((e) => e.path === r.path);
+        if (i < 0) { y += Math.ceil(g.items.length / cols) * rowH; continue; }
+        const sc = mq.scrollRef.current, outer = sc?.outer?.current;
+        if (!outer) return;
+        try {
+          const to = revealOffset({ y: y + Math.floor(i / cols) * rowH, h: cardH }, lord.getLayout(outer.id)[3], sc.offset());
+          if (to !== null) sc.scrollTo(to);
+        } catch (e) { /* not laid out */ }
+        return;
+      }
+    }, 30);
+    return () => clearTimeout(id);
+  }, [ctx.reveal?.at]);
   return (
     <View style={{ flex: 1 }} onMouseDown={mq.onDown}>
     <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} onWheel={ctx.onZoomWheel} onScroll={windowed ? onScroll : undefined} focusable={false} style={{ flex: 1 }}>
@@ -124,13 +147,22 @@ export function IconView({ groups, ctx }) {
         {groups.map((g) => {
           if (g.label) top += GROUP_TITLE_H;
           const at = top;
-          top += Math.ceil(g.items.length / cols) * rowH;
+          const rows = Math.ceil(g.items.length / cols);
+          top += rows * rowH;
+          // the rows in sight (two screens around it), worked out first: the rows above and below are one empty box
+          // each, of their height (a box per card made 100 000 nodes in a folder of 100 000 files)
+          let r0 = 0, r1 = rows;
+          if (windowed) {
+            while (r0 < r1 && !inSight(sight, at + r0 * rowH, rowH)) r0++;
+            while (r1 > r0 && !inSight(sight, at + (r1 - 1) * rowH, rowH)) r1--;
+          }
+          const shown = r0 === 0 && r1 === rows ? g.items : g.items.slice(r0 * cols, r1 * cols);
           return (
           <View key={g.key}>
             <GroupTitle g={g} t={t} />
+            {r0 > 0 ? <View style={{ height: r0 * rowH - (r1 > r0 ? 0 : 8) }} /> : null}
             <View ref={grid} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {g.items.map((e, i) => {
-                if (windowed && !inSight(sight, at + Math.floor(i / cols) * rowH, rowH)) return <View key={e.path} ref={mq.itemRef(e.path)} style={{ width: m.cell, height: cardH }} />;
+              {shown.map((e) => {
                 const sel = ctx.selected.has(e.path);
                 return (
                   <View key={e.path} ref={mq.itemRef(e.path)} {...itemHandlers(e, ctx)}
@@ -149,6 +181,7 @@ export function IconView({ groups, ctx }) {
                 );
               })}
             </View>
+            {r1 < rows ? <View style={{ height: (rows - r1) * rowH - (r1 > r0 ? 0 : r0 > 0 ? 0 : 8) }} /> : null}
           </View>
           );
         })}
@@ -246,41 +279,49 @@ function Header({ sort, onSort, t, ctx, columns, onColumns, nameW }) {
   );
 }
 
-function ListRows({ items, depth, ctx, t, sort, alt }) {
-  const m = listMetrics(ctx.zoom);
-  const rows = [];
+// The list's rows in order, without drawing any: [item, depth] pairs, an unfolded folder's items after it (sorted as
+// the list). A folder with nothing unfolded is its items as they are (depth 0), so a big folder makes no new array.
+function listRowModel(items, depth, ctx, sort) {
+  if (!ctx.expanded.size) return null;
+  const out = [];
   for (const e of items) {
-    const sel = ctx.selected.has(e.path);
-    const open = ctx.expanded.has(e.path);
-    const odd = (alt.n++) % 2 === 1;
-    rows.push(
-      <DropHot key={e.path} dnd={ctx.dnd} path={e.path}>{(hot) => (
-      <View ref={ctx.itemRef?.(e.path)} {...itemHandlers(e, ctx)}
-        style={[listRowStyle(t, sel || hot, odd), { height: m.row, opacity: ctx.cut.has(e.path) ? 0.45 : 1 }]}>
-        <View style={{ width: ctx.nameW, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: depth * 16 }}>
-          <Disclosure state={e.dir && !e.trash ? (open ? 'open' : 'closed') : 'none'} color={sel ? '#fff' : t.textDim} onDown height={m.row}
-            onToggle={() => ctx.onToggleExpand(e.path)} />
-          {/* thumbnails from 32 px up, as in the icon view */}
-          <EntryIcon e={e} size={m.icon} dark={t.mode === 'dark'} thumb={m.icon >= 32 && !ctx.cloudOnly?.(e)} tint={tagTint(tagsOf(e.path))} />
-          {/* the tag dots right after the name (not at the column's end); the name keeps the room when renamed */}
-          <View style={{ flexShrink: 1, minWidth: 0, ...(ctx.renaming?.path === e.path || !tagsOf(e.path).length ? { flex: 1 } : null) }}><Name e={e} ctx={ctx} font={m.font} color={sel ? '#fff' : t.text} /></View>
-          <TagDots tags={tagsOf(e.path)} size={8} />
-          {tagsOf(e.path).length && ctx.renaming?.path !== e.path ? <View style={{ flex: 1 }} /> : null}
-        </View>
-        {visible(ctx.columns).map((k) => (k === 'tags'
-          ? <View key={k} style={{ width: ctx.columns.width.tags, paddingHorizontal: 8 }}><TagDots tags={tagsOf(e.path)} size={7} /></View>
-          : <Text key={k} style={{ ...listCell(t, sel, ctx.columns.width[k], cellAlign(k)), fontSize: m.cell }}>{cellText(k, e, ctx)}</Text>))}
-        {ctx.cloud?.on ? <View style={{ width: STATUS_W, alignItems: 'center', justifyContent: 'center' }}><StatusGlyph s={ctx.cloud.status[e.path]} size={18} /></View> : null}
-      </View>
-      )}</DropHot>,
-    );
-    if (open) {
-      let kids = ctx.kidsOf(e) || [];
-      if (!e.netHost) try { kids = sortEntries((ctx.listOf ? ctx.listOf(e.path) : lord.fs.list(e.path)).filter((x) => ctx.hidden || !x.name.startsWith('.')).map((x) => ({ ...x, path: `${e.path}/${x.name}` })), sort, ctx.sortOpts); } catch (err) { /* no permission */ }
-      rows.push(...ListRows({ items: kids, depth: depth + 1, ctx, t, sort, alt }));
-    }
+    out.push([e, depth]);
+    if (!ctx.expanded.has(e.path)) continue;
+    let kids = ctx.kidsOf(e) || [];
+    // (Files' entriesOf gives the same array for the same listing, so an unfolded folder isn't sorted again per scroll step)
+    if (!e.netHost) try { kids = sortEntries(ctx.entriesOf ? ctx.entriesOf(e.path) : (ctx.listOf ? ctx.listOf(e.path) : lord.fs.list(e.path)).filter((x) => ctx.hidden || !x.name.startsWith('.')).map((x) => (x.path ? x : { ...x, path: `${e.path}/${x.name}` })), sort, ctx.sortOpts); } catch (err) { /* no permission */ }
+    for (const r of listRowModel(kids, depth + 1, ctx, sort) || kids.map((k) => [k, depth + 1])) out.push(r);
   }
-  return rows;
+  return out;
+}
+
+// One row of the list (only the rows in sight are made: a folder of 100 000 files made every row's element and ran
+// out of the desktop's memory)
+function listRow(e, depth, odd, ctx, t) {
+  const m = listMetrics(ctx.zoom);
+  const sel = ctx.selected.has(e.path);
+  const open = ctx.expanded.has(e.path);
+  return (
+    <DropHot key={e.path} dnd={ctx.dnd} path={e.path}>{(hot) => (
+    <View ref={ctx.itemRef?.(e.path)} {...itemHandlers(e, ctx)}
+      style={[listRowStyle(t, sel || hot, odd), { height: m.row, opacity: ctx.cut.has(e.path) ? 0.45 : 1 }]}>
+      <View style={{ width: ctx.nameW, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: depth * 16 }}>
+        <Disclosure state={e.dir && !e.trash ? (open ? 'open' : 'closed') : 'none'} color={sel ? '#fff' : t.textDim} onDown height={m.row}
+          onToggle={() => ctx.onToggleExpand(e.path)} />
+        {/* thumbnails from 32 px up, as in the icon view */}
+        <EntryIcon e={e} size={m.icon} dark={t.mode === 'dark'} thumb={m.icon >= 32 && !ctx.cloudOnly?.(e)} tint={tagTint(tagsOf(e.path))} />
+        {/* the tag dots right after the name (not at the column's end); the name keeps the room when renamed */}
+        <View style={{ flexShrink: 1, minWidth: 0, ...(ctx.renaming?.path === e.path || !tagsOf(e.path).length ? { flex: 1 } : null) }}><Name e={e} ctx={ctx} font={m.font} color={sel ? '#fff' : t.text} /></View>
+        <TagDots tags={tagsOf(e.path)} size={8} />
+        {tagsOf(e.path).length && ctx.renaming?.path !== e.path ? <View style={{ flex: 1 }} /> : null}
+      </View>
+      {visible(ctx.columns).map((k) => (k === 'tags'
+        ? <View key={k} style={{ width: ctx.columns.width.tags, paddingHorizontal: 8 }}><TagDots tags={tagsOf(e.path)} size={7} /></View>
+        : <Text key={k} style={{ ...listCell(t, sel, ctx.columns.width[k], cellAlign(k)), fontSize: m.cell }}>{cellText(k, e, ctx)}</Text>))}
+      {ctx.cloud?.on ? <View style={{ width: STATUS_W, alignItems: 'center', justifyContent: 'center' }}><StatusGlyph s={ctx.cloud.status[e.path]} size={18} /></View> : null}
+    </View>
+    )}</DropHot>
+  );
 }
 
 export function ListView({ groups, ctx, sort, onSort }) {
@@ -303,18 +344,29 @@ export function ListView({ groups, ctx, sort, onSort }) {
   const rowH = listMetrics(ctx.zoom).row;
   const windowed = groups.reduce((n, g) => n + g.items.length, 0) > LIVE_ALL;
   let top = 4;
-  // a group's rows (its expanded folders' too), with the ones out of sight as one empty box above and one below
+  // a group's rows (its expanded folders' too), with the ones out of sight as one empty box above and one below; the
+  // range in sight is worked out first, and only its rows are made
   const rowsOf = (g) => {
-    const rows = ListRows({ items: g.items, depth: 0, ctx: inner, t, sort, alt });
+    const model = listRowModel(g.items, 0, inner, sort);
+    const n = model ? model.length : g.items.length;
+    const rowAt = (i) => (model ? model[i] : [g.items[i], 0]);
     if (g.label) top += GROUP_TITLE_H;
     const at = top;
-    top += rows.length * rowH;
+    top += n * rowH;
+    let from = 0, to = n;
+    if (windowed) {
+      from = Math.max(0, Math.min(n, Math.floor((sight.y - 2 * sight.h - at) / rowH)));
+      to = Math.max(from, Math.min(n, Math.ceil((sight.y + 3 * sight.h - at) / rowH) + 1));
+      while (from < to && !inSight(sight, at + from * rowH, rowH)) from++;
+      while (to > from && !inSight(sight, at + (to - 1) * rowH, rowH)) to--;
+    }
+    const base = alt.n;
+    alt.n += n;
+    const rows = [];
+    for (let i = from; i < to; i++) { const [e, depth] = rowAt(i); rows.push(listRow(e, depth, (base + i) % 2 === 1, inner, t)); }
     if (!windowed) return rows;
-    let from = 0, to = rows.length;
-    while (from < to && !inSight(sight, at + from * rowH, rowH)) from++;
-    while (to > from && !inSight(sight, at + (to - 1) * rowH, rowH)) to--;
-    return [from ? <View key="above" style={{ height: from * rowH }} /> : null, ...rows.slice(from, to),
-      to < rows.length ? <View key="below" style={{ height: (rows.length - to) * rowH }} /> : null];
+    return [from ? <View key="above" style={{ height: from * rowH }} /> : null, ...rows,
+      to < n ? <View key="below" style={{ height: (n - to) * rowH }} /> : null];
   };
   useEffect(() => {
     const mv = addListener('pointermove', (e) => { const b = bar.current; if (b) setSx(Math.max(0, Math.min(b.over, b.x0 + (e.x - b.at) * b.k))); });
@@ -382,6 +434,47 @@ export function Preview({ e, big = false, name, noRead = false }) {
 // they scroll sideways (a sideways swipe or tilt of the wheel, or the bar along the bottom), and opening a deeper
 // folder scrolls to it, as in Finder (GitHub #133). The view is laid out left to right in every language, so the
 // pointer's x needs no flip.
+// One column's items: past LIVE_ALL, only those within two screens of the visible part are made, the rest one empty box
+// above and one below (every row of a folder of 100 000 files made the desktop run out of memory)
+const COL_ROW = 24;
+function ColumnItems({ items, level, chain, setChain, ctx, t }) {
+  const [sight, onScroll] = useSight();
+  const windowed = items.length > LIVE_ALL;
+  let from = 0, to = items.length;
+  if (windowed) {
+    from = Math.max(0, Math.min(items.length, Math.floor((sight.y - 2 * sight.h - 6) / COL_ROW)));
+    to = Math.max(from, Math.min(items.length, Math.ceil((sight.y + 3 * sight.h - 6) / COL_ROW) + 1));
+  }
+  const shown = from === 0 && to === items.length ? items : items.slice(from, to);
+  return (
+    <ScrollView focusable={false} onScroll={windowed ? onScroll : undefined} style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 6, paddingVertical: 6 }}>
+        {from ? <View style={{ height: from * COL_ROW }} /> : null}
+        {shown.map((e) => {
+          const inChain = chain[level] === e.path;
+          const sel = ctx.selected.has(e.path) || inChain;
+          return (
+            <DropHot key={e.path} dnd={ctx.dnd} path={e.path}>{(hot) => (
+            <View {...itemHandlers(e, ctx)}
+              onMouseDown={(ev) => { ev.stopPropagation(); setChain([...chain.slice(0, level), e.path]); ctx.onItemDown(e, ev); }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: COL_ROW, paddingHorizontal: 8, borderRadius: 5,
+                backgroundColor: hot || sel ? (ctx.selected.has(e.path) ? t.accent : t.hover) : 'transparent' }}>
+              <EntryIcon e={e} size={16} dark={t.mode === 'dark'} thumb={false} tint={tagTint(tagsOf(e.path))} />
+              {/* the tag dots right after the name, as in the list view (the tint shows only on folders, GitHub #99) */}
+              <View style={{ flexShrink: 1, minWidth: 0, ...(ctx.renaming?.path === e.path || !tagsOf(e.path).length ? { flex: 1 } : null) }}><Name e={e} ctx={ctx} color={ctx.selected.has(e.path) ? '#fff' : t.text} /></View>
+              <TagDots tags={tagsOf(e.path)} size={7} />
+              {tagsOf(e.path).length && ctx.renaming?.path !== e.path ? <View style={{ flex: 1 }} /> : null}
+              {e.dir && <Text style={{ fontSize: 12, color: ctx.selected.has(e.path) ? '#fff' : t.textDim }}>›</Text>}
+            </View>
+            )}</DropHot>
+          );
+        })}
+        {to < items.length ? <View style={{ height: (items.length - to) * COL_ROW }} /> : null}
+      </View>
+    </ScrollView>
+  );
+}
+
 export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths, onWidth }) {
   const t = useTheme();
   const box = useRef(null);
@@ -440,29 +533,7 @@ export function ColumnView({ root, chain, setChain, entriesOf, ctx, sort, widths
         return (
           <View key={dir} dropPath={dir} style={{ width: widthOf(dir), flexDirection: 'row' }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-            <ScrollView focusable={false} style={{ flex: 1 }}>
-              <View style={{ paddingHorizontal: 6, paddingVertical: 6 }}>
-                {items.map((e) => {
-                  const inChain = chain[level] === e.path;
-                  const sel = ctx.selected.has(e.path) || inChain;
-                  return (
-                    <DropHot key={e.path} dnd={ctx.dnd} path={e.path}>{(hot) => (
-                    <View {...itemHandlers(e, ctx)}
-                      onMouseDown={(ev) => { ev.stopPropagation(); setChain([...chain.slice(0, level), e.path]); ctx.onItemDown(e, ev); }}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 24, paddingHorizontal: 8, borderRadius: 5,
-                        backgroundColor: hot || sel ? (ctx.selected.has(e.path) ? t.accent : t.hover) : 'transparent' }}>
-                      <EntryIcon e={e} size={16} dark={t.mode === 'dark'} thumb={false} tint={tagTint(tagsOf(e.path))} />
-                      {/* the tag dots right after the name, as in the list view (the tint shows only on folders, GitHub #99) */}
-                      <View style={{ flexShrink: 1, minWidth: 0, ...(ctx.renaming?.path === e.path || !tagsOf(e.path).length ? { flex: 1 } : null) }}><Name e={e} ctx={ctx} color={ctx.selected.has(e.path) ? '#fff' : t.text} /></View>
-                      <TagDots tags={tagsOf(e.path)} size={7} />
-                      {tagsOf(e.path).length && ctx.renaming?.path !== e.path ? <View style={{ flex: 1 }} /> : null}
-                      {e.dir && <Text style={{ fontSize: 12, color: ctx.selected.has(e.path) ? '#fff' : t.textDim }}>›</Text>}
-                    </View>
-                    )}</DropHot>
-                  );
-                })}
-              </View>
-            </ScrollView>
+            <ColumnItems items={items} level={level} chain={chain} setChain={setChain} ctx={ctx} t={t} />
             </View>
             {/* the divider: drag to widen, double click to fit the longest name */}
             <View onMouseDown={(ev) => startDrag(ev, dir)} onDoubleClick={(ev) => fit(ev, dir, items)} accessibilityLabel={tr('files.col.resize', { name: dir.split('/').pop() || '/' })}

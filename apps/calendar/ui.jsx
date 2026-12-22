@@ -358,3 +358,17 @@ export function useNow(ms = 30000) {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
   return now;
 }
+
+// The session keyring is locked (QA RC2-03): lord-maild keeps the local calendars and reminders encrypted and can't
+// read or write them yet, so the window says why it looks empty and how to open it (sdk/pimlockmodel.js). It goes by
+// itself once the keyring opens (usePimLocked).
+export function LockedNote({ title, hint }) {
+  const th = useTheme();
+  return (
+    <View style={{ marginHorizontal: 16, marginBottom: 8, padding: 10, gap: 2, borderRadius: 8,
+      backgroundColor: th.mode === 'dark' ? 'rgba(255,159,10,0.14)' : 'rgba(255,159,10,0.12)', border: '1px solid rgba(255,159,10,0.45)' }}>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{title}</Text>
+      <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{hint}</Text>
+    </View>
+  );
+}

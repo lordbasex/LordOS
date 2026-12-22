@@ -875,6 +875,20 @@ int cloud_evict_lru(const CloudCand *c, int n, long long need, int *pick) {
     return used;
 }
 
+int cloud_upfree_step(int have_meta, const CloudCand *c, int sending, long long age_s) {
+    if (!c || c->kept) return UF_DROP;                 /* kept here: it stays, as asked */
+    if (!have_meta) return UF_DROP;                    /* nothing of it cached (an empty file, or already freed) */
+    if (age_s > CLOUD_UPFREE_GIVEUP_S) return UF_DROP;
+    if (c->dirty || c->queued || sending || c->open) return UF_WAIT;   /* changed again, waiting, going or in use */
+    return UF_CHECK;
+}
+
+int cloud_upfree_verified(long long remote_size, long long meta_size, long long data_size, int dirty) {
+    if (dirty || remote_size < 0 || meta_size < 0) return 0;
+    if (remote_size != meta_size) return 0;            /* the cloud has another version (or a part): never */
+    return data_size < 0 || data_size == meta_size;
+}
+
 /* "scheme://[user@]host[:port]/..." or "host[:port]" (S3 endpoints may come without a scheme) */
 static int url_server(const char *u, char *h, size_t hn) {
     const char *p = strstr(u, "://");

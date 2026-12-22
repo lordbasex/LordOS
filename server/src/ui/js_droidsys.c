@@ -20,9 +20,12 @@
  *                 (droida_image_version); null when there are no images, or that image hasn't been started since
  *     microg      the person's saved microG choice is on (root's /var/lib/lordos/android/.<uid>.microg, written only
  *                 by the admin helper's android-microg, M7; read here, never written)
+ *     mic         the person's saved microphone choice is on (root's /var/lib/lordos/android/.<uid>.mic, written
+ *                 only by the admin helper's android-mic, X28, 2026-12-21; read here, never written)
  *
- * Starting, stopping, freezing, the images and the removal are the admin helper's closed android-* actions
- * (droid/droid_admin.h), asked through lord.admin.request like every other one. The object is shared with the other
+ * Starting, stopping, freezing and the removal are the admin helper's closed android-* actions
+ * (droid/droid_admin.h), asked through lord.admin.request like every other one; the images are the lordos-android-image
+ * package's files, installed by the package engine (docs/ANDROID-IMAGE-PACKAGE.md). The object is shared with the other
  * lord.android members (Files' share, js_android.c): each adds its functions to the same object. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -116,6 +119,8 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         JS_SetPropertyStr(c, o, "launchFailed", lf);
     } else JS_SetPropertyStr(c, o, "launchFailed", JS_NULL);
     JS_SetPropertyStr(c, o, "microg", JS_NewBool(c, droida_microg(uid) == 1));
+    /* X28 (2026-12-21): the microphone choice root saved (android-mic); Settings → Android's switch shows it */
+    JS_SetPropertyStr(c, o, "mic", JS_NewBool(c, droida_mic(uid) == 1));
     JS_SetPropertyStr(c, o, "microgSupported", JS_NewBool(c, microg_supported()));
     return o;
 }

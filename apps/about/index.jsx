@@ -1,7 +1,7 @@
 // About LordOS: real system data (/proc) and display server stats.
 import { version as reactVersion } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Button, ScrollView, wm, LordOSLogo, LordOSWordmark, Alma, screen, lordosVersion, useTheme, useSystemInfo, useServerStats, memUsedKB, formatBytes, formatDuration, formatNumber, typeScale, codeStatus, isSystemApp, t as tr, SkinRegion, useSkinned } from '@lordos/sdk';
+import { View, Text, Button, ScrollView, wm, LordOSLogo, LordOSWordmark, Alma, screen, lordosVersion, useTheme, useSystemInfo, useServerStats, memUsedKB, formatBytes, formatDuration, formatNumber, typeScale, codeStatus, isSystemApp, t as tr, SkinRegion, useSkinned, useStore, androidSys } from '@lordos/sdk';
 
 export function Icon({ size }) {
   return <LordOSLogo size={size} />;
@@ -70,6 +70,7 @@ export default function About() {
   const [boxW, boxH] = useSize(box);
   const info = useSystemInfo(5000);
   const st = useServerStats(2000);
+  const android = useStore(androidSys);         // Android there or offered: its image's credit (QA RC2-01)
   const cpu = info.cpu.replace(/\(R\)|\(TM\)|CPU|Processor/g, '').replace(/ Rev [\d.]+$/, '').replace(/\s+/g, ' ').trim();
   const ver = lordosVersion(info);
   const code = useMemo(() => codeStatus(), []);
@@ -142,8 +143,9 @@ export default function About() {
         <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.credits')}</Text>
       </View>
       {/* the Android image's base, credited here and not in Settings → Android's version row, which names the image
-          LordOS (maintainer, 2026-12-20) */}
-      <Text style={{ alignSelf: 'stretch', paddingHorizontal: 24, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.creditsAndroid')}</Text>
+          LordOS (maintainer, 2026-12-20); only where Android is there or offered (androidSys.offered: installed, or
+          lord.android.store.available()), never in a release without it (QA RC2-01) */}
+      {android.offered ? <Text style={{ alignSelf: 'stretch', paddingHorizontal: 24, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.creditsAndroid')}</Text> : null}
       {/* trademarks (maintainer, 2026-11-22): the names and the logos Machines may download on request (docs/TRADEMARKS.md) */}
       <Text style={{ alignSelf: 'stretch', paddingHorizontal: 24, fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.4 }}>{tr('about.trademarks')}</Text>
     </View>

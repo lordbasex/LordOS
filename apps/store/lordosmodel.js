@@ -113,3 +113,16 @@ export function searchNative(items, query, text = (k) => k) {
 export const NATIVE_KIND = 'native';
 export const rowId = (a) => `native:${a.id}`;
 export const fromRowId = (id) => (typeof id === 'string' && id.startsWith('native:') ? id.slice(7) : null);
+
+// ---- what a package page shows from the package itself (QA RC2-02, 2026-12-21) ----
+// The size: lord.pkg.info's installedSize, in bytes; 0 is a package that declares none (a metapackage such as
+// lordos-disk-formats, built without an Installed-Size: what it brings is in its dependencies), drawn as "0 B" before.
+// 0 or anything else not above zero is unknown: the page leaves the fact out.
+export const knownSize = (bytes) => (Number(bytes) > 0 ? Number(bytes) : 0);
+// The description of an Apps LordOS item: its package's control text is English only (LordOS's repository has no
+// translations), and the item's own summary in the person's language is already under its name, so in any other
+// language the English paragraph is left out. lang: the UI language ('es', 'pt-BR', …).
+export const ownDescription = (desc, lang) => (String(lang || 'en').split('-')[0] === 'en' ? String(desc || '').trim() : '');
+// The Apps LordOS catalog item a package of apt/catalog.json is (Disk Formats: lordos-disk-formats), or null: the
+// Store's Commercial section and the catalog search open it as that item, with its translated name and page (QA RC2-02).
+export const nativeOfPackage = (items, pkg) => (Array.isArray(items) && pkg ? items.find((a) => a && a.kind === 'catalog' && a.package === pkg) || null : null);

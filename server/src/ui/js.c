@@ -1482,6 +1482,7 @@ int js_app_recovery(void) {
 void js_shutdown(void) {
     secfield_wipe_all(); seckeep_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
+    js_doc_shutdown();                  /* and its lord-doc helpers (a PDF window's, Files' utilities): RC1-09 */
     if (ctx) js_wasm_shutdown(ctx);
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
     if (ctx && run.open) { run.open = 0; JS_FreeAtom(ctx, run.name); JS_FreeValue(ctx, run.detail); run.detail = JS_UNDEFINED; }

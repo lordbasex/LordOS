@@ -57,10 +57,10 @@ static void test_grease(void) {
 static void test_headers(void) {
     char v[256];
     const char *name;
-    /* the low three, always, exactly Chrome 158's */
+    /* the low three, always; the brands as Chromium computes them for 159 (158's were captured: test_grease) */
     CHECK(webua_header(0, 0, "x86_64", &name, v, sizeof v) == 1 && !strcmp(name, "sec-ch-ua"), "sec-ch-ua");
-    if (WEBPAGE_CHROME_MAJOR == 158)
-        CHECK(!strcmp(v, "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\""), "sec-ch-ua value: %s", v);
+    if (WEBPAGE_CHROME_MAJOR == 159)
+        CHECK(!strcmp(v, "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""), "sec-ch-ua value: %s", v);
     CHECK(webua_header(1, 0, "x86_64", &name, v, sizeof v) == 1 && !strcmp(name, "sec-ch-ua-mobile") && !strcmp(v, "?0"), "mobile");
     CHECK(webua_header(2, 0, "x86_64", &name, v, sizeof v) == 1 && !strcmp(name, "sec-ch-ua-platform") && !strcmp(v, "\"Linux\""), "platform");
     /* the high ones only when asked */
@@ -85,8 +85,8 @@ static void test_headers(void) {
         CHECK(!strcmp(webua_hint_name(want[k].bit), want[k].name), "the bit's name");
     }
     CHECK(webua_header(WEBUA_LOW_N, WEBUA_HINT_ALL, "x86_64", &name, v, sizeof v) == 1, "full version list");
-    if (WEBPAGE_CHROME_MAJOR == 158)
-        CHECK(!strcmp(v, "\"Chromium\";v=\"158.0.8127.107\", \"Not.A/Brand\";v=\"24.0.0.0\", \"Google Chrome\";v=\"158.0.8127.107\""), "full list: %s", v);
+    if (WEBPAGE_CHROME_MAJOR == 159)
+        CHECK(!strcmp(v, "\"Google Chrome\";v=\"159.0.8154.112\", \"Not/A)Brand\";v=\"8.0.0.0\", \"Chromium\";v=\"159.0.8154.112\""), "full list: %s", v);
     CHECK(webua_header(-1, 0, "x86_64", &name, v, sizeof v) == -1 && webua_header(99, 0, "x86_64", &name, v, sizeof v) == -1, "bad index");
     CHECK(webua_header(0, 0, "x86_64", &name, v, 8) == -1, "short buffer");
     CHECK(!strcmp(webua_arch("x86_64"), "x86") && !strcmp(webua_arch("aarch64"), "arm") && !strcmp(webua_arch("riscv64"), ""), "arch");
@@ -148,9 +148,9 @@ static void test_sites(void) {
 static void test_script(void) {
     char *js = webua_script("F", "x86_64");
     CHECK(js && !strncmp(js, "F({", 3), "the script's call");
-    if (js && WEBPAGE_CHROME_MAJOR == 158) {
-        CHECK(strstr(js, "\"brands\":[{\"brand\":\"Chromium\",\"version\":\"158\"},{\"brand\":\"Not.A/Brand\",\"version\":\"24\"},{\"brand\":\"Google Chrome\",\"version\":\"158\"}]") != NULL, "brands: %s", js);
-        CHECK(strstr(js, "\"fullVersionList\":[{\"brand\":\"Chromium\",\"version\":\"158.0.8127.107\"},{\"brand\":\"Not.A/Brand\",\"version\":\"24.0.0.0\"}") != NULL, "full list");
+    if (js && WEBPAGE_CHROME_MAJOR == 159) {
+        CHECK(strstr(js, "\"brands\":[{\"brand\":\"Google Chrome\",\"version\":\"159\"},{\"brand\":\"Not/A)Brand\",\"version\":\"8\"},{\"brand\":\"Chromium\",\"version\":\"159\"}]") != NULL, "brands: %s", js);
+        CHECK(strstr(js, "\"fullVersionList\":[{\"brand\":\"Google Chrome\",\"version\":\"159.0.8154.112\"},{\"brand\":\"Not/A)Brand\",\"version\":\"8.0.0.0\"}") != NULL, "full list");
     }
     CHECK(js && strstr(js, "\"architecture\":\"x86\"") && strstr(js, "\"bitness\":\"64\"") && strstr(js, "\"platform\":\"Linux\"")
           && strstr(js, "\"vendor\":\"Google Inc.\"") && strstr(js, "\"uaFullVersion\":\"" WEBPAGE_CHROME_FULL "\""), "values");

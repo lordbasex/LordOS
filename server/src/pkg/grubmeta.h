@@ -7,8 +7,10 @@
  *
  *   grub-pc         grub-pc/install_devices = the boot disk by its /dev/disk/by-id name (a /dev/sdX name can change)
  *   grub-efi-*      grub2/update_nvram = false (the installer made, or chose not to make, the firmware entry) and
- *                   grub2/force_efi_extra_removable = whether the installer used the removable path EFI/BOOT (a disk
- *                   LordOS had alone, or an EFI partition it formatted), never on another system's EFI partition
+ *                   grub2/force_efi_extra_removable = whether the installer gave GRUB the whole removable path EFI/BOOT
+ *                   (a disk LordOS had alone, or an EFI partition it formatted), never on a shared EFI partition: there
+ *                   LordOS's marked copy (efifallback.h, only where EFI/BOOT didn't exist) is refreshed by the package
+ *                   engine while it is ours, and another system's EFI/BOOT is never rewritten
  *
  * The installer installs the package from the copies the ISO keeps in GRUBMETA_DEB_DIR (install.c); a system installed
  * before 0.8.10 gets it from migration 014 (packaging/migrations/014-0.8.10-grub-meta.sh), which writes the answers and

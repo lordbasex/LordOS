@@ -1,0 +1,326 @@
+{
+  "format": "lordos-hwreport",
+  "version": 1,
+  "createdAt": "2026-12-07",
+  "source": "community",
+  "lordos": "0.8.10-beta",
+  "live": false,
+  "system": {
+    "machine": {
+      "vendor": "innotek GmbH",
+      "product": "VirtualBox",
+      "version": "1.2",
+      "boardVendor": "Oracle Corporation",
+      "boardName": "VirtualBox",
+      "chassis": "vm",
+      "model": "",
+      "biosVendor": "innotek GmbH",
+      "biosVersion": "VirtualBox",
+      "biosDate": "12/01/2006",
+      "firmware": "bios",
+      "secureBoot": null,
+      "virtualization": "virtualbox"
+    },
+    "cpu": {
+      "model": "AMD Ryzen 9 5900XT 16-Core Processor",
+      "vendor": "AuthenticAMD",
+      "arch": "x86_64",
+      "sockets": 1,
+      "cores": 8,
+      "threads": 8,
+      "minMHz": 0,
+      "maxMHz": 0,
+      "governor": "",
+      "l1dKB": 32,
+      "l1iKB": 32,
+      "l2KB": 512,
+      "l3KB": 65536
+    },
+    "memory": {
+      "totalKB": 47774832,
+      "swapKB": 2097148,
+      "zram": []
+    },
+    "gpus": [
+      {
+        "bus": "pci",
+        "vendorId": "15ad",
+        "deviceId": "0405",
+        "vendor": "VMware",
+        "device": "SVGA II Adapter",
+        "driver": "vmwgfx",
+        "bootVga": true,
+        "renderNode": true,
+        "connectors": 8,
+        "connected": 1
+      }
+    ],
+    "displays": [
+      {
+        "connector": "Virtual-1",
+        "enabled": true,
+        "name": "",
+        "manufacturer": "",
+        "product": "",
+        "year": 0,
+        "widthCm": 0,
+        "heightCm": 0,
+        "diagonalTenths": 0,
+        "nativeWidth": 0,
+        "nativeHeight": 0,
+        "mode": "1773x1077"
+      }
+    ],
+    "storage": [
+      {
+        "model": "VBOX HARDDISK",
+        "vendor": "ATA",
+        "bytes": 53283717120,
+        "rotational": true,
+        "removable": false,
+        "transport": "sata",
+        "link": ""
+      },
+      {
+        "model": "CD-ROM",
+        "vendor": "VBOX",
+        "bytes": 53207040,
+        "rotational": true,
+        "removable": true,
+        "transport": "sata",
+        "link": ""
+      }
+    ],
+    "pci": [
+      {
+        "class": "060000",
+        "className": "Host bridge",
+        "vendorId": "8086",
+        "deviceId": "1237",
+        "vendor": "Intel Corporation",
+        "device": "440FX - 82441FX PMC [Natoma]",
+        "driver": ""
+      },
+      {
+        "class": "060100",
+        "className": "ISA bridge",
+        "vendorId": "8086",
+        "deviceId": "7000",
+        "vendor": "Intel Corporation",
+        "device": "82371SB PIIX3 ISA [Natoma/Triton II]",
+        "driver": ""
+      },
+      {
+        "class": "01018a",
+        "className": "IDE interface",
+        "vendorId": "8086",
+        "deviceId": "7111",
+        "vendor": "Intel Corporation",
+        "device": "82371AB/EB/MB PIIX4 IDE",
+        "driver": "ata_piix"
+      },
+      {
+        "class": "030000",
+        "className": "VGA compatible controller",
+        "vendorId": "15ad",
+        "deviceId": "0405",
+        "vendor": "VMware",
+        "device": "SVGA II Adapter",
+        "driver": "vmwgfx"
+      },
+      {
+        "class": "020000",
+        "className": "Ethernet controller",
+        "vendorId": "8086",
+        "deviceId": "100e",
+        "vendor": "Intel Corporation",
+        "device": "82540EM Gigabit Ethernet Controller",
+        "driver": "e1000"
+      },
+      {
+        "class": "088000",
+        "className": "System peripheral",
+        "vendorId": "80ee",
+        "deviceId": "cafe",
+        "vendor": "InnoTek Systemberatung GmbH",
+        "device": "VirtualBox Guest Service",
+        "driver": "vboxguest"
+      },
+      {
+        "class": "040100",
+        "className": "Multimedia audio controller",
+        "vendorId": "8086",
+        "deviceId": "2415",
+        "vendor": "Intel Corporation",
+        "device": "82801AA AC'97 Audio Controller",
+        "driver": "snd_intel8x0"
+      },
+      {
+        "class": "0c0310",
+        "className": "USB controller",
+        "vendorId": "106b",
+        "deviceId": "003f",
+        "vendor": "Apple Inc.",
+        "device": "KeyLargo/Intrepid USB",
+        "driver": "ohci-pci"
+      },
+      {
+        "class": "068000",
+        "className": "Bridge",
+        "vendorId": "8086",
+        "deviceId": "7113",
+        "vendor": "Intel Corporation",
+        "device": "82371AB/EB/MB PIIX4 ACPI",
+        "driver": "piix4_smbus"
+      },
+      {
+        "class": "0c0320",
+        "className": "USB controller",
+        "vendorId": "8086",
+        "deviceId": "265c",
+        "vendor": "Intel Corporation",
+        "device": "82801FB/FBM/FR/FW/FRW (ICH6 Family) USB2 EHCI Controller",
+        "driver": "ehci-pci"
+      },
+      {
+        "class": "010601",
+        "className": "SATA controller",
+        "vendorId": "8086",
+        "deviceId": "2829",
+        "vendor": "Intel Corporation",
+        "device": "82801HM/HEM (ICH8M/ICH8M-E) SATA Controller [AHCI mode]",
+        "driver": "ahci"
+      }
+    ],
+    "usb": [],
+    "network": [
+      {
+        "kind": "ethernet",
+        "driver": "e1000",
+        "up": true,
+        "speedMbps": 1000
+      }
+    ],
+    "audio": [
+      "Intel 82801AA-ICH"
+    ],
+    "bluetooth": [],
+    "power": [
+      {
+        "kind": "ac",
+        "vendor": "",
+        "model": "",
+        "technology": "",
+        "status": "",
+        "capacity": null,
+        "health": null,
+        "online": 1
+      }
+    ],
+    "thermal": [
+      {
+        "sensor": "AC",
+        "milliC": null,
+        "fans": 0
+      }
+    ],
+    "software": {
+      "os": "Debian GNU/Linux 13 (trixie)",
+      "osId": "debian",
+      "osVersion": "13",
+      "kernel": "6.12.121+deb13-amd64",
+      "lordos": "0.8.10-beta",
+      "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm",
+      "landlockAbi": 6,
+      "bpfLsm": true,
+      "cgroup2": true,
+      "live": false,
+      "bootMedium": "internal",
+      "bootLinkMbps": null,
+      "bootToRam": false,
+      "kernelConfig": {
+        "CONFIG_SECURITY_LANDLOCK": "y",
+        "CONFIG_SECCOMP_FILTER": "y",
+        "CONFIG_USER_NS": "y",
+        "CONFIG_BPF_SYSCALL": "y",
+        "CONFIG_BPF_JIT": "y",
+        "CONFIG_CGROUP_BPF": "y",
+        "CONFIG_BPF_LSM": "y",
+        "CONFIG_INET_DIAG_DESTROY": "y",
+        "CONFIG_INET_UDP_DIAG": "m",
+        "CONFIG_MEMCG": "y",
+        "CONFIG_PSI": "y",
+        "CONFIG_ZRAM": "m",
+        "CONFIG_DRM": "m",
+        "CONFIG_UHID": "m"
+      },
+      "services": {
+        "lord-sessiond": true,
+        "lord-netd": true,
+        "lord-netperm": true,
+        "lord-fand": true
+      }
+    },
+    "session": {
+      "composition": "gpu-off",
+      "gpuInit": "software",
+      "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "dmabuf": false,
+      "scanouts": 0
+    }
+  },
+  "compatibility": [
+    {
+      "id": "gpu",
+      "state": "limits",
+      "note": "cpu.software"
+    },
+    {
+      "id": "display",
+      "state": "limits",
+      "note": "noEdid"
+    },
+    {
+      "id": "storage",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "network",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "wifi",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "bluetooth",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "audio",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "power",
+      "state": "absent",
+      "note": null
+    },
+    {
+      "id": "isolation",
+      "state": "works",
+      "note": null
+    },
+    {
+      "id": "suspend",
+      "state": "unchecked",
+      "note": null
+    }
+  ],
+  "bench": null,
+  "desktop": null
+}

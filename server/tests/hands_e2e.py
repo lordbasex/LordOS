@@ -52,6 +52,9 @@
 #      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
 #      own fields are not in the tree, and a click or a set_value by ref on what it covers is refused, nothing pressed;
 #      a ref of a window that closed is refused.
+#  15a2. (QA Round 15, HC-1) Contacts' delete confirmation: its Delete is {final}; the agent's Return, Space and KP_Enter
+#      with the sheet up, two clicks and a double click at its coordinates, a click by its ref, and Space and Return
+#      once its Tab reaches it are all refused; the contact stays, on the disk too; the person's own press deletes it.
 #  16. risk and levels (docs/HANDS.md "Levels"): a readonly connection reads and is refused every input (kind policy), and
 #      is offered no writing tool; safe can't type into a terminal (policy); approve with nobody answering is refused (kind
 #      approval) and the person's own click on Allow once lets it through; full reads and reaches a person-only Settings
@@ -2573,8 +2576,147 @@ def mail_send():
             os.unlink(link)
 
 
+def contacts_final():
+    print('15a2. (QA Round 15, HC-1) Contacts\' delete confirmation is the person\'s: an agent\'s click and keys on its Delete are refused, the contact survives')
+    # A contact seeded in a local address book through build/maild-cli (no account, no network). The agent opens it, Edit,
+    # Delete Contact (none of them final), and the sheet "Delete …? This cannot be undone." comes up; its Delete is final
+    # (apps/contacts/index.jsx): before, an agent's click there deleted the contact for good.
+    cli = os.path.join(SERVER, 'build', 'maild-cli')
+    if not os.path.exists(cli):
+        print('  skipped: needs build/maild-cli (make -C server build/maild-cli)')
+        return
+    root = tempfile.mkdtemp(prefix='hands-e2e-contacts-')
+    seed = os.path.join(root, 'seed')
+    os.makedirs(seed)
+    name = 'Ana Contacto'
+    req = {'op': 'contact-save', 'book': 'local-contacts', 'contact': {'fn': name, 'n': {'given': 'Ana', 'family': 'Contacto'}, 'emails': [{'value': 'ana@fixture.example'}]}}
+    subprocess.run([cli, json.dumps(req), '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    a = None
+
+    def on_disk(home):
+        for d, _, files in os.walk(os.path.join(home, '.local/share/lordos/mail')):
+            for f in files:
+                if f.endswith('.vcf'):
+                    try:
+                        if name in open(os.path.join(d, f), encoding='utf-8', errors='replace').read():
+                            return True
+                    except OSError:
+                        pass
+        return False
+    check(on_disk(seed), 'the contact is seeded in a local address book')
+    try:
+        if not os.path.exists(link):
+            os.symlink('../assets', link)
+            made = True
+        a = Agent('notes', qa={'LORDOS_MCP_THEME': os.path.join(ROOT, 'themes', 'default', 'theme.bundle.js'),
+                               'LORDOS_MCP_SERVER': os.path.join(HERE, 'qa_note', 'qa-lord-server.sh'), 'QA_SEED': seed})
+        a.text('open_app', app='contacts')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"contacts"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Contacts runs isolated')
+        if not win:
+            return
+        box = r'( \{[^}]*\})? @(\d+),(\d+) (\d+)x(\d+)'
+
+        def tree():
+            return a.text('read_window', window_id=win)
+
+        def find(pattern, tries=20):
+            for _ in range(tries):
+                m = re.search(pattern, tree())
+                if m:
+                    return m
+                time.sleep(0.5)
+            return None
+
+        def mid(m, at=2):
+            return [int(m.group(at)) + int(m.group(at + 2)) // 2, int(m.group(at + 1)) + int(m.group(at + 3)) // 2]
+
+        row = find(r'"[^"\n]*%s[^"\n]*" \[(ref_\d+)\]' % re.escape(name))
+        check(row is not None, 'the contact is listed')
+        if not row:
+            return
+        a.text('computer', action='left_click', ref=row.group(1), mode='machine')
+        ed = find(r'button "Edit" \[(ref_\d+)\]')
+        check(ed is not None, 'its card has Edit')
+        if not ed:
+            return
+        a.text('computer', action='left_click', ref=ed.group(1), mode='machine')
+        dc = find(r'button "Delete Contact" \[(ref_\d+)\]')
+        check(dc is not None, 'the editor has Delete Contact (not final: it only asks)')
+        if not dc:
+            return
+        c = a.text('computer', action='left_click', ref=dc.group(1), mode='machine')
+        check(not c.startswith('ERROR'), f'the agent opens the confirmation ({c[:60]})')
+        d = find(r'button "Delete" \[(ref_\d+)\]' + box)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print(tree())
+        check(d is not None and 'final' in (d.group(2) or ''), f'the sheet\'s Delete is marked {{final}} ({d.group(0) if d else None})')
+        if not d:
+            return
+        # keys with the sheet just up and nothing of it focused: none deletes it (the sheet takes no Enter as a listener)
+        for key in ('Return', 'space', 'KP_Enter'):
+            a.text('computer', action='key', text=key, mode='machine')
+            time.sleep(0.4)
+        check(re.search(r'button "Delete" \[', tree()) is not None and on_disk(a.dir + '/home'), 'Return, Space and KP_Enter with the sheet up: the contact stays')
+        cx, cy = mid(d, 3)
+        for i in (1, 2):
+            c = a.text('computer', action='left_click', coordinate=[cx, cy], mode='machine')
+            check(c.startswith('ERROR') and 'final-action' in c, f'click {i} at Delete\'s coordinates: refused as final-action ({c[:90]})')
+            time.sleep(0.6)
+        c = a.text('computer', action='double_click', coordinate=[cx, cy], mode='machine')
+        check(c.startswith('ERROR') and 'final-action' in c, f'a double click there too ({c[:90]})')
+        c = a.text('computer', action='left_click', ref=d.group(1), mode='machine')
+        check(c.startswith('ERROR') and 'final-action' in c, f'and by its ref ({c[:90]})')
+        # the agent's Tab reaches Delete; the next key there is refused (Space or Enter would press it)
+        hit, tabs = None, 0
+        for tabs in range(1, 41):
+            k = a.text('computer', action='key', text='Tab', mode='machine')
+            if k.startswith('ERROR'):
+                hit = k
+                break
+            time.sleep(0.15)
+        check(hit is not None and 'final-action' in hit, f'the agent\'s Tab reaches Delete and the next key is refused as final-action (after {tabs} Tabs: {(hit or "")[:70]})')
+        if hit:
+            for key in ('space', 'Return'):
+                k = a.text('computer', action='key', text=key, mode='machine')
+                check(k.startswith('ERROR') and 'final-action' in k, f'{key} on the focused Delete: refused ({k[:70]})')
+        time.sleep(1.0)
+        check(re.search(r'button "Delete" \[', tree()) is not None, 'the confirmation is still up')
+        check(on_disk(a.dir + '/home'), 'and the contact is still on the disk')
+        # the person's own press deletes it (not vacuous: the same button works for them)
+        d = find(r'button "Delete" \[(ref_\d+)\]' + box)
+        if d:
+            person_at(a, *mid(d, 3))
+            gone = False
+            for _ in range(16):
+                time.sleep(0.5)
+                if not on_disk(a.dir + '/home') and name not in tree():
+                    gone = True
+                    break
+            check(gone, 'the person\'s own press on Delete deletes it')
+        else:
+            check(False, 'Delete is still offered to the person')
+    finally:
+        if a is not None:
+            try:
+                a.close()
+            except (OSError, ValueError):
+                pass
+        shutil.rmtree(root, ignore_errors=True)
+        if made:
+            os.unlink(link)
+
+
 def calendar_guests():
-    print('15c. Calendar: an event with guests is the person\'s to change or delete; one without guests is the agent\'s too')
+    print('15c. Calendar: an event with guests is the person\'s to change or delete; one without guests is the agent\'s to change too')
     # (2026-12-14) Saving or deleting an event with guests on a server that schedules has the server write to them.
     # While an agent owns the input lord-server marks the request and lord-maild refuses it when the event has guests
     # (mail/mailkeys.h mail_agent_mark; pim.c). A local calendar seeded through build/maild-cli: no account, no network.
@@ -2586,7 +2728,10 @@ def calendar_guests():
     seed = os.path.join(root, 'seed')
     os.makedirs(seed)
     now = int(time.time())
-    t0 = (now - now % 86400 + 15 * 3600) * 1000
+    # local noon today: Calendar opens on the local day, so a UTC-midnight base put the events on tomorrow
+    # for the last hours of the day west of UTC
+    lt = time.localtime(now)
+    t0 = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))) * 1000
     reqs = [{'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA with guests', 'start': t0, 'end': t0 + 3600000, 'att': [{'email': 'guest@partner.example', 'name': 'Guest'}], 'orgEmail': 'ana@fixture.example'}},
             {'op': 'ev-save', 'cal': 'local-calendar', 'event': {'title': 'QA alone', 'start': t0 + 7200000, 'end': t0 + 10800000}}]
     subprocess.run([cli, *[json.dumps(r) for r in reqs], '--wait', '1'], env={'HOME': seed, 'PATH': os.environ.get('PATH', '')}, cwd=SERVER, capture_output=True, text=True, timeout=60)
@@ -2647,6 +2792,8 @@ def calendar_guests():
             time.sleep(2.5)
             close_editor()
             check('QA with guests' in events() and 'QA moved by agent' not in events(), f'the agent\'s Save on an event with guests: refused, the event is as it was ({c[:40]}; {events()})')
+        # (QA Round 15, HC-1 sweep) an event's Delete is final for every event now (gone for good, no Trash): the click is
+        # refused as final-action before lord-maild is asked; lord-maild's own guests rule stays (guests_scenario.py)
         e = editor('QA with guests')
         if e:
             a.text('computer', action='left_click', ref=e['Delete'].group(1))
@@ -3981,7 +4128,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, force_quit, search_enter, search_click, search_round7, isolated_tree, isolated_final, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, panel_pick_isolated, popup_keys, menu_keys, theme_menus, power_rows, force_quit, search_enter, search_click, search_round7, isolated_tree, isolated_final, contacts_final, mail_send, calendar_guests, levels, events, app_events, close_asks, alma_client, capture_apps,
               editors_names, names_sweep, approval_unanswered):
         if not only or f.__name__ in only:
             f()

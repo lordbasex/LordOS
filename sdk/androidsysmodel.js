@@ -14,6 +14,11 @@
 //               LAUNCH_HOLD_MS at most: a thawed Android whose app took more than FREEZE_GRACE_MS to show its window was
 //               frozen again under it, and Android's `am start` hung in the frozen cgroup (ws237 e2e, twice). Each app's
 //               launch is held on its own (launches: package → when): one app's launch ending never ends another's
+//   sharing     (QA Round 15 SH-3) a share the person started (Files' "Share with an Android app" sheet open, its pick
+//               being sent and SHARE_SETTLE_MS after it) keeps Android awake: started from Settings with no window it
+//               froze itself 35 s after its launcher came up, and a pick made after that only said "Android is paused".
+//               Each hold on its own ('hold' / 'hold-end', holds: key → when), HOLD_MAX_MS at most. A hold never starts
+//               Android, nor wakes it by itself: the share thaws a paused Android (sdk/androidsys.js wakeAndroidForShare)
 //   no window   a start that never maps a window (Settings' Start, a failed launch) idles like a closed window: the
 //               idle clock starts at the first tick without a window
 //   busy        never frozen or stopped while Android is busy (state().busy, e.g. "install", or an install job of the
@@ -30,6 +35,8 @@
 //          { type: 'open', now }                     an Android app is being opened (Android started or thawed)
 //          { type: 'launch', pkg, now }              an app's launch is pending (also when Android was awake)
 //          { type: 'launch-end', pkg, now }          that app's launch ended (its window mapped, it gave up)
+//          { type: 'hold', key, now }                a share the person started holds Android awake (SH-3)
+//          { type: 'hold-end', key }                 that hold ended
 //          { type: 'busy', now }                     the Store's job started or runs (between two ticks: a short
 //                                                          job's settle time counts from it too)
 //          { type: 'tick', now, idleMinutes, background, busy }   background: some app may run in the background;
@@ -49,6 +56,11 @@ export const LAUNCH_READY_MS = 180000;
 export const LAUNCH_RETRY_MS = 15000;
 export const LAUNCH_TRIES = 3;
 export const LAUNCH_HOLD_MS = LAUNCH_READY_MS + LAUNCH_TRIES * LAUNCH_RETRY_MS + 30000;     // after the last (counted) busy tick, before Android may be frozen or stopped again
+// a share's hold keeps Android awake at most this long (a sheet left open, a hold whose end was never told)
+export const HOLD_MAX_MS = 10 * 60000;
+// after a share was sent, its hold stays this long: the app's share screen maps a window in that time, which then keeps
+// Android awake by itself
+export const SHARE_SETTLE_MS = 30000;
 export const IDLE_DEFAULT_MIN = 10;
 export const IDLE_CHOICES = [5, 10, 15, 30, 60];
 
@@ -56,6 +68,8 @@ export const initial = () => ({ phase: 'stopped', windows: 0, idleSince: 0, read
 // a launch's key in launches (a launch without a package has one of its own)
 const launchKey = (pkg) => `p:${typeof pkg === 'string' ? pkg : ''}`;
 const launchesOf = (s) => (s.launches && typeof s.launches === 'object' ? s.launches : {});
+const holdsOf = (s) => (s.holds && typeof s.holds === 'object' ? s.holds : {});
+const holdKeyOk = (k) => typeof k === 'string' && /^[A-Za-z0-9:._-]{1,64}$/.test(k);
 
 export function idleMinutesOf(v) {
   const n = Number(v);
@@ -122,6 +136,18 @@ export function step(state, ev) {
     s.launches = l;
     return { state: s, action: null };
   }
+  if (ev.type === 'hold') {
+    if (!holdKeyOk(ev.key)) return { state: s, action: null };
+    s.holds = { ...holdsOf(s), [ev.key]: Number(ev.now) || 0 };
+    s.idleSince = 0;
+    return { state: s, action: null };
+  }
+  if (ev.type === 'hold-end') {
+    const hs = { ...holdsOf(s) };
+    delete hs[ev.key];
+    s.holds = hs;
+    return { state: s, action: null };
+  }
   if (ev.type === 'open') {
     s.idleSince = 0;
     if (s.phase === 'stopped') { s.readySince = 0; s.runningSince = Number(ev.now) || 0; }
@@ -173,7 +199,13 @@ export function step(state, ev) {
     for (const [k, at] of Object.entries(launchesOf(s))) if (now - (Number(at) || 0) < LAUNCH_HOLD_MS) l[k] = at;
     s.launches = l;
     const launching = Object.keys(l).length > 0;
-    if (s.windows > 0 || ev.background || busy || settling || launching || s.phase === 'stopped') return { state: s, action: null };
+    // a share the person started (SH-3): each hold younger than HOLD_MAX_MS holds; older ones are dropped
+    const hs = {};
+    for (const [k, at] of Object.entries(holdsOf(s))) if (now - (Number(at) || 0) < HOLD_MAX_MS) hs[k] = at;
+    if (Object.keys(holdsOf(s)).length) s.holds = hs;
+    const holding = Object.keys(hs).length > 0;
+    if (holding) s.idleSince = 0;          // the idle grace counts from the hold's end
+    if (s.windows > 0 || ev.background || busy || settling || launching || holding || s.phase === 'stopped') return { state: s, action: null };
     if (!s.idleSince) { s.idleSince = now; return { state: s, action: null }; }   // running with no window: the clock starts
     if (s.phase === 'running') {
       // not before the launcher is up and START_GRACE_MS more (or BOOT_LIMIT_MS after the start, if it never shows up);
@@ -368,14 +400,14 @@ export function startRetryArg(arg, err) {
 }
 
 // ---- android-start's argument (droid_admin.c droida_start_parse) ----
-// "mic=on" when the person allowed the microphone, and the language and time zone Android follows (set: what
+// The language and time zone Android follows (set: what
 // androidSettingsOf gave) as "locale=<tag>" and "tz=<Area/City>", so Android's very first boot comes up in them (QA
 // 2026-12-13, B12: the first session was in English until Android was started again). Only values the root side's
 // grammar takes (androidSettingsOf left the others out); the root side checks them again and passes them only to a
-// lord-droid that knows the options.
-export function startArgOf({ mic, set } = {}) {
+// lord-droid that knows the options. The microphone is never in it (2026-12-21, Claude Security F1): root reads the
+// person's saved choice (android-mic) itself and refuses "mic=on".
+export function startArgOf({ set } = {}) {
   const words = [];
-  if (mic === true) words.push('mic=on');
   const s = set && typeof set === 'object' ? set : {};
   if (typeof s.locale === 'string' && s.locale && androidLocaleTagOk(s.locale)) words.push(`locale=${s.locale}`);
   if (typeof s.tz === 'string' && TZ_RE.test(s.tz) && s.tz.length <= 64) words.push(`tz=${s.tz}`);
@@ -388,6 +420,41 @@ export function startArgOf({ mic, set } = {}) {
 // arch: lord.system.info().arch (uname's machine). An unknown arch is not supported.
 export const ANDROID_ARCHES = ['x86_64'];
 export const androidArchOk = (arch) => ANDROID_ARCHES.includes(String(arch || ''));
+
+// ---- what Settings → Android offers (QA RC1-01, 2026-12-21) ----
+// supported: androidArchOk; offered: lordos-bridge-android is installed or a configured source carries it (androidSys.offered,
+// lord.android.store.available()); on: installed and its images there. An Android already on keeps its page; a release
+// without Android ('soon': no switch, the "in development" note) never offers a switch that could only fail; arm64 says why.
+export function androidOffer({ supported, offered, on } = {}) {
+  if (on === true) return 'on';
+  if (supported !== true) return 'needsPc';
+  return offered === true ? 'off' : 'soon';
+}
+
+// ---- the image is a package (0.8.10.3; docs/ANDROID-IMAGE-PACKAGE.md) ----
+// lordos-android-image carries /var/lib/lordos/android/images/{system,vendor}.img; lordos-bridge-android depends on the
+// versions its lord-droid runs. Turning Android on installs both through the package engine (pkg-install).
+export const ANDROID_IMAGE_PACKAGE = 'lordos-android-image';
+export const ANDROID_FREE_KEEP = 1024 ** 3;          // left free after the install, as the old download kept
+// Whether the install fits: plan is lord.pkg.plan({ install }) ({ ok, download, installedDelta } in bytes), free the
+// bytes free where the images go (lord.fs.free('/var/lib').free). Unknown numbers never block: the engine and dpkg
+// still fail on a full disk. needGb: what must be free, in GB rounded up (android.noSpace's {need}).
+export function androidRoom({ plan, free } = {}) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  if (!plan || plan.ok !== true) return { ok: true, needGb: 0 };
+  const dl = num(plan.download), add = num(plan.installedDelta), fr = num(free);
+  if (dl === null || fr === null) return { ok: true, needGb: 0 };
+  const need = dl + (add === null ? 0 : add) + ANDROID_FREE_KEEP;
+  return { ok: fr >= need, needGb: Math.ceil(need / 1024 ** 3) };
+}
+// What "Remove Android completely" hands to pkg-remove: the bridge and the image, those of them installed. canRemove(names)
+// says whether the engine can plan removing exactly those (lord.pkg.plan({ remove }).ok). [] when neither is installed.
+export function androidRemoveNames(canRemove, bridge = 'lordos-bridge-android') {
+  const ok = (names) => { try { return canRemove(names) === true; } catch (e) { return false; } };
+  const both = [bridge, ANDROID_IMAGE_PACKAGE];
+  if (ok(both)) return both;
+  return both.filter((n) => ok([n]));
+}
 
 // ---- what Android follows of LordOS (decision B, 2026-12-08) ----
 // The locale tag Android gets from LordOS's language and formats region: 'es' + 'es_AR' → 'es-AR', 'zh-Hant' + 'zh_TW'
@@ -412,6 +479,22 @@ export function androidSettingsOf({ lang, region, zone, dark, accent }) {
   if (typeof dark === 'boolean') out.dark = dark;
   if (/^[0-9a-f]{6}$/.test(String(accent || ''))) out.accent = accent;
   return out;
+}
+
+// Whether lord.android.applySettings may go now (QA Round 14 N-9R). A change of mode or accent makes Android relaunch
+// every activity, and each relaunched app draws again at once. A theme switch is when the mode follows the new theme,
+// and it is also when lord-server answers no Wayland client for several seconds (the new theme's code loads, then its
+// first render: 12 to 15 s on the QA VM). Sent just before that, the relaunched apps filled Android's connection to
+// lord-server (its 208 KiB socket was full 6 s into the load), Android's composer got EAGAIN on its next request, took
+// the connection for lost and reconnected, and every Android window came back as a new one (new ids, the focus on one
+// of them, once another size). So the context being discarded sends nothing once its switch is under way (held), and a
+// new context waits until SETTINGS_SETTLE_MS after the first run of its 5 s tick (settleUntil, Infinity before it): that
+// run comes from the main loop, after the theme's first render, so its second run sends the look of the theme that now
+// runs, to a compositor that answers. Pure: { held, now, settleUntil } → true when it may go.
+export const SETTINGS_SETTLE_MS = 4500;
+export function settingsPushAllowed({ held, now, settleUntil } = {}) {
+  if (held) return false;
+  return !(typeof settleUntil === 'number' && !Number.isNaN(settleUntil) && Number.isFinite(now) && now < settleUntil);
 }
 
 // The Android source's store (sdk/androidstore.js): Android counts as busy while a Store install or removal runs, or

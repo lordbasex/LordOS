@@ -8,6 +8,8 @@
   "defaultList": "提醒事项",
   "delete": "删除",
   "deleteList": "删除列表",
+  "deleteListTitle": "要删除“{name}”吗？",
+  "deleteListHint": "其中的所有提醒事项也会被删除。此操作无法撤销。",
   "done": "完成",
   "due": "截止",
   "dueAt": "{date} {time}",
@@ -34,6 +36,7 @@
   "priority": "优先级",
   "save": "保存",
   "saveFailed": "无法保存",
+  "lockedSave": "会话钥匙串锁定时无法保存。请用密码解锁后重试。",
   "showCompleted": "显示已完成",
   "smart.all": "全部",
   "smart.completed": "已完成",
@@ -42,5 +45,7 @@
   "smart.today": "今天",
   "unavailable": "提醒事项不可用",
   "unavailableHint": "邮件和日历服务（lord-maild）未运行或未安装。",
+  "lockedTitle": "你的提醒事项已加密",
+  "lockedHint": "会话钥匙串已锁定，暂时无法打开。锁定屏幕后用密码解锁，或用密码登录：它们会自动出现。",
   "untitled": "新提醒事项"
 }

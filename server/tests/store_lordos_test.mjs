@@ -131,5 +131,24 @@ eq('every category has its title in every language', noCat, []);
   eq('nothing installed', M.installedSplit(items, () => false, null), { owned: [], rest: [], count: 0 });
 }
 
+// QA RC2-02: an Apps LordOS item's package page in another language (Disk Formats: "0 B", the English package text)
+{
+  eq('a package that declares no size: unknown, left out', [M.knownSize(0), M.knownSize(undefined), M.knownSize(-4), M.knownSize('x')], [0, 0, 0, 0]);
+  eq('a size above zero is kept', M.knownSize(4096), 4096);
+  const text = 'Mounts and formats NTFS, exFAT, FAT and HFS+ volumes on the desktop.';
+  eq('the English package text in an English session', M.ownDescription(` ${text} `, 'en'), text);
+  eq('… and in en-GB', M.ownDescription(text, 'en-GB'), text);
+  eq('left out in Spanish (the summary in Spanish is under the name)', M.ownDescription(text, 'es'), '');
+  eq('left out in pt-BR and zh-Hans', [M.ownDescription(text, 'pt-BR'), M.ownDescription(text, 'zh-Hans')], ['', '']);
+  eq('no text', M.ownDescription(null, 'en'), '');
+  // the Disk Formats item is a catalog entry whose page takes its name from look.title (store.native.diskFormats.name)
+  const df = M.nativeItems(DATA).find((a) => a.package === 'lordos-disk-formats');
+  eq('Disk Formats is an Apps LordOS catalog item', df && [df.kind, M.nameKey(df)], ['catalog', 'store.native.diskFormats.name']);
+  const items = M.nativeItems(DATA);
+  eq('the catalog package opens as its Apps LordOS item', M.nativeOfPackage(items, 'lordos-disk-formats')?.id, 'diskFormats');
+  eq('a catalog package that is no item: none', [M.nativeOfPackage(items, 'steam'), M.nativeOfPackage(items, ''), M.nativeOfPackage(null, 'lordos-disk-formats')], [null, null, null]);
+  eq('a deb item is not matched by the catalog door', M.nativeOfPackage(items, 'lordos-machines'), null);
+}
+
 console.log(`store-lordos-test: ${n} checks, ${bad} failures`);
 process.exit(bad ? 1 : 0);

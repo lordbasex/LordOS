@@ -231,12 +231,33 @@ int main(void) {
       T(mp_decide(f, &v_mpl) == NULL);
       dp.swap = 2048;
       fp_test_uefi = 1;
+      mpp_test_esp_boot = 1;          /* another system's EFI/BOOT on that EFI partition: never written to */
       said[0] = 0;
       dry_run(&dp);
       T(strstr(said, "\"-n\",\"2:206848:63121407\",\"-t\",\"2:8304\"") && strstr(said, "\"-n\",\"3:63121408:71510015\",\"-t\",\"3:8300\",\"-c\",\"3:varlog\""));
       T(strstr(said, "{\"op\":\"fstab\",\"mount\":\"/boot/efi\",\"dev\":\"/dev/sda1\",\"fs\":\"vfat\"}") != NULL);
       T(strstr(said, "{\"op\":\"swapfile\",\"mib\":2048}") != NULL);
       T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\nLOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
+      T(!strstr(said, "EFI/BOOT"));
+      /* no EFI/BOOT there (2026-12-21): LordOS's copy on the removable path, between its folder and its entry */
+      mpp_test_esp_boot = -1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/LordOS\"}\n"
+                     "LOG write {\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/BOOT\"}\n"
+                     "LOG write {\"op\":\"nvram\",\"entry\":\"LordOS\"}") != NULL);
+      if (!strstr(said, "\"folder\":\"EFI/BOOT\"}\nLOG write {\"op\":\"nvram\"")) printf("dry run said:\n%s", said);
+      /* an EFI partition manual mode formats is LordOS's alone: the removable path whatever was there before */
+      mpp_test_esp_boot = 1;
+      v_mpl.slot[MP_ESP].format = 1;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "{\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/BOOT\"}\nLOG write {\"op\":\"nvram\"") != NULL);
+      v_mpl.slot[MP_ESP].format = 0;
+      mpp_test_esp_boot = 1;
+      said[0] = 0;
+      dry_run(&dp);                   /* the kept EFI partition's list again, for the checks below */
+      mpp_test_esp_boot = 0;
       T(!strstr(said, "bootcode") && !strstr(said, "biosgrub"));
       T(!strstr(said, "\"op\":\"format\",\"dev\":\"/dev/sda1\""));    /* the kept ESP is never formatted */
 
@@ -255,6 +276,47 @@ int main(void) {
       T(strstr(said, "{\"op\":\"biosgrub\",\"dev\":\"/dev/nvme0n1p2\",\"bytes\":1048576}") != NULL);
       T(strstr(said, "{\"op\":\"format\",\"dev\":\"/dev/nvme0n1p1\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}") != NULL);
       if (!strstr(said, "1:4096:")) printf("dry run said:\n%s", said);
+
+      /* erase the whole disk (0.8.10.2): the list the summary shows for the most common install. It was never
+       * tested here, and the wizard didn't know "wipe" nor render the layout line, so Install stayed off on
+       * every erase (tests/installer_disk_model_test.mjs feeds these same lines to apps/installer/diskmodel.js) */
+      memset(&dp, 0, sizeof dp);
+      strcpy(dp.mode, "erase"); strcpy(dp.disk, "sda"); dp.swap = 2048;
+      said[0] = 0;
+      dry_run(&dp);
+#if INSTALL_BIOS
+      static const char *const want_erase =
+        "LOG write {\"op\":\"wipe\",\"argv\":[\"/usr/sbin/wipefs\",\"-a\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"--zap-all\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"table\",\"layout\":\"biosboot+efi+root\",\"dev\":\"/dev/sda\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda2\",\"fs\":\"vfat\",\"role\":\"esp\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda3\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"copy\",\"dev\":\"/dev/sda3\"}\n"
+        "LOG write {\"op\":\"swapfile\",\"mib\":2048}\n"
+        "LOG write {\"op\":\"efi\",\"dev\":\"/dev/sda2\",\"folder\":\"EFI/BOOT\"}\n"
+        "LOG write {\"op\":\"bootcode\",\"dev\":\"/dev/sda\",\"offset\":0,\"length\":440}\n";
+      T(strstr(said, "OK install.dryRun count=9") != NULL);
+#else
+      static const char *const want_erase =
+        "LOG write {\"op\":\"wipe\",\"argv\":[\"/usr/sbin/wipefs\",\"-a\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"table\",\"argv\":[\"/usr/sbin/sgdisk\",\"--zap-all\",\"/dev/sda\"]}\n"
+        "LOG write {\"op\":\"table\",\"layout\":\"efi+root\",\"dev\":\"/dev/sda\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda1\",\"fs\":\"vfat\",\"role\":\"esp\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"format\",\"dev\":\"/dev/sda2\",\"fs\":\"ext4\",\"role\":\"root\",\"erases\":\"\"}\n"
+        "LOG write {\"op\":\"copy\",\"dev\":\"/dev/sda2\"}\n"
+        "LOG write {\"op\":\"swapfile\",\"mib\":2048}\n"
+        "LOG write {\"op\":\"efi\",\"dev\":\"/dev/sda1\",\"folder\":\"EFI/BOOT\"}\n";
+      T(strstr(said, "OK install.dryRun count=8") != NULL);
+#endif
+      T(!strncmp(said, want_erase, strlen(want_erase)));
+      if (strncmp(said, want_erase, strlen(want_erase))) printf("dry run said:\n%s", said);
+      /* an NVMe disk's partitions take the "p" */
+      strcpy(dp.disk, "nvme0n1"); dp.swap = 0;
+      said[0] = 0;
+      dry_run(&dp);
+      T(strstr(said, "{\"op\":\"wipe\",\"argv\":[\"/usr/sbin/wipefs\",\"-a\",\"/dev/nvme0n1\"]}") != NULL);
+      T(strstr(said, INSTALL_BIOS ? "{\"op\":\"copy\",\"dev\":\"/dev/nvme0n1p3\"}" : "{\"op\":\"copy\",\"dev\":\"/dev/nvme0n1p2\"}") != NULL);
+      T(!strstr(said, "swapfile"));
       fp_test_uefi = 0; }
 
     /* regions (#53): SUPPORTED lists some UTF-8 regions without the codeset ("en_IN UTF-8"); the

@@ -198,7 +198,6 @@
   "install.bios.notRestored": "ڈسک کا آغاز واپس نہیں رکھا جا سکا",
   "android.binderReady": "Android کے سسٹم ماڈیول تیار ہیں",
   "android.binderTightened": "Android کا {node} آلہ دوبارہ محفوظ کیا گیا",
-  "android.imageInstalled": "Android امیج انسٹال ہوئی ({slot})",
   "android.running": "Android چل رہا ہے",
   "android.started": "Android شروع ہو رہا ہے",
   "android.stopped": "Android بند ہو گیا",

@@ -563,6 +563,28 @@ static void t_evict(void) {
     CHECK(cloud_evict_lru(c, 6, 0, pick) == 0);
 }
 
+/* #408: an upload through the mount of an account used only in the cloud: freed only once its upload fully ended */
+static void t_upfree(void) {
+    CloudCand clean = { 100, 1, 0, 0, 0, 0 }, open = { 100, 1, 1, 0, 0, 0 }, dirty = { 100, 1, 0, 1, 0, 0 };
+    CloudCand queued = { 100, 1, 0, 0, 1, 0 }, kept = { 100, 1, 0, 0, 0, 1 };
+    CHECK(cloud_upfree_step(1, &clean, 0, 5) == UF_CHECK);
+    CHECK(cloud_upfree_step(1, &clean, 1, 5) == UF_WAIT);                    /* still being sent */
+    CHECK(cloud_upfree_step(1, &open, 0, 5) == UF_WAIT);
+    CHECK(cloud_upfree_step(1, &dirty, 0, 5) == UF_WAIT);                    /* changed again since: its next upload first */
+    CHECK(cloud_upfree_step(1, &queued, 0, 5) == UF_WAIT);
+    CHECK(cloud_upfree_step(1, &kept, 0, 5) == UF_DROP);                     /* kept on this computer: stays */
+    CHECK(cloud_upfree_step(0, &clean, 0, 5) == UF_DROP);                    /* nothing cached */
+    CHECK(cloud_upfree_step(1, &dirty, 0, CLOUD_UPFREE_GIVEUP_S + 1) == UF_DROP);   /* given up: it stays here */
+    CHECK(cloud_upfree_step(1, NULL, 0, 5) == UF_DROP);
+    CHECK(cloud_upfree_verified(1000, 1000, 1000, 0) == 1);
+    CHECK(cloud_upfree_verified(1000, 1000, -1, 0) == 1);
+    CHECK(cloud_upfree_verified(-1, 1000, 1000, 0) == 0);                    /* the cloud couldn't say, or has nothing */
+    CHECK(cloud_upfree_verified(999, 1000, 1000, 0) == 0);                   /* a part, or another version */
+    CHECK(cloud_upfree_verified(1000, 1000, 1000, 1) == 0);                  /* changed here meanwhile */
+    CHECK(cloud_upfree_verified(1000, 1000, 1200, 0) == 0);                  /* the cached copy grew */
+    CHECK(cloud_upfree_verified(0, 0, 0, 0) == 1);
+}
+
 /* ---- the state-backed parts, in a throwaway home with no rclone ---- */
 
 static char home[512];
@@ -1319,6 +1341,7 @@ int main(void) {
     t_meta();
     t_status();
     t_evict();
+    t_upfree();
     t_state();
     printf("cloud-test: %d passed, %d failed\n", pass, failc);
     return failc ? 1 : 0;

@@ -822,16 +822,19 @@ static int read_info(const char *dir, const char *name, char *orig, size_t on, c
     return 0;
 }
 
-void fstrash_list(FsTrashFn fn, void *ud) {
+int fstrash_list(FsTrashFn fn, void *ud) {
     TrashDirs *t = trash_dirs();
+    int truncated = 0;
     for (int i = 0; i < t->n; i++) {
         char files[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
         DIR *d = opendir(files);
         struct dirent *e;
         int count = 0;
-        while (d && (e = readdir(d)) && count++ < 5000) {
+        while (d && (e = readdir(d))) {
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            /* one more item than listed: the caller says the list is cut (it used to stop without a word) */
+            if (count++ >= FSTRASH_LIST_MAX) { truncated = 1; break; }
             char id[PATH_MAX * 2], orig[PATH_MAX * 2], date[64];
             pathf(id, sizeof id, "%s/%s", files, e->d_name);
             if (read_info(t->dirs[i], e->d_name, orig, sizeof orig, date, sizeof date)) { orig[0] = 0; date[0] = 0; }
@@ -841,6 +844,7 @@ void fstrash_list(FsTrashFn fn, void *ud) {
         }
         if (d) closedir(d);
     }
+    return truncated;
 }
 
 /* Whether any trash holds something: the first name of each one's files/ folder, no sizes and no walk (the Dock's full
@@ -1001,23 +1005,95 @@ static int walk_skip(const WalkSkip *w, const char *path) {
     return 0;
 }
 
-typedef struct { const char *needle; int limit, depth, hits, visited; FsHitFn fn; void *ud; WalkSkip *skip; } Search;
-static void search_dir(const char *p, Search *s, int depth) {
-    if (depth > s->depth || s->hits >= s->limit || s->visited > 100000) return;
-    DIR *d = opendir(p);
-    struct dirent *e;
-    while (d && (e = readdir(d)) && s->hits < s->limit) {
+/* The search walk, one step at a time (fs_search_step): lord.fs.search runs it whole, lord.fs.searchAsync (fssearch.c) in
+ * short slices on fsasync.c's workers, so the interface gets the hits as they come and a slice can stop between two
+ * entries. Depth first, as the recursive walk it replaced: an entry is tested, then a folder is entered at once. The
+ * limits are lord.fs.search's: limit hits, depth folders down, 100 000 entries looked at; no hidden names, no links
+ * followed, no other filesystem (WalkSkip). The walk is on the heap (WalkSkip is 256 KB; a worker's stack too). */
+struct FsSearchWalk {
+    char path[PATH_MAX];
+    size_t len[FS_SEARCH_DEPTH_MAX + 2];        /* path's length at each open folder */
+    DIR *dir[FS_SEARCH_DEPTH_MAX + 2];
+    int top;                                     /* the open folder deepest down; -1: the walk ended */
+    char needle[FS_SEARCH_NEEDLE_MAX + 1];
+    int limit, depth, hits, visited, end;
+    WalkSkip skip;
+};
+
+FsSearchWalk *fs_search_open(const char *real, const char *needle, int limit, int depth) {
+    FsSearchWalk *w = calloc(1, sizeof *w);
+    if (!w) return NULL;
+    w->limit = limit < 1 ? 1 : limit;
+    w->depth = depth < 0 ? 0 : depth > FS_SEARCH_DEPTH_MAX ? FS_SEARCH_DEPTH_MAX : depth;
+    w->top = -1;
+    w->end = FS_SEARCH_DONE;
+    size_t nl = needle ? strlen(needle) : 0;
+    /* a text longer than any name can't match one; an empty one matches nothing (lord.fs.search's answer: none) */
+    if (!nl || nl > FS_SEARCH_NEEDLE_MAX || strlen(real) >= sizeof w->path) return w;
+    memcpy(w->needle, needle, nl + 1);
+    walk_skip_init(&w->skip, real);
+    DIR *d = opendir(real);
+    if (!d) return w;
+    pathf(w->path, sizeof w->path, "%s", real);
+    w->top = 0;
+    w->dir[0] = d;
+    w->len[0] = strlen(w->path);
+    return w;
+}
+
+static void search_pop(FsSearchWalk *w) {
+    closedir(w->dir[w->top]);
+    w->dir[w->top] = NULL;
+    w->top--;
+}
+static int search_end(FsSearchWalk *w, int why) {
+    while (w->top >= 0) search_pop(w);
+    w->end = why;
+    return why;
+}
+
+int fs_search_step(FsSearchWalk *w, int max_entries, int max_hits, FsHitFn fn, void *ud) {
+    if (!w) return FS_SEARCH_DONE;
+    if (w->top < 0) return w->end;
+    int seen = 0, found = 0;
+    while (w->top >= 0) {
+        if (w->hits >= w->limit) return search_end(w, FS_SEARCH_LIMIT);
+        if (w->visited > FS_SEARCH_VISIT_MAX) return search_end(w, FS_SEARCH_ENTRIES);
+        if (seen >= max_entries || found >= max_hits) return FS_SEARCH_MORE;
+        struct dirent *e = readdir(w->dir[w->top]);
+        if (!e) { search_pop(w); continue; }
         if (e->d_name[0] == '.') continue;                  /* hidden ones and . .. */
-        s->visited++;
-        char c[PATH_MAX];
-        if ((size_t)snprintf(c, sizeof c, "%s/%s", p, e->d_name) >= sizeof c) continue;
-        if (walk_skip(s->skip, c)) continue;
+        w->visited++;
+        seen++;
+        size_t base = w->len[w->top], nl = strlen(e->d_name);
+        if (base + 1 + nl >= sizeof w->path) continue;
+        w->path[base] = '/';
+        memcpy(w->path + base + 1, e->d_name, nl + 1);
         struct stat st;
-        if (lstat(c, &st) || (s->skip->dev && st.st_dev != s->skip->dev)) continue;
-        if (has_ci(e->d_name, s->needle)) { s->hits++; s->fn(s->ud, c, S_ISDIR(st.st_mode), (double)st.st_size, (double)st.st_mtime * 1000); }
-        if (S_ISDIR(st.st_mode)) search_dir(c, s, depth + 1);
+        if (walk_skip(&w->skip, w->path) || lstat(w->path, &st) || (w->skip.dev && st.st_dev != w->skip.dev)) { w->path[base] = 0; continue; }
+        if (has_ci(e->d_name, w->needle)) {
+            w->hits++;
+            found++;
+            fn(ud, w->path, S_ISDIR(st.st_mode), (double)st.st_size, (double)st.st_mtime * 1000);
+        }
+        DIR *d;
+        if (S_ISDIR(st.st_mode) && w->top < w->depth && (d = opendir(w->path))) {
+            w->top++;
+            w->dir[w->top] = d;
+            w->len[w->top] = base + 1 + nl;
+        } else w->path[base] = 0;
     }
-    if (d) closedir(d);
+    w->end = FS_SEARCH_DONE;
+    return FS_SEARCH_DONE;
+}
+
+int fs_search_hits(const FsSearchWalk *w) { return w ? w->hits : 0; }
+int fs_search_visited(const FsSearchWalk *w) { return w ? w->visited : 0; }
+
+void fs_search_close(FsSearchWalk *w) {
+    if (!w) return;
+    while (w->top >= 0) search_pop(w);
+    free(w);
 }
 
 static int remote_type(const char *ty) {
@@ -1079,13 +1155,12 @@ void fs_mounts(FsMountFn fn, void *ud) {
 }
 
 int fs_search(const char *real, const char *needle, int limit, int depth, FsHitFn fn, void *ud) {
-    WalkSkip *w = malloc(sizeof *w);
+    FsSearchWalk *w = fs_search_open(real, needle, limit, depth);
     if (!w) return 0;
-    walk_skip_init(w, real);
-    Search s = { needle, limit, depth, 0, 0, fn, ud, w };
-    if (needle[0]) search_dir(real, &s, 0);
-    free(w);
-    return s.hits;
+    while (fs_search_step(w, 4096, limit, fn, ud) == FS_SEARCH_MORE) {}
+    int n = w->hits;
+    fs_search_close(w);
+    return n;
 }
 
 typedef struct { char path[PATH_MAX]; double mtime, size; } Recent;

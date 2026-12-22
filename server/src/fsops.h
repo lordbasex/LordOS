@@ -53,9 +53,11 @@ void fsjob_forget(int id);                      /* result already read: frees th
 int  fstrash_put(const char *real, char *err, size_t errlen);          /* moves to the matching trash */
 /* The same, for a name in an open folder (dirfd; real only names it). dest gets the item's id. */
 int  fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, size_t destn, char *err, size_t errlen);
-/* List: calls fn for each item (id = real path inside .../files). */
+/* List: calls fn for each item (id = real path inside .../files), at most FSTRASH_LIST_MAX per trash. Returns 1 when a
+ * trash held more (the list is cut), else 0. */
+#define FSTRASH_LIST_MAX 5000
 typedef void (*FsTrashFn)(void *ud, const char *id, const char *name, const char *orig, const char *date, int dir, double size);
-void fstrash_list(FsTrashFn fn, void *ud);
+int  fstrash_list(FsTrashFn fn, void *ud);
 int  fstrash_any(void);                  /* 1: some trash holds something (no sizes; thread-safe) */
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
@@ -66,6 +68,21 @@ typedef struct { double size; long files, dirs; int complete; } FsDu;
 void fs_du(const char *real, double max_ms, FsDu *out);
 typedef void (*FsHitFn)(void *ud, const char *path, int dir, double size, double mtime);
 int  fs_search(const char *real, const char *needle, int limit, int depth, FsHitFn fn, void *ud);
+/* the same walk in steps (lord.fs.searchAsync: fssearch.c, on fsasync.c's workers). open never fails but for memory
+ * (an empty or too long text, or a folder that can't be read, gives a walk that ends at once). step looks at no more
+ * than max_entries entries and reports no more than max_hits hits, then answers FS_SEARCH_MORE, or why the walk ended:
+ * DONE (all of it, within depth), LIMIT (limit hits: more may be there), ENTRIES (FS_SEARCH_VISIT_MAX looked at). Not
+ * thread-safe: one thread at a time per walk. */
+#define FS_SEARCH_DEPTH_MAX 16          /* lord.fs.search's depth option, at most */
+#define FS_SEARCH_NEEDLE_MAX 255        /* a name's length (NAME_MAX): a longer text matches nothing */
+#define FS_SEARCH_VISIT_MAX 100000
+enum { FS_SEARCH_MORE = 0, FS_SEARCH_DONE, FS_SEARCH_LIMIT, FS_SEARCH_ENTRIES };
+typedef struct FsSearchWalk FsSearchWalk;
+FsSearchWalk *fs_search_open(const char *real, const char *needle, int limit, int depth);
+int  fs_search_step(FsSearchWalk *w, int max_entries, int max_hits, FsHitFn fn, void *ud);
+int  fs_search_hits(const FsSearchWalk *w);
+int  fs_search_visited(const FsSearchWalk *w);
+void fs_search_close(FsSearchWalk *w);
 /* real is on a cloud, network or other FUSE mount (fuse.*, cifs, smb3, nfs*, 9p…), from the mount table: the interface's
  * thread mustn't walk it (lord.fs.du and search answer at once there) */
 int  fsops_remote_path(const char *real);
@@ -108,7 +125,8 @@ typedef struct {
     gid_t gid;
 } FsEntry;
 typedef void (*FsListFn)(void *ud, const FsEntry *e);
-int fsops_list(const char *dir, int max, FsListFn fn, void *ud);   /* entries given, or -1 (errno) */
+/* entries given (at most max), or -1 (errno); a caller that must know whether the folder had more asks for max + 1 */
+int fsops_list(const char *dir, int max, FsListFn fn, void *ud);
 typedef struct {
     char name[256], path[4096], target[4096], user[64], group[64];
     int dir, link, has_target, has_btime, writable;

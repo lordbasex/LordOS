@@ -198,7 +198,6 @@
   "install.bios.notRestored": "ابتدای دیسک بازگردانده نشد",
   "android.binderReady": "ماژول‌های سیستمی Android آماده‌اند",
   "android.binderTightened": "دستگاه {node} در Android دوباره محافظت شد",
-  "android.imageInstalled": "ایمیج Android نصب شد ({slot})",
   "android.running": "Android در حال اجراست",
   "android.started": "Android در حال شروع است",
   "android.stopped": "Android متوقف شد",

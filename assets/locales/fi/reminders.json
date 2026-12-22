@@ -8,6 +8,8 @@
   "defaultList": "Muistutukset",
   "delete": "Poista",
   "deleteList": "Poista lista",
+  "deleteListTitle": "Poistetaanko ”{name}”?",
+  "deleteListHint": "Myös kaikki sen muistutukset poistetaan. Tätä ei voi kumota.",
   "done": "Valmis",
   "due": "Määräaika",
   "dueAt": "{date} klo {time}",
@@ -34,6 +36,7 @@
   "priority": "Prioriteetti",
   "save": "Tallenna",
   "saveFailed": "Tallennus epäonnistui",
+  "lockedSave": "Tallentaminen ei onnistu, kun istunnon avainnippu on lukittu. Avaa se salasanallasi ja yritä uudelleen.",
   "showCompleted": "Näytä tehdyt",
   "smart.all": "Kaikki",
   "smart.completed": "Tehdyt",
@@ -42,5 +45,7 @@
   "smart.today": "Tänään",
   "unavailable": "Muistutukset eivät ole käytettävissä",
   "unavailableHint": "Sähköposti- ja kalenteripalvelu (lord-maild) ei ole käynnissä tai sitä ei ole asennettu.",
+  "lockedTitle": "Muistutuksesi on salattu",
+  "lockedHint": "Istunnon avainnippu on lukittu, joten niitä ei voi vielä avata. Lukitse näyttö ja avaa se salasanallasi tai kirjaudu sisään salasanallasi: ne tulevat näkyviin itsestään.",
   "untitled": "Uusi muistutus"
 }

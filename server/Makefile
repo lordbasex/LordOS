@@ -82,7 +82,7 @@ SRC := src/users/verify_limit.c src/secret/secfield.c src/secret/secuse.c src/se
        src/ui/paint.c src/ui/js.c src/ui/logclean.c src/ui/js_sys.c src/ui/js_term.c src/ui/js_wasm.c src/wasm/wasm.c src/wasm/wasm_run.c src/ui/js_sound.c src/ui/js_net.c src/sound/snd.c src/sound/sndcard.c src/sound/pulse.c src/ui/otf.c src/ui/fonts.c \
        src/ui/unicode.c src/ui/bidi.c src/ui/shape.c src/ui/shape_indic.c src/ui/shape_syl.c src/ui/shape_khmer.c src/ui/shape_myanmar.c src/ui/shape_use.c src/ui/thbrk.c src/ui/textlayout.c src/ui/caret.c src/ui/grapheme.c \
        src/term/vt.c src/term/pty.c src/term/term.c src/term/termapp.c src/term/termdup.c src/term/pastefilter.c src/term/termfill.c src/term/tsecret.c src/term/tcapture.c src/term/term_paint.c src/term/hold.c \
-       src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c \
+       src/net/netcache.c src/net/nl.c src/net/crypto.c src/net/state.c src/net/sys.c src/net/dhcp.c src/net/wifi.c src/net/wg.c src/net/ovpn.c src/net/vpn.c src/net/forti.c src/net/vici.c src/net/ipsec.c src/net/vpnproc.c src/net/actions.c src/net/ifwatch.c src/net/wake.c src/net/nmtake.c src/net/ifdtake.c \
        src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/ui/js_pkg.c src/ui/js_sec.c \
        $(SEC_SRC) $(APP_SRC) $(MON_SRC) $(MEDIA_SRC)
 # Documents and printing (M9): lord-doc helper sessions and our own IPP/mDNS/eSCL client
@@ -99,6 +99,8 @@ FW_SRC := src/fw/rules.c src/fw/dnsmap.c src/fw/fwmap.c src/fw/fwlists.c src/fw/
 SRC += $(FW_SRC)
 # Apps mode's guest side (ui/js_guestwin.c): this lord-server's windows for lordos-guest, inside a Machines guest
 SRC += src/ui/js_guestwin.c
+# Files' search by name in slices on fsasync.c's workers (src/fssearch.c: lord.fs.searchAsync)
+SRC += src/fssearch.c
 # The machines command's session channel (ui/js_vmcli.c, vm/vmcli.c): start and open a machine as the Machines app does
 SRC += src/ui/js_vmcli.c src/vm/vmcli.c
 # Machines' pictures the desktop's GPU can't import (an Intel GVT-g machine's Y-tiled dmabufs): read on their own render node
@@ -109,6 +111,8 @@ SRC += src/wl/wlcolor.c src/wl/colorconv.c
 SRC += src/install/winprobe.c
 # GRUB's firmware package on installed systems (0.8.10: src/pkg/grubmeta.c; the installer and the engine's upgrade)
 SRC += src/pkg/grubmeta.c
+# LordOS's marked copy of GRUB on a shared EFI partition's removable path (src/pkg/efifallback.h, 2026-12-21)
+SRC += src/pkg/efifallback.c
 # Shell extras (src/wl/wlshell.h): xdg-toplevel-drag, xdg-toplevel-tag, xdg-system-bell, xdg-session-management,
 # ext-background-effect, one file each
 SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
@@ -411,6 +415,14 @@ WINPROBE_SRC := src/install/winprobe.c src/disk/diskuse.c src/disk/disk.c
 INSTALL_DISK_SRC += $(WINPROBE_SRC)
 INSTALL_DISK_SRC += src/pkg/grubmeta.c
 INSTALL_DISK_HDR += src/pkg/grubmeta.h
+INSTALL_DISK_SRC += src/pkg/efifallback.c src/pkg/crypto.c
+INSTALL_DISK_HDR += src/pkg/efifallback.h src/pkg/crypto.h
+# the removable-path copy (src/pkg/efifallback.c): absent -> written, another system's -> untouched, ours -> refreshed
+test: build/efifallback-test
+build/efifallback-test: tests/efifallback_test.c src/pkg/efifallback.c src/pkg/crypto.c src/pkg/efifallback.h src/pkg/crypto.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/efifallback_test.c src/pkg/efifallback.c src/pkg/crypto.c
+	./$@ || { rm -f $@; exit 1; }
 test: build/grubmeta-test
 build/grubmeta-test: tests/grubmeta_test.c src/pkg/grubmeta.c src/pkg/grubmeta.h
 	@mkdir -p build
@@ -480,7 +492,7 @@ all: $(ALL)
 # every prerequisite of `test` is done, tests/run_suites.sh runs them (a few seconds) and fails if any
 # fails; a suite whose tool or data isn't installed says "skipped: needs X". `make test-full` adds the
 # helpers (lord-media, lord-doc), the sandbox (Landlock kernel) and the HarfBuzz comparison.
-test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/bgsave-test build/fswatch-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
+test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
 	@sh tests/run_suites.sh
 test-full: test build/sandbox-test build/doc-test $(filter build/lord-media build/lord-doc build/lord-ocr build/lord-tts,$(ALL))
 	@sh tests/run_suites.sh full
@@ -495,10 +507,14 @@ build/wasm-test: tests/wasm_test.c $(WASM_SRC) src/wasm/wasm.h src/wasm/wasm_int
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/wasm_test.c $(WASM_SRC) -lm
 PKG_SRC := src/pkg/crypto.c src/pkg/pgp.c src/pkg/xz.c src/pkg/deb.c src/pkg/idx.c src/pkg/pin.c src/pkg/status.c src/pkg/resolve.c src/pkg/match.c src/pkg/http.c src/pkg/pubhost.c src/pkg/pkg.c src/pkg/browserprefs.c src/pkg/sources_admin.c src/sec/json.c
-PKG_SRC += src/pkg/grubmeta.c
+PKG_SRC += src/pkg/grubmeta.c src/pkg/efifallback.c
 build/pkg-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
+# (#462) the same tests under AddressSanitizer: the index builder once read freed memory (idx.c, Provides)
+build/pkg-asan-test: tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o src/admin.h $(wildcard src/pkg/*.h)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address $(WARN) -std=c11 -o $@ tests/pkg_test.c $(PKG_SRC) src/sec/cgroup.c build/obj/ui/stb.o -lm
 # (0.8.8.9) LordOS's initial preferences for the Chromium-based browsers from the Store (src/pkg/browserprefs.c).
 # lord-browser-prefs: the root tool only migration 009 runs, built from browserprefs.c and json.c alone (libc)
 all: build/lord-browser-prefs
@@ -1140,6 +1156,10 @@ test: build/fonts-cache-test
 build/fonts-cache-test: tests/fonts_cache_test.c src/ui/fonts.c src/ui/fonts.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFONTS_TEST -o $@ tests/fonts_cache_test.c src/ui/fonts.c -lpthread
+# lord.net.interfaces()/routes() off the interface's thread (issue #369): a hung Wi-Fi driver never freezes input
+build/netcache-test: tests/netcache_test.c src/net/netcache.c src/net/netcache.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/netcache_test.c src/net/netcache.c -lpthread
 build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -o $@ tests/fsasync_test.c src/fsasync.c src/fsops.c -lpthread
 # files from LordOS to Android apps (S1, S2, S4, S6): the drop gate, the checks, the name cleaner (fuzzed), the copy, the clean-up
@@ -1157,6 +1177,10 @@ test: build/osk-test
 build/osk-test: tests/osk_test.c src/osk.c src/osk.h src/keyboard.c src/keyboard.h src/input.c src/input.h src/tp/tp.c src/tp/tp.h src/tablet.c src/tablet.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/osk_test.c src/osk.c src/keyboard.c src/input.c src/tp/tp.c src/tablet.c -lxkbcommon -lm
 	./$@ || (rm -f $@; exit 1)
+
+# tests/fssearch_test.c: lord.fs.searchAsync (src/fssearch.c) in slices on fsasync.c's workers, its limits and cancel
+build/fssearch-test: tests/fssearch_test.c src/fssearch.c src/fssearch.h src/fsasync.c src/fsasync.h src/fsops.c src/fsops.h src/doc/wire.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSASYNC_TEST -DFSSEARCH_TEST -o $@ tests/fssearch_test.c src/fssearch.c src/fsasync.c src/fsops.c src/doc/wire.c -lpthread
 
 # a keyboard's and a mouse's keys after the kernel's queue overflowed (SYN_DROPPED): only releases made up (input.c)
 test: build/input-resync-test

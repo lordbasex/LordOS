@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "検索を途中で終了しました：最初の {count} 件を表示しています"
   },
-  "listCapped": "最初の {count} 項目を表示しています",
   "trust.others": {
     "other": "このサーバのほかのアカウント（{count}）にも新しい鍵を使う"
   },

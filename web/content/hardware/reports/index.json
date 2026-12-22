@@ -19,6 +19,9 @@
     "community-249-huawei-crefg-xx.json": { "issue": 249, "fixedIn": {} },
     "community-272-dell-inspiron-15-3511.json": { "issue": 272, "fixedIn": {} },
     "community-343-zebronics-g41.json": { "issue": 343, "fixedIn": {} },
-    "community-351-hampoo-d2d3-vi8a1.json": { "issue": 351, "fixedIn": { "display": "0.8.10" } }
+    "community-351-hampoo-d2d3-vi8a1.json": { "issue": 351, "fixedIn": { "display": "0.8.10" } },
+    "community-366-innotek-virtualbox.json": { "issue": 366, "fixedIn": {} },
+    "community-415-asus-m3n78-em.json": { "issue": 415, "fixedIn": {} },
+    "community-487-asus-k53sv.json": { "issue": 487, "fixedIn": {} }
   }
 }

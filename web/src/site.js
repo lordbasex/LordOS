@@ -144,7 +144,7 @@
       else if (!e.shiftKey && d.activeElement === last) { first.focus(); e.preventDefault(); }
     });
     $$('a[href]', panel).forEach(function (a) { a.addEventListener('click', function () { cb.checked = false; navState(); }); });
-    window.addEventListener('resize', function () { if (cb.checked && innerWidth > 900) { cb.checked = false; navState(); } });
+    window.addEventListener('resize', function () { if (cb.checked && innerWidth > 1240) { cb.checked = false; navState(); } });
     navState();
   }
 

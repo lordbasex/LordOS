@@ -8,6 +8,8 @@
   "defaultList": "Przypomnienia",
   "delete": "Usuń",
   "deleteList": "Usuń listę",
+  "deleteListTitle": "Usunąć „{name}”?",
+  "deleteListHint": "Wszystkie przypomnienia na niej też zostaną usunięte. Tej operacji nie można cofnąć.",
   "done": "Gotowe",
   "due": "Termin",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Priorytet",
   "save": "Zapisz",
   "saveFailed": "Nie można zapisać",
+  "lockedSave": "Nie można zapisać, dopóki pęk kluczy sesji jest zablokowany. Odblokuj go hasłem i spróbuj ponownie.",
   "showCompleted": "Pokaż wykonane",
   "smart.all": "Wszystkie",
   "smart.completed": "Wykonane",
@@ -42,5 +45,7 @@
   "smart.today": "Dziś",
   "unavailable": "Przypomnienia są niedostępne",
   "unavailableHint": "Usługa poczty i kalendarza (lord-maild) nie działa lub nie jest zainstalowana.",
+  "lockedTitle": "Twoje przypomnienia są zaszyfrowane",
+  "lockedHint": "Pęk kluczy sesji jest zablokowany, więc nie można ich jeszcze otworzyć. Zablokuj ekran i odblokuj go hasłem albo zaloguj się hasłem: pojawią się same.",
   "untitled": "Nowe przypomnienie"
 }

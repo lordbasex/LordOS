@@ -122,6 +122,10 @@ static void count_cb(void *ud, const char *id, const char *name, const char *ori
     snprintf(trash_id, sizeof trash_id, "%s", id);
     CHECK(orig[0] == '/');
 }
+static void plain_cb(void *ud, const char *id, const char *name, const char *orig, const char *date, int dir, double size) {
+    (void)ud; (void)id; (void)name; (void)orig; (void)date; (void)dir; (void)size;
+    trash_n++;
+}
 static int hits;
 static void hit_cb(void *ud, const char *p, int dir, double size, double mtime) { (void)ud; (void)p; (void)dir; (void)size; (void)mtime; hits++; }
 
@@ -775,6 +779,22 @@ int main(void) {
     trash_n = 0;
     fstrash_list(count_cb, NULL);
     CHECK(trash_n == 0);
+    /* a trash with FSTRASH_LIST_MAX items lists them all and says it is whole (it used to count "." and "..", listing
+     * 4998, and stopped without a word); one more item: as many listed, and the list says it is cut */
+    for (int k = 0; k <= FSTRASH_LIST_MAX; k++) {
+        if (k == FSTRASH_LIST_MAX) {
+            trash_n = 0;
+            CHECK(fstrash_list(plain_cb, NULL) == 0);
+            CHECK(trash_n == FSTRASH_LIST_MAX);
+        }
+        char rel[64];
+        snprintf(rel, sizeof rel, ".local/share/Trash/files/t%05d", k);
+        put(rel, "");
+    }
+    trash_n = 0;
+    CHECK(fstrash_list(plain_cb, NULL) == 1);
+    CHECK(trash_n == FSTRASH_LIST_MAX);
+    CHECK(fstrash_empty() == FSTRASH_LIST_MAX + 1);
 
     /* size, search, recents */
     FsDu d;

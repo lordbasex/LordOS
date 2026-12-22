@@ -8,6 +8,8 @@
   "defaultList": "Rappels",
   "delete": "Supprimer",
   "deleteList": "Supprimer la liste",
+  "deleteListTitle": "Supprimer « {name} » ?",
+  "deleteListHint": "Tous ses rappels sont aussi supprimés. Cette action est irréversible.",
   "done": "Terminé",
   "due": "Échéance",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Priorité",
   "save": "Enregistrer",
   "saveFailed": "Impossible d’enregistrer",
+  "lockedSave": "Impossible d’enregistrer tant que le trousseau de session est verrouillé. Déverrouillez-le avec votre mot de passe et réessayez.",
   "showCompleted": "Afficher les terminés",
   "smart.all": "Tous",
   "smart.completed": "Terminés",
@@ -42,5 +45,7 @@
   "smart.today": "Aujourd’hui",
   "unavailable": "Les rappels ne sont pas disponibles",
   "unavailableHint": "Le service de mail et de calendrier (lord-maild) n’est pas en cours d’exécution ou n’est pas installé.",
+  "lockedTitle": "Vos rappels sont chiffrés",
+  "lockedHint": "Le trousseau de session est verrouillé : ils ne peuvent pas encore être ouverts. Verrouillez l’écran puis déverrouillez-le avec votre mot de passe, ou connectez-vous avec votre mot de passe : ils apparaissent d’eux-mêmes.",
   "untitled": "Nouveau rappel"
 }
