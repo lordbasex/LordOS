@@ -630,6 +630,7 @@
   "dock.menubar.searchHint": "Senza il pulsante, la ricerca si apre comunque con Super+Spazio.",
   "dock.menubar.battery": "Batteria",
   "dock.menubar.network": "Rete",
+  "dock.menubar.networkHint": "Velocità di upload e download, quando «Attività di rete nella barra dei menu» è attivo in Privacy.",
   "dock.menubar.opacity": "Opacità della barra",
   "dock.menubar.opacityHint": "100 % è l’aspetto proprio dello stile. Allo 0 % la barra non ha riempimento né sfocatura. Se il testo si legge male sul tuo sfondo, scegli testo chiaro o scuro. Con gli effetti di trasparenza disattivati in Aspetto, la barra resta piena.",
   "dock.menubar.solidCovered": "Aspetto abituale quando una finestra raggiunge la barra",

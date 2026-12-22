@@ -345,6 +345,13 @@ int main(void) {
     CHECK(kbi_route(KEY_Q, 'q', KG_META, 1) == KBI_KEY_APP);
     CHECK(kbi_route(KEY_M, 'm', KG_META, 1) == KBI_KEY_APP);
     CHECK(kbi_route(KEY_F4, 0, KG_ALT, 1) == KBI_KEY_APP);
+    /* (#529) the next input source too, even with two sources (keygrab "+kbd"): a VM or remote desktop types with its
+     * own layouts; ❖Esc gives the key back to LordOS */
+    CHECK(keygrab_set("flow+kbd"));
+    CHECK(kbi_route(KEY_SPACE, 0, KG_CTRL | KG_ALT, 1) == KBI_KEY_APP);
+    CHECK(kbi_route(KEY_SPACE, 0, KG_META | KG_ALT, 1) == KBI_KEY_APP);
+    CHECK(kbi_route(KEY_SPACE, 0, KG_CTRL | KG_ALT, 0) == KBI_KEY_LORD);
+    CHECK(keygrab_set(""));
     CHECK(kbi_route(KEY_DELETE, 0, KG_CTRL | KG_ALT, 1) == KBI_KEY_APP);
     CHECK(kbi_route(KEY_ESC, 0, KG_META | KG_SHIFT, 1) == KBI_KEY_APP);
     CHECK(kbi_route(KEY_ESC, 0, 0, 1) == KBI_KEY_APP);

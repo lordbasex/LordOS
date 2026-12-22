@@ -637,6 +637,7 @@
   "dock.menubar.searchHint": "Ir be mygtuko paiešką galima atidaryti su Super+Tarpas.",
   "dock.menubar.battery": "Baterija",
   "dock.menubar.network": "Tinklas",
+  "dock.menubar.networkHint": "Įkėlimo ir atsisiuntimo sparta, kai „Tinklo veikla meniu juostoje“ įjungta skiltyje Privatumas.",
   "dock.menubar.opacity": "Juostos nepermatomumas",
   "dock.menubar.opacityHint": "100 % yra paties stiliaus išvaizda. Esant 0 % juosta neturi nei užpildo, nei suliejimo. Jei tekstą sunku įskaityti ant jūsų fono, pasirinkite šviesų arba tamsų tekstą. Kai skaidrumo efektai išjungti skiltyje „Išvaizda“, juosta lieka vientisa.",
   "dock.menubar.solidCovered": "Įprasta išvaizda, kai langas pasiekia juostą",

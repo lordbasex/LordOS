@@ -398,6 +398,13 @@ claimed to work for users; nothing was tried on real hardware.
 | 10.3 | (2026-12-14) An Android app the person chose ("Stop when its window closes", `android.stopOnClose`; "Run in the background" wins) is force-stopped 1 s after LordOS closes its last window; opt-in, never during the session's end, one compositor.log line per stop asked; root runs only `am force-stop --user 0 <pkg>` for a package in Android's app list, never Android's core or microG | `server/src/droid/droidshare.c` (`dsh_stop_*`, `verb_job`), `wl/wl.c` (`droid_stop_tick`, `wl_close_all`), `ui/js_sys.c` (`f_quit`), `build/droidshare-test`; LordOS-bridge `ctlproto.c` (`ctl_stop_pkg_ok`), `main.c` (`app <uid> stop`), `build/ctl-test`, `tests/droid_app_cli_test.sh` | Holds in the tests; not yet tried end to end on a VM |
 | 10.3 | (2026-12-19, renamed 2026-12-20) Settings → Android's "Version" row says "Android 17 · LordOS (build N)", N the image's own build number (`ro.lordos.image.build`, the dist directory's `-b<N>`), and never LineageOS's name; "Android 17 · LordOS" for an image built before the number; "—" for an image not started since it was installed or replaced; LineageOS and AOSP credited in About | Test (`build/droid-admin-test`, `tests/android_sys_model_test.mjs`, every catalog checked for "LordOS" and no base name; LordOS-bridge `droid-test`, `boot-check.sh`) | Holds in tests; not seen on screen with a numbered image yet (the first is the next build, b26) |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21, "0.8.10.2 Beta + in development"): the input source over Linux apps (#529)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | With two or more input sources, Ctrl+Alt+Space and Super+Alt+Space switch the source over a Linux app too, in every key table and with none; with one source the app keeps them; a machine or remote desktop holding the shortcuts still gets them | Test (`build/keygrab-test`: one source passes, two take, exact modifiers, every table, refused names; `build/kbinhibit-test` and `kbinhibit_model_test.mjs`: an active inhibitor gets them; `grab_name_test.mjs`: the `+kbd` name); a headless scene (`inputsource_bar_scene`, Flow and Classic: the grab name with one and two sources and the shell's ⌃⌥Space; its keys skip `wl_key`) | Holds in tests and headless; not yet tried with a real Linux app on a VM |
+| 5 | Classic's input-source indicator also shows on a taskbar at the left or right | Headless scene (`inputsource_bar_scene` with classic, screenshot) | Holds headless |
+
 ## Work that became 0.8.10.2 (then "in development after 0.8.10.1"; the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
 
 §6.2 has a new bullet, "since 0.8.10.2" in the paper's edition of 2026-12-21.

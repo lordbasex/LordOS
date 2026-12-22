@@ -630,6 +630,7 @@
   "dock.menubar.searchHint": "Bila kitufe, utafutaji bado hufunguka kwa Super+Space.",
   "dock.menubar.battery": "Betri",
   "dock.menubar.network": "Mtandao",
+  "dock.menubar.networkHint": "Kasi za kupakia na kupakua, wakati “Shughuli za mtandao kwenye upau wa menyu” imewashwa katika Faragha.",
   "dock.menubar.opacity": "Uzito wa rangi wa upau",
   "dock.menubar.opacityHint": "100 % ni mwonekano wa mtindo wenyewe. Kwa 0 % upau hauna ujazo wala ukungu. Ikiwa maandishi yake ni magumu kusoma juu ya mandhari yako, chagua maandishi meupe au meusi. Madoido ya uwazi yakizimwa katika Mwonekano, upau hubaki mzito.",
   "dock.menubar.solidCovered": "Mwonekano wa kawaida dirisha linapofika kwenye upau",

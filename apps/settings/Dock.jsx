@@ -135,7 +135,7 @@ function MenuBarSection({ classic, flow, look, autohide = false }) {
         {getApp('backup') ? row('backup', p.backup, true) : null}
         {flow || classic ? row('search', p.search, true) : null}
         {has('battery') ? row('battery', p.battery) : null}
-        {has('network') ? row('network', p.network) : null}
+        {has('network') ? row('network', p.network, true) : null}
       </Section>
       {look ? <BarLookSection /> : null}
       <BarOrderSection builtIn={flow ? ['keyboard', 'search', 'bell'] : []} />

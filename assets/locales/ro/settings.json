@@ -637,6 +637,7 @@
   "dock.menubar.searchHint": "Fără buton, căutarea se deschide totuși cu Super+Spațiu.",
   "dock.menubar.battery": "Baterie",
   "dock.menubar.network": "Rețea",
+  "dock.menubar.networkHint": "Vitezele de încărcare și descărcare, când „Activitatea de rețea în bara de meniu” este activat în Confidențialitate.",
   "dock.menubar.opacity": "Opacitatea barei",
   "dock.menubar.opacityHint": "100 % este aspectul propriu al stilului. La 0 % bara nu are umplere și nici estompare. Dacă textul se citește greu pe fundalul tău, alege text deschis sau închis. Cu efectele de transparență dezactivate în Aspect, bara rămâne opacă.",
   "dock.menubar.solidCovered": "Aspect obișnuit când o fereastră ajunge la bară",

@@ -623,6 +623,7 @@
   "dock.menubar.searchHint": "Tanpa tombol, pencarian tetap terbuka dengan Super+Spasi.",
   "dock.menubar.battery": "Baterai",
   "dock.menubar.network": "Jaringan",
+  "dock.menubar.networkHint": "Kecepatan unggah dan unduh, saat “Aktivitas jaringan di bilah menu” menyala di Privasi.",
   "dock.menubar.opacity": "Opasitas bilah",
   "dock.menubar.opacityHint": "100 % adalah tampilan gaya itu sendiri. Pada 0 % bilah tidak memiliki isian maupun keburaman. Jika teksnya sulit dibaca di atas wallpaper Anda, pilih teks terang atau gelap. Dengan efek transparansi dimatikan di Tampilan, bilah tetap solid.",
   "dock.menubar.solidCovered": "Tampilan biasa saat jendela mencapai bilah",

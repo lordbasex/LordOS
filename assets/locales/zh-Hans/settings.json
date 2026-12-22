@@ -623,6 +623,7 @@
   "dock.menubar.searchHint": "没有按钮时，仍可通过 Super+Space 打开搜索。",
   "dock.menubar.battery": "电池",
   "dock.menubar.network": "网络",
+  "dock.menubar.networkHint": "在“隐私”中打开“菜单栏中的网络活动”时的上传和下载速率。",
   "dock.menubar.opacity": "栏的不透明度",
   "dock.menubar.opacityHint": "100 % 是样式本身的外观。0 % 时栏没有填充也没有模糊。如果文字在壁纸上难以阅读，请选择浅色或深色文字。在“外观”中关闭透明效果后，栏保持不透明。",
   "dock.menubar.solidCovered": "窗口触及栏时使用平常外观",

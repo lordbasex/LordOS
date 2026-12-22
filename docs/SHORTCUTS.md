@@ -65,8 +65,8 @@ next or previous menu.
 
 `server/src/wl/keygrab.c` holds fixed tables, one per theme, written at build time: keyboard keys only, each
 a modifier set plus a letter or an evdev code. `wl_key` compares modifiers exactly, so ⌃Tab and plain ⌃Q
-always stay with the app. The shell picks a table by name, `lord.wayland.grabKeys('flow' | 'flow-desktops' | 'classic' | '')`:
-any other name is refused, and nothing can add a key. `lord.wayland` does not exist in an isolated app's
+always stay with the app. The shell picks a table by name, `lord.wayland.grabKeys('flow' | 'flow-desktops' | 'classic' | '')`, optionally followed by
+`+tab-meta`, `+tab-alt` or `+tab-both` and then `+kbd`: any other name is refused, and nothing can add a key. `lord.wayland` does not exist in an isolated app's
 process (`js_broker_register`), which has no compositor to change either. `startShell` clears the table,
 so a theme that asks for none keeps none.
 
@@ -79,6 +79,13 @@ so a theme that asks for none keeps none.
 ⌥Space (the window menu) and ⌥F4 (Close Window) are kept in every table and with none (`keygrab_match`), so they
 work over a Linux, Android or isolated LordOS app in every theme; an app holding the shortcuts (a machine, a remote
 desktop) still gets them.
+
+⌃⌥Space and ❖⌥Space, the next input source (`nextKeyboard` in `BASE`), are kept the same way while the person has two or
+more input sources (0.8.10.3, GitHub #529): the shell then adds `+kbd` at the end of the table's name
+(`grabNameWithSources` in `sdk/switchermodel.js`, sent again when a source is added or removed in Settings → Keyboard),
+so the key switches the source over a Linux app too, as it did only over LordOS's own apps before. With one source
+nothing is added and the app keeps the key. An app holding the shortcuts (a machine, a remote desktop: `kbi_route` and
+`sdk/kbinhibit.js` are asked first) still gets it.
 
 A Linux app never gets a ❖ combination, so for ❖ the table matters to isolated LordOS apps: without it those
 would receive the key and the theme would act as well. `system_meta_key` in `wl.c` still lists the ❖ keys

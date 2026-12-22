@@ -253,8 +253,8 @@
     },
     {
      "path": "components/Taskbar.jsx",
-     "size": 21446,
-     "sha256": "30360a93e9c0e897171e27ca4a4d17fccb3ffaacf8fd2a01100d652587211089"
+     "size": 21711,
+     "sha256": "28240d27152f19d5f84f47ce7a88e6cb0a0c0831db520b51794e2808a60c4820"
     },
     {
      "path": "components/Window.jsx",

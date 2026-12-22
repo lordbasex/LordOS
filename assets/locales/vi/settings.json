@@ -623,6 +623,7 @@
   "dock.menubar.searchHint": "Không có nút, tìm kiếm vẫn mở bằng Super+Space.",
   "dock.menubar.battery": "Pin",
   "dock.menubar.network": "Mạng",
+  "dock.menubar.networkHint": "Tốc độ tải lên và tải xuống, khi “Hoạt động mạng trên thanh menu” được bật trong Quyền riêng tư.",
   "dock.menubar.opacity": "Độ mờ đục của thanh",
   "dock.menubar.opacityHint": "100 % là giao diện riêng của kiểu. Ở 0 % thanh không có nền và không làm mờ. Nếu chữ khó đọc trên hình nền của bạn, hãy chọn chữ sáng hoặc tối. Khi hiệu ứng trong suốt bị tắt trong Giao diện, thanh vẫn đặc.",
   "dock.menubar.solidCovered": "Giao diện thường khi một cửa sổ chạm tới thanh",

@@ -630,6 +630,7 @@
   "dock.menubar.searchHint": "A gomb nélkül is megnyílik a keresés a Super+Szóköz billentyűkkel.",
   "dock.menubar.battery": "Akkumulátor",
   "dock.menubar.network": "Hálózat",
+  "dock.menubar.networkHint": "Feltöltési és letöltési sebesség, ha a(z) „Hálózati tevékenység a menüsoron” be van kapcsolva itt: Adatvédelem.",
   "dock.menubar.opacity": "A sáv átlátszatlansága",
   "dock.menubar.opacityHint": "A 100 % a stílus saját megjelenése. 0 %-nál a sávnak nincs kitöltése és elmosása. Ha a szöveg nehezen olvasható a háttérképen, válassz világos vagy sötét szöveget. Ha az átlátszósági effektusok ki vannak kapcsolva a Megjelenésben, a sáv tömör marad.",
   "dock.menubar.solidCovered": "Szokásos megjelenés, amikor egy ablak eléri a sávot",

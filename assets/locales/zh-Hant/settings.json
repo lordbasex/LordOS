@@ -623,6 +623,7 @@
   "dock.menubar.searchHint": "沒有按鈕時，仍可使用 Super+Space 打開搜尋。",
   "dock.menubar.battery": "電池",
   "dock.menubar.network": "網路",
+  "dock.menubar.networkHint": "在「隱私權」中開啟「選單列中的網路活動」時的上傳與下載速率。",
   "dock.menubar.opacity": "列的不透明度",
   "dock.menubar.opacityHint": "100 % 是樣式本身的外觀。0 % 時列沒有填滿也沒有模糊。如果文字在桌面背景上難以閱讀，請選擇淺色或深色文字。在「外觀」中關閉透明效果後，列會保持不透明。",
   "dock.menubar.solidCovered": "視窗碰到列時使用平常外觀",

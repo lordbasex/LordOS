@@ -41,6 +41,32 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Fixed
+- **⌃⌥Space (and ❖⌥Space) switch the input source over a Linux app too (GitHub #529).** With a Wayland app in front
+  (Chromium, Firefox, Brave, foot) the key went to the app (foot rang its bell) and the source never changed: it worked
+  only over LordOS's own apps, because `nextKeyboard` in `sdk/shortcuts.js` was in no table of
+  `server/src/wl/keygrab.c`. Now, while the person has two or more input sources, the shell adds `+kbd` at the end of the
+  name it gives `lord.wayland.grabKeys` (`grabNameWithSources` in `sdk/switchermodel.js`, sent again when a source is
+  added or removed in Settings → Keyboard) and `keygrab_match` keeps ⌃⌥Space and ❖⌥Space from the app in front, in
+  every table and with none, as it keeps ⌥Space; with one source nothing changes and the app keeps the key. A machine or
+  remote desktop holding the shortcuts (`kbi_route`, `sdk/kbinhibit.js`, asked first) still gets it. No new key can be
+  added from JS: `+kbd` is one more fixed flag of the closed name. Tests: `build/keygrab-test` (one source passes, two
+  take, exact modifiers, every table, refused names), `build/kbinhibit-test` and `kbinhibit_model_test.mjs` (an active
+  inhibitor still gets it), the new `grab_name_test.mjs`, and the headless `inputsource_bar_scene` (the grab name with
+  one and two sources, the indicator, the shell's ⌃⌥Space to the next source, Classic at the left, the network item;
+  its keys go to the shell directly, so the compositor's side is `build/keygrab-test`'s; not yet tried with a real Linux
+  app on a VM).
+- **Classic: the input-source indicator on a taskbar at the left or right too (GitHub #529).** It showed only with the
+  taskbar at the top or bottom, so at a side nothing said which source typed and there was nothing to click (the one gap
+  found: at the bottom, the default, it shows with two sources; Luna and Workspaces have none yet). Made in
+  LordOS-themes-official and pinned here (`themes/upstream.json`).
+- **Menu bar network activity: one switch is enough, and it can read side by side (GitHub #476).** The item needs
+  Settings → Privacy → Monitor → "Network activity in the menu bar" and Settings → Desktop & Dock → Menu Bar → "Network";
+  with the second off, turning the first on showed nothing and said nothing. Now turning the Privacy switch on (or the
+  Monitor's View menu item) also turns "Network" on (`netItemPatch` in `sdk/menubarmodel.js`); if "Network" is turned off
+  later, the Privacy section says the item is hidden and offers **Show**; and Desktop & Dock's "Network" row says what it
+  needs. A new "Upload and download side by side" switch (`settings.monitor.menuSideBySide`, off unless chosen, so no
+  migration) draws ↑ and ↓ in one larger line instead of two small ones. Every text in all 35 languages. Tests:
+  `menubar_model_test.mjs`.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
