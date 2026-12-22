@@ -214,9 +214,10 @@ static void memguard_tick(double now_ms) {
  * monitors are probed again and the screen comes on, as a key would turn it on. The wake from the power button or
  * the lid is no input, so a login screen kept dark for a lock (lord.display.blank) stayed black until the trackpad. */
 static void resume_tick(void) {
-    double slept = resumewatch_check();
-    if (slept <= 0) return;
-    fprintf(stderr, "sleep: the computer woke up (%.0f s asleep): the screen comes on\n", slept / 1000.0);
+    double slept;
+    if (!resumewatch_check(&slept)) return;
+    if (slept > 0) fprintf(stderr, "sleep: the computer woke up (%.0f s asleep): the screen comes on\n", slept / 1000.0);
+    else fprintf(stderr, "sleep: the computer woke up (the kernel counted a sleep its clocks don't show): the screen comes on\n");
     display_resumed();
     display_woke(hw_now_ms());          /* also without the card yet: it may come with a stale "stay dark" (#534) */
 }
