@@ -105,6 +105,7 @@ All in 0.8.7, except the two items marked 0.8.8.
 - **A new app switcher (0.8.8).** 1 to 9 go straight to an app, the selected app's windows show live in a row, and Z or the key under Esc moves through them; Settings → Keyboard chooses the keys, which apps show, the size and the look.
 - **On-screen keyboard.** Opened by hand from the button next to the clock, for a computer with no physical keyboard, in LordOS fields, Linux apps, isolated apps and at the login and lock screens. It takes a closed list of keys, so it can't be a shortcut, nothing keeps what is typed, and its panel is black in screenshots and recordings. No run on a real touchscreen is recorded.
 - **Windows reopen where they were.** Size, position, maximized state and display, per app, in both themes, for LordOS and Linux apps; if a display is gone or the place is off screen, the window opens somewhere visible. Not tested across two displays.
+- **Shutting down (#500; in development after 0.8.10.2, the latest release).** From the confirmation to the power-off, with six apps open on a 4-core test VM: **0.96 s**, against 1.28 s in 0.8.10.2 and 0.95 s in 0.8.8. With 1.2 GB in the compressed swap: **1.03 s** instead of 1.85 s.
 - **Session restore.** Apps open at logout, Restart or Shut Down come back with their windows and desktop, and after a power cut or a crash LordOS asks first. Only app identifiers are saved, never document paths. Tested on a virtual machine, with reboots, a real shutdown and a forced power-off.
 
 ## New in 0.8.9
