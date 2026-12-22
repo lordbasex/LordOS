@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Utan knappen öppnas sökningen ändå med Super+Blanksteg.",
   "dock.menubar.battery": "Batteri",
   "dock.menubar.network": "Nätverk",
+  "dock.menubar.networkHint": "Upp- och nedladdningshastighet, när ”Nätverksaktivitet i menyraden” är på under Integritet.",
   "dock.menubar.opacity": "Fältets opacitet",
   "dock.menubar.opacityHint": "100 % är stilens eget utseende. Vid 0 % har fältet varken fyllning eller oskärpa. Om texten är svår att läsa mot din bakgrundsbild väljer du ljus eller mörk text. Med transparenseffekterna av i Utseende förblir fältet heltäckande.",
   "dock.menubar.solidCovered": "Vanligt utseende när ett fönster når fältet",

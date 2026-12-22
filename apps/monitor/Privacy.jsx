@@ -4,7 +4,7 @@
 // and, since 0.8.2, keep a traffic history (bytes per minute and per hour, never addresses) with
 // "Clear History" (monitor.clearHistory, docs/MONITOR.md "Traffic history").
 // Drawn like the Settings sections: a 13/600 header, an inset GroupBox and a footer.
-import { View, Text, Toggle, Button, GroupBox, useTheme, useLocale, useSettings, wm, spacing, typeScale, monitor } from '@lordos/sdk';
+import { View, Text, Toggle, Button, GroupBox, useTheme, useLocale, useSettings, wm, spacing, typeScale, monitor, netItemPatch, netItemHidden, netItemSideBySide } from '@lordos/sdk';
 import { useState } from 'react';
 
 function Row({ label, hint, children }) {
@@ -43,9 +43,21 @@ export function MonitorPrivacy() {
         <Row label={tr('monitor.privacy.history')} hint={tr('monitor.privacy.historyHint')}>
           <Toggle small on={m.history !== false} onChange={(on) => put({ history: on })} />
         </Row>
+        {/* (GitHub #476) turning it on also turns on Desktop & Dock's Network, where the item may go (netItemPatch) */}
         <Row label={tr('monitor.privacy.menuItem')} hint={tr('monitor.privacy.menuItemHint')}>
-          <Toggle small on={m.menuItem === true} onChange={(on) => put({ menuItem: on })} />
+          <Toggle small on={m.menuItem === true} onChange={(on) => set(netItemPatch(s, on))} />
         </Row>
+        {netItemHidden(s) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: 4 }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('monitor.privacy.menuItemHidden')}</Text>
+            <Button small label={tr('monitor.privacy.menuItemShow')} onClick={() => set(netItemPatch(s, true))} />
+          </View>
+        ) : null}
+        {m.menuItem === true ? (
+          <Row label={tr('monitor.privacy.sideBySide')} hint={tr('monitor.privacy.sideBySideHint')}>
+            <Toggle small on={netItemSideBySide(s)} onChange={(on) => put({ menuSideBySide: on })} />
+          </Row>
+        ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingVertical: 6 }}>
           <Button small label={cleared ? tr('monitor.privacy.cleared') : tr('monitor.privacy.clear')} disabled={cleared}
             onClick={() => { if (monitor.clearHistory()) setCleared(true); }} />

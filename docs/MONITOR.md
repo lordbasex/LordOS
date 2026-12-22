@@ -232,6 +232,14 @@ While the item is shown it reads `lord.monitor.netTotals()` (one read of `/proc/
 per second, without the Monitor's sampling thread; lord-netperm's notices are read only while the
 panel is open. Hidden, it costs nothing. `sdk/netstatus.jsx`.
 
+Two switches show it (GitHub #476): the Privacy one above, which turns on the reading, and Settings → Desktop & Dock →
+Menu Bar (or Taskbar) → "Network", which says whether the item may take a place in the bar (on by default). Since
+0.8.10.3 turning the Privacy switch on (or the view menu's item) also turns "Network" on (`netItemPatch` in
+`sdk/menubarmodel.js`), so one switch is enough; if "Network" is turned off later, the Privacy section says the item is
+hidden and offers **Show**. The rates are stacked in two small lines, or, with "Upload and download side by side"
+(`settings.monitor.menuSideBySide`, off unless chosen), in one larger line. Classic's taskbar at the left or right shows
+no status items, this one included.
+
 ![The panel](menubar-network-panel.png) ![Deny silently cut the open download; DNS still works](menubar-network-deny.png)
 
 ### Blocklists (0.8.5)
@@ -1227,6 +1235,7 @@ four switches, saved in `settings.monitor`, and a button:
   addresses; see "Traffic history"). **Clear History** deletes it.
 - `menuItem` (0.8.5, off by default): the network activity item in the menu bar (see "The menu bar
   network item").
+- `menuSideBySide` (0.8.10.3, off by default): that item's upload and download rates side by side in one line.
 
 ## Phase 2
 

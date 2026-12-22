@@ -30,6 +30,13 @@ export const switcherMods = (keys, own) => {
 };
 export const switcherBits = (e) => (e.mods & 8 ? 8 : 2);
 export const switcherGrabName = (base, keys) => (!keys || keys === 'theme' ? base : `${base}+tab-${keys}`);
+// (#529) The name lord.wayland.grabKeys gets (server/src/wl/keygrab.c): the theme's, then "+kbd" with two or more input
+// sources, so ⌃⌥Space and ❖⌥Space switch the source over a Linux app too; with one they stay the app's. A theme's own
+// "+kbd" is dropped: the shell alone says it, from the person's sources (sdk/keyboard.js configured()).
+export const grabNameWithSources = (name, sources) => {
+  const base = String(typeof name === 'string' ? name : '').replace(/(\+kbd)+$/, '');
+  return sources > 1 ? `${base}+kbd` : base;
+};
 
 // The windows of a group that count here, or none if the group stays out.
 export function groupWindows(group, prefs, { inDesktop, inDisplay }) {

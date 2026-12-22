@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Sense el botó, la cerca igualment s’obre amb Super+Espai.",
   "dock.menubar.battery": "Bateria",
   "dock.menubar.network": "Xarxa",
+  "dock.menubar.networkHint": "Velocitats de pujada i baixada, quan «Activitat de xarxa a la barra de menús» està activat a Privadesa.",
   "dock.menubar.opacity": "Opacitat de la barra",
   "dock.menubar.opacityHint": "100 % és l’aspecte propi de l’estil. Al 0 % la barra no té farciment ni desenfocament. Si el text es llegeix malament sobre el teu fons, tria text clar o fosc. Amb els efectes de transparència desactivats a Aparença, la barra continua sòlida.",
   "dock.menubar.solidCovered": "Aspecte habitual quan una finestra arriba a la barra",

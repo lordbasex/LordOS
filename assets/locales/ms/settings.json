@@ -625,6 +625,7 @@
   "dock.menubar.searchHint": "Tanpa butang, carian masih dibuka dengan Super+Ruang.",
   "dock.menubar.battery": "Bateri",
   "dock.menubar.network": "Rangkaian",
+  "dock.menubar.networkHint": "Kadar muat naik dan muat turun, apabila “Aktiviti rangkaian dalam bar menu” dihidupkan dalam Privasi.",
   "dock.menubar.opacity": "Kelegapan bar",
   "dock.menubar.opacityHint": "100 % ialah rupa gaya itu sendiri. Pada 0 % bar tiada isian dan tiada kabur. Jika teksnya sukar dibaca pada kertas dinding anda, pilih teks cerah atau gelap. Dengan kesan ketelusan dimatikan dalam Penampilan, bar kekal pepejal.",
   "dock.menubar.solidCovered": "Rupa biasa apabila tetingkap mencapai bar",

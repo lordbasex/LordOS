@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Sin el botón, la búsqueda se sigue abriendo con Super+Espacio.",
   "dock.menubar.battery": "Batería",
   "dock.menubar.network": "Red",
+  "dock.menubar.networkHint": "Velocidades de subida y bajada, cuando «Actividad de red en la barra de menús» está activado en Privacidad.",
   "dock.menubar.opacity": "Opacidad de la barra",
   "dock.menubar.opacityHint": "100 % es el aspecto propio del estilo. Al 0 % la barra no tiene relleno ni desenfoque. Si su texto se lee mal sobre tu fondo, elige texto claro u oscuro. Con los efectos de transparencia desactivados en Apariencia, la barra sigue sólida.",
   "dock.menubar.solidCovered": "Aspecto habitual cuando una ventana llega a la barra",

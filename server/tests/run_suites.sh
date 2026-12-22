@@ -436,6 +436,7 @@ EOF
     if have node; then run "sound-pending-test (sdk/sound.js: a refused profile switch leaves nothing waiting)" node tests/sound_pending_test.mjs; fi
     if have node; then run "bt-list-model-test (sdk/btlistmodel.js)" node tests/bt_list_model_test.mjs; fi
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
+    if have node; then run "grab-name-test (sdk/switchermodel.js grabNameWithSources, #529)" node tests/grab_name_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
     if have node; then run "maximize-menu-model-test (sdk/maximizemenumodel.js: the tiling menu on the maximize button, 0.8.10)" node tests/maximize_menu_model_test.mjs; fi

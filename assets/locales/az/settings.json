@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Düymə olmadan da axtarış Super+Boşluq ilə açılır.",
   "dock.menubar.battery": "Batareya",
   "dock.menubar.network": "Şəbəkə",
+  "dock.menubar.networkHint": "Yükləmə və endirmə sürətləri, Məxfilik bölməsində “Menyu panelində şəbəkə fəaliyyəti” aktiv olduqda.",
   "dock.menubar.opacity": "Panelin qeyri-şəffaflığı",
   "dock.menubar.opacityHint": "100 % üslubun öz görünüşüdür. 0 %-də panelin nə dolğusu, nə də bulanıqlığı olur. Mətn divar kağızınızın üzərində çətin oxunursa, açıq və ya tünd mətn seçin. Görünüşdə şəffaflıq effektləri söndürüldükdə panel bütöv qalır.",
   "dock.menubar.solidCovered": "Pəncərə panelə çatanda adi görünüş",

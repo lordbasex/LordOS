@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Without the button, search still opens with Super+Space.",
   "dock.menubar.battery": "Battery",
   "dock.menubar.network": "Network",
+  "dock.menubar.networkHint": "Upload and download rates, when “Network activity in the menu bar” is on in Privacy.",
   "dock.menubar.opacity": "Bar opacity",
   "dock.menubar.opacityHint": "100 % is the style’s own look. At 0 % the bar has no fill and no blur. If its text is hard to read on your wallpaper, choose light or dark text. With transparency effects off in Appearance, the bar stays solid.",
   "dock.menubar.solidCovered": "Usual look when a window reaches the bar",

@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Sans le bouton, la recherche s’ouvre toujours avec Super+Espace.",
   "dock.menubar.battery": "Batterie",
   "dock.menubar.network": "Réseau",
+  "dock.menubar.networkHint": "Débits d’envoi et de réception, quand « Activité réseau dans la barre de menus » est activé dans Confidentialité.",
   "dock.menubar.opacity": "Opacité de la barre",
   "dock.menubar.opacityHint": "100 % est l’aspect propre au style. À 0 %, la barre n’a ni fond ni flou. Si son texte est difficile à lire sur votre fond d’écran, choisissez un texte clair ou sombre. Avec les effets de transparence désactivés dans Apparence, la barre reste opaque.",
   "dock.menubar.solidCovered": "Aspect habituel quand une fenêtre atteint la barre",

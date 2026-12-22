@@ -639,6 +639,7 @@
   "dock.menubar.searchHint": "Bez przycisku wyszukiwanie nadal otwiera się skrótem Super+Spacja.",
   "dock.menubar.battery": "Bateria",
   "dock.menubar.network": "Sieć",
+  "dock.menubar.networkHint": "Szybkość wysyłania i pobierania, gdy „Aktywność sieciowa na pasku menu” jest włączone w sekcji Prywatność.",
   "dock.menubar.opacity": "Krycie paska",
   "dock.menubar.opacityHint": "100 % to własny wygląd stylu. Przy 0 % pasek nie ma wypełnienia ani rozmycia. Jeśli tekst jest słabo czytelny na tapecie, wybierz jasny lub ciemny tekst. Gdy efekty przezroczystości są wyłączone w Wyglądzie, pasek pozostaje pełny.",
   "dock.menubar.solidCovered": "Zwykły wygląd, gdy okno sięga paska",

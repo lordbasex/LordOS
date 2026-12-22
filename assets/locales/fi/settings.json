@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Ilman painiketta haku avautuu silti näppäimillä Super+Välilyönti.",
   "dock.menubar.battery": "Akku",
   "dock.menubar.network": "Verkko",
+  "dock.menubar.networkHint": "Lähetys- ja latausnopeudet, kun ”Verkkotoiminta valikkorivillä” on käytössä kohdassa Tietosuoja.",
   "dock.menubar.opacity": "Palkin peittävyys",
   "dock.menubar.opacityHint": "100 % on tyylin oma ulkoasu. Arvolla 0 % palkissa ei ole täyttöä eikä sumennusta. Jos tekstiä on vaikea lukea taustakuvaa vasten, valitse vaalea tai tumma teksti. Kun läpinäkyvyystehosteet ovat pois Ulkoasussa, palkki pysyy peittävänä.",
   "dock.menubar.solidCovered": "Tavallinen ulkoasu, kun ikkuna ulottuu palkkiin",

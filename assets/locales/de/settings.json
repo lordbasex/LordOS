@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Ohne die Taste öffnet sich die Suche weiterhin mit Super+Leertaste.",
   "dock.menubar.battery": "Akku",
   "dock.menubar.network": "Netzwerk",
+  "dock.menubar.networkHint": "Upload- und Download-Raten, wenn „Netzwerkaktivität in der Menüleiste“ unter Datenschutz eingeschaltet ist.",
   "dock.menubar.opacity": "Deckkraft der Leiste",
   "dock.menubar.opacityHint": "100 % ist das eigene Aussehen des Stils. Bei 0 % hat die Leiste weder Füllung noch Unschärfe. Wenn ihr Text auf deinem Hintergrundbild schwer lesbar ist, wähle hellen oder dunklen Text. Sind die Transparenzeffekte unter Erscheinungsbild aus, bleibt die Leiste deckend.",
   "dock.menubar.solidCovered": "Gewohntes Aussehen, wenn ein Fenster die Leiste erreicht",

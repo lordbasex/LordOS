@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Düğme olmadan da arama Super+Boşluk ile açılır.",
   "dock.menubar.battery": "Pil",
   "dock.menubar.network": "Ağ",
+  "dock.menubar.networkHint": "Gizlilik bölümünde “Menü çubuğunda ağ etkinliği” açıkken yükleme ve indirme hızları.",
   "dock.menubar.opacity": "Çubuk opaklığı",
   "dock.menubar.opacityHint": "%100, stilin kendi görünümüdür. %0’da çubuğun dolgusu ve bulanıklığı olmaz. Metin duvar kâğıdınızın üzerinde zor okunuyorsa açık veya koyu metni seçin. Görünüm’de saydamlık efektleri kapalıyken çubuk opak kalır.",
   "dock.menubar.solidCovered": "Bir pencere çubuğa ulaştığında olağan görünüm",

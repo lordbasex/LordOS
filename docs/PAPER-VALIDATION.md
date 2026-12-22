@@ -415,6 +415,13 @@ claimed to work for users; nothing was tried on real hardware.
 | 5.1 | An undo whose target changed meanwhile is refused as a whole before any step, and nothing is ever overwritten | Test (`tests/file_undo_model_test.mjs`: taken, gone, changed, no folder, not empty, not in the Trash, busy; the fake disk fails on any overwrite; the scene's taken name leaves both files as they were) | Holds |
 | 5.1 | A copy undone goes to the Trash, never deleted; deleting for good is never undoable | Test (model test: the copy in the Trash, redo from there); design (`askDelete` and Empty Trash record nothing) | Holds |
 
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21, "0.8.10.2 Beta + in development"): the input source over Linux apps (#529)
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | With two or more input sources, Ctrl+Alt+Space and Super+Alt+Space switch the source over a Linux app too, in every key table and with none; with one source the app keeps them; a machine or remote desktop holding the shortcuts still gets them | Test (`build/keygrab-test`: one source passes, two take, exact modifiers, every table, refused names; `build/kbinhibit-test` and `kbinhibit_model_test.mjs`: an active inhibitor gets them; `grab_name_test.mjs`: the `+kbd` name); a headless scene (`inputsource_bar_scene`, Flow and Classic: the grab name with one and two sources and the shell's ⌃⌥Space; its keys skip `wl_key`) | Holds in tests and headless; not yet tried with a real Linux app on a VM |
+| 5 | Classic's input-source indicator also shows on a taskbar at the left or right | Headless scene (`inputsource_bar_scene` with classic, screenshot) | Holds headless |
+
 ## Work that became 0.8.10.2 (then "in development after 0.8.10.1"; the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
 
 §6.2 has a new bullet, "since 0.8.10.2" in the paper's edition of 2026-12-21.

@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Kahit walang button, bumubukas pa rin ang paghahanap gamit ang Super+Space.",
   "dock.menubar.battery": "Baterya",
   "dock.menubar.network": "Network",
+  "dock.menubar.networkHint": "Bilis ng upload at download, kapag naka-on ang “Aktibidad ng network sa menu bar” sa Privacy.",
   "dock.menubar.opacity": "Opacity ng bar",
   "dock.menubar.opacityHint": "Ang 100 % ay ang sariling hitsura ng istilo. Sa 0 % walang fill at walang blur ang bar. Kung mahirap basahin ang text nito sa iyong wallpaper, pumili ng maliwanag o madilim na text. Kapag naka-off ang mga transparency effect sa Hitsura, nananatiling solid ang bar.",
   "dock.menubar.solidCovered": "Karaniwang hitsura kapag umabot ang window sa bar",

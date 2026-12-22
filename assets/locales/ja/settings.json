@@ -625,6 +625,7 @@
   "dock.menubar.searchHint": "ボタンがなくても、検索は Super+Space で開けます。",
   "dock.menubar.battery": "バッテリー",
   "dock.menubar.network": "ネットワーク",
+  "dock.menubar.networkHint": "プライバシー で「メニューバーのネットワークの動作」がオンのときの、アップロードとダウンロードの速度。",
   "dock.menubar.opacity": "バーの不透明度",
   "dock.menubar.opacityHint": "100 % はスタイル本来の外観です。0 % ではバーに塗りもぼかしもありません。壁紙の上で文字が読みにくい場合は、明るい文字か暗い文字を選んでください。外観で透明効果をオフにすると、バーは不透明のままです。",
   "dock.menubar.solidCovered": "ウインドウがバーに届いたら通常の外観にする",

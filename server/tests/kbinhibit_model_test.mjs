@@ -9,6 +9,10 @@ const ESC = 1, TAB = 15, L = 38, Q = 16, A = 30, F1 = 59, F2 = 60, F4 = 62, F12 
 assert.equal(routeKey({ code: TAB, mods: META }, true), 'app');
 assert.equal(routeKey({ code: TAB, mods: ALT }, true), 'app');
 assert.equal(routeKey({ code: TAB, mods: ALT | SHIFT }, true), 'app');
+// (#529) the next input source: a VM window holding the shortcuts types with the guest's own layouts
+assert.equal(routeKey({ code: 57, mods: CTRL | ALT }, true), 'app');
+assert.equal(routeKey({ code: 57, mods: META | ALT }, true), 'app');
+assert.equal(routeKey({ code: 57, mods: CTRL | ALT }, false), 'lord');
 assert.equal(routeKey({ code: SUPER, mods: META }, true), 'app');
 assert.equal(routeKey({ code: Q, mods: META, key: 'q' }, true), 'app');
 assert.equal(routeKey({ code: F4, mods: ALT }, true), 'app');

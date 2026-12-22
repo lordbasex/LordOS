@@ -5,8 +5,9 @@
 enum { KG_SHIFT = 1, KG_CTRL = 2, KG_ALT = 4, KG_META = 8 };
 enum { KG_PASS = 0, KG_TAKE = 1, KG_HOLD = 2 };
 
-/* The shell picks one of the fixed tables: "" (none), "flow" or "classic". 1 ok; 0 for any other
- * text, and the table in use does not change. */
+/* The shell picks one of the fixed tables: "" (none), "flow" or "classic" (and the others keygrab.c names), then
+ * optionally "+tab-meta", "+tab-alt" or "+tab-both", then optionally "+kbd" (two or more input sources: ⌃⌥Space and
+ * ❖⌥Space are the shell's, #529). 1 ok; 0 for any other text, and the table in use does not change. */
 int keygrab_set(const char *profile);
 
 /* The key's letter, 'a'..'z': what the active layout says, or the US position on a layout without

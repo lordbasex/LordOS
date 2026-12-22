@@ -632,6 +632,7 @@
   "dock.menubar.searchHint": "Zonder de knop opent zoeken nog steeds met Super+Spatie.",
   "dock.menubar.battery": "Batterij",
   "dock.menubar.network": "Netwerk",
+  "dock.menubar.networkHint": "Upload- en downloadsnelheid, als ‘Netwerkactiviteit in de menubalk’ aan staat in Privacy.",
   "dock.menubar.opacity": "Dekking van de balk",
   "dock.menubar.opacityHint": "100 % is het eigen uiterlijk van de stijl. Bij 0 % heeft de balk geen vulling en geen vervaging. Is de tekst slecht leesbaar op je achtergrond, kies dan lichte of donkere tekst. Met de transparantie-effecten uit in Weergave blijft de balk dekkend.",
   "dock.menubar.solidCovered": "Gewoon uiterlijk wanneer een venster de balk raakt",
