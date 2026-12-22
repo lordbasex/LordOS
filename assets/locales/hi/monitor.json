@@ -569,6 +569,7 @@
   "gpu.driver.nouveau": "NVIDIA ग्राफ़िक्स",
   "gpu.driver.nvidia": "NVIDIA ग्राफ़िक्स",
   "gpu.driver.other": "ग्राफ़िक्स ({driver})",
+  "gpu.freeDriver": "{driver} (मुक्त ड्राइवर)",
   "gpu.more": "+{n}",
   "gpu.topApp": "सबसे ज़्यादा उपयोग: {app} ({v} %)",
   "gpu.fan.title": "ग्राफ़िक्स कार्ड का पंखा",

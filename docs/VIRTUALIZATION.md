@@ -3097,7 +3097,13 @@ to the network or only this computer; `forwardedRules`). Settings → Privacy's 
 machine (not a gateway), and Configure → Network has a **Firewall** row that opens that machine's rules. Bridged traffic
 bypasses all this (the guest's frames aren't sockets): Configure and Security say so.
 
-Each forwarded port has a scope: **Only this computer** by default, or **Your network**, which is a firewall rule the person sees.
+Each forwarded port has a scope: **Only this computer** by default, or **Your network**, which is a firewall rule the person sees. Each rule can also carry a **comment** (0.8.10.3, GitHub #488), the person's own words for it ("SSH", "web server"): a
+field under the rule in Configure → Network, at most 60 characters, without control or direction-override characters
+(`model.js` `cleanPortNote`). It is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's
+port (`{ "tcp:2222": "SSH" }`, which `portProblems` keeps unique), and checked again on every read (`cleanPortNotes`). It is
+never written to `machine.json` and never reaches lord-vm, QEMU or passt: an older LordOS refuses an unknown key inside a
+rule, and nothing there needs it. A machine made before has no `portNotes` and simply shows empty fields; changing a rule's
+port takes its comment along, removing the rule removes it, and Save writes a change to comments only straight to `app.json`, without a lord-vm job.
 
 **Built (0.8.9, approved by the maintainer on 2026-11-20).** machine.json schema 6 (`server/src/vm/machine.{h,c}`): `network` is
 `shared`, `isolated`, `bridged` or `hostonly`; `bridge` names a wired card; `ports` is a list of at most 32 rules

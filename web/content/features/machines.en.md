@@ -67,7 +67,7 @@ Each window of the machine becomes its own LordOS window, with the guest's title
 
 - **Sound** plays on this computer's speakers, with the guest's own mute and volume. **The microphone** opens only while the machine's Microphone setting is on, LordOS's microphone permission allows Machines, the guest is recording and the machine runs; a light shows it.
 - **Each machine its own output and input**, picked in Configure or from the speaker button while it runs. An unplugged device falls back to the system's default and comes back when it's plugged in again.
-- **Four network modes.** *Shared*, now with up to 32 **forwarded ports**, open to this computer only by default. *Bridged*: the machine joins your wired network as one more device and gets its address from your router's DHCP. *Host-only*: it reaches this computer and nothing else, with no administrator password. *Isolated*. Configure says what each one means for the firewall: a bridged machine's traffic doesn't pass through LordOS's firewall.
+- **Four network modes.** *Shared*, now with up to 32 **forwarded ports**, open to this computer only by default, each with an optional comment of your own (in development after 0.8.10.2). *Bridged*: the machine joins your wired network as one more device and gets its address from your router's DHCP. *Host-only*: it reaches this computer and nothing else, with no administrator password. *Isolated*. Configure says what each one means for the firewall: a bridged machine's traffic doesn't pass through LordOS's firewall.
 
 ## 3D for Linux machines
 

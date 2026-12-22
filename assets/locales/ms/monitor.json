@@ -554,6 +554,7 @@
   "gpu.driver.nouveau": "Grafik NVIDIA",
   "gpu.driver.nvidia": "Grafik NVIDIA",
   "gpu.driver.other": "Grafik ({driver})",
+  "gpu.freeDriver": "{driver} (pemacu bebas)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Penggunaan terbanyak: {app} ({v} %)",
   "gpu.fan.title": "Kipas kad grafik",

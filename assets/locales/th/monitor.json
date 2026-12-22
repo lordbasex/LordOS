@@ -554,6 +554,7 @@
   "gpu.driver.nouveau": "กราฟิก NVIDIA",
   "gpu.driver.nvidia": "กราฟิก NVIDIA",
   "gpu.driver.other": "กราฟิก ({driver})",
+  "gpu.freeDriver": "{driver} (ไดรเวอร์เสรี)",
   "gpu.more": "+{n}",
   "gpu.topApp": "ใช้มากที่สุด: {app} ({v} %)",
   "gpu.fan.title": "พัดลมการ์ดจอ",

@@ -67,7 +67,7 @@ Cada janela da máquina vira a própria janela do LordOS, com o título do convi
 
 - **O som** toca nos alto-falantes deste computador, com o mudo e o volume do próprio convidado. **O microfone** abre só enquanto a opção Microfone da máquina está ligada, a permissão de microfone do LordOS deixa o Máquinas, o convidado está gravando e a máquina está rodando; uma luz mostra isso.
 - **Cada máquina com a própria saída e entrada**, escolhidas no Configurar ou pelo botão do alto-falante enquanto ela roda. Um dispositivo desconectado passa para o padrão do sistema e volta quando você o conecta de novo.
-- **Quatro modos de rede.** *Compartilhada*, agora com até 32 **portas encaminhadas**, abertas só para este computador por padrão. *Em ponte*: a máquina entra na sua rede cabeada como mais um dispositivo e recebe o endereço do DHCP do seu roteador. *Somente host*: alcança este computador e mais nada, sem senha de administrador. *Isolada*. O Configurar diz o que cada um significa para o firewall: o tráfego de uma máquina em ponte não passa pelo firewall do LordOS.
+- **Quatro modos de rede.** *Compartilhada*, agora com até 32 **portas encaminhadas**, abertas só para este computador por padrão, cada uma com um comentário opcional seu (em desenvolvimento depois da 0.8.10.2). *Em ponte*: a máquina entra na sua rede cabeada como mais um dispositivo e recebe o endereço do DHCP do seu roteador. *Somente host*: alcança este computador e mais nada, sem senha de administrador. *Isolada*. O Configurar diz o que cada um significa para o firewall: o tráfego de uma máquina em ponte não passa pelo firewall do LordOS.
 
 ## 3D para máquinas Linux
 

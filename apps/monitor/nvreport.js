@@ -5,7 +5,8 @@
 // (src/monitor/nvgpu.c, nvgpu_diag_json): a fixed state name, its number, what lord-nvgpu's sandbox refused (syscall
 // numbers, ioctl requests), /sys/module/nvidia/version and the PCI ids and names. Only numbers and fixed names.
 //
-//   nvFailure(diag, hasData)   null (nothing to say: working, starting, no NVIDIA card), or { state, key, params,
+//   nvFailure(diag, hasData)   null (nothing to say: working, starting, no NVIDIA card, every NVIDIA card on nouveau),
+//                              or { state, key, params,
 //                              partial } — key the t() key of the reason in plain words; partial: data came but the
 //                              sandbox refused some calls
 //   nvReportText({ diag, version, kernel, arch }, who)  the plain-text report the "Copy report" button copies, in
@@ -28,7 +29,9 @@ function reason(d) {
   const n = int(d?.detail);
   switch (st) {
     case 'noDriver': {
-      const drv = (Array.isArray(d.pci) ? d.pci : []).map((p) => p?.driver).find((x) => typeof x === 'string' && DRIVER_RE.test(x) && x !== 'nvidia');
+      // a card on another driver than nouveau (vfio-pci: lent to a machine) is named before a nouveau one
+      const drivers = (Array.isArray(d.pci) ? d.pci : []).map((p) => p?.driver).filter((x) => typeof x === 'string' && DRIVER_RE.test(x) && x !== 'nvidia');
+      const drv = drivers.find((x) => x !== FREE_DRIVER) || drivers[0];
       return drv ? { key: 'monitor.gpu.nv.r.otherDriver', params: { driver: drv } } : { key: 'monitor.gpu.nv.r.noDriver', params: {} };
     }
     case 'libMissing': return { key: 'monitor.gpu.nv.r.libMissing', params: {} };
@@ -48,9 +51,18 @@ function reason(d) {
   }
 }
 
+// Every NVIDIA card on nouveau, the free driver (GitHub #457): nothing went wrong, NVIDIA's monitoring library simply
+// doesn't apply. The card's own line says "nouveau (free driver)" (GpuView.jsx) instead of a warning and a report.
+const FREE_DRIVER = 'nouveau';
+export function nvAllFree(diag) {
+  const pci = diag && Array.isArray(diag.pci) ? diag.pci : [];
+  return pci.length > 0 && pci.every((p) => p?.driver === FREE_DRIVER);
+}
+
 export function nvFailure(diag, hasData = false) {
   if (!diag || typeof diag !== 'object') return null;
   const st = stateOf(diag);
+  if (st === 'noDriver' && !hasData && nvAllFree(diag)) return null;
   const denied = int(diag.denied) || 0;
   if (hasData || st === 'ok') return hasData && denied > 0 ? { state: 'ok', key: 'monitor.gpu.nv.blocked', params: {}, partial: true } : null;
   if (st === 'starting') return null;

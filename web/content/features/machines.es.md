@@ -67,7 +67,7 @@ Cada ventana de la máquina pasa a ser su propia ventana de LordOS, con el títu
 
 - **El sonido** suena en los parlantes de este equipo, con el silencio y el volumen del propio invitado. **El micrófono** se abre solo mientras el ajuste Micrófono de la máquina está encendido, el permiso de micrófono de LordOS deja a Máquinas, el invitado graba y la máquina corre; una luz lo muestra.
 - **Cada máquina con su salida y su entrada**, elegidas en Configurar o desde el botón del parlante mientras corre. Un dispositivo desconectado pasa al predeterminado del sistema y vuelve cuando lo enchufás de nuevo.
-- **Cuatro modos de red.** *Compartida*, ahora con hasta 32 **puertos redirigidos**, abiertos solo para este equipo por defecto. *En puente*: la máquina se suma a tu red cableada como un dispositivo más y recibe su dirección del DHCP de tu router. *Solo anfitrión*: llega a este equipo y a nada más, sin contraseña de administrador. *Aislada*. Configurar dice qué significa cada uno para el firewall: el tráfico de una máquina en puente no pasa por el firewall de LordOS.
+- **Cuatro modos de red.** *Compartida*, ahora con hasta 32 **puertos redirigidos**, abiertos solo para este equipo por defecto, cada uno con un comentario opcional tuyo (en desarrollo después de la 0.8.10.2). *En puente*: la máquina se suma a tu red cableada como un dispositivo más y recibe su dirección del DHCP de tu router. *Solo anfitrión*: llega a este equipo y a nada más, sin contraseña de administrador. *Aislada*. Configurar dice qué significa cada uno para el firewall: el tráfico de una máquina en puente no pasa por el firewall de LordOS.
 
 ## 3D para máquinas Linux
 

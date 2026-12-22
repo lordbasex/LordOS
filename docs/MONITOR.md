@@ -941,6 +941,12 @@ on 2026-11-24; AGENTS.md, `lord-nvgpu`). `lord-server` never links or loads NVML
   `/sys/module/nvidia/version` (digits and dots, or `null`) and the cards from sysfs (`10de:<device>`, the class, the
   bound driver, the name from `pci.ids`), rescanned at most every 30 s. Only numbers and fixed names. A card bound to
   another driver (`nouveau`, `vfio-pci`) or to none shows `noDriver`.
+- **Cards on nouveau (0.8.10.3, GitHub #457).** When every NVIDIA card in `nvDiag.pci` is bound to `nouveau`, the free
+  driver, nothing failed: NVIDIA's monitoring library only works with NVIDIA's own driver. `nvFailure` returns `null`
+  (`nvAllFree`), so no "Couldn't read NVIDIA data" card or report, and the card's line under its name says
+  "nouveau (free driver)" (`monitor.gpu.freeDriver`) with Mesa's version; its readings come from DRM and hwmon like
+  any other card's. A card on another driver (`vfio-pci`, lent to a machine) or on none still gets the card, naming
+  that driver first.
 - **"Couldn't read NVIDIA data" (0.8.9.6.1).** When `nvDiag` says the helper failed and there is no `nv`,
   Monitor → GPU shows a card above the GPU's header (`apps/monitor/nvreport.js`'s `nvFailure`): the reason in plain
   words (another driver in use, no driver, the library missing or unusable, the driver not loaded, a version mismatch

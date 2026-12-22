@@ -569,6 +569,7 @@
   "gpu.driver.nouveau": "NVIDIA graphics",
   "gpu.driver.nvidia": "NVIDIA graphics",
   "gpu.driver.other": "Graphics ({driver})",
+  "gpu.freeDriver": "{driver} (free driver)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Most use: {app} ({v} %)",
   "gpu.fan.title": "Graphics card fan",

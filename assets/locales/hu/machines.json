@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Csak ez a számítógép",
   "cfg.portOpen.lan": "A hálózat",
   "cfg.portRemove": "Eltávolítás",
+  "cfg.portNotePlaceholder": "Megjegyzés (nem kötelező), például SSH",
   "cfg.portsNone": "Nincs átirányított port.",
   "cfg.portsAdd": "Port hozzáadása",
   "cfg.portsNote": "Ennek a számítógépnek egy átirányított portja a gép egy portjához vezet: csatlakozzon a 127.0.0.1 címhez és ennek a számítógépnek a portjához. A portok 1024-től indulnak.",

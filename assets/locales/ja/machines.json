@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "このコンピュータのみ",
   "cfg.portOpen.lan": "ネットワーク",
   "cfg.portRemove": "削除",
+  "cfg.portNotePlaceholder": "コメント（任意）、例: SSH",
   "cfg.portsNone": "転送しているポートはありません。",
   "cfg.portsAdd": "ポートを追加",
   "cfg.portsNote": "このコンピュータの転送ポートは、マシンのポートにつながります。127.0.0.1 とこのコンピュータのポートに接続してください。ポートは 1024 以上です。",

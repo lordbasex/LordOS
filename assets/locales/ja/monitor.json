@@ -554,6 +554,7 @@
   "gpu.driver.nouveau": "NVIDIA グラフィックス",
   "gpu.driver.nvidia": "NVIDIA グラフィックス",
   "gpu.driver.other": "グラフィックス（{driver}）",
+  "gpu.freeDriver": "{driver}（オープンソースのドライバ）",
   "gpu.more": "+{n}",
   "gpu.topApp": "最も使用：{app}（{v} %）",
   "gpu.fan.title": "グラフィックカードのファン",

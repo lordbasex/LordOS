@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "仅这台电脑",
   "cfg.portOpen.lan": "网络",
   "cfg.portRemove": "移除",
+  "cfg.portNotePlaceholder": "备注（可选），例如 SSH",
   "cfg.portsNone": "没有转发任何端口。",
   "cfg.portsAdd": "添加端口",
   "cfg.portsNote": "这台电脑的转发端口会通向虚拟机的一个端口：连接到 127.0.0.1 和这台电脑的端口。端口从 1024 起。",

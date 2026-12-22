@@ -569,6 +569,7 @@
   "gpu.driver.nouveau": "NVIDIA-grafik",
   "gpu.driver.nvidia": "NVIDIA-grafik",
   "gpu.driver.other": "Grafik ({driver})",
+  "gpu.freeDriver": "{driver} (fri drivrutin)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Mest användning: {app} ({v} %)",
   "gpu.fan.title": "Grafikkortets fläkt",

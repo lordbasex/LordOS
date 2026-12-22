@@ -584,6 +584,7 @@
   "gpu.driver.nouveau": "NVIDIA grafika",
   "gpu.driver.nvidia": "NVIDIA grafika",
   "gpu.driver.other": "Grafika ({driver})",
+  "gpu.freeDriver": "{driver} (laisvoji tvarkyklė)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Daugiausia naudoja: {app} ({v} %)",
   "gpu.fan.title": "Vaizdo plokštės ventiliatorius",

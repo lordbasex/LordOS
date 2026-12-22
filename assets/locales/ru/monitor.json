@@ -584,6 +584,7 @@
   "gpu.driver.nouveau": "Графика NVIDIA",
   "gpu.driver.nvidia": "Графика NVIDIA",
   "gpu.driver.other": "Графика ({driver})",
+  "gpu.freeDriver": "{driver} (свободный драйвер)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Больше всего: {app} ({v} %)",
   "gpu.fan.title": "Вентилятор видеокарты",

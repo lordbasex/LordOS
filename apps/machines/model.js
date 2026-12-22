@@ -1575,8 +1575,43 @@ export function newPortRule(ports) {
   while (used.has(host) && host < 65535) host++;
   return { proto: 'tcp', host, guest: 22, open: 'this-computer' };
 }
-// what changing the mode does to the rules: a host-only machine opens ports to this computer only
-export const portsForMode = (ports, network) => (network === 'hostonly' ? (ports || []).map((r) => ({ ...portRule(r), open: 'this-computer' })) : (ports || []).map(portRule));
+// what changing the mode does to the rules: a host-only machine opens ports to this computer only (a rule's comment stays)
+const keepNote = (r, rule) => (typeof r?.note === 'string' ? { ...rule, note: r.note } : rule);
+export const portsForMode = (ports, network) => (ports || []).map((r) => keepNote(r, network === 'hostonly' ? { ...portRule(r), open: 'this-computer' } : portRule(r)));
+// A rule's comment (GitHub #488): the person's own words for it ("SSH", "web server"), shown in Configure → Network only.
+// Kept in app.json portNotes, { "tcp:2222": "SSH" } (meta.js), never in machine.json: lord-vm needs none of it, and an
+// older LordOS refuses a key it doesn't know in a rule. A rule is one protocol and port of this computer (portProblems
+// allows no two), so that is its key; a machine without portNotes (every one made before) simply has no comments.
+export const PORT_NOTE_MAX = 60;
+export const portNoteKey = (r) => `${r?.proto === 'udp' ? 'udp' : 'tcp'}:${Number(r?.host) || 0}`;
+// what may be typed: no control or direction-override characters, at most PORT_NOTE_MAX characters
+export const cleanPortNote = (s) => Array.from(typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '') : '').slice(0, PORT_NOTE_MAX).join('');
+const NOTE_KEY_RE = /^(tcp|udp):([0-9]{1,5})$/;
+// app.json's portNotes as read back: only well-formed keys of a usable port, cleaned values, at most PORTS_MAX of them
+export function cleanPortNotes(o) {
+  const out = {};
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  for (const [k, v] of Object.entries(o)) {
+    const mk = NOTE_KEY_RE.exec(k);
+    if (!mk || Number(mk[2]) < PORT_HOST_MIN || Number(mk[2]) > 65535) continue;
+    const note = cleanPortNote(v).trim();
+    if (note) out[k] = note;
+    if (Object.keys(out).length >= PORTS_MAX) break;
+  }
+  return out;
+}
+// the rules as Configure edits them: each with its comment ('' when none)
+export const withPortNotes = (ports, notes) => (ports || []).map((r) => ({ ...portRule(r), note: (notes && typeof notes[portNoteKey(r)] === 'string' ? notes[portNoteKey(r)] : '') }));
+// the comments of the rules being saved, for app.json: a removed rule's comment goes with it, a changed port takes its
+// comment along
+export function portNotesOf(ports) {
+  const out = {};
+  for (const r of ports || []) {
+    const k = portNoteKey(r), note = cleanPortNote(r?.note).trim();
+    if (note && !(k in out)) out[k] = note;
+  }
+  return cleanPortNotes(out);
+}
 // digits typed into a port's field, as a number (0 while empty)
 export const portInput = (text) => Number(String(text || '').replace(/\D/g, '').slice(0, 5)) || 0;
 // the wired card a bridged machine joins by default: the one it had, else the first wired card that is up, else the first

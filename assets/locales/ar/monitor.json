@@ -629,6 +629,7 @@
   "gpu.driver.nouveau": "رسوميات NVIDIA",
   "gpu.driver.nvidia": "رسوميات NVIDIA",
   "gpu.driver.other": "رسوميات ({driver})",
+  "gpu.freeDriver": "{driver} (برنامج تشغيل حر)",
   "gpu.more": "+{n}",
   "gpu.topApp": "الأكثر استخدامًا: {app} ({v} %)",
   "gpu.fan.title": "مروحة بطاقة الرسوميات",

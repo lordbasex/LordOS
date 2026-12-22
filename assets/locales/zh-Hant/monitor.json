@@ -554,6 +554,7 @@
   "gpu.driver.nouveau": "NVIDIA 圖形",
   "gpu.driver.nvidia": "NVIDIA 圖形",
   "gpu.driver.other": "圖形（{driver}）",
+  "gpu.freeDriver": "{driver}（自由驅動程式）",
   "gpu.more": "+{n}",
   "gpu.topApp": "使用最多：{app}（{v} %）",
   "gpu.fan.title": "顯示卡風扇",

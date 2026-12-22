@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Só este computador",
   "cfg.portOpen.lan": "A rede",
   "cfg.portRemove": "Remover",
+  "cfg.portNotePlaceholder": "Comentário (opcional), por exemplo SSH",
   "cfg.portsNone": "Nenhuma porta encaminhada.",
   "cfg.portsAdd": "Adicionar uma porta",
   "cfg.portsNote": "Uma porta encaminhada deste computador leva a uma porta da máquina: conecte-se a 127.0.0.1 e à porta deste computador. Portas a partir de 1024.",

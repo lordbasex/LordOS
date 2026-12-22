@@ -423,6 +423,15 @@ claimed to work for users; nothing was tried on real hardware.
 | 5 | With two or more input sources, Ctrl+Alt+Space and Super+Alt+Space switch the source over a Linux app too, in every key table and with none; with one source the app keeps them; a machine or remote desktop holding the shortcuts still gets them | Test (`build/keygrab-test`: one source passes, two take, exact modifiers, every table, refused names; `build/kbinhibit-test` and `kbinhibit_model_test.mjs`: an active inhibitor gets them; `grab_name_test.mjs`: the `+kbd` name); a headless scene (`inputsource_bar_scene`, Flow and Classic: the grab name with one and two sources and the shell's ⌃⌥Space; its keys skip `wl_key`) | Holds in tests and headless; not yet tried with a real Linux app on a VM |
 | 5 | Classic's input-source indicator also shows on a taskbar at the left or right | Headless scene (`inputsource_bar_scene` with classic, screenshot) | Holds headless |
 
+## In development after 0.8.10.2: small changes (the paper's edition of 2026-12-21, §5 "Small changes in development")
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | USB scanners SANE knows reach the person without a manual group change: root migration 019 makes the `scanner` group where it is missing and, on an update, adds every person's account (uid 1000–59999); Settings → Users, the installers and the first-run setup add new accounts; the Scanner app still finds eSCL scanners only (#370) | Test (`tests/migration_scanner_group_test.sh`); `users_admin.c`, `install.c`, `firstrun_apply.c`, `tools/install/install.sh` reviewed | Holds in tests; not yet tried with a real USB scanner |
+| 5 | Monitor → GPU shows an NVIDIA card on nouveau as "nouveau (free driver)", with no "Couldn't read NVIDIA data" card; another driver (`vfio-pci`) or none still gets it (#457) | Test (`tests/nv_report_test.mjs`) | Holds in tests; not yet seen on an NVIDIA card |
+| 5 | Settings → Appearance: no "See How It Looks" label on the cards and no Apply on the picked card; the bar under the page keeps Apply and Style Settings (#530) | Scenes `settings_appearance_scene`, `settings_appearance_narrow_scene` (`tests/app_scene_headless.sh`) | Holds headless |
+| 5 | Machines: a comment per forwarded port (at most 60 characters) in `app.json` `portNotes`, never in `machine.json` or lord-vm's arguments (#488) | Test (`tests/vm_model_test.mjs`: `portNoteKey`, `cleanPortNote`, `withPortNotes`, `portNotesOf`, `cleanPortNotes`) | Holds in tests; Configure not yet checked on screen |
+
 ## Work that became 0.8.10.2 (then "in development after 0.8.10.1"; the paper's edition of 2026-12-14): what one Wayland app may cost `lord-server`
 
 §6.2 has a new bullet, "since 0.8.10.2" in the paper's edition of 2026-12-21.

@@ -569,6 +569,7 @@
   "gpu.driver.nouveau": "NVIDIA-Grafik",
   "gpu.driver.nvidia": "NVIDIA-Grafik",
   "gpu.driver.other": "Grafik ({driver})",
+  "gpu.freeDriver": "{driver} (freier Treiber)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Größte Nutzung: {app} ({v} %)",
   "gpu.fan.title": "Lüfter der Grafikkarte",

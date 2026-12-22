@@ -410,7 +410,7 @@ static int apply_user(const FirstRun *fr) {
     }
     /* administrator: sudo, or wheel where there is no sudo group (Arch, Fedora): the same choice as
      * Settings → Users, from the one list of administrator groups (users/admingroups.h) */
-    static const char *const GROUPS[] = { "audio", "video", "input", "render", "pipewire", "plugdev", "lpadmin", "bluetooth", "netdev" };
+    static const char *const GROUPS[] = { "audio", "video", "input", "render", "pipewire", "plugdev", "scanner", "lpadmin", "bluetooth", "netdev" };
     char groups[160] = "";
     const char *admin = admin_group_for_new(group_exists);
     if (admin) strcat(groups, admin);

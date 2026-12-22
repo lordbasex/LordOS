@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "僅這部電腦",
   "cfg.portOpen.lan": "網路",
   "cfg.portRemove": "移除",
+  "cfg.portNotePlaceholder": "備註（選填），例如 SSH",
   "cfg.portsNone": "沒有轉送任何連接埠。",
   "cfg.portsAdd": "新增連接埠",
   "cfg.portsNote": "這部電腦的轉送連接埠會通往虛擬機器的一個連接埠：連線到 127.0.0.1 與這部電腦的連接埠。連接埠從 1024 起。",

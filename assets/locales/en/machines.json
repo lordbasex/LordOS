@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Only this computer",
   "cfg.portOpen.lan": "The network",
   "cfg.portRemove": "Remove",
+  "cfg.portNotePlaceholder": "Comment (optional), for example SSH",
   "cfg.portsNone": "No port is forwarded.",
   "cfg.portsAdd": "Add a port",
   "cfg.portsNote": "A forwarded port of this computer leads to a port of the machine: connect to 127.0.0.1 and this computer's port. Ports from 1024 up.",

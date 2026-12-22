@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Vain tämä tietokone",
   "cfg.portOpen.lan": "Verkko",
   "cfg.portRemove": "Poista",
+  "cfg.portNotePlaceholder": "Kommentti (valinnainen), esimerkiksi SSH",
   "cfg.portsNone": "Yhtään porttia ei ohjata edelleen.",
   "cfg.portsAdd": "Lisää portti",
   "cfg.portsNote": "Tämän tietokoneen edelleenohjattu portti johtaa koneen porttiin: yhdistä osoitteeseen 127.0.0.1 ja tämän tietokoneen porttiin. Portit alkaen 1024.",

@@ -1,7 +1,7 @@
 // nv_report_test.mjs — Monitor → GPU's "Couldn't read NVIDIA data" and its report (apps/monitor/nvreport.js): which reason
 // each lord-nvgpu state shows, when nothing is shown, the report's lines, and that it never carries the person's data
 // (home paths, host or user name, pids, hostile strings in the fields). Run: node tests/nv_report_test.mjs
-import { nvFailure, nvReportText, NV_STATES } from '../../apps/monitor/nvreport.js';
+import { nvFailure, nvAllFree, nvReportText, NV_STATES } from '../../apps/monitor/nvreport.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,15 @@ eq('ok, no sample yet', nvFailure(diag('ok'), false), null);
 eq('starting', nvFailure(diag('starting')), null);
 eq('ok with refusals', nvFailure(diag('ok', { denied: 3 }), true), { state: 'ok', key: 'monitor.gpu.nv.blocked', params: {}, partial: true });
 eq('data wins over a stale failure', nvFailure(diag('timeout'), true), null);
-eq('nouveau', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'nouveau' }] })).key, 'monitor.gpu.nv.r.otherDriver');
-eq('nouveau param', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'nouveau' }] })).params, { driver: 'nouveau' });
+// every card on nouveau, the free driver (GitHub #457): no warning, the card's line says so
+const nouveau = { ...pci[0], id: '10de:0a65', name: 'GT218 [GeForce 210]', driver: 'nouveau' };
+eq('nouveau: nothing to warn about', nvFailure(diag('noDriver', { pci: [nouveau] })), null);
+yes('nouveau: all free', nvAllFree(diag('noDriver', { pci: [nouveau] })));
+eq('two cards on nouveau', nvFailure(diag('noDriver', { pci: [nouveau, { ...nouveau, slot: '0000:02:00.0' }] })), null);
+eq('no card listed: not all free', nvAllFree(diag('noDriver', { pci: [] })), false);
+eq('nouveau and one lent to a machine: vfio-pci named', nvFailure(diag('noDriver', { pci: [nouveau, { ...nouveau, slot: '0000:02:00.0', driver: 'vfio-pci' }] })).params, { driver: 'vfio-pci' });
+eq('nouveau and an unbound card: still said', nvFailure(diag('noDriver', { pci: [nouveau, { ...nouveau, slot: '0000:02:00.0', driver: null }] })).key, 'monitor.gpu.nv.r.otherDriver');
+eq('vfio-pci', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'vfio-pci' }] })).key, 'monitor.gpu.nv.r.otherDriver');
 eq('no driver', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: null }] })).key, 'monitor.gpu.nv.r.noDriver');
 eq('hostile driver name', nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: '<b>x</b>' }] })).key, 'monitor.gpu.nv.r.noDriver');
 eq('lib', nvFailure(diag('libMissing')).key, 'monitor.gpu.nv.r.libMissing');
@@ -50,7 +57,7 @@ for (const s of [...NV_STATES, 'x']) for (const det of [null, 4, 9, 18, 1]) {
   const f = nvFailure(diag(s, { detail: det }));
   if (f) keys.add(f.key);
 }
-keys.add(nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'nouveau' }] })).key);
+keys.add(nvFailure(diag('noDriver', { pci: [{ ...pci[0], driver: 'vfio-pci' }] })).key);
 const langs = fs.readdirSync(path.join(root, 'assets/locales')).filter((d) => fs.existsSync(path.join(root, 'assets/locales', d, 'monitor.json')));
 for (const l of langs) {
   const cat = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales', l, 'monitor.json'), 'utf8'));

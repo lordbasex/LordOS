@@ -284,8 +284,9 @@ function RemoveSheet({ e, onDone }) {
 }
 
 // What a style offers: Apply / In use / Install / Update / Remove / withdrawn, with the install's progress and answer.
-// Every one of these buttons is final (Hands: the person presses it).
-function StyleActions({ e, small, onAsk }) {
+// Every one of these buttons is final (Hands: the person presses it). noApply: a gallery card's, without Apply and In
+// use (picking the card brings them to the bar under the page)
+function StyleActions({ e, small, noApply, onAsk }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const busy = useStore(installing)[e.id];
@@ -293,10 +294,10 @@ function StyleActions({ e, small, onAsk }) {
   const reason = e.revoked ? tr(`settings.appearance.reason.${e.revoked.reason || 'unknown'}`) : '';
   const row = [];
   if (busy) row.push(<Text key="busy" style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr(busy === 'build' ? 'settings.appearance.building' : 'settings.appearance.downloading')}</Text>);
-  else if (e.action === 'inUse') row.push(<Button key="use" small={small} primary disabled final label={tr('settings.style.inUse')} />);
-  else if (e.action === 'apply') row.push(<Button key="apply" small={small} primary final disabled={e.failed || !!e.needsLordOS} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
+  else if (e.action === 'inUse') { if (!noApply) row.push(<Button key="use" small={small} primary disabled final label={tr('settings.style.inUse')} />); }
+  else if (e.action === 'apply') { if (!noApply) row.push(<Button key="apply" small={small} primary final disabled={e.failed || !!e.needsLordOS} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />); }
   else if (e.action === 'update') {
-    row.push(<Button key="apply" small={small} primary final disabled={e.failed} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
+    if (!noApply) row.push(<Button key="apply" small={small} primary final disabled={e.failed} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
     row.push(<Button key="update" small={small} final label={tr('settings.appearance.update', { version: e.catalogVersion })} onClick={() => startInstall(e)} />);
   } else if (e.action === 'install') row.push(<Button key="install" small={small} primary final label={tr('settings.appearance.install')} onClick={() => startInstall(e)} />);
   if (!busy && e.installed && e.user && !e.current) row.push(<Button key="remove" small={small} final destructive={e.action === 'revoked'} label={tr('settings.style.remove')} onClick={() => onAsk('remove')} />);
@@ -582,24 +583,21 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
   const f = useTween(hover || lit);
   const ph = Math.round(w * 9 / 16);
   const wall = styleWallpaper(e);
+  // a double click on the picture or the name applies (an agent's only picks: Apply is the person's)
+  const onDouble = () => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); };
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: w, marginTop: -6 * f, marginBottom: 6 * f, borderRadius: 12, overflow: 'hidden', backgroundColor: t.control,
         border: `2px solid ${selected || lit ? RING : t.separator}`, boxShadow: f ? `0 ${Math.round(16 * f)}px ${Math.round(36 * f)}px rgba(0,0,0,${0.45 * f})` : undefined }}>
       <View focusable onClick={onPick} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; }}
-        onDoubleClick={() => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); }}
+        onDoubleClick={onDouble}
         accessibilityRole="button" accessibilityLabel={e.name} style={{ width: w - 4, height: ph }}>
         <StylePicture e={e} mode={previewMode(view)} w={w - 4} h={ph} radius={0} />
-        {f > 0.05 ? (
-          <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: `rgba(10,10,14,${0.45 * f})` }}>
-            <View style={{ paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: `rgba(255,255,255,${0.92 * f})` }}>
-              <Text style={{ fontSize: 12, fontWeight: 600, color: '#18181c' }}>{tr('settings.appearance.seeHow')}</Text>
-            </View>
-          </View>
-        ) : null}
         {e.current ? <View style={{ position: 'absolute', top: 8, insetInlineEnd: 8 }}><Pill label={tr('settings.style.inUse')} color={tint.ok} solid /></View> : null}
       </View>
       <View style={{ padding: 10, paddingTop: 8, gap: 4 }}>
+        {/* the name and its line pick the card too (no label over the picture says to click it, #530); its buttons don't */}
+        <View onClick={onPick} onDoubleClick={onDouble} style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
           {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
@@ -608,7 +606,11 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
           {wall && wall.aquarium ? tr('settings.appearance.cardLineAquarium', { author: e.author || tr('settings.style.unknownAuthor') })
             : wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
         </Text>
-        {selected || (e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)) ? <StyleActions e={e} small onAsk={(a) => onAsk(e, a)} /> : null}
+        </View>
+        {/* the picked card's buttons are the bar's under the page (AppearanceBar: Apply and Style Settings, GitHub #530);
+            another community card keeps its Install, Update and Remove here, never a second Apply */}
+        {!selected && e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)
+          ? <StyleActions e={e} small noApply onAsk={(a) => onAsk(e, a)} /> : null}
       </View>
     </View>
   );

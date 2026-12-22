@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Tylko ten komputer",
   "cfg.portOpen.lan": "Sieć",
   "cfg.portRemove": "Usuń",
+  "cfg.portNotePlaceholder": "Komentarz (opcjonalnie), na przykład SSH",
   "cfg.portsNone": "Żaden port nie jest przekierowany.",
   "cfg.portsAdd": "Dodaj port",
   "cfg.portsNote": "Przekierowany port tego komputera prowadzi do portu maszyny: połącz się z 127.0.0.1 i portem tego komputera. Porty od 1024.",

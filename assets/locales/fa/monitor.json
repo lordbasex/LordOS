@@ -569,6 +569,7 @@
   "gpu.driver.nouveau": "گرافیک NVIDIA",
   "gpu.driver.nvidia": "گرافیک NVIDIA",
   "gpu.driver.other": "گرافیک ({driver})",
+  "gpu.freeDriver": "{driver} (درایور آزاد)",
   "gpu.more": "+{n}",
   "gpu.topApp": "بیشترین مصرف: {app} ({v} ٪)",
   "gpu.fan.title": "فن کارت گرافیک",

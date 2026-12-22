@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Només aquest ordinador",
   "cfg.portOpen.lan": "La xarxa",
   "cfg.portRemove": "Elimina",
+  "cfg.portNotePlaceholder": "Comentari (opcional), per exemple SSH",
   "cfg.portsNone": "No hi ha cap port redirigit.",
   "cfg.portsAdd": "Afegeix un port",
   "cfg.portsNote": "Un port redirigit d’aquest ordinador porta a un port de la màquina: connecta’t a 127.0.0.1 i al port d’aquest ordinador. Ports a partir de 1024.",

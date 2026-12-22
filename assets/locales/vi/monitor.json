@@ -554,6 +554,7 @@
   "gpu.driver.nouveau": "Đồ họa NVIDIA",
   "gpu.driver.nvidia": "Đồ họa NVIDIA",
   "gpu.driver.other": "Đồ họa ({driver})",
+  "gpu.freeDriver": "{driver} (trình điều khiển tự do)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Dùng nhiều nhất: {app} ({v} %)",
   "gpu.fan.title": "Quạt card đồ họa",

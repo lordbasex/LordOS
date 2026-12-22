@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "이 컴퓨터만",
   "cfg.portOpen.lan": "네트워크",
   "cfg.portRemove": "제거",
+  "cfg.portNotePlaceholder": "설명(선택 사항), 예: SSH",
   "cfg.portsNone": "전달된 포트가 없습니다.",
   "cfg.portsAdd": "포트 추가",
   "cfg.portsNote": "이 컴퓨터의 전달된 포트는 머신의 포트로 연결됩니다. 127.0.0.1과 이 컴퓨터의 포트로 접속하세요. 포트는 1024부터입니다.",

@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Solo questo computer",
   "cfg.portOpen.lan": "La rete",
   "cfg.portRemove": "Rimuovi",
+  "cfg.portNotePlaceholder": "Commento (facoltativo), per esempio SSH",
   "cfg.portsNone": "Nessuna porta inoltrata.",
   "cfg.portsAdd": "Aggiungi una porta",
   "cfg.portsNote": "Una porta inoltrata di questo computer porta a una porta della macchina: connettiti a 127.0.0.1 e alla porta di questo computer. Porte da 1024 in su.",

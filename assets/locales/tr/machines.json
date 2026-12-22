@@ -1020,6 +1020,7 @@
   "cfg.portOpen.local": "Yalnızca bu bilgisayar",
   "cfg.portOpen.lan": "Ağ",
   "cfg.portRemove": "Kaldır",
+  "cfg.portNotePlaceholder": "Açıklama (isteğe bağlı), örneğin SSH",
   "cfg.portsNone": "Yönlendirilen bağlantı noktası yok.",
   "cfg.portsAdd": "Bağlantı noktası ekle",
   "cfg.portsNote": "Bu bilgisayarın yönlendirilen bir bağlantı noktası makinenin bir bağlantı noktasına çıkar: 127.0.0.1'e ve bu bilgisayarın bağlantı noktasına bağlanın. Bağlantı noktaları 1024'ten başlar.",
