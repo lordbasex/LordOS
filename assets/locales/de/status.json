@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Der Anfang des Datenträgers konnte nicht wiederhergestellt werden",
   "android.binderReady": "Androids Systemmodule sind bereit",
   "android.binderTightened": "Androids Gerät {node} wurde wieder abgesichert",
-  "android.imageInstalled": "Android-Image installiert ({slot})",
   "android.running": "Android läuft",
   "android.started": "Android startet",
   "android.stopped": "Android wurde beendet",

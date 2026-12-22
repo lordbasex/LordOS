@@ -467,6 +467,24 @@ eq('offer: on keeps its page, offered or not', [M.androidOffer({ supported: true
 eq('offer: arm64 says why, never soon', [M.androidOffer({ supported: false, offered: false }), M.androidOffer({ supported: false, offered: true })], ['needsPc', 'needsPc']);
 eq('offer: nothing known is soon', M.androidOffer({ supported: true }), 'soon');
 eq('offer: only true counts', M.androidOffer({ supported: true, offered: 1, on: 1 }), 'soon');
+// 0.8.10.3: the image is the lordos-android-image package (docs/ANDROID-IMAGE-PACKAGE.md)
+{
+  const G = 1024 ** 3;
+  eq('image package name', M.ANDROID_IMAGE_PACKAGE, 'lordos-android-image');
+  eq('room: fits', M.androidRoom({ plan: { ok: true, download: 1 * G, installedDelta: 3 * G }, free: 5 * G }), { ok: true, needGb: 5 });
+  eq('room: one byte short', M.androidRoom({ plan: { ok: true, download: 1 * G, installedDelta: 3 * G }, free: 5 * G - 1 }).ok, false);
+  eq('room: the need rounds up', M.androidRoom({ plan: { ok: true, download: 1, installedDelta: 0 }, free: 0 }), { ok: false, needGb: 2 });
+  eq('room: a shrinking delta counts as 0', M.androidRoom({ plan: { ok: true, download: 0, installedDelta: -5 * G }, free: 0 }).needGb, 1);
+  eq('room: no plan never blocks', M.androidRoom({ plan: { ok: false }, free: 0 }).ok, true);
+  eq('room: unknown free never blocks', M.androidRoom({ plan: { ok: true, download: G }, free: null }).ok, true);
+  eq('room: garbage', [M.androidRoom().ok, M.androidRoom({ plan: { ok: true, download: 'x' }, free: 1 }).ok], [true, true]);
+  const can = (set) => (names) => names.every((n) => set.includes(n));
+  eq('remove: both installed', M.androidRemoveNames(can(['lordos-bridge-android', 'lordos-android-image'])), ['lordos-bridge-android', 'lordos-android-image']);
+  eq('remove: only the image', M.androidRemoveNames(can(['lordos-android-image'])), ['lordos-android-image']);
+  eq('remove: only the bridge (an older one)', M.androidRemoveNames(can(['lordos-bridge-android'])), ['lordos-bridge-android']);
+  eq('remove: neither', M.androidRemoveNames(can([])), []);
+  eq('remove: a throwing plan is no', M.androidRemoveNames(() => { throw new Error('x'); }), []);
+}
 // the checks after the arch block above count too (they used to print "passed" whatever they found)
 if (bad) { console.log(`android-sys-model-test: ${bad}/${n} failed`); process.exit(1); }
 console.log(`android-sys-model-test: ${n}/${n} passed`);

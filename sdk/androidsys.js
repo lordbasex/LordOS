@@ -27,9 +27,11 @@
 //   androidSupported()          this computer can run Android (x86-64 only for now; androidsysmodel.js androidArchOk)
 //   androidOfferNow()           what Settings → Android offers: 'on', 'soon' (no source carries lordos-bridge-android and
 //                               it isn't installed: Android is in development here), 'needsPc' or 'off' (androidOffer)
-//   turnOnAndroid(onStep)       the "Turn on Android apps" switch: each image from lordos.org (android-image-get), then
-//                               the lordos-bridge-android package (pkg-install) and the binder modules
-//   removeAndroid(all)          android-remove data|all; the person's ~/Android goes to the Trash first (Settings)
+//   turnOnAndroid(onStep)       the "Turn on Android apps" switch: lordos-bridge-android and lordos-android-image (the
+//                               images, a package of their own: docs/ANDROID-IMAGE-PACKAGE.md) in one pkg-install, after a
+//                               free-space check, then the binder modules
+//   removeAndroid(all)          android-remove data|all; "all" then removes both packages (pkg-remove); the person's
+//                               ~/Android goes to the Trash first (Settings)
 //   androidPrefs()              settings.android: { idleMinutes, background: [package…], stopOnClose: [package…], microgPush }
 //   carryMicChoice()            hands an older version's saved microphone choice (settings migration 12) to root once
 //                               (android-mic on), at the desktop's start
@@ -40,7 +42,7 @@ import { createStore } from './store.js';
 import { admin } from './admin.js';
 import { settings, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
-import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
+import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidRemoveNames, ANDROID_IMAGE_PACKAGE, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidLook } from './androidlook.js';
 import { locale } from './i18n.js';
@@ -325,6 +327,9 @@ export function carryMicChoice(take = takeAndroidMicCarry) {
   return admin.run('android-mic', 'on', null, { quiet: true }).then(() => true, () => false).finally(refreshAndroidSys);
 }
 
+const planOf = (o) => { try { return lord.pkg.plan(o) || {}; } catch (e) { return {}; } };
+const freeOf = (path) => { try { return lord.fs.free(path).free; } catch (e) { return null; } };
+
 export function androidSupported() {
   try { return androidArchOk(lord.system.info().arch); } catch (e) { return false; }
 }
@@ -340,14 +345,16 @@ export async function turnOnAndroid(onStep = () => {}, onLog) {
   if (!refreshAndroidSys().offered) throw new Error(t('android.settings.soon'));
   busy('turningOn');
   try {
-    // the images first: while lordos.org has none, the switch says so and nothing else is installed or loaded
-    if (!refreshAndroidSys().images) {
+    // the launcher and the images, one package each (lordos-bridge-android depends on the image versions it runs), in
+    // one plan of the package engine: checked against the signed repository, installed by dpkg
+    const now = refreshAndroidSys();
+    if (!now.installed || !now.images) {
       onStep('system');
-      await admin.run('android-image-get', 'system', onLog);
-      onStep('vendor');
-      await admin.run('android-image-get', 'vendor', onLog);
+      const names = [ANDROID_PACKAGE, ANDROID_IMAGE_PACKAGE];
+      const room = androidRoom({ plan: planOf({ install: names }), free: freeOf('/var/lib') });
+      if (!room.ok) throw codeError(`android.noSpace need=${room.needGb}`);
+      await admin.run('pkg-install', names.join(' '), onLog);
     }
-    if (!refreshAndroidSys().installed) { onStep('package'); await admin.run('pkg-install', ANDROID_PACKAGE, onLog); }
     onStep('binder');
     await admin.run('android-binder', '', onLog);
     busy(null);
@@ -361,6 +368,11 @@ export async function removeAndroid(all) {
   busy('removing');
   try {
     await admin.run('android-remove', all ? 'all' : 'data');
+    // the images are the lordos-android-image package's files: android-remove leaves them, the package engine removes them
+    if (all) {
+      const names = androidRemoveNames((n) => planOf({ remove: n }).ok === true, ANDROID_PACKAGE);
+      if (names.length) await admin.run('pkg-remove', names.join(' '));
+    }
     life = initial();
     busy(null);
   } catch (e) { busy(null, e); throw e; } finally { refreshAndroidSys(); }

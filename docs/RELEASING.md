@@ -495,8 +495,24 @@ and `/usr/lib/lordos/bin/lord-droid-wm`, which lord-server runs as the person.
 - **amd64 only.** The Android images are x86-64 only for now, and Settings → Android keeps the switch off on other
   computers ("Android apps need a 64-bit PC (x86-64) for now", `androidsysmodel.js` `androidArchOk`); there is no arm64
   package to publish.
-- Check on the staging VM: `apt-cache policy lordos-bridge-android` shows the new version, and Settings → Android turns
-  on (the images come from lordos.org once published; until then the switch says they aren't available yet).
+- **Depends on the image package** (0.8.10.3, [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md)): its `control.in`
+  lists the `lordos-android-image` versions its `lord-droid` runs as a range in Depends (for Android 17:
+  `lordos-android-image (>= 17.0~b25b), lordos-android-image (<< 18~)`).
+- Check on the staging VM: `apt-cache policy lordos-bridge-android lordos-android-image` shows both, and Settings →
+  Android turns on (one `pkg-install` of both packages).
+
+## lordos-android-image
+
+(0.8.10.3; [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md).) The Android image is a package of its own, versioned
+apart from LordOS (`17.0~b25b` and so on): a new image needs no LordOS release.
+
+- **Built in LordOS-bridge** from the release images (`system.img`, `vendor.img`), into
+  `/var/lib/lordos/android/images/`, `Architecture: amd64`, with no maintainer scripts. The `.deb` must stay under
+  4 GiB, because the package engine keeps sizes in 32 bits.
+- **Published only when the image changes**: into both `apt-repo.sh build staging …` and `apt-repo.sh build live …`
+  lines. A new image series (Android 18) also needs a `lordos-bridge-android` with the new range. The APT repository's
+  signature is its check: there is no separate `SHA256SUMS` and no download from `lordos.org/android/`.
+- Check on the staging VM: Store → Updates offers the new image, and Android starts on it (Settings → Android → Version).
 
 ## A newer hardware snapshot between releases
 

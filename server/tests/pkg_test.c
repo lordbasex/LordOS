@@ -466,6 +466,107 @@ static void test_hwdata(const char *dir) {
     idx_close(&x);
 }
 
+/* (0.8.10.3) the Android image as a package of its own (docs/ANDROID-IMAGE-PACKAGE.md): lordos-bridge-android depends
+ * on the lordos-android-image versions its lord-droid runs, as a range ("(>= 17.0~b25b), (<< 18~)"). Turning Android on
+ * installs both; a newer image of the series arrives as an upgrade of the image alone; an image outside the range is
+ * never installed. */
+#define AI_SHA "SHA256: 0000000000000000000000000000000000000000000000000000000000000000\nDescription: x\n\n"
+#define AI_BRIDGE(v, dep) "Package: lordos-bridge-android\nVersion: " v "\nArchitecture: amd64\nDepends: libc6" dep "\nFilename: pool/b" v ".deb\nSize: 9\n" AI_SHA
+#define AI_RANGE ", lordos-android-image (>= 17.0~b25b), lordos-android-image (<< 18~)"
+#define AI_IMAGE(v) "Package: lordos-android-image\nVersion: " v "\nArchitecture: amd64\nFilename: pool/i" v ".deb\nSize: 2500000000\n" AI_SHA
+#define AI_LIBC "Package: libc6\nVersion: 2.41\nArchitecture: amd64\nFilename: pool/c.deb\nSize: 9\n" AI_SHA
+static Idx ai_index(const char *dir, const char *sub, const char *repo, unsigned n) {
+    char idir[700], err[200];
+    snprintf(idir, sizeof idir, "%s/%s", dir, sub);
+    mkdir(idir, 0755);
+    IdxBuilder *b = idxb_new();
+    int s = idxb_source(b, "https://lordos.org/apt", "stable", "main", "stable", "LordOS", "LordOS", 0, 0, 500);
+    idxb_packages(b, s, repo, strlen(repo), "amd64");
+    CHECK(!idxb_write(b, idir, "amd64", err, sizeof err), "android image: write index %s: %s", sub, err);
+    idxb_free(b);
+    Idx x;
+    CHECK(!idx_open(&x, idir) && x.h->npkg == n, "android image: index %s opened (%u)", sub, x.map ? x.h->npkg : 0);
+    return x;
+}
+static void ai_status(const char *dir, Status *st, const char *name, const char *text, int n) {
+    char sp[700];
+    snprintf(sp, sizeof sp, "%s/%s", dir, name);
+    write_text(sp, text);
+    memset(st, 0, sizeof *st);
+    CHECK(!status_load(st, sp, "amd64") && st->n == n, "android image: status %s", name);
+}
+static void test_android_image(const char *dir) {
+    CHECK(ver_cmp("17.0~b25b", "17.0~b25") > 0 && ver_cmp("17.0~b26", "17.0~b25b") > 0 && ver_cmp("17.0", "17.0~b26") > 0 &&
+          ver_cmp("17.0+b27", "17.0") > 0 && ver_cmp("18~", "17.9+b99") > 0 && ver_cmp("18.0~b1", "18~") > 0,
+          "android image versions: ~bN before the plain series, 18~ before any 18");
+    const char *bridge[] = { "lordos-bridge-android" }, *both[] = { "lordos-bridge-android", "lordos-android-image" };
+    Plan p;
+    PlanOpts o = { 0 };
+    Status st;
+    ai_status(dir, &st, "aist-none", "Package: libc6\nStatus: install ok installed\nVersion: 2.41\nArchitecture: amd64\nDescription: c\n\n", 1);
+    /* turning on: the bridge brings the image in range */
+    Idx x = ai_index(dir, "aiidx1", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("17.0~b26"), 3);
+    plan_make(&x, &st, bridge, 1, NULL, 0, &o, &p);
+    CHECK(p.ok && p.n == 2 && has(&p, PA_INSTALL, "lordos-android-image") && !strcmp(item_ver(&p, "lordos-android-image"), "17.0~b26"),
+          "android image: the bridge brings 17.0~b26: %d %s", p.n, p.err);
+    plan_free(&p);
+    plan_make(&x, &st, both, 2, NULL, 0, &o, &p);
+    CHECK(p.ok && p.n == 2 && p.download == 2500000009ULL, "android image: both named, one plan, the image's size counted (%llu) %s",
+          (unsigned long long)p.download, p.err);
+    plan_free(&p);
+    idx_close(&x);
+    /* the next series (18) only: never installed for this bridge */
+    x = ai_index(dir, "aiidx2", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("18.0~b1"), 3);
+    plan_make(&x, &st, both, 2, NULL, 0, &o, &p);
+    CHECK(!p.ok, "android image: 18.0~b1 is outside the range: no plan (%s)", p.err);
+    plan_free(&p);
+    idx_close(&x);
+    /* an image older than the range: refused too */
+    x = ai_index(dir, "aiidx3", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("17.0~b25"), 3);
+    plan_make(&x, &st, bridge, 1, NULL, 0, &o, &p);
+    CHECK(!p.ok, "android image: 17.0~b25 is below the range: no plan (%s)", p.err);
+    plan_free(&p);
+    idx_close(&x);
+    status_free(&st);
+    /* an older bridge without the Depends (a test machine): Update all brings the image with the new bridge */
+    ai_status(dir, &st, "aist-old",
+              "Package: libc6\nStatus: install ok installed\nVersion: 2.41\nArchitecture: amd64\nDescription: c\n\n"
+              "Package: lordos-bridge-android\nStatus: install ok installed\nVersion: 0.0.2\nArchitecture: amd64\nDepends: libc6\nDescription: b\n\n", 2);
+    x = ai_index(dir, "aiidx4", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("17.0~b25b"), 3);
+    o = (PlanOpts){ .upgrade_all = 1 };
+    plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+    CHECK(p.ok && has(&p, PA_UPGRADE, "lordos-bridge-android") && has(&p, PA_INSTALL, "lordos-android-image"),
+          "android image: update all brings the image with the new bridge: %d %s", p.n, p.err);
+    plan_free(&p);
+    idx_close(&x);
+    status_free(&st);
+    /* both installed: a newer image of the series is an upgrade of the image alone */
+    ai_status(dir, &st, "aist-on",
+              "Package: libc6\nStatus: install ok installed\nVersion: 2.41\nArchitecture: amd64\nDescription: c\n\n"
+              "Package: lordos-bridge-android\nStatus: install ok installed\nVersion: 0.0.3\nArchitecture: amd64\nDepends: libc6" AI_RANGE "\nDescription: b\n\n"
+              "Package: lordos-android-image\nStatus: install ok installed\nVersion: 17.0~b25b\nArchitecture: amd64\nDescription: i\n\n", 3);
+    x = ai_index(dir, "aiidx5", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("17.0~b26"), 3);
+    plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+    CHECK(p.ok && p.n == 1 && has(&p, PA_UPGRADE, "lordos-android-image") && !strcmp(item_ver(&p, "lordos-android-image"), "17.0~b26"),
+          "android image: a newer image alone: %d %s", p.n, p.err);
+    plan_free(&p);
+    idx_close(&x);
+    /* the next series published before its bridge: Update all never installs it (held back or not offered) */
+    x = ai_index(dir, "aiidx6", AI_LIBC AI_BRIDGE("0.0.3", AI_RANGE) AI_IMAGE("18.0~b1"), 3);
+    plan_make(&x, &st, NULL, 0, NULL, 0, &o, &p);
+    CHECK(!(p.ok && has(&p, PA_UPGRADE, "lordos-android-image")), "android image: 18.0~b1 never replaces the 17 image: %d held %d %s",
+          p.n, p.nheld, p.err);
+    plan_free(&p);
+    /* removing completely: both packages in one plan */
+    o = (PlanOpts){ 0 };
+    plan_make(&x, &st, NULL, 0, both, 2, &o, &p);
+    CHECK(p.ok && has(&p, PA_REMOVE, "lordos-bridge-android") && has(&p, PA_REMOVE, "lordos-android-image"),
+          "android image: pkg-remove of both: %d %s", p.n, p.err);
+    plan_free(&p);
+    idx_close(&x);
+    status_free(&st);
+}
+
 /* (0.8.8.9) lordos and lordos-web (tools/iso/mkdeb.sh, mkdeb-web.sh): lordos "Breaks: lordos-web (<< its version)" and
  * lordos-web "Depends: lordos (= its version)". Updating lordos alone, or Update all, brings lordos-web with it,
  * and in the one dpkg run lordos-web comes first: dpkg checks a Breaks when it unpacks, against what's installed
@@ -1446,6 +1547,7 @@ int main(int argc, char **argv) {
     test_new_recommends(dir);
     test_hwdata(dir);
     test_lordos_web(dir);
+    test_android_image(dir);
     test_pins(dir);
     test_dpkg_owner(dir);
     test_multiarch(dir);
