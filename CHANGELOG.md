@@ -271,6 +271,12 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
+  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
+  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
+  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
+  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
+  beside the shell; without the change about 250 of 700 lines went to the wrong file.
 - **Tests: `launch-placement-ar` no longer fails when another suite runs beside it.** The kernel refuses a file sent
   between processes (`ETOOMANYREFS`) once all of a user's processes together have more of them on their way than the
   sender's limit of open files, 1024 for the apps lord-server starts, and libwayland then ends that app's connection.

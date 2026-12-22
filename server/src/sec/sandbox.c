@@ -1251,9 +1251,13 @@ int sandbox_apply_helper(const SandboxHelperCfg *cfg) {
         _exit(70);
     }
     mask |= SB_SECCOMP;
-    fprintf(stderr, "sandbox-helper[%s]: cgroup=%d landlock-fs=%d seccomp=1(tsync) nopriv=%d nocaps=%d (%s, no exec, threads only)\n",
-            ro.id, !!(mask & SB_CGROUP), !!(mask & SB_LANDLOCK_FS), !!(mask & SB_NOPRIV), !!(mask & SB_NOCAPS),
-            cfg->network ? "internet sockets only, no unix or netlink" : "no network or new sockets");
+    /* in one write: stdio cuts a line of an unbuffered stderr at 128 bytes, and lord-server's own lines (the same pipe)
+     * got into the middle of this one */
+    char line[512];
+    int n = snprintf(line, sizeof line, "sandbox-helper[%s]: cgroup=%d landlock-fs=%d seccomp=1(tsync) nopriv=%d nocaps=%d (%s, no exec, threads only)\n",
+                     ro.id, !!(mask & SB_CGROUP), !!(mask & SB_LANDLOCK_FS), !!(mask & SB_NOPRIV), !!(mask & SB_NOCAPS),
+                     cfg->network ? "internet sockets only, no unix or netlink" : "no network or new sockets");
+    if (n > 0 && write(2, line, (size_t)n < sizeof line ? (size_t)n : sizeof line - 1) < 0) { /* no log */ }
     return mask;
 }
 

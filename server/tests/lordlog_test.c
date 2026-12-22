@@ -430,6 +430,48 @@ static void test_session(void) {
     CHECK(mode_of(app) == 0700, "apps/ 0700: %o", mode_of(app));
 }
 
+/* a helper writes to the same log while the shell does: every line stays whole and in its own file. lord-server has
+ * already printed something by then, which left stderr with glibc's one-byte buffer: each line went out as its first
+ * letter and then the rest, a helper's line got in between, and "s: theme ... loaded" was filed in compositor.log */
+static void test_beside_a_helper(void) {
+    enum { N = 700 };                       /* both files under what slurp() reads (64 KB) */
+    char home[PATH_MAX], comp[PATH_MAX * 2], shell[PATH_MAX * 2];
+    snprintf(home, sizeof home, "%s/h-home", T);
+    mkdir(home, 0700);
+    snprintf(comp, sizeof comp, "%s/.cache/lordos/compositor.log", home);
+    snprintf(shell, sizeof shell, "%s/.cache/lordos/shell.log", home);
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid == 0) {
+        setenv("HOME", home, 1);
+        char root[PATH_MAX];
+        snprintf(root, sizeof root, "%s/no-such-root", T);
+        lordlog_root = root;
+        fprintf(stderr, "lordlog-test: a line before the session's log\n");
+        if (lordlog_session_start()) _exit(2);
+        pid_t h = fork();
+        if (h == 0) {
+            static const char l[] = "sandbox-helper[x]: beside the shell\n";
+            for (int i = 0; i < N; i++) if (write(2, l, sizeof l - 1) < 0) _exit(1);
+            _exit(0);
+        }
+        for (int i = 0; i < N; i++) fprintf(stderr, "js: theme %d loaded\n", i);
+        int st = 0;
+        waitpid(h, &st, 0);
+        fprintf(stderr, "js: the end\nlord-server: the end\n");
+        _exit(st ? 1 : 0);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    CHECK(WIFEXITED(st) && !WEXITSTATUS(st), "a session with a helper: %d", st);
+    CHECK(wait_for(comp, "lord-server: the end"), "both written");
+    int whole = 0;
+    for (char *p = slurp(shell); p && (p = strstr(p, " js: theme ")); p++) whole++;
+    CHECK(whole == N, "every line of the shell in shell.log, whole: %d of %d", whole, N);
+    char *c = slurp(comp);
+    CHECK(c && !strstr(c, "theme "), "none of them in compositor.log");
+}
+
 /* an isolated app's output: copied as is through lord-log and capped while it writes */
 static void test_app(void) {
     char home[PATH_MAX], log[PATH_MAX * 2], old[PATH_MAX * 2 + 8];
@@ -538,6 +580,7 @@ int main(void) {
     test_stamp();
     test_format();
     test_session();
+    test_beside_a_helper();
     if (!getenv("LORDLOG_TEST_KEEP")) sh("rm -rf '%s'", T);
     printf("lordlog-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
