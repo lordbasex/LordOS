@@ -787,6 +787,13 @@ EOF
         77) skip "shellx" "build/lord-server, build/shellx-client and the default theme (make, npm run build)" ;;
         *) bad "shellx (tests/shellx_client.c, headless lord-server: globals, tag, bell, blur, session)" ;;
     esac
+    # a session starts with the desktop its own home chose, never the one of the account running the tests
+    sh tests/theme_home_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "theme-home (tests/theme_home_headless.sh, headless lord-server: the desktop of its own home)" ;;
+        77) skip "theme-home" "build/lord-server and the themes' bundles (make, npm run build)" ;;
+        *) bad "theme-home (tests/theme_home_headless.sh, headless lord-server: the desktop of its own home)" ;;
+    esac
     # apps mode's guest side: lord-server's window endpoint, directly and through lordos-guest (tests/guestwin_client.c)
     sh tests/guestwin_headless.sh >"$T/out" 2>&1
     case $? in

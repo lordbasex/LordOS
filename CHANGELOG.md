@@ -262,6 +262,11 @@ In development (the latest release is 0.8.10.2-beta).
   screen's own loading, not changed here; with the QuickJS indexes of pull request #556 it took 0.82 and 0.93 s. Tests: `tests/exit_speed.sh` (a headless session told to end: exit 0, saved
   clean, the JavaScript part under 20 ms; it fails without the change) and `tests/zram_shutdown_test.sh` (both files
   and where the package puts them).
+- **A headless session starts with the desktop its own home chose.** `chosen_theme` (`server/src/main.c`) read the chosen
+  desktop from the account's home in the password database instead of `$HOME`, as every other setting is read. A real
+  session is not affected (its `HOME` is the account's home), but every headless test followed the desktop of whoever ran
+  it: `guestwin` failed as soon as the developer's own desktop was Workspaces. Test: the new
+  `tests/theme_home_headless.sh` (Classic chosen in a private home, and none chosen).
 - **Files no longer draws its whole window again while something writes to a disk.** Files looks at the disks every 4 s
   and was meant to draw again only when they changed, but it compared their free bytes too, which move with every write
   anywhere on the computer (a download, a build, a log): about 250 to 360 nodes, every sidebar row included, at each look,
