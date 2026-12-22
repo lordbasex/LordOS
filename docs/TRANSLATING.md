@@ -44,6 +44,9 @@ only when it matters (`zh-Hans`, `zh-Hant`, `es-ES`, `pt-PT`). A language of one
 language (`es`) for any text it lacks, before the other preferred languages and English. Then create `assets/locales/<code>/` with these two files and
 copy the English namespaces you are going to translate into it.
 
+Spanish (Spain), `es-ES`, is made from Spanish by a tool: correct it in `tools/es-es/fixes.json` or `words.mjs` and run
+`node tools/es-es/convert.mjs` (docs/LANGUAGES.md, "Spanish (Spain)"). `tools/i18n-check.mjs` rejects a direct edit.
+
 `meta.json`:
 
 ```json

@@ -393,7 +393,7 @@
   "write.why": "کیا ہوا",
   "general.moreLanguages": "مزید زبانیں",
   "general.langSince": "{name} کے لیے LordOS {v} یا اس سے نئی امیج درکار ہے۔",
-  "err.langImage": "یہ امیج اس زبان میں شروع نہیں ہو سکتی: English، Español یا Português منتخب کریں، یا کوئی نئی امیج۔",
+  "err.langImage": "یہ امیج اس زبان میں شروع نہیں ہو سکتی: English، Español (Argentina) یا Português منتخب کریں، یا کوئی نئی امیج۔",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} ماڈلز معاون",
   "device.piNext": "اس کے بعد آپ ماڈل منتخب کرتے ہیں۔ وہ ایک ہی LordOS امیج استعمال کرتے ہیں؛ ماڈل درست تجاویز اور ٹھنڈک کے اختیارات طے کرتا ہے۔",

@@ -393,7 +393,7 @@
   "write.why": "Ano ang nangyari",
   "general.moreLanguages": "Iba pang wika",
   "general.langSince": "Kailangan ng {name} ang LordOS {v} image o mas bago.",
-  "err.langImage": "Hindi makakapagsimula ang image na ito sa wikang iyan: piliin ang English, Español o Português, o mas bagong image.",
+  "err.langImage": "Hindi makakapagsimula ang image na ito sa wikang iyan: piliin ang English, Español (Argentina) o Português, o mas bagong image.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} modelong sinusuportahan",
   "device.piNext": "Susunod, pipiliin mo ang modelo. Iisang LordOS image ang gamit nila; itinatakda ng modelo ang tamang mga tip at opsyon sa cooling.",

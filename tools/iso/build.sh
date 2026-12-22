@@ -322,7 +322,7 @@ menuentry "LordOS $VERSION · safe mode: no GPU" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 nosplash lordos.gpu=0 lordos.lang=en
     initrd /live/initrd.img
 }
-menuentry "LordOS $VERSION · Español" {
+menuentry "LordOS $VERSION · Español (Argentina)" {
     linux /live/vmlinuz boot=live components quiet loglevel=3 splash vt.global_cursor_default=0 lordos.lang=es
     initrd /live/initrd.img
 }

@@ -22,7 +22,7 @@ import {
   View, Text, Image, PasswordField, usePassword, refreshPasswordKind, ThemeProvider, useStore, locale, t, formatDate, formatTime, setLanguage, languages, CORE_LANGUAGES, keyboard, settings, LordOSWordmark,
   lordosWallpapers, findWallpaper, wallpaperSrc, GREETER_WALLPAPER, fs, osk, oskState, startOsk, OskPanel, OskIcon, oskLift, motionCodecs, media, MediaView,
   regionOf, regionCountry, ScrollView, direction, takeTextFocus, keepTextFocus, releaseTextFocus, menuAction, stepIndex, edgeIndex, typeAhead, matchIndex,
-  LanguagePicker, tOptional,
+  LanguagePicker, tOptional, uiLanguageName,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
@@ -406,15 +406,15 @@ function Greeter() {
   const avatarSize = Math.round(Math.max(76, Math.min(110, H * 0.12)));
   const kbs = keyboard.configured();
   const kbIdx = Math.min(s.keyboardIndex || 0, kbs.length - 1);
-  // the languages LordOS ships: English, Español and Português first, then the others (Français,
+  // the languages LordOS ships: English, Español (Argentina) and Português first, then the others (Français,
   // Italiano…) after a separator; a user's packs aren't readable from the login screen
   const shipped = languages().filter((l) => !l.user);
-  // a regional language right after its own (Español, Español (España), #405)
+  // a regional language right after its own (Español (Argentina), Español (España), #405)
   const core = CORE_LANGUAGES.flatMap((id) => [shipped.find((l) => l.id === id), ...shipped.filter((l) => parentLanguage(l.id) === id)]).filter(Boolean);
   const langs = [...core, ...shipped.filter((l) => !core.includes(l))];
   const langName = shipped.find((l) => l.id === lang)?.name || lang.toUpperCase();
   // a row of the language list: its own name, the English one and (to be found by it) the name in the screen's language
-  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: tOptional(`languages.${l.id}`) || tOptional(`languages.${l.id.split('-')[0]}`) });
+  const langItem = (l) => ({ id: l.id, name: l.name, english: l.english, local: uiLanguageName(l.id, tOptional) });
   const locked = info.mode === 'lock' && user && user.name === info.user;
   // the column rises so the password stays above the on-screen keyboard
   const lift = oskLift(Math.round(H * 0.6) + 104 + (locked ? 16 : 0), H);

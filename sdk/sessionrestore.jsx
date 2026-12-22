@@ -30,7 +30,7 @@ import { useLauncherApps, shortAppName } from './apps.js';
 import { admin } from './admin.js';
 import { syncStep, syncDone, SYNC_START, agentInput } from './adminsyncmodel.js';
 import { clipboard } from './clipboard.js';
-import { RESTORE_MODES, RESTORE_DEFAULT, MAX_WINDOWS, NEVER, cleanArgs, cleanFrame, cleanList, restoreDecision, sameSession, markerSave, restoreSplit, planRestore, fitFrame, launchesOnce } from './sessionmodel.js';
+import { RESTORE_MODES, RESTORE_DEFAULT, MAX_WINDOWS, NEVER, cleanArgs, cleanFrame, cleanList, restoreDecision, sameSession, markerSave, restoreSplit, openedAtLogin, planRestore, fitFrame, launchesOnce } from './sessionmodel.js';
 
 const AUTOSAVE_MS = 2000;     // a dragged window or a new one reaches the disk this long after
 const START_MS = 1500;        // after the theme's first frames
@@ -185,7 +185,8 @@ setLinuxPlacement((dockId) => {
   return { frame: fit(c.entry.f), desktop: desktopAt(c.entry.desk || 0), then: (id) => afterOpen(id, c.entry) };
 });
 
-// Launched by a restore: Open at Login leaves these alone (sdk/dock.js).
+// Brought back by a restore: Open at Login leaves these alone (sdk/dock.js), also the ones whose turn hasn't come yet (the
+// restore opens one every STAGGER_MS, and Open at Login runs in the middle of a long one).
 export const restoredIds = new Set();
 
 // A browser brings back its own windows from one launch (the action below); with that off, each
@@ -210,11 +211,11 @@ function restore(list, active = 0) {
   // still waiting for the answer about the ask-first apps: the saved list stays as it was until then
   const finish = () => { if (askStore.get()) return; hold = false; lastJson = ''; schedule(); };
   if (!steps.length) { finish(); return; }
+  for (const s of steps) restoredIds.add(s.entry.id);
   let i = 0;
   const step = () => {
     const { entry: e, launch } = steps[i++];
     const p = parseDockId(e.id);
-    restoredIds.add(e.id);
     try {
       // a Linux app (desktop:), a web app (web:) or a Flatpak app (flatpak:) isn't a LordOS app: it is launched as a
       // Dock click, and its window takes its saved place, activity and state when it arrives (setLinuxPlacement above)
@@ -243,7 +244,8 @@ function restore(list, active = 0) {
 
 // ---- the question ----
 
-// null, or { list, active, unclean, partial (the rest already reopened), off: Set of the entries left out }
+// null, or { list, active, unclean, partial (the rest already reopened), off: Set of the entries left out, login: Set of
+// the ones Open at Login opens (sessionmodel.js openedAtLogin) }
 const askStore = createStore(null);
 
 function answer(yes) {
@@ -283,8 +285,8 @@ export function RestorePrompt() {
     const a = apps.find((x) => (p.kind === 'desktop' ? x.desktopId === p.key : x.id === p.key));
     return a ? (a.kind === 'linux' ? shortAppName(a) : a.name) : null;
   };
-  // each window with its desktop (its activity in Workspaces), and a box to leave it closed
-  const rows = ask.list.map((e, i) => ({ i, name: nameOf(e), desk: desktopList.get().length > 1 || e.desk ? desktopName(desktopAt(e.desk || 0)) : '' })).filter((r) => r.name);
+  // each window with its desktop (its activity in Workspaces), and a box to leave it closed; not one Open at Login opens
+  const rows = ask.list.map((e, i) => ({ i, name: nameOf(e), desk: desktopList.get().length > 1 || e.desk ? desktopName(desktopAt(e.desk || 0)) : '' })).filter((r) => r.name && !ask.login.has(r.i));
   const d = mainDisplay();
   const line = (key, s) => h(Text, { key, style: { fontSize: typeScale.body, color: th.textDim, lineHeight: 1.4, textAlign: 'start' } }, s);
   return h(View, { style: { position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' } },
@@ -356,6 +358,9 @@ export function startSessionRestore() {
   write(now === 'none' && !switched ? [] : list, false);
   if (now === 'none') { hold = false; schedule(); return; }
   const { run, ask } = restoreSplit(now, list);
-  if (ask.length) setTimeout(() => askStore.set({ list: ask, active: saved?.active, unclean: saved?.clean !== true, partial: run.length > 0, off: new Set() }), START_MS);
+  const login = openedAtLogin(ask, settings.get().loginApps);
+  const asks = ask.length > login.size;                 // nothing to ask when Open at Login opens them all
+  if (asks) setTimeout(() => askStore.set({ list: ask, active: saved?.active, unclean: saved?.clean !== true, partial: run.length > 0, off: new Set(), login }), START_MS);
+  else if (!run.length) { hold = false; schedule(); }
   if (run.length) setTimeout(() => restore(run, saved?.active), START_MS);
 }

@@ -25,6 +25,7 @@
 #include "admin_rescue.h"
 #include "admingroups.h"
 #include "homedirs.h"
+#include "../conffile.h"
 #include "../droid/droid_admin.h"
 
 #include <crypt.h>
@@ -197,15 +198,7 @@ static int write_file(const char *path, const void *data, size_t n, mode_t mode)
     return -1;
 }
 
-static void autologin_get(char *out, size_t n) {
-    out[0] = 0;
-    FILE *f = fopen(SESSION_CONF, "r");
-    char line[128];
-    while (f && fgets(line, sizeof line, f))
-        if (sscanf(line, "AUTOLOGIN=%32[a-z0-9_-]", out) == 1) break;
-    if (f) fclose(f);
-    (void)n;
-}
+static void autologin_get(char *out, size_t n) { conf_file_value(SESSION_CONF, "AUTOLOGIN", 1, out, n); }
 
 static int autologin_set(const char *user) {
     mkdir("/etc/lordos", 0755);
@@ -219,11 +212,8 @@ static int autologin_set(const char *user) {
 
 /* Common folders in the system language (shown by Files) and their language. */
 static void prepare_home(const struct passwd *pw) {
-    char lang[64] = "en_US.UTF-8";
-    FILE *f = fopen("/etc/default/locale", "r");
-    char line[128];
-    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "LANG=%63[A-Za-z_.@0-9-]", lang) == 1) break;
-    if (f) fclose(f);
+    char lang[64];
+    if (!conf_file_value("/etc/default/locale", "LANG", 1, lang, sizeof lang) || !lang[0]) snprintf(lang, sizeof lang, "en_US.UTF-8");
     char path[PATH_MAX];
     /* Escritorio, Documentos… and ~/.config/user-dirs.dirs in the system language (homedirs.c) */
     if (homedirs_create(pw->pw_dir, pw->pw_uid, pw->pw_gid, lang)) admin_log("users.homedirsWarning", NULL);
@@ -236,7 +226,7 @@ static void prepare_home(const struct passwd *pw) {
     snprintf(text, sizeof text, "LANG=%s\n", lang);
     if (!write_file(path, text, strlen(text), 0644) && chown(path, pw->pw_uid, pw->pw_gid)) { /* carry on */ }
     snprintf(path, sizeof path, "%s/.config/lordos/settings.json", pw->pw_dir);
-    /* UI language: the system's if there's a catalog (es, en, pt); otherwise English */
+    /* UI language: the system's when LordOS has it (es_ES is es-ES, any other Spanish country es); otherwise English */
     const char *ui = homedirs_ui_lang(lang);
     snprintf(text, sizeof text, "{\n  \"language\": \"%s\"\n}\n", ui);
     if (!write_file(path, text, strlen(text), 0644) && chown(path, pw->pw_uid, pw->pw_gid)) { /* carry on */ }

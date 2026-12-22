@@ -393,7 +393,7 @@
   "write.why": "Vad som hände",
   "general.moreLanguages": "Fler språk",
   "general.langSince": "{name} kräver en LordOS {v}-avbild eller nyare.",
-  "err.langImage": "Den här avbilden kan inte starta på det språket: välj English, Español eller Português, eller en nyare avbild.",
+  "err.langImage": "Den här avbilden kan inte starta på det språket: välj English, Español (Argentina) eller Português, eller en nyare avbild.",
   "device.pi": "Raspberry Pi",
   "device.piCount": "{n} modeller stöds",
   "device.piNext": "Härnäst väljer du modell. De använder samma LordOS-avbild; modellen bestämmer rätt tips och kylningsalternativ.",

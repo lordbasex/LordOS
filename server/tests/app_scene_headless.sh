@@ -124,6 +124,8 @@
 # a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
+# small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
+# results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
 cd "$(dirname "$0")/.." || exit 1
 SCENE=${1:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
 OUT=${2:?usage: tests/app_scene_headless.sh SCENE OUT_DIR [theme] [language] [dark|light] [restart]}
