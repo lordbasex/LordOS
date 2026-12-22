@@ -10,10 +10,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-In development (the latest release is 0.8.10.2-beta).
+## [0.8.10.3-beta] - 2026-12-23
+
+The release after 0.8.10.2-beta, with new amd64 images: Android apps on 64-bit PCs, from LordOS's own Android 17 image; the
+desktop comes seconds sooner after the password and a style switches faster (#500), and shutting down is as fast as in
+0.8.8 again; the Store no longer freezes the desktop while it checks for updates or installs them (#498); the lock screen
+lights up after every wake, the first one of a boot included (#534); Files gets a split view, Undo and Redo, faster copies
+and a search that never holds the desktop; Chromium and Brave no longer die or freeze in a session watched remotely off
+its monitor (#398); Spanish (Spain) is a language of its own (#405); Minimize on click, icons for the desktop's disks, a
+custom accent and Flow's wallpaper slideshow. Themes pinned to LordOS-themes-official@fb3a7fc39ec7.
+The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the FAQ describe it.
+
+### Upgrading
+
+- **Updating from the Store: if the desktop looks frozen, wait. Don't turn off or restart the computer.** This update is
+  installed by the Store you have now, and up to 0.8.10.2 that Store can leave the desktop without answering, on and off,
+  while it downloads and installs. The update goes on meanwhile, the desktop comes back by itself, and the Store then asks
+  you to restart. In our test on 0.8.10.2 (a virtual machine with 420 packages to update) the longest stretch was 10.8 s,
+  and 147 of the 287 s in all; updating LordOS alone, on half a processor core, the longest was 6.4 s. A slower computer
+  can take longer. From 0.8.10.3 on, the Store no longer does this (#498).
+- **Or update without the Store**, in the Terminal: `sudo apt update && sudo apt full-upgrade`, then restart.
+- **If the computer was restarted halfway through**, open the Terminal and run these three, in this order:
+
+  ```sh
+  sudo dpkg --configure -a
+  sudo apt update
+  sudo apt --fix-broken install
+  ```
+
+  The first one can end with an error that names a package to install again; the last one does that. They were tried on
+  two virtual machines reset in the middle of an update. In 0.8.10.3 the Store notices such an update by itself and
+  offers "Finish the Update".
 
 ### Security
-- **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW; Android, in development).**
+
+- **Android's microphone stays the person's at every Hands level (Claude Security F1, LOW).**
   Settings → Android's microphone switch was marked only final, on a page that is person-only but not `'never'`, so an
   AI agent at `full` could press it. `setAndroidMic` also saved `settings.android.mic` before the guarded
   `android-mic` request: refused for an agent, or skipped while Android was stopped, the choice stayed saved, and the
@@ -41,7 +72,19 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Added
-- **The desktop's Home, Trash and disks have icons of their own (GitHub #410, in development).** They were on the
+
+- **Android apps, on 64-bit PCs (x86-64).** Settings → Android → "Turn on Android apps" installs LordOS's own Android 17
+  and its launcher, two packages from LordOS's signed APT repository (`lordos-android-image` and `lordos-bridge-android`,
+  the second made in LordBridge, a separate project). Nothing of it is installed until you turn it on, and "Remove Android
+  Completely" takes it away. Each Android app opens in a window of its own, with its icon in the launcher and the Dock,
+  resizes with the window, copies and pastes both ways, and follows LordOS's language, time zone, mode and accent. The
+  Store's Android section has free apps from F-Droid and IzzyOnDroid and, in "Vendor apps", 28 official apps from their
+  vendors' own servers, each checked by its signature before it is installed; only your own click installs one. Android
+  runs in LordOS's own unprivileged container, pauses when its last window closes and stops after 10 minutes; its
+  microphone is off until you turn it on, and its apps see only `~/Android`. microG is an option, off by default. This is
+  the first release with it: everything the entries of 0.8.10-beta, 0.8.10.1-beta and 0.8.10.2-beta call "in development"
+  under Android ships now, with the changes below. Its limits are under "Known issues and limitations".
+- **The desktop's Home, Trash and disks have icons of their own (GitHub #410).** They were on the
   desktop since 0.8.10 but as a folder with a small house, a line drawing of a bin that never looked full, and one same
   outline for every disk. Now Home is the blue folder with a large house; the Trash is the Dock's, empty or full; and
   each disk shows what it is: internal, external, USB stick (a USB disk of up to 300 GB; the kernel doesn't say which),
@@ -57,7 +100,7 @@ In development (the latest release is 0.8.10.2-beta).
   part of the comparison). In the SDK (`DesktopPlaceIcon`, `diskIconOf`), so every desktop style has them, and a style
   pack can bring its own. No new root action, broker verb, helper or library. Tests: `tests/diskicon_test.mjs`, two
   more checks in `tests/desk_icons_model_test.mjs`, and `tests/desk_places_scene` (headless, over made-up disks).
-- **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
+- **Minimize on click for the Dock and the taskbar (GitHub #427).** A new switch in Settings → Desktop &
   Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
   its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a
   click on an app whose windows on this desktop are all minimized brings back the ones that click minimized, in their
@@ -177,7 +220,83 @@ In development (the latest release is 0.8.10.2-beta).
     declarations. Every text is in all 35 languages. Flow and Classic change in LordOS-themes-official and are pinned
     here (`themes/upstream.json`).
 
+- **Machines: a comment on each forwarded port (GitHub #488).** Configure → Network has a field under each rule for the
+  person's own words ("SSH", "web server"), at most 60 characters, without control or direction-override characters. It
+  is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's port (`{ "tcp:2222": "SSH" }`,
+  unique per rule), and checked again on every read; it is never written to `machine.json` and never reaches lord-vm,
+  QEMU or passt (an older LordOS refuses an unknown key inside a rule, so `machine.json` stays readable by it, and a
+  machine moved to another computer keeps its comments in `app.json`). A machine made before simply has empty fields;
+  changing a rule's port takes its comment along, removing the rule removes it, and a change to comments only is saved
+  by Save straight to `app.json`, without a lord-vm job (Done closes right away); with other changes they are written
+  only once lord-vm saved the rules (into the machine's new folder when the same Save renamed it), never by a later job. Like the rest of the rules, the field
+  can change only while the machine is off. Tests: `tests/vm_model_test.mjs` (`portNoteKey`, `cleanPortNote`,
+  `withPortNotes`, `portNotesOf`, `cleanPortNotes`: an old machine, a changed port, bad keys and values read back, at
+  most 32, the mode change keeping it, `portRule` never sending it).
+
+- **Files: split view, two panes side by side.** F3, or View → Split View, splits the window into two
+  panes. Each has its own place, Back/Forward history, view, sort and selection; a strip above each names its place and
+  the active pane's is bold and underlined in the accent colour. Tab moves to the other pane (only while no control
+  shows the keyboard's focus ring; Shift+Tab is left to the keyboard focus, so it enters the toolbar and fields and Tab
+  then walks them as usual; Ctrl+Tab stays the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
+  Files dragged from one pane onto the other (or onto a folder in it) are moved, or copied with ⌥, as anywhere in Files.
+  F5 copies and F6 moves the selection into the other pane's folder, also in the Edit menu and the item menu, next to
+  "Open in Other Pane" for a folder; they use the same copy engine and "name already taken" dialog as a drag; a move
+  out of a folder Files only browses, or a copy or move into one, says why, and items already in that folder (or a folder into its
+  own subfolder) are left out. A right click on an item of the other pane makes it active and opens that item's menu;
+  a slow folder (a cloud account, a share) in the other pane is listed again after a copy or move into it. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
+  or the inside of an archive. The split is kept per window (it survives a language change), the panes go one above
+  the other when the files' area is under 640 px (a Workspaces tile), and in right-to-left languages the row flips and
+  the strips' text keeps to the start. The pane with the keys is always the window's tab, drawn with all of Files'
+  machinery; the other pane is drawn with Files' own icon or list view and swaps in when activated, so every menu,
+  key and app skin keeps working on the active one. App skins (Luna's included) get `split` in the view model (`on`,
+  `side`, the other pane's `type`, `path` and `title`, `canTransfer`) and the actions `toggleSplit`, `switchPane`,
+  `copyToOther` and `moveToOther`; a skin's item view is the active pane's. F3, F5 and F6 are free in every theme
+  (Flow, Classic, Luna, Cube, Workspaces). No new permission: the second pane makes the same `lord.fs` calls. Pure
+  logic in `apps/files/splitmodel.js` (`tests/files_split_model_test.mjs`), the panes in `apps/files/splitpane.jsx`,
+  a scene with the real Files component (`tests/files_split_scene.mjs`: F3, Tab, a folder opened in one pane only,
+  F5/F6 recorded as `lord.fs.copy` calls, a press in the other pane, F3 to close) and the skin's view model in
+  `appskin_test.mjs`. Eight texts in all 35 languages (F5 right after F3 says the items are already there). Each pane keeps its own
+  scroll position (#407, below). The site has a Files feature page; the paper lists it.
+- **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
+  last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
+  app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where
+  they were and sends the then-empty folder to the Trash; the name typed in the new folder's field belongs to the same
+  entry). Undoing a send to the Trash puts the items back from the Trash where they were; undoing a copy sends the
+  copies to the Trash, never deleted, and Redo puts them back from there; a copy that replaced an item (the #263
+  dialog's Replace) brings that item back from the Trash too. The menu names the operation ("Undo Move to Trash"), and
+  the status line says what was undone or redone. Nothing is ever overwritten: before any step, every step is checked
+  against the disk as it will be when the steps before it have run, and the whole undo or redo is refused, with the
+  reason and the name, when its target changed meanwhile: the item is gone, its name is taken, its folder is gone, a
+  different item now has that name (its birth time differs), a new folder is no longer empty, the item left the Trash,
+  or a copy or move is still running there (that one is kept, to try again; Undo also waits while a copy of this window
+  is running). lord.fs refuses a taken name natively as well (`RENAME_NOREPLACE`, `fs.trashRestoreExists`, the copy
+  jobs' `fs.exists`). Deleting for good and emptying the Trash are never in the history and keep their warning. Only
+  the person's own places: what is on a Cloud account or a network share isn't recorded (their servers can't refuse a
+  taken name for sure, and a cloud's delete isn't a Trash). An undone move across disks runs as a move job to that
+  exact place. No new native, broker verb or `lord.fs` exception: the same rename, Trash and restore Files already
+  used. A Delete costs nothing more: the trash id of what it sent is looked up only when it is undone (the entry with
+  that original path sent within the Delete's own moment). An undone move across disks runs the steps after it only
+  once its job ended well, and every item that comes back is stamped again, so a later redo never acts on a different
+  item that took the name. Two asks for the same item and place (a paste pressed twice while the first waits) each keep
+  their own batch. For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
+  jobs (`sdk/fileops.js`) now tell a caller which of its items ended well (`onDone`, by job id, settled on a failure,
+  a cancel or a start that failed too), and Replace keeps the trash id of the item it sent away. The logic is pure
+  (`sdk/fileundomodel.js`: the history, the plan and its checks; `tests/file_undo_model_test.mjs`), the window's glue
+  is `apps/files/undo.js`, and `tests/files_undo_scene.mjs` drives the real Files component over a disk in memory
+  (Delete then Ctrl+Z and Ctrl+Shift+Z, a taken name refusing the undo with nothing touched, a dragged move undone and
+  redone). Texts in all 35 languages.
+
+- **Settings → Session → Open at Login (#500).** What starts with the session, in one place: the apps set to
+  Open at Login from the Dock (each with Remove; an app no longer installed is listed by its id so it can be removed),
+  how many machines start with the session with a button to Machines, and how long this session's desktop took to
+  appear and how much of that was the theme's code. They all start after the desktop is on screen (the Dock's 3 s
+  after the theme, machines later), so none of them delays the login. The list's model is `loginAppItems` in
+  `sdk/dockmodel.js` (`tests/login_items_model_test.mjs`, 12 checks); `tests/settings_session_scene/` (run by hand with
+  `tests/app_scene_headless.sh`) checks the page headless (an installed and a missing app, the machines, the time, Remove, the empty list) in English and Arabic. No
+  new permission: it reads and writes the same `loginApps` setting the Dock's menu does.
+
 ### Changed
+
 - **LordOS's Spanish is now called "Español (Argentina)" wherever a language is picked.** It is written for Argentina
   (vos, "Mantené", computadora), and with "Español (España)" next to it (#405) a plain "Español" no longer said which one
   it was. The new name shows on the login screen, in the installer and the first start, in Settings → Language & Region,
@@ -211,8 +330,8 @@ In development (the latest release is 0.8.10.2-beta).
   (Flow draws the slideshow per display and for every display, and a chosen picture ends it) and the new headless
   `flow_slideshow_mine_scene` (a real `lord-server` drawing two copies in the home folder through `thumb:` sources, then
   the next change; screenshots checked). Not checked yet on a real monitor, on the GPU path or in a full session.
-- **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
-  decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
+- **Android: the Android image is a package of its own, `lordos-android-image` (the maintainer's decision of
+  2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
   fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,
   and `android-image-install` copied them from the person's `~/.cache/lordos/android/images`; neither was ever
   published. Now the image is one APT package with its own version (`17.0~b25b` for the current b25b image), signed by
@@ -241,7 +360,7 @@ In development (the latest release is 0.8.10.2-beta).
     `pkg-remove` of both on Remove completely), `tests/migration_android_images_test.sh` (17 checks), and `build/pkg-test`
     (the resolver with the Depends range: the bridge brings the newest image in range, an image of the next series or
     below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
-- **Files: faster copies** (`server/src/fsops.c` `copy_data`, `Pool`; in development). Each file is now a reflink
+- **Files: faster copies** (`server/src/fsops.c` `copy_data`, `Pool`). Each file is now a reflink
   (`FICLONE`) where the file system can (btrfs, XFS, bcachefs: nothing is copied, the blocks are shared), else
   `copy_file_range` in 8 MiB chunks (the kernel copies; NFS and CIFS can copy on the server), else the old 1 MiB
   read/write loop; each way falls to the next on any error (EXDEV, EOPNOTSUPP, EINVAL, ...) from the descriptors'
@@ -269,8 +388,14 @@ In development (the latest release is 0.8.10.2-beta).
   generated again. A card's name and its line pick it too (and a double click there applies, as on the picture;
   an agent's only picks). Tests: `tests/appearance_bar_scene.mjs` (Apply in the hero and the bar, not on the card), the
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
+- **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-23).** Paper en, es and pt (meta "0.8.10.3
+  Beta"): the abstract, §10.1 with an "In 0.8.10.3" paragraph, §10.2 with its limits, §10.3's Android section written again
+  for what ships and what was tried, and the release table; every "in development" label of this version's work is now
+  "since 0.8.10.3" in the paper, the feature pages, the FAQ, the legal pages and the docs. lordos.org/language lists 36
+  languages.
 
 ### Fixed
+
 - **Tests: `launch-placement-ar` no longer fails when another suite runs beside it.** The kernel refuses a file sent
   between processes (`ETOOMANYREFS`) once all of a user's processes together have more of them on their way than the
   sender's limit of open files, 1024 for the apps lord-server starts, and libwayland then ends that app's connection.
@@ -340,7 +465,7 @@ In development (the latest release is 0.8.10.2-beta).
   once per session too. Also fixed: with many windows coming back at the login, an app that was also in Open at Login
   opened twice when its turn came after the first 3 s. Tests: `build/loginonce-test` (22 checks) and
   `tests/loginonce_headless.sh` (the real Flow and Classic, 8 checks; 5 fail without the change).
-- **Android: the lists of apps follow Android's own at once (QA of 0.8.10.3, R5; in development).** After Android was
+- **Android: the lists of apps follow Android's own at once (QA of 0.8.10.3, R5).** After Android was
   removed, turned on again and started, a Settings → Android page left open kept listing the old Android's apps, which
   didn't open, though `lord-droid-wm` had removed their entries: nothing read the folder again until the page was opened
   anew. Now that folder is watched while Android runs (`sdk/androidwatch.js`, `lord.fs.watch`: read-only, no polling) and
@@ -511,7 +636,7 @@ In development (the latest release is 0.8.10.2-beta).
   source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
   it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
   every other rclone line stays. 4 checks in `logfile_test.mjs`.
-- **Android: "Remove Android Completely" never leaves Android half removed (in development; VM test of the
+- **Android: "Remove Android Completely" never leaves Android half removed (VM test of the
   `lordos-android-image` package, 2026-12-21).** With another package job holding dpkg (an update, apt in a terminal),
   the removal deleted the person's Android data first, then `pkg-remove` failed with "dpkg is busy (is apt or another
   installer running?)" and both packages stayed installed. Now `android-remove all` first checks the package engine's
@@ -529,13 +654,13 @@ In development (the latest release is 0.8.10.2-beta).
   same button removed Android's data and both packages. (`~/Android` stays: it holds the protected
   `~/Android/From LordOS`; Settings says so since the change below.)
 - **Android: "Remove Android Completely" and "Remove My Android Data" no longer promise that `~/Android` goes to the
-  Trash (in development).** It never did: the folder holds the protected `~/Android/From LordOS`, so the move was refused
+  Trash.** It never did: the folder holds the protected `~/Android/From LordOS`, so the move was refused
   every time, without a word. The protection stays as it is. Both questions and the page's note now say that the Android
   folder (`~/Android`) stays and that you can delete your files in it, in all 36 languages, and Settings no longer asks
   for the move, so there is nothing to refuse, show or log. Tests: `tests/android_remove_scene.mjs` (new: the real
   page over a file system that refuses the move; it fails on the page before this change) and
   `tests/android_sys_model_test.mjs` (the three texts name the folder in every language).
-- **Android: no stale "Android settings" after removing Android and turning it on again (in development; same VM
+- **Android: no stale "Android settings" after removing Android and turning it on again (same VM
   test).** `lord-droid-wm` writes the person's launcher entries (`~/.local/share/applications/waydroid.*.desktop`),
   which a removal can't delete (that folder is protected for `lord-server`, and root doesn't write in a home), so
   Settings → Android listed the removed Android's "Android settings" before the new one had ever started.
@@ -545,7 +670,7 @@ In development (the latest release is 0.8.10.2-beta).
   first start, and its first sync sweeps the stale ones (between the start and that sync, an entry of an app the
   removed Android had and the new one doesn't can show for a moment). Checked on the test VM: after the removal and turning on again, "The Android apps you install
   appear here."; after Start Android, Android settings is listed again.
-- **Android: the switch's hint says the real download (in development).** "Turn on Android apps" said it "downloads
+- **Android: the switch's hint says the real download.** "Turn on Android apps" said it "downloads
   the Android system (about 2 GB)"; the b25b image package is 630,506,048 bytes to download and 2,605,004 KiB installed.
   The hint now takes both numbers from the package engine's plan of the two packages and their dependencies
   (`androidTurnOnSize`, `lord.pkg.plan`: "602 MB to download, 2.5 GB once installed" on the test VM), and says it
@@ -697,7 +822,7 @@ In development (the latest release is 0.8.10.2-beta).
   Workspaces kept every id, size and the focus on Settings; Android's queue peaked at 25 KiB (213 KiB, full, before);
   Android's mode and accent changed 5 to 6 s after each load.
 - **The installer: a LordOS installed beside another system on UEFI boots without its firmware entry (decided by the
-  maintainer 2026-12-21; waits until after 0.8.10.2).** "Beside what is there" (and Advanced keeping an existing EFI
+  maintainer 2026-12-21).** "Beside what is there" (and Advanced keeping an existing EFI
   partition) put GRUB only in `EFI/LordOS` with a `LordOS` firmware entry; firmware that forgets its entries, or a
   deleted entry, left the computer with "No bootable option or device was found" (installer QA 2026-12-20, u28; copying
   GRUB to `EFI/BOOT/BOOTX64.EFI` by hand fixed it). Now, **only when `EFI/BOOT` doesn't exist** on that EFI partition,
@@ -744,7 +869,7 @@ In development (the latest release is 0.8.10.2-beta).
   slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
   errors, the fallback, and the search bar's notices).
 - **Machines: a guest user whose uid isn't yours can write into the transfer folder and writable shared folders, and
-  one guest user of your choice owns them fully** (#498, after 0.8.10.2). virtiofsd runs as your account, without root,
+  one guest user of your choice owns them fully** (#498). virtiofsd runs as your account, without root,
   so its sandbox's user namespace maps only your uid and gid. A guest user of another uid (a second account in the
   machine, uid 1001) got "cp: Invalid argument" for every file or folder it tried to create there. lord-vm now gives
   each shared folder's and the transfer folder's virtiofsd `--translate-uid host:<your uid>:<owner>:1 --translate-uid
@@ -799,22 +924,54 @@ In development (the latest release is 0.8.10.2-beta).
   (`monitor.gpu.freeDriver`). A card bound to another driver (`vfio-pci`, lent to a machine) or to none still shows the
   card, naming that driver before nouveau. Tests: `tests/nv_report_test.mjs` (one and two nouveau cards, nouveau with
   `vfio-pci`, nouveau with an unbound card).
-
-### Added
-- **Machines: a comment on each forwarded port (GitHub #488).** Configure → Network has a field under each rule for the
-  person's own words ("SSH", "web server"), at most 60 characters, without control or direction-override characters. It
-  is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's port (`{ "tcp:2222": "SSH" }`,
-  unique per rule), and checked again on every read; it is never written to `machine.json` and never reaches lord-vm,
-  QEMU or passt (an older LordOS refuses an unknown key inside a rule, so `machine.json` stays readable by it, and a
-  machine moved to another computer keeps its comments in `app.json`). A machine made before simply has empty fields;
-  changing a rule's port takes its comment along, removing the rule removes it, and a change to comments only is saved
-  by Save straight to `app.json`, without a lord-vm job (Done closes right away); with other changes they are written
-  only once lord-vm saved the rules (into the machine's new folder when the same Save renamed it), never by a later job. Like the rest of the rules, the field
-  can change only while the machine is off. Tests: `tests/vm_model_test.mjs` (`portNoteKey`, `cleanPortNote`,
-  `withPortNotes`, `portNotesOf`, `cleanPortNotes`: an old machine, a changed port, bad keys and values read back, at
-  most 32, the mode change keeping it, `portRule` never sending it).
+- **RC2-01: About LordOS credits the Android image only where Android is (QA of 0.8.10.2 RC2).** The line
+  "LordOS's Android image is based on LineageOS and the Android Open Source Project" showed at the bottom of About in
+  a release that ships without Android. It now shows only while Android is installed or offered on this computer
+  (`androidSys.offered`: `lordos-bridge-android` installed, or `lord.android.store.available()`), the same fact the
+  Store and Settings → Android use since RC1-01 (`apps/about/index.jsx`). The paper (en, es, pt, §10.3) says so, with
+  its row in `docs/PAPER-VALIDATION.md`.
+- **RC2-02: Store → Disk Formats speaks the person's language (QA RC2).** The licence page before installing was headed
+  by the catalog's English name ("Disk Formats" in a Spanish session): every page of an Apps LordOS catalog item now
+  takes the item's own translated name (`look.title`, `store.native.<id>.name`), the licence page, the optional
+  drivers' job and the "not in the lists" page too (`apps/store/ai.js`); its card in Store → Commercial and the
+  catalog search carry that name and open the same Apps LordOS page (`nativeOfPackage`, `apps/store/index.jsx`). The package page said "Size on disk: 0 B"
+  for `lordos-disk-formats`, a package that holds only a marker file and declares no installed size (its drivers are
+  its dependencies): a size that is not above zero is now unknown and left out, on every package page
+  (`knownSize`). Its Description was the package's English control text in every language: an Apps LordOS item's
+  package text (LordOS's repository has no translations) now shows only in English, since the item's translated
+  summary is already under its name (`ownDescription`, `apps/store/lordosmodel.js`, `apps/store/debian.js`).
+- **RC2-03: Calendar and Reminders say when the session keyring is locked (QA RC2).** After an automatic login whose
+  keyring prompt was cancelled, lord-maild can't open the encrypted local calendars and reminders (nothing is lost:
+  it writes nothing until the key comes), but the apps showed an empty "Personal" and an empty list with no reason,
+  and saving said "Could not save. Try again.", which could never work. Both now read lord-maild's `status` (its
+  `cache: "locked"`, allowed to every PIM app by `sec/brokermail.c`) and, once it has stayed locked for 20 s (lord-server
+  retries the key every 15 s after the first minute, so someone who has just unlocked is never told to unlock), show "Your calendars are encrypted" / "Your reminders are
+  encrypted" with how to open it: lock the screen and unlock it with the password, or log in with the password. The
+  note goes by itself when the keyring opens (lord-maild's unlock sends `pim-changed`; while locked the apps also ask
+  every 3 s). A refused save while locked now says "Can't save while the session keyring is locked. Unlock it with
+  your password and try again." (`sdk/pimlockmodel.js`, `sdk/calendar.js` `usePimLocked`/`pimCache`, new keys
+  `calendar.lockedTitle/lockedHint/lockedSave` and `reminders.*` in all 35 languages). No button opens the keyring
+  from these windows: they are isolated apps, and asking the session's keyring prompt from one would need a new
+  broker verb, which is not approved. No change to how lord-maild reads or writes.
+- Tests: `tests/rc2_low_scene.mjs` (About with Android absent, offered, installed; the Disk Formats licence and package
+  pages in Spanish and English; Calendar and Reminders locked and unlocked; a refused save while locked and while open; 8 of its first 19 checks fail before the fix),
+  `tests/pim_locked_test.mjs` (15 checks), `tests/store_lordos_test.mjs` (+11 checks).
+- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
+  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
+  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
+  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
+  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
+  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
+  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
+  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
+  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
+  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
+  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
+  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
+  it failed in the unseen session before the fix.
 
 ### Documentation
+
 - `docs/ANDROID-IMAGE-PACKAGE.md`: the measured sizes of `lordos-android-image_17.0~b25b` (`system.img`
   2,314,706,944 bytes, `vendor.img` 352,804,864 bytes, the `.deb` 630,506,048 bytes, `Installed-Size: 2605004` KiB)
   instead of "to be measured", and the removal's dpkg check and the hidden launcher entries.
@@ -842,70 +999,19 @@ In development (the latest release is 0.8.10.2-beta).
   and 4 AMD CPUs; 18 laptops and 7 desktops. The paper (en, es, pt, `docs/PAPER.md`), own-desktop, the FAQ and
   `docs/GPU.md` follow.
 
-### Added
+### Known issues and limitations
 
-- **Files: split view, two panes side by side (in development).** F3, or View → Split View, splits the window into two
-  panes. Each has its own place, Back/Forward history, view, sort and selection; a strip above each names its place and
-  the active pane's is bold and underlined in the accent colour. Tab moves to the other pane (only while no control
-  shows the keyboard's focus ring; Shift+Tab is left to the keyboard focus, so it enters the toolbar and fields and Tab
-  then walks them as usual; Ctrl+Tab stays the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
-  Files dragged from one pane onto the other (or onto a folder in it) are moved, or copied with ⌥, as anywhere in Files.
-  F5 copies and F6 moves the selection into the other pane's folder, also in the Edit menu and the item menu, next to
-  "Open in Other Pane" for a folder; they use the same copy engine and "name already taken" dialog as a drag; a move
-  out of a folder Files only browses, or a copy or move into one, says why, and items already in that folder (or a folder into its
-  own subfolder) are left out. A right click on an item of the other pane makes it active and opens that item's menu;
-  a slow folder (a cloud account, a share) in the other pane is listed again after a copy or move into it. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
-  or the inside of an archive. The split is kept per window (it survives a language change), the panes go one above
-  the other when the files' area is under 640 px (a Workspaces tile), and in right-to-left languages the row flips and
-  the strips' text keeps to the start. The pane with the keys is always the window's tab, drawn with all of Files'
-  machinery; the other pane is drawn with Files' own icon or list view and swaps in when activated, so every menu,
-  key and app skin keeps working on the active one. App skins (Luna's included) get `split` in the view model (`on`,
-  `side`, the other pane's `type`, `path` and `title`, `canTransfer`) and the actions `toggleSplit`, `switchPane`,
-  `copyToOther` and `moveToOther`; a skin's item view is the active pane's. F3, F5 and F6 are free in every theme
-  (Flow, Classic, Luna, Cube, Workspaces). No new permission: the second pane makes the same `lord.fs` calls. Pure
-  logic in `apps/files/splitmodel.js` (`tests/files_split_model_test.mjs`), the panes in `apps/files/splitpane.jsx`,
-  a scene with the real Files component (`tests/files_split_scene.mjs`: F3, Tab, a folder opened in one pane only,
-  F5/F6 recorded as `lord.fs.copy` calls, a press in the other pane, F3 to close) and the skin's view model in
-  `appskin_test.mjs`. Eight texts in all 35 languages (F5 right after F3 says the items are already there). Known limit: a pane
-  that becomes active opens at the top, scrolled to its selected item; each pane's exact scroll offset is not kept yet. The site has a Files feature page; the paper lists it.
-- **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
-  last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
-  app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where
-  they were and sends the then-empty folder to the Trash; the name typed in the new folder's field belongs to the same
-  entry). Undoing a send to the Trash puts the items back from the Trash where they were; undoing a copy sends the
-  copies to the Trash, never deleted, and Redo puts them back from there; a copy that replaced an item (the #263
-  dialog's Replace) brings that item back from the Trash too. The menu names the operation ("Undo Move to Trash"), and
-  the status line says what was undone or redone. Nothing is ever overwritten: before any step, every step is checked
-  against the disk as it will be when the steps before it have run, and the whole undo or redo is refused, with the
-  reason and the name, when its target changed meanwhile: the item is gone, its name is taken, its folder is gone, a
-  different item now has that name (its birth time differs), a new folder is no longer empty, the item left the Trash,
-  or a copy or move is still running there (that one is kept, to try again; Undo also waits while a copy of this window
-  is running). lord.fs refuses a taken name natively as well (`RENAME_NOREPLACE`, `fs.trashRestoreExists`, the copy
-  jobs' `fs.exists`). Deleting for good and emptying the Trash are never in the history and keep their warning. Only
-  the person's own places: what is on a Cloud account or a network share isn't recorded (their servers can't refuse a
-  taken name for sure, and a cloud's delete isn't a Trash). An undone move across disks runs as a move job to that
-  exact place. No new native, broker verb or `lord.fs` exception: the same rename, Trash and restore Files already
-  used. A Delete costs nothing more: the trash id of what it sent is looked up only when it is undone (the entry with
-  that original path sent within the Delete's own moment). An undone move across disks runs the steps after it only
-  once its job ended well, and every item that comes back is stamped again, so a later redo never acts on a different
-  item that took the name. Two asks for the same item and place (a paste pressed twice while the first waits) each keep
-  their own batch. For Hands, Undo is an ordinary action like the operations it reverses (none of them is person-only). The copy
-  jobs (`sdk/fileops.js`) now tell a caller which of its items ended well (`onDone`, by job id, settled on a failure,
-  a cancel or a start that failed too), and Replace keeps the trash id of the item it sent away. The logic is pure
-  (`sdk/fileundomodel.js`: the history, the plan and its checks; `tests/file_undo_model_test.mjs`), the window's glue
-  is `apps/files/undo.js`, and `tests/files_undo_scene.mjs` drives the real Files component over a disk in memory
-  (Delete then Ctrl+Z and Ctrl+Shift+Z, a taken name refusing the undo with nothing touched, a dragged move undone and
-  redone). Texts in all 35 languages.
-
-### Added
-- **Settings → Session → Open at Login (#500).** What starts with the session, in one place: the apps set to
-  Open at Login from the Dock (each with Remove; an app no longer installed is listed by its id so it can be removed),
-  how many machines start with the session with a button to Machines, and how long this session's desktop took to
-  appear and how much of that was the theme's code. They all start after the desktop is on screen (the Dock's 3 s
-  after the theme, machines later), so none of them delays the login. The list's model is `loginAppItems` in
-  `sdk/dockmodel.js` (`tests/login_items_model_test.mjs`, 12 checks); `tests/settings_session_scene/` (run by hand with
-  `tests/app_scene_headless.sh`) checks the page headless (an installed and a missing app, the machines, the time, Remove, the empty list) in English and Arabic. No
-  new permission: it reads and writes the same `loginApps` setting the Dock's menu does.
+- **Android has run on virtual machines only.** The project has not tried it on real hardware yet. It draws with the
+  processor in this version (LordOS doesn't lend it the graphics card yet), so games and heavy apps are slow; it took about
+  2.3 GB of memory at rest on a test machine; apps built only for ARM don't install; the camera and the location don't
+  reach it; with microG, the delivery of a notification has not been checked.
+- **arm64 stays at 0.8.10.1-beta for now.** This version is published for 64-bit PCs first; the arm64 live ISO, the
+  Raspberry Pi 5 image and the arm64 packages come later. Android is not offered on arm64.
+- **Not tried on the hardware they are about:** the lock screen's wake on a laptop's power button (#534, checked in virtual
+  machines), a folder shared by a real Windows computer opened as a guest (#390, checked against Samba), a USB scanner
+  with the `scanner` group (#370), the slideshow on a real monitor (#478), Chromium in a session that moved from the
+  graphics card to the processor (#398), and the boot loader's copy beside another system on a real computer.
+- **Spanish (Spain) awaits a review by a native speaker**, as the 29 languages added in 0.8.8.9 do.
 
 ## [0.8.10.2-beta] - 2026-12-21
 
@@ -1454,51 +1560,6 @@ the FAQ describe it.
     (26 checks), `tests/hands_deny_test.mjs`.
 
 ### Fixed
-- **RC2-01: About LordOS credits the Android image only where Android is (QA RC2, after 0.8.10.2-beta).** The line
-  "LordOS's Android image is based on LineageOS and the Android Open Source Project" showed at the bottom of About in
-  a release that ships without Android. It now shows only while Android is installed or offered on this computer
-  (`androidSys.offered`: `lordos-bridge-android` installed, or `lord.android.store.available()`), the same fact the
-  Store and Settings → Android use since RC1-01 (`apps/about/index.jsx`). The paper (en, es, pt, §10.3) says so, with
-  its row in `docs/PAPER-VALIDATION.md`.
-- **RC2-02: Store → Disk Formats speaks the person's language (QA RC2).** The licence page before installing was headed
-  by the catalog's English name ("Disk Formats" in a Spanish session): every page of an Apps LordOS catalog item now
-  takes the item's own translated name (`look.title`, `store.native.<id>.name`), the licence page, the optional
-  drivers' job and the "not in the lists" page too (`apps/store/ai.js`); its card in Store → Commercial and the
-  catalog search carry that name and open the same Apps LordOS page (`nativeOfPackage`, `apps/store/index.jsx`). The package page said "Size on disk: 0 B"
-  for `lordos-disk-formats`, a package that holds only a marker file and declares no installed size (its drivers are
-  its dependencies): a size that is not above zero is now unknown and left out, on every package page
-  (`knownSize`). Its Description was the package's English control text in every language: an Apps LordOS item's
-  package text (LordOS's repository has no translations) now shows only in English, since the item's translated
-  summary is already under its name (`ownDescription`, `apps/store/lordosmodel.js`, `apps/store/debian.js`).
-- **RC2-03: Calendar and Reminders say when the session keyring is locked (QA RC2).** After an automatic login whose
-  keyring prompt was cancelled, lord-maild can't open the encrypted local calendars and reminders (nothing is lost:
-  it writes nothing until the key comes), but the apps showed an empty "Personal" and an empty list with no reason,
-  and saving said "Could not save. Try again.", which could never work. Both now read lord-maild's `status` (its
-  `cache: "locked"`, allowed to every PIM app by `sec/brokermail.c`) and, once it has stayed locked for 20 s (lord-server
-  retries the key every 15 s after the first minute, so someone who has just unlocked is never told to unlock), show "Your calendars are encrypted" / "Your reminders are
-  encrypted" with how to open it: lock the screen and unlock it with the password, or log in with the password. The
-  note goes by itself when the keyring opens (lord-maild's unlock sends `pim-changed`; while locked the apps also ask
-  every 3 s). A refused save while locked now says "Can't save while the session keyring is locked. Unlock it with
-  your password and try again." (`sdk/pimlockmodel.js`, `sdk/calendar.js` `usePimLocked`/`pimCache`, new keys
-  `calendar.lockedTitle/lockedHint/lockedSave` and `reminders.*` in all 35 languages). No button opens the keyring
-  from these windows: they are isolated apps, and asking the session's keyring prompt from one would need a new
-  broker verb, which is not approved. No change to how lord-maild reads or writes.
-- Tests: `tests/rc2_low_scene.mjs` (About with Android absent, offered, installed; the Disk Formats licence and package
-  pages in Spanish and English; Calendar and Reminders locked and unlocked; a refused save while locked and while open; 8 of its first 19 checks fail before the fix),
-  `tests/pim_locked_test.mjs` (15 checks), `tests/store_lordos_test.mjs` (+11 checks).
-- **A size an app refused once is asked again at once, painted or not (droid-placement flake in the 0.8.10.2 RC2
-  suite).** lord-server asks a window's app for the frame's size again when the app answers with its own size, up to
-  three times in a row (`SIZE_REFUSED_MAX`, `server/src/wl/wl.c`). Those asks were made only where a frame is laid out
-  or painted. In a session nobody watches (a headless one, or the displays off after idle) the tree is laid out only
-  when something changes it, and a frame that doesn't follow the app changes nothing, so the second and third asks
-  waited for an unrelated change: the top bar clock's next minute. An app that refused once on the way to the size
-  asked (its old buffer still going) kept the wrong size until then. Case 7 of `tests/droidplace_headless.sh` failed
-  when a minute began 2 to 3.5 s after its window opened (about 1 run in 40; reproduced every time by opening the
-  window just before a minute). Now a refusal also asks for a sync 40 ms later from the main loop
-  (`wl_resync_wait`), after the theme has had its turn with the `geometry` event; the three-refusal limit is
-  unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
-  `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
-  it failed in the unseen session before the fix.
 - **RC1-01: a release without Android no longer offers it (QA RC1, 0.8.10.2-beta, 2026-12-21).** The Store listed
   "Android apps" (6090 apps with Activate buttons) and Settings → Android showed the "Turn on Android apps" switch on
   every x86-64 computer, because `lord.android.store.available()` (`server/src/ui/js_androidstore.c`) only looked at the
@@ -25120,7 +25181,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...HEAD
+[0.8.10.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...v0.8.10.3-beta
 [0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
 [0.8.10-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...v0.8.10-beta

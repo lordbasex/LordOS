@@ -7,9 +7,9 @@
     "pt": "Arquivos"
   },
   "tagline": {
-    "en": "A file browser with tabs, four views, Quick Preview, the Trash, network folders, the cloud and, in development, a split view with two panes side by side.",
-    "es": "Un explorador de archivos con pestañas, cuatro vistas, Vista rápida, la Papelera, carpetas de red, la nube y, en desarrollo, una vista dividida con dos paneles lado a lado.",
-    "pt": "Um navegador de arquivos com abas, quatro visualizações, Visualização rápida, a Lixeira, pastas de rede, a nuvem e, em desenvolvimento, uma visualização dividida com dois painéis lado a lado."
+    "en": "A file browser with tabs, four views, Quick Preview, the Trash, network folders, the cloud and a split view with two panes side by side.",
+    "es": "Un explorador de archivos con pestañas, cuatro vistas, Vista rápida, la Papelera, carpetas de red, la nube y una vista dividida con dos paneles lado a lado.",
+    "pt": "Um navegador de arquivos com abas, quatro visualizações, Visualização rápida, a Lixeira, pastas de rede, a nuvem e uma visualização dividida com dois painéis lado a lado."
   },
   "alma": {
     "pose": "front",

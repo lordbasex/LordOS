@@ -1,12 +1,10 @@
-**The split view is in development (the latest release is 0.8.10.2-beta).**
-
 ## The short version
 
 Files is LordOS's own file browser. It has tabs, four views (icons, list, columns and gallery), Quick Preview with the Space bar, the Trash, tags, search, archives you can open like folders, the computers and shared folders on your network, remote folders over SFTP, FTP and WebDAV, and your cloud accounts. Every change to the disk goes through `lord.fs`, which writes only in your home folder and your own disks.
 
 [[shot:0]]
 
-## Two panes side by side (in development)
+## Two panes side by side (since 0.8.10.3)
 
 Press **F3**, or choose **View → Split View**, and the window shows two panes side by side. Each pane has its own folder, its own Back and Forward, its own view and its own selection. A strip above each pane names its folder, and the pane you are working in is underlined in the accent colour.
 

@@ -1703,19 +1703,17 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   - another architecture (arm64 on a PC, amd64 on the Pi) through TCG emulation: it works, but 5–20×
     slower;
   - later, a lightweight engine of our own only for Linux guests (like crosvm/Firecracker).
-- [ ] **Android apps** (in development, LordBridge's stage A1; stages in LordBridge's `docs/PHASES.md`). Direction
+- [x] **Android apps** (shipped in 0.8.10.3, x86-64 PCs only; LordBridge's stage A1, `docs/LORDBRIDGE.md`). Direction
   approved 2026-12-06: Android in an unprivileged user-namespace container started by LordBridge's own `lord-droid`
-  launcher (not Waydroid's privileged container, not a Machines VM); it replaces the 2026-11-22 "Android only as a
-  Machines VM" decision. On 2026-12-07 the maintainer approved every LordOS hook for it (X1–X30, N2–N12, files
-  between LordOS and Android S1–S7) and its lifecycle (started on demand, frozen when idle, stopped after 10 minutes,
-  a per-app background exception, shown in the menu bar and Monitor, stopped on logout); each is recorded in
-  `AGENTS.md` when it is written. Android runs from our own image, `lordos-android` (LineageOS 23.2, Android 16),
-  built as TEST images: apps open as their own LordOS windows with LordOS frames, copy and paste work both ways.
-  Google Play only on the person's decision, never hosted by us. Done on the LordOS side, not yet released: Android
-  apps in the launcher and the Store, their icons through lord-media, the loading window; Settings → Android, the
-  admin.c hooks X1, X2, X3, X5, X11, X28, X12 and the lifecycle with its menu bar item (`feat/android-a1`). Left: the
-  other lord-server and admin.c hooks (X4 with X8), the Monitor row, the image's release signing, publishing and
-  package.
+  launcher (not Waydroid's privileged container, not a Machines VM); it replaced the 2026-11-22 "Android only as a
+  Machines VM" decision. Every LordOS hook for it is recorded in `AGENTS.md`. Android runs from our own image,
+  `lordos-android-image` (Android 17, from LineageOS 24.0), a package with its own versions
+  (`docs/ANDROID-IMAGE-PACKAGE.md`); the Store installs from F-Droid, IzzyOnDroid and vendors' own servers; microG is
+  opt-in. Google Play only on the person's decision, never hosted by us. Left:
+  - [ ] a run on real hardware (every check so far was on virtual machines without a graphics card);
+  - [ ] the graphics card for Android (`android-start` takes `gpu=`, nothing passes it yet);
+  - [ ] the camera and the location through LordOS's permissions (A3), apps built only for ARM (A2), arm64 (A4), the
+        Monitor row.
 - [ ] **Firewall, ask mode** (an alert on the first connection attempt, like a per-app network monitor).
 - [ ] **Accessibility:** screen reader, zoom, high contrast.
 - [ ] Full **demo video** (installation + tour, English voice-over with Spanish

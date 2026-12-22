@@ -1,12 +1,10 @@
-**La vista dividida está en desarrollo (la última versión publicada es la 0.8.10.2-beta).**
-
 ## En pocas palabras
 
 Archivos es el explorador de archivos propio de LordOS. Tiene pestañas, cuatro vistas (iconos, lista, columnas y galería), Vista rápida con la barra espaciadora, la Papelera, etiquetas, búsqueda, archivos comprimidos que se abren como carpetas, las computadoras y carpetas compartidas de tu red, carpetas remotas por SFTP, FTP y WebDAV, y tus cuentas en la nube. Todo cambio en el disco pasa por `lord.fs`, que solo escribe en tu carpeta personal y en tus propios discos.
 
 [[shot:0]]
 
-## Dos paneles lado a lado (en desarrollo)
+## Dos paneles lado a lado (desde la 0.8.10.3)
 
 Apretá **F3**, o elegí **Visualización → Vista dividida**, y la ventana muestra dos paneles lado a lado. Cada panel tiene su propia carpeta, su propio Atrás y Adelante, su propia vista y su propia selección. Una franja sobre cada panel dice qué carpeta muestra, y el panel en el que estás trabajando queda subrayado con el color de acento.
 

@@ -335,7 +335,7 @@ Context menu on files and folders of an account: **Keep on This Computer** / **F
     that account's mount with a size limit for one pass.
   - **Automatic**: when the disk holding the home has less than the threshold free (Settings → Cloud → "Free up space when this
     computer has less than 10 GB free", 5 to 100 GB, on by default), the least recently used clean, not kept files go first.
-  - **After an upload, only in the cloud** (#408, in development after 0.8.10.2): a file that went up through the mount and is not
+  - **After an upload, only in the cloud** (#408, since 0.8.10.3): a file that went up through the mount and is not
     in a kept folder is freed once its upload has fully ended: rclone reported it uploaded without error (`core/transferred`),
     its vfsMeta is not dirty, it is not in `vfs/queue`, not being sent, not open and not used in the last 10 s, and
     `operations/stat` finds the cloud's object with the cached copy's size (`cf_free_uploaded`). Until then, and if the cloud
