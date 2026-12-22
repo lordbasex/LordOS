@@ -257,7 +257,7 @@
   "confirm.pasteMore": "at {count} pa",
   "net.pickShare": "Piliin ang folder na kokonektahan.",
   "net.badLogin": "Hindi tinanggap ang user o password na iyan.",
-  "net.noGuest": "Hindi tumatanggap ng guest ang computer na ito.",
+  "net.noGuestList": "Hindi ipinapakita ng computer na ito ang mga folder nito sa mga bisita. I-type ang pangalan ng folder para kumonekta bilang bisita.",
   "net.cantList": "Hindi mailista dito ng computer na ito ang mga folder nito. I-type ang pangalan ng folder.",
   "connect.recent": "Kamakailan",
   "connect.services": "Mga Serbisyo",

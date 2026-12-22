@@ -174,7 +174,52 @@ static int smb_exchange(int fd, const uint8_t *out, size_t n, SmbMsg *m, long lo
     }
 }
 
-static void smb_job(uint32_t id, const char *ip, int fd) {
+/* IPC$, srvsvc and NetrShareEnum on session sid, unsigned: the number of shares, or -1 */
+static int smb_share_list(int fd, const char *ip, uint64_t sid, uint64_t *mid, uint8_t *tx, size_t cap, LanShare *shares, long long deadline) {
+    SmbMsg m;
+    if (smb_exchange(fd, tx, smb_tree_connect(tx, cap, (*mid)++, sid, ip), &m, deadline) || m.status) return -1;
+    uint32_t tree = m.tree;
+    uint8_t fid[16];
+    if (smb_exchange(fd, tx, smb_create_pipe(tx, cap, (*mid)++, sid, tree), &m, deadline) || smb_create_reply(&m, fid)) return -1;
+    uint8_t dce[256];
+    const uint8_t *o;
+    size_t ol;
+    if (smb_exchange(fd, tx, smb_pipe_ioctl(tx, cap, (*mid)++, sid, tree, fid, dce, dce_bind(dce, sizeof dce)), &m, deadline) ||
+        smb_ioctl_reply(&m, &o, &ol) || dce_bind_ack(o, ol)) return -1;
+    if (smb_exchange(fd, tx, smb_pipe_ioctl(tx, cap, (*mid)++, sid, tree, fid, dce, dce_share_enum(dce, sizeof dce, ip)), &m, deadline) ||
+        smb_ioctl_reply(&m, &o, &ol)) return -1;
+    return dce_share_reply(o, ol, shares, LAN_MAX_LIST);
+}
+
+/* The server's Guest account with an empty password, on the same connection (a new session): Windows with
+ * password-protected sharing off lets guests in this way and refuses anonymous sessions (GitHub #390). Nothing
+ * secret is in it, so nothing is signed; a server that requires signing can't take a guest anyway. The session id,
+ * or 0 if it refused. */
+static uint64_t smb_guest_session(int fd, const char *ip, uint64_t *mid, uint8_t *tx, size_t cap, long long deadline) {
+    uint8_t blob[4096], neg[64], rnd[24], key[16];
+    if (getrandom(rnd, sizeof rnd, 0) != sizeof rnd) return 0;
+    size_t bl = ntlm_user_negotiate(blob, sizeof blob), nl = bl;
+    if (!bl || nl > sizeof neg) return 0;
+    memcpy(neg, blob, nl);
+    SmbMsg m;
+    const uint8_t *sb;
+    size_t sl;
+    unsigned flags;
+    if (smb_exchange(fd, tx, smb_session_setup(tx, cap, (*mid)++, 0, blob, bl), &m, deadline) || m.status != SMB_STATUS_MORE ||
+        smb_session_reply(&m, &sb, &sl, &flags) || !sb) return 0;
+    uint64_t sid = m.session;
+    char spn[80];
+    snprintf(spn, sizeof spn, "cifs/%s", ip);
+    bl = ntlm_user_auth(blob, sizeof blob, neg, nl, sb, sl, "Guest", "", "", spn, rnd, key);
+    explicit_bzero(key, sizeof key);
+    if (!bl || smb_exchange(fd, tx, smb_session_setup(tx, cap, (*mid)++, sid, blob, bl), &m, deadline) || m.status ||
+        smb_session_reply(&m, &sb, &sl, &flags)) return 0;
+    return sid;
+}
+
+/* guest: the person asked to go in as a guest (LQ_SMB_GUEST), so a refused anonymous session is followed by the
+ * Guest account; a pass over the network (LQ_SMB) only tries the anonymous one */
+static void smb_job(uint32_t id, const char *ip, int fd, int guest) {
     static uint8_t tx[8192];
     long long deadline = now_ms() + JOB_MS;
     char name[128] = "", domain[64] = "";
@@ -195,22 +240,19 @@ static void smb_job(uint32_t id, const char *ip, int fd) {
     if (ntlm_challenge_names(sb, sl, name, sizeof name, domain, sizeof domain)) goto done;
     bl = ntlm_anonymous_auth(blob, sizeof blob);
     session = "refused";
-    if (smb_exchange(fd, tx, smb_session_setup(tx, sizeof tx, mid++, sid, blob, bl), &m, deadline) || m.status) goto done;
-    if (smb_session_reply(&m, &sb, &sl, &flags)) goto done;
+    if (smb_exchange(fd, tx, smb_session_setup(tx, sizeof tx, mid++, sid, blob, bl), &m, deadline) || m.status) goto guest;
+    if (smb_session_reply(&m, &sb, &sl, &flags)) goto guest;
     session = flags & 1 ? "guest" : "anonymous";
-    if (smb_exchange(fd, tx, smb_tree_connect(tx, sizeof tx, mid++, sid, ip), &m, deadline) || m.status) goto done;
-    uint32_t tree = m.tree;
-    uint8_t fid[16];
-    if (smb_exchange(fd, tx, smb_create_pipe(tx, sizeof tx, mid++, sid, tree), &m, deadline) || smb_create_reply(&m, fid)) goto done;
-    uint8_t dce[256];
-    const uint8_t *o;
-    size_t ol;
-    if (smb_exchange(fd, tx, smb_pipe_ioctl(tx, sizeof tx, mid++, sid, tree, fid, dce, dce_bind(dce, sizeof dce)), &m, deadline) ||
-        smb_ioctl_reply(&m, &o, &ol) || dce_bind_ack(o, ol)) goto done;
-    if (smb_exchange(fd, tx, smb_pipe_ioctl(tx, sizeof tx, mid++, sid, tree, fid, dce, dce_share_enum(dce, sizeof dce, ip)), &m, deadline) ||
-        smb_ioctl_reply(&m, &o, &ol)) goto done;
-    count = dce_share_reply(o, ol, shares, LAN_MAX_LIST);
-    if (count < 0) count = 0; else listed = 1;
+    count = smb_share_list(fd, ip, sid, &mid, tx, sizeof tx, shares, deadline);
+    if (count >= 0) { listed = 1; goto done; }
+guest:
+    count = 0;
+    if (guest && (sid = smb_guest_session(fd, ip, &mid, tx, sizeof tx, deadline))) {
+        session = "guest";
+        count = smb_share_list(fd, ip, sid, &mid, tx, sizeof tx, shares, deadline);
+        if (count >= 0) listed = 1;
+    }
+    if (count < 0) count = 0;
 done:;
     JBuf b;
     jb_init(&b);
@@ -384,10 +426,11 @@ int main(void) {
         case LQ_END: doc_msg_free(&m); return 0;
         case LQ_MDNS: if (m.json) mdns_in(m.json, m.len); break;
         case LQ_MDNS_END: mdns_end(m.h.id); break;
-        case LQ_SMB: {
+        case LQ_SMB:
+        case LQ_SMB_GUEST: {
             /* the address only names the server in the protocol's own paths; lord-server sends it */
             char ip[16] = "";
-            if (fd >= 0 && m.json && m.len < sizeof ip) { memcpy(ip, m.json, m.len); ip[m.len] = 0; smb_job(m.h.id, ip, fd); }
+            if (fd >= 0 && m.json && m.len < sizeof ip) { memcpy(ip, m.json, m.len); ip[m.len] = 0; smb_job(m.h.id, ip, fd, m.h.op == LQ_SMB_GUEST); }
             else fail(m.h.id, "bad-request");
             break;
         }

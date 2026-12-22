@@ -257,7 +257,7 @@
   "confirm.pasteMore": "és még {count}",
   "net.pickShare": "Válassza ki, melyik mappához csatlakozzon.",
   "net.badLogin": "A felhasználónév vagy a jelszó nem elfogadható.",
-  "net.noGuest": "Ez a számítógép nem fogad vendégeket.",
+  "net.noGuestList": "Ez a számítógép nem mutatja meg a mappáit a vendégeknek. Írja be a mappa nevét, hogy vendégként csatlakozzon.",
   "net.cantList": "Ez a számítógép itt nem tudta felsorolni a mappáit. Írja be a mappa nevét.",
   "connect.recent": "Legutóbbiak",
   "connect.services": "Szolgáltatások",

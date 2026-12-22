@@ -257,7 +257,7 @@
   "confirm.pasteMore": "ve {count} tane daha",
   "net.pickShare": "Bağlanılacak klasörü seçin.",
   "net.badLogin": "Bu kullanıcı veya parola kabul edilmedi.",
-  "net.noGuest": "Bu bilgisayar konuk kabul etmiyor.",
+  "net.noGuestList": "Bu bilgisayar klasörlerini konuklara göstermiyor. Konuk olarak bağlanmak için klasörün adını yazın.",
   "net.cantList": "Bu bilgisayar klasörlerini burada listeleyemedi. Klasörün adını yazın.",
   "connect.recent": "Son kullanılanlar",
   "connect.services": "Hizmetler",

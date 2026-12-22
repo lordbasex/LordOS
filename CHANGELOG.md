@@ -199,6 +199,38 @@ In development (the latest release is 0.8.10.2-beta).
   The hint now takes both numbers from the package engine's plan of the two packages and their dependencies
   (`androidTurnOnSize`, `lord.pkg.plan`: "602 MB to download, 2.5 GB once installed" on the test VM), and says it
   without numbers ("which takes a few GB once installed") when the plan can't, in all 35 languages.
+- **Files: a desktop system's shares open as a guest (GitHub #390, #366).** "Connect as guest" sent only an anonymous session
+  (the kernel's `guest` mount option is ignored by the kernel itself, so the mount had no name and no password).
+  The common desktop system never lets an anonymous session reach a share; with password-protected sharing off it lets
+  guests in through its Guest account, which is what Kubuntu's client does. Now, when the anonymous session is refused, `lord-lan` lists
+  the shares through the server's `Guest` account with an empty password on the same connection (a new helper request,
+  `LQ_SMB_GUEST`, only when the person pressed "As guest"; a pass over the network still only tries the anonymous
+  session), and `share-mount` mounts with `username=Guest` and no password after a refused anonymous mount (`EACCES`,
+  `EPERM`, `EKEYREJECTED`, or `EKEYREVOKED`, the kernel's answer to a disabled account, which now also reads "denied").
+  "Guest" is a fixed name, never the person's. A list refused to guests no longer ends the sheet with "This computer
+  does not accept guests": it asks for the folder's name and the mount tries, because desktop systems and Samba often refuse
+  the list (IPC$) to guests while they let them into a folder (new string `files.net.noGuestList` in every language;
+  `files.net.noGuest` is gone). `build/lan-guest-test` plays a desktop system's server that refuses the anonymous session and
+  takes the Guest account; against Samba 4.22 on a PROXMOX2 test machine the mount went in as Guest and wrote. Not yet
+  tried against a real desktop system's share.
+- **Files: a folder on a slow SMB share is no longer shown read-only (GitHub #491).** `lord.fs.stat` asks a share
+  whether it answers before going in (`fsops_share_down`, at most 800 ms, and at once "down" for every other call while
+  that question is pending); when the share was slow or merely busy, it fell back to its read-only answer, so Files
+  showed "This folder is read-only" and refused to copy while the Terminal wrote there fine. That fallback also walked
+  into the share with `realpath`, the wait `fsops_share_down` spares the interface's thread. It now answers "doesn't
+  answer" as `lord.fs.list` does, and Files leaves the folder's writability unknown instead of read-only. Reproduced
+  against Samba on a PROXMOX2 test machine with a delayed link: a share at 300 ms per round trip read as `writable:false`
+  whenever another `lord.fs` call was asking at the same time, and at 1 s per round trip always; with the fix neither.
+  Not changed: the kernel's client still takes the write bits off a folder the server marks read-only (an attribute the
+  server's own system ignores on folders), and the mount keeps enforcing the session user's 0600/0700 permissions; the
+  `noperm` option that would lift that was left out because it lets any local user who reaches the folder use the
+  session's credentials (`build/share-opts-test` checks it never appears).
+- **Files and Terminal: a share shows its server's name, not its address (GitHub #490).** Only the sidebar
+  and the window's title used the name; the tabs, the path bar and the read-only dialog showed "docs on
+  192.168.1.25". They use the name now too, and a Terminal opened in a share names its tab and window after the server
+  and its status bar's folder (the shell's own title gets the address replaced by the name; `sdk/sharename.js`, shared
+  with Files). Not done: the shell's prompt still shows the folder's real path, which carries the address because
+  share-mount never resolves a name as root.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of

@@ -23,6 +23,20 @@ build/lan-test: $(LAN_TEST_SRC) $(wildcard src/lan/*.h) src/print/mdns.h
 	$(CC) $(CPPFLAGS) -DMDNS_PARSE_ONLY $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ $(LAN_TEST_SRC)
 	./$@ || { rm -f $@; exit 1; }
 
+# lord-lan's "As guest" against a fake Windows server: the Guest account after a refused anonymous session (GitHub #390)
+test: build/lan-guest-test
+build/lan-guest-test: tests/lan_guest_test.c src/doc/wire.c src/lan/lanparse.h src/lan/lanproto.h build/lord-lan
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/lan_guest_test.c src/doc/wire.c
+	./$@ || { rm -f $@; exit 1; }
+
+# share-mount's SMB options without a kernel: never noperm, the guest's two tries (GitHub #390)
+test: build/share-opts-test
+build/share-opts-test: tests/share_opts_test.c src/lan/share_admin.c src/lan/lanaddr.c src/lan/share_admin.h src/lan/lanaddr.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=c11 -o $@ tests/share_opts_test.c src/lan/lanaddr.c
+	./$@ || { rm -f $@; exit 1; }
+
 # the programs rconnect runs: deadline, read-only system, no TCP when offline
 test: build/rconnect-run-test
 RCONNECT_RUN_SRC := tests/rconnect_run_test.c src/lan/rconnect_run.c src/sec/sandbox.c src/sec/cgroup.c

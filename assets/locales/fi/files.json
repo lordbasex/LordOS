@@ -257,7 +257,7 @@
   "confirm.pasteMore": "ja {count} muuta",
   "net.pickShare": "Valitse kansio, johon yhdistetään.",
   "net.badLogin": "Käyttäjää tai salasanaa ei hyväksytty.",
-  "net.noGuest": "Tämä tietokone ei hyväksy vieraita.",
+  "net.noGuestList": "Tämä tietokone ei näytä kansioitaan vieraille. Kirjoita kansion nimi, niin voit yhdistää vieraana.",
   "net.cantList": "Tämä tietokone ei voinut luetella kansioitaan tässä. Kirjoita kansion nimi.",
   "connect.recent": "Viimeisimmät",
   "connect.services": "Palvelut",

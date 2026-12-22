@@ -265,7 +265,7 @@
   "confirm.pasteMore": "ir dar {count}",
   "net.pickShare": "Pasirinkite aplanką, prie kurio jungtis.",
   "net.badLogin": "Šis naudotojas arba slaptažodis nepriimtas.",
-  "net.noGuest": "Šis kompiuteris nepriima svečių.",
+  "net.noGuestList": "Šis kompiuteris svečiams nerodo savo aplankų. Įveskite aplanko pavadinimą, kad prisijungtumėte kaip svečias.",
   "net.cantList": "Šis kompiuteris čia negalėjo pateikti savo aplankų sąrašo. Įveskite aplanko pavadinimą.",
   "connect.recent": "Naujausi",
   "connect.services": "Paslaugos",

@@ -249,7 +249,7 @@
   "confirm.pasteMore": "và {count} mục khác",
   "net.pickShare": "Chọn thư mục để kết nối.",
   "net.badLogin": "Người dùng hoặc mật khẩu không được chấp nhận.",
-  "net.noGuest": "Máy tính này không chấp nhận khách.",
+  "net.noGuestList": "Máy tính này không hiển thị thư mục của nó cho khách. Nhập tên thư mục để kết nối với tư cách khách.",
   "net.cantList": "Máy tính này không thể liệt kê thư mục tại đây. Hãy nhập tên thư mục.",
   "connect.recent": "Gần đây",
   "connect.services": "Dịch vụ",

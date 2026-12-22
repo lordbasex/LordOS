@@ -257,7 +257,7 @@
   "confirm.pasteMore": "und {count} weitere",
   "net.pickShare": "Wähle den Ordner, mit dem du dich verbinden möchtest.",
   "net.badLogin": "Dieser Benutzer oder dieses Passwort wurde nicht akzeptiert.",
-  "net.noGuest": "Dieser Computer akzeptiert keine Gäste.",
+  "net.noGuestList": "Dieser Computer zeigt Gästen seine Ordner nicht. Gib den Namen des Ordners ein, um dich als Gast zu verbinden.",
   "net.cantList": "Dieser Computer konnte seine Ordner hier nicht auflisten. Gib den Namen des Ordners ein.",
   "connect.recent": "Zuletzt",
   "connect.services": "Dienste",

@@ -257,7 +257,7 @@
   "confirm.pasteMore": "i {count} més",
   "net.pickShare": "Tria la carpeta a la qual vols connectar-te.",
   "net.badLogin": "No s’ha acceptat aquest usuari o contrasenya.",
-  "net.noGuest": "Aquest ordinador no accepta convidats.",
+  "net.noGuestList": "Aquest ordinador no mostra les seves carpetes als convidats. Escriu el nom de la carpeta per connectar-te com a convidat.",
   "net.cantList": "Aquest ordinador no ha pogut mostrar aquí les seves carpetes. Escriu el nom de la carpeta.",
   "connect.recent": "Recents",
   "connect.services": "Serveis",

@@ -257,7 +257,7 @@
   "confirm.pasteMore": "en nog {count}",
   "net.pickShare": "Kies de map waarmee je verbinding wilt maken.",
   "net.badLogin": "Die gebruiker of dat wachtwoord is niet geaccepteerd.",
-  "net.noGuest": "Deze computer accepteert geen gasten.",
+  "net.noGuestList": "Deze computer toont zijn mappen niet aan gasten. Typ de naam van de map om als gast verbinding te maken.",
   "net.cantList": "Deze computer kon zijn mappen hier niet tonen. Typ de naam van de map.",
   "connect.recent": "Recent",
   "connect.services": "Services",

@@ -399,9 +399,16 @@ same `share-mount`. *Remember the password* keeps it for the server (service `sm
 `cifs` and `nfs` clients do the work through the new mount API, one `fsconfig()` per option: no option string, no
 program, no shell. **No package is needed** beyond the kernel's modules: `cifs-utils` and `nfs-common` are not used
 (Debian's and the Pi kernel both ship the modules; the client side was tested on Debian's). Addresses are IPv4 and private, never names, so nothing
-resolves as root. SMB tries the password given, or the guest; NFS tries 4.2, 4.1, 4.0 and 3 (`nolock`, without
+resolves as root. SMB tries the password given, or the guest: first the anonymous session (no name, no password), then, when the server refuses it, the server's `Guest` account with an empty password, a fixed name that is never the person's, which is how Windows lets guests in once password-protected sharing is off (it never lets an anonymous session reach a share; GitHub #390). NFS tries 4.2, 4.1, 4.0 and 3 (`nolock`, without
 `rpc.statd` its locks stay local), `sec=sys`, and has no sign-in: the server decides by address. The folder is
-`/media/<user>/<share> on <address>`, `nosuid,nodev`; on SMB the files are the session user's, 0600 and 0700.
+`/media/<user>/<share> on <address>`, `nosuid,nodev`; on SMB the files are the session user's, 0600 and 0700. The client keeps enforcing those permissions and never gets `noperm`, which would let any local user who reaches the folder use the session's credentials (`build/share-opts-test`). One limit comes with that: the kernel's client takes the write bits off every item the server marks read-only, folders included, though the server's own system ignores that attribute on folders, so nothing can be written in such a folder from this computer (seen against Samba with a folder marked `+r`).
+
+The folder keeps the server's address in its name (no name is resolved as root), so Files shows it under the name the
+server was found or typed under, kept by address in `settings.netHostNames` (`sdk/sharename.js`): in the sidebar, the
+window's title, its tabs and the path bar, and the Terminal's tab and window title in that folder, where the shell's own
+title has the address replaced by the name (#490). The shell's prompt still shows the folder's real path.
+
+"Connect as guest" first lists the shares the same way: the anonymous session in `lord-lan`, and, only because the person asked to go in as a guest (`LQ_SMB_GUEST`), the `Guest` account with an empty password on the same connection, unsigned (nothing in it is secret; a server that requires signing can't take a guest). A pass over the network (`LQ_SMB`) never signs in as anyone. Windows and Samba often refuse the list to guests (IPC$) while they let them into a folder, so a refused list no longer ends the sheet: it asks for the folder's name and the mount tries (`files.net.noGuestList`). `build/lan-guest-test` plays a Windows server that refuses the anonymous session and takes the Guest account.
 
 The password goes from the sheet to the action with `{ quiet: true }` and from there to one `fsconfig()`, and is
 wiped; it was not in `/proc/mounts`, the session's log, the journal or any command line. *Remember the password*
@@ -415,7 +422,7 @@ session that has this mount. So `fsops_share_down` runs in `resolve_readable`, `
 `resolve_target`, before `realpath`: a thread of its own asks the server (`statvfs`), the caller waits at most 800 ms,
 and while that question hangs the share counts as down at once. With the same dead link the thread was never
 blocked again (24 samples, one a second, all in `poll`), and the page shows "The computer sharing this does not
-answer". `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves out a share that doesn't answer.
+answer". `lord.fs.stat` answers the same for a share that didn't answer in time instead of describing the folder read-only, which also walked into the share with `realpath`; Files leaves the folder's writability unknown then, not read-only (#491). `fs_volumes` no longer calls `statvfs` on shares, and the Trash leaves out a share that doesn't answer.
 Left open: a server that dies inside the 3 seconds an answer is trusted, and paths other than `lord.fs`'s (Quick
 Preview's helpers, thumbnails) opened right after it, can still block for the kernel's time.
 
@@ -467,6 +474,7 @@ app's cgroup, and reconnects from a kernel thread, so it can't be a firewall app
 | Share list, export list | test server on VM 125 | Samba's `Public` and `Private`, its export; reached over a veth to a network namespace, not over the LAN |
 | `share-mount` / `share-unmount` | VM 125 (kernel 6.12) against that server | guest, password, wrong password (`share.denied`), NFS 4.2, writing as the user, refusals (public address, `..`, a folder that isn't a share) |
 | The page and the sheet in a real `lord-server` | VM 125, a private headless session (as root with `--user`, so with the admin helper), built with `LAN_ANY_LINK` so the veth counted | the list, Connect as guest, with a typed password, NFS, ⏏, the keyring's "not remembered" note, a dead server |
+| Guest, and a slow share (#390, #491; in development) | a PROXMOX2 test machine (kernel 7.0), Samba 4.22 in a private network namespace; `build/lan-guest-test` | the Guest account after a refused anonymous session (mount and write), the anonymous session still first, a share delayed with `netem` (300 ms per round trip with another call asking, and 1 s) no longer stat'd read-only, a wrong password and a guest with nowhere to go refused, another local user can't reach the mount; the list through Guest only against the fake server (Samba refuses IPC$ to guests whenever it refuses anonymous sessions) |
 | Parsers | `build/lan-test` under ASan/UBSan | every format against crafted, truncated and 40,000 damaged answers |
 
 **Not tested:** a real SMB or NFS server on the LAN (the only ones there refuse anonymous sessions, and the

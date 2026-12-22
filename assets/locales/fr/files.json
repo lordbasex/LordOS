@@ -257,7 +257,7 @@
   "confirm.pasteMore": "et {count} de plus",
   "net.pickShare": "Choisissez le dossier auquel vous connecter.",
   "net.badLogin": "Cet utilisateur ou ce mot de passe n’a pas été accepté.",
-  "net.noGuest": "Cet ordinateur n’accepte pas les invités.",
+  "net.noGuestList": "Cet ordinateur ne montre pas ses dossiers aux invités. Saisissez le nom du dossier pour vous connecter en tant qu’invité.",
   "net.cantList": "Cet ordinateur n’a pas pu lister ses dossiers ici. Saisissez le nom du dossier.",
   "connect.recent": "Récents",
   "connect.services": "Services",

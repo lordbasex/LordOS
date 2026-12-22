@@ -265,7 +265,7 @@
   "confirm.pasteMore": "i jeszcze {count}",
   "net.pickShare": "Wybierz folder, z którym chcesz się połączyć.",
   "net.badLogin": "Nie zaakceptowano tego użytkownika lub hasła.",
-  "net.noGuest": "Ten komputer nie przyjmuje gości.",
+  "net.noGuestList": "Ten komputer nie pokazuje swoich folderów gościom. Wpisz nazwę folderu, aby połączyć się jako gość.",
   "net.cantList": "Ten komputer nie mógł tu wyświetlić swoich folderów. Wpisz nazwę folderu.",
   "connect.recent": "Ostatnie",
   "connect.services": "Usługi",

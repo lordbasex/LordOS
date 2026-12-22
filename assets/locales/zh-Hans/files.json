@@ -249,7 +249,7 @@
   "confirm.pasteMore": "以及另外 {count} 个",
   "net.pickShare": "选择要连接的文件夹。",
   "net.badLogin": "该用户或密码未被接受。",
-  "net.noGuest": "这台电脑不接受客人。",
+  "net.noGuestList": "这台计算机不向访客显示其文件夹。输入文件夹的名称以访客身份连接。",
   "net.cantList": "这台电脑无法在这里列出其文件夹。请输入文件夹的名称。",
   "connect.recent": "最近",
   "connect.services": "服务",

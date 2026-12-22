@@ -257,7 +257,7 @@
   "confirm.pasteMore": "və daha {count}",
   "net.pickShare": "Qoşulmaq üçün qovluğu seçin.",
   "net.badLogin": "Bu istifadəçi adı və ya parol qəbul edilmədi.",
-  "net.noGuest": "Bu kompüter qonaqları qəbul etmir.",
+  "net.noGuestList": "Bu kompüter qovluqlarını qonaqlara göstərmir. Qonaq kimi qoşulmaq üçün qovluğun adını yazın.",
   "net.cantList": "Bu kompüter qovluqlarını burada göstərə bilmədi. Qovluğun adını yazın.",
   "connect.recent": "Son",
   "connect.services": "Xidmətlər",

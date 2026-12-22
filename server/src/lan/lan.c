@@ -618,7 +618,7 @@ static void *list_thread(void *arg) {
             jb_str(&b, lq.password);
             jb_raw(&b, "}");
         }
-        int rc = b.oom ? -1 : doc_send(sock, guest ? LQ_SMB : LQ_SMB_AUTH, 1, b.p, b.n, &fd, 1);
+        int rc = b.oom ? -1 : doc_send(sock, guest ? LQ_SMB_GUEST : LQ_SMB_AUTH, 1, b.p, b.n, &fd, 1);
         if (b.p) explicit_bzero(b.p, b.cap);
         jb_free(&b);
         close(fd);

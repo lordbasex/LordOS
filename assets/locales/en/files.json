@@ -257,7 +257,7 @@
   "confirm.pasteMore": "and {count} more",
   "net.pickShare": "Choose the folder to connect to.",
   "net.badLogin": "That user or password was not accepted.",
-  "net.noGuest": "This computer does not accept guests.",
+  "net.noGuestList": "This computer doesn’t show its folders to guests. Type the folder’s name to connect as a guest.",
   "net.cantList": "This computer could not list its folders here. Type the folder’s name.",
   "connect.recent": "Recent",
   "connect.services": "Services",

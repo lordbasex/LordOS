@@ -249,7 +249,7 @@
   "confirm.pasteMore": "以及另外 {count} 個",
   "net.pickShare": "選擇要連線的資料夾。",
   "net.badLogin": "該使用者或密碼不被接受。",
-  "net.noGuest": "這台電腦不接受訪客。",
+  "net.noGuestList": "這台電腦不向訪客顯示其資料夾。輸入資料夾的名稱以訪客身分連線。",
   "net.cantList": "這台電腦無法在這裡列出其資料夾。請輸入資料夾的名稱。",
   "connect.recent": "最近",
   "connect.services": "服務",

@@ -129,7 +129,10 @@ registerDockActions('files', () => {
 const argView = (args) => (VIEWS.includes(args?.view) ? args.view : null);
 
 const tagName = (color) => filesPrefs().tagNames[color]?.trim() || tr(`files.tag.${color}`);
-function locTitle(loc, dirs) {
+// a mounted share's own folder ("<share> on <address>", share_leaf) under the name its server is known by (GitHub #490),
+// wherever a folder is named: the window, its tabs, the path bar
+const shareRootTitle = (path, volumes) => { const v = (volumes || []).find((x) => x.path === path && isShareFs(x.fs)); return v ? shareTitle(v.name) : null; };
+function locTitle(loc, dirs, volumes) {
   switch (loc.type) {
     case 'recent': return tr('files.place.recent');
     case 'apps': return tr('files.place.apps');
@@ -141,6 +144,8 @@ function locTitle(loc, dirs) {
     default: {
       if (loc.path === fs.home()) return tr('files.place.home');
       if (loc.path === '/') return computerName();
+      const share = shareRootTitle(loc.path, volumes);
+      if (share) return share;
       const d = dirs.find((x) => x.path === loc.path);
       return d ? tr(`files.place.${d.label}`) : fs.basename(loc.path);
     }
@@ -446,7 +451,8 @@ export default function Files() {
     let live = true;
     const dir = curDir;
     const put = (p) => { if (live) setRemoteInfo((x) => ({ ...(x && x.path === dir ? x : { path: dir }), ...p })); };
-    fs.statAsync(dir).then((s) => put({ writable: !!(s && s.writable) }), () => put({ writable: false }));
+    // a share that doesn't answer in time leaves it unknown, not read-only (GitHub #491): its listing says it is down
+    fs.statAsync(dir).then((s) => put({ writable: !!(s && s.writable) }), () => put({ writable: null }));
     // not in a cloud account: its status bar tells its own space, and statfs there waits for the provider
     if (!curAcc && !dir.includes('/.local/share/lordos/remote/')) fs.freeAsync(dir).then((f) => put({ free: f }), () => {});
     return () => { live = false; };
@@ -460,8 +466,8 @@ export default function Files() {
   // why it is only browsed (GitHub #139): a bar says so, and an action that would change it says why instead of doing
   // nothing; lord.fs's rules are not widened (server/src/fsops.c)
   const roWhy = readOnlyWhy(curDir, readOnly, fs.home(), userName());
-  // a place's name: a mounted share by its own name, else locTitle (both panes of the split view use it)
-  const placeTitle = (l) => { const v = l.type === 'dir' ? volumes.find((x) => x.path === l.path && isShareFs(x.fs)) : null; return v ? shareTitle(v.name) : locTitle(l, dirs); };
+  // a place's name: a mounted share by its own name, else locTitle's (both panes of the split view use it)
+  const placeTitle = (l) => locTitle(l, dirs, volumes);
   const title = placeTitle(loc);
 
   const viewOf = (l) => { const k = viewKey(l); return { ...viewFor(filesPrefs(), l), sortChosen: !!k && !!filesPrefs().folderViews[k] }; };
@@ -582,7 +588,7 @@ export default function Files() {
   // to change it (the Terminal there), instead of being greyed out or doing nothing. true when it was shown.
   const blocked = (why = roWhy, dir = curDir) => {
     if (!why || !dir) return false;
-    setConfirm({ text: tr('files.readOnly.title', { name: fs.basename(dir) }), detail: tr(`files.readOnly.${why}`), ok: tr('files.menu.openTerminal'),
+    setConfirm({ text: tr('files.readOnly.title', { name: shareRootTitle(dir, volumes) || fs.basename(dir) }), detail: tr(`files.readOnly.${why}`), ok: tr('files.menu.openTerminal'),
       run: () => openTerminal(dir) });
     return true;
   };
@@ -1424,7 +1430,7 @@ export default function Files() {
   const job = jobs[0];
   const crumbs = (() => {
     if (loc.type !== 'dir') return [{ label: title, loc }];
-    return pathCrumbs(loc.path, fs.home()).map((c) => ({ label: c.home ? tr('files.place.home') : c.label, loc: { type: 'dir', path: c.path } }));
+    return pathCrumbs(loc.path, fs.home()).map((c) => ({ label: c.home ? tr('files.place.home') : shareRootTitle(c.path, volumes) || c.label, loc: { type: 'dir', path: c.path } }));
   })();
   const sideSel = (l) => sameLoc(l, baseLoc) && !debounced;
   const dirLoc = (p) => ({ type: 'dir', path: p });
@@ -1690,7 +1696,7 @@ export default function Files() {
             <Text style={{ fontSize: typeScale.callout, color: t.textDim, marginHorizontal: spacing.xs }}>{tr('files.searchIn')}</Text>
             {(baseLoc.type === 'dir' ? ['home', 'here'] : ['home']).map((sc) => (
               <ScopeChip key={sc} t={t} on={scope === sc || baseLoc.type !== 'dir'} onClick={() => { setScope(sc); setPrefs({ lastScope: sc }); }}
-                label={sc === 'here' ? `“${locTitle(baseLoc, dirs)}”` : tr('files.place.home')} />
+                label={sc === 'here' ? `“${locTitle(baseLoc, dirs, volumes)}”` : tr('files.place.home')} />
             ))}
             {searchAcc && cs && (cs.busy || !cs.complete) ? (
               <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -1732,7 +1738,7 @@ export default function Files() {
                 <View onClick={(ev) => { ev.stopPropagation(); closeTab(i); }} style={{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ fontSize: 9, color: t.textDim }}>✕</Text>
                 </View>
-                <Text style={{ flex: 1, fontSize: typeScale.callout, fontWeight: i === active ? 600 : 400, color: i === active ? t.text : t.textDim, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{locTitle(x.loc, dirs)}</Text>
+                <Text style={{ flex: 1, fontSize: typeScale.callout, fontWeight: i === active ? 600 : 400, color: i === active ? t.text : t.textDim, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{locTitle(x.loc, dirs, volumes)}</Text>
                 <View style={{ width: 16 }} />
               </View>
               )}</DropHot>

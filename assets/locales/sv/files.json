@@ -257,7 +257,7 @@
   "confirm.pasteMore": "och {count} till",
   "net.pickShare": "Välj mappen att ansluta till.",
   "net.badLogin": "Den användaren eller det lösenordet godkändes inte.",
-  "net.noGuest": "Den här datorn tar inte emot gäster.",
+  "net.noGuestList": "Den här datorn visar inte sina mappar för gäster. Skriv mappens namn för att ansluta som gäst.",
   "net.cantList": "Den här datorn kunde inte lista sina mappar här. Skriv mappens namn.",
   "connect.recent": "Senaste",
   "connect.services": "Tjänster",
