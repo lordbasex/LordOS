@@ -1061,6 +1061,7 @@
   "drop.skipped": "Thư mục bị bỏ qua: {count}",
   "cfg.transfer": "Thư mục trao đổi",
   "cfg.transferNote": "Một thư mục của máy tính này để chuyển tệp vào và ra khỏi máy ảo với tốc độ tối đa: những gì bạn thả lên cửa sổ của máy ảo đi qua thư mục này, và những gì máy ảo lưu vào đó hiện ra ở đây. Trong máy ảo Linux, đó là thư mục LordOS trong thư mục nhà của mỗi người. Máy ảo chỉ ghi vào đó nếu bạn cho phép; không có gì bên trong tự mở hay tự chạy. Máy ảo dùng thêm một chút bộ nhớ của máy tính này khi chạy cùng thư mục này.",
+  "cfg.transferNeedsAgent": "Cần tác tử khách: bật nó sẽ bật cả tác tử, và tắt tác tử sẽ tắt nó.",
   "xferAsk.title": "Cho phép “{name}” ghi vào thư mục chuyển tệp của nó?",
   "xferAsk.text": "Khi đó {name} có thể lưu tệp vào thư mục chuyển tệp của nó trên máy tính này. Những gì nó lưu được cách ly: không gì nó ghi có thể chạy như chương trình ở đây, và Tệp đánh dấu mỗi tệp là đến từ {name}. Bạn có thể đổi điều này trong Cấu hình → Chia sẻ.",
   "xferAsk.write": "Cho phép ghi",

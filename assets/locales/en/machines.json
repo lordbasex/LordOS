@@ -1061,6 +1061,7 @@
   "drop.skipped": "Folders left out: {count}",
   "cfg.transfer": "Transfer folder",
   "cfg.transferNote": "A folder of this computer for moving files to and from the machine at full speed: what you drop on its window goes through it, and what the machine saves in it shows up here. In a Linux machine it's the LordOS folder in each person's home folder. The machine writes in it only if you allow it; nothing in it is opened or run by itself. The machine uses a little more of this computer's memory while it runs with it.",
+  "cfg.transferNeedsAgent": "It needs the guest agent: turning it on turns the agent on too, and turning the agent off turns it off.",
   "xferAsk.title": "Let “{name}” write into its transfer folder?",
   "xferAsk.text": "{name} can then save files into its transfer folder on this computer. What it saves stays in quarantine: nothing it writes can run as a program here, and Files marks each file as coming from {name}. You can change this in Configure → Sharing.",
   "xferAsk.write": "Allow Writing",

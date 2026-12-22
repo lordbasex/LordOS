@@ -1900,18 +1900,25 @@ void js_hw_event(const char *kind, const char *json) {
     drain_jobs();
 }
 
-/* Privileged helper responses: kind = LOG | OK | ERR. */
+/* Privileged helper responses: kind = LOG | OK | ERR. The promise jobs they leave (React's render of what a line
+ * changed) run once for all the lines of a read, at js_admin_events_done: a job's progress lines arrive several a
+ * second, and dpkg's output many more while it unpacks. Until 0.8.10.3 each line ran them, so the Store drew itself
+ * again for every line from inside admin_dispatch (#498: a 0.8.9 guest's desktop froze there while it updated to
+ * 0.8.10.1, until the watchdog stopped the render halfway). */
 void js_admin_event(int id, const char *kind, const char *text) {
     if (js_vm_admin_reply(id, kind, text)) return;
     if (js_hands_admin_reply(id, kind, text)) return;   /* user-verify's answer: Hands' grant (js_hands.c), never JS's */      /* Machines' vm-usb-allow: its descriptor is lord-vm's, not JS's */
     if (js_androidstore_admin_reply(id, kind, text)) return;   /* android-app-install/-remove: the Store's job finishes in C */
     if (!ctx) return;
-    if (!ctx) return;
     JSValueConst args[3] = { JS_NewInt32(ctx, id), JS_NewString(ctx, kind), JS_NewString(ctx, text) };
     JS_FreeValue(ctx, call_global("__lordAdmin", 3, args));
     JS_FreeValue(ctx, args[1]);
     JS_FreeValue(ctx, args[2]);
-    drain_jobs();
+}
+
+/* after admin_dispatch(js_admin_event): the jobs its lines left, once (above) */
+void js_admin_events_done(void) {
+    if (ctx) drain_jobs();
 }
 
 /* The clipboard changed (copy in the terminal, in a field, in a Linux app): notifies JS

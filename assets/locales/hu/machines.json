@@ -1061,6 +1061,7 @@
   "drop.skipped": "Kihagyott mappák: {count}",
   "cfg.transfer": "Átviteli mappa",
   "cfg.transferNote": "Ennek a számítógépnek egy mappája, amelyen át teljes sebességgel mozgathat fájlokat a gépbe és a gépből: amit a gép ablakára ejt, az ezen megy át, és amit a gép ebbe ment, az itt jelenik meg. Linuxos gépen ez a LordOS mappa minden felhasználó saját mappájában. A gép csak akkor ír bele, ha megengedi; semmi sem nyílik meg és nem fut le benne magától. Amíg a gép vele fut, kicsivel több memóriát használ ebből a számítógépből.",
+  "cfg.transferNeedsAgent": "Szüksége van a vendégügynökre: bekapcsolása az ügynököt is bekapcsolja, az ügynök kikapcsolása pedig kikapcsolja.",
   "xferAsk.title": "Írhat a(z) „{name}” a saját átviteli mappájába?",
   "xferAsk.text": "A(z) {name} ekkor fájlokat menthet az átviteli mappájába ezen a számítógépen. Amit ment, karanténban marad: semmi, amit ír, nem futhat itt programként, és a Fájlok minden fájlt a(z) {name} gépről érkezettként jelöl meg. Ezt a Beállítás → Megosztás alatt módosíthatja.",
   "xferAsk.write": "Írás engedélyezése",

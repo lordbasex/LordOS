@@ -1061,6 +1061,7 @@
   "drop.skipped": "Dışarıda kalan klasörler: {count}",
   "cfg.transfer": "Aktarım klasörü",
   "cfg.transferNote": "Bu bilgisayarda, dosyaları makineye ve makineden tam hızda taşımak için bir klasör: makinenin penceresine bıraktıklarınız bu klasörden geçer, makinenin ona kaydettikleri de burada görünür. Linux makinede her kişinin ana klasöründeki LordOS klasörüdür. Makine bu klasöre yalnızca siz izin verirseniz yazar; içindeki hiçbir şey kendiliğinden açılmaz veya çalıştırılmaz. Makine bu klasörle çalışırken bu bilgisayarın belleğini biraz daha fazla kullanır.",
+  "cfg.transferNeedsAgent": "Konuk aracısına ihtiyaç duyar: açılması aracıyı da açar, aracının kapatılması ise onu kapatır.",
   "xferAsk.title": "“{name}” aktarım klasörüne yazabilsin mi?",
   "xferAsk.text": "{name} bu durumda bu bilgisayardaki aktarım klasörüne dosya kaydedebilir. Kaydettikleri karantinada kalır: yazdığı hiçbir şey burada program olarak çalışamaz ve Dosyalar her dosyayı {name} makinesinden gelmiş olarak işaretler. Bunu Yapılandır → Paylaşım bölümünden değiştirebilirsiniz.",
   "xferAsk.write": "Yazmaya İzin Ver",

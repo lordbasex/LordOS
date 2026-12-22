@@ -1061,6 +1061,7 @@
   "drop.skipped": "Overgeslagen mappen: {count}",
   "cfg.transfer": "Overdrachtsmap",
   "cfg.transferNote": "Een map van deze computer om bestanden op volle snelheid naar en van de machine te brengen: wat je op het venster ervan neerzet, gaat erdoorheen, en wat de machine erin bewaart, verschijnt hier. In een Linux-machine is het de map LordOS in de thuismap van elke persoon. De machine schrijft er alleen in als je dat toestaat; niets erin wordt vanzelf geopend of uitgevoerd. Zolang de machine ermee draait, gebruikt ze iets meer geheugen van deze computer.",
+  "cfg.transferNeedsAgent": "Hij heeft de gastagent nodig: inschakelen schakelt ook de agent in, en de agent uitschakelen schakelt hem uit.",
   "xferAsk.title": "Mag “{name}” in zijn overdrachtsmap schrijven?",
   "xferAsk.text": "{name} kan dan bestanden bewaren in zijn overdrachtsmap op deze computer. Wat hij bewaart, blijft in quarantaine: niets wat hij schrijft kan hier als programma worden uitgevoerd, en Bestanden markeert elk bestand als afkomstig van {name}. Je kunt dit wijzigen in Configureren → Delen.",
   "xferAsk.write": "Schrijven toestaan",

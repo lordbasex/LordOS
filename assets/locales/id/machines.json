@@ -1061,6 +1061,7 @@
   "drop.skipped": "Folder yang dilewati: {count}",
   "cfg.transfer": "Folder transfer",
   "cfg.transferNote": "Folder di komputer ini untuk memindahkan berkas ke dan dari mesin dengan kecepatan penuh: apa yang Anda lepas di jendelanya melewatinya, dan apa yang disimpan mesin di dalamnya muncul di sini. Di mesin Linux, ini adalah folder LordOS di folder rumah setiap orang. Mesin hanya menulis di dalamnya jika Anda mengizinkan; tidak ada isinya yang dibuka atau dijalankan dengan sendirinya. Selama berjalan dengannya, mesin memakai sedikit lebih banyak memori komputer ini.",
+  "cfg.transferNeedsAgent": "Ini membutuhkan agen tamu: menyalakannya juga menyalakan agen, dan mematikan agen akan mematikannya.",
   "xferAsk.title": "Izinkan “{name}” menulis ke folder transfernya?",
   "xferAsk.text": "{name} lalu dapat menyimpan berkas ke folder transfernya di komputer ini. Yang disimpannya tetap dikarantina: tidak ada yang ditulisnya yang bisa berjalan sebagai program di sini, dan Berkas menandai setiap berkas sebagai berasal dari {name}. Anda dapat mengubahnya di Konfigurasi → Berbagi.",
   "xferAsk.write": "Izinkan Menulis",

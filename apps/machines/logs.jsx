@@ -5,7 +5,7 @@
 // lines, Clear view, Copy, Save. The guest's lines are shown in this computer's local time, its own zone named in the
 // footer when it differs (diag.js journalLine). Read again every second; at most
 // the last 256 KB of a log and 50 000 lines are kept, and guest text has its escape sequences removed (lord.vm.log).
-import { View, Text, TextInput, ScrollView, Segmented, useAppWindow, wm, fs, clipboard, revealPath, useNarrow, t as tr } from '@lordos/sdk';
+import { View, Text, TextInput, ScrollView, Segmented, useAppWindow, wm, fs, clipboard, revealPath, useNarrow, userDirs, t as tr } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { usePal, Btn, has } from './ui.jsx';
 import { Sym, ToolPill, ToolGlyph } from './kit.jsx';
@@ -59,6 +59,9 @@ function Overview({ dir, m, text }) {
   );
 }
 
+// a path as the status line shows it: inside the home folder from ~
+const homeShort = (path) => { const home = fs.home(); return home && path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path; };
+
 export function Logs({ dir, name }) {
   const p = usePal();
   const { id: winId } = useAppWindow();
@@ -97,7 +100,8 @@ export function Logs({ dir, name }) {
   const zone = jr ? guestZone(all) : null;
   const tone = { info: '#9fd0ff', warn: '#ffc56e', error: '#ff9a9a' };
   const save = () => {
-    const out = `${fs.home()}/Documents/${name} ${which === 'vm' ? 'machine' : which === 'serial' ? 'console' : 'journal'} log.txt`;
+    // the person's Documents folder (xdg-user-dirs: "Documentos" on a Spanish system)
+    const out = `${userDirs().documents}/${name} ${which === 'vm' ? 'machine' : which === 'serial' ? 'console' : 'journal'} log.txt`;
     try { fs.write(out, `${lines.join('\n')}\n`); setSaved(out); } catch (e) { setSaved(''); }
   };
   const narrow = useNarrow();       // a small window: the controls wrap onto a second line
@@ -151,7 +155,9 @@ export function Logs({ dir, name }) {
         {which !== 'overview' ? <Text style={{ fontSize: 12, color: p.dim }}>{tr('machines.logs.count', { a: lines.length, b: all.length })}</Text> : null}
         {zone != null ? <Text style={{ fontSize: 12, color: p.dim }}>{tr('machines.logs.guestZone', { zone: tzLabel(zone) })}</Text> : null}
         <View style={{ flex: 1 }} />
-        {saved ? <Text onClick={() => revealPath(saved)} style={{ fontSize: 12, color: '#6cb6ff' }}>{tr('machines.logs.savedAs', { name: saved.split('/').pop() })}</Text> : null}
+        {/* where it went, not only its name (#498): the whole path, the home folder as ~, and Show in Files */}
+        {saved ? <Text style={{ flexShrink: 1, minWidth: 0, fontSize: 12, color: p.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('machines.logs.savedAs', { name: homeShort(saved) })}</Text> : null}
+        {saved ? <Text onClick={() => revealPath(saved)} style={{ fontSize: 12, color: '#6cb6ff', whiteSpace: 'nowrap' }}>{tr('machines.cmd.showInFiles')}</Text> : null}
         <Text style={{ fontSize: 12, color: p.dim }}>{sources.find(([k]) => k === which)?.[1]}</Text>
       </View>
     </View>

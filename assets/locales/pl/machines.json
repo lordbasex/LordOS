@@ -1061,6 +1061,7 @@
   "drop.skipped": "Pominięte foldery: {count}",
   "cfg.transfer": "Folder wymiany",
   "cfg.transferNote": "Folder tego komputera do przenoszenia plików do maszyny i z niej z pełną prędkością: to, co upuścisz na jej okno, przechodzi przez niego, a to, co maszyna w nim zapisze, pojawia się tutaj. W maszynie z Linuksem to folder LordOS w katalogu domowym każdej osoby. Maszyna zapisuje w nim tylko wtedy, gdy na to pozwolisz; nic, co się w nim znajduje, nie jest samo otwierane ani uruchamiane. Gdy maszyna działa z tym folderem, używa nieco więcej pamięci tego komputera.",
+  "cfg.transferNeedsAgent": "Wymaga agenta gościa: włączenie go włącza też agenta, a wyłączenie agenta go wyłącza.",
   "xferAsk.title": "Pozwolić maszynie „{name}” zapisywać w jej folderze przesyłania?",
   "xferAsk.text": "{name} będzie wtedy mogła zapisywać pliki w swoim folderze przesyłania na tym komputerze. To, co zapisze, pozostaje w kwarantannie: nic z tego nie może zostać tu uruchomione jako program, a Pliki oznaczają każdy plik jako pochodzący z {name}. Możesz to zmienić w Konfiguracja → Udostępnianie.",
   "xferAsk.write": "Zezwól na zapis",

@@ -1023,6 +1023,8 @@ static int cmd_create(const char *dir, int argc, char **argv) {
     m.secure_boot = sb; m.tpm = tpm; m.hyperv = hv;
     if (rtc >= 0) m.rtc = rtc;
     if (devs >= 0) m.devices = devs;
+    /* the transfer folder needs the agent in a Linux guest (vm_transfer_agent_pair, #498) */
+    if (!m.agent && m.devices != VM_DEV_WINDOWS) m.transfer = 0;
     if (m.devices == VM_DEV_WINDOWS) m.nic_model = VM_NIC_VIRTIO;
     if (gfx >= 0) m.graphics = gfx;
     if (vk > 0) { m.vulkan = 1; m.schema = VM_SCHEMA; }
@@ -9950,6 +9952,8 @@ static int cmd_set(const char *dir, int argc, char **argv) {
     snprintf(S.dir, sizeof S.dir, "%s", real);
     ops_recover(real, 0);
     VmMachine was = m;
+    /* the transfer folder needs the agent: paired before the saved state's check, which refuses either change */
+    if (vm_transfer_agent_pair(&m, &agent, &xfer)) { fprintf(stderr, "lord-vm: the transfer folder needs the guest agent: --transfer on with --agent off\n"); goto out; }
     {
         char st[PATH_MAX + 32];
         snprintf(st, sizeof st, "%s/suspend.state", real);

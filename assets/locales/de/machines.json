@@ -1061,6 +1061,7 @@
   "drop.skipped": "Ausgelassene Ordner: {count}",
   "cfg.transfer": "Transferordner",
   "cfg.transferNote": "Ein Ordner dieses Computers, um Dateien mit voller Geschwindigkeit in die Maschine und aus ihr heraus zu bringen: Was du auf ihrem Fenster ablegst, geht durch ihn, und was die Maschine darin speichert, erscheint hier. In einer Linux-Maschine ist es der Ordner LordOS im Benutzerordner jeder Person. Die Maschine schreibt nur darin, wenn du es erlaubst; nichts darin wird von selbst geöffnet oder ausgeführt. Solange die Maschine damit läuft, braucht sie etwas mehr Arbeitsspeicher dieses Computers.",
+  "cfg.transferNeedsAgent": "Er braucht den Gastagenten: Wird er eingeschaltet, wird auch der Gastagent eingeschaltet, und wird der Gastagent ausgeschaltet, wird er ausgeschaltet.",
   "xferAsk.title": "Darf „{name}“ in seinen Übertragungsordner schreiben?",
   "xferAsk.text": "{name} kann dann Dateien in seinen Übertragungsordner auf diesem Computer speichern. Was es speichert, bleibt in Quarantäne: Nichts davon kann hier als Programm laufen, und Dateien kennzeichnet jede Datei als von {name} stammend. Du kannst das unter Konfigurieren → Freigaben ändern.",
   "xferAsk.write": "Schreiben erlauben",

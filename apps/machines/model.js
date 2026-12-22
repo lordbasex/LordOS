@@ -281,14 +281,19 @@ function channelWas(id, m) {
 }
 // a row's switch turned on or off: the draft patch it makes (the clipboard's two ways combine into one setting; the
 // network's switch turns Isolated on, and back to Shared)
-export function channelSet(id, on, cur) {
+export function channelSet(id, on, cur, m = {}) {
   const clip = cur.clipboard || 'off';
   const inn = clip === 'both' || clip === 'to-guest', out = clip === 'both' || clip === 'from-guest';
   const both = (a, b) => (a && b ? 'both' : a ? 'to-guest' : b ? 'from-guest' : 'off');
   if (id === 'clipIn') return { clipboard: both(on, out) };
   if (id === 'clipOut') return { clipboard: both(inn, on) };
   if (id === 'network') return { network: on ? (cur.network && cur.network !== 'isolated' ? cur.network : 'shared') : 'isolated' };
-  const key = { transfer: 'transfer', agent: 'agent', automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify' }[id];
+  // the transfer folder needs the guest agent (#498, lord-vm's vm_transfer_agent_pair): on, it turns the agent on;
+  // the agent off turns the folder off, except in a Windows machine (m: lord.vm.list's), whose VirtIO-FS service, once
+  // set up through the agent, serves the drive without it
+  if (id === 'transfer') return on ? { transfer: true, agent: true } : { transfer: false };
+  if (id === 'agent') return on ? { agent: true } : { agent: false, ...(cur.transfer && !m.windowsDevices ? { transfer: false } : {}) };
+  const key = { automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify' }[id];
   return key ? { [key]: !!on } : {};
 }
 

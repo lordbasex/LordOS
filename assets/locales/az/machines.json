@@ -1061,6 +1061,7 @@
   "drop.skipped": "Kənarda qalan qovluqlar: {count}",
   "cfg.transfer": "Ötürmə qovluğu",
   "cfg.transferNote": "Faylları tam sürətlə maşına və maşından daşımaq üçün bu kompüterin qovluğu: maşının pəncərəsinə atdıqlarınız ondan keçir, maşının ona saxladıqları isə burada görünür. Linux maşınında bu, hər kəsin ev qovluğundakı LordOS qovluğudur. Maşın ona yalnız siz icazə versəniz yazır; içindəki heç nə öz-özünə açılmır və işə salınmır. Maşın onunla işləyərkən bu kompüterin yaddaşından bir az çox istifadə edir.",
+  "cfg.transferNeedsAgent": "Qonaq agentinə ehtiyac duyur: onu açmaq agenti də açır, agenti bağlamaq isə onu bağlayır.",
   "xferAsk.title": "“{name}” öz ötürmə qovluğuna yaza bilsin?",
   "xferAsk.text": "Onda {name} bu kompüterdəki ötürmə qovluğuna fayl saxlaya biləcək. Saxladıqları karantində qalır: yazdığı heç nə burada proqram kimi işə düşə bilməz, Fayllar isə hər faylı {name} maşınından gəlmiş kimi işarələyir. Bunu Tənzimləmə → Paylaşım bölməsində dəyişə bilərsiniz.",
   "xferAsk.write": "Yazmağa icazə ver",

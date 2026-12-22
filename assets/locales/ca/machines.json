@@ -1061,6 +1061,7 @@
   "drop.skipped": "Carpetes descartades: {count}",
   "cfg.transfer": "Carpeta de transferència",
   "cfg.transferNote": "Una carpeta d’aquest ordinador per passar fitxers a la màquina i des d’ella a tota velocitat: el que deixes anar a la seva finestra hi passa, i el que la màquina hi desa apareix aquí. En una màquina Linux és la carpeta LordOS de la carpeta personal de cada persona. La màquina només hi escriu si ho permets; res del que conté s’obre ni s’executa sol. Mentre funciona amb ella, la màquina fa servir una mica més de memòria d’aquest ordinador.",
+  "cfg.transferNeedsAgent": "Necessita l'agent del convidat: activar-la activa també l'agent, i desactivar l'agent la desactiva.",
   "xferAsk.title": "Vols que «{name}» pugui escriure a la seva carpeta de transferència?",
   "xferAsk.text": "{name} podrà desar fitxers a la seva carpeta de transferència d’aquest ordinador. El que hi desi queda en quarantena: res del que escrigui es pot executar com a programa aquí, i Fitxers marca cada fitxer com a vingut de {name}. Ho pots canviar a Configuració → Compartició.",
   "xferAsk.write": "Permet escriure",

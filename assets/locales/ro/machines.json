@@ -1061,6 +1061,7 @@
   "drop.skipped": "Dosare omise: {count}",
   "cfg.transfer": "Dosar de transfer",
   "cfg.transferNote": "Un dosar al acestui computer pentru a muta fișiere în mașină și din ea la viteză maximă: ce plasați pe fereastra ei trece prin el, iar ce salvează mașina în el apare aici. Într-o mașină Linux este dosarul LordOS din dosarul personal al fiecărei persoane. Mașina scrie în el doar dacă îi permiteți; nimic din el nu se deschide și nu rulează de la sine. Mașina folosește puțin mai multă memorie a acestui computer cât timp rulează cu el.",
+  "cfg.transferNeedsAgent": "Are nevoie de agentul oaspete: pornirea lui pornește și agentul, iar oprirea agentului îl oprește.",
   "xferAsk.title": "Permiteți ca „{name}” să scrie în dosarul său de transfer?",
   "xferAsk.text": "{name} va putea atunci salva fișiere în dosarul său de transfer de pe acest computer. Ce salvează rămâne în carantină: nimic din ce scrie nu poate rula aici ca program, iar Fișiere marchează fiecare fișier ca venind de la {name}. Puteți schimba asta în Configurare → Partajare.",
   "xferAsk.write": "Permite scrierea",

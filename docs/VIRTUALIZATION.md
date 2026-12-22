@@ -3357,8 +3357,16 @@ machine"; read-only otherwise), served by its own virtiofsd exactly as 6.7's (sa
 same sandbox, same cgroup leaf, the descriptor and not the path), and its device is always on PCI slot `0xf` whatever the
 person's own shares are.
 
-- **On for new machines** (`vm_machine_defaults`: create, import), switchable in Configure → Sharing ("Transfer folder") and with
-  `lord-vm --set DIR --transfer on|off`. `machine.json` schema 7 `"transfer"`; a file without it reads as off, so a machine made
+- **On for new machines that have the guest agent** (`vm_machine_defaults`: create, import; since 0.8.10.3 `--create` turns it
+  off for a Linux machine made without the agent, #498), switchable in Configure → Sharing ("Transfer folder") and with
+  `lord-vm --set DIR --transfer on|off`. **It needs the guest agent**: a Linux guest mounts it through qemu-guest-agent, so with the
+  agent off it never showed up in the guest (#498), and a Windows guest's VirtIO-FS service is set up through it.
+  Configure pairs the two switches (the folder on turns the agent on; the agent off turns the folder off; `model.js`
+  `channelSet`, also for Security's "Guest can see"), and `lord-vm --set` does the same (`vm_transfer_agent_pair`, machine.c:
+  `--transfer on` turns the agent on, `--agent off` turns the folder off, both at once are refused; `vm-test`,
+  `vm_model_test.mjs`). A Windows machine keeps only the first rule: its VirtIO-FS service, once set up and made
+  Automatic through the agent, serves the drive with the agent off. A machine made before with the folder on and the agent off keeps them until it is changed; its
+  window's menu says the agent is off (#508). `machine.json` schema 7 `"transfer"`; a file without it reads as off, so a machine made
   before keeps its hardware. Like the shares it is a device: it changes only with the machine off and never while a state is
   saved (`--set` refuses); `suspend.json` records whether the saved state had the device, and a resume uses that, not
   `machine.json`. Without virtiofsd installed a machine starts without it (logged) instead of failing. A person's share can't use
