@@ -48,6 +48,7 @@ static struct {
     int done_off, done_lock, done_sleep, off;
     int blank_pending;                  /* display_blank: turn off as soon as there is a card */
     int waking;                         /* display_waking: the theme hears "resume", the screen comes on next */
+    double woke_at;                     /* display_woke: when the wake was seen (CLOCK_MONOTONIC ms; 0 never) */
     int sleep_first_s;                  /* the first sleep deadline when it differs (until the next input) */
     double off_at;                      /* when the screen went off after idle (CLOCK_MONOTONIC ms) */
     /* automatic rotation (accel.h) */
@@ -879,7 +880,24 @@ double display_last_activity(void) { return D.last; }
 static double deadline(int secs, int done) { return secs && !done ? D.last + secs * 1000.0 : -1; }
 static double sleep_deadline(void) { return deadline(D.sleep_first_s ? D.sleep_first_s : D.sleep_s, D.done_sleep); }
 
-void display_blank(void) { D.blank_pending = 1; }
+/* A login screen that is told to stay dark (a lock while the screen was off) right after the computer woke: the
+ * notice was sent before the sleep and is stale now; the wake is the person coming back (GitHub #534). */
+#define WOKE_BLANK_GRACE_MS 10000.0
+void display_blank(void) {
+    if (D.woke_at > 0 && now_ms() - D.woke_at < WOKE_BLANK_GRACE_MS) {
+        fprintf(stderr, "displays: not kept dark: the computer just woke up\n");
+        return;
+    }
+    D.blank_pending = 1;
+}
+
+/* The wake seen without logind (hw/resumewatch.c, the login screen): the screen comes on as a key would turn it on,
+ * also when this process doesn't have the card yet (a lock handed on right before the sleep, its login screen
+ * getting the monitor only after the wake): the pending blank is dropped and a later one is not taken for a while. */
+void display_woke(double now) {
+    D.woke_at = now;
+    display_activity(now);
+}
 
 void display_waking(int on) { D.waking = on != 0; }
 

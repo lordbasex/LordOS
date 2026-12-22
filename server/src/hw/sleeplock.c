@@ -19,6 +19,7 @@
 static int inhibit_fd = -1, asking, lock_sent, holding, started;
 static char owner[128];                 /* logind's unique name; "" while it has none */
 static double hold_until;               /* CLOCK_MONOTONIC ms */
+static double lock_sent_at;             /* CLOCK_MONOTONIC ms of the last lord.session.lock(); 0 none */
 static double asleep_at, dark_before;   /* CLOCK_BOOTTIME ms at PrepareForSleep(true); ms dark before it */
 
 static double clock_ms(clockid_t id) {
@@ -76,7 +77,12 @@ static void going_to_sleep(void) {
     double mono = clock_ms(CLOCK_MONOTONIC);
     asleep_at = clock_ms(CLOCK_BOOTTIME);
     dark_before = display_dark_ms(mono);
-    lock_sent = 0;
+    /* a lock sent just before (the theme's idle sleep locks first, then asks for the sleep: hardware.jsx) counts too:
+     * the sleep waits for the login screen to take the monitor, so it is on the screen when the computer wakes and
+     * sees the wake itself (hw/resumewatch.c). Without this the hand-off spanned the sleep and the login screen took
+     * the monitor after the wake, dark, and stayed black until input (GitHub #534). */
+    lock_sent = lock_sent_at > 0 && mono - lock_sent_at < HOLD_MS;
+    lock_sent_at = 0;                   /* one sleep each */
     if (!display_on_monitor()) { release(NULL); return; }  /* not on the screen: nothing to hide */
     hw_emit("idle", "{\"stage\":\"suspend\"}");             /* the theme locks if the settings say so */
     if (lock_sent && display_on_monitor() && inhibit_fd >= 0) {
@@ -89,6 +95,7 @@ static void going_to_sleep(void) {
 static void woke(void) {
     double slept = asleep_at > 0 ? clock_ms(CLOCK_BOOTTIME) - asleep_at + dark_before : 0;
     asleep_at = dark_before = 0;
+    lock_sent_at = 0;
     release(NULL);
     /* a monitor plugged in or out while asleep may send no uevent: the connectors are probed again. Before the
      * theme hears "resume", so what it does then is on the displays that are there. */
@@ -132,9 +139,12 @@ void sleeplock_start(void) {
 
 int sleeplock_running(void) { return started; }
 
-void sleeplock_lock_sent(void) { lock_sent = 1; }
+void sleeplock_lock_sent(void) { lock_sent = 1; lock_sent_at = clock_ms(CLOCK_MONOTONIC); }
 
-void sleeplock_monitor_taken(void) { if (holding) release("the screen is locked; the computer may sleep"); }
+void sleeplock_monitor_taken(void) {
+    lock_sent_at = 0;                   /* that lock is done: it no longer holds a sleep that comes later */
+    if (holding) release("the screen is locked; the computer may sleep");
+}
 
 double sleeplock_timeout(double now) {
     if (!holding) return -1;

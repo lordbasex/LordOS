@@ -25,6 +25,10 @@ void   resumewatch_read(void);          /* the fd was readable: drained and arme
 double resumewatch_check(void);         /* ms asleep since the last check (0: no wake); cheap, every loop turn */
 void   resumewatch_stop(void);
 
+/* CLOCK_BOOTTIME - CLOCK_MONOTONIC now, in ms: the time this computer has slept since it started. lord-sessiond
+ * compares it too: a lock's "dark" is stale once the computer slept after the lock (sessiond.c work_greeter). */
+double resume_gap_ms(void);
+
 /* The rule, without clocks (tests): `gap` = BOOTTIME - MONOTONIC now, `*last` the gap last seen (updated).
  * Returns the ms slept when the gap grew by at least `min`, else 0. A gap that shrinks is taken as the new base. */
 double resume_slept_ms(double *last, double gap, double min);

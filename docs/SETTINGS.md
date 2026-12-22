@@ -312,8 +312,10 @@ against BlueZ 5.82's source and the unit tests above; **not yet with a real Magi
   (`dark`) the login screen keeps it off (`lord.display.blank()`) until a key, the mouse or the
   trackpad, or until the computer wakes from sleep (#534: the login screen has no system bus, so
   `hw/resumewatch.c` sees the wake from `CLOCK_BOOTTIME` growing over `CLOCK_MONOTONIC`, woken right away by a
-  `CLOCK_REALTIME` timerfd with `TFD_TIMER_CANCEL_ON_SET`; a lock the theme asks for on waking is never handed on
-  `dark`, `display_waking`); it turns the screen off again after the same `off` time, and when the sleep time is up
+  `CLOCK_REALTIME` timerfd with `TFD_TIMER_CANCEL_ON_SET`, and a "stay dark" in the 10 s after a wake is not taken; a
+  lock the theme asks for on waking is never handed on `dark`, `display_waking`; a lock sent just before a sleep
+  holds the sleep until the monitor is taken; and `lord-sessiond` drops a lock's `dark` when the computer slept
+  before the login screen got it); it turns the screen off again after the same `off` time, and when the sleep time is up
   (`sleepLeft` after the lock, then `sleep` after the last input) it asks `lord-sessiond` to suspend
   (`{t:'power', a:'suspend'}`, the login screen having no admin helper). The login screen applies those
   deadlines as the `mode` notice arrives, before its React tree has mounted (`themes/greeter/inbox.js`): a

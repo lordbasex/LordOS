@@ -19,23 +19,25 @@ double resume_slept_ms(double *last, double gap, double min) {
     return grew;
 }
 
-static double gap_now(void) {
+double resume_gap_ms(void) {
     struct timespec b, m;
     clock_gettime(CLOCK_BOOTTIME, &b);
     clock_gettime(CLOCK_MONOTONIC, &m);
     return (double)(b.tv_sec - m.tv_sec) * 1e3 + (double)(b.tv_nsec - m.tv_nsec) / 1e6;
 }
 
-/* a far deadline that never comes: only the cancel (resume, a clock change) makes the fd readable */
+/* a far deadline that never comes (100 years from now): only the cancel (resume, a clock change) makes it readable */
 static int arm(void) {
     struct itimerspec its;
+    struct timespec now;
     memset(&its, 0, sizeof its);
-    its.it_value.tv_sec = (time_t)INT32_MAX;
+    clock_gettime(CLOCK_REALTIME, &now);
+    its.it_value.tv_sec = now.tv_sec + (time_t)100 * 365 * 86400;
     return timerfd_settime(tfd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &its, NULL);
 }
 
 int resumewatch_start(void) {
-    last_gap = gap_now();
+    last_gap = resume_gap_ms();
     if (tfd >= 0) return 0;
     tfd = timerfd_create(CLOCK_REALTIME, TFD_NONBLOCK | TFD_CLOEXEC);
     if (tfd < 0) return -1;
@@ -54,7 +56,7 @@ void resumewatch_read(void) {
 
 double resumewatch_check(void) {
     if (last_gap < 0) return 0;
-    return resume_slept_ms(&last_gap, gap_now(), RESUME_MIN_MS);
+    return resume_slept_ms(&last_gap, resume_gap_ms(), RESUME_MIN_MS);
 }
 
 void resumewatch_stop(void) {

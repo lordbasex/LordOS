@@ -218,7 +218,7 @@ static void resume_tick(void) {
     if (slept <= 0) return;
     fprintf(stderr, "sleep: the computer woke up (%.0f s asleep): the screen comes on\n", slept / 1000.0);
     display_resumed();
-    if (display_on_monitor()) display_activity(hw_now_ms());
+    display_woke(hw_now_ms());          /* also without the card yet: it may come with a stale "stay dark" (#534) */
 }
 
 void hw_events(void) {

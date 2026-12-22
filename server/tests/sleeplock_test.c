@@ -166,6 +166,24 @@ int main(void) {
     prepare(":1.4", 0, "b");
     give_inhibitor(&wr);
 
+    /* GitHub #534: the theme's idle sleep locks first and then asks for the sleep; the theme says nothing more at
+     * "suspend" (a longer lock delay), yet the lock just sent holds the sleep until the monitor is taken, so the login
+     * screen is on the screen when the computer wakes */
+    theme_locks = 0;
+    sleeplock_lock_sent();
+    prepare(":1.4", 1, "b");
+    check(sleeplock_inhibitor() >= 0 && !closed(wr) && sleeplock_timeout(0) > 0, "a lock sent just before the sleep holds it");
+    sleeplock_monitor_taken();
+    check(sleeplock_inhibitor() < 0 && closed(wr), "until the monitor is taken");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+    prepare(":1.4", 1, "b");
+    check(sleeplock_inhibitor() < 0 && closed(wr), "that lock holds no later sleep");
+    close(wr);
+    prepare(":1.4", 0, "b");
+    give_inhibitor(&wr);
+
     /* a session that is not on the screen is not told and does not delay the sleep */
     theme_locks = 1;
     on_monitor = 0;
@@ -175,8 +193,8 @@ int main(void) {
     close(wr);
     prepare(":1.4", 0, "b");
     check(idle_events == before, "not on the screen: no resume either");
-    check(activity_calls == 3, "not on the screen: its screen is not turned on (another session has the monitor)");
-    check(resumed_calls == 4, "every wake asks for the probe (without the card it waits for the next look at it)");
+    check(activity_calls == 5, "not on the screen: its screen is not turned on (another session has the monitor)");
+    check(resumed_calls == 6, "every wake asks for the probe (without the card it waits for the next look at it)");
 
     /* logind restarts: a new owner, a new inhibitor */
     int calls = inhibit_calls;

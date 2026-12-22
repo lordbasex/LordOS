@@ -26,6 +26,7 @@
  *
  * SIGHUP rereads the configuration (turns remote on or off without touching the sessions).
  * It's the only LordOS program that links OpenSSL (TLS): lord-server doesn't. */
+#include "../hw/resumewatch.h"
 #include "sessiond.h"
 #include "rtcwire.h"
 #include "../sec/cgroup.h"
@@ -441,6 +442,10 @@ static char greeter_mode[8] = "login", greeter_user[33];
  * left until sleep. The login screen keeps those deadlines, since the session no longer has the monitor.
  * Only for "lock". */
 static int greeter_dark, greeter_off_s, greeter_sleep_s, greeter_sleep_left_s;
+/* resume_gap_ms() when that lock came: a computer that slept after it woke the person's way (the power button, the
+ * lid), so the login screen that only gets the monitor after the wake is not kept dark (GitHub #534: the hand-off of
+ * a lock sent right before a sleep can finish only after the wake) */
+static double greeter_dark_gap = -1;
 /* The login screen costs a lord-server (about 50 MB of its own memory, measured in a VM) and isn't
  * needed while a session is on the monitor: it is stopped this long after a session takes the monitor,
  * and started again for a lock, a user switch or a log out (sd_greeter_get starts it on demand). */
@@ -597,6 +602,13 @@ static void set_mode(const char *mode, const char *user) {
 static void work_greeter(void) {
     int fd = sd_greeter_get(1280, 800);         /* takes the monitor's size when shown */
     if (fd < 0) _exit(1);
+    if (greeter_dark && greeter_dark_gap >= 0) {   /* the computer slept since the lock: the wake lights it (#534) */
+        double last = greeter_dark_gap, slept = resume_slept_ms(&last, resume_gap_ms(), RESUME_MIN_MS);
+        if (slept > 0) {
+            sd_log("the login screen is lit: the computer slept %.0f s since the lock and woke up", slept / 1000.0);
+            greeter_dark = 0;
+        }
+    }
     char msg[256];
     snprintf(msg, sizeof msg, "greeter-in {\"t\":\"mode\",\"mode\":\"%s\",\"user\":\"%s\",\"dark\":%s,\"off\":%d,\"sleep\":%d,"
              "\"sleepLeft\":%d}", greeter_mode, greeter_user, greeter_dark ? "true" : "false", greeter_off_s, greeter_sleep_s,
@@ -1107,6 +1119,7 @@ static void from_shown(int type, const char *j) {
             if (lp) rd_tokens_drop_uid(lp->pw_uid);        /* locking also signs that user's browsers out */
             /* before the worker that sends the mode is forked (set_mode keeps them for "lock") */
             greeter_dark = strstr(j, "\"dark\":true") != NULL;
+            greeter_dark_gap = resume_gap_ms();
             greeter_off_s = jint(j, "off", 86400);
             greeter_sleep_s = jint(j, "sleep", 86400);
             greeter_sleep_left_s = jint(j, "sleepLeft", 86400);

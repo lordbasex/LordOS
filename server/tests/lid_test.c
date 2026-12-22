@@ -8,7 +8,9 @@
  *   - closed with an external display connected: only the external one is in the plan, and it is main;
  *     closed with only the panel (or the external one unplugged): the panel stays; open: both;
  *   - eDP, LVDS and DSI are built-in panels; two external displays both stay;
- *   - lord.display.list() says the panel is off because of the lid, not for want of a CRTC. */
+ *   - lord.display.list() says the panel is off because of the lid, not for want of a CRTC;
+ *   - the login screen's dark lock and the wake from sleep (GitHub #534): display_waking keeps a lock from being handed
+ *     on dark, display_woke turns the screen on and drops a "stay dark" that arrives right after it. */
 #include "hw/lid.h"
 #include "hw/display.h"
 #include "hw/sysbus.h"
@@ -16,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 static int fails, total;
@@ -312,6 +315,35 @@ int main(void) {
     probes0 = probes;
     display_backlight_changed();
     check(probes == probes0 && display_take_resync() == 0, "a backlight change after a wake: still no probe, no plan");
+
+    /* GitHub #534: the login screen kept dark for a lock, and the wake from sleep */
+    {
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        double now = ts.tv_sec * 1e3 + ts.tv_nsec / 1e6;
+        int dark, off_s, sleep_s, left_s;
+        display_set_idle(20, 0, 0, 0);
+        display_blank();                /* before any wake: the login screen of an idle lock stays dark */
+        display_tick(now);
+        check(display_is_off(), "a blank with no wake turns the screen off");
+        display_idle_state(&dark, &off_s, &sleep_s, &left_s);
+        check(dark == 1, "and the idle state says dark");
+        display_waking(1);
+        display_idle_state(&dark, &off_s, &sleep_s, &left_s);
+        check(dark == 0, "while the theme hears resume, a lock is not handed on dark");
+        display_waking(0);
+        display_idle_state(&dark, &off_s, &sleep_s, &left_s);
+        check(dark == 1, "and only then");
+        display_woke(now);
+        check(!display_is_off(), "the wake turns the screen on");
+        display_blank();                /* a stale \"stay dark\" sent before the sleep arrives after the wake */
+        display_tick(now + 1);
+        check(!display_is_off(), "a blank right after the wake is not taken");
+        display_tick(now + 21000);
+        check(display_is_off(), "the screen still turns off after the idle time");
+        display_set_idle(0, 0, 0, 0);
+        display_activity(now + 21001);
+    }
 
     char dir[64];                       /* displays.json is only written on "Keep" */
     snprintf(dir, sizeof dir, "%s/.config/lordos", home);
