@@ -1783,6 +1783,10 @@ EOF
             run "close-key-scene-$th (sdk/shortcuts.js closeWindow over themes/$th)" node tests/workspaces_test.mjs close_key_scene.mjs "$th"
         done
     else skip "close-key-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.10.3, GitHub #478) the wallpaper slideshow in Flow: theme.json declares it and the desktop draws it
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "flow-slideshow-scene (sdk/slideshow.jsx over themes/default)" node tests/workspaces_test.mjs flow_slideshow_scene.mjs default
+    else skip "flow-slideshow-scene" "node and the repository's node_modules (npm install)"; fi
     # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
     # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

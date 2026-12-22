@@ -163,6 +163,9 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     `findWallpaper` and `wallpaperIdFor` (`themeDefaultWallpaper`), so the theme needs no code for it; a choice of the
     person's always wins. `"default"` is its old name (0.8.9 to 0.8.9.6.2). Every official theme names one (Flow
     `lumo-celestial`, Classic `royal-waves`, Workspaces `cyberpunk-panorama`, Luna `abstract-07-paper-hills`).
+    `"slideshow": true` turns on Settings → Wallpaper's slideshow; the theme then draws `<SlideshowWallpapers list
+    displays onContextMenu>` in place of its still pictures while `slideshowPrefs(settings).on` (Workspaces and, since
+    0.8.10.3, Flow).
 
   - `"mode": "light"` or `"dark"`: (0.8.9.6.3) the mode the theme starts in. When the person switches to it,
     `themes.use` brings back the mode they last used in that theme, and only when they never used it uses this one;

@@ -1,7 +1,7 @@
 // slideshow.jsx — the wallpaper slideshow (0.8.9; docs/WALLPAPERS.md is the collection, docs/WORKSPACES.md "Wallpaper
 // slideshow" the feature). The decisions are in slideshowmodel.js, tested with node; a theme that declares
 // "wallpaper": { "slideshow": true } in its theme.json draws <SlideshowWallpapers> instead of its still pictures while
-// settings.slideshow.on is true (Workspaces only, today).
+// settings.slideshow.on is true (Workspaces since 0.8.9, Flow since 0.8.10.3).
 //
 // Cost: nothing at rest. One timer per change (no interval): the next picture is decoded off the interface's thread a
 // few seconds before (a "thumb:" image, server/src/ui/image.c, at the display's size), drawn with opacity 0 until its
@@ -18,7 +18,7 @@ import { windowHidden } from './desktopmodel.js';
 import { battery, powerProfiles } from './hardware.jsx';
 import { displayCovered } from './motionmodel.js';
 import { displayWallpaperKey } from './wallpapermodel.js';
-import { downloadedStills, stillStore, withTwinFile } from './wallpapers.js';
+import { downloadedStills, stillStore, withTwinFile, myWallpapers } from './wallpapers.js';
 import {
   slideshowPrefs, slideshowIds, drawNext, staggerMs, nextDue, preloadAt, transitionFor, transitionFrame, slideshowPause, MARGIN,
 } from './slideshowmodel.js';
@@ -193,17 +193,18 @@ function Slide({ d, group, list, entry, onContextMenu }) {
   );
 }
 
-// The wallpapers a slideshow can go through: the theme's, and the catalog's still pictures on this computer (their
-// collections, Abstract, Epic and Anime, are categories too: Settings → Wallpaper → Use as slideshow).
+// The wallpapers a slideshow can go through: the theme's, the catalog's still pictures on this computer (their
+// collections, Abstract, Epic and Anime, are categories too: Settings → Wallpaper → Use as slideshow) and, since
+// 0.8.10.3, the person's own pictures (category 'mine', Your pictures; GitHub #478). s: the settings (now by default).
 // A built-in with a catalog twin brings its 4K file once it is on disk (sdk/wallpapers.js withTwinFile).
-export const withDownloadedStills = (list) => [...(list || []).map(withTwinFile), ...downloadedStills()];
+export const withDownloadedStills = (list, s = settings.get()) => [...(list || []).map(withTwinFile), ...downloadedStills(), ...myWallpapers(s)];
 
 // Every display's wallpaper while the slideshow is on: list is the theme's wallpapers, displays screenDisplays().
 export function SlideshowWallpapers({ list: themeList, displays, onContextMenu }) {
   const [s] = useSettings();
   const prefs = slideshowPrefs(s);
   const files = useStore(stillStore);
-  const list = useMemo(() => withDownloadedStills(themeList), [themeList, files, s.wallpaperQuality]);
+  const list = useMemo(() => withDownloadedStills(themeList, s), [themeList, files, s.wallpaperQuality, s.wallpaperImages]);
   const state = useStore(shown);
   const dkeys = displays.map((d) => `${displayWallpaperKey(d)}@${d.x},${d.y},${d.w}x${d.h}`).join(' ');
   useEffect(() => { start({ list, displays, prefs }); }, [list, dkeys, prefs.category, prefs.every, prefs.perDisplay]);

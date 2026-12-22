@@ -162,6 +162,25 @@ In development (the latest release is 0.8.10.2-beta).
     here (`themes/upstream.json`).
 
 ### Changed
+- **Flow: the wallpaper slideshow, and Your pictures as a slideshow (GitHub #478).** Settings → Wallpaper → *Change the
+  wallpaper automatically* was offered only in Workspaces, and it never went through the person's own pictures. Now
+  Flow's `theme.json` declares `"wallpaper": { "slideshow": true }` and its desktop draws the SDK's
+  `SlideshowWallpapers` in place of its still pictures while it is on (LordOS-themes-official, pinned in
+  `themes/upstream.json`); a quick picture in Flow's Control Center ends it, as a choice in Settings does. Your pictures
+  (`settings.wallpaperImages`) are the slideshow category `mine` once there are two: `slideshowCategories` no longer
+  leaves them out, and `withDownloadedStills` adds them (`myWallpapers` in `sdk/wallpapers.js`). Settings → Wallpaper →
+  Your pictures gains *Use as slideshow*; *Choose picture…* takes several files at once, and *Add a Folder…* adds every
+  PNG and JPEG directly inside a folder, by name. Each picture still goes through the same `wallpaper-image` action, one
+  at a time, and only its copy is kept: the folder is never remembered or read again, so there is no new root action or
+  exception. Up to 60 pictures are kept (`MAX_WALLPAPER_IMAGES`, shared with Files' Set as Wallpaper; 12 before); the
+  oldest pushed out of the list now also leave the home folder unless a display or the login screen shows them, and
+  while a slideshow of Your pictures runs none of them offers Remove (`idsInUse`). Five new texts in every language.
+  The rule for which pictures stay and which copies are deleted is `myPicturesAfterAdd` in `sdk/wallpapergallery.js`.
+  Tests: `slideshow_model_test.mjs` (Your pictures as a category, their ids, a saved `mine`), `wallpaper_gallery_test.mjs`
+  (in use while the slideshow runs; what stays and what is deleted after adding), the new `flow_slideshow_scene.mjs`
+  (Flow draws the slideshow per display and for every display, and a chosen picture ends it) and the new headless
+  `flow_slideshow_mine_scene` (a real `lord-server` drawing two copies in the home folder through `thumb:` sources, then
+  the next change; screenshots checked). Not checked yet on a real monitor, on the GPU path or in a full session.
 - **Android: the Android image is a package of its own, `lordos-android-image` (in development; the maintainer's
   decision of 2026-12-21).** The Android 17 image no longer comes as a separate download. Before, `android-image-get`
   fetched `system.img` and `vendor.img` from `lordos.org/android/` against a `SHA256SUMS` signed with the release key,

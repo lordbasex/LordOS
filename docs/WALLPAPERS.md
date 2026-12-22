@@ -43,9 +43,17 @@ name, which three monitors of one model share. The rules are in `sdk/wallpapermo
 - **Never chosen** (0.8.9): `settings.wallpaper` is `null` and the theme's default shows: Alma Celestial in Flow
   and Classic, Cyberpunk City HD's panorama in Workspaces (settings migration 5 turned the saved Celestial
   default into `null`; docs/WORKSPACES.md, "Wallpaper and slideshow").
-- **A slideshow** of a category's still pictures, with a different one on each display if wanted, is Workspaces'
-  only (docs/WORKSPACES.md, "Wallpaper and slideshow"); a moving wallpaper chosen turns it off, and turning it on
-  turns the moving wallpapers off.
+- **A slideshow** of a category's still pictures, with a different one on each display if wanted, in the themes that
+  declare it: Workspaces (docs/WORKSPACES.md, "Wallpaper and slideshow") and, since 0.8.10.3, Flow (GitHub #478); a
+  moving wallpaper chosen turns it off, and turning it on turns the moving wallpapers off.
+- **Your pictures as a slideshow** (0.8.10.3, GitHub #478): the person's own pictures are the category `mine` once
+  there are two (`myWallpapers` in `sdk/wallpapers.js`, added to the slideshow's list by `withDownloadedStills`), and
+  Your pictures offers Use as slideshow. Choose picture… takes several files at once and Add a Folder… adds every PNG
+  and JPEG directly in a folder, by name; each one still goes through `wallpaper-image` (one action per picture, the
+  same checks), and only the copies are kept: the folder is not remembered or read again. Up to
+  `MAX_WALLPAPER_IMAGES` (60; 12 before) are kept, newest first; the ones pushed out of the list are deleted from the
+  home folder unless a display or the login screen shows them. While that slideshow runs, none of them offers
+  Remove (`idsInUse`).
 
 ## Format
 
