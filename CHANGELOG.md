@@ -58,7 +58,7 @@ In development (the latest release is 0.8.10.2-beta).
     helper is not in the community theme facade (it would be a new facade entry, which needs the maintainer's review):
     a community style's apps get the color, and its own chrome can read `settings.accentCustom`.
     GNOME and GTK apps get the hex through the portal, and the nearest of GNOME's named accents as the accent name.
-  - **Accent border on the active window** (`focusBorder`, Windows tab): a border in the accent, 1, 2, 3, 4 or 6 px
+  - **Accent border on the active window** (`focusBorder`, the tab for windows): a border in the accent, 1, 2, 3, 4 or 6 px
     wide (`settings.focusBorder { on, width }`, 2 px when first turned on), around the window that has the keyboard.
     The SDK's `WindowShell` draws it for every window a style frames, so Linux windows are included, whether the
     theme frames them or they draw their own title bar (checked with Wayland windows; an Xwayland window is framed by
