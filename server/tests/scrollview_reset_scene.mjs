@@ -17,13 +17,15 @@ const shift = () => {
 };
 const check = (name, got, want) => console.log(got === want ? `ok ${name}` : `FAIL ${name} got ${got}, want ${want}`);
 
-let setKey = null, setTo = null;
+let setKey = null, setTo = null, tick = null;
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 const ref = { current: null };
 const seen = [];
 function Scene() {
   const [key, set] = React.useState('a');
   const [to, setT] = React.useState(undefined);
-  setKey = set; setTo = setT;
+  const [, setTick] = React.useState(0);
+  setKey = set; setTo = setT; tick = () => setTick((n) => n + 1);
   return h(rt.View, { style: { width: 300, height: 100 } },
     h(ScrollView, { scrollRef: ref, resetKey: key, resetTo: to, onScroll: (y, view, wanted) => seen.push(wanted) }, h(rt.View, { style: { height: 1000 } })));
 }
@@ -69,4 +71,13 @@ check('a negative resetTo is the top', shift(), 0);
 setTo(undefined); setKey('f');
 await flush();
 check('no resetTo: the top, as before', shift(), 0);
+// a folder still being listed: the content is short at first, then grows; the view goes on to the kept spot
+globalThis.__contentH = 150;
+setTo(600); setKey('g');
+await flush(); await sleep(80); tick(); await flush(); await sleep(80); await flush();
+check('short content: stops at its end', shift(), 50);
+check('onScroll still wants the kept spot', seen[seen.length - 1], 600);
+globalThis.__contentH = 1000;
+tick(); await flush(); await sleep(80); await flush();
+check('the content grows: on to the kept spot', shift(), 600);
 process.exit(0);

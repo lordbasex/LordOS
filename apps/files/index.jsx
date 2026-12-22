@@ -830,7 +830,8 @@ export default function Files() {
     setTabs((ts) => ts.filter((_, j) => j !== i));
     setActive((a) => (a >= i && a > 0 ? a - 1 : a));
   };
-  const setView = (view) => { patchTab({ view }); keepView(view, tab.sort); };
+  // another view lays the items out anew: its list opens at the top (#407 keeps an offset for one view)
+  const setView = (view) => { if (view !== tab.view) forgetScroll(scrollMemo.current, tab.id); patchTab({ view }); keepView(view, tab.sort); };
   // zoom (issue #33): icon and text size of the icon and list views, a step per view, kept with the place
   const zoomable = ZOOM_VIEWS.includes(shownView);
   const zoom = zoomOf(tab.zoom, shownView);
@@ -1250,7 +1251,7 @@ export default function Files() {
   const viewCtx = {
     scrollAt: scrollFor(scrollMemo.current, tab.id, placeK),
     onScrollAt: (y) => noteScroll(scrollMemo.current, tab.id, placeK, y),
-    scrollKey: `${active}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
+    scrollKey: `${tab.id}|${loc.type}|${loc.path || ''}|${loc.inner || ''}|${loc.color || ''}|${loc.root || ''}|${loc.query || ''}`,   // a new place opens at the top
     reveal: revealed,
     selected, cut, renaming, dnd, hidden, expanded, showFolder: loc.type === 'search' || loc.type === 'recent' || loc.type === 'tag',
     emptyText: waitAcc ? tr('cloud.files.signin', { name: waitAcc.name }) : (error === 'archive-invalid' ? tr('docs.err.invalid') : error) || (entries.loading ? (waitShown ? tr('files.loading') : ' ') : null) || (loc.type === 'archive' && archiveState(loc.path)?.state === 'loading' ? tr('docs.loading') : null) || (loc.type === 'network' && netState.running ? lanStatus(netState, 0) : null) || (loc.type === 'trash' ? tr('files.trashEmpty') : loc.type === 'search' ? tr('files.noResults') : tr('files.empty')),

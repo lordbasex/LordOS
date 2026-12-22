@@ -98,8 +98,7 @@ In development (the latest release is 0.8.10.2-beta).
   goes); the icon and list views pass it to the SDK's `ScrollView`, which gains `resetTo` (where a new `resetKey` opens,
   stopping at the end if the content is shorter and going on to that spot once it grows) and a third `onScroll` argument
   with the offset it was asked for, so a folder still being listed doesn't overwrite the kept spot with a shorter one.
-  The split view (#506, not merged yet) can carry each pane's record when the panes swap: `swapScroll` and `copyScroll`
-  are in the model for it. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
+  Changing the view (icons, list) opens the new one at the top. Tests: `tests/files_scrollmemo_test.mjs`, `tests/files_tabscroll_scene.mjs` (two tabs
   scrolled to different spots, each found where it was left; another folder at the top), and seven new checks in
   `tests/scrollview_reset_scene.mjs`. The column and gallery views keep their own behaviour.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied

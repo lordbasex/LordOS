@@ -421,6 +421,15 @@ claimed to work for users; nothing was tried on real hardware.
 | 5.6 | Beside another system on UEFI (and Advanced keeping an EFI partition), a copy of LordOS's GRUB goes to `EFI/BOOT` only when that folder doesn't exist, marked with its SHA-256 | Test (`build/efifallback-test`: absent → written, existing / empty / a file → untouched, the dry run's line in `build/install-plan-test`); PROXMOX2 test VMs with an EFI partition already holding `EFI/BOOT` and with an empty one | Holds in tests and on the test VMs |
 | 5.6 | The disk still boots after the LordOS firmware entry is deleted | PROXMOX2 test VM (OVMF), `efibootmgr -B`, reboot | Holds on a VM; not on real hardware |
 | 5.6 | Updates refresh the copy only while it is LordOS's; another system's `EFI/BOOT`, even beside our marker, is never written to | Test (`build/efifallback-test`: ours → refreshed, replaced loader → untouched by refresh and undo) | Holds in tests |
+## In development after 0.8.10.2 (the paper's edition of 2026-12-21): Files' tabs keep their scroll, more sidebar options
+
+§5's Files bullets gain one, marked in development (#407 point 2 and #411). None of it is in a release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | Each tab of a Files window finds its list where it was left; a tab that went to another folder opens it at the top | Test (`files_scrollmemo_test.mjs`; `files_tabscroll_scene.mjs`, Files over a stub `lord`: two tabs scrolled to different spots, back and forth, another folder; `scrollview_reset_scene.mjs`: `resetTo`, short content growing to the kept spot) | Holds in tests over a stub layout; not seen on a real screen yet; the icon and list views only (not the column or gallery view), and not the split view's second pane (#506 was not merged) |
+| 5 | Files → Settings → Sidebar: a switch for the whole sidebar (also View → Show Sidebar), Show All Items in one click, a switch for Cloud; an empty section loses its title | Test (`files_sidebar_model_test.mjs`; `files_sidebar_scene.mjs`: every item off, Locations off alone, the master switch off and on) | Holds in tests over a stub; not seen on a real screen yet |
+
 ## 0.8.10.2 (released 2026-12-21; the paper's edition of that day): unsaved work across a switch, Files' live and big folders, app search in every language, and fixes
 
 The paper's edition names 0.8.10.2 Beta as the latest release (with new images, without Android apps, which stay in
