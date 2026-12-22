@@ -8,6 +8,8 @@
   "defaultList": "미리 알림",
   "delete": "삭제",
   "deleteList": "목록 삭제",
+  "deleteListTitle": "“{name}”을(를) 삭제할까요?",
+  "deleteListHint": "그 안의 모든 미리 알림도 삭제됩니다. 이 작업은 실행 취소할 수 없습니다.",
   "done": "완료",
   "due": "마감",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "우선순위",
   "save": "저장",
   "saveFailed": "저장할 수 없습니다",
+  "lockedSave": "세션 키링이 잠겨 있는 동안에는 저장할 수 없습니다. 암호로 잠금 해제한 뒤 다시 시도하세요.",
   "showCompleted": "완료된 항목 보기",
   "smart.all": "전체",
   "smart.completed": "완료됨",
@@ -42,5 +45,7 @@
   "smart.today": "오늘",
   "unavailable": "미리 알림을 사용할 수 없습니다",
   "unavailableHint": "메일 및 캘린더 서비스(lord-maild)가 실행 중이 아니거나 설치되어 있지 않습니다.",
+  "lockedTitle": "미리 알림이 암호화되어 있습니다",
+  "lockedHint": "세션 키링이 잠겨 있어 아직 열 수 없습니다. 화면을 잠근 뒤 암호로 잠금 해제하거나 암호로 로그인하세요. 저절로 나타납니다.",
   "untitled": "새로운 미리 알림"
 }

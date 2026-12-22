@@ -416,7 +416,6 @@
     "one": "Suche vorzeitig beendet: die ersten {count} werden angezeigt",
     "other": "Suche vorzeitig beendet: die ersten {count} werden angezeigt"
   },
-  "listCapped": "Die ersten {count} Objekte werden angezeigt",
   "trust.others": {
     "one": "Den neuen Schlüssel auch für mein anderes Konto auf diesem Server verwenden ({count})",
     "other": "Den neuen Schlüssel auch für meine anderen Konten auf diesem Server verwenden ({count})"

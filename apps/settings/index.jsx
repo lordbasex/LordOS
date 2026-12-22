@@ -126,7 +126,9 @@ function LanguageRegion() {
   const [zone, setZone] = useState(() => lord.time.zone());
   const [sys, setSys] = useState(() => lord.locale.get().system.LANG || 'C.UTF-8');
   const isAdmin = admin.available();
-  const report = (p, ok) => p.then((m) => { setMsg({ ok: true, text: ok || m }); return true; }, (e) => { setMsg({ ok: false, text: e.message }); return false; });
+  // OK replies are status code lines ("tz.set zone=Europe/Madrid"): translated by statusText (TZ-1, QA Round 15 showed
+  // the raw line).
+  const report = (p, ok) => p.then((m) => { setMsg({ ok: true, text: ok || statusText(m) }); return true; }, (e) => { setMsg({ ok: false, text: e.message }); return false; });
 
   // Region for formats and for programs (LANG): generated with glibc if needed.
   const regionName = region || langs.find((l) => l.id === lang)?.region || '';

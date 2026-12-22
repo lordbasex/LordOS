@@ -198,7 +198,6 @@
   "install.bios.notRestored": "Het begin van de schijf kon niet worden teruggezet",
   "android.binderReady": "De systeemmodules van Android zijn klaar",
   "android.binderTightened": "Het Android-apparaat {node} is opnieuw afgeschermd",
-  "android.imageInstalled": "Android-image geïnstalleerd ({slot})",
   "android.running": "Android draait",
   "android.started": "Android start",
   "android.stopped": "Android is gestopt",

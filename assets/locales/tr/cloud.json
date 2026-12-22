@@ -416,7 +416,6 @@
     "one": "Arama erken durdu: ilk {count} gösteriliyor",
     "other": "Arama erken durdu: ilk {count} gösteriliyor"
   },
-  "listCapped": "İlk {count} öğe gösteriliyor",
   "trust.others": {
     "one": "Yeni anahtarı bu sunucudaki diğer hesabım için de kullan ({count})",
     "other": "Yeni anahtarı bu sunucudaki diğer hesaplarım için de kullan ({count})"

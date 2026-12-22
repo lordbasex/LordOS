@@ -395,7 +395,6 @@
   "search.partial": {
     "other": "搜索提前停止：显示前 {count} 个"
   },
-  "listCapped": "显示前 {count} 个项目",
   "trust.others": {
     "other": "我在此服务器上的其他账户也使用新密钥（{count}）"
   },

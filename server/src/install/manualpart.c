@@ -14,6 +14,7 @@
 
 #include <ctype.h>
 #include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -254,4 +255,22 @@ int mpp_esp_loaders(const char *part, char names[][33], int max) {
     if (d) closedir(d);
     if (umount2(ESP_LIST, 0)) umount2(ESP_LIST, MNT_DETACH);
     return n;
+}
+
+#ifdef FP_TEST
+int mpp_test_esp_boot;
+#endif
+
+int mpp_esp_has_boot(const char *part) {
+#ifdef FP_TEST
+    if (mpp_test_esp_boot) return mpp_test_esp_boot > 0;
+#endif
+    mkdir(RUNDIR, 0700);
+    mkdir(ESP_LIST, 0700);
+    if (mount(part, ESP_LIST, "vfat", MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL)) return -1;
+    struct stat st;
+    /* vfat looks names up in any case: "boot" or "Boot" is the same folder */
+    int r = lstat(ESP_LIST "/EFI/BOOT", &st) == 0 ? 1 : errno == ENOENT ? 0 : -1;
+    if (umount2(ESP_LIST, 0)) umount2(ESP_LIST, MNT_DETACH);
+    return r;
 }

@@ -1420,6 +1420,55 @@ export function useUnsavedWork(dirty, carry) {
     });
   }, [id, !!carry]);
 }
+// (QA 0.8.10.2 RC1-07) Closing a window that holds work saved nowhere asks first, as the Text Editor does: "Save changes
+// to “name”?" with Don't save, Cancel and the app's own save. PDF annotations and a Photos edit were lost at the close
+// (the red button, the Dock's Close, Hands' close_window) with no question. dirty() is the same function the app gives
+// useUnsavedWork; onSave() saves (a promise or a value: true when saved), and the window closes only then. Returns the
+// sheet to draw last in the window (null while not asking). Don't save is the person's own press (final), never an AI
+// agent's; the sheet is a dialog (role) so close_window says the window is asking.
+export function useUnsavedClose(dirty, { name, saveLabel, onSave } = {}) {
+  const { id } = useAppWindow();
+  const [asking, setAsking] = useState(false);
+  const latest = useRef(null);
+  latest.current = { dirty, onSave };
+  useEffect(() => {
+    if (!id || typeof wm.setCloseGuard !== 'function') return undefined;
+    return wm.setCloseGuard(id, () => {
+      let d = true;
+      try { d = !!latest.current.dirty?.(); } catch (e) { d = true; }   // unknown: asked, never lost
+      if (!d) return true;
+      setAsking(true);
+      return false;
+    });
+  }, [id]);
+  if (!asking) return null;
+  const close = () => { setAsking(false); wm.close(id, true); };
+  const save = async () => {
+    let ok = false;
+    try { ok = (await latest.current.onSave?.()) === true; } catch (e) { ok = false; }
+    if (ok) close(); else setAsking(false);           // not saved: the window stays, its app says why
+  };
+  return <UnsavedCloseSheet name={name} saveLabel={saveLabel} onDiscard={close} onCancel={() => setAsking(false)} onSave={onSave ? save : null} />;
+}
+function UnsavedCloseSheet({ name, saveLabel, onDiscard, onCancel, onSave }) {
+  const t = useTheme();
+  const title = tr('shell.unsavedClose.title', { name: name || '' });
+  return (
+    <View modal accessibilityRole="dialog" accessibilityLabel={title}
+      style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}>
+      <View style={{ marginTop: 60, width: 400, maxWidth: '92%', padding: 20, gap: 8, borderRadius: 12, backgroundColor: t.windowBg, border: `1px solid ${t.separator}`,
+        boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
+        <Text style={{ fontSize: 15, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
+        <Text style={{ fontSize: 13, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('shell.unsavedClose.body')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
+          <Button final label={tr('shell.unsavedClose.discard')} onClick={onDiscard} />
+          <Button label={tr('shell.unsavedClose.cancel')} onClick={onCancel} />
+          {onSave ? <Button primary pending label={saveLabel || tr('shell.unsavedClose.save')} onClick={onSave} /> : null}
+        </View>
+      </View>
+    </View>
+  );
+}
 function windowValue(fields, focusRef) {
   const v = { ...fields };
   Object.defineProperty(v, 'focused', {

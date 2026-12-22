@@ -8,6 +8,8 @@
   "defaultList": "Erinnerungen",
   "delete": "Löschen",
   "deleteList": "Liste löschen",
+  "deleteListTitle": "„{name}“ löschen?",
+  "deleteListHint": "Alle Erinnerungen darin werden ebenfalls gelöscht. Das kann nicht widerrufen werden.",
   "done": "Fertig",
   "due": "Fällig",
   "dueAt": "{date}, {time}",
@@ -34,6 +36,7 @@
   "priority": "Priorität",
   "save": "Sichern",
   "saveFailed": "Sichern nicht möglich",
+  "lockedSave": "Sichern ist nicht möglich, solange der Sitzungsschlüsselbund gesperrt ist. Entsperre ihn mit deinem Passwort und versuche es erneut.",
   "showCompleted": "Erledigte einblenden",
   "smart.all": "Alle",
   "smart.completed": "Erledigt",
@@ -42,5 +45,7 @@
   "smart.today": "Heute",
   "unavailable": "Erinnerungen sind nicht verfügbar",
   "unavailableHint": "Der Mail- und Kalenderdienst (lord-maild) läuft nicht oder ist nicht installiert.",
+  "lockedTitle": "Deine Erinnerungen sind verschlüsselt",
+  "lockedHint": "Der Sitzungsschlüsselbund ist gesperrt, deshalb lassen sie sich noch nicht öffnen. Sperre den Bildschirm und entsperre ihn mit deinem Passwort, oder melde dich mit deinem Passwort an: Sie erscheinen von selbst.",
   "untitled": "Neue Erinnerung"
 }

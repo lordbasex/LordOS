@@ -884,6 +884,17 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             int n;
             uint32_t *uids = uids_of(args, &n);
             if (!uids || !n) { free(uids); reply_err(id, "no-messages", ""); json_free(&d); return; }
+            /* an AI agent's input (lord-server's mark, mailkeys.h mail_agent_mark): a delete that removes for good is the
+             * person's own (docs/HANDS.md "Final controls"), as emptying the Trash is in Files. imap.c J_DELETE removes for
+             * good in the Trash, in an account without one, or when asked "permanent"; anything else goes to the Trash. */
+            if (!strcmp(op, "delete") && json_bool(args, "hands", 0)) {
+                pthread_mutex_lock(&G);
+                Folder *f = store_folder(a, folder, 0), *trash = NULL;
+                FolderList *fl = store_folders(a);
+                for (int i = 0; fl && i < fl->n && !trash; i++) if (!strcmp(fl->f[i]->special, "trash")) trash = fl->f[i];
+                pthread_mutex_unlock(&G);
+                if (!trash || trash == f || json_bool(args, "permanent", 0)) { free(uids); reply_err(id, "hands.refused", ""); json_free(&d); return; }
+            }
             Job *j = job_new(!strcmp(op, "flag") ? J_FLAGS : !strcmp(op, "move") ? J_MOVE : J_DELETE, id, 8);
             if (!j) { free(uids); reply_err(id, "memory", ""); json_free(&d); return; }
             snprintf(j->folder, sizeof j->folder, "%s", folder);
@@ -1106,8 +1117,10 @@ int main(void) {
                 none = ck && !strcmp(ck, "none");
                 json_free(&d);
             }
+            /* G before the unlock: no calendar or contact is saved between it and reading back what the cache has (#503) */
+            pthread_mutex_lock(&G);
             if ((got || none) && !cc_unlock(got ? CC_KEY : CC_PLAIN, got ? key : NULL)) {
-                pthread_mutex_lock(&G);
+                pim_cache_unlocked();
                 for (int i = 0; i < naccounts; i++) {
                     Account *a = accounts[i];
                     if (!a || a->stop) continue;
@@ -1115,12 +1128,13 @@ int main(void) {
                     if (j) job_push(a, j);
                 }
                 pthread_mutex_unlock(&G);
+                pim_changed_all();
                 JBuf b;
                 jb_init(&b);
                 jb_raw(&b, "{\"ev\":\"cache\",\"state\":"); jb_str(&b, cc_state());
                 jb_raw(&b, "}");
                 send_event(&b);
-            }
+            } else pthread_mutex_unlock(&G);
             explicit_bzero(key, sizeof key);
             break;
         }

@@ -437,7 +437,6 @@
     "few": "Căutarea s-a oprit mai devreme: se afișează primele {count}",
     "other": "Căutarea s-a oprit mai devreme: se afișează primele {count}"
   },
-  "listCapped": "Se afișează primele {count} elemente",
   "trust.others": {
     "one": "Folosește noua cheie și pentru celălalt cont al meu de pe acest server ({count})",
     "few": "Folosește noua cheie și pentru celelalte conturi ale mele de pe acest server ({count})",
