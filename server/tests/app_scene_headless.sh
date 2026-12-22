@@ -119,6 +119,9 @@
 # flow_slideshow_mine_scene (0.8.10.3, GitHub #478: Flow's slideshow on Your pictures: two copies where wallpaper-image
 # keeps them, drawn through "thumb:" sources, Settings → Wallpaper offering the slideshow in Flow, the next change after
 # a minute; SCENE_TIMEOUT=200 SCENE_SIZE=1920x1080).
+# settings_fileshare_scene (GitHub #528: Settings → Sharing → Folder sharing over a made-up root side: what is asked in
+# order when it is turned on, the page with it on, a folder changed, paused on another network, removing it;
+# SCENE_SIZE=1440x3400, run it in es, de and ar too).
 # settings_session_scene (GitHub #500: Settings → Log Out & Session lists what starts at login: the Dock's Open at Login
 # apps with Remove, the machines that start with the session, and how long the session's desktop took to come).
 cd "$(dirname "$0")/.." || exit 1

@@ -39,7 +39,19 @@ int admin_run_quiet(const char *const argv[]) {
 }
 /* only what users_admin.c needs to link */
 int admin_run_input(const char *const argv[], const char *input) { (void)argv; (void)input; return 127; }
-int admin_run_capture(const char *const argv[], char *out, size_t cap) { (void)argv; if (cap) *out = 0; return 127; }
+int admin_run_capture(const char *const argv[], char *out, size_t cap) {
+    int st = 0, o[2];
+    if (pipe2(o, O_CLOEXEC)) return -1;
+    pid_t p = fork();
+    if (!p) { dup2(o[1], 1); execv(argv[0], (char *const *)argv); _exit(127); }
+    close(o[1]);
+    size_t n = 0;
+    for (ssize_t r; n + 1 < cap && (r = read(o[0], out + n, cap - 1 - n)) > 0;) n += (size_t)r;
+    out[n] = 0;
+    close(o[0]);
+    waitpid(p, &st, 0);
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 128;
+}
 int droid_user_gone(uid_t uid) { (void)uid; return 0; }
 
 int main(int argc, char **argv) {

@@ -16,10 +16,12 @@
  * account name found in passwd. The password goes to pdbedit's standard input. smb.conf comes from shconf.c's closed
  * fields.
  *
- * A change made of several steps (change_open … change_close). The service is stopped first and /etc/lordos/fileshare/pending
- * is on the disk before anything changes; it goes when the change is whole, and only then does the service start again. The
- * unit doesn't start while that file is there (ConditionPathExists=!), so a helper killed halfway, or a power cut, leaves
- * sharing off and not half changed. The next action finds the file, takes back or finishes what it names, and leaves
+ * A change made of several steps (change_open … change_close), one at a time on the whole computer (one_at_a_time). First
+ * /etc/lordos/fileshare/pending is on the disk, and from then on nothing starts smbd (the unit's ConditionPathExists=!, and
+ * lord-sharemount again). Then the service is stopped whatever state it seems to be in: one that was already starting, or
+ * waiting to be restarted after a crash, is stopped too, and nothing changes until no process of it is left. So once a
+ * change has been made, nobody is being served with what was there before. The file goes when the change is whole, and only
+ * then does the service start again: a helper killed halfway, or a power cut, leaves sharing off and not half changed. The next action finds the file, takes back or finishes what it names, and leaves
  * sharing off for the person to turn on again (recover).
  *
  * /etc/samba and /var/lib/samba are only looked at, to see that Samba is in use. */
@@ -34,6 +36,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <poll.h>
 #include <pwd.h>
 #include <signal.h>
 #include <stdio.h>
@@ -44,6 +47,7 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define SYSTEMCTL  "/usr/bin/systemctl"
@@ -51,6 +55,9 @@
 #define PDBEDIT    "/usr/bin/pdbedit"
 #define SMBD       "/usr/sbin/smbd"
 #define UNIT       "lordos-fileshare.service"
+#define PATH_UNIT  "lordos-fileshare.path"      /* starts the service on a known network (docs/FOLDER-SHARING.md 11.2), where it is */
+#define PATH_FILE  SH_PREFIX "/usr/lib/systemd/system/" PATH_UNIT
+#define CGROUP     SH_PREFIX "/sys/fs/cgroup/system.slice/" UNIT "/cgroup.events"
 #define UNITS_DIR  SH_PREFIX "/etc/systemd/system"
 #define UNIT_WANTS UNITS_DIR "/multi-user.target.wants/" UNIT
 #define MASKED     SH_ETC "/masked"
@@ -108,6 +115,8 @@ static int share_account(ShAcct *a) {
 /* a program as lordos-share: no groups, no privileges, a clean environment; input (NULL: none) on its standard input,
  * and what it prints in out (NULL: thrown away). Its exit code */
 static int run_share(const ShAcct *a, const char *const argv[], const char *input, char *out, size_t cap) {
+    /* one that hangs (a database held by something) is ended: it would keep every other action waiting, "off" too */
+    enum { LIMIT = 60 };
 #ifdef FILESHARE_TEST
     (void)a;
     return fileshare_test_run(argv, input, out, cap);
@@ -148,7 +157,13 @@ static int run_share(const ShAcct *a, const char *const argv[], const char *inpu
     close(in[1]);
     size_t n = 0;
     char junk[1024];
+    time_t end = time(NULL) + LIMIT;
     for (;;) {
+        struct pollfd pf = { .fd = o[0], .events = POLLIN };
+        time_t now = time(NULL);
+        int ready = now < end ? poll(&pf, 1, (int)(end - now) * 1000) : 0;
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready <= 0) { if (p > 0) kill(p, SIGKILL); break; }
         int room = p > 0 && out && n + 1 < cap;
         ssize_t r = read(o[0], room ? out + n : junk, room ? cap - 1 - n : sizeof junk);
         if (r < 0 && errno == EINTR) continue;
@@ -169,11 +184,17 @@ static int failed(const char *step) { fprintf(stderr, "admin: fileshare: %s fail
 
 /* ---- the system's state ---- */
 
+/* One action at a time on this computer, whichever session it comes from: the lock goes with this action's process. The
+ * programs it runs don't inherit it. -1: another one has had it for too long, or it can't be made */
 static int one_at_a_time(void) {
     mkdir(LOCK_DIR, 0755);
     int fd = open(LOCK, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
-    if (fd >= 0) while (flock(fd, LOCK_EX) && errno == EINTR) {}
-    return fd;                                  /* the action's process ends with it */
+    if (fd < 0) return failed("the lock");
+    for (int i = 0; flock(fd, LOCK_EX | LOCK_NB); i++) {
+        if ((errno != EWOULDBLOCK && errno != EINTR) || i > 1200) { close(fd); return failed("waiting for another action"); }
+        usleep(100000);
+    }
+    return fd;
 }
 
 static int smbd_here(void) { return HAVE(SMBD) && HAVE(PDBEDIT) && HAVE(TESTPARM); }
@@ -286,11 +307,43 @@ static const char *save_list(const ShAcct *a, const ShList *l, int *touched) {
     return e;
 }
 
+/* Is nothing of the service left? Its state is one of rest ("inactive" or "failed": not "activating", which is also a
+ * service waiting to be restarted, nor "deactivating"), and its control group holds no process. */
+static int at_rest(void) {
+    for (int i = 0; i < 30; i++) {
+        const char *const a[] = { SYSTEMCTL, "show", "--property=ActiveState", "--value", UNIT, NULL };
+        char st[64] = "";
+        int rc = admin_run_capture(a, st, sizeof st);
+        st[strcspn(st, "\n")] = 0;
+        char *g = small_file(CGROUP, 4096);
+        int people = g && strstr(g, "populated 1");
+        free(g);
+        if (!rc && !people && (!strcmp(st, "inactive") || !strcmp(st, "failed"))) return 1;
+        usleep(100000);
+    }
+    return 0;
+}
+
+/* Stops it whatever it seems to be doing. What starts it is stopped first, so it isn't started again behind this. 0 only
+ * when nothing of it is left */
+static int stop_all(void) {
+    /* somebody else's start can take a stop's place in systemd's queue: with the note there it won't start, so once more */
+    for (int i = 0; i < 5; i++) {
+        if (!access(PATH_FILE, F_OK)) ctl("stop", NULL, PATH_UNIT);
+        int rc = ctl("stop", NULL, UNIT);
+        if (STEP("at rest")) return -1;
+        if (!rc && at_rest()) return 0;
+    }
+    return -1;
+}
+
 /* off, for good: not running, not at the next start, not announced. 0, or -1 when something of it stayed */
 static int turn_off(void) {
     int bad = gone(AVAHI_FILE);
-    if ((is_on() || unit_active(UNIT)) && ctl("disable", "--now", UNIT)) bad = -1;
-    return is_on() || unit_active(UNIT) ? -1 : bad;
+    unlink(AVAHI_FILE ".new");
+    if (is_on() && ctl("disable", NULL, UNIT)) bad = -1;
+    if (stop_all()) bad = -1;
+    return is_on() ? -1 : bad;
 }
 
 /* systemd stops trying after a few starts close together, so that a service that fails doesn't loop; the person's own
@@ -302,13 +355,15 @@ static void forget_starts(void) {
 
 static int make_dirs(const ShAcct *a);
 
-/* a change begins: noted on the disk, then the service stops (what it was sharing may be what changes). 0, or -1 with
- * nothing changed */
+/* a change begins: noted on the disk, then nothing of the service is left. 0; or -1 with nothing changed, and then the
+ * caller turns sharing off (change_broken) */
 static int change_open(const ShAcct *a, const char *what) {
     char line[128];
     int n = snprintf(line, sizeof line, "%s\n", what);
     if (n < 0 || (size_t)n >= sizeof line || STEP("write") || shfile_write(SH_PENDING, line, (size_t)n, 0600, (gid_t)-1)) return failed("noting the change");
-    if (unit_active(UNIT) && ctl("stop", NULL, UNIT)) { unlink(SH_PENDING); return failed("stopping the service"); }
+    shfile_sync(SH_PENDING);
+    /* always, not only when it looks active: the note stops every start after it, and this every one before it */
+    if (stop_all()) return failed("stopping the service");
     return make_dirs(a);
 }
 
@@ -319,7 +374,8 @@ static int change_close(const ShList *l) {
     shfile_sync(SH_PENDING);
     if (!is_on()) return 0;
     forget_starts();
-    return ctl("start", NULL, UNIT) ? failed("starting the service") : 0;
+    if (!access(PATH_FILE, F_OK) && ctl("start", NULL, PATH_UNIT)) return failed("starting the service");
+    return ctl("restart", NULL, UNIT) ? failed("starting the service") : 0;
 }
 
 /* it can't be made whole: off. The note stays, so nothing starts, and the next action puts it right */
@@ -427,7 +483,7 @@ void fileshare_act_prepare(const AdminReq *r, const char *arg, size_t len) {
     /* pdbedit needs a configuration; an interrupted one is only a file nothing uses yet */
     int touched;
     if (access(SH_CONF, F_OK) && (e = save_list(&a, &list, &touched))) { admin_err(e, NULL); return; }
-    admin_ok("fileshare.prepared", NULL);
+    admin_ok("fileshare.saved", NULL);
 }
 
 /* all the masks must be there while Samba is (a prepare killed halfway makes only some): without one, the package's own
@@ -603,7 +659,7 @@ static void password_set(const ShAcct *a, const char *user, const char *pass) {
         admin_err(stuck ? "fileshare.passwordStuck" : "fileshare.passwordFailed", "name", user, NULL);
         return;
     }
-    if (rc) admin_err("fileshare.passwordFailed", "name", user, NULL); else admin_ok("fileshare.passwordSet", "name", user, NULL);
+    if (rc) admin_err("fileshare.passwordFailed", "name", user, NULL); else admin_ok("fileshare.saved", NULL);
 }
 
 static void password_remove(const ShAcct *a, const char *user) {
@@ -698,7 +754,7 @@ void fileshare_act_status(const AdminReq *r, const char *arg, size_t len) {
         admin_say("LOG", "%s", o);              /* i18n-ok: data */
     }
     free(o);
-    admin_ok("fileshare.ready", NULL);
+    admin_ok("fileshare.saved", NULL);
 }
 
 /* what is in a folder of the share account's own: it may hold anything a break-in left, so nothing is followed, another
@@ -767,9 +823,10 @@ void fileshare_act_remove(const AdminReq *r, const char *arg, size_t len) {
     struct stat st;
     if (len) { admin_err("admin.invalidArgument", NULL); return; }
     if (one_at_a_time() < 0 || share_account(&a)) { admin_err("fileshare.notReady", NULL); return; }
+    /* noted first here too: what was asked is that nothing of it is left, and a half removal must not come back on */
+    int noted = lstat(SH_ETC, &st) || (!STEP("write") && !shfile_write(SH_PENDING, "remove\n", 7, 0600, (gid_t)-1));
     if (turn_off()) { admin_err("sys.programError", "program", "systemctl", NULL); return; }
-    int there = !lstat(SH_ETC, &st);
-    if ((there && (STEP("write") || shfile_write(SH_PENDING, "remove\n", 7, 0600, (gid_t)-1))) || remove_everything(&kept)) { admin_err("fileshare.notReady", NULL); return; }
+    if (!noted || remove_everything(&kept)) { admin_err("fileshare.notReady", NULL); return; }
     admin_ok(kept ? "fileshare.removedKept" : "fileshare.removed", NULL);
 }
 
@@ -788,7 +845,8 @@ int fileshare_user_gone(uid_t uid, const char *name) {
     if (lstat(SH_ETC, &st) && lstat(SH_VAR, &st)) return 0;     /* never used here */
     ShAcct a;
     char what[64], set[4096];
-    if (begin(&a, &list)) return -1;
+    /* a list that can't be read may be the one that shares what is theirs: it doesn't go on */
+    if (begin(&a, &list)) { change_broken(); return -1; }
     /* nothing of theirs: the service isn't touched */
     static ShList copy;
     copy = list;

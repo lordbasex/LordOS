@@ -43,10 +43,12 @@ extern int umount2(const char *target, int flags);
 #ifdef SHAREMOUNT_TEST
 static const char *env(const char *n, const char *d) { const char *v = getenv(n); return v && *v ? v : d; }
 #define P_SHARES env("SM_SHARES", SH_SHARES)
+#define P_PENDING env("SM_PENDING", SH_PENDING)
 #define P_RUN    env("SM_RUN", SH_RUN)
 #define P_NS     env("SM_NS", "/proc/1/ns/mnt")
 #else
 #define P_SHARES SH_SHARES
+#define P_PENDING SH_PENDING
 #define P_RUN    SH_RUN
 #define P_NS     "/proc/1/ns/mnt"
 #endif
@@ -185,6 +187,9 @@ static ShFolder mount_one(int dir, const ShShare *s, const struct passwd *to) {
 
 static int up(void) {
     static ShList l;
+    struct stat st;
+    /* a change of the shares is halfway (fileshare_admin.c): the unit's condition was already asked when it began */
+    if (!lstat(P_PENDING, &st) || errno != ENOENT) { SAY("a change is halfway: not now\n"); return 1; }
     struct passwd *pw = getpwnam(SH_USER), to;
     if (!pw || !pw->pw_uid || !pw->pw_gid) { SAY("there is no account " SH_USER "\n"); return 1; }
     to = *pw;                                   /* only its numbers are used: getpwnam's memory is reused below */

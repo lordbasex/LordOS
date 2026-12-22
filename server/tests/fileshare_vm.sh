@@ -59,15 +59,15 @@ yes "no mask was made" "$(ls /etc/systemd/system | grep -c 'smbd\|nmbd\|winbind\
 
 part "prepare, then Debian's packages: port 445 never opens"
 yes "an argument is refused" "$(R ana fileshare-prepare x)" "ERR admin.invalidArgument"
-yes "prepare" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
-yes "prepare again" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "prepare" "$(R ana fileshare-prepare)" "OK fileshare.saved"
+yes "prepare again" "$(R ana fileshare-prepare)" "OK fileshare.saved"
 yes "four masks" "$(find /etc/systemd/system -maxdepth 1 -lname /dev/null -name '*bd.service' -o -maxdepth 1 -lname /dev/null -name winbind.service -o -maxdepth 1 -lname /dev/null -name samba-ad-dc.service | wc -l)" 4
 ( while [ ! -e /tmp/installed ]; do ss -ltnH | grep -q ':445 \|:139 ' && echo open >> /tmp/opened; sleep 0.05; done ) & W=$!
 DEBIAN_FRONTEND=noninteractive dpkg --skip-same-version -i "$DEBS"/*.deb > /tmp/dpkg.log 2>&1; yes "samba installed" "$?" 0
 : > /tmp/installed; wait $W
 yes "445 and 139 stayed closed" "$(cat /tmp/opened 2>/dev/null)" ""
 yes "no smbd nor nmbd runs" "$(pgrep -c 'smbd|nmbd')" 0
-yes "prepare after installing" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "prepare after installing" "$(R ana fileshare-prepare)" "OK fileshare.saved"
 
 part "folders and passwords"
 F() { u=$1; shift; R "$u" fileshare-folder "$@"; }
@@ -98,10 +98,10 @@ W() { printf 'set\n%s\n%s\n' "$1" "$2" | A ana fileshare-password - | grep -E '^
 yes "short" "$(W ana short)" "ERR fileshare.passwordShort count=10"
 yes "the login password" "$(W ana login-of-ana)" "ERR fileshare.sameAsLogin"
 yes "root" "$(W root long-enough-1)" "ERR users.invalid"
-yes "ana's" "$(W ana 'sharing % ana ñ')" "OK fileshare.passwordSet name=ana"
-yes "bob's" "$(W bob sharing-of-bob)" "OK fileshare.passwordSet name=bob"
+yes "ana's" "$(W ana 'sharing % ana ñ')" "OK fileshare.saved"
+yes "bob's" "$(W bob sharing-of-bob)" "OK fileshare.saved"
 yes "nothing of it in the journal" "$(journalctl --no-pager | grep -c 'sharing % ana\|sharing-of-bob')" 0
-yes "guessing the login password is limited" "$(for i in 1 2 3 4 5 6; do W carla guess-number-$i; done | sort | uniq -c | tr -s ' ' | sed 's/seconds=.*/seconds/' | tr '\n' ';')" " 1 ERR users.verifyLocked seconds; 5 OK fileshare.passwordSet name=carla;"
+yes "guessing the login password is limited" "$(for i in 1 2 3 4 5 6; do W carla guess-number-$i; done | sort | uniq -c | tr -s ' ' | sed 's/seconds=.*/seconds/' | tr '\n' ';')" " 1 ERR users.verifyLocked seconds; 5 OK fileshare.saved;"
 yes "carla's is taken away" "$(R ana fileshare-password 'remove\ncarla')" "OK fileshare.saved"
 yes "the database is the account's" "$(stat -c '%U %a' /var/lib/lordos-fileshare)" "lordos-share 700"
 
@@ -189,17 +189,59 @@ part "a change left halfway: off, and put right by the next one"
 echo 'password bob' > /etc/lordos/fileshare/pending; chmod 600 /etc/lordos/fileshare/pending
 systemctl restart lordos-fileshare 2>/dev/null; yes "it doesn't start" "$(state) $(port)" "inactive 0"
 like "status" "$(A ana fileshare-status)" '"on":false,"active":false,"broken":true'
-yes "the next action" "$(R ana fileshare-prepare)" "OK fileshare.prepared"
+yes "the next action" "$(R ana fileshare-prepare)" "OK fileshare.saved"
 yes "off, and bob's password is gone" "$(state) $(systemctl is-enabled lordos-fileshare) $(A ana fileshare-status | grep -o '"passwords":[^ ]*\]')" 'inactive disabled "passwords":["ana"]'
-yes "bob's again" "$(sleep 2; W bob sharing-of-bob)" "OK fileshare.passwordSet name=bob"
+yes "bob's again" "$(sleep 2; W bob sharing-of-bob)" "OK fileshare.saved"
 yes "and on" "$(R ana fileshare-set on)" "OK fileshare.on"
 like "works" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
 
+part "taking access away while the service is on its way"
+# the service in each state it can be in, and then a person, a folder or a password is taken away: the old access must be
+# refused at once and must not come back a few seconds later
+D=/etc/systemd/system/lordos-fileshare.service.d; mkdir -p $D
+U ana 'mkdir -p Gone; echo g > Gone/g.txt'
+back() { rm -f $D/slow.conf /run/lordos/same-as-login.*; systemctl daemon-reload; F ana 'set\nPhotos\n/home/ana/Photos\nrw\nbob:ro\n0' >/dev/null; F ana 'set\nGone\n/home/ana/Gone\nrw\nbob:ro\n0' >/dev/null; sleep 2; W bob sharing-of-bob >/dev/null
+    systemctl is-active -q lordos-fileshare || R ana fileshare-set on >/dev/null; }
+drop() { printf '%s\n' "$1" > $D/slow.conf; systemctl daemon-reload; }
+into() { case $1 in                     # leaves the service in that state, with bob let in
+    running) ;;
+    starting) drop '[Service]
+ExecStartPre=/bin/sleep 6'; systemctl --no-block restart lordos-fileshare; sleep 1; yes "it is starting" "$(state)" activating ;;
+    waiting) drop '[Service]
+RestartSec=6'; systemctl restart lordos-fileshare; kill -9 "$(systemctl show -p MainPID --value lordos-fileshare)"; sleep 0.5; yes "it waits to be restarted" "$(systemctl show -p SubState --value lordos-fileshare)" auto-restart ;;
+    path) printf '[Path]\nPathExists=/run/fileshare-test-here\nUnit=lordos-fileshare.service\n' > /usr/lib/systemd/system/lordos-fileshare.path; systemctl daemon-reload; : > /run/fileshare-test-here; systemctl start lordos-fileshare.path
+        ( while [ ! -e /tmp/stop-path ]; do systemctl start --no-block lordos-fileshare 2>/dev/null; sleep 0.05; done ) & PP=$! ;;
+    esac; }
+out() { case $1 in path) : > /tmp/stop-path; wait $PP; rm -f /tmp/stop-path; systemctl stop lordos-fileshare.path; rm -f /usr/lib/systemd/system/lordos-fileshare.path /run/fileshare-test-here; systemctl daemon-reload ;; esac; }
+refused() {                             # NAME share file: bob, now and after everything that was on its way is through
+    for w in 0 8; do sleep $w; o=$(smb //$H/$2 -U "$BO" -c "get $3 -"); case $o in *public*|*"getting file"*) bad=$((bad + 1)); printf 'FAIL %s: still there after %s s\n   %s\n' "$1" "$w" "$o" ;; *) ok=$((ok + 1)) ;; esac; done; }
+for s in running starting waiting path; do
+    back; like "$s: bob is in" "$(smb //$H/Photos -U "$BO" -c 'get bob644 -')" public
+    into $s; yes "$s: bob is taken off the folder" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\n\n0')" "OK fileshare.saved"; refused "$s, a person" Photos bob644; out $s
+    unlike "$s: ana isn't" "$(smb //$H/Photos -U "$AN" -c ls)" NT_STATUS
+    back; into $s; yes "$s: the folder is no longer shared" "$(F ana 'remove\nGone')" "OK fileshare.saved"; refused "$s, a folder" Gone g.txt; out $s
+    back; into $s; yes "$s: bob's password goes" "$(R ana fileshare-password 'remove\nbob')" "OK fileshare.saved"; refused "$s, a password" Photos bob644; out $s
+    back; into $s; yes "$s: off" "$(R ana fileshare-set off)" "OK fileshare.off"; refused "$s, off" Photos bob644; yes "$s: stays off" "$(systemctl show -p ActiveState --value lordos-fileshare | sed s/failed/inactive/) $(port)" "inactive 0"; out $s
+    R ana fileshare-set on >/dev/null
+done
+back
+( echo 'get bob644 /tmp/c1'; sleep 5; echo 'get bob644 /tmp/c2' ) | timeout 20 smbclient //$H/Photos -U "$BO" > /tmp/conn 2>&1 & C=$!
+sleep 2; yes "connected: bob is taken off" "$(F ana 'set\nPhotos\n/home/ana/Photos\nrw\n\n0')" "OK fileshare.saved"; wait $C
+yes "his open connection reads nothing more" "$([ -s /tmp/c1 ] && echo before) $([ -s /tmp/c2 ] && echo after)" "before "
+part "two actions at once"
+back
+for i in $(seq 8); do F ana "set\nPhotos\n/home/ana/Photos\nrw\n$([ $((i % 2)) = 0 ] && echo bob:ro)\n0" > /tmp/par$i & R bob fileshare-devices recent > /tmp/parb$i & done; wait
+yes "each one whole" "$(cat /tmp/par[1-8] /tmp/parb[1-8] | sort | uniq -c | tr -s ' ')" " 16 OK fileshare.saved"
+yes "no note left, and it runs" "$(ls /etc/lordos/fileshare | grep -c pending) $(state)" "0 active"
+back
+F ana 'remove\nGone' >/dev/null; rm -f $D/slow.conf; rmdir $D; systemctl daemon-reload
+
+rm -f /run/lordos/same-as-login.*
 part "ten wrong passwords"
 for i in $(seq 10); do smb //$H/Work -U bob%wrong$i -c ls >/dev/null; done
 like "blocked with the right one" "$(smb //$H/Work -U "$BO" -c ls)" LOCKED_OUT
 unlike "ana isn't" "$(smb //$H/Photos -U "$AN" -c ls)" NT_STATUS
-yes "a new password" "$(sleep 1; W bob another-of-bob)" "OK fileshare.passwordSet name=bob"
+yes "a new password" "$(sleep 1; W bob another-of-bob)" "OK fileshare.saved"
 unlike "lifts the block" "$(smb //$H/Work -U bob%another-of-bob -c ls)" NT_STATUS
 
 part "addresses"

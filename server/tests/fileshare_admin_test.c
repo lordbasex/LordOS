@@ -33,7 +33,8 @@ static int checks, bad;
 /* ---- the made-up machine: in memory shared with the children that run the actions ---- */
 typedef struct { char user[33], pass[64]; } Entry;
 typedef struct {
-    int active, samba;                          /* the unit runs; the package is here */
+    int active, samba;                          /* the unit: 0 stopped, 1 runs, 2 on its way (starting, or waiting to be
+                                                 * restarted): it runs at the action's next step unless it is stopped; the package is here */
     char ran_conf[16384];                       /* the configuration it read when it started */
     Entry db[8];
     int policy;                                 /* of the three limits on guessing, how many are set */
@@ -46,6 +47,7 @@ static World *w;
 int fileshare_test_step(const char *what) {
     (void)what;
     w->steps++;
+    if (w->active == 2) w->active = 1;          /* what had begun to start before the note was there gets there */
     if (w->kill_at == w->steps) _exit(99);
     return w->fail_at == w->steps;
 }
@@ -67,13 +69,14 @@ static void unit_start(void) {
 int admin_run(const char *const a[]) {
     if (strcmp(a[0], "/usr/bin/systemctl")) return 127;
     if (!strcmp(a[1], "enable")) return symlink("x", WANTS) && errno != EEXIST;
-    if (!strcmp(a[1], "disable")) { w->active = 0; return unlink(WANTS) && errno != ENOENT; }
+    if (!strcmp(a[1], "disable")) return unlink(WANTS) && errno != ENOENT;
     if (!strcmp(a[1], "stop")) { w->active = 0; return 0; }
-    if (!strcmp(a[1], "start")) { unit_start(); return 0; }     /* a condition that isn't met is not a failure, as in systemd */
-    if (!strcmp(a[1], "is-active")) return w->active && !strcmp(a[3], "lordos-fileshare.service") ? 0 : 3;
+    if (!strcmp(a[1], "restart")) { w->active = 0; unit_start(); return 0; }     /* a condition that isn't met is not a failure, as in systemd */
+    if (!strcmp(a[1], "is-active")) return w->active == 1 && !strcmp(a[3], "lordos-fileshare.service") ? 0 : 3;
     return strcmp(a[1], "daemon-reload") && strcmp(a[1], "reset-failed");
 }
 int admin_run_quiet(const char *const a[]) { return admin_run(a); }
+int admin_run_capture(const char *const a[], char *out, size_t cap) { (void)a; snprintf(out, cap, "%s\n", w->active == 2 ? "activating" : w->active ? "active" : "inactive"); return 0; }
 
 static Entry *entry(const char *u) { for (int i = 0; i < 8; i++) if (!strcmp(w->db[i].user, u)) return &w->db[i]; return NULL; }
 
@@ -311,6 +314,16 @@ int main(void) {
     every_step("everything removed", &running, &removal, "");
     every_step("an account that goes, without Samba", &running, &bobgone, "bob");
     running.w.samba = 1;
+    /* the same revocations while the service is on its way: it isn't "active", and it would come up with the old state */
+    running.w.active = 2;
+    every_step("a folder changed while it starts", &running, &change, "");
+    every_step("a folder removed while it starts", &running, &drop, "");
+    every_step("a password replaced while it starts", &running, &pwnew, "ana");
+    every_step("a password removed while it starts", &running, &pwrm, "bob");
+    every_step("an account that goes while it starts", &running, &bobgone, "bob");
+    every_step("off while it starts", &running, &off, "");
+    every_step("everything removed while it starts", &running, &removal, "");
+    running.w.active = 1;
 
     /* refused before anything changes: the old password and the service go on */
     load(&running);
