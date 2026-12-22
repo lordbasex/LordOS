@@ -217,6 +217,53 @@ static void one(struct gbm_device *g, const char *node, uint64_t mod, const char
     printf("  %s %dx%d: %s\n", name, w, h, fails ? "FAILED" : "ok");
 }
 
+/* dmaread_rows_alpha (wl.c's CPU-path reader, GitHub #398): an ARGB8888 buffer's own alpha comes back byte for byte
+ * (premultiplied colour untouched), an XRGB8888 one reads A 255, and a plain read after it is opaque again */
+static uint32_t apat(int x, int y) {
+    uint32_t a = (uint32_t)((x + y * 3) & 255);
+    uint32_t c = pat(x, y);
+    uint32_t r = (c >> 16 & 255) * a / 255, g = (c >> 8 & 255) * a / 255, b = (c & 255) * a / 255;
+    return a << 24 | r << 16 | g << 8 | b;
+}
+static void alpha_case(struct gbm_device *g, const char *node, uint64_t mod, const char *name, EGLContext other) {
+    const int w = 333, h = 77;
+    struct gbm_bo *bo = mod == DRM_FORMAT_MOD_LINEAR
+        ? gbm_bo_create(g, (uint32_t)w, (uint32_t)h, GBM_FORMAT_ARGB8888, GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR)
+        : gbm_bo_create_with_modifiers(g, (uint32_t)w, (uint32_t)h, GBM_FORMAT_ARGB8888, &mod, 1);
+    if (!bo) { printf("  %s: skipped: GBM can't make it\n", name); return; }
+    uint32_t stride = 0;
+    void *data = NULL;
+    uint8_t *m = gbm_bo_map(bo, 0, 0, (uint32_t)w, (uint32_t)h, GBM_BO_TRANSFER_WRITE, &stride, &data);
+    if (!m) { gbm_bo_destroy(bo); printf("  %s: skipped: GBM can't map it\n", name); return; }
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ((uint32_t *)(m + (size_t)y * stride))[x] = apat(x, y);
+    gbm_bo_unmap(bo, data);
+    int fd = gbm_bo_get_fd(bo);
+    uint32_t *px = calloc((size_t)w * h, 4);
+    DmaImg *im = fd >= 0 && px ? dmaread_import_at(node, fd, gbm_bo_get_offset(bo, 0), w, h, (int)gbm_bo_get_stride(bo), DRM_FORMAT_ARGB8888, mod) : NULL;
+    CHECK(im, "%s: not imported", name);
+    if (im) {
+        CHECK(!dmaread_rows_alpha(im, (uint8_t *)px), "%s: alpha read failed", name);
+        int bad = 0;
+        for (int y = 0; y < h && !bad; y++)
+            for (int x = 0; x < w && !bad; x++)
+                if (px[(size_t)y * w + x] != apat(x, y)) {
+                    fprintf(stderr, "  %s: x %d y %d: %08x, want %08x\n", name, x, y, px[(size_t)y * w + x], apat(x, y));
+                    bad = 1;
+                }
+        CHECK(!bad, "%s: the alpha read differs", name);
+        CHECK(!dmaread_rows(im, (uint8_t *)px, 0, h, 0), "%s: plain read after it failed", name);
+        int opaque = 1;
+        for (size_t i = 0; i < (size_t)w * h; i++) if (px[i] >> 24 != 255) { opaque = 0; break; }
+        CHECK(opaque, "%s: a plain read after the alpha one isn't opaque", name);
+        CHECK(eglGetCurrentContext() == other, "%s: the other context isn't current after the reads", name);
+        dmaread_free(im);
+    }
+    free(px);
+    if (fd >= 0) close(fd);
+    gbm_bo_destroy(bo);
+    printf("  %s %dx%d: %s\n", name, w, h, fails ? "FAILED" : "ok");
+}
+
 /* ---- `dmaread-test bench [seconds]`: what lord-server's main thread spends per frame on a vGPU's 1920x1080 Y-tiled
  * picture at QEMU's vfio refresh (33 frames a second), before and after (docs/MACHINES-GPU.md); not run by make test ---- */
 #include <sys/resource.h>
@@ -389,6 +436,8 @@ int main(int argc, char **argv) {
     /* and with nothing current: nothing is left current */
     eglMakeCurrent(od, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     one(g, node, I915_FORMAT_MOD_Y_TILED, "Y-tiled, nothing current", EGL_NO_CONTEXT);
+    alpha_case(g, node, I915_FORMAT_MOD_Y_TILED, "ARGB Y-tiled, alpha kept", EGL_NO_CONTEXT);
+    alpha_case(g, node, DRM_FORMAT_MOD_LINEAR, "ARGB linear, alpha kept", EGL_NO_CONTEXT);
 
     dmaread_close_all();
     if (oc != EGL_NO_CONTEXT) eglDestroyContext(od, oc);

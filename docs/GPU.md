@@ -561,9 +561,11 @@ and EGLImage dies with its context, so:
   for that context.
 - **Going away** (`gpu_shutdown`): while the old context still works, the compositor reads back the
   last frame of every window showing a dmabuf (`gpu_tex_read`) so the CPU path can keep drawing it,
-  and frees its textures. Off the GPU, linear dmabufs are mapped and copied as always; one the CPU
-  can't read (tiled) is held and the last good frame stays on screen. Buffers in a format the last
-  GPU context imported are still accepted while off the GPU.
+  and frees its textures. Off the GPU, linear dmabufs are mapped and copied as always. A tiled one, or
+  one in a format the CPU can't map (Chromium's and Brave's ABGR8888), is read back on a render node
+  (below, "GPU apps on the CPU path"); only when that isn't possible is it held, with the last good
+  frame on screen. Buffers in a format the last GPU context imported are still accepted while off the
+  GPU.
 - **Coming back** (`gpu_init`): held buffers are imported again (no need to wait for the app's next
   frame), shm textures are uploaded again and everything is repainted.
 - **Feedback:** if the format table or the device changed (GPU ↔ CPU), the `zwp_linux_dmabuf_feedback_v1`
@@ -587,11 +589,51 @@ re-import of an EGL-imported buffer was checked by reading the code path, not on
 | ![before](gpu-relogin-before.png) | ![after](gpu-relogin-after.png) |
 | Before: Chromium black after the session came back to the monitor | After: still drawing after 10 off/on-monitor cycles |
 
+## GPU apps on the CPU path (GitHub #398, in development)
+
+A session composes on the CPU while its apps may still render on the GPU: a session a remote viewer
+watches in the background (after the monitor locked or slept, `display_detach`), screen recording, or
+protected windows while a viewer watches. Chromium and Brave ignore the feedback's linear formats and
+keep sending tiled ABGR8888 buffers. Before, the first one was refused at creation (`could not import`,
+a protocol error: the browser died, and wouldn't start while the session stayed on the CPU), and one in
+a format the last GPU context had imported was held unshown: the window kept its last picture, its
+buffers never came back, and it looked frozen (the cursor still changed shape, the clicks seemed lost)
+until the GPU returned.
+
+Now `wl.c` (`dm_cpu_read`) imports such a buffer with `gpu/dmaread.c`, the second EGL reader Machines
+already uses for Intel vGPU pictures: its own GBM device, EGL display and surfaceless GLES2 context on a
+render node (the card's own, else the lowest-numbered: the Raspberry Pi 5's display card, vc4, has
+none), never left current. The picture is drawn into a framebuffer and read back with `glReadPixels`,
+its alpha kept (`dmaread_rows_alpha`; premultiplied stays premultiplied), turned upright for the
+buffer's transform, and the buffer is released at once, as a mapped linear one is. The import is made
+once per `wl_buffer` (at its creation, which is also the check that it can be read) and freed with it.
+Only one plane of ARGB, XRGB, ABGR or XBGR8888, up to 8192 × 8192: the same limits as `map_linear`,
+and the same EGL import of a client's dmabuf the GPU path makes. When the session leaves the GPU, a
+buffer held on screen is read back the same way and given back to its app (`wl_gpu_changed`).
+
+- **Cost:** the read waits for the app's rendering of that buffer, as `map_linear`'s
+  `DMA_BUF_IOCTL_SYNC` does, on lord-server's main thread. Measured on the development machine (Intel
+  UHD 630, renderD128): 0.3 ms for a 203 × 29 popup, about 4 ms for a 1280 × 690 Chromium window (77
+  reads while scrolling: 3.5 ms on average, 9.2 ms the slowest).
+- **Off:** `LORD_CPU_DMAREAD=0`, and `LORD_GPU=0` (the way out of a broken driver keeps lord-server
+  off the GPU driver entirely): the old refusal and hold come back.
+- **Tests:** `tests/gpudmabuf_headless.sh` (in `make test`): `build/gpudmabuf-client` sends GBM
+  ABGR8888 buffers in the driver's own layout (Y-tiled on the development machine) to a headless
+  `lord-server-test`; each is released, the display shows both halves of the last one in place (test
+  hooks' `frame output`), and with `LORD_CPU_DMAREAD=0` the first one ends in `could not import` again.
+  `build/dmaread-test` checks the alpha read byte for byte (Y-tiled and linear ARGB8888) and that a
+  plain read after it is opaque. Chromium 156 on the development machine against a headless session
+  watched through `remote.sock`: before, it died at start (`could not import`); after, it opened,
+  loaded pages, took typing and scrolled.
+- **Untested:** a session that composed on a real GPU and then went to the CPU (no GPU VM: the
+  development Proxmox host has no render node, and a desktop with a monitor wasn't used for this), and
+  the Raspberry Pi's v3d.
+
 ## New protocols
 
 | Protocol | Version | What it does |
 |---|---|---|
-| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied. If EGL can't import a linear dmabuf, it's mapped anyway. Any other buffer refused on the CPU path (`could not import`, which usually stops the app) tells the shell once a session (`importrefused`: the GPU start's reason, the card's driver, NVIDIA's version); with NVIDIA's driver whose GPU surface couldn't be made (`no-context`) a notification says GPU apps may close and why (#291, `sdk/gpureport.js` `importNotice`) |
+| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888 is advertised, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied; a GPU app's tiled or ABGR buffer is read back on a render node (in development, "GPU apps on the CPU path"). If EGL can't import a linear dmabuf, it's mapped anyway. Any other buffer refused on the CPU path (`could not import`, which usually stops the app) tells the shell once a session (`importrefused`: the GPU start's reason, the card's driver, NVIDIA's version); with NVIDIA's driver whose GPU surface couldn't be made (`no-context`) a notification says GPU apps may close and why (#291, `sdk/gpureport.js` `importNotice`) |
 | `wp_presentation` | 1 | Time and vblank number of the flip that showed each frame (KMS's `flip_ns`/`flip_seq`) |
 | `wp_viewporter` | 1 | Cropping and scaling of a surface (GPU path; the CPU path scales with a bilinear blit since `DISPLAYS.md`) |
 | `zwp_relative_pointer_manager_v1` | 1 | Raw mouse motion, without edges (first-person games) |
