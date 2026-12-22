@@ -549,6 +549,37 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
   `fs.listAsync` every 3 s (5 s on a share) and redrawn only when names, sizes or dates changed; each tick tries to
   watch it again. A Cloud account's folder is not polled here (its once-a-minute listing from rclone stays). Deeper
   columns and unfolded folders that don't fit are listed again only with the shown folder.
+## Split view (in development)
+
+F3 or View → Split View shows two panes side by side in one window (`apps/files/splitmodel.js`, `splitpane.jsx`).
+
+- **Each pane is its own place:** location, Back/Forward history, view, sort, group and selection. A strip above each
+  names its place; the active pane's is bold and underlined in the accent colour.
+- **The active pane is the window's tab.** It is drawn with all of Files' machinery (menus, keys, rename, the
+  skin's item view). The other pane is drawn by `OtherPane` with Files' own icon view (or the list, for the list,
+  column and gallery views) and is read-only: a press anywhere in it swaps the two (`swapPanes`), so it becomes the
+  tab, with the item pressed selected and ready to drag; a right click there opens the menu once it is active.
+- **Keys:** Tab switches panes (`splitKey`; Shift+Tab is left to `sdk/focus.js`, so it enters the controls; Tab switches only while no control shows the keyboard's focus ring, so Tab
+  still walks the controls when one does; the listener calls `preventDefault` so the focus doesn't move too); F5 copies
+  and F6 moves the selection into the other pane's folder. Ctrl+Tab stays the tabs' key.
+- **Copy and move to the other pane** (F5, F6, the Edit menu, the item menu, and "Open in Other Pane" for a folder):
+  `transferPlan` keeps only a disk folder as the target (never the Recents, a tag, the Trash, the Network page or an
+  archive's inside) and leaves out items already there, the folder itself and a folder into its own subfolder. The
+  rest goes through `transferAsking`, the same engine and conflict dialog as a drag; a move out of a folder Files only
+  browses, or a copy or move into one, shows the read-only notice (GitHub #139). Drags between the panes need nothing
+  new: the other pane and its folders carry `dropPath`.
+- **Layout:** side by side, each pane half the files' area; one above the other below 640 px (`SPLIT_STACK_W`, a
+  Workspaces tile). The row flips in right-to-left languages and the strips' text is aligned to the start.
+- **Scrolling:** a pane that becomes active is drawn by the active pane's view, which opens at the top and scrolls its
+  selected item into sight (`revealed`); the exact offset of each pane is not kept across a switch yet.
+- **Kept per window** in `winStates` with the tabs (it survives a remount, such as a language change); a malformed
+  state reads back as no split (`cleanSplit`).
+- **App skins:** the view model has `split` (`on`, `side`, `other: { type, path, title }`, `canTransfer`) and the
+  actions `toggleSplit`, `switchPane`, `copyToOther`, `moveToOther` (docs/THEMES-GUIDE.md). A skin's item view is the
+  active pane's; Files draws the other pane.
+- Tests: `tests/files_split_model_test.mjs` (the model, the wiring and the 35 catalogs), `tests/files_split_scene.mjs`
+  (the real component: F3, Tab, a folder opened in one pane only, F5/F6 as `lord.fs.copy` calls, a press in the other
+  pane, F3 to close), `appskin_test.mjs` (the skin's view model).
 
 ## Shortcuts
 
@@ -570,6 +601,9 @@ A file downloaded, or made by the Terminal or another app, appears in the folder
 | ❖⇧. | Show hidden files |
 | ❖A | Select all |
 | Arrows, Home, End | Move the selection (in the list, → and ← expand and collapse) |
+| F3 | Split View: two panes side by side (see "Split view") |
+| Tab | With the split view on: the other pane (while no control shows the focus ring; ⇧Tab enters the controls) |
+| F5 / F6 | With the split view on: copy / move the selection into the other pane's folder |
 
 ## API (`lord.fs`, `sdk/fs.js`)
 

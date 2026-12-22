@@ -202,6 +202,31 @@ In development (the latest release is 0.8.10.2-beta).
   `docs/GPU.md` follow.
 
 ### Added
+
+- **Files: split view, two panes side by side (in development).** F3, or View → Split View, splits the window into two
+  panes. Each has its own place, Back/Forward history, view, sort and selection; a strip above each names its place and
+  the active pane's is bold and underlined in the accent colour. Tab moves to the other pane (only while no control
+  shows the keyboard's focus ring; Shift+Tab is left to the keyboard focus, so it enters the toolbar and fields and Tab
+  then walks them as usual; Ctrl+Tab stays the tabs' key), and so does a press anywhere in it: the item pressed is selected there and a drag can start at once.
+  Files dragged from one pane onto the other (or onto a folder in it) are moved, or copied with ⌥, as anywhere in Files.
+  F5 copies and F6 moves the selection into the other pane's folder, also in the Edit menu and the item menu, next to
+  "Open in Other Pane" for a folder; they use the same copy engine and "name already taken" dialog as a drag; a move
+  out of a folder Files only browses, or a copy or move into one, says why, and items already in that folder (or a folder into its
+  own subfolder) are left out. A right click on an item of the other pane makes it active and opens that item's menu;
+  a slow folder (a cloud account, a share) in the other pane is listed again after a copy or move into it. Only a disk folder is a target: never the Recents, a tag, the Trash, the Network page
+  or the inside of an archive. The split is kept per window (it survives a language change), the panes go one above
+  the other when the files' area is under 640 px (a Workspaces tile), and in right-to-left languages the row flips and
+  the strips' text keeps to the start. The pane with the keys is always the window's tab, drawn with all of Files'
+  machinery; the other pane is drawn with Files' own icon or list view and swaps in when activated, so every menu,
+  key and app skin keeps working on the active one. App skins (Luna's included) get `split` in the view model (`on`,
+  `side`, the other pane's `type`, `path` and `title`, `canTransfer`) and the actions `toggleSplit`, `switchPane`,
+  `copyToOther` and `moveToOther`; a skin's item view is the active pane's. F3, F5 and F6 are free in every theme
+  (Flow, Classic, Luna, Cube, Workspaces). No new permission: the second pane makes the same `lord.fs` calls. Pure
+  logic in `apps/files/splitmodel.js` (`tests/files_split_model_test.mjs`), the panes in `apps/files/splitpane.jsx`,
+  a scene with the real Files component (`tests/files_split_scene.mjs`: F3, Tab, a folder opened in one pane only,
+  F5/F6 recorded as `lord.fs.copy` calls, a press in the other pane, F3 to close) and the skin's view model in
+  `appskin_test.mjs`. Eight texts in all 35 languages (F5 right after F3 says the items are already there). Known limit: a pane
+  that becomes active opens at the top, scrolled to its selected item; each pane's exact scroll offset is not kept yet. The site has a Files feature page; the paper lists it.
 - **Files: Undo and Redo (Ctrl+Z, Ctrl+Shift+Z, Edit → Undo / Redo).** Each Files window keeps a history of its own
   last 50 operations, in memory: a rename, a move (also by dragging), a copy (paste, Duplicate, a drop from a Linux
   app), a send to the Trash and a new folder (New Folder With Selection included: one Undo puts the items back where

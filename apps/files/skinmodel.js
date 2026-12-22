@@ -60,6 +60,14 @@ export function filesViewModel(s, a) {
     empty: items.length ? null : (s.emptyText || null),
     loading: !!s.loading,
     canPaste: !!s.canPaste,
+    // the split view (apps/files/splitmodel.js): whether it is on, on which side the active pane is ('start' | 'end'), and
+    // the other pane's place; the item view a skin draws is always the active pane's (Files draws the other one)
+    split: s.split ? {
+      on: true,
+      side: s.split.side === 'end' ? 'end' : 'start',
+      other: { type: s.split.loc.type, path: s.split.loc.type === 'dir' ? s.split.loc.path : null, title: s.split.title },
+      canTransfer: !!s.split.canTransfer,
+    } : { on: false, side: 'start', other: null, canTransfer: false },
     actions: a,
     FileIcon: s.FileIcon,
   };
