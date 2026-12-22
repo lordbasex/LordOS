@@ -146,6 +146,36 @@ In development (the latest release is 0.8.10.2-beta).
   needs. A new "Upload and download side by side" switch (`settings.monitor.menuSideBySide`, off unless chosen, so no
   migration) draws ↑ and ↓ in one larger line instead of two small ones. Every text in all 35 languages. Tests:
   `menubar_model_test.mjs`.
+- **Waking from sleep lights the lock screen too (GitHub #534; leftover of #214).** With "Require password after the
+  display turns off" set to Immediately, the screen turning off locks the session and the login screen takes the
+  monitor dark (`lord.display.blank()`, kept off until input); its own sleep deadline then suspends the computer. On
+  waking with the power button the screen stayed black until the trackpad was touched (seen on an HP EliteBook 850 G6):
+  the #214 fix turns the screen on from the session's `PrepareForSleep(false)` (`hw/sleeplock.c`), but only for the
+  session on the monitor, and the login screen runs without the system bus, so nobody heard the wake; the power button
+  that woke the computer never arrives as input. Fixed in four places, with no new process, bus, admin action or
+  permission:
+  - `lord-server` processes that don't run sleeplock (the login screen) notice the wake themselves from
+    `CLOCK_BOOTTIME` growing over `CLOCK_MONOTONIC` by at least 1.5 s (`hw/resumewatch.c`, the same signal as
+    `lord-netd`'s), woken right after resume by a `CLOCK_REALTIME` timerfd armed with `TFD_TIMER_CANCEL_ON_SET` (the
+    kernel cancels those timers on resume; setting the clock also wakes it, but the gap doesn't grow then) and checked
+    again on every loop turn; the monitors are probed again and the screen comes on (`display_woke`), also when the
+    wake comes before the login screen has the card, and a "stay dark" that arrives in the 10 s after a wake is not
+    taken (it was sent before the sleep).
+  - A lock the theme asks for while it hears `resume` (a longer lock delay, `lockAfterWake`) no longer hands the login
+    screen a `dark` flag: `display_waking` is set around the `resume` event and `display_idle_state` reports the screen
+    lit.
+  - A sleep timer shorter than the lock delay: the theme locks and then asks for the sleep, but sleeplock only held
+    the sleep for a lock asked at `suspend`, so the computer slept in the middle of the hand-off (seen on the VM: 52 s
+    from the lock to the login screen, which then took the monitor dark after the wake). A lock sent up to 4 s before
+    `PrepareForSleep(true)` now holds the sleep until the monitor is taken, once.
+  - `lord-sessiond` notes `CLOCK_BOOTTIME - CLOCK_MONOTONIC` at a lock and drops the lock's `dark` when the computer
+    slept before the login screen got the mode (a hand-off that still spans a sleep, past logind's delay).
+  Tests: `sleeplock-test` (42 checks: the wake rule, the timer, the waking flag around `resume`, the lock sent just
+  before a sleep), `lid-test` (66: `display_waking`, `display_woke` and the blank after a wake on the real
+  `display.c`). Reproduced and checked on a PROXMOX2 test VM booted from the 0.8.10.1 live ISO (power `offAC` 20 s,
+  `sleepAC` 45 s), woken with QMP `system_wakeup` (no input) and read from the connector's DPMS: with `lockDelay` 0,
+  stock `Off` until the mouse moved, fixed `On` with the lock screen shown; with `lockDelay` 60, stock `Off`, fixed `On`;
+  setting the clock with the screen dark left it `Off`. Not yet checked on a laptop's power button.
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
   nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
