@@ -24,6 +24,7 @@
 #include <sys/un.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
+#include "inflight.h"
 #include "client/xdg-activation-v1-client-protocol.h"
 
 static struct wl_display *dpy;
@@ -130,6 +131,7 @@ static void reg_remove(void *d, struct wl_registry *r, uint32_t name) { (void)d;
 static const struct wl_registry_listener reg_l = { reg_global, reg_remove };
 
 int main(int argc, char **argv) {
+    inflight_raise();
     int windowless = 0, quit = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--windowless")) windowless = 1;

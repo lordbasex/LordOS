@@ -271,6 +271,14 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Tests: `launch-placement-ar` no longer fails when another suite runs beside it.** The kernel refuses a file sent
+  between processes (`ETOOMANYREFS`) once all of a user's processes together have more of them on their way than the
+  sender's limit of open files, 1024 for the apps lord-server starts, and libwayland then ends that app's connection.
+  `tests/wlfds_headless.sh`, run by the same user in another suite, passes that for some 2.5 s, and the test's fake
+  browser stopped after its first window. The tests' clients that are started as apps, and `wlfds`'s own window, raise
+  their limit (`tests/inflight.h`), so `wlfds` also passes from a shell with the usual 1024; the fake browser says when
+  its connection fails. Beside `wlfds`: 6 of 6 runs failed before, none of 6 after. The kernel's rule is in
+  `docs/WAYLAND.md`: an app that never reads what it asked for can cause the same to others in a session.
 - **Machines' apps mode: a LordOS guest whose desktop is Luna shows only its windows.** Luna never read `guestAppsMode`, so
   its wallpaper (or its sky), the desktop icons, the widgets and the taskbar stayed in apps mode, and its taskbar could
   show over a guest's window on the host. They now go, over black, and come back when apps mode ends, as in Flow, Classic,

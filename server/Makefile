@@ -1352,7 +1352,7 @@ build/wlburst-client: tests/wlburst_client.c $(CLIENT_GEN)
 test: build/wlburst-client
 # a client that tries to take lord-server's open files (src/wl/wlfds.h; tests/wlfds_headless.sh, a headless lord-server
 # of its own with a low limit of open files)
-build/wlfds-client: tests/wlfds_client.c $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c
+build/wlfds-client: tests/wlfds_client.c tests/inflight.h $(CLIENT_GEN) build/gen/client/linux-dmabuf-v1-client-protocol.h build/gen/client/linux-dmabuf-v1-protocol.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/wlfds_client.c build/gen/client/xdg-shell-protocol.c build/gen/client/linux-dmabuf-v1-protocol.c -lwayland-client
 test: build/wlfds-client
 # a client's dmabuf planes counted until lord-server frees the buffer, in process (src/wl/wlfds.c; ASan + UBSan)
@@ -1373,7 +1373,7 @@ test: build/moddrag-x11 build/xpopup-x11 build/fskbd-x11
 endif
 # An app that runs once, as a browser (tests/handoff_headless.sh, run by tests/run_suites.sh): a later launch hands over to
 # the copy running, which brings its window forward with a token of its own (xdgact.h xact_take_launch)
-build/handoff-client: tests/handoff_client.c $(CLIENT_GEN) build/gen/client/xdg-activation-v1-client-protocol.h build/gen/client/xdg-activation-v1-protocol.c
+build/handoff-client: tests/handoff_client.c tests/inflight.h $(CLIENT_GEN) build/gen/client/xdg-activation-v1-client-protocol.h build/gen/client/xdg-activation-v1-protocol.c
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/handoff_client.c $(filter build/gen/client/xdg-shell-protocol.c,$(CLIENT_GEN)) build/gen/client/xdg-activation-v1-protocol.c -lwayland-client
 test: build/handoff-client
 # Android's composer as LordOS sees it (tests/droidact_headless.sh, run by tests/run_suites.sh): windows that ask to be raised
@@ -1980,7 +1980,7 @@ test: build/pngcheck-test
 # a Wayland app that behaves like Google Chrome with profiles (a picker, then the browser window, a dialog told its parent
 # late), for Workspaces' launch placement: tests/launchplace_headless.sh (tests/launchplace_client.c)
 test: build/launchplace-client build/lord-server-test
-build/launchplace-client: tests/launchplace_client.c $(CLIENT_GEN)
+build/launchplace-client: tests/launchplace_client.c tests/inflight.h $(CLIENT_GEN)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -Ibuild/gen $(WARN) -std=c11 -o $@ tests/launchplace_client.c $(filter %.c,$(CLIENT_GEN)) -lwayland-client
 
 # a Wayland window that maps as an Android app's does (app_id waydroid.<package>, one buffer of its own size, then idle),

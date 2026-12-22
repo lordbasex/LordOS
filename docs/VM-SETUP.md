@@ -2039,5 +2039,13 @@ This step records what the work after 0.8.9.6.3-beta needs (the whole map is in
   `sudo apt-get install -y --no-install-recommends qemu-system-modules-opengl` (Debian 13: 1:10.0.13+ds-0+deb13u1),
   done on 2026-12-06 on VM 131 `lordos-ci` and VM 136 `lordos-ci2` and added to `/var/tmp/lordos-ci/provision.sh`;
   vm-storage then passes on VM 136.
+- **CI runners, the full suite for 0.8.10.3 (2026-12-22):** installed on VM 131 `lordos-ci` and VM 136 `lordos-ci2`
+  with `sudo apt-get install -y --no-install-recommends`: `mtools` 4.0.48-1 (vmunattend-test), `lordos-rclone` 1.75.2-1
+  (cloud-crypt-integration) and `libwpewebkit-2.0-dev` 2.54.3-1~lordos13+4.4 with `librice0` 0.4.3-1~lordos13+1, from
+  LordOS's APT repository. On VM 136 only, as 131 had them: `gstreamer1.0-nice` 0.1.22-1 and
+  `gstreamer1.0-plugins-base`, `-good`, `-bad` and `gstreamer1.0-x` 1.26.2; without them webcalls-check fails at "TURN
+  URLs with ?transport=". `/usr/lib/lordos/assets/machines/systems.json` (the tree's) and
+  `/var/lib/lordos/machines/images` exist there for machines-group-manage, which mounts its own over them. All of it is in
+  `/var/tmp/lordos-ci/provision.sh`. The suite runs from a tree outside `/home` (vm-qemu-args).
 - **Build:** nothing new. `lord-stt` needs `tools/stt/fetch-whispercpp.sh` and `cmake` (already in the build list);
   `lord-mailsig` and `lord-mailpriv` need `libssl-dev` (already).

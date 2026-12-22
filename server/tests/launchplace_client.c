@@ -19,6 +19,7 @@
 #include <time.h>
 #include <wayland-client.h>
 #include "client/xdg-shell-client-protocol.h"
+#include "inflight.h"
 
 static struct wl_display *dpy;
 static struct wl_compositor *comp;
@@ -50,6 +51,13 @@ static void top_bounds(void *d, struct xdg_toplevel *t, int32_t w, int32_t h) { 
 static void top_caps(void *d, struct xdg_toplevel *t, struct wl_array *c) { (void)d; (void)t; (void)c; }
 static const struct xdg_toplevel_listener top_l = { top_configure, top_close, top_bounds, top_caps };
 
+/* a roundtrip; a connection that failed is said and ends the app (its windows would stay as they were, as if it went on) */
+static void alive(const char *when) {
+    if (wl_display_roundtrip(dpy) >= 0) return;
+    fprintf(stderr, "launchplace-client: the connection failed %s: %s\n", when, strerror(wl_display_get_error(dpy)));
+    exit(3);
+}
+
 static void draw(Win *w) {
     int stride = w->w * 4, size = stride * w->h;
     int fd = memfd_create("launchplace-client", MFD_CLOEXEC);
@@ -65,7 +73,7 @@ static void draw(Win *w) {
     wl_surface_attach(w->surf, b, 0, 0);
     wl_surface_damage(w->surf, 0, 0, w->w, w->h);
     wl_surface_commit(w->surf);
-    wl_display_roundtrip(dpy);
+    alive("after a frame");
 }
 
 static Win *show(const char *app, const char *title, int W, int H, uint32_t color) {
@@ -98,12 +106,13 @@ static void run_for(int ms, Win **wins, int n) {
     for (int t = 0; t < ms; t += 50) {
         struct timespec s = { 0, 50 * 1000000L };
         nanosleep(&s, NULL);
-        wl_display_roundtrip(dpy);
+        alive("while it waited");
         for (int i = 0; i < n; i++) if (wins[i]) draw(wins[i]);
     }
 }
 
 int main(int argc, char **argv) {
+    inflight_raise();
     if (argc < 4) { fprintf(stderr, "usage: launchplace-client APP PICK_MS after|before [dialog] [HOLD_MS]\n"); return 1; }
     const char *app = argv[1];
     int pick = atoi(argv[2]), before = !strcmp(argv[3], "before"), dialog = argc > 4 && !strcmp(argv[4], "dialog");
