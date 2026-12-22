@@ -33,7 +33,7 @@ export function AndroidSettings() {
   const st = useStore(androidSys);
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'storage')
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
   const [mgMsg, setMgMsg] = useState(null);      // the switch's outcome, said in its own card (QA: failures were silent)
@@ -70,9 +70,9 @@ export function AndroidSettings() {
     setMsg(null);
     try {
       await turnOnAndroid((k) => setStep(k));
-      setMsg({ ok: true, text: tr('android.settings.ready') });
+      setMsg({ ok: true, text: tr('android.settings.ready'), at: 'top' });
     } catch (e) {
-      setMsg({ ok: false, text: errorText(e) });
+      setMsg({ ok: false, text: errorText(e), at: 'top' });
     } finally { setStep(null); }
   };
   // mode: 'on' | 'off' | 'update' | 'remove' — called in the click itself (setMicrog issues the store job before any await)
@@ -93,8 +93,8 @@ export function AndroidSettings() {
     setMsg(null);
     try {
       await removeAndroid(all);
-      setMsg({ ok: true, text: tr('android.settings.removed') });
-    } catch (e) { setMsg({ ok: false, text: errorText(e) }); }
+      setMsg({ ok: true, text: tr('android.settings.removed'), at: 'storage' });
+    } catch (e) { setMsg({ ok: false, text: errorText(e), at: 'storage' }); }
   };
   const openShared = () => {
     try { if (shared && !exists(shared)) fs.mkdir(shared); } catch (e) { /* Files says so */ }
@@ -114,6 +114,11 @@ export function AndroidSettings() {
   const busy = !!st.busy || !!step;
   const ver = androidVersionLabel(st.version);
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
+  // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
+  // R10). A place that is gone (Android removed) says it at the top.
+  const places = { apps: on, mic: on, storage: st.installed || st.images };
+  const msgAt = msg ? (places[msg.at] ? msg.at : 'top') : '';
+  const answer = (at) => (msgAt === at ? <View key={`msg-${at}`} style={{ paddingVertical: at === 'top' ? 0 : spacing.s }}><Message msg={msg} /></View> : null);
 
   return (
     <Stack>
@@ -131,14 +136,14 @@ export function AndroidSettings() {
         {on ? <ValueRow label={tr('android.settings.imageVersion')} value={versionText} /> : null}
         {on && st.running ? (
           <Actions style={{ paddingVertical: spacing.s }}>
-            <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+            <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'top' }))} />
           </Actions>
         ) : null}
         {/* stopped: start it here too (the same on-demand start as opening an Android app, sdk/androidsys.js) */}
         {on && !st.running ? (
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small label={tr('android.settings.start')} disabled={busy || !supported}
-              onClick={() => { setMsg(null); ensureAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) })); }} />
+              onClick={() => { setMsg(null); ensureAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'top' })); }} />
           </Actions>
         ) : null}
         {st.busy === 'starting' ? <Note>{tr('android.settings.starting')}</Note> : null}
@@ -148,15 +153,17 @@ export function AndroidSettings() {
           </Actions>
         ) : null}
       </Section>
+      {answer('top')}
       {on ? (
         <Section title={tr('android.settings.appsTitle')}>
+          {answer('apps')}
           {apps.length ? apps.map((a) => (
             <SettingRow key={a.pkg} label={a.name} icon={a.Icon ? <a.Icon size={22} /> : null}
               hint={a.version != null ? tr('android.settings.version', { v: String(a.version) }) : undefined}>
               <Actions>
                 {/* Android's own App info for it (permissions, storage, notifications, open by default): person-only */}
                 <Button small label={tr('android.settings.appInfo')} disabled={busy || !supported}
-                  onClick={() => { setMsg(null); ensureAndroid().then(() => androidInfo(a.pkg), (e) => setMsg({ ok: false, text: errorText(e) })); }} />
+                  onClick={() => { setMsg(null); ensureAndroid().then(() => androidInfo(a.pkg), (e) => setMsg({ ok: false, text: errorText(e), at: 'apps' })); }} />
                 <Button small label={tr('android.action.open')} disabled={busy || !supported} onClick={() => openAndroidApp(a.pkg)} />
               </Actions>
             </SettingRow>
@@ -196,8 +203,9 @@ export function AndroidSettings() {
               controls; setAndroidMic refuses an agent's input before it asks anything). The choice is root's
               (android-mic, X28): lord.android.state().mic */}
           <SettingRow label={tr('android.settings.mic')} hint={tr('android.settings.micHint')} handsFinal>
-            <Toggle small handsDeny="never" on={st.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e) }))} />
+            <Toggle small handsDeny="never" on={st.mic} onChange={(v) => setAndroidMic(v).catch((e) => setMsg({ ok: false, text: errorText(e), at: 'mic' }))} />
           </SettingRow>
+          {answer('mic')}
         </Section>
       ) : null}
       {on && (st.microg || microgAvailable()) ? (
@@ -228,7 +236,7 @@ export function AndroidSettings() {
               {microgAvailable() ? <Button small handsDeny="never" label={tr('android.microg.update')} disabled={busy || !!mgStep}
                 onClick={() => microg('update')} /> : null}
               {st.running ? <Button small label={tr('android.microg.restart')} disabled={busy || !!mgStep}
-                onClick={() => restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e) }))} /> : null}
+                onClick={() => restartAndroid().catch((e) => setMgMsg({ ok: false, text: errorText(e) }))} /> : null}
             </Actions>
           ) : null}
         </Section>
@@ -246,14 +254,14 @@ export function AndroidSettings() {
       {st.installed || st.images ? (
         <Section title={tr('android.settings.storageTitle')} footer={tr('android.settings.storageFooter')}>
           <ValueRow label={tr('android.settings.memory')} value={st.running ? formatBytes(st.memoryMiB * 1048576) : '—'} />
+          {st.busy === 'removing' ? <Note style={{ marginVertical: spacing.s }}>{tr('android.settings.removing')}</Note> : answer('storage')}
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small destructive label={tr('android.settings.removeData')} disabled={busy} onClick={() => setAsk('data')} />
             {isAdmin ? <Button small destructive label={tr('android.settings.removeAll')} disabled={busy} onClick={() => setAsk('all')} /> : null}
           </Actions>
         </Section>
       ) : null}
-      {st.busy === 'removing' ? <Note>{tr('android.settings.removing')}</Note> : null}
-      {msg ? <Message msg={msg} /> : null}
+      {st.busy === 'removing' && !places.storage ? <Note>{tr('android.settings.removing')}</Note> : null}
       {ask === 'microgOn' || ask === 'microgOff' ? (
         <WindowSheet>{(area) => (
           <ConfirmDialog area={area} destructive={ask === 'microgOff'} handsDeny="never" title={tr(ask === 'microgOn' ? 'android.microg.onTitle' : 'android.microg.offTitle')}

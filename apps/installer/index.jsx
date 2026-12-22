@@ -6,7 +6,7 @@
 // running system (install-account): lord.system.info().firstAccount.
 import {
   View, Text, Button, TextInput, PasswordField, usePassword, samePasswords, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, Dropdown, Slider, ConfirmDialog, useTheme, useLocale, useStore, createStore,
-  admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, tOptional, uiLanguageName, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
+  admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, regionOfLanguage, tOptional, uiLanguageName, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
   useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp, LanguagePicker,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -731,7 +731,9 @@ const kbName = (kb) => {
 
 const plan = (s) => {
   const lang = s.lang || locale.get().lang;
-  const region = s.region || (locale.get().region && locale.get().region.startsWith(`${localeLanguage(lang)}_`) ? locale.get().region : '');
+  // the live system's region only when it means this very language: es_AR isn't Spanish (Spain)'s, nor es_ES the
+  // Argentine one's (a new account and the login screen take their language from it)
+  const region = s.region || regionOfLanguage(locale.get().region, lang, languages().map((l) => l.id));
   const kb = s.kb || keyboard.active() || { layout: 'us', variant: '' };
   return {
     // without a choice: the language's own region (its meta.json: lt → lt_LT, es → es_AR, es-ES → es_ES, #405), not en_US

@@ -1134,6 +1134,12 @@ EOF
     # glibc region names: what the installer and Settings send for every UTF-8 region (sdk/localename.js)
     if have node; then run "localename-test (sdk/localename.js)" node tests/localename_test.mjs
     else skip "localename-test" "node"; fi
+    # the computer's locale means the same language everywhere: new accounts, the desktop, the live system, the Pi
+    if have node; then run "locale-language-test (users/homedirs.c, sdk/localename.js, lordos-live-prep, firstboot)" node tests/locale_language_test.mjs
+    else skip "locale-language-test" "node"; fi
+    # Settings → Keyboard → Add: a layout by its language or country in the interface's language, accents or not
+    if have node; then run "kb-search-test (apps/settings/kbsearchmodel.js)" node tests/kb_search_test.mjs
+    else skip "kb-search-test" "node"; fi
     # the order texts are looked up in: es-ES → es → the other preferred languages → English (sdk/langchain.js, #405)
     if have node; then run "lang-chain-test (sdk/langchain.js)" node tests/lang_chain_test.mjs
     else skip "lang-chain-test" "node"; fi
@@ -1631,6 +1637,7 @@ EOF
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
         # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
         run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
+        run "mail-accounts-esc-scene (apps/mail/Setup.jsx: Escape closes the accounts sheet)" node tests/menubar_test.mjs mail_accounts_esc_scene.mjs
     else skip "android-mic-hands-scene, android-remove-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

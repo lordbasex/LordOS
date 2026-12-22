@@ -10,11 +10,11 @@
 #include "../sec/cgroup.h"
 #include "rsec.h"
 #include "../par.h"
+#include "../conffile.h"
 #include "../lordlog.h"
 #include "../sigwho.h"
 
 #include <crypt.h>
-#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -98,10 +98,8 @@ int sd_user_allowed(const struct passwd *pw, int remote) {
 
 /* is it the autologin user (/etc/lordos/session.conf)? */
 static int is_autologin(const char *user) {
-    FILE *f = fopen(SD_SESSION_CONF, "r");
-    char line[128], u[40] = "";
-    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "AUTOLOGIN=%32[a-z0-9_-]", u) == 1) break;
-    if (f) fclose(f);
+    char u[64];
+    conf_file_value(SD_SESSION_CONF, "AUTOLOGIN", 1, u, sizeof u);
     return u[0] && !strcmp(u, user);
 }
 
@@ -266,22 +264,12 @@ int sd_session_running(uid_t uid) {
     return r;
 }
 
-/* LANG from a locale.conf-style file (validated) */
-static void read_lang(const char *path, char *out, size_t n) {
-    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return;
-    char buf[512];
-    ssize_t r = read(fd, buf, sizeof buf - 1);
-    close(fd);
-    if (r <= 0) return;
-    buf[r] = 0;
-    char *l = strstr(buf, "LANG=");
-    if (!l) return;
-    l += 5;
-    if (*l == '"') l++;
-    size_t k = 0;
-    while (l[k] && (isalnum((unsigned char)l[k]) || strchr("_.@-", l[k])) && k < 40) k++;
-    if (k) snprintf(out, n, "LANG=%.*s", (int)k, l);
+/* "LANG=<value>" from a locale.conf-style file (conffile.h); out stays as it was when the file has none. follow: 1 for
+ * /etc/default/locale, a link to /etc/locale.conf on Debian 13 (with O_NOFOLLOW the login screen always got en_US); 0
+ * for the person's own file, read here as root. */
+static void read_lang(const char *path, int follow, char *out, size_t n) {
+    char v[41];
+    if (conf_file_value(path, "LANG", follow, v, sizeof v) && v[0]) snprintf(out, n, "LANG=%s", v);
 }
 
 static int binary_ok(void) {
@@ -443,9 +431,9 @@ int sd_session_get(const struct passwd *pw, int w, int h) {
         if (stat(rt, &st) || st.st_uid != pw->pw_uid) sd_log("no %s", rt);
         else {
             char lang[64] = "LANG=en_US.UTF-8", p[600];
-            read_lang("/etc/default/locale", lang, sizeof lang);
+            read_lang("/etc/default/locale", 1, lang, sizeof lang);
             snprintf(p, sizeof p, "%s/.config/locale.conf", pw->pw_dir);
-            read_lang(p, lang, sizeof lang);
+            read_lang(p, 0, lang, sizeof lang);
             sd_log("new session for %s (%dx%d)", pw->pw_name, w, h);
             /* its log folder, /var/log/lordos/users/<user> (lordlog.h); without it, ~/.cache/lordos */
             if (lordlog_prepare_user(pw->pw_name, pw->pw_uid, pw->pw_gid))
@@ -475,7 +463,7 @@ int sd_greeter_get(int w, int h) {
         return -1;
     }
     char lang[64] = "LANG=en_US.UTF-8";
-    read_lang("/etc/default/locale", lang, sizeof lang);
+    read_lang("/etc/default/locale", 1, lang, sizeof lang);
     if (lordlog_prepare_user(pw->pw_name, uid, gid)) sd_log("no " LORDLOG_ROOT "/users/%s (%s)", pw->pw_name, strerror(errno));
     spawn(pw, SD_GREETER_RUN, lang, w, h, 1);
     fd = wait_socket(sock, 0, 1);

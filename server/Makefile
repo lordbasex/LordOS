@@ -1920,9 +1920,15 @@ build/admin-groups-test: tests/admin_groups_test.c src/users/admingroups.c src/u
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/admin_groups_test.c src/users/admingroups.c
 	./$@ || { rm -f $@; exit 1; }
+# one value of session.conf, default/locale, default/keyboard (src/conffile.h): comments, duplicates, quotes, links
+test: build/conffile-test
+build/conffile-test: tests/conffile_test.c src/conffile.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/conffile_test.c
+	./$@ || { rm -f $@; exit 1; }
 # user folders (src/users/homedirs.c): languages, user-dirs.dirs, no overwriting, no symlinks
 test: build/homedirs-test
-build/homedirs-test: tests/homedirs_test.c src/users/homedirs.c src/users/homedirs.h
+build/homedirs-test: tests/homedirs_test.c src/users/homedirs.c src/users/homedirs.h src/web/weblangid.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/homedirs_test.c src/users/homedirs.c
 	./$@ || { rm -f $@; exit 1; }

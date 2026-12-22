@@ -255,6 +255,37 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **Fixes from the 0.8.10.3 QA round (R2, R4, R6 to R11).**
+  - *A new account on a computer set to Spain is in Spanish (Spain).* `es_ES` still meant LordOS's own Spanish for
+    accounts made in Settings → Users, while the login screen and the desktop took it as es-ES. A new account now starts
+    in the computer's language whichever of the 36 it is (only en, es, pt, fr and it before), by the rule everything else
+    uses, and its folders on `es_ES` are named as on the live system (Vídeos). Also: the Raspberry Pi's
+    `lordos-user.txt` takes `lang=es-ES` (it was ignored), and the installer no longer keeps an `es_AR` region when
+    Spanish (Spain) is chosen on a system started in Spanish. Accounts and login screens already in Spanish keep it.
+    `tests/locale_language_test.mjs` compares every place that maps a locale to a language; `build/homedirs-test`.
+  - *Settings → Users shows automatic login as it is.* The switch said off while it was on: Settings found the key in the
+    comment LordOS itself writes above it. lord-sessiond, the administrator actions and Settings now read
+    `session.conf` with one parser (`server/src/conffile.h`); with the key twice, the last line wins everywhere
+    (`build/conffile-test`).
+  - *The login screen's process gets the computer's language.* `/etc/default/locale` is a link on Debian 13 and
+    lord-sessiond refused links, so that process ran in en_US (nothing seen on screen). A link in a person's own
+    `~/.config/locale.conf` is still refused.
+  - *Settings → Desktop & Dock → Order of the items names Android's item* (it showed `settings.dock.menubar.android`).
+  - *Spanish (Spain) says what Spanish says now.* "About 2 GB" had stayed in Settings → Android, and an article of Help
+    differed. es-ES is now always made from es by `tools/es-es/convert.mjs`, its corrections kept in `fixes.json`.
+  - *`tools/i18n-check.mjs` catches both*: an item of the bar with no name, a key put together in the code that no text
+    can match, and a text of es-ES left behind.
+  - *A page that gets shorter while scrolled down no longer stays blank* (Settings → Android after Remove Android): every
+    scrolled view of LordOS measures its contents again after a change and stops at their end.
+  - *Settings → Android answers beside what was pressed.* "Nothing was removed" was at the end of the page, out of sight.
+  - *Smaller ones.* Escape closes Mail's accounts sheet, and goes back from its Remove question. Files' notice about the
+    first 300 results wraps instead of being cut (it was in German). Machines → Configure opens each section at its top,
+    and the header of a machine's Logs is centred. Settings → Keyboard finds a layout by its language or country in the
+    interface's language, accents or not ("espanol"). In Spanish (Spain) the points of a desktop style are in Spanish, not
+    English. "Reopen your windows?" leaves out an app that Open at Login opens anyway. Help says there are 36 languages.
+  Tests: `scrollview_reset_test`, `android_remove_scene`, `mail_accounts_esc_scene`, `kb_search_test`, `es_es_test`,
+  `session_model_test`, `menubar_model_test`, `theme_catalog_model_test`, `localename_test` and, on a headless screen in
+  Spanish, Spanish (Spain), German and Arabic, `small_layouts_scene`; each fails without its fix.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the

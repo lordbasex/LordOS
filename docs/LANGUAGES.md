@@ -693,7 +693,11 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
   request asks the model for Spanish, not for Argentina's.
 - **Which one starts.** `es_ES.UTF-8` gives es-ES; every other Spanish country (`es_AR`, `es_MX`, `es_US`…) gives es
   (`languageOfLocale` in `sdk/localename.js`: the id of the language for that very country first, then the language;
-  the same rule in C, `server/src/web/weblangid.h`). Spanish without a region chosen gets `es_AR`, its own region.
+  the same rule in C, `server/src/web/weblangid.h`, which the command-line tools, the web apps and a new account use;
+  `tests/locale_language_test.mjs` compares them all, the live system's and the Pi's scripts included). A new account
+  starts in the computer's language whichever of the 36 it is; its folders have names in es, es-ES, pt, fr and it, and
+  English ones in any other (`server/src/users/homedirs.c`). The installer keeps the live system's region only when it
+  means the language chosen (`regionOfLanguage`): es-ES chosen on a system started in es gets `es_ES`. Spanish without a region chosen gets `es_AR`, its own region.
 - **The update.** Before 0.8.10.3, `es_ES` meant Spanish and was the region plain Spanish got. A login screen that
   showed Spanish keeps it: settings migration 13 sets `loginCarryEs`, and on an `es_ES` computer with no pick of its own
   the screen takes Spanish as its pick (`themes/greeter/language.js`, tested in `greeter_language_test.mjs`). The
@@ -701,8 +705,9 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 - **Fallback.** A text es-ES lacks comes from es, then from the other preferred languages and English
   (`sdk/langchain.js` `lookupChain`: a regional id falls back to its language first; a script, as `zh-Hant`, doesn't).
   The Help app reads `assets/help/es-ES` and an article it lacks from `assets/help/es`.
-- **Keeping it complete.** `node tools/es-es/convert.mjs` adds to es-ES every key es gained, converted from vos to tú
-  with `tools/es-es/words.mjs` and the per-key corrections in `tools/es-es/fixes.json`, and lists them to be read;
-  `--help` does the same for the Help articles. `tools/voseo-check.mjs` (run by `tools/i18n-check.mjs`) fails on a vos
-  form or a Rioplatense word left in es-ES. A correction a reviewer makes in es-ES stays: the converter only adds.
+- **Keeping it complete and up to date.** es-ES holds no text of its own: `node tools/es-es/convert.mjs` writes its
+  catalogs and Help articles from es, from vos to tú, with `tools/es-es/words.mjs` and the per-key corrections in
+  `tools/es-es/fixes.json`, and lists every text that changed, to be read. A correction goes in one of those two files,
+  not in es-ES. `tools/i18n-check.mjs` fails when a text of es-ES isn't what es says now, converted (`--check` lists
+  them), and, with `tools/voseo-check.mjs`, on a vos form or a Rioplatense word left in it.
 - **Linux apps.** `LANGUAGE=es_ES:es` (`server/src/uilangenv.h`), so a program with only `es` texts still shows them.

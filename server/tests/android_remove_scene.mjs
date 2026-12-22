@@ -34,7 +34,7 @@ lord.admin = {
   request: (action, arg) => {
     const id = ++adminId;
     asked.push(`${action} ${arg}`.trim());
-    setTimeout(() => globalThis.__lordAdmin(id, 'OK', ''), 0);
+    setTimeout(() => (state.fail ? globalThis.__lordAdmin(id, 'ERR', state.fail) : globalThis.__lordAdmin(id, 'OK', '')), 0);
     return id;
   },
 };
@@ -72,6 +72,30 @@ for (const [what, button, detail, wanted] of [
   check(`${what}: ~/Android is never moved, trashed or deleted`, touched.length === 0, JSON.stringify(touched));
   check(`${what}: "Android was removed.", no error shown`, shown(t('android.settings.removed')).length === 1 && ![...texts].some(([id, v]) => /fs\.protected|protected/i.test(v) && inTree(id)));
   check(`${what}: nothing about it logged`, !logged.some((l) => /fs\.protected|~\/Android|\/Android/.test(l)), JSON.stringify(logged));
+}
+
+// QA 0.8.10.3 R10: a removal that fails says so beside its buttons (at the page's end it was below the fold), and one
+// that succeeded and took the section away says it at the top of what is left
+const up = (id) => { const out = []; for (let n = id; n; n = parents.get(n)) out.push(n); return out; };
+// a and b share a box that the text c isn't in: the same section of the page
+const together = (a, b, c) => { const A = up(a), C = new Set(up(c)); const lca = up(b).find((n) => A.includes(n)); return !!lca && !C.has(lca); };
+{
+  state.fail = 'sys.programError program=dpkg';
+  const all = t('android.settings.removeAll'), button = shown(all)[0];
+  await click(button);
+  await click(shown(all).find((id) => id !== button));
+  const title = shown(t('android.settings.title'))[0], now = shown(all)[0];     // (a button pressed is drawn again)
+  const errs = [...texts].filter(([id, v]) => inTree(id) && /programError|dpkg/.test(v)).map(([id]) => id);
+  check('a failed removal: one message', errs.length === 1, JSON.stringify(errs.map((id) => texts.get(id))));
+  check('a failed removal: said in the buttons\' own section', !!errs[0] && !!title && together(errs[0], now, title));
+  state.fail = '';
+  await click(now);
+  await click(shown(all).find((id) => id !== now));
+  state.on = false;
+  refreshAndroidSys();
+  await flush();
+  check('Android gone: "Android was removed." still shown', shown(t('android.settings.removed')).length === 1);
+  check('Android gone: its section too', shown(all).length === 0);
 }
 rt.render(null);
 await flush();

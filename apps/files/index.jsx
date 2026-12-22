@@ -1727,19 +1727,20 @@ export default function Files() {
         {/* Files has no address bar of its own (the path bar is at the bottom); a skin may draw one here */}
         <SkinRegion app="files" region="addressBar" model={vm} />
         {query.trim() !== '' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.m, height: 32 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.m, minHeight: 32, paddingVertical: 2 }}>
             <Hairline edge="bottom" />
             <Text style={{ fontSize: typeScale.callout, color: t.textDim, marginHorizontal: spacing.xs }}>{tr('files.searchIn')}</Text>
             {(baseLoc.type === 'dir' ? ['home', 'here'] : ['home']).map((sc) => (
               <ScopeChip key={sc} t={t} on={scope === sc || baseLoc.type !== 'dir'} onClick={() => { setScope(sc); setPrefs({ lastScope: sc }); }}
                 label={sc === 'here' ? `“${locTitle(baseLoc, dirs, volumes)}”` : tr('files.place.home')} />
             ))}
+            {/* the notices wrap: at the default width a long one was cut (QA 0.8.10.3) */}
             {searchAcc && cs && (cs.busy || !cs.complete) ? (
-              <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+              <Text key={cs.busy ? 'busy' : 'partial'} style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end' }}>
                 {cs.busy ? tr('cloud.search.running', { name: searchAcc.name }) : tr('cloud.search.partial', { count: cs.hits.length })}</Text>
             ) : null}
             {!searchAcc && localBase && ls && ls.base === localBase && searchNotice(ls, tr, formatNumber) ? (
-              <Text key={ls.busy ? 'busy' : 'end'} style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+              <Text key={ls.busy ? 'busy' : 'end'} style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: t.textDim, textAlign: 'end' }}>
                 {searchNotice(ls, tr, formatNumber)}</Text>
             ) : null}
           </View>

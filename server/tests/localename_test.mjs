@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, uiLanguageName, regionLabel } = await import(path.join(here, '../../sdk/localename.js'));
+const { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, uiLanguageName, regionLabel, regionOfLanguage } = await import(path.join(here, '../../sdk/localename.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -109,6 +109,18 @@ for (const lang of fs.readdirSync(path.join(here, '../../assets/locales'))) {
   if (!fs.existsSync(path.join(here, `../../assets/locales/${lang}/meta.json`))) continue;
   const keys = fs.existsSync(f) ? Object.keys(JSON.parse(fs.readFileSync(f, 'utf8'))) : [];
   eq(`${lang} names every language`, keys.join(','), enLangs.join(','));
+}
+
+// The installer keeps the live system's region only for the language it means (QA 0.8.10.3 R2)
+{
+  const ids = ['en', 'es', 'es-ES', 'pt', 'zh-Hans', 'zh-Hant'];
+  eq('es-ES chosen on a live system in Spanish: not es_AR', regionOfLanguage('es_AR', 'es-ES', ids), '');
+  eq('es chosen on a live system in Spanish (Spain): not es_ES', regionOfLanguage('es_ES', 'es', ids), '');
+  eq('es-ES keeps es_ES', regionOfLanguage('es_ES', 'es-ES', ids), 'es_ES');
+  eq('es keeps es_MX', regionOfLanguage('es_MX', 'es', ids), 'es_MX');
+  eq('en keeps en_GB', regionOfLanguage('en_GB', 'en', ids), 'en_GB');
+  eq('zh-Hant doesn\'t keep zh_CN', regionOfLanguage('zh_CN', 'zh-Hant', ids), '');
+  eq('no region', regionOfLanguage('', 'es', ids), '');
 }
 
 // Every UTF-8 region of this machine: shown once, sent in the form the root side accepts

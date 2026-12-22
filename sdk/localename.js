@@ -40,6 +40,11 @@ export function languageOfLocale(name, ids) {
   return variants.length ? variants[0] : '';
 }
 
+// The region in use when it means this very interface language, '' when it doesn't: es_AR isn't Spanish (Spain)'s, nor
+// es_ES the Argentine one's. The installer keeps the live system's region with it, or a computer installed in Spanish
+// (Spain) from a system started in Spanish was es_AR, whose login screen and new accounts speak `es`.
+export const regionOfLanguage = (region, lang, ids) => (region && languageOfLocale(region, ids) === lang ? region : '');
+
 // The glibc language part of an interface language: "zh-Hant" → "zh", "es-ES" → "es", "pt" → "pt" (regions
 // are named with it: zh_TW, es_ES, pt_BR).
 export const localeLanguage = (id) => String(id || '').split('-')[0];
