@@ -261,6 +261,7 @@
     "lord-sessiond": "LordOS's session manager (administrator): starts the login screen and the sessions, and lends them the screen and the input devices.",
     "lord-netd": "LordOS's network service (administrator): connects Wi-Fi, cable and VPNs when the person asks in Settings.",
     "lord-netperm": "LordOS's firewall service (administrator): enforces which apps may use the network.",
+    "lord-sharemount": "Folder sharing's helper (administrator): brings the folders shared in Settings → Sharing into the sharing service when it starts, and takes them away when it stops.",
     "lord-fand": "LordOS's fan service (administrator): runs the fan curves chosen in Settings → Cooling.",
     "lord-media": "LordOS's media helper, in a sandbox: decodes music, video and pictures for the apps.",
     "lord-doc": "LordOS's document helper, in a sandbox: reads PDFs, archives and office documents for the apps.",

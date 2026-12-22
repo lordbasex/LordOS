@@ -207,5 +207,11 @@
   "android.micOff": "Android mag de microfoon niet gebruiken",
   "android.removed": "Android is verwijderd",
   "android.microgOn": "microG staat aan; dit geldt wanneer Android start",
-  "android.microgOff": "microG staat uit; dit geldt wanneer Android start"
+  "android.microgOff": "microG staat uit; dit geldt wanneer Android start",
+  "fileshare.on": "Mappen delen staat aan",
+  "fileshare.off": "Mappen delen staat uit",
+  "fileshare.saved": "Opgeslagen",
+  "fileshare.removed": "Mappen delen verwijderd",
+  "fileshare.removedKept": "Mappen delen verwijderd. Samba blijft omdat iets anders het nodig heeft; het start niet vanzelf.",
+  "users.shareLeftovers": "Iets van mappen delen dat een eerder account {name} achterliet, kon niet worden verwijderd, dus mappen delen staat uit"
 }

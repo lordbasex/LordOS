@@ -1,4 +1,6 @@
 {
+  "sharing.fs.passwordHint": [["piden las otros", "piden los otros"]],
+  "fileshare.passwordFailed": [["ponela", "ponla"]],
   "disks.apply.confirmDetail": [["el ordenador enchufada y no la apagues", "el ordenador enchufado y no lo apagues"]],
   "imager.tip.device.text": [["el ordenador para la que es", "el ordenador para el que es"]],
   "machines.cfg.keepAwake": [["despierta", "despierto"]],

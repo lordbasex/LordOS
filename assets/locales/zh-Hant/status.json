@@ -198,5 +198,11 @@
   "android.micOff": "Android 不能使用麥克風",
   "android.removed": "已移除 Android",
   "android.microgOn": "microG 已開啟；將在 Android 啟動時生效",
-  "android.microgOff": "microG 已關閉；將在 Android 啟動時生效"
+  "android.microgOff": "microG 已關閉；將在 Android 啟動時生效",
+  "fileshare.on": "資料夾共享已開啟",
+  "fileshare.off": "資料夾共享已關閉",
+  "fileshare.saved": "已儲存",
+  "fileshare.removed": "已移除資料夾共享",
+  "fileshare.removedKept": "已移除資料夾共享。Samba 會保留，因為其他程式需要它；它不會自行啟動。",
+  "users.shareLeftovers": "無法移除先前的帳號 {name} 留下的部分資料夾共享內容，因此資料夾共享已關閉"
 }

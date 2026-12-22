@@ -225,5 +225,11 @@
   "android.micOff": "Android не может пользоваться микрофоном",
   "android.removed": "Android удалён",
   "android.microgOn": "microG включён; применится при запуске Android",
-  "android.microgOff": "microG выключен; применится при запуске Android"
+  "android.microgOff": "microG выключен; применится при запуске Android",
+  "fileshare.on": "Общий доступ к папкам включён",
+  "fileshare.off": "Общий доступ к папкам выключен",
+  "fileshare.saved": "Сохранено",
+  "fileshare.removed": "Общий доступ к папкам удалён",
+  "fileshare.removedKept": "Общий доступ к папкам удалён. Samba остаётся, потому что нужна чему-то ещё; сама она не запускается.",
+  "users.shareLeftovers": "Не удалось удалить что-то из общего доступа к папкам от прежней учётной записи {name}, поэтому общий доступ к папкам выключен"
 }

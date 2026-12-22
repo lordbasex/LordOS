@@ -225,5 +225,11 @@
   "android.micOff": "Android не може користуватися мікрофоном",
   "android.removed": "Android вилучено",
   "android.microgOn": "microG увімкнено; застосується під час запуску Android",
-  "android.microgOff": "microG вимкнено; застосується під час запуску Android"
+  "android.microgOff": "microG вимкнено; застосується під час запуску Android",
+  "fileshare.on": "Спільний доступ до тек увімкнено",
+  "fileshare.off": "Спільний доступ до тек вимкнено",
+  "fileshare.saved": "Збережено",
+  "fileshare.removed": "Спільний доступ до тек вилучено",
+  "fileshare.removedKept": "Спільний доступ до тек вилучено. Samba залишається, бо потрібна чомусь іншому; сама вона не запускається.",
+  "users.shareLeftovers": "Не вдалося вилучити щось зі спільного доступу до тек від попереднього облікового запису {name}, тому спільний доступ до тек вимкнено"
 }

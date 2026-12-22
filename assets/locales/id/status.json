@@ -198,5 +198,11 @@
   "android.micOff": "Android tidak boleh memakai mikrofon",
   "android.removed": "Android sudah dihapus",
   "android.microgOn": "microG menyala; berlaku saat Android dimulai",
-  "android.microgOff": "microG mati; berlaku saat Android dimulai"
+  "android.microgOff": "microG mati; berlaku saat Android dimulai",
+  "fileshare.on": "Berbagi folder aktif",
+  "fileshare.off": "Berbagi folder mati",
+  "fileshare.saved": "Tersimpan",
+  "fileshare.removed": "Berbagi folder dihapus",
+  "fileshare.removedKept": "Berbagi folder dihapus. Samba tetap ada karena dibutuhkan yang lain; Samba tidak berjalan sendiri.",
+  "users.shareLeftovers": "Sisa berbagi folder dari akun {name} sebelumnya tidak dapat dihapus, jadi berbagi folder dimatikan"
 }

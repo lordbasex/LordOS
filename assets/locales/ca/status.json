@@ -207,5 +207,11 @@
   "android.micOff": "Android no pot fer servir el micròfon",
   "android.removed": "S'ha tret Android",
   "android.microgOn": "microG està activat; s'aplica quan Android s'inicia",
-  "android.microgOff": "microG està desactivat; s'aplica quan Android s'inicia"
+  "android.microgOff": "microG està desactivat; s'aplica quan Android s'inicia",
+  "fileshare.on": "La compartició de carpetes està activada",
+  "fileshare.off": "La compartició de carpetes està desactivada",
+  "fileshare.saved": "Desat",
+  "fileshare.removed": "S’ha eliminat la compartició de carpetes",
+  "fileshare.removedKept": "S’ha eliminat la compartició de carpetes. El Samba es queda perquè alguna altra cosa el necessita; no s’inicia sol.",
+  "users.shareLeftovers": "No s’ha pogut eliminar alguna cosa de la compartició de carpetes que va deixar un compte anterior {name}, i la compartició de carpetes està desactivada"
 }

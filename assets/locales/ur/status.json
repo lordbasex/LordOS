@@ -207,5 +207,11 @@
   "android.micOff": "Android مائیکروفون استعمال نہیں کر سکتا",
   "android.removed": "Android ہٹا دیا گیا",
   "android.microgOn": "microG آن ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے",
-  "android.microgOff": "microG آف ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے"
+  "android.microgOff": "microG آف ہے؛ یہ Android شروع ہونے پر لاگو ہوتا ہے",
+  "fileshare.on": "فولڈر شیئرنگ آن ہے",
+  "fileshare.off": "فولڈر شیئرنگ بند ہے",
+  "fileshare.saved": "محفوظ ہو گیا",
+  "fileshare.removed": "فولڈر شیئرنگ ہٹا دی گئی",
+  "fileshare.removedKept": "فولڈر شیئرنگ ہٹا دی گئی۔ Samba رہتا ہے کیونکہ کسی اور چیز کو اس کی ضرورت ہے؛ یہ خود شروع نہیں ہوتا۔",
+  "users.shareLeftovers": "پچھلے اکاؤنٹ {name} کی فولڈر شیئرنگ کی کوئی چیز ہٹائی نہیں جا سکی، اس لیے فولڈر شیئرنگ بند ہے"
 }

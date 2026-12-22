@@ -112,6 +112,8 @@ import { SharePrompt, sweepShareGrants } from './share.js';
 import { CaptureCorner } from './capturestatus.jsx';
 import { linuxIds } from './apps.js';
 export { share, shareHolder, shareRev } from './share.js';
+export { fileshare } from './fileshare.js';
+export * as FS from './filesharemodel.js';
 export { remote, remoteViewers, sshLogin, remoteCidr, remoteMinutesLeft, remoteAccess, remoteVideo, remoteIceServer, remoteFingerprint } from './remote.js';
 export { inhibitShortcuts } from './kbinhibit.js';
 export { shortcutsWho } from './kbinhibitmodel.js';

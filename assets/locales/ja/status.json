@@ -198,5 +198,11 @@
   "android.micOff": "Android はマイクを使えません",
   "android.removed": "Android を削除しました",
   "android.microgOn": "microG はオンです。Android の起動時に適用されます",
-  "android.microgOff": "microG はオフです。Android の起動時に適用されます"
+  "android.microgOff": "microG はオフです。Android の起動時に適用されます",
+  "fileshare.on": "フォルダ共有はオンです",
+  "fileshare.off": "フォルダ共有はオフです",
+  "fileshare.saved": "保存しました",
+  "fileshare.removed": "フォルダ共有を削除しました",
+  "fileshare.removedKept": "フォルダ共有を削除しました。ほかで必要とされているため Samba は残りますが、自動では起動しません。",
+  "users.shareLeftovers": "以前のアカウント {name} が残したフォルダ共有の一部を削除できなかったため、フォルダ共有はオフになっています"
 }

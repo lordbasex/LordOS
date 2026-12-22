@@ -198,5 +198,11 @@
   "android.micOff": "Android không được dùng micrô",
   "android.removed": "Đã gỡ Android",
   "android.microgOn": "microG đang bật; có hiệu lực khi Android khởi động",
-  "android.microgOff": "microG đang tắt; có hiệu lực khi Android khởi động"
+  "android.microgOff": "microG đang tắt; có hiệu lực khi Android khởi động",
+  "fileshare.on": "Chia sẻ thư mục đang bật",
+  "fileshare.off": "Chia sẻ thư mục đang tắt",
+  "fileshare.saved": "Đã lưu",
+  "fileshare.removed": "Đã gỡ chia sẻ thư mục",
+  "fileshare.removedKept": "Đã gỡ chia sẻ thư mục. Samba vẫn còn vì thứ khác cần đến; nó không tự khởi động.",
+  "users.shareLeftovers": "Không gỡ được phần chia sẻ thư mục còn lại của tài khoản {name} trước đây, nên chia sẻ thư mục đang tắt"
 }

@@ -207,5 +207,11 @@
   "android.micOff": "Android can't use the microphone",
   "android.removed": "Android was removed",
   "android.microgOn": "microG is on; it applies when Android starts",
-  "android.microgOff": "microG is off; it applies when Android starts"
+  "android.microgOff": "microG is off; it applies when Android starts",
+  "fileshare.on": "Folder sharing is on",
+  "fileshare.off": "Folder sharing is off",
+  "fileshare.saved": "Saved",
+  "fileshare.removed": "Folder sharing removed",
+  "fileshare.removedKept": "Folder sharing removed. Samba stays because something else needs it; it doesn't start by itself.",
+  "users.shareLeftovers": "Something of folder sharing left by an earlier account {name} couldn't be removed, so folder sharing is off"
 }

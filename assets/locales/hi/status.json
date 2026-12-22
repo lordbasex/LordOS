@@ -207,5 +207,11 @@
   "android.micOff": "Android माइक्रोफ़ोन इस्तेमाल नहीं कर सकता",
   "android.removed": "Android हटा दिया गया",
   "android.microgOn": "microG चालू है; यह Android शुरू होने पर लागू होता है",
-  "android.microgOff": "microG बंद है; यह Android शुरू होने पर लागू होता है"
+  "android.microgOff": "microG बंद है; यह Android शुरू होने पर लागू होता है",
+  "fileshare.on": "फ़ोल्डर शेयरिंग चालू है",
+  "fileshare.off": "फ़ोल्डर शेयरिंग बंद है",
+  "fileshare.saved": "सहेजा गया",
+  "fileshare.removed": "फ़ोल्डर शेयरिंग हटाई गई",
+  "fileshare.removedKept": "फ़ोल्डर शेयरिंग हटाई गई। Samba रहता है क्योंकि किसी और को इसकी ज़रूरत है; यह अपने आप शुरू नहीं होता।",
+  "users.shareLeftovers": "पिछले खाते {name} की फ़ोल्डर शेयरिंग का कुछ हिस्सा हटाया नहीं जा सका, इसलिए फ़ोल्डर शेयरिंग बंद है"
 }

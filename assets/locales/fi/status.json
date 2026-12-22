@@ -207,5 +207,11 @@
   "android.micOff": "Android ei saa käyttää mikrofonia",
   "android.removed": "Android poistettiin",
   "android.microgOn": "microG on käytössä; muutos tulee voimaan, kun Android käynnistyy",
-  "android.microgOff": "microG ei ole käytössä; muutos tulee voimaan, kun Android käynnistyy"
+  "android.microgOff": "microG ei ole käytössä; muutos tulee voimaan, kun Android käynnistyy",
+  "fileshare.on": "Kansioiden jakaminen on päällä",
+  "fileshare.off": "Kansioiden jakaminen on pois päältä",
+  "fileshare.saved": "Tallennettu",
+  "fileshare.removed": "Kansioiden jakaminen poistettu",
+  "fileshare.removedKept": "Kansioiden jakaminen poistettu. Samba jää, koska jokin muu tarvitsee sitä; se ei käynnisty itsestään.",
+  "users.shareLeftovers": "Jotain aiemman tilin {name} kansioiden jakamisesta ei voitu poistaa, joten kansioiden jakaminen on pois päältä"
 }

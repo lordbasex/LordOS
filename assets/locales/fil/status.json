@@ -207,5 +207,11 @@
   "android.micOff": "Hindi puwedeng gamitin ng Android ang mikropono",
   "android.removed": "Naalis na ang Android",
   "android.microgOn": "Naka-on ang microG; ilalapat ito kapag nagsimula ang Android",
-  "android.microgOff": "Naka-off ang microG; ilalapat ito kapag nagsimula ang Android"
+  "android.microgOff": "Naka-off ang microG; ilalapat ito kapag nagsimula ang Android",
+  "fileshare.on": "Naka-on ang pagbabahagi ng folder",
+  "fileshare.off": "Naka-off ang pagbabahagi ng folder",
+  "fileshare.saved": "Na-save",
+  "fileshare.removed": "Inalis ang pagbabahagi ng folder",
+  "fileshare.removedKept": "Inalis ang pagbabahagi ng folder. Mananatili ang Samba dahil may ibang nangangailangan nito; hindi ito kusang nagsisimula.",
+  "users.shareLeftovers": "May natira sa pagbabahagi ng folder ng dating account na {name} na hindi naalis, kaya naka-off ang pagbabahagi ng folder"
 }

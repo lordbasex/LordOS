@@ -216,5 +216,11 @@
   "android.micOff": "Android negali naudoti mikrofono",
   "android.removed": "Android pašalintas",
   "android.microgOn": "microG įjungtas; tai įsigalioja paleidus Android",
-  "android.microgOff": "microG išjungtas; tai įsigalioja paleidus Android"
+  "android.microgOff": "microG išjungtas; tai įsigalioja paleidus Android",
+  "fileshare.on": "Aplankų bendrinimas įjungtas",
+  "fileshare.off": "Aplankų bendrinimas išjungtas",
+  "fileshare.saved": "Įrašyta",
+  "fileshare.removed": "Aplankų bendrinimas pašalintas",
+  "fileshare.removedKept": "Aplankų bendrinimas pašalintas. „Samba“ lieka, nes jos reikia kam nors kitam; pati ji nepasileidžia.",
+  "users.shareLeftovers": "Nepavyko pašalinti ankstesnės paskyros {name} aplankų bendrinimo likučių, todėl aplankų bendrinimas išjungtas"
 }

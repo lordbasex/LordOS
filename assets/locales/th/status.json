@@ -198,5 +198,11 @@
   "android.micOff": "Android ใช้ไมโครโฟนไม่ได้",
   "android.removed": "เอา Android ออกแล้ว",
   "android.microgOn": "microG เปิดอยู่ จะมีผลเมื่อ Android เริ่มทำงาน",
-  "android.microgOff": "microG ปิดอยู่ จะมีผลเมื่อ Android เริ่มทำงาน"
+  "android.microgOff": "microG ปิดอยู่ จะมีผลเมื่อ Android เริ่มทำงาน",
+  "fileshare.on": "เปิดการแชร์โฟลเดอร์แล้ว",
+  "fileshare.off": "ปิดการแชร์โฟลเดอร์แล้ว",
+  "fileshare.saved": "บันทึกแล้ว",
+  "fileshare.removed": "ลบการแชร์โฟลเดอร์แล้ว",
+  "fileshare.removedKept": "ลบการแชร์โฟลเดอร์แล้ว Samba ยังอยู่เพราะมีอย่างอื่นต้องใช้ และจะไม่เริ่มทำงานเอง",
+  "users.shareLeftovers": "ลบบางอย่างจากการแชร์โฟลเดอร์ของบัญชี {name} เดิมไม่ได้ การแชร์โฟลเดอร์จึงปิดอยู่"
 }

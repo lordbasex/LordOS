@@ -207,5 +207,11 @@
   "android.micOff": "Android نمی‌تواند از میکروفون استفاده کند",
   "android.removed": "Android حذف شد",
   "android.microgOn": "microG روشن است؛ هنگام شروع Android اعمال می‌شود",
-  "android.microgOff": "microG خاموش است؛ هنگام شروع Android اعمال می‌شود"
+  "android.microgOff": "microG خاموش است؛ هنگام شروع Android اعمال می‌شود",
+  "fileshare.on": "هم‌رسانی پوشه‌ها روشن است",
+  "fileshare.off": "هم‌رسانی پوشه‌ها خاموش است",
+  "fileshare.saved": "ذخیره شد",
+  "fileshare.removed": "هم‌رسانی پوشه‌ها برداشته شد",
+  "fileshare.removedKept": "هم‌رسانی پوشه‌ها برداشته شد. Samba می‌ماند چون چیز دیگری به آن نیاز دارد؛ خودبه‌خود آغاز نمی‌شود.",
+  "users.shareLeftovers": "چیزی از هم‌رسانی پوشه‌ها که از حساب پیشین {name} مانده بود برداشته نشد، پس هم‌رسانی پوشه‌ها خاموش است"
 }

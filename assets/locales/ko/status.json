@@ -198,5 +198,11 @@
   "android.micOff": "Android가 마이크를 사용할 수 없습니다",
   "android.removed": "Android를 제거했습니다",
   "android.microgOn": "microG가 켜져 있습니다. Android가 시작될 때 적용됩니다",
-  "android.microgOff": "microG가 꺼져 있습니다. Android가 시작될 때 적용됩니다"
+  "android.microgOff": "microG가 꺼져 있습니다. Android가 시작될 때 적용됩니다",
+  "fileshare.on": "폴더 공유가 켜져 있습니다",
+  "fileshare.off": "폴더 공유가 꺼져 있습니다",
+  "fileshare.saved": "저장됨",
+  "fileshare.removed": "폴더 공유가 제거되었습니다",
+  "fileshare.removedKept": "폴더 공유가 제거되었습니다. 다른 항목에 필요해 Samba는 남아 있으며, 저절로 시작되지 않습니다.",
+  "users.shareLeftovers": "이전 계정 {name}이(가) 남긴 폴더 공유 항목을 제거할 수 없어 폴더 공유가 꺼져 있습니다"
 }

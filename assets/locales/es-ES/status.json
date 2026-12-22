@@ -207,5 +207,11 @@
   "android.micOff": "Android no puede usar el micrófono",
   "android.removed": "Android se quitó",
   "android.microgOn": "microG está activado; se aplica cuando Android arranca",
-  "android.microgOff": "microG está desactivado; se aplica cuando Android arranca"
+  "android.microgOff": "microG está desactivado; se aplica cuando Android arranca",
+  "fileshare.on": "Compartir carpetas está activado",
+  "fileshare.off": "Compartir carpetas está apagado",
+  "fileshare.saved": "Guardado",
+  "fileshare.removed": "Compartir carpetas se quitó",
+  "fileshare.removedKept": "Compartir carpetas se quitó. Samba queda porque algo más lo necesita; no se inicia solo.",
+  "users.shareLeftovers": "No se pudo quitar algo de compartir carpetas que dejó una cuenta anterior {name}, así que compartir carpetas está apagado"
 }

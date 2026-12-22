@@ -207,5 +207,11 @@
   "android.micOff": "O Android não pode usar o microfone",
   "android.removed": "O Android foi removido",
   "android.microgOn": "O microG está ativado; vale quando o Android iniciar",
-  "android.microgOff": "O microG está desativado; vale quando o Android iniciar"
+  "android.microgOff": "O microG está desativado; vale quando o Android iniciar",
+  "fileshare.on": "O compartilhamento de pastas está ativado",
+  "fileshare.off": "O compartilhamento de pastas está desativado",
+  "fileshare.saved": "Salvo",
+  "fileshare.removed": "Compartilhamento de pastas removido",
+  "fileshare.removedKept": "Compartilhamento de pastas removido. O Samba fica porque outra coisa precisa dele; ele não inicia sozinho.",
+  "users.shareLeftovers": "Algo do compartilhamento de pastas deixado por uma conta anterior {name} não pôde ser removido, então o compartilhamento de pastas está desativado"
 }

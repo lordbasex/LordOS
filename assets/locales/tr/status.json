@@ -207,5 +207,11 @@
   "android.micOff": "Android mikrofonu kullanamaz",
   "android.removed": "Android kaldırıldı",
   "android.microgOn": "microG açık; Android başladığında geçerli olur",
-  "android.microgOff": "microG kapalı; Android başladığında geçerli olur"
+  "android.microgOff": "microG kapalı; Android başladığında geçerli olur",
+  "fileshare.on": "Klasör paylaşımı açık",
+  "fileshare.off": "Klasör paylaşımı kapalı",
+  "fileshare.saved": "Kaydedildi",
+  "fileshare.removed": "Klasör paylaşımı kaldırıldı",
+  "fileshare.removedKept": "Klasör paylaşımı kaldırıldı. Başka bir şey gerektirdiği için Samba kalıyor; kendiliğinden başlamaz.",
+  "users.shareLeftovers": "Önceki bir {name} hesabının klasör paylaşımından kalan bir şey kaldırılamadı, bu yüzden klasör paylaşımı kapalı"
 }

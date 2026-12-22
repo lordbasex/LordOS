@@ -207,5 +207,11 @@
   "android.micOff": "Android ne peut pas utiliser le micro",
   "android.removed": "Android a été supprimé",
   "android.microgOn": "microG est activé ; cela s’applique au démarrage d’Android",
-  "android.microgOff": "microG est désactivé ; cela s’applique au démarrage d’Android"
+  "android.microgOff": "microG est désactivé ; cela s’applique au démarrage d’Android",
+  "fileshare.on": "Le partage de dossiers est activé",
+  "fileshare.off": "Le partage de dossiers est désactivé",
+  "fileshare.saved": "Enregistré",
+  "fileshare.removed": "Partage de dossiers supprimé",
+  "fileshare.removedKept": "Partage de dossiers supprimé. Samba reste, car autre chose en a besoin ; il ne démarre pas tout seul.",
+  "users.shareLeftovers": "Un reste du partage de dossiers laissé par un ancien compte {name} n’a pas pu être supprimé ; le partage de dossiers est donc désactivé"
 }

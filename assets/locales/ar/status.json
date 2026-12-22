@@ -243,5 +243,11 @@
   "android.micOff": "لا يمكن لـAndroid استخدام الميكروفون",
   "android.removed": "أُزيل Android",
   "android.microgOn": "microG مفعّل؛ يسري عند بدء تشغيل Android",
-  "android.microgOff": "microG معطّل؛ يسري عند بدء تشغيل Android"
+  "android.microgOff": "microG معطّل؛ يسري عند بدء تشغيل Android",
+  "fileshare.on": "مشاركة المجلدات مشغّلة",
+  "fileshare.off": "مشاركة المجلدات متوقفة",
+  "fileshare.saved": "تم الحفظ",
+  "fileshare.removed": "أُزيلت مشاركة المجلدات",
+  "fileshare.removedKept": "أُزيلت مشاركة المجلدات. يبقى Samba لأن شيئًا آخر يحتاج إليه؛ ولا يبدأ من تلقاء نفسه.",
+  "users.shareLeftovers": "تعذّرت إزالة شيء من مشاركة المجلدات تركه حساب سابق {name}، لذا مشاركة المجلدات متوقفة"
 }
