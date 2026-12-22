@@ -609,7 +609,7 @@ F3 or View → Split View shows two panes side by side in one window (`apps/file
 
 | | |
 |---|---|
-| `copy(from, to)`, `move(from, to)` | A job on a server thread; returns its id. Recursive, keeps permissions and dates, doesn't overwrite (O_EXCL) and copies links as links. Moving on the same disk is an instant `rename`; across disks, it copies and then deletes the original. |
+| `copy(from, to)`, `move(from, to)` | A job on a server thread; returns its id. Recursive, keeps permissions and dates, doesn't overwrite (O_EXCL) and copies links as links. Each file is a reflink (`FICLONE`) where the file system can (btrfs, XFS), else `copy_file_range`, else read/write, each falling to the next on EXDEV/EOPNOTSUPP/EINVAL; files of 1 MiB or less go to a pool of 4 threads inside the job (one at a time on a Cloud account or a network share); no fsync. Moving on the same disk is an instant `rename`; across disks, it copies and then deletes the original. |
 | `jobs()`, `cancelJob(id)`, `forgetJob(id)` | Progress: `[{ id, src, dst, move, done, failed, error, bytes, total, files }]`. The app polls it every 250 ms while there are jobs. |
 | `trash(path)`, `trashList()`, `restore(id)`, `removeFromTrash(id)`, `emptyTrash()` | freedesktop Trash (`id` = path inside `…/Trash/files`). |
 | `stat(path)` | `{ name, path, dir, link, target, size, mode, user, group, mtime, atime, ctime, btime, writable }` (statx, without following the link) |
