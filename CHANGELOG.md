@@ -31,17 +31,13 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   can take longer. From 0.8.10.3 on, the Store no longer does this (#498).
 - **Or update without the Store**, in the Terminal: `sudo apt update && sudo apt full-upgrade`, then restart. Tried on
   0.8.10.2: about 50 s on a virtual machine with one processor core.
-- **If the computer was restarted halfway through**, open the Terminal and run these three, in this order:
-
-  ```sh
-  sudo dpkg --configure -a
-  sudo apt update
-  sudo apt --fix-broken install
-  ```
-
-  The first one can end with an error that names a package to install again; the last one does that. They were tried on
-  two virtual machines reset in the middle of an update. In 0.8.10.3 the Store notices such an update by itself and
-  offers "Finish the Update".
+- **If the computer was restarted halfway through**, open the Terminal and run these three, one at a time, in this order:
+  - `sudo dpkg --configure -a`
+  - `sudo apt update`
+  - `sudo apt --fix-broken install`
+- The first of the three can end with an error that names a package to install again; the last one does that. They were
+  tried on two virtual machines reset in the middle of an update. In 0.8.10.3 the Store notices such an update by itself
+  and offers "Finish the Update".
 
 ### Security
 
