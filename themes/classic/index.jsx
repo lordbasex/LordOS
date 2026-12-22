@@ -20,6 +20,7 @@ import {
   classicDesktopKeys, desktopSwipe, DesktopHud, OverviewBackdrop, OverviewChrome, openOverview, closeOverview, toggleOverview, overview, LevelHud,
   menuBarPrefs, menuBarEveryDisplay, barDisplays, pointerDisplay, keepWindowsInWorkAreas,
   guestAppsMode,
+  themeStyleTokens,
   titleBarPx,
   windowFrameKey,
   DesktopIcons,
@@ -103,7 +104,7 @@ const openSearch = () => spotlight.open();
 const captureArea = () => runShortcut('capture.area');
 function openTaskbarItem(e) {
   const entry = taskbarEntries()[e.code - 2];
-  if (entry) dockActivate(entry);
+  if (entry) dockActivate(entry, { toggle: false });
 }
 const SNAP_DIRS = { 103: 'up', 105: 'left', 106: 'right', 108: 'down' };     // physical sides, also in right-to-left languages
 
@@ -131,7 +132,8 @@ const classicTable = (ui) => {
 function App() {
   startDeskWidgets();      // the desktop widgets' grid and data (sdk/deskwidgets.jsx), as in Workspaces
   const [s] = useTrackedSettings();   // the desktop renders again only for the settings it reads (sdk/settings.js)
-  const t = useMemo(() => makeTheme(s), [s]);   // the same tokens until a setting they read changes (memo Window)
+  // the same tokens until a setting they read changes (memo Window); the person's own accent when chosen (LordOS #481)
+  const t = useMemo(() => themeStyleTokens(makeTheme(s), s), [s]);
   const { mounted, focused } = useWindows();
   const taskView = !!useStore(overview);
   const [panel, setPanel] = useState(null);           // { name: 'start' | 'quick' | 'notif', display: id } | null
