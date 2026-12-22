@@ -583,19 +583,21 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
   const f = useTween(hover || lit);
   const ph = Math.round(w * 9 / 16);
   const wall = styleWallpaper(e);
+  // a double click on the picture or the name applies (an agent's only picks: Apply is the person's)
+  const onDouble = () => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); };
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: w, marginTop: -6 * f, marginBottom: 6 * f, borderRadius: 12, overflow: 'hidden', backgroundColor: t.control,
         border: `2px solid ${selected || lit ? RING : t.separator}`, boxShadow: f ? `0 ${Math.round(16 * f)}px ${Math.round(36 * f)}px rgba(0,0,0,${0.45 * f})` : undefined }}>
       <View focusable onClick={onPick} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; }}
-        onDoubleClick={() => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); }}
+        onDoubleClick={onDouble}
         accessibilityRole="button" accessibilityLabel={e.name} style={{ width: w - 4, height: ph }}>
         <StylePicture e={e} mode={previewMode(view)} w={w - 4} h={ph} radius={0} />
         {e.current ? <View style={{ position: 'absolute', top: 8, insetInlineEnd: 8 }}><Pill label={tr('settings.style.inUse')} color={tint.ok} solid /></View> : null}
       </View>
       <View style={{ padding: 10, paddingTop: 8, gap: 4 }}>
         {/* the name and its line pick the card too (no label over the picture says to click it, #530); its buttons don't */}
-        <View onClick={onPick} style={{ gap: 4 }}>
+        <View onClick={onPick} onDoubleClick={onDouble} style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
           {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}

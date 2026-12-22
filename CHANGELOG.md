@@ -77,7 +77,9 @@ In development (the latest release is 0.8.10.2-beta).
   no longer repeats **Apply ‹style›** (or In use) under its name: the bar under the page keeps Apply and Style Settings,
   as the panel at the top of the page does. A community card that isn't picked still has its Install, Update and Remove
   and their notes. The `settings.appearance.seeHow` text is gone from every language; Settings' search keys were
-  generated again. The two Appearance scenes click the card itself now.
+  generated again. A card's name and its line pick it too (and a double click there applies, as on the picture;
+  an agent's only picks). Tests: `tests/appearance_bar_scene.mjs` (Apply in the hero and the bar, not on the card), the
+  headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
