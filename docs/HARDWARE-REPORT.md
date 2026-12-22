@@ -4,13 +4,13 @@ What LordOS has been run on, from the maintainer's own machine, from the hardwar
 ([issues labelled `hardware-report`](https://github.com/lordbasex/LordOS/issues?q=label%3Ahardware-report)) and from
 the other GitHub issues, open and closed, that name the machine they ran on. It is a knowledge base: what works, what
 was found and fixed, and which combinations nobody has reported yet. Every line comes from a report, its issue thread
-or this repository. Last updated 2026-12-06, after reading every issue up to #189, the hardware reports #212, #221,
-#224, #230, #245, #249, #272, #343 and #351, and the graphics card reports #235, #273, #274, #276, #277, #278, #283, #284,
-#331 and #346.
+or this repository. Last updated 2026-12-21, after reading every issue up to #189, the hardware reports #212, #221,
+#224, #230, #245, #249, #272, #343, #351, #366, #415 and #487, and the graphics card reports #235, #273, #274, #276, #277,
+#278, #283, #284, #331, #346, #457, #485, #486 and #489.
 
-**In numbers**: 36 physical machines (the maintainer's PC, 16 machines with a hardware report's data, 12 machines
-named in other issues and 7 graphics card reports) from the maintainer and 32 other people, plus 4 reports from virtual
-machines; 36 people reported in all. GPU: 23 Intel (one of them a hybrid laptop with an NVIDIA card too), 5 AMD, 4 NVIDIA, 4 not
+**In numbers**: 40 physical machines (the maintainer's PC, 18 machines with a hardware report's data, 12 machines
+named in other issues and 9 graphics card reports) from the maintainer and 36 other people, plus 5 reports from virtual
+machines; 40 people reported in all. GPU: 24 Intel (two of them hybrid laptops with an NVIDIA card too), 5 AMD, 7 NVIDIA, 4 not
 given. Not one report says LordOS failed to reach the desktop on real hardware; the problems found are listed per
 machine below, with what was fixed and who confirmed it.
 
@@ -20,9 +20,10 @@ the FAQ "How do I share how LordOS runs on my computer?"). The hardware-report w
 checks the file and labels the issue (`report:valid` or `report:missing`, `kind:*`, `gpu:*`, `cpu:*`, `boot:*`). A
 report a maintainer accepts goes to `web/content/hardware/reports/` and from there to lordos.org/hardware and the signed
 snapshot System Information's Compatibility panel reads (`tools/hwreport/catalog.mjs`); so far that is every
-`report:valid` report: #42, #105, #129, #135, #136, #137, #155, #156, #212, #221, #224, #230, #245, #249, #272,
-#343 and #351 (17 reports from 16 machines: #105, #212 and #230 are the same ASUS K72F on three versions); all but #272,
-#343 and #351 are in the `lordos-hwdata` 2026.11.25 snapshot, and those three go into the next one. #343 is the first report made
+`report:valid` report but #406 (to be reviewed): #42, #105, #129, #135, #136, #137, #155, #156, #212, #221, #224, #230, #245, #249,
+#272, #343, #351, #366, #415 and #487 (20 reports: 19 from 18 physical machines, as #105, #212 and #230 are the same ASUS
+K72F on three versions, and #366 from a VirtualBox virtual machine); all but #272, #343, #351, #366, #415 and #487 are in
+the `lordos-hwdata` 2026.11.25 snapshot, and those six go into the next one. #343 is the first report made
 on a five-part version (0.8.9.6.3-beta): the checker refused it until 2026-12-04 ("Version numbers" below).
 
 The report has no serial numbers, MAC or IP addresses, host, user or network names, or paths, and this page adds none.
@@ -69,7 +70,8 @@ What it found and what was fixed on it:
 
 ## Community reports with the report file
 
-Sixteen machines from fourteen people, in nineteen report issues, 2026-11-06 to 2026-12-06: #212 and #230 are later
+Eighteen machines from sixteen people, in twenty-one report issues, 2026-11-06 to 2026-12-17 (the virtual machine of #366
+is under "Virtual machines"): #212 and #230 are later
 reports of #105's laptop, on newer versions, and #224 brought the `.json` file #171 had left out (#171 attached the page System
 Information opens instead; its data was the issue's summary and that page). The kind is the one the report detected from the firmware's
 chassis type; where the firmware says "desktop" for a machine the reporter describes elsewhere as a tablet, the table
@@ -93,6 +95,8 @@ says "reported as desktop".
 | [#272](https://github.com/lordbasex/LordOS/issues/272) | Dell Inspiron 15 3511 | laptop | Intel Core i5-1135G7, 8 threads, Tiger Lake | Intel Iris Xe Graphics, Tiger Lake-LP GT2 (i915) | internal, NVMe | 0.8.9-beta | GPU composition on Mesa's Iris driver, the built-in 1920×1080 panel, storage, Intel Wi-Fi (`iwlwifi`), Bluetooth, audio, power (the battery holds 78 % of its design capacity) and isolation work; network *limits* only because no connection was up when the report was made; suspend unchecked. Open: the brightness keys do nothing (said in the thread; the same model's [#298](https://github.com/lordbasex/LordOS/issues/298) found the cause: the keys come only from the ACPI "Video Bus", which LordOS left closed; read since 0.8.9.6.3, not yet confirmed). The first Tiger Lake machine and the first Intel graphics between Whiskey Lake and Raptor Lake. |
 | [#343](https://github.com/lordbasex/LordOS/issues/343) | ZEBRONICS G41 (motherboard; no system vendor in the firmware) | desktop | Intel Core 2 Quad Q9550, 4 threads, Yorkfield (Penryn) | Intel 4 Series Chipset Integrated Graphics, G41, Eaglelake (`8086:2e32`, i915) | installed on a USB storage device (16 GB, 480 Mbps); legacy BIOS boot | 0.8.9.6.3-beta | All works: GPU composition (`Mesa Intel(R) G41 (ELK)`), a Dell P2419H on VGA at 1920×1080, storage, Ethernet (Realtek, `r8169`, linked at 100 Mbps), audio and isolation; no Wi-Fi, Bluetooth or battery; suspend unchecked. 8 GB of memory. The reporter says the interface lags when switching while one window is busy and asks for a smoother desktop; nothing was measured, the system runs from a USB 2.0 storage device, which may be part of it, and there is no separate issue yet. The file came attached in a comment, so the workflow labelled the issue `report:missing`; read by hand it has every field, but its LordOS version has five parts, which the checker refuses ("Known problems, open"), so it is not in the catalogue yet. The first Core 2 machine and the oldest graphics reported (2008). |
 | [#351](https://github.com/lordbasex/LordOS/issues/351) | Hampoo D2D3_Vi8A1 (board "Cherry Trail CR") | reported as desktop (a tablet by its 8-inch 800×1280 touch panel, battery and accelerometer) | Intel Atom x5-Z8300, 4 threads | Intel Atom x5-E8000/J3xxx/N3xxx integrated, Cherry Trail (`8086:22b0`, i915) | eMMC | 0.8.9-beta | GPU composition (`Mesa Intel(R) HD Graphics (CHV)`), storage, Wi-Fi (Broadcom `brcmfmac`, SDIO), Bluetooth (`hci_uart_bcm`), sound (the `bytcr-rt5651` card), the battery (AXP288) and isolation work; suspend unchecked; 2 GB of memory. Display *limits* with the note "no EDID", but the reporter says the display has no problems: the panel is MIPI DSI (DSI-1), and a DSI panel never has an EDID; its mode comes from the firmware. Since 0.8.10 System Information doesn't count a DSI or DPI panel without EDID as a limit (`apps/sysinfo/model.js`), and the catalogue marks this row fixed in 0.8.10. The reporter needed workarounds for two parts, whose steps are asked in the thread. **Sound**: the 0.8.9 images had no Cherry Trail SST firmware (`firmware-intel-sound`), which they carry since 0.8.10 (#345, #137). **The Chipone ICN8505 touchscreen** (`CHPN0001:00`): Debian 13's kernel doesn't build its driver (`CONFIG_TOUCHSCREEN_CHIPONE_ICN8505` is not set), so the reporter built `chipone_icn8505` outside the kernel (the kernel marks it out-of-tree and unsigned); its firmware `chipone/icn8505-HAMP0002.fw` is in no Debian package and the kernel logs it missing, yet taps reach the desktop. Also in the log: i915's "Failed to get the SoC PWM chip" for the DSI panel's backlight (whether the brightness control works is asked) and the Wi-Fi's board-specific firmware missing (`brcmfmac43430-sdio.Hampoo-D2D3_Vi8A1.bin`; the generic one is used and Wi-Fi works). Same reporter as #135 and #137. |
+| [#415](https://github.com/lordbasex/LordOS/issues/415) | ASUS M3N78-EM (motherboard; no system vendor in the firmware) | desktop | AMD Athlon 64 X2 Dual Core 5200+, 2 threads, K8 | NVIDIA GeForce 8300, C77, the chipset's integrated graphics, Tesla (`10de:0848`, `nouveau`) | live USB (480 Mbps); legacy BIOS boot | 0.8.9-beta | All works in the live session: GPU composition on Mesa's nouveau (`NVAA`), a 43" Samsung 4K TV on HDMI at 1920×1080, storage, Wi-Fi (a Realtek USB adapter, `rtl8xxxu`), audio (`HDA NVidia`) and isolation; no Bluetooth or battery; suspend unchecked. 3 GB of memory. The oldest CPU reported (an Athlon 64 X2 from 2007, on a 2009 board), the first K8 CPU, the first NVIDIA chipset graphics and the first report made in a live session. |
+| [#487](https://github.com/lordbasex/LordOS/issues/487) | ASUS K53SV | laptop | Intel Core i3-2310M, 4 threads, Sandy Bridge | Intel HD Graphics 3000, Sandy Bridge (`8086:0116`, i915) | internal, a mechanical hard disk; legacy BIOS boot | 0.8.10.1-beta | All works: GPU composition (`Mesa Intel(R) HD Graphics 3000 (SNB GT2)`), the 1366×768 LVDS panel, storage, Intel Wi-Fi (`iwlwifi`), audio, power (the battery holds 100 % of its design capacity) and isolation; no Bluetooth row; suspend unchecked. 4 GB of memory. The first accepted report with the optional toolkits section: 98.6 % overall, every combination 100 % except Qt 5 and Qt 6 on native Wayland (93.4 % and 94 %, drag and drop failed in both). A second GPU, an NVIDIA GeForce GT 540M (GF108M, Fermi, `10de:0df4`), is on the PCI bus with no driver bound, so the report's GPU list has only the Intel card, which draws the desktop. The first Sandy Bridge HD 3000 and the second hybrid laptop (after #274). |
 
 ## Graphics card reports
 
@@ -116,6 +120,8 @@ leased (connectors marked `non-desktop`). `lordos-sysreport report` has the same
 | [#278](https://github.com/lordbasex/LordOS/issues/278) (and [#277](https://github.com/lordbasex/LordOS/issues/277), the same report sent twice) | Intel HD Graphics 520, Skylake GT2 (`8086:1916`), the only card, the boot display | `i915`, Mesa 25.0.7; kernel 6.12.118+deb13; UEFI, Secure Boot off | 0.8.9.6.1-beta | The desktop works, smooth, with no glitches; composed on the GPU (`Mesa Intel(R) HD Graphics 520 (SKL GT2)`). The first Skylake graphics. |
 | [#331](https://github.com/lordbasex/LordOS/issues/331) | Intel UHD Graphics 600, Gemini Lake (`8086:3185`), the only card, the boot display | `i915`, Mesa 25.0.7; kernel 6.12.118+deb13; UEFI, Secure Boot off | 0.8.9.6.3-beta | The desktop works, smooth, with no glitches; the desktop and windows and games (Steam, Flatpak or native) were tried. Composed on the GPU (`Mesa Intel(R) UHD Graphics 600 (GLK 2)`). The reporter adds that the computer crashed several times while it was being updated to that version, and that the update was in place at the next start: no log and no separate issue yet. The second Gemini Lake machine (after #153). |
 | [#346](https://github.com/lordbasex/LordOS/issues/346) | Intel Iris Xe Graphics, Raptor Lake-P (`8086:a7a1`), the only card, the boot display | `i915`, Mesa 25.0.7; kernel 6.12.117+deb13; UEFI, Secure Boot on (kernel lockdown: integrity) | 0.8.9.6.3-beta | The desktop works with problems: the form says "quite a bit of lag" and neither where nor what was tried. Composed on the GPU (`Mesa Intel(R) Iris(R) Xe Graphics (RPL-U)`). #249's Raptor Lake-P Iris Xe reported none on 0.8.9.6-beta. No log and no separate issue yet. The only graphics card report so far that says Secure Boot is on. |
+| [#457](https://github.com/lordbasex/LordOS/issues/457) | NVIDIA GeForce 210, GT218, Tesla (`10de:0a65`), the only card, the boot display | `nouveau`, Mesa 25.0.7; NVIDIA's module not loaded; kernel 6.12.121+deb13; UEFI, Secure Boot off | 0.8.10.1-beta | The desktop works, smooth, with no glitches (the reporter: hardware-accelerated OpenGL, `NVA8`); made from the command line, so the report doesn't say how the session was composed. NVIDIA's legacy 340 driver, the last for this card, isn't in Debian 13, so `nouveau` is the driver for it. Monitor → GPU showed a "noDriver" warning, as if no driver were in use: it only looked for NVIDIA's own driver; fixed in 0.8.10.3 (in development). The first Tesla card in a graphics card report. |
+| [#489](https://github.com/lordbasex/LordOS/issues/489) (and [#485](https://github.com/lordbasex/LordOS/issues/485), [#486](https://github.com/lordbasex/LordOS/issues/486), the same report sent three times) | NVIDIA GeForce GTX 650, GK107, Kepler (`10de:0fc6`), the only card, the boot display | `nouveau`, Mesa 25.0.7; NVIDIA's module not loaded; kernel 6.12.122+deb13; legacy BIOS | 0.8.10.1-beta | The desktop works, smooth, with no glitches; composed on the GPU (`NVE7`, Mesa's nouveau). The form ticks AI or compute, but CUDA isn't installed and the report shows no compute run. The second Kepler card on `nouveau` (after #283's GT 730). |
 
 ## Machines named in other issues
 
@@ -147,28 +153,29 @@ not say. Two other issues are about machines already above: [#132](https://githu
 | [#92](https://github.com/lordbasex/LordOS/issues/92) | VirtualBox 7.2 on an AMD Ryzen 7 7840HS host | 0.8.8 | The Guest Additions CD was not shown: optical drives were left out. Since 0.8.8.7 an inserted disc is announced and opens read-only in Files. |
 | [#76](https://github.com/lordbasex/LordOS/issues/76) | VMware | 0.8.8 | Copy and paste between guest and host: VMware's agent is an X11-only GTK program; 0.8.8.7 lets it start under Xwayland, which covers part of it. Open. |
 | [#140](https://github.com/lordbasex/LordOS/issues/140) | QEMU/KVM (libvirt, virtio-vga) | development | `systemctl restart lordos` fails with systemd 258 or later while sessions are alive; the reporter reproduced it on bare metal too. Open. |
+| [#366](https://github.com/lordbasex/LordOS/issues/366) | VirtualBox (VMSVGA, `vmwgfx`) on an AMD Ryzen 9 5900XT host, 8 threads and 46 GB given to the guest | 0.8.10-beta | A hardware report file, accepted into the catalogue: storage, Ethernet (`e1000`), audio and isolation work; GPU *limits* (composed on the CPU, `llvmpipe`) and display *limits* (the virtual screen has no EDID); suspend unchecked. Upgraded in place inside VirtualBox. Open: SMB shared folders (from a Windows PC) don't open from Files, as a guest or with a user name and password, while Kubuntu reaches them (as on the same person's K72F, #230); asked for a separate issue. |
 
 ## Comparison
 
-All 36 physical machines: the maintainer's PC, the sixteen with a report's data (#149 is incomplete, but its data is readable), the twelve from other issues and the seven graphics card reports #235, #274, #276, #278, #283, #331 and #346 (their cards only; #273, #277 and #284 come from the machines of #274, #278 and #272). A count of "not given" means the issue does not say. Virtual machines are
+All 40 physical machines: the maintainer's PC, the eighteen with a report's data (#149 is incomplete, but its data is readable), the twelve from other issues and the nine graphics card reports #235, #274, #276, #278, #283, #331, #346, #457 and #489 (their cards only; #273, #277 and #284 come from the machines of #274, #278 and #272, and #485 and #486 repeat #489). A count of "not given" means the issue does not say. Virtual machines are
 counted apart.
 
 **By GPU vendor and model family**
 
 | Vendor | Machines | Families (count) | What is known |
 |---|---|---|---|
-| Intel (i915) | 23 | 4 Series G41, Eaglelake (1, #343), Ironlake (1), Sandy Bridge HD 2000 (1), Haswell Crystal Well (1), Broadwell Iris 6100 (2), Skylake HD 520 (1, #278), Kaby Lake HD 620 (4), Kaby Lake R and Whiskey Lake UHD 620 (2), Tiger Lake-LP Iris Xe (1, #272; its graphics card report #284 composes on the GPU), Tiger Lake-H UHD (1, #274, a hybrid laptop whose GTX 1650 Mobile doesn't draw the desktop), Raptor Lake-P Iris Xe (2, #249 and #346), Cherry Trail Atom (3, the latest #351), Braswell Celeron (1, #245), Gemini Lake UHD 600 (2, #153 and #331) | GPU composition works on every one that says. Two reports of lag, neither with details or a measurement: a Raptor Lake-P Iris Xe (#346) and the G41 with a busy window (#343). The only GPU *limits* is a rotated tablet panel, which LordOS composes on the CPU by design (#135). One report of DMC firmware lockups on HD 620 with `firmware-intel-graphics`, worked around with `i915.enable_dc=0` (#42). |
+| Intel (i915) | 24 | 4 Series G41, Eaglelake (1, #343), Ironlake (1), Sandy Bridge HD 2000 (1) and HD 3000 (1, #487), Haswell Crystal Well (1), Broadwell Iris 6100 (2), Skylake HD 520 (1, #278), Kaby Lake HD 620 (4), Kaby Lake R and Whiskey Lake UHD 620 (2), Tiger Lake-LP Iris Xe (1, #272; its graphics card report #284 composes on the GPU), Tiger Lake-H UHD (1, #274, a hybrid laptop whose GTX 1650 Mobile doesn't draw the desktop), Raptor Lake-P Iris Xe (2, #249 and #346), Cherry Trail Atom (3, the latest #351), Braswell Celeron (1, #245), Gemini Lake UHD 600 (2, #153 and #331) | GPU composition works on every one that says. Two reports of lag, neither with details or a measurement: a Raptor Lake-P Iris Xe (#346) and the G41 with a busy window (#343). The only GPU *limits* is a rotated tablet panel, which LordOS composes on the CPU by design (#135). One report of DMC firmware lockups on HD 620 with `firmware-intel-graphics`, worked around with `i915.enable_dc=0` (#42). |
 | AMD | 5 | TeraScale 2, Cedar (1, Radeon HD 5450 on the `radeon` kernel driver and Mesa r600, #221), GCN 2, Bonaire (1, FirePro W6150M on the `radeon` kernel driver), GCN 4, Polaris (1, RX 580), RDNA 3 (1, RX 7800 XT), RDNA 4 (1, RX 9060 XT) | All compose on the GPU. The cursor-plane size fix (0.8.8.6) came from the RX 580 and also fixed the FirePro; the RX 580 brought the login-screen and display hand-off fixes. Open on the RX 7800 XT: uneven window drag at 120 Hz (#159). |
-| NVIDIA | 4 | Kepler, GT 730 (1, #283, the free `nouveau` driver); Pascal, GTX 1070 (1, #276, the proprietary driver 580.196.11); Ampere, RTX 3060 (1, #171, the proprietary driver); Blackwell, RTX 5070 Ti (1, #235, NVIDIA's open kernel modules 620.73.04); also Turing, GTX 1650 Mobile, the second GPU of #274's hybrid laptop (counted under Intel; 550.163.01) | All four reach the desktop. #283's GT 730 composes on the GPU on Mesa's `nouveau`, smooth, the first report on the free driver. #171's GPU is *limits* (on 0.8.8.9, lord-server got no GPU context from NVIDIA's driver and composed on the CPU); #276's desktop is composed on the GPU with NVIDIA's OpenGL ES, smooth; #235's desktop is smooth, and its report doesn't say how it was composed. Monitor → GPU's NVIDIA numbers don't find NVML from Debian's own packages yet (#273). Mesa's NVK is included and untested. |
+| NVIDIA | 7 | Tesla, GeForce 8300 chipset graphics (1, #415, `nouveau`) and GeForce 210, GT218 (1, #457, `nouveau`); Kepler, GT 730 (1, #283, the free `nouveau` driver) and GTX 650, GK107 (1, #489, `nouveau`); Pascal, GTX 1070 (1, #276, the proprietary driver 580.196.11); Ampere, RTX 3060 (1, #171, the proprietary driver); Blackwell, RTX 5070 Ti (1, #235, NVIDIA's open kernel modules 620.73.04); also Turing, GTX 1650 Mobile, the second GPU of #274's hybrid laptop (counted under Intel; 550.163.01), and Fermi, GT 540M, the second GPU of #487's hybrid laptop (counted under Intel; no driver bound) | All seven reach the desktop. On Mesa's `nouveau` four compose on the GPU or work smoothly: #283's GT 730, the first report on the free driver, #489's GTX 650 and #415's GeForce 8300 compose on the GPU, and #457's GeForce 210 is smooth (its report doesn't say how the session was composed). #171's GPU is *limits* (on 0.8.8.9, lord-server got no GPU context from NVIDIA's driver and composed on the CPU); #276's desktop is composed on the GPU with NVIDIA's OpenGL ES, smooth; #235's desktop is smooth, and its report doesn't say how it was composed. Monitor → GPU's NVIDIA numbers don't find NVML from Debian's own packages yet (#273). Mesa's NVK is included and untested. |
 | Not given | 4 | MacBook Pro 2012, HP 4K laptop, ThinkPad, tablet PC | Reached the desktop; the issues are about input, scale and displays. |
 
 **By CPU**
 
 | Vendor | Machines | Generations (count) |
 |---|---|---|
-| Intel | 23 | Penryn, Core 2 Quad Q9550 (1, #343); Westmere, Pentium P6200 (1); Sandy Bridge (1); Ivy Bridge (1); Haswell (2); Broadwell (2); Kaby Lake (4); Kaby Lake R (1); Whiskey Lake (1); Comet Lake, i9-10900 (1); Tiger Lake, i5-1135G7 (1, #272); Alder Lake, i9-12900F (1); Raptor Lake, i9-13900H (1); Cherry Trail Atom (3); Braswell Celeron N3050 (1); Gemini Lake Celeron (1) |
-| AMD | 3 | K10 Llano, A4-3400 APU (1); Zen 3, Ryzen 7 5700X (1); Zen 4, Ryzen 7 7800X3D (1) |
-| Not given | 10 | HP 4K laptop, ThinkPad, tablet PC, the computers of the graphics card reports #235, #274, #276, #278, #283, #331 and #346 |
+| Intel | 24 | Penryn, Core 2 Quad Q9550 (1, #343); Westmere, Pentium P6200 (1); Sandy Bridge (2, the latest an i3-2310M, #487); Ivy Bridge (1); Haswell (2); Broadwell (2); Kaby Lake (4); Kaby Lake R (1); Whiskey Lake (1); Comet Lake, i9-10900 (1); Tiger Lake, i5-1135G7 (1, #272); Alder Lake, i9-12900F (1); Raptor Lake, i9-13900H (1); Cherry Trail Atom (3); Braswell Celeron N3050 (1); Gemini Lake Celeron (1) |
+| AMD | 4 | K8, Athlon 64 X2 5200+ (1, #415); K10 Llano, A4-3400 APU (1); Zen 3, Ryzen 7 5700X (1); Zen 4, Ryzen 7 7800X3D (1) |
+| Not given | 12 | HP 4K laptop, ThinkPad, tablet PC, the computers of the graphics card reports #235, #274, #276, #278, #283, #331, #346, #457 and #489 |
 
 All are x86-64. No ARM machine in the issues (the Raspberry Pi 5 is the project's own reference machine,
 `docs/RASPBERRY.md`).
@@ -177,23 +184,23 @@ All are x86-64. No ARM machine in the issues (the Raspberry Pi 5 is the project'
 
 | Kind | Machines |
 |---|---|
-| Laptop | 17 (Apple 4, Dell 4, HP 3, ASUS 2, Lenovo 2, Acer 1, HUAWEI 1) |
-| Desktop | 6 (the maintainer's, #156, #159, #171, #221, #343) |
+| Laptop | 18 (Apple 4, Dell 4, ASUS 3, HP 3, Lenovo 2, Acer 1, HUAWEI 1) |
+| Desktop | 7 (the maintainer's, #156, #159, #171, #221, #343, #415) |
 | 2-in-1 | 1 (Dell Latitude 5289) |
 | Tablet | 1 (#127, as the reporter says) |
 | Reported as desktop | 3 (TECLAST X98Pro, Hampoo HI-122LP: Cherry Trail machines the reporter calls tablets in #131; the Hampoo D2D3_Vi8A1 of #351, a tablet by its touch panel, battery and accelerometer) |
-| Not given | 8 (the ASUS with a Celeron N4000, the computers of the graphics card reports #235, #274, #276, #278, #283, #331 and #346; #274's GTX 1650 Mobile is a laptop part) |
+| Not given | 10 (the ASUS with a Celeron N4000, the computers of the graphics card reports #235, #274, #276, #278, #283, #331, #346, #457 and #489; #274's GTX 1650 Mobile is a laptop part) |
 
 **By install and boot medium**
 
 | How | Machines |
 |---|---|
-| Installed, internal disk (from the report file) | 11 (ten reports and the maintainer's; #221 on a mechanical disk) |
+| Installed, internal disk (from the report file) | 12 (eleven reports and the maintainer's; #221 and #487 on a mechanical disk) |
 | Installed, eMMC (from the report file) | 4 (#135, #137, #245, #351) |
 | Installed, USB drive (from the report data) | 2 (#171, #343) |
 | Installed, medium not in the issue | 7 (one of them, the ZBook, with `install.sh` over an existing Debian 13) |
-| Live USB | 1 (MacBook Pro 2012) |
-| Not given | 11 (seven of them graphics card reports, which don't say) |
+| Live USB | 2 (MacBook Pro 2012; #415, the first report file made in a live session) |
+| Not given | 13 (nine of them graphics card reports, which don't say) |
 
 **By LordOS version** (the latest version each machine was reported on)
 
@@ -205,12 +212,13 @@ All are x86-64. No ARM machine in the issues (the Raspberry Pi 5 is the project'
 | 0.8.8.7 | 6 |
 | 0.8.8.8 | 6 (the maintainer's among them) |
 | 0.8.8.9 | 1 (#171; #224's file is the same 0.8.8.9 capture) |
-| 0.8.9-beta | 1 (#351) |
+| 0.8.9-beta | 2 (#351, #415) |
 | 0.8.9.4 | 1 (#221) |
 | 0.8.9.5-beta | 4 (#105's laptop, in #230 after #212 on 0.8.9.2; #235; #245; #276) |
 | 0.8.9.6-beta | 1 (#249) |
 | 0.8.9.6.1-beta | 4 (#272's laptop, in #284 after 0.8.9-beta; #274; #278; #283) |
 | 0.8.9.6.3-beta | 3 (#331, #343, #346) |
+| 0.8.10.1-beta | 3 (#457, #487, #489) |
 
 **What works**, each from at least one report: GPU composition on Intel graphics from 2008 (a G41, #343) and 2010 (Ironlake) to 2019 (Whiskey
 Lake), on Skylake's HD 520 (#278), on Tiger Lake's Iris Xe and UHD (#272 and #284, #274), on 2023's Raptor Lake Iris Xe (#249) and on Cherry Trail, Braswell and Gemini Lake, and on five AMD generations from TeraScale 2 (a Radeon HD 5450 on `radeon`
@@ -224,7 +232,7 @@ laptops; the volume, brightness and keyboard light keys on two MacBook Pros; a 2
 kernel modules, smooth (#235); a GTX 1070 on NVIDIA's proprietary driver composing the desktop on the GPU, smooth, on a
 Liquorix kernel (#276); a hybrid laptop drawing on its Intel GPU next to an NVIDIA card on the proprietary driver (#274); a GT 730 (Kepler) on the
 free `nouveau` driver composing the desktop on the GPU, smooth (#283); a 2008 Core 2 Quad desktop on its G41 graphics,
-started through legacy BIOS from a USB storage device, with a 1080p monitor on VGA (#343); games on a Gemini Lake UHD 600 (#331).
+started through legacy BIOS from a USB storage device, with a 1080p monitor on VGA (#343); games on a Gemini Lake UHD 600 (#331); a GTX 650 (Kepler, #489), a GeForce 210 (Tesla, #457) and a GeForce 8300's chipset graphics (#415, a 2007 Athlon 64 X2 desktop in a live session, on a 4K TV at 1080p) on `nouveau`, smooth; a 2011 Sandy Bridge laptop with every component working, on a mechanical disk (#487).
 
 **Fixed and confirmed by the person who reported it**: #2 (MacBook Pro 2012 pointer), #8 (Wi-Fi after reboot), #12
 (media keys, by two people), #57 (squashed pointer on the FirePro), #60 (rotation on the Chuwi Hi12), #67 (Alps
@@ -249,12 +257,16 @@ yet); Monitor → GPU's NVIDIA numbers, which don't find `libnvidia-ml.so.1` whe
 apps (Chrome, Firefox, Discord, web apps, VNC) whose windows don't show on a GTX 960 and an RTX 3070 Ti after the
 proprietary driver 550.163.01 is installed, but do on nouveau (no separate issue yet); lag, said without details or a
 measurement, on a Raptor Lake-P Iris Xe (#346) and, when switching while one window is busy, on a Core 2 Quad with
-G41 graphics that runs from a USB 2.0 storage device (#343); and a computer that crashed while it was updated to
-0.8.9.6.3 on Gemini Lake, with the update in place at the next start (#331, no log).
+G41 graphics that runs from a USB 2.0 storage device (#343); a computer that crashed while it was updated to
+0.8.9.6.3 on Gemini Lake, with the update in place at the next start (#331, no log); SMB shared folders that don't open
+from Files in a VirtualBox guest (#366, as on the same person's K72F, #230); drag and drop in the Qt 5 and Qt 6 test
+clients on native Wayland on the ASUS K53SV (#487, the toolkits section); and the GT 540M of the K53SV, on the PCI bus
+with no driver bound (#487, not asked yet). Monitor → GPU's "noDriver" warning for a card on `nouveau` (#457) is fixed in
+0.8.10.3 (in development).
 
 **Untested combinations**: NVIDIA cards other than a GTX 1070 (#276), an RTX 3060 (#171) and a GTX 1650 Mobile (#274, not
 drawing the desktop) on the proprietary driver and an RTX 5070 Ti on the open kernel modules (#235), `nouveau` on cards other than a GT 730
-(#283), and NVK on any; AMD integrated graphics (APUs) on bare metal (a Radeon 780M only as a
+(#283), a GTX 650 (#489), a GeForce 210 (#457) and a GeForce 8300 (#415), and NVK on any; AMD integrated graphics (APUs) on bare metal (a Radeon 780M only as a
 virtual machine's host, #92; #221's A4-3400 APU draws through its HD 5450 card, and only the card shows in the report); Intel Arc, Ice Lake and Alder Lake integrated graphics (#171's Alder Lake has no integrated GPU) and Intel graphics
 newer than Raptor Lake (#249); a hybrid laptop's second GPU running apps or drawing the desktop (#274 draws on its Intel GPU); DisplayPort MST hubs; 4K and HiDPI external monitors; suspend and resume
 (unchecked in every report file; only #14's Wi-Fi after waking is reported); ARM machines other than the reference
@@ -267,7 +279,9 @@ client did on that machine. It is optional and off by default: System Informatio
 **Include framework compatibility** uses `lordos-testbench --toolkits`' result from the last day, or opens the audit
 in a Terminal window and waits for a new one. Its **Watch the tests** box runs it again in the Test Bench's
 Frameworks screen instead, where each harness's window and every check can be followed (docs/TOOLKIT-AUDIT.md, "Show
-mode"); the saved result and what the report takes from it are the same. No report so far has it.
+mode"); the saved result and what the report takes from it are the same. The first accepted report with it is #487
+(ASUS K53SV, 0.8.10.1-beta): 98.6 % overall, every combination at 100 % but Qt 5 and Qt 6 on native Wayland (93.4 % and
+94 %, drag and drop failed in both).
 
 - **What it carries** (`apps/sysinfo/hwreport.schema.json`, `$defs/toolkits`): `v` 1, the day it ran, the global
   score, how many combinations ran, and per combination (at most 9) its id, status, fatal word, toolkit version,
@@ -323,7 +337,7 @@ Thank you to everyone who took the time to report how LordOS runs on their machi
 confirm that a fix works:
 
 - [ootada](https://github.com/ootada): #42, #43
-- [F-iatt](https://github.com/F-iatt): #105, #212, #230
+- [F-iatt](https://github.com/F-iatt): #105, #212, #230, #366
 - [pct06](https://github.com/pct06): #129 and the MacBook Pro threads #3, #8, #12, #14, #21, #23, #78; confirmed #8,
   #12 and #78
 - [Touchgg](https://github.com/Touchgg): #135, #137, #351, #60, #131; confirmed #60
@@ -345,6 +359,10 @@ confirm that a fix works:
 - [muryllo1234](https://github.com/muryllo1234): #331
 - [chethavani](https://github.com/chethavani): #343
 - [powerxedits7567-png](https://github.com/powerxedits7567-png): #346
+- [Sussy-Ketchup](https://github.com/Sussy-Ketchup): #415
+- [hafizhnashryl-ops](https://github.com/hafizhnashryl-ops): #457
+- [lgasnier](https://github.com/lgasnier): #487
+- [gonzalolopezsanz2026-hub](https://github.com/gonzalolopezsanz2026-hub): #485, #486, #489
 - [Kazukighost](https://github.com/Kazukighost): #2; confirmed
 - [pccasto](https://github.com/pccasto): #40, #57, #94; confirmed #57
 - [rengesh2000](https://github.com/rengesh2000): #67; confirmed

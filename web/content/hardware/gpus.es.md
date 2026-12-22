@@ -29,6 +29,8 @@ verifica un modelo.
 | Intel Iris Xe Graphics (Tiger Lake-LP GT2) | `i915`, Mesa `iris` | El escritorio funciona, fluido, sin fallas, compuesto en la GPU (una Dell Inspiron 15 3511, también en [#272](https://github.com/lordbasex/LordOS/issues/272)) | ◐ Experimental | Un informe de la comunidad ([#284](https://github.com/lordbasex/LordOS/issues/284)) |
 | Intel UHD Graphics 600 (Gemini Lake) | `i915`, Mesa `iris` | El escritorio funciona, fluido, sin fallas, compuesto en la GPU; se probaron juegos | ◐ Experimental | Un informe de la comunidad ([#331](https://github.com/lordbasex/LordOS/issues/331)) |
 | Intel Iris Xe Graphics (Raptor Lake-P) | `i915`, Mesa `iris` | Dibuja el escritorio, compuesto en la GPU, con Secure Boot activado; el informe dice que funciona con bastante lentitud y no dice dónde | ◐ Experimental | Un informe de la comunidad ([#346](https://github.com/lordbasex/LordOS/issues/346)) |
+| NVIDIA GeForce GTX 650 (GK107, Kepler) | `nouveau`, Mesa | El escritorio funciona, fluido, sin fallas, compuesto en la GPU (`NVE7`); el formulario marca IA o cómputo, pero CUDA no está instalado y no se muestra ninguna prueba de cómputo | ◐ Experimental | Un informe de la comunidad ([#489](https://github.com/lordbasex/LordOS/issues/489), enviado tres veces con [#485](https://github.com/lordbasex/LordOS/issues/485) y [#486](https://github.com/lordbasex/LordOS/issues/486)) |
+| NVIDIA GeForce 210 (GT218, Tesla) | `nouveau`, Mesa | El escritorio funciona, fluido, sin fallas; el informe se hizo desde la línea de comandos, así que no dice cómo se compuso la sesión. El driver heredado 340 de NVIDIA no está en Debian 13 | ◐ Experimental | Un informe de la comunidad ([#457](https://github.com/lordbasex/LordOS/issues/457)) |
 
 Más gráficos Intel y AMD corren LordOS en los
 [informes de hardware](https://github.com/lordbasex/LordOS/blob/main/docs/HARDWARE-REPORT.md) de la comunidad; esta
@@ -37,8 +39,10 @@ página lista las tarjetas comprobadas específicamente en gráficos.
 ## NVIDIA: qué funciona hoy
 
 - **El driver libre es el predeterminado.** Cualquier tarjeta NVIDIA muestra el escritorio con el driver `nouveau` de
-  Mesa. Ajustes → Tarjetas gráficas la marca *Experimental — todavía no verificada en el modelo de tu tarjeta*. Un informe
-  de la comunidad la muestra componiendo el escritorio en la GPU, fluido (una GT 730, Kepler, [#283](https://github.com/lordbasex/LordOS/issues/283)).
+  Mesa. Ajustes → Tarjetas gráficas la marca *Experimental — todavía no verificada en el modelo de tu tarjeta*. Dos informes
+  de la comunidad la muestran componiendo el escritorio en la GPU, fluido (una GT 730 y una GTX 650, las dos Kepler,
+  [#283](https://github.com/lordbasex/LordOS/issues/283), [#489](https://github.com/lordbasex/LordOS/issues/489)), y un tercero dice que va fluido en una GeForce 210 (Tesla,
+  [#457](https://github.com/lordbasex/LordOS/issues/457)).
 - **El driver propio de NVIDIA es opcional**: Tienda → Para tu equipo lo ofrece para una tarjeta NVIDIA mientras se usa
   el driver libre.
 - **El escritorio con el driver de NVIDIA es experimental.** Un informe de la comunidad lo muestra compuesto en la GPU,
