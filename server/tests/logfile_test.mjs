@@ -96,8 +96,8 @@ eq('journal bound', LEVEL_MAX, { info: 6, warning: 4, error: 3 });
 
 // the account each line is about; rclone's copy of lord-server's line folded into it
 const ca = cloudAccounts(cr);
-eq('folded', ca.length, 7);
-eq('attributed', ca.map((x) => x.acct || ''), ['', '', 'c1a2b3c4d', 'c1a2b3c4d', '', '', '']);
+eq('folded (and #409\'s line left out)', ca.length, 6);
+eq('attributed', ca.map((x) => x.acct || ''), ['', '', 'c1a2b3c4d', 'c1a2b3c4d', '', '']);
 eq('the folded row keeps rclone\'s lines', ca[3].m.startsWith('operations/list: error in ListJSON') && ca[3].m.includes('\n]'), true);
 eq('the notice of that second is not taken', ca[1].acct, undefined);
 eq('a line of another moment is not taken', ca[4].acct, undefined);
@@ -105,6 +105,11 @@ eq('nothing to do', cloudAccounts(parseLordLog('2026/11/17 10:12:59 ERROR : x', 
 eq('an id with no rclone line', cloudAccounts(parseLordLog(`${stamp(10, 0, 0, 0)} ERROR c0000000a: mount/mount: failed`, 'cloud.log'))[0].acct, 'c0000000a');
 eq('not an account id', cloudAccounts(parseLordLog(`${stamp(10, 0, 0, 0)} ERROR compositor: x: y`, 'cloud.log'))[0].acct, undefined);
 eq('the rows given are not changed', cr[2].acct, undefined);
+// #409: rclone's note on each file LordOS freed is left out of cloud.log's rows (one per file, not an error)
+eq('external removal left out', cloudAccounts(cr).some((x) => x.m.includes('external removal')), false);
+eq('external removal: only that line', ca.map((x) => x.m.slice(0, 12)).slice(-2), ['a debug line', 'Failed to cr']);
+eq('external removal: another file name too', cloudAccounts(parseLordLog("2026/12/11 13:08:41 ERROR : Mes photos/doux comme l'amour.jpg: vfs cache: detected external removal of cache file\n2026/12/11 13:08:42 ERROR : x: vfs cache: failed to download", 'cloud.log')).map((x) => x.m), ['x: vfs cache: failed to download']);
+eq('external removal: kept in other words', cloudAccounts(parseLordLog('2026/12/11 13:08:41 ERROR : detected external removal of cache file in a sentence that goes on', 'cloud.log')).length, 1);
 
 // #194: rclone's own lines that name the remote belong to that account
 eq('rclone names the remote', cloudAccounts(parseLordLog("2026/11/18 19:27:01 ERROR : cc4ed54b5: mount helper error\n2026/11/18 19:27:02 ERROR : Google drive root 'cc4ed54b5:': x\n2026/11/18 19:27:03 ERROR : notc0000000: y", 'cloud.log')).map((x) => x.acct),

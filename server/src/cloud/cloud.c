@@ -231,8 +231,38 @@ static void acc_free_live(Acc *a) {
     for (int i = 0; i < a->nt; i++) free(a->t[i].name);
     a->nq = a->nt = 0;
 }
+/* #408: the list of what went up through the mount, to free once clean (cloud_files.c, cf_free_uploaded) */
+void cl_upfree_add(Acc *a, const char *rel) {
+    if (!rel || !rel[0] || cloud_kept((const char *const *)a->keep, a->nkeep, rel)) return;   /* kept, or "In sync": stays */
+    for (int i = 0; i < a->nupf; i++) if (!strcmp(a->upf[i].rel, rel)) { a->upf[i].since = time(NULL); return; }
+    if (a->nupf >= UPFREE_MAX) return;                  /* that many at once: the rest stays (Free Up Space frees it) */
+    if (a->nupf == a->capupf) {
+        int nc = a->capupf ? a->capupf * 2 : 64;
+        void *np = realloc(a->upf, sizeof *a->upf * (size_t)nc);
+        if (!np) return;
+        a->upf = np;
+        a->capupf = nc;
+    }
+    char *d = strdup(rel);
+    if (!d) return;
+    a->upf[a->nupf].rel = d;
+    a->upf[a->nupf].since = time(NULL);
+    a->nupf++;
+}
+void cl_upfree_drop(Acc *a, const char *rel) {
+    for (int i = 0; i < a->nupf; i++)
+        if (!strcmp(a->upf[i].rel, rel)) { free(a->upf[i].rel); a->upf[i] = a->upf[--a->nupf]; return; }
+}
+static void upfree_clear(Acc *a) {
+    for (int i = 0; i < a->nupf; i++) free(a->upf[i].rel);
+    free(a->upf);
+    a->upf = NULL;
+    a->nupf = a->capupf = a->upf_at = 0;
+}
+
 static void acc_free(Acc *a) {
     acc_free_live(a);
+    upfree_clear(a);
     for (int i = 0; i < a->nchecked; i++) free(a->checked[i]);
     a->nchecked = 0;
     kv_clear(&a->p);
@@ -2334,6 +2364,8 @@ static void record_done(void) {
             if (a->nerrn == ERRN_MAX) { free(a->errn[0]); memmove(a->errn, a->errn + 1, sizeof a->errn[0] * (ERRN_MAX - 1)); a->nerrn--; }
             a->errn[a->nerrn++] = strdup(nm);
         } else if ((!er || !er[0]) && k < a->nerrn) { free(a->errn[k]); a->errn[k] = a->errn[--a->nerrn]; }
+        /* #408: what went up through the mount (the VFS's own remote, "<id>:") is freed once clean, unless kept */
+        if (dst && t > seen_done && (!er || !er[0]) && !fs[l + 1]) cl_upfree_add(a, nm);
         if (dst && t > seen_done && (!er || !er[0]) && nup < 16) { cl_pf(ups[nup].id, sizeof ups[nup].id, "%s", a->id); cl_pf(ups[nup].rel, sizeof ups[nup].rel, "%s", nm); nup++; }
         if (t <= seen_done || (er && er[0])) continue;
         if (t > newest) newest = t;
@@ -2408,6 +2440,25 @@ static void note_synced(Acc *a, const char *rel) {
         pthread_mutex_unlock(&cl_mu);
     }
     json_free(&d);
+}
+
+long long cl_remote_size(const char *id, const char *rel) {
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"fs\":\"%s:\",\"remote\":", id);
+    jb_str(&b, rel);
+    jb_raw(&b, "}");
+    JDoc d;
+    long long sz = -1;
+    int st = b.oom ? -1 : rcj(RCM_STAT, b.p, &d, NULL, 0, 15000);
+    jb_free(&b);
+    if (st == 200 && d.root) {
+        const JVal *it = json_get(d.root, "item");
+        /* a file only: rclone answers item null when there's no object, and a folder has no size of its own */
+        if (it && it->type == J_OBJ && !json_bool(it, "IsDir", 0)) sz = (long long)json_num(it, "Size", -1);
+    }
+    if (d.root) json_free(&d);
+    return sz;
 }
 
 static void unmark_checked(Acc *a, const char *name) {
@@ -3075,7 +3126,17 @@ static void *worker(void *arg) {
             check_daemon();
             if (cl_running) {
                 record_transfers();
-                if (ticks % 2 == 0) record_done();
+                if (ticks % 2 == 0) {
+                    record_done();
+                    /* #408: what went up through the mount and is clean now leaves this computer (not kept) */
+                    char ids[ACC_MAX][16];
+                    int nid = 0;
+                    pthread_mutex_lock(&cl_mu);
+                    for (int i = 0; i < ACC_MAX; i++)
+                        if (cl_acc[i].used && cl_acc[i].mounted && cl_acc[i].nupf && !cl_paused(&cl_acc[i])) cl_pf(ids[nid++], sizeof ids[0], "%s", cl_acc[i].id);
+                    pthread_mutex_unlock(&cl_mu);
+                    for (int i = 0; i < nid; i++) cf_free_uploaded(ids[i]);
+                }
                 for (int i = 0; i < ACC_MAX; i++) {
                     Acc *a = &cl_acc[i];
                     if (!a->used) continue;

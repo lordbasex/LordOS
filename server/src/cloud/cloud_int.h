@@ -97,6 +97,9 @@ typedef struct {
     CloudFails kfail;               /* #185: what the keeper couldn't read while the provider answered: gone around for an hour */
     char *errn[ERRN_MAX];           /* files whose last transfer failed */
     int nerrn;
+#define UPFREE_MAX 4096
+    struct { char *rel; time_t since; } *upf;   /* #408: went up through the mount, freed once clean (cf_free_uploaded) */
+    int nupf, capupf, upf_at;       /* upf_at: where the next pass starts, so a long list goes around */
 } Acc;
 
 extern pthread_mutex_t cl_mu;
@@ -143,5 +146,10 @@ void  cf_measure(void);                                 /* cache and kept bytes 
 void  cf_auto_free(int below_gb);                       /* the automatic pass (thread) */
 long long cf_rm_tree(const char *path);                 /* removes a cache folder: bytes */
 char *cf_delete(const char *const *paths, int n, int *req);   /* Delete in the cloud (17.2 item 6), through the mount */
+void  cf_free_uploaded(const char *id);                 /* #408: frees what went up and is clean (thread) */
+/* cloud.c: the size of the cloud's object rel of account id (operations/stat), -1 when it can't say or has none */
+long long cl_remote_size(const char *id, const char *rel);
+void  cl_upfree_add(Acc *a, const char *rel);           /* with cl_mu held */
+void  cl_upfree_drop(Acc *a, const char *rel);          /* with cl_mu held */
 
 #endif

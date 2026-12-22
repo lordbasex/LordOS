@@ -73,6 +73,27 @@ In development (the latest release is 0.8.10.2-beta).
     below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
 
 ### Fixed
+- **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
+  from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
+  nothing here by itself. Now `record_done` lists every file rclone reports uploaded through the mount without error
+  (`core/transferred`, the VFS's own remote, not inside a kept folder), and a pass every 2 s while the account is
+  mounted, answering and not paused frees each one only once its upload has fully ended: not changed again (vfsMeta
+  not dirty), not in `vfs/queue`, not being sent, not open by any process of the person's (and not used in the last
+  10 s), not kept; then `operations/stat` must find the cloud's object with the cached copy's size. Who has what open
+  is looked at again right before the copy goes, and `evict()` reads its vfsMeta once more. A file held back by Pause,
+  offline or still uploading keeps its only copy here; one not clean an hour after its upload stays (Free Up Space
+  frees it); at most 4096 waiting per account, 16 checked per pass. An account in sync (all of it kept) and kept
+  folders are unchanged. `cloud_upfree_step`/`cloud_upfree_verified` in `cloud_pure.c` with 16 checks in
+  `cloud-test`; `tests/cloud_integration.sh` gains 11 checks against a local `rclone serve webdav` (a file held by
+  Pause stays, freed once up and read back, a copied folder of six files all freed and whole on the server, a file
+  still open stays until closed, an upload into a kept folder stays), and its U7 check of an account's state after
+  rclone's crashes reads the state again as it is written now (`disabled` and `offWaiting` come between).
+- **Logs: no rclone error per file LordOS freed (#409).** Keeping a folder of files that had been freed logged
+  "<file>: vfs cache: detected external removal of cache file" as an error once per file, though everything worked.
+  rclone has no call to drop a file from its cache (`vfs/forget` only forgets listings; checked in rclone 1.76's
+  source), so LordOS removes the cached copy itself and rclone says so the next time the file is opened, then fetches
+  it again. `cloudAccounts` in `sdk/logfile.js` leaves that line out of cloud.log's rows (the list and the export);
+  every other rclone line stays. 4 checks in `logfile_test.mjs`.
 - **Android: a theme switch that also changes dark/light no longer re-makes the Android windows (QA Round 14, N-9R,
   2026-12-20).** With four Android windows open, every switch to or from Luna, Cube or Workspaces (each also flips
   dark/light) closed and re-opened all of them: new window ids, none for several seconds, then the keyboard on one of
