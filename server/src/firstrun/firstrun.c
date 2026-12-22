@@ -31,7 +31,7 @@ static const char *const RESERVED[] = {
     "root", "daemon", "bin", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp", "proxy",
     "www-data", "backup", "list", "irc", "nobody", "lordos", "lordos-greeter", "messagebus",
     "polkitd", "sshd", "pipewire", "sudo", "admin", "wheel", "users", "staff", "adm", "disk",
-    "audio", "video", "input", "render", "plugdev", "netdev", "bluetooth", "avahi", "_apt",
+    "audio", "video", "input", "render", "plugdev", "scanner", "netdev", "bluetooth", "avahi", "_apt",
     "lordos-remote", "operator", "shadow", "utmp", "tty", "kmem", "dialout", "cdrom",
 };
 
@@ -287,8 +287,8 @@ static int value(FirstRun *fr, int k, const char *v, char *why, size_t whyn) {
         fr->has_hostname = 1;
         return 0;
     case K_LANG: {
-        static const char *const L[] = { "en", "es", "pt", "fr", "it" };
-        if (pick(v, L, 5) < 0) BAD("not a LordOS language");
+        static const char *const L[] = { "en", "es", "pt", "fr", "it", "es-ES" };
+        if (pick(v, L, 6) < 0) BAD("not a LordOS language");
         copy_to(fr->lang, sizeof fr->lang, v);
         fr->has_lang = 1;
         return 0;

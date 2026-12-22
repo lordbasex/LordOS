@@ -1079,6 +1079,8 @@
   "android.micFailed": "Tetapan mikrofon Android tidak dapat diubah",
   "android.othersRunning": "Orang lain di komputer ini sedang menggunakan Android",
   "android.removeFailed": "Data Android tidak dapat dibuang",
+  "android.pkgBusy": "Program lain sedang memasang atau membuang perisian. Tiada apa-apa dibuang: cuba lagi apabila ia selesai.",
+  "android.removePending": "Data Android telah dibuang, tetapi sistemnya tidak: program lain sedang memasang atau membuang perisian. Tekan Buang Android sepenuhnya sekali lagi apabila ia selesai.",
   "android.notInstalled": "Sokongan Android belum dipasang",
   "android.badPerson": "Android hanya untuk akaun orang",
   "android.noSpace": "Ruang kosong tidak mencukupi untuk memuat turun Android (perlu {need} GB)",

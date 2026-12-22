@@ -3,7 +3,8 @@
 // writes. Checks that nothing changes by default, that the bar's fill goes with Bar opacity at 0 % and comes back when a
 // window reaches the bar (with that switch on) and with Transparency effects off, that the search button can be hidden
 // and the items take the person's order with the clock still last, and that with "minimized windows in their own
-// section" on each minimized window has an item in the Dock whose click restores it.
+// section" on each minimized window has an item in the Dock whose click restores it; and (#427) that with "Minimize on
+// click" a click on the app in front minimizes it and another brings it back, while off nothing changes.
 // Run it with the default theme. Screenshots: the bar and the Dock in each state. Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -123,6 +124,29 @@
     } else step('a click restores that window', false, 'no item');
     await set({ dockMinimized: false });
     step('off again: the section goes', mins() === 0);
+
+    // ---- #427: Minimize on click, through the SDK's dockActivate (what Flow's Dock, Classic's taskbar, Luna and Cube call
+    // on a click) against this lord-server's real window manager ----
+    const entry = () => ({ id: 'app:calculator', launcherId: 'calculator', windows: sdk.windows.get().filter((w) => w.id === 'calculator') });
+    const calcMin = () => !!sdk.wm.get('calculator')?.minimized;
+    sdk.wm.focus('calculator');
+    await sleep(600);
+    step('click: calculator is in front', sdk.wm.focused() === 'calculator', String(sdk.wm.focused()));
+    sdk.dockActivate(entry());
+    await sleep(600);
+    step('click off (the default): the app in front stays', !calcMin() && sdk.wm.focused() === 'calculator');
+    await set({ dockClickMinimize: true });
+    sdk.dockActivate(entry(), { toggle: false });
+    await sleep(600);
+    step('click on, the menu\'s Open: never minimizes', !calcMin());
+    sdk.dockActivate(entry());
+    await sleep(600);
+    step('click on: the app in front minimizes', calcMin(), String(sdk.wm.focused()));
+    await shot('dock-click-minimized');
+    sdk.dockActivate(entry());
+    await sleep(600);
+    step('click on, again: it comes back in front', !calcMin() && sdk.wm.focused() === 'calculator', String(sdk.wm.focused()));
+    await set({ dockClickMinimize: false });
     await shot('end');
     log('done');
   })();

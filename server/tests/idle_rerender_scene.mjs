@@ -77,7 +77,11 @@ setInterval(() => {
   per.push(ops() - a);
 }, 250);
 const ops = () => globalThis.__lordReactOps();
-setTimeout(() => {
+// The quiet phase never holds the minute's change: there every clock, the calendar, the weather and the menu bar draw
+// once, rightly (~400 nodes), so a phase that happened to hold it could not be compared with one that didn't. It starts
+// 2.5 s after the change when the next one is too near.
+const clearOfMinute = () => { const at = Date.now() % 60000; return at < 2500 ? 2500 - at : at + PHASE + 500 > 60000 ? 62500 - at : 0; };
+setTimeout(() => setTimeout(() => {
   on = true;
   const t0 = ops();
   setTimeout(() => {
@@ -96,7 +100,7 @@ setTimeout(() => {
       console.log('PROBE switch ' + themes.use(ORDER[step + 1]));
     }, PHASE);
   }, PHASE);
-}, ${+(process.env.SETTLE || 8000)});
+}, clearOfMinute()), ${+(process.env.SETTLE || 8000)});
 `;
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of new Set(ORDER)) {

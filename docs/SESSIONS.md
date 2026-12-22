@@ -728,6 +728,12 @@ session. Everything that changes something goes through closed `admin.c` actions
     `lord-sessiond` sessions have no logind seat, so there are no `uaccess` ACLs, and without
     them a new user only got PipeWire's dummy output (integration QA, VM 122). `input` is not
     added: `lord-sessiond` lends the input devices to the session on the monitor.
+  - it joins `scanner` too (0.8.10.3, GitHub #370): libsane1's udev rule gives a USB scanner SANE knows to that
+    group (`setfacl g:scanner:rw`), the only way a scanner reaches a session without `uaccess`. The group normally
+    comes with `sane-utils`; migration `019-0.8.10.3-scanner-group` makes it where it is missing and, on an update,
+    adds every person's account (uid 1000–59999) to it; the installer, `install.sh` and the first-run setup add the
+    first user. It takes effect after a restart (the person's services keep their old groups across a sign-out). It gives the scanner's device node only; finding USB scanners in the
+    Scanner app (SANE) is a separate piece of work, not done.
 
 ## Security
 

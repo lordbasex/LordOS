@@ -10,6 +10,12 @@ const DEFAULTS = {
   modeAuto: false,       // 0.8.9.6.3, Settings → Appearance → Mode → Automatic: dark from sunset to sunrise (sdk/automode.js); new key, no migration
   themeModes: {},        // 0.8.9.6.3, the mode last used in each theme, by id: themes.use brings it back, else the theme's theme.json "mode" (sdk/thememeta.js themeModePatch); new key, no migration
   accent: null,          // 0.8.9: null = the theme's default (azul; Workspaces: rosa, to go with its wallpaper), migration 7
+  accentCustom: null,    // 0.8.10.3 (#481), Style settings → General → Accent color → "+": '#rrggbb', the person's own accent, only in a theme
+                         // that lists "accentCustom" in its theme.json "supports" (sdk/stylecolorsmodel.js); null = the preset; new key, no migration
+  focusBorder: null,     // 0.8.10.3 (#481), Style settings → Windows: { on, width } the accent border on the active window ("focusBorder"
+                         // in "supports", sdk/stylecolorsmodel.js focusBorderPrefs); null = off; new key, no migration
+  widgetColor: null,     // 0.8.10.3 (#481), Style settings → General → Widgets color: null automatic | 'accent' | a WIDGET_COLORS name
+                         // ("widgetColor" in "supports"); a widget's own opts.color comes first; new key, no migration
   effects: true,         // transparency with blur
   reduceMotion: false,   // decorative animations off (Settings → Appearance)
   browserTabsInTitlebar: true,   // 0.8.4, Settings → Appearance: Chromium and Firefox draw their own bar (browserframe.js)
@@ -101,7 +107,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 12;
+export const SETTINGS_SCHEMA = 13;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -168,6 +174,13 @@ const MIGRATIONS = [
   [12, (s) => {           // (Android release, 2026-12-21) the Android microphone choice became root's (android-mic, X28)
     if (s && s.android && s.android.mic === true) androidMicCarried = true;
     return dropAndroidMic(s);
+  }],
+  [13, (s) => {           // 0.8.10.3 (#405): es_ES.UTF-8 now means Spanish (Spain), es-ES. The login screen follows the
+    // computer's language (themes/greeter/language.js), so one that showed Spanish on an es_ES computer would switch to
+    // es-ES after the update while the desktop, whose language is saved, stays in Spanish. A screen that showed Spanish
+    // without a pick of its own keeps Spanish once: the carry becomes its pick only if the computer is es_ES
+    // (loginLanguage carryEs). In a person's settings the key does nothing (only the login screen reads it).
+    return s && s.language === 'es' && !s.loginLanguage ? { ...s, loginCarryEs: true } : s;
   }],
 ];
 // Migration 12: settings.android.mic leaves the settings. A true one is remembered for this session only

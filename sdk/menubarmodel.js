@@ -338,6 +338,29 @@ export function insideDisplay(x, y, w, h, d, m = 4) {
   };
 }
 
+// ---- the network activity item (GitHub #476) ----
+// Two switches show it: Settings → Privacy → Monitor's "Network activity in the menu bar" (settings.monitor.menuItem, off
+// by default: it reads the byte counters) and Desktop & Dock's "Network" (menuBar.network, on by default: where it may
+// go). Turning the Privacy one on also turns the other on, so one switch is enough; if Network is turned off later,
+// Privacy says the item is hidden and offers to show it.
+//
+//   netItemPatch(settings, on)    the settings change for the Privacy switch (and the Monitor's View menu)
+//   netItemHidden(settings)       on in Privacy, but Desktop & Dock's Network is off: nothing shows
+//   netItemLines({ rx, tx }, side) the item's text: ['↑tx', '↓rx'] stacked, or ['↑tx ↓rx'] side by side
+//   netItemSideBySide(settings)   settings.monitor.menuSideBySide (off unless chosen: no migration)
+export function netItemPatch(s, on) {
+  const m = s && typeof s.monitor === 'object' && s.monitor ? s.monitor : {};
+  const patch = { monitor: { ...m, menuItem: !!on } };
+  if (on && menuBarPrefs(s).network === false) Object.assign(patch, menuBarPatch(s, 'network', true));
+  return patch;
+}
+export const netItemHidden = (s) => !!(s && s.monitor && s.monitor.menuItem === true) && menuBarPrefs(s).network === false;
+export const netItemSideBySide = (s) => !!(s && s.monitor && s.monitor.menuSideBySide === true);
+export function netItemLines(st, side) {
+  const tx = `↑${(st && st.tx) || '0'}`, rx = `↓${(st && st.rx) || '0'}`;
+  return side ? [`${tx} ${rx}`] : [tx, rx];
+}
+
 // ---- which items the person may hide or move, and which never (GitHub #311, 0.8.10) ----
 // Never hidden and never moved, whatever settings.json says: the privacy indicators (camera, microphone, screen,
 // location, a recording and a remote session are drawn by <PrivacyIndicators />), the Control Center and the clock

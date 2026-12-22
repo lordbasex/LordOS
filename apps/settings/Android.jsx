@@ -12,7 +12,7 @@
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, errorText, wm, spacing, typeScale,
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
-  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
+  androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -47,6 +47,11 @@ export function AndroidSettings() {
     return () => clearInterval(id);
   }, []);
   const on = st.installed && st.images;
+  // what turning it on downloads and takes on disk, from the package engine's plan (read once while it is off)
+  const [size, setSize] = useState(null);
+  useEffect(() => { if (!on) setSize(androidTurnOnSize()); }, [on]);
+  const turnOnHint = size ? tr('android.settings.turnOnHintSize', { download: formatBytes(size.download), size: formatBytes(size.installed) })
+    : tr('android.settings.turnOnHint');
   // Android's own Settings app ("Android settings" in the launcher), opened like any Android app: Android starts or
   // thaws first (sdk/apps.js), then its window opens
   const ANDROID_SETTINGS = 'com.android.settings';
@@ -114,7 +119,7 @@ export function AndroidSettings() {
     <Stack>
       <Section title={tr('android.settings.title')} footer={tr('android.settings.footer')}>
         {offer === 'soon' ? <ValueRow label={tr('android.settings.turnOn')} value={tr('store.soon')} /> : (
-          <SettingRow label={tr('android.settings.turnOn')} hint={tr('android.settings.turnOnHint')} handsFinal>
+          <SettingRow label={tr('android.settings.turnOn')} hint={turnOnHint} handsFinal>
             <Toggle small pending on={on || !!step} disabled={busy || on || !supported || !admin.available()} onChange={(v) => { if (v) turnOn(); }} />
           </SettingRow>
         )}

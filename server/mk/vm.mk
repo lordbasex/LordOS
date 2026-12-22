@@ -213,6 +213,12 @@ build/vmkboot-test: tests/vmkboot_test.c src/vm/vmkboot.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmkboot_test.c
 	./$@ || { rm -f $@; exit 1; }
+# a shared folder's virtiofsd command line (vmvfsargs.h, GitHub #498): guest ids squashed to ours only when it knows how
+test: build/vmvfsargs-test
+build/vmvfsargs-test: tests/vmvfsargs_test.c src/vm/vmvfsargs.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmvfsargs_test.c
+	./$@ || { rm -f $@; exit 1; }
 # how often a machine's picture is taken (vmpace.h, VD_PACE)
 build/vmpace-test: tests/vmpace_test.c src/vm/vmpace.h src/vm/vmproto.h
 	@mkdir -p build
@@ -389,7 +395,7 @@ build/xferwrite-test: tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferwrite
 
 # the transfer folder's script for Linux guests (src/vm/xferguest.h; #292) run by /bin/sh in a made-up guest
 test: build/xferguest-test
-build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h
+build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h src/vm/vmvfsargs.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -o $@ tests/xferguest_test.c
 	./$@ || { rm -f $@; exit 1; }

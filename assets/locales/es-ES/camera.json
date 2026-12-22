@@ -1,0 +1,14 @@
+{
+  "folder": "Cámara",
+  "photoName": "Foto {date}",
+  "videoName": "Vídeo {date}",
+  "photo": "Foto",
+  "video": "Vídeo",
+  "mirror": "Espejo",
+  "none": "No se encontró ninguna cámara",
+  "denied": "Cámara no tiene permiso para usar la cámara. Cámbialo en Ajustes → Privacidad.",
+  "error": "No se pudo usar la cámara: {error}",
+  "noneHint": "Conecta una cámara USB: aparece aquí sola, sin reiniciar la app.",
+  "deniedTitle": "Sin permiso para la cámara",
+  "errorTitle": "No se pudo abrir la cámara"
+}

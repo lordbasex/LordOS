@@ -125,6 +125,12 @@ int  display_sun(const char *zone, int y, int m, int d, double *rise, double *se
  * first sleep deadline, until the next input: a locked session's time left, kept by the login screen. */
 void display_set_idle(int off_s, int lock_s, int sleep_s, int sleep_first_s);
 void display_activity(double now_ms);   /* any activity (input, a video keeping the screen on, remote input) */
+/* Around the theme's idle "resume" (hw/sleeplock.c): the screen comes on right after it, so a lock asked for
+ * meanwhile is not reported dark (display_idle_state), and the login screen it hands to is not left blank (#534). */
+void display_waking(int on);
+/* The computer woke and this process noticed it itself (hw/resumewatch.c, the login screen): display_activity, and a
+ * display_blank (a stale "stay dark" for a lock sent before the sleep) is ignored for 10 s after it (#534). */
+void display_woke(double now_ms);
 double display_last_activity(void);      /* when the last one was (ms, now_ms's clock): ext-idle-notify (wl.c) */
 void display_input(double now_ms);      /* local input: a lock already due goes first (issue #36) */
 double display_timeout(double now_ms);  /* ms to the next idle deadline, or -1 */

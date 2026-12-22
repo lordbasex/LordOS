@@ -14,7 +14,7 @@ import {
   DenyView,
 } from '@lordos/sdk';
 import { saveCfg, updateAccount, saveNotice, clearSaveNotice } from './saving.js';
-import { SheetHostContext } from './Setup.jsx';
+import { SheetHostContext, AccountsPanel, AccountSetup, PasswordPrompt, SignInAgain } from './Setup.jsx';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { Glyph, RailGlyph, RibbonIcon } from './glyphs.jsx';
@@ -36,7 +36,7 @@ export const GROUPS = [
   [
     { id: 'general', Comp: General, icon: ['#8e8e93', 'i'], words: ['mail.settings.focused', 'mail.settings.myDay'] },
     { id: 'appearance', Comp: Appearance, label: 'mail.settings.appearance', icon: ['#3a3a3c', '◐'],
-      words: ['mail.settings.appearance.light', 'mail.settings.appearance.dark', 'mail.layout.title', 'mail.layout.grid', 'mail.view.right', 'mail.view.bottom'] },
+      words: ['mail.settings.appearance.light', 'mail.settings.appearance.dark', 'mail.layout.title', 'mail.layout.grid', 'mail.view.right', 'mail.view.bottom', 'mail.settings.searchPlace'] },
     { id: 'notifications', Comp: Notifications, icon: ['#ff453a', '◉'] },
     { id: 'shortcuts', Comp: Shortcuts, icon: ['#8e8e93', '⌨'] },
   ],
@@ -122,6 +122,13 @@ function Appearance() {
         <FormRow label={t('mail.settings.appearance')}>
           <Segmented small value={p.appearance} onChange={(v) => setMailPref('appearance', v)}
             options={[['system', t('mail.settings.appearance.system')], ['light', t('mail.settings.appearance.light')], ['dark', t('mail.settings.appearance.dark')]]} />
+        </FormRow>
+      </GroupBox>
+      {/* (GitHub #449) the search field in the colored title band, or in the command bar with no band (prefsmodel.js search) */}
+      <GroupBox footer={t('mail.settings.searchPlaceHint')}>
+        <FormRow label={t('mail.settings.searchPlace')}>
+          <Segmented small value={p.search} onChange={(v) => setMailPref('search', v)}
+            options={[['band', t('mail.settings.searchPlace.band')], ['toolbar', t('mail.settings.searchPlace.toolbar')]]} />
         </FormRow>
       </GroupBox>
       {/* the window's layout (layoutmodel.js): three panes, the message below, the list as a grid, or no reading pane */}
@@ -217,8 +224,24 @@ function Accounts() {
   useEffect(() => { setLabel(ownLabel(a)); setSender(a?.fullName || ''); }, [sel]);
   const saveLabel = () => { if (a) updateAccount(a.id, { name: label.trim() || (a.kind === 'dav' ? a.name : a.email || a.user || a.name) }); };
   const saveSender = () => { if (a) updateAccount(a.id, { fullName: sender.trim() }); };
+  // (GitHub #449) Password, Sign-in and Removal: the accounts panel (Setup.jsx) as a sheet of this window. It asked Mail's
+  // main window for it (wm.open with { accounts }), but an isolated app can't raise one of its own windows over another
+  // (lord.appWindows has no raise), so the panel opened behind this one and the button seemed to do nothing.
+  const [manage, setManage] = useState(null);       // null | { panel: id } | { password: id } | { signin: id } | 'setup'
+  const sheets = (
+    <>
+      {manage && manage.panel ? (
+        <AccountsPanel key={manage.panel} initial={manage.panel} onClose={() => setManage(null)} onAdd={() => setManage('setup')}
+          onPassword={(id) => setManage({ password: id })} onSignIn={(id) => setManage({ signin: id })} />
+      ) : null}
+      {manage === 'setup' ? <AccountSetup onClose={() => setManage(null)} /> : null}
+      {manage && manage.password ? <PasswordPrompt acct={manage.password} onClose={() => setManage(null)} /> : null}
+      {manage && manage.signin ? <SignInAgain acct={manage.signin} onClose={() => setManage(null)} /> : null}
+    </>
+  );
   return (
     <>
+      {sheets}
       {list.length ? (
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <AccountList list={list} sel={sel} onSel={setSel} names={names} />
@@ -252,8 +275,8 @@ function Accounts() {
                 ) : null}
               </GroupBox>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {/* the password, the sign-in and removing stay in the accounts panel (Setup.jsx), in Mail's window */}
-                <Button label={t('mail.settings.manage')} onClick={() => wm.open('mail', { args: { accounts: a.id, nonce: Date.now() } })} />
+                {/* the password, the sign-in and removing stay in the accounts panel (Setup.jsx), here as a sheet */}
+                <Button label={t('mail.settings.manage')} onClick={() => setManage({ panel: a.id })} />
               </View>
             </View>
           ) : null}

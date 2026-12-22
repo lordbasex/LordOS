@@ -58,8 +58,8 @@
     },
     {
      "path": "components/ControlCenter.jsx",
-     "size": 20517,
-     "sha256": "133a04ca4f3e03202379a2a03977e40e662370e8f836b6d6df31f721203cb7ef"
+     "size": 20697,
+     "sha256": "3f323445ba1f410b01abdac068e529a5270172e598786327c5fef054687e2247"
     },
     {
      "path": "components/Dock.jsx",
@@ -93,8 +93,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 21199,
-     "sha256": "4cf5991bc2d23f7198c7eecd4cb524b68e91d2b8ebbc40b560209df2c5e6f2a1"
+     "size": 21680,
+     "sha256": "1aa5a24dc7cdc5d3403ff9edbc73852fd1347b8b8df8e9444c46396081a35157"
     },
     {
      "path": "minimize.js",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 666,
-     "sha256": "534bdfa958904726458b4773285b134c9d796a4192adbcc560270b7e5f592f4e"
+     "size": 752,
+     "sha256": "2b0d143696223e4b3c81b99c818f078bc18c110dd6f09a87754bb7fac72624bb"
     },
     {
      "path": "tokens.js",
@@ -253,8 +253,8 @@
     },
     {
      "path": "components/Taskbar.jsx",
-     "size": 21446,
-     "sha256": "30360a93e9c0e897171e27ca4a4d17fccb3ffaacf8fd2a01100d652587211089"
+     "size": 21730,
+     "sha256": "74ea6a16016503f0e39bc1503096478d1149e1c18ff297a1beb7838fc1e5ac89"
     },
     {
      "path": "components/Window.jsx",
@@ -273,8 +273,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17432,
-     "sha256": "38dfac4e322f6e4aa57c6278b55acdce9f420ef48353b23e0d4fb9a7dd9b056f"
+     "size": 17543,
+     "sha256": "cbe2e0126117e2f2dee350190b889a58ae03292aa7ceff1acd808198217bea75"
     },
     {
      "path": "placement.js",
@@ -288,8 +288,8 @@
     },
     {
      "path": "theme.json",
-     "size": 706,
-     "sha256": "edc555ba5fd8880a0306c377a9bdcc2a8dd7c7dc5999a820b6b75f74b3844805"
+     "size": 773,
+     "sha256": "7773676e3dfdd9a7aa59366587956811e45d9db94a4b3ac8a9d5f2b85c8138c2"
     },
     {
      "path": "tokens.js",
@@ -758,8 +758,8 @@
     },
     {
      "path": "theme.json",
-     "size": 773,
-     "sha256": "06700212f264840e47cffbc2830e3311e49ded3d5c161b488ad2928ea8a5bb3d"
+     "size": 794,
+     "sha256": "76abdb05c853678db22a96079ca6854fe317e757c218d7465ddb614ae5482a82"
     },
     {
      "path": "tokens.js",
@@ -1233,8 +1233,8 @@
     },
     {
      "path": "theme.json",
-     "size": 867,
-     "sha256": "67e00694307e551ed97b2c834b1ce966c90f574c1a72c7b6f8cf0da2c14b65fb"
+     "size": 892,
+     "sha256": "efbdb2efe76aaf75f145fc65e43e8bd175ee94120901f4fdc6d48eb946145f63"
     },
     {
      "path": "tokens.js",

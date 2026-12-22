@@ -2,7 +2,7 @@
 // name), notes, whether its guest tools open files (opens: Files' "Open with", openwith.js), what closing its window does (onClose), whether it opens in apps mode (appsMode), the guest's apps for the launcher (guestApps, launcherApps) and whether it keeps this computer awake (keepAwake, read by
 // lord.vm.awake too). <machine>/app.json, written by the app as the person; machine.json stays lord-vm's alone.
 import { fs, cleanGuestApps } from '@lordos/sdk';
-import { cpuWindows, machineProtectedOf, tagsOf } from './model.js';
+import { cpuWindows, machineProtectedOf, tagsOf, cleanPortNotes } from './model.js';
 
 // dir → { key, meta }: the library reads it every 1.5 s. key is the file's mtime, ctime and size together: a timestamp
 // alone can repeat for two writes (a file system with whole-second times, two writes in one clock tick), and the cache
@@ -39,6 +39,8 @@ function parseMeta(dir) {
       if (typeof j.os === 'string' && /^[a-z]{1,16}$/.test(j.os)) meta.os = j.os;
       if (typeof j.osName === 'string') meta.osName = j.osName.slice(0, 40);
       if (typeof j.notes === 'string') meta.notes = j.notes.slice(0, 4000);
+      // the forwarded ports' comments (Configure → Network, GitHub #488): { "tcp:2222": "SSH" }, checked again on every read
+      if (j.portNotes && typeof j.portNotes === 'object') meta.portNotes = cleanPortNotes(j.portNotes);
       if (['ask', 'suspend', 'shutdown', 'keep'].includes(j.onClose)) meta.onClose = j.onClose;
       if (typeof j.keepAwake === 'boolean') meta.keepAwake = j.keepAwake;
       // Configure → Startup and shutdown: close the window when the machine stops (GitHub #267). Not read back before

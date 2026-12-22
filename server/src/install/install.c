@@ -958,6 +958,8 @@ static const char *setup_person(Plan *pl, int *step, int steps) {
      * the image, the group doesn't exist and nothing happens */
     { const char *const a[] = { "/usr/sbin/usermod", "--append", "--groups", "lpadmin", pl->user, NULL }; if (in_target(a)) { /* no CUPS */ } }
     { const char *const a[] = { "/usr/sbin/usermod", "--append", "--groups", "plugdev", pl->user, NULL }; if (in_target(a)) { /* no plugdev group */ } }   /* FIDO2 keys (docs/PASSWORDS.md) */
+    /* USB scanners (GitHub #370, docs/SESSIONS.md): the image has the scanner group from migration 019 */
+    { const char *const a[] = { "/usr/sbin/usermod", "--append", "--groups", "scanner", pl->user, NULL }; if (in_target(a)) { /* no scanner group */ } }
     struct crypt_data cd;
     memset(&cd, 0, sizeof cd);
     const char *hash;

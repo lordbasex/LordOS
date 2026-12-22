@@ -11,9 +11,10 @@ import {
   openOverview, closeOverview, toggleOverview, LevelHud, useStore, notifyHistory, menuBarEveryDisplay, hasBar, displayAt, keepWindowsInWorkAreas,
   barHideMode, useHiddenBars,
   snapPreview, titleBarPx,
+  themeStyleTokens,
   guestAppsMode,
   windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
-  DesktopIcons, setDesktopFocus, deskIconsPrefs,
+  DesktopIcons, setDesktopFocus, deskIconsPrefs, SlideshowWallpapers, slideshowPrefs,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -160,7 +161,8 @@ function App() {
   const [s] = useTrackedSettings();   // the desktop renders again only for the settings it reads (sdk/settings.js)
   // the same tokens until a setting they read changes: a window's title or a timer re-rendering the desktop must not
   // re-render every window and widget with it (0.8.9.6.2 QA: ~4300 nodes a second while a terminal's title spun)
-  const t = useMemo(() => makeTheme(s), [s]);
+  // the person's own accent, when chosen (Style settings → Accent color → "+"; theme.json "accentCustom", LordOS #481)
+  const t = useMemo(() => themeStyleTokens(makeTheme(s), s), [s]);
   const { windows, mounted, focused } = useWindows();
   const preview = useStore(snapPreview);
   const top = mounted[mounted.length - 1];
@@ -239,7 +241,8 @@ function App() {
   return (
     <ThemeProvider tokens={t}>
       <View style={{ width: '100%', height: '100%', ...(ga ? { backgroundColor: '#000' } : null) }}>
-        {!ga && all.map((d) => (
+        {/* the still pictures, or the slideshow's (Settings → Wallpaper, theme.json "slideshow"; sdk/slideshow.jsx; LordOS #478) */}
+        {ga ? null : slideshowPrefs(s).on ? <SlideshowWallpapers list={t.wallpapers} displays={all} onContextMenu={(e) => setContext({ x: e.x, y: e.y })} /> : all.map((d) => (
           <Image key={d.id + ':' + d.x} src={wallpaperSrc(findWallpaper(t.wallpapers, wallpaperIdFor(s, d)), d.w * (d.scale || 100) / 100, d.h * (d.scale || 100) / 100)} onContextMenu={(e) => setContext({ x: e.x, y: e.y })}
             style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
         ))}

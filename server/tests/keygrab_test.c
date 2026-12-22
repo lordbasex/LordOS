@@ -2,6 +2,7 @@
 #include "../src/wl/keygrab.h"
 #include <linux/input-event-codes.h>
 #include <stdio.h>
+#include <string.h>
 
 static int fails;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #x); fails++; } } while (0)
@@ -46,6 +47,46 @@ int main(void) {
         CHECK(keygrab_set(""));
     }
     CHECK(keygrab_set(""));
+
+    /* (#529) ⌃⌥Space and ❖⌥Space, the next input source: the shell's over a Linux app only with two or more sources
+     * ("+kbd" last), in every table and with none; exact modifiers, Space only. With one source they are the app's. */
+    {
+        static const char *const one[] = { "", "flow", "flow-desktops", "flow+tab-alt", "classic", "classic+tab-meta", "workspaces", "workspaces-desktops+tab-both" };
+        for (size_t i = 0; i < sizeof one / sizeof one[0]; i++) {
+            char name[48];
+            snprintf(name, sizeof name, "%s", one[i]);
+            CHECK(keygrab_set(name));
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_META | KG_ALT) == KG_PASS);
+            snprintf(name, sizeof name, "%s+kbd", one[i]);
+            CHECK(keygrab_set(name));
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_TAKE);
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_META | KG_ALT) == KG_TAKE);
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT | KG_SHIFT) == KG_PASS);
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_META | KG_ALT | KG_CTRL) == KG_PASS);
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL) == KG_PASS);          /* ⌃Space: the app's (an input method's) */
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);           /* ⌥Space: the window menu, as before */
+            CHECK(keygrab_match(KEY_ENTER, 0, KG_CTRL | KG_ALT) == KG_PASS);
+            CHECK(keygrab_match(KEY_S, 's', KG_CTRL | KG_ALT) == KG_PASS);
+            CHECK(keygrab_match_ours(KEY_SPACE, 0, KG_CTRL | KG_ALT, 1, 1) == KG_PASS);
+            /* the name without "+kbd" again: the app gets them back (a source was removed in Settings) */
+            CHECK(keygrab_set(one[i]));
+            CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_PASS);
+        }
+        /* "+kbd" only last, once; a refused name keeps the state it had */
+        CHECK(keygrab_set("flow+kbd"));
+        CHECK(!keygrab_set("flow+kbd+kbd"));
+        CHECK(!keygrab_set("flow+kbd+tab-alt"));
+        CHECK(!keygrab_set("flow+kbdx"));
+        CHECK(!keygrab_set("kbd"));
+        CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_TAKE);
+        CHECK(keygrab_set("classic+tab-alt+kbd") && keygrab_match(KEY_TAB, 0, KG_ALT) == KG_HOLD);
+        CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_TAKE);
+        CHECK(!keygrab_set("flow+tab-alt+kbd+tab-meta+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        CHECK(keygrab_set("+kbd") && keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_TAKE);
+        CHECK(keygrab_set(""));
+        CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL | KG_ALT) == KG_PASS);
+    }
 
     /* only the fixed names, and a refused name keeps the table */
     /* Desktops: ⌃ arrows are kept only with the option on, and never with another modifier */

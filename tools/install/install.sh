@@ -28,7 +28,7 @@ SESSION_CONF=/etc/lordos/session.conf
 GREETER_USER=lordos-greeter
 # groups of the live ISO's user (tools/iso/build.sh), added only when they exist; sudo only through
 # ADMIN_GROUP, when the system would otherwise have no administrator (pick_admin)
-USER_GROUPS="audio video input render lpadmin pipewire plugdev"
+USER_GROUPS="audio video input render lpadmin pipewire plugdev scanner"
 ADMIN_GROUP=""
 # what the ISO adds beyond the package's Depends/Recommends for sound, fonts and the session bus
 EXTRA_PKGS="sudo dbus-user-session pipewire pipewire-pulse pipewire-alsa wireplumber rtkit alsa-ucm-conf

@@ -3,8 +3,9 @@
 // La emulación (xterm-256color, color directo, mouse, imágenes en línea, marcas del shell)
 // y el dibujo están en C (server/src/term); esta app arma pestañas, paneles divididos,
 // perfiles, buscador, barra de herramientas, atajos y la ventana desplegable.
-import { View, Text, useAppWindow, useKeyboard, useStore, useTheme, wm, pointerWorkArea, term, clipboard, addShortcuts, registerDockMenu, speechMenu, registerSelection, ContextMenu, t as tr, SkinRegion, useSkinned, agentInputBelowFull, refuseAgentInput } from '@lordos/sdk';
+import { View, Text, useAppWindow, useKeyboard, useStore, useTheme, wm, pointerWorkArea, term, clipboard, addShortcuts, registerDockMenu, speechMenu, registerSelection, ContextMenu, settings, t as tr, SkinRegion, useSkinned, agentInputBelowFull, refuseAgentInput } from '@lordos/sdk';
 import { terminalViewModel, skinCommand } from './skinmodel.js';
+import { withShareNames } from '../../sdk/sharename.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   wins, meta, ensureWin, getWin, patchWin, activeTab, activeSid, addTab, closePane, closeTab, split, cycleTab,
@@ -507,7 +508,7 @@ function TerminalWindow() {
     return terminalViewModel({
       tabs: w.tabs.map((x) => ({ id: x.id, title: tabTitle(x), color: x.color || getProfile(mt[x.focus]?.profile).tabColor, active: x.id === w.active,
         busy: leaves(x.root).some((q) => mt[q]?.busy), bell: leaves(x.root).some((q) => mt[q]?.bell) })),
-      status: info ? { cwd: (mt[sid]?.cwd || info.cwd || '').replace(home, '~'), process: info.process, busy: info.busy, shell: info.shell, cols: info.cols, rows: info.rows } : null,
+      status: info ? { cwd: withShareNames((mt[sid]?.cwd || info.cwd || '').replace(home, '~'), settings.get().netHostNames), process: info.process, busy: info.busy, shell: info.shell, cols: info.cols, rows: info.rows } : null,
       broadcast: w.broadcast, label: actionLabel,
     }, {
       selectTab: (key) => { if (w.tabs.some((x) => x.id === key)) selectTab(wid, key); },

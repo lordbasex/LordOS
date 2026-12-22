@@ -232,7 +232,7 @@ export function stepLabel(l) {
 }
 
 // the desktop's language by its locale code, as the fixed text names it (llm/agent.c LANGS)
-const LANG_NAMES = { en: 'English', es: 'Spanish', pt: 'Portuguese', ar: 'Arabic', az: 'Azerbaijani', bg: 'Bulgarian', bn: 'Bengali', ca: 'Catalan', de: 'German',
+const LANG_NAMES = { en: 'English', es: 'Spanish', 'es-ES': 'Spanish (Spain)', pt: 'Portuguese', ar: 'Arabic', az: 'Azerbaijani', bg: 'Bulgarian', bn: 'Bengali', ca: 'Catalan', de: 'German',
   el: 'Greek', fa: 'Persian', fi: 'Finnish', fil: 'Filipino', fr: 'French', hi: 'Hindi', hu: 'Hungarian', id: 'Indonesian', it: 'Italian', ja: 'Japanese', ko: 'Korean',
   lt: 'Lithuanian', ms: 'Malay', nl: 'Dutch', pl: 'Polish', ro: 'Romanian', ru: 'Russian', sv: 'Swedish', sw: 'Swahili', th: 'Thai', tr: 'Turkish', uk: 'Ukrainian',
   ur: 'Urdu', vi: 'Vietnamese', 'zh-Hans': 'Chinese', 'zh-Hant': 'Chinese' };

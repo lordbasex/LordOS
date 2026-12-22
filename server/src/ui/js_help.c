@@ -27,7 +27,8 @@
 static int valid_part(const char *s, size_t max) {
     size_t n = s ? strlen(s) : 0;
     if (!n || n > max || s[0] == '-') return 0;
-    for (; *s; s++) if (!(islower((unsigned char)*s) || isdigit((unsigned char)*s) || *s == '-')) return 0;
+    /* ASCII letters (es-ES, #405), digits and '-' only: never '.', '/' or a byte of another script */
+    for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '-')) return 0;
     return 1;
 }
 

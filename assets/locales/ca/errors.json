@@ -1080,6 +1080,8 @@
   "android.micFailed": "No s'ha pogut canviar el micròfon d'Android",
   "android.othersRunning": "Una altra persona d'aquest ordinador fa servir Android",
   "android.removeFailed": "No s'han pogut treure les dades d'Android",
+  "android.pkgBusy": "Un altre programa està instal·lant o traient programari. No s'ha tret res: torna-ho a provar quan acabi.",
+  "android.removePending": "S'han tret les dades d'Android, però no el seu sistema: un altre programa està instal·lant o traient programari. Torna a prémer «Treu Android completament» quan acabi.",
   "android.notInstalled": "El suport d'Android no està instal·lat",
   "android.badPerson": "Android només és per a comptes de persones",
   "android.noSpace": "No hi ha prou espai lliure per baixar Android (calen {need} GB)",

@@ -1116,5 +1116,17 @@
   "unsavedClose.body": "如果不儲存，變更將會遺失。",
   "unsavedClose.discard": "不儲存",
   "unsavedClose.cancel": "取消",
-  "unsavedClose.save": "儲存"
+  "unsavedClose.save": "儲存",
+  "widgets.color": "顏色",
+  "widgets.color.default": "預設",
+  "widgets.color.accent": "強調色",
+  "widgets.color.blue": "藍色",
+  "widgets.color.purple": "紫色",
+  "widgets.color.pink": "粉紅色",
+  "widgets.color.red": "紅色",
+  "widgets.color.orange": "橙色",
+  "widgets.color.yellow": "黃色",
+  "widgets.color.green": "綠色",
+  "widgets.color.teal": "藍綠色",
+  "widgets.color.graphite": "石墨色"
 }

@@ -426,7 +426,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
   const src = fs.readFileSync(new URL('../src/llm/agent.c', import.meta.url), 'utf8');
   const lit = (body) => [...body.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`)).join('');
   const def = (name) => { const m = new RegExp(`#define ${name}\\b[^\\n]*(?:(?<=\\\\)\\n[^\\n]*)*`).exec(src); return m ? lit(m[0].replace(/^#define \w+/, '')) : null; };
-  const langs = Object.fromEntries([...src.matchAll(/\{ "([A-Za-z-]+)", "([A-Za-z]+)" \}/g)].map((m) => [m[1], m]));
+  const langs = Object.fromEntries([...src.matchAll(/\{ "([A-Za-z-]+)", "([A-Za-z ()]+)" \}/g)].map((m) => [m[1], m]));
   const en = [def('EN_WHY'), def('EN_DID'), def('EN_NOAPP'), def('EN_CANNOT'), def('EN_ASK')];
   const ES = ['Es lo que pide la orden', 'Listo.', 'No hay ninguna app con ese nombre en esta computadora.', 'No puedo hacer eso en esta computadora.', '¿A qué hora?'];
   // asks: the job has a note for the order (or no context at all): the question for a missing detail is part of it
@@ -453,7 +453,7 @@ const full = (o) => A.runAlmaHands({ nonce: '9', apps: APPS, lang: 'es', ...o })
       ok(/[?？؟;]$/.test(o['alma.ex.ask']) && [...o['alma.ex.ask']].length <= 40, `the example's question in ${lang} is a short question`);
     }
   }
-  ok(Object.keys(langs).length === 35, `the language table has the 35 locales (${Object.keys(langs).length})`);
+  ok(Object.keys(langs).length === 36, `the language table has the 36 locales (${Object.keys(langs).length})`);
   for (const code of ['en', 'es', 'pt', 'de', 'zh-Hans', '', 'xx']) {
     eq(A.systemText('approve', { lang: code }), want(true, code), `the fixed text is agent.c's, with the acts (${code || 'no language'})`);
     eq(A.systemText('readonly', { lang: code }), want(false, code), `and without them (${code || 'no language'})`);

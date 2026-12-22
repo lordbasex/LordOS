@@ -45,6 +45,7 @@
 #include "vmexport.h"
 #include "vmusb.h"
 #include "vmkboot.h"
+#include "vmvfsargs.h"
 #include "xferguest.h"
 #include "xferquar.h"
 #include "xferwrite.h"
@@ -1022,6 +1023,8 @@ static int cmd_create(const char *dir, int argc, char **argv) {
     m.secure_boot = sb; m.tpm = tpm; m.hyperv = hv;
     if (rtc >= 0) m.rtc = rtc;
     if (devs >= 0) m.devices = devs;
+    /* the transfer folder needs the agent in a Linux guest (vm_transfer_agent_pair, #498) */
+    if (!m.agent && m.devices != VM_DEV_WINDOWS) m.transfer = 0;
     if (m.devices == VM_DEV_WINDOWS) m.nic_model = VM_NIC_VIRTIO;
     if (gfx >= 0) m.graphics = gfx;
     if (vk > 0) { m.vulkan = 1; m.schema = VM_SCHEMA; }
@@ -1163,6 +1166,8 @@ static struct {
     /* the transfer folder (6.7.1): on at this start (machine.json "transfer"), its path, a descriptor of it (O_PATH, opened
      * like a share's) for the drops; what the guest said: XG_* */
     int xfer_on, xfer_dfd, xfer_guest;
+    int vfs_squash;                         /* virtiofsd takes --translate-uid/-gid (#498): 1 yes, 0 no, -1 not asked yet */
+    int owner_offered;                      /* the folders' owner was offered this run (VMN_OWNER, #498) */
     char xfer_path[PATH_MAX];
     long xfer_pid;
     /* the guest may write into it (#292): the person's answer in ~/.config/lordos/machines-transfer.json (xferwrite.h),
@@ -2273,6 +2278,15 @@ static int open_share(const char *path, char *err, size_t errlen) {
     return fd;
 }
 
+/* how the shares' files are owned in the guest, for the log (vmvfsargs.h) */
+static const char *owner_note(void) {
+    static char t[96];
+    int u = vfs_owner_ok(S.m.share_owner_uid) ? S.m.share_owner_uid : VFS_OWNER_DEFAULT;
+    int g = vfs_owner_ok(S.m.share_owner_gid) ? S.m.share_owner_gid : VFS_OWNER_DEFAULT;
+    snprintf(t, sizeof t, ", guest ids become ours, ours show as %d:%d in the guest", u, g);
+    return t;
+}
+
 static int spawn_virtiofsd(int i, char *err, size_t errlen) {
     int dfd = open_share(sh_path(i), err, errlen);
     if (dfd < 0) return -1;
@@ -2288,6 +2302,10 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
     char logp[PATH_MAX + 64];
     snprintf(logp, sizeof logp, "%s/log/virtiofsd-%d.log", S.dir, i + 1);
     int lf = open(logp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
+    /* the command line (vmvfsargs.h): guest ids become ours and ours show as the machine's owner in the guest
+     * (machine.json share_owner_uid/gid) when this virtiofsd knows how (#498, vfs_squash) */
+    struct vfs_argv va;
+    vfs_argv_build(&va, VIRTIOFSD, sh_rw(i), S.vfs_squash > 0, getuid(), getgid(), S.m.share_owner_uid, S.m.share_owner_gid);
     pid_t pid = fork();
     if (pid < 0) { snprintf(err, errlen, "fork: %s", strerror(errno)); close(l); close(dfd); if (lf >= 0) close(lf); unlink(path); return -1; }
     if (!pid) {
@@ -2299,12 +2317,8 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
         /* 3 the listening socket, 4 the folder as it was checked (open_share) */
         int fds[2] = { l, dfd };
         place_fds(fds, 2);
-        char dir[] = "--shared-dir=/proc/self/fd/4";
-        /* find-paths: a suspended machine's open files are found again by their paths when it resumes (6.1) */
-        char *argv[] = { VIRTIOFSD, "--fd=3", dir, "--sandbox=namespace", "--seccomp=kill", "--cache=auto", "--migration-mode=find-paths",
-                         "--migration-on-error=guest-error", "--log-level=warn", sh_rw(i) ? NULL : "--readonly", NULL };
         char *env[] = { NULL };
-        execve(VIRTIOFSD, argv, env);
+        execve(VIRTIOFSD, va.v, env);
         _exit(127);
     }
     close(l);
@@ -2315,7 +2329,8 @@ static int spawn_virtiofsd(int i, char *err, size_t errlen) {
     unlink(path);
     if (!ok) { snprintf(err, errlen, "can't reach virtiofsd: %s", strerror(errno)); if (c >= 0) close(c); kill(pid, SIGKILL); waitpid(pid, NULL, 0); return -1; }
     S.vfs[i] = pid;
-    vlog("share %d: virtiofsd pid %d, tag %s, %s, %s", i + 1, (int)pid, sh_tag(i), sh_rw(i) ? "writable" : "read-only", sh_path(i));
+    vlog("share %d: virtiofsd pid %d, tag %s, %s%s, %s", i + 1, (int)pid, sh_tag(i), sh_rw(i) ? "writable" : "read-only",
+         S.vfs_squash > 0 ? owner_note() : "", sh_path(i));
     return c;
 }
 
@@ -2383,7 +2398,8 @@ static int spawn_swtpm(char *err, size_t errlen) {
 }
 
 /* the transfer folder (6.7.1): <library>/Transfer/<name>, made when it isn't there (Transfer 0700; the machine's folder
- * 0777 inside it, so the guest's person can write whatever their uid: virtiofsd can't take the guest's uids), then checked:
+ * 0777 inside it, so the guest's person can write whatever their uid; virtiofsd squashes the guest's uids and gids to ours
+ * when it can, vmvfsargs.h, #498), then checked:
  * real folders owned by this account, no link on the way (open_share), and never the library, a machine's folder or a
  * folder holding them other than as <library>/Transfer/<name>. lord-vm keeps a descriptor of it for the drops. */
 static int xfer_prepare(const char *lib, char *err, size_t errlen) {
@@ -2407,9 +2423,56 @@ static int xfer_prepare(const char *lib, char *err, size_t errlen) {
 static void notice_all(int kind, int code, const char *text);
 static int xq_start_before_share(void);
 
+/* whether this computer's virtiofsd takes --translate-uid and --translate-gid (vmvfsargs.h, #498): its --help, read
+ * once per lord-vm (the same fixed path, no environment, stdin /dev/null, at most 256 KB and 3 s). 1 yes; 0 no, or
+ * the answer couldn't be read, and then the shares get the command line from before #498 */
+static int vfs_probe_squash(void) {
+    int pp[2];
+    if (pipe2(pp, O_CLOEXEC)) return 0;
+    pid_t pid = fork();
+    if (pid < 0) { close(pp[0]); close(pp[1]); return 0; }
+    if (!pid) {
+        child_common(-1);
+        int null = open("/dev/null", O_RDWR);
+        dup2(null, 0);
+        dup2(pp[1], 1);
+        dup2(null, 2);
+        syscall(SYS_close_range, 3, ~0u, 0);
+        char *argv[] = { VIRTIOFSD, "--help", NULL };
+        char *env[] = { NULL };
+        execve(VIRTIOFSD, argv, env);
+        _exit(127);
+    }
+    close(pp[1]);
+    enum { HELP_MAX = 256 * 1024 };
+    char *buf = malloc(HELP_MAX);
+    size_t n = 0;
+    long long until = now_ms() + 3000;
+    while (buf && n < HELP_MAX) {
+        long long left = until - now_ms();
+        struct pollfd p = { .fd = pp[0], .events = POLLIN };
+        if (left <= 0 || poll(&p, 1, (int)left) <= 0) break;
+        ssize_t r = read(pp[0], buf + n, HELP_MAX - n);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        n += (size_t)r;
+    }
+    close(pp[0]);
+    kill(pid, SIGKILL);
+    waitpid(pid, NULL, 0);
+    int ok = buf && vfs_help_has_translate(buf, n);
+    free(buf);
+    return ok;
+}
+
 /* every share's folder, checked again now (it may have become a link or moved since it was chosen), then its virtiofsd */
 static int start_shares(void) {
     if (!file_exists(VIRTIOFSD)) { fail_start("virtiofsd isn't installed (shared folders)"); return -1; }
+    if (S.vfs_squash < 0) {
+        S.vfs_squash = vfs_probe_squash();
+        if (!S.vfs_squash)
+            vlog("shares: this virtiofsd has no --translate-uid/--translate-gid: a guest user whose uid or gid isn't this account's can't create files in the shared and transfer folders (#498; Debian 13's virtiofsd 1.13 has them)");
+    }
     const struct passwd *pw = getpwuid(getuid());
     char home[PATH_MAX], lib[PATH_MAX], parent[PATH_MAX], err[200];
     if (!pw || !realpath(pw->pw_dir, home)) { fail_start("shared folders: can't find the home folder"); return -1; }
@@ -4984,13 +5047,26 @@ static void xfer_reply(int kind, const JVal *root, const JVal *r, int ok) {
     if (!json_bool(r, "exited", 0)) { S.xfer_poll_at = now_ms() + 300; return; }
     S.xfer_poll_at = 0; S.xfer_pid = 0;
     int code = (int)json_num(r, "exitcode", -1);
-    char said[200];
+    char said[512];                         /* "mounted" and up to 12 " UID:GID" of up to 5 digits each: 151 bytes */
     ag_exec_text(json_str(r, code == 0 ? "out-data" : "err-data"), said, sizeof said);
-    int g = code != 0 ? XG_FAILED : !strcmp(said, "mounted") ? XG_MOUNTED : !strcmp(said, "nowinfsp") ? XG_NEEDS_WINFSP : !strcmp(said, "nosvc") ? XG_NO_SERVICE : XG_FAILED;
+    int said_whole = strlen(said) < sizeof said - 1;   /* a cut answer could end in a shorter, valid "UID:GI" */
+    /* Linux: "mounted", then the guest's people (xferguest.h); Windows: the word alone */
+    int said_mounted = !strncmp(said, "mounted", 7) && (!said[7] || (!S.ag_windows && said[7] == ' '));
+    int g = code != 0 ? XG_FAILED : said_mounted ? XG_MOUNTED : !strcmp(said, "nowinfsp") ? XG_NEEDS_WINFSP : !strcmp(said, "nosvc") ? XG_NO_SERVICE : XG_FAILED;
     vlog("transfer: %s", g == XG_MOUNTED ? (S.ag_windows ? "the guest's VirtIO-FS service serves the folder" : "the guest has the folder at /media/<person>/LordOS (~/LordOS)")
                        : g == XG_NEEDS_WINFSP ? "the guest needs WinFsp for the folder (Set Up the Transfer Folder)"
                        : g == XG_NO_SERVICE ? "the guest has no VirtIO-FS service (virtio-win guest tools)" : "the guest couldn't mount the folder");
     if (g == XG_FAILED && said[0]) vlog("transfer: the guest said (%d): %.150s", code, said);
+    /* the guest's one person whose uid isn't 1000 and isn't the folders' owner yet: the window offers them (#498), once
+     * per run; only a suggestion the person confirms (Use It), applied at the next start */
+    int su = 0, sg = 0;
+    if (g == XG_MOUNTED && !S.ag_windows && !S.owner_offered && said_whole && vfs_owner_suggest(said, S.m.share_owner_uid, &su, &sg)) {
+        char t[32];
+        snprintf(t, sizeof t, "%d:%d", su, sg);
+        S.owner_offered = 1;
+        vlog("shares: the guest's person %s isn't the folders' owner (%d): offered to the person", t, vfs_owner_ok(S.m.share_owner_uid) ? S.m.share_owner_uid : VFS_OWNER_DEFAULT);
+        notice_all(VMN_OWNER, su, t);
+    }
     xfer_set(g);
 }
 
@@ -7896,6 +7972,21 @@ static void handle_request(int ci, const VmMsg *m, int fd) {
         reply(ci, m->seq, VME_OK, "");
         return;
     }
+    case VM_OWNER: {
+        /* the guest user who owns what the machine writes in its folders (schema 24, #498), while it runs: lord-vm holds
+         * the lock, so it writes machine.json; applied at the next start */
+        VmMachine nm;
+        char oerr[256];
+        if (vm_machine_load(S.dir, &nm, oerr, sizeof oerr)) { reply(ci, m->seq, VME_INTERNAL, oerr); return; }
+        nm.share_owner_uid = m->a; nm.share_owner_gid = m->b;
+        if (m->a) nm.schema = VM_SCHEMA;
+        vm_now_iso(nm.updated);
+        if (vm_machine_check(&nm, NULL, 0) || vm_machine_save(S.dir, &nm)) { reply(ci, m->seq, VME_INTERNAL, "can't write machine.json"); return; }
+        S.m.share_owner_uid = nm.share_owner_uid; S.m.share_owner_gid = nm.share_owner_gid;
+        vlog("shares: the guest's owner of the folders is %d:%d from the next start", m->a ? m->a : VFS_OWNER_DEFAULT, m->b ? m->b : VFS_OWNER_DEFAULT);
+        reply(ci, m->seq, VME_OK, "");
+        return;
+    }
     case VM_FILE: {
         struct stat st;
         char nm[AG_NAME_MAX + 1];
@@ -9031,7 +9122,7 @@ static int cmd_start(const char *dir, int argc, char **argv) {
     memset(&S, 0, sizeof S);
     S.listen_fd = S.serial_fd = S.serial_log = S.qemu_err = S.passt_err = S.sig_fd = S.lock_fd = S.memev_fd = S.notify_fd = S.susp_fd = S.console_fd = S.qga_fd = S.lag_fd = S.fx.fd = S.sh_fd = S.gt_fd = S.rx_fd = S.rx_hpipe = -1;
     for (int i = 0; i < VM_EXTRA_NICS; i++) S.xnic_err[i] = -1;
-    S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = -1;
+    S.keeper_fd = S.passt_pidfd = S.tpm_q = S.xfer_dfd = S.fx_cpipe = S.fx_stagefd = S.sess_fd = S.sc_fd = S.key_fd = S.key_w = S.fw_fd = S.render_fd = S.render_qfd = S.vs_pidfd = S.vs_fd = S.vs_qemu_end = S.vs_qfd = S.vs_err = S.vfs_squash = -1;
     for (int i = 0; i < 2 + VM_DATA_DISKS; i++) S.sess_fds[i] = -1;
     S.qmp.fd = -1;
     S.net_unix_fd = -1;
@@ -9502,6 +9593,43 @@ static int rename_folders(const char *real, VmMachine *m, char *newdir, size_t n
     return 0;
 }
 
+static int parse_owner(const char *v, int *u, int *g);
+static int cmd_set(const char *dir, int argc, char **argv);
+
+/* lord-vm --share-owner DIR UID[:GID]|default: the guest user who owns what the machine writes in its shared and
+ * transfer folders (schema 24, vmvfsargs.h, #498). Off: as --set --share-owner. Running: through the machine's own
+ * lord-vm (VM_OWNER), which writes machine.json; either way applied at the next start */
+static int cmd_share_owner(const char *dir, int argc, char **argv) {
+    int u = 0, g = 0;
+    if (argc != 1 || parse_owner(argv[0], &u, &g)) { fprintf(stderr, "lord-vm: --share-owner DIR UID[:GID]|default, ids 1 to %d\n", VFS_OWNER_MAX); return 2; }
+    char real[PATH_MAX], err[256];
+    if (!realpath(dir, real)) { fprintf(stderr, "lord-vm: %s: %s\n", dir, strerror(errno)); return 1; }
+    VmMachine m;
+    if (vm_machine_load(real, &m, err, sizeof err)) { fprintf(stderr, "lord-vm: %s\n", err); return 1; }
+    int lock = open_lock(real);
+    if (lock >= 0) { close(lock); char *sv[] = { "--share-owner", argv[0] }; return cmd_set(real, 2, sv); }
+    if (lock != -2) { fprintf(stderr, "lord-vm: can't take the machine's lock\n"); return 1; }
+    int fd = connect_machine(&m);
+    if (fd < 0) { fprintf(stderr, "lord-vm: the machine runs but its socket can't be reached\n"); return 1; }
+    VmMsg q = vm_msg(VM_OWNER, 12, u, g, 0, 0, "");
+    if (vm_send(fd, &q, -1)) { close(fd); fprintf(stderr, "lord-vm: can't talk to the machine\n"); return 1; }
+    int rc = 1;
+    long long end = now_ms() + 10000;
+    for (;;) {
+        VmMsg r;
+        long long left = end - now_ms();
+        int w = left > 0 ? wait_msg(fd, &r, (int)left) : 0;
+        if (w <= 0) { fprintf(stderr, "lord-vm: no answer from the machine\n"); break; }
+        if (r.type != VM_REPLY || r.seq != 12) continue;
+        if (r.a == VME_OK) rc = 0;
+        else fprintf(stderr, "lord-vm: %s\n", r.a == VME_BAD_REQUEST && !strcmp(r.text, "bad request") ? "this machine's lord-vm is older: shut it down first" : r.text);
+        break;
+    }
+    close(fd);
+    if (!rc) printf("{\"share_owner\":true,\"running\":true,\"uid\":%d,\"gid\":%d}\n", u ? u : VFS_OWNER_DEFAULT, g ? g : VFS_OWNER_DEFAULT);
+    return rc;
+}
+
 /* lord-vm --rename DIR NAME: the machine's new name. Off: as --set --name (the folders follow, exit 5 when the name or a
  * folder name is taken). Running: only the name, through the machine's own lord-vm (VM_RENAME); "folder":"later" when
  * the folder would get another name, which a rename with the machine off then does (the same name again is enough). */
@@ -9657,6 +9785,24 @@ out:
     return rc;
 }
 
+/* --share-owner UID[:GID]|default (schema 24, vmvfsargs.h): the guest user who owns what the machine writes in its
+ * shared and transfer folders; GID is UID when left out; default (0:0) is 1000:1000. 0, or -1 for anything else */
+static int parse_owner(const char *v, int *u, int *g) {
+    if (!strcmp(v, "default")) { *u = *g = 0; return 0; }
+    char *end = NULL;
+    errno = 0;
+    long long a = strtoll(v, &end, 10), b;
+    if (end == v || errno || !vfs_owner_ok(a)) return -1;
+    if (*end == ':') {
+        const char *w = end + 1;
+        b = strtoll(w, &end, 10);
+        if (end == w || errno || !vfs_owner_ok(b)) return -1;
+    } else b = a;
+    if (*end) return -1;
+    *u = (int)a; *g = (int)b;
+    return 0;
+}
+
 static int cmd_set(const char *dir, int argc, char **argv) {
     const char *name = NULL, *iso = NULL;
     int vcpus = 0, mem = 0, disk = 0, disp = -1, net = -1, agent = -1, clip = -1, devs = -1, nicm = -1, gfx = -1, sound = -1, vol = -1, mic = -1, resw = 0, reshh = 0, res_set = 0, xfer = -1, cask = -1, ptr = -1, gpu = -1, capfs = -1, perf = -1, pin = -1, glinks = -1, gnote = -1, autom = -1, heads = 0, gfiles = -1, vk = -1;
@@ -9687,10 +9833,13 @@ static int cmd_set(const char *dir, int argc, char **argv) {
      * --kernel-boot on|off. Allowed while suspended: the next cold start reads them, a resumed state never does */
     const char *kfile = NULL, *ifile = NULL, *kcmd = NULL;
     int kboot = -1;
+    /* who owns the guest's writes in the shared and transfer folders (schema 24): --share-owner UID[:GID]|default */
+    int own_set = 0, own_u = 0, own_g = 0;
     for (int i = 0; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
         if (!v) { fprintf(stderr, "lord-vm: %s needs a value\n", a); return 2; }
         i++;
+        if (!strcmp(a, "--share-owner")) { if (parse_owner(v, &own_u, &own_g)) { fprintf(stderr, "lord-vm: --share-owner UID[:GID]|default, ids 1 to %d\n", VFS_OWNER_MAX); return 2; } own_set = 1; continue; }
         if (!strcmp(a, "--kernel-boot")) { kboot = parse_enum(v, "off", "on"); if (kboot < 0) { fprintf(stderr, "lord-vm: --kernel-boot on|off\n"); return 2; } continue; }
         if (!strcmp(a, "--kernel")) { kfile = v; continue; }
         if (!strcmp(a, "--initrd")) { ifile = v; continue; }
@@ -9803,6 +9952,8 @@ static int cmd_set(const char *dir, int argc, char **argv) {
     snprintf(S.dir, sizeof S.dir, "%s", real);
     ops_recover(real, 0);
     VmMachine was = m;
+    /* the transfer folder needs the agent: paired before the saved state's check, which refuses either change */
+    if (vm_transfer_agent_pair(&m, &agent, &xfer)) { fprintf(stderr, "lord-vm: the transfer folder needs the guest agent: --transfer on with --agent off\n"); goto out; }
     {
         char st[PATH_MAX + 32];
         snprintf(st, sizeof st, "%s/suspend.state", real);
@@ -9855,6 +10006,7 @@ static int cmd_set(const char *dir, int argc, char **argv) {
     if (pin >= 0) { m.cpu_pin = pin; if (pin) m.schema = VM_SCHEMA; }
     if (cpum >= 0) { m.cpu_model = cpum; if (cpum) m.schema = VM_SCHEMA; }
     if (kboot >= 0) { m.kernel_boot = kboot; if (kboot) m.schema = VM_SCHEMA; }
+    if (own_set) { m.share_owner_uid = own_u; m.share_owner_gid = own_g; if (own_u || own_g) m.schema = VM_SCHEMA; }
     if (newmac) {
         uint8_t r[3];
         if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) { fprintf(stderr, "lord-vm: no random bytes for the address\n"); goto out; }
@@ -13067,6 +13219,7 @@ static int usage(void) {
             "                         [--agent on|off] [--clipboard off|to-guest|from-guest|both] [--graphics 2d|3d]   (also on --create)\n"
             "                         [--boot-order auto|disk,cd,network (any order, any of them)] [--boot-menu on|off]\n"
             "                         [--kernel FILE] [--initrd FILE|none] [--cmdline TEXT] [--kernel-boot on|off]\n"
+            "                         [--share-owner UID[:GID]|default]   (the guest user who owns what it writes in its shared folders: 6.7)\n"
             "                         [--share ro|rw:TAG:FOLDER ...] [--shares none]   (shared folders, replacing the list)\n"
             "                         [--sound on|off] [--volume 0..100] [--microphone on|off] [--sound-out NODE|default] [--sound-in NODE|default]   (with the machine off; Machines changes them live)\n"
             "                         [--clipboard-ask on|off]   (ask before each paste into and copy out of the machine)\n"
@@ -13084,6 +13237,7 @@ static int usage(void) {
             "                         [--cpu-pin off|auto|default]   (each vCPU on a core of its own, away from the desktop's: docs/VIRTUALIZATION.md 3.7.1)\n"
             "                         [--transfer on|off]   (the transfer folder, <library>/Transfer/<name>, tag LordOS)\n"
             "       lord-vm --rename DIR NAME   (the machine's name; its folder and transfer folder follow while it's off, exit 5: taken)\n"
+            "       lord-vm --share-owner DIR UID[:GID]|default   (who owns its writes in the shared folders, also while it runs: next start)\n"
             "       lord-vm --start DIR [--paused] [--detach] [--control-fd N] [--pidfd-to N] [--keep-running] [--dev-qmp] [--credentials-file FILE]\n"
             "                           [--render-node /dev/dri/renderDN|none]   (3D graphics: the GPU QEMU may use; none: 2D)\n"
             "                           [--resume-anyway] [--discard-state]\n"
@@ -13217,6 +13371,7 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "--check")) return cmd_check(dir);
     if (!strcmp(cmd, "--set")) return cmd_set(dir, rest, rv);
     if (!strcmp(cmd, "--rename")) return cmd_rename(dir, rest, rv);
+    if (!strcmp(cmd, "--share-owner")) return cmd_share_owner(dir, rest, rv);
     if (!strcmp(cmd, "--discard-state")) return cmd_discard(dir);
     if (!strcmp(cmd, "--snapshot")) return cmd_snapshot(dir, rest, rv);
     if (!strcmp(cmd, "--clone")) return cmd_clone(dir, rest, rv);

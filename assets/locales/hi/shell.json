@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "अगर आप इन्हें नहीं सहेजते, तो ये खो जाएँगे।",
   "unsavedClose.discard": "न सहेजें",
   "unsavedClose.cancel": "रद्द करें",
-  "unsavedClose.save": "सहेजें"
+  "unsavedClose.save": "सहेजें",
+  "widgets.color": "रंग",
+  "widgets.color.default": "डिफ़ॉल्ट",
+  "widgets.color.accent": "एक्सेंट रंग",
+  "widgets.color.blue": "नीला",
+  "widgets.color.purple": "बैंगनी",
+  "widgets.color.pink": "गुलाबी",
+  "widgets.color.red": "लाल",
+  "widgets.color.orange": "नारंगी",
+  "widgets.color.yellow": "पीला",
+  "widgets.color.green": "हरा",
+  "widgets.color.teal": "फ़िरोज़ी",
+  "widgets.color.graphite": "ग्रेफ़ाइट"
 }

@@ -142,7 +142,7 @@ export function IconView({ groups, ctx }) {
   }, [ctx.reveal?.at]);
   return (
     <View style={{ flex: 1 }} onMouseDown={mq.onDown}>
-    <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} onWheel={ctx.onZoomWheel} onScroll={windowed ? onScroll : undefined} focusable={false} style={{ flex: 1 }}>
+    <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} resetTo={ctx.scrollAt} onWheel={ctx.onZoomWheel} onScroll={(y, h, wanted) => { ctx.onScrollAt?.(wanted); if (windowed) onScroll(y, h); }} focusable={false} style={{ flex: 1 }}>
       <View style={{ padding: 12, paddingBottom: 32 }}>
         {groups.map((g) => {
           if (g.label) top += GROUP_TITLE_H;
@@ -378,7 +378,7 @@ export function ListView({ groups, ctx, sort, onSort }) {
       <View style={{ flex: 1, width: Math.max(room, need), [direction() === 'rtl' ? 'marginRight' : 'marginLeft']: -x }}>
         <Header sort={sort} onSort={onSort} t={t} ctx={ctx} columns={cols} onColumns={ctx.onColumns} nameW={nameW} />
         <View style={{ flex: 1 }} onMouseDown={mq.onDown}>
-        <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} onWheel={ctx.onZoomWheel} onScroll={windowed ? onScroll : undefined} focusable={false} style={{ flex: 1 }}>
+        <ScrollView scrollRef={mq.scrollRef} resetKey={ctx.scrollKey} resetTo={ctx.scrollAt} onWheel={ctx.onZoomWheel} onScroll={(y, h, wanted) => { ctx.onScrollAt?.(wanted); if (windowed) onScroll(y, h); }} focusable={false} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: 8, paddingTop: 4, paddingBottom: 32 }}>
             {groups.map((g) => (
               <View key={g.key}>

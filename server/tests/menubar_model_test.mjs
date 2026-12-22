@@ -3,7 +3,8 @@
 import { MENUBAR_DEFAULTS, menuBarPrefs, menuBarPatch, cleanerItemShown, cleanerPanelAction, outputChoices, monthCells, monthWeeks, weekStartFor,
   menuBarEveryDisplay, barDisplays, hasBar, hiddenBars, maximizedOn, withBarStrip, BAR_HIDE_MODES, barHideMode, barHidePatch, BAR_DWELL_MS, BAR_PULL_PX, edgeDwells, edgePulled, displayIdFor, activeBarId, pinBar, focusDisplayId, panelLeft, inBar, insideDisplay,
   wifiBars, wifiTile, wifiTileView, backlightOf, backlightValue,
-  BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds } from '../../sdk/menubarmodel.js';
+  BAR_PROTECTED, statusItemShown, savedBarOrder, barOrder, barOrderMove, barOrderReset, barLookPrefs, barLookPatch, fadeColor, barSurface, barStrip, shownStatusIds,
+  netItemPatch, netItemHidden, netItemLines, netItemSideBySide } from '../../sdk/menubarmodel.js';
 import { sharedTicker } from '../../sdk/ticker.js';
 
 let ok = 0;
@@ -310,4 +311,21 @@ eq('a value out of range is kept inside', backlightOf({ backlight: [{ name: 'a',
 eq('slider to value', [backlightValue(0.5, 1000), backlightValue(1, 255), backlightValue(2, 255)], [500, 255, 255]);
 eq('never 0', [backlightValue(0, 1000), backlightValue(-1, 7), backlightValue(0.0001, 100)], [1, 1, 1]);
 eq('no max: nothing', backlightValue(0.5, 0), 0);
+// (GitHub #476) the network activity item: Privacy's switch turns Desktop & Dock's Network on too
+eq('on, Network already on: only the monitor key', netItemPatch({ monitor: { geo: false } }, true), { monitor: { geo: false, menuItem: true } });
+eq('on, Network off: both, the other choices kept', netItemPatch({ monitor: { history: true }, menuBar: { network: false, bell: false } }, true),
+  { monitor: { history: true, menuItem: true }, menuBar: { network: true, bell: false } });
+eq('off: Network stays as it is', netItemPatch({ monitor: { menuItem: true }, menuBar: { network: true } }, false), { monitor: { menuItem: false } });
+eq('off with Network off: not touched', netItemPatch({ menuBar: { network: false } }, false), { monitor: { menuItem: false } });
+eq('no settings', netItemPatch(null, true), { monitor: { menuItem: true } });
+eq('hidden: on in Privacy, Network off', netItemHidden({ monitor: { menuItem: true }, menuBar: { network: false } }), true);
+eq('not hidden: Network on (the default)', netItemHidden({ monitor: { menuItem: true } }), false);
+eq('not hidden: the item is off anyway', netItemHidden({ menuBar: { network: false } }), false);
+eq('not hidden: no settings', netItemHidden(undefined), false);
+eq('stacked by default', netItemSideBySide({ monitor: { menuItem: true } }), false);
+eq('side by side when chosen', netItemSideBySide({ monitor: { menuSideBySide: true } }), true);
+eq('lines stacked', netItemLines({ rx: '340K', tx: '12K' }, false), ['↑12K', '↓340K']);
+eq('lines side by side', netItemLines({ rx: '1.2M', tx: '0' }, true), ['↑0 ↓1.2M']);
+eq('lines with nothing yet', netItemLines(null, false), ['↑0', '↓0']);
+
 console.log(`menubar-model-test: ${ok} ok`);

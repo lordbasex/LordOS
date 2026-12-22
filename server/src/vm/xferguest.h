@@ -57,6 +57,9 @@ static const char XFER_MOUNT_SH[] =
     "elif ! ours \"$o\"; then "
     "[ -L \"$o\" ] && { echo 'not a folder' >&2; exit 3; }; "
     "mkdir -p \"$o\" && mount -t virtiofs -o nosuid,nodev " VM_XFER_TAG " \"$o\" || exit 4; fi; "
-    "printf mounted";
+    /* the guest's people (the loop's filter, at most 12) after the word, for the owner of the folders the window may
+     * offer (vfs_owner_suggest, #498): " UID:GID" each */
+    "p=$(getent passwd | awk -F: 'n<12 && $3>=1000 && $3<60000 && $4 ~ /^[0-9]+$/ && $4>=1 && $4<60000 && $7 !~ /(nologin|false)$/ {printf \" %d:%d\", $3, $4; n++}'); "
+    "printf 'mounted%s' \"$p\"";
 
 #endif

@@ -232,6 +232,14 @@ While the item is shown it reads `lord.monitor.netTotals()` (one read of `/proc/
 per second, without the Monitor's sampling thread; lord-netperm's notices are read only while the
 panel is open. Hidden, it costs nothing. `sdk/netstatus.jsx`.
 
+Two switches show it (GitHub #476): the Privacy one above, which turns on the reading, and Settings → Desktop & Dock →
+Menu Bar (or Taskbar) → "Network", which says whether the item may take a place in the bar (on by default). Since
+0.8.10.3 turning the Privacy switch on (or the view menu's item) also turns "Network" on (`netItemPatch` in
+`sdk/menubarmodel.js`), so one switch is enough; if "Network" is turned off later, the Privacy section says the item is
+hidden and offers **Show**. The rates are stacked in two small lines, or, with "Upload and download side by side"
+(`settings.monitor.menuSideBySide`, off unless chosen), in one larger line. Classic's taskbar at the left or right shows
+no status items, this one included.
+
 ![The panel](menubar-network-panel.png) ![Deny silently cut the open download; DNS still works](menubar-network-deny.png)
 
 ### Blocklists (0.8.5)
@@ -933,6 +941,12 @@ on 2026-11-24; AGENTS.md, `lord-nvgpu`). `lord-server` never links or loads NVML
   `/sys/module/nvidia/version` (digits and dots, or `null`) and the cards from sysfs (`10de:<device>`, the class, the
   bound driver, the name from `pci.ids`), rescanned at most every 30 s. Only numbers and fixed names. A card bound to
   another driver (`nouveau`, `vfio-pci`) or to none shows `noDriver`.
+- **Cards on nouveau (0.8.10.3, GitHub #457).** When every NVIDIA card in `nvDiag.pci` is bound to `nouveau`, the free
+  driver, nothing failed: NVIDIA's monitoring library only works with NVIDIA's own driver. `nvFailure` returns `null`
+  (`nvAllFree`), so no "Couldn't read NVIDIA data" card or report, and the card's line under its name says
+  "nouveau (free driver)" (`monitor.gpu.freeDriver`) with Mesa's version; its readings come from DRM and hwmon like
+  any other card's. A card on another driver (`vfio-pci`, lent to a machine) or on none still gets the card, naming
+  that driver first.
 - **"Couldn't read NVIDIA data" (0.8.9.6.1).** When `nvDiag` says the helper failed and there is no `nv`,
   Monitor → GPU shows a card above the GPU's header (`apps/monitor/nvreport.js`'s `nvFailure`): the reason in plain
   words (another driver in use, no driver, the library missing or unusable, the driver not loaded, a version mismatch
@@ -1227,6 +1241,7 @@ four switches, saved in `settings.monitor`, and a button:
   addresses; see "Traffic history"). **Clear History** deletes it.
 - `menuItem` (0.8.5, off by default): the network activity item in the menu bar (see "The menu bar
   network item").
+- `menuSideBySide` (0.8.10.3, off by default): that item's upload and download rates side by side in one line.
 
 ## Phase 2
 

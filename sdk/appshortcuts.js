@@ -38,7 +38,7 @@ export function runAppShortcut(b) {
   const app = resolveBinding(b, launcherAppsNow());
   if (!app) { notify({ app: 'settings', title: t('settings.kb.appshort.missing', { app: b.name }) }); return false; }
   const wins = windowsOf(app);
-  if (actionFor(b, wins.length) === 'focus') { dockActivate({ id: dockIdOf(app) || app.id, windows: wins, launcherId: app.id }); return true; }
+  if (actionFor(b, wins.length) === 'focus') { dockActivate({ id: dockIdOf(app) || app.id, windows: wins, launcherId: app.id }, { toggle: false }); return true; }
   return launchApp(app.id) !== false;
 }
 

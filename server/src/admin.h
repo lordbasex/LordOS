@@ -23,6 +23,7 @@ int  admin_known(const char *action);                 /* is it in the closed lis
  * and at the end OK or ERR. Notices that answer nothing (network state, VPN) arrive with
  * id 0 and kind EVENT. Several actions can run at once. */
 int  admin_send(const char *action, const char *arg, size_t len);
+/* Reads the helper's replies (a few reads at most: the rest at the next poll) and calls fn for each line. */
 void admin_dispatch(void (*fn)(int id, const char *kind, const char *text));
 /* The one descriptor an action answered with (admin_ok_fd: only vm-usb-allow, its "OK vm.usbReady" line), for the code that
  * sent that request, from inside fn: taken once (the caller closes it), -1 when there is none. One nobody takes while fn runs

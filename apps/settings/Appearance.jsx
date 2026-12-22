@@ -23,7 +23,8 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
-  themeSupports, themeHides, Hairline, gtkMenusTheme, DenyView } from '@lordos/sdk';
+  themeSupports, themeHides, Hairline, gtkMenusTheme, DenyView, ColorGridPicker, accentPresetPatch, accentCustomPatch, validHex, inkOn,
+  WIDGET_COLORS, WIDGET_COLOR_NAMES, widgetColorChoice } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry, themeIssueUrl } from '../../sdk/themegallery.js';
@@ -284,8 +285,9 @@ function RemoveSheet({ e, onDone }) {
 }
 
 // What a style offers: Apply / In use / Install / Update / Remove / withdrawn, with the install's progress and answer.
-// Every one of these buttons is final (Hands: the person presses it).
-function StyleActions({ e, small, onAsk }) {
+// Every one of these buttons is final (Hands: the person presses it). noApply: a gallery card's, without Apply and In
+// use (picking the card brings them to the bar under the page)
+function StyleActions({ e, small, noApply, onAsk }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const busy = useStore(installing)[e.id];
@@ -293,10 +295,10 @@ function StyleActions({ e, small, onAsk }) {
   const reason = e.revoked ? tr(`settings.appearance.reason.${e.revoked.reason || 'unknown'}`) : '';
   const row = [];
   if (busy) row.push(<Text key="busy" style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'start' }}>{tr(busy === 'build' ? 'settings.appearance.building' : 'settings.appearance.downloading')}</Text>);
-  else if (e.action === 'inUse') row.push(<Button key="use" small={small} primary disabled final label={tr('settings.style.inUse')} />);
-  else if (e.action === 'apply') row.push(<Button key="apply" small={small} primary final disabled={e.failed || !!e.needsLordOS} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
+  else if (e.action === 'inUse') { if (!noApply) row.push(<Button key="use" small={small} primary disabled final label={tr('settings.style.inUse')} />); }
+  else if (e.action === 'apply') { if (!noApply) row.push(<Button key="apply" small={small} primary final disabled={e.failed || !!e.needsLordOS} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />); }
   else if (e.action === 'update') {
-    row.push(<Button key="apply" small={small} primary final disabled={e.failed} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
+    if (!noApply) row.push(<Button key="apply" small={small} primary final disabled={e.failed} label={tr('settings.appearance.apply', { name: e.name })} onClick={() => onAsk('apply')} />);
     row.push(<Button key="update" small={small} final label={tr('settings.appearance.update', { version: e.catalogVersion })} onClick={() => startInstall(e)} />);
   } else if (e.action === 'install') row.push(<Button key="install" small={small} primary final label={tr('settings.appearance.install')} onClick={() => startInstall(e)} />);
   if (!busy && e.installed && e.user && !e.current) row.push(<Button key="remove" small={small} final destructive={e.action === 'revoked'} label={tr('settings.style.remove')} onClick={() => onAsk('remove')} />);
@@ -582,24 +584,21 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
   const f = useTween(hover || lit);
   const ph = Math.round(w * 9 / 16);
   const wall = styleWallpaper(e);
+  // a double click on the picture or the name applies (an agent's only picks: Apply is the person's)
+  const onDouble = () => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); };
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: w, marginTop: -6 * f, marginBottom: 6 * f, borderRadius: 12, overflow: 'hidden', backgroundColor: t.control,
         border: `2px solid ${selected || lit ? RING : t.separator}`, boxShadow: f ? `0 ${Math.round(16 * f)}px ${Math.round(36 * f)}px rgba(0,0,0,${0.45 * f})` : undefined }}>
       <View focusable onClick={onPick} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; }}
-        onDoubleClick={() => { onPick(); if (!agentInput() && (e.action === 'apply' || e.action === 'update') && !e.failed && !e.needsLordOS) onAsk(e, 'apply'); }}
+        onDoubleClick={onDouble}
         accessibilityRole="button" accessibilityLabel={e.name} style={{ width: w - 4, height: ph }}>
         <StylePicture e={e} mode={previewMode(view)} w={w - 4} h={ph} radius={0} />
-        {f > 0.05 ? (
-          <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: `rgba(10,10,14,${0.45 * f})` }}>
-            <View style={{ paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: `rgba(255,255,255,${0.92 * f})` }}>
-              <Text style={{ fontSize: 12, fontWeight: 600, color: '#18181c' }}>{tr('settings.appearance.seeHow')}</Text>
-            </View>
-          </View>
-        ) : null}
         {e.current ? <View style={{ position: 'absolute', top: 8, insetInlineEnd: 8 }}><Pill label={tr('settings.style.inUse')} color={tint.ok} solid /></View> : null}
       </View>
       <View style={{ padding: 10, paddingTop: 8, gap: 4 }}>
+        {/* the name and its line pick the card too (no label over the picture says to click it, #530); its buttons don't */}
+        <View onClick={onPick} onDoubleClick={onDouble} style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
           {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
@@ -608,7 +607,11 @@ function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
           {wall && wall.aquarium ? tr('settings.appearance.cardLineAquarium', { author: e.author || tr('settings.style.unknownAuthor') })
             : wall ? tr('settings.appearance.cardLine', { author: e.author || tr('settings.style.unknownAuthor'), wallpaper: wall.name }) : (e.author || tr('settings.style.unknownAuthor'))}
         </Text>
-        {selected || (e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)) ? <StyleActions e={e} small onAsk={(a) => onAsk(e, a)} /> : null}
+        </View>
+        {/* the picked card's buttons are the bar's under the page (AppearanceBar: Apply and Style Settings, GitHub #530);
+            another community card keeps its Install, Update and Remove here, never a second Apply */}
+        {!selected && e.community && (e.action === 'install' || e.action === 'update' || e.action === 'revoked' || e.action === 'blocked' || e.installed)
+          ? <StyleActions e={e} small noApply onAsk={(a) => onAsk(e, a)} /> : null}
       </View>
     </View>
   );
@@ -656,6 +659,70 @@ function ModeCards({ e }) {
   );
 }
 
+// A round swatch of the accent and widget rows: a colour (or none: a dashed ring, "Automatic"), checked with a dot.
+function Swatch({ color, on, label, onPick, plus = false }) {
+  const t = useTheme();
+  const keys = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; };
+  return (
+    <View focusable onClick={onPick} onKeyDown={keys} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: !!on }}
+      style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+        ...(color ? { background: `linear-gradient(180deg, ${shade(color, 1.15)}, ${color})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }
+          : { border: `1.5px dashed ${t.textDim}` }) }}>
+      {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color ? inkOn(color) : t.text }} />
+        : plus ? <Text style={{ fontSize: 14, lineHeight: 16, fontWeight: 600, color: color ? inkOn(color) : t.textDim }}>+</Text> : null}
+    </View>
+  );
+}
+
+// Accent color: the style's presets and, for a style that lists "accentCustom" (GitHub #481), a "+" swatch for a colour
+// of one's own (settings.accentCustom, sdk/stylecolorsmodel.js), which opens the picker under the row. A preset clears it.
+function AccentRows({ e }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const custom = themeSupports(e, 'accentCustom');
+  const mine = custom && validHex(s.accentCustom) ? s.accentCustom.toLowerCase() : null;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SettingRow label={tr('shell.cc.accent')}>
+        <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
+          {Object.entries(t.accents || {}).map(([name, c]) => (
+            <Swatch key={name} color={c} label={name} on={!mine && (s.accent || t.accentName) === name} onPick={() => set(accentPresetPatch(name))} />
+          ))}
+          {custom ? <Swatch color={mine} plus on={!!mine && !open} label={tr('settings.appearance.accentCustom')} onPick={() => setOpen(!open)} /> : null}
+        </View>
+      </SettingRow>
+      {custom && open ? (
+        <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+          <ColorGridPicker value={mine || t.accent} label={tr('settings.appearance.accentPicker')} hexLabel={tr('settings.appearance.accentHex')}
+            useLabel={tr('settings.appearance.accentUse')} onPick={(hex) => { const p = accentCustomPatch(hex); if (p) set(p); }} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+// Widgets color (GitHub #481, a style that lists "widgetColor"): Automatic (the cards as they always were), the accent,
+// or one of nine colours; a widget's own colour from its right-click menu comes first (sdk/deskwidgets.jsx).
+function WidgetColorRow() {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const cur = widgetColorChoice(s.widgetColor);
+  return (
+    <SettingRow label={tr('settings.appearance.widgetColor')} hint={tr('settings.appearance.widgetColorHint')}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, direction: 'ltr', justifyContent: 'flex-end' }}>
+        <Swatch color={null} on={!cur} label={tr('settings.appearance.mode.auto')} onPick={() => set({ widgetColor: null })} />
+        <Swatch color={t.accent} on={cur === 'accent'} label={tr('shell.widgets.color.accent')} onPick={() => set({ widgetColor: 'accent' })} />
+        {WIDGET_COLOR_NAMES.map((n) => (
+          <Swatch key={n} color={WIDGET_COLORS[n]} on={cur === n} label={tr(`shell.widgets.color.${n}`)} onPick={() => set({ widgetColor: n })} />
+        ))}
+      </View>
+    </SettingRow>
+  );
+}
+
 function GeneralTab({ e }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -665,25 +732,13 @@ function GeneralTab({ e }) {
     <Stack gap={16}>
       <ModeCards e={e} />
       <Section>
-        {themeSupports(e, 'accent') ? (
-          <SettingRow label={tr('shell.cc.accent')}>
-            <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
-              {Object.entries(t.accents || {}).map(([name, c]) => (
-                <View key={name} focusable onClick={() => set({ accent: name })} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { set({ accent: name }); return true; } return false; }}
-                  accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: (s.accent || t.accentName) === name }}
-                  style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                    background: `linear-gradient(180deg, ${shade(c, 1.15)}, ${c})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }}>
-                  {(s.accent || t.accentName) === name ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-                </View>
-              ))}
-            </View>
-          </SettingRow>
-        ) : null}
+        {themeSupports(e, 'accent') ? <AccentRows e={e} /> : null}
         {themeSupports(e, 'transparency') ? (
           <SettingRow label={tr('settings.effects')} hint={tr('settings.effectsHint')}>
             <Toggle small on={s.effects} onChange={(effects) => set({ effects })} />
           </SettingRow>
         ) : null}
+        {themeSupports(e, 'widgetColor') ? <WidgetColorRow /> : null}
         <SettingRow label={tr('settings.reduceMotion')} hint={tr('settings.reduceMotionHint')}>
           <Toggle small on={!!s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </SettingRow>
@@ -716,7 +771,8 @@ function HiddenNote({ e, keys }) {
 function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)} />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} gtkMenus={gtkMenusTheme(e)}
+        focusBorder={themeSupports(e, 'focusBorder')} />
       {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
       <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>

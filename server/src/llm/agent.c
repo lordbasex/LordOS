@@ -59,7 +59,7 @@
 
 /* the desktop's language by its locale code, as the fixed text names it (assets/locales) */
 static const struct { const char *code, *name; } LANGS[] = {
-    { "en", "English" }, { "es", "Spanish" }, { "pt", "Portuguese" }, { "ar", "Arabic" }, { "az", "Azerbaijani" }, { "bg", "Bulgarian" },
+    { "en", "English" }, { "es", "Spanish" }, { "es-ES", "Spanish (Spain)" }, { "pt", "Portuguese" }, { "ar", "Arabic" }, { "az", "Azerbaijani" }, { "bg", "Bulgarian" },
     { "bn", "Bengali" }, { "ca", "Catalan" }, { "de", "German" }, { "el", "Greek" }, { "fa", "Persian" }, { "fi", "Finnish" },
     { "fil", "Filipino" }, { "fr", "French" }, { "hi", "Hindi" }, { "hu", "Hungarian" }, { "id", "Indonesian" }, { "it", "Italian" },
     { "ja", "Japanese" }, { "ko", "Korean" }, { "lt", "Lithuanian" }, { "ms", "Malay" }, { "nl", "Dutch" }, { "pl", "Polish" },

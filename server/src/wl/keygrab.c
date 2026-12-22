@@ -81,9 +81,19 @@ static int remaps;
 /* Which modifier holds the app switcher, from Settings → Keyboard: a profile's "+tab-meta", "+tab-alt" or
  * "+tab-both". No suffix: what the table says. */
 static int tab_set, tab_meta, tab_alt;
+/* (#529) The person has two or more input sources (sdk/keyboard.js configured()): ⌃⌥Space and ❖⌥Space, the next one
+ * (sdk/shortcuts.js nextKeyboard), are the desktop's over a focused app, as ⌥Space is. With one source they stay the
+ * app's, since the shell does nothing with them then. The shell says which with a last "+kbd" on the name. */
+static int kbd_next;
 
-int keygrab_set(const char *name) {
-    if (!name) return 0;
+int keygrab_set(const char *name_in) {
+    if (!name_in) return 0;
+    char name[48];
+    size_t whole = strlen(name_in);
+    if (whole >= sizeof name) return 0;
+    memcpy(name, name_in, whole + 1);
+    int kbd = 0;
+    if (whole >= 4 && !strcmp(name + whole - 4, "+kbd")) { kbd = 1; name[whole - 4] = 0; }
     char profile[32];
     const char *plus = strchr(name, '+');
     size_t len = plus ? (size_t)(plus - name) : strlen(name);
@@ -101,6 +111,7 @@ int keygrab_set(const char *name) {
     int ws = !strcmp(profile, "workspaces") || !strcmp(profile, "workspaces-desktops");
     if (strcmp(profile, "flow") && strcmp(profile, "flow-desktops") && strcmp(profile, "classic") && !ws && profile[0]) return 0;
     tab_set = set; tab_meta = meta; tab_alt = alt;
+    kbd_next = kbd;
     extra = NULL; extra_count = 0;
     if (!profile[0]) { table = NULL; count = 0; remaps = 0; tab_set = 0; return 1; }
     if (ws) {
@@ -146,6 +157,10 @@ int keygrab_match(int code, char letter, unsigned mods) {
      * front and closed nothing. Kept in every table and with none, as ⌥Space is (sdk/shortcuts.js BASE closes the window);
      * an app holding the shortcuts (a machine, a remote desktop: kbinhibit.c) still gets it. */
     if (mods == KG_ALT && !letter && code == KEY_F4) return KG_TAKE;
+    /* ⌃⌥Space and ❖⌥Space, the next input source (#529), with two or more of them: in every table and with none. A Linux
+     * app in front got ⌃⌥Space (foot rang its bell) and the source never changed. An app holding the shortcuts (a machine,
+     * a remote desktop: kbinhibit.c, asked before this) still gets them. */
+    if (kbd_next && !letter && code == KEY_SPACE && (mods == (KG_CTRL | KG_ALT) || mods == (KG_META | KG_ALT))) return KG_TAKE;
     for (size_t i = 0; i < count + extra_count; i++) {
         const Grab *g = i < count ? &table[i] : &extra[i - count];
         if (g->mods != mods) continue;

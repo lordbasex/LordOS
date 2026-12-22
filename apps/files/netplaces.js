@@ -72,13 +72,7 @@ export function withHostName(names, addr, name) {
   for (const k of keys.slice(0, Math.max(0, keys.length - NAMES_MAX))) delete next[k];
   return next;
 }
-// "<share> on <host>" → { share, host } with the host's name when one is known, else null
-export function shareParts(name, names) {
-  const m = /^(.+) on ([^ ]+)$/.exec(name || '');
-  if (!m) return null;
-  const known = names && Object.prototype.hasOwnProperty.call(names, m[2]) ? names[m[2]] : '';
-  return { share: m[1], host: typeof known === 'string' && known ? known : m[2] };
-}
+export { shareParts } from '../../sdk/sharename.js';
 
 // The page in two groups, connected first, whatever the sort; a single group needs no title.
 export function netGroups(sorted, t) {

@@ -42,7 +42,8 @@ eq('Real-ESRGAN: their packages', IMAGE_MODELS.map((m) => m.package), ['lordos-a
 yes('an image package is accepted', imagePackageOk('lordos-ai-esrgan-x4') && imagePackageOk('lordos-ai-esrgan-x4-anime'));
 yes('another package is refused there', !imagePackageOk('lordos-ai-esrgan') && !imagePackageOk('tesseract-ocr-spa') && !imagePackageOk('lordos-ai-esrgan-x4 bash'));
 eq('35 OCR languages: one per interface language', OCR_LANGS.length, 35);
-const locales = readdirSync(`${root}assets/locales`).filter((d) => existsSync(`${root}assets/locales/${d}/meta.json`));
+// a language of one country (es-ES, #405) reads with its language's data, so it has no row of its own
+const locales = readdirSync(`${root}assets/locales`).filter((d) => existsSync(`${root}assets/locales/${d}/meta.json`) && !/^[a-z]{2,3}-[A-Z]{2}$/.test(d));
 eq('OCR languages cover the interface languages', OCR_LANGS.map((l) => l.locale).sort(), locales.sort());
 eq('Chinese is chi_sim → tesseract-ocr-chi-sim', OCR_LANGS.find((l) => l.locale === 'zh-Hans').package, 'tesseract-ocr-chi-sim');
 yes('a Tesseract package is accepted', ocrPackageOk('tesseract-ocr-ara'));
@@ -54,6 +55,7 @@ eq('the interface language first, then English', ocrLangs('es', ['eng', 'spa', '
 eq('pt-BR is Portuguese', ocrLangs('pt-BR', ['por', 'eng']), 'por+eng');
 eq('a language not installed is skipped', ocrLangs('ar', ['eng']), 'eng');
 eq('Chinese (Simplified)', ocrLangs('zh-Hans', ['chi_sim', 'eng']), 'chi_sim+eng');
+eq('Spanish (Spain) reads with Spanish first', ocrLangs('es-ES', ['eng', 'spa']), 'spa+eng');
 yes('at most 64 characters (lord-ocr)', ocrLangs('en', OCR_LANGS.map((l) => l.code)).length <= 64);
 eq('nothing installed: nothing', ocrLangs('en', []), '');
 

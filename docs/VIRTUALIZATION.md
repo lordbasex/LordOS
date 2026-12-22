@@ -100,7 +100,7 @@ storage (D), Monitor (K, 60 → 65), Part 1 step 5 (H, 0 → 40) and the targets
 
 | Feature (section) | Status | % | Evidence | Note |
 |---|---|---:|---|---|
-| `lord-vm` supervisor over direct QMP, `machine.json` schema 23, lock, `run.json`, crash recovery (3.8, 3.9) | ✅ | 100 | `lordvm.c`, `qmp.c`, `machine.h` (`VM_SCHEMA 23`); `vm-test`, `vmgroup-test` | Schema 23 (*in development*) adds `kernel_boot` (6.1, Start Linux directly); 22 `vulkan` (6.10, venus); 21 `usb` and `usb_auto` (6.6); 20 `guest_files` (6.21); 19 `heads` (5.4, All Displays); 18 `cpu_model` (5.5); 17 `automation` (6.15); 16 the storage keys `disposable`, `encrypted`, `disk_format` and `backup` (6.2, 6.4, 8); 15 `guest_links` and `guest_notify` (6.12); 14 a machine group member's keys (19.4) |
+| `lord-vm` supervisor over direct QMP, `machine.json` schema 24, lock, `run.json`, crash recovery (3.8, 3.9) | ✅ | 100 | `lordvm.c`, `qmp.c`, `machine.h` (`VM_SCHEMA 24`); `vm-test`, `vmgroup-test` | Schema 24 (*in development*, #498) adds `share_owner_uid` and `share_owner_gid` (6.7); 23 adds `kernel_boot` (6.1, Start Linux directly); 22 `vulkan` (6.10, venus); 21 `usb` and `usb_auto` (6.6); 20 `guest_files` (6.21); 19 `heads` (5.4, All Displays); 18 `cpu_model` (5.5); 17 `automation` (6.15); 16 the storage keys `disposable`, `encrypted`, `disk_format` and `backup` (6.2, 6.4, 8); 15 `guest_links` and `guest_notify` (6.12); 14 a machine group member's keys (19.4) |
 | KVM amd64 and arm64, TCG labelled Emulated (2.1–2.4) | ✅ | 100 | `lordvm.c` (`-accel`), `assistant.jsx` ("Other architecture…") | Pi 5, nested amd64, Xeon and the i9 PC |
 | Pi defaults (3 vCPUs, RAM − 2 GB) and the microSD warning (2.2) | ✅ | 100 | `machine.c`, `js_vm.c` |  |
 | `/dev/kvm` through `vm-kvm` (ACL now, group next login) (3.4) | ✅ | 100 | `vm_admin.c` |  |
@@ -3097,7 +3097,13 @@ to the network or only this computer; `forwardedRules`). Settings → Privacy's 
 machine (not a gateway), and Configure → Network has a **Firewall** row that opens that machine's rules. Bridged traffic
 bypasses all this (the guest's frames aren't sockets): Configure and Security say so.
 
-Each forwarded port has a scope: **Only this computer** by default, or **Your network**, which is a firewall rule the person sees.
+Each forwarded port has a scope: **Only this computer** by default, or **Your network**, which is a firewall rule the person sees. Each rule can also carry a **comment** (0.8.10.3, GitHub #488), the person's own words for it ("SSH", "web server"): a
+field under the rule in Configure → Network, at most 60 characters, without control or direction-override characters
+(`model.js` `cleanPortNote`). It is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's
+port (`{ "tcp:2222": "SSH" }`, which `portProblems` keeps unique), and checked again on every read (`cleanPortNotes`). It is
+never written to `machine.json` and never reaches lord-vm, QEMU or passt: an older LordOS refuses an unknown key inside a
+rule, and nothing there needs it. A machine made before has no `portNotes` and simply shows empty fields; changing a rule's
+port takes its comment along, removing the rule removes it, and Save writes a change to comments only straight to `app.json`, without a lord-vm job.
 
 **Built (0.8.9, approved by the maintainer on 2026-11-20).** machine.json schema 6 (`server/src/vm/machine.{h,c}`): `network` is
 `shared`, `isolated`, `bridged` or `hostonly`; `bridge` names a wired card; `ports` is a list of at most 32 rules
@@ -3244,7 +3250,9 @@ Remove) and the bar's folder button (each folder opens in Files; the mount comma
 `/media/<user>` or `/mnt`; nothing hidden; never the library or what holds it. At start `lord-vm` binds a listening socket in
 the machine's run folder, opens the folder once without following a link at any step (`O_PATH` per component, its path read
 back from the descriptor must match), and starts `virtiofsd --fd=3 --shared-dir=/proc/self/fd/4 --sandbox=namespace
---seccomp=kill --cache=auto --migration-mode=find-paths [--readonly]` on that socket and that descriptor, so a folder of
+--seccomp=kill --cache=auto --migration-mode=find-paths [--readonly] [--translate-uid host:UID:G:1] --translate-uid
+squash-guest:0:UID:4294967295 [--translate-gid host:GID:GG:1] --translate-gid squash-guest:0:GID:4294967295` (the
+translations below, "Who owns what the guest writes"; the command line is `vmvfsargs.h`'s) on that socket and that descriptor, so a folder of
 the path swapped for a link after the check changes nothing (a cgroup leaf of 256 MB, two CPUs; its log in `log/virtiofsd-N.log`),
 connects, removes the path and gives QEMU the connected socket (`-chardev socket,fd=`; QEMU can't make sockets). With a share,
 the guest's memory is shared (`memory-backend-ram,share=on`, a memfd; `memory-backend-memfd` before 0.8.9.6, 3.7.2); without one nothing changes. Each folder is a `vhost-user-fs-pci` on
@@ -3252,6 +3260,71 @@ slots 0xb–0xe. Suspend and snapshots with memory work: virtiofsd hands its sta
 change while a state is saved. A snapshot never rolls back the host's folder: on revert the guest sees the folder as it is
 now. The package `virtiofsd` comes with "What Machines Needs" (`vm-enable`), like passt. In the guest: `mount -t virtiofs
 TAG /mnt/TAG`; the transfer folder (6.7.1) is mounted by itself through the agent.
+
+*Who owns what the guest writes* (GitHub #498, in development, not in 0.8.10.2; AGENTS.md "2026-12-20, virtiofsd uid/gid
+translation"). virtiofsd runs as this account, without root, so the user namespace of its sandbox maps only this
+account's uid and gid (`uid_map` `1000 1000 1`). Before, a guest user whose uid wasn't this account's (a second user,
+uid 1001) couldn't create anything in a writable share or the transfer folder: virtiofsd switched to that uid to create
+the file, an id its namespace doesn't have, and the guest got `EINVAL` ("cp: Invalid argument"). Now each share's and the
+transfer folder's virtiofsd gets two translations per id, UID and GID always this account's (`getuid()`, `getgid()`),
+G and GG the machine's *owner in the guest*:
+- `--translate-uid squash-guest:0:UID:4294967295` (and `--translate-gid squash-guest:0:GID:4294967295`): every guest
+  uid and gid that creates a file or changes an owner becomes this account's, the only one virtiofsd can take. Nothing
+  on this computer is ever owned by another id, whatever the guest asks;
+- `--translate-uid host:UID:G:1` (and `--translate-gid host:GID:GG:1`): files here show as uid G, gid GG in the guest.
+  It only changes what the guest is told; it is left out when G is UID (GG is GID), where it would change nothing.
+virtiofsd 1.13.2 refuses a two-way `map:` next to the squash (their ranges intersect, and the machine wouldn't start),
+and a `map:` alone gives `EINVAL` again to every other guest uid and to the guest's root changing an owner; `host:` plus
+the squash is the pair that does both. The guest kernel checks permissions itself (virtiofs mounts with
+`default_permissions`), and with one host id there can be only one real owner in the guest:
+- **the owner** (G) works as on a disk of its own: create, rewrite in place, folders and files inside them, `cp -r`,
+  `chmod`;
+- **any other guest user** can create files at the folder's top (the transfer folder is 0777), read them, delete them and
+  make them again, but they show as G's: it can't rewrite a file in place nor create anything inside a folder it made
+  (`cp -r` makes the folder only);
+- **the guest's root** can do everything, `chown` included (the file stays this account's here).
+
+**Warning: an owner other than 1000 takes rewriting away from uid 1000.** A Linux guest's first user is uid 1000. Once
+another uid (1001, say) is the owner, everything in the share and the transfer folder shows as 1001's in the guest,
+including what uid 1000 itself saves (the squash makes it this account's here, and `host:` shows that as 1001), so uid
+1000 can no longer rewrite any file there, neither those 1001 created nor its own; it can still create, copy and delete.
+Configure → Sharing says so under "Owner in the machine" whenever the owner isn't 1000, and the window's offer says it
+before Use and Restart (`machines.cfg.shareOwnerWarn`, all 35 languages). Setting the owner back to 1000 (`default`)
+gives uid 1000 its rewriting back at the next start, and takes it from the other uid.
+
+The owner is per machine: `machine.json` `share_owner_uid`, `share_owner_gid` (schema 24, written only when set, each 1
+to 60000; 0, 65534 and anything else refused; missing means 1000, a Linux guest's usual first user). Configure → Sharing
+→ "Owner in the machine" changes it (Save sends `lord-vm --set DIR --share-owner UID:GID`, `default` for 1000); while the
+machine runs, `lord.vm.shareOwner(dir, uid, gid)` runs `lord-vm --share-owner DIR UID:GID`, which goes to the running
+lord-vm (`VM_OWNER`, a and b the ids, both 0 for the default, each checked 1 to 60000 in `vm_msg_valid`), and that one
+writes `machine.json`. It takes effect at the next start, when virtiofsd is started again. **The suggestion:** the
+agent's transfer mount script (`xferguest.h`, run by qemu-guest-agent at each start) now answers `mounted` followed by
+` UID:GID` for each guest person (uid 1000 to 59999 with a login shell, at most 12). When exactly one of them has a uid
+other than 1000 and isn't the owner yet (`vfs_owner_suggest`), lord-vm tells the machine's window once per run
+(`VM_NOTICE` `VMN_OWNER`, code the uid, text "UID:GID"), and the window asks "The user with ID 1001 in this machine can't
+change what they save in the transfer folder. Make them the owner?" with Use and Restart (writes it, shuts the guest
+down and starts it again) and Not Now. Nothing changes without the person's answer, and two or more such users get no
+guess. lord-vm asks virtiofsd's `--help` once per start whether it knows `--translate-uid` and `--translate-gid`; one
+without them gets the command line from before (no translations) and lord-vm logs that a guest user of another uid
+can't create files there (it would otherwise end on the unknown option while lord-vm holds its socket, and the folder
+would be dead).
+
+**Measured on 2026-12-20** (virtiofsd 1.13.2, a Debian 13 guest under KVM started by lord-vm on a Debian 13 test VM, host
+account uid 1000, the transfer folder writable). Without translations a guest user of uid 1001 got "Invalid argument" on
+`echo >`, `cp`, `mkdir` and `cp -r`. With the squash alone: create, copy, delete and make again worked; `>>` and a file
+inside its own folder were refused. With the owner 1001 (`host:` plus the squash): uid 1001 created, rewrote, made
+folders with files in them, `cp -r` and `chmod`; uids 1000 and 1002 created and deleted files but couldn't rewrite them
+nor fill their folders; root created and changed owners; every file on this computer stayed the account's, and its files
+showed as 1001 in the guest. A virtiofsd whose `--help` lacks the options (a stand-in) got the old command line and the
+log line, and the machine started with the folder. The setting and the suggestion were checked on the same kind of guest
+with the guest agent on: the setting's refusals (0, 65534, 60001, 2^32−1, -1, a missing gid, a word); one person (1000):
+no offer and the squash alone; a second person 1001 (and a `nologin` 1005, left out): the agent answered both and lord-vm
+offered 1001 (`VMN_OWNER`); `lord-vm --share-owner DIR 1001:1001` while it ran wrote `machine.json` through `VM_OWNER`
+(65534 refused); the next start gave virtiofsd `host:1000:1001:1` before each squash and offered nothing. The window's
+Use and Restart (button, `lord.vm.shareOwner`, the shutdown and the start again) is covered by the theme build and
+`vm_model_test.mjs` only, not yet run on a desktop. Tests: `build/vmvfsargs-test` (the exact arguments and order, `host:` left out when G is
+UID, the owner's range, only this account's ids on the host side, the `--help` check, the suggestion's parsing),
+`build/xferguest-test` (the people list), `build/vm-test` (schema 24), `vm_model_test.mjs`, `tests/vm_share_boot.sh`.
 
 *When a virtiofsd ends while the machine runs* (killed, crashed; *in development*, the agent kill tests of 12): QEMU can't
 be given a new vhost-user connection for a device it lost, so the folder is gone from the guest until the machine starts
@@ -3290,15 +3363,23 @@ machine"; read-only otherwise), served by its own virtiofsd exactly as 6.7's (sa
 same sandbox, same cgroup leaf, the descriptor and not the path), and its device is always on PCI slot `0xf` whatever the
 person's own shares are.
 
-- **On for new machines** (`vm_machine_defaults`: create, import), switchable in Configure → Sharing ("Transfer folder") and with
-  `lord-vm --set DIR --transfer on|off`. `machine.json` schema 7 `"transfer"`; a file without it reads as off, so a machine made
+- **On for new machines that have the guest agent** (`vm_machine_defaults`: create, import; since 0.8.10.3 `--create` turns it
+  off for a Linux machine made without the agent, #498), switchable in Configure → Sharing ("Transfer folder") and with
+  `lord-vm --set DIR --transfer on|off`. **It needs the guest agent**: a Linux guest mounts it through qemu-guest-agent, so with the
+  agent off it never showed up in the guest (#498), and a Windows guest's VirtIO-FS service is set up through it.
+  Configure pairs the two switches (the folder on turns the agent on; the agent off turns the folder off; `model.js`
+  `channelSet`, also for Security's "Guest can see"), and `lord-vm --set` does the same (`vm_transfer_agent_pair`, machine.c:
+  `--transfer on` turns the agent on, `--agent off` turns the folder off, both at once are refused; `vm-test`,
+  `vm_model_test.mjs`). A Windows machine keeps only the first rule: its VirtIO-FS service, once set up and made
+  Automatic through the agent, serves the drive with the agent off. A machine made before with the folder on and the agent off keeps them until it is changed; its
+  window's menu says the agent is off (#508). `machine.json` schema 7 `"transfer"`; a file without it reads as off, so a machine made
   before keeps its hardware. Like the shares it is a device: it changes only with the machine off and never while a state is
   saved (`--set` refuses); `suspend.json` records whether the saved state had the device, and a resume uses that, not
   `machine.json`. Without virtiofsd installed a machine starts without it (logged) instead of failing. A person's share can't use
   the tag `LordOS` while the transfer folder is on (`vm_machine_check`; Configure picks another tag).
 - **Where:** `vm_transfer_path` (machine.c). At each start `lord-vm` makes `<library>/Transfer` (0700) and the machine's folder
-  in it (0777: virtiofsd can't take the guest's uids, so this lets a guest person with another uid than this account's write
-  there; nothing outside the 0700 parent reaches it), then checks both are real folders of this account and opens the folder
+  in it (0777, so a guest person other than the machine's owner in the guest may create files there, with the uid
+  translation of 6.7, "Who owns what the guest writes"; nothing outside the 0700 parent reaches it), then checks both are real folders of this account and opens the folder
   without following a link at any step (`open_share`).
 - **Follows its machine's folder** (6.26, in development): a rename with the machine off moves `Transfer/<old>` to `Transfer/<new>` with
   its owner record. One left behind (a machine folder renamed by hand, a rename stopped between its two steps) joins its

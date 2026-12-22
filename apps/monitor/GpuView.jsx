@@ -135,9 +135,10 @@ function cardTiles(tr, c, P, accent, compact) {
   return compact ? tiles.slice(0, 5) : tiles;
 }
 
-function subLine(c, caps) {
+// the driver's name; nouveau says it is the free driver, so a card on it reads as fine, not as a missing driver (#457)
+function subLine(tr, c, caps) {
   const mesa = mesaVersion(caps?.libs);
-  return [c.driver, c.driver === 'nvidia' ? c.nv?.driver : mesa ? `Mesa ${mesa}` : '', c.slot, c.vram?.total ? formatBytes(c.vram.total) : ''].filter(Boolean).join(' · ');
+  return [c.driver === 'nouveau' ? tr('monitor.gpu.freeDriver', { driver: c.driver }) : c.driver, c.driver === 'nvidia' ? c.nv?.driver : mesa ? `Mesa ${mesa}` : '', c.slot, c.vram?.total ? formatBytes(c.vram.total) : ''].filter(Boolean).join(' · ');
 }
 
 function Header({ c, view, compact, onDetails }) {
@@ -150,7 +151,7 @@ function Header({ c, view, compact, onDetails }) {
       <GCard style={{ gap: 6 }}>
         <View style={{ minWidth: 0 }}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', textAlign: 'start' }}>{gpuLabel(tr, c)}</Text>
-          <Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{subLine(c, view.caps)}</Text>
+          <Text style={{ fontSize: 11, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{subLine(tr, c, view.caps)}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap' }}>{tiles.map((x) => <Tile key={x.k} {...x} />)}</View>
       </GCard>
@@ -161,7 +162,7 @@ function Header({ c, view, compact, onDetails }) {
       <View style={{ width: 12, height: 38, borderRadius: 3, backgroundColor: VENDOR[c.driver] || t.accent }} />
       <View onClick={onDetails} style={{ width: 228, minWidth: 0, flexShrink: 0 }}>
         <Text style={{ fontSize: 16, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{gpuLabel(tr, c)}</Text>
-        <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35, marginTop: 2, textAlign: 'start' }}>{subLine(c, view.caps)}</Text>
+        <Text style={{ fontSize: 11, color: t.textDim, lineHeight: 1.35, marginTop: 2, textAlign: 'start' }}>{subLine(tr, c, view.caps)}</Text>
         <Text style={{ fontSize: 11, color: t.accent, marginTop: 2, textAlign: 'start' }}>{tr('monitor.gpu.v.details')}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 7, justifyContent: 'flex-end' }}>{tiles.map((x) => <Tile key={x.k} {...x} />)}</View>

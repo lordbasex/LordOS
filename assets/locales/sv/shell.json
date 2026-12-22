@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Om du inte sparar dem går de förlorade.",
   "unsavedClose.discard": "Spara inte",
   "unsavedClose.cancel": "Avbryt",
-  "unsavedClose.save": "Spara"
+  "unsavedClose.save": "Spara",
+  "widgets.color": "Färg",
+  "widgets.color.default": "Standard",
+  "widgets.color.accent": "Accentfärg",
+  "widgets.color.blue": "Blå",
+  "widgets.color.purple": "Lila",
+  "widgets.color.pink": "Rosa",
+  "widgets.color.red": "Röd",
+  "widgets.color.orange": "Orange",
+  "widgets.color.yellow": "Gul",
+  "widgets.color.green": "Grön",
+  "widgets.color.teal": "Blågrön",
+  "widgets.color.graphite": "Grafit"
 }

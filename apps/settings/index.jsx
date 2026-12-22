@@ -307,7 +307,7 @@ function AddLanguage({ langs, have, all, count, onAdd, onPick, escCleared }) {
   const t = useTheme();
   const { t: tr, lang } = useLocale();
   const [missing, setMissing] = useState(null);
-  const local = (id) => tOptional(`languages.${id.split('-')[0]}`);
+  const local = (id) => tOptional(`languages.${id}`) || tOptional(`languages.${id.split('-')[0]}`);   // es-ES: «Español de España»
   const ready = langs.filter((l) => all || !have.includes(l.id)).map((l) => ({ id: l.id, name: l.name, english: l.english, local: local(l.id),
     right: have.includes(l.id) ? tr('settings.lang.inList') : l.user ? tr('settings.lang.pack') : l.partial ? tr('settings.lang.partial') : '' }));
   // zh is listed while neither zh-Hans nor zh-Hant is installed

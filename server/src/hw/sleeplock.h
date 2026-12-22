@@ -15,6 +15,7 @@
 #define LORD_HW_SLEEPLOCK_H
 
 void   sleeplock_start(void);           /* after sysbus_start */
+int    sleeplock_running(void);         /* started (on the system bus): it hears the wake itself */
 void   sleeplock_lock_sent(void);       /* lord.session.lock() sent a lock (js_sys.c) */
 void   sleeplock_monitor_taken(void);   /* RP_UNDISPLAY: lord-sessiond took the monitor (main.c) */
 double sleeplock_timeout(double now_ms);/* ms until the inhibitor must be let go anyway, or -1 */

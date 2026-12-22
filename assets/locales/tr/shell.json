@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Kaydetmezseniz değişiklikler kaybolur.",
   "unsavedClose.discard": "Kaydetme",
   "unsavedClose.cancel": "Vazgeç",
-  "unsavedClose.save": "Kaydet"
+  "unsavedClose.save": "Kaydet",
+  "widgets.color": "Renk",
+  "widgets.color.default": "Varsayılan",
+  "widgets.color.accent": "Vurgu rengi",
+  "widgets.color.blue": "Mavi",
+  "widgets.color.purple": "Mor",
+  "widgets.color.pink": "Pembe",
+  "widgets.color.red": "Kırmızı",
+  "widgets.color.orange": "Turuncu",
+  "widgets.color.yellow": "Sarı",
+  "widgets.color.green": "Yeşil",
+  "widgets.color.teal": "Turkuaz",
+  "widgets.color.graphite": "Grafit"
 }

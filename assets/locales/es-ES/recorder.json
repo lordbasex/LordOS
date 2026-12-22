@@ -1,0 +1,22 @@
+{
+  "folder": "Grabaciones",
+  "name": "Grabación {date} {time}",
+  "all": "Todas las grabaciones",
+  "empty": "Todavía no hay grabaciones",
+  "hint": "Pulsa el botón rojo (o R) para grabar con el micrófono",
+  "denied": "Grabadora no tiene permiso para usar el micrófono",
+  "play": "Reproducir",
+  "pause": "Pausa",
+  "rename": "Renombrar",
+  "trim": "Recortar",
+  "cancelTrim": "Cancelar recorte",
+  "saveTrim": "Guardar recorte",
+  "trimmed": "recortada",
+  "export": "Exportar como",
+  "exportBtn": "Exportar",
+  "working": "Exportando…",
+  "exported": "Se guardó «{name}»",
+  "exportError": "No se pudo exportar",
+  "renameError": "No se pudo renombrar (¿ya existe ese nombre?)",
+  "emptyTitle": "Elige o haz una grabación"
+}

@@ -24,6 +24,7 @@ import { firewall, firewallState, monitor } from './monitor.js';
 import { wm } from './windows.js';
 import { useLauncherApps } from './apps.js';
 import { COMPONENTS, vmIdOf, componentLabel } from './netmodel.js';
+import { netItemLines, netItemSideBySide } from './menubarmodel.js';
 
 const SAMPLES = 300;                    // one per second: the last five minutes
 // What the bar shows ({ rx, tx } as short text): it changes only when the rounded rates do, so an
@@ -207,10 +208,18 @@ function NetStatusItem({ color, height }) {
   if (s?.monitor?.menuItem !== true) return null;
   return (
     <View ref={btn} onClick={() => setOpen((o) => !o)} style={{ height, paddingHorizontal: 6, justifyContent: 'center', direction: 'ltr' }}>
-      <View style={{ width: 44 }}>
-        <Text style={{ fontSize: 9, lineHeight: 1.05, color, fontFamily: 'monospace', textAlign: 'end' }}>{`↑${st.tx}`}</Text>
-        <Text style={{ fontSize: 9, lineHeight: 1.05, color, fontFamily: 'monospace', textAlign: 'end' }}>{`↓${st.rx}`}</Text>
-      </View>
+      {/* (GitHub #476) stacked in two small lines, or side by side in one larger line (Settings → Privacy → Monitor) */}
+      {netItemSideBySide(s) ? (
+        <View style={{ width: 92 }}>
+          <Text style={{ fontSize: 11, color, fontFamily: 'monospace', textAlign: 'end', whiteSpace: 'nowrap' }}>{netItemLines(st, true)[0]}</Text>
+        </View>
+      ) : (
+        <View style={{ width: 44 }}>
+          {netItemLines(st, false).map((line, i) => (
+            <Text key={i} style={{ fontSize: 9, lineHeight: 1.05, color, fontFamily: 'monospace', textAlign: 'end' }}>{line}</Text>
+          ))}
+        </View>
+      )}
       {open && (
         <Overlay panel anchor={btn}>
           <View ref={panel} style={{ ...statusPanelAt(btn), borderRadius: th.menuRadius || 10, backgroundColor: popupBg(th),

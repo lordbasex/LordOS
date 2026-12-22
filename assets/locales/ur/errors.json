@@ -1080,6 +1080,8 @@
   "android.micFailed": "Android کی مائیکروفون ترتیب بدلی نہیں جا سکی",
   "android.othersRunning": "اس کمپیوٹر پر کوئی اور Android استعمال کر رہا ہے",
   "android.removeFailed": "Android کا ڈیٹا ہٹایا نہیں جا سکا",
+  "android.pkgBusy": "کوئی اور پروگرام سافٹ ویئر انسٹال کر رہا ہے یا ہٹا رہا ہے۔ کچھ نہیں ہٹایا گیا: اس کے ختم ہونے پر دوبارہ کوشش کریں۔",
+  "android.removePending": "Android کا ڈیٹا ہٹا دیا گیا، لیکن اس کا سسٹم نہیں ہٹ سکا: کوئی اور پروگرام سافٹ ویئر انسٹال کر رہا ہے یا ہٹا رہا ہے۔ اس کے ختم ہونے پر \"Android مکمل طور پر ہٹائیں\" دوبارہ دبائیں۔",
   "android.notInstalled": "Android سپورٹ انسٹال نہیں ہے",
   "android.badPerson": "Android صرف لوگوں کے اکاؤنٹس کے لیے ہے",
   "android.noSpace": "Android ڈاؤن لوڈ کرنے کے لیے کافی خالی جگہ نہیں ({need} GB درکار)",

@@ -1123,5 +1123,17 @@
   "unsavedClose.body": "Wenn du sie nicht sicherst, gehen sie verloren.",
   "unsavedClose.discard": "Nicht sichern",
   "unsavedClose.cancel": "Abbrechen",
-  "unsavedClose.save": "Sichern"
+  "unsavedClose.save": "Sichern",
+  "widgets.color": "Farbe",
+  "widgets.color.default": "Standard",
+  "widgets.color.accent": "Akzentfarbe",
+  "widgets.color.blue": "Blau",
+  "widgets.color.purple": "Lila",
+  "widgets.color.pink": "Rosa",
+  "widgets.color.red": "Rot",
+  "widgets.color.orange": "Orange",
+  "widgets.color.yellow": "Gelb",
+  "widgets.color.green": "Grün",
+  "widgets.color.teal": "Türkis",
+  "widgets.color.graphite": "Graphit"
 }
