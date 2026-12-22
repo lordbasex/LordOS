@@ -3900,7 +3900,8 @@ development*, "Machines to 100 %"):
   **Pause All**; the library's toolbar has it too while on battery (`batteryNotice`).
 - **Start with the session** (Configure → Startup and shutdown): the machine starts without a window once the desktop is up, through
   the budget like any start. The list is `settings.json`'s `machinesAtLogin` (machine ids, at most 8), which apps can't write
-  (lord.fs's protected list), so an app can't make a machine start at login. A group's members start with their group, not here.
+  (lord.fs's protected list), so an app can't make a machine start at login. Once per session: a theme switch doesn't start
+  again one that was turned off meanwhile (`SESSIONS.md`, "What starts at login"). A group's members start with their group, not here.
 - **Pause while I'm away** (the same section; `app.json` `autoPause`): after 10 minutes without keyboard or mouse the machine pauses,
   and resumes on the next input; one the person paused stays paused (`awayStep`).
 

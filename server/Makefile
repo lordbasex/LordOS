@@ -101,6 +101,8 @@ SRC += $(FW_SRC)
 SRC += src/ui/js_guestwin.c
 # Files' search by name in slices on fsasync.c's workers (src/fssearch.c: lord.fs.searchAsync)
 SRC += src/fssearch.c
+# What starts with the session starts once (src/loginonce.c: lord.login)
+SRC += src/loginonce.c src/ui/js_login.c
 # The machines command's session channel (ui/js_vmcli.c, vm/vmcli.c): start and open a machine as the Machines app does
 SRC += src/ui/js_vmcli.c src/vm/vmcli.c
 # Machines' pictures the desktop's GPU can't import (an Intel GVT-g machine's Y-tiled dmabufs): read on their own render node
@@ -492,7 +494,7 @@ all: $(ALL)
 # every prerequisite of `test` is done, tests/run_suites.sh runs them (a few seconds) and fails if any
 # fails; a suite whose tool or data isn't installed says "skipped: needs X". `make test-full` adds the
 # helpers (lord-media, lord-doc), the sandbox (Landlock kernel) and the HarfBuzz comparison.
-test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
+test: build/lord-claude-status build/popup-client build/focusback-client build/wlperf-client build/syncobj-client build/wltiming-client build/syncobj-kernel-test build/guestwin-client build/lordos-guest build/vt-dump build/vt-ring-test build/vt-keys-test build/shake-test build/term-secret-test build/term-guest-test build/term-capture-test build/shape-test build/bidi-test build/ime-test build/thbrk-test build/sound-test build/wasm-test build/net-test build/wasm-js-test build/pkg-test build/pkg-asan-test build/browserprefs-test build/lord-browser-prefs build/fsops-test build/droidshare-test build/portal-check-test build/fsasync-test build/fssearch-test build/netcache-test build/bgsave-test build/fswatch-test build/loginonce-test build/sign-test build/mmdb-test build/canvas-test build/arcpath-test build/ipp-test build/tp-test build/media-test build/imgops-test
 	@sh tests/run_suites.sh
 test-full: test build/sandbox-test build/doc-test $(filter build/lord-media build/lord-doc build/lord-ocr build/lord-tts,$(ALL))
 	@sh tests/run_suites.sh full
@@ -1166,6 +1168,9 @@ build/fsasync-test: tests/fsasync_test.c src/fsasync.c src/fsasync.h src/fsops.c
 build/droidshare-test: tests/droidshare_test.c src/droid/droidshare.c src/droid/droidshare.h src/fsops.c src/fsops.h src/sec/json.c src/sec/json.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DDROIDSHARE_TEST -o $@ tests/droidshare_test.c src/droid/droidshare.c src/fsops.c src/sec/json.c -lpthread
 # lord.fs.watch / unwatch (desktop icons, Files): coalesced, name-free folder changes, the limit and the refusals
+build/loginonce-test: tests/loginonce_test.c src/loginonce.c src/loginonce.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/loginonce_test.c src/loginonce.c
 build/fswatch-test: tests/fswatch_test.c src/fswatch.c src/fswatch.h src/fsops.c src/fsops.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DFSWATCH_TEST -o $@ tests/fswatch_test.c src/fswatch.c src/fsops.c -lpthread
 # touchpad driver (src/tp): gestures of the simulated touchpad (../tests/touchpad-sim) → what's recognized

@@ -185,7 +185,8 @@ setLinuxPlacement((dockId) => {
   return { frame: fit(c.entry.f), desktop: desktopAt(c.entry.desk || 0), then: (id) => afterOpen(id, c.entry) };
 });
 
-// Launched by a restore: Open at Login leaves these alone (sdk/dock.js).
+// Brought back by a restore: Open at Login leaves these alone (sdk/dock.js), also the ones whose turn hasn't come yet (the
+// restore opens one every STAGGER_MS, and Open at Login runs in the middle of a long one).
 export const restoredIds = new Set();
 
 // A browser brings back its own windows from one launch (the action below); with that off, each
@@ -210,11 +211,11 @@ function restore(list, active = 0) {
   // still waiting for the answer about the ask-first apps: the saved list stays as it was until then
   const finish = () => { if (askStore.get()) return; hold = false; lastJson = ''; schedule(); };
   if (!steps.length) { finish(); return; }
+  for (const s of steps) restoredIds.add(s.entry.id);
   let i = 0;
   const step = () => {
     const { entry: e, launch } = steps[i++];
     const p = parseDockId(e.id);
-    restoredIds.add(e.id);
     try {
       // a Linux app (desktop:), a web app (web:) or a Flatpak app (flatpak:) isn't a LordOS app: it is launched as a
       // Dock click, and its window takes its saved place, activity and state when it arrives (setLinuxPlacement above)

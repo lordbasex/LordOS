@@ -264,6 +264,7 @@ EOF
     run "bgsave-test (#250: saves off the interface's thread)" build/bgsave-test
     run "fonts-cache-test (QA ws229: the font catalog's cache, its first scan on a thread)" build/fonts-cache-test
     run "fswatch-test" build/fswatch-test
+    run "loginonce-test (what starts with the session starts once)" build/loginonce-test
     if have node; then run "fs-watch-sdk-test (sdk/fs.js watch)" node tests/fs_watch_sdk_test.mjs; fi
     if have node; then run "desk-icons-watch-test (sdk/deskicons.js follows the Desktop folder)" node tests/desk_icons_watch_test.mjs; fi
     run "sign-test" build/sign-test
@@ -696,6 +697,14 @@ EOF
         0) ok "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)" ;;
         77) skip "theme-switch-fails" "build/lord-server (make)" ;;
         *) bad "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # what starts with the session (Open at Login, the machines) starts once: not at a theme switch, a language change or
+    # after a crash, again after a log out (QA 0.8.10.3 R3)
+    TMPDIR=$T sh tests/loginonce_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "loginonce-headless (tests/loginonce_headless.sh, headless lord-server)" ;;
+        77) skip "loginonce-headless" "build/lord-server (make), node with esbuild (npm install)" ;;
+        *) bad "loginonce-headless (tests/loginonce_headless.sh, headless lord-server)"; cat "$T/out" ;;
     esac
     # a task the watchdog stopped in a timer, a render, a commit's mutations, a layout and a passive effect: the shell
     # draws on (2026-12-06, the clock frozen after a memory stall)
@@ -1625,7 +1634,8 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-share-wake-scene (sdk/androidsharepick.jsx, sdk/androidshare.js: the share keeps Android awake)" node tests/menubar_test.mjs android_share_wake_scene.mjs
         run "android-offer-scene (sdk/androidsys.js, apps/settings/Android.jsx: Android offered only where it is, RC1-01)" node tests/menubar_test.mjs android_offer_scene.mjs
-    else skip "android-share-wake-scene, android-offer-scene" "node and the repository's node_modules (npm install)"; fi
+        run "android-entries-scene (sdk/androidwatch.js: Settings, the launcher, the Dock and the Store follow Android's entries, R5)" node tests/menubar_test.mjs android_entries_scene.mjs
+    else skip "android-share-wake-scene, android-offer-scene, android-entries-scene" "node and the repository's node_modules (npm install)"; fi
     # (Claude Security F1, 2026-12-21) Settings → Android's microphone is the person's at every Hands level, full included
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs

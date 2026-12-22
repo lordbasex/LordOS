@@ -241,6 +241,29 @@ In development (the latest release is 0.8.10.2-beta).
   headless scenes `settings_appearance_scene` and `settings_appearance_narrow_scene`, which click the card itself now.
 
 ### Fixed
+- **A theme switch no longer opens the "Open at Login" apps again (QA of 0.8.10.3, R3; an old bug).** The interface's
+  JavaScript starts again at every theme switch, and `sdk/dock.js` opened the login apps each time it started (3 of 3
+  switches in QA: a new Terminal some 3 s after each). The machines that start with the session did the same: one the
+  person had turned off started again. Now lord-server keeps what is left to start, per session (`lord.login`,
+  `server/src/loginonce.c`, `sdk/loginonce.js`): the login takes the list once and each app or machine is taken off it
+  before it starts. The mark survives a theme switch, a language change and lord-server dying
+  (`$XDG_RUNTIME_DIR/lordos/login-started`, 0600, in memory), and goes when the session ends (a log out, Restart, Shut
+  Down) or the computer loses power. An app or a machine turned on during the session waits for the next login instead of
+  starting at the next theme switch. The mark never says what may start: only what `settings.json` still lists starts, and
+  neither an isolated app nor a community theme can read or write it. Machines' quiet request for `/dev/kvm` is really
+  once per session too. Also fixed: with many windows coming back at the login, an app that was also in Open at Login
+  opened twice when its turn came after the first 3 s. Tests: `build/loginonce-test` (22 checks) and
+  `tests/loginonce_headless.sh` (the real Flow and Classic, 8 checks; 5 fail without the change).
+- **Android: the lists of apps follow Android's own at once (QA of 0.8.10.3, R5; in development).** After Android was
+  removed, turned on again and started, a Settings → Android page left open kept listing the old Android's apps, which
+  didn't open, though `lord-droid-wm` had removed their entries: nothing read the folder again until the page was opened
+  anew. Now that folder is watched while Android runs (`sdk/androidwatch.js`, `lord.fs.watch`: read-only, no polling) and
+  the list is read when Android starts and stops, so Settings, every launcher, the Dock and Store → Installed drop an
+  app that went and show one installed inside Android. Where the folder can't be watched (a home on the network) it
+  is read when Android's state changes. The Store's Android page follows the same list, and its record of what it had
+  installed (`installed.tsv`), which outlived the removal, is forgotten once the person's Android data is gone
+  (`asj_forget_installed`, never while a job writes it). Tests: `android_entries_scene.mjs` (18 checks, 12 fail without the
+  change) and 5 more in `astore-test`.
 - **Shutting down is as fast as in 0.8.8 again (#500).** Measured on installed systems (the 0.8.8 and 0.8.10.2 OVA disks
   in QEMU, 4 vCPU, 4 GB, std VGA), from the Enter on Shut Down to the power-off, medians: with six LordOS apps open 0.95 s
   in 0.8.8, 1.28 s in 0.8.10.2 and 0.96 s with this change (8 runs each); with 1.2 GB of the session's memory in the
