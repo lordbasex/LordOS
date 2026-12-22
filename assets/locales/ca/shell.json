@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "S’està copiant a l’escriptori…",
   "deskIcons.desktop": "Escriptori",
   "deskIcons.disconnect": "Desconnecta",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Copia aquí",
   "deskIcons.dropFailed": "No s’ha pogut copiar a l’escriptori: {error}",
   "deskIcons.dropMove": "Mou aquí",

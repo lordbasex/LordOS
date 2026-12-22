@@ -41,6 +41,22 @@ In development (the latest release is 0.8.10.2-beta).
   `tests/hands_deny_test.mjs`, and `docs/HANDS.md` "The camera and the microphone".
 
 ### Added
+- **The desktop's Home, Trash and disks have icons of their own (GitHub #410, in development).** They were on the
+  desktop since 0.8.10 but as a folder with a small house, a line drawing of a bin that never looked full, and one same
+  outline for every disk. Now Home is the blue folder with a large house; the Trash is the Dock's, empty or full; and
+  each disk shows what it is: internal, external, USB stick (a USB disk of up to 300 GB; the kernel doesn't say which),
+  memory card, disc, disk image or network place. A disk with a system on it carries a small mark and the system's name
+  after the disk's: a terminal prompt for Linux, the crown for LordOS, and marks of LordOS's own for the others. All are LordOS's own drawings (`assets/brand/desktop/*.svg`, rendered by `tools/gen-desktop-icons.sh`),
+  the same in light and dark; no other system's logo is used (`docs/TRADEMARKS.md`). The system is told only from what
+  `lord.disks.list()` already gave Files and Disks (partition types and labels, `sdk/diskicon.js`): Linux by
+  the root partition type, a distribution's label or the first large Linux partition of a disk a computer starts from,
+  the others by the recovery or boot partitions only their installers make; nothing on the disk is opened, and a disk that merely
+  uses NTFS, exFAT or APFS gets no mark. Settings → Desktop & Dock → Desktop Icons has **External disks** and **Internal
+  disks** apart; until you choose, internal ones follow the old Disks switch, so nothing appears or goes by itself. The
+  desktop also stops drawing its icons again every 5 s while a mounted disk is being written to (their free space was
+  part of the comparison). In the SDK (`DesktopPlaceIcon`, `diskIconOf`), so every desktop style has them, and a style
+  pack can bring its own. No new root action, broker verb, helper or library. Tests: `tests/diskicon_test.mjs`, two
+  more checks in `tests/desk_icons_model_test.mjs`, and `tests/desk_places_scene` (headless, over made-up disks).
 - **Minimize on click for the Dock and the taskbar (GitHub #427, in development).** A new switch in Settings → Desktop &
   Dock, **Minimize on click**, off by default. On, a click on the icon of the app in front (the focused window is one of
   its windows) minimizes every one of its windows on the desktop in view, not just one, so the whole app steps aside; a

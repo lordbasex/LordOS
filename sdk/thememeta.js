@@ -39,7 +39,7 @@
 //                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
 //                  without unknown or repeated names, or null when theme.json has no such field (then only the
 //                  universal ones are shown: themeSupports)
-//   desktopIcons   { default: bool, places: ['home' | 'trash' | 'drives' | 'network'] }: whether the desktop shows the
+//   desktopIcons   { default: bool, places: ['home' | 'trash' | 'drives' | 'internal' | 'network'] }: whether the desktop shows the
 //                  Desktop folder's icons for a user who never chose (sdk/deskiconsmodel.js), and which places. Settings
 //                  → Desktop & Dock shows the switch for a style that draws them ("desktopIcons" in "supports")
 //

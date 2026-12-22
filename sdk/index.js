@@ -274,6 +274,8 @@ export { createJobQueue } from './jobqueue.js';
 // (sdk/deskicons.jsx, its API for theme authors is at the top), the runtime (sdk/deskicons.js) and the model
 // (sdk/deskiconsmodel.js)
 export { DesktopIcons, desktopIconsMenuItems, deskDropTarget, dropOnDesktop, deskIconDrag, deskSelection, deskIconsShown } from './deskicons.jsx';
+export { DesktopPlaceIcon } from './placeicons.jsx';
+export { diskIconOf } from './diskicon.js';
 export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFolder, useDeskFolder, resolveDeskFolder, addToDesktop, removeFromDesktop, launcherIdOfApp } from './deskicons.js';
 export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';

@@ -1048,6 +1048,7 @@
   "deskIcons.copying": "Копіювання на робочий стіл…",
   "deskIcons.desktop": "Робочий стіл",
   "deskIcons.disconnect": "Від’єднатися",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Копіювати сюди",
   "deskIcons.dropFailed": "Не вдалося скопіювати на робочий стіл: {error}",
   "deskIcons.dropMove": "Перемістити сюди",

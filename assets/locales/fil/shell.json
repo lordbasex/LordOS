@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Kinokopya sa desktop…",
   "deskIcons.desktop": "Desktop",
   "deskIcons.disconnect": "Idiskonekta",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Kopyahin Dito",
   "deskIcons.dropFailed": "Hindi makopya sa desktop: {error}",
   "deskIcons.dropMove": "Ilipat Dito",

@@ -1041,6 +1041,7 @@
   "deskIcons.copying": "Kopioidaan työpöydälle…",
   "deskIcons.desktop": "Työpöytä",
   "deskIcons.disconnect": "Katkaise yhteys",
+  "deskIcons.diskSystem": "{name} ({system})",
   "deskIcons.dropCopy": "Kopioi tähän",
   "deskIcons.dropFailed": "Kopiointi työpöydälle epäonnistui: {error}",
   "deskIcons.dropMove": "Siirrä tähän",
