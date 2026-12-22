@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Chỉ máy tính này",
   "cfg.portOpen.lan": "Mạng",
   "cfg.portRemove": "Xóa",
+  "cfg.portNotePlaceholder": "Ghi chú (không bắt buộc), ví dụ SSH",
   "cfg.portsNone": "Chưa chuyển tiếp cổng nào.",
   "cfg.portsAdd": "Thêm cổng",
   "cfg.portsNote": "Một cổng chuyển tiếp của máy tính này dẫn tới một cổng của máy ảo: kết nối tới 127.0.0.1 và cổng của máy tính này. Cổng từ 1024 trở lên.",

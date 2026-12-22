@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Bara den här datorn",
   "cfg.portOpen.lan": "Nätverket",
   "cfg.portRemove": "Ta bort",
+  "cfg.portNotePlaceholder": "Kommentar (valfritt), till exempel SSH",
   "cfg.portsNone": "Ingen port vidarebefordras.",
   "cfg.portsAdd": "Lägg till en port",
   "cfg.portsNote": "En vidarebefordrad port på den här datorn leder till en port på maskinen: anslut till 127.0.0.1 och datorns port. Portar från 1024.",

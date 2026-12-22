@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Nur dieser Computer",
   "cfg.portOpen.lan": "Das Netzwerk",
   "cfg.portRemove": "Entfernen",
+  "cfg.portNotePlaceholder": "Kommentar (optional), zum Beispiel SSH",
   "cfg.portsNone": "Kein Port wird weitergeleitet.",
   "cfg.portsAdd": "Port hinzufügen",
   "cfg.portsNote": "Ein weitergeleiteter Port dieses Computers führt zu einem Port der Maschine: Verbinde dich mit 127.0.0.1 und dem Port dieses Computers. Ports ab 1024.",

@@ -550,6 +550,7 @@
   "gpu.driver.nouveau": "Grafis NVIDIA",
   "gpu.driver.nvidia": "Grafis NVIDIA",
   "gpu.driver.other": "Grafis ({driver})",
+  "gpu.freeDriver": "{driver} (driver bebas)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Pemakaian terbanyak: {app} ({v} %)",
   "gpu.fan.title": "Kipas kartu grafis",

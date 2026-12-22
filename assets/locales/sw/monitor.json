@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "Michoro ya NVIDIA",
   "gpu.driver.nvidia": "Michoro ya NVIDIA",
   "gpu.driver.other": "Michoro ({driver})",
+  "gpu.freeDriver": "{driver} (kiendeshi huria)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Matumizi zaidi: {app} ({v} %)",
   "gpu.fan.title": "Feni ya kadi ya michoro",

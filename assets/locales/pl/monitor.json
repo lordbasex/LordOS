@@ -580,6 +580,7 @@
   "gpu.driver.nouveau": "Grafika NVIDIA",
   "gpu.driver.nvidia": "Grafika NVIDIA",
   "gpu.driver.other": "Grafika ({driver})",
+  "gpu.freeDriver": "{driver} (wolny sterownik)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Najwięcej używa: {app} ({v} %)",
   "gpu.fan.title": "Wentylator karty graficznej",

@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "Γραφικά NVIDIA",
   "gpu.driver.nvidia": "Γραφικά NVIDIA",
   "gpu.driver.other": "Γραφικά ({driver})",
+  "gpu.freeDriver": "{driver} (ελεύθερο πρόγραμμα οδήγησης)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Μεγαλύτερη χρήση: {app} ({v} %)",
   "gpu.fan.title": "Ανεμιστήρας κάρτας γραφικών",

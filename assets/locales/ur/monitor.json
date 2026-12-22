@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA گرافکس",
   "gpu.driver.nvidia": "NVIDIA گرافکس",
   "gpu.driver.other": "گرافکس ({driver})",
+  "gpu.freeDriver": "{driver} (آزاد ڈرائیور)",
   "gpu.more": "+{n}",
   "gpu.topApp": "سب سے زیادہ استعمال: {app} ({v} %)",
   "gpu.fan.title": "گرافکس کارڈ کا پنکھا",

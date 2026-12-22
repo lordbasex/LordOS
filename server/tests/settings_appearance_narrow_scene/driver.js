@@ -86,9 +86,9 @@
       const h = hero();
       const card = ids((x) => x === cur.name).find((id) => !h || !within(id, h.panel));
       if (card) {
-        // the card lifts under the pointer and says See How It Looks: a click there picks it
+        // the card lifts under the pointer: a click picks it
         const b = box(card); ev('move', card, b[0] + b[2] / 2, b[1] + b[3] / 2); await sleep(600);
-        await click(ids((x) => x === t('appearance.seeHow'))[0] || card);
+        await click(card);
         picked = cur;
       }
     }

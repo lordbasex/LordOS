@@ -78,12 +78,9 @@
     const card = textId('Meridian');
     step('Meridian\'s card with Install, Celeste\'s with what it needs', !!card && has(t('appearance.install')) && !!textId('Celeste'));
     if (card) { hover(card); await sleep(600); }
-    step('the card lifts and says See How It Looks', has(t('appearance.seeHow')));
     await shot('category-minimal');
-    // a click selects it into the hero
-    const pic = card ? P.parent.get(card) : null;
-    const target = textId(t('appearance.seeHow')) || card;
-    if (target) click(target);
+    // a click selects it into the hero (the card only lifts under the pointer: no label over its picture, GitHub #530)
+    if (card) click(card);
     await sleep(800);
     step('Meridian in the hero: Community, Not installed, Install', has(t('appearance.communityBadge')) && has(t('appearance.notInstalled')) && has(t('appearance.install')));
     await shot('hero-meridian');

@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA graphics",
   "gpu.driver.nvidia": "NVIDIA graphics",
   "gpu.driver.other": "Graphics ({driver})",
+  "gpu.freeDriver": "{driver} (libreng driver)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Pinakamaraming gamit: {app} ({v} %)",
   "gpu.fan.title": "Bentilador ng graphics card",

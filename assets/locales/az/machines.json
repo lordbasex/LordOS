@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Yalnız bu kompüter",
   "cfg.portOpen.lan": "Şəbəkə",
   "cfg.portRemove": "Sil",
+  "cfg.portNotePlaceholder": "Şərh (istəyə bağlı), məsələn SSH",
   "cfg.portsNone": "Heç bir port yönləndirilmir.",
   "cfg.portsAdd": "Port əlavə et",
   "cfg.portsNote": "Bu kompüterin yönləndirilən portu maşının portuna aparır: 127.0.0.1-ə və bu kompüterin portuna qoşulun. Portlar 1024-dən başlayır.",

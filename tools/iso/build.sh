@@ -224,6 +224,8 @@ echo 'net.ipv4.ping_group_range = 0 2147483647' > "$CH/etc/sysctl.d/50-lordos-pi
 # autologin); locking the screen unlocks again with the empty password (only on the monitor and
 # only for the autologin user; see docs/SESSIONS.md)
 in_ch useradd -m -s /bin/bash -c "LordOS" -G sudo,audio,video,input,render,lpadmin,pipewire,plugdev lordos
+# USB scanners (GitHub #370): the lordos package's migration 019 made the scanner group above; never fails the build
+in_ch usermod -aG scanner lordos 2>/dev/null || true
 in_ch passwd -d lordos > /dev/null
 mkdir -p "$CH/etc/lordos"
 printf '# Live ISO: logs in automatically as the lordos user. The installed system uses the login screen.\nAUTOLOGIN=lordos\n' > "$CH/etc/lordos/session.conf"

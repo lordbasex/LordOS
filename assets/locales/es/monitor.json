@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "Gráficos NVIDIA",
   "gpu.driver.nvidia": "Gráficos NVIDIA",
   "gpu.driver.other": "Gráficos ({driver})",
+  "gpu.freeDriver": "{driver} (driver libre)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Más uso: {app} ({v} %)",
   "gpu.fan.title": "Ventilador de la tarjeta gráfica",

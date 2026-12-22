@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA qrafikası",
   "gpu.driver.nvidia": "NVIDIA qrafikası",
   "gpu.driver.other": "Qrafika ({driver})",
+  "gpu.freeDriver": "{driver} (azad drayver)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Ən çox istifadə: {app} ({v} %)",
   "gpu.fan.title": "Videokartın ventilyatoru",

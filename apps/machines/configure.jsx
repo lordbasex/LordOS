@@ -4,7 +4,7 @@
 // the machine runs it changes alone (`lord-vm --rename`), and its folders follow it once it's off.
 import { View, Text, TextInput, Stepper, Segmented, Toggle, Slider, FilePicker, ScrollView, ConfirmDialog, useAppWindow, wm, revealPath, openFolder, clipboard, t as tr, useSidebar, SidebarToggle, SidebarOverlay, screen, useSound, microphones, settings, formatNumber, firewall, netModel, DenyView } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { changedSections, sectionsMatching, atLoginToggle, stateView, memLimit, systemOf, closeChoice, CLOSE_CHOICES, shareTag, mountCommand, NET_MODES, PORTS_MAX, PORT_HOST_MIN, usesPorts, portRule,
+import { changedSections, sectionsMatching, atLoginToggle, stateView, memLimit, systemOf, closeChoice, CLOSE_CHOICES, shareTag, mountCommand, NET_MODES, PORTS_MAX, PORT_HOST_MIN, usesPorts, portRule, withPortNotes, portNotesOf, cleanPortNote,
   portProblems, isolationGaps, newPortRule, portsForMode, portInput, defaultCard, netSummary, renameNote, folderOffer, renameOutcome, folderOf, no3dReason, gfxFor, soundOf, soundSummary, soundDevs, soundDevChosen, bootList, bootMove, bootSummary, resolutions, gvtGpu, gvtSpare, gvtType, gpuIds, memlockNeed, memlockFits, memlockMaxMemory, toolsAutoOn, vcpuAdvice, parseTags, TAGS_MAX, usbAutoRows, guestChannels, channelSet, kbootBlocked } from './model.js';
 import { usePal, has, gb, bytes, Bar, Btn, MenuBtn, OsMark, vmRefusal, soundDevText, soundDevItems, noteMoved } from './ui.jsx';
 import { readMeta, writeMeta, readCpuUse } from './meta.js';
@@ -172,7 +172,10 @@ function NetworkPane({ m, cur, set, running, offNote, host, issues, onNewMac }) 
                 {cur.network === 'shared' ? <Segmented small value={r.open} onChange={(x) => setRule(i, { open: x })}
                   options={[['this-computer', tr('machines.cfg.portOpen.local')], ['lan', tr('machines.cfg.portOpen.lan')]]} /> : null}
                 <Btn label={tr('machines.cfg.portRemove')} onClick={() => set({ ports: cur.ports.filter((_, k) => k !== i) })} />
-              </View></Off>
+              </View>
+              {/* the rule's comment (#488): the person's own words, kept in app.json, never sent to lord-vm */}
+              <TextInput value={r.note || ''} placeholder={tr('machines.cfg.portNotePlaceholder')}
+                onChange={(x) => setRule(i, { note: cleanPortNote(x) })} style={{ marginTop: 6, maxWidth: 360 }} /></Off>
             </Row>
           );
         }) : <Row label={tr('machines.cfg.portsNone')} />}
@@ -274,6 +277,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   useEffect(() => { load(); const timer = setInterval(load, 2000); return () => clearInterval(timer); }, []);
   useEffect(() => { if (m && !onClose) wm.setTitle(winId, tr('machines.cfg.title', { name: m.name })); }, [m?.name]);
   const [closing, setClosing] = useState(false);     // Done pressed: close once the save is through
+  const pendingNotes = useRef(null);                  // the ports' comments to write once lord-vm saved their rules (#488)
   useEffect(() => {
     if (!job) return undefined;
     const timer = setInterval(() => {
@@ -284,6 +288,9 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
       // a new name (6.26): where its folder went, or why it stayed
       const out = renameOutcome(r.out);
       if (r.ok) {
+        // the comments of the rules lord-vm just saved (#488)
+        if (pendingNotes.current) { writeMeta(dir, { portNotes: pendingNotes.current }); setMeta(readMeta(dir)); }
+        pendingNotes.current = null;
         setDraft({});
         const text = out.folder === 'moved' ? tr('machines.cfg.rn.moved', { folder: folderOf(out.dir) }) + (out.why ? ` ${tr('machines.cfg.rn.note', { why: out.why })}` : '')
           : out.folder === 'kept' ? tr('machines.cfg.rn.kept', { why: out.why || '' })
@@ -301,7 +308,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   if (!m) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg }}><Text style={{ color: p.dim }}>{tr('machines.win.gone')}</Text></View>;
 
   const running = stateView(m.state).active;
-  const cur = { name: m.name, vcpus: m.vcpus, memoryMb: m.memoryMb, diskGb: m.diskGb, network: m.network, bridge: m.bridge || '', ports: (m.ports || []).map(portRule),
+  const cur = { name: m.name, vcpus: m.vcpus, memoryMb: m.memoryMb, diskGb: m.diskGb, network: m.network, bridge: m.bridge || '', ports: withPortNotes(m.ports, meta.portNotes),
     agent: !!m.agent, clipboard: m.clipboard || 'off', clipboardAsk: !!m.clipboardAsk, shares: m.shares || [], transfer: !!m.transfer,
     graphics: m.graphics || '2d', resolution: m.resolution || 'follow', bootOrder: m.bootOrder || 'auto', bootMenu: !!m.bootMenu,
     pointer: m.pointer || 'lordos', gpu: m.gpu || '', captureFullscreen: !!m.captureFullscreen, perfProfile: !!m.perfProfile, cpuPin: m.cpuPin || 'off', cpuModel: m.cpuModel || 'host',
@@ -309,7 +316,7 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
     kernelBoot: !!m.kernelBoot, cmdline: m.kernelCmdline || '', ...draft };
   const set = (patch) => { setMsg(null); setDraft((d) => ({ ...d, ...patch })); };
   // the shares list is compared by value
-  const differs = (k, val) => (Array.isArray(val) ? JSON.stringify(val) !== JSON.stringify(k === 'ports' ? (m.ports || []).map(portRule) : m[k] || [])
+  const differs = (k, val) => (Array.isArray(val) ? JSON.stringify(val) !== JSON.stringify(k === 'ports' ? withPortNotes(m.ports, meta.portNotes) : m[k] || [])
     : val !== (k === 'bridge' ? m.bridge || '' : k === 'bootOrder' ? m.bootOrder || 'auto' : k === 'bootMenu' ? !!m.bootMenu : k === 'pointer' ? m.pointer || 'lordos' : k === 'gpu' ? m.gpu || '' : k === 'captureFullscreen' ? !!m.captureFullscreen : k === 'perfProfile' ? !!m.perfProfile : k === 'guestLinks' ? !!m.guestLinks : k === 'guestNotify' ? !!m.guestNotify : k === 'automation' ? !!m.automation : k === 'guestFiles' ? m.guestFiles !== false : k === 'cpuPin' ? m.cpuPin || 'off' : k === 'cpuModel' ? m.cpuModel || 'host' : k === 'kernelBoot' ? !!m.kernelBoot : k === 'cmdline' ? m.kernelCmdline || '' : m[k]));
   // the network's rules are checked as lord-vm checks them: Save waits until they are right
   const portIssues = portProblems(cur.ports, cur.network);
@@ -325,12 +332,26 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   const offer = !running && !dirty && has() && typeof lord.vm.renamePlan === 'function' ? folderOffer(lord.vm.renamePlan(dir, m.name), running) : null;
   // while it runs only the name may change, alone
   const onlyName = Object.keys(draft).every((k) => k === 'name' || !differs(k, draft[k]));
+  // what it did: 'job' (lord-vm saves it), 'done' (nothing left for lord-vm: only the ports' comments changed), or false
   const save = (patch) => {
     const change = patch || Object.fromEntries(Object.entries(draft).filter(([k, val]) => differs(k, val)));
-    if (!Object.keys(change).length) return;
-    if (!rn.ok && 'name' in change) { setMsg({ ok: false, text: tr(rn.note.key, rn.note.vars) }); return; }
+    if (!Object.keys(change).length) return false;
+    if (!rn.ok && 'name' in change) { setMsg({ ok: false, text: tr(rn.note.key, rn.note.vars) }); return false; }
+    // the ports' comments go to app.json (#488), the rules alone to lord-vm; comments alone are written here and now
+    if (change.ports) {
+      const notes = portNotesOf(change.ports), rules = change.ports.map(portRule);
+      if (JSON.stringify(rules) === JSON.stringify((m.ports || []).map(portRule))) {
+        delete change.ports;
+        writeMeta(dir, { portNotes: notes });
+        setMeta(readMeta(dir));
+        setDraft((d) => { const { ports, ...rest } = d; return rest; });
+        if (!Object.keys(change).length) { setMsg({ ok: true, text: tr('machines.cfg.saved') }); return 'done'; }
+      } else { change.ports = rules; pendingNotes.current = notes; }
+    }
     const id = running && 'name' in change ? lord.vm.rename(dir, change.name) : lord.vm.set(dir, change);
-    if (!id) setMsg({ ok: false, text: vmRefusal(tr('machines.cfg.refused')) }); else { setJob(id); setMsg({ ok: true, text: tr('machines.cfg.saving') }); }
+    if (!id) { pendingNotes.current = null; setMsg({ ok: false, text: vmRefusal(tr('machines.cfg.refused')) }); return false; }
+    setJob(id); setMsg({ ok: true, text: tr('machines.cfg.saving') });
+    return 'job';
   };
   // sound (6.9): lord.vm.sound applies it to a running machine now, or writes it with lord-vm --set (a job) when it's off
   const setSound = (patch) => {
@@ -879,7 +900,8 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
     if (netBad) return;
     if (running && !onlyName) { setMsg({ ok: false, text: tr('machines.cfg.runningBanner') }); return; }
     if (!rn.ok) { setMsg({ ok: false, text: tr(rn.note.key, rn.note.vars) }); return; }
-    setClosing(true); save();
+    setClosing(true);
+    if (save() === 'done') { setClosing(false); onClose(); }
   };
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: onClose ? 'transparent' : p.bg }}>

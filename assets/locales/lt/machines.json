@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Tik šis kompiuteris",
   "cfg.portOpen.lan": "Tinklas",
   "cfg.portRemove": "Pašalinti",
+  "cfg.portNotePlaceholder": "Komentaras (neprivaloma), pavyzdžiui, SSH",
   "cfg.portsNone": "Joks prievadas neperadresuojamas.",
   "cfg.portsAdd": "Pridėti prievadą",
   "cfg.portsNote": "Šio kompiuterio peradresuojamas prievadas veda į mašinos prievadą: prisijunkite prie 127.0.0.1 ir šio kompiuterio prievado. Prievadai nuo 1024.",

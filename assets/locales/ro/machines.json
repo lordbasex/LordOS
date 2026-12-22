@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Doar acest computer",
   "cfg.portOpen.lan": "Rețeaua",
   "cfg.portRemove": "Elimină",
+  "cfg.portNotePlaceholder": "Comentariu (opțional), de exemplu SSH",
   "cfg.portsNone": "Niciun port redirecționat.",
   "cfg.portsAdd": "Adaugă un port",
   "cfg.portsNote": "Un port redirecționat al acestui computer duce la un port al mașinii: conectați-vă la 127.0.0.1 și la portul acestui computer. Porturi de la 1024.",

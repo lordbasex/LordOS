@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA grafika",
   "gpu.driver.nvidia": "NVIDIA grafika",
   "gpu.driver.other": "Grafika ({driver})",
+  "gpu.freeDriver": "{driver} (szabad illesztőprogram)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Legtöbb használat: {app} ({v} %)",
   "gpu.fan.title": "Grafikus kártya ventilátora",

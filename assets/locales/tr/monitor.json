@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA grafikleri",
   "gpu.driver.nvidia": "NVIDIA grafikleri",
   "gpu.driver.other": "Grafikler ({driver})",
+  "gpu.freeDriver": "{driver} (özgür sürücü)",
   "gpu.more": "+{n}",
   "gpu.topApp": "En çok kullanan: {app} (%{v})",
   "gpu.fan.title": "Grafik kartı fanı",

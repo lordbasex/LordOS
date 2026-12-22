@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA-grafiikka",
   "gpu.driver.nvidia": "NVIDIA-grafiikka",
   "gpu.driver.other": "Grafiikka ({driver})",
+  "gpu.freeDriver": "{driver} (vapaa ajuri)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Eniten käyttää: {app} ({v} %)",
   "gpu.fan.title": "Näytönohjaimen tuuletin",

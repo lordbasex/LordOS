@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Cet ordinateur seulement",
   "cfg.portOpen.lan": "Le réseau",
   "cfg.portRemove": "Retirer",
+  "cfg.portNotePlaceholder": "Commentaire (facultatif), par exemple SSH",
   "cfg.portsNone": "Aucun port n’est redirigé.",
   "cfg.portsAdd": "Ajouter un port",
   "cfg.portsNote": "Un port redirigé de cet ordinateur mène à un port de la machine : connectez-vous à 127.0.0.1 et au port de cet ordinateur. Ports à partir de 1024.",

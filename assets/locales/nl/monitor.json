@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA-graphics",
   "gpu.driver.nvidia": "NVIDIA-graphics",
   "gpu.driver.other": "Graphics ({driver})",
+  "gpu.freeDriver": "{driver} (vrij stuurprogramma)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Meeste gebruik: {app} ({v} %)",
   "gpu.fan.title": "Ventilator van de videokaart",

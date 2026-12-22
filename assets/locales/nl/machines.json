@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Alleen deze computer",
   "cfg.portOpen.lan": "Het netwerk",
   "cfg.portRemove": "Verwijderen",
+  "cfg.portNotePlaceholder": "Opmerking (optioneel), bijvoorbeeld SSH",
   "cfg.portsNone": "Er wordt geen poort doorgestuurd.",
   "cfg.portsAdd": "Poort toevoegen",
   "cfg.portsNote": "Een doorgestuurde poort van deze computer leidt naar een poort van de machine: verbind met 127.0.0.1 en de poort van deze computer. Poorten vanaf 1024.",

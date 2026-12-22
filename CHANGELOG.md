@@ -72,6 +72,13 @@ In development (the latest release is 0.8.10.2-beta).
     (the resolver with the Depends range: the bridge brings the newest image in range, an image of the next series or
     below the range is never installed, Update all brings the image with a new bridge and upgrades the image alone).
 
+- **Settings → Appearance: one place to apply a style (GitHub #530).** A gallery card no longer darkens under the pointer
+  with "See How It Looks", which suggested a preview while a click only picked the card; it still lifts. A picked card
+  no longer repeats **Apply ‹style›** (or In use) under its name: the bar under the page keeps Apply and Style Settings,
+  as the panel at the top of the page does. A community card that isn't picked still has its Install, Update and Remove
+  and their notes. The `settings.appearance.seeHow` text is gone from every language; Settings' search keys were
+  generated again. The two Appearance scenes click the card itself now.
+
 ### Fixed
 - **Cloud: an account used only in the cloud frees what was copied into it once it is up (#408).** A folder copied
   from Files into such an account showed its files as "on this computer" until Free Up Space, though the account keeps
@@ -156,6 +163,40 @@ In development (the latest release is 0.8.10.2-beta).
   the stepped walk) and `tests/files_search_test.mjs` (`sdk/fs.js` `searchStream` and `apps/files/localsearch.js`:
   slices add up, cancel reaches `lord-server` once and nothing is called after it, searching again without flicker,
   errors, the fallback, and the search bar's notices).
+- **USB scanners work without adding yourself to the scanner group by hand (GitHub #370).** A LordOS session comes from
+  lord-sessiond, not logind, so the `uaccess` ACLs a Debian desktop gets for a scanner never reach it; libsane1's udev
+  rule gives a scanner SANE knows to the `scanner` group instead (`setfacl g:scanner:rw`), and nobody was in it: a
+  scanner listed by `lsusb` was found only with `sudo scanimage -L`, or after `usermod -aG scanner`, a udev reload and a
+  new sign-in. Now root migration `019-0.8.10.3-scanner-group` makes the `scanner` system group where it is missing (it
+  only came with `sane-utils`, whose postinst keeps an existing one), adds every person's account (uid 1000–59999) to it
+  and has udev apply its rules again to the USB devices already connected; Settings → Users (`user-add`), the ISO
+  installer, `install.sh`, the Raspberry Pi first-run setup and the live session's user add it too, each only when the
+  group exists (`scanner` is also a reserved name for the first-run account). It takes effect at the next sign-in. A
+  member gets the scanner's device node and nothing else; no new admin action. Finding USB scanners inside the Scanner
+  app (SANE; it still finds eSCL network scanners only) is separate work and not part of this. Tests:
+  `tests/migration_scanner_group_test.sh` (the group made once, only the people's accounts, members already in it
+  skipped, odd names never passed to `usermod`, no `/etc/passwd`, run again), in `make test`.
+- **Monitor → GPU no longer warns about an NVIDIA card on nouveau (GitHub #457).** A GeForce 210 that works with the free
+  driver showed "Couldn't read NVIDIA data" ("The card uses the nouveau driver…") with Copy report, as if something had
+  failed. NVIDIA's monitoring library only works with NVIDIA's own driver, so there was nothing to report. Now, when every
+  NVIDIA card is bound to nouveau, `nvFailure` returns nothing (`nvAllFree` in `apps/monitor/nvreport.js`) and the card's
+  line under its name reads "nouveau (free driver)" next to Mesa's version, in every language
+  (`monitor.gpu.freeDriver`). A card bound to another driver (`vfio-pci`, lent to a machine) or to none still shows the
+  card, naming that driver before nouveau. Tests: `tests/nv_report_test.mjs` (one and two nouveau cards, nouveau with
+  `vfio-pci`, nouveau with an unbound card).
+
+### Added
+- **Machines: a comment on each forwarded port (GitHub #488).** Configure → Network has a field under each rule for the
+  person's own words ("SSH", "web server"), at most 60 characters, without control or direction-override characters. It
+  is kept in the machine's `app.json` as `portNotes`, keyed by protocol and this computer's port (`{ "tcp:2222": "SSH" }`,
+  unique per rule), and checked again on every read; it is never written to `machine.json` and never reaches lord-vm,
+  QEMU or passt (an older LordOS refuses an unknown key inside a rule, so `machine.json` stays readable by it, and a
+  machine moved to another computer keeps its comments in `app.json`). A machine made before simply has empty fields;
+  changing a rule's port takes its comment along, removing the rule removes it, and a change to comments only is saved
+  by Save straight to `app.json`, without a lord-vm job (Done closes right away). Like the rest of the rules, the field
+  can change only while the machine is off. Tests: `tests/vm_model_test.mjs` (`portNoteKey`, `cleanPortNote`,
+  `withPortNotes`, `portNotesOf`, `cleanPortNotes`: an old machine, a changed port, bad keys and values read back, at
+  most 32, the mode change keeping it, `portRule` never sending it).
 
 ### Documentation
 - **Hardware catalog: five community reports (#366, #415, #457, #487, #489; `docs/HARDWARE-REPORT.md`, updated

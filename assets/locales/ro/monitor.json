@@ -580,6 +580,7 @@
   "gpu.driver.nouveau": "Grafică NVIDIA",
   "gpu.driver.nvidia": "Grafică NVIDIA",
   "gpu.driver.other": "Grafică ({driver})",
+  "gpu.freeDriver": "{driver} (driver liber)",
   "gpu.more": "+{n}",
   "gpu.topApp": "Cea mai mare utilizare: {app} ({v} %)",
   "gpu.fan.title": "Ventilatorul plăcii grafice",

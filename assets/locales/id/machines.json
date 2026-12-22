@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Hanya komputer ini",
   "cfg.portOpen.lan": "Jaringan",
   "cfg.portRemove": "Hapus",
+  "cfg.portNotePlaceholder": "Komentar (opsional), misalnya SSH",
   "cfg.portsNone": "Tidak ada port yang diteruskan.",
   "cfg.portsAdd": "Tambah port",
   "cfg.portsNote": "Port komputer ini yang diteruskan mengarah ke port mesin: sambungkan ke 127.0.0.1 dan port komputer ini. Port mulai dari 1024.",

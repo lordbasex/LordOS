@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Ang computer na ito lang",
   "cfg.portOpen.lan": "Ang network",
   "cfg.portRemove": "Alisin",
+  "cfg.portNotePlaceholder": "Komento (opsyonal), halimbawa SSH",
   "cfg.portsNone": "Walang naka-forward na port.",
   "cfg.portsAdd": "Magdagdag ng port",
   "cfg.portsNote": "Ang na-forward na port ng computer na ito ay patungo sa isang port ng makina: kumonekta sa 127.0.0.1 at sa port ng computer na ito. Mga port mula 1024.",

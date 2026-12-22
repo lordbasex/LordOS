@@ -1015,6 +1015,7 @@
   "cfg.portOpen.local": "Kompyuta hii pekee",
   "cfg.portOpen.lan": "Mtandao",
   "cfg.portRemove": "Ondoa",
+  "cfg.portNotePlaceholder": "Maoni (si lazima), kwa mfano SSH",
   "cfg.portsNone": "Hakuna lango lililoelekezwa.",
   "cfg.portsAdd": "Ongeza lango",
   "cfg.portsNote": "Lango lililoelekezwa la kompyuta hii huelekea lango la mashine: unganisha kwenye 127.0.0.1 na lango la kompyuta hii. Malango kuanzia 1024.",

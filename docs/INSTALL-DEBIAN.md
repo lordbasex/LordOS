@@ -60,7 +60,7 @@ this works even though the script itself comes through a pipe.
 5. **Sets up LordOS** like the ISO:
    - creates the `lordos-greeter` system user (the login screen's user) if it doesn't exist;
    - adds your user (the one who ran `sudo`, or `--user NAME`) to whichever of these groups exist:
-     `audio video input render lpadmin pipewire plugdev`. If the system has no administrator at all (a Debian
+     `audio video input render lpadmin pipewire plugdev scanner`. If the system has no administrator at all (a Debian
      installed with a root password), it also offers to make that user one, by adding them to `sudo`: the Store
      can't install or update without an administrator. Otherwise it does **not** add anyone to `sudo`.
      A system installed before this (the Store refuses with "<user> is not an administrator" and nobody is one)

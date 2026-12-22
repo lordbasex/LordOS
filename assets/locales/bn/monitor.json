@@ -565,6 +565,7 @@
   "gpu.driver.nouveau": "NVIDIA গ্রাফিক্স",
   "gpu.driver.nvidia": "NVIDIA গ্রাফিক্স",
   "gpu.driver.other": "গ্রাফিক্স ({driver})",
+  "gpu.freeDriver": "{driver} (মুক্ত ড্রাইভার)",
   "gpu.more": "+{n}",
   "gpu.topApp": "সবচেয়ে বেশি ব্যবহার: {app} ({v} %)",
   "gpu.fan.title": "গ্রাফিক্স কার্ডের ফ্যান",
