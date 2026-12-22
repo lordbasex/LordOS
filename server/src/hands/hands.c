@@ -439,6 +439,9 @@ int hands_native_guard(const char *name) {
         "greeter.login", "users.rescue", "sshroot.", "remote.setIce", "install.start", "vm.keyEnterSecret", "sftp.openRoot",
         /* (stage 3) the network's requests and a share's mount, built in C: admin.request's own, by another name */
         "net.wifiConnect", "net.vpnSave", "net.vpnCredentials", "lan.mount",
+        /* (GitHub #528) folder sharing: what this computer offers to the network, and its passwords (fileshare-* requests
+         * are admin.request's, refused above and on no allowlist) */
+        "fileshare.",
         /* (step 3) taking the hold off after a Stop ("Turn back on"): the person's only, or Stop would be the agent's to undo */
         "hands.unhold",
         /* (S7, 2026-12-07) sharing files with an Android app: the person's own, never an agent's or Alma's ('never') */

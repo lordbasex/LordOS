@@ -26,6 +26,7 @@
 #include "admingroups.h"
 #include "homedirs.h"
 #include "../droid/droid_admin.h"
+#include "../share/fileshare_admin.h"
 
 #include <crypt.h>
 #include <errno.h>
@@ -275,6 +276,8 @@ void users_act_add(const AdminReq *r, const char *arg, size_t len) {
             prepare_home(pw);
             /* a uid used before (an account removed outside LordOS): nothing inherited; what can't be removed is said */
             if (droid_user_gone(new_uid)) admin_log("users.androidLeftovers", "name", name, NULL);
+            /* nor a shared folder or a sharing password kept for that uid or name (docs/FOLDER-SHARING.md) */
+            if (fileshare_user_gone(new_uid, name)) admin_log("users.shareLeftovers", "name", name, NULL);
             admin_ok("users.created", "name", name, NULL);
         }
     }
@@ -311,6 +314,8 @@ void users_act_del(const AdminReq *r, const char *arg, size_t len) {
             /* their Android too, with its data and their microG choice, once the account is really gone (Android runs in
              * a root-started unit, not under their uid): a later account with the same uid inherits none of it */
             if (droid_user_gone(gone_uid)) fprintf(stderr, "admin: user-del %s: Android data left (user-add sweeps it again)\n", name);
+            /* what they shared on the network, their place in other people's shares and their sharing password */
+            if (fileshare_user_gone(gone_uid, name)) admin_log("users.shareLeftovers", "name", name, NULL);
             admin_ok("users.deleted", "name", name, NULL);
         }
     }
@@ -362,6 +367,31 @@ static int verify_own(const AdminReq *r, const char *pass, const char *what, lon
                 *secs = verify_wait(&lim, now + VERIFY_FAIL_DELAY);
                 res = lim.until > now ? VERIFY_LOCKED : VERIFY_WRONG;
             }
+        }
+    }
+    if (fd >= 0) close(fd);
+    return res;
+}
+int users_same_as_login(const char *user, uid_t uid, const char *pass, long long *secs) {
+    *secs = 0;
+    char path[80], buf[64] = "";
+    snprintf(path, sizeof path, RUN_DIR "/same-as-login.%u", (unsigned)uid);
+    mkdir(RUN_DIR, 0755);
+    int fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600), res = -1;
+    struct stat st;
+    if (fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == 0 && !flock(fd, LOCK_EX | LOCK_NB)) {
+        ssize_t n = pread(fd, buf, sizeof buf - 1, 0);
+        if (n > 0) buf[n] = 0;
+        VerifyLimit lim;
+        verify_parse(n > 0 ? buf : "", &lim);
+        long long now = boot_seconds();
+        if ((*secs = verify_wait(&lim, now)) <= 0) {
+            int same = users_check_password(user, pass);
+            /* a "yes" is a guess that was right: it doesn't clear the count, and the next answers still cost time */
+            verify_note(&lim, 0, now);
+            size_t w = verify_format(&lim, buf, sizeof buf);
+            if (w && !ftruncate(fd, 0) && pwrite(fd, buf, w, 0) == (ssize_t)w) res = same;
+            sleep(VERIFY_FAIL_DELAY);
         }
     }
     if (fd >= 0) close(fd);

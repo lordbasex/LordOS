@@ -40,6 +40,7 @@
 #include "js_cloud.h"
 #include "js_clean.h"
 #include "js_lan.h"
+#include "js_fileshare.h"
 #include "js_rdesk.h"
 #include "js_vm.h"
 #include "js_guestwin.h"
@@ -1151,6 +1152,7 @@ static void session_context(void) {
     js_guestwin_register(ctx, lord);   /* lord.guestwin: apps mode's guest side, inside a Machines guest (vmagent.h) */
     js_vmcli_register(ctx, lord);      /* lord.vmcli: the machines command's session channel (vm/vmcli.h) */
     js_lan_register(ctx, lord);        /* lord.lan: Files → Network (lan/, docs/FILES.md) */
+    js_fileshare_register(ctx, lord);  /* lord.fileshare: folders shared on the local network (share/, docs/FOLDER-SHARING.md) */
     js_clean_register(ctx, lord);      /* lord.clean: Cleaner (clean/, docs/CLEANER-ARCHITECTURE.md) */
     js_logs_register(ctx, lord);       /* lord.logs: journal and LordOS logs (Logs app) */
     js_flatpak_register(ctx, lord);    /* lord.flatpak: the Store's Flathub commands (docs/FLATPAK.md, E3) */

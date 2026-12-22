@@ -1,0 +1,150 @@
+/* shfolder.c — the check of a folder to share (see shfolder.h). libc only. */
+#include "shfolder.h"
+#include "shconf.h"
+#include "../fsprotect.h"
+#include "../sec/json.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <linux/openat2.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/vfs.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+const char *shf_word(ShFolder r) {
+    static const char *const w[SHF_COUNT] = { "ok", "gone", "link", "home", "owner", "protected", "fs", "failed", "moved" };
+    return r >= 0 && r < SHF_COUNT ? w[r] : "failed";
+}
+
+/* the disks' own file systems, where a mount can carry an id map; everything else is refused, so a network share, a
+ * cloud folder, a vault's FUSE mount or a /proc-like one never gets here by being forgotten in a list */
+static int fs_ok(int fd) {
+    struct statfs s;
+    if (fstatfs(fd, &s)) return 0;
+    switch ((unsigned long)s.f_type) {
+    case 0xEF53: case 0x9123683EUL: case 0x58465342UL: case 0xF2F52010UL: case 0x01021994UL: return 1;   /* ext4, btrfs, xfs, f2fs, tmpfs */
+    default: return 0;
+    }
+}
+
+/* the Terminal's configuration may be anywhere the person chose (settings.json, "terminalConfigPath"; termconf.c): the
+ * session protects it, so here it is read from their own file with their own rights. 1: hit, or it can't be told */
+static int terminal_hit(const char *home, const char *real) {
+    char p[PATH_MAX + 64];
+    int n = snprintf(p, sizeof p, "%s/.config/lordos/settings.json", home);
+    if (n < 0 || (size_t)n >= sizeof p) return 1;
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) return errno != ENOENT && errno != ENOTDIR;
+    struct stat st;
+    char *buf = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size < (16 << 20) ? malloc((size_t)st.st_size + 1) : NULL;
+    size_t len = 0;
+    for (ssize_t r; buf && len < (size_t)st.st_size && (r = read(fd, buf + len, (size_t)st.st_size - len)) != 0;) {
+        if (r < 0) { if (errno == EINTR) continue; break; }
+        len += (size_t)r;
+    }
+    close(fd);
+    if (!buf) return 1;
+    JDoc d;
+    int hit = 0;
+    if (!json_parse(buf, len, &d, NULL, 0)) {
+        const char *c = json_str(d.root, "terminalConfigPath");
+        if (c && c[0] == '~' && c[1] == '/') { n = snprintf(p, sizeof p, "%s%s", home, c + 1); c = n > 0 && (size_t)n < sizeof p ? p : NULL; if (!c) hit = 1; }
+        if (c && c[0] == '/') hit = fsprotect_hit(real, c);
+        json_free(&d);
+    }
+    free(buf);
+    return hit;
+}
+
+ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
+    *out = -1;
+    char h[PATH_MAX], lib[PATH_MAX + 16], back[PATH_MAX], self[40];
+    if (!sh_path_ok(path) || !home || home[0] != '/' || !realpath(home, h)) return SHF_HOME;
+    if (!sh_path_in_home(path, h)) return SHF_HOME;
+    struct open_how how = { .flags = O_PATH | O_DIRECTORY | O_CLOEXEC, .resolve = RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS };
+    int fd = (int)syscall(SYS_openat2, AT_FDCWD, path, &how, sizeof how);
+    if (fd < 0) return errno == ELOOP ? SHF_LINK : errno == ENOSYS || errno == EPERM ? SHF_FAILED : SHF_GONE;
+    struct stat st;
+    ShFolder r = SHF_OK;
+    ssize_t n;
+    snprintf(self, sizeof self, "/proc/self/fd/%d", fd);
+    if (fstat(fd, &st) || !S_ISDIR(st.st_mode)) r = SHF_GONE;
+    else if (!fs_ok(fd)) r = SHF_FS;
+    else if (st.st_uid != uid) r = SHF_OWNER;
+    else if (snprintf(lib, sizeof lib, "%s/Machines", h) >= (int)sizeof lib || fsprotect_home_hit(h, path) || fsprotect_hit(path, lib) ||
+             terminal_hit(h, path)) r = SHF_PROTECTED;
+    /* the checks above read names; the descriptor must still be what those names mean */
+    else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;
+    if (r != SHF_OK) { close(fd); return r; }
+    *out = fd;
+    return SHF_OK;
+}
+
+static int send_answer(int s, ShFolder r, int fd) {
+    char b = (char)r;
+    struct iovec io = { &b, 1 };
+    union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int))]; } cm;
+    memset(&cm, 0, sizeof cm);
+    struct msghdr m = { .msg_iov = &io, .msg_iovlen = 1 };
+    if (fd >= 0) {
+        m.msg_control = cm.b;
+        m.msg_controllen = sizeof cm.b;
+        struct cmsghdr *c = CMSG_FIRSTHDR(&m);
+        c->cmsg_level = SOL_SOCKET;
+        c->cmsg_type = SCM_RIGHTS;
+        c->cmsg_len = CMSG_LEN(sizeof fd);
+        memcpy(CMSG_DATA(c), &fd, sizeof fd);
+    }
+    return sendmsg(s, &m, MSG_NOSIGNAL) == 1 ? 0 : -1;
+}
+
+ShFolder shf_open(const char *path, const char *home, const char *user, uid_t uid, gid_t gid, int *out, uint64_t *ino) {
+    *out = -1;
+    int sp[2];
+    if (!uid || !gid || socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sp)) return SHF_FAILED;
+    /* a file system that stopped answering must not hold the service's start: the child has a few seconds */
+    struct timeval tv = { .tv_sec = 10 };
+    setsockopt(sp[0], SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    pid_t p = fork();
+    if (p < 0) { close(sp[0]); close(sp[1]); return SHF_FAILED; }
+    if (!p) {
+        close(sp[0]);
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        if (initgroups(user, gid) || setresgid(gid, gid, gid) || setresuid(uid, uid, uid) || !setuid(0)) _exit(1);
+        prctl(PR_SET_DUMPABLE, 0);
+        prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+        int fd;
+        ShFolder r = shf_check(path, home, uid, &fd);
+        _exit(send_answer(sp[1], r, fd) ? 1 : 0);
+    }
+    close(sp[1]);
+    char b = (char)SHF_FAILED;
+    struct iovec io = { &b, 1 };
+    union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int))]; } cm;
+    struct msghdr m = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };
+    ssize_t n;
+    do n = recvmsg(sp[0], &m, MSG_CMSG_CLOEXEC); while (n < 0 && errno == EINTR);
+    int fd = -1;
+    struct cmsghdr *c = n == 1 ? CMSG_FIRSTHDR(&m) : NULL;
+    if (c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS && c->cmsg_len == CMSG_LEN(sizeof fd)) memcpy(&fd, CMSG_DATA(c), sizeof fd);
+    close(sp[0]);
+    if (n != 1) kill(p, SIGKILL);
+    /* a child stuck in the kernel on a dead disk can't be waited for: it is reaped when it can be */
+    for (int i = 0; i < 100 && waitpid(p, NULL, WNOHANG) == 0; i++) usleep(10000);
+    ShFolder r = n == 1 && b >= 0 && b < SHF_COUNT ? (ShFolder)b : SHF_FAILED;
+    struct stat st;
+    if (r == SHF_OK && (fd < 0 || fstat(fd, &st) || !S_ISDIR(st.st_mode) || st.st_uid != uid)) r = SHF_FAILED;
+    if (r != SHF_OK) { if (fd >= 0) close(fd); return r; }
+    if (ino) *ino = (uint64_t)st.st_ino;
+    *out = fd;
+    return SHF_OK;
+}

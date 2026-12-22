@@ -48,6 +48,7 @@
 #include "remote/sgrant_admin.h"
 #include "monitor/proc_admin.h"
 #include "droid/droid_admin.h"
+#include "share/fileshare_admin.h"
 #include "localename.h"
 
 #include <ctype.h>
@@ -440,6 +441,7 @@ static const struct { const char *name; ActionFn fn; int flags; } actions[] = {
     SHARE_ADMIN_ACTIONS
     SGRANT_ADMIN_ACTIONS
     ANDROID_ADMIN_ACTIONS
+    FILESHARE_ADMIN_ACTIONS
 #endif /* LORD_NETD: other modules' actions go above this line */
 };
 #define N_ACTIONS (sizeof actions / sizeof actions[0])

@@ -8,6 +8,8 @@
 #   /usr/lib/lordos/bin/lord-netperm      per-app network permissions with cgroup BPF (root, own service)
 #   /usr/lib/lordos/bin/lord-netd         system networking (root; launched and watched by lord-sessiond)
 #   /usr/lib/lordos/bin/lord-fand         fan control by temperature (root, own service, enabled)
+#   /usr/lib/lordos/bin/lord-sharemount   folder sharing's mounts (root; started only by lordos-fileshare.service;
+#                                         docs/FOLDER-SHARING.md); its account comes from /usr/lib/sysusers.d/lordos-fileshare.conf
 #   /usr/lib/lordos/bin/lord-autoinstall  the live ISO's unattended install (root, lordos-autoinstall.service; docs/UNATTENDED.md)
 #   /usr/lib/lordos/bin/lord-browser-prefs  the Chromium-based browsers' initial preferences (root, run only by
 #                                         migration 009; no arguments; docs/PACKAGES.md "Browser defaults")
@@ -175,6 +177,11 @@ install -m 755 server/build/lord-sessiond "$L/bin/lord-sessiond"
 install -m 755 server/build/lord-netd "$L/bin/lord-netd"
 install -m 755 server/build/lord-netperm "$L/bin/lord-netperm"
 install -m 755 server/build/lord-fand "$L/bin/lord-fand"
+# folder sharing (GitHub #528, docs/FOLDER-SHARING.md): the mount helper only its unit starts, the unit (off until
+# Settings -> Sharing turns it on) and the account its smbd runs as (made by migration 020)
+install -m 755 server/build/lord-sharemount "$L/bin/lord-sharemount"
+install -m 644 packaging/systemd/lordos-fileshare.service "$PKG/usr/lib/systemd/system/lordos-fileshare.service"
+install -D -m 644 packaging/sysusers/lordos-fileshare.conf "$PKG/usr/lib/sysusers.d/lordos-fileshare.conf"
 # /usr/bin/pkexec on LordOS: postinst diverts the real one and links this (docs/PRIVACY.md, "Authentication for Linux apps")
 install -m 755 server/build/lord-pkexec "$L/bin/lord-pkexec"
 # the live ISO's unattended install (docs/UNATTENDED.md); its unit is enabled only on the ISO (tools/iso/build.sh)
@@ -290,7 +297,7 @@ if [ "${DEBUG_SYMBOLS:-0}" = 1 ]; then
     done
     echo "symbols: $DBG"
 fi
-"$STRIP" --strip-unneeded "$L/bin/lord-server" "$L/bin/lord-sessiond" "$L/bin/lord-netd" "$L/bin/lord-netperm" "$L/bin/lord-fand" "$L/bin/lord-pkexec" "$L/bin/lord-autoinstall" "$L/bin/lord-browser-prefs" "$L/bin/lordos-firstrun" "$PKG/usr/lib/systemd/system-sleep/lordos-lid-wake" 2>/dev/null || true
+"$STRIP" --strip-unneeded "$L/bin/lord-server" "$L/bin/lord-sessiond" "$L/bin/lord-netd" "$L/bin/lord-netperm" "$L/bin/lord-fand" "$L/bin/lord-sharemount" "$L/bin/lord-pkexec" "$L/bin/lord-autoinstall" "$L/bin/lord-browser-prefs" "$L/bin/lordos-firstrun" "$PKG/usr/lib/systemd/system-sleep/lordos-lid-wake" 2>/dev/null || true
 [ -x "$L/bin/lord-doc" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-doc" 2>/dev/null || true; }
 [ -x "$L/bin/lord-ocr" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-ocr" 2>/dev/null || true; }
 "$STRIP" --strip-unneeded "$L/bin/lord-claude-status" "$L/bin/lord-say" "$L/bin/lord-llm" 2>/dev/null || true
@@ -781,6 +788,11 @@ if [ "$1" = configure ] && command -v systemctl >/dev/null 2>&1; then
     if [ -d /run/systemd/system ]; then systemctl restart systemd-sysctl.service >/dev/null 2>&1 || true; fi
     if [ -d /run/systemd/system ]; then systemctl restart lord-fand.service >/dev/null 2>&1 || true; fi
 fi
+# folder sharing, only when it runs: this version's list of folders that are never shared applies at a start, and after a
+# Samba update (DEBIAN/triggers) its smbd must be the new one (Debian's own unit is masked, so its restart does nothing)
+if { [ "$1" = configure ] || [ "$1" = triggered ]; } && [ -d /run/systemd/system ]; then
+    systemctl try-restart lordos-fileshare.service >/dev/null 2>&1 || true
+fi
 # the LordOS repository: added when missing, so an administrator's edit (Enabled: no) is kept; not a
 # conffile, so removing the package also removes it and apt keeps working (docs/UPDATES.md)
 if [ "$1" = configure ] && [ ! -e /etc/apt/sources.list.d/lordos.sources ] && [ -d /etc/apt/sources.list.d ]; then
@@ -838,6 +850,13 @@ if [ "$1" = configure ] && [ -x /usr/sbin/plymouth-set-default-theme ] &&
 fi
 C
 chmod 755 "$PKG/DEBIAN/postinst"
+# Samba's program or its libraries were replaced (a security update): the postinst above restarts folder sharing
+cat > "$PKG/DEBIAN/triggers" <<'C'
+interest-noawait /usr/sbin/smbd
+interest-noawait /usr/lib/x86_64-linux-gnu/samba
+interest-noawait /usr/lib/aarch64-linux-gnu/samba
+C
+chmod 644 "$PKG/DEBIAN/triggers"
 # removing the package gives the fans back first (ExecStopPost restores the kernel's control)
 cat > "$PKG/DEBIAN/prerm" <<'C'
 #!/bin/sh
@@ -846,6 +865,17 @@ if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
     if [ -d /run/systemd/system ]; then systemctl stop lord-fand.service >/dev/null 2>&1 || true; fi
     systemctl disable lord-fand.service >/dev/null 2>&1 || true
     systemctl disable lordos-text-login.service >/dev/null 2>&1 || true
+fi
+# folder sharing stops with LordOS, and the masks it put on Debian's Samba go (docs/FOLDER-SHARING.md)
+if [ "$1" = remove ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now lordos-fileshare.service >/dev/null 2>&1 || true
+    rm -f /etc/avahi/services/lordos-fileshare.service
+    for u in smbd nmbd winbind samba-ad-dc; do
+        if grep -qsx "$u.service" /etc/lordos/fileshare/masked && [ "$(readlink "/etc/systemd/system/$u.service")" = /dev/null ]; then
+            systemctl disable "$u.service" >/dev/null 2>&1 || true      # still installed: it stays off
+            rm -f "/etc/systemd/system/$u.service"
+        fi
+    done
 fi
 if [ "$1" = remove ]; then update-alternatives --quiet --remove say /usr/lib/lordos/bin/lord-say 2>/dev/null || true; fi
 # the boot splash theme goes away with the package: Plymouth back to its default theme first
@@ -864,6 +894,8 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/apt/sources.list.d/lor
 # the browsers' video settings written by Settings (video-optimize, docs/VIDEO.md)
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/chromium/policies/managed/lordos-video.json /etc/firefox-esr/lordos-video.js /etc/chromium/policies/recommended/lordos-session.json /etc/firefox-esr/lordos-session.js; fi
 if [ "$1" = purge ]; then rm -rf /var/lib/lordos/migrations /var/log/lordos; fi
+# folder sharing's list and its passwords; the shared folders are never here (its mounts are under /run and are off)
+if [ "$1" = purge ]; then rm -rf /etc/lordos/fileshare /var/lib/lordos-fileshare; fi
 # the text mode choice (Settings, boot-text) and the boot menu's entry go with the package
 if [ "$1" = remove ] || [ "$1" = purge ]; then rm -f /etc/lordos/text-mode; fi
 if [ "$1" = purge ]; then rm -f /etc/grub.d/11_lordos_text; fi

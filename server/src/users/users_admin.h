@@ -16,6 +16,11 @@ void users_act_rescue(const AdminReq *r, const char *arg, size_t len);
 
 /* The user's own password against /etc/shadow, as root (also ssh_root.c: re-authorization). 1 if it matches. */
 int users_check_password(const char *user, const char *pass);
+/* Is pass the login password of that account? For a password that must not be the same (folder sharing's): 1 yes, 0 no,
+ * -1 no attempt was made (*secs: what a lockout has left, 0 when another is being checked or it failed). It tells
+ * whether a guess is right, so it has verify_limit.h's limit, per account, in a count of its own: there "no" is the
+ * expected answer and must not lock the person out of user-verify. */
+int users_same_as_login(const char *user, uid_t uid, const char *pass, long long *secs);
 
 /* user-passwd and user-avatar: everyone can change their own (validated inside).
  * admin-rescue-status and admin-rescue: for a system with no administrator, whose users can't reach
