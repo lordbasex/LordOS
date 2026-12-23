@@ -2,10 +2,16 @@
  * that it asks no socket. */
 #include "remote/adopt.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static int fails, total;
@@ -41,6 +47,70 @@ static void fn(pid_t pid, uid_t uid) { snprintf(got + strlen(got), sizeof got - 
 #define LS "/usr/lib/lordos/bin/lord-server"
 static const char *who(void) { got[0] = 0; adopt_sessions(root, SD, fn); return got; }
 #define IS(want, ...) do { const char *w_ = who(); check(!strcmp(w_, want), __VA_ARGS__); if (strcmp(w_, want)) printf("      '%s', wanted '%s'\n", w_, want); clear(); } while (0)
+
+/* ---- who answers on a session's socket ---- */
+static int door(const char *path, int backlog) {
+    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
+    unlink(path);
+    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof a) || listen(s, backlog)) abort();
+    return s;
+}
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static void sockets(void) {
+    char p[100];
+    snprintf(p, sizeof p, "%s/remote.sock", root);
+    unsigned me = getuid();
+    int pid = getpid(), fd, s;
+    check(sess_connect(p, root, SD, me) == -ENOENT, "nobody there");
+    s = door(p, 8);
+    /* the lord-server that lord-sessiond started; and the descriptor waits as it always did */
+    proc(100, "lord-sessreap", 'S', 1, 0, SD); proc(pid, "lord-server", 'S', 100, me, LS);
+    fd = sess_connect(p, root, SD, me);
+    check(fd >= 0 && !(fcntl(fd, F_GETFL) & O_NONBLOCK) && (fcntl(fd, F_GETFD) & FD_CLOEXEC), "the real one: %d", fd);
+    if (fd >= 0) close(fd);
+    check(sess_connect(p, root, SD, me + 1) == -EPERM, "another person's");
+    clear();
+    /* a program of the user's in its place */
+    proc(pid, "lord-server", 'S', 1, me, LS);
+    check(sess_connect(p, root, SD, me) == -EPERM, "one that lord-sessiond didn't start");
+    clear();
+    proc(100, "lord-sessreap", 'S', 1, 0, "/usr/bin/sudo"); proc(pid, "lord-server", 'S', 100, me, LS);
+    check(sess_connect(p, root, SD, me) == -EPERM, "one under a set-uid program");
+    clear();
+    check(sess_connect(p, root, SD, me) == -EPERM, "gone from /proc");
+    close(s);
+    check(sess_connect(p, root, SD, me) == -ECONNREFUSED, "it ended");
+    /* one that takes nobody in: at once, never a wait */
+    proc(100, "lord-sessreap", 'S', 1, 0, SD); proc(pid, "lord-server", 'S', 100, me, LS);
+    s = door(p, 0);
+    int q[8], n = 0;
+    double t0 = now();
+    while (n < 8 && (q[n] = sess_connect(p, root, SD, me)) >= 0) n++;
+    check(n < 8 && q[n] == -EAGAIN && now() - t0 < 1, "a full one: %d after %d, %.1f s", n < 8 ? q[n] : 0, n, now() - t0);
+    while (n) close(q[--n]);
+    close(s);
+    /* the socket of a process that ended, kept open by another: its number may be the real one's by now */
+    int pp[2];
+    if (pipe(pp)) abort();
+    s = -1;
+    pid_t k = fork();
+    if (!k) { int d = door(p, 8); if (write(pp[1], &d, sizeof d) < 0) _exit(1); pid_t g = fork(); if (!g) { sleep(3); _exit(0); } _exit(0); }
+    if (read(pp[0], &s, sizeof s) < 0) abort();
+    waitpid(k, NULL, 0);
+    clear();
+    proc(100, "lord-sessreap", 'S', 1, 0, SD); proc((int)k, "lord-server", 'S', 100, me, LS);
+    fd = sess_connect(p, root, SD, me);
+    int pf = -1; socklen_t pl = sizeof pf; int sv[2];
+    int can = !socketpair(AF_UNIX, SOCK_STREAM, 0, sv) && !getsockopt(sv[0], SOL_SOCKET, 77, &pf, &pl);      /* SO_PEERPIDFD: Linux 6.5 */
+    if (can) { check(fd == -EPERM, "a number that was somebody else's: %d", fd); close(pf); } else puts("adopt-test: skipped: needs Linux 6.5 for the peer's pidfd");
+    if (fd >= 0) close(fd);
+    clear();
+    unlink(p);
+    char big[200]; memset(big, 'x', sizeof big - 1); big[sizeof big - 1] = 0;
+    check(sess_connect(big, root, SD, me) == -ENAMETOOLONG, "a path that doesn't fit");
+}
 
 int main(void) {
     snprintf(root, sizeof root, "/tmp/lordos-adopt-XXXXXX");
@@ -91,6 +161,7 @@ int main(void) {
     proc(101, "lord-server", 'S', 100, 1000, LS);
     IS("", "its parent is gone");
     check(!adopt_sessions("/nowhere", SD, fn), "no /proc");
+    sockets();
     rmdir(root);
     printf("adopt-test: %d checks, %d failed\n", total, fails);
     return fails != 0;

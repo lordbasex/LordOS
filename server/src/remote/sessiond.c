@@ -615,7 +615,7 @@ static void send_keyring(int fd, char *pass) {
     memcpy(buf, &len, 4);
     buf[4] = RP_KEYRING;
     memcpy(buf + 5, pass, n);
-    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL);
+    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL | MSG_DONTWAIT);
     (void)w;
     explicit_bzero(buf, sizeof buf);
 }
@@ -1720,11 +1720,7 @@ int main(int argc, char **argv) {
     unblock_requests();
     /* sessions that stayed alive from before a service restart: from the kernel, never from the sockets where they would answer, which are the
      * users' (adopt.h). Nothing else runs yet, so whoever held this up would keep everybody out */
-    {
-        char exe[PATH_MAX];
-        ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-        if (n > 0) { exe[n] = 0; adopt_sessions("/proc", exe, adopted); }
-    }
+    if (sd_exe()[0]) adopt_sessions("/proc", sd_exe(), adopted);
     /* app scopes are root's: placed on request (cgsup.c). Started only here: its child reads rd_shared (which
      * lord-server pids keep the low OOM score), so the shared state must exist and already list the sessions that
      * stayed alive. Forked before the mmap (0.8.10-beta to 0.8.10.1), the child had rd_shared NULL and died in
