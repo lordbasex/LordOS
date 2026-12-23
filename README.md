@@ -58,7 +58,7 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 ## Get LordOS
 
 The latest release is **[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)**
-(2026-12-22), with new amd64 images; installed systems get it through Store → Updates and `apt`. Android apps
+(2026-12-23), with new amd64 images; installed systems get it through Store → Updates and `apt`. Android apps
 are not available yet: they appear by themselves in Settings when their packages are published. Until its arm64 images are published, the arm64 images below are
 [0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
 and on [lordos.org](https://lordos.org/#download). Before you download, see

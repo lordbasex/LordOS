@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-22, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -404,7 +404,7 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 
 ## 0.8.10.3 (first in the paper's edition of 2026-12-07, in development): Android apps
 
-0.8.10.3 Beta (2026-12-22) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
+0.8.10.3 Beta (2026-12-23) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
 `lordos-bridge-android` are not published yet, so nobody can turn it on. §10.3 was written again for that edition: what is
 ready, what is missing, and a paragraph on what was tried and what was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
 is the first. Nothing here was tried on real hardware by the project.

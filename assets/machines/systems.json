@@ -6,7 +6,7 @@
       "homepage": "https://lordos.org/",
       "hashSource": "SHA256SUMS published with the LordOS release (the live ISOs, not the OVA), read from its copy on lordos.org (releases/<tag>/SHA256SUMS.txt and SHA256SUMS.sig, uploaded by the release process) and, if that fails, from the release on GitHub; its signature SHA256SUMS.sig (base64 Ed25519) checked with the LordOS release key compiled into LordOS (docs/SIGNING.md, \"Release files\"; the LordOS Imager's own check). The folder names a pinned release tag, moved to each new release that ships ISOs by the release process with its lordos.org copy (docs/RELEASING.md, step 1); pre-releases (\"-beta\" tags) are what exists today",
       "signature": { "type": "lordos-release", "name": "SHA256SUMS.sig" },
-      "checked": "2026-12-23",
+      "checked": "2026-12-22",
       "defaults": { "vcpus": 4, "memoryMb": 4096, "diskGb": 32, "graphics": "3d" },
       "unattended": { "kind": "lordos", "append": "boot=live components loglevel=3 nosplash lordos.auto=1 console=tty1",
                       "arch": { "amd64": { "kernel": "live/vmlinuz", "initrd": "live/initrd.img" },

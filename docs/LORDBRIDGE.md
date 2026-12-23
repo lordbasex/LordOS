@@ -5,7 +5,7 @@ isolated place for it, and launches it with the right engine: Wine for Windows p
 Windows games, and LordOS's own unprivileged Android container for Android apps. Engine versions sit side by side and
 switch like `nvm` (`lordos-bridge runtime use wine 9.0`, a per-app pin). macOS apps are research only.
 
-Status (0.8.10.3, 2026-12-22): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
+Status (0.8.10.3, 2026-12-23): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
 Android's first stage is in LordOS 0.8.10.3 (x86-64 PCs). Its two packages are **not published yet**: when LordOS's APT
 repository carries them, Settings → Android offers the switch by itself, without a new LordOS version. The Windows stages follow.
 Nothing in LordOS needs LordBridge until the person turns on Android apps.

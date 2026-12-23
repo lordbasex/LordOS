@@ -10,7 +10,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-## [0.8.10.3-beta] - 2026-12-22
+## [0.8.10.3-beta] - 2026-12-23
 
 The release after 0.8.10.2-beta, with new amd64 images: the desktop comes seconds sooner after the password and a style
 switches faster (#500), and shutting down is as fast as in 0.8.8 again; the Store no longer freezes the desktop while it checks for updates or installs them (#498); the lock screen
@@ -20,7 +20,7 @@ its monitor (#398); Spanish (Spain) is a language of its own (#405); Minimize on
 custom accent and Flow's wallpaper slideshow. **Android apps are not available yet**: LordOS is ready for them on
 64-bit PCs, and they appear by themselves in Settings → Android when their packages are published, without a new version of
 LordOS. Themes pinned to LordOS-themes-official@fb3a7fc39ec7.
-The paper's edition of 2026-12-22 ("0.8.10.3 Beta"), the feature pages and the FAQ describe it.
+The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the FAQ describe it.
 
 ### Upgrading
 
@@ -32,13 +32,12 @@ The paper's edition of 2026-12-22 ("0.8.10.3 Beta"), the feature pages and the F
   can take longer. From 0.8.10.3 on, the Store no longer does this (#498).
 - **Or update without the Store**, in the Terminal: `sudo apt update && sudo apt full-upgrade`, then restart. Tried on
   0.8.10.2: about 50 s on a virtual machine with one processor core.
-- **If the computer was restarted halfway through**, open the Terminal and run these three, one at a time, in this order:
-  - `sudo dpkg --configure -a`
-  - `sudo apt update`
-  - `sudo apt --fix-broken install`
-- The first of the three can end with an error that names a package to install again; the last one does that. They were
-  tried on two virtual machines reset in the middle of an update. In 0.8.10.3 the Store notices such an update by itself
-  and offers "Finish the Update".
+- **If the computer was restarted halfway through**, the Store can finish it. Open Store → Updates. If it says "An update
+  was interrupted", press Finish the Update. If it doesn't, press Check for updates, then Update (or Update all). Then
+  restart. Only if that doesn't work, paste this whole line in the Terminal, and restart when it ends:
+  - `sudo apt update; cd $(mktemp -d) && apt download lordos lordos-themes && sudo dpkg -iB *.deb; sudo dpkg --configure -a; sudo apt --fix-broken full-upgrade`
+- That line may show some errors on the way; what counts is how it ends. It downloads LordOS again and changes nothing on a
+  computer that is fine. We tried both ways on virtual machines reset at different moments of the update.
 
 ### Security
 
@@ -394,7 +393,7 @@ The paper's edition of 2026-12-22 ("0.8.10.3 Beta"), the feature pages and the F
   page said that Android apps "arrive in a later version of LordOS". They don't need one: when the packages are available,
   the switch appears there by itself, and the note says so now, in every language. Test: `tests/android_offer_scene.mjs`
   ("Soon" with no source, then the switch as soon as one carries both packages).
-- **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-22).** Paper en, es and pt (meta "0.8.10.3
+- **The paper and the site name 0.8.10.3-beta as the latest release (2026-12-23).** Paper en, es and pt (meta "0.8.10.3
   Beta"): the abstract, §10.1 with an "In 0.8.10.3" paragraph, §10.2 with its limits, §10.3's Android section written again
   for what is ready, what is missing and what was tried, and the release table; every "in development" label of this version's work is now
   "since 0.8.10.3" in the paper, the feature pages, the FAQ, the legal pages and the docs. lordos.org/language lists 36
@@ -722,8 +721,11 @@ The paper's edition of 2026-12-22 ("0.8.10.3 Beta"), the feature pages and the F
 - **An update that was cut short is noticed and finished.** Restarting the computer in the middle of an update leaves
   packages unpacked but not configured, and one can be left half installed. The Store said nothing about it. Now
   Updates says "An update was interrupted", and "Finish the Update" (the existing `pkg-upgrade` action) configures
-  what was waiting, installs again what was left half installed, and then the other updates. In a terminal the same
-  repair is `sudo dpkg --configure -a`, then `sudo apt update && sudo apt --fix-broken install`.
+  what was waiting, installs again what was left half installed, and then the other updates. The Store of 0.8.10.2 repairs a
+  cut LordOS update too, with its own Update. The same repair in a terminal is in `docs/UPDATES.md`: `sudo apt --fix-broken
+  install` isn't enough when LordOS itself was cut, because `lordos-themes` depends on one exact `lordos`. Tried from
+  staging on 0.8.10.2 machines reset while `lordos` was being unpacked, right after it and while it was being configured,
+  by apt and by the Store, with and without Machines, Databases and Web, and on one with 76 Debian packages cut.
 - **LordOS warns before a restart cuts an update.** While `dpkg` works, the Store's progress box says not to turn off or
   restart the computer. Restart and Shut Down say that updates are being installed, and their 60 s countdown then
   cancels instead of going on. The person can still confirm.
