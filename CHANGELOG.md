@@ -59,6 +59,10 @@ LordOS-themes-official@fb3a7fc39ec7. The paper's edition of 2026-12-24 ("0.8.10.
   in every way a message leaves the window: Send, Ctrl+Return, Send Later, Undo Send, Alma's translation and mail merge.
   Nothing changes without those two settings, or with an account that has no key once Passwords is open (`Compose.jsx`,
   `cryptomodel.js`; `mail_compose_scene.mjs`, `mail_crypto_model_test.mjs`).
+- **A vault that can't be read for a moment is no longer taken for no vault.** With too many files open, or its permissions
+  changed, Passwords could offer to start again and Mail was told that there are no keys, so a message could go unsigned. Only
+  a file that doesn't exist means that there is none now: otherwise it is said that the vault is there and can't be read,
+  nothing is made over it, nor over the session keyring, and Mail holds the message (`vault_probe`; `build/vault-e2e`).
 - **Passwords: exporting a Mail key that can't be exported leaves no empty file.** The file was chosen first, and choosing it
   creates it, or empties the one that was there: when the export then failed, an empty file looked like a copy, or a good
   copy was gone. Now the encrypted copy is made first and its file chosen after, and it is written even if Passwords locks

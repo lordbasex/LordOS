@@ -317,7 +317,7 @@ export async function passwordsState() {
   if (!vaultAvailable()) return null;
   try {
     const st = await vaultRequest('status');
-    return st.main?.unlocked ? 'unlocked' : st.main?.exists ? 'locked' : null;
+    return st.main?.unlocked ? 'unlocked' : st.main?.exists || st.main?.unreadable ? 'locked' : null;
   } catch (e) { return null; }
 }
 
