@@ -18,6 +18,8 @@
     "one": "{count} makina ang tumatakbo: ang mga disk nito sa backup na ito ay mula sa nauna",
     "other": "{count} na makina ang tumatakbo: ang mga disk nila sa backup na ito ay mula sa nauna"
   },
+  "safeOpen": "{name}: bukas, hindi nakopya. Huling kopya: {when}",
+  "safeOpenNever": "{name}: bukas, hindi pa kailanman nakopya. Isara ito para makasama sa susunod na backup.",
   "todayAt": "ngayong araw nang {time}",
   "now": "Mag-backup Ngayon",
   "pause": "I-pause",

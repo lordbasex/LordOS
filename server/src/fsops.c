@@ -219,6 +219,7 @@ static void seterrno(char *e, size_t n, int no) { if (e && n) lerr_set(e, n, "sy
  * kernel refuses an existing target, with no gap between a check and the rename. */
 static int (*in_use)(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
+int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {

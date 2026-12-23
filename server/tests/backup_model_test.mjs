@@ -1,6 +1,6 @@
 // Backups' exclusions from the file dialog or typed (#200), from server/: node tests/backup_model_test.mjs
 import assert from 'node:assert/strict';
-import { exclusionFor, addExclusion, restoreTarget, baseName, MAX_RESTORE, within, destPlace } from '../../apps/backup/model.js';
+import { exclusionFor, addExclusion, restoreTarget, baseName, MAX_RESTORE, within, destPlace, openSafes, lastDays } from '../../apps/backup/model.js';
 import { refuseCloud } from '../../sdk/filepickermodel.js';
 
 const H = '/home/u';
@@ -74,6 +74,22 @@ assert.equal(baseName(''), '');
   assert.deepEqual(destPlace(`${D}/inner/b`, vols), { vol: vols[1], rel: 'b' });
   assert.deepEqual(destPlace('/media/u/USB2/b', vols), { vol: null, rel: '' });
   assert.deepEqual(destPlace('/srv/b', undefined), { vol: null, rel: '' });
+}
+
+// the safes that were open, so not copied (docs/ENCRYPTED-DISKS.md section 9)
+{
+  const last = { ok: 1, safesOpen: [{ name: 'Papers', copied: 1790000000 }, { name: 'New', copied: 0 }] };
+  assert.deepEqual(openSafes(last), [{ key: 'backup.safeOpen', name: 'Papers', copied: 1790000000 }, { key: 'backup.safeOpenNever', name: 'New', copied: 0 }]);
+  assert.deepEqual(openSafes({ ...last, ok: -1 }).length, 2);         // stopped half way: still true
+  assert.deepEqual(openSafes({ ...last, ok: 0 }), []);                // it failed: that is what is said
+  for (const l of [null, undefined, {}, { ok: 1 }, { ok: 1, safesOpen: 'x' }, { ok: 1, safesOpen: [null, {}, { name: '' }] }]) assert.deepEqual(openSafes(l), []);
+  // the weekday says a date of the last six days; today and older ones have their own words
+  const at = (y, m, d, h) => new Date(y, m, d, h).getTime() / 1000, now = at(2026, 11, 23, 9);
+  assert.equal(lastDays(at(2026, 11, 23, 1), now), false);
+  assert.equal(lastDays(at(2026, 11, 22, 23), now), true);
+  assert.equal(lastDays(at(2026, 11, 17, 0), now), true);
+  assert.equal(lastDays(at(2026, 11, 16, 23), now), false);
+  assert.equal(lastDays(at(2026, 11, 24, 1), now), false);
 }
 
 console.log('backup-model-test: ok');

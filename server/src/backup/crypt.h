@@ -7,7 +7,8 @@
  * associated data is that number plus whether it is the last chunk: chunks cannot be reordered,
  * removed or truncated without failing verification. An empty file is a single empty final chunk.
  * The key comes from the passphrase with Argon2id (64 MiB, 3 passes) and a per-destination salt.
- * File names and symlink targets are NOT encrypted. */
+ * File names and symlink targets are NOT encrypted. Holes are encrypted as the zeros they read as, so here a sparse file
+ * takes its whole size; decrypting makes them holes again (bkc_decrypt_fd skips whole chunks of zeros). */
 #ifndef LORD_BACKUP_CRYPT_H
 #define LORD_BACKUP_CRYPT_H
 

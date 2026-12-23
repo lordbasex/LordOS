@@ -18,6 +18,8 @@
     "one": "{count} maşın işləyirdi: bu ehtiyat nüsxədəki diskləri əvvəlkindən götürülüb",
     "other": "{count} maşın işləyirdi: bu ehtiyat nüsxədəki diskləri əvvəlkindən götürülüb"
   },
+  "safeOpen": "{name}: açıqdır, nüsxələnmədi. Son nüsxə: {when}",
+  "safeOpenNever": "{name}: açıqdır, heç vaxt nüsxələnməyib. Növbəti ehtiyat nüsxəyə düşməsi üçün onu bağlayın.",
   "todayAt": "bu gün {time}",
   "now": "İndi ehtiyat nüsxə çıxar",
   "pause": "Fasilə ver",

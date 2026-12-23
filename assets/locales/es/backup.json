@@ -18,6 +18,8 @@
     "one": "{count} máquina estaba en marcha: sus discos en esta copia son los de la anterior",
     "other": "{count} máquinas estaban en marcha: sus discos en esta copia son los de la anterior"
   },
+  "safeOpen": "{name}: abierta, no se copió. Última copia: {when}",
+  "safeOpenNever": "{name}: abierta, nunca se copió. Cerrala para que entre en la próxima copia.",
   "todayAt": "hoy a las {time}",
   "now": "Copiar ahora",
   "pause": "Pausar",

@@ -128,6 +128,7 @@
 # security key, something using it, the ways to open, when it closes, Files' sidebar and Passwords' list, over a stand-in
 # that encrypts nothing (standin.js); run it with every
 # official theme, dark and light, es and ar; SCENE_SIZE=1920x1080 SCENE_TIMEOUT=240).
+# backup_safes_scene (docs/ENCRYPTED-DISKS.md section 9: Backups' page after a backup made with safes open; run it in es and ar too).
 # small_layouts_scene (QA 0.8.10.3: Machines' Logs header, a Configure section opening at its top, Files' "first 300
 # results" whole at the default width, a keyboard layout found by its Spanish name; run it in es, es-ES, de and ar).
 cd "$(dirname "$0")/.." || exit 1

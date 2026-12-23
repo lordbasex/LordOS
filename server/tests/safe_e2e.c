@@ -10,16 +10,21 @@
  *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        settle  until none is running
  *     vault|JSON                          a request to lord-vault as lord-server's own code (Passwords' vault)
  *     root|<safe-open's argument>         rootclose|<safe-close's>      straight to the root helper
+ *     backup-to|folder                    starts Backups with that destination, by hand only      backup       a backup, to its end
+ *     backup-begin                        without waiting         backup-wait     prints "backup <ok> <id> <bytes> <safesOpen>"
+ *     restore|id|path|replace(0, 1)       into the home folder: prints "restored <files> <kept both> <replaced> <errors>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
  *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c)
  *
  *   safe-e2e count <hex>                  how many copies of each half of it are in all the memory (/proc/kcore), as root */
 #include "admin.h"
+#include "backup/backup.h"
 #include "disk/safe_admin.h"
 #include "fsops.h"
 #include "safe/safe.h"
 #include "safe/safelist.h"
+#include "sec/json.h"
 #include "vault/vclient.h"
 
 #include <elf.h>
@@ -89,6 +94,29 @@ static int count_key(const char *hex) {
 
 static int secret(SafeSecret *s, int n, const char *name, const char *text) { if (text && text[0]) s[n++] = (SafeSecret){ name, text, strlen(text) }; return n; }
 
+/* what Backups says when it is done: with its real thread, its real list of open safes and its real status */
+static double backup_since;
+static void backup_done(int restore) {
+    for (double e = now_ms() + 600000; now_ms() < e; turn()) {
+        char *j = backup_status_json();
+        JDoc d;
+        if (!j || json_parse(j, strlen(j), &d, NULL, 0)) { free(j); continue; }
+        const JVal *l = json_get(d.root, restore ? "restore" : "last");
+        const char *st = json_str(d.root, "state");
+        int end = st && !strcmp(st, "idle") && (restore ? json_bool(l, "done", 0) : json_num(l, "when", 0) > backup_since);
+        if (end && restore) printf("restored %.0f %.0f %.0f %.0f %s\n", json_num(l, "files", 0), json_num(l, "keptBoth", 0), json_num(l, "replaced", 0), json_num(l, "errors", 0), json_str(l, "error"));
+        else if (end) {
+            const char *o = strstr(j, "\"safesOpen\":");
+            backup_since = json_num(l, "when", 0);
+            printf("backup %.0f %s %.0f %.*s\n", json_num(l, "ok", 0), json_str(l, "id"), json_num(l, "bytes", 0), o ? (int)strcspn(o + 12, "]") + 1 : 0, o ? o + 12 : "");
+        }
+        json_free(&d);
+        free(j);
+        if (end) return;
+    }
+    printf("backup: no end\n");
+}
+
 static int run(char *cmd) {
     char *a[8] = { 0 };
     int n = 0;
@@ -107,6 +135,26 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "remove")) { r.what = SAFE_REMOVE; r.id = a[2]; PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "recovery")) { r.what = SAFE_NEWRECOVERY; PROOF(a[2], a[3]); }
     if (r.what) { r.nsecret = k; int id = safe_request(&r); printf("%d %s %s\n", id, a[0], a[1]); return id; }
+    char err[512] = "";
+    if (!strcmp(a[0], "backup-to")) {
+        char j[5000], user[64], home[4096];
+        snprintf(user, sizeof user, "%s", getpwuid(getuid())->pw_name);
+        snprintf(home, sizeof home, "%s", fsops_home());
+        snprintf(j, sizeof j, "{\"dest\":\"%s\",\"interval\":\"manual\",\"exclude\":[]}", a[1]);
+        if (backup_start(home, user) || backup_configure(j, err, sizeof err)) printf("backup-to: %s\n", err);
+        return 0;
+    }
+    if (!strcmp(a[0], "backup") || !strcmp(a[0], "backup-begin")) {
+        for (double e = now_ms() + (backup_since ? 1100 : 0); now_ms() < e;) turn();        /* its end is known by its second */
+        if (backup_run_now(err, sizeof err)) { printf("backup: %s\n", err); return 0; }
+        if (!a[0][6]) backup_done(0);
+        return 0;
+    }
+    if (!strcmp(a[0], "backup-wait")) { backup_done(0); return 0; }
+    if (!strcmp(a[0], "restore")) {
+        if (backup_restore(a[1], a[2], atoi(a[3]), " (restored)", NULL, err, sizeof err)) printf("restore: %s\n", err); else backup_done(1);
+        return 0;
+    }
     if (!strcmp(a[0], "list")) { char *j = safe_list_json(); printf("list %s\n", j); free(j); }
     else if (!strcmp(a[0], "closing")) printf("closing %d\n", safe_set_closing(a[1], atoi(a[2]), atoi(a[3]), atof(a[4])));
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));

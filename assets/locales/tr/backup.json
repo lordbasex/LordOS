@@ -18,6 +18,8 @@
     "one": "{count} makine çalışıyordu: bu yedekteki diskleri bir öncekinden alındı",
     "other": "{count} makine çalışıyordu: bu yedekteki diskleri bir öncekinden alındı"
   },
+  "safeOpen": "{name}: açık, kopyalanmadı. Son kopya: {when}",
+  "safeOpenNever": "{name}: açık, hiç kopyalanmadı. Sonraki yedeğe girmesi için kapatın.",
   "todayAt": "bugün {time}",
   "now": "Şimdi Yedekle",
   "pause": "Duraklat",
