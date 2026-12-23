@@ -1,9 +1,9 @@
 #!/bin/sh
 # backup_safes_e2e.sh — Backups and real safes with a real kernel (docs/ENCRYPTED-DISKS.md section 9): the session's own backup thread,
 # lord-vault and the root helper, driven by build/safe-e2e. AS ROOT, IN A THROWAWAY VIRTUAL MACHINE ONLY: it makes a user and mounts,
-# and ERASES the disk it is given. Needs e2fsprogs, btrfs-progs, xfsprogs, exfatprogs, dmsetup.
+# and ERASES the disk it is given (by its /dev/disk/by-id name: sda and sdb can change places). Needs e2fsprogs, btrfs-progs, xfsprogs, exfatprogs, dmsetup.
 #
-#   sudo sh tests/backup_safes_e2e.sh --yes-this-is-a-throwaway-vm /dev/sdX [folder with safe-e2e, lord-vault, backup-safes-test]
+#   sudo sh tests/backup_safes_e2e.sh --yes-this-is-a-throwaway-vm DISK [folder with safe-e2e, lord-vault, backup-safes-test]
 set -u
 [ "$(id -u)" = 0 ] && [ "${1:-}" = --yes-this-is-a-throwaway-vm ] && [ -b "${2:-}" ] || { sed -n 2,7p "$0"; exit 2; }
 DISK=$2 B=${3:-$(cd "$(dirname "$0")/../build" && pwd)}
@@ -27,7 +27,7 @@ mkdir -p /run/lordos "$D"
 su $U -c "mkdir -p $H/.config/lordos"
 format() {
     umount "$D" 2>/dev/null
-    wipefs -qa "$DISK"
+    wipefs -qa "$DISK" || { echo "backup-safes-e2e: $DISK is in use"; exit 2; }
     case $1 in ext4) mkfs.ext4 -qF "$DISK" ;; btrfs) mkfs.btrfs -qf "$DISK" ;; xfs) mkfs.xfs -qf "$DISK" ;; exfat) mkfs.exfat -q "$DISK" >/dev/null ;; esac
     if [ $1 = exfat ]; then mount -o uid=$U,gid=$U "$DISK" "$D"; else mount "$DISK" "$D" && chown $U:$U "$D"; fi
 }

@@ -21,7 +21,7 @@
     sdk.wm.open('backup');
     await sleep(2500);
     const all = [...P.texts.values()];
-    for (const n of ['Papers', 'Photos of the year', 'New']) log(`${n} is said ${all.some((s) => s.startsWith(n) && s.length > n.length + 5 && !s.includes('{')) ? 'done' : 'missing'}`);
+    for (const n of ['Papers', 'Photos of the year', 'New']) log(`${n} is said ${all.some((s) => s.replace(/^\u2068/, '').startsWith(n) && s.length > n.length + 5 && !s.includes('{')) ? 'done' : 'missing'}`);
     const id = await sdk.media.screenshot('screenshots');
     const r = id ? await sdk.media.saveImage(id, `${lord.fs.home()}/shot-1.png`, { format: 'png' }) : null;
     log(`shot 1 page ${r && r.ok !== false ? 'saved' : 'failed'}`);

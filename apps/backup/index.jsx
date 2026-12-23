@@ -41,6 +41,8 @@ const when = (sec) => {
   return same ? tr('backup.todayAt', { time: formatTime(d) }) : `${formatDate(d, 'short')} ${formatTime(d)}`;
 };
 const since = (sec) => (lastDays(sec, Date.now() / 1000) ? `${weekdayName(new Date(sec * 1000).getDay(), false)} ${formatTime(new Date(sec * 1000))}` : when(sec));
+// a name in another script at the start of a line would turn a right-to-left line around: kept apart (Unicode's isolate)
+const apart = (name) => (direction() === 'rtl' ? `\u2068${name}\u2069` : name);
 // code lines from C (backup.c, errcode.h) → translated text; anything else is shown as is
 const errText = (e) => (e ? errorText(e) : '');
 const pct = (a, b) => (b > 0 ? Math.min(1, a / b) : 0);
@@ -152,7 +154,7 @@ function Header({ st }) {
           {st && st.last && st.last.ok !== 0 && st.last.machinesBusy > 0 && !running ? <Label dim size={typeScale.callout}>{tr('backup.machinesBusy', { count: st.last.machinesBusy })}</Label> : null}
           {/* safes that were open: a disk in use isn't copied (docs/ENCRYPTED-DISKS.md section 9) */}
           {!running ? openSafes(st?.last).map((s, i) => (
-            <Label key={i} size={typeScale.callout} style={{ color: '#d29922' }}>{tr(s.key, { name: s.name, when: s.copied ? since(s.copied) : '' })}</Label>
+            <Label key={i} size={typeScale.callout} style={{ color: th.mode === 'dark' ? '#d29922' : '#8a5a00' }}>{tr(s.key, { name: apart(s.name), when: s.copied ? since(s.copied) : '' })}</Label>
           )) : null}
           {err ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
         </View>

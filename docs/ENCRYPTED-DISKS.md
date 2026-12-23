@@ -623,6 +623,11 @@ restic on the closed file, 2 GB with 1.5 GB inside:
 
 And a real safe of 2 GB that held 566 MB, after 10 MB more were written inside: 573 MB on ext4, 10 MB on Btrfs, 11 MB on XFS, 2,048 MB on exFAT.
 
+**Power cuts** (`tests/backup_powercut.sh`, a virtual machine stopped with no warning, ext4 on both sides, no write cache): 10 in the middle of a
+backup and 10 in the middle of a restore. Every backup in the list was whole, the next one went on from what was left, and no restored file looked
+finished without being so. The same with the engine's `fsync` taken out: in one of 8, a restored safe had its size and its date and not its data,
+and the next restore took it for done.
+
 ### 16.11 Other things found
 
 - **The same file opened twice** under two names mounts twice, which destroys the ext4. With the mapping named after the

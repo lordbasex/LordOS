@@ -2,8 +2,9 @@
 # backup_powercut.sh — the power goes in the middle of a backup, and of a restore (src/backup/engine.c; docs/SYSTEM.md, Backups). It is
 # run from outside a THROWAWAY VIRTUAL MACHINE whose disks have no write cache (cache=none), and cuts it off with no warning:
 #
-#   VM="ssh root@vm" CUT="ssh host qm stop 999" START="ssh host qm start 999" tests/backup_powercut.sh /dev/sdX FOLDER [times]
-#     FOLDER in the machine: this script and safe-e2e, lord-vault. /dev/sdX, the disk for the backups, is ERASED
+#   VM="ssh root@vm" CUT="ssh host qm stop 999" START="ssh host qm start 999" tests/backup_powercut.sh DISK FOLDER [times]
+#     DISK in the machine, by its /dev/disk/by-id name (sda and sdb can change places when it starts), is ERASED: the backups go there
+#     FOLDER in the machine: this script, safe-e2e and lord-vault
 #
 # After each cut: every backup in the list holds only whole files, the next backup goes on from what was left and has the same bytes as the
 # home folder, and no restored file has its name, size and date without its bytes.
@@ -16,7 +17,7 @@ case ${1:-} in
 --ready)            # in the machine: the files and the disk
     id $U >/dev/null 2>&1 || useradd -m -s /bin/sh $U
     mkdir -p "$D" /run/lordos; su $U -c "mkdir -p $H/.config/lordos $H/Docs"
-    wipefs -qa "$2"; mkfs.ext4 -qF "$2"; mount "$2" "$D"; chown $U:$U "$D"
+    umount "$D" 2>/dev/null; wipefs -qa "$2" || exit 1; mkfs.ext4 -qF "$2"; mount "$2" "$D"; chown $U:$U "$D"
     python3 - $H <<'P'
 import os,sys
 h=sys.argv[1]
@@ -31,16 +32,16 @@ f('m-dense',300*M,[(i*M,M) for i in range(300)]); f('small',5000,[(0,5000)]); f(
 P
     chown -R $U:$U $H; : > $H/sums; sync; echo ready ;;
 --go)               # changes everything, writes down what the files are, and backs up until the power goes
-    mountpoint -q "$D" || mount "$2" "$D"; mkdir -p /run/lordos
+    mountpoint -q "$D" || mount "$2" "$D" || exit 1; mkdir -p /run/lordos
     for f in $F zz-long; do dd if=/dev/urandom of=$H/$f bs=4096 count=1 conv=notrunc status=none; done
     for f in $F; do echo "$f $(sha256sum < $H/$f | cut -c1-64)"; done >> $H/sums; sync
     echo going; e backup ;;
 --restore)          # the last backup, over files that are gone
-    mountpoint -q "$D" || mount "$2" "$D"; mkdir -p /run/lordos
+    mountpoint -q "$D" || mount "$2" "$D" || exit 1; mkdir -p /run/lordos
     for f in $F zz-long; do unlink $H/$f; done; sync
     echo going; e "restore|$(ls "$(mach)" | grep '^2' | tail -1)||1" ;;
 --check)            # after it: $3 is what was being done
-    mount "$2" "$D"; mkdir -p /run/lordos; bad=0
+    mount "$2" "$D" || exit 1; mkdir -p /run/lordos; bad=0
     for s in $(ls "$(mach)" | grep '^2'); do for f in $F; do
         grep -q "^$f $(sha256sum < "$(mach)/$s/$f" | cut -c1-64)\$" $H/sums || { echo "BAD: $s/$f isn't any whole version"; bad=1; }
     done; done
@@ -69,5 +70,5 @@ P
         case $o in *"checked 0"*) ;; *) bad=$((bad + 1)) ;; esac
     done; done
     echo "backup-powercut: $n cuts, $bad bad"; [ $bad = 0 ] ;;
-*) sed -n 2,11p "$0"; exit 2 ;;
+*) sed -n 2,10p "$0"; exit 2 ;;
 esac
