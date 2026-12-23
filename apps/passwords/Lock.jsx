@@ -5,7 +5,7 @@
 // The passwords, the security key's PIN and the recovery key are typed into secret fields in the app's own process
 // (PasswordField, docs/TEXT-INPUT-SECRET.md "Isolated apps"): the session takes the keys and builds the request for
 // lord-vault from the fields; this code holds a count and a handle.
-import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, print, fs, t } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, PasswordField, usePassword, samePasswords, Segmented, Dropdown, print, fs, t } from '@lordos/sdk';
 import * as React from 'react';
 import { useEffect, useState } from 'react';
 import { app, req, reqSecret, PLAIN, refreshStatus, errorText, toast, appMode, placesOk, askPlace, attachKey } from './api.js';
@@ -77,7 +77,7 @@ function Shell({ children, wide, picker }) {
 
 // The form that opens a vault: this one, another, its last copy, or again to show who is there. prep: what lord-vault is told
 // first ({ what: 'open', … }); methods: which to offer (by default, the ones the vault has).
-export function UnlockForm({ prep, methods, button, onDone }) {
+export function UnlockForm({ prep, methods, button, onDone, sheet }) {      // sheet: in one, a row of five ways doesn't fit in every language
   const th = useTheme();
   const st = useStore(app);
   const main = st.status?.main || {};
@@ -125,7 +125,9 @@ export function UnlockForm({ prep, methods, button, onDone }) {
   const opts = ['password', 'passkey', 'keyfile', 'fido', 'recovery'].filter(has).map((m) => [m, t(`passwords.method.${m}`)]);
   return (
     <View style={{ gap: 14 }}>
-      {opts.length > 1 && <View style={{ alignItems: 'center' }}><Segmented appearance="neutral" options={opts} value={method} onChange={(m) => { setMethod(m); setErr(''); }} /></View>}
+      {opts.length > 1 && <View style={{ alignItems: 'center' }}>{sheet
+        ? <Dropdown value={method} options={opts} onChange={(m) => { setMethod(m); setErr(''); }} width={320} />
+        : <Segmented appearance="neutral" options={opts} value={method} onChange={(m) => { setMethod(m); setErr(''); }} />}</View>}
       {(method === 'password' || method === 'passkey') && (
         <PasswordField field={pw} autoFocus placeholder={t('passwords.unlock.password')} onSubmit={go} />
       )}

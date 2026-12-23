@@ -109,7 +109,11 @@ static int kr_store(const char *id, const char *owner, const char *service, cons
 int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own) {
     if (strncmp(op, "kr-", 3)) return 0;
     Vault *v = LOGIN;
-    if (!v->unlocked) { reply_err(c, id, v->exists == 1 ? "locked" : "no-keyring"); return 1; }
+    if (!v->unlocked) {
+        if (v->exists != 1) vault_probe(v);
+        reply_err(c, id, v->exists ? "locked" : "no-keyring");      /* one that can't be read now isn't "none": nothing is kept in clear for that */
+        return 1;
+    }
     char owner[72] = "", service[256] = "", account[256] = "";
     vj_getsbuf(j, 0, "owner", owner, sizeof owner);
     vj_getsbuf(j, 0, "service", service, sizeof service);
@@ -220,11 +224,6 @@ void keyring_session_password(const char *pass) {
     if (v->unlocked) return;
     char err[64];
     VFactors f = { .password = pass };
-    /* does it exist? */
-    if (v->exists != 1) {
-        int fd = -1;
-        (void)fd;
-    }
     if (vault_unlock_with(v, VS_SESSION, &f, err, sizeof err) == 0) return;
     if (!strcmp(err, "not-found")) {
         VKdf kdf;
@@ -285,7 +284,7 @@ static int be_locked(void *ud) { (void)ud; return !LOGIN->unlocked; }
 static int be_request_unlock(void *ud, unsigned prompt) {
     (void)ud;
     if (LOGIN->unlocked) return 0;
-    if (LOGIN->exists != 1) return -1;
+    if (!LOGIN->exists) return -1;
     char ev[80];
     snprintf(ev, sizeof ev, "{\"ev\":\"ss-prompt\",\"prompt\":%u}", prompt);
     broadcast_event(ev);

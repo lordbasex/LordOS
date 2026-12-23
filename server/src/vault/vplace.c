@@ -162,7 +162,9 @@ static int mount_of(const char *path, char *point, size_t pn, char *fs, size_t f
 
 /* ---- the record ---- */
 
+static int record_bad;                                       /* there is a record and it can't be read, or isn't one: where the vault is isn't known */
 static void protect(void) {
+    if (record_bad) return;                                  /* what was protected stays so */
     fsops_protect_file(FSOPS_PF_VAULT, R.now.path);
     fsops_protect_file(FSOPS_PF_VAULT_OLD, R.old.path);
 }
@@ -177,16 +179,19 @@ static int path_ok(const char *p) {
 static void record_read(void) {
     char p[PATH_MAX];
     memset(&R, 0, sizeof R);
+    record_bad = 0;
     if (joined(p, sizeof p, g_dir, "place")) return;
     int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
     static char b[4 * PATH_MAX + 512];
-    if (fd < 0) return;
+    if (fd < 0) { record_bad = errno != ENOENT; return; }
+    record_bad = 1;
     ssize_t n = fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_size >= (off_t)sizeof b ? -1 : read(fd, b, sizeof b - 1);
     close(fd);
     if (n <= 0) return;
     b[n] = 0;
     if (strncmp(b, "lordos-vault-place 1\n", 21)) return;
+    record_bad = 0;
     for (char *s = b + 21, *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
         char *v = strchr(s, ' ');
@@ -836,6 +841,11 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     const char *op = str(d, "op"), *why = NULL;
     size_t size = 0;
     uint8_t sha[32];
+    if (record_bad) { record_read(); protect(); }
+    if (record_bad) {                                        /* said, never taken for "in the usual place"; the person may still open a file (check, use) */
+        if (!strcmp(op, "where")) { snprintf(rep, rn, "{\"ok\":true,\"state\":\"unknown\"}"); return; }
+        if (strcmp(op, "check") && strcmp(op, "use")) { answer(rep, rn, "io"); return; }
+    }
     if (!strcmp(op, "where")) { where_json(rep, rn); return; }
     if (!strcmp(op, "read")) {
         /* the vault, or the one before ("old") */
@@ -1060,7 +1070,7 @@ void vplace_handle(const char *json, size_t len, char *rep, size_t rn, int *outf
 
 /* ---- the thread: lord-vault's requests, and the folder ---- */
 
-typedef struct { int ino, wd; char dir[PATH_MAX]; char state[16]; double due; } Watch;
+typedef struct { int ino, wd; char dir[PATH_MAX]; char state[16]; double due;  dev_t dev; ino_t inode; } Watch;
 
 static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
@@ -1070,10 +1080,17 @@ static void watch_look(Watch *w, int told) {
     pthread_mutex_lock(&mu);
     if (R.now.path[0]) { parent_of(R.now.path, dir, sizeof dir); snprintf(st, sizeof st, "%s", state_of(&R.now)); }
     pthread_mutex_unlock(&mu);
-    if (strcmp(dir, w->dir) || w->wd < 0) {
+    /* the folder of that name may be another one: a disk mounted over the one that was being looked at */
+    struct stat at = { .st_ino = 0 };
+    if (dir[0]) (void)!stat(dir, &at);
+    int moved = w->wd >= 0 && (at.st_dev != w->dev || at.st_ino != w->inode);
+    if (strcmp(dir, w->dir) || w->wd < 0 || moved) {
         if (w->wd >= 0) inotify_rm_watch(w->ino, w->wd);
         w->wd = dir[0] && w->ino >= 0 ? inotify_add_watch(w->ino, dir, IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE | IN_CREATE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR | IN_DONT_FOLLOW) : -1;
         snprintf(w->dir, sizeof w->dir, "%s", dir);
+        w->dev = at.st_dev;
+        w->inode = at.st_ino;
+        if (told && w->wd >= 0 && !w->due) w->due = mono() + 400;     /* what changed while nobody was looking */
     }
     if (strcmp(st, w->state)) {
         snprintf(w->state, sizeof w->state, "%s", st);
@@ -1098,7 +1115,7 @@ static void watch_due(Watch *w) {
 
 static void *serve(void *arg) {
     int s = (int)(intptr_t)arg;
-    Watch w = { inotify_init1(IN_CLOEXEC | IN_NONBLOCK), -1, "", "", 0 };
+    Watch w = { .ino = inotify_init1(IN_CLOEXEC | IN_NONBLOCK), .wd = -1 };
     static char rep[4 * PATH_MAX + 600];
     watch_look(&w, 0);
     for (;;) {

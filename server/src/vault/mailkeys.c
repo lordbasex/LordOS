@@ -44,7 +44,9 @@ static uint32_t next_jid = 1;
 
 static int ready(Chan *c, uint32_t id) {
     if (MAIN->unlocked) return 1;
-    reply_err(c, id, MAIN->exists == 1 ? "locked" : "no-vault");
+    /* "no-vault" tells Mail that there never was a key, and a message may go unsigned: only when there is no vault */
+    if (MAIN->exists != 1) vault_probe(MAIN);
+    reply_err(c, id, !MAIN->exists ? "no-vault" : MAIN->exists == 1 ? "locked" : "vault-unreadable");
     return 0;
 }
 

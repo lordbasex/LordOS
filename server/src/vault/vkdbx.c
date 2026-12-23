@@ -25,6 +25,7 @@
 #define PROOF_MS 180000
 
 int vault_place_fd = -1;
+static int place_broke;                                      /* lord-server's side was there and went */
 
 #ifdef VKDBX_TEST
 int (*vkdbx_step)(const char *where);                      /* tests/vkdbx_test.c: 1 makes that step fail */
@@ -102,7 +103,7 @@ static int rpc(const char *json, int *fd, char *rep, size_t rn, char *err, size_
         if (r < 0 && errno == EINTR) continue;
         VMsg m;
         if (r <= 0) { rpc_lost = 1; return -1; }
-        if (vw_recv(vault_place_fd, &m, &vw_malloc)) { close(vault_place_fd); vault_place_fd = -1; rpc_lost = 1; return -1; }
+        if (vw_recv(vault_place_fd, &m, &vw_malloc)) { close(vault_place_fd); vault_place_fd = -1; place_broke = rpc_lost = 1; return -1; }
         int ours = m.id == id && m.json;
         if (ours) {
             snprintf(rep, rn, "%.*s", (int)(m.len < rn ? m.len : rn - 1), m.json);
@@ -131,9 +132,12 @@ static int rpc_to(const char *op, unsigned to, const char *more, int *fd, char *
 }
 
 static char where_s[16384];
+int vp_unknown;
 const char *vp_where(void) {
     char err[64];
-    if (vault_place_fd < 0 || rpc("{\"op\":\"where\"}", NULL, where_s, sizeof where_s, err, sizeof err)) return where_s[0] = 0, NULL;
+    vp_unknown = 0;
+    if (vault_place_fd < 0 && !place_broke) return where_s[0] = 0, NULL;
+    if (rpc("{\"op\":\"where\"}", NULL, where_s, sizeof where_s, err, sizeof err) || strstr(where_s, "\"state\":\"unknown\"") == where_s + 11) return vp_unknown = 1, where_s[0] = 0, NULL;
     return strstr(where_s, "\"state\":\"none\"") == where_s + 11 ? NULL : where_s;
 }
 
@@ -725,8 +729,9 @@ int vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn) {
         if (v->k) v->k->older = strstr(rep, "\"older\":true") != NULL;
         else if (strstr(rep, "\"older\":true")) v->placed = 2;
     } else {
+        if (v == &vaults[V_MAIN] && vp_unknown) { snprintf(err, errn, "io"); return -1; }
         *fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
-        if (*fd < 0) { snprintf(err, errn, "not-found"); return -1; }
+        if (*fd < 0) { snprintf(err, errn, "%s", errno == ENOENT ? "not-found" : "io"); return -1; }
         return 0;
     }
     uint8_t sig[8];

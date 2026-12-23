@@ -144,21 +144,24 @@ static uint8_t *read_stream(int fd, size_t max, size_t *len) {
     return b;
 }
 
-/* reads the file header (without unlocking): exists, slots */
+/* reads the file header (without unlocking): exists (vault_int.h), slots */
 void vault_probe(Vault *v) {
     if (v == &vaults[V_MAIN] && v->unlocked && v->k) return;      /* its slots are the open file's */
     vf_header_free(&v->h);
     memset(&v->h, 0, sizeof v->h);
     v->exists = v->placed = 0;                    /* where it is, asked again each time */
-    if (v == &vaults[V_MAIN] && vp_where()) { kd_probe(v); return; }
+    if (v == &vaults[V_MAIN]) {
+        if (vp_where()) { kd_probe(v); return; }
+        if (vp_unknown) { v->exists = -1; return; }          /* where it is can't be known now: it isn't that there is none */
+    }
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
+    if (fd < 0) { v->exists = errno == ENOENT ? 0 : -1; return; }
+    v->exists = -1;
     size_t len;
     uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
     close(fd);
     if (!d) return;
     if (vf_parse(d, len, &v->h) == VF_OK) v->exists = 1;
-    else v->exists = -1;                          /* exists but cannot be read */
     free(d);
 }
 

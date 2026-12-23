@@ -163,7 +163,7 @@ export function OpenSheet({ kind, onClose }) {
   return (
     <Sheet title={kind.title || t(`passwords.file.sheet.${kind}`)} onClose={() => { req('prepare', { what: '' }).catch(() => {}); if (lockFirst) refreshStatus(); onClose(); }} width={440}>
       <Hint>{kind.hint || t(`passwords.file.sheetHint.${kind}`)}</Hint>
-      {ready ? <UnlockForm prep={prep} methods={kind === 'back' ? undefined : all} button={t('passwords.file.open')} onDone={onClose} /> : null}
+      {ready ? <UnlockForm sheet prep={prep} methods={kind === 'rekey' ? all.slice(0, 3) : all} button={t('passwords.file.open')} onDone={onClose} /> : null}
     </Sheet>
   );
 }
@@ -230,7 +230,7 @@ export function FileTab({ onSheet }) {
       ) : null}
       {old ? (
         <Group>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 7 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ fontSize: 13, color: th.text }}>{t('passwords.file.before', { date: formatDate(new Date(old.date * 1000)) })}</Text>
               <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 15 }}>{t('passwords.file.beforeHint')}</Text>
@@ -346,7 +346,7 @@ export function WaysSheet({ what, slot, onClose }) {
     <Sheet title={title} onClose={close} width={520} footer={proved ? [
       <Button key="c" label={t('passwords.cancel')} onClick={close} />,
       <Button key="g" primary={what !== 'del'} destructive={what === 'del'} label={busy ? (st.touch ? t('passwords.fido.touchShort') : t('passwords.saving')) : what === 'del' ? t('passwords.set.remove') : t('passwords.save')} onClick={busy ? undefined : go} />] : null}>
-      {!proved ? <><Hint>{t('passwords.file.proveHint')}</Hint><UnlockForm prep={{ what: 'prove' }} button={t('passwords.file.continue')} onDone={prepared} /></> : <>
+      {!proved ? <><Hint>{t('passwords.file.proveHint')}</Hint><UnlockForm sheet prep={{ what: 'prove' }} button={t('passwords.file.continue')} onDone={prepared} /></> : <>
         {typed ? <><PasswordField field={pw} autoFocus placeholder={t('passwords.create.password')} /><PasswordField field={pw2} placeholder={t('passwords.create.repeat')} /></> : null}
         {makes ? (
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

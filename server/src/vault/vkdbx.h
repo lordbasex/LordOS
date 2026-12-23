@@ -15,6 +15,7 @@ extern int vault_place_fd;                                 /* the socket, or -1 
 
 /* the place, asked for now: NULL when the vault is the .lvault of always, in our own folder */
 const char *vp_where(void);
+extern int vp_unknown;                                     /* the last vp_where got no answer it could trust: NULL isn't "none" */
 int  vp_kdbx(const Vault *v);                              /* it is open, and is a .kdbx */
 
 /* What the next create / unlock / slot-add is for, said beforehand by an ordinary request ("prepare"): those requests carry
@@ -56,7 +57,6 @@ void vault_event(const char *ev, int v);
 uint8_t *vault_att_plain(Vault *v, const VAtt *a, size_t *len);
 int  vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void vault_release(Vault *v);                              /* everything the open vault holds, with no event */
-void vault_probe(Vault *v);
 int  vault_write_all(int fd, const void *p, size_t n);
 const char *vault_slot_type(int t);
 int  vault_hex(const char *s, uint8_t *out, size_t n);

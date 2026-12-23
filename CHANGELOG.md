@@ -37,6 +37,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A vault that can't be read for a moment is no longer taken for no vault.** With too many files open, or its permissions
+  changed, Passwords could offer to start again, and Mail was told that there are no keys. Now it is said that the vault is
+  there and can't be read, nothing is made over it, and Mail keeps the message until it knows (`vault_probe`;
+  `build/vault-e2e`, `build/vkdbx-test`).
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
   shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
   then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those

@@ -424,7 +424,53 @@ static int test_change(const Change *c) {
 /* ---- what isn't a failure of the machine ---- */
 static int lose, forgetting;
 static int lose_forget(const char *w) { if (strstr(w, "\"forget\"")) { forgetting = 1; return 0; } if (!strcmp(w, "no-answer") && forgetting) { forgetting = 0; return lose-- > 0; } return 0; }
+static long size_of(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long)st.st_size; }
+/* There is a vault and where it is, or the keyring, can't be read just now: never "there is none" */
+static void test_unreadable(void) {
+    snprintf(ctx, sizeof ctx, "can't be read now");
+    char rec[PATH_MAX + 64], keep[PATH_MAX + 64], usual[PATH_MAX + 64], lf[PATH_MAX + 64];
+    vault_up();
+    vault_lock(V);
+    snprintf(rec, sizeof rec, "%s/.local/share/lordos/vault/place", home);
+    snprintf(keep, sizeof keep, "%s/place-kept", root);
+    snprintf(usual, sizeof usual, "%s/.local/share/lordos/vault/contrasenas.lvault", home);
+    snprintf(lf, sizeof lf, "%s/.local/share/lordos/vault/login.lvault", home);
+    sh("cp '%s' '%s'", rec, keep);
+    for (int how = 0; how < 2; how++) {
+        if (how) sh("printf garbage > '%s'", rec); else chmod(rec, 0);
+        server_up();
+        V->exists = 0;
+        vault_probe(V);
+        ok(V->exists == -1, how ? "a record that isn't one" : "a record that can't be opened");
+        const char *r = ask("{\"op\":\"mailkey-list\"}");
+        ok(bad_(r, "vault-unreadable") || bad_(r, "denied"), "Mail isn't told that there is none");
+        ok(bad_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"another one\"}"), "exists"), "no other vault is made");
+        ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"old\"}"), "io"), "nor looked for in the usual place");
+        ok(size_of(usual) < 0, "nothing was written there");
+        chmod(rec, 0600);
+        sh("cp '%s' '%s'", keep, rec);
+        vault_probe(V);
+        ok(V->exists == 1 && good_(unlock_old()), "and it opens as soon as it can be read");
+        vault_lock(V);
+    }
+    Vault *l = &vaults[V_LOGIN];
+    keyring_session_password("the session's");
+    ok(l->unlocked, "a keyring");
+    long was = size_of(lf);
+    vault_lock(l);
+    chmod(lf, 0);
+    keyring_session_password("the session's");
+    ok(!l->unlocked && size_of(lf) == was, "one that can't be opened isn't made again");
+    vault_probe(l);
+    ok(l->exists == -1, "and it is there");
+    chmod(lf, 0600);
+    keyring_session_password("the session's");
+    ok(l->unlocked, "the same one, later");
+    vault_lock(l);
+}
+
 static void test_rules(void) {
+    test_unreadable();
     snprintf(ctx, sizeof ctx, "rules");
     vault_up(); unlock_old();
     ok(bad_(ask("{\"op\":\"password-change\",\"old\":\"wrong\",\"password\":\"new\"}"), "bad-key"), "the wrong password");

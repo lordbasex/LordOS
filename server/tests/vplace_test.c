@@ -7,12 +7,14 @@
 #include "fsops.h"
 #include "pkg/crypto.h"
 
+#include <sched.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -467,7 +469,41 @@ static int rpc(int s, const char *j, char *r, size_t n, int *fd) {
 }
 static int noted_in(const char *w, int ms) { for (int i = 0; i < ms / 20; i++) { if (strstr(noted, w)) return 1; usleep(20000); } return 0; }
 
+/* a disk mounted over the folder that was being looked at (unplugged and plugged again): what changes there is told. In a
+ * namespace of its own; where one can't be made, it isn't tried */
+static int covered(void) {
+    char m[64];
+    unsigned u = getuid(), g = getgid();
+    if (unshare(CLONE_NEWUSER | CLONE_NEWNS)) return 2;
+    int f = open("/proc/self/setgroups", O_WRONLY); if (f >= 0) { if (write(f, "deny", 4) != 4) return 2; close(f); }
+    snprintf(m, sizeof m, "%u %u 1", u, u); f = open("/proc/self/uid_map", O_WRONLY); if (f < 0 || write(f, m, strlen(m)) < 0) return 2;
+    close(f);
+    snprintf(m, sizeof m, "%u %u 1", g, g); f = open("/proc/self/gid_map", O_WRONLY); if (f < 0 || write(f, m, strlen(m)) < 0) return 2;
+    close(f);
+    placed();
+    mkdir(P("Disk"), 0700);
+    char b[1024];
+    snprintf(b, sizeof b, "cp '%s' '%s'", P("Docs/v.kdbx"), P("Disk/v.kdbx"));
+    if (system(b) || mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)) return 2;
+    int sv[2], fd = -1;
+    char r[3000];
+    if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) || vplace_serve(sv[0]) || rpc(sv[1], "{\"op\":\"read\"}", r, sizeof r, &fd)) return 3;
+    usleep(200000);
+    if (mount(P("Disk"), P("Docs"), NULL, MS_BIND, NULL)) return 2;
+    usleep(2600000);                                         /* the next look */
+    noted[0] = 0;
+    put(P("Docs/v.kdbx"), body(1, "theirs, on the disk"));
+    return noted_in("place-changed", 4000) ? 0 : 1;
+}
+
 static void test_thread(void) {
+    fflush(stdout);
+    pid_t p = fork();
+    if (!p) { int c = covered(); _exit(c); }
+    int st = 0;
+    waitpid(p, &st, 0);
+    if (WEXITSTATUS(st) == 2) printf("  no namespace of its own here: a disk mounted over the folder isn't tried\n");
+    else ok(!WEXITSTATUS(st), "a change on a disk mounted over the folder is told");
     placed();
     int sv[2], fd = -1;
     char r[3000];

@@ -328,6 +328,11 @@ secret that is only there.
 
 Creating a vault never writes over one: a request could ask for it (`replace`), nothing used it, and it is gone.
 
+**There is none, or it can't be read now.** Only the system saying that the file doesn't exist (`ENOENT`) means that there is no
+vault. Anything else (its permissions, too many open files, a damaged file, a record of the place that can't be read) is
+"unreadable": no first run, no new vault or keyring made over it, and Mail is told `vault-unreadable`, not `no-vault`, which is
+what lets a message go without a signature. A disk that isn't there is a vault that is locked (6.3).
+
 ## 7. Changed by another program
 
 KeePassXC, a phone or a synchronising service may write the file while Passwords has it open.
