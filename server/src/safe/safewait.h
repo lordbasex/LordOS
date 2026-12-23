@@ -7,7 +7,7 @@
 
 /* what: "low" (under 2 GB, once), "waiting" (programs that write in it wait), "goes" (there is room again) */
 void   safewait_start(void (*tell)(const char *what, const SafeOpen *s, double left));
-void   safewait_tick(double now_ms);
+void   safewait_tick(double now_ms, int closing);       /* closing: one is being closed; none is asked to wait meanwhile */
 double safewait_timeout(double now_ms);         /* ms until the next look, or -1 without an open safe */
 void   safewait_look(void);                     /* one opened or closed: look now */
 int    safewait_reply(int id, const char *kind, const char *text);      /* 1: it was one of ours */

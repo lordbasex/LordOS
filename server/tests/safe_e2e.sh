@@ -238,7 +238,8 @@ none_left "none of the key" "$KEY"; pkill -x sleep; gone "private view, certain"
 # the safe's folder is the person's: they can mount something over it, and a program of theirs answers for that. Stopped, it never does
 if command -v bindfs >/dev/null; then
     e $U "open|$S|password|$P" die >/dev/null
-    mkdir -p $H/over; chown $U: $H/over; su $U -c "bindfs $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
+    mkdir -p $H/over; chown $U: $H/over; echo user_allow_other >> /etc/fuse.conf       # the worst case: root too is sent to that program
+    su $U -c "bindfs $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
     ms() { T0=$(date +%s%N); "$@" > /tmp/ms.out 2>/dev/null; echo $((($(date +%s%N) - T0) / 1000000)); }
     t=$(ms timeout 40 "$B/safe-e2e" $U "wait|300" "close|$S" die)
     has "covered: ⏏ says it is in use" "$(cat /tmp/ms.out)" '"code":"busy"'; [ "$t" -lt 6000 ] && pass "and root doesn't wait for that program: $t ms" || fail "root waited: $t ms"

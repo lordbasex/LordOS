@@ -716,6 +716,7 @@ static void ended(Op *o, const char *what, char *json) {
             k->open = 0;
             k->held = held;
         }
+        safewait_look();
         if (ok) fprintf(stderr, "safes: one was closed%s%s\n", o->why[0] ? ": " : "", o->why);
         else if (held) fprintf(stderr, "safes: one was unmounted, but a program still holds it: its key stays until that program ends\n");
         if (o->why[0]) {
@@ -894,7 +895,9 @@ void safe_tick(double now) {
     static double held_at;
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].want && now >= ops[i].look_at) look_for_key(&ops[i], now);
     int look = now - held_at >= GONE_MS;
-    safewait_tick(now);
+    int closing = 0;
+    for (int i = 0; i < OPS_MAX; i++) closing |= ops[i].used && ops[i].what == SAFE_CLOSE;
+    safewait_tick(now, closing);
     if (letting_go && !safewait_busy()) letting_go = 0;
     for (int i = 0; i < nknown; i++) {
         Known *k = &known[i];

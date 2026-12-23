@@ -6,7 +6,7 @@
  *                                                         name, which the kernel refuses (no race and no lock file)
  *   uuid   LORDSAFE-<uid>-<major>.<minor>.<inode>         whose it is: safe-close only finds the caller's own
  *
- * and after either, "~<1-9>" when an earlier mapping of that file is still there without its key: a safe closed at sign-out while a
+ * and after either, "+<1-9>" when an earlier mapping of that file is still there without its key: a safe closed at sign-out while a
  * program had a file open (safe_end.c). The same file is never open twice: the lock of its owner and that list see to it.
  *
  * Neither says what the safe is called: every user of the computer can read them. */
@@ -24,8 +24,8 @@
 
 typedef struct { unsigned maj, min; uint64_t ino; } SafeId;
 
-#define SAFE_GEN_MAX 9
-static inline void safedm_gen(int gen, char out[4]) { out[0] = 0; if (gen > 0 && gen <= SAFE_GEN_MAX) { out[0] = '~'; out[1] = (char)('0' + gen); out[2] = 0; } }
+#define SAFE_GEN_MAX 9          /* ('+' is one of the few signs that dmsetup, and so udev's rules, take in a name) */
+static inline void safedm_gen(int gen, char out[4]) { out[0] = 0; if (gen > 0 && gen <= SAFE_GEN_MAX) { out[0] = '+'; out[1] = (char)('0' + gen); out[2] = 0; } }
 static inline void safedm_name(const SafeId *s, int gen, char *out, size_t n) {
     char g[4];
     safedm_gen(gen, g);
@@ -65,7 +65,7 @@ static inline int safedm_parse(const char *uuid, unsigned *uid, SafeId *o, int *
     uint64_t u;
     char t[96];
     size_t l = strlen(uuid);
-    int g = l > 2 && uuid[l - 2] == '~' && uuid[l - 1] >= '1' && uuid[l - 1] <= '0' + SAFE_GEN_MAX ? uuid[l - 1] - '0' : 0;
+    int g = l > 2 && uuid[l - 2] == '+' && uuid[l - 1] >= '1' && uuid[l - 1] <= '0' + SAFE_GEN_MAX ? uuid[l - 1] - '0' : 0;
     if (g) l -= 2;
     if (l >= sizeof t) return -1;
     memcpy(t, uuid, l);

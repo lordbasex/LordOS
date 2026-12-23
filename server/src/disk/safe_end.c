@@ -279,7 +279,8 @@ static int k_sync(int fd, int ms) {
  * lock, not flock, because the kernel then says whose it is */
 static int k_hold(const char *name, int ms, int *frozen) {
     char p[160], c[16];
-    int t0 = safe_mono_ms(), asked = 0;
+    int t0 = safe_mono_ms();
+    pid_t asked = 0;                                            /* the last one: if another keeper took its place, that one too */
     mkdir(SAFE_LOCK_DIR, 0755);
     snprintf(p, sizeof p, SAFE_LOCK_DIR "/safe-room-%s", name);
     for (;;) {
@@ -297,7 +298,7 @@ static int k_hold(const char *name, int ms, int *frozen) {
             close(fd);
             continue;
         }
-        if (ms > 0 && !asked && !fcntl(fd, F_GETLK, &l) && l.l_type != F_UNLCK && l.l_pid > 1) { kill(l.l_pid, SIGTERM); asked = 1; }
+        if (ms > 0 && !fcntl(fd, F_GETLK, &l) && l.l_type != F_UNLCK && l.l_pid > 1 && l.l_pid != asked) { kill(l.l_pid, SIGTERM); asked = l.l_pid; }
         close(fd);
         if (ms <= 0 || !safe_left_ms(t0, ms)) return -EBUSY;
         usleep(20000);
@@ -525,7 +526,7 @@ void safe_frozen_left(void (*fn)(unsigned uid, const SafeId *id)) {
         if (strncmp(x->d_name, "safe-room-lordos-safe-", 22)) continue;
         char n[96];
         snprintf(n, sizeof n, "%.95s", x->d_name + 22);
-        n[strcspn(n, "~")] = 0;
+        n[strcspn(n, "+")] = 0;
         snprintf(p, sizeof p, SAFE_LOCK_DIR "/%s", x->d_name);
         if (safedm_id(n, &id) || safe_sysline(p, t, sizeof t)) continue;
         unsigned long uid = strtoul(t, &e, 10);

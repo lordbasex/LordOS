@@ -69,7 +69,7 @@ int main(void) {
     snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4244\n", getuid());
     put(u, "/sys/block/dm-3/dm/uuid"); put("254:3\n", "/sys/block/dm-3/dev"); put(NULL, "/sys/block/dm-3/slaves/loop8");
     /* dm-4: mine, closed for certain at a sign-out while a program had a file open: no disk below it, so no key. Not an open safe */
-    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4245~1\n", getuid());
+    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4245+1\n", getuid());
     put(u, "/sys/block/dm-4/dm/uuid"); put("254:4\n", "/sys/block/dm-4/dev"); put(NULL, "/sys/block/dm-4/slaves");
     snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4244\n", getuid());
     put(u, "/sys/block/sda/dm/uuid");

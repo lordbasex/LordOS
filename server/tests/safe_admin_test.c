@@ -407,7 +407,7 @@ int main(void) {
     /* and that program is still there when the person comes back: the safe opens again, under another name */
     K.busy = 0;
     check(!strcmp(ask(OLD), "OK /media/ana/Papers"), "it opens again: %s", said);
-    check(!strcmp(map[1].name, "lordos-safe-8.1.4242~1") && !strcmp(map[1].uuid, "LORDSAFE-1000-8.1.4242~1") && map[1].table == T_CRYPT && map[0].table == T_ERROR, "%s", map[1].name);
+    check(!strcmp(map[1].name, "lordos-safe-8.1.4242+1") && !strcmp(map[1].uuid, "LORDSAFE-1000-8.1.4242+1") && map[1].table == T_CRYPT && map[0].table == T_ERROR, "%s", map[1].name);
     check(!strcmp(ask(OLD), "ERR safe.in-use"), "once: %s", said);
     check(!strcmp(shut("8.1.4242"), "OK closed") && !map[1].used && map[0].used, "the one that is open closes: %s", said);
     check(!strcmp(shut("8.1.4242"), "ERR safe.missing"), "what is left isn't an open safe: %s", said);
@@ -583,12 +583,35 @@ int main(void) {
     }
     unlink(SAFE_LOCK_DIR "/safe-room-lordos-safe-test");
 
+    /* one that is to be closed, and a new keeper took the place of the one that let go: that one is asked too */
+    {
+        int p[2], fz = 0;
+        char b;
+        if (pipe2(p, O_CLOEXEC)) return 1;
+        fflush(NULL);
+        pid_t c[2];
+        for (int i = 0; i < 2; i++) if (!(c[i] = fork())) {
+            signal(SIGTERM, SIG_DFL);
+            int h;
+            while ((h = safe_end_kernel.hold("lordos-safe-test", 0, NULL)) < 0) usleep(200);
+            if (write(p[1], "x", 1) < 0) _exit(1);
+            for (;;) pause();
+        }
+        if (read(p[0], &b, 1) != 1) return 1;
+        int h = safe_end_kernel.hold("lordos-safe-test", 3000, &fz);
+        check(h >= 0, "the second keeper lets go as well: %d", h);
+        if (h >= 0) safe_end_kernel.let_go(h, "lordos-safe-test", 1);
+        for (int i = 0; i < 2; i++) { kill(c[i], SIGKILL); waitpid(c[i], NULL, 0); }
+        close(p[0]); close(p[1]);
+        unlink(SAFE_LOCK_DIR "/safe-room-lordos-safe-test");
+    }
+
     /* the closed list of tools */
     check(safedm_devname("dm-0") && safedm_devname("dm-12") && !safedm_devname("dm-") && !safedm_devname("dm-01") && !safedm_devname("dm-1p1") &&
           !safedm_devname("sda1") && !safedm_devname("dm-../sda") && !safedm_devname("dm--1"), "dm-N");
     unsigned u; SafeId d;
     check(!safedm_parse("LORDSAFE-1000-8.1.4242", &u, &d, NULL) && u == 1000 && d.ino == 4242, "a safe's uuid");
-    static const char *const baduuid[] = { "", "LORDSAFE-", "LORDSAFE-1000", "LORDSAFE-1000-8.1", "CRYPT-LUKS2-x", "LORDSAFE-01000-8.1.4242", "LORDSAFE-1000-8.1.4242x", "LORDSAFE-4294967296-8.1.4", "LORDSAFE-1000-8.1.4242~", "LORDSAFE-1000-8.1.4242~0", "LORDSAFE-1000-8.1.4242~10", "LORDSAFE-1000-8.1.4242~1~2", "LORDSAFE-1000-~1", "~1" };
+    static const char *const baduuid[] = { "", "LORDSAFE-", "LORDSAFE-1000", "LORDSAFE-1000-8.1", "CRYPT-LUKS2-x", "LORDSAFE-01000-8.1.4242", "LORDSAFE-1000-8.1.4242x", "LORDSAFE-4294967296-8.1.4", "LORDSAFE-1000-8.1.4242+", "LORDSAFE-1000-8.1.4242+0", "LORDSAFE-1000-8.1.4242+10", "LORDSAFE-1000-8.1.4242+1+2", "LORDSAFE-1000-+1", "+1", "LORDSAFE-1000-8.1.4242~1" };
     for (size_t i = 0; i < sizeof baduuid / sizeof *baduuid; i++) check(safedm_parse(baduuid[i], &u, &d, NULL), "%s", baduuid[i]);
 
     printf("safe-admin-test: %d checks, %d failed\n", total, fails);

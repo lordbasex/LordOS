@@ -479,6 +479,11 @@ int main(void) {
     safe_admin_reply(freeze_id, "LOG", "frozen");
     check(thaws == 2, "it was frozen after that: asked again");
     safe_admin_reply(thaw_id, "OK", "thawed"); safe_admin_reply(freeze_id, "OK", "asked");
+    /* it is being closed: not frozen again meanwhile, which would keep the closing waiting; and if something uses it, afterwards yes */
+    freezes = 0; c = now_ms() + 7000; TICKS(1500); check(freezes == 1, "%d", freezes); safe_admin_reply(freeze_id, "LOG", "frozen");
+    sent_close = 0; busy = 1; log_[0] = 0; id = ask(SAFE_CLOSE); UNTIL(sent_close); safe_admin_reply(freeze_id, "OK", "asked"); freezes = 0;
+    TICKS(5000); check(!freezes, "while it is closed");
+    root_says(); UNTIL(ended(id)); busy = 0; TICKS(1500); check(freezes == 1, "in use: it waits again (%d)", freezes); safe_admin_reply(freeze_id, "OK", "room");
     /* a lock leaves it waiting; the user switcher locks too: the session goes on behind, and so does its look at the disk */
     freezes = 0; c = now_ms() + 7000; TICKS(1500); check(freezes == 1, "%d", freezes); safe_admin_reply(freeze_id, "LOG", "frozen"); thaws = 0; safe_moment("lock");
     check(!thaws && safewait_is(in), "a lock leaves it waiting");

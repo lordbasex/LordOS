@@ -66,7 +66,7 @@ static void thaw(Wait *x) {
     if (id > 0 && nthaws < (int)(sizeof thaws / sizeof *thaws)) thaws[nthaws++] = id;
 }
 
-void safewait_tick(double now) {
+void safewait_tick(double now, int closing) {
     static SafeOpen l[SAFE_OPEN_MAX * 2];
     if (!tell || ending || now < look_at) return;
     int n = safelist(l, SAFE_OPEN_MAX * 2), have = 0;
@@ -96,7 +96,7 @@ void safewait_tick(double now) {
         if (d < next) next = d;
         if ((double)left >= LOW_AGAIN) x->low = 0;
         if (room < 0) {
-            if (x->state != FREE || now < x->again || now < not_before) continue;
+            if (x->state != FREE || now < x->again || now < not_before || closing) continue;
             /* nothing of ours writes there from before root is asked */
             state(x, ASKED);
             x->req = ask(x, "safe-freeze");

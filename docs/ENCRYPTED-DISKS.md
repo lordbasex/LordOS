@@ -734,7 +734,7 @@ Found with a real kernel:
   kernel wipe the key and free the loop device; a lazy unmount. About a second. `lord-server` can't ask for this: no action does it,
   so ⏏, a lock and a sleep never can. Meanwhile that person's next session waits to start.
 - **The program that still had a file open** keeps running, with "Input/output error" for what it hadn't read, and holds a mapping with
-  no key until it ends. The safe opens again all the same: the new mapping's name gets a number (`~1` to `~9`).
+  no key until it ends. The safe opens again all the same: the new mapping's name gets a number (`+1` to `+9`).
 - **Sleep:** the computer waits (logind's delay, at most 4 seconds) for the ones that are closing. Also when the session isn't the one
   on the screen.
 - **Lock, and switching user:** for the safes that ask for it.
