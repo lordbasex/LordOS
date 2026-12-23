@@ -12,6 +12,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
+  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
+  socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
+  answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
+  itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
