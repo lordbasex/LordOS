@@ -1,0 +1,412 @@
+/* kdbxmap_test.c — Passwords' items in a .kdbx and back (src/vault/kdbxmap.c): every template, odd items, changes one at a
+ * time, what other programs write, and merging two versions of a file. ASan/UBSan, smem over malloc. */
+#include "vault/kdbxmap.h"
+#include "vault/smem.h"
+#include "vault/vcrypto.h"
+#include "vault/vjson.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define NOW 1798000000
+static int fails, total;
+static void check_(int ok, const char *what, int line) { total++; if (!ok) { fails++; printf("FAIL line %d: %s\n", line, what); } }
+#define ok(c, w) check_(!!(c), w, __LINE__)
+static int eq(const char *a, const char *b) { return a && b && !strcmp(a, b); }
+static const uint8_t COMP[32] = { 5 };
+
+static const uint8_t *get(void *ctx, const VAtt *a, size_t *len, void **drop) {
+    const KdbxDoc *d = ctx;
+    int i = kmap_bin(a);
+    (void)drop;
+    if (i < 0 || i >= d->nbins) return NULL;
+    *len = d->bins[i].len;
+    return d->bins[i].data;
+}
+
+static void att(KdbxDoc *d, VEntry *e, const char *name, const char *mime, const char *data) {
+    e->att = sm_realloc(e->att, sizeof(VAtt) * (size_t)(e->natt + 1));
+    VAtt *a = &e->att[e->natt++];
+    memset(a, 0, sizeof *a);
+    a->name = sm_strdup(name);
+    a->mime = sm_strdup(mime);
+    kmap_set_bin(a, e->id, (const uint8_t *)data, strlen(data), kdbxw_bin(d, (const uint8_t *)data, strlen(data), 0));
+}
+
+/* through a real file */
+static int file_trip(KdbxDoc *d, KdbxDoc *back) {
+    uint8_t *f;
+    size_t n;
+    char err[64] = "";
+    d->kdf = (KdbxKdf){ KDBX_KDF_AES, 1, 0, 1 };
+    if (kdbxw_write(d, COMP, &f, &n, err, sizeof err)) { printf("write: %s\n", err); return -1; }
+    int r = kdbxw_open(back, f, n, COMP, err, sizeof err);
+    sm_free(f);
+    return r;
+}
+
+static const char VAULT[] = "{\"v\":1,\"meta\":{\"autolock\":60,\"clip\":15},\"tags\":[{\"name\":\"work\",\"color\":\"#ff0000\"}],"
+ "\"cats\":[{\"id\":\"u1\",\"name\":\"Trabajo\",\"icon\":\"folder\",\"color\":\"#0a84ff\",\"template\":\"internet\"},"
+   "{\"id\":\"u2\",\"name\":\"Clientes ñ\",\"icon\":\"\xf0\x9f\x93\x81\",\"color\":\"#0a84ff\",\"template\":\"general\",\"parent\":\"u1\",\"fields\":[{\"k\":\"c1\",\"t\":\"text\",\"l\":\"Nro\"}]},"
+   "{\"id\":\"u3\",\"name\":\"Bancos\",\"icon\":\"bank\",\"color\":\"#0a84ff\",\"template\":\"finance\",\"parent\":\"finance\"}],\"entries\":["
+ "{\"id\":\"00000000000000000000000000000001\",\"cat\":\"internet\",\"title\":\"Bank\",\"notes\":\"a\\r\\nb\\u0007\",\"fav\":true,\"arch\":false,\"trash\":0,\"created\":1700000000,\"modified\":1700000500,\"pwch\":1700000400,\"rotate\":90,"
+   "\"tags\":[\"work\",\"a;b\",\"Favorite\",\" x\"],\"f\":[{\"k\":\"url\",\"t\":\"url\",\"v\":\"https://b.example\"},{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"s3cret<&>\"},"
+   "{\"k\":\"totp\",\"t\":\"totp\",\"v\":\"jbsw y3dp ehpk 3pxp\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"https://two\"},{\"k\":\"url\",\"t\":\"url\",\"v\":\"https://three\"},{\"k\":\"c1\",\"t\":\"hidden\",\"l\":\"Password\",\"v\":\"another\"},"
+   "{\"k\":\"c2\",\"t\":\"text\",\"l\":\"Same\",\"v\":\"1\"},{\"k\":\"c3\",\"t\":\"text\",\"l\":\"Same\",\"v\":\"2\"},{\"k\":\"c4\",\"t\":\"totp\",\"l\":\"Other code\",\"v\":\"otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=8&period=60&algorithm=SHA256\"}],"
+   "\"att\":[],\"hist\":[{\"t\":1700000300,\"title\":\"Bank\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"second\"},{\"k\":\"username\",\"t\":\"text\",\"v\":\"ana\"}]},{\"t\":1700000100,\"title\":\"Bnak\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"first\"}]}]},"
+ "{\"id\":\"00000000000000000000000000000002\",\"cat\":\"cards\",\"title\":\"Visa\",\"fav\":false,\"arch\":true,\"trash\":0,\"created\":1700000000,\"modified\":1700000000,\"pwch\":0,\"rotate\":0,\"tags\":[],"
+   "\"f\":[{\"k\":\"holder\",\"t\":\"text\",\"v\":\"Ana\"},{\"k\":\"number\",\"t\":\"hidden\",\"v\":\"4111\"},{\"k\":\"expiry\",\"t\":\"text\",\"v\":\"12/29\"},{\"k\":\"cvv\",\"t\":\"pin\",\"v\":\"123\"},{\"k\":\"pin\",\"t\":\"pin\",\"v\":\"\"},{\"k\":\"phone\",\"t\":\"text\",\"v\":\"\"}],\"att\":[],\"hist\":[]},"
+ "{\"id\":\"00000000000000000000000000000003\",\"cat\":\"email\",\"title\":\"\",\"fav\":false,\"arch\":false,\"trash\":1700009999,\"created\":0,\"modified\":1700000000,\"pwch\":5,\"rotate\":0,\"tags\":[\"t\"],"
+   "\"f\":[{\"k\":\"email\",\"t\":\"email\",\"v\":\"a@b.c\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"},{\"k\":\"imap_port\",\"t\":\"number\",\"v\":\"993\"},{\"k\":\"app_password\",\"t\":\"hidden\",\"v\":\"q\"}],\"att\":[],\"hist\":[]},"
+ "{\"id\":\"00000000000000000000000000000004\",\"cat\":\"u2\",\"title\":\"Nested\",\"notes\":\"only notes\",\"fav\":false,\"arch\":false,\"trash\":0,\"created\":1,\"modified\":2,\"pwch\":0,\"rotate\":0,\"tags\":[],\"f\":[],\"att\":[],\"hist\":[],\"x\":{\"any\":[1,\"two\"]}},"
+ "{\"id\":\"00000000000000000000000000000005\",\"cat\":\"wifi\",\"title\":\"Home\",\"fav\":false,\"arch\":false,\"trash\":0,\"created\":1,\"modified\":2,\"pwch\":0,\"rotate\":0,\"tags\":[],"
+   "\"f\":[{\"k\":\"ssid\",\"t\":\"text\",\"v\":\"Casa\"},{\"k\":\"security\",\"t\":\"text\",\"v\":\"WPA3\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"w\"},{\"k\":\"hidden\",\"t\":\"bool\",\"v\":\"true\"},{\"k\":\"totp\",\"t\":\"totp\",\"v\":\"not a secret!\"}],\"att\":[],\"hist\":[]}]}";
+#define ID(n) "0000000000000000000000000000000" #n
+
+static void uid(const char *hex, uint8_t u[16]) { for (int i = 0; i < 16; i++) { unsigned v; sscanf(hex + 2 * i, "%2x", &v); u[i] = (uint8_t)v; } }
+
+/* a document with the vault above in it, and its view */
+static void make(KdbxDoc *d, VModel *m) {
+    char where[200] = "";
+    VModel v;
+    ok(!vm_load(m, VAULT, sizeof VAULT - 1) && !kdbxw_new(d, "Passwords", NOW), "vault");
+    ok(!kmap_names(d, "{\"f\":{\"holder\":\"Titular\",\"number\":\"N\xc3\xbamero\",\"cvv\":\"C\xc3\xb3" "digo\"},\"c\":{\"cards\":\"Tarjetas\",\"trash\":\"Papelera\"}}"), "names");
+    ok(kmap_fit(m) == 0, "nothing to fit");
+    att(d, vm_find(m, ID(1)), "scan.png", "image/png", "picture");
+    att(d, vm_find(m, ID(1)), "odd.bin", "application/x-odd", "");
+    ok(!kmap_store(d, m, NOW), "store");
+    ok(!kmap_load(&v, d) && kmap_same(m, get, d, &v, get, d, where, sizeof where), "the view is the vault");
+    if (where[0]) printf("  differs: %s\n", where);
+    vm_free(&v);
+}
+
+static void test_round(void) {
+    KdbxDoc d, b, c;
+    VModel m, v;
+    char where[200] = "";
+    make(&d, &m);
+    uint8_t u[16];
+    uid(ID(2), u);
+    XNode *e = kdbxw_find(&d, "Entry", u);
+    int p = 0;
+    ok(e && eq(kdbxw_str(e, "Número", &p), "4111") && p && eq(kdbxw_str(e, "Titular", &p), "Ana") && !p && eq(kdbxw_str(e, "Código", &p), "123") && p, "attributes in the person's language");
+    ok(eq(xml_text(xml_child(e->parent, "Name")), "Tarjetas") && !kdbxw_str(e, "Pin", NULL), "group; an empty field isn't written");
+    uid(ID(1), u);
+    e = kdbxw_find(&d, "Entry", u);
+    ok(eq(kdbxw_str(e, "otp", NULL), "otpauth://totp/Bank:ana?secret=JBSWY3DPEHPK3PXP&period=30&digits=6") && eq(kdbxw_str(e, "KP2A_URL", NULL), "https://two") &&
+       eq(kdbxw_str(e, "KP2A_URL_1", NULL), "https://three") && eq(kdbxw_str(e, "Password (2)", NULL), "another") && eq(kdbxw_str(e, "Same 2", NULL), "2"), "what other programs know");
+    ok(!strstr(kdbxw_custom(e, "LordOS_Item"), "s3cret") && !strstr(kdbxw_custom(e, "LordOS_Item"), "JBSW"), "no value in custom data");
+    uid(ID(3), u);
+    e = kdbxw_find(&d, "Entry", u);
+    ok(eq(kdbxw_str(e, "UserName", NULL), "a@b.c") && eq(xml_text(xml_child(e->parent, "Name")), "Papelera"), "an address is the user name; the bin");
+    ok(!file_trip(&d, &b) && kdbxw_equal(&d, &b, where, sizeof where), "file");
+    ok(!kmap_load(&v, &b) && kmap_same(&m, get, &d, &v, get, &b, where, sizeof where), "the same from the file");
+    if (where[0]) printf("  differs: %s\n", where);
+    /* storing what was read changes nothing at all */
+    ok(!file_trip(&b, &c) && !kmap_store(&b, &v, NOW + 100) && kdbxw_equal(&b, &c, where, sizeof where), "storing the view changes nothing");
+    if (where[0]) printf("  changed: %s\n", where);
+    kdbxw_free(&c);
+    vm_free(&v);
+    vm_free(&m);
+    kdbxw_free(&b);
+    kdbxw_free(&d);
+}
+
+static int save(VModel *m, const char *json) {
+    Vj j;
+    char err[64] = "";
+    VEntry *e;
+    if (vj_parse(&j, json, strlen(json))) return -1;
+    int r = vm_upsert(m, &j, 0, &e, err, sizeof err);
+    vj_free(&j);
+    return r;
+}
+
+/* what the interface does, one thing at a time; what we don't know stays */
+static void test_changes(void) {
+    KdbxDoc d;
+    VModel m, v;
+    char where[200] = "";
+    make(&d, &m);
+    vm_free(&m);
+    uint8_t u[16];
+    uid(ID(2), u);
+    XNode *e = kdbxw_find(&d, "Entry", u);
+    kdbxw_str_set(e, "KPEX_PASSKEY_PRIVATE_KEY_PEM", "pem", 1);
+    kdbxw_custom_set(e, "Other_Plugin", "keep me");
+    kdbxw_child_set(e, "OverrideURL", "cmd://x");
+#define STEP(what, code) do { ok(!kmap_load(&m, &d), what); code; ok(!kmap_store(&d, &m, NOW + 9), what); \
+    ok(!kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), what); if (where[0]) printf("  differs: %s\n", where); vm_free(&v); vm_free(&m); } while (0)
+    STEP("a field", ok(!save(&m, "{\"id\":\"" ID(2) "\",\"cat\":\"cards\",\"title\":\"Visa\",\"arch\":true,\"f\":[{\"k\":\"holder\",\"t\":\"text\",\"v\":\"Eva\"},{\"k\":\"number\",\"t\":\"hidden\",\"keep\":true}]}"), "save"));
+    e = kdbxw_find(&d, "Entry", u);
+    XNode *h = xml_child(e, "History");
+    ok(eq(kdbxw_str(e, "Titular", NULL), "Eva") && eq(kdbxw_str(e, "Número", NULL), "4111") && !kdbxw_str(e, "Código", NULL) && h && h->nkids == 1 &&
+       eq(kdbxw_str(h->kids[0], "Código", NULL), "123"), "changed, taken away, and kept in the history");
+    ok(eq(kdbxw_str(e, "KPEX_PASSKEY_PRIVATE_KEY_PEM", NULL), "pem") && eq(kdbxw_custom(e, "Other_Plugin"), "keep me") && eq(xml_text(xml_child(e, "OverrideURL")), "cmd://x"), "what we don't know stays");
+    size_t dl;
+    ok(!kmap_load(&m, &d) && eq(vm_find(&m, ID(2))->x, "{\"passkey\":true}"), "a passkey is said");
+    char *dump = vm_dump(&m, &dl);
+    ok(dump && !strstr(dump, "pem"), "not shown");
+    sm_free(dump);
+    vm_free(&m);
+    STEP("category", ok(!save(&m, "{\"id\":\"" ID(2) "\",\"cat\":\"u2\",\"title\":\"Visa\",\"tags\":[\"new\"],\"notes\":\"n\",\"f\":[{\"k\":\"holder\",\"t\":\"text\",\"v\":\"Eva\"},{\"k\":\"number\",\"t\":\"hidden\",\"keep\":true}]}"), "save"));
+    ok(eq(xml_text(xml_child(kdbxw_find(&d, "Entry", u)->parent, "Name")), "Clientes ñ"), "moved to its group");
+    STEP("trash", vm_find(&m, ID(2))->trash = NOW);
+    ok(eq(xml_text(xml_child(kdbxw_find(&d, "Entry", u)->parent, "Name")), "Papelera"), "in the bin");
+    STEP("favorite", vm_find(&m, ID(5))->fav = 1);
+    STEP("restore", vm_find(&m, ID(2))->trash = 0);
+    ok(eq(xml_text(xml_child(kdbxw_find(&d, "Entry", u)->parent, "Name")), "Clientes ñ"), "back where it was");
+    STEP("purge", vm_remove(&m, ID(2)));
+    ok(!kdbxw_find(&d, "Entry", u) && xml_child(xml_child(d.root, "Root"), "DeletedObjects"), "gone, with its record");
+    STEP("new", ok(!save(&m, "{\"cat\":\"ssh\",\"title\":\"srv\",\"f\":[{\"k\":\"host\",\"t\":\"text\",\"v\":\"h\"}]}"), "save"));
+    STEP("attachments", { VEntry *x = vm_find(&m, ID(1)); sm_free(x->att[0].name); sm_free(x->att[0].mime); x->att[0] = x->att[1]; x->natt = 1; att(&d, x, "new.txt", "text/plain", "text"); });
+    STEP("categories", { sm_free(m.cats); m.cats = sm_strdup("[{\"id\":\"u1\",\"name\":\"Work\",\"icon\":\"key\",\"color\":\"#000000\",\"template\":\"api\",\"parent\":\"u2\"},{\"id\":\"u2\",\"name\":\"Top\",\"icon\":\"bank\",\"color\":\"#ffffff\",\"template\":\"general\"}]"); });
+    STEP("settings", { sm_free(m.meta); m.meta = sm_strdup("{\"autolock\":0}"); sm_free(m.tags); m.tags = sm_strdup("[]"); });
+#undef STEP
+    kdbxw_free(&d);
+}
+
+/* a file another program made */
+static void test_foreign(void) {
+    KdbxDoc d;
+    VModel m, v;
+    char where[200] = "";
+    kdbxw_new(&d, "Root", NOW);
+    XNode *top = kdbxw_top(&d), *g = kdbxw_group_add(top, "Banks", NULL, NOW), *s = kdbxw_group_add(g, "Old", NULL, NOW);
+    XNode *a = kdbxw_entry_add(g, NULL, NOW), *b = kdbxw_entry_add(top, NULL, NOW), *c = kdbxw_entry_add(s, NULL, NOW);
+    kdbxw_str_set(a, "Title", "one", 0); kdbxw_str_set(a, "UserName", "u", 0); kdbxw_str_set(a, "Password", "p", 1); kdbxw_str_set(a, "URL", "", 0);
+    kdbxw_str_set(a, "Secret question", "q", 1); kdbxw_str_set(a, "Lines", "1\n2", 0); kdbxw_str_set(a, "TimeOtp-Secret-Base32", "JBSWY3DPEHPK3PXP", 1);
+    kdbxw_child_set(a, "Tags", "x,y;Favorite");
+    kdbxw_str_set(b, "Title", "loose", 0);
+    kdbxw_str_set(c, "Title", "deep", 0);
+    kdbxw_custom_set(c, "LordOS_Item", "{\"v\":1,\"c\":\"mailkeys\",\"x\":{\"mk\":{\"kind\":\"pgp\"}},\"f\":[]}");
+    kdbxw_custom_set(s, "LordOS_Category", "{\"id\":\"mailkeys\"}");
+    ok(!kmap_load(&m, &d) && m.n == 3, "three items");
+    VEntry *e = NULL, *k = NULL;
+    for (int i = 0; i < m.n; i++) { if (eq(m.e[i]->title, "one")) e = m.e[i]; if (eq(m.e[i]->title, "deep")) k = m.e[i]; }
+    ok(e && eq(vm_field(e, "username"), "u") && eq(vm_field(e, "password"), "p") && !vm_field(e, "url") && e->fav && e->ntags == 2 && e->cat[0] == 'g' && e->nf == 5, "fields");
+    ok(e && eq(e->f[3].l, "Secret question") && eq(e->f[3].t, "hidden") && eq(e->f[4].t, "multiline"), "attributes");
+    ok(k && !k->mailkey && !eq(k->cat, "mailkeys") && !k->x, "a file can't call its items Mail's keys");
+    ok(strstr(m.cats, "\"Banks\"") && strstr(m.cats, "\"parent\""), "groups are categories");
+    ok(!kmap_store(&d, &m, NOW) && !kdbxw_custom(a, "LordOS_Item") && !kdbxw_custom(g, "LordOS_Category"), "nothing written for looking");
+    VEntry *x = e;
+    sm_free(x->notes);
+    x->notes = sm_strdup("note");
+    ok(!kmap_store(&d, &m, NOW + 1) && eq(kdbxw_str(a, "TimeOtp-Secret-Base32", NULL), "JBSWY3DPEHPK3PXP") && eq(kdbxw_str(a, "Notes", NULL), "note"), "a change keeps the rest");
+    ok(vm_field_type(x, "totp") && eq(x->f[2].v, "otpauth://totp/?secret=JBSWY3DPEHPK3PXP&period=30&digits=6"), "a 2FA secret kept the older way");
+    ok(!kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "and reads back");
+    if (where[0]) printf("  differs: %s\n", where);
+    /* changed there: the password (with its version before), and an attribute renamed */
+    vm_free(&v);
+    kdbxw_history_push(a, 10);
+    kdbxw_str_set(a, "Password", "p2", 1);
+    kdbxw_str_del(a, "Lines");
+    kdbxw_str_set(a, "Rows", "1\n2", 0);
+    kdbxw_time_set(a, "LastModificationTime", NOW + 50);
+    ok(!kmap_load(&v, &d), "load");
+    for (int i = 0; i < v.n; i++) if (eq(v.e[i]->title, "one")) e = v.e[i];
+    int rows = 0, lines = 0;
+    for (int i = 0; i < e->nf; i++) { rows |= eq(e->f[i].l, "Rows"); lines |= eq(e->f[i].l, "Lines"); }
+    ok(e->pwch == NOW + 50 && rows && !lines, "the password's date; the attribute's new name");
+    vm_free(&v);
+    vm_free(&m);
+    kdbxw_free(&d);
+}
+
+static void test_fit(void) {
+    static const char bad[] = "{\"v\":1,\"meta\":{},\"tags\":[],\"cats\":[{\"id\":\"a\",\"name\":\"A\\u0001\",\"icon\":\"x\",\"parent\":\"b\"},{\"id\":\"b\",\"name\":\"B\",\"icon\":\"x\",\"parent\":\"a\"},{\"id\":\"a\",\"name\":\"dup\"},{\"id\":\"internet\",\"name\":\"no\"},{\"id\":\"c\",\"name\":\"C\",\"icon\":\"x\",\"parent\":\"gone\"}],"
+        "\"entries\":[{\"id\":\"" ID(1) "\",\"cat\":\"deleted\",\"title\":\"t\",\"f\":[],\"att\":[]}]}";
+    KdbxDoc d;
+    VModel m, v;
+    char where[200] = "";
+    ok(!vm_load(&m, bad, sizeof bad - 1) && !kdbxw_new(&d, "x", NOW), "load");
+    for (int i = 0; i < 3; i++) att(&d, m.e[0], "scan.png", "image/png", i == 0 ? "a" : i == 1 ? "b" : "c");
+    att(&d, m.e[0], "n\x01", "text/plain", "");
+    ok(kmap_fit(&m) > 0 && kmap_fit(&m) == 0, "fits, once");
+    ok(eq(m.e[0]->att[1].name, "scan (2).png") && eq(m.e[0]->att[2].name, "scan (3).png") && eq(m.e[0]->att[3].name, "n_") && eq(m.e[0]->cat, "general"), "names and category");
+    for (int i = 0; i < 4; i++) { size_t l; void *dr; const uint8_t *p = get(&d, &m.e[0]->att[i], &l, &dr); kmap_set_bin(&m.e[0]->att[i], m.e[0]->id, p, l, kmap_bin(&m.e[0]->att[i])); }
+    ok(!kmap_store(&d, &m, NOW) && !kmap_load(&v, &d) && kmap_same(&m, get, &d, &v, get, &d, where, sizeof where), "then it is the same");
+    if (where[0]) printf("  differs: %s\n", where);
+    vm_free(&v); vm_free(&m); kdbxw_free(&d);
+}
+
+/* ---- merging ---- */
+
+static void two(KdbxDoc *ours, KdbxDoc *theirs, KSnap *base) {
+    VModel m;
+    make(ours, &m);
+    vm_free(&m);
+    ok(!file_trip(ours, theirs) && !ksnap_take(base, ours), "two copies");
+}
+static XNode *ent(KdbxDoc *d, const char *id) { uint8_t u[16]; uid(id, u); return kdbxw_find(d, "Entry", u); }
+static void change(KdbxDoc *d, const char *id, const char *title, int64_t t) { XNode *e = ent(d, id); kdbxw_history_push(e, 20); kdbxw_str_set(e, "Title", title, 0); kdbxw_time_set(e, "LastModificationTime", t); }
+
+static void test_merge(void) {
+    KdbxDoc o, t;
+    KSnap b;
+    KMerge r;
+    uint8_t u[16];
+    /* apart: both changes stay */
+    two(&o, &t, &b);
+    change(&o, ID(1), "ours", NOW + 1);
+    change(&t, ID(2), "theirs", NOW + 2);
+    XNode *n = kdbxw_entry_add(kdbxw_top(&t), NULL, NOW), *n2 = kdbxw_entry_add(ent(&o, ID(4))->parent, NULL, NOW);
+    kdbxw_str_set(n, "Title", "new there", 0);
+    kdbxw_str_set(n2, "Title", "new here", 0);
+    kdbxw_attach(&o, n2, "f", (const uint8_t *)"zz", 2, 0);
+    kdbxw_delete(&t, ent(&t, ID(5)), NOW);
+    kdbxw_delete(&o, ent(&o, ID(4)), NOW);
+    uint8_t nid[16], nid2[16];
+    kdbxw_uuid(n, nid);
+    kdbxw_uuid(n2, nid2);
+    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && r.added == 1 && r.changed == 1 && r.deleted == 1, "no conflict");
+    n2 = kdbxw_find(&t, "Entry", nid2);
+    ok(eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours") && eq(kdbxw_str(ent(&t, ID(2)), "Title", NULL), "theirs") && kdbxw_find(&t, "Entry", nid) && n2 &&
+       eq(xml_text(xml_child(n2->parent, "Name")), "Clientes ñ") && kdbxw_attachment(&t, n2, "f") && !ent(&t, ID(5)) && !ent(&t, ID(4)), "both sides' changes");
+    kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    /* the same item on both sides: the newest stays, the other is in its past; and choosing the other */
+    for (int newer = 0; newer < 2; newer++) {
+        two(&o, &t, &b);
+        change(&o, ID(1), "ours", NOW + (newer ? 10 : 1));
+        change(&t, ID(1), "theirs", NOW + 5);
+        ok(!kmap_merge(&t, &o, &b, NOW + 20, &r) && r.n == 1 && r.v[0].kind == KC_BOTH && r.v[0].mine == newer, "a conflict");
+        XNode *e = ent(&t, ID(1)), *h = xml_child(e, "History");
+        ok(eq(kdbxw_str(e, "Title", NULL), newer ? "ours" : "theirs") && eq(kdbxw_str(h->kids[h->nkids - 1], "Title", NULL), newer ? "theirs" : "ours"), "nothing is lost");
+        int hn = h->nkids;
+        uid(ID(1), u);
+        ok(!kmap_swap(&t, u, NOW + 30), "swap");
+        e = ent(&t, ID(1));
+        h = xml_child(e, "History");
+        ok(eq(kdbxw_str(e, "Title", NULL), newer ? "theirs" : "ours") && h->nkids == hn && eq(kdbxw_str(h->kids[hn - 1], "Title", NULL), newer ? "ours" : "theirs") && kdbxw_attachment(&t, e, "scan.png"), "the other one, and this one in its past");
+        kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    }
+    /* deleted on one side, changed on the other: it stays, and is asked */
+    two(&o, &t, &b);
+    change(&o, ID(1), "ours", NOW + 1);
+    kdbxw_delete(&t, ent(&t, ID(1)), NOW + 2);
+    change(&t, ID(2), "theirs", NOW + 1);
+    kdbxw_delete(&o, ent(&o, ID(2)), NOW + 2);
+    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 2 && ent(&t, ID(1)) && ent(&t, ID(2)), "a deleted item that changed stays");
+    XNode *del = xml_child(xml_child(t.root, "Root"), "DeletedObjects");
+    int buried = 0;
+    uid(ID(1), u);
+    for (int i = 0; del && i < del->nkids; i++) { uint8_t x[16]; buried |= !kdbxw_uuid(del->kids[i], x) && !memcmp(x, u, 16); }
+    ok(!buried, "without a record that would delete it again");
+    kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    /* what a program changes just by saving is not a change; the snapshot through text */
+    two(&o, &t, &b);
+    char *txt = ksnap_text(&b);
+    ksnap_free(&b);
+    ok(txt && !ksnap_parse(&b, txt), "the snapshot as text");
+    sm_free(txt);
+    XNode *e = ent(&t, ID(1));
+    kdbxw_child_set(e, "Tags", " x, work;Favorite,a b");
+    kdbxw_child_set(e, "AutoType", "");
+    kdbxw_str_set(e, "Nothing", "", 0);
+    kdbxw_custom_set(e, "_LAST_MODIFIED", "today");
+    kdbxw_time_set(e, "LastAccessTime", NOW + 77);
+    change(&o, ID(1), "ours", NOW + 1);
+    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours"), "saving alone is not a change");
+    kmerge_free(&r);
+    /* merging twice changes nothing more */
+    KSnap s1, s2;
+    ksnap_take(&s1, &t);
+    ok(!kmap_merge(&t, &o, NULL, NOW + 10, &r) && !ksnap_take(&s2, &t) && s1.n == s2.n && !memcmp(s1.v, s2.v, sizeof *s1.v * (size_t)s1.n), "again: the same");
+    kmerge_free(&r); ksnap_free(&s1); ksnap_free(&s2); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+}
+
+/* random changes on both sides: nothing that either had is lost, and the result is a good file */
+static uint32_t rs = 7;
+static uint32_t rnd(void) { rs = rs * 1103515245u + 12345u; return rs >> 8; }
+static void random_changes(KdbxDoc *d, const char *tag) {
+    VModel m;
+    if (kmap_load(&m, d)) return;
+    for (int k = 0; k < 6; k++) {
+        VEntry *e = m.n ? m.e[rnd() % (unsigned)m.n] : NULL;
+        char js[400];
+        static const char *const cats[] = { "internet", "u1", "u2", "cards", "general" };
+        switch (rnd() % 6) {
+        case 0: snprintf(js, sizeof js, "{\"cat\":\"%s\",\"title\":\"%s%u\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"%u\"}]}", cats[rnd() % 5], tag, rnd(), rnd()); save(&m, js); break;
+        case 1: case 2: if (e) { snprintf(js, sizeof js, "{\"id\":\"%s\",\"cat\":\"%s\",\"title\":\"%s%u\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"%u\"}]}", e->id, rnd() % 2 ? e->cat : cats[rnd() % 5], tag, rnd(), rnd()); save(&m, js); } break;
+        case 3: if (e) vm_remove(&m, e->id); break;
+        case 4: if (e) e->trash = e->trash ? 0 : NOW; break;
+        case 5: if (e) e->fav = !e->fav; break;
+        }
+    }
+    ok(!kmap_store(d, &m, NOW), "random store");
+    vm_free(&m);
+}
+static void test_random(void) {
+    for (int round = 0; round < 150; round++) {
+        KdbxDoc o, t, f;
+        KSnap b, so, st;
+        KMerge r;
+        VModel m, v;
+        char where[200];
+        vm_load(&m, VAULT, sizeof VAULT - 1);
+        kdbxw_new(&o, "P", NOW);
+        kmap_store(&o, &m, NOW);
+        vm_free(&m);
+        file_trip(&o, &t);
+        ksnap_take(&b, &o);
+        random_changes(&o, "o");
+        random_changes(&t, "t");
+        ksnap_take(&so, &o);
+        ksnap_take(&st, &t);
+        int bad = kmap_merge(&t, &o, &b, NOW + 9, &r);
+        if (bad) { ok(0, "merge"); continue; }
+        for (int side = 0; side < 2 && !bad; side++) {
+            const KSnap *s = side ? &st : &so, *other = side ? &so : &st;
+            for (int i = 0; i < s->n && !bad; i++) {
+                int base_same = 0, in_other = 0;
+                for (int k = 0; k < b.n; k++) if (!memcmp(b.v[k].id, s->v[i].id, 16)) base_same = !memcmp(b.v[k].h, s->v[i].h, 16);
+                for (int k = 0; k < other->n; k++) in_other |= !memcmp(other->v[k].id, s->v[i].id, 16);
+                if (s->v[i].group || (base_same && !in_other)) continue;     /* unchanged here and deleted there: it goes */
+                if (!kdbxw_find(&t, "Entry", s->v[i].id)) bad = 1;
+            }
+        }
+        ok(!bad, "nothing changed is lost");
+        ok(!file_trip(&t, &f) && !kmap_load(&m, &t) && !kmap_load(&v, &f) && kmap_same(&m, get, &t, &v, get, &f, where, sizeof where), "a good file");
+        vm_free(&m); vm_free(&v);
+        kmerge_free(&r); ksnap_free(&b); ksnap_free(&so); ksnap_free(&st);
+        kdbxw_free(&o); kdbxw_free(&t); kdbxw_free(&f);
+    }
+}
+
+static void test_big(void) {
+    KdbxDoc d;
+    VModel m, v;
+    char js[300];
+    vm_init(&m);
+    m.meta = sm_strdup("{}"); m.cats = sm_strdup("[]"); m.tags = sm_strdup("[]");
+    for (int i = 0; i < 10000; i++) { snprintf(js, sizeof js, "{\"cat\":\"internet\",\"title\":\"Site %d\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"u%d\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"p%d\"}]}", i, i, i); save(&m, js); }
+    kdbxw_new(&d, "big", NOW);
+    clock_t t0 = clock();
+    int r = kmap_store(&d, &m, NOW);
+    clock_t t1 = clock();
+    r |= kmap_load(&v, &d);
+    clock_t t2 = clock();
+    r |= kmap_store(&d, &v, NOW);
+    clock_t t3 = clock();
+    KSnap s;
+    r |= ksnap_take(&s, &d);
+    clock_t t4 = clock();
+    ok(!r && kmap_same(&m, get, &d, &v, get, &d, NULL, 0), "10,000 items");
+    printf("  10,000 items: put in %.0f ms, read %.0f ms, saving no change %.0f ms, snapshot %.0f ms (with the sanitizers)\n",
+           (double)(t1 - t0) * 1e3 / CLOCKS_PER_SEC, (double)(t2 - t1) * 1e3 / CLOCKS_PER_SEC, (double)(t3 - t2) * 1e3 / CLOCKS_PER_SEC, (double)(t4 - t3) * 1e3 / CLOCKS_PER_SEC);
+    ksnap_free(&s); vm_free(&m); vm_free(&v); kdbxw_free(&d);
+}
+
+int main(void) {
+    test_round();
+    test_changes();
+    test_foreign();
+    test_fit();
+    test_merge();
+    test_random();
+    test_big();
+    printf("kdbxmap-test: %d/%d\n", total - fails, total);
+    return fails ? 1 : 0;
+}

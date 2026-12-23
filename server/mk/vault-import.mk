@@ -34,3 +34,9 @@ build/kdbxw-fuzz: tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDB
 	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) -lm
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/kdbxw-test build/kdbxw-arena-test build/kdbxw-tool build/kdbxw-fuzz
+# Passwords' items in a .kdbx and back, and merging (src/vault/kdbxmap.c)
+build/kdbxmap-test: tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxmap.h src/vault/kdbxw.c src/vault/vmodel.c src/vault/vmodel.h src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kdbxmap_test.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/kdbxmap-test

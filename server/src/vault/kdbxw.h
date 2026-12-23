@@ -1,7 +1,7 @@
 /* kdbxw.h — KeePass databases read, changed and written back: KDBX 4.1 (docs/PASSWORDS-KDBX.md).
  *
- * Written from the published format, https://keepass.info/help/kb/kdbx.html and its KDBX_XML.xsd. Not used by Passwords
- * yet: today it only imports (kdbx.h).
+ * Written from the published format, https://keepass.info/help/kb/kdbx.html and its KDBX_XML.xsd. The Passwords
+ * vault as a .kdbx is built on it: kdbxmap.h turns the document into items and back, vkdbx.c opens and saves it.
  *
  * The document is the file's own XML tree, not a copy of the parts we know. What another program wrote and this code
  * doesn't understand stays in the tree and is written back: elements, attributes, custom data, header fields. Kept apart
@@ -34,6 +34,10 @@ enum {
                              * over that file, what was there is gone */
 };
 
+/* A key derivation made before it is needed, with its own fresh salt: kdbxw_ready can run in another thread, so that
+ * saving doesn't wait for Argon2. It serves one write. In smem (it holds the key). */
+typedef struct { int ok; KdbxKdf kdf; uint8_t comp[32], salt[32], tk[32]; } KdbxReady;
+
 typedef struct {
     XNode *root;                        /* <KeePassFile>; protected values in the clear */
     KdbxBin *bins; int nbins;           /* Ref="n" in the tree is an index here */
@@ -44,6 +48,8 @@ typedef struct {
     uint8_t *kdfx; size_t kdfxlen;      /* the KDF dictionary's items this code doesn't set, as they came */
     int minor;                          /* of the file opened */
     unsigned notes;
+    uint8_t *tk;                        /* smem: what the KDF gave for the file last opened or written */
+    KdbxReady *ready;                   /* the caller's, or NULL */
 } KdbxDoc;
 
 extern size_t kdbxw_max_plain;          /* contents before encrypting, attachments included: 256 MiB */
@@ -55,6 +61,10 @@ int  kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[
 void kdbxw_free(KdbxDoc *d);
 /* The file, in smem. It runs the KDF. err: "memory", "too-big", "too-deep", "bad-text", "bad-kdf", "random", "corrupt". */
 int  kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outlen, char *err, size_t errn);
+/* Runs the KDF for the next write. 0, or -1 (ok stays 0). A document with KDF items of its own (kdfx) can't use it. */
+int  kdbxw_ready(KdbxReady *r, const KdbxKdf *kdf, const uint8_t comp[32]);
+/* Whether these bytes, just made by kdbxw_write from d, open again and hold the same as d. Doesn't run the KDF. */
+int  kdbxw_verify(const KdbxDoc *d, const uint8_t *file, size_t n, const uint8_t comp[32], char *err, size_t errn);
 /* 1 if both hold the same: every element, attribute, value, attachment and kept header field. where (optional) gets the
  * path of the first difference: element names only, never a value. To check a file just written before trusting it. */
 int  kdbxw_equal(const KdbxDoc *a, const KdbxDoc *b, char *where, size_t n);
@@ -86,11 +96,20 @@ int    kdbxw_custom_set(XNode *n, const char *key, const char *value);
 
 /* Attachments. The same contents are stored once. */
 int    kdbxw_attach(KdbxDoc *d, XNode *entry, const char *name, const uint8_t *data, size_t len, int prot);
+/* the same in two steps: the contents once, then their name in an entry. -1 on failure */
+int    kdbxw_bin(KdbxDoc *d, const uint8_t *data, size_t len, int prot);
+int    kdbxw_attach_bin(KdbxDoc *d, XNode *entry, const char *name, int bin);
+int    kdbxw_bin_of(const KdbxDoc *d, const XNode *binary);              /* of a <Binary> of an entry; -1 */
 int    kdbxw_detach(XNode *entry, const char *name);
 const KdbxBin *kdbxw_attachment(const KdbxDoc *d, const XNode *entry, const char *name);
 
 /* Before changing an entry: keeps it as it is in its history, at most max versions (-1: any number), oldest out first. */
 int    kdbxw_history_push(XNode *entry, int max);
+/* An empty version of the entry's past, the newest so far, changed at t. */
+XNode *kdbxw_history_add(XNode *entry, int64_t t);
+/* A copy of a node of src (its history included) as a child of parent, in d, with its attachments. NULL: no memory. */
+XNode *kdbxw_copy_into(KdbxDoc *d, XNode *parent, const KdbxDoc *src, const XNode *n);
+void   kdbxw_drop(XNode *n);                                            /* out of the tree, leaving no record */
 /* To another group, remembering the one it came from. -1 for a group moved into itself, the root group, or groups nested too deep. */
 int    kdbxw_move(XNode *n, XNode *group, int64_t now);
 /* To the recycle bin, made with this name if there is none. */

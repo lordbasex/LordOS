@@ -738,14 +738,16 @@ static int raw_fld(ImpList *l, KdbxFld **a, int *cnt, uint8_t id, const uint8_t 
 
 /* ---- full read ---- */
 
-static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l, KdbxRaw *raw) {
+static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], const uint8_t *known, ImpList *l, KdbxRaw *raw) {
     size_t p = h->hdr_end;
     if (p + 64 > len) return fail(l, "truncated");
     uint8_t x[64];
     sha256(d, p, x);
     if (!vc_equal(x, d + p, 32)) return fail(l, "corrupt");
     uint8_t tk[32], hk[64], mk[32], bk[64], idx[8];
-    if (transform(h, comp, tk, l)) return -1;
+    if (known) memcpy(tk, known, 32);
+    else if (transform(h, comp, tk, l)) return -1;
+    if (raw) memcpy(raw->tk, tk, 32);
     Sha512 s5;
     uint8_t one = 1;
     sha512_init(&s5); sha512_update(&s5, h->seed, 32); sha512_update(&s5, tk, 32); sha512_update(&s5, &one, 1); sha512_final(&s5, hk);
@@ -896,7 +898,7 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
     if (read_header(d, len, &h, l)) return -1;
     uint8_t comp[32];
     if (composite(password, keyfile, kflen, comp, l)) return -1;
-    int rc = h.major == 4 ? read_v4(d, len, &h, comp, l, NULL) : read_v3(d, len, &h, comp, l, NULL);
+    int rc = h.major == 4 ? read_v4(d, len, &h, comp, NULL, l, NULL) : read_v3(d, len, &h, comp, l, NULL);
     sm_wipe(comp, sizeof comp);
     return rc;
 }
@@ -918,7 +920,7 @@ int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], ui
     return give_err(transform_v4(kdf, kdflen, comp, out, &l), &l, err, errn);
 }
 
-int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], KdbxRaw *r, char *err, size_t errn) {
+int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], const uint8_t *known, KdbxRaw *r, char *err, size_t errn) {
     ImpList l;
     Hdr h;
     memset(&l, 0, sizeof l);
@@ -942,7 +944,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], KdbxRaw 
             p += sz;
         }
     }
-    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, &l, r) : read_v3(d, len, &h, comp, &l, r);
+    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, known, &l, r) : read_v3(d, len, &h, comp, &l, r);
     if (rc) kdbx_raw_free(r);
     return give_err(rc, &l, err, errn);
 }
@@ -956,5 +958,5 @@ void kdbx_raw_free(KdbxRaw *r) {
     sm_free(r->outer);
     sm_free(r->inner);
     sm_free(r->kdf);
-    memset(r, 0, sizeof *r);
+    sm_wipe(r, sizeof *r);
 }
