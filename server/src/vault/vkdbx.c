@@ -933,19 +933,46 @@ static int pending_names(const char *id, char v[][80], int max) {
 }
 static int pending_left(const char *id) { char v[32][80]; return pending_names(id, v, 32); }
 
-/* Something is taken away. Before it is: v-<id>/forget says which block of ways the vault had, so that the work is finished
- * whatever happens in between. It is ours, in our folder: nothing in a vault's file can order anything to be removed. */
+/* Something is taken away. Before it is, the block of ways the vault has is noted in v-<id>/forget (16 bytes each, one per
+ * removal): the copies made with any of those are to go, whatever happens in between. A note leaves only when that removal never
+ * happened, or once the cleaning is confirmed; a new one is added to the ones that are still due. It is ours, in our folder:
+ * nothing in a vault's file can order anything to be removed. */
+#define NOTES_MAX 64
 static void forget_path(const Kd *k, char *p, size_t n) { own_path(k->id, "forget", p, n); }
-static int forget_mark(const Kd *k) { char p[80]; forget_path(k, p, sizeof p); return own_write(p, k->o->w.id, 16); }
-/* 1: there is work to do, and what was taken away is: the vault's block is another one */
-static int forget_due(const Kd *k) {
+static int notes_read(const Kd *k, uint8_t v[NOTES_MAX][16]) {
     char p[80];
     size_t n = 0;
     forget_path(k, p, sizeof p);
     uint8_t *b = own_read(p, &n);
-    int due = b && n == 16 && k->o->has_ring && !k->stale && !k->lost_ways && memcmp(b, k->o->w.id, 16);
-    if (b && !due && !k->stale && !k->lost_ways) unlinkat(vault_dirfd, p, 0);      /* it was never taken away */
+    int c = b && n % 16 == 0 && n / 16 <= NOTES_MAX ? (int)(n / 16) : 0;
+    if (c) memcpy(v, b, n);
     free(b);
+    return c;
+}
+/* writes them again without id (NULL: with it left as they are); 0, or -1 and they are as they were */
+static int notes_write(const Kd *k, uint8_t v[NOTES_MAX][16], int n, const uint8_t *without) {
+    char p[80];
+    int m = 0;
+    for (int i = 0; i < n; i++) if (!without || memcmp(v[i], without, 16)) { if (m != i) memcpy(v[m], v[i], 16); m++; }
+    forget_path(k, p, sizeof p);
+    if (!m) return unlinkat(vault_dirfd, p, 0) && errno != ENOENT ? -1 : 0;
+    return own_write(p, v[0], (size_t)m * 16);
+}
+static int forget_mark(const Kd *k) {
+    uint8_t v[NOTES_MAX][16];
+    int n = notes_read(k, v);
+    for (int i = 0; i < n; i++) if (!memcmp(v[i], k->o->w.id, 16)) return 0;
+    if (n == NOTES_MAX) return -1;
+    memcpy(v[n++], k->o->w.id, 16);
+    return notes_write(k, v, n, NULL);
+}
+/* 1: there is work to do: the vault's block isn't one of those any more. The note of a removal that never happened is taken out */
+static int forget_due(const Kd *k) {
+    uint8_t v[NOTES_MAX][16];
+    int n = notes_read(k, v), due = 0;
+    if (!n || !k->o->has_ring || k->stale || k->lost_ways) return 0;
+    for (int i = 0; i < n; i++) due |= memcmp(v[i], k->o->w.id, 16) != 0;
+    for (int i = 0; i < n; i++) if (!memcmp(v[i], k->o->w.id, 16)) { notes_write(k, v, n, k->o->w.id); break; }
     return due;
 }
 
@@ -959,7 +986,7 @@ static void forget_old(Kd *k) {
     k->leftover = p ? atoi(p + 7) + pending_left(k->id) : -1;
     char f[80];
     forget_path(k, f, sizeof f);
-    if (p && !atoi(p + 7)) unlinkat(vault_dirfd, f, 0);
+    if (p && !atoi(p + 7)) unlinkat(vault_dirfd, f, 0);      /* confirmed: only the version of now is left, so it was for all of them */
 }
 
 /* THE way a vault's keys change (docs/PASSWORDS-KDBX.md 4.3): a password, a way added or taken off, a new recovery key, the

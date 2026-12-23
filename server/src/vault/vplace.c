@@ -549,7 +549,8 @@ static int swap_note(const Where *w, const uint8_t now[32], const uint8_t was[32
 }
 static int swap_names(int dfd, const char *a, const char *b);
 /* A temporary left by a cut: removed when it is known to be ours or the version before; put back in its place when it is the one
- * another program had just written; and otherwise left, under a name the person sees. 0 when there is none any more. */
+ * another program had just written; and otherwise left beside, as "<name>.1.kdbx": of the vault's family, so no app touches it
+ * (fsops.c), and the person is told of it ("beside" in where_json). 0 when there is none any more. */
 static int tmp_settle(const Where *w, int dfd) {
     char dir[PATH_MAX], tmp[300], t[140] = "", seen_as[320];
     uint8_t now[32], was[32], h[32], c[32];
@@ -572,7 +573,7 @@ static int tmp_settle(const Where *w, int dfd) {
     if (back) { if (swap_names(dfd, tmp, name)) return -1; fsync(dfd); }
     if (mine || back) return unlinkat(dfd, tmp, 0) ? -1 : 0;
     for (int i = 1; i < 100; i++) {
-        snprintf(seen_as, sizeof seen_as, "%.240s (%d).kdbx", name, i);
+        snprintf(seen_as, sizeof seen_as, "%.240s.%d.kdbx", name, i);
         if (!syscall(SYS_renameat2, dfd, tmp, dfd, seen_as, RENAME_NOREPLACE)) return 0;
         if (errno != EEXIST) return -1;
     }
@@ -776,6 +777,15 @@ static const char *state_of(const Where *w) {
 
 static void default_path(char *out, size_t n) { if (joined(out, n, g_dir, DEFAULT_FILE)) out[0] = 0; }
 
+/* a version of the vault left beside it by tmp_settle: its name, or "" */
+static void beside(const Where *w, char *out, size_t n) {
+    int dfd = w->path[0] && !disk_state(w)[0] ? open_parent(w->path) : -1;
+    struct stat st;
+    out[0] = 0;
+    for (int i = 1; dfd >= 0 && i < 100 && !out[0]; i++) { snprintf(out, n, "%.240s.%d.kdbx", base_of(w->path), i); if (fstatat(dfd, out, &st, AT_SYMLINK_NOFOLLOW)) { out[0] = 0; if (i > 3) break; } }
+    if (dfd >= 0) close(dfd);
+}
+
 static void where_json(char *out, size_t n) {
     static char nm[2 * PATH_MAX], od[2 * PATH_MAX + 200], dk[PATH_MAX];
     char m1[128];
@@ -791,8 +801,12 @@ static void where_json(char *out, size_t n) {
     if (!R.now.path[0]) { snprintf(out, n, "{\"ok\":true,\"state\":\"none\"%s}", od); return; }
     names_json(R.now.path, nm, sizeof nm);
     jstr(dk, sizeof dk, R.now.disk[0] ? base_of(R.now.disk) : "");
-    snprintf(out, n, "{\"ok\":true,\"state\":\"%s\",\"kind\":\"%s\",\"vault\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}", state_of(&R.now), R.now.kind, R.now.vault, dk,
-             under(R.now.path, m1) || !strncmp(R.now.path, "/run/media/", 11) ? "true" : "false", nm, od);
+    char bs[300], bj[700], bm[760] = "";
+    beside(&R.now, bs, sizeof bs);
+    jstr(bj, sizeof bj, bs);
+    if (bs[0]) snprintf(bm, sizeof bm, "\"beside\":\"%s\",", bj);
+    snprintf(out, n, "{\"ok\":true,\"state\":\"%s\",\"kind\":\"%s\",\"vault\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s%s}", state_of(&R.now), R.now.kind, R.now.vault, dk,
+             under(R.now.path, m1) || !strncmp(R.now.path, "/run/media/", 11) ? "true" : "false", bm, nm, od);
 }
 
 static void answer(char *rep, size_t n, const char *why) { if (why) snprintf(rep, n, "{\"error\":\"%s\"}", why); else snprintf(rep, n, "{\"ok\":true}"); }

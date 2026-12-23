@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **What is picked in the Open or Save dialog is what an isolated app gets.** The session opened the chosen path following
+  links and emptying it at once. Something able to change that folder could put a link there between the choice and the
+  opening, and the app got another file, or LordOS emptied it. Now it is opened without following a link and without
+  emptying it, checked to be a regular file at that very path, and only then emptied; a FIFO or a device put there no
+  longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
+  dialog either. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
+  `build/broker-restrict-test`).
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
   shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
   then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those

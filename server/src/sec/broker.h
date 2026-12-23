@@ -128,9 +128,10 @@ int  brokersrv_count(void);
 /* The app on broker fd `fd` was spawned with a channel to lord-vault (system Passwords app): it may
  * use BOP_VAULT_FIDO. */
 void brokersrv_set_vault(int fd, unsigned tag);
-/* What the person picked, as it can be opened for an app: its real path (a new file: its folder's, and its name). 0, or -1: it
- * can't be followed, or it is the Passwords vault, which is no other app's (K3) */
-int  brokersrv_pick_path(const char *path, char *real, size_t n);
+/* Opens for an app what the person picked in the system's dialog: that file and no other, even if something is put in its place
+ * between the choice and this. save: to write it, empty (made if it isn't there). The Passwords vault is no app's (AGENTS.md
+ * "Passwords on a .kdbx", K3). The descriptor, or -1 */
+int  brokersrv_open_picked(const char *path, int save);
 /* The app on broker fd `fd` is a system package (assets/sysapps, verified by app_package_dir): it
  * keeps the keyring owner and lord-maild access it had in-process. */
 void brokersrv_set_system(int fd);

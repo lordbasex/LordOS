@@ -141,19 +141,32 @@ static int send_reply(int fd, uint32_t reqid, int status, const void *data, uint
 typedef struct { int used, save, place; uint32_t ui, reqid; int fd; char id[48]; } Pick;
 static Pick picks[MAX_PENDING];
 
-int brokersrv_pick_path(const char *path, char *real, size_t n) {
-    char full[PATH_MAX], dir[PATH_MAX];
+int brokersrv_open_picked(const char *path, int save) {
+    char full[PATH_MAX], real[PATH_MAX], at[64], now[PATH_MAX];
+    struct stat st;
     if (!path || path[0] != '/' || snprintf(full, sizeof full, "%s", path) >= (int)sizeof full) return -1;
-    if (!realpath(full, dir)) {
-        char *s = errno == ENOENT ? strrchr(full, '/') : NULL;
-        if (!s || !s[1] || !strcmp(s + 1, "..") || !strcmp(s + 1, ".")) return -1;
+    /* saving never follows a link in the file's own place: which one the person picked and which was put there since can't be
+     * told apart here. Reading does: files behind links are opened every day, and nothing is lost */
+    if (save && !lstat(full, &st) && S_ISLNK(st.st_mode)) return -1;
+    if (!realpath(full, real)) {                 /* a new file: its folder, and the name typed */
+        char *s = save && errno == ENOENT ? strrchr(full, '/') : NULL;
+        if (!s || !s[1] || !strcmp(s + 1, ".") || !strcmp(s + 1, "..") || !lstat(full, &st)) return -1;
         *s = 0;
-        if (!realpath(full[0] ? full : "/", dir)) return -1;
-        size_t l = strlen(dir);
-        if (snprintf(dir + l, sizeof dir - l, "%s%s", l > 1 ? "/" : "", s + 1) >= (int)(sizeof dir - l)) return -1;
+        if (!realpath(full[0] ? full : "/", real)) return -1;
+        size_t l = strlen(real);
+        if (snprintf(real + l, sizeof real - l, "%s%s", l > 1 ? "/" : "", s + 1) >= (int)(sizeof real - l)) return -1;
     }
-    if (fsops_vault(dir) || snprintf(real, n, "%s", dir) >= (int)n) return -1;
-    return 0;
+    if (fsops_vault(real)) return -1;                         /* the Passwords vault is no app's (K3) */
+    if (save && fsops_protected_resolved(real)) return -1;    /* what lord.fs doesn't write for anybody, also with ~/.config or another folder behind a link */
+    /* no link followed at the end, nothing emptied yet, and a FIFO or a device put there doesn't hold the desktop */
+    int f = open(real, (save ? O_WRONLY | O_CREAT : O_RDONLY) | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC, 0644);
+    if (f < 0) return -1;
+    /* what was opened is what was picked: a regular file, at that very path (a folder on the way may be a link by now) */
+    snprintf(at, sizeof at, "/proc/self/fd/%d", f);
+    ssize_t n = readlink(at, now, sizeof now - 1);
+    if (n > 0) now[n] = 0;
+    if (n <= 0 || strcmp(now, real) || fsops_vault(at) || fsops_vault(now) || fstat(f, &st) || !S_ISREG(st.st_mode) || (save && ftruncate(f, 0)) || fcntl(f, F_SETFL, 0)) { close(f); return -1; }
+    return f;
 }
 
 /* the vault's place (BOP_VAULT_PLACE): checked, and told as a number */
@@ -172,13 +185,12 @@ void brokersrv_pick_result(uint32_t ui, const char *path) {
         uint32_t reqid = picks[i].reqid;
         if (picks[i].place) { Pick p = picks[i]; picks[i].used = 0; place_result(&p, path); return; }
         int f = -1;
-        char real[PATH_MAX];
         const char *name = path ? strrchr(path, '/') : NULL;
         name = name ? name + 1 : path;
         if (path && path[0] && restrict_blocks_pkg(picks[i].id, FW_R_NO_FILES)) path = NULL;   /* restricted meanwhile */
         if (path && path[0]) {
             /* lord-server abre el archivo con los permisos del usuario; la app recibe solo el fd */
-            if (!brokersrv_pick_path(path, real, sizeof real)) f = open(real, picks[i].save ? (O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC) : (O_RDONLY | O_CLOEXEC), 0644);
+            f = brokersrv_open_picked(path, picks[i].save);
         }
         if (f >= 0) { send_reply_fd(picks[i].fd, reqid, BST_OK, name, (uint32_t)strlen(name), f); close(f); }
         else send_reply(picks[i].fd, reqid, BST_DENIED, NULL, 0);

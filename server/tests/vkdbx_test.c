@@ -484,6 +484,27 @@ static void test_rules(void) {
         for (struct dirent *e; dq && (e = readdir(dq));) if (e->d_name[0] != '.') { char p[3000]; snprintf(p, sizeof p, "%s/%s", own("kept"), e->d_name); ok(!(who_file(p, NULL, 0, NULL, NULL) & KEY_A), "and no copy opens with it"); }
         if (dq) closedir(dq);
     }
+    /* two things taken off, one after the other, with the first one's cleaning still due: a failure of the second forgets neither */
+    for (int second = 0; second < 2; second++) {
+        vault_up(); unlock_old(); p_del();
+        lose = 2;
+        vkdbx_step = lose_forget;
+        ok(good_(run(&changes[3])) && V->k->leftover < 0, "one taken off, and not known whether its copies went");
+        vkdbx_step = NULL;
+        lose = 0;
+        ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+        touch(2);
+        count = 0; at = second ? 7 : 5;                  /* fails while it is written, or when it is read back */
+        vkdbx_step = step_fail;
+        ok(!good_(ask("{\"op\":\"recovery-new\"}")), "the second one fails");
+        vkdbx_step = NULL;
+        ok(!access(own("forget"), F_OK), "the first is still to be done");
+        vault_lock(V);
+        ok(good_(unlock_old()) && !V->k->leftover && access(own("forget"), F_OK), "and is, the next time");
+        DIR *dq = opendir(own("kept"));
+        for (struct dirent *e; dq && (e = readdir(dq));) if (e->d_name[0] != '.') { char p[3000]; snprintf(p, sizeof p, "%s/%s", own("kept"), e->d_name); ok(!(who_file(p, NULL, 0, NULL, NULL) & KEY_A), "no copy opens with the first"); }
+        if (dq) closedir(dq);
+    }
     if (getuid()) {
         vault_up(); unlock_old(); p_del();
         chmod(own("kept"), 0500);

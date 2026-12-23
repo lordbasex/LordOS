@@ -19,8 +19,9 @@
 #include "media/media_int.h"
 #include "errcode.h"
 #include "fsops.h"
-#include "pkg/crypto.h"
 #include "vault/vplace.h"
+#include "pkg/crypto.h"
+#include <errno.h>
 #include <limits.h>
 
 #include "sec/brokerclip.h"
@@ -148,11 +149,18 @@ int mstudio_open(void *src, int w, int h, const char **code) {
 
 /* /dev/video9 → /dev/null, so the broker's camera open succeeds without a camera */
 int __real_open(const char *path, int flags, ...);
+static char swap_before[PATH_MAX + 60], swap_kept[PATH_MAX + 60];
+static const char *swap_to, *swap_dir, *swap_hard;
 int __wrap_open(const char *path, int flags, ...) {
     va_list ap;
     va_start(ap, flags);
     int mode = (flags & O_CREAT) ? va_arg(ap, int) : 0;
     va_end(ap);
+    if (swap_before[0] && !strcmp(path, swap_before)) {    /* what somebody puts in its place between the choice and the opening */
+        swap_before[0] = 0;
+        if (swap_dir) { rename(swap_dir, swap_kept); if (symlink(swap_to, swap_dir)) return -1; }
+        else { unlink(path); if (!strcmp(swap_to, "hard") ? link(swap_hard, path) : !strcmp(swap_to, "fifo") ? mkfifo(path, 0600) : symlink(swap_to, path)) return -1; }
+    }
     if (!strcmp(path, "/dev/video9")) return __real_open("/dev/null", O_RDWR | O_CLOEXEC);
     return __real_open(path, flags, mode);
 }
@@ -504,6 +512,71 @@ int main(void) {
     snprintf(ph, sizeof ph, "close %d", sid);
     CALLS(BOP_CAMERA, ph);
 
+    /* ---- what is picked is what is opened: something put in its place meanwhile isn't ---- */
+    {
+        char rh[PATH_MAX], victim[PATH_MAX + 40], pick_[PATH_MAX + 40], dir[PATH_MAX + 40], vdir[PATH_MAX + 40];
+        struct stat st;
+        if (!realpath(home, rh)) return 1;
+        fsops_init(rh, "nobody-here");
+        snprintf(victim, sizeof victim, "%s/victim.txt", rh);
+        snprintf(pick_, sizeof pick_, "%s/chosen.txt", rh);
+        #define FILL(p, t) do { int f_ = __real_open(p, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (write(f_, t, strlen(t)) < 0) fails++; close(f_); } while (0)
+        FILL(victim, "precious"); FILL(pick_, "old text");
+        int f = brokersrv_open_picked(pick_, 1);
+        check(f >= 0 && !fstat(f, &st) && st.st_size == 0 && write(f, "new", 3) == 3, "picked: a file saved over is emptied and written");
+        close(f);
+        f = brokersrv_open_picked(pick_, 0);
+        char b[16] = "";
+        check(f >= 0 && read(f, b, 15) == 3 && !strcmp(b, "new"), "picked: and read");
+        close(f);
+        for (int save = 0; save < 2; save++) {
+            snprintf(swap_before, sizeof swap_before, "%s", pick_);
+            swap_to = victim;
+            f = brokersrv_open_picked(pick_, save);
+            check(f < 0 && !stat(victim, &st) && st.st_size == 8, save ? "picked: a link put in its place doesn't empty another file" : "picked: nor hands it over to be read");
+            if (f >= 0) close(f);
+            unlink(pick_); FILL(pick_, "old text"); FILL(victim, "precious");
+        }
+        snprintf(swap_before, sizeof swap_before, "%s", pick_);
+        swap_to = "fifo";
+        f = brokersrv_open_picked(pick_, 0);
+        check(f < 0, "picked: a FIFO put in its place is refused, and holds nobody");
+        unlink(pick_);
+        /* a folder on the way */
+        snprintf(dir, sizeof dir, "%s/folder", rh); snprintf(vdir, sizeof vdir, "%s/other", rh); snprintf(swap_kept, sizeof swap_kept, "%s/folder-away", rh);
+        mkdir(dir, 0700); mkdir(vdir, 0700);
+        snprintf(pick_, sizeof pick_, "%s/other/a.txt", rh); FILL(pick_, "precious");
+        snprintf(pick_, sizeof pick_, "%s/folder/a.txt", rh); FILL(pick_, "old");
+        snprintf(swap_before, sizeof swap_before, "%s", pick_);
+        swap_to = vdir; swap_dir = dir;
+        f = brokersrv_open_picked(pick_, 1);
+        swap_dir = NULL;
+        snprintf(pick_, sizeof pick_, "%s/other/a.txt", rh);
+        check(f < 0 && !stat(pick_, &st) && st.st_size == 8, "picked: nor a folder on its way turned into a link");
+        if (f >= 0) close(f);
+        /* a new one, a link the person picked, and what nobody writes */
+        snprintf(pick_, sizeof pick_, "%s/brand-new.txt", rh);
+        f = brokersrv_open_picked(pick_, 1);
+        check(f >= 0, "picked: a new file");
+        close(f);
+        snprintf(pick_, sizeof pick_, "%s/link", rh);
+        check(!symlink(victim, pick_) && (f = brokersrv_open_picked(pick_, 0)) >= 0, "picked: a link that was there is followed to the file it names");
+        close(f);
+        f = brokersrv_open_picked(pick_, 1);
+        check(f < 0 && !stat(victim, &st) && st.st_size == 8, "picked: but saving doesn't follow it, and the file it names keeps its text");
+        if (f >= 0) close(f);
+        snprintf(pick_, sizeof pick_, "%s/.config", rh); mkdir(pick_, 0700);
+        snprintf(pick_, sizeof pick_, "%s/.config/autostart", rh); mkdir(pick_, 0700);
+        snprintf(pick_, sizeof pick_, "%s/.config/autostart/x.desktop", rh);
+        check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: a protected place isn't written");
+        /* the same with ~/.config moved elsewhere and a link left in its place */
+        snprintf(dir, sizeof dir, "%s/.config", rh); snprintf(vdir, sizeof vdir, "%s/moved-config", rh);
+        check(!rename(dir, vdir) && !symlink(vdir, dir), "picked: (~/.config behind a link)");
+        check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by the name it goes by");
+        snprintf(pick_, sizeof pick_, "%s/moved-config/autostart/x.desktop", rh);
+        check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by its real one");
+    }
+
     /* ---- the Passwords vault (AGENTS.md "Passwords on a .kdbx", K2, K3) ---- */
     {
         char real[PATH_MAX], v[900], l[900];
@@ -524,9 +597,15 @@ int main(void) {
         struct stat st;
         check(!stat(v, &st) && st.st_size == 5, "vault: and saving over it didn't empty it");
         snprintf(real, sizeof real, "%s/vault.kdbx.lordos-tmp", home);
-        check(brokersrv_pick_path(real, real, sizeof real) == -1, "vault: nor its temporary");
-        snprintf(real, sizeof real, "%s/new.txt", home);
-        check(!brokersrv_pick_path(real, real, sizeof real) && strstr(real, "/new.txt"), "vault: a new file elsewhere is fine");
+        check(brokersrv_open_picked(real, 1) == -1 && access(real, F_OK), "vault: nor its temporary");
+        /* put in the place of what was picked, under another name of the same file */
+        snprintf(real, sizeof real, "%s/chosen-one", home);
+        { int f = open(real, O_WRONLY | O_CREAT, 0600); close(f); }
+        char rr[PATH_MAX];
+        if (!realpath(real, rr)) fails++;
+        snprintf(swap_before, sizeof swap_before, "%s", rr);
+        swap_to = "hard"; swap_hard = v;
+        check(brokersrv_open_picked(real, 1) == -1 && !stat(v, &st) && st.st_size == 5, "vault: nor another name of it, put there meanwhile");
         vplace_init(home, "nobody-here", NULL);
         check(call(BOP_VAULT_PLACE, "suggested\0Folder\0a.kdbx", 23) && ((got_status == BST_OK && strstr(got, "\"to\":")) || (got_status == BST_ERROR && !strcmp(got, "temp"))), "vault: Passwords gets a number for a place, or why not (a home in /tmp)");
         check(!strstr(got, home), "vault: and no path");

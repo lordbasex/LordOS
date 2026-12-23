@@ -186,6 +186,21 @@ static void test_only_copy(void) {
     vplace_test_noswap = 0;
     ok(!lost, "another program's version, with both of us killed at any moment");
     printf("  written by another while saving, and killed: %d cases, %d lost, in its place in %d\n", cases, lost, front);
+    /* neither the one we know, nor ours, nor in a place where it can go back: beside, protected like the vault, and told */
+    placed();
+    {
+        char t[200], a[65], b[65];
+        uint8_t h[32];
+        sha256("x", 1, h); hex_encode(h, 32, a); sha256("y", 1, h); hex_encode(h, 32, b);
+        snprintf(t, sizeof t, "%s %s\n", a, b);
+        put(P(".local/share/lordos/vault/v-" VID "/swap"), t);
+        put(P("Docs/v.kdbx.lordos-tmp"), body(1, "whose is this"));
+        ask("{\"op\":\"read\"}");
+        ok(has(P("Docs/v.kdbx.1.kdbx"), body(1, "whose is this")) && !there(P("Docs/v.kdbx.lordos-tmp")), "one nobody knows is left beside");
+        ok(fsops_vault(P("Docs/v.kdbx.1.kdbx")) && !fsops_readable(P("Docs/v.kdbx.1.kdbx")) && !fsops_allowed(P("Docs/v.kdbx.1.kdbx")), "and no app reads or changes it");
+        ok(strstr(ask("{\"op\":\"where\"}"), "\"beside\":\"v.kdbx.1.kdbx\"") != NULL, "and it is told");
+        ok(cand(P("Docs/v.kdbx.1.kdbx"), 1), "and Passwords can open it");
+    }
     /* an old version put back: the later one stays here however many times it is saved after */
     placed();
     for (int i = 0; i < 3; i++) { char v[8]; snprintf(v, sizeof v, "n%d", i); with("save", 0, body(1, v)); }
