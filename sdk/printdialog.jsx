@@ -215,7 +215,7 @@ function Dialog({ req }) {
             {badPages ? <Text style={{ fontSize: 12, color: '#ff9f0a' }}>{t('print.badPages')}</Text> : null}
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
               <Button label={t('print.cancel')} onClick={() => finish(null)} />
-              <Button primary label={busy ? t('print.sending') : dest === PDF_DEST ? t('print.save') : t('print.print')} onClick={go} />
+              <Button primary label={busy ? t('print.sending') : dest === PDF_DEST ? t('print.save') : t('print.print')} disabled={secret && !dest} onClick={go} />
             </View>
           </View>
         </View>
