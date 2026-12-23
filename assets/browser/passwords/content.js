@@ -22,14 +22,9 @@
 
   const fieldsOf = (g) => [g.user, g.password, g.code, ...g.fresh].filter(Boolean);
   const groupOf = (el) => found.find((g) => fieldsOf(g).includes(el)) || null;
-  // Where the form can send what is typed in it: its own address or one of its buttons', the worst of them.
-  const actionOf = (g) => {
-    if (!g.form) return '';
-    const { attr, elements } = pw.raw;
-    const list = [attr(g.form, 'action'), ...elements(g.form).map((e) => attr(e, 'formaction'))].filter(Boolean)
-      .map((a) => { try { return new URL(a, pw.raw.base()).href; } catch { return 'invalid:'; } });
-    return list.find((a) => a.startsWith('http:') && location.protocol === 'https:') || list.find((a) => !a.startsWith(`${location.origin}/`)) || '';
-  };
+  // Every address the form can send to, read again each time it matters. LordOS's rules judge them all (background.js).
+  const actionsOf = (g) => (g.form ? [...new Set(pw.raw.actions(g.form).map((a) => { try { return new URL(a, pw.raw.base()).href; } catch { return 'invalid:'; } }))] : []);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // ---- filling ----
 
@@ -49,16 +44,18 @@
     return now && fieldsOf(now).every(pw.uncovered) ? now : null;
   }
 
-  function put(g, r) {
+  // actions: the addresses the form had when this was allowed
+  function put(g, r, actions) {
     const now = still(g);
-    if (!now) return 'moved';
+    if (!now || !same(actionsOf(now), actions)) return 'moved';
     if (r.code !== undefined) {
       if (!now.code) return 'moved';
       type(now.code, r.code);
       return null;
     }
-    if (now.user && r.user) type(now.user, r.user);
+    // the password first: what the page does when it sees the user name comes too late
     if (now.password && now.password.type === 'password') type(now.password, r.password);
+    if (now.user && r.user) type(now.user, r.user);
     return null;
   }
 
@@ -78,10 +75,10 @@
     menu = pw.menu(field, [{ head: location.host }, { text: msg('loading') }], { focus, onclose: () => { menu = null; } });
     const here = menu;
     const show = (blocks) => { if (menu === here) here.set(blocks, focus); };
-    const action = actionOf(g);
+    let actions = actionsOf(g);
 
     const load = async () => {
-      const r = await send('menu', { action });
+      const r = await send('menu', { actions });
       if (r.foreign) { show([{ head: r.host }, { note: msg('foreign', r.host) }]); return; }
       const head = { head: r.host };
       if (r.error === 'locked') {
@@ -98,8 +95,10 @@
     };
 
     const pick = (l, extra, what) => async () => {
-      const r = await send('fill', { id: l.id, what, action, ...extra });
-      const bad = r.error || put(g, r);
+      if (!same(actionsOf(g), actions)) { actions = actionsOf(g); load(); return; }           // changed since it was read: judged again
+      const r = await send('fill', { id: l.id, what, actions, ...extra });
+      if (r.outside) { if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
+      const bad = r.error || put(g, r, actions);
       if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
     };
 
@@ -131,7 +130,7 @@
           // another address of the same site, or a form that sends elsewhere: said in full, and one more click
           : () => show([head,
             l.kind === 'site' && { note: msg('otherHost', l.host, r.host) },
-            r.risk === 'elsewhere' && { note: msg('sendsElsewhere', hostOf(action)) },
+            r.risk === 'elsewhere' && { note: msg('sendsElsewhere', r.to) },
             { acts: [
               { label: msg('cancel'), run: () => show(rows(r, head)) },
               l.kind === 'site' && r.risk === 'ok' && { label: msg('alwaysHere'), run: pick(l, { also: true, sure: true }, what) },
@@ -145,7 +144,6 @@
     };
     load();
   }
-  const hostOf = (url) => { try { return new URL(url).host || url.slice(0, 80); } catch { return url.slice(0, 80); } };
 
   // ---- the key in the field that has the focus ----
 
@@ -163,8 +161,8 @@
   const inner = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
   addEventListener('focusin', (e) => { if (!menu?.layer.has(e.target) && !key?.layer.has(e.target)) onFocus(inner(e)); }, true);
   addEventListener('focusout', () => setTimeout(() => {
-    const a = document.activeElement;
-    if (key && !menu && !(a === key.field || a?.shadowRoot || key.layer.has(a))) dropKey();
+    const a = pw.raw.active();
+    if (key && !menu && !(a === key.field || (a && pw.raw.openRoot(a)) || key.layer.has(a))) dropKey();
   }, 0), true);
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return;
@@ -204,7 +202,7 @@
   }, true);
   addEventListener('click', (e) => {
     if (!e.isTrusted) return;
-    const b = inner(e)?.closest?.('button, input[type=submit], input[type=button], [role=button]');
+    const b = inner(e) instanceof Element && pw.raw.closest(inner(e), 'button, input[type=submit], input[type=button], [role=button]');
     if (!b || menu?.layer.has(e.target)) return;
     const g = found.find((x) => (x.fresh[0] || x.password)?.value && (x.form ? pw.raw.contains(x.form, b) : true));
     if (g) capture(g.fresh[0] || g.password);
@@ -231,6 +229,7 @@
     const answer = (act) => async () => {
       if (o.status === 'locked' && act === 'save') say([{ head: msg('name') }, { text: msg('unlocking') }]);
       const r = await send('answer', { act });
+      if (r.outside) { if (r.opened) done(); else say([{ head: msg('name') }, { text: msg('confirmOutside') }, { acts: [{ label: msg('close'), run: done }] }]); return; }
       if (r.error) { say([{ head: msg('name') }, { text: oops(r.error) }, { acts: [{ label: msg('close'), run: done }] }]); return; }
       if (!r.done || act !== 'save') { done(); return; }
       say([{ head: msg('name') }, { text: msg(o.status === 'changed' ? 'updated' : 'saved') }]);
@@ -257,14 +256,15 @@
     if (sender.id !== api.runtime.id || sender.tab || !m) return false;
     if (m.t === 'report') {
       const g = target();
-      send('here', { form: g ? (g.kind === 'change' ? 'login' : g.kind) : 'none', action: g ? actionOf(g) : '' });
+      send('here', { form: g ? (g.kind === 'change' ? 'login' : g.kind) : 'none', actions: g ? actionsOf(g) : [] });
       return false;
     }
     if (m.t === 'pick') {
       const g = target();
       if (!g || (m.what === 'code') !== (g.kind === 'code')) { reply({ error: 'not-found' }); return false; }
-      send('picked', { nonce: m.nonce, action: actionOf(g) }).then((r) => {
-        const bad = r.error || put(g, r);
+      const actions = actionsOf(g);
+      send('picked', { nonce: m.nonce, actions }).then((r) => {
+        const bad = r.error || put(g, r, actions);
         reply(bad ? { error: bad } : { done: true });
       });
       return true;
@@ -272,6 +272,6 @@
     return false;
   });
 
-  const ready = () => { offer(); if (document.activeElement && document.hasFocus()) onFocus(document.activeElement); };
+  const ready = () => { offer(); if (pw.raw.active() && pw.raw.shown()) onFocus(pw.raw.active()); };
   if (document.readyState === 'complete') ready(); else addEventListener('load', ready, { once: true });
 })();

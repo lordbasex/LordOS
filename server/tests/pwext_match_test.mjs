@@ -1,6 +1,6 @@
 // pwext_match_test.mjs — which saved login a page may be offered (assets/browser/passwords/match.js): the exact
 // address, the same site under the public suffix rules, and every trick a page's address can play.
-import { parseOrigin, parseSaved, compare, best, sameSite, actionRisk, framePlace } from '../../assets/browser/passwords/match.js';
+import { parseOrigin, parseSaved, compare, best, sameSite, actionRisk, formRisk, framePlace } from '../../assets/browser/passwords/match.js';
 import { siteOf } from './pwext/standin.mjs';
 
 let n = 0, bad = 0;
@@ -87,6 +87,11 @@ eq('without encryption', actionRisk('http://www.example.com/x', page, siteOf), '
 eq('unreadable', actionRisk('invalid:', page, siteOf), 'elsewhere');
 eq('mail', actionRisk('mailto:eve@evil.test', page, siteOf), 'elsewhere');
 eq('neighbour under a public suffix', actionRisk('https://eve.github.io', 'https://ana.github.io', siteOf), 'elsewhere');
+
+eq('all of a form\'s addresses, whatever their order', [['https://login.example.com/', 'https://collector.test/x'], ['https://collector.test/x', 'https://login.example.com/'], ['javascript:0', 'https://collector.test/x'],
+  ['https://collector.test/x', 'http://www.example.com/'], ['https://login.example.com/', ''], [], ['invalid:']].map((l) => { const r = formRisk(l, page, siteOf); return `${r.risk} ${r.to}`; }),
+['elsewhere collector.test', 'elsewhere collector.test', 'elsewhere collector.test', 'plain www.example.com', 'ok ', 'ok ', 'elsewhere invalid:']);
+eq('nothing readable is not a clean answer', [formRisk(undefined, page, siteOf).risk, formRisk('x', page, siteOf).risk, formRisk([7], page, siteOf).risk, formRisk(Array(65).fill(''), page, siteOf).risk], ['elsewhere', 'elsewhere', 'elsewhere', 'elsewhere']);
 
 // frames
 eq('the page itself', framePlace(page, null, false, siteOf), 'top');

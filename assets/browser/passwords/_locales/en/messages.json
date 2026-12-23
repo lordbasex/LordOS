@@ -44,9 +44,6 @@
   "sendsElsewhere": {
     "message": "This form sends what you type to another site: $1."
   },
-  "sendsAway": {
-    "message": "This form sends what you type to another site."
-  },
   "sendsPlain": {
     "message": "This form would send your password without encryption. LordOS doesn't fill it."
   },
@@ -148,5 +145,14 @@
   },
   "errNoForm": {
     "message": "There is nothing to fill on this page."
+  },
+  "confirmFill": {
+    "message": "Fill this login on $1?"
+  },
+  "fill": {
+    "message": "Fill"
+  },
+  "confirmOutside": {
+    "message": "To finish, press the LordOS button in the browser's toolbar."
   }
 }

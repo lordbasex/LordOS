@@ -44,9 +44,6 @@
   "sendsElsewhere": {
     "message": "Este formulario manda lo que escribís a otro sitio: $1."
   },
-  "sendsAway": {
-    "message": "Este formulario manda lo que escribís a otro sitio."
-  },
   "sendsPlain": {
     "message": "Este formulario mandaría tu contraseña sin cifrar. LordOS no lo completa."
   },
@@ -148,5 +145,14 @@
   },
   "errNoForm": {
     "message": "No hay nada para completar en esta página."
+  },
+  "confirmFill": {
+    "message": "¿Completar este inicio de sesión en $1?"
+  },
+  "fill": {
+    "message": "Completar"
+  },
+  "confirmOutside": {
+    "message": "Para terminar, apretá el botón de LordOS en la barra del navegador."
   }
 }

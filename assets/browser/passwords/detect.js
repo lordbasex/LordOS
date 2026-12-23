@@ -94,16 +94,57 @@
 
   // ---- the DOM side ----
 
-  // A field named "elements" or "getAttribute" hides that property of its form, and the page chooses the names: a form is
-  // only ever read through the browser's own functions.
-  const getter = (proto, name, e) => Object.getOwnPropertyDescriptor(proto, name).get.call(e);
-  pw.raw = {
-    attr: (e, name) => Element.prototype.getAttribute.call(e, name),
-    all: (e, sel) => [...(e instanceof Element ? Element : e instanceof Document ? Document : DocumentFragment).prototype.querySelectorAll.call(e, sel)],
-    elements: (form) => [...getter(HTMLFormElement.prototype, 'elements', form)],
-    base: () => getter(Node.prototype, 'baseURI', document),           // where relative addresses start: the page can move it
-    contains: (a, b) => Node.prototype.contains.call(a, b),
-  };
+  // A field named "elements", "parentElement" or "getAttribute" hides that property of its form, and the page chooses the
+  // names. So nothing of the page is read as a property of its own: only through the browser's functions, here.
+  const getter = (proto, name) => { const g = Object.getOwnPropertyDescriptor(proto, name).get; return (e) => g.call(e); };
+  const api = globalThis.browser ?? globalThis.chrome;
+  let raw = null;
+  function natives() {
+    const N = Node.prototype, E = Element.prototype, D = Document.prototype;
+    const parentNode = getter(N, 'parentNode'), slotOf = getter(E, 'assignedSlot');
+    const owner = new Map([HTMLInputElement, HTMLButtonElement].map((c) => [c, getter(c.prototype, 'form')]));
+    const all = (e, sel) => [...(e instanceof Element ? Element : e instanceof Document ? Document : DocumentFragment).prototype.querySelectorAll.call(e, sel)];
+    const openRoot = getter(E, 'shadowRoot');
+    // a component's inside, closed or not: only extensions can ask (a form never has one)
+    const shadow = (e) => {
+      if (e instanceof HTMLFormElement) return null;
+      try { return (api?.dom?.openOrClosedShadowRoot ? api.dom.openOrClosedShadowRoot(e) : e.openOrClosedShadowRoot) || openRoot(e); } catch { return openRoot(e); }
+    };
+    const root = (e) => N.getRootNode.call(e);
+    return {
+      all, shadow, openRoot, root, contains: (a, b) => N.contains.call(a, b),
+      attr: (e, name) => E.getAttribute.call(e, name),
+      rect: (e) => E.getBoundingClientRect.call(e),
+      closest: (e, sel) => E.closest.call(e, sel),
+      matches: (e, sel) => E.matches.call(e, sel),
+      sees: (e) => E.checkVisibility.call(e, { opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: false }),
+      connected: getter(N, 'isConnected'),
+      base: () => getter(N, 'baseURI')(document),                       // where relative addresses start: the page can move it
+      html: () => getter(D, 'documentElement')(document),
+      body: () => getter(D, 'body')(document),
+      full: () => getter(D, 'fullscreenElement')(document),
+      active: () => getter(D, 'activeElement')(document),
+      shown: () => getter(D, 'visibilityState')(document) === 'visible' && D.hasFocus.call(document),
+      stack: (where, x, y) => [...(where instanceof Document ? D : ShadowRoot.prototype).elementsFromPoint.call(where, x, y)],
+      // what the element is drawn inside of: its slot, its parent, or the element its shadow root belongs to
+      around(e) {
+        const slot = slotOf(e);
+        if (slot) return slot;
+        const up = parentNode(e);
+        if (!up) return null;
+        if (up instanceof ShadowRoot) return getter(ShadowRoot.prototype, 'host')(up);
+        if (!(up instanceof Element)) return null;
+        const inside = shadow(up);
+        return (inside && all(inside, 'slot').find((s) => HTMLSlotElement.prototype.assignedElements.call(s).includes(e))) || up;
+      },
+      // every address the form can send to: its own, and that of any button or image that belongs to it, wherever it is
+      actions(form) {
+        const own = all(root(form), 'button[formaction], input[formaction]').filter((e) => [...owner].some(([c, f]) => e instanceof c && f(e) === form));
+        return [E.getAttribute.call(form, 'action'), ...own.map((e) => E.getAttribute.call(e, 'formaction'))].filter(Boolean);
+      },
+    };
+  }
+  Object.defineProperty(pw, 'raw', { get: () => (raw ||= natives()) });
 
   const clean = (s, n = 160) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -111,25 +152,28 @@
     const parts = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('title')];
     for (const l of el.labels || []) parts.push(l.textContent);
     const by = el.getAttribute('aria-labelledby');
-    if (by) for (const id of by.split(/\s+/).slice(0, 4)) parts.push(el.getRootNode().getElementById?.(id)?.textContent);
+    if (by) for (const id of by.split(/\s+/).slice(0, 4)) parts.push(pw.raw.all(pw.raw.root(el), `#${CSS.escape(id)}`)[0]?.textContent);
     return clean(parts.filter(Boolean).join(' '));
   }
 
   // Whether the person can see the field: a size, on the page, not transparent, not clipped away, by the style of
   // everything around it too. What covers it is asked at the moment of filling (guard.js), not here.
   pw.visible = function visible(el) {
-    if (!el.isConnected) return false;
-    const r = el.getBoundingClientRect();
+    const { raw } = pw;
+    if (!raw.connected(el)) return false;
+    const r = raw.rect(el);
     if (r.width < 24 || r.height < 10) return false;
     if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;                 // parked off the page
-    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: false, visibilityProperty: true, contentVisibilityAuto: false })) return false;
+    if (!raw.sees(el)) return false;
     let opacity = 1;
-    for (let e = el; e; e = e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null)) {
+    for (let e = el, n = 0; e; e = raw.around(e)) {
+      if (++n > 400) return false;
       const s = getComputedStyle(e);
       opacity *= parseFloat(s.opacity);
-      if (opacity < 0.2 || (s.clipPath !== 'none' && e === el)) return false;
-      if (e !== el && s.overflow !== 'visible' && e !== document.body && e !== document.documentElement) {
-        const b = e.getBoundingClientRect();
+      if (opacity < 0.2 || /opacity\(/.test(s.filter) || (s.maskImage && s.maskImage !== 'none')) return false;
+      if (e === el ? s.clipPath !== 'none' : s.overflow !== 'visible' && e !== raw.body() && e !== raw.html()) {
+        if (e === el) return false;
+        const b = raw.rect(e);
         if (b.width < 4 || b.height < 4) return false;
       }
     }
@@ -137,7 +181,7 @@
   };
 
   function wordsOf(form) {
-    const root = form || document.body;
+    const root = form || pw.raw.body();
     if (!root) return '';
     const parts = form ? ['id', 'name', 'action', 'aria-label'].map((a) => pw.raw.attr(form, a)) : [];
     for (const e of pw.raw.all(root, 'button, input[type=submit], h1, h2, legend, [role=button]').slice(0, 12)) parts.push(e.value || e.textContent);
@@ -146,7 +190,7 @@
 
   function inputs(root, out, depth) {
     for (const el of pw.raw.all(root, 'input')) { out.push(el); if (out.length >= 200) return; }
-    if (depth < 4) for (const el of pw.raw.all(root, '*')) if (el.shadowRoot) inputs(el.shadowRoot, out, depth + 1);
+    if (depth < 4) for (const el of pw.raw.all(root, '*')) { const r = pw.raw.openRoot(el); if (r) inputs(r, out, depth + 1); }
   }
 
   // → { page, els }: the descriptions and, by index, the elements they describe

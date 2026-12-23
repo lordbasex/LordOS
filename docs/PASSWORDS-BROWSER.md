@@ -199,8 +199,8 @@ address is always the browser's word (`sender.origin`), never text from the page
 - **Look-alikes** need no list of their own: a site that isn't the saved one gets nothing, and the menu shows its real name
   (`xn--…` as such). An empty menu where there should be a login is the warning.
 - **http.** A login saved for a plain page (a router) is filled there, with a warning. One saved for https never is.
-- **Forms that send elsewhere.** The worst address of the form and all its buttons counts, read so that a field called `action`
-  or a `<base>` can't hide it. To another site: said, and one more click. From https to http: never filled.
+- **Forms that send elsewhere.** To another site: said, with its name, and one more click. From https to http: never filled
+  ([how it is read](#what-the-page-can-change-under-us)).
 - **Frames.** Inside another site's page our menu offers nothing. The toolbar's popup, which no page can draw over, says whose
   form it is and fills it there. A frame whose surroundings the browser doesn't tell counts as another site's. A
   sandboxed frame has no address and gets nothing.
@@ -213,14 +213,65 @@ address is always the browser's word (`sender.origin`), never text from the page
 Any site can lay something over an extension's menu, or make it transparent, and get a click meant for something else
 ("DOM-based extension clickjacking", [Marek Tóth](https://marektoth.com/blog/dom-based-extension-clickjacking/), 2025,
 against eleven password managers). Our menu is in a closed shadow root in the browser's top layer, and a click counts only
-if the browser says a person made it, the menu has been still for 450 ms, nothing around it is transparent or filtered,
-the button isn't covered at its centre or corners, and, in Chromium, the browser itself reports it as visible
-(`IntersectionObserver` with `trackVisibility`). If the page covers it, it goes back on top and starts counting again;
-after twelve times it closes. `guard.js`; ten attempts at it fail in both browsers [VM].
+if the browser says a person made it, the menu has been still and in sight for 450 ms, nothing around it is transparent or
+filtered, nothing else is in the top layer (components are looked into, closed ones too), no page transition is running
+and the button isn't covered at its centre or corners. If the page covers the menu, it goes back on top and starts
+counting again; after twelve times it closes (`guard.js`).
 
-What is left: Firefox has no `trackVisibility`, so there a cover the checks can't see could still work in theory. What the
-attack could win is small: the login of that same address, which the page would receive anyway once the person signs in.
-Cards, documents and other sites' logins are never offered.
+**Those checks aren't enough by themselves,** because a page's script can run after them and before the screen is drawn. Only the
+browser knows what was really shown. So:
+
+- **Chromium** says it (`IntersectionObserver` with `trackVisibility`): without its yes, a click doesn't count, and each no
+  starts the 450 ms again. The menu in the page fills.
+- **Firefox has no such thing, so there the menu in the page only proposes.** Nothing is filled: the toolbar's popup opens by
+  itself with "¿Completar este inicio de sesión en www.example.com?" and the person presses **Completar** there. That window
+  is the browser's; no page can draw over it. Saving and updating are confirmed there too. If the browser doesn't open it,
+  the menu says to press the button in the toolbar. One more click, always, in exchange for not trusting a check we know
+  can be beaten. When LordOS's own prompt exists and asks for that login, it takes the popup's place, so there is never one
+  after the other.
+
+```
+ Firefox      ┌─────────────────────────────────────┐
+              │ 🔑 Contraseñas de LordOS            │
+              │ ¿Completar este inicio de sesión    │
+              │ en www.example.com?                 │
+              │  E  ana@example.com                 │
+              │     Example                         │
+              │            (Cancelar)  [Completar]  │
+              └─────────────────────────────────────┘
+```
+
+### What the page can change under us
+
+Between the look and the fill the page's scripts may run. So everything a decision rests on is read again when it is used:
+
+- **Where the form sends.** Every address counts: the form's, and that of every button and image that belongs to it, also those
+  outside it. The worst decides, whatever their order, and it is the one shown. They are read when the menu opens, when a
+  login is picked and right before writing; if they changed, nothing is written.
+- **The page's own names.** A field called `action`, `elements` or `parentElement` hides that property of its form. Nothing is
+  read as a property of the page's elements where that can happen, only through the browser's own functions (`pw.raw` in
+  `detect.js`).
+- **The fields.** The same elements, the same kind of form, still a password field, brought onto the screen, visible, and
+  reachable at their centre: clipped, or under something as big as half the field, is no. The password goes first, so
+  what the page does on seeing the user name comes too late.
+- **The document.** The answer goes to the document that asked. One that navigated is another one.
+
+**What stays possible for a hostile page,** and nothing in an extension can stop:
+
+- **Once filled, the page has the password.** Its scripts can read the field, send it anywhere or change the form afterwards. That is
+  what filling is. A site with somebody else's script in it takes what is filled there, as it would take what is typed.
+  What the extension guarantees is *which address* gets it.
+- **To trick the person into both clicks** with words: "press the key, then Completar, to win". Exact addresses limit it to that
+  site's own login.
+- **In Chromium, to flicker:** the browser looks at most every 100 ms. A cover drawn only between two looks would be missed.
+  We haven't seen it done. LordOS's prompt, the first time for each site, is the answer to it.
+- **To be seen from outside:** a small window of the page's own (picture in picture) or another program's window over the
+  browser. The browser doesn't count those as covering.
+- **To know the extension is there** when the person uses a sign-in field: an element of ours appears in the page. It can't
+  see inside.
+- **To draw a copy of our menu** and ask for the master password. Ours never asks for it, and says so.
+- **To offer a password of its choosing** to "Save?", by writing it in the field before the person sends the form. A change keeps
+  the old one in the entry's history.
 
 ## What the person sees
 
@@ -242,7 +293,7 @@ Our own extension. In the field, the key; then the menu:
              └──────────────────────────────────┘
 ```
 
-**The keyboard:** Alt+Down in the field opens the menu; Alt+Shift+P opens the toolbar's popup (both can be changed in the
+**The keyboard:** Alt+Down in the field opens the menu; Alt+Shift+P opens the toolbar's popup (it can be changed in the
 browser). **Several accounts** are rows of the same menu.
 
 **LordOS's own prompts** (drawn by the session, over everything, black in screenshots):
@@ -441,7 +492,7 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 
 ## The code that exists
 
-`assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,200 lines.
+`assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,300 lines of JavaScript.
 
 | File | What |
 |---|---|
@@ -473,11 +524,16 @@ The first three run in `make -C server test`. `tests/pwext/standin.mjs` is the s
 in any package.
 
 **Results, 2026-12-23** (Debian 13.7 VM, 4 vCPUs, Chromium 156.0.8078.159 headless, Firefox ESR 153.9.0 under Xvfb): matching
-103 checks, detection 454, background 62; in the browsers, 42 in Chromium and 38 in Firefox, all passing, in light and dark.
+105 checks, detection 470, background 75; in the browsers, 52 in Chromium and 49 in Firefox, all passing, in light and dark.
 The browser runs found what the node tests couldn't: the key and the menu raising each other forever, a form whose field
 is named `elements` hiding where it sends, the offer to save lost when the next page loaded before LordOS answered, and
-our own menu counting as a cover over the second password field. Each is fixed and has its check.
+our own menu counting as a cover over the second password field. A review then found four ways around the checks (a harmless
+address in front of a bad one, an image as the button, renamed parents, covers whose events are hidden), and looking for more
+of the family gave three others (a form changed after the menu opened, a field clipped away, a field under a neighbour).
+Each was made to fail first, is fixed and has its check.
 
-**Known gaps.** Sign-in forms in closed shadow roots aren't seen. Six-box codes are written whole in the first box, and pages
+**Known gaps.** In Firefox the menu inside another site's frame wasn't seen in the test (the driver's clicks didn't reach the frame); that
+nothing is filled there is checked in the background's test. In the test's Xvfb the keyboard didn't reach Firefox's popup, so choosing there without the pointer is
+untried; it takes the focus and arrows, Tab and Enter are its keys. Sign-in forms in closed shadow roots aren't seen. Six-box codes are written whole in the first box, and pages
 that don't spread it need typing. Nothing was tried on real sites, only on fixtures. Chrome, Edge, Brave and Mozilla's own
 Firefox weren't tried: only Debian's builds.

@@ -4,18 +4,24 @@
 // or a content script says. A secret only ever leaves here as the answer to the document that asked for it. Nothing
 // is written anywhere: what waits for "Save?" lives in this memory for a minute.
 import { ask } from './host.js';
-import { parseOrigin, sameSite, actionRisk, framePlace } from './match.js';
+import { parseOrigin, sameSite, formRisk, framePlace } from './match.js';
 
 const api = globalThis.browser ?? globalThis.chrome;
 const POPUP = api.runtime.getURL('popup.html');
 const PENDING_MS = 60_000;
 const PICK_MS = 5_000;
 
+// Firefox can't say whether our menu was really in sight, so there a click in a page is only a proposal: it is confirmed in
+// the toolbar's popup. (Only Firefox has getBrowserInfo.)
+const OUTSIDE = typeof api.runtime.getBrowserInfo === 'function';
+const PROPOSAL_MS = 60_000;
+
 const siteOf = (host) => { try { return api.publicSuffix.getDomain(host) || ''; } catch { return ''; } };
 
 const pending = new Map();         // tab → { origin, user, password, status, id, foreign, at }
 const checking = new Map();        // tab → LordOS is being asked about it: the next page may load before it answers
 const picks = new Map();           // nonce → { tab, frame, origin, id, what, also, at }
+const proposals = new Map();       // tab → the login picked in a page, waiting for the popup
 const reports = new Map();         // tab → frames that answered the popup's question
 
 const text = (v, max = 1024) => typeof v === 'string' && v.length > 0 && v.length <= max && !v.includes('\0');
@@ -32,7 +38,7 @@ function pageOf(sender) {
 const placeOf = (page, m) => framePlace(page.origin, Array.isArray(m.ancestors) ? m.ancestors.slice(0, 16) : null, page.frame !== 0, siteOf);
 
 function badge(tab) {
-  const on = pending.has(tab);
+  const on = pending.has(tab) || proposals.has(tab);
   Promise.resolve(api.action.setBadgeText({ tabId: tab, text: on ? '1' : '' })).catch(() => {});
 }
 
@@ -42,6 +48,16 @@ function waiting(tab) {
   return p || null;
 }
 const offerOf = (p) => ({ host: parseOrigin(p.origin).host, user: p.user, status: p.status });
+
+// Opens the popup over the page; where the browser doesn't let us, the page says to press the button.
+async function outside() {
+  try { await api.action.openPopup(); return { outside: true, opened: true }; } catch { return { outside: true }; }
+}
+function proposed(tab) {
+  const p = proposals.get(tab);
+  if (p && Date.now() - p.at > PROPOSAL_MS) { proposals.delete(tab); badge(tab); return null; }
+  return p || null;
+}
 
 async function values(page, m) {
   const r = await ask(api, 'fill', { id: m.id, origin: page.origin, what: m.what === 'code' ? 'code' : 'login', ...(m.also === true ? { also: true } : {}) });
@@ -54,30 +70,34 @@ const fromPage = {
   async menu(page, m) {
     const place = placeOf(page, m);
     if (place === 'foreign') return { foreign: true, host: page.host };
-    const risk = actionRisk(m.action, page.origin, siteOf);
     const r = await ask(api, 'logins', { origin: page.origin });
-    return { host: page.host, https: page.https, risk, error: r.error, logins: r.logins || [] };
+    return { host: page.host, https: page.https, ...formRisk(m.actions, page.origin, siteOf), error: r.error, logins: r.logins || [] };
   },
   // and picked a login: checked again, the page may have changed since
   async fill(page, m) {
     if (placeOf(page, m) === 'foreign') return { error: 'denied' };
-    const risk = actionRisk(m.action, page.origin, siteOf);
+    const { risk } = formRisk(m.actions, page.origin, siteOf);
     if (risk === 'plain' || (risk === 'elsewhere' && m.sure !== true)) return { error: 'denied' };
-    return values(page, m);
+    if (!OUTSIDE) return values(page, m);
+    proposals.set(page.tab, { frame: page.frame, origin: page.origin, id: String(m.id), what: m.what === 'code' ? 'code' : 'login', also: m.also === true, at: Date.now() });
+    badge(page.tab);
+    return outside();
   },
   // the answer to a pick in the toolbar's popup: only the frame it was made for, still at the same origin
   async picked(page, m) {
     const p = picks.get(m.nonce);
     picks.delete(m.nonce);
     if (!p || Date.now() - p.at > PICK_MS || p.tab !== page.tab || p.frame !== page.frame || p.origin !== page.origin) return { error: 'denied' };
-    if (actionRisk(m.action, page.origin, siteOf) === 'plain') return { error: 'denied' };
+    // the popup said what the form did when the person looked at it: worse now, no
+    const { risk, to } = formRisk(m.actions, page.origin, siteOf);
+    if (risk === 'plain' || (risk === 'elsewhere' && p.to !== to)) return { error: 'moved' };
     return values(page, p);
   },
   async here(page, m) {
     const list = reports.get(page.tab);
     if (!list || list.length >= 32 || !['login', 'user', 'code', 'none'].includes(m.form)) return {};
     list.push({ frame: page.frame, origin: page.origin, host: page.host, https: page.https, form: m.form,
-      place: placeOf(page, m), risk: actionRisk(m.action, page.origin, siteOf) });
+      place: placeOf(page, m), ...formRisk(m.actions, page.origin, siteOf) });
     return {};
   },
   async unlock() { return ask(api, 'unlock'); },
@@ -102,6 +122,8 @@ const fromPage = {
   async answer(page, m) {
     const p = waiting(page.tab);
     if (!p || p.foreign || page.frame !== 0 || !sameSite(p.origin, page.origin, siteOf)) return { error: 'not-found' };
+    // a click a page may have stolen must not change what is kept
+    if (OUTSIDE && m.act === 'save') return outside();
     return settle(page.tab, p, m.act);
   },
 };
@@ -150,7 +172,7 @@ const fromPopup = {
     reports.delete(m.tab);
     const hello = await ask(api, 'hello');
     const p = waiting(m.tab);
-    const out = { state: hello.error ? 'unavailable' : hello.state, offer: p ? offerOf(p) : null, frames: [] };
+    const out = { state: hello.error ? 'unavailable' : hello.state, offer: p ? offerOf(p) : null, proposal: proposed(m.tab), frames: [] };
     // the page itself, then the frames that have a form to fill
     const frames = list.sort((a, b) => a.frame - b.frame).filter((f) => f.frame === 0 || f.form !== 'none');
     out.frames = await Promise.all(frames.slice(0, 6).map(async (f) => {
@@ -162,12 +184,14 @@ const fromPopup = {
   async pick(m) {
     if (typeof m.tab !== 'number' || typeof m.frame !== 'number' || !parseOrigin(m.origin)) return { error: 'bad-request' };
     const nonce = crypto.randomUUID();
-    picks.set(nonce, { tab: m.tab, frame: m.frame, origin: m.origin, id: m.id, what: m.what, also: m.also === true, at: Date.now() });
+    picks.set(nonce, { tab: m.tab, frame: m.frame, origin: m.origin, id: m.id, what: m.what, also: m.also === true, to: typeof m.to === 'string' ? m.to : '', at: Date.now() });
+    proposals.delete(m.tab); badge(m.tab);
     try {
       const r = await api.tabs.sendMessage(m.tab, { t: 'pick', nonce, what: m.what === 'code' ? 'code' : 'login' }, { frameId: m.frame });
       return r && r.done ? { done: true } : { error: (r && r.error) || 'not-found' };
     } catch { return { error: 'not-found' }; } finally { picks.delete(nonce); }
   },
+  async drop(m) { proposals.delete(m.tab); badge(m.tab); return {}; },
   async unlock() { return ask(api, 'unlock'); },
   async open() { await ask(api, 'open'); return {}; },
   async answer(m) {
@@ -189,4 +213,4 @@ api.runtime.onMessage.addListener((m, sender, reply) => {
   return true;
 });
 
-api.tabs.onRemoved.addListener((tab) => { pending.delete(tab); checking.delete(tab); reports.delete(tab); });
+api.tabs.onRemoved.addListener((tab) => { pending.delete(tab); checking.delete(tab); proposals.delete(tab); reports.delete(tab); });

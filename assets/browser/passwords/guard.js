@@ -9,6 +9,11 @@
   const SETTLE_MS = 450;
   const EYE = typeof IntersectionObserverEntry === 'function' && 'isVisible' in IntersectionObserverEntry.prototype;
 
+  // Before any script of the page: a listener it adds later can't stop ours. A cover inside a shadow root is still not
+  // announced to anybody; covers() looks for those.
+  const layers = new Set();
+  addEventListener('beforetoggle', (e) => { for (const f of layers) f(e); }, true);
+
   const RAISES = 12;                  // a page that keeps covering us: we go away instead of fighting it
   const ours = new WeakSet();         // the key and the menu don't push each other down
 
@@ -17,6 +22,21 @@
     return parseFloat(s.opacity) >= 0.99 && s.filter === 'none' && s.mixBlendMode === 'normal' && s.clipPath === 'none'
       && (s.maskImage || 'none') === 'none' && s.visibility === 'visible';
   };
+
+  // Everything else in the top layer, also inside components: the only things that can be over ours.
+  function covers(near) {
+    const { raw } = pw;
+    const out = [];
+    const look = (where, depth) => {
+      for (const e of raw.all(where, ':popover-open, :modal, :fullscreen')) if (!ours.has(e) && !(near && around(near, e))) out.push(e);
+      if (depth < 8) for (const e of raw.all(where, '*')) { const r = ours.has(e) ? null : raw.shadow(e); if (r) look(r, depth + 1); }
+    };
+    look(document, 0);
+    return out;
+  }
+  const around = (el, box) => { for (let e = el, n = 0; e && n < 400; e = pw.raw.around(e), n++) if (e === box) return true; return false; };
+  // a page's transition is drawn over the top layer too
+  const moving = () => { try { return pw.raw.matches(pw.raw.html(), ':active-view-transition'); } catch { return false; } };
 
   // Only LordOS's own styles count inside (":host" with !important wins over the page's style sheets).
   const HOST = ':host { all: initial !important; position: fixed !important; inset: auto !important; margin: 0 !important; padding: 0 !important;'
@@ -43,10 +63,10 @@
     const settle = () => { since = performance.now(); };
     const put = () => {
       // a modal dialog makes everything outside it inert: inside it, then
-      const box = near && near.closest && near.closest('dialog[open]');
+      const box = near && pw.raw.closest(near, 'dialog[open]');
       mine = true;
       host.remove();
-      (box || document.fullscreenElement || document.documentElement).append(host);
+      Element.prototype.append.call(box || pw.raw.full() || pw.raw.html(), host);
       host.setAttribute('popover', 'manual');
       try { host.showPopover(); } catch { /* no top layer: the z-index of a fixed element */ }
       if (eye) { seen = false; eye.unobserve(host); eye.observe(host); }
@@ -56,7 +76,7 @@
     const close = () => {
       if (!open) return;
       open = false;
-      watch.disconnect(); eye?.disconnect(); removeEventListener('beforetoggle', over, true);
+      watch.disconnect(); eye?.disconnect(); layers.delete(over);
       host.remove();
       onclose?.();
     };
@@ -65,14 +85,14 @@
     const watch = new MutationObserver(() => { if (!mine) close(); });
     // The page put something else in the top layer after us: over us. Ours goes back on top and starts counting again.
     const over = (e) => {
-      if (!open || ours.has(e.target) || e.newState !== 'open' || (near && e.target.contains?.(near))) return;
+      if (!open || ours.has(e.target) || e.newState !== 'open' || (near && around(near, e.target))) return;
       if (++raised > RAISES) close(); else queueMicrotask(() => { if (open) put(); });
     };
-    addEventListener('beforetoggle', over, true);
+    layers.add(over);
 
     let eye = null;
     try {
-      if (EYE) eye = new IntersectionObserver((l) => { seen = l[l.length - 1].isVisible; }, { threshold: [0, 0.99], trackVisibility: true, delay: 100 });
+      if (EYE) eye = new IntersectionObserver((l) => { seen = l.every((e) => e.isVisible); settle(); }, { threshold: [0, 0.99], trackVisibility: true, delay: 100 });
     } catch { seen = true; }
 
     const api = {
@@ -93,32 +113,37 @@
       refuse(ev, el) {
         if (!open || !ev.isTrusted) return 'untrusted';
         if (performance.now() - since < SETTLE_MS) return 'early';
-        if (document.visibilityState !== 'visible' || !document.hasFocus()) return 'away';
-        for (let e = host; e; e = e.parentElement) if (!plain(e)) return 'hidden';
-        if (!seen) return 'covered';
+        if (!pw.raw.shown()) return 'away';
+        for (let e = host; e; e = pw.raw.around(e)) if (!plain(e)) return 'hidden';
+        if (!seen || moving() || covers(near).length) return 'covered';
         const r = el.getBoundingClientRect();
         if (r.width < 8 || r.height < 8 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return 'outside';
         // the button and what is written on it, not only the point that was clicked
         const inset = 3;
         const points = [[r.left + inset, r.top + inset], [r.right - inset, r.top + inset], [r.left + inset, r.bottom - inset],
           [r.right - inset, r.bottom - inset], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]];
-        for (const [x, y] of points) if (document.elementFromPoint(x, y) !== host) return 'covered';
+        for (const [x, y] of points) if (pw.raw.stack(document, x, y)[0] !== host) return 'covered';
         return null;
       },
     };
     return api;
   };
 
-  // The field itself, at the moment of filling: seen, and not under something.
+  // The field itself, at the moment of filling: on the screen (it is brought there), seen, and not under something. What
+  // may be over it: our own menu, a label of its own, or something small such as an icon.
   pw.uncovered = function uncovered(el) {
+    const { raw } = pw;
     if (!pw.visible(el)) return false;
-    const r = el.getBoundingClientRect();
-    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
-    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;                 // scrolled away: the person saw it before
-    // our own menu may be over the next field of the form: that doesn't count
-    const top = el.getRootNode().elementsFromPoint(x, y).find((e) => !ours.has(e));
-    if (!top || top === el) return true;
-    // a label drawn over it, or an icon next to the text
-    return !!top.closest && (top.contains(el) || [...(el.labels || [])].some((l) => l.contains(top)) || (el.parentElement && el.parentElement.contains(top)));
+    let r = raw.rect(el);
+    const out = () => r.left + r.width / 2 < 0 || r.top + r.height / 2 < 0 || r.left + r.width / 2 > innerWidth || r.top + r.height / 2 > innerHeight;
+    if (out()) { Element.prototype.scrollIntoView.call(el, { block: 'nearest', inline: 'nearest', behavior: 'instant' }); r = raw.rect(el); }
+    if (out()) return false;
+    const over = raw.stack(raw.root(el), r.left + r.width / 2, r.top + r.height / 2).filter((e) => !ours.has(e));
+    const at = over.indexOf(el);
+    if (at < 0) return false;                                                               // clipped, or behind what isn't there to touch
+    return over.slice(0, at).every((e) => {
+      const b = raw.rect(e);
+      return b.width * b.height < r.width * r.height / 2 || (e instanceof HTMLLabelElement && [...(el.labels || [])].includes(e));
+    });
   };
 })();

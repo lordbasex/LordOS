@@ -28,5 +28,13 @@
   "plain-action": [{ "kind": "login", "user": "u", "password": "p" }],
   "clobbered": [{ "kind": "login", "user": "u", "password": "p" }],
   "base-moved": [{ "kind": "login", "user": "u", "password": "p" }],
-  "button-action": [{ "kind": "login", "user": "u", "password": "p" }]
+  "button-action": [{ "kind": "login", "user": "u", "password": "p" }],
+  "two-actions": [{ "kind": "login", "user": "u", "password": "p" }],
+  "script-action": [{ "kind": "login", "user": "u", "password": "p" }],
+  "image-action": [{ "kind": "login", "user": "u", "password": "p" }],
+  "covered-field": [{ "kind": "login", "user": "u", "password": "p" }],
+  "clipped-field": [{ "kind": "login", "user": "u", "password": "p" }],
+  "clobbered-document": [{ "kind": "login", "user": "u", "password": "p" }],
+  "early-listener": [{ "kind": "login", "user": "u", "password": "p" }],
+  "hidden-clobbered": []
 }

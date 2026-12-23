@@ -91,6 +91,18 @@ export function actionRisk(actionText, pageText, siteOf) {
   return target.origin === page.origin || sameSite(target.origin, page.origin, siteOf) ? 'ok' : 'elsewhere';
 }
 
+// The worst of all the addresses a form can send to, and which one: the order they come in must not matter.
+const WORSE = { ok: 0, elsewhere: 1, plain: 2 };
+export function formRisk(actions, pageText, siteOf) {
+  let out = { risk: 'ok', to: '' };
+  if (!Array.isArray(actions) || actions.length > 64) return { risk: 'elsewhere', to: '?' };
+  for (const a of actions) {
+    const risk = typeof a === 'string' && a.length <= 8192 ? actionRisk(a, pageText, siteOf) : 'elsewhere';
+    if (WORSE[risk] > WORSE[out.risk]) out = { risk, to: parseOrigin(a)?.host || String(a).slice(0, 60) };
+  }
+  return out;
+}
+
 // A frame may offer its menu only when everything around it is the same site. unknown: the browser didn't say.
 export function framePlace(origin, ancestors, framed, siteOf) {
   if (!framed) return 'top';

@@ -44,9 +44,6 @@
   "sendsElsewhere": {
     "message": "Este formulário envia o que você digita para outro site: $1."
   },
-  "sendsAway": {
-    "message": "Este formulário envia o que você digita para outro site."
-  },
   "sendsPlain": {
     "message": "Este formulário enviaria sua senha sem criptografia. O LordOS não o preenche."
   },
@@ -148,5 +145,14 @@
   },
   "errNoForm": {
     "message": "Não há nada para preencher nesta página."
+  },
+  "confirmFill": {
+    "message": "Preencher este login em $1?"
+  },
+  "fill": {
+    "message": "Preencher"
+  },
+  "confirmOutside": {
+    "message": "Para terminar, clique no botão do LordOS na barra do navegador."
   }
 }

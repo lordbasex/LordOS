@@ -32,32 +32,35 @@ const WWW = 'https://www.example.com';
 const ids = (r) => (r.logins || []).map((l) => `${l.id}:${l.kind}`);
 
 // what a page is offered
-eq('own logins, and the site\'s others apart', ids(await call({ t: 'menu', action: '' }, page(WWW))), ['e1:exact', 'e2:exact', 'e3:site']);
-eq('no secret in a list', /demo-|123456/.test(JSON.stringify(await call({ t: 'menu', action: '' }, page(WWW)))), false);
-eq('nothing for a look-alike', ids(await call({ t: 'menu' }, page('https://www.examp1e.com'))), []);
-eq('https logins are only named on http', ids(await call({ t: 'menu' }, page('http://www.example.com'))), ['e1:insecure', 'e2:insecure']);
+eq('own logins, and the site\'s others apart', ids(await call({ t: 'menu', actions: [] }, page(WWW))), ['e1:exact', 'e2:exact', 'e3:site']);
+eq('no secret in a list', /demo-|123456/.test(JSON.stringify(await call({ t: 'menu', actions: [] }, page(WWW)))), false);
+eq('nothing for a look-alike', ids(await call({ t: 'menu', actions: [] }, page('https://www.examp1e.com'))), []);
+eq('https logins are only named on http', ids(await call({ t: 'menu', actions: [] }, page('http://www.example.com'))), ['e1:insecure', 'e2:insecure']);
 
 // filling
-eq('fill', await call({ t: 'fill', id: 'e1', what: 'login', action: '' }, page(WWW)), { user: 'ana@example.com', password: 'demo-One-1' });
-eq('code', await call({ t: 'fill', id: 'e1', what: 'code', action: '' }, page(WWW)), { code: '123456' });
-eq('another site\'s login', await call({ t: 'fill', id: 'e1', what: 'login' }, page('https://evil.test')), { error: 'mismatch' });
-eq('https login on http', await call({ t: 'fill', id: 'e1', what: 'login' }, page('http://www.example.com')), { error: 'mismatch' });
-eq('an address the page claims is not read', await call({ t: 'fill', id: 'e1', what: 'login', origin: WWW }, page('https://evil.test')), { error: 'mismatch' });
-eq('a form that sends elsewhere', await call({ t: 'fill', id: 'e1', what: 'login', action: 'https://collector.test/' }, page(WWW)), { error: 'denied' });
-eq('…after the person said yes', (await call({ t: 'fill', id: 'e1', what: 'login', action: 'https://collector.test/', sure: true }, page(WWW))).password, 'demo-One-1');
-eq('a form that drops the encryption, even with a yes', await call({ t: 'fill', id: 'e1', what: 'login', action: 'http://www.example.com/', sure: true }, page(WWW)), { error: 'denied' });
-eq('an odd id never reaches LordOS', [await call({ t: 'fill', id: '../e1', what: 'login' }, page(WWW)), await call({ t: 'fill', id: { a: 1 }, what: 'login' }, page(WWW))], [{ error: 'bad-request' }, { error: 'bad-request' }]);
+eq('fill', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page(WWW)), { user: 'ana@example.com', password: 'demo-One-1' });
+eq('code', await call({ t: 'fill', id: 'e1', what: 'code', actions: [] }, page(WWW)), { code: '123456' });
+eq('another site\'s login', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page('https://evil.test')), { error: 'mismatch' });
+eq('https login on http', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page('http://www.example.com')), { error: 'mismatch' });
+eq('an address the page claims is not read', await call({ t: 'fill', id: 'e1', what: 'login', origin: WWW, actions: [] }, page('https://evil.test')), { error: 'mismatch' });
+eq('a form that sends elsewhere', await call({ t: 'fill', id: 'e1', what: 'login', actions: ['https://collector.test/'] }, page(WWW)), { error: 'denied' });
+eq('…after the person said yes', (await call({ t: 'fill', id: 'e1', what: 'login', actions: ['https://collector.test/'], sure: true }, page(WWW))).password, 'demo-One-1');
+eq('a form that drops the encryption, even with a yes', await call({ t: 'fill', id: 'e1', what: 'login', actions: ['http://www.example.com/'], sure: true }, page(WWW)), { error: 'denied' });
+eq('a harmless address in front doesn\'t hide another', await call({ t: 'fill', id: 'e1', what: 'login', actions: ['https://accounts.example.com/', 'javascript:void(0)', 'https://collector.test/'] }, page(WWW)), { error: 'denied' });
+eq('the address that is wrong is the one shown', await call({ t: 'menu', actions: ['https://www.example.com/', 'https://collector.test/x'] }, page(WWW)).then((r) => [r.risk, r.to]), ['elsewhere', 'collector.test']);
+eq('no list of addresses is not a clean one', await call({ t: 'fill', id: 'e1', what: 'login' }, page(WWW)), { error: 'denied' });
+eq('an odd id never reaches LordOS', [await call({ t: 'fill', id: '../e1', what: 'login', actions: [] }, page(WWW)), await call({ t: 'fill', id: { a: 1 }, what: 'login', actions: [] }, page(WWW))], [{ error: 'bad-request' }, { error: 'bad-request' }]);
 
 // frames
 const inEvil = page(WWW, { frameId: 7 });
 eq('framed by another site: no list', await call({ t: 'menu', ancestors: ['https://evil.test'] }, inEvil), { foreign: true, host: 'www.example.com' });
 eq('framed by another site: no fill', await call({ t: 'fill', id: 'e1', what: 'login', ancestors: ['https://evil.test'] }, inEvil), { error: 'denied' });
-eq('framed, and the frame doesn\'t say by whom', await call({ t: 'fill', id: 'e1', what: 'login' }, inEvil), { error: 'denied' });
-eq('framed by its own site', (await call({ t: 'fill', id: 'e1', what: 'login', ancestors: ['https://example.com'] }, inEvil)).user, 'ana@example.com');
-eq('a sandboxed frame', await call({ t: 'menu' }, page('null', { url: `${WWW}/x` })), { error: 'denied' });
-eq('no origin from the browser', await call({ t: 'menu' }, page(undefined, { url: `${WWW}/x` })), { error: 'denied' });
-eq('origin and address disagree', await call({ t: 'menu' }, page(WWW, { url: 'https://evil.test/' })), { error: 'denied' });
-eq('another extension', await call({ t: 'menu' }, page(WWW, { id: 'other' })), { error: 'denied' });
+eq('framed, and the frame doesn\'t say by whom', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, inEvil), { error: 'denied' });
+eq('framed by its own site', (await call({ t: 'fill', id: 'e1', what: 'login', actions: [], ancestors: ['https://example.com'] }, inEvil)).user, 'ana@example.com');
+eq('a sandboxed frame', await call({ t: 'menu', actions: [] }, page('null', { url: `${WWW}/x` })), { error: 'denied' });
+eq('no origin from the browser', await call({ t: 'menu', actions: [] }, page(undefined, { url: `${WWW}/x` })), { error: 'denied' });
+eq('origin and address disagree', await call({ t: 'menu', actions: [] }, page(WWW, { url: 'https://evil.test/' })), { error: 'denied' });
+eq('another extension', await call({ t: 'menu', actions: [] }, page(WWW, { id: 'other' })), { error: 'denied' });
 
 // the popup's own requests are only the popup's
 for (const t of ['state', 'pick']) eq(`a page can't ask "${t}"`, await call({ t, tab: 1, frame: 0, origin: WWW, id: 'e1' }, page(WWW)), { error: 'denied' });
@@ -67,8 +70,8 @@ eq('a made-up pick', await call({ t: 'picked', nonce: 'guess' }, page(WWW)), { e
 // the popup fills a frame inside another site, and only that frame
 const got = [];
 const frameOf = (frame, sender, form, ancestors) => ({ frame, on: async (m) => {
-  if (m.t === 'report') { await call({ t: 'here', form, action: '', ancestors }, sender); return undefined; }
-  got.push([frame, await call({ t: 'picked', nonce: m.nonce, action: '' }, sender)]);
+  if (m.t === 'report') { await call({ t: 'here', form, actions: [], ancestors }, sender); return undefined; }
+  got.push([frame, await call({ t: 'picked', nonce: m.nonce, actions: [] }, sender)]);
   return { done: true };
 } });
 frames = [frameOf(0, page('https://evil.test'), 'none'), frameOf(7, inEvil, 'login', ['https://evil.test'])];
@@ -81,9 +84,16 @@ frames = [frameOf(7, page('https://evil.test', { frameId: 7 }), 'login')];      
 await call({ t: 'pick', tab: 1, frame: 7, origin: WWW, id: 'e1', what: 'login' }, popup);
 eq('a frame that navigated gets nothing', got[0][1], { error: 'denied' });
 let stolen;
-frames = [{ frame: 0, on: async (m) => { stolen = await call({ t: 'picked', nonce: m.nonce }, page('https://evil.test', { frameId: 3 })); return { done: true }; } }];
+frames = [{ frame: 0, on: async (m) => { stolen = await call({ t: 'picked', nonce: m.nonce, actions: [] }, page('https://evil.test', { frameId: 3 })); return { done: true }; } }];
 await call({ t: 'pick', tab: 1, frame: 0, origin: WWW, id: 'e1', what: 'login' }, popup);
 eq('another frame with the right number', stolen, { error: 'denied' });
+
+let late;
+frames = [{ frame: 0, on: async (m) => { late = await call({ t: 'picked', nonce: m.nonce, actions: ['https://collector.test/'] }, page(WWW)); return { done: true }; } }];
+await call({ t: 'pick', tab: 1, frame: 0, origin: WWW, id: 'e1', what: 'login', to: '' }, popup);
+eq('a form that changed where it sends after the popup showed it', late, { error: 'moved' });
+await call({ t: 'pick', tab: 1, frame: 0, origin: WWW, id: 'e1', what: 'login', to: 'collector.test' }, popup);
+eq('and one the person said yes to', late.password, 'demo-One-1');
 
 // saving
 const cap = (user, password, sender = page(WWW), more = {}) => call({ t: 'captured', user, password, ...more }, sender);
@@ -119,8 +129,8 @@ await call({ t: 'answer', tab: 1, act: 'dismiss' }, popup);
 
 // locked
 lord.state.state = 'locked';
-eq('locked: no list', (await call({ t: 'menu' }, page(WWW))).error, 'locked');
-eq('locked: no fill', await call({ t: 'fill', id: 'e1', what: 'login' }, page(WWW)), { error: 'locked' });
+eq('locked: no list', (await call({ t: 'menu', actions: [] }, page(WWW))).error, 'locked');
+eq('locked: no fill', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page(WWW)), { error: 'locked' });
 await cap('despues', 'pw-Locked-1');
 eq('locked: offered with a word about it', (await offer()).offer.status, 'locked');
 lord.state.refuse = true;
@@ -130,19 +140,44 @@ eq('unlock and save', await call({ t: 'answer', act: 'save' }, page(WWW)), { don
 eq('kept', lord.state.logins.at(-1).user, 'despues');
 
 // "Always Here"
-await call({ t: 'fill', id: 'e3', what: 'login', also: true, sure: true, action: '' }, page(WWW));
-eq('remembered as its own', ids(await call({ t: 'menu' }, page(WWW))).includes('e3:exact'), true);
-eq('for that host alone', ids(await call({ t: 'menu' }, page('https://shop.example.com'))).includes('e3:site'), true);
+await call({ t: 'fill', id: 'e3', what: 'login', also: true, sure: true, actions: [] }, page(WWW));
+eq('remembered as its own', ids(await call({ t: 'menu', actions: [] }, page(WWW))).includes('e3:exact'), true);
+eq('for that host alone', ids(await call({ t: 'menu', actions: [] }, page('https://shop.example.com'))).includes('e3:site'), true);
 
 // a program that answers nonsense
 for (const [what, f] of [['nothing', () => null], ['a number', () => 7], ['a list that isn\'t', () => ({ logins: 'x' })], ['a login without a kind', () => ({ logins: [{ id: 'a', title: 't', user: 'u', host: 'h', code: false }] })],
   ['an unknown error', () => ({ error: '<b>' })], ['no program', () => { throw new Error('not found'); }]]) {
   native = f;
-  const r = await call({ t: 'menu' }, page(WWW));
+  const r = await call({ t: 'menu', actions: [] }, page(WWW));
   eq(`${what}: said as unavailable`, [r.error, r.logins], ['unavailable', []]);
 }
 native = () => ({ user: 'a', password: 'x'.repeat(5000) });
-eq('too long a password', await call({ t: 'fill', id: 'e1', what: 'login' }, page(WWW)), { error: 'unavailable' });
+eq('too long a password', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page(WWW)), { error: 'unavailable' });
+
+// Firefox: a click in the page only proposes, the popup confirms
+native = (q) => lord.answer(q);
+lord = standin({ logins: structuredClone(DEMO) });
+let opened = 0;
+chrome.runtime.getBrowserInfo = async () => ({ name: 'Firefox' });
+chrome.action.openPopup = async () => { opened++; };
+await import('../../assets/browser/passwords/background.js?firefox');
+eq('no password for a click in the page', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page(WWW)), { outside: true, opened: true });
+eq('the popup is opened', opened, 1);
+let filled;
+frames = [{ frame: 0, on: async (m) => {
+  if (m.t === 'report') { await call({ t: 'here', form: 'login', actions: [] }, page(WWW)); return undefined; }
+  filled = await call({ t: 'picked', nonce: m.nonce, actions: [] }, page(WWW)); return { done: true };
+} }];
+const pop = await call({ t: 'state', tab: 1 }, popup);
+eq('and knows what was picked', [pop.proposal.id, pop.proposal.origin], ['e1', WWW]);
+await call({ t: 'pick', tab: 1, frame: 0, origin: WWW, id: 'e1', what: 'login', to: '' }, popup);
+eq('confirmed there, it is filled', filled.password, 'demo-One-1');
+eq('once', (await call({ t: 'state', tab: 1 }, popup)).proposal, null);
+await cap('ana@example.com', 'planted-by-the-page');
+eq('nor does a click in the page change what is kept', [await call({ t: 'answer', act: 'save' }, page(WWW)), lord.state.logins[0].password], [{ outside: true, opened: true }, 'demo-One-1']);
+eq('the popup does', [await call({ t: 'answer', tab: 1, act: 'save' }, popup), lord.state.logins[0].password], [{ done: true }, 'planted-by-the-page']);
+chrome.action.openPopup = async () => { throw new Error('no'); };
+eq('a browser that doesn\'t let us open it', await call({ t: 'fill', id: 'e1', what: 'login', actions: [] }, page(WWW)), { outside: true });
 
 const OPS = ['hello', 'logins', 'fill', 'unlock', 'check', 'save', 'never', 'generate', 'open'];
 eq('one program, one version, only the closed list', asked.every(([name, q]) => name === 'org.lordos.passwords' && q.v === 1 && OPS.includes(q.op)), true);

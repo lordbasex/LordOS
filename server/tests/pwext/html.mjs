@@ -7,7 +7,7 @@ const text = (s) => s.replace(/\s+/g, ' ').trim();
 export function parse(html) {
   const root = { tag: '#root', attrs: {}, kids: [], up: null };
   let at = root;
-  const re = /<!doctype[^>]*>|<style>[\s\S]*?<\/style>|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*>|([^<]+)/gi;
+  const re = /<!doctype[^>]*>|<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*>|([^<]+)/gi;
   for (let m; (m = re.exec(html));) {
     if (m[4] !== undefined) { at.kids.push({ text: m[4] }); continue; }
     if (!m[2]) continue;

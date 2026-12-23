@@ -14,10 +14,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Passwords in the browsers: the design, and an extension of our own against a stand-in (`docs/PASSWORDS-BROWSER.md`,
   `assets/browser/passwords/`). In development: not approved, not in the package, connected to nothing.** The design compares
-  answering KeePassXC's published browser protocol with an extension of LordOS's, and proposes one program for both; it
+  answering the published protocol of an existing open-source extension with an extension of LordOS's, and proposes one program for both; it
   lists how each browser can get the extension on Linux, what the stores ask for and the approvals it needs. The
   extension (Manifest V3, one source for Chromium and Firefox, no library, no network, en/es/pt) finds sign-in fields,
-  shows the menu, fills one login after a click, offers to save and update, suggests passwords and writes 2FA codes, talking
+  shows the menu, fills one login after a click (in Firefox confirmed in the toolbar's popup), offers to save and update, suggests passwords and writes 2FA codes, talking
   only to a stand-in with invented logins. Tests: `pwext_match_test`, `pwext_detect_test` and `pwext_background_test` in
   `make test`, and `tests/pwext/browser.mjs` in a real Chromium and Firefox on a test VM.
 - `docs/VIDEO.md`: Debian's Firefox ESR does take an unsigned extension from its system folder; what refused ours was the

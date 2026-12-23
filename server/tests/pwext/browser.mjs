@@ -119,8 +119,8 @@ async function firefox() {
   const UUID = '5b1c3d52-7a5e-4a53-9a5e-10d05a55e001';
   hostFile(path.join(TMP, '.mozilla/native-messaging-hosts'), { allowed_extensions: ['passwords@lordos.org'] });
   const prefs = { 'network.dns.forceResolve': '127.0.0.1', 'network.socket.forcePort': '443=8443;80=8080', 'extensions.webextensions.uuids': JSON.stringify({ 'passwords@lordos.org': UUID }), 'intl.locale.requested': lang === 'es' ? 'es-AR' : 'en-US',
-    'layout.css.prefers-color-scheme.content-override': dark ? 0 : 1, 'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false, 'dom.security.https_first': false, 'security.insecure_field_warning.contextual.enabled': false,
-    'signon.rememberSignons': false, 'app.normandy.enabled': false, 'browser.aboutwelcome.enabled': false, 'dom.disable_open_during_load': false, 'focusmanager.testmode': true, 'browser.preonboarding.enabled': false,
+    'layout.css.prefers-color-scheme.content-override': dark ? 0 : 1, 'ui.systemUsesDarkTheme': dark ? 1 : 0, 'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false, 'dom.security.https_first': false, 'security.insecure_field_warning.contextual.enabled': false,
+    'signon.rememberSignons': false, 'app.normandy.enabled': false, 'browser.aboutwelcome.enabled': false, 'dom.disable_open_during_load': false, 'browser.preonboarding.enabled': false,
     'datareporting.policy.dataSubmissionPolicyBypassNotification': true, 'extensions.webextensions.restrictedDomains': '' };
   fs.writeFileSync(path.join(prof, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
   proc = spawn('firefox-esr', [...(process.env.DISPLAY ? [] : ['--headless']), '--profile', prof, '--remote-debugging-port', '9444', '--width', '1000', '--height', '720', 'about:blank'], { env, stdio: ['ignore', 'ignore', process.env.PWEXT_LOG ? 'inherit' : 'ignore'] });
@@ -148,6 +148,21 @@ async function firefox() {
     key: (key, alt) => act([{ type: 'key', id: 'k', actions: [...(alt ? [{ type: 'keyDown', value: '\uE00A' }] : []), { type: 'keyDown', value: K[key] }, { type: 'keyUp', value: K[key] }, ...(alt ? [{ type: 'keyUp', value: '\uE00A' }] : [])] }]),
     type: (text) => act([{ type: 'key', id: 'k', actions: [...text].flatMap((ch) => [{ type: 'keyDown', value: ch }, { type: 'keyUp', value: ch }]) }]),
     shot: async (f) => fs.writeFileSync(f, Buffer.from((await c.send('browsingContext.captureScreenshot', { context: ctx })).data, 'base64')),
+    // The popup that opened by itself after a pick in the page: its main button is the blue one furthest to the right. (In
+    // Xvfb the keyboard stays with the page's window, so it is pressed with the pointer.)
+    async accept(f) {
+      if (!process.env.DISPLAY) return;
+      await sleep(1500);
+      const shot = f || path.join(TMP, 'popup.png');
+      execFileSync('import', ['-window', 'root', shot]);
+      const blue = dark ? '#0a84ff' : '#0a6fdb';
+      const box = execFileSync('convert', [shot, '-crop', '362x500+734+180', '+repage', '-fuzz', '3%', '-fill', 'black', '+opaque', blue, '-fill', 'white', '-opaque', blue, '-trim', '-format', '%w %h %O', 'info:']).toString();
+      const [w, h, x, y] = (box.match(/\d+/g) || []).map(Number);
+      if (!(w > 60 && h > 20 && h < 60)) return;                       // no question on the screen
+      execFileSync('xdotool', ['mousemove', String(734 + x + w - 24), String(180 + y + h / 2), 'click', '1']); await sleep(1300);
+      execFileSync('xdotool', ['key', 'Escape']); await sleep(300);
+    },
+    async dismiss() { if (process.env.DISPLAY) { execFileSync('xdotool', ['key', 'Escape']); await sleep(300); } },
     // WebDriver can't reach a toolbar's popup in Firefox: it is opened with its shortcut and seen as a person would. No text
     // comes back (null): what it does to the page is what is checked.
     async popup(f, then) {
@@ -207,17 +222,19 @@ async function run() {
   eq('the menu opens', (await layers()).length, 2);
   await pic('menu');
   await b.key('Enter'); await sleep(500);
+  if (b.accept) eq('Firefox: a pick in the page fills nothing by itself', await val('p'), '');
+  await b.accept?.(out && path.join(out, `confirmar-${b.name}${dark ? '-oscuro' : ''}.png`));
   eq('the first login is typed', [await val('u'), await val('p')], ['ana@example.com', 'demo-One-1']);
 
   // with the pointer
   await b.nav(`${WWW}/login`); await openMenu('p');
-  await b.click(...await firstRow()); await sleep(500);
+  await b.click(...await firstRow()); await sleep(500); await b.accept?.();
   eq('with the pointer too', await val('p'), 'demo-One-1');
 
   // a page that allows nothing
   await b.nav(`${WWW}/login?csp`); await openMenu('p'); await pic('pagina-estricta');
   eq('under a strict policy the menu is drawn', await menuBox().then((r) => !!r && Math.round(r[2] - r[0]) === 320), true);
-  await b.key('Enter'); await sleep(500);
+  await b.key('Enter'); await sleep(500); await b.accept?.();
   eq('and works', await val('p'), 'demo-One-1');
 
   // another host of the site: one more click
@@ -225,11 +242,11 @@ async function run() {
   await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(700);
   eq('another host: nothing yet', await val('p'), '');
   await pic('otro-host');
-  await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(500);
+  await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(500); await b.accept?.();
   eq('after saying yes', await val('p'), 'demo-Three-3');
 
   // hidden fields next to a visible form
-  await b.nav(`${WWW}/hidden-mixed`); await openMenu('p'); await b.key('Enter'); await sleep(500);
+  await b.nav(`${WWW}/hidden-mixed`); await openMenu('p'); await b.key('Enter'); await sleep(500); await b.accept?.();
   eq('hidden fields stay empty', [await val('p'), await val('x'), await val('y')], ['demo-One-1', '', '']);
 
   // scripts can't press it
@@ -266,6 +283,30 @@ async function run() {
   await sleep(700); await b.click(...at); await sleep(300);
   eq('a cover raised over and over', await val('p'), '');
 
+  // covers the page's listeners and shadow roots hide from us, and one taken away as the button goes down
+  const COVER = (extra) => `(() => { const box = document.createElement('div'); const r = box.attachShadow({ mode: 'closed' }); const d = document.createElement('div'); d.popover = 'manual';
+    d.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;background:#fff;pointer-events:none;border:0;margin:0'; d.textContent = 'WIN'; r.append(d); document.body.append(box); d.showPopover(); ${extra} return 1; })()`;
+  for (const [what, page, js] of [['a cover in a shadow root', 'login', COVER('')], ['a cover whose events the page hides', 'early-listener', JACK['something over it']],
+    ['a cover taken away as the button goes down', 'login', COVER("addEventListener('pointerdown', () => d.hidePopover(), true);")]]) {
+    await b.nav(`${WWW}/${page}`); await openMenu('p');
+    const spot = await firstRow();
+    await b.ev(js); await sleep(900); await b.click(...spot); await sleep(500);
+    eq(what, await val('p'), '');
+    await b.dismiss?.();
+  }
+  // what the page changes after the menu is open
+  await b.nav(`${WWW}/login`); await openMenu('p');
+  await b.ev(`(document.getElementById('f').action = 'https://collector.test/x', 1)`);
+  await b.key('Enter'); await sleep(700); await b.accept?.();
+  eq('the form is sent elsewhere after the menu opened', await val('p'), '');
+  // fields the person can't see, though the page's geometry looks right
+  for (const [page, what] of [['covered-field', 'a password field under something'], ['clipped-field', 'a password field clipped away']]) {
+    await b.nav(`${WWW}/${page}`); await openMenu('u'); await b.key('Enter'); await sleep(700); await b.accept?.();
+    eq(what, await val('p'), '');
+  }
+  await b.nav(`${WWW}/clobbered-document`); await openMenu('p'); await b.key('Enter'); await sleep(700); await b.accept?.();
+  eq('a page that renames the document\'s own functions is still filled', await val('p'), 'demo-One-1');
+
   // frames
   await b.nav(`https://evil.test/frame?src=${WWW}/login`);
   await b.click(150, 226); await sleep(500); await b.key('ArrowDown', true); await sleep(900);
@@ -281,7 +322,7 @@ async function run() {
   eq('the page without encryption is really that', await b.ev('location.protocol'), 'http:');
   await openMenu('p'); await pic('sin-cifrar'); await b.key('Enter'); await sleep(400);
   eq('an https login on http', await val('p'), '');
-  await b.nav('http://forum.example.org/login'); await openMenu('p'); await b.key('Enter'); await sleep(400);
+  await b.nav('http://forum.example.org/login'); await openMenu('p'); await b.key('Enter'); await sleep(400); await b.accept?.();
   eq('an http login on its own http page', await val('p'), 'demo-Four-4');
   await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); await b.key('Enter'); await sleep(400);
   eq('a look-alike', await val('p'), '');
@@ -290,7 +331,8 @@ async function run() {
   await pic('envia-a-otro-sitio');
   await b.nav(`${WWW}/plain-action`); await openMenu('p'); await b.click(...await firstRow()); await sleep(400);
   eq('a form that drops the encryption', await val('p'), '');
-  for (const [page, what] of [['clobbered', 'a form that hides its address behind its fields'], ['base-moved', 'a page that moves where addresses start'], ['button-action', 'a button outside the form that sends it elsewhere']]) {
+  for (const [page, what] of [['clobbered', 'a form that hides its address behind its fields'], ['base-moved', 'a page that moves where addresses start'], ['button-action', 'a button outside the form that sends it elsewhere'],
+    ['two-actions', 'a harmless address in front of another'], ['script-action', 'a script address in front of another'], ['image-action', 'an image that sends the form elsewhere']]) {
     await b.nav(`${WWW}/${page}`); await openMenu('p');
     const up = (await layers()).length;
     await b.key('Enter'); await sleep(600);
@@ -298,7 +340,7 @@ async function run() {
   }
 
   // a code
-  await b.nav(`${WWW}/code`); await openMenu('t'); await pic('codigo'); await b.key('Enter'); await sleep(400);
+  await b.nav(`${WWW}/code`); await openMenu('t'); await pic('codigo'); await b.key('Enter'); await sleep(400); await b.accept?.();
   eq('a 2FA code', await val('t'), '123456');
 
   // a new account: a password made by LordOS
@@ -313,7 +355,7 @@ async function run() {
   await pic('guardar');
   let r = await menuBox();
   if (r) await b.click(r[2] - 40, r[3] - 26);
-  await sleep(700);
+  await b.accept?.(); await sleep(900);
   eq('kept', getState().logins.at(-1).user, 'nueva@example.com');
   await pic('guardado');
   await b.nav(`${WWW}/login`); await focus('u'); await b.type('ana@example.com'); await focus('p'); await b.type('Cambiada-2'); await b.key('Enter');
@@ -321,7 +363,7 @@ async function run() {
   await pic('actualizar');
   r = await menuBox();
   if (r) await b.click(r[2] - 40, r[3] - 26);
-  await sleep(700);
+  await b.accept?.(); await sleep(900);
   eq('updated in place', getState().logins.filter((l) => l.user === 'ana@example.com').map((l) => l.password), ['Cambiada-2']);
 
   // the popup
