@@ -13,7 +13,48 @@ static int fails, total;
 static void check_(int ok, const char *what, int line) { total++; if (!ok) { fails++; printf("FAIL line %d: %s\n", line, what); } }
 #define ok(c, w) check_(!!(c), w, __LINE__)
 
+/* A key is lost, and whoever has it has a copy of the file from before too: that copy gives them the ring key. What is
+ * saved after taking the key off has to be closed to it. The vault's own key changes too when the person changes the
+ * password; if not, the old copy still gives it, and nothing here can prevent that (it is said on screen). */
+static void take_off(KWays *k, uint8_t ring[32], const uint8_t comp[32], const uint8_t yk2[32], const uint8_t rec2[32]) {
+#ifdef KWAYS_ONLY_DEL
+    (void)ring; (void)comp; (void)yk2; (void)rec2;
+    kways_del(k, 0);
+#else
+    KWKeep keep[2] = { { .type = KW_FIDO2, .cred = { 2 }, .ncred = 16 }, { .type = KW_RECOVERY } };
+    memcpy(keep[0].secret, yk2, 32);
+    memcpy(keep[0].salt, k->w[1].salt, 32);
+    memcpy(keep[1].secret, rec2, 32);
+    vc_random(keep[1].salt, 32);
+    ok(!kways_rotate(k, ring, comp, keep, 2), "rotated");
+#endif
+}
+static void test_lost_key(void) {
+    static uint8_t comp[32] = { 1 }, newcomp[32] = { 2 }, ring[32], was[32], r[32], c[32], lost[32] = { 5 }, yk2[32] = { 6 }, rec[32] = { 7 }, rec2[32] = { 8 }, cred[16] = { 1 }, cred2[16] = { 2 };
+    KWays k, old;
+    kways_new(&k, ring, comp);
+    kways_add(&k, ring, KW_FIDO2, 0, NULL, cred, 16, lost);
+    kways_add(&k, ring, KW_FIDO2, 0, NULL, cred2, 16, yk2);
+    kways_add(&k, ring, KW_RECOVERY, 0, NULL, NULL, 0, rec);
+    old = k;                                                 /* the copy they have */
+    ok(!kways_open(&old, 0, lost, was), "the lost key opens the old copy: nothing can prevent it");
+    take_off(&k, ring, comp, yk2, rec2);
+    ok(kways_file_key(&k, was, c), "but not what is saved after taking it off");
+    for (int i = 0; i < k.n; i++) ok(kways_open(&k, i, lost, r), "nor does the key itself");
+    kways_wrap(&k, ring, newcomp);                           /* and the password is changed: the old copy's file key is no use either */
+    ok(kways_file_key(&k, was, c), "nor after the password is changed");
+    int opens = 0;
+    for (int i = 0; i < k.n; i++) opens += !kways_open(&k, i, yk2, r) && !kways_file_key(&k, r, c) && !memcmp(c, newcomp, 32);
+    ok(opens == 1, "the other key, touched, goes on opening it");
+    opens = 0;
+    for (int i = 0; i < k.n; i++) opens += !kways_open(&k, i, rec, r) || !kways_open(&k, i, rec2, r);
+    int olds = 0;
+    for (int i = 0; i < k.n; i++) olds += !kways_open(&k, i, rec, r);
+    ok(opens == 1 && !olds, "and the new recovery key, not the one before");
+}
+
 int main(void) {
+    test_lost_key();
     static uint8_t comp[32] = { 1, 2, 3 }, other[32] = { 9 }, ring[32], r2[32], c2[32], b[KWAYS_BYTES];
     static uint8_t yk[32] = { 5 }, yk2[32] = { 6 }, rec[32] = { 7 }, cred[64] = { 8 };
     static KWays k, p;

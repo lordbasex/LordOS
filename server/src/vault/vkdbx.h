@@ -18,7 +18,7 @@ int  vp_kdbx(const Vault *v);                              /* it is open, and is
 
 /* What the next create / unlock / slot-add is for, said beforehand by an ordinary request ("prepare"): those requests carry
  * a password, are built by lord-server from a secret field, and take no more members (secret/secuse_app.c). */
-enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_RENEW, VA_REKEY };
+enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE, VA_REKEY, VA_PROVE };
 int  va_armed(void);
 void va_disarm(void);
 
@@ -35,11 +35,11 @@ const uint8_t *kd_att(Vault *v, const VAtt *a, size_t *len);
 int  kd_export(Vault *v, int fd);                          /* a copy of the .kdbx, with the same key */
 
 /* requests; each answers */
-int  kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, Vault *v);      /* 1 if it was one of its own */
+int  kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v);      /* 1 if it was one of its own */
 void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido);
 void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id);
-/* a way of today's vault, for the new one (VA_CONVERT): proved by opening the old slot */
-void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, int slot, const uint8_t salt[32]);
+/* a way to keep, proved: of today's vault, for the new one (VA_CONVERT), or through a change of keys (VA_CHANGE) */
+void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 /* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */
 int  kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 void kd_place_event(const char *op, const char *state);    /* "place-changed", "place-state" */

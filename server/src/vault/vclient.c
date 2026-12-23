@@ -1,5 +1,6 @@
 /* vclient.c — lord-server talks to lord-vault (see vclient.h). */
 #include "vclient.h"
+#include "vplace.h"
 #include "vwire.h"
 #include "fidodev.h"
 #include "../fsops.h"
@@ -205,6 +206,8 @@ static int is_greeter(void) {
 }
 
 static int ctl(const char *json, int *fds, int nfds);
+/* the vault's file changed, or its disk came or went (vplace.c's thread) */
+static void place_told(const char *json) { ctl(json, NULL, 0); }
 
 int vc_start(void) {
     pthread_mutex_lock(&mu);
@@ -253,11 +256,16 @@ int vc_start(void) {
     close(sv[1]);
     if (r) { close(sv[0]); close(dfd); return -1; }
     pid = p;
-    int fds[2] = { dfd, connect_bus() };
-    int nf = fds[1] >= 0 ? 2 : 1;
-    if (vw_send(sv[0], VW_CTL, 0, "{\"op\":\"init\"}", 13, fds, nf)) { close(sv[0]); close(dfd); if (fds[1] >= 0) close(fds[1]); return -1; }
-    close(dfd);
-    if (fds[1] >= 0) close(fds[1]);
+    /* the folder; the session's bus, if there is one; and the socket on which it asks for the vault's own file, when the
+     * person keeps it in a folder of theirs (vplace.h) */
+    int fds[3] = { dfd, connect_bus(), -1 }, nf = fds[1] >= 0 ? 2 : 1, ps[2] = { -1, -1 };
+    struct passwd *pw = getpwuid(getuid());
+    if (!vplace_init(home, pw ? pw->pw_name : NULL, place_told) && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, ps)) fds[nf++] = ps[1];
+    const char *init = ps[1] >= 0 ? "{\"op\":\"init\",\"place\":true}" : "{\"op\":\"init\"}";
+    int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
+    for (int i = 0; i < nf; i++) close(fds[i]);
+    if (sr) { close(sv[0]); if (ps[0] >= 0) close(ps[0]); return -1; }
+    if (ps[0] >= 0) vplace_serve(ps[0]);
     /* the init reply also goes through the queue (id 0) */
     pthread_mutex_lock(&mu);
     sock = sv[0];

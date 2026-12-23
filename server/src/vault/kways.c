@@ -76,6 +76,16 @@ void kways_del(KWays *k, int i) {
     memset(&k->w[--k->n], 0, sizeof k->w[0]);
 }
 
+int kways_rotate(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n) {
+    KWays w;
+    uint8_t r[32];
+    int bad = kways_new(&w, r, comp);
+    for (int i = 0; i < n && !bad; i++) bad = kways_add(&w, r, keep[i].type, keep[i].flags, keep[i].salt, keep[i].cred, keep[i].ncred, keep[i].secret) < 0;
+    if (!bad) { *k = w; memcpy(ring, r, 32); }
+    sm_wipe(r, sizeof r);
+    return bad ? -1 : 0;
+}
+
 int kways_open(const KWays *k, int i, const uint8_t secret[32], uint8_t ring[32]) {
     uint8_t ad[16 + 3 + 32 + 255 + 16], key[32];
     if (i < 0 || i >= k->n) return -1;

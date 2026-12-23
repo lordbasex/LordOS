@@ -33,7 +33,14 @@ size_t kways_write(const KWays *k, uint8_t out[KWAYS_BYTES]);
 /* secret: 32 bytes — the hmac-secret answer to salt, the recovery key's bytes, or a key file's BLAKE2b. salt NULL: random.
  * → the way's place, or -1 (full) */
 int    kways_add(KWays *k, const uint8_t ring[32], int type, int flags, const uint8_t *salt, const uint8_t *cred, size_t ncred, const uint8_t secret[32]);
+/* Takes a way out of the list and nothing else: IT DOESN'T REVOKE IT. Whoever has that key and a copy of the file from before
+ * has the ring key, which goes on opening what is saved later. To take a key away from somebody: kways_rotate. */
 void   kways_del(KWays *k, int i);
+/* A new ring key, the file's key wrapped again, and only these ways: what the person proved a moment ago (a touch of each
+ * security key they keep, a key file) and a new recovery key. Nothing kept from before leads to what is saved from now on,
+ * except the file's own key, which only changes with the password. ring: the new one. 0, or -1 with k as it was. */
+typedef struct { int type, flags; uint8_t salt[32], cred[255], ncred, secret[32]; } KWKeep;
+int    kways_rotate(KWays *k, uint8_t ring[32], const uint8_t comp[32], const KWKeep *keep, int n);
 int    kways_open(const KWays *k, int i, const uint8_t secret[32], uint8_t ring[32]);      /* 0: the ring key */
 int    kways_file_key(const KWays *k, const uint8_t ring[32], uint8_t comp[32]);           /* 0: what opened the file when it was last wrapped */
 void   kways_wrap(KWays *k, const uint8_t ring[32], const uint8_t comp[32]);               /* the file's key changed */

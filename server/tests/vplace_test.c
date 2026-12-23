@@ -45,6 +45,7 @@ static int good(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
 static int err(const char *r, const char *c) { char b[64]; snprintf(b, sizeof b, "\"error\":\"%s\"", c); return strstr(r, b) != NULL; }
 static int out_is(const char *text) { char b[400] = ""; ssize_t n = out >= 0 ? pread(out, b, sizeof b - 1, 0) : -1; return n == (ssize_t)strlen(text) && !memcmp(b, text, (size_t)n); }
 
+static int count_kept(void) { char c[PATH_MAX + 100]; int n = -1; snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/kept")); FILE *f = popen(c, "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
 /* what lord-vault does: a memory file, filled, and then the request with its size and hash */
 static const char *with(const char *op, unsigned to, const char *text) {
     char j[300], hex[65];
@@ -125,6 +126,29 @@ static void test_requests(void) {
     ok(err(with("new", t, body(1, "z")), "exists") && has(P("Docs/w.kdbx"), "mine"), "never over a file that appeared");
     const char *w = ask("{\"op\":\"where\"}");
     ok(good(w) && strstr(w, "\"state\":\"ok\"") && strstr(w, "\"name\":\"v.kdbx\"") && strstr(w, "\"folder\":\"~/Docs\"") && !strstr(w, home), "where, without the path");
+}
+
+/* a change of keys: written beside and read back before it takes the vault's place */
+static void test_stage(void) {
+    for (int noswap = 0; noswap < 2; noswap++) {
+        placed();
+        vplace_test_noswap = noswap;
+        with("save", 0, body(1, "a")); with("save", 0, body(1, "b"));
+        ok(good(with("stage", 0, body(1, "c"))) && out_is(body(1, "c")) && has(P("Docs/v.kdbx"), body(1, "b")), "staged: the vault is the one of before");
+        ok(good(ask("{\"op\":\"unstage\"}")) && !there(P("Docs/v.kdbx.lordos-tmp")) && has(P("Docs/v.kdbx"), body(1, "b")), "and given up");
+        ok(err(ask("{\"op\":\"commit\"}"), "gone") && has(P("Docs/v.kdbx"), body(1, "b")), "nothing to commit then");
+        with("stage", 0, body(1, "c"));
+        put(P("Docs/v.kdbx.lordos-tmp"), body(1, "x"));
+        ok(err(ask("{\"op\":\"commit\"}"), "gone") && has(P("Docs/v.kdbx"), body(1, "b")), "a staged file somebody changed");
+        with("stage", 0, body(1, "c"));
+        put(P("Docs/v.kdbx"), body(1, "theirs"));
+        const char *r = ask("{\"op\":\"commit\"}");
+        ok(good(r) && strstr(r, "changed") && out_is(body(1, "theirs")) && has(P("Docs/v.kdbx"), body(1, "theirs")) && !there(P("Docs/v.kdbx.lordos-tmp")), "changed meanwhile: theirs stays");
+        with("stage", 0, body(1, "d"));
+        ok(count_kept() > 1 && good(ask("{\"op\":\"commit\",\"forget\":true}")) && has(P("Docs/v.kdbx"), body(1, "d")) && count_kept() == 1, "committed, and the older copies are gone");
+        ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "d")), "the last copy is the new one");
+    }
+    vplace_test_noswap = 0;
 }
 
 static void test_save(void) {
@@ -386,6 +410,7 @@ int main(void) {
     test_places();
     test_requests();
     test_save();
+    test_stage();
     test_move();
     test_convert();
     test_kills();

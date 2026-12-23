@@ -466,6 +466,14 @@ static void keep(int fd, const char *name) {
     else for (int i = 0; d && i < n + 1 - VPLACE_KEPT; i++) unlinkat(dirfd(d), v[i], 0);      /* the oldest go */
     if (d) closedir(d);
 }
+/* after a key or a password was taken away: the copies here that it still opens go. The vault itself is the newest */
+static void kept_only_newest(const char *name) {
+    static char v[KEPT_LIST][280];
+    DIR *d = kept_open();
+    int n = kept_list(d, v), last = 1;
+    for (int i = n - 1; i >= 0; i--) { if (strncmp(v[i] + 14, name, 200)) continue; if (!last) unlinkat(dirfd(d), v[i], 0); last = 0; }
+    if (d) closedir(d);
+}
 static void keep_at(int dfd, const char *name) { int fd = open_file(dfd, name); if (fd >= 0) { keep(fd, name); close(fd); } }
 
 static int swap_names(int dfd, const char *a, const char *b) {
@@ -504,8 +512,14 @@ static int write_tmp(int dfd, const char *tmp, size_t size, const char **why) {
 static int known(int fd) { uint8_t h[32]; return have_seen && !sha_fd(fd, h) && !memcmp(h, seen, 32); }
 
 /* Saves over the vault. 0; 1 changed by another program (*theirs: its bytes); -1 *why. again: the person said to put it
- * back where it was taken from. */
-static int save(const Where *w, size_t size, const uint8_t sha[32], int again, int *theirs, const char **why) {
+ * back where it was taken from.
+ * A change of keys is saved in two steps, so that what is about to be the vault is read from the disk and opened before it
+ * takes the place of the one there: SV_STAGE writes the new file beside and stops; SV_COMMIT does the rest, with that same
+ * file. Between the two, the vault is the one of before. */
+enum { SV_WHOLE, SV_STAGE, SV_COMMIT };
+static uint8_t staged[32];
+static int have_staged;
+static int save(const Where *w, size_t size, const uint8_t sha[32], int again, int part, int *theirs, const char **why) {
     char tmp[300];
     const char *name = base_of(w->path), *ds = disk_state(w);
     *theirs = -1;
@@ -518,8 +532,23 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
         for (int i = 0; i < 10 && cur < 0; i++) { usleep(100000); cur = open_file(dfd, name); }
         if (cur < 0) { *why = "missing"; goto out; }
     } else if (cur < 0 && errno != ENOENT) { *why = io_word(errno); goto out; }
-    if (cur >= 0 && !known(cur)) { *theirs = cur; cur = -1; r = 1; goto out; }
-    if (write_tmp(dfd, tmp, size, why)) goto out;
+    if (cur >= 0 && !known(cur)) { if (part == SV_COMMIT) unlinkat(dfd, tmp, 0); *theirs = cur; cur = -1; r = 1; goto out; }
+    if (part == SV_COMMIT) {
+        uint8_t h[32];
+        int t = open_file(dfd, tmp), same = t >= 0 && !sha_fd(t, h) && !memcmp(h, sha, 32);
+        if (t >= 0) close(t);
+        if (!same) { *why = "gone"; goto out; }
+    } else if (write_tmp(dfd, tmp, size, why)) goto out;
+    if (part == SV_STAGE) {
+        int t = open_file(dfd, tmp);
+        if (t < 0) { *why = "io"; goto out; }
+        posix_fadvise(t, 0, 0, POSIX_FADV_DONTNEED);         /* read from the disk, as far as the system can be told */
+        *theirs = t;
+        memcpy(staged, sha, 32);
+        have_staged = 1;
+        r = 0;
+        goto out;
+    }
     if (cur < 0) {                                           /* nothing there: never over something that appears now */
         if (syscall(SYS_renameat2, dfd, tmp, dfd, name, RENAME_NOREPLACE)) {
             struct stat st;
@@ -707,13 +736,36 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         int theirs = -1, r = -1;
         const JVal *ag = json_get(d->root, "again");
         if (!R.now.path[0]) why = "none";
-        else if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, ag && ag->type == J_BOOL && ag->num != 0, &theirs, &why);
+        else if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, ag && ag->type == J_BOOL && ag->num != 0, SV_WHOLE, &theirs, &why);
         if (r == 1) {                                        /* lord-vault merges what is there now, and that is what it will know */
             if (sha_fd(theirs, seen)) { close(theirs); answer(rep, rn, "io"); return; }
             *outfd = theirs;
             snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
             return;
         }
+        answer(rep, rn, r ? (why ? why : "io") : NULL);
+        return;
+    }
+    if (!strcmp(op, "stage") || !strcmp(op, "commit") || !strcmp(op, "unstage")) {
+        int theirs = -1, r = -1, part = op[0] == 's' ? SV_STAGE : SV_COMMIT;
+        if (!R.now.path[0]) why = "none";
+        else if (op[0] == 'u') {
+            char tmp[300];
+            int dfd = have_staged && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1;
+            snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, base_of(R.now.path));
+            if (dfd >= 0) { unlinkat(dfd, tmp, 0); close(dfd); }
+            r = have_staged = 0;
+        } else if (part == SV_STAGE) { have_staged = 0; if (!(why = take_buf(d, &size, sha))) r = save(&R.now, size, sha, 0, part, &theirs, &why); }
+        else if (!have_staged) why = "gone";
+        else { memcpy(sha, staged, 32); have_staged = 0; r = save(&R.now, 0, sha, 0, part, &theirs, &why); }
+        if (r == 1) {
+            if (sha_fd(theirs, seen)) { close(theirs); answer(rep, rn, "io"); return; }
+            *outfd = theirs;
+            snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
+            return;
+        }
+        if (!r && part == SV_COMMIT && json_get(d->root, "forget")) kept_only_newest(base_of(R.now.path));
+        *outfd = r ? -1 : theirs;
         answer(rep, rn, r ? (why ? why : "io") : NULL);
         return;
     }
@@ -930,11 +982,13 @@ int vplace_serve(int sock) {
 }
 
 int vplace_init(const char *home, const char *user, void (*notify)(const char *json)) {
-    if (!home || !realpath(home, g_home)) return -1;
-    snprintf(g_user, sizeof g_user, "%s", user && user[0] ? user : "-");
-    if (joined(g_dir, sizeof g_dir, g_home, ".local/share/lordos/vault")) return -1;
-    notify_fn = notify;
+    char h[PATH_MAX];
+    if (!home || !realpath(home, h)) return -1;
     pthread_mutex_lock(&mu);
+    snprintf(g_home, sizeof g_home, "%s", h);
+    snprintf(g_user, sizeof g_user, "%s", user && user[0] ? user : "-");
+    if (joined(g_dir, sizeof g_dir, g_home, ".local/share/lordos/vault")) { pthread_mutex_unlock(&mu); return -1; }
+    notify_fn = notify;
     if (wake_fd < 0) wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     record_read();
     protect();

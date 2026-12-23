@@ -163,8 +163,8 @@ static int mk_store(const char *kind, const char *id, const char *email, long lo
     } else snprintf(err, ecap, "memory");
     vb_free(&b);
     if (r || !e) return -1;
+    snprintf(eid, 33, "%s", e->id);                         /* before saving: the items may be read again there */
     if (vault_save(MAIN) != VF_OK) { snprintf(err, ecap, "save"); return -1; }
-    snprintf(eid, 33, "%s", e->id);
     broadcast_event("{\"ev\":\"changed\",\"v\":\"main\"}");
     return 0;
 }
