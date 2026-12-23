@@ -20,7 +20,8 @@ one() {
     i=0; got=''
     while [ $i -lt 100 ] && [ -z "$got" ] && kill -0 $P 2>/dev/null; do
         sleep 0.5; i=$((i + 1))
-        got=$(cat "$D/home/.cache/lordos/shell.log" "$D/server.log" 2>/dev/null | sed -n 's#.*js: theme .*/\([a-z]*\)/theme.bundle.js loaded.*#\1#p' | head -1)
+        # (every log file: a helper writing at the same moment can take the line's first letter, and it is filed elsewhere)
+        got=$(cat "$D"/home/.cache/lordos/*.log "$D/server.log" 2>/dev/null | sed -n 's#.*s: theme .*/\([a-z]*\)/theme.bundle.js loaded.*#\1#p' | head -1)
     done
     kill $P 2>/dev/null; wait $P 2>/dev/null
     if [ "$got" = "$2" ]; then echo "ok   $1 starts $2"; else echo "FAIL $1 started '${got:-nothing}', not $2"; tail -5 "$D/server.log"; R=1; fi

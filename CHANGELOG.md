@@ -993,6 +993,12 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   unchanged, so an app that keeps its own size still gets at most three asks. New case 10 (a `once` mode in
   `tests/droidplace_client.c`): an app that refuses the first size once gets it again within 1.5 s, painted or not;
   it failed in the unseen session before the fix.
+- **Tests: two that failed on a slow or busy computer.** `store-search-test` gives the Store's search 60 ms for 5,000 apps,
+  a time measured on the development machine; a slower or busier one now gets it scaled like the other time limits
+  (`tests/timescale.mjs`), never under 60 ms. `guestwin` failed now and then with every window in its place: it read which
+  desktop had started from one log file, and that line was in the other one. It now looks in all of them (so does
+  `theme-home`), and a failure ends with what failed, on which desktop, and, for a window that isn't where the host put
+  it, every place it was seen at. The positions it asks for are as exact as before.
 - **Tests: `launch-placement-ar` no longer fails when another suite runs beside it.** The kernel refuses a file sent
   between processes (`ETOOMANYREFS`) once all of a user's processes together have more of them on their way than the
   sender's limit of open files, 1024 for the apps lord-server starts, and libwayland then ends that app's connection.
