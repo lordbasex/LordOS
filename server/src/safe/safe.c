@@ -69,6 +69,8 @@ typedef struct {
     /* root's answer (with mu) */
     char kind[8], text[PATH_MAX];
     SafeId sid;                             /* which file; ino 0 until it is known */
+    SafeId whose;                           /* set before its thread starts, or ino 0. SAFE_INFO: the open safe it is asked for, and no other
+                                             * file. SAFE_CLOSE asked by path: the open one last seen at that path */
     Answer ans;
     double used_bytes;
     char mount[PATH_MAX];
@@ -86,12 +88,14 @@ enum { M_SAY = 1, M_ADMIN, M_END };
 typedef struct Msg { struct Msg *next; int type, op, fd, id; char what[12]; char *text; } Msg;
 static Msg *mhead, *mtail;
 
-/* the safes this session knows by path: their id in the header, and how they are being used */
+/* the safes this session knows, each by its file's device and inode: at an open safe's path there may be another file by now, and then
+ * there may be two entries with one path. Their id in the header, and how they are being used */
 /* uuid: "" until lord-vault has read it; asked again at ask_at, ask_ms after the last time */
 typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held; uint64_t io; double io_at, look_at, ask_at, ask_ms; } Known;
 static Known known[SAFECONF_MAX];
 static int nknown;
 
+static int same(const SafeId *a, const SafeId *b) { return a->maj == b->maj && a->min == b->min && a->ino == b->ino; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static double wall_ms(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return (double)t.tv_sec * 1e3 + (double)(t.tv_nsec / 1000000); }
 
@@ -263,6 +267,7 @@ static void do_info(Op *o) {
     struct stat st;
     const char *why = NULL;
     int fd = open_file(o, O_RDONLY, &o->sid, &st, &why);
+    if (fd >= 0 && o->whose.ino && !same(&o->sid, &o->whose)) { close(fd); fd = -1; why = "missing"; }     /* not the one that is open */
     if (fd >= 0) { o->used_bytes = (double)st.st_blocks * 512; why = ask_vault(o, &fd, 1); }
     finish(o, why, NULL);
 }
@@ -364,11 +369,13 @@ static char *users_json(const SafeOpen *s, const char *code) {
     return b.p;
 }
 
-/* the open safe a path means: the file's own number, or, if it was moved or deleted meanwhile, the path it opened with */
-static int open_by_path(const char *path, SafeOpen *s) {
+/* the open safe a path means: the file that is there; if that one isn't open, the one that was there when it opened (whose), which was
+ * moved, deleted or replaced meanwhile; or the one whose path is this for the kernel */
+static int open_by_path(const char *path, const SafeId *whose, SafeOpen *s) {
     struct stat st;
     SafeId id;
     if (!stat(path, &st)) { id = (SafeId){ major(st.st_dev), minor(st.st_dev), st.st_ino }; if (safelist_find(&id, s)) return 1; }
+    if (whose->ino && safelist_find(whose, s)) return 1;
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0, hit = 0;
     for (int i = 0; i < n && !hit; i++) if (!strcmp(l[i].file, path)) { *s = l[i]; hit = 1; }
@@ -381,7 +388,7 @@ static void do_close(Op *o) {
     char arg[80];
     const char *why = NULL;
     char *j = NULL;
-    if (!s || !(o->sid.ino ? safelist_find(&o->sid, s) : open_by_path(o->path, s))) why = "missing";
+    if (!s || !(o->sid.ino ? safelist_find(&o->sid, s) : open_by_path(o->path, &o->whose, s))) why = "missing";
     else {
         o->sid = s->id;
         snprintf(arg, sizeof arg, "%u.%u.%llu", s->id.maj, s->id.min, (unsigned long long)s->id.ino);
@@ -416,9 +423,22 @@ static void *op_thread(void *arg) {
 
 /* ---- the main thread ---- */
 
-static Known *known_by(const char *path) { for (int i = 0; i < nknown; i++) if (!strcmp(known[i].path, path)) return &known[i]; return NULL; }
+static Known *known_of(const SafeId *id) { for (int i = 0; i < nknown; i++) if (id->ino && same(&known[i].id, id)) return &known[i]; return NULL; }
+/* whether the file at path is that one, now */
+static int is_at(const char *path, const SafeId *id) {
+    struct stat st;
+    if ((safelist_remote && safelist_remote(path)) || stat(path, &st)) return 0;
+    SafeId is = { major(st.st_dev), minor(st.st_dev), st.st_ino };
+    return same(&is, id);
+}
+/* the open one that was at path when it opened */
+static Known *open_at(const char *path) { for (int i = 0; i < nknown; i++) if (known[i].open && !strcmp(known[i].path, path)) return &known[i]; return NULL; }
+/* the entry of that file. One that isn't open is taken again for the file that is at its path now, or for another path of the same
+ * number: what was known of it is forgotten */
 static Known *known_add(const char *path, const SafeId *id) {
-    Known *k = known_by(path);
+    Known *k = known_of(id);
+    if (k && (k->open || !strcmp(k->path, path))) { snprintf(k->path, sizeof k->path, "%s", path); return k; }     /* (moved: where it was just found) */
+    for (int i = 0; !k && i < nknown; i++) if (!known[i].open && !strcmp(known[i].path, path)) k = &known[i];
     if (!k) {
         if (nknown == SAFECONF_MAX) {
             int i = 0;
@@ -427,9 +447,9 @@ static Known *known_add(const char *path, const SafeId *id) {
             known[i] = known[--nknown];
         }
         k = &known[nknown++];
-        memset(k, 0, sizeof *k);
-        snprintf(k->path, sizeof k->path, "%s", path);
     }
+    memset(k, 0, sizeof *k);
+    snprintf(k->path, sizeof k->path, "%s", path);
     k->id = *id;
     return k;
 }
@@ -503,7 +523,7 @@ static int build(Op *o, const SafeReq *r) {
     return 0;
 }
 
-/* why: it closes by itself, and which one, by its file (sid) */
+/* why: it closes by itself. sid: which one, by its file, for that and for SAFE_INFO of an open one */
 static int begin(const SafeReq *r, const char *why, int silent, const SafeId *sid) {
     if (!say || !r->path || r->path[0] != '/' || strlen(r->path) >= PATH_MAX) return 0;
     Op *o = NULL;
@@ -515,7 +535,9 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     o->what = r->what; o->size = r->size; o->password = r->password; o->keep = r->keep && r->password;
     o->key = r->what == SAFE_ADD ? r->way && !strcmp(r->way, "key") : r->key;
     o->no = r->no; o->silent = silent;
-    if (sid) o->sid = *sid;
+    if (sid && r->what == SAFE_INFO) o->whose = *sid;
+    else if (sid) o->sid = *sid;
+    else if (r->what == SAFE_CLOSE) { const Known *k = open_at(r->path); if (k) o->whose = k->id; }
     snprintf(o->path, sizeof o->path, "%s", r->path);
     snprintf(o->why, sizeof o->why, "%s", why ? why : "");
     snprintf(o->way, sizeof o->way, "%s", r->way ? r->way : "");
@@ -623,7 +645,7 @@ static void look_for_key(Op *o, double now) {
 static void learn(Op *o) {
     const Answer *a = &o->ans;
     Known *k = known_add(o->path, &o->sid);
-    if (k) snprintf(k->uuid, sizeof k->uuid, "%s", a->uuid);
+    if (k && !(k->open && k->uuid[0])) snprintf(k->uuid, sizeof k->uuid, "%s", a->uuid);     /* an open one keeps the id it opened with */
     SafeConf c = *safeconf_get(a->uuid), was = c;
     for (int s = 0; s < SAFECONF_WAYS; s++) {
         if (!a->way[s]) memset(&c.way[s], 0, sizeof c.way[s]);
@@ -677,8 +699,9 @@ enum { MUST_LOCK = 1, MUST_SLEEP = 2 };
 static void ended(Op *o, const char *what, char *json) {
     int held = !strcmp(what, "held"), ok = !strcmp(what, "done");
     char *mine = NULL;
-    Known *k = known_by(o->path);
-    if (ok && o->ans.ok) { learn(o); k = known_by(o->path); }
+    const SafeId *id = o->what == SAFE_INFO && o->whose.ino ? &o->whose : &o->sid;
+    if (ok && o->ans.ok) learn(o);
+    Known *k = known_of(id);
     if (ok && (o->what == SAFE_OPEN || o->what == SAFE_CREATE)) {
         if (!k) k = known_add(o->path, &o->sid);
         if (k) { k->open = 1; k->told = k->held = 0; k->io_at = k->look_at = 0; }
@@ -687,8 +710,7 @@ static void ended(Op *o, const char *what, char *json) {
     if (o->what == SAFE_CLOSE) {
         int gone = o->why[0] && json && strstr(json, "\"missing\"");      /* it had closed already */
         for (int i = 0; i < nknown && (ok || held || gone); i++) {
-            if (!known[i].open || (o->sid.ino ? memcmp(&known[i].id, &o->sid, sizeof(SafeId)) != 0 : &known[i] != k)) continue;
-            k = &known[i];
+            if (!known[i].open || !same(&known[i].id, &o->sid)) continue;
             k->open = 0;
             k->held = held;
         }
@@ -765,8 +787,9 @@ char *safe_list_json(void) {
     put(&b, "[");
     for (int i = 0, k = 0; i < n && q; i++) {
         if (!l[i].mount[0]) continue;
-        const char *path = l[i].file;                      /* as it was asked for, when it was here */
-        for (int j = 0; j < nknown; j++) if (known[j].open && !memcmp(&known[j].id, &l[i].id, sizeof(SafeId))) path = known[j].path;
+        /* as it was asked for, while it is there; else where the kernel says it is */
+        const Known *a = known_of(&l[i].id);
+        const char *path = a && a->open && (!l[i].file[0] || is_at(a->path, &a->id)) ? a->path : l[i].file;
         json_quote(q, PATH_MAX * 6 + 8, path);
         put(&b, "%s{\"path\":%s", k++ ? "," : "", q);
         json_quote(q, PATH_MAX * 6 + 8, l[i].mount);
@@ -779,7 +802,13 @@ char *safe_list_json(void) {
 }
 
 int safe_set_closing(const char *path, int sleep, int lock, double idle) {
-    Known *k = known_by(path);
+    /* the file that is there now; when there is none, the open one that was there */
+    struct stat st;
+    Known *k = NULL;
+    if (!(safelist_remote && safelist_remote(path))) {
+        if (!stat(path, &st)) { SafeId id = { major(st.st_dev), minor(st.st_dev), st.st_ino }; k = known_of(&id); }
+        else k = open_at(path);
+    }
     if (!k || !k->uuid[0] || !safeconf_idle_ok(idle)) return 0;
     SafeConf c = *safeconf_get(k->uuid);
     c.sleep = sleep; c.lock = lock; c.idle = (int)idle;
@@ -792,14 +821,14 @@ int safe_set_closing(const char *path, int sleep, int lock, double idle) {
 /* ---- closing by itself (section 4.3) ---- */
 
 static int close_for(Known *k, const char *why) {
-    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_CLOSE && !strcmp(ops[i].path, k->path)) return 1;
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_CLOSE && ops[i].why[0] && same(&ops[i].sid, &k->id)) return 1;
     SafeReq r = { .what = SAFE_CLOSE, .path = k->path };
     return begin(&r, why, 1, &k->id) > 0;
 }
 
 /* lord-vault is reading which one it is */
 static int unknown_yet(const Known *k) {
-    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_INFO && !strcmp(ops[i].path, k->path)) return !k->uuid[0];
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_INFO && same(&ops[i].whose, &k->id)) return !k->uuid[0];
     return 0;
 }
 /* 10 s after it failed, then twice as long each time, up to 5 minutes */
@@ -807,7 +836,7 @@ static void ask_uuid(Known *k, double now) {
     k->ask_ms = k->ask_ms ? (k->ask_ms < 150000 ? k->ask_ms * 2 : 300000) : 10000;
     k->ask_at = now + k->ask_ms;
     SafeReq r = { .what = SAFE_INFO, .path = k->path };
-    begin(&r, NULL, 1, NULL);
+    begin(&r, NULL, 1, &k->id);
 }
 
 /* What is on its way when it happens: a request that root doesn't have yet is stopped (a password being tried, a security key
@@ -819,7 +848,7 @@ int safe_moment(const char *why) {
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
         if (o->used && o->what == SAFE_INFO) {
-            Known *k = known_by(o->path);
+            Known *k = known_of(&o->whose);
             if (k && k->open && unknown_yet(k)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
             continue;
         }

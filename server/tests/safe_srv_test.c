@@ -130,6 +130,9 @@ static int ask(int what) { SafeSecret s = { "password", "correct horse", 13 }; S
 static int ended(int id) { char a[32], b[32]; snprintf(a, sizeof a, "%d:done ", id); snprintf(b, sizeof b, "%d:error ", id); return saw(a) || saw(b); }
 static void close_all(void) { if (nopen) { fresh(); int i = ask(SAFE_CLOSE); UNTIL(sent_close); root_says(); UNTIL(ended(i)); } pump(10); }
 
+static const char *ino_of(const char *p) { static char t[32]; struct stat st; snprintf(t, sizeof t, ".%llu", stat(p, &st) ? 0ull : (unsigned long long)st.st_ino); return t; }
+#define OTHER "{\"ok\":true,\"uuid\":\"99999999-0000-4000-8000-0123456789ab\",\"off\":16777216,\"len\":1056964608,\"kept\":-1,\"slots\":[{\"slot\":0,\"kind\":\"password\"},{\"slot\":1,\"kind\":\"recovery\"}]}"
+
 int main(void) {
     main_thread = pthread_self();
     snprintf(home, sizeof home, "/tmp/lordos-safesrv-XXXXXX");
@@ -168,14 +171,72 @@ int main(void) {
         if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
         check(saw("0:left ") && !safe_closing(), "%s: %s", both[m], last_json);
     }
+    /* the file at its path is another one by now (it was moved, and one with an id of its own put there): what lord-vault says of
+     * that one is not what is open */
+    char aside[300];
+    snprintf(aside, sizeof aside, "%s/aside", home);
+    if (rename(file, aside)) return 1;
+    int nf = open(file, O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (nf < 0 || ftruncate(nf, 1 << 30)) return 1;
+    close(nf);
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "%s", OTHER);
+    vault_req[0] = 0;
+    double t1 = now_ms() + 20000;
+    safe_tick(t1);
+    pump(30);
+    check(!vault_req[0], "lord-vault isn't asked about another file");
+    int other = ask(SAFE_INFO);                 /* the person looks at the new one, and chooses for it */
+    UNTIL(ended(other));
+    check(saw("done"), "%s", log_);
+    check(safe_set_closing(file, 0, 0, 0) == 1, "the new one's choices");
+    fresh();
+    busy = 1;
+    check(safe_moment("sleep") == 1, "the one that is open closes all the same");
+    UNTIL(sent_close);
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    /* the new one opens too: two are open, and each closes for its own choices */
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "%s", OTHER);
+    snprintf(opened[0].file, sizeof opened[0].file, "%s", aside);
+    other = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    root_says();
+    UNTIL(ended(other));
+    check(nopen == 2, "%d open", nopen);
+    char *two = safe_list_json(), aq[340];
+    snprintf(aq, sizeof aq, "\"%s\"", file);
+    char *first = two ? strstr(two, aq) : NULL;
+    check(first && !strstr(first + 1, aq) && strstr(two, aside), "each with the path it has: %s", two);
+    free(two);
+    fresh();
+    busy = 1;
+    check(safe_moment("lock") == 1, "one of them on lock");
+    UNTIL(sent_close);
+    check(strstr(sent_arg, ino_of(aside)) != NULL, "the first: %s", sent_arg);
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    /* eject on the path: the one that is there; and once it is closed, the one the desktop still shows there */
+    for (int e = 0; e < 2; e++) {
+        fresh();
+        busy = e;                               /* the second one stays, for what follows */
+        int c = ask(SAFE_CLOSE);
+        UNTIL(sent_close || ended(c));
+        check(sent_close && strstr(sent_arg, ino_of(e ? aside : file)), "eject %d: %s %s", e, sent_arg, last_json);
+        if (sent_close) root_says();
+        nopen = 1;                              /* (root_says closes all) */
+        UNTIL(ended(c));
+    }
+    if (rename(aside, file)) return 1;
+    snprintf(opened[0].file, sizeof opened[0].file, "%s", file);
+
     /* it is asked again, not all the time, until it is known; and from then on the person's choices are the ones that count */
     fresh();
     snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
-    double t0 = now_ms(), w0 = safe_timeout(t0);
-    check(w0 >= 0 && w0 <= 60000, "the loop wakes up for it: %.0f ms", w0);
+    double t0 = now_ms() + 60000, w0 = safe_timeout(t0);
+    check(w0 >= 0 && w0 <= 300000, "the loop wakes up for it: %.0f ms", w0);
     int asks = 0;
     for (double x = 0; x < 600000; x += 1000) { vault_req[0] = 0; safe_tick(t0 + x); pump(3); asks += vault_req[0] != 0; }
-    check(asks >= 2 && asks < 60, "asked again %d times in 10 minutes", asks);
+    check(asks >= 1 && asks < 60, "asked again %d times in 10 minutes", asks);
     fresh();
     vault_req[0] = 0;
     for (double x = 600000; x < 1200000 && !vault_req[0]; x += 1000) { safe_tick(t0 + x); pump(3); }

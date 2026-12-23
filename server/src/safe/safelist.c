@@ -113,8 +113,8 @@ int safelist_io(const SafeOpen *o, uint64_t *n) {
 /* ---- what is inside ---- */
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static char *in[SAFE_OPEN_MAX * 2], *of[SAFE_OPEN_MAX * 2];
-static int nin, nof;
+static char *in[SAFE_OPEN_MAX * 2];
+static int nin, nopen_;
 static volatile int was;
 
 int (*safelist_remote)(const char *path);
@@ -177,10 +177,9 @@ void safelist_refresh(void) {
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
     pthread_mutex_lock(&mu);
     while (nin) free(in[--nin]);
-    while (nof) free(of[--nof]);
+    nopen_ = n;
     for (int i = 0; i < n; i++) {
         if (l[i].mount[0] && (in[nin] = strdup(l[i].mount))) nin++;
-        if (l[i].file[0] && (of[nof] = strdup(l[i].file))) nof++;
     }
     pthread_mutex_unlock(&mu);
     free(l);
@@ -195,12 +194,21 @@ int safelist_inside(const char *real) {
     return hit;
 }
 
+/* read again each time: another program can have renamed the file since it opened */
 int safelist_holds(const char *real) {
-    int hit = 0;
     size_t l = real ? strlen(real) : 0;
     pthread_mutex_lock(&mu);
-    for (int i = 0; l && i < nof && !hit; i++) hit = !strncmp(of[i], real, l) && (!of[i][l] || of[i][l] == '/');
+    int any = nopen_ > 0;
     pthread_mutex_unlock(&mu);
+    if (!l || !any) return 0;
+    SafeOpen *o = malloc(sizeof *o * SAFE_OPEN_MAX * 2);
+    if (!o) return 1;
+    struct stat st;
+    int n = safelist(o, SAFE_OPEN_MAX * 2), hit = 0, is = !(safelist_remote && safelist_remote(real)) && !lstat(real, &st) && S_ISREG(st.st_mode);
+    for (int i = 0; i < n && !hit; i++)
+        hit = (!strncmp(o[i].file, real, l) && (!o[i].file[l] || o[i].file[l] == '/')) ||
+              (is && o[i].id.ino == st.st_ino && o[i].id.maj == major(st.st_dev) && o[i].id.min == minor(st.st_dev));
+    free(o);
     return hit;
 }
 

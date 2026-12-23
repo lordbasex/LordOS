@@ -29,7 +29,7 @@ int  safelist_io(const SafeOpen *o, uint64_t *n);
  *   outside    path (absolute, or "~/…") is there now, on a local disk, and not in a safe, by any way: every link is followed and
  *              every folder on the way is looked at. Nothing on a network or FUSE mount is touched: not known
  *   dev        a file's device is an open safe's
- * refresh: after one opens or closes, for inside and holds: they are for what is open now, with no system call */
+ * refresh: after one opens or closes, for inside, which makes no system call */
 void safelist_will_open(void);
 int  safelist_was_open(void);
 int  safelist_outside(const char *path);
@@ -38,7 +38,7 @@ void safelist_refresh(void);
 int  safelist_inside(const char *real);
 extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */
 /* whether a real path is an open safe's file, or a folder with one below it: it isn't moved, renamed or trashed (fsops.h
- * fsops_set_in_use) */
+ * fsops_set_in_use). By its path now, and by its number */
 int  safelist_holds(const char *real);
 
 /* Who is using it, of this user's programs: the program's name and one file each, at most max. A program with its own view of

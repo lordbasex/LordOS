@@ -99,6 +99,21 @@ int main(void) {
     check(safelist_holds("/home/ana/My papers.safe") && safelist_holds("/home/ana") && safelist_holds("/home") && !safelist_holds("/home/an") &&
           !safelist_holds("/home/ana/My papers.safe2") && !safelist_holds("/home/ana/x") && !safelist_holds("") && !safelist_holds(NULL), "an open safe's file, and the folders over it");
 
+    /* another program renamed it since: the kernel says its new path, and its number is the same by any name */
+    put("/home/ana/new/Moved.safe\n", "/sys/block/loop7/loop/backing_file");
+    check(safelist_holds("/home/ana/new/Moved.safe") && safelist_holds("/home/ana/new") && !safelist_holds("/home/ana/My papers.safe"), "where it is now");
+    char hard[600];
+    struct stat hs;
+    put("x", "/hard.safe");
+    snprintf(hard, sizeof hard, "%s/hard.safe", root);
+    check(!stat(hard, &hs) && !safelist_holds(hard), "a file that isn't one");
+    snprintf(u, sizeof u, "LORDSAFE-%u-%u.%u.%llu\n", getuid(), major(hs.st_dev), minor(hs.st_dev), (unsigned long long)hs.st_ino);
+    put(u, "/sys/block/dm-3/dm/uuid");
+    check(safelist_holds(hard), "by its number");
+    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4244\n", getuid());
+    put(u, "/sys/block/dm-3/dm/uuid");
+    put("/home/ana/My papers.safe\n", "/sys/block/loop7/loop/backing_file");
+
     /* known to be outside, or not: by itself, by links of every kind, open, and after it closed, with the links deleted too */
     char lk[1024], tgt[700], sub[900], ho[400], f[1000];
     snprintf(ho, sizeof ho, "%s/home", root);

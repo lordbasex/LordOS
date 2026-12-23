@@ -728,6 +728,10 @@ Found with a real kernel:
 - **One found open whose choices aren't known yet:** they are kept by the safe's id, which `lord-vault` reads from its header. A lock or
   a sleep that comes before the answer waits for it; if there is no answer, the safe is closed, whatever was chosen. It is asked
   again after 10 seconds, then twice as long each time up to 5 minutes, and from then on the person's choices count.
+- **Which one is which:** an open safe is its file's device and inode, never its path. If the file is moved or replaced while it is open,
+  what is at the old path is another safe, with its own choices: its id isn't taken for the open one's. The list then gives the path
+  the kernel has for the open one, eject closes the file that is at the path or, if that one isn't open, the one that was there, and Files doesn't
+  move or delete an open safe's file by any name.
 
 ### 17.4 What isn't written outside
 

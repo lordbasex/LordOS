@@ -94,6 +94,17 @@ is "what was written is there" "$(cat $M/letter.txt)" 'the letter'
 e $U "close|$S" >/dev/null
 gone "closed"
 
+echo "== moved while it is open, and another safe put at its path"
+e $U "open|$S|password|$P" die >/dev/null
+su $U -c "mv $S /home/$U/Aside.safe"
+o=$(e $U "create|$S|67108864|another one" "closing|$S|0|0|0" "list" "moment|sleep" settle list die)
+has "both are listed, each where it is" "$o" '/home/'$U'/Aside.safe","mount"'
+has "the first closes on sleep: the choices of the other are not its own" "$o" '0 closed {"path":"/home/'$U'/Aside.safe","why":"sleep"}'
+is "and the other stays, as was chosen for it" "$(maps)" 1
+has "eject closes the one at that path" "$(e $U "wait|800" "close|$S" die)" 'done'
+gone "both closed"
+su $U -c "mv /home/$U/Aside.safe $S"
+
 echo "== in use"
 e $U "open|$S|password|$P" die >/dev/null
 su $U -c "exec sleep 60 < $M/letter.txt" &
