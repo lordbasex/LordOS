@@ -101,7 +101,7 @@ sleep 1
 o=$(e $U "wait|800" "close|$S" die)
 has "it isn't closed" "$o" '"code":"busy"'; has "who" "$o" '"app":"sleep"'; has "what" "$o" '"file":"letter.txt"'
 is "and is whole" "$(cat $M/letter.txt)" 'the letter'
-o=$(e $U "wait|800" "closing|$S|1|1|0" "moment|lock" settle die)
+o=$(e $U "info|$S" "closing|$S|1|1|0" "moment|lock" settle die)
 has "the screen locks: it stays, and it is told" "$o" '0 left {"path":"'"$S"'","why":"lock","by":[{"app":"sleep","file":"letter.txt"}]}'
 e $U "wait|100" >/dev/null
 is "sign-out with a file open: it stays open (the approval's limit)" "$(maps)" 1

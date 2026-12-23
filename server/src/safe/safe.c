@@ -700,7 +700,7 @@ static void ended(Op *o, const char *what, char *json) {
     if (ok && !o->silent) json = mine = done_json(o);
     if (!o->silent) say(o->id, held ? "error" : what, json);
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
-    int must = ok && k && k->open ? o->must : 0;
+    int must = (ok || o->what == SAFE_INFO) && k && k->open ? o->must : 0;     /* (choices that can't be read are the default ones) */
     explicit_bzero(&o->ans, sizeof o->ans);
     o->used = 0;
     /* the screen was locked or the computer is going to sleep, and it was opening then */
@@ -797,17 +797,27 @@ static int close_for(Known *k, const char *why) {
 
 /* What is on its way when it happens: a request that root doesn't have yet is stopped (a password being tried, a security key
  * waited for, ways being changed: nobody is there to go on with it); one that root is opening can't be, and is closed as soon as
- * it is open. Then the ones that are open. */
+ * it is open. One that an earlier session left open and whose choices aren't known yet (lord-vault is reading its id) waits for
+ * them. Then the ones that are open. */
+static int unknown_yet(const Known *k) {
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_INFO && !strcmp(ops[i].path, k->path)) return !k->uuid[0];
+    return 0;
+}
 int safe_moment(const char *why) {
     int n = 0, sleep = !strcmp(why, "sleep");
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
-        if (!o->used || o->silent || o->what == SAFE_CLOSE || o->what == SAFE_INFO) continue;
+        if (o->used && o->what == SAFE_INFO) {
+            Known *k = known_by(o->path);
+            if (k && k->open && unknown_yet(k)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
+            continue;
+        }
+        if (!o->used || o->silent || o->what == SAFE_CLOSE) continue;
         if (!safe_cancel(o->id) && (o->what == SAFE_OPEN || o->what == SAFE_CREATE)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
     }
     for (int i = 0; i < nknown; i++) {
         Known *k = &known[i];
-        if (!k->open || !moment_closes(k->uuid, why)) continue;
+        if (!k->open || unknown_yet(k) || !moment_closes(k->uuid, why)) continue;
         k->told = 0;                                       /* each time it happens is told */
         n += close_for(k, why);
     }

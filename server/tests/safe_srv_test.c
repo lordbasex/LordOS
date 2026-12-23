@@ -138,7 +138,31 @@ int main(void) {
     int fd = open(file, O_RDWR | O_CREAT, 0600);
     if (fd < 0 || ftruncate(fd, 1 << 30)) return 1;
     close(fd);
+    /* one that an earlier session left open, which closes on lock: the screen locks before lord-vault has said which one it is,
+     * and so before its choices are known */
+    char dir[2][200], conf[256];
+    snprintf(dir[0], sizeof dir[0], "%s/.config", home); snprintf(dir[1], sizeof dir[1], "%s/.config/lordos", home); snprintf(conf, sizeof conf, "%s/.config/lordos/safes.json", home);
+    FILE *cf = mkdir(dir[0], 0700) || mkdir(dir[1], 0700) ? NULL : fopen(conf, "w");
+    if (!cf) return 1;
+    fputs("{\"" UUID "\":{\"sleep\":false,\"lock\":true,\"idle\":0}}", cf);
+    fclose(cf);
+    fresh();
+    now_open();
+    gate = 1;
     check(!safe_start(say) && in_use_set, "start");
+    UNTIL(in_vault);
+    safe_moment("lock");
+    check(!sent_close && safe_closing() > 0, "its choices aren't known yet: it counts as closing");
+    gate = 0;
+    UNTIL(sent_close);
+    check(sent_close == 1, "closed once they are known");
+    if (sent_close) { root_says(); UNTIL(saw("0:closed ")); }
+    check(saw("0:closed ") && strstr(last_json, "\"why\":\"lock\"") && !nopen && !safe_closing(), "%s", last_json);
+    fresh();
+    nopen = 0;
+    check(ask(SAFE_INFO) > 0, "info");
+    UNTIL(last_json[0]);
+    check(safe_set_closing(file, 1, 0, 0) == 1, "as they are at first");
 
     /* what a file can make lord-vault say: its id, above all, which is text of the file's */
     static const char *const ids[] = { "%", "%%", "%@9", "0123456789012345678901234567890123456%@", "012345678901234567890123456789012345%@9", "@999999999@", "\\\",\\\"x\\\":\\\"", "",
@@ -314,6 +338,7 @@ int main(void) {
 
     check(!bad_json, "%d answers were not JSON", bad_json);
     unlink(file);
+    unlink(conf); rmdir(dir[1]); rmdir(dir[0]);
     rmdir(home);
     printf("safe-srv-test: %d checks, %d failed\n", total, fails);
     return fails != 0;
