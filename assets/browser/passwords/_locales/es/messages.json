@@ -1,0 +1,152 @@
+{
+  "name": {
+    "message": "Contraseñas de LordOS"
+  },
+  "description": {
+    "message": "Completa y guarda tus contraseñas de la web con Contraseñas, el administrador de LordOS. Necesita LordOS."
+  },
+  "openMenu": {
+    "message": "Completar desde Contraseñas"
+  },
+  "openPasswords": {
+    "message": "Abrir Contraseñas"
+  },
+  "loading": {
+    "message": "Buscando en Contraseñas…"
+  },
+  "locked": {
+    "message": "Contraseñas está bloqueada."
+  },
+  "unlock": {
+    "message": "Desbloquear…"
+  },
+  "unlocking": {
+    "message": "Escribí tu contraseña maestra en la ventana de LordOS. Esta página no la ve nunca."
+  },
+  "noLogins": {
+    "message": "No hay nada guardado para este sitio."
+  },
+  "noCodes": {
+    "message": "No hay un código 2FA guardado para este sitio."
+  },
+  "savedFor": {
+    "message": "Guardada para $1"
+  },
+  "insecure": {
+    "message": "Guardada solo para https"
+  },
+  "plainPage": {
+    "message": "Esta página no está cifrada: cualquiera en la red puede leer lo que mandás."
+  },
+  "otherHost": {
+    "message": "Este inicio de sesión se guardó para $1. ¿Lo querés usar en $2?"
+  },
+  "sendsElsewhere": {
+    "message": "Este formulario manda lo que escribís a otro sitio: $1."
+  },
+  "sendsAway": {
+    "message": "Este formulario manda lo que escribís a otro sitio."
+  },
+  "sendsPlain": {
+    "message": "Este formulario mandaría tu contraseña sin cifrar. LordOS no lo completa."
+  },
+  "foreign": {
+    "message": "Este formulario es de $1, dentro de la página de otro sitio. Para completarlo, usá el botón de LordOS en la barra del navegador."
+  },
+  "insidePage": {
+    "message": "Dentro de esta página: $1"
+  },
+  "insideOther": {
+    "message": "El formulario es de $1, dentro de la página de otro sitio. Completalo solo si esperabas verlo ahí."
+  },
+  "cancel": {
+    "message": "Cancelar"
+  },
+  "back": {
+    "message": "Volver"
+  },
+  "close": {
+    "message": "Cerrar"
+  },
+  "alwaysHere": {
+    "message": "Siempre acá"
+  },
+  "useOnce": {
+    "message": "Usar acá"
+  },
+  "suggest": {
+    "message": "Sugerir una contraseña segura"
+  },
+  "suggestSub": {
+    "message": "Contraseñas la crea y te ofrece guardarla"
+  },
+  "suggested": {
+    "message": "Una contraseña nueva para este sitio:"
+  },
+  "usePassword": {
+    "message": "Usar esta contraseña"
+  },
+  "askSave": {
+    "message": "¿Guardar este inicio de sesión en Contraseñas?"
+  },
+  "askUpdate": {
+    "message": "¿Actualizar la contraseña guardada en Contraseñas?"
+  },
+  "noUser": {
+    "message": "Sin usuario"
+  },
+  "lockedSave": {
+    "message": "Contraseñas está bloqueada: primero la desbloqueás."
+  },
+  "save": {
+    "message": "Guardar"
+  },
+  "unlockSave": {
+    "message": "Desbloquear y guardar"
+  },
+  "update": {
+    "message": "Actualizar"
+  },
+  "never": {
+    "message": "Nunca acá"
+  },
+  "notNow": {
+    "message": "Ahora no"
+  },
+  "saved": {
+    "message": "Quedó guardado en Contraseñas."
+  },
+  "updated": {
+    "message": "Contraseña actualizada."
+  },
+  "noPage": {
+    "message": "Esta página no se puede completar."
+  },
+  "noForm": {
+    "message": "No hay un formulario de ingreso a la vista en esta página."
+  },
+  "errUnavailable": {
+    "message": "LordOS no responde. En Contraseñas, abrí Ajustes → Navegadores y fijate que este navegador esté activado."
+  },
+  "errNone": {
+    "message": "Todavía no tenés una bóveda. Abrí Contraseñas para crearla."
+  },
+  "errOff": {
+    "message": "Este navegador está desactivado en Contraseñas."
+  },
+  "errDenied": {
+    "message": "LordOS no lo permitió para esta página."
+  },
+  "errBusy": {
+    "message": "Contraseñas está ocupada. Probá de nuevo."
+  },
+  "errMoved": {
+    "message": "El formulario cambió mientras se completaba, así que no se escribió nada."
+  },
+  "errCancelled": {
+    "message": "Se canceló en LordOS."
+  },
+  "errNoForm": {
+    "message": "No hay nada para completar en esta página."
+  }
+}

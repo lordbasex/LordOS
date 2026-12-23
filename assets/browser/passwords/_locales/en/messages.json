@@ -1,0 +1,152 @@
+{
+  "name": {
+    "message": "LordOS Passwords"
+  },
+  "description": {
+    "message": "Fills and saves your web passwords with Passwords, LordOS's password manager. Needs LordOS."
+  },
+  "openMenu": {
+    "message": "Fill from Passwords"
+  },
+  "openPasswords": {
+    "message": "Open Passwords"
+  },
+  "loading": {
+    "message": "Looking in Passwords…"
+  },
+  "locked": {
+    "message": "Passwords is locked."
+  },
+  "unlock": {
+    "message": "Unlock…"
+  },
+  "unlocking": {
+    "message": "Type your master password in the LordOS window. This page never sees it."
+  },
+  "noLogins": {
+    "message": "Nothing saved for this site."
+  },
+  "noCodes": {
+    "message": "No 2FA code saved for this site."
+  },
+  "savedFor": {
+    "message": "Saved for $1"
+  },
+  "insecure": {
+    "message": "Saved for https only"
+  },
+  "plainPage": {
+    "message": "This page is not encrypted: anyone on the network can read what you send."
+  },
+  "otherHost": {
+    "message": "This login was saved for $1. Do you want to use it on $2?"
+  },
+  "sendsElsewhere": {
+    "message": "This form sends what you type to another site: $1."
+  },
+  "sendsAway": {
+    "message": "This form sends what you type to another site."
+  },
+  "sendsPlain": {
+    "message": "This form would send your password without encryption. LordOS doesn't fill it."
+  },
+  "foreign": {
+    "message": "This form is from $1, inside another site's page. To fill it, use the LordOS button in the browser's toolbar."
+  },
+  "insidePage": {
+    "message": "Inside this page: $1"
+  },
+  "insideOther": {
+    "message": "The form belongs to $1, inside another site's page. Fill it only if you expected it there."
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "alwaysHere": {
+    "message": "Always Here"
+  },
+  "useOnce": {
+    "message": "Use Here"
+  },
+  "suggest": {
+    "message": "Suggest a strong password"
+  },
+  "suggestSub": {
+    "message": "Passwords makes it and offers to keep it"
+  },
+  "suggested": {
+    "message": "A new password for this site:"
+  },
+  "usePassword": {
+    "message": "Use This Password"
+  },
+  "askSave": {
+    "message": "Save this login in Passwords?"
+  },
+  "askUpdate": {
+    "message": "Update the password kept in Passwords?"
+  },
+  "noUser": {
+    "message": "No user name"
+  },
+  "lockedSave": {
+    "message": "Passwords is locked: you will unlock it first."
+  },
+  "save": {
+    "message": "Save"
+  },
+  "unlockSave": {
+    "message": "Unlock and Save"
+  },
+  "update": {
+    "message": "Update"
+  },
+  "never": {
+    "message": "Never Here"
+  },
+  "notNow": {
+    "message": "Not Now"
+  },
+  "saved": {
+    "message": "Saved in Passwords."
+  },
+  "updated": {
+    "message": "Password updated."
+  },
+  "noPage": {
+    "message": "This page can't be filled."
+  },
+  "noForm": {
+    "message": "There is no sign-in form in sight on this page."
+  },
+  "errUnavailable": {
+    "message": "LordOS isn't answering. In Passwords, open Settings → Browsers and check that this browser is on."
+  },
+  "errNone": {
+    "message": "You don't have a vault yet. Open Passwords to create it."
+  },
+  "errOff": {
+    "message": "This browser is turned off in Passwords."
+  },
+  "errDenied": {
+    "message": "LordOS didn't allow it for this page."
+  },
+  "errBusy": {
+    "message": "Passwords is busy. Try again."
+  },
+  "errMoved": {
+    "message": "The form changed while it was being filled, so nothing was typed."
+  },
+  "errCancelled": {
+    "message": "Cancelled in LordOS."
+  },
+  "errNoForm": {
+    "message": "There is nothing to fill on this page."
+  }
+}

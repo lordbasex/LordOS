@@ -1,0 +1,152 @@
+{
+  "name": {
+    "message": "Senhas do LordOS"
+  },
+  "description": {
+    "message": "Preenche e salva suas senhas da web com Senhas, o gerenciador do LordOS. Requer o LordOS."
+  },
+  "openMenu": {
+    "message": "Preencher com Senhas"
+  },
+  "openPasswords": {
+    "message": "Abrir Senhas"
+  },
+  "loading": {
+    "message": "Procurando em Senhas…"
+  },
+  "locked": {
+    "message": "Senhas está bloqueado."
+  },
+  "unlock": {
+    "message": "Desbloquear…"
+  },
+  "unlocking": {
+    "message": "Digite sua senha mestra na janela do LordOS. Esta página nunca a vê."
+  },
+  "noLogins": {
+    "message": "Nada salvo para este site."
+  },
+  "noCodes": {
+    "message": "Nenhum código 2FA salvo para este site."
+  },
+  "savedFor": {
+    "message": "Salva para $1"
+  },
+  "insecure": {
+    "message": "Salva apenas para https"
+  },
+  "plainPage": {
+    "message": "Esta página não é criptografada: qualquer pessoa na rede pode ler o que você envia."
+  },
+  "otherHost": {
+    "message": "Este login foi salvo para $1. Quer usá-lo em $2?"
+  },
+  "sendsElsewhere": {
+    "message": "Este formulário envia o que você digita para outro site: $1."
+  },
+  "sendsAway": {
+    "message": "Este formulário envia o que você digita para outro site."
+  },
+  "sendsPlain": {
+    "message": "Este formulário enviaria sua senha sem criptografia. O LordOS não o preenche."
+  },
+  "foreign": {
+    "message": "Este formulário é de $1, dentro da página de outro site. Para preenchê-lo, use o botão do LordOS na barra do navegador."
+  },
+  "insidePage": {
+    "message": "Dentro desta página: $1"
+  },
+  "insideOther": {
+    "message": "O formulário é de $1, dentro da página de outro site. Preencha-o só se você esperava vê-lo ali."
+  },
+  "cancel": {
+    "message": "Cancelar"
+  },
+  "back": {
+    "message": "Voltar"
+  },
+  "close": {
+    "message": "Fechar"
+  },
+  "alwaysHere": {
+    "message": "Sempre aqui"
+  },
+  "useOnce": {
+    "message": "Usar aqui"
+  },
+  "suggest": {
+    "message": "Sugerir uma senha forte"
+  },
+  "suggestSub": {
+    "message": "Senhas a cria e oferece salvá-la"
+  },
+  "suggested": {
+    "message": "Uma nova senha para este site:"
+  },
+  "usePassword": {
+    "message": "Usar esta senha"
+  },
+  "askSave": {
+    "message": "Salvar este login em Senhas?"
+  },
+  "askUpdate": {
+    "message": "Atualizar a senha guardada em Senhas?"
+  },
+  "noUser": {
+    "message": "Sem usuário"
+  },
+  "lockedSave": {
+    "message": "Senhas está bloqueado: primeiro você o desbloqueia."
+  },
+  "save": {
+    "message": "Salvar"
+  },
+  "unlockSave": {
+    "message": "Desbloquear e salvar"
+  },
+  "update": {
+    "message": "Atualizar"
+  },
+  "never": {
+    "message": "Nunca aqui"
+  },
+  "notNow": {
+    "message": "Agora não"
+  },
+  "saved": {
+    "message": "Salvo em Senhas."
+  },
+  "updated": {
+    "message": "Senha atualizada."
+  },
+  "noPage": {
+    "message": "Esta página não pode ser preenchida."
+  },
+  "noForm": {
+    "message": "Não há um formulário de login visível nesta página."
+  },
+  "errUnavailable": {
+    "message": "O LordOS não responde. Em Senhas, abra Configurações → Navegadores e verifique se este navegador está ativado."
+  },
+  "errNone": {
+    "message": "Você ainda não tem um cofre. Abra Senhas para criá-lo."
+  },
+  "errOff": {
+    "message": "Este navegador está desativado em Senhas."
+  },
+  "errDenied": {
+    "message": "O LordOS não permitiu para esta página."
+  },
+  "errBusy": {
+    "message": "Senhas está ocupado. Tente de novo."
+  },
+  "errMoved": {
+    "message": "O formulário mudou enquanto era preenchido, então nada foi digitado."
+  },
+  "errCancelled": {
+    "message": "Cancelado no LordOS."
+  },
+  "errNoForm": {
+    "message": "Não há nada para preencher nesta página."
+  }
+}

@@ -1,0 +1,29 @@
+/* The toolbar's popup, in LordOS's look (themes/default/tokens.js), light and dark. */
+:root { color-scheme: light dark; --text: #1d1d1f; --dim: rgba(60,60,67,.72); --bg: #ffffff; --side: #f3f3f6; --line: rgba(0,0,0,.1); --hover: rgba(0,0,0,.05);
+  --control: #e3e3e8; --accent: #0a6fdb; --warn: #a14f00; --warnbg: rgba(255,159,10,.16); }
+@media (prefers-color-scheme: dark) { :root { --text: #f5f5f7; --dim: rgba(235,235,245,.66); --bg: #1f1f23; --side: #26262b; --line: rgba(255,255,255,.1); --hover: rgba(255,255,255,.08);
+  --control: #3f3f46; --accent: #0a84ff; --warn: #ffb340; --warnbg: rgba(255,159,10,.14); } }
+* { box-sizing: border-box; }
+body { margin: 0; width: 360px; background: var(--bg); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 15px; font-weight: 650; }
+main { padding: 8px; min-height: 74px; }
+h2 { margin: 8px 8px 4px; font-size: 12px; font-weight: 600; color: var(--dim); overflow-wrap: anywhere; }
+p { margin: 8px; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: default; text-align: start; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 8px; min-height: 44px; }
+button.row:hover { background: var(--hover); }
+.row > div { flex: 1; min-width: 0; }
+.row b { font-weight: 600; } .row b, .row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+small { font-size: 12px; color: var(--dim); }
+.avatar { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--control); font-weight: 600; text-transform: uppercase; }
+.off { opacity: .62; }
+.note { margin: 6px 8px; padding: 8px 10px; border-radius: 8px; background: var(--warnbg); overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 6px 8px; }
+.act { padding: 6px 12px; border-radius: 7px; background: var(--control); }
+.main { background: var(--accent); color: #fff; }
+.card { margin: 4px 0 8px; padding: 2px 0; border: 1px solid var(--line); border-radius: 10px; }
+footer { border-top: 1px solid var(--line); padding: 6px 8px; }
+footer button { width: 100%; padding: 8px; border-radius: 8px; }
+footer button:hover { background: var(--hover); }
