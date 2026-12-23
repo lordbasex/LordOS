@@ -36,6 +36,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <limits.h>
 #include <linux/dm-ioctl.h>
 #include <linux/keyctl.h>
@@ -66,6 +67,9 @@ void (*safe_test_step)(int step);
 
 /* the answers are lord-server's own code's (safe/safe.c), never shown */
 static void no(const char *word) { admin_say("ERR", "safe.%s", word); }   /* i18n-ok */
+
+/* admin.log (lordlog.h): which step failed and why, never whose file or what it is called */
+static void failed(const char *step, int e) { fprintf(stderr, "safe: %s failed: %s\n", step, e < 0 ? strerror(-e) : "its program said no"); }
 
 /* ================= what is asked of the system ================= */
 
@@ -223,6 +227,10 @@ static int k_dm_open(unsigned mi) {
     struct stat st;
     if (fd < 0) return -errno;
     if (fstat(fd, &st) || !S_ISBLK(st.st_mode) || minor(st.st_rdev) != mi || !k_in_safe(major(st.st_rdev), mi)) { close(fd); return -ENODEV; }
+    /* root:disk 0660, what Debian's udev rules give every disk, but a moment later: the file-system tools run as nobody in that
+     * group (fstool.c) and would find it closed */
+    struct group *g = getgrnam("disk");
+    if (!g || fchown(fd, 0, g->gr_gid) || fchmod(fd, 0660)) { int e = g ? errno : ENOENT; close(fd); return -e; }
     return fd;
 }
 
@@ -446,17 +454,19 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     safedm_uuid(&id, (unsigned)r->uid, uuid, sizeof uuid);
     /* the key, whole, before anything is held or made: how long that takes is up to who asks */
     mlock(key, sizeof key);
-    if (s->read_key(key)) { why = "failed"; goto out; }
-    if ((lock = s->lock((unsigned)r->uid)) < 0) { why = "failed"; goto out; }
-    int others = sweep((unsigned)r->uid), e = s->dm_status(name, NULL, 0, NULL, NULL);
+    int e = s->read_key(key), others;
+    if (e) { failed("reading the key", e); why = "failed"; goto out; }
+    if ((lock = s->lock((unsigned)r->uid)) < 0) { failed("the lock", lock); why = "failed"; goto out; }
+    others = sweep((unsigned)r->uid);
+    e = s->dm_status(name, NULL, 0, NULL, NULL);
     if (e != -ENXIO) { why = e ? "failed" : "in-use"; goto out; }
     if (others >= SAFE_OPEN_MAX) { why = "too-many"; goto out; }
     /* 2 the loop device, over the encrypted part only */
-    if ((loop = s->loop_attach(file, a->off, a->len, &lmaj, &lmin)) < 0) { why = "failed"; goto out; }
+    if ((loop = s->loop_attach(file, a->off, a->len, &lmaj, &lmin)) < 0) { failed("the loop device", loop); why = "failed"; goto out; }
     STEP(2);
     /* 3 the mapping: the kernel refuses a second one of the same file */
     e = s->dm_create(name, uuid, &mi);
-    if (e) { why = e == -EBUSY ? "in-use" : "failed"; goto out; }
+    if (e) { failed("making the mapping", e); why = e == -EBUSY ? "in-use" : "failed"; goto out; }
     made = 1;
     STEP(3);
     /* 4 and 5: the key goes to the kernel only now; from the table to the promise nothing may interrupt us */
@@ -467,21 +477,23 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
         snprintf(params, sizeof params, "aes-xts-plain64 :%d:logon:%s 0 %u:%u 0 1 sector_size:%u", SAFE_KEY_BYTES, desc, lmaj, lmin, SAFE_SECTOR_SIZE);
         long k = s->key_add(desc, key);
         explicit_bzero(key, sizeof key);
-        if (k < 0) { why = "failed"; goto out; }
+        if (k < 0) { failed("the keyring", (int)k); why = "failed"; goto out; }
         sigfillset(&all);
         sigprocmask(SIG_SETMASK, &all, &was);
+        const char *at = "loading the table";
         e = s->dm_load(name, a->len / 512, params);
         STEP(4);
-        if (!e && (dev = s->dm_open(mi)) < 0) e = dev;
-        if (!e && !(e = s->dm_remove(name, 1))) made = 0;        /* from here the kernel removes it, not us */
+        if (!e) { at = "opening the mapping"; if ((dev = s->dm_open(mi)) < 0) e = dev; }
+        if (!e) { at = "promising its removal"; if (!(e = s->dm_remove(name, 1))) made = 0; }     /* from here the kernel removes it, not us */
         STEP(5);
         sigprocmask(SIG_SETMASK, &was, NULL);
         s->key_drop(k);
+        if (e) failed(at, e);
     }
     s->close(lock);
     lock = -1;
     /* 6 */
-    if (!e) e = s->dm_resume(name);
+    if (!e && (e = s->dm_resume(name))) failed("starting the mapping", e);
     if (e) { why = "failed"; goto out; }
     STEP(6);
     /* 7 the file system, made and checked by its tools without root's powers (fstool.c) */
@@ -490,19 +502,19 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
         char ext[96];
         snprintf(ext, sizeof ext, "root_owner=%u:%u,nodiscard", (unsigned)r->uid, (unsigned)r->gid);
         const char *const mk[] = { "-q", "-F", "-m", "0", "-i", "65536", "-J", "size=32", "-E", ext, FSTOOL_FD_PATH, NULL };
-        if (s->tool("/usr/sbin/mkfs.ext4", mk, dm)) { why = "failed"; goto out; }
+        if ((e = s->tool("/usr/sbin/mkfs.ext4", mk, dm))) { fprintf(stderr, "safe: mkfs.ext4: %d\n", e); why = "failed"; goto out; }
     }
     const char *const ck[] = { "-p", "-f", FSTOOL_FD_PATH, NULL };
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
-    if (e != 0 && e != 1) { why = e < 0 ? "failed" : "check"; goto out; }
+    if (e != 0 && e != 1) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 ? "failed" : "check"; goto out; }
     STEP(7);
     if (s->orphan()) { why = "failed"; goto out; }
     /* 8 */
     leaf_of(a->path, leaf, 220);
-    if (s->mkpoint(r, leaf, dir, dn)) { why = "failed"; goto out; }
+    if ((e = s->mkpoint(r, leaf, dir, dn))) { failed("its folder", e); why = "failed"; goto out; }
     char node[32];
     snprintf(node, sizeof node, "/dev/%s", dm);
-    if (s->mount(node, dir)) { s->rmpoint(dir); why = "check"; goto out; }
+    if ((e = s->mount(node, dir))) { failed("the mount", e); s->rmpoint(dir); why = "check"; goto out; }
     if (a->fresh && s->own(dir)) { s->umount(dir); s->rmpoint(dir); why = "failed"; goto out; }
     STEP(8);
 out:

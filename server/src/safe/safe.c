@@ -230,6 +230,7 @@ static const char *ask_root(Op *o, const char *action, const char *arg, int fd, 
                                             { "safe.check", "check" }, { "safe.busy", "busy" }, { "safe.held", "held" } };
     const char *why = ok ? NULL : "failed";
     for (size_t i = 0; !ok && i < sizeof words / sizeof *words; i++) if (!strcmp(o->text, words[i][0])) why = words[i][1];
+    if (why && !strcmp(why, "failed")) fprintf(stderr, "safes: the root helper answered %s\n", o->text[0] ? o->text : "nothing");
     if (ok && out) snprintf(out, n, "%s", o->text);
     pthread_mutex_unlock(&mu);
     return why;
@@ -519,6 +520,8 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     if ((r->what == SAFE_CREATE || r->what == SAFE_INFO || r->what == SAFE_OPEN) && !o->no && (strlen(o->path) < 6 || strcasecmp(o->path + strlen(o->path) - 5, ".safe")))
         o->no = r->what == SAFE_CREATE ? "place" : "not-safe";
     if (build(o, r)) { drop_req(o); return 0; }
+    /* lord-vault dies with the thread that starts it (its PR_SET_PDEATHSIG): never a request's own, which ends */
+    vc_start();
     pthread_mutex_lock(&mu);
     o->used = 1;
     pthread_mutex_unlock(&mu);

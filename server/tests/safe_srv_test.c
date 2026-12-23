@@ -33,6 +33,9 @@ static char vault_rep[8192], vault_req[8192], ctl[1024];
 static volatile int gate, in_vault, cancels;       /* gate: lord-vault is at it until it is 0 */
 static void (*hook)(const char *, size_t);
 int vc_available(void) { return 1; }
+static pthread_t main_thread;
+static int started;
+int vc_start(void) { started++; check(pthread_equal(pthread_self(), main_thread), "lord-vault is started by the main thread"); return 0; }
 void vc_set_safe_hook(void (*fn)(const char *, size_t)) { hook = fn; }
 int vc_request_wait_fds(const char *j, size_t n, int *fds, int nfds, char **rep, size_t *rn, int ms) {
     (void)ms;
@@ -121,6 +124,7 @@ static int ended(int id) { char a[32], b[32]; snprintf(a, sizeof a, "%d:done ", 
 static void close_all(void) { if (nopen) { fresh(); int i = ask(SAFE_CLOSE); UNTIL(sent_close); root_says(); UNTIL(ended(i)); } pump(10); }
 
 int main(void) {
+    main_thread = pthread_self();
     snprintf(home, sizeof home, "/tmp/lordos-safesrv-XXXXXX");
     if (!mkdtemp(home) || pipe2(apipe, O_NONBLOCK)) return 1;
     snprintf(file, sizeof file, "%s/Papers.safe", home);
@@ -163,6 +167,7 @@ int main(void) {
         check(strstr(last_json, "\"failed\""), "%s", last_json);
     }
 
+    check(started > 0, "started before a request needs it");
     /* the usual way, with a folder's name and a file's that have every sign in them */
     fresh();
     int id = ask(SAFE_OPEN);

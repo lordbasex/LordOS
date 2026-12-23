@@ -109,7 +109,7 @@ o=$(e $U "wait|800" "moment|sleep" settle die)
 has "the computer sleeps: closed" "$o" '0 closed {"path":"'"$S"'","why":"sleep"}'
 gone "closed"
 e $U "open|$S|password|$P" die >/dev/null
-unshare -m --propagation private sleep 60 &
+unshare -m --propagation private sleep 61 &
 sleep 1
 o=$(e $U "wait|800" "close|$S" die)
 has "a private view of the disks holds it: unmounted, and said to be in use" "$o" '"code":"busy"'
