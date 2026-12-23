@@ -2,7 +2,8 @@
  * made by the helper, a message is composed (compose.c), signed and/or encrypted by crypto_transform — its jobs answered
  * here as lord-server would, running lord-mailpriv (mailprivc.c) — and the result is checked with GnuPG: the PGP/MIME
  * structure (RFC 3156), the signature over the first part, the legend in the preamble, RFC 9788 header protection (the
- * outer Subject "[...]", the real one inside), Bcc recipients as hidden recipients, and S/MIME refused with Bcc.
+ * outer Subject "[...]", the real one inside), Bcc recipients as hidden recipients, S/MIME refused with Bcc, and which public
+ * key Autocrypt carries.
  *
  *   build/cryptod-test build/lord-mailpriv        ("skipped: needs gpg" when gpg is missing) */
 #include "../src/mail/maild.h"
@@ -31,6 +32,7 @@ static size_t keylen;
 static char *keyring;           /* the recipients' public keys (lord-maild's keys/) */
 static size_t keyringlen;
 static char last_args[4096];
+static const char *vault_list = "{\"keys\":[]}";
 
 static Account the_acct;
 Account *acct_get(const char *id) { return id && !strcmp(id, the_acct.id) ? &the_acct : NULL; }
@@ -52,6 +54,7 @@ void channel_send_fds(uint32_t op, uint32_t id, const char *json, size_t len, co
     char job[40] = "";
     const char *j = strstr(json, "\"job\":\"");
     if (j) sscanf(j + 7, "%39[^\"]", job);
+    if (!strcmp(job, "list")) { crypto_on_result(id, vault_list, strlen(vault_list), NULL, 0); return; }       /* lord-vault's mailkey-list */
     int jb = mailpriv_job_of(job);
     MailPrivFds f = { -1, -1, -1, -1, -1 };
     int k = 0;
@@ -202,6 +205,16 @@ int main(int argc, char **argv) {
     /* 4. a recipient without a key: refused, never sent in clear */
     m = make("{\"encrypt\":true,\"kind\":\"pgp\"}", "\"cc\":[{\"email\":\"nokey@example.test\"}],", &n, err);
     CHECK(!m && !strcmp(err, "recipient-key"), "a recipient without a key refuses the send (%s)", err);
+    free(m);
+    /* 5. the public key in the message (Autocrypt): the newest that can still be used, never one that lost its private part */
+#define PUB(x) "\"kind\":\"pgp\",\"email\":\"ana@example.test\",\"revoked\":false,\"trash\":false,\"pub\":\"-----BEGIN PGP PUBLIC KEY BLOCK-----\\n\\n" x "\\n=AAAA\\n-----END PGP PUBLIC KEY BLOCK-----\\n\""
+    vault_list = "{\"keys\":[{\"created\":10," PUB("V0hPTEU") "},{\"created\":20,\"lost\":true," PUB("TE9TVA") "}]}";
+    m = make("{\"kind\":\"pgp\",\"attachKey\":true}", NULL, &n, err);
+    CHECK(m && strstr(m, "Autocrypt: addr=ana@example.test") && strstr(m, "V0hPTEU") && !strstr(m, "TE9TVA"), "the whole key goes, not the newer lost one (%s)", err);
+    free(m);
+    vault_list = "{\"keys\":[{\"created\":20,\"lost\":true," PUB("TE9TVA") "}]}";
+    m = make("{\"kind\":\"pgp\",\"attachKey\":true}", NULL, &n, err);
+    CHECK(m && !strstr(m, "Autocrypt") && !strstr(m, "TE9TVA"), "with only a lost key the message carries none (%s)", err);
     free(m);
     char rm[300];
     snprintf(rm, sizeof rm, "gpgconf --homedir '%s/g' --kill all >/dev/null 2>&1; rm -rf '%s'", dir, dir);

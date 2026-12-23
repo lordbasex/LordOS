@@ -614,7 +614,10 @@ System → Mail keys**; the design, approved on 2026-11-30, is `MAIL-SIGN-ENCRYP
   encrypted to every recipient and to the sender (multipart/encrypted with a legend in the preamble, or S/MIME
   enveloped-data, AES-256-CBC). Encrypted mail carries the LordOS line inside (Settings → Security, on by default) and RFC
   9788 header protection: the outer Subject is `[...]`. Mail never sends a message encrypted for some recipients and in
-  clear to others: a recipient without a key blocks it until Send Signed Only or Remove Them. Undo send and scheduled mail
+  clear to others: a recipient without a key blocks it until Send Signed Only or Remove Them. With a key that lost its private
+  part (PASSWORDS.md, "Mail keys") a message set to be signed or encrypted is held until the person takes that off.
+  The same while the account's keys can't be read (Passwords is locked, or hasn't answered): Compose asks again every 3 s, and
+  the message leaves only on a new press of Send, never by itself. Undo send and scheduled mail
   keep the already signed or encrypted message.
 - **Reading.** An encrypted message shows Decrypt; the decrypted message is shown from memory only (never the cache) and
   parsed and sanitized like any other; an inline signature inside is checked against the person's public keys.

@@ -202,7 +202,8 @@ static int recipients(const JVal *m, const char **out, int *hid, int max) {
     return n;
 }
 
-/* the person's own OpenPGP public key for this address (vault list via lord-server), as Autocrypt keydata (the armor's
+/* the person's own OpenPGP public key for this address (vault list via lord-server; never one whose private part was lost:
+ * nobody could read what is encrypted for it), as Autocrypt keydata (the armor's
  * base64, folded); malloc'd or NULL */
 static char *autocrypt_keydata(const char *email) {
     char *res = NULL;
@@ -215,7 +216,7 @@ static char *autocrypt_keydata(const char *email) {
         const char *pub = NULL;
         for (const JVal *k = keys && keys->type == J_ARR ? keys->kid : NULL; k; k = k->next) {
             const char *e = json_str(k, "email"), *kind = json_str(k, "kind");
-            if (!e || strcasecmp(e, email) || !kind || strcmp(kind, "pgp") || json_bool(k, "revoked", 0) || json_bool(k, "trash", 0)) continue;
+            if (!e || strcasecmp(e, email) || !kind || strcmp(kind, "pgp") || json_bool(k, "revoked", 0) || json_bool(k, "trash", 0) || json_bool(k, "lost", 0)) continue;
             if (json_num(k, "created", 0) > best) { best = json_num(k, "created", 0); pub = json_str(k, "pub"); }
         }
         if (pub) {

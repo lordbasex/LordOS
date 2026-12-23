@@ -218,17 +218,7 @@ static void on_crypto(uint32_t id, const char *json, size_t len, int *fds, int n
 
 /* ---- lord-vault's jobs (the Passwords app) ---- */
 
-typedef struct { int job; unsigned jid; int fds[3], nfds; } VReq;
-
-static int write_all(int fd, const char *p, size_t n) {
-    for (size_t o = 0; o < n;) {
-        ssize_t w = write(fd, p + o, n - o);
-        if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) return -1;
-        o += (size_t)w;
-    }
-    return 0;
-}
+typedef struct { int job; unsigned jid; int fds[2], nfds; } VReq;
 
 static void *vault_thread(void *arg) {
     VReq *q = arg;
@@ -240,26 +230,19 @@ static void *vault_thread(void *arg) {
     int o1 = -1, o2 = -1;
     MailPrivFds f = { -1, -1, -1, -1, -1 };
     int backup = q->job == MP_BACKUP_PGP || q->job == MP_BACKUP_SMIME, import = q->job == MP_IMPORT_PGP || q->job == MP_IMPORT_SMIME;
-    if (backup && q->nfds == 3) { f.key = q->fds[0]; f.pass = q->fds[1]; }
+    if (backup && q->nfds == 2) { f.key = q->fds[0]; f.pass = q->fds[1]; }
     else if (q->job == MP_REVOKE_PGP && q->nfds == 1) f.key = q->fds[0];
     else if (import && q->nfds == 2) { f.in = q->fds[0]; f.pass = q->fds[1]; }
     else goto done;
     if (!mailpriv_helper_path(helper, sizeof helper)) mailpriv_run(helper, q->job, (int64_t)time(NULL), &f, &a, &o1, &o2);
-    if (backup && a.type == MPA_OK) {
-        /* the encrypted backup into the person's file */
-        struct stat st;
-        char *buf = NULL;
-        int bad = o1 < 0 || fstat(o1, &st) || st.st_size <= 0 || !(buf = malloc((size_t)st.st_size));
-        if (!bad) bad = pread(o1, buf, (size_t)st.st_size, 0) != st.st_size || ftruncate(q->fds[2], 0) || lseek(q->fds[2], 0, SEEK_SET) ||
-                        write_all(q->fds[2], buf, (size_t)st.st_size);
-        free(buf);
-        if (bad) { a.type = MPA_ERROR; snprintf(a.reason, sizeof a.reason, "write"); }
-    }
+    /* the encrypted backup goes back to the vault like any output: the person's file is chosen after it exists */
+    struct stat st;
+    if (backup && a.type == MPA_OK && (o1 < 0 || fstat(o1, &st) || st.st_size <= 0)) { a.type = MPA_ERROR; snprintf(a.reason, sizeof a.reason, "helper"); }
 done:
     mailpriv_answer_json(&a, aj, sizeof aj);
     snprintf(j, sizeof j, "{\"op\":\"mailpriv-done\",\"jid\":%u,\"ans\":%s}", q->jid, aj);
     int out[2], no = 0;
-    if (a.type != MPA_ERROR && !backup) { if (o1 >= 0) { out[no++] = o1; o1 = -1; } if (import && o2 >= 0) { out[no++] = o2; o2 = -1; } }
+    if (a.type != MPA_ERROR) { if (o1 >= 0) { out[no++] = o1; o1 = -1; } if (import && o2 >= 0) { out[no++] = o2; o2 = -1; } }
     vc_ctl_fds(j, out, no);
     if (o1 >= 0) close(o1);
     if (o2 >= 0) close(o2);
@@ -274,7 +257,7 @@ static int on_vault_job(const char *json, size_t len, int *fds, int nfds) {
     int job = mailpriv_job_of(json_str(d.root, "job"));
     unsigned jid = (unsigned)json_num(d.root, "jid", 0);
     json_free(&d);
-    if (!(job == MP_IMPORT_PGP || job == MP_IMPORT_SMIME || job == MP_BACKUP_PGP || job == MP_BACKUP_SMIME || job == MP_REVOKE_PGP) || nfds > 3) return 0;
+    if (!(job == MP_IMPORT_PGP || job == MP_IMPORT_SMIME || job == MP_BACKUP_PGP || job == MP_BACKUP_SMIME || job == MP_REVOKE_PGP) || nfds > 2) return 0;
     VReq *q = calloc(1, sizeof *q);
     if (!q) return 0;
     q->job = job;
