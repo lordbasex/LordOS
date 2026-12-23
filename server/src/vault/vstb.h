@@ -7,11 +7,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* raw deflate (no zlib header) → bytes in smem (free with sm_free); NULL if invalid or
- * larger than max bytes. */
-uint8_t *vstb_inflate_raw(const uint8_t *in, size_t len, size_t max, size_t *outlen);
-/* gzip (RFC 1952, like KDBX's) → bytes in smem; NULL if invalid. */
+/* gzip (RFC 1952, like KDBX's) → bytes in smem (free with sm_free); NULL if invalid or larger than max bytes: it never
+ * allocates more than that, nor more than the file says it holds. */
 uint8_t *vstb_gunzip(const uint8_t *in, size_t len, size_t max, size_t *outlen);
+/* The size a gzip says it has once inflated (its trailer; vstb_gunzip checks it). 0 if it isn't one. */
+size_t vstb_gunzip_size(const uint8_t *in, size_t len);
 /* PNG or JPEG → 0xAARRGGBB pixels in smem (w*h); NULL on failure (max side 8192). */
 uint32_t *vstb_decode_argb(const uint8_t *in, size_t len, int *w, int *h);
 

@@ -598,6 +598,7 @@ whose only verification is built in (fingerprint) are not implemented/tested.
 | `server/src/vault/ctap2.c`, `cbor.c`, `p256.c`, `fidodev.c` | FIDO2 client, CBOR, P-256, device discovery |
 | `server/src/vault/dbus.c`, `secretsvc.c` | own D-Bus and the Secret Service |
 | `server/src/vault/vimport.c`, `kdbx.c`, `csvp.c`, `xmlmini.c` | importers |
+| `server/src/vault/kdbxw.c` | KDBX 4.1 writer (its tests only; not in `lord-vault` yet, see [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md)) |
 | `server/src/vault/vclient.c`, `server/src/ui/js_vault.c` | lord-server side, `lord.vault` (shell and app mode) |
 | `server/src/app/appspawn.c`, `appclient.c` | system package lookup, the vault channel for the app, window size from the manifest |
 | `server/src/sec/brokersrv.c`, `server/src/ui/js_broker.c` | `BOP_VAULT_FIDO`, `BOP_CLIP_SECRET` |

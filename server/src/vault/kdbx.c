@@ -19,7 +19,7 @@
 uint64_t kdbx_max_aes_rounds = 500000000ull;
 uint64_t kdbx_max_argon_kib = 2ull * 1024 * 1024;
 
-#define MAX_PAYLOAD (512u * 1024 * 1024)
+size_t kdbx_max_payload = 512u * 1024 * 1024;
 
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
 static const uint8_t U_AES[16] = { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff };
@@ -99,8 +99,6 @@ int kdbx_keyfile_key(const uint8_t *kf, size_t n, uint8_t out[32]) {
 
 /* ---- inner stream (protected values) ---- */
 
-typedef struct { int kind; uint8_t key[32], nonce[12], buf[64]; int pos; uint64_t ctr; } Stream;
-
 #define ROTL(x, n) ((uint32_t)((x) << (n)) | ((x) >> (32 - (n))))
 
 static void salsa20_block(const uint8_t key[32], const uint8_t nonce[8], uint64_t ctr, uint8_t out[64]) {
@@ -125,7 +123,7 @@ static void salsa20_block(const uint8_t key[32], const uint8_t nonce[8], uint64_
 static const uint8_t SALSA_IV[8] = { 0xe8, 0x30, 0x09, 0x4b, 0x97, 0x20, 0x5d, 0x2a };
 
 /* id: 2 Salsa20, 3 ChaCha20 (0 = no protection) */
-static int stream_init(Stream *s, uint32_t id, const uint8_t *key, size_t klen) {
+int kdbx_stream_init(KdbxStream *s, uint32_t id, const uint8_t *key, size_t klen) {
     memset(s, 0, sizeof *s);
     s->pos = 64;
     s->kind = (int)id;
@@ -143,7 +141,7 @@ static int stream_init(Stream *s, uint32_t id, const uint8_t *key, size_t klen) 
     return -1;
 }
 
-static void stream_xor(Stream *s, uint8_t *p, size_t n) {
+void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n) {
     if (!s->kind) return;
     for (size_t i = 0; i < n; i++) {
         if (s->pos == 64) {
@@ -354,13 +352,19 @@ int kdbx_aes_kdf_ref(const uint8_t comp[32], const uint8_t seed[32], uint64_t ro
 }
 int kdbx_aes_kdf(const uint8_t comp[32], const uint8_t seed[32], uint64_t rounds, uint8_t out[32]) { return aes_kdf(comp, seed, rounds, out); }
 
+static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], ImpList *l);
+
 static int transform(const Hdr *h, const uint8_t comp[32], uint8_t out[32], ImpList *l) {
     if (h->major == 3) {
         if (h->rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
         return aes_kdf(comp, h->tseed, h->rounds, out);
     }
+    return transform_v4(h->kdf, h->kdflen, comp, out, l);
+}
+
+static int transform_v4(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], ImpList *l) {
     Kdf k;
-    if (read_kdf(h->kdf, h->kdflen, &k) || !k.have_uuid) return fail(l, "corrupt");
+    if (read_kdf(kdf, kdflen, &k) || !k.have_uuid) return fail(l, "corrupt");
     if (!memcmp(k.uuid, U_AESKDF, 16) || !memcmp(k.uuid, U_AESKDF4, 16)) {
         if (!k.salt || k.saltlen != 32) return fail(l, "corrupt");
         if (k.rounds > kdbx_max_aes_rounds) return fail(l, "too-big");
@@ -432,7 +436,14 @@ typedef struct {
     Bin *bins; int nbins;
     int v4;
     char recycle[64];
+    size_t left;            /* bytes the walk may still copy: one attachment can be named, and a group's path repeated, many times */
 } Walk;
+
+static int spend(Walk *w, size_t n) {
+    if (n > w->left) return fail(w->l, "too-big");
+    w->left -= n;
+    return 0;
+}
 
 static int64_t kp_time(const char *t) {
     if (!t || !*t) return 0;
@@ -476,6 +487,7 @@ static int walk_entry(Walk *w, const XNode *en, const char *group) {
     ImpEntry *e = imp_add(w->l);
     if (!e) return -1;
     e->kind = sm_strdup("login");
+    if (group && spend(w, strlen(group))) return -1;
     if (group) e->group = sm_strdup(group);
     const char *totp_seed = NULL, *totp_set = NULL;
     const char *to_secret = NULL, *to_len = NULL, *to_period = NULL, *to_alg = NULL;
@@ -533,6 +545,7 @@ static int walk_entry(Walk *w, const XNode *en, const char *group) {
                 data = own;
             }
             if (!data && dlen) continue;
+            if (spend(w, dlen)) { sm_free(own); return -1; }
             ImpAttach *a = sm_realloc(e->atts, sizeof(ImpAttach) * (size_t)(e->natts + 1));
             if (!a) { sm_free(own); return -1; }
             e->atts = a;
@@ -583,6 +596,7 @@ static int walk_group(Walk *w, const XNode *g, const char *path, int depth) {
             if (w->recycle[0] && !strcmp(uuid, w->recycle)) continue;
             const char *name = xml_text(xml_child(c, "Name"));
             size_t pl = path ? strlen(path) : 0, nl = strlen(name);
+            if (spend(w, 2 * (pl + nl))) return -1;
             char *np = sm_alloc(pl + nl + 2 + (nl ? 0 : 1));
             if (!np) return -1;
             if (path) { memcpy(np, path, pl); np[pl++] = '/'; }
@@ -599,33 +613,34 @@ static int walk_group(Walk *w, const XNode *g, const char *path, int depth) {
     return 0;
 }
 
-/* Decrypts, in document order, all Protected="True" values. */
-static int unprotect(XNode *n, Stream *s) {
+/* Decrypts, in document order, all Protected="True" values. whole: keeps every byte (kdbx_read_raw); otherwise the
+ * value is text and ends at an embedded NUL. */
+static int unprotect(XNode *n, KdbxStream *s, int whole) {
     if (is_true(xml_attr(n, "Protected"))) {
         size_t m = 0;
         uint8_t *b = b64_decode(n->text ? n->text : "", n->tlen, &m);
         if (!b) return -1;
-        stream_xor(s, b, m);
+        kdbx_stream_xor(s, b, m);
         char *t = sm_alloc(m + 1);
         if (!t) { sm_free(b); return -1; }
         memcpy(t, b, m);
         t[m] = 0;
         sm_free(b);
-        xml_set_text(n, t, strlen(t));        /* up to an embedded NUL: as text */
+        xml_set_text(n, t, whole ? m : strlen(t));
     }
-    for (int i = 0; i < n->nkids; i++) if (unprotect(n->kids[i], s)) return -1;
+    for (int i = 0; i < n->nkids; i++) if (unprotect(n->kids[i], s, whole)) return -1;
     return 0;
 }
 
-static int parse_xml(const uint8_t *xml, size_t xlen, Stream *s, Bin *bins, int nbins, int v4,
-                     const uint8_t *hdr, size_t hdrlen, ImpList *l) {
+static int parse_xml(const uint8_t *xml, size_t xlen, KdbxStream *s, Bin *bins, int nbins, int v4,
+                     const uint8_t *hdr, size_t hdrlen, ImpList *l, KdbxRaw *raw) {
     const char *err = NULL;
     XNode *root = xml_parse((const char *)xml, xlen, &err);
     if (!root) return fail(l, err && !strcmp(err, "memory") ? "memory" : "corrupt");
     if (strcmp(root->name, "KeePassFile")) { xml_free(root); return fail(l, "corrupt"); }
-    if (unprotect(root, s)) { xml_free(root); return fail(l, "corrupt"); }
+    if (unprotect(root, s, raw != NULL)) { xml_free(root); return fail(l, "corrupt"); }
     XNode *meta = xml_child(root, "Meta");
-    Walk w = { l, bins, nbins, v4, "" };
+    Walk w = { l, bins, nbins, v4, "", kdbx_max_payload };
     Bin *v3bins = NULL;
     int rc = 0;
     if (meta) {
@@ -642,10 +657,12 @@ static int parse_xml(const uint8_t *xml, size_t xlen, Stream *s, Bin *bins, int 
             sm_free(b);
             if (!ok) { xml_free(root); return fail(l, "corrupt"); }
         }
+        if (raw) { raw->root = root; return 0; }
         /* KDBX 3.1: attachments in Meta/Binaries (ID, Compressed) */
         XNode *bs = xml_child(meta, "Binaries");
         if (!v4 && bs && bs->nkids) {
             int maxid = -1;
+            size_t left = kdbx_max_payload;                      /* for all of them together */
             for (int i = 0; i < bs->nkids; i++) { const char *id = xml_attr(bs->kids[i], "ID"); int v = id ? atoi(id) : -1; if (v > maxid && v < 100000) maxid = v; }
             if (maxid >= 0) {
                 v3bins = sm_alloc(sizeof(Bin) * (size_t)(maxid + 1));
@@ -660,8 +677,10 @@ static int parse_xml(const uint8_t *xml, size_t xlen, Stream *s, Bin *bins, int 
                     if (!raw) continue;
                     if (is_true(xml_attr(b, "Compressed"))) {
                         size_t z = 0;
-                        uint8_t *u = vstb_gunzip(raw, m, MAX_PAYLOAD, &z);
+                        if (vstb_gunzip_size(raw, m) > left) { sm_free(raw); rc = fail(l, "too-big"); break; }
+                        uint8_t *u = vstb_gunzip(raw, m, left, &z);
                         sm_free(raw);
+                        if (u) left -= z;
                         if (!u) continue;
                         raw = u; m = z;
                     }
@@ -672,17 +691,54 @@ static int parse_xml(const uint8_t *xml, size_t xlen, Stream *s, Bin *bins, int 
             }
         }
     }
+    if (raw) { raw->root = root; return 0; }
     XNode *top = xml_child(xml_child(root, "Root"), "Group");
-    if (!top) rc = fail(l, "corrupt");
-    else if (walk_group(&w, top, NULL, 0)) rc = fail(l, "memory");
+    if (rc) { /* said already */ }
+    else if (!top) rc = fail(l, "corrupt");
+    else if (walk_group(&w, top, NULL, 0)) rc = l->err[0] ? -1 : fail(l, "memory");
     if (v3bins) { for (int i = 0; i < w.nbins; i++) sm_free(v3bins[i].own); sm_free(v3bins); }
     xml_free(root);
     return rc;
 }
 
+/* ---- the contents as they are (kdbx_read_raw) ---- */
+
+static uint8_t *dup_bytes(const uint8_t *p, size_t n) {
+    uint8_t *d = sm_alloc(n + 1);
+    if (d && n) memcpy(d, p, n);
+    return d;
+}
+
+/* room for one more of size sz in an array of n, doubling (sm_realloc keeps the block while it fits) */
+static void *grow(void *a, int n, size_t sz) { return n && (n & (n - 1)) ? a : sm_realloc(a, sz * (size_t)(n ? 2 * n : 1)); }
+
+static int raw_bin(KdbxRaw *r, uint8_t flags, const uint8_t *p, size_t n) {
+    KdbxBin *b = grow(r->bins, r->nbins, sizeof *b);
+    if (!b) return -1;
+    r->bins = b;
+    b[r->nbins].flags = flags;
+    b[r->nbins].len = n;
+    if (!(b[r->nbins].data = dup_bytes(p, n))) return -1;
+    r->nbins++;
+    return 0;
+}
+
+/* keeps a header field: 0, or -1 with the error said */
+static int raw_fld(ImpList *l, KdbxFld **a, int *cnt, uint8_t id, const uint8_t *p, size_t n) {
+    if (*cnt >= KDBX_MAX_FIELDS) return fail(l, "too-big");
+    KdbxFld *f = grow(*a, *cnt, sizeof *f);
+    if (!f) return fail(l, "memory");
+    *a = f;
+    f[*cnt].id = id;
+    f[*cnt].len = n;
+    if (!(f[*cnt].v = dup_bytes(p, n))) return fail(l, "memory");
+    (*cnt)++;
+    return 0;
+}
+
 /* ---- full read ---- */
 
-static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l) {
+static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l, KdbxRaw *raw) {
     size_t p = h->hdr_end;
     if (p + 64 > len) return fail(l, "truncated");
     uint8_t x[64];
@@ -717,7 +773,7 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
         hmac_sha256_v(bk, 64, parts, lens, x);
         if (!vc_equal(x, mac, 32)) { fail(l, "corrupt"); goto out; }
         if (!sz) break;
-        if (ctn + sz > MAX_PAYLOAD) { fail(l, "too-big"); goto out; }
+        if (ctn + sz > kdbx_max_payload) { fail(l, "too-big"); goto out; }
         if (ctn + sz > ctcap) {
             size_t nc = ctcap ? ctcap : 65536;
             while (nc < ctn + sz) nc *= 2;
@@ -736,8 +792,8 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
     const uint8_t *body = pt;
     size_t bn = ptn;
     if (h->comp == 1) {
-        plain = vstb_gunzip(pt, ptn, MAX_PAYLOAD, &bn);
-        if (!plain) { fail(l, "corrupt"); goto out; }
+        plain = vstb_gunzip(pt, ptn, kdbx_max_payload, &bn);
+        if (!plain) { fail(l, vstb_gunzip_size(pt, ptn) > kdbx_max_payload ? "too-big" : "corrupt"); goto out; }
         body = plain;
     }
     /* inner header */
@@ -757,20 +813,21 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
         else if (id == 2) { skey = body + q; sklen = sz; }
         else if (id == 3 && sz >= 1) {
             if (nbins >= 100000) { fail(l, "too-big"); goto bins_out; }
-            Bin *nb = sm_realloc(bins, sizeof(Bin) * (size_t)(nbins + 1));
+            Bin *nb = grow(bins, nbins, sizeof *nb);
             if (!nb) { fail(l, "memory"); goto bins_out; }
             bins = nb;
             bins[nbins].data = body + q + 1;
             bins[nbins].len = sz - 1;
             bins[nbins].own = NULL;
             nbins++;
-        }
+            if (raw && raw_bin(raw, body[q], body + q + 1, sz - 1)) { fail(l, "memory"); goto bins_out; }
+        } else if (raw && raw_fld(l, &raw->inner, &raw->ninner, id, body + q, sz)) goto bins_out;
         q += sz;
     }
-    Stream st;
+    KdbxStream st;
     if (!skey && sid) { fail(l, "corrupt"); goto bins_out; }
-    if (stream_init(&st, sid, skey, sklen)) { fail(l, "unsupported-cipher"); goto bins_out; }
-    rc = parse_xml(body + q, bn - q, &st, bins, nbins, 1, d, h->hdr_end, l);
+    if (kdbx_stream_init(&st, sid, skey, sklen)) { fail(l, "unsupported-cipher"); goto bins_out; }
+    rc = parse_xml(body + q, bn - q, &st, bins, nbins, 1, d, h->hdr_end, l, raw);
     sm_wipe(&st, sizeof st);
 bins_out:
     sm_free(bins);
@@ -780,7 +837,7 @@ out:
     return rc;
 }
 
-static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l) {
+static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t comp[32], ImpList *l, KdbxRaw *raw) {
     uint8_t tk[32], mk[32];
     if (transform(h, comp, tk, l)) return -1;
     Sha256 s2;
@@ -819,14 +876,14 @@ static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
     const uint8_t *body = blocks;
     if (h->comp == 1) {
         size_t z = 0;
-        plain = vstb_gunzip(blocks, bn, MAX_PAYLOAD, &z);
-        if (!plain) { fail(l, "corrupt"); goto out; }
+        plain = vstb_gunzip(blocks, bn, kdbx_max_payload, &z);
+        if (!plain) { fail(l, vstb_gunzip_size(blocks, bn) > kdbx_max_payload ? "too-big" : "corrupt"); goto out; }
         body = plain;
         bn = z;
     }
-    Stream st;
-    if (stream_init(&st, h->inner_id, h->pskey, h->pskeylen)) { fail(l, "unsupported-cipher"); goto out; }
-    rc = parse_xml(body, bn, &st, NULL, 0, 0, d, h->hdr_end, l);
+    KdbxStream st;
+    if (kdbx_stream_init(&st, h->inner_id, h->pskey, h->pskeylen)) { fail(l, "unsupported-cipher"); goto out; }
+    rc = parse_xml(body, bn, &st, NULL, 0, 0, d, h->hdr_end, l, raw);
     sm_wipe(&st, sizeof st);
 out:
     sm_wipe(mk, sizeof mk); sm_wipe(&s2, sizeof s2);
@@ -839,7 +896,65 @@ int kdbx_parse(const uint8_t *d, size_t len, const char *password, const uint8_t
     if (read_header(d, len, &h, l)) return -1;
     uint8_t comp[32];
     if (composite(password, keyfile, kflen, comp, l)) return -1;
-    int rc = h.major == 4 ? read_v4(d, len, &h, comp, l) : read_v3(d, len, &h, comp, l);
+    int rc = h.major == 4 ? read_v4(d, len, &h, comp, l, NULL) : read_v3(d, len, &h, comp, l, NULL);
     sm_wipe(comp, sizeof comp);
     return rc;
+}
+
+static int give_err(int rc, const ImpList *l, char *err, size_t errn) {
+    if (rc && err && errn) snprintf(err, errn, "%s", l->err);
+    return rc;
+}
+
+int kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn) {
+    ImpList l;
+    memset(&l, 0, sizeof l);
+    return give_err(composite(password, keyfile, kflen, comp, &l), &l, err, errn);
+}
+
+int kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn) {
+    ImpList l;
+    memset(&l, 0, sizeof l);
+    return give_err(transform_v4(kdf, kdflen, comp, out, &l), &l, err, errn);
+}
+
+int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], KdbxRaw *r, char *err, size_t errn) {
+    ImpList l;
+    Hdr h;
+    memset(&l, 0, sizeof l);
+    memset(r, 0, sizeof *r);
+    if (read_header(d, len, &h, &l)) return give_err(-1, &l, err, errn);
+    r->major = h.major;
+    r->minor = h.minor;
+    r->cipher = memcmp(h.cipher, U_CHACHA, 16) ? KDBX_AES256 : KDBX_CHACHA20;
+    r->gzip = h.comp == 1;
+    r->rounds = h.rounds;
+    int rc = 0;
+    if (h.major == 4) {
+        r->kdflen = h.kdflen;
+        if (!(r->kdf = dup_bytes(h.kdf, h.kdflen))) rc = fail(&l, "memory");
+        /* the fields read_header passed over; those of KDBX 3 (1, 5, 6, 8, 9, 10) mean nothing here */
+        for (size_t p = 12; !rc && p < h.hdr_end;) {
+            uint8_t id = d[p];
+            size_t sz = rd32(d + p + 1);
+            p += 5;
+            if (id >= 12 && raw_fld(&l, &r->outer, &r->nouter, id, d + p, sz)) rc = -1;
+            p += sz;
+        }
+    }
+    if (!rc) rc = h.major == 4 ? read_v4(d, len, &h, comp, &l, r) : read_v3(d, len, &h, comp, &l, r);
+    if (rc) kdbx_raw_free(r);
+    return give_err(rc, &l, err, errn);
+}
+
+void kdbx_raw_free(KdbxRaw *r) {
+    xml_free(r->root);
+    for (int i = 0; i < r->nbins; i++) sm_free(r->bins[i].data);
+    for (int i = 0; i < r->nouter; i++) sm_free(r->outer[i].v);
+    for (int i = 0; i < r->ninner; i++) sm_free(r->inner[i].v);
+    sm_free(r->bins);
+    sm_free(r->outer);
+    sm_free(r->inner);
+    sm_free(r->kdf);
+    memset(r, 0, sizeof *r);
 }

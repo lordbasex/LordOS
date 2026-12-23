@@ -12,6 +12,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
+  its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
+  of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
+  has one limit for everything together (512 MB): past it, the import says the file is too big (`vault/vstb.c`,
+  `vault/kdbx.c`, `vault/xmlmini.c`; `build/kdbxw-test`).
 - **A full-screen video or game no longer ends the session (#573).** With one display, a full-screen app's own buffer
   goes straight to the screen, without composing. When that buffer left the screen, lord-server closed its GEM handle
   with its own ioctl. The kernel keeps one handle per buffer and DRM file, without counting its users, and GBM and EGL
@@ -40,6 +45,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   that couldn't start, Report and Try Again. Picking a style no longer changes the Preview (Dark or Light) of every
   picture either (`apps/settings/Appearance.jsx`). Tests: `appearance_bar_scene.mjs` (in `make test`) and
   `settings_appearance_scene`.
+
+### Internal
+
+- **A KDBX 4.1 writer** (`server/src/vault/kdbxw.c`, in development; Passwords doesn't use it yet and nothing changes for
+  anyone). It reads a `.kdbx` password database into a document, changes it and writes it back, keeping what another program put there
+  that LordOS doesn't know. ChaCha20 or AES-256, Argon2id, Argon2d or AES-KDF, gzip, attachments, history and the recycle
+  bin; everything decrypted stays in the secrets arena. Tests: `build/kdbxw-test`, `build/kdbxw-arena-test`,
+  `build/kdbxw-fuzz` and, with `keepassxc-cli` installed, `tests/kdbxw_cli.sh`, where that program opens and changes our
+  files and we open and change its own. The design of Passwords on a `.kdbx` file is a proposal: `docs/PASSWORDS-KDBX.md`.
 
 ## [0.8.10.3-beta] - 2026-12-23
 
