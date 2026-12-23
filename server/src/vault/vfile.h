@@ -36,6 +36,7 @@ enum {
     VF_EBADKEY = -5,       /* no factor opens a slot (wrong password, another key…) */
     VF_ECORRUPT = -6,      /* opened the slot but the body fails authentication: tampered */
     VF_ENOMEM = -7, VF_ENOSLOT = -8,
+    VF_EEXIST = -12,       /* there is a vault already */
 };
 
 typedef struct { uint32_t m_kib, t_cost, lanes; } VKdf;

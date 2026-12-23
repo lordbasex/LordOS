@@ -451,11 +451,9 @@ int brokercam_pick_result(uint32_t reqid, const char *path) {
         MediaSrc *s = media_src_get(c->sid);
         const char *app = brokersrv_conn_app(c->conn);
         int f = -1;
-        struct stat st;
         if (path && path[0] && s && s->sock >= 0 && app && restrict_perm_pkg(app, PERM_CAMERA) == PERM_ALLOW &&
             !restrict_blocks_pkg(app, FW_R_NO_FILES))
-            f = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
-        if (f >= 0 && (fstat(f, &st) || !S_ISREG(st.st_mode))) { close(f); f = -1; }
+            f = brokersrv_open_picked(path, 1);
         const char *base = path ? strrchr(path, '/') : NULL;
         base = base ? base + 1 : (path ? path : "");
         if (f < 0) {

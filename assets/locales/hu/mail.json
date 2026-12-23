@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Eltávolítás",
   "settings.section.security": "Biztonság",
   "crypto.err.no-key": "Ennek a fióknak nincs kulcsa a(z) Jelszavak alkalmazásban.",
+  "crypto.err.key-lost": "A fiók kulcsa elvesztette a privát részét. Nyisd meg a Jelszavak → Levélkulcsok alatt, hogy lásd, hogyan szerezheted vissza.",
   "crypto.err.locked": "A(z) Jelszavak zárolva van: oldja fel, és próbálja újra.",
   "crypto.err.no-vault": "Előbb állítsa be a(z) Jelszavak alkalmazást: ott vannak a kulcsok.",
   "crypto.err.not-for-me": "Ez az üzenet nem az ön kulcsához lett titkosítva.",

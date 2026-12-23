@@ -651,6 +651,7 @@
   "crypto.removeMissing": "Hapus mereka",
   "settings.section.security": "Keamanan",
   "crypto.err.no-key": "Akun ini tidak punya kunci di Kata Sandi.",
+  "crypto.err.key-lost": "Kunci akun ini kehilangan bagian privatnya. Buka di Kata Sandi → Kunci surat untuk melihat cara mendapatkannya kembali.",
   "crypto.err.locked": "Kata Sandi terkunci: buka kuncinya lalu coba lagi.",
   "crypto.err.no-vault": "Siapkan Kata Sandi dulu: kunci disimpan di sana.",
   "crypto.err.not-for-me": "Pesan ini tidak dienkripsi untuk kunci Anda.",

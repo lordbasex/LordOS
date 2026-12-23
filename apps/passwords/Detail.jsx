@@ -6,7 +6,7 @@ import {
   safesListed, askSafe, View, Text, Image, useTheme, useStore, Button, TextInput, Toggle, ScrollView, Markdown, EmptyState, textDirection, direction, wm, formatDate, formatTime, formatBytes, t,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
-import { app, req, copySecret, copyText, revealField, upsertItem, dropItem, toast, errorText, appMode } from './api.js';
+import { app, req, copySecret, copyText, revealField, upsertItem, dropItem, reload, toast, errorText, appMode } from './api.js';
 import { builtinById, fieldLabel, templateFields, allCategories, catName, FIELD_TYPES } from './templates.js';
 import {
   EntryIcon, Sheet, b64ToBytes, fileReq, fileName, Label, Hint, Warning, QrImage, TextArea, FilePicker, Choice, IconButton, Chip, StrengthBar, Group, RED,
@@ -311,7 +311,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
         )}
         {fields.length ? <Group>{fields}</Group> : null}
         {isSafeItem(e) && safesListed() ? <Button small label={t('safes.open.title', { name: e.title })} onClick={() => askSafe('open', e.f.find((f) => f.k === 'safe_file')?.v || '')} style={{ alignSelf: 'flex-start' }} /> : null}
-        {mailKey ? <MailKeyPanel e={e} onChanged={load} /> : null}
+        {mailKey ? <MailKeyPanel e={e} onChanged={load} onGone={() => { reload(); onDeleted(); }} /> : null}
         {(e.cat === 'wifi' || b?.id === 'wifi') && (
           <View style={{ gap: 10, alignItems: 'flex-start' }}>
             <Button small label={qr ? t('passwords.wifi.hideQr') : t('passwords.wifi.showQr')} onClick={async () => {

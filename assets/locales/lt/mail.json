@@ -675,6 +675,7 @@
   "crypto.removeMissing": "Pašalinti juos",
   "settings.section.security": "Sauga",
   "crypto.err.no-key": "Ši paskyra neturi rakto „Slaptažodžiai“.",
+  "crypto.err.key-lost": "Šios paskyros raktas prarado privačiąją dalį. Atverkite jį skiltyje „Slaptažodžiai“ → „Pašto raktai“ ir sužinosite, kaip jį atkurti.",
   "crypto.err.locked": "„Slaptažodžiai“ užrakinta: atrakinkite ir bandykite dar kartą.",
   "crypto.err.no-vault": "Pirmiausia nustatykite „Slaptažodžiai“: raktai laikomi ten.",
   "crypto.err.not-for-me": "Šis laiškas užšifruotas ne jūsų raktui.",

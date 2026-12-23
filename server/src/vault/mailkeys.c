@@ -98,6 +98,8 @@ static int text_ok(const uint8_t *p, size_t n) {
     return 1;
 }
 
+static const char *private_of(const VEntry *e) { return vm_field(e, "private_key"); }
+
 static VEntry *mk_by_eid(const char *eid) {
     VEntry *e = vm_find(&MAIN->m, eid);
     return e && e->mailkey ? e : NULL;
@@ -111,7 +113,13 @@ static int mk_store(const char *kind, const char *id, const char *email, long lo
         (pl && !text_ok(pub, pl)) || created < 0 || expires < 0) { snprintf(err, ecap, "bad-key"); return -1; }
     for (int i = 0; i < MAIN->m.n; i++) {
         MkInfo k;
-        if (mk_info(MAIN->m.e[i], &k) && !strcmp(k.id, id) && !MAIN->m.e[i]->trash) { snprintf(eid, 33, "%s", MAIN->m.e[i]->id); return 0; }
+        if (!mk_info(MAIN->m.e[i], &k) || strcmp(k.id, id) || MAIN->m.e[i]->trash) continue;
+        /* versions before 0.8.10.4 wrote the vault without the private keys: one that has only its public part gives its
+         * place to the same key, imported again from its backup */
+        const char *have = private_of(MAIN->m.e[i]);
+        if (!have || !have[0]) { vm_remove(&MAIN->m, MAIN->m.e[i]->id); break; }
+        snprintf(eid, 33, "%s", MAIN->m.e[i]->id);
+        return 0;
     }
     char c[16], x[16], fp[100] = "", title[300];
     ymd(created, c);
@@ -178,7 +186,6 @@ static int filled_pipe(const void *p, size_t len) {
     return fds[0];
 }
 
-static const char *private_of(const VEntry *e) { return vm_field(e, "private_key"); }
 
 static void list_json(VjB *b) {
     vb_key(b, "keys");
@@ -256,15 +263,17 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
         vj_getsbuf(j, 0, "email", email, sizeof email);
         int64_t now = (int64_t)time(NULL);
         VEntry *best = NULL;
+        int lost = 0;                                    /* there is one, without its private part */
         MkInfo bk = { 0 };
         for (int i = 0; i < MAIN->m.n; i++) {
             VEntry *e = MAIN->m.e[i];
             MkInfo k;
             if (!mk_info(e, &k) || e->trash || k.revoked || strcmp(k.kind, kind) || strcmp(k.email, email) || (k.expires && k.expires <= now)) continue;
+            if (vm_mailkey_lost(e)) { lost = 1; continue; }
             if (!best || k.created > bk.created) { best = e; bk = k; }
         }
         const char *key = best ? private_of(best) : NULL;
-        if (!key || m->nfds < 1) { reply_err(c, id, "no-key"); return 1; }
+        if (!key || m->nfds < 1) { reply_err(c, id, !key && lost ? "key-lost" : "no-key"); return 1; }
         size_t kl = strlen(key);
         int sz = fcntl(m->fds[0], F_GETPIPE_SZ);
         if (sz < 0 || (size_t)sz < kl) { reply_err(c, id, "pipe"); return 1; }
@@ -308,6 +317,7 @@ int mailkeys_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, 
         int backup = verb[0] == 'b';
         const char *key = e ? private_of(e) : NULL;
         if (!e || !mk_info(e, &k) || !key) reply_err(c, id, "not-found");
+        else if (!key[0] && (backup || !strcmp(k.kind, "pgp"))) reply_err(c, id, "key-lost");
         else if (backup && (m->nfds < 1 || pl < 1 || pl > PASS_MAX)) reply_err(c, id, "bad-request");
         else if (!backup && strcmp(k.kind, "pgp")) {
             /* an S/MIME certificate is revoked by its authority: here it only goes to the Trash */

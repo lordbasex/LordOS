@@ -7,6 +7,7 @@
   "machines.cfg.keepAwakeNote": [["no se suspende sola", "no se suspende solo"]],
   "machines.cfg.netNote.hostonly": [["para sí misma", "para sí mismo"]],
   "machines.battery.body": [["mantiene ocupada el ordenador", "mantiene ocupado el ordenador"]],
+  "mail.crypto.err.key-lost": [["perdió su parte privada", "ha perdido su parte privada"]],
   "mail.schedule.noteImap": [["está apagada, sale en cuanto la enciendes", "está apagado, sale en cuanto lo enciendes"]],
   "mail.schedule.noteMicrosoft": [["está apagada, sale en cuanto la enciendes", "está apagado, sale en cuanto lo enciendes"]],
   "mail.alma.local": [["sale de ella", "sale de él"]],
@@ -51,5 +52,10 @@
   "settings.gpus.composedGpu": [["esta placa", "esta tarjeta"]],
   "settings.gpus.desktopNvHint": [["la placa", "la tarjeta"]],
   "store.commercial.drivers": [["la placa", "la tarjeta"]],
-  "store.suggest.nvidiaDriver.note.older": [["en la placa", "en la tarjeta"], ["Las placas", "Las tarjetas"]]
+  "store.suggest.nvidiaDriver.note.older": [["en la placa", "en la tarjeta"], ["Las placas", "Las tarjetas"]],
+  "passwords.mailkeys.lost": [["perdió su parte privada", "ha perdido su parte privada"], ["le mandan", "le envían"]],
+  "passwords.mailkeys.lostFix": [["y mandá la clave", "y envía la clave"]],
+  "passwords.mailkeys.lostFixSmime": [["importalo:", "impórtalo:"]],
+  "passwords.mailkeys.lostShort": [["Perdió su", "Ha perdido su"]],
+  "passwords.mailkeys.lostRevoke": [["Avisá a quienes tienen tu clave pública que no la usen más", "Avisa a quienes tienen tu clave pública de que dejen de usarla"]]
 }

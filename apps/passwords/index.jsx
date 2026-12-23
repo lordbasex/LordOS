@@ -143,8 +143,9 @@ function ListRow({ e, cat, selected, onClick, onContextMenu }) {
       <EntryIcon entry={e} cat={cat} size={30} />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text style={{ fontSize: 13, fontWeight: 600, color: selected ? '#fff' : th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{e.title || t('passwords.untitled')}</Text>
-        <Text style={{ fontSize: 12, color: dim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{e.sub || catName(cat)}</Text>
+        <Text style={{ fontSize: 12, color: dim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{e.keyLost ? t('passwords.mailkeys.lostShort') : e.sub || catName(cat)}</Text>
       </View>
+      {e.keyLost ? <Text style={{ fontSize: 13, fontWeight: 700, color: selected ? '#fff' : '#ff9f0a' }}>⚠</Text> : null}
       {e.natt ? <Glyph kind="clip" size={13} color={dim} /> : null}
       {e.totp && <Text style={{ fontSize: 10, fontWeight: 600, color: dim }}>2FA</Text>}
       {e.fav && <Text style={{ fontSize: 12, color: selected ? '#fff' : '#ffb300' }}>★</Text>}

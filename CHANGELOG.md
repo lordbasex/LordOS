@@ -60,6 +60,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
   large file has its name without all its data.
 - **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
+- **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
+  shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
+  then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those
+  versions can't be brought back from the vault**: import them again from the file you exported (the same key takes the
+  place of the one that was lost), or make new ones and send people the new public key. Passwords says it on
+  the key's page and in the list, with what can be done, and Mail points there instead of failing without saying why
+  (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-roundtrip-test`, `build/mailkey-lost-e2e`).
+- **Passwords: a vault made with only a security key opens with that key.** The key's credential wasn't written in the
+  vault, so afterwards the key never opened it: only the recovery key did. For a vault made that way, open it with the
+  recovery key and add the security key again in Settings. A key added later, or next to a password, was always right.
+- **Passwords: a security key touched late never replaces a vault.** Starting a new vault with a security key, giving it up,
+  making it with a password instead and then touching the key wrote an empty vault over the new one. Whether there is a
+  vault is now looked at when it is written, not when it was asked for (`vault_create` in `vault/vault.c`;
+  `build/vault-fido-test`).
+- **What is picked in the Open or Save dialog is what an isolated app gets.** The session opened the chosen path following
+  links and emptying it at once. Something able to change that folder could put a link there between the choice and the
+  opening, and the app got another file, or LordOS emptied it. Now it is opened without following a link and without
+  emptying it, checked to be a regular file at that very path, and only then emptied; a FIFO or a device put there no
+  longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
+  dialog either, also when their folder is behind a link, and saving over a link is refused. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
+  `build/broker-restrict-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file

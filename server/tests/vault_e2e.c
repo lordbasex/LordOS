@@ -496,8 +496,14 @@ int main(void) {
         int w1 = dup(p[1]);
         r = req(take, &w1, 1);
         check(err(r, "denied"), "mailkey-take: never from a JS request");
+        /* locked and opened again: what was written in the file is what there is now */
+        r = req("{\"op\":\"lock\"}", NULL, 0);
+        check(ok(r), "lock with a mail key inside");
+        snprintf(q, sizeof q, "{\"op\":\"unlock\",\"method\":\"recovery\",\"recovery\":\"%s\"}", rec);
+        r = req(q, NULL, 0);
+        check(ok(r), "and open again");
         int w = p[1];
-        check(vc_request_wait_fds(take, strlen(take), &w, 1, &rep, &rl, 10000) == 0 && rep && ok(rep), "mailkey-take: lord-server's own code");
+        check(vc_request_wait_fds(take, strlen(take), &w, 1, &rep, &rl, 10000) == 0 && rep && ok(rep), "mailkey-take: lord-server's own code, after locking and opening");
         free(rep); rep = NULL;
         char got[256] = "";
         ssize_t gn = read(p[0], got, sizeof got - 1);

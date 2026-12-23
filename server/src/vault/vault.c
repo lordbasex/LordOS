@@ -305,7 +305,11 @@ int vault_save(Vault *v) {
     return VF_OK;
 }
 
-int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out) {
+int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out, int replace) {
+    /* looked at now, not when it was asked for: a security key may be touched half a minute later. One that can't be opened
+     * just now (its permissions, too many files) is there too */
+    struct stat st;
+    if (!replace && (v->unlocked || !fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)) return VF_EEXIST;
     if (v->unlocked) vault_lock(v);
     VHeader h;
     vf_header_new(&h);
@@ -314,7 +318,7 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
     vc_random(vk, 32);
     VSlot s;
     memset(&s, 0, sizeof s);
-    if (type == VS_FIDO2) s = h.slots[0];        /* the caller left cred/salt in h.slots[0] */
+    if (type == VS_FIDO2) s = v->h.slots[0];     /* the caller left cred/salt in v->h.slots[0] */
     int r = vf_make_slot(&h, &s, type, f, vk, kdf, label);
     if (r != VF_OK) { sm_free(vk); return r; }
     h.slots[h.nslots++] = s;
@@ -351,6 +355,7 @@ typedef struct {
     int fd;
     VKdf kdf;
     char label[64];
+    int replace;
     /* result */
     int err;
     uint8_t secret[32];
@@ -418,13 +423,15 @@ static void fido_done(void) {
         memcpy(s.hmac_salt, fj.hmac_salt, 32);
         s.fido_pin = fj.pin[0] ? 1 : 0;
         if (fj.kind == FJ_CREATE) {
+            if (v->unlocked && !fj.replace) { reply_err(c, fj.id, "exists"); goto out; }      /* made another way while the key waited */
             VHeader *h = &v->h;
             memset(h, 0, sizeof *h);
             h->slots[0] = s;
             char rec[48];
             char meta[64];
             snprintf(meta, sizeof meta, "{\"autolock\":300,\"clip\":30}");
-            int r = vault_create(v, VS_FIDO2, &f, &fj.kdf, fj.label, meta, rec);
+            int r = vault_create(v, VS_FIDO2, &f, &fj.kdf, fj.label, meta, rec, fj.replace);
+            if (r != VF_OK) vault_probe(v);
             if (r != VF_OK) reply_err(c, fj.id, vf_strerror(r));
             else {
                 VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ks(&b, "recovery", rec); vb_close(&b, '}');
@@ -451,6 +458,7 @@ static int fido_start(Chan *c, uint32_t id, int kind, int vi, const Vj *j, int o
     fj.busy = 1; fj.kind = kind; fj.v = vi; fj.c = c; fj.id = id; fj.fd = fido_fd;
     vj_getsbuf(j, o, "pin", fj.pin, sizeof fj.pin);
     vj_getsbuf(j, o, "label", fj.label, sizeof fj.label);
+    fj.replace = vj_getb(j, o, "replace", 0);
     if (!fj.label[0]) snprintf(fj.label, sizeof fj.label, "%.63s", fido_name[0] ? fido_name : "FIDO2");
     vf_calibrate(700, &fj.kdf, NULL);
     fido_touch_note = 0;
@@ -592,7 +600,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     snprintf(meta, sizeof meta, "{\"autolock\":%d,\"clip\":30}", vi == V_MAIN ? 300 : 0);
     char label[64] = "";
     vj_getsbuf(j, 0, "label", label, sizeof label);
-    int r = vault_create(v, type, &f, &kdf, label, meta, vi == V_MAIN ? rec : NULL);
+    int r = vault_create(v, type, &f, &kdf, label, meta, vi == V_MAIN ? rec : NULL, vj_getb(j, 0, "replace", 0));
     factors_free(&F);
     if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return; }
     VjB b;
