@@ -147,7 +147,12 @@ void vault_probe(Vault *v) {
     vf_header_free(&v->h);
     memset(&v->h, 0, sizeof v->h);
     int fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) { v->exists = errno == ENOENT ? 0 : -1; return; }
+    if (fd < 0) {
+        /* nothing there. A link to a place that isn't there now (a disk not mounted) is a vault that can't be read */
+        struct stat st;
+        v->exists = errno == ENOENT && fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) && errno == ENOENT ? 0 : -1;
+        return;
+    }
     v->exists = -1;
     size_t len;
     uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);

@@ -20,7 +20,7 @@ typedef struct {
     const char *file;          /* name in the vaults folder */
     int unlocked;
     VHeader h;                 /* slots (also when locked, if the file exists) */
-    int exists;                /* 0: there is none, and only when the system says so (ENOENT); 1: there is; -1: there is, or may be, and it can't be
+    int exists;                /* 0: there is none, and only when the system says so (ENOENT, and no link to nowhere); 1: there is; -1: there is, or may be, and it can't be
                                 * read now (damaged, its permissions, too many files). Only 0 may lead to making one or to "no keys" */
     uint8_t *vk;               /* 32 bytes in smem; NULL when locked */
     VModel m;
@@ -46,8 +46,8 @@ void broadcast_event(const char *json);               /* to all channels */
 int  vault_save(Vault *v);                            /* VF_OK or error */
 void vault_lock(Vault *v);
 int  vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t errn);
-/* never over a vault that is there, whatever was true when it was asked for, unless replace says that the person asked for it */
 void vault_probe(Vault *v);                    /* looks again: exists, the ways to open */
+/* never over a vault that is there, whatever was true when it was asked for, unless replace says that the person asked for it */
 int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out, int replace);
 
 /* keyring (keyring.c) */

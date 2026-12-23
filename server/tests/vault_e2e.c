@@ -549,6 +549,10 @@ int main(void) {
         free(rep); rep = NULL;
         check(strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":false,\"unreadable\":false") != NULL && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "no-vault"), "really gone: that is \"none\"");
         free(rep);
+        rep = NULL;
+        check(!symlink("/nonexistent/disk/contrasenas.lvault", f) && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "vault-unreadable"), "a link to a disk that isn't there: not \"none\" either");
+        free(rep);
+        check(err(req("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "exists") && !unlink(f), "nor is one made in its place");
         check(!rename(away, f) && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":true") != NULL, "back");
     }
 

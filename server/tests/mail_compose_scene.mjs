@@ -266,6 +266,21 @@ check('no HTML in the original: quoted in the editor as before', count(O) === c0
   k = sends();
   await clickText(SEND, () => sends() > k, -1);
   check('any other failure holds it too', sends() === k, `${sends()} ${k}`);
+  // there is a vault and it can't be read now (too many files open, its permissions): that isn't "there never was a key"
+  const UNREAD = sdk.t('passwords.unlock.unreadable');
+  fake.fail.keys = 'vault-unreadable';
+  await flush(); c = count(UNREAD); await show(reply);
+  k = sends();
+  check('Passwords can\'t be read: said in the window', count(UNREAD) === c + 1, `${count(UNREAD)} ${c}`);
+  await clickText(SEND, () => sends() > k || count(UNREAD) > c + 1, -1);
+  check('and nothing is sent', sends() === k && count(UNREAD) > c + 1, `${sends()} ${k}`);
+  const kept = ++key0;
+  c = count(UNREAD); let none = count(mailEn['sec.state.none']);
+  rt.render(h(rt.View, { key: kept, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'security' })));
+  await flush(); await flush();
+  check('Settings → Security says it too, never that the account has no key', shown(UNREAD) && count(mailEn['sec.state.none']) <= none, `${count(UNREAD)} ${c} ${count(mailEn['sec.state.none'])} ${none}`);
+  await show(reply);
+  k = sends();
   await press(pillS); await press(pillE);
   await clickText(SEND, () => sends() > k, -1);
   check('the person takes both off: it goes', sends() === k + 1 && !lastOp('send').crypto, JSON.stringify(lastOp('send').crypto));

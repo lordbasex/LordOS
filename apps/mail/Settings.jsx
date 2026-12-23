@@ -435,7 +435,8 @@ function MailKeys({ accts, states, loaded, err, onErr, reload }) {
     <GroupBox title={t('mail.crypto.keysTitle')} footer={`${t('mail.crypto.keysHint')} ${t('mail.crypto.importHint')}`}>
       <LockedNote err={err} reload={reload} />
       {!accts.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.sec.noAccounts')}</Text></View> : null}
-      {loaded ? accts.map((a, i) => <KeyCard key={a.id} a={a} st={states[i]} reload={reload} onErr={onErr} />) : null}
+      {/* while the keys can't be read nothing is said of each account: "no key yet" would be untrue, and Create would make a second one */}
+      {loaded && !err ? accts.map((a, i) => <KeyCard key={a.id} a={a} st={states[i]} reload={reload} onErr={onErr} />) : null}
     </GroupBox>
   );
 }
