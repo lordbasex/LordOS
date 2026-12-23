@@ -2331,9 +2331,10 @@ int gpu_can_scanout(const GpuDmabuf *d, int w, int h) {
 /* The dmabuf as a BO of the card's GBM device, for its GEM handle. Through Mesa, never with our own PRIME ioctl: GBM and
  * EGL work on this same DRM file, where the kernel has one handle per buffer, not counted, so the handle an ioctl
  * gives is the one Mesa's texture of that buffer uses, and closing it when the buffer left the screen took it from
- * Mesa. The next frame that drew that texture named a handle that was gone: Intel's drivers (crocus, iris) abort() when
- * the kernel refuses a batch, which ended the session (#573), others drop the frame. And the number was given to the next
- * buffer, which Mesa then took for the old one. gbm_bo_import shares Mesa's own reference count. */
+ * Mesa. The next frame that drew that texture named a handle that was gone, the kernel refused it and Mesa's driver
+ * called abort() (seen with iris and radeonsi; crocus does the same in its source), which ended the session (#573). And
+ * the number was given to the next buffer, which Mesa then took for the old one. gbm_bo_import shares Mesa's own
+ * reference count. */
 static struct gbm_bo *scan_import(const GpuDmabuf *d) {
     if (d->nplanes != 1) { errno = EINVAL; return NULL; }
     if (d->modifier == DRM_FORMAT_MOD_INVALID && !d->offset[0]) {
