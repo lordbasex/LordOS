@@ -57,10 +57,12 @@ started ([`results/0.8.5-beta/vmware-fusion`](results/0.8.5-beta/vmware-fusion))
 
 ## Get LordOS
 
-The latest release is **[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)**
-(2026-12-23), with new amd64 images; installed systems get it through Store → Updates and `apt`. Android apps
-are not available yet: they appear by themselves in Settings when their packages are published. Until its arm64 images are published, the arm64 images below are
-[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
+The latest release is **[0.8.10.4-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.4-beta)**
+(2026-12-24), an update of fixes with no new images: installed systems get it through Store → Updates and `apt`. To install
+LordOS, use the images below and then update from the Store: the amd64 ones are
+[0.8.10.3-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.3-beta)'s and the arm64 ones
+[0.8.10.1-beta](https://github.com/lordbasex/LordOS/releases/tag/v0.8.10.1-beta)'s (arm64 has nothing newer yet). Android apps
+are not available yet: they appear by themselves in Settings when their packages are published. Releases are signed and published on [GitHub Releases](https://github.com/lordbasex/LordOS/releases)
 and on [lordos.org](https://lordos.org/#download). Before you download, see
 [what LordOS needs](https://lordos.org/requirements/) and
 [how to run it in a virtual machine](https://lordos.org/virtual-machine/).

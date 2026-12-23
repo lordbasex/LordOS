@@ -10,6 +10,30 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+## [0.8.10.4-beta] - 2026-12-24
+
+An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see
+Upgrading. It also fixes a vault made with only a security key, an Open and Save dialog that could hand over or empty another
+file, a full-screen video that ended the session (#573), and Settings → Appearance (#587).
+**There are no new images**: 0.8.10.3-beta's ISO and OVA install LordOS, and Store → Updates brings this version. arm64 stays
+at 0.8.10.1-beta. Android apps are still not available, as in 0.8.10.3. Themes pinned to
+LordOS-themes-official@fb3a7fc39ec7. The paper's edition of 2026-12-24 ("0.8.10.4 Beta") and the FAQ describe it.
+
+### Upgrading
+
+- **If you made or imported an OpenPGP or S/MIME key in Mail since 0.8.10-beta, its private part is probably lost.** It worked
+  until Passwords was locked, and it was never written to the disk: it isn't in the vault or in any copy of it, and this
+  update can't bring it back. After updating, open Passwords → Mail keys: a key that lost its private part says so.
+  - With the file you imported it from, or a copy you exported: import it again there. It works again, also for the messages
+    you already have.
+  - Without one: make a new key in Mail (for S/MIME, ask the authority that issued it for a new one), send people the new
+    public key and tell them to stop using the old one. Messages encrypted for the lost key can't be opened.
+- **If you made your Passwords vault with only a security key**, that key doesn't open it. Open it with the recovery key you
+  were given then, and add the security key again in Passwords → Vault Settings.
+- Update from Store → Updates, or with `sudo apt update && sudo apt full-upgrade` in the Terminal, and restart. From 0.8.10.2
+  or older the Store can leave the desktop without answering for a while: wait, and don't turn off or restart the computer
+  (see 0.8.10.3-beta's Upgrading).
+
 ### Fixed
 
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
@@ -25290,7 +25314,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.10.4-beta...HEAD
+[0.8.10.4-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.3-beta...v0.8.10.4-beta
 [0.8.10.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.2-beta...v0.8.10.3-beta
 [0.8.10.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10.1-beta...v0.8.10.2-beta
 [0.8.10.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.10-beta...v0.8.10.1-beta
