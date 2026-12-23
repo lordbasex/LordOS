@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Anulat: pașii deja făcuți sunt compleți și coerenți",
   "doc.badBlob": "Date de document nevalide",
   "doc.itemCount": "Între 1 și {max} elemente",
+  "doc.markFailed": "Această arhivă a venit de la o mașină, iar conținutul ei nu a putut fi marcat ca venind de acolo. Nu a fost deschisă.",
   "doc.noHelper": "Asistentul pentru documente (lord-doc) nu este disponibil",
   "errno.E2BIG": "Listă de argumente prea lungă",
   "errno.EACCES": "Permisiune refuzată",

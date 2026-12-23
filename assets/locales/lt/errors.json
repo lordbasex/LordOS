@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Atšaukta: jau atlikti žingsniai yra užbaigti ir nuoseklūs",
   "doc.badBlob": "Netinkami dokumento duomenys",
   "doc.itemCount": "Nuo 1 iki {max} elementų",
+  "doc.markFailed": "Šis archyvas atkeliavo iš mašinos, o jo turinio nepavyko pažymėti kaip gauto iš ten. Jis nebuvo atidarytas.",
   "doc.noHelper": "Dokumentų pagalbinė programa (lord-doc) nepasiekiama",
   "errno.E2BIG": "Per ilgas argumentų sąrašas",
   "errno.EACCES": "Prieiga uždrausta",

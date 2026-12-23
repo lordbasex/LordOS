@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "취소됨: 이미 마친 단계는 완전하고 일관된 상태입니다",
   "doc.badBlob": "잘못된 문서 데이터",
   "doc.itemCount": "1개에서 {max}개 사이의 항목",
+  "doc.markFailed": "이 압축 파일은 머신에서 왔는데, 내용물에 그 표시를 할 수 없었습니다. 열지 않았습니다.",
   "doc.noHelper": "문서 도우미(lord-doc)를 사용할 수 없습니다",
   "errno.E2BIG": "인수 목록이 너무 깁니다",
   "errno.EACCES": "권한이 거부되었습니다",

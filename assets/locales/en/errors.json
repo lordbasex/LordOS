@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Cancelled: the steps already done are complete and consistent",
   "doc.badBlob": "Invalid document data",
   "doc.itemCount": "Between 1 and {max} items",
+  "doc.markFailed": "This archive came from a machine, and what is in it couldn’t be marked as coming from there. It wasn’t opened.",
   "doc.noHelper": "The document helper (lord-doc) is not available",
   "errno.E2BIG": "Argument list too long",
   "errno.EACCES": "Permission denied",

@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Cancelado: los pasos ya hechos quedaron completos y coherentes",
   "doc.badBlob": "Datos de documento inválidos",
   "doc.itemCount": "Entre 1 y {max} elementos",
+  "doc.markFailed": "Este archivo comprimido vino de una máquina y no se pudo marcar que su contenido viene de ahí. No se abrió.",
   "doc.noHelper": "El ayudante de documentos (lord-doc) no está disponible",
   "errno.E2BIG": "Lista de argumentos demasiado larga",
   "errno.EACCES": "Permiso denegado",

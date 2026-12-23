@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Cancel·lat: els passos ja fets han quedat complets i coherents",
   "doc.badBlob": "Dades de document no vàlides",
   "doc.itemCount": "Entre 1 i {max} elements",
+  "doc.markFailed": "Aquest arxiu comprimit ve d’una màquina i no s’ha pogut marcar que el contingut ve d’allà. No s’ha obert.",
   "doc.noHelper": "L’ajudant de documents (lord-doc) no està disponible",
   "errno.E2BIG": "Llista d’arguments massa llarga",
   "errno.EACCES": "Permís denegat",

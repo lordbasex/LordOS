@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "已取消：已完成的步驟完整且一致",
   "doc.badBlob": "無效的文件資料",
   "doc.itemCount": "介於 1 到 {max} 個項目之間",
+  "doc.markFailed": "此壓縮檔來自一台機器，無法將其中的內容標記為來自該機器，因此沒有開啟。",
   "doc.noHelper": "文件輔助程式（lord-doc）無法使用",
   "errno.E2BIG": "參數清單太長",
   "errno.EACCES": "權限遭拒",

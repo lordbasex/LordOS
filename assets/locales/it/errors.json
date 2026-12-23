@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Annullato: i passaggi già eseguiti sono completi e coerenti",
   "doc.badBlob": "Dati del documento non validi",
   "doc.itemCount": "Tra 1 e {max} elementi",
+  "doc.markFailed": "Questo archivio proviene da una macchina e non è stato possibile contrassegnare il contenuto come proveniente da lì. Non è stato aperto.",
   "doc.noHelper": "L’assistente per i documenti (lord-doc) non è disponibile",
   "errno.E2BIG": "Elenco degli argomenti troppo lungo",
   "errno.EACCES": "Permesso negato",

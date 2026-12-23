@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Abgebrochen: Die bereits ausgeführten Schritte sind vollständig und stimmig",
   "doc.badBlob": "Ungültige Dokumentdaten",
   "doc.itemCount": "Zwischen 1 und {max} Elemente",
+  "doc.markFailed": "Dieses Archiv kam von einer Maschine, und sein Inhalt konnte nicht entsprechend markiert werden. Es wurde nichts geöffnet.",
   "doc.noHelper": "Das Dokumenthilfsprogramm (lord-doc) ist nicht verfügbar",
   "errno.E2BIG": "Argumentliste zu lang",
   "errno.EACCES": "Zugriff verweigert",

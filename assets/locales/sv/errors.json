@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Avbrutet: de steg som redan gjorts är fullständiga och konsekventa",
   "doc.badBlob": "Ogiltiga dokumentdata",
   "doc.itemCount": "Mellan 1 och {max} objekt",
+  "doc.markFailed": "Det här arkivet kom från en maskin, och innehållet kunde inte märkas som att det kom därifrån. Det öppnades inte.",
   "doc.noHelper": "Dokumenthjälpen (lord-doc) är inte tillgänglig",
   "errno.E2BIG": "Argumentlistan är för lång",
   "errno.EACCES": "Åtkomst nekad",

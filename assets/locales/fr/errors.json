@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Annulé : les étapes déjà effectuées sont complètes et cohérentes",
   "doc.badBlob": "Données de document non valides",
   "doc.itemCount": "Entre 1 et {max} éléments",
+  "doc.markFailed": "Cette archive vient d’une machine, et son contenu n’a pas pu être marqué comme venant de là. Rien n’a été ouvert.",
   "doc.noHelper": "L’assistant de documents (lord-doc) n’est pas disponible",
   "errno.E2BIG": "Liste d’arguments trop longue",
   "errno.EACCES": "Autorisation refusée",

@@ -68,7 +68,8 @@ export async function extractEntry(e) {
   const place = placeFor(e.arc.file, nameOf(e.arc.file));
   if (!place) throw new Error(t('docs.extractFirst'));
   const real = `${place.dir}/${e.arc.inner}`;
-  try { fs.stat(real); return real; } catch (err) { /* it has to be extracted */ }
+  // there from before; one without its archive's mark (it couldn't be set that time) is as if it weren't
+  try { if (fs.stat(real).quarantine || !fs.stat(e.arc.file).quarantine) return real; } catch (err) { /* it has to be extracted */ }
   // in a safe lord-server decides on the folder again, by what it opens: the name goes, not the path
   await archive.extract(e.arc.file, place.to, { only: [e.arc.inner], existing: place.existing });
   return real;

@@ -1583,33 +1583,59 @@ int fsops_copy_marks(int in, int out) {
     return 0;
 }
 
-static char mark_v[4][256];
-static ssize_t mark_n[4];
-static int mark_count;
-static int mark_one(const char *p, const struct stat *st, int flag, struct FTW *f) {
-    (void)f;
-    if (flag != FTW_F && flag != FTW_D && flag != FTW_DP) return 0;
-    if (!S_ISREG(st->st_mode) && !S_ISDIR(st->st_mode)) return 0;
-    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | (S_ISDIR(st->st_mode) ? O_DIRECTORY : 0));
-    if (fd < 0) return 0;
-    int ok = 1;
-    for (int i = 0; i < 4; i++) if (mark_n[i] > 0 && fsetxattr(fd, MARKS[i], mark_v[i], (size_t)mark_n[i], 0)) ok = 0;
-    close(fd);
-    mark_count += ok;
+int fsops_marks_read(int fd, FsMarks *m) {
+    memset(m, 0, sizeof *m);
+    for (int i = 0; i < FS_MARKS; i++) {
+        m->n[i] = fgetxattr(fd, MARKS[i], m->v[i], sizeof m->v[i]);
+        if (m->n[i] >= 0) continue;
+        int none = errno == ENODATA || errno == ENOTSUP || errno == EPERM;      /* EPERM: not a file or a folder */
+        m->n[i] = 0;
+        if (i || none) continue;                                                /* the others only say where from; one that is too long is left */
+        if (errno != ERANGE) return -1;
+        m->v[0][0] = '1'; m->n[0] = 1;                                          /* it is there, with something else in it */
+    }
+    return m->n[0] > 0 ? (m->on = 1) : 0;
+}
+
+static int marks_fd(int fd, const FsMarks *m) {
+    for (int i = 0; i < FS_MARKS; i++) if (m->n[i] > 0 && fsetxattr(fd, MARKS[i], m->v[i], (size_t)m->n[i], 0)) return -1;
     return 0;
 }
-int fsops_inherit_marks(const char *src, const char *dest) {
-    int in = open(src, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
-    if (in < 0) return 0;
-    for (int i = 0; i < 4; i++) mark_n[i] = fgetxattr(in, MARKS[i], mark_v[i], sizeof mark_v[i]);
-    close(in);
-    if (mark_n[0] <= 0) return 0;
-    struct stat st;
-    if (lstat(dest, &st)) return -1;
-    mark_count = 0;
-    nftw(dest, mark_one, 16, FTW_PHYS | FTW_MOUNT);
-    return mark_count;
+
+static int marks_walk(int dir, dev_t dev, const FsMarks *m, int depth) {
+    if (depth > 80) { errno = ELOOP; return -1; }                               /* lord-doc makes 64 at most */
+    if (marks_fd(dir, m)) return -1;
+    int fd = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC), r = 0;
+    DIR *d = fd < 0 ? NULL : fdopendir(fd);
+    if (!d) { if (fd >= 0) close(fd); return -1; }
+    struct dirent *e;
+    for (errno = 0; !r && (e = readdir(d)); errno = 0) {
+        struct stat st;
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        if (fstatat(dir, e->d_name, &st, AT_SYMLINK_NOFOLLOW)) { r = -1; break; }
+        if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) continue;             /* a link has no mark, and what it leads to isn't the archive's */
+        int f = openat(dir, e->d_name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        if (f < 0 || fstat(f, &st)) r = -1;
+        else if (st.st_dev != dev) { }
+        else r = S_ISDIR(st.st_mode) ? marks_walk(f, dev, m, depth + 1) : marks_fd(f, m);
+        int er = errno;
+        if (f >= 0) close(f);
+        errno = er;
+        if (r) break;
+    }
+    int er = errno;
+    if (!r && er) r = -1;                                                       /* the folder couldn't be read to its end */
+    closedir(d);
+    errno = er;
+    return r;
 }
+
+int fsops_marks_set(int dir, const FsMarks *m) {
+    struct stat st;
+    if (!m->on) return 0;
+    return fstat(dir, &st) ? -1 : marks_walk(dir, st.st_dev, m, 0);
+}
+int fsops_marks_one(int fd, const FsMarks *m) { return m->on ? marks_fd(fd, m) : 0; }
 
 /* a mark's text shown as it is: printable, no control or bidi characters (anyone who can write the file can set it) */
 static int mark_plain(const char *s, size_t n) {

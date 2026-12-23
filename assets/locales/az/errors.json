@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Ləğv edildi: artıq atılmış addımlar tamamlanıb və uyğundur",
   "doc.badBlob": "Yararsız sənəd məlumatı",
   "doc.itemCount": "1 ilə {max} arasında element",
+  "doc.markFailed": "Bu arxiv maşından gəldi və içindəkilər oradan gəldiyi kimi işarələnə bilmədi. O, açılmadı.",
   "doc.noHelper": "Sənəd köməkçisi (lord-doc) əlçatan deyil",
   "errno.E2BIG": "Arqumentlər siyahısı çox uzundur",
   "errno.EACCES": "İcazə yoxdur",

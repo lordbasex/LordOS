@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Peruttu: jo tehdyt vaiheet ovat valmiita ja yhtenäisiä",
   "doc.badBlob": "Virheelliset asiakirjatiedot",
   "doc.itemCount": "1–{max} kohdetta",
+  "doc.markFailed": "Tämä arkisto tuli koneelta, eikä sen sisältöä voitu merkitä sieltä tulleeksi. Sitä ei avattu.",
   "doc.noHelper": "Asiakirjojen apuohjelma (lord-doc) ei ole käytettävissä",
   "errno.E2BIG": "Argumenttiluettelo liian pitkä",
   "errno.EACCES": "Lupa evätty",

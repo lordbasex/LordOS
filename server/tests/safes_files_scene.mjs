@@ -228,6 +228,36 @@ check('closed: nothing left on the screen', !notices().length, JSON.stringify(no
   check('outside, for sure: the cache', (await look(`${HOME}/a.zip`))[0]?.startsWith(`${HOME}/.cache/lordos/archives/`), JSON.stringify(went));
   const r = await look('/media/test/net/b.zip');
   check('nobody knows: nowhere, and it says what to do', r[0] === null && r[1] === 'docs.extractFirst', JSON.stringify(r));
+  // an archive that came from a machine or the network has a mark, which makes LordOS ask before something of it runs: what is taken out of it has it too, or isn't opened
+  blocked = false;
+  const st0 = lord.fs.stat, marks = new Set(), have = new Set();
+  lord.fs.stat = (p) => { if (have.has(p)) return { name: p, dir: false, quarantine: marks.has(p) }; if (/\.(zip|pdf)$/.test(p) && !p.includes('archives')) return { name: p, dir: false, mtime: 1, quarantine: marks.has(p) }; const e = new Error('none'); e.code = 'sys.errno'; if (p.includes('archives')) throw e; return st0(p); };
+  let markOk = true, marked = [], from = '';
+  const poll = lord.doc.poll;
+  let evs = [];
+  lord.doc = { ...lord.doc, close: () => {}, pending: () => 0, poll: () => { const l = evs; evs = []; return l; },
+    arcMark: (sid) => { if (!marks.has(from)) return true; marked.push(sid); if (markOk) for (const p of have) marks.add(p); return markOk; },
+    arcExtract: (file, dest, json, how) => { from = file; went.push(how === 'safe' ? `safe:${dest}` : dest); const base = how === 'safe' ? `/media/test/Papers/.lordos-archives/${dest}` : dest; for (const m of JSON.parse(json).only) have.add(`${base}/${m}`); evs.push({ sid: 5, req: 9, ok: true, type: 'done', data: { files: 1 } }); return { sid: 5, req: 9 }; } };
+  const open1 = (file, inner = 'setup.zip') => { went.length = 0; return extractEntry({ arc: { file, inner } }).then((p) => p, (e) => `ERR ${e.message}`); };
+  const Z = '/media/test/Papers/got.zip';
+  marks.add(Z);
+  const one = await open1(Z);
+  check('in a safe, from a marked archive: marked', marks.has(one) && marked.length === 1, JSON.stringify([one, marked]));
+  const two = await open1(one, 'run.pdf');
+  check('and from an archive inside it', marks.has(two), JSON.stringify([two, [...marks]]));
+  markOk = false;
+  const bad3 = await open1(Z, 'other.zip');
+  check('a mark that can\'t be set: not opened', String(bad3).startsWith('ERR'), String(bad3));
+  check('nor the next time, though the file is there', String(await open1(Z, 'other.zip')).startsWith('ERR'));
+  markOk = true;
+  const ok4 = await open1(Z, 'other.zip');
+  check('once it can, it is marked and opens', marks.has(ok4), String(ok4));
+  const H1 = `${HOME}/down.zip`; marks.add(H1); lord.safe.mountOf = () => '';
+  check('outside a safe: marked', marks.has(await open1(H1)));
+  markOk = false;
+  check('and not opened without it', String(await open1(H1, 'x.pdf')).startsWith('ERR'));
+  check('one with no mark opens as always', !String(await open1(`${HOME}/mine.zip`, 'x.pdf')).startsWith('ERR'));
+  lord.fs.stat = st0;
   Object.assign(lord.safe, { seen: sn, wasOpen: was, outside: out, mountOf: mo });
 }
 

@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "İptal edildi: daha önce yapılan adımlar tamamlandı ve tutarlı",
   "doc.badBlob": "Geçersiz belge verisi",
   "doc.itemCount": "1 ile {max} öğe arasında",
+  "doc.markFailed": "Bu arşiv bir makineden geldi ve içindekiler oradan gelmiş olarak işaretlenemedi. Açılmadı.",
   "doc.noHelper": "Belge yardımcısı (lord-doc) kullanılamıyor",
   "errno.E2BIG": "Bağımsız değişken listesi çok uzun",
   "errno.EACCES": "İzin reddedildi",

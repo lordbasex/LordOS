@@ -11,6 +11,8 @@
  *   arcList(path | [volumes])                → { sid, req } (a split archive: every volume, in order)
  *   arcExtract(path | [volumes], folder, json, exists) → { sid, req } (new folder unless exists=true; 'safe': folder is a name, in the
  *                                              folder of the archive's own safe for this, safe/safelist.h safelist_seen_dir)
+ *   arcMark(sid)                               after arcExtract, before close: what came out of a marked archive (Machines, 6.21) has its marks; false
+ *                                              it can't be, and nothing of it may be opened
  *   arcCreate([paths], dest.zip)             → { sid, req }
  *   util(op, json, path?, output?)           → id (fontinfo fontrender fontgrid maketext makeimage
  *                                              decode convert), in a utilities session
@@ -322,6 +324,28 @@ static JSValue f_arc_list(JSContext *c, JSValueConst t, int argc, JSValueConst *
     return pair(c, sid, req);
 }
 
+/* What is being taken out of an archive with marks: the marks and the folder that was opened, until close */
+typedef struct ArcMark { struct ArcMark *next; int sid, fd; FsMarks m; char mount[PATH_MAX]; } ArcMark;
+static ArcMark *arc_marks;
+
+static void arc_mark_gone(int sid) {                    /* -1: all */
+    for (ArcMark **p = &arc_marks; *p;) {
+        ArcMark *a = *p;
+        if (sid >= 0 && a->sid != sid) { p = &a->next; continue; }
+        *p = a->next;
+        close(a->fd);
+        free(a);
+    }
+}
+
+static JSValue f_arc_mark(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int sid = arg_int(c, argc, argv, 0, 0);
+    for (ArcMark *a = arc_marks; a; a = a->next)
+        if (a->sid == sid) return JS_NewBool(c, !(a->mount[0] && safewait_is(a->mount)) && !fsops_marks_set(a->fd, &a->m));   /* (a full safe: this thread would wait) */
+    return JS_TRUE;
+}
+
 /* arcExtract(archive, folder, json, exists): the folder is created (fails if it already exists) unless
  * exists=true (the Quick Preview cache); the json may carry only and rawname. The archive is a path or
  * the array of a split archive's volumes. */
@@ -329,13 +353,12 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
     (void)t;
     if (argc < 2) return throw_path(c);
     const char *d = arg_str(c, argc, argv, 1);
-    char target[PATH_MAX + 300];
+    char target[PATH_MAX + 300], in_mount[PATH_MAX] = "";
     int in_safe = argc > 3 && JS_IsString(argv[3]), sfd = -1;
     if (d && in_safe) {
         JSValue f0 = JS_IsArray(c, argv[0]) ? JS_GetPropertyUint32(c, argv[0], 0) : JS_DupValue(c, argv[0]);
         const char *a = JS_IsString(f0) ? JS_ToCString(c, f0) : NULL;
-        char m[PATH_MAX];
-        if (a && safelist_mount_of(a, m, sizeof m) && !safewait_is(m)) sfd = safelist_seen_dir(a, d, target, sizeof target);
+        if (a && safelist_mount_of(a, in_mount, sizeof in_mount) && !safewait_is(in_mount)) sfd = safelist_seen_dir(a, d, target, sizeof target);
         if (a) JS_FreeCString(c, a);
         JS_FreeValue(c, f0);
     }
@@ -357,11 +380,30 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
         free(init);
         return e == EEXIST ? js_throw_code(c, "fs.exists", NULL) : js_throw_code(c, "sys.errno", "errno", lerr_errno(e), NULL);
     }
+    /* an archive that came from a machine: its marks go on the folder now, so that a disk that has none is known before anything is written to it, and
+     * on all that came out when it has ended (arcMark) */
+    ArcMark *am = calloc(1, sizeof *am);
+    int marked = am ? 0 : -1;
+    for (int i = 0; i < n && !marked; i++) marked = fsops_marks_read(init[i].fd, &am->m);
+    if (marked > 0 && (fsops_marks_one(dfd, &am->m) || (am->fd = fcntl(dfd, F_DUPFD_CLOEXEC, 3)) < 0)) marked = -1;
+    if (marked < 0) {
+        for (int i = 0; i < n; i++) close(init[i].fd);
+        close(dfd);
+        free(init); free(am);
+        if (!existing) rmdir(target);
+        return js_throw_code(c, "doc.markFailed", NULL);
+    }
+    if (!marked) { free(am); am = NULL; }
     init[n].fd = dfd;
     init[n].role = "rw";
     int sid = doc_session("arc", init, n + 1);
     free(init);
-    if (sid < 0) return js_throw_code(c, "doc.noHelper", NULL);
+    if (sid < 0) { if (am) { close(am->fd); free(am); } return js_throw_code(c, "doc.noHelper", NULL); }
+    if (am) {
+        am->sid = sid;
+        snprintf(am->mount, sizeof am->mount, "%s", in_mount);
+        am->next = arc_marks; arc_marks = am;
+    }
     /* {"slot":0 or "vols":[…], "dir":n, ...what JS sent} */
     size_t len;
     const char *json = arg_json(c, argc, argv, 2, &len);
@@ -488,7 +530,7 @@ static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int sid = arg_int(c, argc, argv, 0, 0);
-    if (sid > 0 && sid != util_sid) { doc_close(sid); pdf_id_gone(sid); }
+    if (sid > 0 && sid != util_sid) { doc_close(sid); pdf_id_gone(sid); arc_mark_gone(sid); }
     return JS_UNDEFINED;
 }
 
@@ -569,6 +611,7 @@ static const JSCFunctionListEntry doc_funcs[] = {
     JS_CFUNC_DEF("savePdf", 2, f_save_pdf),
     JS_CFUNC_DEF("arcList", 1, f_arc_list),
     JS_CFUNC_DEF("arcExtract", 4, f_arc_extract),
+    JS_CFUNC_DEF("arcMark", 1, f_arc_mark),
     JS_CFUNC_DEF("arcCreate", 2, f_arc_create),
     JS_CFUNC_DEF("util", 4, f_util),
     JS_CFUNC_DEF("cancel", 2, f_cancel),
@@ -584,6 +627,7 @@ static const JSCFunctionListEntry doc_funcs[] = {
 
 void js_doc_shutdown(void) {
     doc_close_all();
+    arc_mark_gone(-1);
     util_sid = 0;
     memset(pdf_ids, 0, sizeof pdf_ids);
 }

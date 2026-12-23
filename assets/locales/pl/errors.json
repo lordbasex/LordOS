@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Anulowano: kroki już wykonane są kompletne i spójne",
   "doc.badBlob": "Nieprawidłowe dane dokumentu",
   "doc.itemCount": "Od 1 do {max} elementów",
+  "doc.markFailed": "To archiwum pochodzi z maszyny, a jego zawartości nie udało się oznaczyć jako pochodzącej stamtąd. Nie zostało otwarte.",
   "doc.noHelper": "Pomocnik dokumentów (lord-doc) jest niedostępny",
   "errno.E2BIG": "Lista argumentów jest za długa",
   "errno.EACCES": "Brak dostępu",

@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Imeghairiwa: hatua zilizokwisha fanywa zimekamilika na zinalingana",
   "doc.badBlob": "Data ya hati si sahihi",
   "doc.itemCount": "Kati ya vipengee 1 na {max}",
+  "doc.markFailed": "Kumbukumbu hii ilitoka kwa mashine, na yaliyomo hayakuweza kuwekewa alama kuwa yametoka huko. Haikufunguliwa.",
   "doc.noHelper": "Msaidizi wa hati (lord-doc) haupatikani",
   "errno.E2BIG": "Orodha ya hoja ni ndefu mno",
   "errno.EACCES": "Ruhusa imekataliwa",

@@ -62,6 +62,26 @@ for a in "editor txt" "editor md" "photos png" "pdf pdf" "player wav"; do
     step "$1: $NAME.$2" "$P wm.open('$1', { new: true, args: { path: M + '/' + N + '.$2' } }); await sleep(3500); return 1;"
 done
 step "Files: what is inside an archive, looked at and opened, also by the link" "$P const see = (p, i) => files.extractEntry({ arc: { file: p, inner: i } }); const a = await see(M + '/' + N + '.zip', N + '-inside.txt'), b = await see(H + '/docslink/' + N + '.zip', N + '-sub/deep.txt'); if (!String(lord.fs.read(a)).includes(T) || !String(lord.fs.read(b)).includes(T)) throw new Error('not read'); wm.open('files', { new: true, args: { path: M } }); wm.open('editor', { new: true, args: { path: a } }); await sleep(3000); return [a, b];"
+# an archive that came from a machine (docs/VIRTUALIZATION.md 6.21): what is taken out of it has its mark, or nothing of it is opened. Names of its own:
+# what is outside the safe is outside on purpose
+python3 - "$M" "$H" <<'P'
+import io, os, sys, zipfile
+b = io.BytesIO()
+with zipfile.ZipFile(b, 'w') as z: z.writestr('sub/setup.run', '#!/bin/sh\n')
+for d in sys.argv[1:]:
+    f = f'{d}/fromwin.zip'
+    with zipfile.ZipFile(f, 'w') as z: z.writestr('run.sh', '#!/bin/sh\n'); z.writestr('in.zip', b.getvalue())
+    os.setxattr(f, 'user.lordos.quarantine', b'1'); os.setxattr(f, 'user.lordos.from', b'Win')
+P
+FAT="/media/$U/FATMARK"; mkdir -p "$FAT"; truncate -s 20M /root/fatmark.img; mkfs.vfat /root/fatmark.img >/dev/null; mount -o "loop,uid=$(id -u "$U")" /root/fatmark.img "$FAT"
+chown "$U": "$M/fromwin.zip" "$H/fromwin.zip"
+OUT="const q = (p) => { const s = lord.fs.stat(p); return s.quarantine === true && s.fromMachine === 'Win'; }; const see = (f, i) => files.extractEntry({ arc: { file: f, inner: i } });"
+for d in "$M" "$H"; do
+    step "from a machine, in $d: what is opened, and from an archive inside it" "$P $OUT const a = await see('$d/fromwin.zip', 'run.sh'), z = await see('$d/fromwin.zip', 'in.zip'), b = await see(z, 'sub/setup.run'); if (!q(a) || !q(z) || !q(b)) throw new Error(JSON.stringify([a, q(a), z, q(z), b, q(b)])); return [a, z, b];"
+    step "from a machine, in $d: Extract Here" "$P $OUT const r = await files.extractHere({ path: '$d/fromwin.zip', name: 'fromwin.zip' }, () => {}, (k) => k); if (!q(r.dir + '/run.sh') || !q(r.dir + '/in.zip')) throw new Error(JSON.stringify(r)); return r;"
+done
+step "from a machine, to a disk that keeps no marks: refused, and nothing left there" "$P let e = null; try { await sdk.archive.extract('$H/fromwin.zip', '$FAT/x'); } catch (x) { e = x; } let there = true; try { lord.fs.stat('$FAT/x'); } catch (x) { there = false; } if (!e || e.code !== 'doc.markFailed' || there) throw new Error(JSON.stringify([e && e.code, e && e.message, there])); return e.message;"
+umount "$FAT"; rmdir "$FAT"; rm -f /root/fatmark.img
 step "by the link: Files, a tag, a favourite, the Text Editor" "$P const L = H + '/docslink'; wm.open('files', { new: true, args: { path: L + '/' + N + 'dir' } }); files.toggleTag([L + '/' + N + '.md'], 'green'); files.addFavoriteFolder({ path: L + '/' + N + 'dir', name: N, address: '' }); files.noteFolder(L + '/' + N + 'dir'); wm.open('editor', { new: true, args: { path: L + '/' + N + '.txt' } }); sdk.settings.set({ e2eList: [{ name: N, path: L + '/' + N + '.txt' }] }); await sleep(4000); return 1;"
 step "copied: its text and its path" "$P sdk.clipboard.set(T + ' copied'); await sleep(300); sdk.clipboard.setFiles([M + '/' + N + '.txt']); await sleep(1500); const pic = await sdk.media.screenshot('screenshots'), cp = await sdk.media.copyImage(pic); globalThis.markPic = pic; if (!cp.ok) throw new Error('no picture ' + JSON.stringify([pic, cp])); await sleep(2500); return sdk.clipboardHistory.get().length;"
 imgs() { find "$H/.local/share/lordos/clipboard" -name 'img-*' 2>/dev/null | wc -l; }

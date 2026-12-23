@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Dibatalkan: langkah-langkah yang sudah dilakukan lengkap dan konsisten",
   "doc.badBlob": "Data dokumen tidak valid",
   "doc.itemCount": "Antara 1 dan {max} item",
+  "doc.markFailed": "Arsip ini berasal dari sebuah mesin, dan isinya tidak dapat ditandai sebagai berasal dari sana. Arsip tidak dibuka.",
   "doc.noHelper": "Helper dokumen (lord-doc) tidak tersedia",
   "errno.E2BIG": "Daftar argumen terlalu panjang",
   "errno.EACCES": "Izin ditolak",

@@ -207,8 +207,20 @@ static void test_marks(void) {
     fd = open(f1, O_CREAT | O_WRONLY, 0755); if (fd >= 0) close(fd);
     fd = open(f2, O_CREAT | O_WRONLY, 0644); if (fd >= 0) close(fd);
     CHECK(!symlink("/etc/hostname", lnk));
-    CHECK(fsops_inherit_marks(plain, out) == 0 && getxattr(f1, "user.lordos.quarantine", NULL, 0) < 0);
-    CHECK(fsops_inherit_marks(src, out) == 4);                              /* out, sub, run.sh, setup.deb; never the link */
+    int from = open(plain, O_RDONLY), dir = open(out, O_RDONLY | O_DIRECTORY);
+    FsMarks m;
+    CHECK(!fsops_marks_read(from, &m) && !fsops_marks_set(dir, &m) && getxattr(f1, "user.lordos.quarantine", NULL, 0) < 0);
+    close(from); from = open(src, O_RDONLY);
+    CHECK(fsops_marks_read(from, &m) == 1 && !fsops_marks_set(dir, &m) && getxattr(out, "user.lordos.quarantine", NULL, 0) == 1);     /* out, sub, run.sh, setup.deb; never the link */
+    if (geteuid()) {                                                        /* one that can't be: it says so */
+        removexattr(f2, "user.lordos.quarantine"); chmod(f2, 0400);
+        CHECK(fsops_marks_set(dir, &m) == -1);
+        chmod(f2, 0644);
+        CHECK(!fsops_marks_set(dir, &m));
+    }
+    char big[300]; memset(big, 'x', sizeof big);                            /* a mark with something else in it is still a mark */
+    CHECK(!setxattr(src, "user.lordos.quarantine", big, sizeof big, 0) && fsops_marks_read(from, &m) == 1 && m.n[0] == 1);
+    close(from); close(dir);
     char v[32];
     ssize_t n = getxattr(f2, "user.lordos.from", v, sizeof v);
     CHECK(n == 6 && !memcmp(v, "Win VM", 6) && getxattr(f1, "user.lordos.quarantine", NULL, 0) == 1 && getxattr(sub, "user.lordos.quarantine", NULL, 0) == 1);

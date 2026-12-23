@@ -149,10 +149,14 @@ typedef struct {
 } FsStat;
 /* the marks of a file from a Machines guest (user.lordos.*, user.xdg.origin.url) copied from in to out; 0 none or copied */
 int fsops_copy_marks(int in, int out);
-/* the same marks from the file src (when it has them) onto dest and, for a folder, everything in it (never following a
- * link): what comes out of a quarantined archive stays quarantined. The number of files and folders marked, 0 when src
- * isn't marked, -1 dest can't be read */
-int fsops_inherit_marks(const char *src, const char *dest);
+/* The same marks taken from an archive and put on what comes out of it, by descriptors, so that it is what was opened that has them.
+ * read: 1 it is marked, 0 it isn't, -1 it can't be known. set: the folder and all that is in it, on its own disk and never through a link; -1 when
+ * one thing couldn't be marked, and then nothing of it may be opened. one: that file or folder only */
+#define FS_MARKS 4
+typedef struct { char v[FS_MARKS][256]; ssize_t n[FS_MARKS]; int on; } FsMarks;
+int fsops_marks_read(int fd, FsMarks *m);
+int fsops_marks_set(int dir, const FsMarks *m);
+int fsops_marks_one(int fd, const FsMarks *m);
 int fsops_stat(const char *target, int writable_root, FsStat *o);  /* 0, or -1 (errno) */
 void fsops_user_name(uid_t u, char *out, size_t n);                /* "?" when unknown (thread-safe) */
 void fsops_group_name(gid_t g, char *out, size_t n);

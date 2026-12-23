@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "已取消：已完成的步骤完整且一致",
   "doc.badBlob": "文稿数据无效",
   "doc.itemCount": "介于 1 和 {max} 个项目之间",
+  "doc.markFailed": "此压缩包来自一台机器，无法将其中的内容标记为来自该机器，因此没有打开。",
   "doc.noHelper": "文稿辅助程序（lord-doc）不可用",
   "errno.E2BIG": "参数列表太长",
   "errno.EACCES": "权限被拒绝",

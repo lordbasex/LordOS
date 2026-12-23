@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Đã hủy: các bước đã làm đều hoàn chỉnh và nhất quán",
   "doc.badBlob": "Dữ liệu tài liệu không hợp lệ",
   "doc.itemCount": "Từ 1 đến {max} mục",
+  "doc.markFailed": "Tệp nén này đến từ một máy, và không thể đánh dấu nội dung của nó là đến từ đó. Tệp không được mở.",
   "doc.noHelper": "Trình trợ giúp tài liệu (lord-doc) không khả dụng",
   "errno.E2BIG": "Danh sách đối số quá dài",
   "errno.EACCES": "Từ chối quyền truy cập",

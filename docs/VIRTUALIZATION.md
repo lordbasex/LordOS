@@ -4393,8 +4393,9 @@ through qemu-guest-agent. Files arrive as hidden `.lordos-drop-*.part` files ren
   (`apps/files/quarantine.js`: `.deb`, `.rpm`, `.AppImage`, `.run`, `.flatpak(ref)`, `.snap`, `.desktop`, `.lpk`, `.exe`,
   `.msi`, `.bat`, `.cmd`, `.ps1`, `.jar`… and any program): it says so; Open With still opens it when the person picks an
   app. The marks follow a file Files copies (`fsops_copy_marks`) and everything extracted from a marked archive
-  (`lord.fs.inheritMarks` after `archive.extract`: extract, Quick Preview, opening an entry, dragging one out), so an
-  installer inside a zip from a machine is blocked the same way.
+  (`lord.doc.arcExtract` and `arcMark`: extract, Quick Preview, opening an entry), so an installer inside a zip from a machine,
+  or in a zip inside that one, is blocked the same way. lord-server marks the folder it opened, by its descriptor; when something
+  of it can't be marked, extracting fails and nothing of it is opened (an archive with no mark isn't affected).
 - *Drag out:* a received file in the panel can be dragged onto a folder in Files (it is copied there with its marks, still
   0600) or onto an app that takes files. **Not built:** dragging straight out of a guest's own window or an apps-mode
   window: the guest's drag isn't visible to its tools on either system (Linux: a DnD source isn't readable from outside

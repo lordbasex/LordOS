@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Geannuleerd: de stappen die al zijn uitgevoerd zijn volledig en consistent",
   "doc.badBlob": "Ongeldige documentgegevens",
   "doc.itemCount": "Tussen 1 en {max} items",
+  "doc.markFailed": "Dit archief kwam van een machine en de inhoud kon niet als zodanig worden gemarkeerd. Het is niet geopend.",
   "doc.noHelper": "Het documenthulpprogramma (lord-doc) is niet beschikbaar",
   "errno.E2BIG": "Argumentenlijst te lang",
   "errno.EACCES": "Toegang geweigerd",

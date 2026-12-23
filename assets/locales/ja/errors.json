@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "キャンセルしました：完了した手順はすべて完全で一貫しています",
   "doc.badBlob": "無効な文書データ",
   "doc.itemCount": "1～{max} 個の項目",
+  "doc.markFailed": "このアーカイブはマシンから届きましたが、中身にそのことを示す印を付けられませんでした。開きませんでした。",
   "doc.noHelper": "文書ヘルパー（lord-doc）を利用できません",
   "errno.E2BIG": "引数リストが長すぎます",
   "errno.EACCES": "アクセスが拒否されました",

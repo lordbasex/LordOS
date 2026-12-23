@@ -215,6 +215,7 @@
   "disk.resize.cancelled": "Kinansela: kumpleto at magkakatugma ang mga hakbang na nagawa na",
   "doc.badBlob": "Di-wastong data ng dokumento",
   "doc.itemCount": "Mula 1 hanggang {max} item",
+  "doc.markFailed": "Galing sa isang makina ang archive na ito, at hindi namarkahan na doon galing ang laman nito. Hindi ito binuksan.",
   "doc.noHelper": "Hindi available ang document helper (lord-doc)",
   "errno.E2BIG": "Masyadong mahaba ang listahan ng argument",
   "errno.EACCES": "Tinanggihan ang pahintulot",
