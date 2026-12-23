@@ -630,7 +630,7 @@ static void learn(Op *o) {
     if (memcmp(&c, &was, sizeof c)) safeconf_set(&c);
 }
 
-/* the answer of a request that went well, as sdk/safe.js has it: every text in it is quoted here, where it is written */
+/* the answer of a request that went well, as sdk/safenative.js has it: every text in it is quoted here, where it is written */
 static char *done_json(const Op *o) {
     static const char *const kinds[] = { "", "password", "key", "recovery" };
     const Answer *a = &o->ans;

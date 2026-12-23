@@ -25,3 +25,20 @@ build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h 
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-srv-test
+# the two things the isolated Passwords app may do about safes
+build/brokersafe-test: tests/brokersafe_test.c src/sec/brokersafe.c src/sec/brokersafe.h src/sec/json.c src/sec/broker.h src/sec/broker_int.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/brokersafe_test.c src/sec/brokersafe.c src/sec/json.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/brokersafe-test
+# the whole of it with a real kernel, as root in a throwaway virtual machine (tests/safe_e2e.sh): every object of lord-server,
+# its main renamed, and the root actions with their test hook. Never run by `make test`, never installed
+build/obj/safe-e2e/safe_admin.o: src/disk/safe_admin.c $(HDR)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -c -o $@ $<
+build/obj/safe-e2e/main.o: build/obj/main.o
+	@mkdir -p $(dir $@)
+	objcopy --redefine-sym main=lord_server_main $< $@
+build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfido build/luks2-test build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o src/safe/safe.h
+	$(CC) $(CPPFLAGS) -DSAFE_TEST $(CFLAGS) $(WARN) -std=c11 $(LDFLAGS) -Wl,--wrap=pthread_create -o $@ tests/safe_e2e.c build/obj/safe-e2e/main.o build/obj/safe-e2e/safe_admin.o \
+	    $$(tr ' ' '\n' < build/lord-server.objs | grep -vx -e build/obj/main.o -e build/obj/disk/safe_admin.o) $(LDLIBS)

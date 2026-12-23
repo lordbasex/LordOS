@@ -1,6 +1,6 @@
 /* brokersafe.c — safes for the isolated Passwords app (brokersafe.h; AGENTS.md "2026-12-23, Safes": S5 and "Passwords").
  *
- *   BOP_SAFE   "rows"                 → the list the desktop last published (sdk/safe.js: path, name, where, state)
+ *   BOP_SAFE   "rows"                 → the list the desktop last published (sdk/safenative.js: path, name, where, state)
  *              "ask\0kind\0path"      → "1" the desktop was asked, "0" not. kind: new, open, close, show, ways, closing. path: one of
  *                                       the list's, "" for new
  *   event "safes"                     the list changed
@@ -11,7 +11,6 @@
 #include "broker.h"
 #include "broker_int.h"
 #include "json.h"
-#include "../hands/hands.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,7 +63,7 @@ void brokersafe_handle(int conn, int fd, uint32_t reqid, const char *payload, ui
     if (!p || memchr(p, 0, (size_t)(end - p)) || end - p > 4095) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
     for (int i = 0; kinds[i]; i++) ok |= !strcmp(k, kinds[i]);
     if (!ok) { brokersrv_reply(fd, reqid, BST_ERROR, NULL, 0, -1); return; }
-    if (hands_delivering() || hands_agent_owns_input()) { brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); return; }
+    if (brokersrv_hands_owns()) { brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); return; }
     char *path = malloc((size_t)(end - p) + 1);
     if (path) { memcpy(path, p, (size_t)(end - p)); path[end - p] = 0; }
     int fits = path && !want.path && asker && (!strcmp(k, "new") ? !path[0] : listed(path));

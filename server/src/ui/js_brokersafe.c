@@ -1,4 +1,4 @@
-/* js_brokersafe.c — the two calls of lord.safe the Passwords app has (sdk/safe.js APP_CALLS), through the broker (BOP_SAFE):
+/* js_brokersafe.c — the two calls of lord.safe the Passwords app has (sdk/safenative.js APP_CALLS), through the broker (BOP_SAFE):
  *   rows()            → the JSON list the desktop last published
  *   ask(kind, path)   → bool: the desktop was asked for that sheet
  * lord-server checks who asks (sec/brokersafe.c); no other app's `lord` has them at all. */

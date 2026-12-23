@@ -1,4 +1,4 @@
-/* safe.h — safes in lord-server (docs/ENCRYPTED-DISKS.md part A; sdk/safe.js has the contract of lord.safe, ui/js_safe.c the
+/* safe.h — safes in lord-server (docs/ENCRYPTED-DISKS.md part A; sdk/safenative.js has the contract of lord.safe, ui/js_safe.c the
  * natives). It puts the three processes together: it opens the file as the person, hands lord-vault its descriptor and the
  * writing end of a pipe, and the root helper the reading end, which it never reads itself. The volume key is never here.
  *

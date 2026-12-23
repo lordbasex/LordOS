@@ -1,4 +1,4 @@
-/* js_safe.h — lord.safe: safes, for the desktop's own context (safe/safe.h, sdk/safe.js). */
+/* js_safe.h — lord.safe: safes, for the desktop's own context (safe/safe.h, sdk/safenative.js). */
 #ifndef LORD_UI_JS_SAFE_H
 #define LORD_UI_JS_SAFE_H
 

@@ -1,5 +1,5 @@
 /* js_safe.c — lord.safe, the desktop's natives for safes (docs/ENCRYPTED-DISKS.md part A). The contract, with every member,
- * answer and event, is sdk/safe.js's; the work is safe/safe.c's.
+ * answer and event, is sdk/safenative.js's; the work is safe/safe.c's.
  *
  * Only the desktop's own context has it: not an isolated app (Passwords gets rows and ask through the broker, sec/brokersafe.c),
  * not a community theme's (jst_policy has no rule for it: refused), not the login screen. A password, a PIN or a typed recovery
@@ -206,7 +206,7 @@ static const JSCFunctionListEntry funcs[] = {
 };
 
 void js_safe_register(JSContext *c, JSValue lord) {
-    if (safe_start(js_safe_event)) return;                    /* sdk/safe.js: without lord.safe nothing of safes shows */
+    if (safe_start(js_safe_event)) return;                    /* sdk/safenative.js: without lord.safe nothing of safes shows */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
     JS_SetPropertyStr(c, lord, "safe", o);

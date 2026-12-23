@@ -2209,6 +2209,22 @@ case $? in
     77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
     *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
 esac
+# a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
+# and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
+build/safe-vault-e2e >"$T/out" 2>&1
+case $? in
+    0) ok "safe-vault-e2e" ;;
+    77) skip "safe-vault-e2e" "build/lord-vault" ;;
+    *) bad "safe-vault-e2e"; tail -20 "$T/out" ;;
+esac
+if have node; then
+    node tests/safe_native_test.mjs >"$T/out" 2>&1
+    case $? in
+        0) ok "safe-native-test (sdk/safenative.js and lord-server's lord.safe)" ;;
+        77) skip "safe-native-test" "sdk/safenative.js (the screens of safes)" ;;
+        *) bad "safe-native-test (sdk/safenative.js and lord-server's lord.safe)"; tail -20 "$T/out" ;;
+    esac
+fi
 build/luks2-sandbox-test >"$T/out" 2>&1
 case $? in
     0) ok "luks2-sandbox-test" ;;
