@@ -12,7 +12,7 @@ any folder later; and today's vault can be turned into a `.kdbx` and moved.
 
 | Question | Proposal |
 |---|---|
-| Format | KDBX 4.1. New files: ChaCha20, gzip, Argon2id. A file made elsewhere keeps its own settings |
+| Format | KDBX 4.1. New files: AES-256, gzip, Argon2id. A file made elsewhere keeps its own settings |
 | What opens it everywhere | The password, or password and key file. That is all KeePassXC needs |
 | Security key and recovery key | They stay. They are kept **in the file's own public part**, where KeePassXC ignores them and keeps them (section 4) |
 | Our item types | An entry KeePassXC can read, plus a small note of ours in its custom data (section 3) |
@@ -453,7 +453,7 @@ the most.
 
 | | `.lvault` | `.kdbx` | |
 |---|---|---|---|
-| Cipher | XChaCha20-Poly1305 | ChaCha20 (or AES-256) and HMAC-SHA-256, new keys at each save | the same in practice |
+| Cipher | XChaCha20-Poly1305 | AES-256 in CBC (or ChaCha20) and HMAC-SHA-256, new keys at each save | the same in practice |
 | Changes detected | the whole file | the whole file; tested: every byte and every cut | the same |
 | Password derivation | Argon2id, up to 256 MiB, tuned to 0.7 s | Argon2id 64 MiB by default, so that phones can | **weaker** by default; it can be raised. The security key waits for it too, about half a second more than today |
 | Work at each save | none | one derivation | slower, and hidden from view |
@@ -464,10 +464,14 @@ the most.
 | Other programs | none open it | any KeePass program | what was asked. It also means that what they do with the open vault isn't in our hands |
 | An old version in place of a new one | not detected | not detected | the same |
 
-**Defaults for a new file:** ChaCha20 (it is constant time in our code, where our AES isn't, and it is faster: a vault
-of 10,000 items is written in 105 ms and opened in 82 ms, on the maintainer's computer and without the derivation),
-gzip, Argon2id with **64 MiB, 4 lanes and as many passes as take about half a second here, never under 3**: the second
-option RFC 9106 recommends [11]. On that computer, 64 MiB takes 113 ms with 3 passes and 295 with 8. "Only on
+**Defaults for a new file:** AES-256 in CBC. The first design said ChaCha20; it changed on 2026-12-23 for what
+section 13 says about another program saving those files: this format was chosen so that other programs work with it. The whole file is
+encrypted and decrypted with the processor's AES instructions (`aes256_cbc` in `vcrypto.c`: AES-NI, and 64-bit ARM's
+cryptography extension), which have no table to time. **Without them** (a Raspberry Pi 4, very old PCs) it is done with tables,
+whose timing another program on the same computer could try to measure while the vault is saved or opened; the key is a new one
+each time. ChaCha20 stays for the files that have it: one made elsewhere, or a vault made here before, keeps its cipher. A vault of 10,000
+items is written in 82 ms and opened in 46, on the maintainer's computer and without the derivation. Then gzip, Argon2id with **64 MiB, 4 lanes and as many passes as take about half a second here, never under 3**: the second
+option RFC 9106 recommends [11]. On the maintainer's computer, 64 MiB takes 113 ms with 3 passes and 295 with 8. "Only on
 computers" in Settings goes to 256 MiB. KeePassXC warns that a phone takes two to four times longer [4]. A file made
 elsewhere isn't changed.
 
@@ -532,6 +536,14 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 | By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
 | Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
+
+| AES-256-CBC (`build/aescbc-test`): the vectors of NIST SP 800-38A, and the instructions against the tables over 400 random lengths; the fuzzer writes each file one way and reads it the other | 7 of 7; the same on ARM under `qemu-aarch64`, not on a real one |
+
+**Observed in `keepassxc-cli` 2.7.10** (Debian 13): on a file whose cipher is ChaCha20, some of its own saves fail with "Cannot
+process 0 length data", and the file stays as it was. 4 of 4,000 `add` failed on a file made here with ChaCha20, and none of
+4,000 on the same file with AES-256; it was first seen in a file both programs were saving in turns. Its `db-create` makes
+AES-256 files; its user guide doesn't say which cipher is the default. Only the command line was tried, not its window. Its other
+refusal, "Database file has unmerged changes", is its own protection: it saw that the file had changed since it read it.
 
 A file someone sends, with its password, is hostile input. The security review of this code found two ways to make a small
 one take a lot, and looking for more of the same found others. The size of a compressed part is now checked before it is

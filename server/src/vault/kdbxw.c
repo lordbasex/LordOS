@@ -866,7 +866,7 @@ int kdbxw_new(KdbxDoc *d, const char *name, int64_t now) {
     static const char *const prot[] = { "ProtectTitle", "False", "ProtectUserName", "False", "ProtectPassword", "True",
                                         "ProtectURL", "False", "ProtectNotes", "False", NULL };
     memset(d, 0, sizeof *d);
-    d->cipher = KDBX_CHACHA20;
+    d->cipher = KDBX_AES256;
     d->gzip = 1;
     d->minor = 1;
     d->kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 3, 65536, 4 };
@@ -1133,7 +1133,7 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
     Buf h = { .max = 64u << 20 };
     size_t kdf = 0, kdflen = 0;
     const uint8_t *seed = NULL, *iv = NULL;
-    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32], iv[16]; Sha512 s5; Sha256 s2; Aes a; } *k = sm_alloc(sizeof *k);
+    struct { uint8_t tk[32], mk[32], hk[64], bk[64], mac[32], iv[16]; Sha512 s5; Sha256 s2; } *k = sm_alloc(sizeof *k);
     char err[32] = "";
     static const char *const known[] = { "memory", "too-big", NULL };
     KdbxReady *rd = d->ready;
@@ -1159,7 +1159,7 @@ static const char *seal(const KdbxDoc *d, const uint8_t comp[32], Buf *plain, Bu
         put(plain, pad, m);
         memcpy(k->iv, iv, 16);
         if (plain->bad) { bad = plain->bad; goto out; }
-        if (aes_init(&k->a, k->mk, 256) || aes_cbc_encrypt(&k->a, k->iv, plain->p, plain->p, plain->n)) { bad = "memory"; goto out; }
+        if (aes256_cbc(1, k->mk, k->iv, plain->p, plain->p, plain->n)) { bad = "memory"; goto out; }
     }
     out->max = h.n + 64 + plain->n + (plain->n / BLOCK + 2) * 36;
     put(out, h.p, h.n);

@@ -35,7 +35,9 @@ static void again(KdbxDoc *d) {
     if (r && (!strcmp(err, "too-big") || !strcmp(err, "bad-kdf"))) return;
     if (r) fprintf(stderr, "write: %s\n", err);
     NEED(!r);
+    aes_hw_off = !aes_hw_off;                                /* written one way, read the other */
     r = kdbxw_open(&b, f, n, COMP, err, sizeof err);
+    aes_hw_off = !aes_hw_off;
     if (r) fprintf(stderr, "open: %s\n", err);
     NEED(!r);
     r = kdbxw_equal(d, &b, where, sizeof where);
@@ -91,7 +93,9 @@ static void calls(In in) {
     KdbxDoc d;
     char a[64], b[64];
     small(&d);
-    d.cipher = take(&in) & 1;
+    uint8_t cw = take(&in);
+    d.cipher = cw & 1;
+    aes_hw_off = cw >> 1 & 1;                                /* the processor's AES or the tables */
     d.gzip = take(&in) & 1;
     for (int steps = 0; in.n && steps < 400; steps++) {
         uint8_t op = take(&in), r = take(&in);

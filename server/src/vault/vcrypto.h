@@ -20,6 +20,11 @@ void aes_wipe(Aes *a);
 /* CBC without padding: len a multiple of 16 (in and out may be the same buffer). iv is updated. */
 int  aes_cbc_encrypt(const Aes *a, uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len);
 int  aes_cbc_decrypt(const Aes *a, uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len);
+/* AES-256-CBC (enc: 1 or 0; in and out may be the same) with the processor's AES instructions when it has them (aes_hw), and with
+ * the functions above otherwise: a whole file's. -1: len isn't of whole blocks */
+int  aes256_cbc(int enc, const uint8_t key[32], const uint8_t iv[16], const uint8_t *in, uint8_t *out, size_t len);
+int  aes_hw(void);
+extern int aes_hw_off;                                    /* 1: as if it hadn't (tests) */
 /* Strips PKCS#7 padding from an already decrypted block: unpadded length or -1 if invalid. */
 long pkcs7_unpad(const uint8_t *buf, size_t len);
 

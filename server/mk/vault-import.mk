@@ -24,6 +24,12 @@ build/kdbxw-arena-test: tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) $(KDBXW
 	@mkdir -p build
 	$(KDBXW_CC) -DKDBXW_ARENA -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o $@ tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) -lm -lpthread
 	./$@ || { rm -f $@; exit 1; }
+# AES-256-CBC with the processor's instructions and with the tables: published vectors, and one against the other
+build/aescbc-test: tests/aescbc_test.c src/vault/vcrypto.c src/vault/vcrypto.h src/pkg/crypto.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(KDBXW_SAN) -std=c11 -o $@ tests/aescbc_test.c src/vault/vcrypto.c src/pkg/crypto.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/aescbc-test
 # makes, rewrites and lists files for tests/kdbxw_cli.sh, which asks keepassxc-cli about them (run by tests/run_suites.sh)
 build/kdbxw-tool: tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR) src/vault/totp.h
 	@mkdir -p build

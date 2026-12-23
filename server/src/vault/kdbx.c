@@ -416,12 +416,7 @@ static uint8_t *decrypt(const Hdr *h, const uint8_t key[32], const uint8_t *ct, 
         *outlen = n;
         return out;
     }
-    Aes a;
-    uint8_t iv[16];
-    memcpy(iv, h->iv, 16);
-    aes_init(&a, key, 256);
-    if (n % 16 || aes_cbc_decrypt(&a, iv, ct, out, n)) { aes_wipe(&a); sm_free(out); *badpad = 1; return NULL; }
-    aes_wipe(&a);
+    if (aes256_cbc(0, key, h->iv, ct, out, n)) { sm_free(out); *badpad = 1; return NULL; }
     long m = pkcs7_unpad(out, n);
     if (m < 0) { sm_free(out); *badpad = 1; return NULL; }
     *outlen = (size_t)m;
