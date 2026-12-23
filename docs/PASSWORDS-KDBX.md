@@ -153,8 +153,10 @@ u8 count (at most 16), then for each way:
 - **The file's key** here is the 32 bytes KDBX calls the composite key: what comes out of the password and key file
   *before* Argon2. It doesn't change when another program saves the file.
 - **The ring key** is 32 random bytes. Each way opens the ring key; the ring key opens the file's key. A copy of it is
-  inside the encrypted part (custom data of the file). So changing the password needs no touch of every key and no new
-  recovery key: whoever has the vault open has the ring key, and wraps the new file's key again.
+  inside the encrypted part (custom data of the file). So a key can be added without touching the others, and when another
+  program changes the password, typing the new one once is enough for the other ways to work again.
+- **Taking something away makes a new ring key.** Whoever has an old copy of the file and the old password, or the lost
+  key, has the old ring key. If it stayed the same it would open everything saved later. See 4.3.
 - Wrapping is what `.lvault` does: XChaCha20-Poly1305, a key derived with BLAKE2b from the `hmac-secret` answer or from
   the 200 bits of the recovery key, bound to the id, the type, the flags, the salt and the credential.
 - The names people give their keys ("Blue YubiKey") are inside the encrypted part.
@@ -165,14 +167,38 @@ u8 count (at most 16), then for each way:
 
 | Case | What happens |
 |---|---|
-| Password changed in KeePassXC | The security key gives the old key and the file refuses it. Passwords says "The password was changed in another program. Type the new one once", and the other ways work again |
+| Password changed in KeePassXC | The security key gives the old key and the file refuses it. Passwords says "The password was changed in another program. Type the new one once", and the other ways work again. The ring key is the same: the keys aren't at hand to make another |
+| KeePassXC changes how much work a password takes | Nothing: the ways lead to the key before that work |
+| Someone changes or removes the block in the file | The file doesn't open, with the password either: KDBX signs its header. It is the same as changing any other byte, and the last copy here opens. It can't make another password or key work |
+| A program that has the password drops the block | Our copy puts it back. It is used only when the file has no block: one that is there and lacks a key is right, that key was taken off on another computer |
+| The file's block and our copy disagree | The file's is used, if the ring key inside the file opens it. If neither does, the ways are added again, and it is said |
 | A vault with no password, only a security key (possible today) | KDBX needs something: the recovery key is the file's password. In KeePassXC, that is what to type, as printed, with its dashes |
 | Password and key file together | KeePass's own way of adding them, so KeePassXC opens it with both |
 | A key file as an alternative to the password | One more way in `LordOS_Slots`. In KeePassXC, the password |
-| **A security key is lost or stolen** | *Remove* takes it off, makes a new ring key, asks for a touch of the others and gives a new recovery key. An old copy of the file still opens with the lost key and gives the file's key, so the sheet asks to change the password too. Today's `.lvault` has the same limit |
+| **A security key is lost or stolen** | *Remove*: 4.3 |
 
-The last row is worth its own line: the security key is *another* way in, not a second lock. Requiring both is what a
-password with a key file does.
+The security key is *another* way in, not a second lock. Requiring both is what a password with a key file does.
+
+### 4.3 Changing how it opens
+
+A new password, a way added or taken off, a new recovery key, the ways put right after another program changed the
+password, more work per try, and converting all go through one function each side of the same rule
+(`vault/vkdbx.c`, `change_keys` and `kd_create`): **everything or nothing**.
+
+1. The person shows who they are: the password, or a touch of a key the vault had when it was opened. A key added since
+   then doesn't count, so somebody who finds the vault open can't add theirs and go on from there.
+2. If something is taken away, each security key they want to keep is touched. The ones that aren't at hand are dropped,
+   and the sheet says which before going on. There is always a new recovery key.
+3. The new file is written beside, read back from the disk, opened with the new password and with each way, and
+   compared. Then it takes the vault's place in one rename.
+4. Only then is the answer given and the recovery key shown. If it was never seen (a power cut), the next unlock says so
+   and offers another.
+
+It never waits: with the disk missing, or with changes from outside to take in first, it is refused. Any failure leaves
+the file, our copy and what is open as they were.
+
+**What no one can prevent:** a copy of the file made before still opens with the old password or the removed key. The
+sheet says it. The older copies LordOS kept are removed, except those of 6.5, which are told.
 
 ## 5. The session keyring stays
 
@@ -199,19 +225,19 @@ the bytes are encrypted before they reach it. This is how a vault is imported an
 1. `lord-server` makes an anonymous memory file and hands it over. `lord-vault` writes the whole `.kdbx` in it, opens it
    again, compares it with what is in memory, and answers with its size and SHA-256.
 2. `lord-server` seals it, checks both, and that it begins like a KDBX 4 file.
-3. It writes `.<name>.lordos-tmp` in the same folder (new, only the person can read it) and syncs it to the disk.
+3. It writes `<name>.lordos-tmp` in the same folder (new, only the person can read it) and syncs it to the disk.
 4. It **swaps** the two names in one step and looks at what came out. If that isn't the file Passwords last read or
    wrote, someone changed it in between: nothing is lost, the two are merged (section 7) and saved again.
-5. It syncs the folder. The version that came out goes to `~/.local/share/lordos/vault/kept/`, which holds the last
-   three. For a vault inside a safe, it stays beside it as `.bak`: nothing leaves the safe.
+5. It syncs the folder. The last four versions, the one of now included, are kept in `v-<id>/kept` (6.5). For a vault
+   inside a safe, they will have to stay in the safe.
 
 A power cut leaves either the old file or the new one, whole, and at most a leftover temporary file, removed next time.
 Disks that can't swap names use rename after a last check, with a gap of microseconds. Which ones can is measured in
 stage 2.
 
 **Each save derives the key again**, because the format asks for a new salt every time [1]; KeePassXC does the same. It
-is done in its own thread, for the *next* save, as soon as the vault opens, so pressing Save doesn't wait. Changes made
-within a second go in one write.
+is done in its own thread, for the *next* save, as soon as the vault opens, so pressing Save doesn't wait. Two saves in
+less than half a second do wait: a change is never answered as saved before it is.
 
 ### 6.2 Which places
 
@@ -246,19 +272,61 @@ folder and are merged when the disk is back.
 
 ### 6.4 Protecting it from other apps
 
-`fsops_protected` covers our folder only. The chosen file, its temporary and its `.bak` join the list of protected
-files that already exists for `terminal.json`, so no LordOS app or theme can change, move or delete it. Two effects to
-know:
+One function answers "is this the vault, or does it hold it?" (`fsops_vault`, `fsops_vault_holds`). It goes by what the
+file is (device and inode) and by its name, so a link, another name of the same file or `V.KDBX` on a FAT stick don't get
+past it. Every way to a file asks it:
 
-- Files can't rename or delete it **nor the folders it is in**. It says "This folder has your Passwords vault. Move it
-  from Passwords".
-- Folders holding a protected path can't be lent to a Flatpak app, a machine or the network. With the vault in
-  Documents, Documents couldn't be shared. This is why a folder of its own is suggested, and the sheet says it before
-  choosing another.
+| Way | What happens with the vault's file, its temporary, and LordOS's own vault folder |
+|---|---|
+| Files and `lord.fs`: read, write, open, preview, thumbnail | Refused. The name, size and dates are told: Files shows the folder it is in |
+| Rename, move, Trash, delete | Refused, for the file and for the folders it is in |
+| Copy | The file is refused. **A folder that holds it is copied without it, and Files says so.** Today a `.lvault` could be copied by hand; the way to have a copy is Passwords → Export |
+| The system's Open and Save dialog of another app, and a photo's or video's | Refused (`brokersrv_pick_path`) |
+| Folders lent to Flatpak apps | A folder that holds it isn't lent |
+| Folders shared with a machine | Refused when the machine can write. **When it can only read: not yet** (section 12) |
+| Folders shared on the network | Not in LordOS yet. The question to ask is the same |
+| An AI agent (Hands) | Passwords is the person's alone, and choosing where the vault goes is refused on its input |
 
 It doesn't stop a Linux program the person runs, which can delete anything of theirs, the vault included; it can't read
-it. The three kept versions are for that day. Where the vault is, is written in LordOS's vault folder, so an app can't
-point Passwords at another file.
+it. The kept versions are for that day.
+
+### 6.5 What is kept here, and what can be removed
+
+Each vault has an **identity**: 16 random bytes inside its encrypted part (`LordOS_Vault`). What LordOS keeps of it is in
+`~/.local/share/lordos/vault/v-<identity>/`: the last versions (`kept`), changes that couldn't be saved yet
+(`pending….kdbx`, encrypted with the vault's key), and a copy of the wrapped keys (`ways`). Nothing outside that folder
+is read, joined or removed for it.
+
+| | |
+|---|---|
+| A file another program made | It is given an identity here when first opened, and has it inside from its first save. If another file is put in its place before that, it isn't the same one |
+| The same vault in two places | It is one vault. LordOS keeps the one it was last told to; the other file is a copy, left alone. Changes that waited go to the one it keeps |
+| An old copy put back, from a backup | What waited is joined. The later version LordOS had is set apart (`later-…`), isn't counted among the last ones, and can be opened |
+| Changes of another vault that were never saved | Never joined or removed. The person is told, with the file's name |
+| A file that asks for something to be removed | Nothing in a file can. The note that a cleaning is due is in our folder |
+
+**Every operation of `vkdbx.c`, `vplace.c` and `vfile.c` that removes, overwrites or renames a file.** The rule: no
+secret that is only there.
+
+| What | When | Why nothing is lost |
+|---|---|---|
+| The vault, swapped with the new version (`save`) | The version that comes out is the one last read or saved | It goes to `kept` before the temporary is removed. If it is another program's, it goes back and is merged |
+| The same on a disk that can't swap (FAT) | Looked at just before | The known version is in `kept` first. A program that writes in that very instant is overwritten: **the only gap, and it can't be closed on those disks** |
+| A temporary left by a cut (`tmp_settle`) | No swap was under way, or it is what was being written, or the version before | Otherwise it is another program's: put back in its place, or left with a name the person sees |
+| A new file (`new`) | Never over one that is there | |
+| A new file that didn't pass its check (`undo`) | It has exactly what we wrote, and isn't the vault yet | The vault is still the one of before |
+| The vault's old place, after moving (`use`, "drop") | Its bytes are the ones read back from the new place | They are also in `kept`, with the `.bak` |
+| The vault from before a conversion (`old-delete`) | The person asks and confirms, and the one of now is there | It is what they asked |
+| The oldest of `kept`, over four | A newer version was just kept | Each was the base of the next. A later version than one put back is set apart and not counted |
+| `kept`, after taking away a password or a key (`forget`) | Only this vault's, and only when the version of now is among them | It is what they asked. One set apart as later stays, and is told |
+| `pending….kdbx` overwritten | By the open vault that wrote it | All of it is in the new one |
+| `pending….kdbx` removed | The vault's file, read again, holds the same as what is open, which has it joined | It is in the file |
+| Our copy of the ways, removed | It can't be rewritten and is of another ring key | It isn't a secret of the person's, and it is wrong |
+| The note of a cleaning; the note of a swap; the note of the place | When done; the place, by writing another first | They hold no secret |
+| `mail-….lvault`, after a conversion that failed | Made by that same conversion | The keys are in today's vault |
+| `.lvault` and its `.bak` (`vf_save`), as always | | The version before stays as `.bak` |
+
+Creating a vault never writes over one: a request could ask for it (`replace`), nothing used it, and it is gone.
 
 ## 7. Changed by another program
 
@@ -276,16 +344,16 @@ watch, check before saving, and check again at the swap.
 | Open, with changes | Same key | Merged, then saved |
 | Open | The key is another | "The password was changed in another program": asks for the new one, then merges |
 | Open or locked | Cut short or damaged | A service may be halfway: waits and tries again. **Nothing is written over it.** Then offers the last copy, or saving under another name |
-| Open or locked | It is an older version than the last one seen here | Says so, and merges: what is newer here stays |
+| Open or locked | It is an older version than the last one seen here | Says so. The later one is kept apart and can be opened (6.5) |
 
 **Merging** follows what KeePassXC and KeePass say they do [4][10], so the three agree: by UUID; the newest version of
-an entry wins whole and the other goes to its history; new ones are added; deletions follow `DeletedObjects`. LordOS
+an entry wins whole and the other goes to its history, with the past of both; new ones are added; deletions follow `DeletedObjects`. LordOS
 **asks** in two cases: both sides changed the same entry since they were last equal (it shows both, and suggests the
 newest), and the other side deleted something changed here. Before a merge, the file as it was goes to the kept
 versions.
 
-KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS remembers the last
-one it saw on this computer, and can only warn.
+KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS recognises one it
+had kept, says so, and keeps the later one apart (6.5).
 
 ## 8. First run and moving
 
@@ -375,7 +443,7 @@ the most.
 | Changes detected | the whole file | the whole file; tested: every byte and every cut | the same |
 | Password derivation | Argon2id, up to 256 MiB, tuned to 0.7 s | Argon2id 64 MiB by default, so that phones can | **weaker** by default; it can be raised. The security key waits for it too, about half a second more than today |
 | Work at each save | none | one derivation | slower, and hidden from view |
-| Changing the password | the key of the contents stays; an old copy and the old password give it | the file's key changes | **stronger** in KeePassXC's own terms; our other ways lead back to it until renewed (4.2) |
+| Changing the password | the key of the contents stays; an old copy and the old password give it | the file's key and the ring key change | **stronger**: an old copy and the old password open nothing saved later |
 | What the file shows without the key | dates, how many times it was saved, the ways to open **with their names**, how many attachments and how big | the settings of the cipher, how many ways to open and the credential ids | **reveals less** |
 | Attachments in memory | one at a time, when opened | all of them while it is open | **weaker**: a large vault passes the limit of locked memory |
 | Size | not compressed | compressed, so the size says a little about what is inside | slightly weaker; a random filler of up to 512 bytes, as KeePassXC adds one |
@@ -391,7 +459,8 @@ elsewhere isn't changed.
 
 ## 11. Approvals this needs
 
-In plain words. Nothing of this is built.
+Approved by the maintainer on 2026-12-23, except **K7**: Mail's private keys stay in a small `.lvault` of their own,
+`mail-<id>.lvault`, opened by a random key that is inside the `.kdbx`. K8 waits for safes.
 
 | | What | Why |
 |---|---|---|
