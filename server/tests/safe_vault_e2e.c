@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -136,6 +137,24 @@ int main(void) {
     if (!vc_available()) { printf("safe-vault-e2e: skipped: needs build/lord-vault\n"); return 77; }
     vc_set_safe_hook(on_safe);
     const off_t SIZE = 64 << 20;
+
+    /* the software key keeps nothing of this process's open, or whoever waits for the end of a pipe here waits for ever; and unplugged, it goes:
+     * one that stayed took a whole processor until this test ended (2026-12-23: a suite that never did) */
+    {
+        int q[2];
+        pid_t k[2];
+        if (pipe2(q, O_CLOEXEC)) return 1;
+        int h = softfido_pair(NULL, K1, k);
+        close(q[1]);
+        struct pollfd e = { q[0], POLLIN, 0 };
+        check(poll(&e, 1, 2000) == 1, "a pipe of this process's is open in the key's");
+        close(h);
+        int there = 1;
+        for (int i = 0; i < 40 && there; i++) { usleep(50000); there = !kill(k[0], 0) || !kill(k[1], 0); }
+        check(!there, "unplugged, and it is still running");
+        if (there) { kill(k[0], SIGKILL); kill(k[1], SIGKILL); }
+        close(q[0]);
+    }
 
     /* made with a password */
     new_file(SIZE);

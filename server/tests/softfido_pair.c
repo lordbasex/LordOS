@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
@@ -24,6 +25,16 @@ static int soft_open(const char *path, int flags) { (void)path; (void)flags; ret
 #undef main
 #undef open
 
+/* nothing of the test's stays open in these processes, which exec nothing: a pipe's writing end here and whoever reads it never sees its end */
+static void only(int a, int b) {
+    int lo = a < b ? a : b, hi = a < b ? b : a;
+    if (lo > 3) syscall(SYS_close_range, 3u, (unsigned)lo - 1, 0);
+    if (hi > lo + 1) syscall(SYS_close_range, (unsigned)lo + 1, (unsigned)hi - 1, 0);
+    syscall(SYS_close_range, (unsigned)hi + 1, ~0u, 0);
+}
+static pid_t the_key;
+static void unplugged(void) { kill(the_key, SIGKILL); _exit(0); }      /* softfido.c only ends by a signal: it would read an end of file for ever */
+
 /* what the kernel's uhid does: events on one side, reports on the other */
 static void relay(int uhid, int hid) {
     for (;;) {
@@ -33,16 +44,16 @@ static void relay(int uhid, int hid) {
             struct uhid_event ev;
             memset(&ev, 0, sizeof ev);
             ssize_t r = read(hid, ev.u.output.data, 65);
-            if (r <= 0) _exit(0);                    /* the client let go of it: unplugged */
+            if (r <= 0) unplugged();                    /* the client let go of it: unplugged */
             ev.type = UHID_OUTPUT;
             ev.u.output.size = (uint16_t)r;
-            if (write(uhid, &ev, sizeof ev) < 0) _exit(0);
+            if (write(uhid, &ev, sizeof ev) < 0) unplugged();
         }
         if (p[0].revents) {
             struct uhid_event ev;
             ssize_t r = read(uhid, &ev, sizeof ev);
-            if (r <= 0) _exit(0);
-            if (ev.type == UHID_INPUT2 && write(hid, ev.u.input2.data, 64) < 0) _exit(0);
+            if (r <= 0) unplugged();
+            if (ev.type == UHID_INPUT2 && write(hid, ev.u.input2.data, 64) < 0) unplugged();
         }
     }
 }
@@ -53,7 +64,7 @@ int softfido_pair(const char *pin_, const char *seed, pid_t pid[2]) {
     fflush(NULL);
     if (!(pid[0] = fork())) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);
-        close(u[1]); close(h[0]); close(h[1]);
+        only(u[0], u[0]);
         uhid_end = u[0];
         char *a[8] = { (char *)"softfido", (char *)"--touches", (char *)"1" };
         int n = 3;
@@ -64,7 +75,8 @@ int softfido_pair(const char *pin_, const char *seed, pid_t pid[2]) {
     }
     if (!(pid[1] = fork())) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);
-        close(u[0]); close(h[0]);
+        the_key = pid[0];
+        only(u[1], h[1]);
         relay(u[1], h[1]);
     }
     close(u[0]); close(u[1]); close(h[1]);

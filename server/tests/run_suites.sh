@@ -2236,7 +2236,7 @@ case $? in
 esac
 # a safe's requests against the real lord-vault, with the software security key (the pretend root and kernel: build/safe-admin-test
 # and build/safe-srv-test, in their own rules; the real ones: tests/safe_e2e.sh, in a virtual machine)
-build/safe-vault-e2e >"$T/out" 2>&1
+timeout -k 5 300 build/safe-vault-e2e >"$T/out" 2>&1
 case $? in
     0) ok "safe-vault-e2e" ;;
     77) skip "safe-vault-e2e" "build/lord-vault" ;;
