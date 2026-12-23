@@ -1,7 +1,8 @@
 # Encrypted disks and safes (design)
 
-**Status: a proposal, waiting for the maintainer. Nothing here is built.** Asked for on 2026-12-23. Where this file and
-`AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of section 12 exists until it is recorded there.
+**Status: part A (safes) goes first, decided by the maintainer on 2026-12-23, and is in development. Parts B and C are a
+proposal. No release has any of it.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of
+section 12 exists until it is approved and recorded there.
 
 Three things, in this order, on one engine:
 
@@ -42,8 +43,8 @@ bundle* splits it in many small files so that backups copy only what changed.
 ## 3. The name
 
 Passwords already calls its own file "the vault" ("la bóveda" in Spanish), in dozens of texts. Two different things
-with one name would confuse people, and this one ends up in both apps. Proposed: **Safe** in English, **Caja fuerte** in
-Spanish, **Cofre** in Portuguese.
+with one name would confuse people, and this one ends up in both apps. Decided on 2026-12-23: **Caja fuerte** in Spanish,
+so **Safe** in English and **Cofre** in Portuguese.
 
 ## 4. What the person sees
 
@@ -187,8 +188,8 @@ want: the Help page says it.
 **Agents.** Creating, opening, changing how it opens and the recovery key are the person's alone, like Passwords. Hands
 can't do them. An agent that runs programs as the person can read an open safe, as in the table above.
 
-This is also why a safe doesn't replace the separate virtual machine for signing keys: during use, the keys would be in
-reach of everything the person runs.
+So a safe with keys in it protects them while it is closed. While it is open, every program the person runs can use them:
+it should be open only for as long as the work takes.
 
 ## 8. Part B: encrypted drives in Disks
 
@@ -263,13 +264,17 @@ without it.
 
 Each part ships by itself. Safes don't wait for the installer.
 
-## 14. Questions for the maintainer
+## 14. Decisions
 
-1. **The name:** Safe / Caja fuerte (recommended), or Vault / Bóveda, the word Passwords already uses?
-2. **The order:** safes, then drives, then the installer (recommended)?
-3. **Closing on screen lock:** off at first (recommended, because a locked screen often has work open), or on?
-4. **The recovery key:** always made (recommended), or may the person skip it?
-5. **A real YubiKey:** is there one for the tests? Without it, stage 2 can't finish.
+Taken by the maintainer on 2026-12-23: the name (section 3); safes first, before drives and the installer; the file may be
+kept in any folder of the person's; and a real YubiKey 5C NFC is available for the tests.
+
+Still open, with what is built unless the maintainer says otherwise:
+
+1. **Closing on screen lock:** off at first, because a locked screen often has work open.
+2. **The recovery key:** always made.
+3. **The exceptions S1 to S5** of section 12: until they are approved, only the parts that need none of them are written
+   (the LUKS2 format as a library with its tests, the screens against a stand-in, and stage 0 in a throwaway VM).
 
 ## 15. Not in this design
 
