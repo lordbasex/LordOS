@@ -45,7 +45,8 @@ void broadcast_event(const char *json);               /* to all channels */
 int  vault_save(Vault *v);                            /* VF_OK or error */
 void vault_lock(Vault *v);
 int  vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t errn);
-int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out);
+/* never over a vault that is there, whatever was true when it was asked for, unless replace says that the person asked for it */
+int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out, int replace);
 
 /* keyring (keyring.c) */
 /* 1 if it handled the op. own: lord-server's own C code (VW_SREQ on the system channel), the only one that may name a

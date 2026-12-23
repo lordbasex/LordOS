@@ -27,6 +27,7 @@ const char *vf_strerror(int e) {
     case VF_ECORRUPT: return "corrupt";
     case VF_ENOMEM: return "memory";
     case VF_ENOSLOT: return "no-slot";
+    case VF_EEXIST: return "exists";
     }
     return "error";
 }
