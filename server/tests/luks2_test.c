@@ -305,6 +305,22 @@ static void strange(void) {
     uint8_t *good = malloc(DISK);
     memcpy(good, d.b, DISK);
 
+    /* the safe's id is text of the file's, and it is shown, compared and kept outside: only the form every tool writes */
+    static const char *const ids[] = { "", "%", "0123456789012345678901234567890123456%@", "11111111-2222-4333-8444-55555555555", "11111111-2222-4333-8444-5555555555555",
+        "11111111-2222-4333-8444-55555555555g", "11111111_2222-4333-8444-555555555555", "111111112222-4333-8444-5555555555555", "11111111-2222-4333-8444-5555555555\"}", "11111111-2222-4333-8444-555555555555", "ABCDEFAB-2222-4333-8444-55555555ABCD" };
+    for (size_t i = 0; i < sizeof ids / sizeof *ids; i++) {
+        for (int c = 0; c < 2; c++) { memset(d.b + c * HS + 168, 0, 40); memcpy(d.b + c * HS + 168, ids[i], strlen(ids[i])); }
+        put_json(&d, js, 3, 9);
+        int e = load_err(&d, &why), good_id = i >= sizeof ids / sizeof *ids - 2;
+        check(good_id ? e == LUKS2_OK : e == LUKS2_EUNSUP && why && !strcmp(why, "uuid"), ids[i]);
+        memcpy(d.b, good, DISK);
+    }
+    /* 40 characters without an end */
+    for (int c = 0; c < 2; c++) memset(d.b + c * HS + 168, 'a', 40);
+    put_json(&d, js, 3, 9);
+    check(load_err(&d, &why) == LUKS2_EUNSUP && why && !strcmp(why, "uuid"), "an id without an end");
+    memcpy(d.b, good, DISK);
+
     static const struct { const char *a, *b; int err; const char *why; } t[] = {
         { "\"type\":\"crypt\"", "\"type\":\"linear\"", LUKS2_EUNSUP, "segment-type" },
         { "\"iv_tweak\":\"0\",\"encryption\":\"aes-xts-plain64\"", "\"iv_tweak\":\"0\",\"encryption\":\"serpent-xts-plain64\"", LUKS2_EUNSUP, "cipher" },

@@ -6,6 +6,11 @@
 #include "disk/fstool.h"
 
 #include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -13,6 +18,7 @@
 #include <string.h>
 
 static int fails, total;
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 
 /* ---- what safe_admin.c needs of the rest of the helper ---- */
@@ -26,12 +32,13 @@ void admin_say(const char *kind, const char *fmt, ...) {
     snprintf(said, sizeof said, "%s %s", kind, t);
     strncat(all_said, said, sizeof all_said - strlen(all_said) - 1);
 }
-int admin_request_fd(void) { return -1; }
+static int key_pipe = -1;
+int admin_request_fd(void) { int f = key_pipe; key_pipe = -1; return f; }
 int admin_parent_gone(void) { return 0; }
 int fstool_run(const char *p, const char *const a[], const char *d, const char *i, char *c, size_t n, int q) { (void)p; (void)a; (void)d; (void)i; (void)c; (void)n; (void)q; return -1; }
 
 /* ---- the pretend kernel ---- */
-enum { F_FILE = 10, F_LOCK, F_LOOP, F_DEV };
+enum { F_SAFEFILE = 10, F_SAFELOCK, F_LOOP, F_DEV };
 typedef struct { int used, opened, mounted, deferred, table, live, held; char name[96], uuid[128]; unsigned minor; } Map;
 static Map map[32];
 static struct {
@@ -59,14 +66,14 @@ static void settle(void) {
     if (!K.loop_fd && !map[0].table) K.loop = 0;             /* autoclear */
 }
 
-static int o_open(const AdminReq *r, const char *p) { (void)r; (void)p; if (fail("open")) return -EIO; if (K.missing) return -ENOENT; if (K.link) return -ELOOP; K.file_open = 1; return F_FILE; }
+static int o_open(const AdminReq *r, const char *p) { (void)r; (void)p; if (fail("open")) return -EIO; if (K.missing) return -ENOENT; if (K.link) return -ELOOP; K.file_open = 1; return F_SAFEFILE; }
 static int o_stat(int fd, unsigned *a, unsigned *b, uint64_t *i, uint64_t *s, unsigned *u, int *reg) {
     (void)fd; if (fail("stat")) return -EIO;
     *a = K.maj; *b = K.min; *i = K.ino; *s = K.size; *u = K.uid; *reg = K.regular; return 0;
 }
 static int o_local(int fd) { (void)fd; return K.local; }
 static int o_inside(unsigned a, unsigned b) { (void)a; (void)b; return K.inside; }
-static int o_lock(void) { if (fail("lock")) return -EIO; K.lock = 1; return F_LOCK; }
+static int o_lock(unsigned uid) { check(uid == 1000, "whose lock"); if (fail("lock")) return -EIO; K.lock = 1; return F_SAFELOCK; }
 static int o_list(unsigned uid, SafeId *ids, int max) {
     int n = 0;
     for (int i = 0; i < 32; i++) { unsigned u; SafeId d; if (map[i].used && !safedm_parse(map[i].uuid, &u, &d) && u == uid) { if (n < max) ids[n] = d; n++; } }
@@ -135,7 +142,7 @@ static int o_own(const char *d) { (void)d; return fail("own") ? -EIO : 0; }
 static int o_mounts(unsigned mi, const char *user, char *d, size_t n) { (void)user; d[0] = 0; if (mi != 5 || !map[0].mounted) return 0; snprintf(d, n, "%s\n", K.mounted_at); return 1; }
 static int o_umount(const char *d) { check(!strcmp(d, K.mounted_at), "%s", d); note_("umount"); if (K.busy) return -EBUSY; map[0].mounted = 0; K.mounted_at[0] = 0; settle(); return 0; }
 static void o_rm(const char *d) { check(!strcmp(d, K.point), "rmdir %s", d); K.point[0] = 0; }
-static void o_close(int fd) { if (fd == F_FILE) K.file_open = 0; if (fd == F_LOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; settle(); }
+static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
 static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_lock, o_list, o_loop, o_create, o_load, o_dopen, o_remove, o_resume, o_status, o_key,
@@ -165,7 +172,7 @@ int main(void) {
     /* it opens, and in this order */
     reset();
     check(!strcmp(ask(OLD), "OK /media/ana/Papers"), "%s", said);
-    check(!strcmp(K.log, "open stat lock loop create key add load dev promise drop resume e2fsck mkpoint mount "), "%s", K.log);
+    check(!strcmp(K.log, "open stat key lock loop create add load dev promise drop resume e2fsck mkpoint mount "), "%s", K.log);
     check(!strcmp(K.params, "aes-xts-plain64 :64:logon:lordsafe:lordos-safe-8.1.4242 0 7:3 0 1 sector_size:4096"), "%s", K.params);
     check(!strstr(K.params, "discard"), "no discards: not approved");
     check(K.loop_off == 16777216 && K.loop_len == 1056964608, "the loop device starts at the data");
@@ -328,6 +335,34 @@ int main(void) {
     }
     /* the key is in nothing that was said or passed on */
     check(!strstr(all_said, "0123456789abcdef") && !strstr(K.params, "0123456789abcdef"), "the key was written somewhere");
+
+    /* the real ones: the key is read against one clock, however slowly it is fed, and one person's lock is not another's */
+    uint8_t k[64];
+    double took;
+#define KEYFED(want, ...) do { int p[2]; if (pipe2(p, O_CLOEXEC)) return 1; fflush(NULL); pid_t c = fork(); if (!c) { close(p[0]); __VA_ARGS__; _exit(0); } close(p[1]); \
+        key_pipe = p[0]; took = now_ms(); int r_ = safe_kernel.read_key(k); took = now_ms() - took; check(r_ == (want), "read_key %d", r_); kill(c, SIGKILL); waitpid(c, NULL, 0); } while (0)
+#define FEED(n) do { if (write(p[1], KEY, n) < 0) _exit(1); } while (0)
+    KEYFED(0, FEED(64));
+    check(!memcmp(k, KEY, 64) && took < 200, "the key");
+    KEYFED(0, FEED(10); usleep(20000); FEED(54));
+    KEYFED(-ETIMEDOUT, for (int i = 0; i < 40; i++) { FEED(1); usleep(50000); });       /* a byte now and then: SAFE_KEY_MS in all */
+    check(took >= SAFE_KEY_MS - 20 && took < SAFE_KEY_MS + 250, "one deadline for the whole key: %.0f ms", took);
+    KEYFED(-ETIMEDOUT, FEED(64); usleep(2000000));                                      /* the key, and its end never comes */
+    KEYFED(-EIO, FEED(63));
+    KEYFED(-E2BIG, FEED(64); FEED(1));
+    KEYFED(-EIO, (void)0);
+    int mine = safe_kernel.lock(1000), other, again;
+    took = now_ms();
+    other = safe_kernel.lock(1001);
+    check(mine >= 0 && other >= 0 && now_ms() - took < 100, "another person's lock is another one");
+    again = safe_kernel.lock(1000);
+    took = now_ms() - took;
+    check(again == -EBUSY && took < SAFE_LOCK_MS + 300, "the lock is waited for so long and no more: %d, %.0f ms", again, took);
+    close(mine); close(other);
+    again = safe_kernel.lock(1000);
+    check(again >= 0, "free again");
+    close(again);
+    unlink(SAFE_LOCK_DIR "/safe-1000.lock"); unlink(SAFE_LOCK_DIR "/safe-1001.lock");
 
     /* the closed list of tools */
     check(safedm_devname("dm-0") && safedm_devname("dm-12") && !safedm_devname("dm-") && !safedm_devname("dm-01") && !safedm_devname("dm-1p1") &&

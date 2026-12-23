@@ -3,7 +3,7 @@
  *
  * In a line that names something under /media/<user>/<disk>/, what comes after the disk is cut unless that disk is mounted now
  * and is not a safe's: a safe that has just closed looks like a disk that isn't there, so both are cut. The names have spaces,
- * so nothing says where a path ends: the rest of the line goes with it. */
+ * so nothing says where a path ends: the rest of the line goes with it, and "*" stands for it. */
 #ifndef LORD_SAFE_SAFEHIDE_H
 #define LORD_SAFE_SAFEHIDE_H
 
@@ -14,11 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SAFEHIDE_MARK "[inside a safe]"
-
 /* 1: base ("/media/ana/Papers", n bytes, as written) is a mounted disk that isn't a safe's. sys and proc: "/sys", "/proc" */
 static inline int safehide_plain_disk(const char *base, size_t n, const char *sys, const char *proc) {
-    char p[256], *line = NULL;
+    char p[512], *line = NULL;
     size_t cap = 0;
     int plain = 0;
     snprintf(p, sizeof p, "%s/self/mountinfo", proc);
@@ -51,10 +49,9 @@ static inline size_t safehide(char *line, size_t n, const char *sys, const char 
         if (!disk || disk == user || !disk[1]) continue;
         char *rest = strchr(disk + 1, '/');
         if (!rest || !rest[1] || safehide_plain_disk(p, (size_t)(rest - p), sys, proc)) continue;
-        size_t room = strlen(rest + 1), k = sizeof SAFEHIDE_MARK - 1 < room ? sizeof SAFEHIDE_MARK - 1 : room;
-        memcpy(rest + 1, SAFEHIDE_MARK, k);
-        rest[1 + k] = 0;
-        return (size_t)(rest + 1 + k - line);
+        rest[1] = '*';
+        rest[2] = 0;
+        return (size_t)(rest + 2 - line);
     }
     return n;
 }

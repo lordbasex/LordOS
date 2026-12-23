@@ -23,7 +23,7 @@ typedef struct {
     int (*stat_file)(int fd, unsigned *maj, unsigned *min, uint64_t *ino, uint64_t *size, unsigned *uid, int *regular);
     int (*local_fs)(int fd);                                                  /* 1 a local file system we know */
     int (*in_safe)(unsigned maj, unsigned min);                               /* 1 the file is inside an open safe */
-    int (*lock)(void);                                                        /* one safe-open sets up at a time: fd */
+    int (*lock)(unsigned uid);                                                /* one safe-open of that person sets up at a time: fd */
     int (*list)(unsigned uid, SafeId *ids, int max);                          /* that user's safes in the kernel: how many */
     int (*loop_attach)(int fd, uint64_t off, uint64_t len, unsigned *maj, unsigned *min);      /* fd of the loop device */
     int (*dm_create)(const char *name, const char *uuid, unsigned *minor);
@@ -48,9 +48,22 @@ typedef struct {
 } SafeSys;
 extern const SafeSys *safe_sys;
 
+/* How long root waits: for the whole key, from the first byte asked for to the end of the pipe (lord-vault has written it all
+ * before root is asked), and for another safe-open or safe-close of the same person to be done setting up */
+#ifndef SAFE_KEY_MS
+#define SAFE_KEY_MS 5000
+#endif
+#ifndef SAFE_LOCK_MS
+#define SAFE_LOCK_MS 10000
+#endif
+#ifndef SAFE_LOCK_DIR
+#define SAFE_LOCK_DIR "/run/lordos"
+#endif
+
 #ifdef SAFE_TEST
 /* tests only: called after each step with its number (docs/ENCRYPTED-DISKS.md 16.12), so the helper can be killed there */
 extern void (*safe_test_step)(int step);
+extern const SafeSys safe_kernel;
 #endif
 
 #endif

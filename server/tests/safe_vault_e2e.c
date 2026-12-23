@@ -1,0 +1,326 @@
+/* safe_vault_e2e.c — a safe's requests (src/vault/safevault.c) against the real lord-vault, in its sandbox, through the client
+ * lord-server uses: making one, opening it with a password, a security key (the repository's software one), its recovery key and
+ * Passwords, the ways to open changing, and what is refused. The volume key is only ever in the pipe. No root and no kernel
+ * device: what happens to the key after the pipe is tests/safe_e2e.sh's, in a virtual machine. */
+#include "vault/luks2.h"
+#include "vault/vclient.h"
+#include "sec/json.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+int softfido_pair(const char *pin, const char *seed, pid_t pid[2]);
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+
+/* ---- the security keys, handed out as safe.c does ---- */
+typedef struct { const char *pin, *seed; int used; } Key;          /* the seed is which key it is: 32 bytes */
+#define K1 "1111111111111111111111111111111111111111111111111111111111111111"
+#define K2 "2222222222222222222222222222222222222222222222222222222222222222"
+#define K3 "3333333333333333333333333333333333333333333333333333333333333333"
+static Key keys[3];
+static int nkeys, nused, cancel_on_touch;
+static char steps[512];
+static void on_safe(const char *json, size_t n) {
+    JDoc d;
+    if (json_parse(json, n, &d, NULL, 0)) return;
+    const char *st = json_str(d.root, "st");
+    int rid = (int)json_num(d.root, "rid", 0), want = (int)json_num(d.root, "want", 0);
+    char j[96];
+    strncat(steps, st, sizeof steps - strlen(steps) - 2);
+    strcat(steps, want ? want == 1 ? "1 " : want == 2 ? "2 " : "3 " : " ");
+    if (!strcmp(st, "device")) {
+        int fd = -1;
+        if (want == 1) nused = 0;
+        if (nused < nkeys) { pid_t p[2]; fd = softfido_pair(keys[nused].pin, keys[nused].seed, p); nused++; }
+        snprintf(j, sizeof j, "{\"op\":\"safe-device\",\"rid\":%d}", rid);
+        vc_ctl_fds(j, &fd, fd >= 0 ? 1 : 0);
+    } else if (!strcmp(st, "touch") && cancel_on_touch) {
+        snprintf(j, sizeof j, "{\"op\":\"safe-cancel\",\"rid\":%d}", rid);
+        vc_ctl_fds(j, NULL, 0);
+    }
+    json_free(&d);
+}
+
+static char ans[1 << 16], file[512], all[1 << 20];
+static JDoc doc;
+static uint8_t vk[64];
+static int got_vk;
+
+/* one request on the safe's file; way/pipe: also gives the pipe and reads the key from it */
+static const char *req(int with_pipe, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static const char *req(int with_pipe, const char *fmt, ...) {
+    static int rid;
+    char body[4096], j[4400], *rep = NULL;
+    size_t rn = 0;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(body, sizeof body, fmt, ap);
+    va_end(ap);
+    int n = snprintf(j, sizeof j, "{\"rid\":%d,%s}", ++rid, body), p[2] = { -1, -1 };
+    int fds[2] = { open(file, O_RDWR | O_CLOEXEC), -1 }, nf = 1;
+    if (with_pipe && !pipe2(p, O_CLOEXEC)) { fds[1] = p[1]; nf = 2; }
+    steps[0] = 0;
+    nused = 0;
+    got_vk = 0;
+    memset(vk, 0, sizeof vk);
+    json_free(&doc);
+    memset(&doc, 0, sizeof doc);
+    if (vc_request_wait_fds(j, (size_t)n, fds, nf, &rep, &rn, 120000)) snprintf(ans, sizeof ans, "{\"error\":\"none\"}");
+    else { snprintf(ans, sizeof ans, "%.*s", (int)rn, rep); free(rep); }
+    if (p[0] >= 0) {
+        uint8_t b[128];
+        ssize_t r = read(p[0], b, sizeof b);             /* lord-vault closed its end: the key and the end, or only the end */
+        got_vk = r == 64;
+        check(r == 64 || r == 0, "%zd bytes in the pipe", r);
+        if (got_vk) memcpy(vk, b, 64);
+        close(p[0]);
+    }
+    strncat(all, ans, sizeof all - strlen(all) - 1);
+    json_parse(ans, strlen(ans), &doc, NULL, 0);
+    const char *e = doc.root ? json_str(doc.root, "error") : "bad";
+    return e ? e : "ok";
+}
+static int slot_of(const char *kind, int nth) {
+    const JVal *s = json_get(doc.root, "slots");
+    for (s = s ? s->kid : NULL; s; s = s->next) if (!strcmp(json_str(s, "kind"), kind) && !nth--) return (int)json_num(s, "slot", -1);
+    return -1;
+}
+static int count(void) { const JVal *s = json_get(doc.root, "slots"); return s ? (int)s->len : -1; }
+/* the key is this file's */
+static int fits(void) {
+    L2Io io;
+    L2 *l;
+    int fd = open(file, O_RDWR | O_CLOEXEC), r = -1;
+    if (fd >= 0 && !luks2_io_fd(&io, fd) && !luks2_load(&io, 0, &l, NULL)) { r = luks2_check_vk(l, vk); luks2_free(l); }
+    close(fd);
+    return got_vk && r == LUKS2_OK;
+}
+static void new_file(off_t size) { int fd = open(file, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); if (fd < 0 || ftruncate(fd, size)) abort(); close(fd); }
+#define IS(want, ...) do { const char *a_ = req(__VA_ARGS__); check(!strcmp(a_, want), "wanted %s, got %s", want, ans); } while (0)
+#define PW "correct horse 1"
+
+static volatile int opened;
+static void *slow_open(void *a) { (void)a; req(1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\""); opened = 1; return NULL; }
+
+static int main_vault(const char *json) {
+    char *rep = NULL;
+    size_t n;
+    int r = vc_request_wait(json, strlen(json), &rep, &n, 60000), ok = !r && strstr(rep, "\"error\"") == NULL;
+    if (!ok) printf("%s -> %s\n", json, rep ? rep : "-");
+    free(rep);
+    return ok;
+}
+
+int main(void) {
+    char home[] = "/tmp/lordos-safe-e2e-XXXXXX";
+    if (!mkdtemp(home)) return 1;
+    setenv("HOME", home, 1);
+    unsetenv("DBUS_SESSION_BUS_ADDRESS");
+    unsetenv("XDG_RUNTIME_DIR");
+    snprintf(file, sizeof file, "%s/Papers.safe", home);
+    signal(SIGPIPE, SIG_IGN);
+    signal(SIGCHLD, SIG_IGN);
+    if (!vc_available()) { printf("safe-vault-e2e: skipped: needs build/lord-vault\n"); return 77; }
+    vc_set_safe_hook(on_safe);
+    const off_t SIZE = 64 << 20;
+
+    /* made with a password */
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+    char rec[64], uuid[64], first[64];
+    snprintf(rec, sizeof rec, "%s", json_str(doc.root, "recovery") ? json_str(doc.root, "recovery") : "");
+    snprintf(uuid, sizeof uuid, "%s", json_str(doc.root, "uuid") ? json_str(doc.root, "uuid") : "");
+    check(strlen(rec) == 47 && strlen(uuid) == 36, "%s", ans);
+    check(json_num(doc.root, "off", 0) == 16777216 && json_num(doc.root, "len", 0) == (double)(SIZE - 16777216), "%s", ans);
+    check(count() == 2 && slot_of("password", 0) == 0 && slot_of("recovery", 0) == 1, "%s", ans);
+    check(fits(), "the key in the pipe opens the file");
+    uint8_t orig[64];
+    memcpy(orig, vk, 64);
+    /* opened */
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+    check(fits() && !memcmp(orig, vk, 64) && !json_str(doc.root, "recovery"), "the same key");
+    check(!strcmp(steps, ""), "no security key was asked for: %s", steps);
+    IS("wrong", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"Correct horse 1\"");
+    check(!got_vk, "nothing in the pipe after a wrong password");
+    IS("wrong", 1, "\"op\":\"safe-open\",\"way\":\"password\"");
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"recovery\",\"recovery\":\"%s\"", rec);
+    check(fits(), "the recovery key opens it");
+    for (char *c = rec; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"recovery\",\"recovery\":\"%s\"", rec);
+    IS("other-key", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    IS("failed", 1, "\"op\":\"safe-open\",\"way\":\"magic\",\"password\":\"" PW "\"");
+    IS("ok", 0, "\"op\":\"safe-info\"");
+    check(json_num(doc.root, "kept", 0) == -1 && count() == 2, "Passwords is locked: not known. %s", ans);
+
+    /* a second password; the proof is needed, and is one that stays */
+    IS("wrong", 0, "\"op\":\"safe-add\",\"kind\":\"password\",\"password\":\"another one 2\",\"proof\":\"password\",\"proofPassword\":\"nope\"");
+    IS("ok", 0, "\"op\":\"safe-add\",\"kind\":\"password\",\"password\":\"another one 2\",\"proof\":\"password\",\"proofPassword\":\"" PW "\"");
+    int two = (int)json_num(doc.root, "made", -1);
+    check(count() == 3 && two == 2, "%s", ans);
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"another one 2\"");
+    IS("wrong", 0, "\"op\":\"safe-remove\",\"slot\":0,\"proof\":\"password\",\"proofPassword\":\"" PW "\"");       /* the one that goes proves nothing */
+    IS("ok", 0, "\"op\":\"safe-remove\",\"slot\":0,\"proof\":\"password\",\"proofPassword\":\"another one 2\"");
+    check(count() == 2, "%s", ans);
+    IS("wrong", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+    IS("last-way", 0, "\"op\":\"safe-remove\",\"slot\":2,\"proof\":\"recovery\",\"proofRecovery\":\"%s\"", rec);
+    IS("failed", 0, "\"op\":\"safe-remove\",\"slot\":1,\"proof\":\"password\",\"proofPassword\":\"another one 2\"");       /* the recovery key is replaced, not removed */
+    IS("failed", 0, "\"op\":\"safe-remove\",\"slot\":9,\"proof\":\"password\",\"proofPassword\":\"another one 2\"");
+    /* a new recovery key: the old one stops working */
+    snprintf(first, sizeof first, "%s", rec);
+    IS("ok", 0, "\"op\":\"safe-recovery\",\"proof\":\"password\",\"proofPassword\":\"another one 2\"");
+    snprintf(rec, sizeof rec, "%s", json_str(doc.root, "recovery"));
+    check(count() == 2, "%s", ans);
+    IS("wrong", 1, "\"op\":\"safe-open\",\"way\":\"recovery\",\"recovery\":\"%s\"", first);
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"recovery\",\"recovery\":\"%s\"", rec);
+
+    /* a security key */
+    keys[0] = (Key){ NULL, K1, 0 };
+    IS("no-key", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"password\",\"proofPassword\":\"another one 2\"");
+    nkeys = 1; nused = 0;
+    IS("ok", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"password\",\"proofPassword\":\"another one 2\"");
+    check(!strcmp(steps, "device3 touch touch work "), "%s", steps);
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    check(fits() && !strcmp(steps, "device1 touch work "), "%s", steps);
+    {   /* what other systems read of it: systemd's token, its own relying party, touch and no PIN */
+        L2Io io; L2 *l; L2Fido f;
+        int fd = open(file, O_RDWR);
+        check(!luks2_io_fd(&io, fd) && !luks2_load(&io, 0, &l, NULL), "load");
+        IS("ok", 0, "\"op\":\"safe-info\"");
+        check(!luks2_slot_fido(l, slot_of("key", 0), &f) && !strcmp(f.rp, "io.systemd.cryptsetup") && f.pin == 0 && f.up == 1 && f.uv == 0 && f.salt_len == 32, "the token (%s)", f.rp);
+        luks2_free(l);
+        close(fd);
+    }
+    /* a stranger's key; and with both plugged in, the second is tried */
+    keys[0] = (Key){ NULL, K2, 0 };
+    IS("other-key", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    check(!got_vk, "nothing");
+    keys[1] = (Key){ NULL, K1, 0 };
+    nkeys = 2;
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    check(strstr(steps, "device1") && strstr(steps, "device2"), "%s", steps);
+    /* it can prove it too, and then the new key is another one */
+    keys[0] = (Key){ NULL, K1, 0 }; keys[1] = (Key){ "2468", K3, 0 };
+    IS("pin-needed", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\"");
+    IS("pin", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\",\"pin\":\"1111\"");
+    IS("ok", 0, "\"op\":\"safe-add\",\"kind\":\"key\",\"key\":true,\"proof\":\"key\",\"pin\":\"2468\"");
+    keys[0] = (Key){ "2468", K3, 0 };
+    nkeys = 1;
+    IS("pin-needed", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\",\"pin\":\"2468\"");
+    check(fits(), "with its PIN");
+    /* cancelled while it waits for a finger: no key in the pipe */
+    cancel_on_touch = 1;
+    IS("cancelled", 1, "\"op\":\"safe-open\",\"way\":\"key\",\"pin\":\"2468\"");
+    check(!got_vk, "cancelled: nothing in the pipe");
+    cancel_on_touch = 0;
+    /* a safe that opens only with a key */
+    new_file(SIZE);
+    keys[0] = (Key){ NULL, K1, 0 };
+    IS("ok", 1, "\"op\":\"safe-create\",\"key\":true");
+    check(fits() && count() == 2 && slot_of("key", 0) == 0, "%s", ans);
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"key\"");
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"key\":true,\"password\":\"" PW "\"");
+    check(fits() && count() == 3 && slot_of("password", 0) == 0 && slot_of("key", 0) == 1, "%s", ans);
+    nkeys = 0;
+    new_file(SIZE);
+    IS("no-key", 1, "\"op\":\"safe-create\",\"key\":true");
+    IS("failed", 1, "\"op\":\"safe-create\"");
+    IS("not-safe", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+
+    /* Passwords */
+    new_file(SIZE);
+    IS("vault-locked", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"keep\":true,\"title\":\"Papers\",\"where\":\"/home/ana/Papers.safe\"");
+    check(main_vault("{\"op\":\"create\",\"method\":\"password\",\"password\":\"the vault\",\"targetMs\":100}"), "Passwords' vault");
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\",\"keep\":true,\"title\":\"Papers\",\"where\":\"/home/ana/Papers.safe\"");
+    check(json_num(doc.root, "kept", 0) == 1, "%s", ans);
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+    check(fits(), "with what Passwords keeps");
+    char moved[600];
+    snprintf(moved, sizeof moved, "%s/Elsewhere.safe", home);
+    check(!rename(file, moved) && !rename(moved, file), "moved");
+    char *rep = NULL;
+    size_t rn;
+    vc_request_wait("{\"op\":\"list\"}", 13, &rep, &rn, 10000);
+    check(rep && strstr(rep, "\"cat\":\"safe\"") && strstr(rep, "\"title\":\"Papers\"") && !strstr(rep, PW), "%s", rep ? rep : "-");
+    free(rep);
+    main_vault("{\"op\":\"lock\"}");
+    IS("vault-locked", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+    check(main_vault("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"the vault\"}"), "unlocked");
+    IS("ok", 0, "\"op\":\"safe-info\"");
+    check(json_num(doc.root, "kept", 0) == 1, "%s", ans);
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+    check(json_num(doc.root, "kept", 9) == 0, "%s", ans);
+    IS("not-kept", 1, "\"op\":\"safe-open\",\"way\":\"passwords\"");
+
+    /* a file from elsewhere: 512-byte sectors; more memory than lord-vault gives */
+    for (int big = 0; big < 2; big++) {
+        new_file(SIZE);
+        L2Io io; L2 *l = NULL; uint8_t k[64];
+        int fd = open(file, O_RDWR);
+        L2Kdf kdf = { big ? 600u << 10 : 32768, 2, 1 };
+        L2Key key = { .kind = L2K_PASSWORD, .data = PW, .len = strlen(PW) };
+        check(!luks2_io_fd(&io, fd) && !luks2_create(&io, big ? 4096 : 512, &key, &kdf, k, &l), "made with the library");
+        luks2_free(l);
+        close(fd);
+        IS("settings", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+        check(!got_vk, "nothing");
+    }
+    /* a cut left one copy of the header: opening puts it back */
+    new_file(SIZE);
+    IS("ok", 1, "\"op\":\"safe-create\",\"password\":\"" PW "\"");
+    { int fd = open(file, O_RDWR); char z[512] = { 0 }; check(pwrite(fd, z, sizeof z, 0) == sizeof z, "cut"); close(fd); }
+    IS("ok", 1, "\"op\":\"safe-open\",\"way\":\"password\",\"password\":\"" PW "\"");
+    { int fd = open(file, O_RDWR); char m[6]; check(pread(fd, m, 6, 0) == 6 && !memcmp(m, "LUKS\xba\xbe", 6), "both copies again"); close(fd); }
+
+    /* never from JavaScript, nor from the Passwords app: only a request of lord-server's own code */
+    {
+        int fds[2] = { open(file, O_RDWR | O_CLOEXEC), -1 }, p[2];
+        check(!pipe2(p, O_CLOEXEC), "pipe");
+        fds[1] = p[1];
+        const char *j = "{\"op\":\"safe-open\",\"rid\":1,\"way\":\"password\",\"password\":\"" PW "\"}";
+        int id = vc_request(j, strlen(j), fds, 2);
+        char *s = NULL;
+        double t0 = now_ms();
+        int refused = 0;
+        while (!refused && now_ms() - t0 < 10000) { if (!(s = vc_poll())) { usleep(2000); continue; } refused = strstr(s, "unknown-op") != NULL; vc_poll_free(s); }
+        uint8_t b[8];
+        check(id > 0 && refused && read(p[0], b, 8) == 0, "a request of JavaScript's is refused");
+        close(p[0]);
+    }
+    /* lord-vault goes on answering while a password is tried */
+    {
+        pthread_t t;
+        double t0 = now_ms();
+        pthread_create(&t, NULL, slow_open, NULL);
+        usleep(30000);
+        int answered = main_vault("{\"op\":\"strength\",\"password\":\"x\"}"), during = !opened;
+        pthread_join(t, NULL);
+        check(answered && during && fits(), "answered while it opened (%.0f ms)", now_ms() - t0);
+    }
+    check(!strstr(all, PW) && !strstr(all, "another one 2") && !strstr(all, "2468"), "a password or a PIN was in an answer");
+    char hex[17];
+    for (int i = 0; i < 8; i++) snprintf(hex + i * 2, 3, "%02x", orig[i]);
+    check(!strstr(all, hex), "the volume key was in an answer");
+    printf("safe-vault-e2e: %d checks, %d failed\n", total, fails);
+    vc_lock_all("logout");
+    char cmd[64];
+    snprintf(cmd, sizeof cmd, "find '%s' -depth -delete", home);
+    if (system(cmd)) { /* a leftover in /tmp */ }
+    return fails != 0;
+}

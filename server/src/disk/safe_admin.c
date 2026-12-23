@@ -48,11 +48,13 @@
 #include <sys/file.h>
 #include <sys/fsuid.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/sysmacros.h>
 #include <sys/vfs.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef SAFE_TEST
@@ -107,11 +109,22 @@ static int k_in_safe(unsigned maj, unsigned min) {
     return !sysline(p, u, sizeof u) && !strncmp(u, SAFEDM_UUID, sizeof SAFEDM_UUID - 1);
 }
 
-static int k_lock(void) {
-    mkdir("/run/lordos", 0755);
-    int fd = open("/run/lordos/safe.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+static int mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int)((t.tv_sec % 1000000) * 1000 + t.tv_nsec / 1000000); }
+/* what is left of ms since t0 (the clock above starts again every 11 days) */
+static int left_ms(int t0, int ms) { int d = mono_ms() - t0; if (d < 0) d += 1000000000; return d < ms ? ms - d : 0; }
+
+/* one file for each person: nothing that one does holds another's */
+static int k_lock(unsigned uid) {
+    char p[64];
+    mkdir(SAFE_LOCK_DIR, 0755);
+    snprintf(p, sizeof p, SAFE_LOCK_DIR "/safe-%u.lock", uid);
+    int fd = open(p, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600), t0 = mono_ms();
     if (fd < 0) return -errno;
-    while (flock(fd, LOCK_EX)) if (errno != EINTR) { int e = errno; close(fd); return -e; }
+    while (flock(fd, LOCK_EX | LOCK_NB)) {
+        int e = errno;
+        if ((e != EWOULDBLOCK && e != EINTR) || !left_ms(t0, SAFE_LOCK_MS)) { close(fd); return e == EWOULDBLOCK ? -EBUSY : -e; }
+        usleep(20000);
+    }
     return fd;
 }
 
@@ -245,13 +258,13 @@ static int k_read_key(uint8_t key[SAFE_KEY_BYTES]) {
     if (fd < 0 || fstat(fd, &st) || !S_ISFIFO(st.st_mode)) { if (fd >= 0) close(fd); return -EBADF; }
     size_t got = 0;
     uint8_t more;
-    int r = 0;
-    /* 64 bytes and the end: anything else is not a key */
+    int r = 0, t0 = mono_ms();
+    /* 64 bytes and the end: anything else is not a key. One deadline for all of it, so a byte now and then doesn't add to it */
     while (!r) {
         struct pollfd p = { fd, POLLIN, 0 };
-        int k = poll(&p, 1, 5000);
-        if (k < 0 && errno == EINTR) continue;
-        if (k <= 0) { r = -ETIMEDOUT; break; }
+        int wait = left_ms(t0, SAFE_KEY_MS), k = poll(&p, 1, wait);
+        if (k < 0 && errno == EINTR && wait) continue;
+        if (k <= 0 || !wait) { r = -ETIMEDOUT; break; }
         ssize_t n = got < SAFE_KEY_BYTES ? read(fd, key + got, SAFE_KEY_BYTES - got) : read(fd, &more, 1);
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) r = -errno;
@@ -345,12 +358,15 @@ static void k_nap(int ms) { usleep((useconds_t)ms * 1000); }
 /* the action runs in a child of the session's helper: without its parent, nobody is waiting and nothing should be mounted */
 static int k_orphan(void) { return admin_parent_gone(); }
 
-static const SafeSys kernel = {
+#ifndef SAFE_TEST
+static
+#endif
+const SafeSys safe_kernel = {
     k_open_file, k_stat_file, k_local_fs, k_in_safe, k_lock, k_list, k_loop_attach, k_dm_create, k_dm_load, k_dm_open, k_dm_remove,
     k_dm_resume, k_dm_status, k_read_key, k_key_add, k_key_drop, k_tool, k_mkpoint, k_mount, k_own, k_mounts, k_umount, k_rmpoint,
     k_close, k_nap, k_orphan,
 };
-const SafeSys *safe_sys = &kernel;
+const SafeSys *safe_sys = &safe_kernel;
 
 /* ================= safe-open ================= */
 
@@ -413,6 +429,7 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     int file = -1, lock = -1, loop = -1, dev = -1, made = 0;
     const char *why = NULL;
     char name[96], uuid[128], dm[24], leaf[224];
+    uint8_t key[SAFE_KEY_BYTES] = { 0 };
     /* 1 the file, as the person: a regular one of theirs, on a local disk and not inside a safe, and the one lord-vault read */
     if ((file = s->open_file(r, a->path)) < 0) return file == -ENOENT ? "missing" : "place";
     SafeId id = { 0 };
@@ -427,7 +444,10 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     STEP(1);
     safedm_name(&id, name, sizeof name);
     safedm_uuid(&id, (unsigned)r->uid, uuid, sizeof uuid);
-    if ((lock = s->lock()) < 0) { why = "failed"; goto out; }
+    /* the key, whole, before anything is held or made: how long that takes is up to who asks */
+    mlock(key, sizeof key);
+    if (s->read_key(key)) { why = "failed"; goto out; }
+    if ((lock = s->lock((unsigned)r->uid)) < 0) { why = "failed"; goto out; }
     int others = sweep((unsigned)r->uid), e = s->dm_status(name, NULL, 0, NULL, NULL);
     if (e != -ENXIO) { why = e ? "failed" : "in-use"; goto out; }
     if (others >= SAFE_OPEN_MAX) { why = "too-many"; goto out; }
@@ -439,14 +459,13 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     if (e) { why = e == -EBUSY ? "in-use" : "failed"; goto out; }
     made = 1;
     STEP(3);
-    /* 4 and 5: the key arrives only now; from the table to the promise nothing may interrupt us */
+    /* 4 and 5: the key goes to the kernel only now; from the table to the promise nothing may interrupt us */
     {
-        uint8_t key[SAFE_KEY_BYTES];
         char desc[128], params[320];
         sigset_t all, was;
         snprintf(desc, sizeof desc, "lordsafe:%s", name);
         snprintf(params, sizeof params, "aes-xts-plain64 :%d:logon:%s 0 %u:%u 0 1 sector_size:%u", SAFE_KEY_BYTES, desc, lmaj, lmin, SAFE_SECTOR_SIZE);
-        long k = s->read_key(key) ? -1 : s->key_add(desc, key);
+        long k = s->key_add(desc, key);
         explicit_bzero(key, sizeof key);
         if (k < 0) { why = "failed"; goto out; }
         sigfillset(&all);
@@ -487,6 +506,7 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     if (a->fresh && s->own(dir)) { s->umount(dir); s->rmpoint(dir); why = "failed"; goto out; }
     STEP(8);
 out:
+    explicit_bzero(key, sizeof key);
     if (dev >= 0) s->close(dev);
     if (made) s->dm_remove(name, 0);
     if (loop >= 0) s->close(loop);
@@ -519,7 +539,7 @@ static const char *do_close(const AdminReq *r, const SafeId *id) {
     int opened = 0;
     safedm_name(id, name, sizeof name);
     safedm_uuid(id, (unsigned)r->uid, uuid, sizeof uuid);
-    int lock = s->lock();                                    /* not while a safe-open is between 3 and 5 */
+    int lock = s->lock((unsigned)r->uid);                                    /* not while a safe-open is between 3 and 5 */
     if (lock < 0) return "failed";
     if (s->dm_status(name, u, sizeof u, &mi, &opened) || strcmp(u, uuid)) { s->close(lock); return "missing"; }
     int n = s->mounts(mi, r->user, dirs, sizeof dirs);

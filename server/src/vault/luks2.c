@@ -562,6 +562,16 @@ static int tail_ok(const Copy *c, size_t jlen) {
     return 1;
 }
 
+/* The id is the file's own text, and it leaves this library (shown, compared, kept by lord-server): only the form that every
+ * tool writes, 8-4-4-4-12 hexadecimal digits and the end */
+static int uuid_ok(const uint8_t *u) {
+    for (int i = 0; i < 36; i++) {
+        int dash = i == 8 || i == 13 || i == 18 || i == 23;
+        if (dash ? u[i] != '-' : !((u[i] >= '0' && u[i] <= '9') || (u[i] >= 'a' && u[i] <= 'f') || (u[i] >= 'A' && u[i] <= 'F'))) return 0;
+    }
+    return !u[36];
+}
+
 int luks2_load(const L2Io *io, uint32_t argon_kib, L2 **out, const char **why) {
     Copy c[2];
     const char *w = NULL;
@@ -593,6 +603,7 @@ int luks2_load(const L2Io *io, uint32_t argon_kib, L2 **out, const char **why) {
         if (!l) { r = LUKS2_ENOMEM; break; }
         const char *lw = NULL;
         r = tail_ok(&c[k], l->jlen) ? parse_json(l, &lw) : fail(&lw, "json", LUKS2_EDAMAGED);
+        if (!r && !uuid_ok(l->bin + O_UUID)) r = fail(&lw, "uuid", LUKS2_EUNSUP);
         if (r) { if (!w || r != LUKS2_EDAMAGED) w = lw; luks2_free(l); continue; }
         l->synced = c[!k].st == C_OK && c[!k].hsize == c[k].hsize && c[!k].seq == c[k].seq &&
                     !memcmp(c[!k].b + BIN, c[k].b + BIN, c[k].hsize - BIN);
@@ -1039,8 +1050,7 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
 void luks2_info(const L2 *l, L2Info *i) {
     memset(i, 0, sizeof *i);
     i->data_off = l->data_off; i->data_len = l->data_len; i->sector_size = l->sector_size; i->seq = l->seq;
-    size_t n = strnlen((const char *)l->bin + O_UUID, 39);
-    for (size_t k = 0; k < n; k++) { char c = (char)l->bin[O_UUID + k]; i->uuid[k] = c > 0x20 && c < 0x7f ? c : '?'; }
+    memcpy(i->uuid, l->bin + O_UUID, 36);                   /* its form was checked when it was read (uuid_ok) */
     for (int k = 0; k < L2_MAX_SLOTS; k++) i->nslots += l->s[k].used;
     i->one_copy = !l->synced;
 }
