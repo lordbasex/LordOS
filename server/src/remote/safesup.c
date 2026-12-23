@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -22,25 +23,30 @@
 #define END_MS 30000
 #define USERS 32
 
+/* The lock is a record lock (F_SETLK), which belongs to the process that took it: no child has it, whatever it inherits or runs, and it ends
+ * with that process. And who looks only asks (F_GETLK): it never has it, so two that look can't take each other for a session */
 static int record(uid_t uid, int make) {
     char p[96];
+    struct stat st;
     snprintf(p, sizeof p, SD_SAFES_DIR "/session-%u", (unsigned)uid);
-    return open(p, O_RDWR | (make ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+    int fd = open(p, O_RDWR | (make ? O_CREAT : 0) | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
+    /* ours alone: nobody else can open it, and so nobody else can lock it (the folder is root's too) */
+    if (fd >= 0 && (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077))) { close(fd); return -1; }
+    return fd;
 }
 int sd_safes_session(uid_t uid) {
     int fd = record(uid, 1);
-    /* one that looks has it for an instant: only root's processes can open it */
-    for (int i = 0; fd >= 0 && flock(fd, LOCK_SH | LOCK_NB); i++) {
-        if (i > 200) { close(fd); return -1; }
-        usleep(5000);
-    }
+    struct flock l = { .l_type = F_RDLCK, .l_whence = SEEK_SET };                 /* shared: they can have two */
+    if (fd >= 0 && fcntl(fd, F_SETLK, &l)) { close(fd); return -1; }
     return fd;
 }
+void sd_safes_session_over(int fd) { if (fd >= 0) close(fd); }
 /* nothing here waits: this is asked in lord-sessiond's own loop, where everybody signs in */
 static int k_running(uid_t uid) {
-    int fd = record(uid, 0), r = 0;
+    int fd = record(uid, 0);
+    struct flock l = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
     if (fd < 0) return 0;
-    if (flock(fd, LOCK_EX | LOCK_NB)) r = errno == EWOULDBLOCK;
+    int r = !fcntl(fd, F_GETLK, &l) && l.l_type == F_RDLCK;
     close(fd);
     return r;
 }

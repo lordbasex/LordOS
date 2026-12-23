@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -73,6 +74,40 @@ int main(void) {
     struct stat ms;
     snprintf(rec, sizeof rec, "%s/session-%u", SD_SAFES_DIR, (unsigned)me);
     check(!stat(rec, &ms) && (ms.st_mode & 0777) == 0600, "nobody else can open it, and so nobody else can lock it");
+    /* many look at once, and nobody has a session: none takes another for one */
+    fflush(NULL);
+    pid_t look_[8];
+    for (int i = 0; i < 8; i++) if (!(look_[i] = fork())) { int seen = 0; for (int k = 0; k < 20000; k++) seen += real->running(me); _exit(seen ? 1 : 0); }
+    int taken = 0;
+    for (int i = 0; i < 8; i++) { waitpid(look_[i], &st, 0); taken += !WIFEXITED(st) || WEXITSTATUS(st); }
+    check(!taken, "%d of 8 lookers saw a session where there was only another looker", taken);
+    /* and a look doesn't get in the way of a session that starts */
+    pid_t busy_ = fork();
+    if (!busy_) for (;;) real->running(me);
+    for (int i = 0; i < 300; i++) { int f = sd_safes_session(me); if (f < 0) { check(0, "the record couldn't be had while somebody looked"); break; } sd_safes_session_over(f); }
+    kill(busy_, SIGKILL); waitpid(busy_, &st, 0);
+    /* the session's process is killed, and what it started goes on, with the descriptor and all: after a fork, and after an exec */
+    for (int ex = 0; ex < 2; ex++) {
+        pid_t c = fork(), child = 0;
+        if (!c) {
+            int f = sd_safes_session(me);
+            fcntl(f, F_SETFD, 0);
+            pid_t k = fork();
+            if (!k) { if (ex) execl("/bin/sleep", "sleep", "30", (char *)NULL); for (;;) pause(); }
+            if (write(p[1], &k, sizeof k) < 0) _exit(1);
+            for (;;) pause();
+        }
+        check(read(p[0], &child, sizeof child) == sizeof child && real->running(me), "a session with a program");
+        usleep(100000);
+        kill(c, SIGKILL); waitpid(c, &st, 0);
+        check(!kill(child, 0) && !real->running(me), "%s: it died, and what it started doesn't keep it alive", ex ? "exec" : "fork");
+        kill(child, SIGKILL);
+    }
+    /* given up by itself, the session over: its process goes on, to close the safes */
+    { int f = sd_safes_session(me); pid_t c = fork(); if (!c) _exit(real->running(me)); waitpid(c, &st, 0); check(WEXITSTATUS(st) == 1, "another process sees it");
+      sd_safes_session_over(f); check(!real->running(me), "over"); }
+    /* a record that isn't root's own (here: ours alone) says nothing */
+    { int f = sd_safes_session(me); chmod(rec, 0666); pid_t c = fork(); if (!c) _exit(real->running(me)); waitpid(c, &st, 0); check(WEXITSTATUS(st) == 0, "one that others could open"); sd_safes_session_over(f); }
     unlink(rec);
 
     sd_safes_sys = &fake;

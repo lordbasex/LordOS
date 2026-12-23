@@ -288,8 +288,9 @@ static int binary_ok(void) {
  * safes the session left open are closed (safesup.h). It is not a subreaper: lord-server's own children still go to PID 1 when it ends, so their "getppid() == 1" checks (admin.c,
  * doc/helper.c, monitor/nvgpu_main.c) keep working. */
 static void session_reaper(pid_t pid, uid_t uid, const char *user, int greeter, int record) {
-    if (record >= 0 && record != 3) dup2(record, 3);
-    syscall(SYS_close_range, record >= 0 ? 4 : 3, ~0u, 0);
+    /* (all but the record, which keeps its number: its lock goes with the first descriptor of it that is closed) */
+    if (record > 3) syscall(SYS_close_range, 3, (unsigned)record - 1, 0);
+    syscall(SYS_close_range, record >= 0 ? (unsigned)record + 1 : 3u, ~0u, 0);
     prctl(PR_SET_NAME, "lord-sessreap");
     signal(SIGHUP, SIG_IGN);                /* lord-sessiond's reload and stop are not for it */
     signal(SIGTERM, SIG_IGN);
@@ -297,7 +298,7 @@ static void session_reaper(pid_t pid, uid_t uid, const char *user, int greeter, 
     int st = 0;
     pid_t r;
     while ((r = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
-    if (record >= 0) close(3);              /* that session is over; another one of theirs has its own */
+    sd_safes_session_over(record);          /* that session is over; another one of theirs has its own */
     if (greeter) {                          /* no longer the login screen's: the OOM sweep keeps nothing for it */
         rd_lock();
         if (rd_shared->greeter_pid == pid) rd_shared->greeter_pid = 0;
@@ -333,7 +334,7 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
         if (!greeter && record < 0) sd_log("no record of %s's session: safes left open are closed under it", user);
         pid_t sp = fork();
         if (sp > 0) session_reaper(sp, uid, user, greeter, record);
-        if (record >= 0) close(record);
+        if (record >= 0) close(record);     /* lord-server's copy: without the lock, which is the process's above */
         signal(SIGTERM, SIG_DFL);
         signal(SIGHUP, SIG_DFL);
         if (greeter) {                      /* the one login screen whose low OOM score the sweep keeps (cgsup.c) */
