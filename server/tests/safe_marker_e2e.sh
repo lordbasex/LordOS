@@ -44,6 +44,8 @@ P
 chown -R "$U": "$M/$NAME".* "$M/${NAME}dir"
 # a tagged file outside that goes into the safe by a move job, as a drag or a paste does it
 su "$U" -c "echo outside > '$H/$NAME-moved.txt'"
+# and another way in: a link in the home
+[ -e "$H/docslink" ] || su "$U" -c "ln -s '$M' '$H/docslink'"
 
 echo "== used by the apps"
 P="const M = '$M', N = '$NAME', T = '$TEXT', H = '$H';"
@@ -56,7 +58,10 @@ for a in "editor txt" "editor md" "photos png" "pdf pdf" "player wav"; do
     set -- $a
     step "$1: $NAME.$2" "$P wm.open('$1', { new: true, args: { path: M + '/' + N + '.$2' } }); await sleep(3500); return 1;"
 done
-step "copied: its text and its path" "$P sdk.clipboard.set(T + ' copied'); await sleep(300); sdk.clipboard.setFiles([M + '/' + N + '.txt']); await sleep(1500); return 1;"
+step "by the link: Files, a tag, a favourite, the Text Editor" "$P const L = H + '/docslink'; wm.open('files', { new: true, args: { path: L + '/' + N + 'dir' } }); files.toggleTag([L + '/' + N + '.md'], 'green'); files.addFavoriteFolder({ path: L + '/' + N + 'dir', name: N, address: '' }); files.noteFolder(L + '/' + N + 'dir'); wm.open('editor', { new: true, args: { path: L + '/' + N + '.txt' } }); sdk.settings.set({ e2eList: [{ name: N, path: L + '/' + N + '.txt' }] }); await sleep(4000); return 1;"
+step "copied: its text and its path" "$P sdk.clipboard.set(T + ' copied'); await sleep(300); sdk.clipboard.setFiles([M + '/' + N + '.txt']); await sleep(1500); if (!lord.clipboard.useImage(M + '/' + N + '.png')) throw new Error('no picture'); await sleep(2500); return sdk.clipboardHistory.get().length;"
+imgs() { find "$H/.local/share/lordos/clipboard" -name 'img-*' 2>/dev/null | wc -l; }
+[ "$(imgs)" = 0 ] && pass "the picture isn't saved" || fail "the picture was saved"
 step "Spotlight: a search, and one picked" "$P try { lord.fs.search(M, N, { limit: 5, depth: 3 }); } catch (e) {} return 1;"
 step "an error in the log" "$P console.error('could not read ' + M + '/' + N + '.txt: ' + T); return 1;"
 step "the saved windows" "$P await sleep(4000); return wm.windows().length;"
@@ -65,13 +70,16 @@ echo "== a change of style with text that isn't saved"
 step "carried" "$P lord.themes.keepCarry(JSON.stringify({ format: 1, windows: { editor: { v: 1, tabs: [{ path: M + '/' + N + '.txt', text: T + ' unsaved', dirty: true }] } } })); return lord.themes.carried().length;"
 was=$(js "return sdk.themes.current()" | sed -n 's/.*"value": "\([^"]*\)".*/\1/p')
 js "sdk.themes.use('classic', { discard: true }); return 1" >/dev/null; sleep 12
-grep -rlaE "$NAME|$TEXT" "$H" 2>/dev/null | grep -v "^$H/\.e2e/" > /tmp/marks.mid; [ -s /tmp/marks.mid ] && fail "right after the change of style" "$(cat /tmp/marks.mid)" || pass "nothing on the disk right after it"
+grep -rlaE "$NAME|$TEXT" "$H" 2>/dev/null | grep -v -e "^$H/\.e2e/" > /tmp/marks.mid; [ -s /tmp/marks.mid ] && fail "right after the change of style" "$(cat /tmp/marks.mid)" || pass "nothing on the disk right after it"
 js "sdk.themes.use('${was:-default}', { discard: true }); return 1" >/dev/null 2>&1; sleep 12
 
 echo "== closed"
 o=$(js "for (const w of wm.windows()) wm.close(w.id); await sleep(1500); const r = await safes.close('$SAFE').then(() => 'closed', (e) => e.code + ' ' + JSON.stringify(e.by)); await sleep(3000); return r;")
 case $o in *'"value": "closed"'*) pass "the safe closed" ;; *) fail "the safe closed" "$o" ;; esac
-js "sdk.settings.set({ e2eTouch: Date.now() }); await sleep(3000); return 1" >/dev/null 2>&1       # a save after it closed
+# what a window still showed is copied after it closed, the same text and another; the link leads nowhere now; and a save
+step "copied after it closed, and a path by the link" "$P sdk.clipboard.set(T + ' copied'); await sleep(300); sdk.clipboard.set(T + ' later'); files.noteFolder(H + '/docslink/' + N + 'dir'); files.noteFolder(M + '/' + N + 'dir'); sdk.settings.set({ e2eTouch: Date.now(), e2eGone: H + '/docslink/' + N }); await sleep(3000); return 1;"
+su "$U" -c "unlink '$H/docslink'"
+step "and once the link is deleted" "$P sdk.settings.set({ e2eDeleted: [H + '/docslink/' + N + '.txt'] }); await sleep(2000); return 1;"
 
 echo "== looked for"
 sync
