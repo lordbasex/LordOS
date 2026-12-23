@@ -495,9 +495,9 @@ Not needed: anything as root, a new library, network, or a new system call. `lor
 | Stage | Contents | It is done when |
 |---|---|---|
 | 0 (here) | The writer, its tests, this design | section 13 |
-| 1 | Items to `.kdbx` and back inside `lord-vault`, on test vaults: section 3 in code, and the ways of section 4 | every template goes and comes back equal, also through KeePassXC; the public block is fuzzed; **a real YubiKey 5C NFC opens a file that KeePassXC then edited** |
+| 1 | Items to `.kdbx` and back inside `lord-vault`, on test vaults: section 3 in code, and the ways of section 4 | every template goes and comes back equal, also through KeePassXC; the public block is fuzzed; **a real YubiKey 5C NFC opens a file that KeePassXC then edited** (pending) |
 | 2 | Place, saving, protection, missing disks (K1–K3), for new vaults, behind a switch | 200 power cuts in the middle of a save, on ext4, Btrfs, FAT32 and exFAT, and never a vault that doesn't open; no LordOS app can touch the file |
-| 3 | Changes from outside and merging (K6), safes (K8) | KeePassXC and Passwords saving in turns for an hour lose nothing; merging gives what KeePassXC's own merge gives |
+| 3 | Changes from outside and merging (K6), safes (K8) | KeePassXC and Passwords saving in turns for an hour lose nothing (done for 20 minutes); merging gives what KeePassXC's own merge gives (not compared) |
 | 4 | Converting (K4, K5, K7) | 10,000 items and every template compared; a cut at each step of section 9; going back works; Claude Security is clean; the maintainer tries it with a **copy** of a vault, by himself |
 | 5 | New vaults are `.kdbx` (K9) | one release with stage 4 in people's hands and no lost vault |
 
@@ -520,6 +520,18 @@ The code of stage 0, on 2026-12-23. How to run it: `make -C server build/kdbxw-t
 | Fuzzing, ASan and UBSan, guided by coverage: 4 processes, 35 minutes each | 3.1 million cases, 233,000 opened, 1.28 million files written and read back the same, no failure |
 | Importing, with the reader changed for this: `build/import-test`; and `build/vault-e2e` with the real `lord-vault`, in the VM | 150 of 150; 120 of 120 |
 
+The application, on 2026-12-23, in a throwaway Debian 13 machine with this branch's session (`tools/vm/e2e/passwords`), the real
+`lord-vault` and `keepassxc-cli` 2.7.10:
+
+| Test | Result |
+|---|---|
+| Power cuts while saving without a pause (`cuts.py`): the disk copied as it is at 200 random instants, without flushing it, on each of ext4, FAT32, exFAT and Btrfs; each copy mounted and opened | 800 of 800 open, with every item answered as saved before the cut (84,000 looked for) |
+| The same on FAT32 **before the fix**: the name was synced and not the file again | 192 of the first copies had an empty vault |
+| Passwords and `keepassxc-cli` saving the same file in turns and at once (`turns.py`), 240 rounds | 320 items, none lost |
+| By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
+| `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
+| Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
+
 A file someone sends, with its password, is hostile input. The security review of this code found two ways to make a small
 one take a lot, and looking for more of the same found others. The size of a compressed part is now checked before it is
 inflated; what is inflated or copied out of a file has one limit for everything together; at most 1,024 unknown header
@@ -527,7 +539,7 @@ fields are kept, outside and inside; and no attachment is searched for among all
 ships today had the first of these: a gzip of 65 KB with a limit of 1,000 bytes was refused, but after taking 134 MB.
 
 **Not tested:** KeePassXC's window (only its command line), KeePass 2, programs for phones, a real security key, a real
-disk or power cut. Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
+disk (the cuts are of a virtual one, which doesn't lie about what it has written). Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
 
 A real key is tried by hand: [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md).
 
