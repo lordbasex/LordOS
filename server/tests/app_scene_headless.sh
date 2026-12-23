@@ -41,6 +41,8 @@
 # tag submenu beside it; run it with every official theme, dark and light, ar too; SCENE_SIZE=1920x1080).
 # mail_html_scene (0.8.10: Mail opens the synthetic newsletters and receipts of tests/mail_html/ on a 900 and a 600 px
 # paper, a screenshot each, with how long each took to show and the longest the app stayed busy; SCENE_SIZE=1600x2400).
+# passwords_lostkey_scene (0.8.10.4: Passwords → Mail keys over a made-up vault: the page and the row of a key that lost its
+# private part, OpenPGP and S/MIME, and of a whole one; run it in es, ar and de).
 # hands_banner_headless_scene (2026-12-04: Hands' banner whole, its idle pill, the "Hands is paused" notice and its small pill,
 # the notice on Settings → AI → Hands and in Alma's panel, over a made-up status; every style, dark and light, ar too).
 # settings_sound_scene (#332: Settings → Sound over a made-up sound server: a card left on Pro Audio has a row that says

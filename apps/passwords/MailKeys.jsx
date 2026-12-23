@@ -19,18 +19,38 @@ export const isMailKey = (e) => e && e.cat === 'mailkeys' && !!mk(e);
 // lord-vault's and lord-mailpriv's reasons, in words
 function keyError(code) {
   const known = ['bad-pass', 'need-pass', 'malformed', 'unsupported', 'bad-key', 'locked', 'helper', 'busy', 'write'];
-  if (code === 'no-key') return t('mail.crypto.err.no-key');
+  if (code === 'key-lost') return t('passwords.mailkeys.lost');
   return known.includes(code) ? t(`passwords.mailkeys.err.${code}`) : errorText(code);
 }
 
 // what Mail's key shows besides its fields: expiry, the private key's line, and its actions
-export function MailKeyPanel({ e, onChanged }) {
+// A key without its private part: LordOS 0.8.10-beta to 0.8.10.3-beta wrote the vault without it (vault/vmodel.c). What it can
+// still do is said, and nothing that needs the private part is offered: no dots, no copy to export, and no revocation, which
+// is a signature made with it.
+function LostPanel({ m, pub, onGone }) {
+  const [imp, setImp] = useState(false);
+  return (
+    <View style={{ gap: 12 }}>
+      <Warning>{t('passwords.mailkeys.lost')}</Warning>
+      <Hint>{t(m.kind === 'smime' ? 'passwords.mailkeys.lostFixSmime' : 'passwords.mailkeys.lostFix')}</Hint>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Button small primary handsDeny label={t('passwords.mailkeys.import')} onClick={() => setImp(true)} />
+        <Button small label={t('passwords.mailkeys.copyPublic')} disabled={!pub} onClick={() => copyText(pub, t('passwords.mailkeys.public'))} />
+      </View>
+      {m.kind === 'smime' ? null : <Hint>{t('passwords.mailkeys.lostRevoke')}</Hint>}
+      {imp ? <MailKeyImportSheet kind={m.kind} onClose={() => setImp(false)} onDone={onGone} /> : null}
+    </View>
+  );
+}
+
+export function MailKeyPanel({ e, onChanged, onGone }) {
   const th = useTheme();
   const m = mk(e) || {};
   const [sheet, setSheet] = useState(null);
   const now = Date.now() / 1000;
   const left = m.expires ? Math.floor((m.expires - now) / DAY) : null;
   const pub = e.f.find((f) => f.k === 'public_key')?.v || '';
+  if (e.f.find((f) => f.k === 'private_key')?.has === false && !e.trash) return <LostPanel m={m} pub={pub} onGone={onGone} />;
   return (
     <View style={{ gap: 12 }}>
       {m.revoked ? <Warning>{t('passwords.mailkeys.revokedNote')}</Warning> : null}
@@ -112,8 +132,8 @@ function RevokeSheet({ e, kind, onClose, onDone }) {
 }
 
 // Import a key file: the file and the passphrase go to lord-mailpriv through the vault; the bare key is stored
-export function MailKeyImportSheet({ onClose }) {
-  const [kind, setKind] = useState('pgp');
+export function MailKeyImportSheet({ onClose, onDone, kind: first }) {
+  const [kind, setKind] = useState(first === 'smime' ? 'smime' : 'pgp');
   const pass = usePassword(PLAIN);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,7 +144,7 @@ export function MailKeyImportSheet({ onClose }) {
       // a key file without a passphrase has no field to read: the request goes with an empty one, as before
       if (pass.native && pass.filled) await reqSecret('vault.mailkey-import', { pass: pass.take() }, { kind }, fileReq([path, 'r']));
       else await req('mailkey-import', { kind, pass: pass.text }, fileReq([path, 'r']));
-      toast(t('passwords.mailkeys.imported')); onClose();
+      toast(t('passwords.mailkeys.imported')); onClose(); onDone?.();
     } catch (x) { setErr(keyError(x.code)); pass.clear(); }
     setBusy(false);
   };

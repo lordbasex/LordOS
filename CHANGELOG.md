@@ -16,9 +16,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
   then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those
   versions can't be brought back from the vault**: import them again from the file you exported (the same key takes the
-  place of the one that was lost), or make new ones and send people the new public key. Mail now says that there is no
-  key, instead of failing without saying why (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-test`,
-  `build/vault-e2e`).
+  place of the one that was lost), or make new ones and send people the new public key. Passwords says it on
+  the key's page and in the list, with what can be done, and Mail points there instead of failing without saying why
+  (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-roundtrip-test`, `build/mailkey-lost-e2e`).
 - **Passwords: a vault made with only a security key opens with that key.** The key's credential wasn't written in the
   vault, so afterwards the key never opened it: only the recovery key did. For a vault made that way, open it with the
   recovery key and add the security key again in Settings. A key added later, or next to a password, was always right.

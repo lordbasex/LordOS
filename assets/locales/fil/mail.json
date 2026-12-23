@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Alisin sila",
   "settings.section.security": "Seguridad",
   "crypto.err.no-key": "Walang susi ang account na ito sa Mga Password.",
+  "crypto.err.key-lost": "Nawala ang pribadong bahagi ng key ng account na ito. Buksan ito sa Mga Password → Mga susi ng mail para makita kung paano ito maibabalik.",
   "crypto.err.locked": "Naka-lock ang Mga Password: i-unlock at subukang muli.",
   "crypto.err.no-vault": "I-set up muna ang Mga Password: doon itinatago ang mga susi.",
   "crypto.err.not-for-me": "Hindi naka-encrypt ang mensaheng ito para sa susi mo.",

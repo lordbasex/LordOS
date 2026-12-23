@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Ta bort dem",
   "settings.section.security": "Säkerhet",
   "crypto.err.no-key": "Kontot har ingen nyckel i Lösenord.",
+  "crypto.err.key-lost": "Nyckeln för det här kontot har förlorat sin privata del. Öppna den i Lösenord → E-postnycklar för att se hur du får tillbaka den.",
   "crypto.err.locked": "Lösenord är låst: lås upp och försök igen.",
   "crypto.err.no-vault": "Ställ först in Lösenord: där finns nycklarna.",
   "crypto.err.not-for-me": "Meddelandet krypterades inte för din nyckel.",

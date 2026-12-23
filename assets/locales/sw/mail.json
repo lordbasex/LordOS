@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Waondoe",
   "settings.section.security": "Usalama",
   "crypto.err.no-key": "Akaunti hii haina ufunguo katika Manenosiri.",
+  "crypto.err.key-lost": "Ufunguo wa akaunti hii umepoteza sehemu yake ya siri. Ufungue katika Manenosiri → Funguo za Barua uone jinsi ya kuurudisha.",
   "crypto.err.locked": "Manenosiri imefungwa: ifungue kisha ujaribu tena.",
   "crypto.err.no-vault": "Sanidi Manenosiri kwanza: funguo huhifadhiwa humo.",
   "crypto.err.not-for-me": "Ujumbe huu haukusimbwa kwa ufunguo wako.",

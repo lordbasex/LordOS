@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Verwijderen",
   "settings.section.security": "Beveiliging",
   "crypto.err.no-key": "Dit account heeft geen sleutel in Wachtwoorden.",
+  "crypto.err.key-lost": "De sleutel van deze account is zijn privédeel kwijt. Open hem in Wachtwoorden → Mailsleutels om te zien hoe je hem terugkrijgt.",
   "crypto.err.locked": "Wachtwoorden is vergrendeld: ontgrendel en probeer opnieuw.",
   "crypto.err.no-vault": "Stel eerst Wachtwoorden in: daar staan de sleutels.",
   "crypto.err.not-for-me": "Dit bericht is niet voor jouw sleutel versleuteld.",

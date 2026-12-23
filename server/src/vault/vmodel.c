@@ -466,6 +466,11 @@ static const char *subtitle(const VEntry *e, char *tmp, size_t n) {
     return "";
 }
 
+int vm_mailkey_lost(const VEntry *e) {
+    const char *k = e->mailkey ? vm_field(e, "private_key") : "";
+    return e->mailkey && (!k || !k[0]);
+}
+
 void vm_list_json(VjB *b, const VModel *m) {
     vb_open(b, '[');
     char tmp[64];
@@ -490,6 +495,7 @@ void vm_list_json(VjB *b, const VModel *m) {
         if (e->rotate) vb_kn(b, "rotate", e->rotate);
         if (vm_field_type(e, "totp")) vb_kb(b, "totp", 1);
         if (e->natt) vb_kn(b, "natt", e->natt);
+        if (vm_mailkey_lost(e)) vb_kb(b, "keyLost", 1);
         const char *exp = vm_field(e, "expiry");
         if (exp && exp[0]) vb_ks(b, "exp", exp);
         if (e->ntags) tags_json(b, e);

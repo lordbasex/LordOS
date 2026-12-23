@@ -651,6 +651,7 @@
   "crypto.removeMissing": "外す",
   "settings.section.security": "セキュリティ",
   "crypto.err.no-key": "このアカウントには パスワード に鍵がありません。",
+  "crypto.err.key-lost": "このアカウントの鍵は秘密の部分が失われています。「パスワード」→「メールの鍵」で開くと、元に戻す方法がわかります。",
   "crypto.err.locked": "パスワード がロックされています。ロックを解除してやり直してください。",
   "crypto.err.no-vault": "まず パスワード を設定してください。鍵はそこに保管されます。",
   "crypto.err.not-for-me": "このメッセージはあなたの鍵向けに暗号化されていません。",
