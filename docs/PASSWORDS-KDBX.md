@@ -501,7 +501,7 @@ Not needed: anything as root, a new library, network, or a new system call. `lor
 | 0 (here) | The writer, its tests, this design | section 13 |
 | 1 | Items to `.kdbx` and back inside `lord-vault`, on test vaults: section 3 in code, and the ways of section 4 | every template goes and comes back equal, also through KeePassXC; the public block is fuzzed; **a real YubiKey 5C NFC opens a file that KeePassXC then edited** (pending) |
 | 2 | Place, saving, protection, missing disks (K1–K3), for new vaults, behind a switch | 200 power cuts in the middle of a save, on ext4, Btrfs, FAT32 and exFAT, and never a vault that doesn't open; no LordOS app can touch the file |
-| 3 | Changes from outside and merging (K6), safes (K8) | KeePassXC and Passwords saving in turns for an hour lose nothing (done for 20 minutes); merging gives what KeePassXC's own merge gives (not compared) |
+| 3 | Changes from outside and merging (K6), safes (K8) | KeePassXC and Passwords saving in turns for an hour lose nothing (done); merging gives what KeePassXC's own merge gives (not compared) |
 | 4 | Converting (K4, K5, K7) | 10,000 items and every template compared; a cut at each step of section 9; going back works; Claude Security is clean; the maintainer tries it with a **copy** of a vault, by himself |
 | 5 | New vaults are `.kdbx` (K9) | one release with stage 4 in people's hands and no lost vault |
 
@@ -531,7 +531,7 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 |---|---|
 | Power cuts while saving without a pause (`cuts.py`): the disk copied as it is at 200 random instants, without flushing it, on each of ext4, FAT32, exFAT and Btrfs; each copy mounted and opened | 800 of 800 open, with every item answered as saved before the cut (84,000 looked for) |
 | The same on FAT32 **before the fix**: the name was synced and not the file again | 192 of the first copies had an empty vault |
-| Passwords and `keepassxc-cli` saving the same file in turns and at once (`turns.py`), 240 rounds | 320 items, none lost |
+| Passwords and `keepassxc-cli` saving the same file in turns and at once (`turns.py`), an hour, 1,200 rounds | 1,582 items, none lost. 24 times `keepassxc-cli` saw that the file had changed and didn't save |
 | `lord-vault`, `lord-server` or both killed while saving (`kills.py`), 45 times | 168 answered as saved, none lost; the file opens each time |
 | By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
