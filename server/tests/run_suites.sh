@@ -2201,5 +2201,9 @@ else run "mail trash scenario (deleting for good is the person's)" python3 -I te
 if ! have python3; then skip "pim persist scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
+# the KDBX writer and KeePassXC on each other's files (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md)
+if ! have keepassxc-cli; then skip "kdbxw-cli" "keepassxc-cli"
+elif [ ! -x build/kdbxw-tool ]; then skip "kdbxw-cli" "build/kdbxw-tool"
+else run "kdbxw-cli (KeePassXC opens and changes our files, and we its own)" sh tests/kdbxw_cli.sh; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

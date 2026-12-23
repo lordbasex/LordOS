@@ -1,0 +1,497 @@
+/* kdbxw_test.c — the KDBX 4.1 writer (src/vault/kdbxw.c) against our own reader (kdbx.c): round trips with every cipher,
+ * KDF and compression, the real KeePass and KeePassXC files of tests/import/ rewritten, what other programs wrote and we
+ * don't know, text XML can't carry, tampering, truncation, and every allocation failing once. With ASan/UBSan and smem
+ * over malloc (import_smem_shim.c); KDBXW_ARENA builds the same without sanitizers over the real arena, and also checks
+ * that nothing decrypted touched the libc heap. KeePassXC itself is asked by tests/kdbxw_cli.sh. */
+#include "vault/kdbxw.c"
+
+#include <time.h>
+
+#define DIR "tests/import/"
+#define PW "lordos-prueba"
+#define NOW 1798000000
+
+static int fails, total;
+static void check_(int ok, const char *what, int line) { total++; if (!ok) { fails++; printf("FAIL line %d: %s\n", line, what); } }
+#define ok(c, w) check_(!!(c), w, __LINE__)
+static int eq(const char *a, const char *b) { return a && b && !strcmp(a, b); }
+
+#ifdef KDBXW_ARENA
+static long heap_calls;
+void *__real_malloc(size_t n);
+void *__real_calloc(size_t a, size_t b);
+void *__real_realloc(void *p, size_t n);
+void *__wrap_malloc(size_t n) { heap_calls++; return __real_malloc(n); }
+void *__wrap_calloc(size_t a, size_t b) { heap_calls++; return __real_calloc(a, b); }
+void *__wrap_realloc(void *p, size_t n) { heap_calls++; return __real_realloc(p, n); }
+#else
+extern long sm_test_fail;
+#endif
+
+static const uint8_t COMP[32] = { 1, 2, 3, 4, 5 };
+static const KdbxKdf FAST = { KDBX_KDF_AES, 2, 0, 1 };
+
+static uint8_t *slurp(const char *name, size_t *n) {
+    char p[256];
+    snprintf(p, sizeof p, DIR "%s", name);
+    FILE *f = fopen(p, "rb");
+    if (!f) { printf("missing %s\n", p); exit(2); }
+    fseek(f, 0, SEEK_END);
+    *n = (size_t)ftell(f);
+    rewind(f);
+    uint8_t *b = malloc(*n + 1);
+    if (fread(b, 1, *n, f) != *n) exit(2);
+    fclose(f);
+    return b;
+}
+
+/* writes d, opens it again and compares; the second document in *back if asked for */
+static int round_trip(KdbxDoc *d, const uint8_t comp[32], KdbxDoc *back, const char *what) {
+    uint8_t *f;
+    size_t n;
+    char err[64] = "", where[256] = "";
+    KdbxDoc e;
+    if (kdbxw_write(d, comp, &f, &n, err, sizeof err)) { printf("  %s: write: %s\n", what, err); return 0; }
+    int r = kdbxw_open(&e, f, n, comp, err, sizeof err);
+    sm_free(f);
+    if (r) { printf("  %s: open: %s\n", what, err); return 0; }
+    r = kdbxw_equal(d, &e, where, sizeof where);
+    if (!r) printf("  %s: differs at %s\n", what, where);
+    if (back) *back = e; else kdbxw_free(&e);
+    return r;
+}
+
+/* the kinds of thing Passwords keeps, as docs/PASSWORDS-KDBX.md maps them */
+static void fill(KdbxDoc *d) {
+    static const uint8_t id[16] = { 0xaa, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    XNode *top = kdbxw_top(d);
+    XNode *net = kdbxw_group_add(top, "Internet", NULL, NOW), *cards = kdbxw_group_add(top, "Tarjetas & más", NULL, NOW);
+    XNode *e = kdbxw_entry_add(net, id, NOW);
+    ok(e && !kdbxw_str_set(e, "Title", "Bank <\"&'>", 0) && !kdbxw_str_set(e, "UserName", "ana@example.com", 0) &&
+       !kdbxw_str_set(e, "Password", "p@ss\xc3\xb1 \xf0\x9f\x94\x91", 1) && !kdbxw_str_set(e, "URL", "https://e.com/?a=1&b=2", 0) &&
+       !kdbxw_str_set(e, "Notes", "  one\r\ntwo\tthree\n ", 0) && !kdbxw_str_set(e, "KP2A_URL", "https://www.e.com", 0) &&
+       !kdbxw_str_set(e, "otp", "otpauth://totp/e.com:ana?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&issuer=e.com", 1) &&
+       !kdbxw_str_set(e, "Empty", "", 0) && !kdbxw_str_set(e, "Empty hidden", "", 1), "strings");
+    const char *tags[] = { "work", "dos palabras" };
+    ok(!kdbxw_tags_set(e, tags, 2) && !kdbxw_custom_set(e, "LordOS_Item", "{\"cat\":\"internet\"}"), "tags and custom data");
+    ok(!kdbxw_attach(d, e, "a.txt", (const uint8_t *)"hello", 5, 0) && !kdbxw_attach(d, e, "b.txt", (const uint8_t *)"hello", 5, 0) &&
+       !kdbxw_attach(d, e, "empty", NULL, 0, 1), "attachments");
+    ok(d->nbins == 2, "the same contents are stored once");
+    ok(!kdbxw_history_push(e, 20) && !kdbxw_str_set(e, "Password", "second", 1) && !kdbxw_time_set(e, "LastModificationTime", NOW + 5), "history");
+    XNode *c = kdbxw_entry_add(cards, NULL, NOW);
+    ok(c && !kdbxw_str_set(c, "Title", "Visa", 0) && !kdbxw_str_set(c, "Card number", "4111111111111111", 1) && !kdbxw_str_set(c, "CVV", "123", 1), "card");
+    XNode *gone = kdbxw_entry_add(net, NULL, NOW), *binned = kdbxw_entry_add(net, NULL, NOW);
+    ok(gone && binned && !kdbxw_str_set(binned, "Title", "binned", 0) && !kdbxw_recycle(d, binned, "Recycle Bin", NOW) && !kdbxw_delete(d, gone, NOW), "bin and delete");
+    ok(!kdbxw_custom_set(kdbxw_meta(d), "LordOS_Settings", "{\"autolock\":300}") && !kdbxw_custom_set(net, "LordOS_Category", "internet"), "custom data");
+    ok(!kdbxw_public_set(d, "LordOS_Slots", (const uint8_t *)"\0\1\2\xff", 4), "public custom data");
+}
+
+static void test_combinations(void) {
+    static const KdbxKdf kdfs[] = { { KDBX_KDF_AES, 1000, 0, 1 }, { KDBX_KDF_ARGON2D, 2, 64, 2 }, { KDBX_KDF_ARGON2ID, 3, 1024, 4 } };
+    for (int cipher = 0; cipher < 2; cipher++) for (int gz = 0; gz < 2; gz++) for (int k = 0; k < 3; k++) {
+        KdbxDoc d, b;
+        char w[64];
+        snprintf(w, sizeof w, "cipher %d gzip %d kdf %d", cipher, gz, k);
+        ok(!kdbxw_new(&d, "Test", NOW), "new");
+        d.cipher = cipher; d.gzip = gz; d.kdf = kdfs[k];
+        fill(&d);
+        ok(round_trip(&d, COMP, &b, w), w);
+        /* and once more from what was read: nothing drifts */
+        ok(round_trip(&b, COMP, NULL, w), "second round trip");
+        kdbxw_free(&b);
+        kdbxw_free(&d);
+    }
+}
+
+static void test_values(void) {
+    KdbxDoc d, b;
+    static const uint8_t id[16] = { 0xaa, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    kdbxw_new(&d, "Test", NOW);
+    d.kdf = FAST;
+    fill(&d);
+    if (!round_trip(&d, COMP, &b, "values")) { ok(0, "values"); kdbxw_free(&d); return; }
+    XNode *e = kdbxw_find(&b, "Entry", id);
+    int prot = -1;
+    size_t n = 0;
+    ok(e && eq(kdbxw_str(e, "Title", &prot), "Bank <\"&'>") && !prot, "title");
+    ok(eq(kdbxw_str(e, "Notes", NULL), "  one\r\ntwo\tthree\n "), "white space and CR kept");
+    ok(eq(kdbxw_str(e, "Password", &prot), "second") && prot, "protected");
+    ok(eq(kdbxw_str(e, "Empty hidden", &prot), "") && prot, "empty and protected");
+    ok(!kdbxw_str(e, "Nothing", NULL), "a string that isn't there");
+    ok(eq(xml_text(xml_child(e, "Tags")), "work;dos palabras"), "tags");
+    ok(kdbxw_time(e, "CreationTime") == NOW && kdbxw_time(e, "LastModificationTime") == NOW + 5, "times");
+    const KdbxBin *a = kdbxw_attachment(&b, e, "b.txt");
+    ok(a && a->len == 5 && !memcmp(a->data, "hello", 5) && (a = kdbxw_attachment(&b, e, "empty")) && !a->len && a->flags == 1, "attachments");
+    XNode *h = xml_child(xml_child(e, "History"), "Entry");
+    ok(h && eq(kdbxw_str(h, "Password", NULL), "p@ss\xc3\xb1 \xf0\x9f\x94\x91") && !xml_child(h, "History"), "history has the version before");
+    const uint8_t *p = kdbxw_public(&b, "LordOS_Slots", &n);
+    ok(p && n == 4 && !memcmp(p, "\0\1\2\xff", 4) && !kdbxw_public(&b, "Other", &n), "public custom data");
+    ok(eq(kdbxw_custom(e, "LordOS_Item"), "{\"cat\":\"internet\"}"), "custom data");
+    XNode *del = xml_child(xml_child(b.root, "Root"), "DeletedObjects");
+    ok(del && del->nkids == 1 && xml_child(del->kids[0], "DeletionTime"), "the deleted entry leaves its record");
+    /* changes */
+    ok(kdbxw_str_del(e, "Empty") == 1 && !kdbxw_str_del(e, "Empty") && kdbxw_detach(e, "a.txt") == 1 && !kdbxw_attachment(&b, e, "a.txt"), "delete");
+    ok(!kdbxw_custom_set(e, "LordOS_Item", NULL) && !kdbxw_custom(e, "LordOS_Item"), "custom data removed");
+    ok(!kdbxw_public_set(&b, "Second", (const uint8_t *)"x", 1) && !kdbxw_public_set(&b, "LordOS_Slots", NULL, 0) &&
+       !kdbxw_public(&b, "LordOS_Slots", &n) && kdbxw_public(&b, "Second", &n) && !kdbxw_public_set(&b, "Second", NULL, 0) && !b.nouter, "public removed");
+    for (int i = 0; i < 25; i++) kdbxw_history_push(e, 20);
+    int hn = xml_child(e, "History")->nkids;
+    ok(hn == 20 && !kdbxw_history_push(e, 3) && xml_child(e, "History")->nkids == 3 && !kdbxw_history_push(e, 0) && !xml_child(e, "History")->nkids, "history is bounded");
+    kdbxw_detach(e, "b.txt");
+    kdbxw_detach(e, "empty");
+    KdbxDoc c;
+    ok(round_trip(&b, COMP, &c, "after the changes") && c.nbins == 0, "attachments nobody has are gone from the file");
+    kdbxw_free(&c);
+    kdbxw_free(&b);
+    kdbxw_free(&d);
+}
+
+static void test_text(void) {
+    KdbxDoc d, b;
+    kdbxw_new(&d, "Test", NOW);
+    d.kdf = FAST;
+    XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+    int prot = 0;
+    ok(!kdbxw_str_set(e, "Bell", "a\x07" "b", 0) && !kdbxw_str_set(e, "Latin-1", "caf\xe9", 0), "values XML can't carry are taken");
+    ok(kdbxw_str(e, "Bell", &prot) && prot && kdbxw_str(e, "Latin-1", &prot) && prot, "and stored protected");
+    ok(kdbxw_str_set(e, "a\x01", "x", 0) == -1 && kdbxw_child_set(kdbxw_top(&d), "Name", "\xff") == -1 && kdbxw_child_set(e, "a b", "x") == -1 &&
+       kdbxw_attach(&d, e, "\x02", NULL, 0, 0) == -1 && kdbxw_custom_set(e, "k", "\x03") == -1, "names XML can't carry are refused");
+    const char *bad[] = { "a;b" }, *bad2[] = { "a,b" };
+    ok(kdbxw_tags_set(e, bad, 1) == -1 && kdbxw_tags_set(e, bad2, 1) == -1, "a tag with a separator is refused");
+    /* a NUL inside a protected value, as another program could write it */
+    kdbxw_str_set(e, "Nul", "abc", 1);
+    char *z = sm_strndup("a\0c", 3);
+    xml_set_text(xml_child(keyed(e, "String", "Nul"), "Value"), z, 3);
+    ok(round_trip(&d, COMP, &b, "odd text"), "odd text");
+    XNode *v = xml_child(keyed(b.root->kids[1]->kids[0]->kids[b.root->kids[1]->kids[0]->nkids - 1], "String", "Nul"), "Value");
+    ok(v && v->tlen == 3 && !memcmp(v->text, "a\0c", 3), "every byte of a protected value");
+    kdbxw_free(&b);
+    /* the same outside a String: refused when writing, and said when opening */
+    XNode *n = child(kdbxw_meta(&d), "DatabaseDescription");
+    set_text(n, "\x01", 1);
+    uint8_t *f;
+    size_t len;
+    char err[64] = "";
+    ok(kdbxw_write(&d, COMP, &f, &len, err, sizeof err) == -1 && eq(err, "bad-text") && !f, "bad-text");
+    static const char *const good[] = { "\xc2\x80", "\xed\x9f\xbf", "\xee\x80\x80", "\xef\xbf\xbd", "\xf4\x8f\xbf\xbf", "\t\n\r" };
+    static const char *const wrong[] = { "\xc0\x80", "\xc1\xbf", "\xe0\x9f\xbf", "\xed\xa0\x80", "\xef\xbf\xbe", "\xef\xbf\xbf", "\xf0\x8f\xbf\xbf", "\xf4\x90\x80\x80", "\xf5\x80\x80\x80", "\x80", "\xe2\x82", "\x0b" };
+    int all = 1;
+    for (size_t i = 0; i < sizeof good / sizeof *good; i++) all &= text_ok(good[i], strlen(good[i]));
+    for (size_t i = 0; i < sizeof wrong / sizeof *wrong; i++) all &= !text_ok(wrong[i], strlen(wrong[i]));
+    ok(all, "UTF-8 and XML's characters");
+    kdbxw_free(&d);
+}
+
+/* What another program wrote and we don't know */
+static void test_unknown(void) {
+    KdbxDoc d, b;
+    static const uint8_t id[16] = { 0xaa, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    kdbxw_new(&d, "Test", NOW);
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 64, 1 };
+    fill(&d);
+    XNode *e = kdbxw_find(&d, "Entry", id), *x = add(e, "FutureThing", NULL), *y = add(x, "ns:Inner", "text"), *s = add(x, "Secret", "hidden value");
+    ok(x && y && s && !attr_set(y, "a-b", "1 < 2 & \"3\"\n\t") && !attr_set(s, "Protected", "true"), "unknown elements");
+    add(kdbxw_meta(&d), "Whatever", "\n  ");
+    kdbxw_str_set(e, "KPEX_PASSKEY_CREDENTIAL_ID", "abc", 1);
+    d.outer = sm_realloc(d.outer, sizeof(KdbxFld) * 2);
+    d.outer[1] = (KdbxFld){ 77, (uint8_t *)sm_strdup("future"), 6 };
+    d.nouter = 2;
+    d.inner = sm_alloc(sizeof(KdbxFld));
+    d.inner[0] = (KdbxFld){ 9, (uint8_t *)sm_strdup("inner"), 5 };
+    d.ninner = 1;
+    /* the KDF's associated data and secret: they take part in the derivation */
+    Buf k = { .max = 4096 };
+    put_item(&k, 0x42, "A", "assoc", 5);
+    put_item(&k, 0x42, "K", "secretkey", 9);
+    put_item(&k, 0x18, "Note", "kept", 4);
+    d.kdfx = k.p; d.kdfxlen = k.n;
+    ok(round_trip(&d, COMP, &b, "unknown"), "unknown things are kept");
+    e = kdbxw_find(&b, "Entry", id);
+    x = xml_child(e, "FutureThing");
+    ok(x && eq(xml_attr(xml_child(x, "ns:Inner"), "a-b"), "1 < 2 & \"3\"\n\t") && eq(xml_text(xml_child(x, "Secret")), "hidden value"), "and their values");
+    ok(b.nouter == 2 && b.outer[1].id == 77 && b.ninner == 1 && b.inner[0].id == 9 && b.kdfxlen == k.n, "header fields");
+    /* kdbxw_equal does see a difference */
+    char where[200];
+    kdbxw_str_set(e, "Password", "other", 1);
+    ok(!kdbxw_equal(&d, &b, where, sizeof where) && eq(where, "/KeePassFile/Root/Group/Group/Entry/String/Value"), "a changed value is seen");
+    kdbxw_free(&b);
+    kdbxw_free(&d);
+}
+
+static int same_list(const ImpList *a, const ImpList *b) {
+    if (a->n != b->n || a->ngroups != b->ngroups) return 0;
+#define S(f) ((!x->f && !y->f) || eq(x->f, y->f))
+    for (int i = 0; i < a->n; i++) {
+        const ImpEntry *x = &a->v[i], *y = &b->v[i];
+        if (!S(title) || !S(username) || !S(password) || !S(url) || !S(notes) || !S(otp) || !S(group)) return 0;
+        if (x->ntags != y->ntags || x->nfields != y->nfields || x->natts != y->natts || x->created != y->created || x->modified != y->modified) return 0;
+        for (int k = 0; k < x->nfields; k++) if (!eq(x->fields[k].key, y->fields[k].key) || !eq(x->fields[k].value, y->fields[k].value) || x->fields[k].type != y->fields[k].type) return 0;
+        for (int k = 0; k < x->natts; k++) if (!eq(x->atts[k].name, y->atts[k].name) || x->atts[k].len != y->atts[k].len || memcmp(x->atts[k].data, y->atts[k].data, x->atts[k].len)) return 0;
+    }
+#undef S
+    return 1;
+}
+
+static void test_real_files(void) {
+    static const struct { const char *f, *key; int v3; } t[] = {
+        { "kx3-aeskdf.kdbx", NULL, 1 }, { "kx4-aes-argon2d.kdbx", NULL, 0 }, { "kx4-chacha-argon2id-key.kdbx", "kx-keyfile.key", 0 },
+        { "kx4-aes-argon2id-keyx.kdbx", "kx-keyfile2.keyx", 0 }, { "kx4-chacha-aeskdf.kdbx", NULL, 0 } };
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) {
+        size_t n, kn = 0, m;
+        uint8_t *f = slurp(t[i].f, &n), *k = t[i].key ? slurp(t[i].key, &kn) : NULL, comp[32], *out = NULL;
+        char err[64] = "";
+        KdbxDoc d;
+        ok(!kdbx_composite(PW, k, kn, comp, err, sizeof err) && !kdbxw_open(&d, f, n, comp, err, sizeof err), t[i].f);
+        ok(!!(d.notes & KDBXW_WAS_V3) == t[i].v3 && !(d.notes & (KDBXW_CANT_WRITE | KDBXW_LOST_REF)), "notes");
+        if (t[i].v3) d.kdf.iter = 1000;                     /* keepassxc-cli set millions of rounds */
+        ok(!kdbxw_write(&d, comp, &out, &m, err, sizeof err), "rewrite");
+        ImpList a, b;
+        memset(&a, 0, sizeof a);
+        memset(&b, 0, sizeof b);
+        ok(!kdbx_parse(f, n, PW, k, kn, &a) && !kdbx_parse(out, m, PW, k, kn, &b) && a.n > 0 && same_list(&a, &b), "the importer reads the same from both");
+        ok(rd32(out + 8) == 0x00040001, "it is 4.1 now");
+        ok(round_trip(&d, comp, NULL, t[i].f), "round trip");
+        imp_free(&a);
+        imp_free(&b);
+        sm_free(out);
+        kdbxw_free(&d);
+        free(f);
+        free(k);
+    }
+}
+
+/* A 3.1 file's own ways: attachments by ID in Meta/Binaries or inside the entry, dates as text */
+static void test_v3(void) {
+    static const char x[] = "<KeePassFile><Meta><MasterKeyChanged>2024-03-05T10:20:30Z</MasterKeyChanged><Binaries>"
+        "<Binary ID='4' Compressed='True'>H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==</Binary><Binary ID='0'>aGk=</Binary><Binary ID='9'>*bad*</Binary></Binaries></Meta><Root><Group>"
+        "<Entry><Times><CreationTime>2024-03-05T10:20:30Z</CreationTime></Times>"
+        "<Binary><Key>a</Key><Value Ref='0'/></Binary><Binary><Key>b</Key><Value Ref='4'/></Binary><Binary><Key>c</Key><Value>aW4=</Value></Binary>"
+        "<Binary><Key>d</Key><Value Ref='9'/></Binary><Binary><Key>e</Key><Value Ref='77'/></Binary></Entry></Group></Root></KeePassFile>";
+    KdbxDoc d;
+    int *ids = NULL;
+    memset(&d, 0, sizeof d);
+    d.kdf = FAST;
+    d.root = xml_parse(x, sizeof x - 1, NULL);
+    ok(d.root && !v3_bins(&d, &ids) && !v3_times(d.root) && !fix_refs(&d, d.root, ids, d.nbins), "v3");
+    sm_free(ids);
+    XNode *e = xml_child(kdbxw_top(&d), "Entry");
+    static const char *const want[] = { "a", "hi", "b", "hello", "c", "in", "d", "", "e", "" };
+    for (int i = 0; i < 10; i += 2) {
+        const KdbxBin *b = kdbxw_attachment(&d, e, want[i]);
+        ok(b && b->len == strlen(want[i + 1]) && !memcmp(b->data, want[i + 1], b->len), want[i]);
+    }
+    ok(d.notes == KDBXW_LOST_REF && !xml_child(kdbxw_meta(&d), "Binaries"), "two are lost, and it says so");
+    ok(kdbxw_time(e, "CreationTime") == 1709634030 && kdbxw_time(kdbxw_meta(&d), "MasterKeyChanged") == 1709634030 &&
+       !strchr(xml_text(xml_child(kdbxw_meta(&d), "MasterKeyChanged")), '-'), "dates");
+    ok(round_trip(&d, COMP, NULL, "v3"), "written as 4.1");
+    kdbxw_free(&d);
+}
+
+static void test_tamper(void) {
+    for (int cipher = 0; cipher < 2; cipher++) {
+        KdbxDoc d, b;
+        uint8_t *f;
+        size_t n;
+        char err[64];
+        kdbxw_new(&d, "T", NOW);
+        d.kdf = FAST;
+        d.cipher = cipher;
+        kdbxw_str_set(kdbxw_entry_add(kdbxw_top(&d), NULL, NOW), "Password", "x", 1);
+        ok(!kdbxw_write(&d, COMP, &f, &n, err, sizeof err), "write");
+        size_t caught = 0, cut = 0;
+        for (size_t i = 0; i < n; i++) {
+            f[i] ^= 1u << (i % 8);
+            if (kdbxw_open(&b, f, n, COMP, err, sizeof err)) caught++; else kdbxw_free(&b);
+            f[i] ^= 1u << (i % 8);
+        }
+        ok(caught == n, "every byte changed is noticed");
+        for (size_t i = 0; i < n; i++) {
+            uint8_t *c = malloc(i ? i : 1);
+            memcpy(c, f, i);
+            if (kdbxw_open(&b, c, i, COMP, err, sizeof err)) cut++; else kdbxw_free(&b);
+            free(c);
+        }
+        ok(cut == n, "every truncation is noticed");
+        printf("  cipher %d: %zu/%zu changed bytes and %zu/%zu cuts noticed\n", cipher, caught, n, cut, n);
+        uint8_t other[32] = { 9 };
+        ok(kdbxw_open(&b, f, n, other, err, sizeof err) == -1 && eq(err, "bad-password"), "wrong key");
+        sm_free(f);
+        kdbxw_free(&d);
+    }
+}
+
+static void test_fresh(void) {
+    KdbxDoc d;
+    uint8_t *a, *b;
+    size_t n, m;
+    char err[64];
+    kdbxw_new(&d, "T", NOW);
+    d.gzip = 0;
+    d.kdf = FAST;
+    ok(!kdbxw_write(&d, COMP, &a, &n, err, sizeof err) && !kdbxw_write(&d, COMP, &b, &m, err, sizeof err) && n == m, "twice");
+    KdbxRaw x, y;
+    ok(!kdbx_read_raw(a, n, COMP, &x, err, sizeof err) && !kdbx_read_raw(b, m, COMP, &y, err, sizeof err), "read raw");
+    ok(memcmp(x.kdf, y.kdf, x.kdflen), "a new KDF salt every time");
+    ok(memcmp(a + 12 + 21 + 9 + 5, b + 12 + 21 + 9 + 5, 32) && memcmp(a + 12 + 21 + 9 + 37 + 5, b + 12 + 21 + 9 + 37 + 5, 12), "a new seed and nonce");
+    Buf p1 = { 0 }, p2 = { 0 };
+    ok(!plaintext(&d, &p1) && !plaintext(&d, &p2) && p1.n == p2.n && memcmp(p1.p + 14, p2.p + 14, 64), "a new inner key");
+    sm_free(p1.p);
+    sm_free(p2.p);
+    kdbx_raw_free(&x);
+    kdbx_raw_free(&y);
+    sm_free(a);
+    sm_free(b);
+    kdbxw_free(&d);
+}
+
+static void test_limits(void) {
+    KdbxDoc d;
+    uint8_t *f, *big = calloc(1, 3u << 20);
+    size_t n, keep = kdbxw_max_plain;
+    char err[64] = "";
+    kdbxw_new(&d, "T", NOW);
+    d.kdf = FAST;
+    XNode *g = kdbxw_top(&d), *g1 = NULL, *last = g;
+    int deep = 0;
+    while ((g = kdbxw_group_add(g, "g", NULL, NOW))) { if (!g1) g1 = g; last = g; deep++; }
+    ok(deep > 100 && deep < 250, "nesting is bounded");
+    ok(kdbxw_move(g1, last, NOW) == -1 && kdbxw_move(kdbxw_top(&d), last, NOW) == -1 && kdbxw_delete(&d, kdbxw_top(&d), NOW) == -1, "no loops");
+    XNode *e = kdbxw_entry_add(last, NULL, NOW);
+    ok(e, "an entry at the bottom");
+    ok(round_trip(&d, COMP, NULL, "deep"), "deep");
+    for (size_t i = 0; i < 3u << 20; i++) big[i] = (uint8_t)(i * 2654435761u >> 13);
+    e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+    ok(!kdbxw_attach(&d, e, "big", big, (2u << 20) + 7, 0) && round_trip(&d, COMP, NULL, "several blocks"), "several blocks");
+    d.cipher = KDBX_AES256;
+    d.gzip = 0;
+    ok(round_trip(&d, COMP, NULL, "several blocks, AES"), "several blocks, AES");
+    kdbxw_max_plain = 2u << 20;
+    ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "too-big") && !f, "too-big");
+    kdbxw_max_plain = keep;
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 8, 4 };
+    ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "bad-kdf"), "bad-kdf");
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 0x7fffffff, 1 };
+    ok(kdbxw_write(&d, COMP, &f, &n, err, sizeof err) == -1 && eq(err, "too-big"), "too much memory");
+    kdbxw_free(&d);
+    free(big);
+}
+
+static void test_gzip(void) {
+    static const size_t sizes[] = { 0, 1, 2, 3, 4, 257, 258, 259, 600, 32767, 32768, 32769, 65534, 65535, 65536, 131070, 131071, 300000 };
+    int bad = 0;
+    for (size_t s = 0; s < sizeof sizes / sizeof *sizes; s++) for (int kind = 0; kind < 5; kind++) {
+        size_t n = sizes[s], zn = 0, m = 0;
+        uint8_t *in = malloc(n + 1);
+        uint32_t r = 12345;
+        for (size_t i = 0; i < n; i++) {
+            r = r * 1103515245u + 12345u;
+            in[i] = kind == 0 ? 0 : kind == 1 ? (uint8_t)(r >> 16) : kind == 2 ? (uint8_t)"<Entry><String>"[i % 15] : kind == 3 ? (uint8_t)("ab"[r >> 30 & 1]) : (uint8_t)(i % 32768 < 300 ? i % 251 : r >> 24);
+        }
+        uint8_t *z = gz_pack(in, n, 1u << 20, &zn), *o = z ? vstb_gunzip(z, zn, 1u << 20, &m) : NULL;
+        /* stb answers NULL for no output at all */
+        if (!z || (n && (!o || m != n || memcmp(o, in, n))) || zn > n + 18 + 5 * (n / 65535 + 1) + 5) bad++;
+        sm_free(z);
+        sm_free(o);
+        free(in);
+    }
+    ok(!bad, "gzip");
+}
+
+#ifndef KDBXW_ARENA
+/* every allocation fails once: an error, never a crash, a leak or a half-made file */
+static void test_oom(void) {
+    long steps[2] = { 0, 0 };
+    for (int what = 0; what < 2; what++) for (long at = 1;; at++) {
+        KdbxDoc d, b;
+        uint8_t *f = NULL;
+        size_t n = 0;
+        char err[64] = "";
+        int r;
+        kdbxw_new(&d, "T", NOW);
+        d.kdf = FAST;
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Password", "x", 1);
+        kdbxw_attach(&d, e, "a", (const uint8_t *)"hello", 5, 0);
+        kdbxw_public_set(&d, "P", (const uint8_t *)"v", 1);
+        if (what == 0) { sm_test_fail = at; r = kdbxw_write(&d, COMP, &f, &n, err, sizeof err); }
+        else {
+            kdbxw_write(&d, COMP, &f, &n, err, sizeof err);
+            sm_test_fail = at;
+            r = kdbxw_open(&b, f, n, COMP, err, sizeof err);
+            if (!r) kdbxw_free(&b);
+        }
+        long left = sm_test_fail;
+        sm_test_fail = 0;
+        if (what == 0 && r && f) ok(0, "a file and an error");
+        sm_free(f);
+        kdbxw_free(&d);
+        if (left) { ok(!r, "and with memory it works"); break; }
+        steps[what]++;
+        if (!r) ok(0, "an allocation failed and nobody noticed");
+        if (at > 100000) { ok(0, "endless"); break; }
+    }
+    /* the setters leave the document as it was */
+    int torn = 0;
+    for (long at = 1; at < 200; at++) {
+        KdbxDoc d, c;
+        kdbxw_new(&d, "T", NOW);
+        d.kdf = FAST;
+        XNode *e = kdbxw_entry_add(kdbxw_top(&d), NULL, NOW);
+        kdbxw_str_set(e, "Title", "old", 0);
+        sm_test_fail = at;
+        int r = kdbxw_str_set(e, "Title", "new", 1);
+        int left = sm_test_fail != 0;
+        sm_test_fail = 0;
+        if (!eq(kdbxw_str(e, "Title", NULL), r ? "old" : "new")) torn++;
+        sm_test_fail = at;
+        XNode *g = kdbxw_group_add(kdbxw_top(&d), "g", NULL, NOW);
+        int had = g ? 1 : 0;
+        if (kdbxw_recycle(&d, e, "Bin", NOW) && kdbxw_top(&d)->nkids > 7 + had) torn++;
+        kdbxw_history_push(e, 5);
+        kdbxw_delete(&d, e, NOW);
+        sm_test_fail = 0;
+        if (!round_trip(&d, COMP, &c, "after a failure")) torn++; else kdbxw_free(&c);
+        kdbxw_free(&d);
+        if (left && at > 150) break;
+    }
+    ok(!torn, "a setter that fails changes nothing");
+    printf("  out of memory: %ld points when writing, %ld when opening\n", steps[0], steps[1]);
+}
+#endif
+
+int main(void) {
+#ifdef KDBXW_ARENA
+    SmStats s0, s1;
+    sm_stats(&s0);
+    KdbxDoc d, b;
+    uint8_t *f;
+    size_t n;
+    char err[64];
+    ok(!kdbxw_new(&d, "Arena", NOW), "new");
+    d.kdf = (KdbxKdf){ KDBX_KDF_ARGON2ID, 1, 1024, 1 };
+    long before = heap_calls;
+    fill(&d);
+    ok(!kdbxw_write(&d, COMP, &f, &n, err, sizeof err) && !kdbxw_open(&b, f, n, COMP, err, sizeof err) && kdbxw_equal(&d, &b, NULL, 0), "round trip");
+    ok(heap_calls == before, "nothing in the libc heap");
+    sm_free(f);
+    kdbxw_free(&b);
+    kdbxw_free(&d);
+    sm_stats(&s1);
+    ok(s1.in_use == s0.in_use, "the arena is empty again");
+#endif
+    test_gzip();
+    test_combinations();
+    test_values();
+    test_text();
+    test_unknown();
+    test_real_files();
+    test_v3();
+    test_tamper();
+    test_fresh();
+    test_limits();
+#ifndef KDBXW_ARENA
+    test_oom();
+#endif
+    printf("kdbxw-test: %d/%d\n", total - fails, total);
+    return fails ? 1 : 0;
+}

@@ -1,0 +1,411 @@
+/* kdbxw_fuzz.c — fuzzing of the KDBX writer and the reader under it (src/vault/kdbxw.c, kdbx.c, xmlmini.c), with
+ * ASan/UBSan. Changing bytes of a file only reaches the HMAC, so most cases are put inside a valid file: the first byte
+ * picks what the rest is.
+ *   0  a file as it comes
+ *   1  the decrypted contents (inner header and XML) of a 4.1 file
+ *   2  the XML of a 3.1 file
+ *   3  public custom data and KDF items for the header, and then changes to them
+ *   4  a series of calls to the tree's setters
+ * What must hold: whatever opens and isn't marked KDBXW_CANT_WRITE can be written, and what is written opens again the same.
+ *
+ * kdbxw-fuzz [seconds [seed]] changes its own seeds and keeps the cases that reach code no other did (gcc's
+ * -fsanitize-coverage=trace-pc). A failure leaves the case in build/kdbxw-fuzz.case; kdbxw-fuzz case FILE runs one again. */
+#include "vault/kdbxw.c"
+
+#include <signal.h>
+#include <time.h>
+#include <unistd.h>
+
+static const uint8_t COMP[32] = { 7 };
+#define NEED(c) do { if (!(c)) { fprintf(stderr, "kdbxw-fuzz: line %d: %s\n", __LINE__, #c); abort(); } } while (0)
+
+static unsigned long opened, written;
+
+/* writes, reads back, compares */
+static void again(KdbxDoc *d) {
+    uint8_t *f;
+    size_t n;
+    char err[64] = "", where[256];
+    KdbxDoc b;
+    int r = kdbxw_write(d, COMP, &f, &n, err, sizeof err);
+    if (d->notes & KDBXW_CANT_WRITE) { NEED(r); return; }
+    if (r && (!strcmp(err, "too-big") || !strcmp(err, "bad-kdf"))) return;
+    if (r) fprintf(stderr, "write: %s\n", err);
+    NEED(!r);
+    r = kdbxw_open(&b, f, n, COMP, err, sizeof err);
+    if (r) fprintf(stderr, "open: %s\n", err);
+    NEED(!r);
+    r = kdbxw_equal(d, &b, where, sizeof where);
+    if (!r) fprintf(stderr, "differs at %s\n", where);
+    NEED(r);
+    NEED(!(b.notes & (KDBXW_CANT_WRITE | KDBXW_LOST_REF | KDBXW_WAS_V3)));
+    kdbxw_free(&b);
+    sm_free(f);
+    written++;
+}
+
+static void open_and_again(const uint8_t *f, size_t n) {
+    KdbxDoc d;
+    char err[64] = "";
+    if (kdbxw_open(&d, f, n, COMP, err, sizeof err)) { NEED(*err); NEED(!d.root); return; }
+    opened++;
+    again(&d);
+    kdbxw_free(&d);
+}
+
+static void put16(Buf *b, uint32_t v) { put8(b, (uint8_t)v); put8(b, (uint8_t)(v >> 8)); }
+
+/* a 3.1 file around this XML: AES-256, one KDF round, no compression, Salsa20 inside */
+static void seal_v3(const uint8_t *xml, size_t n, Buf *out) {
+    uint8_t t[32], v[8] = { 1 };
+    memset(t, 0x5a, 32);
+#define F(id, p, l) do { put8(out, id); put16(out, l); put(out, p, l); } while (0)
+    put(out, SIG, 8);
+    put32(out, 0x00030001);
+    F(2, U_CIPHER[0], 16);
+    F(3, "\0\0\0\0", 4);
+    F(4, t, 32); F(5, t, 32); F(6, v, 8); F(7, t, 16); F(8, t, 32); F(9, t, 32);
+    F(10, "\2\0\0\0", 4);
+    F(0, "\r\n\r\n", 4);
+#undef F
+    Buf p = { .max = out->max };
+    uint8_t h[32], tk[32], mk[32], iv[16], pad[16];
+    put(&p, t, 32);
+    if (n) { put32(&p, 0); sha256(xml, n, h); put(&p, h, 32); put32(&p, (uint32_t)n); put(&p, xml, n); }
+    put32(&p, n ? 1 : 0);
+    memset(h, 0, 32);
+    put(&p, h, 32);
+    put32(&p, 0);
+    size_t m = 16 - p.n % 16;
+    memset(pad, (int)m, 16);
+    put(&p, pad, m);
+    NEED(!p.bad && !kdbx_aes_kdf(COMP, t, 1, tk));
+    Sha256 s;
+    sha256_init(&s); sha256_update(&s, t, 32); sha256_update(&s, tk, 32); sha256_final(&s, mk);
+    Aes a;
+    aes_init(&a, mk, 256);
+    memcpy(iv, t, 16);
+    NEED(!aes_cbc_encrypt(&a, iv, p.p, p.p, p.n));
+    put(out, p.p, p.n);
+    sm_free(p.p);
+}
+
+static void small(KdbxDoc *d) {
+    NEED(!kdbxw_new(d, "F", 1798000000));
+    d->kdf = (KdbxKdf){ KDBX_KDF_AES, 1, 0, 1 };
+}
+
+typedef struct { const uint8_t *p; size_t n; } In;
+static uint8_t take(In *i) { if (!i->n) return 0; i->n--; return *i->p++; }
+/* a short text of the input: any bytes but NUL */
+static char *word(In *i, char *buf) {
+    static const char *const names[] = { "Title", "Password", "otp", "Notes", "a", "", "\x01", "caf\xc3\xa9" };
+    uint8_t l = take(i);
+    if (l & 0x80) return strcpy(buf, names[l & 7]);
+    size_t n = 0;
+    for (l &= 31; l && i->n; l--) { uint8_t c = take(i); if (c) buf[n++] = (char)c; }
+    buf[n] = 0;
+    return buf;
+}
+
+static XNode *pick(const KdbxDoc *d, uint8_t r, const char *kind) {
+    XNode *g = kdbxw_top(d), *hit = NULL;
+    for (int depth = 0; depth < 8 && g; depth++) {
+        XNode *next = NULL;
+        for (int k = 0; k < g->nkids; k++) {
+            if (named(g->kids[k], kind) && (r & 3) != 3) hit = g->kids[k];
+            if (named(g->kids[k], "Group") && (r >> depth & 1)) next = g->kids[k];
+        }
+        g = next;
+    }
+    return hit ? hit : named(kdbxw_top(d), kind) ? kdbxw_top(d) : NULL;
+}
+
+static void calls(In in) {
+    KdbxDoc d;
+    char a[64], b[64];
+    small(&d);
+    d.cipher = take(&in) & 1;
+    d.gzip = take(&in) & 1;
+    for (int steps = 0; in.n && steps < 400; steps++) {
+        uint8_t op = take(&in), r = take(&in);
+        XNode *g = pick(&d, r, "Group"), *e = pick(&d, r, "Entry");
+        uint64_t hi = take(&in);
+        int64_t t = (int64_t)(hi << (take(&in) & 63));
+        switch (op % 18) {
+        case 0: kdbxw_group_add(g, word(&in, a), NULL, t); break;
+        case 1: case 2: kdbxw_entry_add(g, NULL, t); break;
+        case 3: case 4: if (e) kdbxw_str_set(e, word(&in, a), word(&in, b), r & 1); break;
+        case 5: if (e) kdbxw_str_del(e, word(&in, a)); break;
+        case 6: { const char *tags[2]; tags[0] = word(&in, a); tags[1] = word(&in, b); kdbxw_tags_set(r & 1 && e ? e : g, tags, r & 3 ? 2 : 0); break; }
+        case 7: kdbxw_time_set(e ? e : g, r & 1 ? "ExpiryTime" : "LastModificationTime", t); break;
+        case 8: kdbxw_custom_set(r & 1 && e ? e : r & 2 ? g : kdbxw_meta(&d), word(&in, a), r & 4 ? NULL : word(&in, b)); break;
+        case 9: case 10: if (e) { size_t l = in.n < r ? in.n : r; kdbxw_attach(&d, e, word(&in, a), in.p, in.n < l ? in.n : l, r & 1); } break;
+        case 11: if (e) kdbxw_detach(e, word(&in, a)); break;
+        case 12: if (e) kdbxw_history_push(e, (int)(r % 6) - 1); break;
+        case 13: kdbxw_move(r & 1 && e ? e : g, pick(&d, take(&in), "Group"), t); break;
+        case 14: kdbxw_recycle(&d, r & 1 && e ? e : g, word(&in, a), t); break;
+        case 15: kdbxw_delete(&d, r & 1 && e ? e : g, t); break;
+        case 16: kdbxw_public_set(&d, word(&in, a), r & 1 ? NULL : in.p, in.n < r ? in.n : r); break;
+        case 17: kdbxw_child_set(r & 1 && e ? e : g, word(&in, a), word(&in, b)); break;
+        }
+        if (d.nbins > 64) break;
+    }
+    if (kdbxw_top(&d)) again(&d);
+    kdbxw_free(&d);
+}
+
+static void one(const uint8_t *p, size_t n) {
+    kdbxw_max_plain = 4u << 20;
+    kdbx_max_aes_rounds = 1000;
+    kdbx_max_argon_kib = 256;
+    if (!n) return;
+    In in = { p + 1, n - 1 };
+    Buf plain = { .max = 4u << 20 }, out = { 0 };
+    KdbxDoc d;
+    switch (p[0] % 5) {
+    case 0: {
+        KdbxDoc e;
+        char err[64];
+        if (!kdbxw_open(&e, in.p, in.n, COMP, err, sizeof err)) { again(&e); kdbxw_free(&e); }
+        break;
+    }
+    case 1:
+        small(&d);
+        d.gzip = 0;
+        put(&plain, in.p, in.n);
+        if (!plain.p) put8(&plain, 0);
+        NEED(!seal(&d, COMP, &plain, &out));
+        open_and_again(out.p, out.n);
+        kdbxw_free(&d);
+        break;
+    case 2:
+        out.max = 5u << 20;
+        seal_v3(in.p, in.n, &out);
+        open_and_again(out.p, out.n);
+        break;
+    case 3: {
+        small(&d);
+        size_t k = in.n ? take(&in) : 0, len = 0;
+        if (k > in.n) k = in.n;
+        d.outer = sm_alloc(sizeof(KdbxFld) * 2);
+        d.outer[0] = (KdbxFld){ 12, sm_alloc(k + 1), k };
+        if (k) memcpy(d.outer[0].v, in.p, k);
+        d.nouter = 1;
+        kdbxw_public(&d, "LordOS_Slots", &len);
+        int r = kdbxw_public_set(&d, "LordOS_Slots", (const uint8_t *)"abc", 3);
+        const uint8_t *v = kdbxw_public(&d, "LordOS_Slots", &len);
+        NEED(r || (v && len == 3 && !memcmp(v, "abc", 3)));
+        again(&d);
+        /* the rest: a KDF dictionary, taken apart as when opening */
+        KdbxDoc x;
+        memset(&x, 0, sizeof x);
+        if (!split_kdf(&x, in.p + k, in.n - k)) {
+            sm_free(d.kdfx);
+            d.kdfx = x.kdfx; d.kdfxlen = x.kdfxlen;
+            again(&d);
+        } else sm_free(x.kdfx);
+        if (!r) { NEED(!kdbxw_public_set(&d, "LordOS_Slots", NULL, 0) && !kdbxw_public(&d, "LordOS_Slots", &len)); again(&d); }
+        kdbxw_free(&d);
+        break;
+    }
+    case 4: calls(in); break;
+    }
+    sm_free(plain.p);
+    sm_free(out.p);
+}
+
+/* ---- coverage ---- */
+
+static uint8_t hits[65536], seen[65536];                    /* by pair of consecutive places; seen: one bit per magnitude */
+static uintptr_t last_pc;
+void __sanitizer_cov_trace_pc(void);
+__attribute__((no_sanitize_coverage, no_sanitize_address)) void __sanitizer_cov_trace_pc(void) {
+    uintptr_t pc = (uintptr_t)__builtin_return_address(0);
+    uint8_t *h = &hits[(pc ^ last_pc >> 1) & 65535];
+    if (*h < 255) ++*h;
+    last_pc = pc;
+}
+/* runs a case; 1 if it went somewhere new */
+__attribute__((no_sanitize_coverage)) static int runs_new(const uint8_t *p, size_t n) {
+    memset(hits, 0, sizeof hits);
+    last_pc = 0;
+    one(p, n);
+    int fresh = 0;
+    for (size_t i = 0; i < sizeof hits; i++) if (hits[i]) {
+        uint8_t h = hits[i], b = (uint8_t)(h < 2 ? 1 : h < 3 ? 2 : h < 4 ? 4 : h < 8 ? 8 : h < 16 ? 16 : h < 32 ? 32 : h < 128 ? 64 : 128);
+        if (!(seen[i] & b)) { seen[i] |= b; fresh = 1; }
+    }
+    return fresh;
+}
+
+/* ---- seeds and the mutator ---- */
+
+#define MAXN 65536
+typedef struct { uint8_t *p; size_t n; } Case;
+#define MAXSEEDS 20000
+static Case seeds[MAXSEEDS];
+static int nseeds, of[5][MAXSEEDS], nof[5];                 /* of: which are of each kind */
+static uint64_t rs;
+static uint32_t rnd(void) { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return (uint32_t)(rs >> 16); }
+
+static void seed(uint8_t mode, const void *p, size_t n) {
+    if (nseeds == MAXSEEDS || n + 1 > MAXN) return;
+    Case c = { malloc(n + 1), n + 1 };
+    c.p[0] = mode;
+    if (n) memcpy(c.p + 1, p, n);
+    of[mode][nof[mode]++] = nseeds;
+    seeds[nseeds++] = c;
+}
+
+static void make_seeds(void) {
+    static const char *const files[] = { "kx3-aeskdf.kdbx", "kx4-aes-argon2d.kdbx", "kx4-chacha-aeskdf.kdbx", NULL };
+    static const char v3[] = "<?xml version=\"1.0\"?><KeePassFile><Meta><Generator>x</Generator><DatabaseNameChanged>2024-03-05T10:20:30Z</DatabaseNameChanged>"
+        "<Binaries><Binary ID=\"0\" Compressed=\"True\">H4sIAAAAAAAAA8tIzcnJBwCGphA2BQAAAA==</Binary><Binary ID=\"7\">aGk=</Binary><Binary ID=\"3\" Protected=\"True\">AAAA</Binary></Binaries></Meta>"
+        "<Root><Group><UUID>K5tRDT3gTLGAMDXlFiaKVg==</UUID><Name>g</Name><Entry><Times><CreationTime>2024-03-05T10:20:30Z</CreationTime></Times>"
+        "<String><Key>Password</Key><Value Protected=\"True\">AAEC</Value></String><Binary><Key>a</Key><Value Ref=\"7\"/></Binary>"
+        "<Binary><Key>b</Key><Value Ref=\"9\"/></Binary><Binary><Key>c</Key><Value Compressed=\"True\">H4sIAAAAAAAAA8tIzcnJBwCGphA2BQAAAA==</Value></Binary>"
+        "<Binary><Key>d</Key><Value Protected=\"True\">AAEC</Value></Binary></Entry></Group><DeletedObjects/></Root></KeePassFile>";
+    static const char odd[] = "\1\4\0\0\0\3\0\0\0\2\4\0\0\0abcd\3\3\0\0\0\1hi\x9\1\0\0\0z\0\0\0\0\0<KeePassFile><!-- c --><Meta a='1' b=\"&#65;&amp;\"><CustomData><Item><Key>k</Key><Value>v"
+        "</Value></Item></CustomData></Meta><Root><Group><Name><![CDATA[<x>]]></Name><Entry><String><Key>k</Key><Value>\x01</Value></String><String><Key>p</Key>"
+        "<Value Protected='1'>qqqq</Value></String><Binary><Key>f</Key><Value Ref='0'/></Binary><History><Entry/></History><X:y-z>text<b/>more</X:y-z></Entry></Group></Root></KeePassFile>";
+    static const char dicts[] = "\x20\0\1\x42\3\0\0\0abc\2\0\0\0hi\x04\1\0\0\0x\4\0\0\0\1\2\3\4\0" "\0\1\x42\5\0\0\0$UUID\0\0\0\0\x42\1\0\0\0A\3\0\0\0xyz\x05\1\0\0\0I\x8\0\0\0\1\0\0\0\0\0\0\0\0";
+    for (int i = 0; files[i]; i++) {
+        char p[128];
+        snprintf(p, sizeof p, "tests/import/%s", files[i]);
+        FILE *f = fopen(p, "rb");
+        static uint8_t b[MAXN];
+        size_t n = f ? fread(b, 1, sizeof b, f) : 0;
+        if (f) fclose(f);
+        seed(0, b, n);
+        /* the same contents, to be put inside a file of ours */
+        KdbxDoc d;
+        Buf pl = { 0 };
+        uint8_t comp[32];
+        char err[64];
+        kdbx_composite("lordos-prueba", NULL, 0, comp, err, sizeof err);
+        if (n && !kdbxw_open(&d, b, n, comp, err, sizeof err)) {
+            if (!plaintext(&d, &pl)) seed(1, pl.p, pl.n);
+            sm_free(pl.p);
+            kdbxw_free(&d);
+        }
+    }
+    seed(1, odd, sizeof odd - 1);
+    seed(2, v3, sizeof v3 - 1);
+    seed(3, dicts, sizeof dicts - 1);
+    uint8_t c[600];
+    for (int k = 0; k < 40; k++) {
+        for (size_t i = 0; i < sizeof c; i++) c[i] = (uint8_t)rnd();
+        seed(4, c, sizeof c);
+    }
+}
+
+/* pieces that open doors in this format */
+static const char *const dict[] = { "<Entry>", "</Entry>", "<Group>", "</Group>", "<String><Key>k</Key><Value>v</Value></String>", " Protected=\"True\"", " Ref=\"0\"",
+    " Ref=\"1\"", " Ref=\"-1\"", " Ref=\"99999999999\"", " Compressed=\"True\"", " ID=\"0\"", "<Binary><Key>a</Key><Value Ref=\"0\"/></Binary>", "<History><Entry/></History>",
+    "&#xD;", "&#1;", "&#0;", "&#x10FFFF;", "&lt;", "<![CDATA[", "]]>", "<!--", "-->", "<?x?>", "\xc3\xb1", "\xed\xa0\x80", "\x01", "<CustomData><Item><Key/><Value/></Item></CustomData>",
+    "<CreationTime>2024-01-01T00:00:00Z</CreationTime>", "\0\0\0\0", "\xff\xff\xff\xff", "\xff\xff\xff\x7f", NULL };
+#define NDICT 32
+
+/* the element that starts at at, up to its first closing tag; 0 if there is none */
+static size_t element(const uint8_t *b, size_t n, size_t at) {
+    char end[40];
+    size_t l = 0;
+    if (at >= n || b[at] != '<') return 0;
+    end[l++] = '<';
+    end[l++] = '/';
+    for (size_t i = at + 1; i < n && l < sizeof end - 1 && ((b[i] | 32) >= 'a' && (b[i] | 32) <= 'z'); i++) end[l++] = (char)b[i];
+    end[l++] = '>';
+    if (l < 4) return 0;
+    const uint8_t *e = memmem(b + at, n - at, end, l);
+    return e ? (size_t)(e - b) + l - at : 0;
+}
+
+static size_t mutate(uint8_t *b, size_t n) {
+    int k = 1 + (int)(rnd() % 3);
+    while (k--) {
+        size_t at = n > 1 ? 1 + rnd() % (n - 1) : 1;
+        if (at > n) at = n;
+        if ((b[0] == 1 || b[0] == 2) && rnd() % 4) {        /* in XML, mostly between tags */
+            const uint8_t *gt = at < n ? memchr(b + at, '>', n - at) : NULL;
+            if (gt) at = (size_t)(gt - b) + 1;
+        }
+        size_t whole = element(b, n, at);
+        switch (rnd() % 8) {
+        case 0: case 1: if (at < n) b[at] ^= (uint8_t)(1u << (rnd() & 7)); break;
+        case 2: if (at < n) b[at] = (uint8_t)rnd(); break;
+        case 3: { size_t l = whole ? whole : rnd() % 64; if (at + l <= n) { memmove(b + at, b + at + l, n - at - l); n -= l; } break; }
+        case 4: case 5: {
+            uint32_t w = rnd() % NDICT;
+            size_t l = w >= 29 ? 4 : strlen(dict[w]);
+            if (n + l <= MAXN) { memmove(b + at + l, b + at, n - at); memcpy(b + at, dict[w], l); n += l; }
+            break;
+        }
+        case 6: {                                           /* a piece of the same case again */
+            size_t from = whole ? at : 1 + rnd() % n, l = whole && whole < 2048 ? whole : rnd() % 256;
+            static uint8_t t[2048];
+            if (from >= n) break;
+            if (l > n - from) l = n - from;
+            if (n + l > MAXN) break;
+            memcpy(t, b + from, l);
+            memmove(b + at + l, b + at, n - at);
+            memcpy(b + at, t, l);
+            n += l;
+            break;
+        }
+        case 7: {                                           /* the tail of another of the same kind */
+            const Case *o = &seeds[of[b[0]][rnd() % (uint32_t)nof[b[0]]]];
+            size_t from = 1 + rnd() % o->n, l = o->n > from ? o->n - from : 0;
+            if (at + l <= MAXN) { memcpy(b + at, o->p + from, l); n = at + l; }
+            break;
+        }
+        }
+    }
+    return n;
+}
+
+static uint8_t cur[MAXN];
+static size_t curn;
+/* called by the sanitizers and abort: leaves the case that did it */
+static void on_death(void) {
+    FILE *f = fopen("build/kdbxw-fuzz.case", "wb");
+    if (f) { fwrite(cur, 1, curn, f); fclose(f); fprintf(stderr, "kdbxw-fuzz: the case is in build/kdbxw-fuzz.case\n"); }
+}
+static void on_abort(int sig) { (void)sig; on_death(); _exit(1); }
+#if defined(__SANITIZE_ADDRESS__)
+void __sanitizer_set_death_callback(void (*f)(void));
+#else
+#define __sanitizer_set_death_callback(f) (void)(f)
+#endif
+
+int main(int argc, char **argv) {
+    if (argc > 2 && !strcmp(argv[1], "case")) {
+        FILE *f = fopen(argv[2], "rb");
+        if (!f) return 2;
+        curn = fread(cur, 1, sizeof cur, f);
+        fclose(f);
+        one(cur, curn);
+        puts("no failure");
+        return 0;
+    }
+    rs = argc > 2 ? strtoull(argv[2], NULL, 0) * 0x9e3779b97f4a7c15ull | 1 : 88172645463325252ull;
+    make_seeds();
+    signal(SIGABRT, on_abort);
+    __sanitizer_set_death_callback(on_death);
+    int secs = argc > 1 ? atoi(argv[1]) : 5, first = nseeds;
+    unsigned long runs = 0, places = 0;
+    for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
+    for (time_t end = time(NULL) + secs; time(NULL) < end;) for (int k = 0; k < 64; k++, runs++) {
+        static const uint8_t share[16] = { 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 4 };
+        int m = share[rnd() & 15];
+        const Case *c = &seeds[of[m][rnd() % (uint32_t)nof[m]]];
+        memcpy(cur, c->p, c->n);
+        curn = mutate(cur, c->n);
+        if (runs_new(cur, curn)) seed(cur[0], cur + 1, curn - 1);
+    }
+    for (size_t i = 0; i < sizeof seen; i++) places += seen[i] != 0;
+    printf("kdbxw-fuzz: %lu cases in %d s, %d kept for reaching new code (%lu places); %lu opened, %lu written and read back the same\n",
+           runs, secs, nseeds - first, places, opened, written);
+    for (int i = 0; i < nseeds; i++) free(seeds[i].p);
+    return 0;
+}

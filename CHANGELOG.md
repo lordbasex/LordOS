@@ -10,6 +10,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Internal
+
+- **A KDBX 4.1 writer** (`server/src/vault/kdbxw.c`, in development; Passwords doesn't use it yet and nothing changes for
+  anyone). It reads a `.kdbx` password database into a document, changes it and writes it back, keeping what another program put there
+  that LordOS doesn't know. ChaCha20 or AES-256, Argon2id, Argon2d or AES-KDF, gzip, attachments, history and the recycle
+  bin; everything decrypted stays in the secrets arena. Tests: `build/kdbxw-test`, `build/kdbxw-arena-test`,
+  `build/kdbxw-fuzz` and, with `keepassxc-cli` installed, `tests/kdbxw_cli.sh`, where that program opens and changes our
+  files and we open and change its own. The design of Passwords on a `.kdbx` file is a proposal: `docs/PASSWORDS-KDBX.md`.
+
 ## [0.8.10.3-beta] - 2026-12-23
 
 The release after 0.8.10.2-beta, with new amd64 images: the desktop comes seconds sooner after the password and a style

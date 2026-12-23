@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "vimport.h"
+#include "xmlmini.h"
 
 int kdbx_is(const uint8_t *d, size_t len);          /* 1 if it starts with the KDBX 2.x+ signature */
 /* password NULL or "" with a key file = no password in the composite key. */
@@ -32,5 +33,35 @@ extern uint64_t kdbx_max_argon_kib;
 extern int kdbx_aes_kdf_mode;
 int kdbx_aes_kdf(const uint8_t comp[32], const uint8_t seed[32], uint64_t rounds, uint8_t out[32]);
 int kdbx_aes_kdf_ref(const uint8_t comp[32], const uint8_t seed[32], uint64_t rounds, uint8_t out[32]);
+
+/* ---- for the writer (kdbxw.h) ---- */
+
+/* The keystream that hides protected values. id: 2 Salsa20, 3 ChaCha20, 0 none; -1 for any other. */
+typedef struct { int kind; uint8_t key[32], nonce[12], buf[64]; int pos; uint64_t ctr; } KdbxStream;
+int  kdbx_stream_init(KdbxStream *s, uint32_t id, const uint8_t *key, size_t klen);
+void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n);
+
+enum { KDBX_AES256 = 0, KDBX_CHACHA20 = 1 };
+typedef struct { uint8_t flags; uint8_t *data; size_t len; } KdbxBin;
+typedef struct { uint8_t id; uint8_t *v; size_t len; } KdbxFld;
+
+/* A file decrypted and otherwise left as it is, all in smem: the XML tree with its protected values in the clear (each
+ * node keeps its Protected attribute, and every byte of the value, a NUL included), the attachments of a 4.x file (a 3.1
+ * file has them in its XML) and the header fields the reader doesn't interpret. */
+typedef struct {
+    int major, minor, cipher, gzip;
+    uint8_t *kdf; size_t kdflen;        /* 4.x: the KDF's VariantDictionary */
+    uint64_t rounds;                    /* 3.1: AES-KDF rounds */
+    KdbxFld *outer; int nouter;         /* 4.x: public custom data (12) and unknown ids above it */
+    KdbxFld *inner; int ninner;
+    KdbxBin *bins; int nbins;
+    XNode *root;
+} KdbxRaw;
+
+/* The composite key: what the password and the key file come to, before the KDF (32 bytes). err as in kdbx_parse. */
+int  kdbx_composite(const char *password, const uint8_t *keyfile, size_t kflen, uint8_t comp[32], char *err, size_t errn);
+int  kdbx_transform(const uint8_t *kdf, size_t kdflen, const uint8_t comp[32], uint8_t out[32], char *err, size_t errn);
+int  kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], KdbxRaw *r, char *err, size_t errn);
+void kdbx_raw_free(KdbxRaw *r);
 
 #endif

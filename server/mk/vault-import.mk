@@ -9,3 +9,28 @@ build/import-test: tests/import_test.c tests/import_smem_shim.c $(IMPORT_SRC) $(
 	    src/vault/vjson.c src/vault/vcrypto.c src/pkg/crypto.c build/obj/vault/vstb.o build/obj/vault/monocypher.o -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/import-test
+# The KDBX 4.1 writer (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md). Not in lord-vault yet: Passwords still keeps its .lvault.
+KDBXW_DEP := src/vault/kdbx.c src/vault/xmlmini.c src/vault/vimport.c src/vault/csvp.c src/vault/vjson.c src/vault/vcrypto.c src/pkg/crypto.c \
+             build/obj/vault/vstb.o build/obj/vault/monocypher.o
+KDBXW_HDR := src/vault/kdbxw.c src/vault/kdbxw.h $(IMPORT_HDR)
+KDBXW_SAN = $(if $(IMPORT_SAN),$(IMPORT_SAN) -fno-sanitize-recover=undefined)
+KDBXW_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11
+build/kdbxw-test: tests/kdbxw_test.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kdbxw_test.c tests/import_smem_shim.c $(KDBXW_DEP) -lm
+	./$@ || { rm -f $@; exit 1; }
+# the same over the real secrets arena, counting the calls to the libc heap
+build/kdbxw-arena-test: tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) -DKDBXW_ARENA -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc -o $@ tests/kdbxw_test.c src/vault/smem.c $(KDBXW_DEP) -lm -lpthread
+	./$@ || { rm -f $@; exit 1; }
+# makes, rewrites and lists files for tests/kdbxw_cli.sh, which asks keepassxc-cli about them (run by tests/run_suites.sh)
+build/kdbxw-tool: tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) $(KDBXW_HDR) src/vault/totp.h
+	@mkdir -p build
+	$(KDBXW_CC) -o $@ tests/kdbxw_tool.c src/vault/kdbxw.c src/vault/smem.c src/vault/totp.c $(KDBXW_DEP) -lm -lpthread
+# fuzzing: 5 s here; by hand, build/kdbxw-fuzz SECONDS [SEED]
+build/kdbxw-fuzz: tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxw_fuzz.c tests/import_smem_shim.c $(KDBXW_DEP) -lm
+	./$@ 5 || { rm -f $@; exit 1; }
+test: build/kdbxw-test build/kdbxw-arena-test build/kdbxw-tool build/kdbxw-fuzz

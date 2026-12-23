@@ -1,0 +1,439 @@
+# Passwords on a KeePass file (design)
+
+**Status: a proposal, asked for by the maintainer on 2026-12-23, for a version after 0.8.10.3. Built so far: the KDBX 4.1
+writer (`server/src/vault/kdbxw.c`) and its tests, used by nothing yet. Passwords still keeps its `.lvault`
+([PASSWORDS.md](PASSWORDS.md)).** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; nothing in section 11 exists
+until it is approved and recorded there.
+
+What was asked: the vault is a standard KeePass file (`.kdbx`); Passwords asks where to keep it; a vault can be moved to
+any folder later; and today's vault can be turned into a `.kdbx` and moved.
+
+## 1. Summary
+
+| Question | Proposal |
+|---|---|
+| Format | KDBX 4.1. New files: ChaCha20, gzip, Argon2id. A file made elsewhere keeps its own settings |
+| What opens it everywhere | The password, or password and key file. That is all KeePassXC needs |
+| Security key and recovery key | They stay. They are kept **in the file's own public part**, where KeePassXC ignores them and keeps them (section 4) |
+| Our item types | An entry KeePassXC can read, plus a small note of ours in its custom data (section 3) |
+| Who touches the folder | `lord-server`, with bytes that are already encrypted. **`lord-vault` gets no new folder and no new power** (section 6) |
+| Changed by another program | Noticed before every save, merged entry by entry, never overwritten (section 7) |
+| Today's vault | Converted beside it, compared item by item, and kept until the person deletes it (section 9) |
+| Session keyring (`login.lvault`) | Stays as it is (section 5) |
+
+Everything about KeePassXC here comes from its public documents or from running `keepassxc-cli` 2.7.10 (Debian 13) in a
+test VM. Its code was not read, and nothing of it is copied: it is GPL and LordOS is MIT. Sources are at the end, as [n].
+
+## 2. The writer that exists
+
+`kdbxw.h` keeps the file's whole XML tree and changes only what it is told to, so what we don't understand is written back.
+It takes bytes and gives bytes: no path, no descriptor. Checked with KeePassXC in both directions (section 13).
+
+What a program does with things it doesn't know matters more than the format. Observed:
+
+| Something we put in the file | After KeePassXC 2.7.10 saves it |
+|---|---|
+| Custom data of an entry, a group or the file | kept, also when the entry is edited or moved |
+| Public custom data in the header | kept, also after changing the password and after a merge |
+| An unknown XML element or header field | **dropped** |
+| The order of an entry's attributes | sorted by name |
+| Tags | sorted, and separated by `,` instead of `;` |
+| Characters XML can't carry, in a protected value | kept (its XML export strips them). Bytes that aren't UTF-8 are replaced, and a NUL cuts the value |
+
+So ours goes in custom data and nowhere else, and nothing may depend on the order. The format's own page agrees: custom
+data exists for that, and secrets don't belong in it [1][2].
+
+## 3. What goes where
+
+**The rule: the file is the truth.** Passwords shows a view of the tree and writes back only what the person changed.
+An entry it doesn't fully understand is still shown, and its unknown parts are never touched.
+
+### 3.1 The vault
+
+| Ours | In the `.kdbx` |
+|---|---|
+| Category, built in or the person's, and its tree | A group, nested the same way. The name is in the person's language. Icon, colour and field template: custom data `LordOS_Category` |
+| A group made by another program | A category of the person's, with the general template |
+| Item | An entry in its category's group. Our 16-byte id **is** the entry's UUID, so a merge knows it |
+| Trash | The recycle bin group, which KeePassXC and KeePass also use. The group it came from: `PreviousParentGroup` |
+| Deleted for good | Removed, with its record in `DeletedObjects`, so that a merge doesn't bring it back |
+| Colours of tags; auto-lock and clipboard times | Custom data of the file, `LordOS_Tags` and `LordOS_Settings` |
+
+### 3.2 An item
+
+| Ours | In the entry |
+|---|---|
+| Title, user name, password, first website, notes | `Title`, `UserName`, `Password`, `URL`, `Notes` |
+| More websites | `KP2A_URL`, `KP2A_URL_1`…: KeePassXC's "additional URLs" |
+| 2FA code | `otp`, protected, an `otpauth://` address. KeePassXC shows the code. A second one in the same item: an attribute with its label |
+| Any other field | An attribute with its label as the name ("Card number"). Hidden, PIN and code fields: protected |
+| Tags | `Tags` |
+| Favourite | The tag `Favorite`, KeePass's own example for this [3] |
+| Attachments | Binaries, same name |
+| History | The entry's history, with the date of each version. The file is set to keep 20 versions, as today |
+| Created and changed | `Times` |
+| "Change every 90 days" | `Expires` with the date it falls due. KeePassXC shows entries about to expire [4] |
+| Which field is which (key, type, label, order), the category, archived, the days of the reminder, when the password was changed, attachment types | One custom data item, `LordOS_Item`, in JSON. **Never a value of the person's**: custom data isn't protected in other programs' memory [2] |
+
+What each kind of item looks like in KeePassXC:
+
+| Item | What it shows |
+|---|---|
+| Internet, apps | A normal login, with its code and its websites. Its browser extension can use it |
+| Card | Title, and attributes Holder, Number, Expiry, CVV, PIN; number, CVV and PIN hidden |
+| Identity | Attributes and the photos as attachments |
+| Wi-Fi | Network, security and password. The QR code is only in LordOS |
+| SSH | Host, user, password, and the private key as a hidden attribute. KeePassXC's own SSH agent wants the key as a file: not offered in the first version |
+| Licence, API, VPN, database, crypto | Attributes; long values with their line breaks |
+| Secure note | Title and notes |
+
+### 3.3 Back again, and what others write
+
+- An attribute renamed in KeePassXC comes back as a field with the new name. One deleted there is gone. An attribute added
+  there is a field of the item's, hidden if it was protected.
+- If `LordOS_Item` is missing or can't be read, the item gets the category of its group and its attributes as plain fields.
+- **2FA codes in the older forms** (`TOTP Seed`/`TOTP Settings`, KeePass's `TimeOtp-…` [5], which KeePassXC reads since
+  2.7.10 [6]) are read, as the importer does today, and left as they are until the person changes the code.
+- **Passkeys.** KeePassXC keeps them as entry attributes [4]. In 2.7.10 their names begin with `KPEX_PASSKEY_`
+  (`…CREDENTIAL_ID`, `…PRIVATE_KEY_PEM`, `…RELYING_PARTY`, `…USERNAME`, `…USER_HANDLE`; seen in the program, its guide
+  doesn't list them). LordOS has no passkeys. An item with them shows one line, "Passkey, made by another program"; they aren't
+  edited, revealed, exported to CSV or searched, and they are always written back.
+- Auto-Type, custom icons, colours, `QualityCheck`, group tags: not shown, kept.
+
+### 3.4 What doesn't survive a round trip
+
+With only LordOS and KeePassXC on the file, three small things:
+
+1. The order of attributes is put back from `LordOS_Item`; for an item without it, it is the alphabet's.
+2. A tag of ours with `,` or `;` in it can't be written as such: other programs would split it. It is written with a space
+   and its real name goes in `LordOS_Item`.
+3. KeePassXC cuts an entry's history at the file's limits (20 versions, 6 MiB): large attachments use them up.
+
+XML comments and an attachment that no entry refers to are not kept. No program we tried writes either.
+
+**Mail's keys** (category *Mail keys*) are the hard case. Today no app and no export ever shows a private key. Inside a
+`.kdbx`, whoever opens the file with its password in another program can see it, as a hidden attribute. It is the person's
+key and the person's password, but it changes a promise, so it is approval K7. Two rules go with it: `lord-vault` keeps
+refusing it to every LordOS app, as now; and in a file that wasn't made here, a "mail key" is an ordinary entry until the
+person imports it with the existing check, or a file someone sends could plant one.
+
+## 4. Ways to open
+
+KDBX has **one** key, made from the password, the key file, or both. It has no list of alternatives, which is what
+Passwords has today: password, key file, password and key file, security key, recovery key. The other ways have to lead to
+that one key.
+
+| | How | Good | Bad |
+|---|---|---|---|
+| **A. Password only** | Drop the rest | Simplest | No security key, no recovery key: today's vaults lose both |
+| **B. A small file on this computer** | It keeps the file's key, wrapped for the security key and the recovery key | Nothing foreign in the `.kdbx` | **The recovery key only works on this computer.** If its disk dies, so does the recovery |
+| **C. The same, inside the `.kdbx`** | In "public custom data", the header field meant for what must be read before the key is known [1] | Goes with the file: a second LordOS opens it with the same security key, and the recovery key works anywhere there is LordOS. Tested: KeePassXC keeps it when it edits, merges and changes the password | Anyone holding the file can see that it has a security key. A program that drops the field drops these ways, not the password |
+| **D. KeePassXC's YubiKey mode** (HMAC-SHA1 challenge-response) | The key's answer becomes part of the file's key | KeePassXC opens it with the key too | **Lose the key without a copy of its secret, lose the file** [7]. The answer changes at every save [7], so the key must be in for each one. All keys need the same secret [7]. It needs a programmed slot, and lets `lord-vault` at a second face of the device, the one that types |
+
+**Recommendation: C, with a copy as in B.** The password still opens the file in any program, with nothing else at hand.
+The copy, in LordOS's own folder, is there to put the ways back if another program drops them.
+
+A YubiKey 5C NFC is a FIDO2 key with `hmac-secret`, so it works as in Passwords today: plugged in and touched. Its NFC side
+isn't used. D isn't offered. A file that already uses it can't be opened here, and as the file doesn't say so, the message
+for a wrong password mentions it.
+
+### 4.1 What is written
+
+One item of the public custom data, `LordOS_Slots`:
+
+```
+u8 version = 1 | id[16] | wrap of the file's key by the ring key (nonce[24], 32 bytes, mac[16])
+u8 count (at most 16), then for each way:
+   u8 type (security key, recovery key, key file) | u8 flags (PIN used) | salt[32]
+   | u8 length, credential id (security key) | wrap of the ring key (nonce[24], 32 bytes, mac[16])
+```
+
+- **The file's key** here is the 32 bytes KDBX calls the composite key: what comes out of the password and key file
+  *before* Argon2. It doesn't change when another program saves the file.
+- **The ring key** is 32 random bytes. Each way opens the ring key; the ring key opens the file's key. A copy of it is inside
+  the encrypted part (custom data of the file). So changing the password needs no touch of every key and no new recovery
+  key: whoever has the vault open has the ring key, and wraps the new file's key again.
+- Wrapping is what `.lvault` does: XChaCha20-Poly1305, a key derived with BLAKE2b from the `hmac-secret` answer or from the
+  200 bits of the recovery key, bound to the id, the type, the flags, the salt and the credential.
+- The names people give their keys ("Blue YubiKey") are inside the encrypted part.
+- It is read before anything is authenticated, so it is bounded and fuzzed. Once the file opens, KDBX's own HMAC covers it.
+
+### 4.2 Cases
+
+| Case | What happens |
+|---|---|
+| Password changed in KeePassXC | The security key gives the old key and the file refuses it. Passwords says "The password was changed in another program. Type the new one once", and the other ways work again |
+| A vault with no password, only a security key (possible today) | KDBX needs something: the recovery key is the file's password. In KeePassXC, that is what to type, as printed, with its dashes |
+| Password and key file together | KeePass's own way of adding them, so KeePassXC opens it with both |
+| A key file as an alternative to the password | One more way in `LordOS_Slots`. In KeePassXC, the password |
+| **A security key is lost or stolen** | *Remove* takes it off, makes a new ring key, asks for a touch of the others and gives a new recovery key. An old copy of the file still opens with the lost key and gives the file's key, so the sheet asks to change the password too. Today's `.lvault` has the same limit |
+
+The last row is worth its own line: the security key is *another* way in, not a second lock. Requiring both is what a
+password with a key file does.
+
+## 5. The session keyring stays
+
+`login.lvault` is not part of this. It opens with the login password without anyone asking, holds other apps' tokens and
+the sealed items no app may see, and is written often. In a KeePass file, all of that would be readable in another program,
+and every write would cost a password derivation. No reason found to change it.
+
+## 6. Where the file can be, and who writes it
+
+Today `lord-vault` gets one folder at start, and Landlock closes everything else for good: a folder handed to it later can't
+be used. For a folder the person chooses, three ways:
+
+| | New power | Problem |
+|---|---|---|
+| Start `lord-vault` with the chosen folder too | Read and write everything in it and below | With the vault in Documents, the process that reads hostile files could change every document. Moving means starting it again |
+| Keep the file in our folder and put copies in the chosen one | None | It isn't what was asked: two files, and the other program changes the copy |
+| **`lord-server` reads and writes the file; `lord-vault` only sees bytes** | **None for `lord-vault`** | `lord-server` learns to save one file with care |
+
+**The third.** `lord-server` already runs as the person and already writes in that folder for Files. It gets no secret: the
+bytes are encrypted before they reach it. This is how a vault is imported and exported now.
+
+### 6.1 Saving
+
+1. `lord-server` makes an anonymous memory file and hands it over. `lord-vault` writes the whole `.kdbx` in it, opens it
+   again, compares it with what is in memory, and answers with its size and SHA-256.
+2. `lord-server` seals it, checks both, and that it begins like a KDBX 4 file.
+3. It writes `.<name>.lordos-tmp` in the same folder (new, only the person can read it) and syncs it to the disk.
+4. It **swaps** the two names in one step and looks at what came out. If that isn't the file Passwords last read or wrote,
+   someone changed it in between: nothing is lost, the two are merged (section 7) and saved again.
+5. It syncs the folder. The version that came out goes to `~/.local/share/lordos/vault/kept/`, which holds the last three.
+   For a vault inside a safe, it stays beside it as `.bak`: nothing leaves the safe.
+
+A power cut leaves either the old file or the new one, whole, and at most a leftover temporary file, removed next time.
+Disks that can't swap names use rename after a last check, with a gap of microseconds. Which ones can is measured in stage 2.
+
+**Each save derives the key again**, because the format asks for a new salt every time [1]; KeePassXC does the same. It is
+done in its own thread, for the *next* save, as soon as the vault opens, so pressing Save doesn't wait. Changes made within
+a second go in one write.
+
+### 6.2 Which places
+
+| Place | |
+|---|---|
+| A folder of its own in the home, `~/Passwords` | Suggested |
+| Any other folder of the person's, on this computer's disks | Yes |
+| A USB stick or another disk | Yes, with a note: Passwords only opens with the disk connected. On FAT and exFAT, whoever has the stick can copy the file |
+| A folder another program synchronises (Nextcloud, Dropbox, Syncthing) | Yes, with a note: changes made on two computers are merged, and the service sees the encrypted file |
+| Inside a safe (`docs/ENCRYPTED-DISKS.md`) | Yes. Closing the safe locks Passwords first, and waits for the save. **Refused if that safe's password is kept in this vault**: neither would open |
+| LordOS's own cloud folders, network shares | Not in the first version. A save there is done later, by someone else, and can fail after it said yes. The sheet says why and suggests a synchronised folder |
+| `/tmp`, the Trash, folders of the system or of other people, folders shared with a machine, Android or the network, the Backups disk | Refused |
+
+### 6.3 Missing
+
+Passwords never makes a new vault because the old one isn't there.
+
+```
+┌ Passwords ───────────────────────────────────────────────┐
+│                        🔒                                │
+│          Your vault is on "PENDRIVE"                     │
+│     That disk isn't connected to this computer.          │
+│                                                          │
+│                   [ Look Again ]                         │
+│   Open the last copy (22 December)    Choose another…    │
+└──────────────────────────────────────────────────────────┘
+```
+
+The last copy opens to look and copy, not to change. If the disk goes away while the vault is open, it stays open and
+usable, with a bar: "Not saved: PENDRIVE isn't connected". If it has to lock, the changes wait, encrypted, in LordOS's
+folder and are merged when the disk is back.
+
+### 6.4 Protecting it from other apps
+
+`fsops_protected` covers our folder only. The chosen file, its temporary and its `.bak` join the list of protected files that
+already exists for `terminal.json`, so no LordOS app or theme can change, move or delete it. Two effects to know:
+
+- Files can't rename or delete it **nor the folders it is in**. It says "This folder has your Passwords vault. Move it from
+  Passwords".
+- Folders holding a protected path can't be lent to a Flatpak app, a machine or the network. With the vault in Documents,
+  Documents couldn't be shared. This is why a folder of its own is suggested, and the sheet says it before choosing another.
+
+It doesn't stop a Linux program the person runs, which can delete anything of theirs, the vault included; it can't read it.
+The three kept versions are for that day. Where the vault is, is written in LordOS's vault folder, so an app can't point
+Passwords at another file.
+
+## 7. Changed by another program
+
+KeePassXC, a phone or a synchronising service may write the file while Passwords has it open.
+
+**There is no lock file.** The request was "as KeePassXC does", but KeePassXC removed its own in 2.3.0 (2018) [8]
+(`keepassxc-cli` 2.7.10 leaves none beside an open file). KeePass 2 doesn't rely on one either: it checks at saving time and offers to synchronise
+[9]. A lock file also travels with synchronisation and stays behind after a crash. So: watch, check before saving, and
+check again at the swap.
+
+| Passwords is | The file changed | What happens |
+|---|---|---|
+| Locked | | Nothing: the next unlock reads it |
+| Open, nothing unsaved | Same key | It is read again, with a line: "Updated from the file" |
+| Open, with changes | Same key | Merged, then saved |
+| Open | The key is another | "The password was changed in another program": asks for the new one, then merges |
+| Open or locked | Cut short or damaged | A service may be halfway: waits and tries again. **Nothing is written over it.** Then offers the last copy, or saving under another name |
+| Open or locked | It is an older version than the last one seen here | Says so, and merges: what is newer here stays |
+
+**Merging** follows what KeePassXC and KeePass say they do [4][10], so the three agree: by UUID; the newest version of an
+entry wins whole and the other goes to its history; new ones are added; deletions follow `DeletedObjects`. LordOS **asks** in
+two cases: both sides changed the same entry since they were last equal (it shows both, and suggests the newest), and the
+other side deleted something changed here. Before a merge, the file as it was goes to the kept versions.
+
+KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS remembers the last one
+it saw on this computer, and can only warn.
+
+## 8. First run and moving
+
+```
+┌ Welcome to Passwords ──────────────────────────────────────────────┐
+│ Your passwords go in one encrypted file, a .kdbx. Other password   │
+│ managers can open it too, with your password.                      │
+│                                                                    │
+│ ( ) Create it here      ~/Passwords/Passwords.kdbx                 │
+│ ( ) Choose a folder…                                               │
+│ ( ) Open a file I already have…    .kdbx                           │
+│                                                                    │
+│ Master password  [ •••••••••••• ]  [ •••••••••••• ]   Strong       │
+│ [ ] Also open it with a security key                               │
+│                                                     [ Create ]     │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+Then the recovery key, as now. The system's own file dialog picks the folder. Texts on screen don't name other products
+(`tools/brand-check.mjs`): they say `.kdbx` and "other password managers", and the names are for the documents.
+
+**A file I already have** is used where it is, with nothing changed until the first save. If it is version 3.1 it says that
+saving makes it 4.1. If it has something newer than 4.1, it opens to look only, unless the person accepts losing what LordOS
+doesn't know. Twofish and the first Argon2 aren't supported, as in the importer. If it asks for very little work to try a
+password, it offers to raise it.
+
+**Settings → Vault file → Move…**
+
+```
+┌ Move your vault ───────────────────────────────────────────────────┐
+│ Now    ~/Passwords/Passwords.kdbx                                  │
+│ To     /media/ana/PENDRIVE                          [ Choose… ]    │
+│                                                                    │
+│ ⚠ PENDRIVE can be unplugged. Passwords will only open while it is  │
+│   connected.                                                       │
+│ The file here will be:   (•) moved to the Trash   ( ) kept         │
+│                                             [ Cancel ]  [ Move ]   │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+Copy, sync, read back and compare; note the new place; only then the old file. A file with that name is never replaced.
+Creating, moving, opening another and migrating are the person's alone: an AI agent can't do them.
+
+## 9. From today's vault
+
+A normal update doesn't convert anything. Passwords opens the `.lvault` as always, with a line in Settings and, once, this:
+
+```
+┌ Your vault can be a standard file ─────────────────────────────────┐
+│ You choose the folder, and other programs can open it.             │
+│                                                                    │
+│ New file   ~/Passwords/Passwords.kdbx               [ Choose… ]    │
+│ Your master password   [ •••••••••••• ]                            │
+│                                                                    │
+│ Your vault of today isn't touched. It stays until you delete it.   │
+│                                       [ Not Now ]  [ Convert ]     │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+| Step | If the power goes |
+|---|---|
+| 1. Check the password against today's vault (it isn't kept, and the new file needs it) | nothing was done |
+| 2. Build the `.kdbx` in memory, open it again, and compare **every** item, field, date, tag, attachment, version, category and setting with the open vault | nothing was done |
+| 3. Security keys: a touch each. A new recovery key, shown, with a word of it typed back | nothing was done |
+| 4. Write it in the chosen folder and sync. A file with that name is never replaced | today's vault; an extra file |
+| 5. Read it from the disk, open it, compare again | the same |
+| 6. **Change over: one rename of the note that says where the vault is** | one or the other, never neither |
+| 7. "148 items, 12 attachments, 3 categories: all in the new file" | the new one |
+
+If a comparison fails, it stops, says which item, and today's vault goes on. Changing the vault waits meanwhile.
+
+**The old vault** stays where it is, read only, and Settings says so: "Vault from before, 23 December. [ Go Back ] [ Delete… ]".
+*Delete* is offered after the new one has been opened in another session. **Go Back** returns to it as it was, and first
+offers to take with it what changed since, using the merge that imports a `.lvault` today.
+
+**What a migration loses:** no item, field, attachment, version or date. What changes: the old recovery key doesn't open the
+new file; security keys need a touch, and one that isn't at hand is added later; and the limit is 256 MiB with attachments,
+where today they don't count. A bigger vault isn't converted, and the sheet says which attachments weigh the most.
+
+## 10. Stronger or weaker
+
+| | `.lvault` | `.kdbx` | |
+|---|---|---|---|
+| Cipher | XChaCha20-Poly1305 | ChaCha20 (or AES-256) and HMAC-SHA-256, new keys at each save | the same in practice |
+| Changes detected | the whole file | the whole file; tested: every byte and every cut | the same |
+| Password derivation | Argon2id, up to 256 MiB, tuned to 0.7 s | Argon2id 64 MiB by default, so that phones can | **weaker** by default; it can be raised |
+| Work at each save | none | one derivation | slower, and hidden from view |
+| Changing the password | the key of the contents stays; an old copy and the old password give it | the file's key changes | **stronger** in KeePassXC's own terms; our other ways lead back to it until renewed (4.2) |
+| What the file shows without the key | dates, how many times it was saved, the ways to open **with their names**, how many attachments and how big | the settings of the cipher, how many ways to open and the credential ids | **reveals less** |
+| Attachments in memory | one at a time, when opened | all of them while it is open | **weaker**: a large vault passes the limit of locked memory |
+| Size | not compressed | compressed, so the size says a little about what is inside | slightly weaker; a random filler of up to 512 bytes, as KeePassXC adds one |
+| Other programs | none open it | any KeePass program | what was asked. It also means that what they do with the open vault isn't in our hands |
+| An old version in place of a new one | not detected | not detected | the same |
+
+**Defaults for a new file:** ChaCha20 (it is constant time in our code, where our AES isn't, and it is faster: a vault of
+10,000 items is written in 105 ms and opened in 82 ms, on the maintainer's computer and without the derivation), gzip,
+Argon2id with **64 MiB, 4 lanes and as many passes as take about half a second here, never under 3**: the second option
+RFC 9106 recommends [11]. On that computer, 64 MiB takes 113 ms with 3 passes and 295 with 8. "Only on computers" in Settings
+goes to 256 MiB. KeePassXC warns that a phone takes two to four times longer [4]. A file made elsewhere isn't changed.
+
+## 11. Approvals this needs
+
+In plain words. Nothing of this is built.
+
+| | What | Why |
+|---|---|---|
+| **K1** | `lord-server` reads and saves **one** file, the vault, in the folder the person chose, as in 6.1. It never has the key. `lord-vault` gets no folder, call or permission it doesn't have | It can't live outside our folder otherwise |
+| **K2** | The Passwords app, and no other, can ask for the system's dialog to create, open or move the vault. It gets a name to show, never a way to write there | "Choose a folder" |
+| **K3** | The chosen file joins the protected files, with the effects of 6.4: its folders can't be renamed from Files nor lent to other apps | Another LordOS app can't damage it |
+| **K4** | The security key and the recovery key are kept in the file's public part, wrapped, with a copy in our folder | Section 4. The alternative is losing them, or a recovery key that only works here |
+| **K5** | Converting a real vault, as in section 9. The old one is deleted only by the person | The only step that touches what people have |
+| **K6** | Watching the file and merging what other programs change; asking when both sides changed the same thing | Never overwriting |
+| **K7** | Mail's private keys go in the `.kdbx` too, where another program can show them to whoever has the password. If not: they stay in a small `.lvault` of their own, and a vault moved to another computer comes without them | Today nothing ever shows them |
+| **K8** | Closing a safe locks Passwords first when the vault is inside, and a vault isn't put in a safe whose password it keeps | Safes |
+| **K9** | New vaults are `.kdbx`. The `.lvault` goes on being read and written, with no date to stop | The change of default |
+
+Not needed: anything as root, a new library, network, or a new system call. `lord-vault` already links all it uses.
+
+## 12. Stages and gates
+
+| Stage | Contents | It is done when |
+|---|---|---|
+| 0 (here) | The writer, its tests, this design | section 13 |
+| 1 | Items to `.kdbx` and back inside `lord-vault`, on test vaults: section 3 in code, and the ways of section 4 | every template goes and comes back equal, also through KeePassXC; the public block is fuzzed; **a real YubiKey 5C NFC opens a file that KeePassXC then edited** |
+| 2 | Place, saving, protection, missing disks (K1–K3), for new vaults, behind a switch | 200 power cuts in the middle of a save, on ext4, Btrfs, FAT32 and exFAT, and never a vault that doesn't open; no LordOS app can touch the file |
+| 3 | Changes from outside and merging (K6), safes (K8) | KeePassXC and Passwords saving in turns for an hour lose nothing; merging gives what KeePassXC's own merge gives |
+| 4 | Converting (K4, K5, K7) | 10,000 items and every template compared; a cut at each step of section 9; going back works; Claude Security is clean; the maintainer tries it with a **copy** of a vault, by himself |
+| 5 | New vaults are `.kdbx` (K9) | one release with stage 4 in people's hands and no lost vault |
+
+To check in stage 1, because it couldn't be here: whether KeePassXC's browser extension stops offering a login whose
+reminder is due, since we write it as an expiry date. If it does, the reminder stays only in `LordOS_Item`. Also there:
+KeePass 2 and one program for phones; only KeePassXC and `pykeepass` have been tried.
+
+## 13. What was tested
+
+The code of stage 0, on 2026-12-23. How to run it: `make -C server build/kdbxw-test`, and `tests/kdbxw_cli.sh` where
+`keepassxc-cli` is installed.
+
+@@RESULTS@@
+
+**Not tested:** KeePassXC's window (only its command line), KeePass 2, programs for phones, a real security key, a real
+disk or power cut. Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
+
+## 14. Sources
+
+1. KDBX 4.1 file format: https://keepass.info/help/kb/kdbx.html, and what 4.1 added: https://keepass.info/help/kb/kdbx_4.1.html
+2. Its XML schema, `KDBX_XML.xsd`: https://keepass.info/help/download/KDBX_XML.xsd
+3. KeePass, entries and tags: https://keepass.info/help/v2/entry.html#tags
+4. KeePassXC User Guide: https://keepassxc.org/docs/KeePassXC_UserGuide ("Merging Databases", "Advanced Save Options",
+   "Passkeys", "Additional URLs", "Database Settings", expired entries at unlock)
+5. KeePass, one-time password fields: https://keepass.info/help/base/placeholders.html#otp
+6. KeePassXC change log, 2.7.10, "Support KeePass2 TOTP settings" (#11229):
+   https://github.com/keepassxreboot/keepassxc/blob/develop/CHANGELOG.md
+7. KeePassXC FAQ, "YubiKey / OnlyKey": https://keepassxc.org/docs/
+8. KeePassXC change log, 2.3.0, "Remove lock file" (#1231): https://github.com/keepassxreboot/keepassxc/pull/1231
+9. KeePass, several users: https://keepass.info/help/base/multiuser.html ("KeePass 2.x: Synchronize or Overwrite")
+10. KeePass, synchronisation: https://keepass.info/help/v2/sync.html
+11. RFC 9106, Argon2, section 4: https://www.rfc-editor.org/rfc/rfc9106#section-4
