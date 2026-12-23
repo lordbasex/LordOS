@@ -2,7 +2,8 @@
 # safe_e2e.sh — safes with a real kernel (docs/ENCRYPTED-DISKS.md part A): the real root helper, lord-vault in its sandbox and
 # safe/safe.c, driven by build/safe-e2e. AS ROOT, IN A THROWAWAY VIRTUAL MACHINE ONLY: it kills root helpers on purpose, leaves
 # keys in the kernel on purpose, and makes users and mounts. Needs e2fsprogs and dmsetup; optional: cryptsetup-bin, bindfs, NFS, strace, the
-# software security key (build/softfido, /dev/uhid).
+# software security key (build/softfido, /dev/uhid). With LordOS installed and running: its people sign in, as a person does, for lord-sessiond closes the
+# safes of whoever has no session. Nothing else that uses safes can run there meanwhile.
 #
 #   sudo sh tests/safe_e2e.sh --yes-this-is-a-throwaway-vm [folder with safe-e2e, lord-vault, softfido, luks2-test]
 #   SAFE_E2E_DISK=/dev/sdb  an empty disk to try FAT32, exFAT, btrfs, xfs and NTFS on     SAFE_E2E_IDLE=1  also wait 5 minutes
@@ -13,6 +14,8 @@ U=ana V=bruno
 H=/home/ana S=/home/ana/Papers.safe M=/media/ana/Papers
 P='correct horse battery' Q='a second one 22' G=1073741824
 ERR=/tmp/safe-e2e.err
+T=$(cd "$(dirname "$0")" && pwd)
+. "$T/e2e_session.sh"
 ok=0 bad=0
 pass() { ok=$((ok + 1)); echo "ok    $1"; }
 fail() { bad=$((bad + 1)); echo "FAIL  $1"; [ -z "${2:-}" ] || echo "$2" | sed 's/^/      /' | head -20; }
@@ -36,6 +39,8 @@ for u in $U $V; do id $u >/dev/null 2>&1 || useradd -m -s /bin/sh $u; done
 mkdir -p /run/lordos
 LOOPS0=$(loops)
 is "nothing of a safe before" "$(maps)" 0
+[ "$(maps)" = 0 ] && [ -z "$(pgrep -x safe-e2e)" ] || { echo "safe-e2e: something here has a safe open already: what comes next would count it as its own"; exit 2; }
+for u in $U $V; do if sign_in $u; then pass "$u signed in"; else fail "$u couldn't sign in"; exit 1; fi; done
 
 echo "== made, used, closed"
 o=$(e $U "create|$S|$G|$P" list "info|$S" die)
@@ -109,8 +114,7 @@ su $U -c "mv /home/$U/Aside.safe $S"
 
 echo "== in use"
 e $U "open|$S|password|$P" die >/dev/null
-su $U -c "exec sleep 60 < $M/letter.txt" &
-sleep 1
+hold reader $M/letter.txt
 o=$(e $U "wait|800" "close|$S" die)
 has "it isn't closed" "$o" '"code":"busy"'; has "who" "$o" '"app":"sleep"'; has "what" "$o" '"file":"letter.txt"'
 is "and is whole" "$(cat $M/letter.txt)" 'the letter'
@@ -120,28 +124,26 @@ e $U "wait|100" >/dev/null
 is "lord-server's own sign-out with a file open can only leave it" "$(live)" 1
 has "and lord-sessiond, had it died, too" "$("$B/safe-e2e" end $U plain)" 'left 1'
 is "whole" "$(cat $M/letter.txt)" 'the letter'
-pkill -x sleep; sleep 0.5
+stop reader
 o=$(e $U "wait|800" "moment|sleep" settle die)
 has "the computer sleeps: closed" "$o" '0 closed {"path":"'"$S"'","why":"sleep"}'
 gone "closed"
 # a program with a view of the disks of its own (16.2). Removing the folder takes the mount out of that view too; an open file
 # there still holds it
 e $U "open|$S|password|$P" die >/dev/null
-unshare -m --propagation private sleep 61 &
-sleep 1
+bg view unshare -m --propagation private sleep 600; sleep 1
 has "a private view of the disks doesn't hold it" "$(e $U "wait|800" "close|$S" die)" '2 done'
 gone "private view"
-pkill -x sleep
+stop view
 e $U "open|$S|password|$P" die >/dev/null
-unshare -m --propagation private su $U -c "exec sleep 61 < $M/letter.txt" &
-sleep 1
+hold reader $M/letter.txt private
 o=$(e $U "wait|800" "close|$S" die)
 has "but a file open in one does: unmounted, and said to be in use" "$o" '"code":"busy"'
 has "and by whom" "$o" '"app":"sleep"'
 is "it does stay" "$(maps)" 1
 is "with its key" "$(copies "$KEY")" "1 1"
 has "and it isn't opened over that" "$(e $U "wait|800" "open|$S|password|$P" die)" '"code":"in-use"'
-pkill -x sleep
+stop reader
 gone "it goes when that program ends"
 
 echo "== it closes when it isn't used"
@@ -149,6 +151,24 @@ if [ -n "${SAFE_E2E_IDLE:-}" ]; then
     has "closed by itself after 5 minutes" "$(e $U "open|$S|password|$P" "closing|$S|1|1|5" "wait|420000" die)" '0 closed {"path":"'"$S"'","why":"idle"}'
     gone "idle"
 else echo "      skipped: SAFE_E2E_IDLE=1 waits for it"; fi
+
+echo "== somebody with no session"
+# as when lord-server and what waited for it are killed: nobody looks after it, so lord-sessiond closes it, a minute after it sees it
+W=carla WS=/home/carla/Alone.safe
+id $W >/dev/null 2>&1 || useradd -m -s /bin/sh $W
+is "no session of theirs" "$(session_of $W)" ""
+e $U "open|$S|password|$P" die >/dev/null
+o=$(e $W "create|$WS|$G|$P" die); T0=$(date +%s); has "one is made and left open" "$o" '"mount":"/media/carla/Alone"'
+WK=$("$B/luks2-test" open $WS password "$P" | sed 's/.* key //')
+su $W -c "echo hers > /media/carla/Alone/note; sync"
+sleep 30; is "after 30 seconds it is still open" "$(live)" 2
+for i in $(seq 80); do [ "$(findmnt -rno TARGET | grep -c '^/media/carla/')" = 0 ] && break; sleep 1; done; t=$(($(date +%s) - T0))
+[ "$t" -ge 55 ] && [ "$t" -le 75 ] && pass "lord-sessiond closed it, after $t seconds" || fail "closed after $t seconds, wanted about 60"
+is "and only that one: who has a session keeps theirs" "$(live) $(findmnt -no FSTYPE $M)" "1 ext4"
+none_left "none of its key" "$WK"
+has "it opens again" "$(e $W "open|$WS|password|$P" die)" done; is "whole" "$(cat /media/carla/Alone/note)" hers
+has "and closes" "$(e $W "wait|300" "close|$WS" die)" done
+e $U "wait|800" "close|$S" die >/dev/null; gone "nobody's"
 
 echo "== the screen locks in the middle"
 o=$(e $U "begin|open|$S|password|$P" "wait|5" "moment|lock" "wait|4000" list die)
@@ -206,13 +226,13 @@ open('/tmp/holder.said', 'w').write(tryit(rd) + '|' + tryit(wr))
 time.sleep(600)
 EOF
 [ -e /tmp/holder.go ] && unlink /tmp/holder.go; chmod 1777 /tmp
-su $U -c "exec python3 -I /tmp/holder.py $M" & sleep 1.5
+su $U -c "echo \$\$ > /tmp/e2e-holder.pid; exec python3 -I /tmp/holder.py $M" & sleep 1.5
 is "a program has two files open; every mapping is one with its key" "$(maps) $(live) $(copies "$KEY")" "1 1 1 1"
 T0=$(date +%s%N); o=$(sign_out); T1=$(date +%s%N)
 is "closed" "$o" "left 0"; echo "      in $(((T1 - T0) / 1000000)) ms"
 is "no key's mapping, no loop device, no folder" "$(live) $(loops) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "0 $LOOPS0 0"
 none_left "no key in all the memory, with that program running" "$KEY"
-is "it runs" "$(pgrep -u $U -x python3 | wc -l)" 1
+is "it runs" "$(runs holder && echo yes)" yes
 touch /tmp/holder.go; sleep 1.5
 is "and what it does with those files fails" "$(cat /tmp/holder.said 2>/dev/null)" "Input/output error|Input/output error"
 o=$(e $U "wait|800" list "open|$S|password|$P" die)
@@ -221,25 +241,25 @@ is "what was written and not synced is there" "$(cat $M/last)" "written, and nev
 is "two mappings, one with a key" "$(maps) $(live)" "2 1"
 has "it closes as always" "$(e $U "wait|800" "close|$S" die)" '2 done'
 is "the other one waits for its program" "$(maps) $(live)" "1 0"
-for p in $(pgrep -x python3); do grep -q holder.py /proc/$p/cmdline && kill $p; done
+stop holder
 gone "and goes with it"; unlink /tmp/holder.go; unlink /tmp/holder.said
 for k in 20 21 22; do
     e $U "open|$S|password|$P" die >/dev/null
-    su $U -c "exec sleep 62 < $M/letter.txt" & sleep 1
+    hold reader $M/letter.txt
     SAFE_E2E_KILL=$k sign_out >/dev/null
     case $k in 20) is "20, killed before the swap: open as it was" "$(live) $(cat $M/letter.txt)" "1 the letter" ;; *) is "$k, killed after it: no key" "$(live)" 0; none_left "$k: none" "$KEY" ;; esac
     is "$k: the next look finishes it" "$(sign_out) $(live) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "left 0 0 0"
-    pkill -x sleep; gone "$k"
+    stop reader; gone "$k"
 done
 e $U "open|$S|password|$P" die >/dev/null
-unshare -m --propagation private su $U -c "exec sleep 61 < $M/letter.txt" & sleep 1
+hold reader $M/letter.txt private
 is "held by a program with a view of the disks of its own" "$(sign_out) $(live)" "left 0 0"
-none_left "none of the key" "$KEY"; pkill -x sleep; gone "private view, certain"
+none_left "none of the key" "$KEY"; stop reader; gone "private view, certain"
 # the safe's folder is the person's: they can mount something over it, and a program of theirs answers for that. Stopped, it never does
 if command -v bindfs >/dev/null; then
     e $U "open|$S|password|$P" die >/dev/null
     mkdir -p $H/over; chown $U: $H/over; echo user_allow_other >> /etc/fuse.conf       # the worst case: root too is sent to that program
-    su $U -c "bindfs -o nonempty $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
+    su $U -c "echo \$\$ > /tmp/e2e-over.pid; exec bindfs -f -o nonempty $H/over $M" & sleep 1; kill -STOP "$(num over)"
     ms() { T0=$(date +%s%N); "$@" > /tmp/ms.out 2>/dev/null; echo $((($(date +%s%N) - T0) / 1000000)); }
     t=$(ms timeout 40 "$B/safe-e2e" $U "wait|300" "close|$S" die)
     has "covered: ⏏ says it is in use" "$(cat /tmp/ms.out)" '"code":"busy"'; [ "$t" -lt 6000 ] && pass "and root doesn't wait for that program: $t ms" || fail "root waited: $t ms"
@@ -247,7 +267,7 @@ if command -v bindfs >/dev/null; then
     t=$(ms timeout 40 "$B/safe-e2e" end $U plain); is "lord-sessiond, plainly: the same" "$(cat /tmp/ms.out)" "left 1"; [ "$t" -lt 6000 ] && pass "$t ms" || fail "$t ms"
     t=$(ms timeout 40 "$B/safe-e2e" end $U certain); is "a sign-out: closed" "$(cat /tmp/ms.out) $(live) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "left 0 0 0"; [ "$t" -lt 9000 ] && pass "$t ms" || fail "$t ms"
     none_left "covered: no key" "$KEY"
-    for p in $(pgrep -x bindfs); do kill -9 $p; done; gone "covered"
+    stop over KILL; gone "covered"
 else echo "      skipped: bindfs"; fi
 is "nothing open: nothing to do" "$(sign_out)" "left 0"
 is "whole after all of it" "$(e $U "open|$S|password|$P" die >/dev/null; cat $M/letter.txt)" "the letter"
@@ -268,7 +288,7 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     waited() { for i in $(seq 80); do grep -q '0 waiting' /tmp/full.out && return; sleep 0.1; done; }
     probe() { P1=$MF/probe.$$.$1; (su $U -c "touch $P1" >/dev/null 2>&1 &) ; sleep 1; [ -e "$P1" ] && echo writes || echo waits; }
     leave 400
-    : > /tmp/full.out; (e $U "wait|45000" "waits|$MF/x" die > /tmp/full.out &) ; waited
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "wait|45000" "waits|$MF/x" die > /tmp/full.out 2>>$ERR ; waited
     has "$FS: told" "$(cat /tmp/full.out)" "0 waiting {\"path\":\"$F\""
     is "$FS: who writes waits" "$(probe 1)" waits
     has "$FS: another person can't thaw it" "$(e $V "rootact|safe-thaw|$(id_of $F)" die; probe 2)" waits
@@ -276,10 +296,10 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     room; sleep 3
     has "$FS: room again: it goes on by itself" "$(cat /tmp/full.out)" "0 goes {\"path\":\"$F\""
     is "$FS: and what waited was done" "$([ -e $MF/probe.$$.1 ] && [ -e $MF/probe.$$.2 ] && echo done)" done
-    for p in $(pgrep -x safe-e2e); do kill -9 $p; done; sleep 1
+    stop lsv KILL; sleep 1
     # at full speed, from room enough to no room: no error, and every byte
     leave 1500; E0=$(dmesg | grep -c "I/O error, dev dm-\|EXT4-fs error")
-    : > /tmp/full.out; (e $U "wait|60000" die > /tmp/full.out &) ; sleep 2
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "wait|60000" die > /tmp/full.out 2>>$ERR ; sleep 2
     su $U -c "head -c 1400M /dev/urandom | tee $MF/fast | sha256sum > $H/fast.sum; echo \$? > $H/fast.rc" & W=$!
     for i in $(seq 40); do sleep 1; grep -q "0 waiting" /tmp/full.out && break; done; sleep 3
     has "$FS: at full speed: it waits" "$(cat /tmp/full.out)" "0 waiting"; echo "      left on the disk: $(free) MB"
@@ -287,31 +307,32 @@ if [ -n "${SAFE_E2E_DISK:-}" ]; then for FS in ext4 btrfs; do
     room; wait $W
     is "$FS: every byte" "$(su $U -c "sha256sum < $MF/fast")" "$(cat $H/fast.sum)"
     is "$FS: and no error" "$(($(dmesg | grep -c "I/O error, dev dm-\|EXT4-fs error") - E0))" 0
-    unlink $MF/fast; for p in $(pgrep -x safe-e2e); do kill -9 $p; done; sleep 1
+    unlink $MF/fast; stop lsv KILL; sleep 1
     # who keeps it frozen is killed; everything is killed; only lord-server is
     leave 400
-    : > /tmp/full.out; (e $U "wait|25000" die > /tmp/full.out &) ; waited
-    lsv=$(pgrep -o -x safe-e2e) helper=$(pgrep -P $(pgrep -o -x safe-e2e) -x lord-admin)
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "wait|25000" die > /tmp/full.out 2>>$ERR ; waited
+    helper=$(pgrep -P "$(num lsv)" -x lord-admin)
     # the helper's child that stays: both are called lord-admin
-    keeper() { for p in $(pgrep -x lord-admin); do [ "$(cat /proc/$(ps -o ppid= -p $p | tr -d ' ')/comm)" = lord-admin ] && echo $p; done; }
+    keeper() { pgrep -P "$helper" -x lord-admin; }
     K1=$(keeper); is "$FS: it has a keeper" "$([ -n "$K1" ] && probe 3)" waits
     kill -9 "$K1"; sleep 2
     is "$FS: its keeper killed: lord-server has it thawed" "$([ -e $MF/probe.$$.3 ] && echo done)" done
     sleep 5; is "$FS: and frozen again, for the disk is still full" "$(probe 4)" waits
-    K2=$(keeper); kill -9 $lsv $helper "$K2"; sleep 2
-    is "$FS: all of them killed at once: left frozen" "$(probe 5)" waits
-    is "$FS: lord-sessiond's look thaws it" "$("$B/safe-e2e" look; sleep 0.5; [ -e $MF/probe.$$.5 ] && echo done)" "thaw 0
-done"
-    : > /tmp/full.out; (e $U "wait|25000" die > /tmp/full.out &) ; waited
+    # nobody is left to thaw it but lord-sessiond, which looks every 5 seconds
+    K2=$(keeper); T0=$(date +%s%N); LOOKED=$(journalctl -u lordos -b --no-pager | grep -c "left waiting for room by a process that died"); kill -9 "$(num lsv)" $helper "$K2"
+    (su $U -c "touch $MF/probe.$$.5" >/dev/null 2>&1 &); for i in $(seq 200); do [ -e $MF/probe.$$.5 ] && break; sleep 0.1; done; t=$((($(date +%s%N) - T0) / 1000000)); sleep 0.5
+    is "$FS: all of them killed at once: lord-sessiond has it thawed, and what waited is done" "$([ -e $MF/probe.$$.5 ] && echo done) $(($(journalctl -u lordos -b --no-pager | grep -c "left waiting for room by a process that died") - LOOKED))" "done 1"
+    [ "$t" -lt 8000 ] && pass "$FS: in $t ms" || fail "$FS: in $t ms"
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "wait|25000" die > /tmp/full.out 2>>$ERR ; waited
     is "$FS: a new session, frozen" "$(probe 6)" waits
-    kill -9 "$(pgrep -o -x safe-e2e)"; sleep 2
+    stop lsv KILL; sleep 2
     is "$FS: only lord-server killed: thawed by its keeper" "$([ -e $MF/probe.$$.6 ] && echo done) $(cat /run/lordos/safe-room-* | wc -c)" "done 0"
     # the desktop's own thread
     o=$(e $U "wait|3000" "waits|$MF/x" "write|$MF/mine|4096" "wait|1000" die)
     has "$FS: the desktop keeps from writing there" "$o" "waits 1"
     ms=$(echo "$o" | sed -n 's/^wrote \([0-9]*\) 0$/\1/p'); [ -n "$ms" ] && [ "$ms" -lt 4000 ] && pass "$FS: and if it does, it isn't stuck for good: $ms ms" || fail "$FS: the desktop was stuck" "$o"
     # going to sleep, closing, signing out, with it frozen
-    : > /tmp/full.out; (e $U "info|$F" "closing|$F|0|0|0" "wait|12000" "moment|sleep" settle "wait|2500" die > /tmp/full.out &) ; waited; o=$(probe 7); for i in $(seq 200); do grep -q "moment sleep" /tmp/full.out && break; sleep 0.1; done; sleep 1.5
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "info|$F" "closing|$F|0|0|0" "wait|12000" "moment|sleep" settle "wait|2500" die > /tmp/full.out 2>>$ERR ; waited; o=$(probe 7); for i in $(seq 200); do grep -q "moment sleep" /tmp/full.out && break; sleep 0.1; done; sleep 1.5
     is "$FS: going to sleep: it goes on first" "$o $([ -e $MF/probe.$$.7 ] && echo done)" "waits done"
     sleep 2.5; is "$FS: it was to stay open" "$(live)" 1
     e $U "info|$F" "closing|$F|1|0|0" "wait|2500" "moment|sleep" settle die >/dev/null
@@ -320,14 +341,14 @@ done"
     has "$FS: ⏏ while it waits" "$(cat /tmp/full.out)" '2 done'; is "$FS: closed" "$(live) $(maps)" "0 0"
     e $U "open|$F|password|$P" "wait|2500" die > /tmp/full.out; sleep 1
     leave 400                                                   # (closing gave space back)
-    : > /tmp/full.out; (e $U "wait|12000" "close|$F" "wait|3000" > /tmp/full.out &) ; waited; is "$FS: in use and waiting" "$(probe 8)" waits
-    su $U -c "exec sleep 63 < $MF/mine" &
+    : > /tmp/full.out; bg lsv "$B/safe-e2e" $U "wait|12000" "close|$F" "wait|3000" > /tmp/full.out 2>>$ERR ; waited; is "$FS: in use and waiting" "$(probe 8)" waits
+    hold reader $MF/mine
     for i in $(seq 200); do grep -q '^[0-9]* close' /tmp/full.out && break; sleep 0.1; done; T0=$(date +%s%N)
     for i in $(seq 200); do grep -q '"code":"busy"' /tmp/full.out && break; sleep 0.1; done
     has "$FS: ⏏ with a file open: said to be in use" "$(cat /tmp/full.out)" '"code":"busy"'; echo "      in $((($(date +%s%N) - T0) / 1000000)) ms"
-    for i in $(seq 200); do [ -n "$(pgrep -x safe-e2e)" ] || break; sleep 0.1; done
+    for i in $(seq 200); do runs lsv || break; sleep 0.1; done
     is "$FS: sign-out, in use and with a full disk" "$(sign_out) $(live) $(loops)" "left 0 0 $LOOPS0"
-    pkill -x sleep; sleep 1; room
+    stop reader; sleep 1; room
     has "$FS: whole" "$(e $U "open|$F|password|$P" "close|$F")" 'done {"mount"'
     gone "$FS"; for i in $(seq 50); do umount /media/$U/host 2>/dev/null && break; sleep 0.2; done; rmdir /media/$U/host
 done
@@ -467,10 +488,10 @@ if [ -e /dev/uhid ] && [ -x "$B/softfido" ]; then
     has "with its PIN" "$o" '3 done {"ways"'; has "opening needs it too" "$o" '4 error {"code":"pin-needed"}'; has "and then opens" "$o" '5 done {"mount"'
     gone "with a PIN"
     unsoft
-    ( sleep 4; exec "$B/softfido" --touches 2 --seed $A 2>/dev/null ) &
+    ( sleep 4; exec "$B/softfido" --touches 2 --seed $A 2>/dev/null ) & SOFT=$!
     ( sleep 4.8; chmod 666 /dev/hidraw* ) &
     o=$(e $U "open|$S|key"); has "it waits for one to be plugged in" "$o" ' insert '; has "and goes on" "$o" '1 done {"mount"'
-    pkill -x softfido
+    unsoft
     gone "plugged in late"
 else echo "      skipped: needs /dev/uhid and build/softfido"; fi
 

@@ -23,6 +23,10 @@ ino() { stat -c %i "$1" 2>/dev/null; }
 put() { head -c "$1" /dev/urandom > "$M/$2" && chown $U "$M/$2"; }
 
 id $U >/dev/null 2>&1 || useradd -m -s /bin/sh $U
+# with a session, as a person has: lord-sessiond closes the safes of whoever has none
+T=$(cd "$(dirname "$0")" && pwd)
+. "$T/e2e_session.sh"
+if sign_in $U; then pass "$U signed in"; else fail "$U couldn't sign in"; exit 1; fi
 mkdir -p /run/lordos "$D"
 su $U -c "mkdir -p $H/.config/lordos"
 format() {
