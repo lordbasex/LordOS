@@ -145,7 +145,7 @@ static void test_stage(void) {
         const char *r = ask("{\"op\":\"commit\"}");
         ok(good(r) && strstr(r, "changed") && out_is(body(1, "theirs")) && has(P("Docs/v.kdbx"), body(1, "theirs")) && !there(P("Docs/v.kdbx.lordos-tmp")), "changed meanwhile: theirs stays");
         with("stage", 0, body(1, "d"));
-        ok(count_kept() > 1 && good(ask("{\"op\":\"commit\",\"forget\":true}")) && has(P("Docs/v.kdbx"), body(1, "d")) && count_kept() == 1, "committed, and the older copies are gone");
+        ok(count_kept() > 1 && good(ask("{\"op\":\"commit\"}")) && strstr(ask("{\"op\":\"forget\"}"), "\"left\":0") && good(ask("{\"op\":\"forget\"}")) && has(P("Docs/v.kdbx"), body(1, "d")) && count_kept() == 1, "committed, and the older copies are gone");
         ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "d")), "the last copy is the new one");
     }
     vplace_test_noswap = 0;
@@ -170,6 +170,7 @@ static void test_save(void) {
         o = ask("{\"op\":\"read\"}");
         ok(good(o) && strstr(o, "\"older\":true"), "an old version put back is noticed");
         put(P("Docs/v.kdbx"), body(1, "new"));
+        ok(good(ask("{\"op\":\"read\",\"peek\":true}")) && out_is(body(1, "new")) && strstr(with("save", 0, body(1, "ours")), "changed") && has(P("Docs/v.kdbx"), body(1, "new")), "looking at it isn't knowing it: nothing is written over");
         ok(!strstr(ask("{\"op\":\"read\"}"), "older") && good(ask("{\"op\":\"good\"}")), "one never seen isn't");
         ask("{\"op\":\"read\",\"kept\":true}");
         ok(out_is(body(1, "new")), "and once opened it is the last copy");

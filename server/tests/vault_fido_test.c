@@ -54,7 +54,7 @@ int main(void) {
     int s[2];
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
     vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
-    chans[0].fd = s[0]; chans[0].role = ROLE_APP; nchans = 1; peer = s[1]; fido_fd = 0;
+    chans[0].fd = s[0]; chans[0].role = ROLE_APP; chans[0].serial = next_serial++; nchans = 1; peer = s[1]; fido_fd = 0;
     /* a vault with only a key */
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(touch()), "a vault made with a security key");
@@ -69,7 +69,7 @@ int main(void) {
     start("{\"op\":\"create\",\"method\":\"fido\"}");
     ok(good(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"mine\",\"targetMs\":100}")), "made with a password meanwhile");
     ok(good(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine\",\"f\":[]}}")), "with an item");
-    ok(strstr(touch(), "\"exists\"") != NULL, "the late touch makes nothing");
+    ok(strstr(touch(), "\"error\"") != NULL, "the late touch makes nothing");
     vault_lock(&vaults[V_MAIN]);
     ok(good(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"mine\"}")) && vaults[V_MAIN].m.n == 1, "the vault is the one with the password, and its item");
     vault_lock(&vaults[V_MAIN]);

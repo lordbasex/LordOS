@@ -390,7 +390,7 @@ static int test_change(const Change *c) {
         vault_up();
         fflush(stdout);
         pid_t p = fork();
-        if (!p) { server_up(); unlock_old(); c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
+        if (!p) { server_up(); const char *u = unlock_old(); if (!good_(u)) printf("    in the one to kill, opening: %s; %s\n", u, where_s); c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
         if (WEXITSTATUS(st)) break;
@@ -405,7 +405,7 @@ static int test_change(const Change *c) {
         const char *u = askf("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"%s\"}", w & OLD_PW ? "old" : "new");
         ok(good_(u), "and it opens");
         if (w != c->was && (c->now & REC_NEW)) ok(V->k && V->k->o->rec_new, "saying that there is a recovery key nobody has seen");
-        same_everywhere(w, 0, 0);
+        same_everywhere(w, w != c->was, c->drops);       /* and what the key taken away opened is gone by then, if it was done */
         goes_on(w);
     }
     printf("  %s: %d steps failed, %d allocations, %d with the disk gone, %d with another program, %d kills; %d refused\n", c->name, n1, n2, n3, n4, n5, refused);
@@ -413,6 +413,8 @@ static int test_change(const Change *c) {
 }
 
 /* ---- what isn't a failure of the machine ---- */
+static int lose, forgetting;
+static int lose_forget(const char *w) { if (strstr(w, "\"forget\"")) { forgetting = 1; return 0; } if (!strcmp(w, "no-answer") && forgetting) { forgetting = 0; return lose-- > 0; } return 0; }
 static void test_rules(void) {
     snprintf(ctx, sizeof ctx, "rules");
     vault_up(); unlock_old();
@@ -461,6 +463,22 @@ static void test_rules(void) {
     for (struct dirent *e; dk && (e = readdir(dk));) if (e->d_name[0] != '.') { char p[3000]; kept++; snprintf(p, sizeof p, "%s/%s", P(VDIR "/kept"), e->d_name); field(last, "recovery", rec_new, sizeof rec_new); ok(!(who_file(p, NULL, 0, NULL, NULL) & KEY_A), "no copy opens with it"); }
     if (dk) closedir(dk);
     ok(kept == 1, "one copy, the vault of now");
+    /* the answer about the copies gets lost, once and always: asked again; and not knowing is said, not taken for none */
+    for (int times = 1; times <= 2; times++) {
+        vault_up(); unlock_old(); p_del();
+        lose = times;
+        vkdbx_step = lose_forget;
+        ok(good_(run(&changes[3])), "a key taken off");
+        vkdbx_step = NULL;
+        ok(times == 1 ? !strstr(last, "leftover") : strstr(last, "\"leftover\":-1") != NULL, times == 1 ? "asked again" : "not knowing is said");
+        ok(times == 1 || V->k->o->forget, "and remembered");
+        vault_lock(V);
+        ok(good_(unlock_old()) && !V->k->leftover && !V->k->o->forget, "until it is known");
+        same_everywhere(0, 0, 0);
+        DIR *dq = opendir(P(VDIR "/kept"));
+        for (struct dirent *e; dq && (e = readdir(dq));) if (e->d_name[0] != '.') { char p[3000]; snprintf(p, sizeof p, "%s/%s", P(VDIR "/kept"), e->d_name); ok(!(who_file(p, NULL, 0, NULL, NULL) & KEY_A), "and no copy opens with it"); }
+        if (dq) closedir(dq);
+    }
     if (getuid()) {
         vault_up(); unlock_old(); p_del();
         chmod(P(VDIR "/kept"), 0500);
@@ -499,6 +517,133 @@ static void outside_password(void) {
     close(fd);
     sm_free(b);
     kdbxw_free(&d);
+}
+/* ---- several copies with changes that waited ----
+ * Whatever fails and wherever, each item and each version that is in any of them is in the vault's file, or still in a copy
+ * on the disk. */
+static int find_text(const char *path, const char *want) {
+    size_t n = 0;
+    int fd = open(path, O_RDONLY), hit = 0;
+    uint8_t *b = read_all(fd, &n), c[32];
+    char e[64];
+    KdbxDoc d;
+    VModel m;
+    if (fd >= 0) close(fd);
+    kdbx_composite("old", NULL, 0, c, e, sizeof e);
+    if (b && !kdbxw_open(&d, b, n, c, e, sizeof e)) {
+        size_t l;
+        if (!kmap_load(&m, &d)) { char *s = vm_dump(&m, &l); hit = s && strstr(s, want); sm_free(s); vm_free(&m); }
+        kdbxw_free(&d);
+    }
+    free(b);
+    return hit;
+}
+static int anywhere(const char *want) {
+    if (find_text(P(FILE_), want)) return 1;
+    int hit = 0;
+    DIR *d = opendir(P(VDIR));
+    for (struct dirent *e; d && !hit && (e = readdir(d));) if (!strncmp(e->d_name, "pending", 7)) { char p[3000]; snprintf(p, sizeof p, "%s/%s", P(VDIR), e->d_name); hit = find_text(p, want); }
+    if (d) closedir(d);
+    return hit;
+}
+static int copies(void) { char v[32][64]; return pending_names(v, 32); }
+static const char *const MINE[] = { "\"mine0\"", "\"mine1\"", "\"mine2\"", "\"edit0\"", "\"edit1\"", "\"edit2\"", "\"one\"", "\"theirs\"" };
+static char tpl3[1024];
+/* three copies, each with an item of its own and the same item changed its own way, from the same vault; and the file with
+ * an item of another program's */
+static void copies_template(void) {
+    char id[40] = "";
+    for (int i = 0; i < 3; i++) {
+        vault_up(); unlock_old();
+        snprintf(id, sizeof id, "%s", V->m.e[0]->id);
+        rename(P("Docs"), P("Docs-away"));
+        ok(good_(askf("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine%d\",\"f\":[]}}", i)), "waits");
+        ok(good_(askf("{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"one\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"edit%d\"}]}}", id, i)) && V->k->waiting, "waits too");
+        vault_lock(V);
+        rename(P("Docs-away"), P("Docs"));
+        sh("cp '%s/pending.kdbx' '%s/p%d'", P(VDIR), root, i);
+    }
+    vault_up();
+    outside_write();
+    sh("cp '%s/p0' '%s/pending.kdbx' && cp '%s/p1' '%s/pending-11.kdbx' && cp '%s/p2' '%s/pending-22.kdbx'", root, P(VDIR), root, P(VDIR), root, P(VDIR));
+    sh("mkdir -p '%s'; cp -a '%s/Docs' '%s/.local' '%s/'", tpl3, home, home, tpl3);
+}
+static void copies_up(void) { vault_lock(V); clear(P("Docs")); clear(P(".local")); sh("cp -a '%s/.' '%s/'", tpl3, home); server_up(); V->exists = 0; }
+static void all_there(const char *when) {
+    for (size_t i = 0; i < sizeof MINE / sizeof *MINE; i++) {
+        int h = anywhere(MINE[i]);
+        ok(h, when);
+        if (!h) printf("    %s is nowhere\n", MINE[i]);
+    }
+}
+static void copies_after(void) {
+    vkdbx_step = NULL;
+    all_there("each item and version is in the file or in a copy");
+    if (V->unlocked) ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "saving goes on");
+    all_there("after saving something else too");
+    vault_lock(V);
+    ok(good_(unlock_old()), "opened again");
+    for (size_t i = 0; i < sizeof MINE / sizeof *MINE; i++) ok(find_text(P(FILE_), MINE[i]), "and then all of them are in the file");
+    ok(!copies() && !V->k->unmerged && !V->k->waiting, "with no copy left");
+    vault_lock(V);
+}
+static void test_copies(void) {
+    int n1 = 0, n2 = 0, n3 = 0, n4 = 0;
+    snprintf(tpl3, sizeof tpl3, "%.1000s/tpl3", root);
+    snprintf(ctx, sizeof ctx, "three copies");
+    copies_template();
+    copies_up();
+    ok(copies() == 3 && good_(unlock_old()) && V->k->ncf >= 1, "three copies, taken in when it opens; the item changed in all is asked about");
+    ok(!copies(), "and gone");
+    copies_after();
+    for (at = 1; at < 200; at++, n1++) {
+        copies_up();
+        count = 0;
+        vkdbx_step = step_fail;
+        unlock_old();
+        vkdbx_step = NULL;
+        if (count < at) break;
+        snprintf(ctx, sizeof ctx, "three copies; fails: %d %s", at, where);
+        copies_after();
+    }
+    for (long k = 1; k < 400000; k = k < 20 ? k + 1 : k + 1 + k / 12) {
+        copies_up();
+        snprintf(ctx, sizeof ctx, "three copies; no memory at %ld", k);
+        sm_test_fail = k;
+        unlock_old();
+        long left = sm_test_fail;
+        sm_test_fail = 0;
+        if (left) break;
+        n2++;
+        if (getenv("KDBG") && k == atol(getenv("KDBG"))) {
+            printf("  dbg: unlocked %d copies %d unmerged %d ncf %d; %s\n", V->unlocked, copies(), V->k ? V->k->unmerged : -1, V->k ? V->k->ncf : -1, last);
+            if (V->unlocked) { size_t l; char *t = vm_dump(&V->m, &l); printf("  %s\n", t); sm_free(t); }
+        }
+        copies_after();
+    }
+    for (pmode = 1; pmode <= 3; pmode += 2) for (pat = 1; pat < 60; pat++) {
+        copies_up();
+        if (pmode == 3) {
+            fflush(stdout);
+            pid_t p = fork();
+            if (!p) { server_up(); pcount = 0; vplace_step = place_fail; unlock_old(); _exit(1); }
+            int st = 0;
+            waitpid(p, &st, 0);
+            if (WEXITSTATUS(st)) break;
+            n4++;
+        } else {
+            pcount = 0;
+            vplace_step = place_fail;
+            unlock_old();
+            vplace_step = NULL;
+            rename(P("Docs-away"), P("Docs"));
+            if (pcount < pat) break;
+            n3++;
+        }
+        snprintf(ctx, sizeof ctx, "three copies; %s at %d", pmode == 1 ? "disk gone" : "killed", pat);
+        copies_after();
+    }
+    printf("  three copies with changes: %d steps failed, %d allocations, %d with the disk gone, %d kills\n", n1, n2, n3, n4);
 }
 static void test_outside(void) {
     snprintf(ctx, sizeof ctx, "another program changes the password");
@@ -801,7 +946,7 @@ static void test_lvault(int seed, int runs) {
 
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "rules", "convert", "lvault", "lvault2", "lvault3" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "copies", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -831,6 +976,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
     if (!strcmp(argv[1], "outside")) test_outside();
     if (!strcmp(argv[1], "convert")) test_convert();
+    if (!strcmp(argv[1], "copies")) test_copies();
     if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);

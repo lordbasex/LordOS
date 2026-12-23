@@ -1401,6 +1401,38 @@ static int into_history(KdbxDoc *d, XNode *en, const KdbxDoc *src, const XNode *
     return 0;
 }
 
+/* The past of en (in d) gets every version that is only in the past of n (in src), oldest first. */
+static int join_history(KdbxDoc *d, XNode *en, const KdbxDoc *src, const XNode *n) {
+    const XNode *from = xml_child(n, "History");
+    XNode *h = xml_child(en, "History");
+    uint8_t a[16], b[16];
+    if (!from || !from->nkids) return 0;
+    if (!h) {
+        XNode *blank = kdbxw_history_add(en, 0);
+        if (!blank) return -1;
+        h = blank->parent;
+        kdbxw_drop(blank);
+    }
+    for (int i = 0; i < from->nkids; i++) {
+        const XNode *v = from->kids[i];
+        if (!is(v, "Entry")) continue;
+        int64_t t = kdbxw_time(v, "LastModificationTime");
+        int have = 0, at = 0;
+        node_hash(src, v, a);
+        for (int k = 0; k < h->nkids && !have; k++) {
+            node_hash(d, h->kids[k], b);
+            have = !memcmp(a, b, 16);
+            if (kdbxw_time(h->kids[k], "LastModificationTime") <= t) at = k + 1;
+        }
+        if (have) continue;
+        XNode *c = kdbxw_copy_into(d, h, src, v);            /* it goes last, and from there to its place in time */
+        if (!c) return -1;
+        memmove(h->kids + at + 1, h->kids + at, sizeof *h->kids * (size_t)(h->nkids - 1 - at));
+        h->kids[at] = c;
+    }
+    return 0;
+}
+
 static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMerge *out) {
     Idx xt, xo;
     memset(out, 0, sizeof *out);
@@ -1458,9 +1490,9 @@ static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64
             if (!(g = same_group(t, &xt, e->parent, now, 0))) { bad = 1; break; }
             XNode *c = kdbxw_copy_into(t, g, o, e);
             if (!c) { bad = 1; break; }
-            if (both) bad = into_history(t, c, t, m);
+            if (both) bad = join_history(t, c, t, m) || into_history(t, c, t, m);      /* theirs last: it is the other one to choose */
             idx_replace(&xt, m, c);
-        } else bad = into_history(t, m, o, e);
+        } else bad = join_history(t, m, o, e) || into_history(t, m, o, e);
         if (both && !bad) bad = conflict(out, id, KC_BOTH, ours);
     }
     /* what we deleted */

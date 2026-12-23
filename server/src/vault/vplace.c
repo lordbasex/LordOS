@@ -718,7 +718,9 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             fd = dfd >= 0 ? open_file(dfd, base_of(w->path)) : -1;
             why = fd >= 0 ? NULL : errno == EACCES ? "readonly" : "missing";
         }
-        if (fd >= 0 && w == &R.now) {
+        /* "peek": only to look at it. lord-vault doesn't take it in, so it isn't the version it knows, and a save goes on
+         * noticing that it changed */
+        if (fd >= 0 && w == &R.now && !json_get(d->root, "peek")) {
             if (sha_fd(fd, seen)) why = "io"; else { have_seen = 1; older = kept_older(base_of(w->path), seen); }
         }
         if (dfd >= 0) close(dfd);
@@ -733,6 +735,16 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         answer(rep, rn, NULL);
+        return;
+    }
+    if (!strcmp(op, "forget")) {
+        /* a key or a password was taken away: of the copies here, only the one of the vault as it is now stays. The same however
+         * many times it is asked, so an answer that gets lost is asked for again */
+        int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
+        int left = fd >= 0 && known(fd) ? (keep(fd, base_of(R.now.path)), kept_only(seen)) : -1;
+        if (fd >= 0) close(fd);
+        if (dfd >= 0) close(dfd);
+        if (left < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"left\":%d}", left);
         return;
     }
     if (!strcmp(op, "buf")) {
@@ -773,10 +785,6 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             *outfd = theirs;
             snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
             return;
-        }
-        if (!r && part == SV_COMMIT && json_get(d->root, "forget")) {
-            int left = kept_only(sha);
-            if (left) { snprintf(rep, rn, "{\"ok\":true,\"left\":%d}", left); return; }
         }
         *outfd = r ? -1 : theirs;
         answer(rep, rn, r ? (why ? why : "io") : NULL);

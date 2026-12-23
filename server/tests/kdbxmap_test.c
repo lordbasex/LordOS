@@ -604,6 +604,44 @@ static void test_memory_ends(void) {
     vm_free(&m);
 }
 
+/* both sides changed an item more than once: every version of either side is in the past of the one that stays */
+static void test_both_pasts(void) {
+    static const char *const base[] = { "a" }, *const left[] = { "b1", "b2", "b3" }, *const right[] = { "c1", "c2" };
+    for (int newer = 0; newer < 2; newer++) {
+        KdbxDoc d, o, t;
+        VModel m;
+        KSnap s;
+        KMerge g;
+        char err[64];
+        static const char v[] = "{\"v\":1,\"entries\":[{\"id\":\"00000000000000000000000000000001\",\"cat\":\"internet\",\"title\":\"x\",\"modified\":100,\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"a\"}]}]}";
+        ok(!vm_load(&m, v, strlen(v)) && !kdbxw_new(&d, "t", 1) && !kmap_store(&d, &m, 100) && !file_trip(&d, &o) && !file_trip(&d, &t) && !ksnap_take(&s, &d), "one file, twice");
+        for (int side = 0; side < 2; side++) for (int i = 0; i < (side ? 2 : 3); i++) {
+            sm_free(m.e[0]->f[0].v);
+            m.e[0]->f[0].v = sm_strdup(side ? right[i] : left[i]);
+            m.e[0]->modified = 200 + 10 * i + ((side == newer) ? 500 : 0);
+            ok(!kmap_store(side ? &t : &o, &m, m.e[0]->modified), "changed");
+        }
+        ok(!kmap_merge(&t, &o, &s, 2000, &g) && g.n == 1 && g.v[0].kind == KC_BOTH, "merged, and asked about");
+        VModel r;
+        ok(!kmap_load(&r, &t), "read");
+        size_t l;
+        char *all = vm_dump(&r, &l);
+        for (int i = 0; i < 6; i++) { char q[16]; snprintf(q, sizeof q, "\"%s\"", i < 3 ? left[i] : i < 5 ? right[i - 3] : base[0]); ok(strstr(all, q), q); }
+        ok(eq(vm_field(r.e[0], "username"), newer ? "c2" : "b3"), "the newest stays");
+        uint8_t u[16] = { 0 };
+        u[15] = 1;
+        ok(!kmap_swap(&t, u, 3000), "the other one");
+        vm_free(&r);
+        ok(!kmap_load(&r, &t) && eq(vm_field(r.e[0], "username"), newer ? "b3" : "c2"), "is the last of the other side");
+        sm_free(all);
+        all = vm_dump(&r, &l);
+        for (int i = 0; i < 6; i++) { char q[16]; snprintf(q, sizeof q, "\"%s\"", i < 3 ? left[i] : i < 5 ? right[i - 3] : base[0]); ok(strstr(all, q), q); }
+        sm_free(all);
+        (void)err;
+        vm_free(&r); vm_free(&m); ksnap_free(&s); kmerge_free(&g); kdbxw_free(&d); kdbxw_free(&o); kdbxw_free(&t);
+    }
+}
+
 int main(int argc, char **argv) {
     if (argc > 1) { test_ids(atoi(argv[1])); printf("case %s: %d/%d\n", argv[1], total - fails, total); return fails ? 1 : 0; }
     for (int i = 0; i < 3; i++) test_ids(i);
@@ -613,6 +651,7 @@ int main(int argc, char **argv) {
     test_foreign();
     test_fit();
     test_merge();
+    test_both_pasts();
     test_random();
     test_big();
     printf("kdbxmap-test: %d/%d\n", total - fails, total);

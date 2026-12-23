@@ -307,15 +307,16 @@ int vault_save(Vault *v) {
     sm_free(plain);
     if (r != VF_OK) return r;
     /* reopen the new file (attachments now come from there) */
-    int fd = -1, kd = 0;
-    char e2[64];
-    if (placed) { if (vp_source(v, &fd, &kd, e2, sizeof e2)) fd = -1; }
+    int fd = placed ? vp_peek() : -1;
+    if (placed) { /* asked for */ }
     else fd = openat(vault_dirfd, v->file, O_RDONLY | O_CLOEXEC);
     if (fd >= 0) {
         size_t len;
         uint8_t *d = read_fd_all(fd, VF_MAX_BODY + (512u << 20), &len, 0);
         VHeader h;
-        if (d && vf_parse(d, len, &h) == VF_OK) {
+        int got = d && vf_parse(d, len, &h) == VF_OK;
+        if (got && placed && (h.counter != v->h.counter || h.saved != v->h.saved)) { vf_header_free(&h); got = 0; }      /* another program's already: the next save finds out */
+        if (got) {
             vf_header_free(&v->h);
             v->h = h;
             if (v->fd >= 0) close(v->fd);
@@ -1885,6 +1886,7 @@ int main(void) {
                  _binary_common_txt_start, (size_t)(_binary_common_txt_end - _binary_common_txt_start));
     chans[0].fd = CTL_FD;
     chans[0].role = ROLE_SYSTEM;
+    chans[0].serial = next_serial++;
     nchans = 1;
     for (int i = 0; i < V_COUNT; i++) vault_probe(&vaults[i]);
     if (busfd >= 0) keyring_start_bus(busfd);

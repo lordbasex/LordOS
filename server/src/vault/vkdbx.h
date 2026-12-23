@@ -26,6 +26,7 @@ void va_disarm(void);
 
 /* The vault's bytes: *fd open to read, and which kind it is. err: the place's state when it can't be had. */
 int  vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn);
+int  vp_peek(void);                                        /* the vault's file as it is now, only to look: its descriptor or -1 */
 void kd_probe(Vault *v);                                   /* locked: what is there and the ways to open it, without the key */
 int  kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
 void kd_lock(Vault *v);
