@@ -40,6 +40,7 @@
 #include "users/users_admin.h"
 #include "users/admingroups.h"
 #include "disk/disk.h"
+#include "disk/safe_admin.h"
 #include "imager/imager_admin.h"
 #include "logs/logs_admin.h"
 #include "hw/hw_admin.h"
@@ -432,6 +433,7 @@ static const struct { const char *name; ActionFn fn; int flags; } actions[] = {
     SSH_ROOT_ACTIONS
     USERS_ADMIN_ACTIONS
     DISK_ADMIN_ACTIONS
+    SAFE_ADMIN_ACTIONS
     IMAGER_ADMIN_ACTIONS
     LOGS_ADMIN_ACTIONS
     HW_ADMIN_ACTIONS
@@ -667,6 +669,23 @@ static void parse_requests(char *in, size_t *inlen, ReqFn fn, void *ctx) {
     }
 }
 
+/* Descriptors that came with requests (admin_send_fd), oldest first. Only safe-open's request brings one, and its request takes
+ * it, whatever then happens to it: a refused one is closed with it */
+static int in_fd[8], in_fd_n;
+static int req_fd = -1;                 /* the running action's */
+static pid_t action_parent;             /* the helper, for its A_FORK children */
+
+int admin_request_fd(void) { int f = req_fd; req_fd = -1; return f; }
+int admin_parent_gone(void) { return action_parent && getppid() != action_parent; }
+
+static void take_request_fd(const char *action) {
+    if (req_fd >= 0) close(req_fd);
+    req_fd = -1;
+    if (strcmp(action, "safe-open") || !in_fd_n) return;
+    req_fd = in_fd[0];
+    memmove(in_fd, in_fd + 1, (size_t)(--in_fd_n) * sizeof *in_fd);
+}
+
 /* Runs action a (already authorized) with req: in a child if A_FORK (which keeps only its output
  * pipe). client: in lord-netd, who gets its replies (-1 in a session's helper). */
 static void run_action(size_t a, AdminReq *req, int id, const char *arg, size_t len, int client) {
@@ -674,12 +693,13 @@ static void run_action(size_t a, AdminReq *req, int id, const char *arg, size_t 
         Kid *k = kid_new();
         int p[2];
         if (!k || pipe2(p, O_CLOEXEC)) { admin_err("admin.tooMany", NULL); return; }
+        action_parent = getpid();
         pid_t pid = fork();
         if (pid == 0) {
             close(p[0]);
-            /* none of lord-server's or lord-netd's client sockets: only the pipe */
+            /* none of lord-server's or lord-netd's client sockets: only the pipe (and what came with the request) */
             int keep = fcntl(p[1], F_DUPFD, 3);
-            for (int f = 3; f < 1024; f++) if (f != keep) close(f);
+            for (int f = 3; f < 1024; f++) if (f != keep && f != req_fd) close(f);
             out_fd = keep;
             netd_main = 0;
             prctl(PR_SET_PDEATHSIG, SIGTERM);
@@ -791,6 +811,7 @@ static void helper_request(int id, const char *action, char *arg, size_t len, vo
     h->req->id = id;
     size_t a = find_action(action);
     int fw = 1;
+    take_request_fd(action);
     /* admin.log (lordlog.h): refusals, by action name, never their arguments */
     if (a == N_ACTIONS) { fprintf(stderr, "admin: %s asked for an unknown action: refused\n", h->user); admin_err("admin.unknownAction", NULL); }
     else if (strlen(arg) != len) admin_err("admin.invalidArgument", NULL);
@@ -801,6 +822,26 @@ static void helper_request(int id, const char *action, char *arg, size_t len, vo
         if (fw < 0) admin_err("netd.unavailable", NULL);
     } else run_action(a, h->req, id, arg, len, -1);
     cur_id = 0;
+    if (req_fd >= 0) close(req_fd);
+    req_fd = -1;
+}
+
+/* reads the socket, keeping the descriptors that come with a request */
+static ssize_t helper_recv(int fd, void *buf, size_t n) {
+    union { struct cmsghdr h; char b[CMSG_SPACE(4 * sizeof(int))]; } cm;
+    struct iovec io = { buf, n };
+    struct msghdr mh = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };
+    ssize_t r = recvmsg(fd, &mh, MSG_CMSG_CLOEXEC);
+    for (struct cmsghdr *c = r >= 0 ? CMSG_FIRSTHDR(&mh) : NULL; c; c = CMSG_NXTHDR(&mh, c)) {
+        if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS) continue;
+        size_t k = (c->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+        for (size_t i = 0; i < k; i++) {
+            int f;
+            memcpy(&f, CMSG_DATA(c) + i * sizeof(int), sizeof f);
+            if (in_fd_n < (int)(sizeof in_fd / sizeof *in_fd)) in_fd[in_fd_n++] = f; else close(f);
+        }
+    }
+    return r;
 }
 
 static volatile sig_atomic_t helper_term;
@@ -867,7 +908,7 @@ static void helper(int fd, const char *user) {
         }
         if (!pfd[0].revents) continue;
 
-        ssize_t r = read(fd, in + inlen, ADMIN_ARG_MAX + 511 - inlen);
+        ssize_t r = helper_recv(fd, in + inlen, ADMIN_ARG_MAX + 511 - inlen);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) break;
         inlen += (size_t)r;
@@ -878,6 +919,9 @@ static void helper(int fd, const char *user) {
     vm_net_sweep(req.uid);
     vm_gvt_sweep(req.uid);
     droid_session_sweep(req.uid);       /* logout: the person's Android stops with the session */
+    /* Safes: lord-server closes them before it goes (safe/safe.c). Closing here the ones left by a lord-server that died is NOT
+     * approved (docs/ENCRYPTED-DISKS.md 16.12 d); this is where it would go. Until then they stay open, and the next session of
+     * that person lists them (safe/safelist.c) */
 #endif
     _exit(0);
 }
@@ -1116,13 +1160,40 @@ static int write_all(const char *p, size_t n) {
 
 static AdminWait waiting;                /* sent and not answered yet (adminwait.h) */
 
-int admin_send(const char *action, const char *arg, size_t len) {
-    if (sock < 0 || !admin_known(action) || len > ADMIN_ARG_MAX || memchr(arg, 0, len)) return -1;
+/* the header with its descriptor, whole or not at all but for what sendmsg left over */
+static int write_head_fd(const char *p, size_t n, int fd) {
+    union { struct cmsghdr h; char b[CMSG_SPACE(sizeof(int))]; } cm;
+    memset(&cm, 0, sizeof cm);
+    struct iovec io = { (void *)(uintptr_t)p, n };
+    struct msghdr mh = { .msg_iov = &io, .msg_iovlen = 1, .msg_control = cm.b, .msg_controllen = sizeof cm.b };
+    struct cmsghdr *c = CMSG_FIRSTHDR(&mh);
+    c->cmsg_level = SOL_SOCKET;
+    c->cmsg_type = SCM_RIGHTS;
+    c->cmsg_len = CMSG_LEN(sizeof(int));
+    memcpy(CMSG_DATA(c), &fd, sizeof fd);
+    for (;;) {
+        ssize_t w = sendmsg(sock, &mh, MSG_NOSIGNAL);
+        if (w > 0) return (size_t)w < n ? write_all(p + w, n - (size_t)w) : 0;
+        if (errno == EINTR) continue;
+        struct pollfd pf = { sock, POLLOUT, 0 };
+        if (errno != EAGAIN || poll(&pf, 1, 2000) <= 0) return -1;
+    }
+}
+
+int admin_send(const char *action, const char *arg, size_t len) { return admin_send_fd(action, arg, len, -1); }
+
+int admin_send_fd(const char *action, const char *arg, size_t len, int fd) {
+    if (sock < 0 || !admin_known(action) || len > ADMIN_ARG_MAX || memchr(arg, 0, len) || (fd >= 0) != !strcmp(action, "safe-open")) {
+        if (fd >= 0) close(fd);
+        return -1;
+    }
     char head[128];
     int id = next_id++;
     if (next_id > 1 << 30) next_id = 1;
     int n = snprintf(head, sizeof head, "%d %s %zu\n", id, action, len);
-    if (write_all(head, (size_t)n) || write_all(arg, len)) return -1;
+    int bad = fd >= 0 ? write_head_fd(head, (size_t)n, fd) : write_all(head, (size_t)n);
+    if (fd >= 0) close(fd);
+    if (bad || write_all(arg, len)) return -1;
     adminwait_sent(&waiting, id);
     return id;
 }

@@ -17,7 +17,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define FIDO_RP_ID "contrasenas.lordos"      /* rp.id of the vault credentials */
+#define FIDO_RP_ID "contrasenas.lordos"      /* rp.id of Passwords' credentials; a safe's is in its header (luks2.h L2_FIDO_RP) */
+#define FIDO_RP_MAX 255
 #define FIDO_CRED_MAX 255
 
 enum {
@@ -49,12 +50,12 @@ typedef void (*FidoStatusCb)(void *ud, int status);
 
 /* All: hidraw fd open for reading and writing; timeout_ms to wait for the touch. */
 int  fido_get_info(int fd, FidoInfo *info);
-/* Creates a new credential with hmac-secret for the vault (asks for a touch). cred receives the
+/* Creates a new credential with hmac-secret for that relying party (asks for a touch). cred receives the
  * credential id (up to FIDO_CRED_MAX bytes). pin: NULL or the key's PIN (UTF-8). */
-int  fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cred_len,
+int  fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cred_len,
                           int timeout_ms, FidoStatusCb cb, void *ud);
-/* hmac-secret of that credential with salt (asks for a touch): out = HMAC-SHA256(CredRandom, salt). */
-int  fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cred_len,
+/* hmac-secret of that credential, made for rp, with salt (asks for a touch): out = HMAC-SHA256(CredRandom, salt). */
+int  fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cred_len,
                       const uint8_t salt[32], uint8_t out[32], int timeout_ms, FidoStatusCb cb, void *ud);
 /* Aborts a wait in progress (from another thread): sends CTAPHID_CANCEL. */
 void fido_cancel(int fd);

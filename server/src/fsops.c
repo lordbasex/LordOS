@@ -108,6 +108,8 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/fwlists.txt",   /* their compiled entries, read by lord-netperm */
                                            "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
                                            "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
+                                           "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
+                                           "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */

@@ -12,6 +12,7 @@
  *   - The shared memory the helper sends has to come sealed against shrinking
  *     (F_SEAL_SHRINK): otherwise, a compromised helper could bring down lord-server with
  *     SIGBUS by truncating it. */
+#include "../safe/safelist.h"
 #include "media_int.h"
 #include "../sec/capgate.h"
 #include "hwdec.h"
@@ -1069,6 +1070,7 @@ const char *media_thumb(const char *path, int size, char *out, size_t n) {
     if (!path || !*path) return NULL;
     if (path[0] == '/') snprintf(full, sizeof full, "%s", path); else snprintf(full, sizeof full, "%s/%s", media_home(), path);
     if (!realpath(full, real) || !fsops_allowed(real) || stat(real, &st) || !S_ISREG(st.st_mode)) return NULL;
+    if (safelist_inside(real)) return NULL;       /* a picture of what is in a safe is never written outside it */
     char key[PATH_MAX + 64];
     snprintf(key, sizeof key, "%s\n%lld\n%lld\n%d", real, (long long)st.st_mtime, (long long)st.st_size, size);
     uint8_t h[32];

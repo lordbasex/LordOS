@@ -23,6 +23,9 @@ int  admin_known(const char *action);                 /* is it in the closed lis
  * and at the end OK or ERR. Notices that answer nothing (network state, VPN) arrive with
  * id 0 and kind EVENT. Several actions can run at once. */
 int  admin_send(const char *action, const char *arg, size_t len);
+/* The same with one descriptor (SCM_RIGHTS, with the request's first byte), which this closes: only safe-open takes one, the
+ * read end of the pipe its key comes through (disk/safe_admin.c) */
+int  admin_send_fd(const char *action, const char *arg, size_t len, int fd);
 /* Reads the helper's replies (a few reads at most: the rest at the next poll) and calls fn for each line. */
 void admin_dispatch(void (*fn)(int id, const char *kind, const char *text));
 /* The one descriptor an action answered with (admin_ok_fd: only vm-usb-allow, its "OK vm.usbReady" line), for the code that
@@ -75,6 +78,10 @@ static inline void admin_code_fd(int fd, const char *kind, const char *code, ...
     va_end(ap);
     admin_say_fd(fd, kind, "%s", line);
 }
+/* The descriptor that came with the running action's request (admin_send_fd: safe-open's key pipe); the caller closes it. -1 none */
+int  admin_request_fd(void);
+/* In an A_FORK action: 1 when the session's helper is gone, so nobody waits for the answer */
+int  admin_parent_gone(void);
 #define admin_ok_fd(fd, ...) admin_code_fd((fd), "OK", __VA_ARGS__)
 #define admin_err(...) admin_code("ERR", __VA_ARGS__)
 #define admin_ok(...)  admin_code("OK", __VA_ARGS__)

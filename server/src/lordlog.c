@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #endif
 #include "lordlog.h"
+#include "safe/safehide.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -386,6 +387,7 @@ static void stamper(int in, int raw, Out *outs, int nout, const char *scan_dir) 
                 size_t ll = i - start;
                 start = i < len ? i + 1 : i;
                 if (ll && line[ll - 1] == '\r') ((char *)line)[--ll] = 0;
+                ll = safehide((char *)line, ll, "/sys", "/proc");
                 if (raw >= 0) {
                     ((char *)line)[ll] = '\n';
                     if (write(raw, line, ll + 1) < 0) { /* the journal is gone: the file still gets it */ }

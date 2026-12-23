@@ -1,0 +1,37 @@
+/* safelist.h — the safes that are open, as the kernel says it: read from /sys and /proc without root, so a session finds the
+ * ones another one left open (docs/ENCRYPTED-DISKS.md 16.12). Thread-safe. */
+#ifndef LORD_SAFE_SAFELIST_H
+#define LORD_SAFE_SAFELIST_H
+
+#include "../disk/safedm.h"
+
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    SafeId id;
+    unsigned maj, min;                  /* the mapping's: what stat gives for every file inside */
+    char file[PATH_MAX];                /* the safe's file, "" when the kernel doesn't say */
+    char mount[PATH_MAX];               /* "" : unmounted, and something still holds it */
+} SafeOpen;
+
+int  safelist(SafeOpen *o, int max);              /* this user's, at most SAFE_OPEN_MAX matter: how many */
+int  safelist_find(const SafeId *id, SafeOpen *o);     /* 1 found */
+/* how much was read from and written to it since it opened, in sectors: whether it is being used */
+int  safelist_io(const SafeOpen *o, uint64_t *n);
+
+/* What is inside a safe isn't written down outside it (section 7). refresh: after one opens or closes. inside: whether a real
+ * path is in an open safe, by the folders of the last refresh (no system call: every thumbnail and log line asks) */
+void safelist_refresh(void);
+int  safelist_inside(const char *real);
+
+/* Who is using it, of this user's programs: the program's name and one file each, at most max. A program with its own view of
+ * the disks that only holds the mount has no file. The names are other programs' text */
+typedef struct { char app[64]; char file[256]; } SafeUser;
+int  safelist_users(const SafeOpen *o, SafeUser *u, int max);
+
+/* tests: other folders for /sys and /proc */
+extern const char *safelist_sys, *safelist_proc;
+
+#endif

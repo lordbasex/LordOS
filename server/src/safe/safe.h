@@ -1,0 +1,47 @@
+/* safe.h — safes in lord-server (docs/ENCRYPTED-DISKS.md part A; sdk/safe.js has the contract of lord.safe, ui/js_safe.c the
+ * natives). It puts the three processes together: it opens the file as the person, hands lord-vault its descriptor and the
+ * writing end of a pipe, and the root helper the reading end, which it never reads itself. The volume key is never here.
+ *
+ * Each request runs on a thread of its own (a file on a slow disk, a password being tried, a check of a large disk); root is
+ * asked from the main loop. Main thread only, but for safelist.h's safelist_inside. */
+#ifndef LORD_SAFE_SAFE_H
+#define LORD_SAFE_SAFE_H
+
+#include <stddef.h>
+
+enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY };
+
+/* A request's secret texts, straight from the secret fields (secret/secfield.h): what isn't used is NULL */
+typedef struct { const char *name, *text; size_t n; } SafeSecret;
+typedef struct {
+    int what;
+    const char *path;
+    double size;                            /* create */
+    int password, key, keep;                /* create: which ways; keep: its password in Passwords */
+    const char *way;                        /* open: password, key, recovery, passwords; add: password, key */
+    const char *proof;                      /* add, remove, new recovery key: password, key, recovery */
+    const char *label;                      /* add */
+    const char *id;                         /* remove: one of info's */
+    const SafeSecret *secret; int nsecret;  /* password, recovery, pin, proofPassword, proofRecovery, proofPin */
+    const char *no;                         /* refused before it began, with this code (the fields are wiped by then) */
+} SafeReq;
+
+/* say(id, what, json) as sdk/safe.js's __lordSafe. Reads what is open already. 0, or -1 without lord-vault or a helper */
+int    safe_start(void (*say)(int id, const char *what, const char *json));
+int    safe_request(const SafeReq *r);      /* its id, or 0 */
+int    safe_cancel(int id);
+int    safe_set_closing(const char *path, int sleep, int lock, double idle);    /* 1 done: the safe has to be known (info, open) */
+char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}] */
+
+/* It closes by itself (section 4.3), as far as a plain unmount goes. How many are being closed now */
+int    safe_moment(const char *why);        /* "lock", "sleep" */
+int    safe_closing(void);
+void   safe_stop(void);                     /* sign-out: every one closed, waited for; after the apps and JavaScript are gone */
+
+int    safe_fd(void);                       /* poll for reading, then safe_dispatch */
+void   safe_dispatch(void);
+double safe_timeout(double now_ms);         /* ms until safe_tick has something to do, or -1 */
+void   safe_tick(double now_ms);
+int    safe_admin_reply(int id, const char *kind, const char *text);     /* 1: it was one of ours */
+
+#endif

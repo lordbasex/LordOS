@@ -4,6 +4,7 @@
 #endif
 #include "fstool.h"
 #include "disk.h"
+#include "safedm.h"
 #include "../sec/sandbox.h"
 
 #include <errno.h>
@@ -22,14 +23,37 @@
 int fstool_test_plain, fstool_test_any, fstool_test_kill_ms;
 #endif
 
+#define MKFS_EXT4 "/usr/sbin/mkfs.ext4"
 static const char *const PROGS[] = {
     "/usr/sbin/ntfsresize", "/usr/sbin/resize2fs", "/usr/sbin/e2fsck", "/usr/sbin/e2label",
     "/usr/sbin/ntfslabel", "/usr/sbin/fatlabel", "/usr/sbin/exfatlabel",
+    MKFS_EXT4,
 };
 
 int fstool_allowed(const char *prog) {
     for (size_t i = 0; prog && i < sizeof PROGS / sizeof *PROGS; i++) if (!strcmp(prog, PROGS[i])) return 1;
     return 0;
+}
+
+/* dm-N is taken only when it is the mapping of an open safe (safe_admin.c makes it, its uuid says so), and only to make its file
+ * system or to check it; making one is for nothing else */
+static int safe_mapping(const char *part) {
+    char p[64], u[160];
+    snprintf(p, sizeof p, "/sys/block/%s/dm/uuid", part);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, u, sizeof u - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (n <= 0) return 0;
+    u[n] = 0;
+    u[strcspn(u, "\n")] = 0;
+    unsigned uid;
+    SafeId id;
+    return !safedm_parse(u, &uid, &id);
+}
+static int device_ok(const char *prog, const char *part) {
+    int mk = !strcmp(prog, MKFS_EXT4);
+    if (part && safedm_devname(part)) return (mk || !strcmp(prog, "/usr/sbin/e2fsck")) && safe_mapping(part);
+    return !mk && disk_valid_name(part);
 }
 
 static void log_line(const char *kind, const char *s, size_t n) {
@@ -71,7 +95,7 @@ int fstool_run(const char *prog, const char *const args[], const char *part, con
 #ifdef RZ_TEST
     if (fstool_test_any) allowed = 1;
 #endif
-    if (!allowed || !disk_valid_name(part)) return -1;
+    if (!allowed || !device_ok(prog, part)) return -1;
     char dev[48];
     snprintf(dev, sizeof dev, "/dev/%s", part);
     const char *argv[24];

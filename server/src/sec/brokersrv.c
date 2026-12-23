@@ -6,6 +6,7 @@
 #include "../hands/handsapp.h"
 #include "../term/term.h"
 #include "broker_int.h"
+#include "brokersafe.h"
 #include "perms.h"
 #include "restrict.h"
 #include "../fw/rules.h"
@@ -40,7 +41,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_APPS 32
+#define MAX_APPS BROKERSRV_CONNS
 #define MAX_PENDING 32
 
 typedef struct {
@@ -876,6 +877,9 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     case BOP_SPELL:
     case BOP_WRITING:
         brokerspell_handle((int)(a - apps), fd, h->reqid, (int)h->op, payload, h->len);
+        break;
+    case BOP_SAFE:
+        brokersafe_handle((int)(a - apps), fd, h->reqid, payload, h->len);
         break;
     case BOP_VOICE:
         brokervoice_handle((int)(a - apps), fd, h->reqid, payload, h->len);

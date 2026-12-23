@@ -121,6 +121,10 @@ void vc_set_event_hook(void (*fn)(const char *json, size_t len)) { event_hook = 
 static int (*job_hook)(const char *json, size_t len, int *fds, int nfds);
 void vc_set_job_hook(int (*fn)(const char *json, size_t len, int *fds, int nfds)) { job_hook = fn; }
 
+/* what a safe is waiting for (vault/safevault.c): only for safe/safe.c */
+static void (*safe_hook)(const char *json, size_t len);
+void vc_set_safe_hook(void (*fn)(const char *json, size_t len)) { safe_hook = fn; }
+
 static void *read_loop(void *arg) {
     int s = (int)(intptr_t)arg;
     for (;;) {
@@ -134,6 +138,11 @@ static void *read_loop(void *arg) {
             continue;
         }
         for (int i = 0; i < m.nfds; i++) close(m.fds[i]);
+        if (m.kind == VW_EVT && m.json && !strncmp(m.json, "{\"ev\":\"safe\",", 13)) {
+            if (safe_hook) safe_hook(m.json, m.len);
+            free(m.json);
+            continue;
+        }
         if (m.kind == VW_EVT && event_hook && m.json) event_hook(m.json, m.len);   /* events carry no secret */
         push(m.id, m.kind, m.json, m.len);
     }

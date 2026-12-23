@@ -14,6 +14,7 @@
  * screen, only the session's requests (lock, switch user, the login
  * screen), and it lends the monitor with RP_DISPLAY (the card and the input as fds).
  * Protocol: proto.h. */
+#include "../safe/safe.h"
 #include "../secret/secfield.h"
 #include "../cube/guard.h"
 #include "../secret/seckeep.h"
@@ -586,8 +587,8 @@ void mirror_session(const char *json) {
      * drawing behind the lock (docs/SESSIONS.md) */
     /* a text console (Ctrl+Alt+Fn) locks the session too (lord-sessiond, vt_away) */
     /* and every AI agent stops (Hands, hands.h): the lock screen is never an agent's */
-    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
-    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); safe_moment("lock"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); safe_moment("lock"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
     cube_guard_session(json);          /* the cube closes and its snapshots are freed (cube/guard.h) */
     send_json(RP_SESSION, json, 0);
 }
