@@ -32,6 +32,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Tests: `build/scanout-test` (new, in `make test`: the real `gpu.c` and `kms.c` against a model of the kernel's
   handles and of GBM, with each step failing), and the same program on each render node with the real Mesa, offscreen,
   in `tests/run_suites.sh`.
+- **Settings → Appearance: the style in use stays at the top until you apply another (#587).** Picking a card put that
+  style in the panel at the top, so the one in use, and its Style Settings, couldn't be reached without leaving the page.
+  Now the panel at the top is always the style in use, and the picked one is only in the bar under the page, which has
+  what the panel showed of it: Official or Community, In use, Not installed or Withdrawn; Apply, Install, Update or
+  Remove; Style Settings also for a style that isn't installed (its page, with its description and author); and, for one
+  that couldn't start, Report and Try Again. Picking a style no longer changes the Preview (Dark or Light) of every
+  picture either (`apps/settings/Appearance.jsx`). Tests: `appearance_bar_scene.mjs` (in `make test`) and
+  `settings_appearance_scene`.
 
 ## [0.8.10.3-beta] - 2026-12-23
 
