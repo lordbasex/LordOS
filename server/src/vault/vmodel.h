@@ -71,6 +71,10 @@ void  vm_new_id(char out[33]);
  * at tok would be one (its "x".mk, or the "mailkeys" category): the generic save and import refuse it. */
 int   vm_ui_mailkey(const Vj *j, int tok);
 
+/* one of Mail's keys without its private part: 0.8.10-beta to 0.8.10.3-beta wrote the vault without it. The person is told, on
+ * its page, in the list ("keyLost") and in Mail (mailkey-take's "key-lost") */
+int   vm_mailkey_lost(const VEntry *e);
+
 /* JSON of an entry (for the UI). reveal: 0 = hidden fields without value ("has":true),
  * 1 = with value. With hist it includes the history (hidden history values only with reveal). */
 void  vm_entry_json(VjB *b, const VEntry *e, int reveal, int hist);

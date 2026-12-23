@@ -29,3 +29,13 @@ build/cryptod-test: tests/cryptod_test.c src/mail/cryptod.c src/mail/mailprivc.c
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/cryptod_test.c src/mail/cryptod.c src/mail/mailprivc.c src/mail/mailprivp.c src/mail/mailsigp.c $(MAIL_PARSE) $(MAIL_OAUTH_T) src/doc/wire.c src/sec/json.c src/ui/tzif.c -lm -lpthread
 	./$@ build/lord-mailpriv || { rm -f $@; exit 1; }
+# a Mail key that lost its private part, and importing it again: the real lord-vault and lord-mailpriv, with gpg and openssl
+MKL_SRC := tests/mailkey_lost_e2e.c src/vault/vclient.c src/vault/vplace.c src/fsops.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c src/vault/vfile.c src/vault/vmodel.c \
+  src/vault/vcrypto.c src/pkg/crypto.c src/sec/json.c src/mail/mailprivc.c src/mail/mailprivp.c src/mail/mailsigp.c
+build/mailkey-lost-e2e: $(MKL_SRC) src/mail/mailkeys.c src/mail/mailkeys.h src/vault/vmodel.h build/obj/vault/monocypher.o build/lord-mailpriv build/lord-vault
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(MKL_SRC) build/obj/vault/monocypher.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+ifeq ($(MAILPRIV_OK),1)
+test: build/mailkey-lost-e2e
+endif

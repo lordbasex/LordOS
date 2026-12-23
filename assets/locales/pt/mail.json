@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Removê-los",
   "settings.section.security": "Segurança",
   "crypto.err.no-key": "Esta conta não tem chave em Senhas.",
+  "crypto.err.key-lost": "A chave desta conta perdeu a parte privada. Abra-a em Senhas → Chaves de e-mail para ver como recuperá-la.",
   "crypto.err.locked": "Senhas está bloqueado: desbloqueie e tente de novo.",
   "crypto.err.no-vault": "Configure o Senhas primeiro: as chaves ficam lá.",
   "crypto.err.not-for-me": "Esta mensagem não foi criptografada para a sua chave.",

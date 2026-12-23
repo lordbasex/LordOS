@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Onları çıxar",
   "settings.section.security": "Təhlükəsizlik",
   "crypto.err.no-key": "Bu hesabın Parollar içində açarı yoxdur.",
+  "crypto.err.key-lost": "Bu hesabın açarı gizli hissəsini itirib. Onu necə qaytarmağı görmək üçün Parollar → Poçt açarları bölməsində açın.",
   "crypto.err.locked": "Parollar kilidlidir: kilidi açıb yenidən cəhd edin.",
   "crypto.err.no-vault": "Əvvəlcə Parollar tətbiqini qurun: açarlar orada saxlanır.",
   "crypto.err.not-for-me": "Bu məktub sizin açarınız üçün şifrələnməyib.",

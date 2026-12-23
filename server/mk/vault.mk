@@ -81,3 +81,10 @@ build/vault-fido-test: tests/vault_fido_test.c $(LV_SRC) build/obj/vault/monocyp
 	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_fido_test.c $(VFT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/vault-fido-test
+# nothing an item holds is lost when its vault is written, exported or its password changed
+VRT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
+build/vault-roundtrip-test: tests/vault_roundtrip_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_roundtrip_test.c $(VRT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vault-roundtrip-test

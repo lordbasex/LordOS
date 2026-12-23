@@ -679,6 +679,7 @@
   "crypto.removeMissing": "Usuń ich",
   "settings.section.security": "Bezpieczeństwo",
   "crypto.err.no-key": "To konto nie ma klucza w Hasła.",
+  "crypto.err.key-lost": "Klucz tego konta utracił część prywatną. Otwórz go w Hasła → Klucze poczty, aby zobaczyć, jak go odzyskać.",
   "crypto.err.locked": "Hasła jest zablokowane: odblokuj i spróbuj ponownie.",
   "crypto.err.no-vault": "Najpierw skonfiguruj Hasła: tam są klucze.",
   "crypto.err.not-for-me": "Ta wiadomość nie została zaszyfrowana dla Twojego klucza.",

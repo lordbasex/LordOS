@@ -675,6 +675,7 @@
   "crypto.removeMissing": "Elimină-i",
   "settings.section.security": "Securitate",
   "crypto.err.no-key": "Acest cont nu are cheie în Parole.",
+  "crypto.err.key-lost": "Cheia acestui cont și-a pierdut partea privată. Deschide-o în Parole → Chei de e-mail ca să vezi cum o recuperezi.",
   "crypto.err.locked": "Parole este blocat: deblochează și încearcă din nou.",
   "crypto.err.no-vault": "Configurează mai întâi Parole: cheile stau acolo.",
   "crypto.err.not-for-me": "Acest mesaj nu a fost criptat pentru cheia ta.",

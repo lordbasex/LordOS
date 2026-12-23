@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Poista heidät",
   "settings.section.security": "Tietoturva",
   "crypto.err.no-key": "Tällä tilillä ei ole avainta sovelluksessa Salasanat.",
+  "crypto.err.key-lost": "Tämän tilin avain on menettänyt yksityisen osansa. Avaa se kohdassa Salasanat → Postiavaimet, niin näet, miten saat sen takaisin.",
   "crypto.err.locked": "Salasanat on lukittu: avaa lukitus ja yritä uudelleen.",
   "crypto.err.no-vault": "Ota ensin Salasanat käyttöön: avaimet ovat siellä.",
   "crypto.err.not-for-me": "Tätä viestiä ei salattu sinun avaimellesi.",
