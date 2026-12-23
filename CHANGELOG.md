@@ -33,6 +33,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
   dialog either. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
   `build/broker-restrict-test`).
+- **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
+  the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
+  delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
+  what is in it without its password. Now the folder is
+  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
+  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
+  `vault/vclient.c`; `build/fsops-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file

@@ -14,6 +14,10 @@ int  fsops_allowed(const char *real);          /* already resolved path (realpat
  * share that stopped answering. Doesn't touch the path itself and waits under a second. */
 int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
+/* The Passwords vaults' folder (or in it), and a folder that holds it: by what they are, not only by name */
+int  fsops_vault(const char *real);
+int  fsops_vault_holds(const char *real);
+void fsops_vault_open(int dirfd);              /* the one lord-vault is about to get; -1: none */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
