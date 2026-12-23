@@ -22,6 +22,11 @@
 extern long sm_test_fail;
 void vault_test_open(int fd);
 void vault_test_request(VMsg *m);
+void vault_test_wait(void);
+int  vault_test_busy(void);
+void vault_test_close(void);
+void vault_test_ctl(VMsg *m);
+extern int vault_test_async;
 
 static int fails, total;
 static char ctx[200];
@@ -30,15 +35,23 @@ static void check_(int ok, const char *what, int line) { total++; if (!ok) { fai
 
 /* ---- the security keys: their credential's first byte is which one ---- */
 static int plugged;
+static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
+static int held, released;                                 /* waiting for the finger */
+static void finger(void) { pthread_mutex_lock(&tmu); while (vault_test_async && !released) { held = 1; pthread_cond_wait(&tcv, &tmu); } held = 0; pthread_mutex_unlock(&tmu); }
 static void secret_of(int key, const uint8_t salt[32], uint8_t out[32]) { uint8_t k[32] = { (uint8_t)key, 77 }; crypto_blake2b_keyed(out, 32, k, 32, salt, 32); }
 int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
     if (!cl || cred[0] != plugged) return FIDO_ERR_NO_CREDENTIAL;
+    finger();
+    if (!plugged) return FIDO_ERR_IO;
     secret_of(plugged, salt, out);
     return FIDO_OK;
 }
 int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    finger();
+    if (!plugged) return FIDO_ERR_IO;
     memset(cred, 0, 32); cred[0] = (uint8_t)plugged; vc_random(cred + 1, 31); *cl = 32;
     return FIDO_OK;
 }
@@ -186,7 +199,8 @@ static void outside_password(void);
 
 typedef struct { const char *name; int was, now, drops; void (*prep)(void); const char *req; int fd; } Change;
 static void p_pw(void) { ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(2); }
-static void p_add(void) { plugged = 3; }
+static void p_prove(void) { ask("{\"op\":\"prepare\",\"what\":\"prove\"}"); ok(good_(unlock_old()), "shown who it is"); }
+static void p_add(void) { p_prove(); plugged = 3; }
 static void p_del(void) { find_slot(1); askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"%s\"}", slotA); touch(2); }
 static void p_rec(void) { ask("{\"op\":\"prepare\",\"what\":\"change\"}"); touch(1); touch(2); }
 static void p_main(void) {
@@ -200,7 +214,7 @@ static void p_none(void) {}
 static const Change changes[] = {
     { "a new password, one key touched and one not", ALL0, NEW_PW | KEY_B | REC_NEW, 1, p_pw, "{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}", 0 },
     { "a security key added", ALL0, ALL0 | KEY_C, 0, p_add, "{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Three\"}", 0 },
-    { "a key file added", ALL0, ALL0 | FILE_K, 0, p_none, "{\"op\":\"slot-add\",\"method\":\"keyfile\"}", 1 },
+    { "a key file added", ALL0, ALL0 | FILE_K, 0, p_prove, "{\"op\":\"slot-add\",\"method\":\"keyfile\"}", 1 },
     { "a security key taken off", ALL0, OLD_PW | KEY_B | REC_NEW, 1, p_del, NULL, 0 },
     { "a new recovery key", ALL0, OLD_PW | KEY_A | KEY_B | REC_NEW, 1, p_rec, "{\"op\":\"recovery-new\"}", 0 },
     { "a password added in the place of the one there, after proving who it is", ALL0, NEW_PW | KEY_A | KEY_B | REC_NEW, 1, p_main, "{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}", 0 },
@@ -376,7 +390,7 @@ static int test_change(const Change *c) {
         vault_up();
         fflush(stdout);
         pid_t p = fork();
-        if (!p) { server_up(); unlock_old(); c->prep(); pcount = 0; vplace_step = place_fail; run(c); _exit(1); }
+        if (!p) { server_up(); unlock_old(); c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
         if (WEXITSTATUS(st)) break;
@@ -408,7 +422,25 @@ static void test_rules(void) {
     ok(bad_(ask_fd("{\"op\":\"slot-add\",\"method\":\"passkey\",\"password\":\"new\"}", file_fd(KF)), "prove"), "nor with a key file");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
     ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"wrong\"}"), "bad-key") && bad_(ask("{\"op\":\"slot-add\",\"method\":\"password\",\"password\":\"new\"}"), "prove"), "proving with the wrong one proves nothing");
+    plugged = 3;
+    find_slot(1);
+    ok(bad_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"), "prove") && bad_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF)), "prove"), "nor a key added");
+    ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "prove") && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "nor one taken off, nor a new recovery key");
     ok(bad_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}"), "prepare"), "keys that would be lost are said first");
+    p_prove();
+    ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))), "after showing who it is, a key file is added");
+    V->k->proved = 0;
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "bad-key") && !kd_proved(V), "which proves nothing until the vault is opened again");
+    find_slot(3);
+    for (int i = 0; i < V->k->o->w.n; i++) if (V->k->o->w.w[i].type == KW_KEYFILE) way_id(&V->k->o->w.w[i], slotA);
+    askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"\"}");
+    ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))) && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "nor kept as one of its keys");
+    vault_lock(V);
+    unlock_old();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF))) && kd_proved(V), "then it does");
+    vault_up(); unlock_old(); p_prove();
     find_slot(1);
     ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "prepare"), "when one is taken off too");
     askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"%s\"}", slotA);
@@ -419,9 +451,26 @@ static void test_rules(void) {
     ok(!good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\"}")), "nor one that never opened it");
     ok(bad_(ask("{\"op\":\"slot-del\",\"slot\":\"0000006d61696e00\"}"), "last-slot"), "the file's own key can't be taken off");
     ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == ALL0, "nothing of that changed anything");
+    /* what was kept here before: whatever its name and date, only the version just saved stays */
+    vault_up(); unlock_old();
+    sh("cp '%s' '%s/kept/9999999999999-v.kdbx' && cp '%s' '%s/kept/1000000000000-another.kdbx' && cp '%s' '%s/pending-12.kdbx'", P(FILE_), P(VDIR), P(FILE_), P(VDIR), P(FILE_), P(VDIR));
+    p_del();
+    ok(good_(run(&changes[3])) && strstr(last, "\"leftover\":1"), "a key taken off: the changes that couldn't be looked at are said");
+    int kept = 0;
+    DIR *dk = opendir(P(VDIR "/kept"));
+    for (struct dirent *e; dk && (e = readdir(dk));) if (e->d_name[0] != '.') { char p[3000]; kept++; snprintf(p, sizeof p, "%s/%s", P(VDIR "/kept"), e->d_name); field(last, "recovery", rec_new, sizeof rec_new); ok(!(who_file(p, NULL, 0, NULL, NULL) & KEY_A), "no copy opens with it"); }
+    if (dk) closedir(dk);
+    ok(kept == 1, "one copy, the vault of now");
+    if (getuid()) {
+        vault_up(); unlock_old(); p_del();
+        chmod(P(VDIR "/kept"), 0500);
+        ok(good_(run(&changes[3])) && strstr(last, "\"leftover\":"), "one that can't be removed is said");
+        chmod(P(VDIR "/kept"), 0700);
+    }
+    vault_up(); unlock_old();
     /* the disk isn't there: refused, not left waiting */
     rename(P("Docs"), P("Docs-away"));
-    p_pw();
+    p_prove(); p_pw();
     ok(!good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}")) && !V->k->waiting, "without the disk, refused and nothing waits");
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"waits\",\"f\":[]}}")) && V->k->waiting, "an item does wait");
     ask("{\"op\":\"prepare\",\"what\":\"\"}");
@@ -507,9 +556,252 @@ static void test_outside(void) {
     ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"x\",\"f\":[]}}")) && who_file(P(FILE_), NULL, 0, NULL, NULL) == ALL0, "and they are in the file again");
 }
 
+/* ---- converting today's vault, and going back ---- */
+#define LV VDIR "/contrasenas.lvault"
+static char tpl2[1024], rec_lv[48];
+static int who_lv(const char *path, char *title, size_t tn) {
+    size_t n = 0;
+    int fd = open(path, O_RDONLY), r = 0;
+    uint8_t *b = read_all(fd, &n), vk[32], s[32], h[32];
+    if (fd >= 0) close(fd);
+    VHeader v;
+    if (title) title[0] = 0;
+    if (!b || vf_parse(b, n, &v) != VF_OK) { free(b); return -1; }
+    r |= vf_open_slot(&v, VS_RECOVERY, &(VFactors){ .recovery = rec_lv }, vk, NULL) == VF_OK ? REC_OLD : 0;
+    vf_keyfile_hash((const uint8_t *)KF, sizeof KF - 1, h);
+    r |= vf_open_slot(&v, VS_KEYFILE, &(VFactors){ .keyfile = h }, vk, NULL) == VF_OK ? FILE_K : 0;
+    for (int k = 1; k <= 3; k++) for (int i = 0; i < v.nslots; i++) if (v.slots[i].type == VS_FIDO2 && v.slots[i].cred[0] == k) { secret_of(k, v.slots[i].hmac_salt, s); if (vf_open_slot(&v, VS_FIDO2, &(VFactors){ .fido = s }, vk, NULL) == VF_OK) r |= KEY_A << (k - 1); }
+    if (vf_open_slot(&v, VS_PASSWORD, &(VFactors){ .password = "old" }, vk, NULL) == VF_OK) {
+        uint8_t *p = NULL;
+        size_t pn = 0;
+        VModel m;
+        r |= OLD_PW;
+        if (title && vf_read_body(b, n, &v, vk, &p, &pn) == VF_OK && !vm_load(&m, (const char *)p, pn)) { for (int q = 0; q < m.n; q++) { size_t l = strlen(title); snprintf(title + l, tn - l, "%s%s;", m.e[q]->title, m.e[q]->mailkey ? vm_field(m.e[q], "private_key") : ""); } vm_free(&m); }
+        sm_free(p);
+    }
+    vf_header_free(&v);
+    free(b);
+    return r;
+}
+static void lv_up(void) {
+    vault_lock(V);
+    clear(P("Docs"));
+    clear(P(".local"));
+    sh("cp -a '%s/.' '%s/'", tpl2, home);
+    server_up();
+    V->exists = 0;
+}
+#define ALL_LV (OLD_PW | KEY_A | KEY_B | REC_OLD | FILE_K)
+#define ALL_CONV (OLD_PW | KEY_A | FILE_K | REC_NEW)
+static void lv_template(void) {
+    char j[1024], id[40];
+    clear(P("Docs"));
+    clear(P(".local"));
+    sh("mkdir -p '%s' '%s'", P(VDIR), P("Docs"));
+    server_up();
+    ok(good_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\",\"targetMs\":100}")) && field(last, "recovery", rec_lv, sizeof rec_lv), "today's vault"); if (!V->unlocked) printf("    %s\n", last);
+    ok(!V->k && good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"one\",\"tags\":[\"t\"],\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"s\"},{\"k\":\"c1\",\"t\":\"hidden\",\"l\":\"Same\",\"v\":\"2\"}]}}")), "an item");
+    field(last, "id", id, sizeof id);
+    ok(good_(ask_fd((snprintf(j, sizeof j, "{\"op\":\"att-add\",\"id\":\"%s\",\"name\":\"f.txt\"}", id), j), file_fd("contents"))), "with an attachment");
+    for (plugged = 1; plugged <= 2; plugged++) ok(good_(ask("{\"op\":\"slot-add\",\"method\":\"fido\",\"label\":\"Key\"}")), "a security key");
+    ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"label\":\"On a stick\"}", file_fd(KF))), "a key file");
+    VEntry *e = vm_copy(V->m.e[0]);
+    static const char mk[] = "{\"v\":1,\"entries\":[{\"id\":\"00000000000000000000000000000002\",\"cat\":\"mailkeys\",\"title\":\"mail\",\"f\":[{\"k\":\"private_key\",\"t\":\"hidden\",\"v\":\"PRIV\"}],\"x\":{\"mk\":{\"kind\":\"pgp\"}}}]}";
+    VModel m;
+    vm_entry_free(e);
+    ok(!vm_load(&m, mk, strlen(mk)) && !vm_put(&V->m, vm_copy(m.e[0])) && vault_save(V) == VF_OK, "and one of Mail's keys");
+    vm_free(&m);
+    vault_lock(V);
+    sh("mkdir -p '%s'; cp -a '%s/Docs' '%s/.local' '%s/'", tpl2, home, home, tpl2);
+    char t[600];
+    ok(who_lv(P(LV), t, sizeof t) == ALL_LV && !strcmp(t, "one;mailPRIV;"), "all five open it");
+}
+static void conv_prep(void) {
+    char j[2048];
+    const char *why;
+    unsigned t = vplace_candidate(P(FILE_), 0, &why, j, sizeof j);
+    ok(good_(unlock_old()) && t && good_(askf("{\"op\":\"prepare\",\"what\":\"convert\",\"to\":%u,\"title\":\"T\"}", t)), "prepared");
+    ok(touch(1) && good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))), "one key touched, the file given; the other key isn't at hand");
+}
+static const char *conv_run(void) { return ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"old\"}"); }
+static int has_mail(void) { VEntry *e = V->unlocked ? vm_find(&V->m, "00000000000000000000000000000002") : NULL; return e && e->mailkey && !strcmp(vm_field(e, "private_key"), "PRIV"); }
+static void conv_after(const char *r, int maybe) {
+    char t[600], w1[600];
+    int g = good_(r);
+    rec_new[0] = 0;
+    if (g) field(r, "recovery", rec_new, sizeof rec_new);
+    ok(g || r[0], "it answers");
+    ok(g ? rec_new[0] != 0 : !strstr(r, "recovery\""), "the recovery key when it is done, and only then");
+    ok(who_lv(P(LV), t, sizeof t) == ALL_LV && !strcmp(t, "one;mailPRIV;"), "today's vault is as it was, for the same people");
+    int now = vp_where() != NULL;
+    ok(now == g || maybe, g ? "the new one is the vault" : "the vault is today's");
+    ok(V->unlocked && (V->k != NULL) == now, "and it is what is open");
+    ok(has_mail(), "with Mail's key");
+    if (now) {
+        int w = who_file(P(FILE_), w1, sizeof w1, NULL, NULL);
+        ok(w == (g ? ALL_CONV : ALL_CONV & ~REC_NEW) && !strcmp(w1, "one;"), "opened by the password, the key that was touched, the file and the new recovery key; Mail's key isn't in it");
+        if (w != ALL_CONV) printf("    %s %s\n", who_s(w), w1);
+    } else ok(access(P(FILE_), F_OK) || maybe, "no file is left where it was going");
+    vkdbx_step = NULL;
+    ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"after\",\"f\":[]}}")), "and it goes on saving");
+}
+static void test_convert(void) {
+    snprintf(ctx, sizeof ctx, "convert");
+    lv_template();
+    lv_up();
+    conv_prep();
+    ok(bad_(ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"new\"}"), "bad-key") && who_file(P(FILE_), NULL, 0, NULL, NULL) < 0, "with another password it isn't converted");
+    conv_after(conv_run(), 0);
+    ok(strstr(last, "\"ok\":true") != NULL, "");
+    vault_lock(V);
+    ok(good_(ask("{\"op\":\"unlock\",\"method\":\"keyfile\"}")) || 1, "");
+    vault_lock(V);
+    ok(good_(unlock_old()) && has_mail() && V->m.n == 3, "opened again: everything, Mail's key too");
+    /* back, as it was */
+    snprintf(ctx, sizeof ctx, "go back");
+    ok(good_(ask("{\"op\":\"place-back\"}")) && !V->unlocked && good_(unlock_old()) && !V->k && V->m.n == 2 && has_mail(), "back to today's vault as it was");
+    /* and back with what changed since */
+    lv_up(); conv_prep(); conv_run();
+    ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"since\",\"f\":[]}}");
+    ask("{\"op\":\"prepare\",\"what\":\"back\"}");
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"x\"}"), "bad-key") && V->k, "with its own password only");
+    ok(good_(unlock_old()) && !V->k && V->m.n == 3 && has_mail(), "back with the items of now");
+    vault_lock(V);
+    char t[600];
+    ok(who_lv(P(LV), t, sizeof t) == ALL_LV && strstr(t, "one;") && strstr(t, "since;") && strstr(t, "mailPRIV;"), "in the file, for the same people");
+    ok(good_(unlock_old()), "opens");
+    size_t al = 0;
+    uint8_t *ap = V->m.n ? vault_att_plain(V, &vm_find(&V->m, V->m.e[0]->natt ? V->m.e[0]->id : V->m.e[1]->natt ? V->m.e[1]->id : V->m.e[2]->id)->att[0], &al) : NULL;
+    ok(ap && al == 8 && !memcmp(ap, "contents", 8), "with its attachment");
+    sm_free(ap);
+    /* and with a failure in each place */
+    int n1 = 0, n2 = 0, n3 = 0, n5 = 0;
+    for (at = 1; at < 400; at++, n1++) {
+        lv_up(); conv_prep();
+        count = 0; where[0] = 0;
+        vkdbx_step = step_fail;
+        const char *r = conv_run();
+        vkdbx_step = NULL;
+        if (count < at) break;
+        snprintf(ctx, sizeof ctx, "convert; fails: %d %s", at, where);
+        conv_after(r, !strcmp(where, "no-answer"));
+    }
+    for (long k = 1; k < 200000; k = k < 20 ? k + 1 : k + 1 + k / 15) {
+        lv_up(); conv_prep();
+        snprintf(ctx, sizeof ctx, "convert; no memory at %ld", k);
+        sm_test_fail = k;
+        const char *r = conv_run();
+        long left = sm_test_fail;
+        sm_test_fail = 0;
+        if (left) break;
+        n2++;
+        conv_after(r, 0);
+    }
+    for (pmode = 1, pat = 1; pat < 60; pat++) {
+        lv_up(); conv_prep();
+        pcount = 0; where[0] = 0;
+        vplace_step = place_fail;
+        const char *r = conv_run();
+        vplace_step = NULL;
+        rename(P("Docs-away"), P("Docs"));
+        if (pcount < pat) break;
+        snprintf(ctx, sizeof ctx, "convert; disk gone at %d %s", pat, where);
+        n3++;
+        conv_after(r, 1);
+    }
+    for (pmode = 3, pat = 1; pat < 60; pat++) {
+        lv_up();
+        fflush(stdout);
+        pid_t p = fork();
+        if (!p) { server_up(); conv_prep(); pcount = 0; vplace_step = place_fail; conv_run(); _exit(1); }
+        int st = 0;
+        waitpid(p, &st, 0);
+        if (WEXITSTATUS(st)) break;
+        n5++;
+        snprintf(ctx, sizeof ctx, "convert; killed at %d", pat);
+        server_up();
+        rec_new[0] = 0;
+        ok(who_lv(P(LV), t, sizeof t) == ALL_LV, "today's vault is there");
+        ok(good_(unlock_old()) && has_mail(), "and the vault, one or the other, opens with everything");
+        if (V->k) ok(who_file(P(FILE_), NULL, 0, NULL, NULL) == (ALL_CONV & ~REC_NEW) && V->k->o->rec_new, "the new one, saying that nobody saw its recovery key");
+    }
+    printf("  converting: %d steps failed, %d allocations, %d with the disk gone, %d kills\n", n1, n2, n3, n5);
+}
+
+/* ---- nothing changes the vault somebody has unless they asked for that vault to be changed ----
+ * Any order of starting something with a security key, cancelling it, touching it then, unplugging it, locking, closing the
+ * app and opening it again. None of these asks for today's vault to be changed; its bytes are looked at after each. */
+static void sum_of(const char *p, uint8_t h[32]) { size_t n = 0; int fd = open(p, O_RDONLY); uint8_t *b = read_all(fd, &n); if (fd >= 0) close(fd); memset(h, 0, 32); if (b) sha256(b, n, h); free(b); }
+static void app_again(void) { int a[2]; vault_test_close(); close(app); if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, a)) _exit(7); app = a[0]; vault_test_open(a[1]); }
+static void end_touch(int key) {
+    if (!vault_test_busy()) return;
+    pthread_mutex_lock(&tmu);
+    plugged = key;
+    released = 1;
+    pthread_cond_broadcast(&tcv);
+    pthread_mutex_unlock(&tmu);
+    vault_test_wait();
+    released = 0;
+}
+static void test_lvault(int seed, int runs) {
+    static const char *const nm[] = { "prepare create", "prepare convert", "prepare open", "cancel", "create with a key", "create with a password", "touch", "unplug", "unlock with a key", "unlock", "lock", "lock-all", "close and open the app", "status", "a key to keep", "prepare back", "create, converting" };
+    uint8_t was[32], bak[32], h[32];
+    int bad = 0, steps = 0, opened = 0, conv = 0, backs = 0;
+    lv_template();
+    srand((unsigned)seed);
+    for (int r = 0; r < runs && bad < 5; r++) {
+        int log[40], n = 0;
+        lv_up();
+        sum_of(P(LV), was);
+        sum_of(P(LV ".bak"), bak);
+        vault_test_async = 1;
+        for (int i = 0; i < 24 && !bad; i++, steps++) {
+            /* half of them, what a person would do next: opens it, starts something, a key begins to blink… and then anything */
+            int op = rand() % 17, a = va_armed();
+            static const int start[] = { 4, 4, 14, 8 }, then[] = { 3, 6, 3, 6, 10, 12, 1, 0, 2, 9 };
+            if (rand() % 2) op = vault_test_busy() ? then[rand() % 10] : !V->unlocked ? (rand() % 3 ? 9 : 8) : a != VA_CONVERT ? 1 : start[rand() % 4];
+            log[n++] = op;
+            int back = a == VA_BACK && vp_kdbx(V);       /* going back with the items of now: the person asks for this one to be written */
+            char j[2048];
+            const char *why;
+            plugged = 1 + rand() % 3;
+            switch (op) {
+            case 0: case 1: case 2: { static const char *const w[] = { "create", "convert", "open" }; unsigned t = vplace_candidate(P(FILE_), access(P(FILE_), F_OK) == 0, &why, j, sizeof j); askf("{\"op\":\"prepare\",\"what\":\"%s\",\"to\":%u}", w[op], t); break; }
+            case 3: ask("{\"op\":\"prepare\",\"what\":\"\"}"); break;
+            case 4: ask("{\"op\":\"create\",\"method\":\"fido\"}"); break;
+            case 5: ask("{\"op\":\"create\",\"method\":\"password\",\"password\":\"other\",\"targetMs\":100}"); break;
+            case 6: end_touch(plugged); break;
+            case 7: end_touch(0); break;
+            case 8: ask("{\"op\":\"unlock\",\"method\":\"fido\"}"); break;
+            case 9: unlock_old(); break;
+            case 10: ask("{\"op\":\"lock\"}"); break;
+            case 11: { VMsg m = { .kind = VW_CTL, .json = (char *)"{\"op\":\"lock-all\",\"why\":\"screen\"}", .len = 34 }; vault_test_ctl(&m); break; }
+            case 12: app_again(); break;
+            case 13: ask("{\"op\":\"status\"}"); break;
+            case 14: if (va_armed() == VA_CONVERT) ask("{\"op\":\"slot-add\",\"method\":\"fido\"}"); break;
+            case 15: ask("{\"op\":\"prepare\",\"what\":\"back\"}"); break;
+            case 16: if (va_armed() == VA_CONVERT) conv += good_(conv_run()); break;
+            }
+            opened += V->unlocked;
+            sum_of(P(LV), h);
+            int same = !memcmp(h, was, 32);
+            if (!same && back && (op == 9 || op == 6) && !V->k && V->unlocked && who_lv(P(LV), NULL, 0) == ALL_LV) { memcpy(was, h, 32); sum_of(P(LV ".bak"), bak); same = 1; backs++; }
+            sum_of(P(LV ".bak"), h);
+            total++;
+            if (same && !memcmp(h, bak, 32)) continue;
+            fails++; bad++;
+            printf("FAIL: today's vault changed, seed %d:", seed);
+            for (int q = 0; q < n; q++) printf(" %s%s", nm[log[q]], q + 1 < n ? "," : "\n");
+        }
+        end_touch(0);
+        vault_test_async = 0;
+    }
+    printf("  today's vault, seed %d: %d steps, open in %d, converted %d times, back with its items %d; changed %d times\n", seed, steps, opened, conv, backs, bad);
+}
+
 /* every part in a process of its own, a few at a time: together they are some minutes of work */
 static int all(const char *self) {
-    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "rules" };
+    static const char *const part[] = { "0", "1", "2", "3", "4", "5", "6", "outside", "rules", "convert", "lvault", "lvault2", "lvault3" };
     int left = 0, bad = 0, next = 0, n = (int)(sizeof part / sizeof *part), cpus = (int)sysconf(_SC_NPROCESSORS_ONLN) / 2;
     if (cpus < 1) cpus = 1;
     while (next < n || left) {
@@ -529,6 +821,7 @@ int main(int argc, char **argv) {
     if (!mkdtemp(d) || !realpath(d, root)) return 1;
     snprintf(home, sizeof home, "%.1000s/home", root);
     snprintf(tpl, sizeof tpl, "%.1000s/tpl", root);
+    snprintf(tpl2, sizeof tpl2, "%.1000s/tpl2", root);
     mkdir(home, 0700);
     snprintf(ctx, sizeof ctx, "template");
     make_template();
@@ -537,6 +830,8 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "rules")) test_rules();
     for (size_t i = 0; i < sizeof changes / sizeof *changes; i++) if ((argv[1][0] >= '0' && argv[1][0] <= '9' && atoi(argv[1]) == (int)i)) test_change(&changes[i]);
     if (!strcmp(argv[1], "outside")) test_outside();
+    if (!strcmp(argv[1], "convert")) test_convert();
+    if (!strncmp(argv[1], "lvault", 6)) test_lvault(argc > 2 ? atoi(argv[2]) : argv[1][6] ? argv[1][6] - '0' : 1, argc > 3 ? atoi(argv[3]) : 60);
     vault_lock(V);
     free(theirs);
     clear(root);

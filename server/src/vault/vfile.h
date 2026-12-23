@@ -38,6 +38,7 @@ enum {
     VF_ENOMEM = -7, VF_ENOSLOT = -8,
     VF_EREADONLY = -9,     /* a last copy, or a file this version can't write back whole */
     VF_ECHANGED = -10,     /* an .lvault in a folder of the person's, changed by another program: nothing was written */
+    VF_EEXIST = -12,       /* there is a vault already */
     VF_ENOTSAVED = -11,    /* its disk isn't there, or it can't be written now */
 };
 

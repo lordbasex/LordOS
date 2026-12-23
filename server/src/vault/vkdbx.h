@@ -20,6 +20,8 @@ int  vp_kdbx(const Vault *v);                              /* it is open, and is
  * a password, are built by lord-server from a secret field, and take no more members (secret/secuse_app.c). */
 enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_CHANGE, VA_REKEY, VA_PROVE };
 int  va_armed(void);
+unsigned va_gen(void);                                     /* it changes with everything prepared or given up */
+void va_tick(void);                                        /* one prepared a long time ago is forgotten */
 void va_disarm(void);
 
 /* The vault's bytes: *fd open to read, and which kind it is. err: the place's state when it can't be had. */
@@ -38,6 +40,7 @@ int  kd_export(Vault *v, int fd);                          /* a copy of the .kdb
 int  kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v);      /* 1 if it was one of its own */
 void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido);
 void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id);
+int  kd_proved(Vault *v);                                  /* the person showed a moment ago who they are ("prove") */
 /* a way to keep, proved: of today's vault, for the new one (VA_CONVERT), or through a change of keys (VA_CHANGE) */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 /* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */

@@ -6,6 +6,7 @@
 #include "vcrypto.h"
 #include "../pkg/crypto.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -57,9 +58,12 @@ typedef struct Kd {
     int dirty;                                  /* d has changes the file doesn't, for now or waiting (waiting, why) */
     int waiting; char why[24];
     int behind, otherkey, damaged;              /* the file has a version that isn't in d: read before anything is saved */
-    int stale, lost_ways, older, unmerged;
+    int stale, lost_ways, older;
+    int unmerged;                               /* changes kept here that couldn't be opened: 2 in PENDING, 1 in another */
     int ro; const char *why_ro;
-    double proved;                              /* the person opened it again, to change its key */
+    double proved;                              /* the person showed again who they are, to change how it opens */
+    uint8_t since[KWAYS_MAX][8]; int nsince;    /* ways added since it was opened: they don't prove it */
+    int leftover;                               /* copies here that a key taken away still opens, and couldn't be removed */
     KConflict *cf; int ncf;
     KdbxReady *ready; pthread_t th; int th_on;
 } Kd;
@@ -172,12 +176,15 @@ typedef struct {
 } Armed;
 static Armed *arm;
 
-int va_armed(void) {
-    if (arm && mono() - arm->at > 900000) va_disarm();
-    return arm ? arm->what : VA_NONE;
-}
+static unsigned arm_gen = 1;                             /* another number each time something is prepared or given up */
+
+/* only between requests (vault.c): while one is handled, what was prepared doesn't go away by itself */
+void va_tick(void) { if (arm && mono() - arm->at > 900000) va_disarm(); }
+int va_armed(void) { return arm ? arm->what : VA_NONE; }
+unsigned va_gen(void) { return arm_gen; }
 void va_disarm(void) {
     if (!arm) return;
+    arm_gen++;
     sm_free(arm->names);
     sm_free(arm->title);
     sm_free(arm);
@@ -540,10 +547,17 @@ static void autolock_of(Vault *v, const VModel *m) {
 
 static int model_of(Kd *k, const KdbxDoc *d, VModel *m) {
     if (FAILS("model") || kmap_load(m, d)) return -1;
-    sm_free(k->mailwas);
+    unsigned f = sm_failures();
+    int was_bad = k->mail_bad;
+    char *was = k->mailwas;
     k->mailwas = NULL;
     mail_load(k, m);
-    return 0;
+    if (f == sm_failures()) { sm_free(was); return 0; }
+    sm_free(k->mailwas);                                 /* not one without them for lack of memory */
+    k->mailwas = was;
+    k->mail_bad = was_bad;
+    vm_free(m);
+    return -1;
 }
 
 static void conflicts_add(Kd *k, KMerge *g) {
@@ -771,11 +785,11 @@ static int pending_out(Kd *k) {
     int bad = !t || kdbxw_custom_set(m, M_BASE, t) || doc_write(k, k->o, &b, &n, err, sizeof err);
     if (t) kdbxw_custom_set(m, M_BASE, NULL);
     sm_free(t);
-    if (!bad && k->unmerged) {                           /* one from before that couldn't be opened: it isn't written over */
+    if (!bad && k->unmerged & 2) {                        /* one from before that couldn't be opened: it isn't written over */
         char o[64];
         snprintf(o, sizeof o, "pending-%lld.kdbx", (long long)now_s());
         renameat(vault_dirfd, PENDING, vault_dirfd, o);
-        k->unmerged = 0;
+        k->unmerged = 1;
     }
     bad = bad || own_write(PENDING, b, n);
     sm_free(b);
@@ -810,7 +824,7 @@ static int save_ex(Vault *v, int again) {
         k->why[0] = 0;
         if (!base_of_doc(&b, &k->d)) base_put(k, &b);    /* if not, the one before stays: more is asked, nothing is lost */
         copy_write(k);
-        if (!k->unmerged) unlinkat(vault_dirfd, PENDING, 0);
+        if (!(k->unmerged & 2)) unlinkat(vault_dirfd, PENDING, 0);
         v->m.dirty = 0;
     } else {
         k->waiting = 1;
@@ -851,6 +865,19 @@ static int opens_right(const uint8_t *f, size_t n, const Opens *o, const KdbxDoc
     kdbxw_free(&t);
     return ok;
 }
+
+/* the older copies that couldn't be removed, as lord-server says; and the changes kept here that nobody could ever open */
+static int left_of(const char *rep) { const char *p = strstr(rep, "\"left\":"); return p ? atoi(p + 7) : 0; }
+static int pending_names(char v[][64], int max) {
+    int fd = dup(vault_dirfd), n = 0;
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d) { if (fd >= 0) close(fd); return 0; }
+    rewinddir(d);
+    for (struct dirent *e; (e = readdir(d));) if (!strncmp(e->d_name, "pending", 7) && strlen(e->d_name) < 64 && strstr(e->d_name, ".kdbx") && n < max) snprintf(v[n++], 64, "%.63s", e->d_name);
+    closedir(d);
+    return n;
+}
+static int pending_left(void) { char v[32][64]; return pending_names(v, 32); }
 
 /* THE way a vault's keys change (docs/PASSWORDS-KDBX.md 4.3): a password, a way added or taken off, a new recovery key, the
  * ways put right after another program changed the password. want: how it is to open; taken, whatever happens.
@@ -901,6 +928,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     }
     if (h) goto out;
     /* it is the vault. Nothing below can fail */
+    if (forget) k->leftover = left_of(rep) + pending_left();
     ready_drop(k);
     opens_free(k->o);
     k->o = want;
@@ -938,9 +966,9 @@ static int renew(Vault *v) {
 /* ================= opening ================= */
 
 /* changes that were left waiting, put into nd. 1 if there were; -1: nd is half changed and is thrown away */
-static int pending_in(Kd *k, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
+static int pending_in(Kd *k, const char *name, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
     size_t n = 0;
-    uint8_t *b = own_read(PENDING, &n), c[32];
+    uint8_t *b = own_read(name, &n), c[32];
     char err[64];
     KdbxDoc p;
     Opens *o = NULL;
@@ -955,7 +983,7 @@ static int pending_in(Kd *k, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
         opens_free(o);
     }
     free(b);
-    if (r) { k->unmerged = 1; return 0; }
+    if (r) return 0;
     KSnap s;
     memset(&s, 0, sizeof s);
     char *t = sm_strdup(kdbxw_custom(kdbxw_meta(&p), M_BASE));
@@ -964,7 +992,6 @@ static int pending_in(Kd *k, KdbxDoc *nd, const uint8_t comp[32], KMerge *g) {
     r = kdbxw_custom_set(kdbxw_meta(&p), M_BASE, NULL) || take_in(k, nd, based ? &s : NULL, &p, g) ? -1 : 1;
     ksnap_free(&s);
     kdbxw_free(&p);
-    if (r < 0) k->unmerged = 1;
     return r;
 }
 
@@ -975,12 +1002,10 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     KWays w;
     Tries t;
     KdbxDoc nd;
-    KMerge g;
     Base base;
     Opens *o = NULL;
     VModel m;
     if (!b) { snprintf(err, errn, "io"); return -1; }
-    memset(&g, 0, sizeof g);
     ways_of_file(b, n, &w, &saved_main);
     if (armed == VA_OPEN) saved_main = KM_PASSWORD;
     tries_of(&t, &w, type, f, &main);
@@ -990,10 +1015,22 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     snprintf(err, errn, "memory");
     Kd *k = kd_new();
     r = !k || base_of_doc(&base, &nd);
-    if (!r && armed != VA_OPEN && armed != VA_COPY && (pend = pending_in(k, &nd, comp, &g)) < 0) {
-        kdbxw_free(&nd);                                 /* the file as it is, and the changes stay waiting, said */
-        pend = 0;
-        if (kdbxw_open(&nd, b, n, comp, err, errn)) { memset(&nd, 0, sizeof nd); r = -1; }
+    /* what was left waiting, one or several: each goes in, or stays where it is and it is said */
+    char pn[32][64];
+    int np = !r && armed != VA_OPEN && armed != VA_COPY ? pending_names(pn, 32) : 0;
+    for (int i = 0; i < np && !r; i++) {
+        KMerge one;
+        memset(&one, 0, sizeof one);
+        int in = pend < 0 ? 0 : pending_in(k, pn[i], &nd, comp, &one);
+        if (in < 0) {                                    /* half in: the file as it is, and all of them wait for another time */
+            kdbxw_free(&nd);
+            pend = -1;
+            k->ncf = 0;
+            if (kdbxw_open(&nd, b, n, comp, err, errn)) { memset(&nd, 0, sizeof nd); r = -1; }
+        }
+        if (in > 0) { pend = 1; conflicts_add(k, &one); continue; }
+        k->unmerged |= strcmp(pn[i], PENDING) ? 1 : 2;
+        pn[i][0] = 0;
     }
     free(b);
     if (!r && armed == VA_OPEN && arm->names) kmap_names(&nd, arm->names);
@@ -1005,17 +1042,17 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         r = rpc_to("use", arm->to, arm->leave ? ",\"kind\":\"kdbx\",\"before\":\"leave\"" : ",\"kind\":\"kdbx\",\"before\":\"old\"", NULL, rep, sizeof rep, err, errn);
         if (r) vm_free(&m);
     }
-    if (r) { kdbxw_free(&nd); if (k) base_free(&base); kmerge_free(&g); opens_free(o); kd_free(k); return -1; }
+    if (r) { kdbxw_free(&nd); if (k) base_free(&base); opens_free(o); kd_free(k); return -1; }
     k->d = nd;
     opens_free(k->o);
     k->o = o;
     base_put(k, &base);
-    conflicts_add(k, &g);
     k->stale = (fl & OR_STALE) != 0;
     k->lost_ways = (fl & OR_LOST) != 0;
     k->older = older;
     k->why_ro = armed == VA_COPY ? "copy" : read_only(&k->d);
     k->ro = k->why_ro != NULL;
+    v->gen++;
     v->k = k;
     v->m = m;
     v->vk = NULL;
@@ -1026,7 +1063,10 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
     slots_now(v);
     if (armed != VA_COPY) {
         good();
-        if (pend > 0) { k->dirty = k->waiting = 1; kd_save(v); }      /* if it can't be saved now it goes on waiting, and it is shown */
+        if (pend > 0) {                                  /* if it can't be saved now it goes on waiting, and it is shown */
+            k->dirty = k->waiting = 1;
+            if (kd_save(v) == VF_OK) for (int i = 0; i < np; i++) if (pn[i][0] && (strcmp(pn[i], PENDING) || !k->waiting)) unlinkat(vault_dirfd, pn[i], 0);
+        }
         if (!k->ro) copy_write(k);
         if ((fl & (OR_STALE | OR_LOST)) && !k->waiting) renew(v);      /* if not now, the next time it opens */
         if (!k->th_on) ready_start(k);
@@ -1226,7 +1266,7 @@ static int rotated(Opens *o, int main, const VFactors *f, char rec[48], KWKeep *
 }
 
 void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido) {
-    int conv = va_armed() == VA_CONVERT, made = 0, fits = 0, items = 0, atts = 0, ng = 0, used = 0;
+    int what = va_armed(), conv = what == VA_CONVERT, made = 0, fits = 0, items = 0, atts = 0, ng = 0, used = 0;
     char err[64] = "memory", where[300] = "", rec[48] = "", rep[256];
     uint8_t *b = NULL;
     size_t n = 0;
@@ -1236,6 +1276,8 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     memset(&m, 0, sizeof m);
     memset(&base, 0, sizeof base);
     if (!g) { reply_err(c, id, "memory"); return; }
+    if (what != VA_CREATE && !conv) { sm_free(g); reply_err(c, id, "cancelled"); return; }
+    if (!conv && v->unlocked) { sm_free(g); reply_err(c, id, "exists"); return; }
     if (conv && (!v->unlocked || v->k)) { sm_free(g); reply_err(c, id, "locked"); return; }
     if (conv) {                                          /* it has to be the vault's own password, when it has one */
         uint8_t vk[32];
@@ -1317,6 +1359,8 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     base_put(k, &base);
     unlinkat(vault_dirfd, PENDING, 0);
     copy_write(k);
+    v->gen++;
+    k->proved = mono();                                  /* they have just typed it */
     v->k = k;
     v->m = view;
     v->vk = NULL;
@@ -1358,15 +1402,22 @@ fail:
     reply(c, id, &e);
 }
 
+/* Every change of how it opens asks who is there: the vault may have been left open. The person opened it again a moment ago
+ * (VA_PROVE), touched one of its keys to keep it, or old is its password. A way added since it was opened isn't proof: whoever
+ * finds it open could add one of theirs, and then prove with it. */
+static int is_since(const Kd *k, const uint8_t salt[32]) { for (int i = 0; i < k->nsince; i++) if (!memcmp(k->since[i], salt, 8)) return 1; return 0; }
+static void since_add(Kd *k, const uint8_t salt[32]) { if (k->nsince < KWAYS_MAX) memcpy(k->since[k->nsince++], salt, 8); }
+int kd_proved(Vault *v) { return v->k && v->k->proved && mono() - v->k->proved < PROOF_MS; }
 /* A way to keep, proved: the key was touched, or its file given. In a conversion, by opening today's vault with it; in a
  * change of keys, by opening the ring key. */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     KWKeep g;
     uint8_t sid[8], x[32];
     char label[64] = "", ids[17];
-    int hit = 0;
+    int hit = 0, what = va_armed();
     memset(&g, 0, sizeof g);
-    if ((va_armed() != VA_CONVERT && arm->what != VA_CHANGE) || !v->unlocked || (arm->what == VA_CONVERT) == (v->k != NULL)) { reply_err(c, id, "locked"); return; }
+    if (what != VA_CONVERT && what != VA_CHANGE) { reply_err(c, id, "cancelled"); return; }
+    if (!v->unlocked || (what == VA_CONVERT) == (v->k != NULL)) { reply_err(c, id, "locked"); return; }
     const uint8_t *secret = type == VS_FIDO2 ? f->fido : f->keyfile;
     g.type = type == VS_FIDO2 ? KW_FIDO2 : KW_KEYFILE;
     if (v->k) {
@@ -1379,6 +1430,7 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
             memcpy(g.cred, w->w[i].cred, w->w[i].ncred);
             g.ncred = w->w[i].ncred;
             memcpy(sid, w->w[i].salt, 8);
+            if (strcmp((hexs(sid, 8, ids), ids), arm->slot) && !is_since(v->k, g.salt)) v->k->proved = mono();     /* one of its keys, touched: it is them */
         }
     } else {
         int s = -1;
@@ -1416,7 +1468,6 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     reply(c, id, &b);
 }
 
-/* The person opened it again a moment ago (VA_PROVE), or old is its password: what a new password asks for. */
 static int proved(Kd *k, const char *old, char *err, size_t errn) {
     uint8_t c[32];
     VFactors f = { .password = old };
@@ -1436,6 +1487,8 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     KWKeep *g = sm_alloc(sizeof *g * (KWAYS_MAX + 2));
     Opens *o = opens_dup(k->o);
     if (!g || !o) goto no;
+    if (!proved(k, !strcmp(op, "password-change") ? old : NULL, err, sizeof err)) goto no;
+    snprintf(err, sizeof err, "memory");
     if (add) {
         if (!o->has_ring && kways_new(&o->w, o->ring, o->comp)) goto no;
         o->has_ring = 1;
@@ -1460,7 +1513,6 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
         }
         snprintf(err, sizeof err, "%s", !strcmp(slot_id ? slot_id : "", "0000006d61696e00") ? "last-slot" : "no-slot");
         if (del && at < 0) goto no;
-        if (pw && !proved(k, !strcmp(op, "password-change") ? old : NULL, err, sizeof err)) goto no;
         int armed = va_armed() == VA_CHANGE;
         snprintf(err, sizeof err, "prepare");
         if (armed && strcmp(arm->slot, del ? slot_id : "")) goto no;      /* prepared for something else */
@@ -1476,7 +1528,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     o = NULL;
     k->lost_ways = lost && (r || add);
     if (r) goto no;
-    k->proved = 0;
+    if (add) since_add(k, g->salt); else if (k->o->main != KM_RECOVERY) since_add(k, g[ng - 1].salt);     /* the key added, or the new recovery key */
     if (!add) va_disarm();
     VjB b;
     vb_init(&b);
@@ -1484,6 +1536,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     vb_kb(&b, "ok", 1);
     if (rec[0]) vb_ks(&b, "recovery", rec);
     if (others > kept) vb_ki(&b, "dropped", others - kept);
+    if (!add && k->leftover) vb_ki(&b, "leftover", k->leftover);
     vb_close(&b, '}');
     reply(c, id, &b);
     sm_wipe(rec, sizeof rec);
@@ -1553,7 +1606,9 @@ static int kd_back_with(Chan *c, uint32_t id, Vault *v, int type, const VFactors
     if (o.placed && !rpc("{\"op\":\"read\"}", &fd, rep, sizeof rep, err, sizeof err)) close(fd);       /* lord-server knows which version we write over */
     vault_release(v);
     int al = v->autolock_s;
+    unsigned gen = v->gen;
     *v = o;
+    v->gen = gen + 1;
     v->autolock_s = al;
     v->unlocked = v->exists = 1;
     v->last_use = mono();
@@ -1615,6 +1670,7 @@ static void op_prepare(Chan *c, uint32_t id, const Vj *j, Vault *v) {
     arm = sm_alloc(sizeof *arm);
     if (!arm) { reply_err(c, id, "memory"); return; }
     arm->what = k;
+    arm_gen++;
     arm->at = mono();
     double to = vj_getn(j, 0, "to", 0);
     arm->to = to >= 1 && to < 4e9 ? (unsigned)to : 0;
@@ -1682,7 +1738,10 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
 static void prove(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     Tries t;
     int main = -1, ok = 0;
-    tries_of(&t, &v->k->o->w, type, f, &main);
+    KWays w = { .n = 0 };
+    for (int i = 0; i < v->k->o->w.n; i++) if (!is_since(v->k, v->k->o->w.w[i].salt)) w.w[w.n++] = v->k->o->w.w[i];
+    memcpy(w.id, v->k->o->w.id, 16); memcpy(w.nonce, v->k->o->w.nonce, 24); memcpy(w.ct, v->k->o->w.ct, 32); memcpy(w.mac, v->k->o->w.mac, 16);
+    tries_of(&t, &w, type, f, &main);
     for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], v->k->o->comp, 32);
     sm_wipe(&t, sizeof t);
     if (!ok) { reply_err(c, id, "bad-key"); return; }
@@ -1811,6 +1870,7 @@ void kd_status(VjB *b, Vault *v) {
     if (k->otherkey) vb_kb(b, "otherKey", 1);
     if (k->damaged) vb_kb(b, "damaged", 1);
     if (k->unmerged) vb_kb(b, "unmerged", 1);
+    if (k->leftover) vb_ki(b, "leftover", k->leftover);
     if (k->lost_ways) vb_kb(b, "waysLost", 1);
     if (k->stale) vb_kb(b, "waysStale", 1);
     if (k->o->rec_new) vb_kb(b, "recoveryNew", 1);

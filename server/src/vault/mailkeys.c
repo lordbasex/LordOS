@@ -38,7 +38,7 @@
 #define PIPE_SZ (1u << 20)
 
 enum { J_BACKUP = 1, J_REVOKE, J_IMPORT };
-typedef struct { int used, type, chanfd; uint32_t jid, reqid; char eid[33]; time_t started; } Job;
+typedef struct { int used, type; unsigned chan; uint32_t jid, reqid; char eid[33]; time_t started; } Job;
 static Job jobs[8];
 static uint32_t next_jid = 1;
 
@@ -209,7 +209,7 @@ static int job_new(int type, Chan *c, uint32_t reqid, const char *eid) {
     time_t now = time(NULL);
     for (int i = 0; i < 8; i++) if (jobs[i].used && now - jobs[i].started > 120) jobs[i].used = 0;      /* lord-server never answered */
     for (int i = 0; i < 8; i++) if (!jobs[i].used) {
-        jobs[i] = (Job){ 1, type, c->fd, next_jid++, reqid, "", now };
+        jobs[i] = (Job){ 1, type, c->serial, next_jid++, reqid, "", now };
         if (!next_jid) next_jid = 1;
         if (eid) snprintf(jobs[i].eid, sizeof jobs[i].eid, "%s", eid);
         return i;
@@ -353,7 +353,7 @@ void mailkeys_done(const Vj *j, VMsg *m) {
     if (i < 0) return;
     Job jb = jobs[i];
     jobs[i].used = 0;
-    Chan *c = vault_chan_by_fd(jb.chanfd);
+    Chan *c = vault_chan_by_serial(jb.chan);
     int ans = vj_get(j, 0, "ans");
     char err[40] = "";
     vj_getsbuf(j, ans, "error", err, sizeof err);

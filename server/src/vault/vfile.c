@@ -30,6 +30,7 @@ const char *vf_strerror(int e) {
     case VF_EREADONLY: return "read-only";
     case VF_ECHANGED: return "changed-outside";
     case VF_ENOTSAVED: return "not-saved";
+    case VF_EEXIST: return "exists";
     }
     return "error";
 }

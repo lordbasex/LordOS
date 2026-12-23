@@ -466,13 +466,23 @@ static void keep(int fd, const char *name) {
     else for (int i = 0; d && i < n + 1 - VPLACE_KEPT; i++) unlinkat(dirfd(d), v[i], 0);      /* the oldest go */
     if (d) closedir(d);
 }
-/* after a key or a password was taken away: the copies here that it still opens go. The vault itself is the newest */
-static void kept_only_newest(const char *name) {
-    static char v[KEPT_LIST][280];
+/* after a key or a password was taken away: the copies here that it still opens go, all but the version just saved. How many
+ * couldn't be removed */
+static int kept_only(const uint8_t sha[32]) {
     DIR *d = kept_open();
-    int n = kept_list(d, v), last = 1;
-    for (int i = n - 1; i >= 0; i--) { if (strncmp(v[i] + 14, name, 200)) continue; if (!last) unlinkat(dirfd(d), v[i], 0); last = 0; }
-    if (d) closedir(d);
+    int left = 0;
+    if (!d) return errno != ENOENT;
+    /* by what is in them, whatever their name or date says; and everything in that folder is one of ours */
+    for (struct dirent *e; (e = readdir(d));) {
+        uint8_t h[32];
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        int fd = open_file(dirfd(d), e->d_name), same = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, sha, 32);
+        if (fd >= 0) close(fd);
+        if (!same && unlinkat(dirfd(d), e->d_name, 0)) left++;
+    }
+    fsync(dirfd(d));
+    closedir(d);
+    return left;
 }
 static void keep_at(int dfd, const char *name) { int fd = open_file(dfd, name); if (fd >= 0) { keep(fd, name); close(fd); } }
 
@@ -764,7 +774,10 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             snprintf(rep, rn, "{\"ok\":true,\"changed\":true}");
             return;
         }
-        if (!r && part == SV_COMMIT && json_get(d->root, "forget")) kept_only_newest(base_of(R.now.path));
+        if (!r && part == SV_COMMIT && json_get(d->root, "forget")) {
+            int left = kept_only(sha);
+            if (left) { snprintf(rep, rn, "{\"ok\":true,\"left\":%d}", left); return; }
+        }
         *outfd = r ? -1 : theirs;
         answer(rep, rn, r ? (why ? why : "io") : NULL);
         return;
