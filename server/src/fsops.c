@@ -64,15 +64,15 @@ static void vault_place(void) {
     int fd = home[0] ? open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK) : -1;
     ssize_t n = fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : read(fd, b, sizeof b - 1);
     if (fd >= 0) close(fd);
-    fsops_protect_file(FSOPS_PF_VAULT, "");
-    fsops_protect_file(FSOPS_PF_VAULT_OLD, "");
-    if (n <= 0) return;
-    b[n] = 0;
+    const char *now = "", *old = "";
+    b[n > 0 ? n : 0] = 0;
     for (char *s = b, *e; (e = strchr(s, '\n')); s = e + 1) {
         *e = 0;
-        if (!strncmp(s, "path /", 6)) fsops_protect_file(FSOPS_PF_VAULT, s + 5);
-        else if (!strncmp(s, "old-path /", 10)) fsops_protect_file(FSOPS_PF_VAULT_OLD, s + 9);
+        if (!strncmp(s, "path /", 6)) now = s + 5;
+        else if (!strncmp(s, "old-path /", 10)) old = s + 9;
     }
+    fsops_protect_file(FSOPS_PF_VAULT, now);                 /* set once each: another thread never sees it empty in between */
+    fsops_protect_file(FSOPS_PF_VAULT_OLD, old);
 }
 
 static void vault_forget(void);
@@ -842,11 +842,13 @@ static void *job_main(void *arg) {
         seterrno(j->error, sizeof j->error, e);
         rm_tree(j->dst);                                /* no half-done copies */
         j->failed = 1;
+    } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
+        /* everything else is there, and stays. A move (the vault was put there while it went on) removes nothing: the
+         * vault is among what it would remove */
+        seterr(j->error, sizeof j->error, "fs.vaultLeftOut");
+        j->failed = 1;
     } else if (j->move && rm_tree_patient(j->src)) {
         lerr_set(j->error, sizeof j->error, "fs.moveRemoveFailed", "errno", lerr_errno(errno), NULL);
-        j->failed = 1;
-    } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
-        seterr(j->error, sizeof j->error, "fs.vaultLeftOut");     /* everything else is there, and stays */
         j->failed = 1;
     }
     __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);

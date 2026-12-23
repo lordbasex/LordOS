@@ -641,10 +641,10 @@ static void vault_placed(void) {
     CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c4/share/lordos") && !exists("c4/share/lordos/vault"));
     path(a, "keep/in/deep"); path(b, "c5"); CHECK(job(a, b, err, sizeof err) == 0 && exists("c5/x"));
     /* not moved, trashed nor renamed, nor what holds it */
-    path(b, "m");
+    path(b, "vmoved");
     CHECK(fsjob_start(v, b, 1, err, sizeof err) == -1 || exists("keep/in/v.kdbx"));
     path(a, "keep"); CHECK(fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1 && fstrash_put(v, err, sizeof err) == -1 && fsops_rename(a, b, err, sizeof err) == -1 && fsops_rename(v, b, err, sizeof err) == -1);
-    CHECK(exists("keep/in/v.kdbx") && !exists("m"));
+    CHECK(exists("keep/in/v.kdbx") && !exists("vmoved"));
     fsops_protect_file(FSOPS_PF_VAULT, "");
     CHECK(fsops_allowed(v) && !fsops_vault(v));
 }
