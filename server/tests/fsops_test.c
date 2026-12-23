@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -510,6 +511,144 @@ static void test_copy_engine(void) {
     fsops_test_cfr = orig_cfr;
 }
 
+/* The Passwords vaults' folder reached through links, one that changes, and a disk that isn't there yet. lord.fs works on
+ * the real path, which the text of the protected one doesn't match. */
+static void *vault_asker(void *stop) {                      /* as fsasync.c's workers do */
+    while (!__atomic_load_n((int *)stop, __ATOMIC_ACQUIRE)) { fsops_protected("/usr/share"); fsops_protected_below("/usr"); }
+    return NULL;
+}
+static void vault_links(void) {
+    char h2[300], a[600], b[600], keep[512], t2[1024], d2[1024], err[256];
+    int down, stop = 0;
+#define IN(rel) (snprintf(a, sizeof a, "%s%s", h2, rel), a)
+#define PROT(rel) fsops_protected(IN(rel))
+#define HOLD(rel) fsops_protected_below(IN(rel))
+    snprintf(keep, sizeof keep, "%s", H);
+    snprintf(h2, sizeof h2, "%.280s/linked-home", H);
+    static const char *const made[] = { "", "/.local", "/one", "/one/share", "/one/share/lordos", "/one/share/lordos/vault", "/two", "/two/share", "/two/share/lordos", "/two/share/lordos/vault", NULL };
+    for (int i = 0; made[i]; i++) mkdir(IN(made[i]), 0700);
+    snprintf(b, sizeof b, "%s/.local/share", h2);
+    CHECK(!symlink(IN("/one/share"), b));
+    pthread_t w[3];
+    for (int i = 0; i < 3; i++) pthread_create(&w[i], NULL, vault_asker, &stop);
+    fsops_init(h2, "x");
+    CHECK(fsops_resolve_target(IN("/.local/share/lordos/vault/contrasenas.lvault"), t2, sizeof t2, d2, sizeof d2, &down) == -2);
+    CHECK(PROT("/one/share/lordos/vault/contrasenas.lvault") && PROT("/one/share/lordos/vault") && !PROT("/one/share/lordos/other") && !PROT("/one/share/lordos"));
+    CHECK(HOLD("/one/share/lordos") && HOLD("/one/share") && HOLD("/one") && !HOLD("/one/share/lordos/vault") && !PROT("/two/share/lordos/vault/x"));
+    snprintf(b, sizeof b, "%s/one/moved", h2);
+    CHECK(fsops_rename(IN("/one/share/lordos"), b, err, sizeof err) == -1 && !strncmp(err, "fs.protected", 12));
+    /* lord-vault opens it; then the link is changed while everything runs: where it leads now, and what is open */
+    int fd = open(IN("/.local/share/lordos/vault"), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    fsops_vault_open(fd);
+    snprintf(b, sizeof b, "%s/.local/share", h2);
+    unlink(b);
+    CHECK(!symlink(IN("/two/share"), b));
+    usleep(80000);
+    CHECK(PROT("/two/share/lordos/vault/x") && HOLD("/two/share") && PROT("/one/share/lordos/vault/x") && HOLD("/one/share"));
+    /* the open folder moved by another program: known by what it is */
+    snprintf(b, sizeof b, "%s/elsewhere", h2);
+    CHECK(!rename(IN("/one/share/lordos/vault"), b) && PROT("/elsewhere/contrasenas.lvault") && PROT("/elsewhere"));
+    fsops_vault_open(-1);
+    close(fd);
+    usleep(80000);
+    CHECK(!PROT("/elsewhere/contrasenas.lvault"));
+    /* a disk that isn't mounted yet: the place the link names is protected before and after it comes */
+    snprintf(b, sizeof b, "%s/.local/share", h2);
+    unlink(b);
+    CHECK(!symlink(IN("/later/disk/share"), b));
+    fsops_init(h2, "x");
+    CHECK(PROT("/later/disk/share/lordos/vault/x") && HOLD("/later/disk") && !PROT("/later/disk/share/x"));
+    static const char *const late[] = { "/later", "/later/disk", "/later/disk/share", "/later/disk/share/lordos", "/later/disk/share/lordos/vault", NULL };
+    for (int i = 0; late[i]; i++) mkdir(IN(late[i]), 0700);
+    CHECK(PROT("/later/disk/share/lordos/vault/x") && HOLD("/later/disk/share"));
+    /* …and reached by another name of that disk (a bind mount can't be made here: a second link) */
+    snprintf(b, sizeof b, "%s/again", h2);
+    CHECK(!symlink(IN("/later/disk"), b) && PROT("/again/share/lordos/vault/x") && HOLD("/again/share"));
+    /* a link that goes round: nobody can say where it is, so every such name is protected */
+    snprintf(b, sizeof b, "%s/.local/share", h2);
+    unlink(b);
+    CHECK(!symlink(b, b));
+    usleep(80000);
+    CHECK(PROT("/anywhere/lordos/vault/x") && HOLD("/anywhere/lordos") && !PROT("/anywhere/vault/x"));
+    __atomic_store_n(&stop, 1, __ATOMIC_RELEASE);
+    for (int i = 0; i < 3; i++) pthread_join(w[i], NULL);
+    fsops_init(keep, "nadie");
+#undef IN
+#undef PROT
+#undef HOLD
+}
+
+/* the vault in a folder the person chose (FSOPS_PF_VAULT): other names of it, and copying it and what holds it */
+static int job(const char *a, const char *b, char *err, size_t n) {
+    int id = fsjob_start(a, b, 0, err, n), r = -1;
+    if (id < 0) return -1;
+    for (int k = 0; k < 500; k++) for (int i = 0; i < FSJOB_MAX; i++) {
+        const FsJob *j = fsjob_get(i);
+        if (!j || j->id != id) continue;
+        if (!__atomic_load_n(&j->done, __ATOMIC_ACQUIRE)) { usleep(5000); continue; }
+        r = j->failed;
+        snprintf(err, n, "%s", j->error);
+        fsjob_forget(id);
+        return r;
+    }
+    return r;
+}
+static void vault_placed(void) {
+    extern int fsops_test_fold;
+    char a[600], b[600], v[600], t[1024], d[1024], err[256];
+    int down;
+    static const char *const dirs[] = { "keep", "keep/in", "keep/in/deep", ".local", ".local/share", ".local/share/lordos", ".local/share/lordos/vault", NULL };
+    for (int i = 0; dirs[i]; i++) { path(a, dirs[i]); mkdir(a, 0700); }
+    put("keep/in/v.kdbx", "vault"); put("keep/in/v.kdbx.lordos-tmp", "vault"); put("keep/in/other.txt", "o"); put("keep/in/deep/x", "x"); put(".local/share/lordos/vault/contrasenas.lvault", "lv");
+    path(v, "keep/in/v.kdbx");
+    fsops_protect_file(FSOPS_PF_VAULT, v);
+    CHECK(fsops_vault(v) && !fsops_allowed(v) && !fsops_readable(v) && fsops_protected(v));
+    path(a, "keep/in"); CHECK(fsops_vault_holds(a) && !fsops_vault(a) && fsops_allowed(a) && fsops_protected_resolved(a));
+    path(a, "keep"); CHECK(fsops_vault_holds(a)); path(a, "keep/in/deep"); CHECK(!fsops_vault_holds(a) && !fsops_vault(a));
+    path(a, "keep/in/other.txt"); CHECK(!fsops_vault(a) && fsops_allowed(a));
+    /* another name of the same file */
+    path(b, "hard");
+    CHECK(!link(v, b) && fsops_vault(b) && !fsops_readable(b));
+    /* a disk that doesn't tell upper from lower case: the family's names, whichever way they are written */
+    usleep(60000);
+    path(a, "keep/in/V.KDBX"); CHECK(!fsops_vault(a));
+    fsops_test_fold = 1; usleep(60000);
+    CHECK(fsops_vault(a)); path(a, "keep/in/V.kdbx.BAK"); CHECK(fsops_vault(a)); path(a, "keep/in/W.KDBX"); CHECK(!fsops_vault(a)); path(a, "keep/V.KDBX"); CHECK(!fsops_vault(a));
+    fsops_test_fold = 0; usleep(60000);
+    /* every answer of the resolvers, on buffers full of something else */
+#define POISON() (memset(t, 'P', sizeof t), memset(d, 'P', sizeof d), t[sizeof t - 1] = d[sizeof d - 1] = 0)
+    POISON(); CHECK(fsops_resolve_target(v, t, sizeof t, d, sizeof d, &down) == -2 && !strcmp(t, v) && d[0] == '/');
+    path(a, ".local/share/lordos/vault/contrasenas.lvault");
+    POISON(); CHECK(fsops_resolve_target(a, t, sizeof t, d, sizeof d, &down) == -2 && !strcmp(t, a) && strstr(d, "/vault"));
+    POISON(); CHECK(fsops_resolve_target("/etc/x", t, sizeof t, d, sizeof d, &down) == -1 && !t[0] && !d[0]);
+    POISON(); CHECK(fsops_resolve_target("..", t, sizeof t, d, sizeof d, &down) == -1 && !t[0] && !d[0]);
+    POISON(); CHECK(fsops_resolve_stat(a, t, sizeof t, &down) == -2 && !strcmp(t, a));
+    POISON(); CHECK(fsops_resolve_stat(v, t, sizeof t, &down) == -2 && !strcmp(t, v));
+    FsStat fs;
+    CHECK(!fsops_stat(t, 0, &fs) && fs.size == 5);           /* its size and dates are told; never what is in it */
+    POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    POISON(); CHECK(fsops_resolve_copy_source(v, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, ".local/share/lordos/vault"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == -3 && !t[0]);
+    path(a, "keep/in"); POISON(); CHECK(fsops_resolve_copy_source(a, t, sizeof t, &down) == 0 && !strcmp(t, a));
+#undef POISON
+    /* copied by a job all the same: the file is refused; its folder and one above go without it, and it is said */
+    path(b, "c1"); CHECK(job(v, b, err, sizeof err) == 1 && !exists("c1"));
+    path(a, "keep/in"); path(b, "c2");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c2/other.txt") && exists("c2/deep/x") && !exists("c2/v.kdbx") && !exists("c2/v.kdbx.lordos-tmp"));
+    path(a, "keep"); path(b, "c3");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c3/in/other.txt") && !exists("c3/in/v.kdbx"));
+    path(a, ".local"); path(b, "c4");
+    CHECK(job(a, b, err, sizeof err) == 1 && !strncmp(err, "fs.vaultLeftOut", 15) && exists("c4/share/lordos") && !exists("c4/share/lordos/vault"));
+    path(a, "keep/in/deep"); path(b, "c5"); CHECK(job(a, b, err, sizeof err) == 0 && exists("c5/x"));
+    /* not moved, trashed nor renamed, nor what holds it */
+    path(b, "m");
+    CHECK(fsjob_start(v, b, 1, err, sizeof err) == -1 || exists("keep/in/v.kdbx"));
+    path(a, "keep"); CHECK(fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1 && fstrash_put(v, err, sizeof err) == -1 && fsops_rename(a, b, err, sizeof err) == -1 && fsops_rename(v, b, err, sizeof err) == -1);
+    CHECK(exists("keep/in/v.kdbx") && !exists("m"));
+    fsops_protect_file(FSOPS_PF_VAULT, "");
+    CHECK(fsops_allowed(v) && !fsops_vault(v));
+}
+
 int main(void) {
     test_remote_child();
     test_mount_type();
@@ -625,33 +764,8 @@ int main(void) {
     path(a, ".config/lordos/machines-transfer.json.tmp");
     CHECK(fsops_protected(a));
 
-    /* the vaults' folder reached through a link (~/.local/share moved to another disk): lord.fs works on the real path,
-     * which the text of the protected one doesn't match */
-    {
-        char h2[300], keep[512];
-        snprintf(keep, sizeof keep, "%s", H);
-        snprintf(h2, sizeof h2, "%.280s/linked-home", H);
-        mkdir(h2, 0700);
-        static const char *const made[] = { "/.local", "/disk", "/disk/share", "/disk/share/lordos", "/disk/share/lordos/vault", NULL };
-        for (int i = 0; made[i]; i++) { snprintf(a, sizeof a, "%s%s", h2, made[i]); mkdir(a, 0700); }
-        snprintf(a, sizeof a, "%s/disk/share", h2);
-        snprintf(b, sizeof b, "%s/.local/share", h2);
-        CHECK(!symlink(a, b));
-        fsops_init(h2, "x");
-        char t2[1024], d2[1024];
-        int down;
-        snprintf(a, sizeof a, "%s/.local/share/lordos/vault/contrasenas.lvault", h2);
-        CHECK(fsops_resolve_target(a, t2, sizeof t2, d2, sizeof d2, &down) == -2);
-        CHECK(fsops_protected(t2) && strstr(t2, "/disk/share/lordos/vault/"));
-        snprintf(a, sizeof a, "%s/disk/share/lordos", h2);
-        CHECK(fsops_protected_below(a) && !fsops_protected(a));
-        snprintf(b, sizeof b, "%s/disk/moved", h2);
-        CHECK(fsops_rename(a, b, err, sizeof err) == -1 && !strncmp(err, "fs.protected", 12));
-        snprintf(a, sizeof a, "%s/disk/share/lordos/other", h2);
-        CHECK(!fsops_protected(a));
-        fsops_init(keep, "nadie");
-    }
-
+    vault_links();
+    vault_placed();
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
      * the protected path with it, or bring a crafted one in */
     static const char *const dirs[] = { ".config", ".config/lordos", ".config/plain", ".local", ".local/share", ".local/share/lordos",

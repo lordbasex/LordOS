@@ -114,14 +114,18 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots; -2 protected (fsops_protected). dir (optional) gets the resolved parent. */
+ * 0; -1 outside the roots, out and dir empty; -2 protected (fsops_protected), both filled as with 0. dir (optional) gets the
+ * resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it
  * with -1, and lord.fs says the name is too long instead of "outside your home folder" (GitHub #102) */
 int fsops_name_too_long(const char *path);
-/* lord.fs.stat's: 0 in the writable roots, 1 read-only elsewhere where reading is allowed, -1 refused, -2 protected */
+/* lord.fs.stat's: 0 in the writable roots, 1 read-only elsewhere where reading is allowed, -1 refused, -2 protected (target is
+ * filled: the name, the size and the dates of a protected thing are told, the Passwords vault's too, since Files shows the
+ * folder it is in; its contents never are) */
 int fsops_resolve_stat(const char *path, char *target, size_t n, int *down);
-/* lord.fs.copy's source: 0 in the writable roots, -2 protected there (a copy still reads it), 1 a regular file read-only
+/* lord.fs.copy's source: 0 in the writable roots, -2 protected there (a copy still reads it), -3 the
+ * Passwords vault (it doesn't; out is empty), 1 a regular file read-only
  * elsewhere where reading is allowed (no folder, no link), -1 refused (GitHub #188) */
 int fsops_resolve_copy_source(const char *path, char *out, size_t n, int *down);
 typedef struct {
