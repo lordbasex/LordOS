@@ -48,11 +48,13 @@ int  ksnap_parse(KSnap *s, const char *text);
 
 enum { KC_BOTH = 1, KC_DELETED_THERE, KC_DELETED_HERE };
 typedef struct { uint8_t id[16]; int kind, mine; } KConflict;    /* mine: the version left as the current one is ours */
-typedef struct { KConflict *v; int n; int added, changed, deleted; } KMerge;    /* how many entries came from theirs */
+typedef struct { KConflict *v; int n; int added, changed, deleted, back; } KMerge;    /* how many entries came from theirs; back: ours that theirs had written over without seeing them */
 /* Puts into theirs what changed in ours since base (NULL: unknown, every difference is taken as changed on both sides).
  * When both changed the same entry, the newest stays as current and the other goes to its history: a conflict, nothing
  * is lost. 0, or -1 without memory (theirs is then to be thrown away). */
 int  kmap_merge(KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *base, int64_t now, KMerge *out);
+/* 1: theirs was written over a version of ours it hadn't seen, so ours has to be put into it even with nothing pending. -1: no memory */
+int  kmap_stale(const KdbxDoc *theirs, const KdbxDoc *ours, const KSnap *base);
 void kmerge_free(KMerge *m);
 /* The person chose the other version: the newest of the entry's history becomes current, and the current one goes there. */
 int  kmap_swap(KdbxDoc *d, const uint8_t id[16], int64_t now);

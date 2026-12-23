@@ -23,8 +23,9 @@
     : op === 'get' ? { ok: true, entry: full(V.items.find((e) => e.id === q.id)) } : op === 'report' ? { ok: true, weak: [], reused: [], old: [] } : { ok: true };
   let id = 0, token = 40;
   const place = (kind, a, b) => (V.placeError ? { error: V.placeError } : kind === 'suggested' ? { token: ++token, folder: `~/${a}`, name: b, removable: false, fat: false } : { token: ++token, folder: 'PENDRIVE/claves', name: a || 'mis-claves.kdbx', removable: true, fat: true });
-  const vault = { appMode: true, place, available: () => true, request: (j) => { const q = JSON.parse(j); V.reqs.push(q); const d = answer(q.op, q); if (d) out.push({ id: ++id, kind: 'rep', data: d }); return id; },
+  const vault = { appMode: true, place, available: () => true, request: (j) => { const q = JSON.parse(j); V.reqs.push(q); const d = answer(q.op, q); ++id; if (d) out.push({ id, kind: 'rep', data: d }); else V.held = id; return id; },
     event: (e) => out.push({ id: 0, kind: 'evt', data: e }), poll: () => (out.length ? JSON.stringify(out.splice(0)) : null), pending: () => out.length, lock: () => {}, fidoDevices: () => [], fidoAttach: () => ({ ok: true, name: 'Llave Demo' }), promptDone: () => {} };
+  vault.answer = (d) => out.push({ id: V.held, kind: 'rep', data: d });
   V.vault = vault;
   try { Object.defineProperty(lord, 'vault', { value: vault, configurable: true, writable: true }); } catch (e) { lord.vault = vault; }
 })();

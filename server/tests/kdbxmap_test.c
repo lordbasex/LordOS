@@ -317,6 +317,38 @@ static void test_merge(void) {
     kmerge_free(&r); ksnap_free(&s1); ksnap_free(&s2); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
 }
 
+/* another program read the file, we saved, and it saved over us: what it hadn't seen comes back, what it did stays, and
+ * what it really deleted stays deleted */
+static void test_lost_write(void) {
+    KdbxDoc o, t;
+    KSnap b;
+    KMerge r;
+    uint8_t nid[16], tid[16];
+    two(&o, &t, &b);                                         /* t: what the other program has read */
+    ksnap_free(&b);
+    ok(!ksnap_take(&b, &o) && kmap_stale(&t, &o, &b) == 0, "the same: nothing lost");
+    ksnap_free(&b);
+    XNode *n = kdbxw_entry_add(ent(&o, ID(4))->parent, NULL, NOW + 1), *x = kdbxw_entry_add(kdbxw_top(&t), NULL, NOW + 3);
+    kdbxw_str_set(n, "Title", "saved here", 0); kdbxw_uuid(n, nid);
+    kdbxw_str_set(x, "Title", "made there", 0); kdbxw_uuid(x, tid);
+    change(&o, ID(1), "ours", NOW + 2);
+    ok(!ksnap_take(&b, &o), "saved");                        /* and that is what the file had last */
+    change(&t, ID(2), "theirs", NOW + 3);
+    kdbxw_delete(&t, ent(&t, ID(5)), NOW + 3);
+    ok(kmap_stale(&t, &o, &b) == 1, "seen");
+    int past = xml_child(ent(&t, ID(1)), "History") ? xml_child(ent(&t, ID(1)), "History")->nkids : 0;
+    ok(!kmap_merge(&t, &o, &b, NOW + 9, &r) && r.n == 0 && r.back == 2 && r.deleted == 1 && r.added == 1, "two come back, nobody is asked");
+    ok(kdbxw_find(&t, "Entry", nid) && kdbxw_find(&t, "Entry", tid) && !ent(&t, ID(5)) && eq(kdbxw_str(ent(&t, ID(1)), "Title", NULL), "ours") && eq(kdbxw_str(ent(&t, ID(2)), "Title", NULL), "theirs"), "both sides'");
+    ok(xml_child(ent(&t, ID(1)), "History")->nkids == past + 1, "the one before is in its past once");
+    ok(kmap_stale(&t, &o, &b) == 0, "and that is the end of it");
+    kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    /* what opens Mail's keys is written over too */
+    two(&o, &t, &b);
+    kdbxw_custom_set(kdbxw_meta(&o), "LordOS_MailKeys", "x");
+    ok(kmap_stale(&t, &o, &b) == 1 && !kmap_merge(&t, &o, &b, NOW + 9, &r) && eq(kdbxw_custom(kdbxw_meta(&t), "LordOS_MailKeys"), "x"), "Mail's");
+    kmerge_free(&r); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+}
+
 /* a file with UUIDs used twice, and by a group and an entry at once: another program's mistake, or on purpose (review of
  * 2026-12-23). One case at a time: each read freed memory before it was fixed. */
 static void set_id(XNode *n, const uint8_t u[16]) { char *t = b64_encode(u, 16); kdbxw_child_set(n, "UUID", t); sm_free(t); }
@@ -651,6 +683,7 @@ int main(int argc, char **argv) {
     test_foreign();
     test_fit();
     test_merge();
+    test_lost_write();
     test_both_pasts();
     test_random();
     test_big();

@@ -295,6 +295,7 @@ static void outside_make(void) {
     XNode *x = kdbxw_entry_add(kdbxw_top(&d), NULL, time(NULL));
     kdbxw_str_set(x, "Title", "theirs", 0);
     if (kdbxw_write(&d, c, &b, &theirs_n, e, sizeof e)) _exit(6);
+    free(theirs);
     theirs = malloc(theirs_n);
     memcpy(theirs, b, theirs_n);
     sm_free(b);
@@ -774,7 +775,51 @@ static void test_whose(void) {
     ok(good_(unlock_old()) && strcmp(V->k->id, b1) && has_title("d") && !has_title("c waits"), "another one in its place isn't");
     ok(strstr(ask("{\"op\":\"status\"}"), "strays") != NULL, "and what waited of the first is told");
 }
+/* Another program had read the file, something is saved here, and it saves over it: with Passwords open, both are in the
+ * file again; a failure at any step, or the disk gone, and it is still here or in a copy */
+static int in_kept(const char *title) {
+    int hit = 0;
+    DIR *d = opendir(own("kept"));
+    for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.') { char p[PATH_MAX + 300], t[600] = ""; snprintf(p, sizeof p, "%s/%s", own("kept"), e->d_name); who_file(p, t, sizeof t, NULL, NULL); hit |= strstr(t, title) != NULL; }
+    if (d) closedir(d);
+    return hit;
+}
+static void test_over(void) {
+    for (pmode = 1; pmode <= 2; pmode++) for (int n = 0; n < 60; n++) {
+        vault_up(); unlock_old();
+        outside_make();
+        ok(good_(ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}")) && !V->k->waiting, "saved");
+        outside_write();
+        snprintf(ctx, sizeof ctx, "written over; %s %d", pmode == 1 ? "the disk goes at" : "fails", n);
+        count = 0; at = n; pcount = 0; pat = n;
+        if (n) { if (pmode == 1) vplace_step = place_fail; else vkdbx_step = step_fail; }
+        kd_place_event("place-changed", "");
+        vkdbx_step = NULL; vplace_step = NULL;
+        int end = n && (pmode == 1 ? pcount : count) < n;
+        rename(P("Docs-away"), P("Docs"));
+        ok((anywhere("\"mine0\"") || in_kept("mine0;")) && anywhere("\"theirs\""), "both are on the disk, if it ended here");
+        if (V->k->waiting || V->k->behind) kd_place_event("place-state", "ok");
+        kd_place_event("place-changed", "");
+        char t[600];
+        who_file(P(FILE_), t, sizeof t, NULL, NULL);
+        ok(strstr(t, "mine0;") && strstr(t, "theirs;") && strstr(t, "one;") && !V->k->waiting && !V->k->ncf, "and in the end in the file, with nothing to ask");
+        if (end) break;
+    }
+    vault_up(); unlock_old();                                /* while it is asked to change how it opens */
+    p_prove();
+    outside_make();
+    ask("{\"op\":\"save\",\"entry\":{\"cat\":\"internet\",\"title\":\"mine0\",\"f\":[]}}");
+    outside_write();
+    ctx[0] = 0;
+    ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF));
+    char t[600];
+    who_file(P(FILE_), t, sizeof t, NULL, NULL);
+    ok(strstr(t, "mine0;") && strstr(t, "theirs;"), "nothing is lost there either");
+}
+
 static void test_outside(void) {
+    test_over();
+    vkdbx_step = NULL; vplace_step = NULL;
     snprintf(ctx, sizeof ctx, "another program changes the password");
     for (at = 0; at < 60; at++) {
         vault_up(); unlock_old();

@@ -1247,7 +1247,7 @@ static void sum_add(Sum *s, Hash *h) {
     s->v[1] += v[1];
 }
 
-static void node_hash(const KdbxDoc *d, const XNode *n, uint8_t out[16]) {
+static void node_hash_at(const KdbxDoc *d, const XNode *n, int where, uint8_t out[16]) {
     static const char *const kept[] = { "Name", "Notes", "IconID", "CustomIconUUID", "ForegroundColor", "BackgroundColor", "OverrideURL", "QualityCheck", NULL };
     Sum s = { { 0, 0 } };
     Hash h;
@@ -1281,11 +1281,12 @@ static void node_hash(const KdbxDoc *d, const XNode *n, uint8_t out[16]) {
                                                  strcmp(k->text, "AAAAAAAAAAAAAAAAAAAAAA==")) { START("N"); hs(&h, k->name); hs(&h, k->text); sum_add(&s, &h); }
     }
     START("P");
-    if (n->parent && !kdbxw_uuid(n->parent, p)) hb(&h, p, 16);
+    if (where && n->parent && !kdbxw_uuid(n->parent, p)) hb(&h, p, 16);
     sum_add(&s, &h);
 #undef START
     memcpy(out, s.v, 16);
 }
+static void node_hash(const KdbxDoc *d, const XNode *n, uint8_t out[16]) { node_hash_at(d, n, 1, out); }
 
 /* by id, and an entry before a group with the same one */
 static int snap_cmp(const void *a, const void *b) {
@@ -1433,6 +1434,49 @@ static int join_history(KdbxDoc *d, XNode *en, const KdbxDoc *src, const XNode *
     return 0;
 }
 
+static int in_deleted(const KdbxDoc *d, const uint8_t id[16]) {
+    const XNode *l = xml_child(xml_child(d->root, "Root"), "DeletedObjects");
+    for (int i = 0; l && i < l->nkids; i++) { uint8_t u[16]; if (!kdbxw_uuid(l->kids[i], u) && !memcmp(u, id, 16)) return 1; }
+    return 0;
+}
+
+/* Another program read the file before our last save and wrote it after: its version has none of what we saved, and nobody
+ * decided that. It shows: an entry that is gone and isn't among the deleted ones (every program that deletes for good
+ * writes that down), or one that is older than the version both had. lost: one of those, for an entry of ours that is as the
+ * file had it. */
+static int lost_write(const KdbxDoc *t, const XNode *m, const uint8_t ht[16], const XNode *e, const uint8_t h[16], const uint8_t id[16]) {
+    if (!m) return !in_deleted(t, id);
+    return memcmp(h, ht, 16) && kdbxw_time(m, "LastModificationTime") < kdbxw_time(e, "LastModificationTime");
+}
+
+int kmap_stale(const KdbxDoc *t, const KdbxDoc *o, const KSnap *base) {
+    Idx xt, xo;
+    if (idx_make(&xt, t)) return -1;
+    if (idx_make(&xo, o)) { sm_free(xt.v); return -1; }
+    int stale = kdbxw_custom(kdbxw_meta(o), "LordOS_MailKeys") && !kdbxw_custom(kdbxw_meta(t), "LordOS_MailKeys");     /* what opens Mail's keys */
+    for (int i = 0; base && i < base->n && !stale; i++) {
+        if (base->v[i].group) continue;
+        XNode *e = idx_get(&xo, base->v[i].id, "Entry"), *m = idx_get(&xt, base->v[i].id, "Entry");
+        uint8_t h[16], ht[16] = { 0 };
+        if (!e) continue;
+        node_hash(o, e, h);
+        if (m) node_hash(t, m, ht);
+        stale = lost_write(t, m, ht, e, h, base->v[i].id);
+    }
+    sm_free(xt.v);
+    sm_free(xo.v);
+    return stale;
+}
+
+/* is this version of n (from src) in the past of en already? */
+static int in_history(const KdbxDoc *d, const XNode *en, const KdbxDoc *src, const XNode *n) {
+    const XNode *h = xml_child(en, "History");
+    uint8_t a[16], b[16];
+    node_hash_at(src, n, 0, a);                              /* a past version is in no group */
+    for (int i = 0; h && i < h->nkids; i++) { node_hash(d, h->kids[i], b); if (!memcmp(a, b, 16)) return 1; }
+    return 0;
+}
+
 static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMerge *out) {
     Idx xt, xo;
     memset(out, 0, sizeof *out);
@@ -1474,15 +1518,26 @@ static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64
         const uint8_t *id = xo.v[i].id;
         const KSnapItem *b = snap_get(base, id, 0);
         node_hash(o, e, h);
-        if (b && !memcmp(b->h, h, 16)) continue;
         XNode *m = idx_get(&xt, id, "Entry"), *g;
+        if (m) node_hash(t, m, ht);
+        int same = b && !memcmp(b->h, h, 16), lost = b && lost_write(t, m, ht, e, h, id);
+        if (same && !lost) continue;
         if (!m) {
             if (!(g = same_group(t, &xt, e->parent, now, 0)) || !kdbxw_copy_into(t, g, o, e)) { bad = 1; break; }
             forget_deleted(t, id);
-            if (b) bad = conflict(out, id, KC_DELETED_THERE, 1);
+            if (lost) out->back++;
+            else if (b) bad = conflict(out, id, KC_DELETED_THERE, 1);
             continue;
         }
-        node_hash(t, m, ht);
+        if (same) {                                          /* ours again, and theirs in its past if it wasn't there */
+            if (!(g = same_group(t, &xt, e->parent, now, 0))) { bad = 1; break; }
+            XNode *c = kdbxw_copy_into(t, g, o, e);
+            if (!c) { bad = 1; break; }
+            bad = join_history(t, c, t, m) || (!in_history(t, c, t, m) && into_history(t, c, t, m));
+            idx_replace(&xt, m, c);
+            out->back++;
+            continue;
+        }
         if (!memcmp(h, ht, 16)) continue;
         int both = !b || memcmp(b->h, ht, 16);
         int ours = !both || kdbxw_time(e, "LastModificationTime") >= kdbxw_time(m, "LastModificationTime");
@@ -1503,7 +1558,7 @@ static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64
             if (!b->group && !idx_get(&xt, b->id, "Entry")) {
                 uint8_t h[16];
                 node_hash(o, idx_get(&xo, b->id, "Entry"), h);
-                if (!memcmp(h, b->h, 16)) out->deleted++;    /* they did */
+                if (!memcmp(h, b->h, 16) && in_deleted(t, b->id)) out->deleted++;    /* they did */
             }
             continue;
         }

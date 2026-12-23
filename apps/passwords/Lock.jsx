@@ -220,7 +220,7 @@ export function CreateView() {
     req('strength', { password: pw.text }).then((r) => live && setScore(r)).catch(() => {});
     return () => { live = false; };
   }, [pw.chars, pw.text, pw.native]);
-  if (recovery) return <RecoveryView code={recovery} onDone={() => { setRecovery(null); if (places) req('recovery-seen').catch(() => {}); refreshStatus(); }} />;
+  if (recovery) return <RecoveryView code={recovery} onDone={() => { setRecovery(null); app.set((s) => ({ ...s, hold: false })); if (places) req('recovery-seen').catch(() => {}); refreshStatus(); }} />;
   if (open) {
     return (
       <Shell>
@@ -239,6 +239,7 @@ export function CreateView() {
     if (needKey && !keyPath) { setErr(t('passwords.create.needKeyPath')); return; }
     if (places && !place) { setErr(placeErr || t('passwords.file.needPlace')); return; }
     setBusy(true);
+    app.set((s) => ({ ...s, hold: true }));
     try {
       if (places) await req('prepare', { what: 'create', to: place.token, title: t('passwords.file.name'), names: vaultNames() });
       const args = { method };
@@ -254,7 +255,7 @@ export function CreateView() {
       const r = Object.values(fields).some((h) => h > 0) ? await reqSecret('vault.create', fields, args, files) : await req('create', args, files);
       pw.clear(); pw2.clear(); pin.clear();
       setRecovery(r.recovery);
-    } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); }
+    } catch (e) { setErr(e.code === 'mismatch' ? t('passwords.create.mismatch') : errorText(e.code)); pw.clear(); pw2.clear(); pin.clear(); app.set((s) => ({ ...s, hold: false })); refreshStatus(); }
     setBusy(false);
   };
   return (

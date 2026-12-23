@@ -16,6 +16,7 @@
   const F = (k, p) => t(`passwords.file.${k}`, p);
   const wait = async (what, ok) => { for (let i = 0; i < 25 && !ok(); i++) await sleep(200); step(what, ok()); };
   const press = async (s, last) => { for (let i = 0; i < 20 && !has(s); i++) await sleep(200); const a = ids(s), id = last ? a[a.length - 1] : a[0]; if (!id) { step(`something to press: ${s}`, false); return; } const b = box(id), x = b[0] + b[2] / 2, y = b[1] + b[3] / 2; for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, x, y, 0); await sleep(500); };
+  const type = async (placeholder, text) => { for (let i = 0; i < 20 && !has(placeholder); i++) await sleep(200); const id = ids(placeholder).pop(); if (!id) return; const b = box(id); for (const e of ['move', 'down', 'up']) globalThis.__lordEvent(e, id, b[0] + 20, b[1] + b[3] / 2, 0); await sleep(200); for (const c of text) { globalThis.__lordKey(30, 1, c, c, c, 0); await sleep(12); globalThis.__lordKey(30, 0, c, '', '', 0); await sleep(12); } await sleep(300); };
   let n = 0;
   const shot = async (name) => {
     n++;
@@ -45,6 +46,17 @@
     sdk.wm.setFrame(w, { x: Math.round((lord.screen.width - 1080) / 2), y: 60, w: 1080, h: 700 });
     await wait('the first run says where it goes', () => has(F('createSub')) && has(`${F('name')}.kdbx`) && has(F('have')));
     await shot('first run');
+    // an event gets to the window before the answer: the recovery key has to be shown all the same
+    V.answers.create = () => { V.main = kdbx({ recoveryNew: true }); V.vault.event({ ev: 'place', v: 'main' }); return null; };
+    for (const label of ['create.password', 'create.repeat']) await type(t(`passwords.${label}`), 'demo-demo-1');
+    await press(t('passwords.create.button'));
+    await sleep(700);
+    V.vault.answer({ ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH' });
+    await wait('a new vault shows its recovery key', () => has(t('passwords.recovery.title')) && !has(F('recoveryNew')));
+    await press(t('passwords.recovery.confirm'));
+    await press(t('passwords.recovery.done'));
+    await wait('and then the vault, with nothing pending', () => V.reqs.some((q) => q.op === 'recovery-seen') && !has(t('passwords.recovery.title')));
+    delete V.answers.create;
     await say({ ...kdbx(), unlocked: false });
     await wait('locked: which file', () => has(t('passwords.unlock.title')) && [...ids(`Contraseñas.kdbx\n~/Contraseñas`)].length > 0);
     await shot('locked');

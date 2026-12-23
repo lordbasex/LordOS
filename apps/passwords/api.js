@@ -31,8 +31,9 @@ export const reqSecret = (verb, fields, args, opts) => vaultRequestSecret(verb, 
 export async function refreshStatus() {
   try {
     const st = await req('status');
-    app.set((s) => ({ ...s, status: st, phase: st.main.unlocked ? 'unlocked' : st.main.exists ? 'locked' : st.main.unreadable ? 'locked' : 'none' }));
-    if (st.main.unlocked) await reload();
+    // (hold: a new vault's recovery key hasn't been shown yet, and an event gets here before the answer that has it)
+    app.set((s) => ({ ...s, status: st, phase: s.hold ? s.phase : st.main.unlocked ? 'unlocked' : st.main.exists ? 'locked' : st.main.unreadable ? 'locked' : 'none' }));
+    if (st.main.unlocked && !app.get().hold) await reload();
     return st;
   } catch (e) {
     app.set((s) => ({ ...s, phase: 'unavailable', error: e.code || e.message }));

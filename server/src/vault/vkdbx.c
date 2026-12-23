@@ -799,6 +799,9 @@ static int absorb(Vault *v, int fd, char *err, size_t errn) {
     k->damaged = r && !k->otherkey;
     if (r) { snprintf(err, errn, "%s", k->otherkey ? "other-key" : "damaged"); sm_wipe(comp, sizeof comp); return -1; }
     snprintf(err, errn, "memory");
+    /* One that wrote over our last save without having seen it (not an old version somebody put back: that one is told): what
+     * it hadn't seen is a change of ours again, and is saved again. */
+    if (!r && !k->dirty && !k->older && !read_only(&nd)) { int st = kmap_stale(&nd, &k->d, &k->base); if (st < 0) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); return -1; } k->dirty = st; }
     if (base_of_doc(&b, &nd)) { kdbxw_free(&nd); r = -1; }
     else if (k->dirty && take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&b); r = -1; }
     else r = take_doc(v, &nd, comp, main, &b, k->dirty ? &g : NULL);
@@ -1004,6 +1007,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     snprintf(err, errn, "%s", k->ro ? "read-only" : "waiting");
     if (k->ro || k->waiting || k->dirty) goto out;
     if (k->behind && refresh(v, err, errn)) goto out;
+    if (k->dirty && (kd_save(v), k->waiting || k->dirty)) { snprintf(err, errn, "waiting"); goto out; }
     if (forget && forget_mark(k)) { snprintf(err, errn, "io"); goto out; }
     if (doc_write(k, want, &b, &n, err, errn)) goto out;
     h = hand("stage", 0, 0, b, n, &fd, err, errn);
@@ -1053,6 +1057,7 @@ static int change_keys(Vault *v, Opens *want, int forget, const KWKeep *p, int n
     goto out;
 changed:                                                 /* by another program, right now: that goes first */
     if (fd >= 0) { char e[64]; if (!absorb(v, fd, e, sizeof e)) vault_event("outside", V_MAIN); else vault_event("place", V_MAIN); }
+    if (k->dirty && !k->waiting) kd_save(v);                 /* it had written over something of ours: in the file again */
     snprintf(err, errn, "changed-now");
 out:
     if (!done && forget && !k->maybe) forget_due(k);     /* it takes the mark away: nothing changed */
@@ -1283,9 +1288,13 @@ void kd_place_event(const char *op, const char *state) {
     char err[64];
     if (!v->unlocked || !k || (k->ro && !strcmp(k->why_ro, "copy"))) { vault_event("place", V_MAIN); return; }
     if (!strcmp(op, "place-state") && (strcmp(state, "ok") || !(k->waiting || k->behind || k->leftover < 0))) { vault_event("place", V_MAIN); return; }
-    if (refresh(v, err, sizeof err)) { vault_event("place", V_MAIN); return; }
+    if (refresh(v, err, sizeof err)) {
+        if (k->dirty && !k->waiting) kd_save(v);              /* what it wrote over is only here: again, or in a copy that waits */
+        vault_event("place", V_MAIN);
+        return;
+    }
     if (!k->ro && forget_due(k)) forget_old(k);          /* it couldn't be done, or known, before */
-    if (k->waiting) kd_save(v);
+    if (k->waiting || k->dirty) kd_save(v);
     else {
         good(k);
         if (!k->ro) copy_write(k);
