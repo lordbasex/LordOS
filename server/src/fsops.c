@@ -54,11 +54,13 @@ static int pathf(char *out, size_t n, const char *fmt, ...) {
 
 static char home[PATH_MAX], media1[PATH_MAX], media2[PATH_MAX], remote_root[PATH_MAX];
 
+static void vault_resolve(void);
 void fsops_init(const char *h, const char *user) {
     pathf(home, sizeof home, "%s", h);
     pathf(remote_root, sizeof remote_root, "%s/.local/share/lordos/remote", home);
     pathf(media1, sizeof media1, "/media/%s", user && *user ? user : "-");
     pathf(media2, sizeof media2, "/run/media/%s", user && *user ? user : "-");
+    vault_resolve();
 }
 
 static int under(const char *p, const char *root) {
@@ -87,6 +89,13 @@ void fsops_protect_hands(const char *real) {
     if (!real || real[0] != '/' || snprintf(hands_real, sizeof hands_real, "%s", real) >= (int)sizeof hands_real) hands_real[0] = 0;
 }
 
+/* The Passwords vaults' folder where it really is: with ~/.local, ~/.local/share or the folder itself a link to another
+ * disk, the path lord.fs works with (realpath) isn't the text in the list below. Resolved at the start of each process;
+ * "" when it is where it seems. */
+#define VAULT_DIR "/.local/share/lordos/vault"
+static char vault_real[PATH_MAX];
+static int resolve_prefix(const char *p, char *out, size_t n);
+
 int fsops_readable(const char *real) {
     if (family_match(real, pfile[FSOPS_PF_XAUTH])) return 0;       /* the X cookie (xauth.h) */
     if (hands_real[0] && under(real, hands_real)) return 0;
@@ -111,7 +120,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
-                                           "/.local/share/lordos/vault",    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
+                                           VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
                                            "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
                                            "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
                                            "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */
@@ -146,6 +155,7 @@ static int pfile_match(const char *real) {
 int fsops_protected(const char *real) {
     if (pfile_match(real)) return 1;
     if (hands_real[0] && under(real, hands_real)) return 1;
+    if (vault_real[0] && under(real, vault_real)) return 1;
     for (int i = 0; protect[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, protect[i]);
@@ -176,6 +186,12 @@ static int resolve_prefix(const char *p, char *out, size_t n) {
     return pathf(out, n, "%s%s", r, tail) < 0 ? -1 : 0;
 }
 
+static void vault_resolve(void) {
+    char p[PATH_MAX + 64];
+    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    if (!home[0] || resolve_prefix(p, vault_real, sizeof vault_real) || !strcmp(vault_real, p)) vault_real[0] = 0;
+}
+
 static int resolved_hit(const char *real, const char *p) {
     char q[PATH_MAX];
     if (resolve_prefix(p, q, sizeof q)) return 1;   /* can't tell where it is: treated as a hit */
@@ -196,6 +212,7 @@ int fsops_protected_resolved(const char *real) {
 /* Is a protected path strictly below real? (Cleaner's rule table: a rule's root must not hold one.) */
 int fsops_protected_below(const char *real) {
     if (hands_real[0] && strcmp(hands_real, real) && under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
+    if (vault_real[0] && strcmp(vault_real, real) && under(vault_real, real)) return 1;
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
         if (pfile[i][0] && strcmp(pfile[i], real) && under(pfile[i], real)) return 1;
     for (int i = 0; protect[i]; i++) {
