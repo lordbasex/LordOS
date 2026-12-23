@@ -838,7 +838,7 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 
 On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 
-- `tests/safe_e2e.sh`: 323 checks, 0 failed. Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
+- `tests/safe_e2e.sh`: 323 checks, 0 failed, at commit 0c2e30725; not yet clean on what was merged and changed after it (its five-minute wait fails when `lord-sessiond` runs, which seems to be it closing a safe whose person has no session; not confirmed). Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
   each kind of close; all the refusals with root asked directly too (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe,
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
