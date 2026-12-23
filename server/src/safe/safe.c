@@ -913,18 +913,19 @@ void safe_stop(void) {
     double again = 0;
     while (now_ms() < end && admin_fd() >= 0) {
         safe_dispatch();
-        if (!stop_left && !rooted() && now_ms() >= again) {     /* (one that was opening is open, or isn't, by now) */
+        if (!stop_left && !rooted()) {                          /* (one that was opening is open, or isn't, by now) */
             SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
             int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
-            for (int i = 0; i < n && asked < 3; i++) {
+            int turn = now_ms() >= again;
+            for (int i = 0; i < n && asked < 3 && turn; i++) {
                 char arg[80];
                 snprintf(arg, sizeof arg, "%u.%u.%llu", l[i].id.maj, l[i].id.min, (unsigned long long)l[i].id.ino);
                 stop_id[i] = admin_send("safe-close", arg, strlen(arg));
                 if (stop_id[i] > 0) stop_left++; else stop_id[i] = 0;
             }
             free(l);
-            if (!n || asked++ >= 3) break;
-            again = now_ms() + 2000;
+            if (!n) break;                                      /* every one is closed: nothing is waited for */
+            if (turn) { if (asked++ >= 3) break; again = now_ms() + 2000; }
         }
         struct pollfd p[2] = { { admin_fd(), POLLIN, 0 }, { efd, POLLIN, 0 } };
         poll(p, 2, 200);

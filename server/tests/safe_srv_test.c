@@ -307,7 +307,9 @@ int main(void) {
     UNTIL(sent_open);
     auto_reply = 1;
     if (write(apipe[1], "x", 1) < 0) abort();   /* its answer is on the way */
+    double stop0 = now_ms();
     safe_stop();
+    check(now_ms() - stop0 < 1000, "a sign-out waits for nothing once they are closed: %.0f ms", now_ms() - stop0);
     check(!nopen && sent_close == 1, "closed at the end (%d open, %d asked)", nopen, sent_close);
 
     check(!bad_json, "%d answers were not JSON", bad_json);
