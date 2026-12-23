@@ -12,6 +12,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A full-screen video or game no longer ends the session (#573).** With one display, a full-screen app's own buffer
+  goes straight to the screen, without composing. When that buffer left the screen, lord-server closed its GEM handle
+  with its own ioctl. The kernel keeps one handle per buffer and DRM file, without counting its users, and GBM and EGL
+  work on that same file: the handle was also the one of Mesa's texture of the buffer. The next frame that composed the
+  buffer (a menu or a notice over the video, or leaving the full screen) named a handle that was gone, and
+  Mesa's driver called `abort()`: the session ended with SIGABRT and the login screen came back. A new buffer could
+  also be given the old one's number and be taken for it. Now the buffer is imported through GBM, which shares
+  Mesa's own count (`scan_import` in `server/src/gpu/gpu.c`); `kms_prime_import` and `kms_close_handle` are gone.
+  Every version up to 0.8.10.3 has the bug. Reproduced without a screen on an Intel UHD 630 and a Radeon RX 580: both
+  drivers aborted before the change and neither does after it. The report is from an Intel HD 4000 (Ivy Bridge), which
+  we don't have: its driver (crocus) aborts in the same place in Mesa's source, but it hasn't been tried there.
+- **A page flip the driver refuses for a full-screen buffer is composed (#573).** The buffer was given back twice (by
+  `present` and by `wl_try_scanout`), so lord-server freed it while it was in use, which glibc also ends with an abort.
+  Now a refusal at any step (the import, `ADDFB2`, the flip) leaves the buffer with its app and the same frame is
+  composed. The log says once what was refused and why (`gpu: direct scanout refused by the driver …`), and buffers of
+  that size, format, modifier and stride are composed from then on instead of being tried on every frame; a passing
+  reason (the display busy, no memory, the session in the background) is tried again.
+  Tests: `build/scanout-test` (new, in `make test`: the real `gpu.c` and `kms.c` against a model of the kernel's
+  handles and of GBM, with each step failing), and the same program on each render node with the real Mesa, offscreen,
+  in `tests/run_suites.sh`.
 - **Settings → Appearance: the style in use stays at the top until you apply another (#587).** Picking a card put that
   style in the panel at the top, so the one in use, and its Style Settings, couldn't be reached without leaving the page.
   Now the panel at the top is always the style in use, and the picked one is only in the bar under the page, which has
