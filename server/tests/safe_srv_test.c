@@ -138,8 +138,8 @@ int main(void) {
     int fd = open(file, O_RDWR | O_CREAT, 0600);
     if (fd < 0 || ftruncate(fd, 1 << 30)) return 1;
     close(fd);
-    /* one that an earlier session left open, which closes on lock: the screen locks before lord-vault has said which one it is,
-     * and so before its choices are known */
+    /* one that an earlier session left open, and what it closes for: a choice of its own, which lord-vault has to say which safe
+     * it is to find. The screen locks before it has answered, and its answer is that it can't: it closes all the same */
     char dir[2][200], conf[256];
     snprintf(dir[0], sizeof dir[0], "%s/.config", home); snprintf(dir[1], sizeof dir[1], "%s/.config/lordos", home); snprintf(conf, sizeof conf, "%s/.config/lordos/safes.json", home);
     FILE *cf = mkdir(dir[0], 0700) || mkdir(dir[1], 0700) ? NULL : fopen(conf, "w");
@@ -148,6 +148,7 @@ int main(void) {
     fclose(cf);
     fresh();
     now_open();
+    snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
     gate = 1;
     check(!safe_start(say) && in_use_set, "start");
     UNTIL(in_vault);
@@ -155,7 +156,34 @@ int main(void) {
     check(!sent_close && safe_closing() > 0, "its choices aren't known yet: it counts as closing");
     gate = 0;
     UNTIL(sent_close);
-    check(sent_close == 1, "closed once they are known");
+    check(sent_close == 1, "they can't be known: closed");
+    busy = 1;                                   /* something uses it: it stays, still with no choices known */
+    if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+    static const char *const both[] = { "lock", "sleep" };
+    for (int m = 0; m < 2; m++) {
+        fresh();
+        busy = 1;
+        check(safe_moment(both[m]) == 1, "%s, later: it is closed too", both[m]);
+        UNTIL(sent_close);
+        if (sent_close) { root_says(); UNTIL(saw("0:left ")); }
+        check(saw("0:left ") && !safe_closing(), "%s: %s", both[m], last_json);
+    }
+    /* it is asked again, not all the time, until it is known; and from then on the person's choices are the ones that count */
+    fresh();
+    snprintf(vault_rep, sizeof vault_rep, "{\"error\":\"failed\"}");
+    double t0 = now_ms(), w0 = safe_timeout(t0);
+    check(w0 >= 0 && w0 <= 60000, "the loop wakes up for it: %.0f ms", w0);
+    int asks = 0;
+    for (double x = 0; x < 600000; x += 1000) { vault_req[0] = 0; safe_tick(t0 + x); pump(3); asks += vault_req[0] != 0; }
+    check(asks >= 2 && asks < 60, "asked again %d times in 10 minutes", asks);
+    fresh();
+    vault_req[0] = 0;
+    for (double x = 600000; x < 1200000 && !vault_req[0]; x += 1000) { safe_tick(t0 + x); pump(3); }
+    pump(20);
+    check(vault_req[0] != 0, "and again");
+    check(!safe_moment("sleep") && !safe_closing(), "it doesn't close on sleep: that is what was chosen");
+    check(safe_moment("lock") == 1, "it closes on lock");
+    UNTIL(sent_close);
     if (sent_close) { root_says(); UNTIL(saw("0:closed ")); }
     check(saw("0:closed ") && strstr(last_json, "\"why\":\"lock\"") && !nopen && !safe_closing(), "%s", last_json);
     fresh();

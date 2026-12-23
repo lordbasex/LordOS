@@ -725,6 +725,9 @@ Found with a real kernel:
   use: then it can't close, and the person is told once.
 - **If lord-server dies**, its safes stay open. The next session of that person finds them, lists them and closes them as its own.
   Between one and the other nothing does (16.12 d, not approved).
+- **One found open whose choices aren't known yet:** they are kept by the safe's id, which `lord-vault` reads from its header. A lock or
+  a sleep that comes before the answer waits for it; if there is no answer, the safe is closed, whatever was chosen. It is asked
+  again after 10 seconds, then twice as long each time up to 5 minutes, and from then on the person's choices count.
 
 ### 17.4 What isn't written outside
 

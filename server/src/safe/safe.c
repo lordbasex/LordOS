@@ -87,7 +87,8 @@ typedef struct Msg { struct Msg *next; int type, op, fd, id; char what[12]; char
 static Msg *mhead, *mtail;
 
 /* the safes this session knows by path: their id in the header, and how they are being used */
-typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held; uint64_t io; double io_at, look_at; } Known;
+/* uuid: "" until lord-vault has read it; asked again at ask_at, ask_ms after the last time */
+typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held; uint64_t io; double io_at, look_at, ask_at, ask_ms; } Known;
 static Known known[SAFECONF_MAX];
 static int nknown;
 
@@ -669,7 +670,8 @@ static char *done_json(const Op *o) {
 }
 
 static int close_for(Known *k, const char *why);
-static int moment_closes(const char *uuid, const char *why) { const SafeConf *c = safeconf_get(uuid); return !strcmp(why, "sleep") ? c->sleep : c->lock; }
+/* one whose choices can't be known (no uuid) closes: left open is what the person may have asked not to happen */
+static int moment_closes(const char *uuid, const char *why) { const SafeConf *c = safeconf_get(uuid); return !uuid[0] || (!strcmp(why, "sleep") ? c->sleep : c->lock); }
 enum { MUST_LOCK = 1, MUST_SLEEP = 2 };
 
 static void ended(Op *o, const char *what, char *json) {
@@ -700,7 +702,7 @@ static void ended(Op *o, const char *what, char *json) {
     if (ok && !o->silent) json = mine = done_json(o);
     if (!o->silent) say(o->id, held ? "error" : what, json);
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
-    int must = (ok || o->what == SAFE_INFO) && k && k->open ? o->must : 0;     /* (choices that can't be read are the default ones) */
+    int must = (ok || o->what == SAFE_INFO) && k && k->open ? o->must : 0;     /* (no answer: moment_closes) */
     explicit_bzero(&o->ans, sizeof o->ans);
     o->used = 0;
     /* the screen was locked or the computer is going to sleep, and it was opening then */
@@ -795,14 +797,23 @@ static int close_for(Known *k, const char *why) {
     return begin(&r, why, 1, &k->id) > 0;
 }
 
-/* What is on its way when it happens: a request that root doesn't have yet is stopped (a password being tried, a security key
- * waited for, ways being changed: nobody is there to go on with it); one that root is opening can't be, and is closed as soon as
- * it is open. One that an earlier session left open and whose choices aren't known yet (lord-vault is reading its id) waits for
- * them. Then the ones that are open. */
+/* lord-vault is reading which one it is */
 static int unknown_yet(const Known *k) {
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_INFO && !strcmp(ops[i].path, k->path)) return !k->uuid[0];
     return 0;
 }
+/* 10 s after it failed, then twice as long each time, up to 5 minutes */
+static void ask_uuid(Known *k, double now) {
+    k->ask_ms = k->ask_ms ? (k->ask_ms < 150000 ? k->ask_ms * 2 : 300000) : 10000;
+    k->ask_at = now + k->ask_ms;
+    SafeReq r = { .what = SAFE_INFO, .path = k->path };
+    begin(&r, NULL, 1, NULL);
+}
+
+/* What is on its way when it happens: a request that root doesn't have yet is stopped (a password being tried, a security key
+ * waited for, ways being changed: nobody is there to go on with it); one that root is opening can't be, and is closed as soon as
+ * it is open. One that an earlier session left open and whose choices aren't known yet (lord-vault is reading its id) waits for
+ * them. Then the ones that are open. */
 int safe_moment(const char *why) {
     int n = 0, sleep = !strcmp(why, "sleep");
     for (int i = 0; i < OPS_MAX; i++) {
@@ -837,6 +848,7 @@ double safe_timeout(double now) {
     for (int i = 0; i < nknown; i++) {
         if (known[i].held) SOONER(now + GONE_MS);
         if (known[i].open && safeconf_get(known[i].uuid)->idle) SOONER(known[i].look_at);
+        if (known[i].open && !known[i].uuid[0] && !unknown_yet(&known[i])) SOONER(known[i].ask_at);
     }
 #undef SOONER
     return best;
@@ -852,6 +864,7 @@ void safe_tick(double now) {
             held_at = now;
             if (!safelist_find(&k->id, NULL)) { k->held = 0; fprintf(stderr, "safes: the one that was held is closed now\n"); tell("closed", k->path, "late", NULL); }
         }
+        if (k->open && !k->uuid[0] && now >= k->ask_at && !unknown_yet(k)) ask_uuid(k, now);
         int idle = k->open ? safeconf_get(k->uuid)->idle : 0;
         if (!idle || now < k->look_at) continue;
         k->look_at = now + 30000;
@@ -886,8 +899,7 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
         Known *k = l[i].mount[0] && l[i].file[0] ? known_add(l[i].file, &l[i].id) : NULL;
         if (!k) continue;
         k->open = 1;
-        SafeReq r = { .what = SAFE_INFO, .path = k->path };
-        begin(&r, NULL, 1, NULL);
+        ask_uuid(k, now_ms());
     }
     if (n) fprintf(stderr, "safes: %d open from an earlier session\n", n);
     free(l);
