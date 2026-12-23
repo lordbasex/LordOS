@@ -340,6 +340,7 @@ int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const c
     VHeader mine = v->h;                          /* the caller's key, for a FIDO2 one: looking at the folder reads the slots there */
     memset(&v->h, 0, sizeof v->h);
     vault_probe(v);
+    if (v->placed) return VF_EEXIST;              /* where the person chose: never written over from here (vkdbx.c, vplace.c) */
     /* one that can't be opened just now (its permissions, too many files) is there too */
     struct stat st;
     if (!replace && (v->exists || !fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)) return VF_EEXIST;

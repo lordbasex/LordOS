@@ -74,3 +74,10 @@ build/vplace-test: tests/vplace_test.c $(VPLACE_SRC) src/vault/vplace.h src/vaul
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -DVPLACE_TEST -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/vplace_test.c $(VPLACE_SRC) -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/vplace-test
+# a vault made with a security key (simulated), and a touch that comes late
+VFT_SRC := $(filter-out src/vault/vault.c src/vault/ctap2.c src/vault/p256.c src/vault/cbor.c,$(LV_SRC))
+build/vault-fido-test: tests/vault_fido_test.c $(LV_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o $(VAULT_HDR)
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_fido_test.c $(VFT_SRC) build/obj/vault/monocypher.o build/obj/vault/vstb.o build/obj/vault/lists.o -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/vault-fido-test
