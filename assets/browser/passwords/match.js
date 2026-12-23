@@ -19,7 +19,8 @@ export function parseOrigin(text) {
   const host = u.hostname;
   if (!host || host.length > 253 || host.endsWith('.') || host.startsWith('.') || host.includes('..')) return null;
   const https = u.protocol === 'https:';
-  return { origin: u.origin, https, host, port: u.port || (https ? '443' : '80'), plain: !u.port };
+  // shown: what the person reads, with everything that makes it another place
+  return { origin: u.origin, https, host, port: u.port || (https ? '443' : '80'), plain: !u.port, shown: `${https ? '' : 'http://'}${u.host}` };
 }
 
 // What the person has written in an entry's website field. People write "example.com" as often as an address: with no
@@ -98,8 +99,8 @@ function wayOut(text, page, siteOf) {
   if (/^javascript:/i.test(text)) return '';                      // sends nothing by itself; a page that runs scripts needs no form
   const target = parseOrigin(text);
   if (!target) return text.slice(0, 40);
-  if (page.https && !target.https) return `http://${target.host}`;
-  return target.origin === page.origin || sameSite(target.origin, page.origin, siteOf) ? '' : target.host;
+  if (page.https && !target.https) return target.shown;
+  return target.origin === page.origin || sameSite(target.origin, page.origin, siteOf) ? '' : target.shown;
 }
 
 export function verdict(page, declared, siteOf) {

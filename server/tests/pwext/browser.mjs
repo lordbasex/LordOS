@@ -208,8 +208,9 @@ async function firefox() {
 
 // ---- what is tried ----
 const WWW = 'https://www.example.com';
+let b;
 async function run() {
-  const b = which === 'firefox' ? await firefox() : await chromium();
+  b = which === 'firefox' ? await firefox() : await chromium();
   const pic = async (name) => { if (out) { await sleep(150); await b.shot(path.join(out, `${name}-${b.name}${dark ? '-oscuro' : ''}.png`)); } };
   const val = (id) => b.ev(`document.getElementById('${id}').value`);
   const focus = async (id) => {
@@ -413,6 +414,21 @@ async function run() {
   await b.accept?.(); await sleep(900);
   eq('updated in place', getState().logins.filter((l) => l.user === 'ana@example.com').map((l) => l.password), ['Cambiada-2']);
 
+  // the same user name kept for another host of the site: named, and kept apart by its main button
+  setState({});
+  await b.nav(`${WWW}/two-forms`); await focus('u'); await b.type('ana'); await focus('p'); await b.type('Otra-3'); await b.key('Enter');
+  await until(() => b.ev('document.title === "Home"')); await sleep(1200);
+  r = await menuBox();
+  if (r) await b.click(r[2] - 40, r[3] - 26);
+  const which2 = await b.accept(out && path.join(out, `otra-guardada-${b.name}${dark ? '-oscuro' : ''}.png`)); await sleep(900);
+  if (b.name === 'chromium') eq('the popup names the host it was kept for', which2.includes('accounts.example.com'), true);
+  eq('kept apart, the other as it was', getState().logins.filter((l) => l.user === 'ana').map((l) => l.password), ['demo-Three-3', 'Otra-3']);
+
+  // two forms: the login goes to the one the person was in
+  setState({});
+  await b.nav(`${WWW}/two-forms`); await openMenu('p2'); await b.key('Enter'); await sleep(500); await b.accept();
+  eq('of two forms, the one that was chosen', [await val('p'), await val('p2')], ['', 'demo-One-1']);
+
   // the popup
   setState({});
   await b.nav(`${WWW}/login`);
@@ -432,7 +448,7 @@ async function run() {
 }
 
 let code = 1;
-try { await run(); code = bad ? 1 : 0; } catch (e) { console.log(`✗ stopped: ${e.stack}`); }
+try { await run(); code = bad ? 1 : 0; } catch (e) { console.log(`✗ stopped: ${e.stack}`); if (out) await b?.shot(path.join(out, `detenido-${which}.png`)).catch(() => {}); }
 console.log(`${code ? '✗' : '✓'} pwext-browser ${which}: ${n - bad}/${n}`);
 proc?.kill(); tls.close(); plain.close();
 await sleep(500);

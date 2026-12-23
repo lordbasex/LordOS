@@ -18,7 +18,7 @@
     button { all: unset; box-sizing: border-box; cursor: default; font: inherit; color: inherit; }
     button:focus-visible { outline: 2px solid var(--accent, #0a84ff); outline-offset: 1px; }
     svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-    .dim { color: var(--dim); } .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
+    .dim { color: var(--dim); } .cut { overflow-wrap: anywhere; }`;
 
   const h = pw.h = (tag, cls, ...kids) => {
     const e = document.createElement(tag);
@@ -73,6 +73,7 @@
     .box { width: 320px; max-width: calc(100vw - 16px); padding: 6px; }
     .head { display: flex; align-items: center; gap: 7px; padding: 5px 8px 7px; color: var(--dim); font-size: 12px; }
     .head svg { color: var(--accent); flex: none; } .head .cut { flex: 1; }
+    /* names and addresses are never cut short: what isn't seen can't be agreed to */
     .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 8px; min-height: 42px; }
     .row:hover, .row:focus-visible { background: var(--hover); } .row > svg { flex: none; color: var(--accent); }
     .row > div { flex: 1; min-width: 0; } .row b { display: block; font-weight: 600; } .row span { font-size: 12px; }

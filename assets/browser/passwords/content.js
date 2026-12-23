@@ -19,6 +19,7 @@
   let key = null;                   // { field, group, layer, place }
   let menu = null;
   let card = null;
+  let chosen = null;                // the form a login was picked in, while the popup asks about it
 
   const fieldsOf = (g) => [g.user, g.password, g.code, ...g.fresh].filter(Boolean);
   const groupOf = (el) => found.find((g) => fieldsOf(g).includes(el)) || null;
@@ -79,7 +80,7 @@
     let actions = actionsOf(g);
 
     const load = async () => {
-      const r = await send('menu', { actions });
+      const r = await send('menu', { actions, what: g.kind === 'code' ? 'code' : 'login' });
       const head = { head: r.host || location.host };
       const v = r.verdict;
       if (v && v.place === 'foreign') { show([head, { note: msg('foreign', r.host) }]); return; }
@@ -97,10 +98,10 @@
     };
 
     // Only a login of this very address may come back at once; the rest is asked in the toolbar's popup (background.js).
-    const pick = (l, what) => async () => {
+    const pick = (r0, button) => async () => {
       if (!same(actionsOf(g), actions)) { actions = actionsOf(g); load(); return; }           // changed since it was read: judged again
-      const r = await send('fill', { id: l.id, kind: l.kind, what, actions });
-      if (r.outside) { if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
+      const r = await send('fill', { sheet: r0.sheet, button, actions });
+      if (r.outside) { chosen = g; if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
       const bad = r.error || put(g, r, actions);
       if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
     };
@@ -108,7 +109,7 @@
     const rows = (r, head) => {
       const out = [head];
       const what = g.kind === 'code' ? 'code' : 'login';
-      if (!r.https && !/^(localhost|127\.|\[::1\])/.test(r.host)) out.push({ note: msg('plainPage') });
+      if (!r.https && !/^http:\/\/(localhost|127\.|\[::1\])/.test(r.host)) out.push({ note: msg('plainPage') });
       if (g.fresh.length) {
         out.push({ row: { icon: 'dice', title: msg('suggest'), sub: msg('suggestSub'), run: async () => {
           const s = await send('generate');
@@ -117,7 +118,7 @@
             { label: msg('back'), run: () => show(rows(r, head)) },
             { label: msg('usePassword'), main: true, run: () => {
               const now = still(g);
-              if (!now) { show([head, { text: oops('moved') }]); return; }
+              if (!now || !same(actionsOf(now), actions)) { show([head, { text: oops('moved') }]); return; }
               for (const f of now.fresh) if (f.type === 'password') type(f, s.password);
               closeMenu();
             } }] }]);
@@ -126,9 +127,10 @@
       }
       const usable = r.logins.filter((l) => what !== 'code' || l.code);
       for (const l of usable) {
+        const button = `l${r.logins.indexOf(l)}`;
         const title = l.user || l.title, sub = l.user ? l.title : l.host;
         if (l.kind === 'insecure') out.push({ row: { icon: 'lock', title, sub: msg('insecure'), off: true, dim: true } });
-        else out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title, sub: l.kind === 'site' ? msg('savedFor', l.host) : sub, run: pick(l, what) } });
+        else out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title, sub: l.kind === 'site' ? msg('savedFor', l.host) : sub, run: pick(r, button) } });
       }
       if (!usable.length) out.push({ text: msg(what === 'code' ? 'noCodes' : 'noLogins') });
       out.push({ line: true }, openRow);
@@ -220,12 +222,12 @@
     // nothing is kept from here: the button takes the question to the toolbar's popup
     card = pw.card([
       { head: msg('name') },
-      { text: o.status === 'changed' ? msg('askUpdate') : msg('askSave') },
+      { text: msg('askSave') },
       { row: { icon: 'user', title: o.user || msg('noUser'), sub: o.host, off: true } },
       { acts: [
-        { label: msg('notNow'), run: () => { send('dismiss'); done(); } },
-        { label: msg(o.status === 'changed' ? 'updateMore' : 'saveMore'), main: true, run: async () => {
-          const r = await send('review');
+        { label: msg('notNow'), run: () => { send('dismiss', { id: o.id }); done(); } },
+        { label: msg('saveMore'), main: true, run: async () => {
+          const r = await send('review', { id: o.id });
           if (r.opened || r.error) done(); else card?.set([{ head: msg('name') }, { text: msg('confirmOutside') }, { acts: [{ label: msg('close'), run: done }] }]);
         } },
       ] },
@@ -244,7 +246,8 @@
       return false;
     }
     if (m.t === 'pick') {
-      const g = target();
+      const g = m.chosen ? chosen && still(chosen) : target();
+      chosen = null;
       if (!g || (m.what === 'code') !== (g.kind === 'code')) { reply({ error: 'not-found' }); return false; }
       const actions = actionsOf(g);
       send('picked', { nonce: m.nonce, actions }).then((r) => {

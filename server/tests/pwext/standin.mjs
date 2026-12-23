@@ -1,6 +1,7 @@
 // standin.mjs — a stand-in for LordOS, for the extension's tests only. It answers the closed list of
 // docs/PASSWORDS-BROWSER.md from a list of invented logins in memory. It is not the native host and no part of it goes in a
 // package: the real one, its consent prompts and lord-vault's side need the maintainer's approval first.
+import { createHash } from 'node:crypto';
 import { best } from '../../../assets/browser/passwords/match.js';
 
 // the registrable domains of the invented sites; the browser has the real list (chrome.publicSuffix)
@@ -13,6 +14,9 @@ export function siteOf(host) {
   }
   return '';
 }
+
+// an entry's mark: changes with anything in it
+const rev = (l) => createHash('sha256').update(JSON.stringify([l.user, l.password, l.urls])).digest('hex').slice(0, 16);
 
 export function standin(state) {
   const { logins, never = [] } = state;
@@ -27,24 +31,33 @@ export function standin(state) {
     fill: (q) => {
       const l = s.logins.find((x) => x.id === q.id);
       const kind = l && kindOf(l, q.origin);
-      if (!l) return { error: 'not-found' };
+      if (!l) return { error: 'mismatch' };
+      if (q.seen.user !== l.user || q.seen.host !== host(l) || q.seen.kind !== kind) return { error: 'mismatch' };
       if (kind !== 'exact' && !(kind === 'site' && (q.how === 'once' || q.how === 'always'))) return { error: 'mismatch' };
+      if (q.what === 'code' && !l.code) return { error: 'mismatch' };
       if (q.how === 'always' && kind === 'site') l.urls.push(q.origin);
-      if (q.what === 'code') return l.code ? { code: l.code } : { error: 'not-found' };
+      if (q.what === 'code') return { code: l.code };
       return { user: l.user, password: l.password };
     },
     check: (q) => {
       if (s.never.includes(q.origin)) return { status: 'never' };
-      const l = s.logins.find((x) => x.user === q.user && ['exact', 'site'].includes(kindOf(x, q.origin)));
-      if (!l) return { status: 'new' };
-      return l.password === q.password ? { status: 'same' } : { status: 'changed', id: l.id };
+      const all = s.logins.filter((x) => x.user === q.user).map((l) => ({ l, kind: kindOf(l, q.origin) })).filter((x) => x.kind === 'exact' || x.kind === 'site');
+      const m = all.find((x) => x.kind === 'exact') || all[0];
+      if (!m) return { status: 'new' };
+      if (m.l.password === q.password) return { status: 'same' };
+      return { status: 'changed', match: { id: m.l.id, user: m.l.user, host: host(m.l), kind: m.kind, rev: rev(m.l) } };
     },
     save: (q) => {
       if (q.id) {
         const l = s.logins.find((x) => x.id === q.id);
-        if (!l || !kindOf(l, q.origin)) return { error: 'mismatch' };
+        const kind = l && kindOf(l, q.origin);
+        if (!l || l.user !== q.user || rev(l) !== q.rev || !(kind === 'exact' || (kind === 'site' && q.other === true))) return { error: 'mismatch' };
         l.password = q.password;
-      } else s.logins.push({ id: `n${s.logins.length}`, title: new URL(q.origin).hostname, user: q.user, password: q.password, urls: [q.origin] });
+      } else {
+        // a new one, unless there is one for this very address by now
+        if (s.logins.some((x) => x.user === q.user && kindOf(x, q.origin) === 'exact')) return { error: 'mismatch' };
+        s.logins.push({ id: `n${s.logins.length}-${s.log.length}`, title: new URL(q.origin).hostname, user: q.user, password: q.password, urls: [q.origin] });
+      }
       return { saved: true };
     },
     never: (q) => { s.never.push(q.origin); return { saved: true }; },

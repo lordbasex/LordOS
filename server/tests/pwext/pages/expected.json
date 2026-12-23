@@ -36,5 +36,6 @@
   "clipped-field": [{ "kind": "login", "user": "u", "password": "p" }],
   "clobbered-document": [{ "kind": "login", "user": "u", "password": "p" }],
   "early-listener": [{ "kind": "login", "user": "u", "password": "p" }],
-  "hidden-clobbered": []
+  "hidden-clobbered": [],
+  "two-forms": [{ "kind": "login", "user": "u", "password": "p" }, { "kind": "login", "user": "u2", "password": "p2" }]
 }

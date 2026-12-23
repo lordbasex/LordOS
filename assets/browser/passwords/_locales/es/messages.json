@@ -92,9 +92,6 @@
   "save": {
     "message": "Guardar"
   },
-  "unlockSave": {
-    "message": "Desbloquear y guardar"
-  },
   "update": {
     "message": "Actualizar"
   },
@@ -152,13 +149,19 @@
   "saveMore": {
     "message": "Guardar…"
   },
-  "updateMore": {
-    "message": "Actualizar…"
+  "thisPage": {
+    "message": "$1"
   },
-  "filling": {
-    "message": "Completando…"
+  "alreadyKept": {
+    "message": "Contraseñas ya la tiene."
   },
-  "saving": {
-    "message": "Guardando…"
+  "otherKept": {
+    "message": "Contraseñas tiene este usuario con otra contraseña, guardada para $1."
+  },
+  "saveApart": {
+    "message": "Guardar aparte"
+  },
+  "updateThat": {
+    "message": "Actualizar esa"
   }
 }

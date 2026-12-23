@@ -163,9 +163,9 @@ answer. An unknown action is an error.
 | `hello` | | `ready`, `locked`, `none` (no vault yet) or `off` |
 | `unlock` | | `ready`, or that it was cancelled. LordOS shows its prompt |
 | `logins` | the page's address | for each login that fits: its id, title, user name, the host it was saved for, `exact`, `site` or `insecure`, and whether it has a 2FA code. **No password** |
-| `fill` | the id, the address, `login` or `code`, and how: `exact` (only a login of this very address), `once` (also one of the same site) or `always` (the same, and the address is added to it) | that user name and password, or that code. The address is matched again |
-| `check` | address, user, password just typed | `new`, `changed`, `same` or `never` |
-| `save` | the same, and the id when it is a change | that it was kept. A change keeps the old password in the entry's history |
+| `fill` | the id, the address, `login` or `code`, how (`exact`: only a login of this very address; `once`: also one of the same site; `always`: the same, and the address is added to it) and what the person was shown of it: user name, host, `exact` or `site` | that user name and password, or that code. Refused if the login isn't what was shown any more |
+| `check` | address, user, password just typed | `new`, `same`, `never`, or `changed` with the entry it looks like: id, user name, host, `exact` or `site`, and a mark that changes when the entry does |
+| `save` | address, user, password. To change an entry: its id and that mark; and `other` when it is of another host of the site and the person was told | that it was kept. Refused if the entry has changed since. A change keeps the old password in the entry's history |
 | `never` | address | that it won't be offered there again. Kept in the vault, not in the browser |
 | `generate` | | a new password |
 | `open` | | opens Passwords |
@@ -244,8 +244,8 @@ has no such thing, so there nothing is filled from the page.
 
 **The popup can't be covered, but it can be opened at a bad moment,** with the person clicking fast or hitting keys in a page that asked
 for it. So nothing in it has the focus, no button answers until half a second after each drawing, any key or click before
-that starts the half second again, and held keys don't count. Each question ends with the popup closed, Cancel too.
-"Always Here" is a button of its own.
+that starts the half second again, and held keys don't count. Names and addresses are never cut short. Each question
+ends with the popup closed or another question, never with something done that the next question would have asked.
 
 When LordOS's own prompt exists and asks about that login, it takes this popup's place, so there is never one after the other.
 
@@ -254,13 +254,38 @@ When LordOS's own prompt exists and asks about that login, it takes this popup's
  │ 🔑 Contraseñas de LordOS                 │   │ 🔑 Contraseñas de LordOS                 │
  │ ¿Completar este inicio de sesión en      │   │ ¿Guardar este inicio de sesión en        │
  │ www.example.com?                         │   │ Contraseñas?                             │
- │  E  ana                                  │   │  w  nueva@example.com                    │
+ │  E  ana                                  │   │  a  ana                                  │
  │     Example Accounts                     │   │     www.example.com                      │
- │ ⚠ Este inicio de sesión se guardó para   │   │                                          │
- │   accounts.example.com…                  │   │                                          │
- │ (Cancelar) (Siempre acá) [Usar una vez]  │   │   (Nunca acá) (Ahora no) [Guardar]       │
+ │ ⚠ Este inicio de sesión se guardó para   │   │ ⚠ Contraseñas tiene este usuario con     │
+ │   accounts.example.com…                  │   │   otra contraseña, guardada para         │
+ │                                          │   │   accounts.example.com.                  │
+ │ (Cancelar) (Siempre acá) [Usar una vez]  │   │ (Ahora no) (Actualizar esa)              │
+ │                                          │   │                      [Guardar aparte]    │
  └──────────────────────────────────────────┘   └──────────────────────────────────────────┘
 ```
+
+### An approval covers what was on the screen
+
+One rule for filling, saving, updating, unlocking and remembering an address, kept in one place (`desk.js`):
+
+- Every surface with buttons, the menu in the page and the popup, is drawn from a **sheet**: a frozen picture of what it says, with a
+  random number, and behind each button the exact action, kept in the background. A press sends the number and the
+  button's name, nothing else. It can't mean anything that wasn't drawn.
+- A sheet is good for one press. A newer one, or any change in what it was made from, makes it worthless: "nothing was
+  done", and asked again.
+- What is being looked at doesn't change: a password typed while the popup asks about another waits its turn.
+- **LordOS checks it too.** `fill` carries what was shown and `save` the entry's mark, so an entry edited somewhere else in between
+  isn't given or overwritten.
+- **Unlocking only unlocks.** Afterwards the question is asked as things are then: "save" never turns into "overwrite".
+- An entry of another host of the site is named, and keeping the new one apart is the main button.
+
+It is tested as a property, not case by case: `pwext_approval_test.mjs` plays random sequences of pages loading, forms changing,
+passwords typed, the vault locked, unlocked and edited from elsewhere, time passing, and a person pressing buttons, late
+ones and gone ones too. After each event it checks that a password reached a page, or the vault changed, only by a press
+and exactly as that button's screen said.
+
+The program and `lord-vault` must keep the same rule: LordOS's own prompts are drawn from such a sheet, and the answer carries its
+number.
 
 ### What the page can change under us
 
@@ -348,7 +373,7 @@ wrong password leaves it there), a card at the top corner:
 
 **Guardar…** takes the question to the toolbar's popup, where it is answered. A changed password says "¿Actualizar la contraseña
 guardada…?" and changes that entry. The value waits at most a minute in
-the extension's memory, never on disk. If it was typed inside another site's page, only the popup offers it. A browser
+the extension's memory (longer only while the popup is showing it), never on disk. If it was typed inside another site's page, only the popup offers it. A browser
 that shuts the extension's background down in that minute loses the offer, not the password the person typed.
 
 **A new password.** In a new account's or a change's field the menu starts with "Sugerir una contraseña segura", shows it and
@@ -512,7 +537,7 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 
 ## The code that exists
 
-`assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,300 lines of JavaScript.
+`assets/browser/passwords/`: Manifest V3, one manifest for both browsers, no library, no build step, about 1,400 lines of JavaScript.
 
 | File | What |
 |---|---|
@@ -520,6 +545,7 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 | `detect.js` | Which fields are a sign-in, a new account, a change or a code; what is visible |
 | `guard.js` | The layer our menu is in, and whether a click on it is the person's |
 | `ui.js`, `content.js` | The key, the menu and the card; filling and noticing a sign-in |
+| `desk.js` | The sheets: what was shown, and the only way to act on it; pure |
 | `background.js`, `host.js` | Who may ask for what; the closed list and its answers |
 | `popup.*` | The toolbar's popup, where every question is answered |
 | `_locales/` | en, es, pt |
@@ -535,16 +561,18 @@ cd server
 node tests/pwext_match_test.mjs        # the rules, with hostile addresses
 node tests/pwext_detect_test.mjs       # detection over the fixture pages; permissions, forbidden calls, texts
 node tests/pwext_background_test.mjs   # who gets what: frames, forged senders, look-alikes, saving, locked, nonsense answers
+node tests/pwext_approval_test.mjs     # an approval covers only what was on the screen, over random events (PWEXT_RUNS, PWEXT_SEED)
 # on a test VM with chromium, firefox-esr, openssl, Xvfb, a window manager and xdotool (never a person's computer):
 node --experimental-websocket tests/pwext/browser.mjs chromium /tmp/pictures es
 DISPLAY=:7 node --experimental-websocket tests/pwext/browser.mjs firefox /tmp/pictures es dark
 ```
 
-The first three run in `make -C server test`. `tests/pwext/standin.mjs` is the stand-in for LordOS: invented logins, no part of it
+The first four run in `make -C server test`. `tests/pwext/standin.mjs` is the stand-in for LordOS: invented logins, no part of it
 in any package.
 
 **Results, 2026-12-23** (Debian 13.7 VM, 4 vCPUs, Chromium 156.0.8078.159 headless, Firefox ESR 153.9.0 under Xvfb): matching
-110 checks, detection 478, background 102; in the browsers, 60 in Chromium and 50 in Firefox, all passing, in light and dark.
+110 checks, detection 485, background 123, and the approval rule over 10,000 random sequences of 40 events with each of three seeds;
+in the browsers, 63 in Chromium and 52 in Firefox, all passing, in light and dark.
 The browser runs found what the node tests couldn't: the key and the menu raising each other forever, a form whose field
 is named `elements` hiding where it sends, the offer to save lost when the next page loaded before LordOS answered, and
 our own menu counting as a cover over the second password field. A first review found four ways around the checks (a harmless
@@ -553,7 +581,9 @@ of the family gave three others (a form changed after the menu opened, a field c
 A second one found
 the question itself weak (one bad address shown out of several, a "yes" that covered what couldn't be read, keys steered into
 it, "remember" not said), which led to [one verdict and one place to answer](#one-verdict-one-place-to-answer), and we found that
-a frame deep enough lost the outermost, hostile, page around it. Each has a check that fails on the code before it.
+a frame deep enough lost the outermost, hostile, page around it. A third found three ways an answer could cover more than its question, which
+led to [the sheets](#an-approval-covers-what-was-on-the-screen); reviewing the rest with that rule we found that in a page with
+two forms the popup filled the likeliest one, not the one the person was in, and that long names were cut. Each has a check that fails on the code before it.
 
 **Known gaps.** In Firefox the menu inside another site's frame wasn't seen in the test (the driver's clicks didn't reach the frame); that
 nothing is filled there is checked in the background's test. In the test's Xvfb the keyboard didn't reach Firefox's popup, so choosing there without the pointer is

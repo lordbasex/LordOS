@@ -92,9 +92,6 @@
   "save": {
     "message": "Salvar"
   },
-  "unlockSave": {
-    "message": "Desbloquear e salvar"
-  },
   "update": {
     "message": "Atualizar"
   },
@@ -152,13 +149,19 @@
   "saveMore": {
     "message": "Salvar…"
   },
-  "updateMore": {
-    "message": "Atualizar…"
+  "thisPage": {
+    "message": "$1"
   },
-  "filling": {
-    "message": "Preenchendo…"
+  "alreadyKept": {
+    "message": "Senhas já a tem."
   },
-  "saving": {
-    "message": "Salvando…"
+  "otherKept": {
+    "message": "Senhas tem este usuário com outra senha, salva para $1."
+  },
+  "saveApart": {
+    "message": "Salvar à parte"
+  },
+  "updateThat": {
+    "message": "Atualizar essa"
   }
 }

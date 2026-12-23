@@ -42,101 +42,47 @@ const h = (tag, cls, ...kids) => {
   for (const k of kids) if (k) e.append(k);
   return e;
 };
-const button = (label, run, primary) => { const b = h('button', primary ? 'act main' : 'act', label); b.addEventListener('click', run); return b; };
 const send = async (t, more) => { try { return (await api.runtime.sendMessage({ t, tab, ...more })) || {}; } catch { return { error: 'unavailable' }; } };
-
-const WHY = { unavailable: 'errUnavailable', none: 'errNone', off: 'errOff', denied: 'errDenied', mismatch: 'errDenied', busy: 'errBusy', moved: 'errMoved', cancelled: 'errCancelled', 'not-found': 'errNoForm' };
-const oops = (e) => msg(WHY[e] || 'errUnavailable');
-// every drawing takes the focus away from whatever had it and starts the wait again
-const say = (...kids) => { main.replaceChildren(...kids.filter(Boolean)); document.activeElement?.blur?.(); settle(); };
+const words = (w) => (w[0] === 'plain' ? w[1] : msg(...w));
 const bye = () => window.close();
-const failed = (e) => say(h('p', '', oops(e)), h('div', 'acts', button(msg('close'), bye)));
 
 let tab = -1;
 
-const face = (name) => h('span', 'avatar', (name || '?').slice(0, 1));
-const lines = (a, b) => h('div', '', h('b', '', a), h('small', '', b));
+// every drawing takes the focus away from whatever had it and starts the wait again
+const draw = (...kids) => { main.replaceChildren(...kids.filter(Boolean)); document.activeElement?.blur?.(); settle(); };
 
-// One question at a time: what, about whom, what to know before, and its buttons. After any of them the popup is gone.
-function question(what, who, notes, buttons) {
-  say(h('p', '', what), h('div', 'row', face(who[1] || who[0]), lines(...who)), ...notes.filter(Boolean).map((n) => h('div', 'note', n)), h('div', 'acts', ...buttons.filter(Boolean)));
-}
-
-const unfit = (v) => (v.why === 'away' ? msg('sendsTo', v.to.join(', ')) : msg('sendsUnknown'));
-
-function pick(f, l, what, how) {
-  return async () => {
-    say(h('p', '', msg('filling')));
-    const r = await send('pick', { frame: f.frame, origin: f.origin, id: l.id, what, how });
-    if (r.error) failed(r.error); else bye();
+// A screen comes whole from background.js with its sheet's number. A press sends back that number and the button's name,
+// never what was on it, and is followed by the end or by another screen.
+function show(s) {
+  if (s.done) { bye(); return; }
+  if (s.error || !s.sheet) { draw(h('p', '', msg('errUnavailable'))); return; }
+  const press = (button) => async () => {
+    if (button === 'close') { bye(); return; }
+    draw(h('p', '', msg('loading')));
+    show(await send('press', { sheet: s.sheet, button }));
   };
-}
-
-function askFill(f, l, what) {
-  const other = l.kind === 'site';
-  question(msg('confirmFill', f.host), [l.user || l.title, l.title], [
-    f.verdict.place === 'foreign' && msg('insideOther', f.host),
-    other && msg('otherHost', l.host, f.host),
-  ], [
-    button(msg('cancel'), async () => { await send('drop'); bye(); }),
-    other && button(msg('alwaysHere'), pick(f, l, what, 'always')),
-    button(msg(other ? 'useOnce' : 'fill'), pick(f, l, what, other ? 'once' : 'exact'), true),
-  ]);
-}
-
-function askSave(o) {
-  const act = (name) => async () => {
-    say(h('p', '', msg(o.status === 'locked' && name === 'save' ? 'unlocking' : 'saving')));
-    const r = await send('answer', { act: name });
-    if (r.error) failed(r.error); else bye();
-  };
-  const changed = o.status === 'changed';
-  question(msg(changed ? 'askUpdate' : 'askSave'), [o.user || msg('noUser'), o.host], [o.status === 'locked' && msg('lockedSave')], [
-    !changed && button(msg('never'), act('never')),
-    button(msg('notNow'), act('dismiss')),
-    button(msg(changed ? 'update' : o.status === 'locked' ? 'unlockSave' : 'save'), act('save'), true),
-  ]);
-}
-
-function row(f, l) {
-  const what = f.form === 'code' ? 'code' : 'login';
-  const kids = [face(l.title || l.user), lines(l.user || l.title, l.kind === 'site' ? msg('savedFor', l.host) : l.kind === 'insecure' ? msg('insecure') : l.title)];
-  if (l.kind === 'insecure' || f.form === 'none' || !f.verdict.send) return h('div', 'row off', ...kids);
-  const b = h('button', 'row', ...kids);
-  b.addEventListener('click', l.kind === 'exact' && f.verdict.place !== 'foreign' ? pick(f, l, what, 'exact') : () => askFill(f, l, what));
-  return b;
-}
-
-async function draw() {
-  say(h('p', '', msg('loading')));
-  const s = await send('state');
-  // opened by a pick or a card in the page: only that question
-  if (s.proposal?.ask === 'fill' && s.state === 'ready') {
-    const f = s.frames.find((x) => x.frame === s.proposal.frame && x.origin === s.proposal.origin);
-    const l = f?.logins.find((x) => x.id === s.proposal.id && x.kind !== 'insecure');
-    if (l && f.verdict.send) askFill(f, l, s.proposal.what); else failed('moved');
-    return;
-  }
-  if (s.offer) { askSave(s.offer); return; }
-  const out = [];
-  if (s.state === 'locked') {
-    out.push(h('p', '', msg('locked')), h('div', 'acts', button(msg('unlock'), async () => { say(h('p', '', msg('unlocking'))); const r = await send('unlock'); if (r.error) failed(r.error); else draw(); }, true)));
-  } else if (s.state !== 'ready') out.push(h('p', '', oops(s.state)));
-  else if (!s.frames.length) out.push(h('p', '', msg('noPage')));
+  const face = (name) => h('span', 'avatar', (name || '?').slice(0, 1));
+  const lines = (a, b) => h('div', '', h('b', '', a), h('small', '', b));
+  const acts = s.buttons && h('div', 'acts', ...s.buttons.map((b) => { const e = h('button', b.main ? 'act main' : 'act', msg(b.text)); e.addEventListener('click', press(b.button)); return e; }));
+  if (s.say) draw(h('p', '', words(s.say)), acts);
+  else if (s.ask) draw(h('p', '', words(s.ask)), h('div', 'row', face(s.who[0] || s.who[1]), lines(s.who[0] || msg('noUser'), s.who[1])), ...s.notes.map((n) => h('div', 'note', words(n))), acts);
   else {
-    for (const f of s.frames) {
-      out.push(h('h2', '', f.frame === 0 ? f.host : msg('insidePage', f.host)));
-      if (f.form !== 'none' && !f.verdict.send) out.push(h('div', 'note', unfit(f.verdict)));
-      const list = f.logins.filter((l) => f.form !== 'code' || l.code);
-      for (const l of list) out.push(row(f, l));
-      if (!list.length) out.push(h('p', '', msg(f.form === 'code' ? 'noCodes' : 'noLogins')));
-      else if (f.form === 'none') out.push(h('p', '', h('small', '', msg('noForm'))));
-    }
+    draw(...s.list.flatMap((g) => [
+      h('h2', '', words(g.head)),
+      g.note && h('div', 'note', words(g.note)),
+      ...g.rows.map((r) => {
+        const e = h(r.button ? 'button' : 'div', r.button ? 'row' : 'row off', face(r.face), lines(r.name, words(r.detail)));
+        if (r.button) e.addEventListener('click', press(r.button));
+        return e;
+      }),
+      g.empty && h('p', '', h('small', '', words(g.empty))),
+    ]));
   }
-  say(...out);
 }
 
 open.addEventListener('click', async () => { await send('open'); bye(); });
+draw(h('p', '', msg('loading')));
 const [t] = await api.tabs.query({ active: true, currentWindow: true });
 tab = t ? t.id : -1;
-draw();
+api.runtime.connect({ name: `popup:${tab}` });
+show(await send('sheet'));

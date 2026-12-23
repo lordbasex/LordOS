@@ -453,6 +453,7 @@ EOF
     if have node; then run "pwext-match-test (assets/browser/passwords/match.js: which login belongs to which page)" node tests/pwext_match_test.mjs; fi
     if have node; then run "pwext-detect-test (assets/browser/passwords/detect.js over fixture pages; permissions, forbidden calls, texts)" node tests/pwext_detect_test.mjs; fi
     if have node; then run "pwext-background-test (assets/browser/passwords/background.js against a stand-in for LordOS)" node tests/pwext_background_test.mjs; fi
+    if have node; then run "pwext-approval-test (an approval covers only what was on the screen, over random events)" node tests/pwext_approval_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
     if have node; then run "diskicon-test (sdk/diskicon.js and the desktop's place icons, #410)" node tests/diskicon_test.mjs; fi
     if have node; then run "disks-resize-test (apps/disks/resizemodel.js: free space in place, sizes, the pending list, the dry run's lines, the report; 0.8.10)" node tests/disks_resize_test.mjs; fi

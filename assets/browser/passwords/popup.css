@@ -15,7 +15,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 8px; min-height: 44px; }
 button.row:hover { background: var(--hover); }
 .row > div { flex: 1; min-width: 0; }
-.row b { font-weight: 600; } .row b, .row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row b { font-weight: 600; } .row b, .row small { display: block; overflow-wrap: anywhere; } /* never cut short: what isn't seen can't be agreed to */
 small { font-size: 12px; color: var(--dim); }
 .avatar { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--control); font-weight: 600; text-transform: uppercase; }
 .off { opacity: .62; }
