@@ -46,6 +46,6 @@ build/safe-e2e: tests/safe_e2e.c build/lord-server build/lord-vault build/softfi
 # when lord-sessiond closes a person's safes, with a clock and sessions of the test's own
 build/safesup-test: tests/safesup_test.c src/remote/safesup.c src/remote/safesup.h src/remote/sessiond.h src/disk/safe_end.h src/disk/safedm.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/safesup_test.c src/remote/safesup.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSD_SAFES_DIR='"/tmp"' -o $@ tests/safesup_test.c src/remote/safesup.c
 	./$@ || { rm -f $@; exit 1; }
 test: build/safesup-test

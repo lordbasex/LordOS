@@ -235,6 +235,19 @@ e $U "open|$S|password|$P" die >/dev/null
 unshare -m --propagation private su $U -c "exec sleep 61 < $M/letter.txt" & sleep 1
 is "held by a program with a view of the disks of its own" "$(sign_out) $(live)" "left 0 0"
 none_left "none of the key" "$KEY"; pkill -x sleep; gone "private view, certain"
+# the safe's folder is the person's: they can mount something over it, and a program of theirs answers for that. Stopped, it never does
+if command -v bindfs >/dev/null; then
+    e $U "open|$S|password|$P" die >/dev/null
+    mkdir -p $H/over; chown $U: $H/over; su $U -c "bindfs $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
+    ms() { T0=$(date +%s%N); "$@" > /tmp/ms.out 2>/dev/null; echo $((($(date +%s%N) - T0) / 1000000)); }
+    t=$(ms timeout 40 "$B/safe-e2e" $U "wait|300" "close|$S" die)
+    has "covered: ⏏ says it is in use" "$(cat /tmp/ms.out)" '"code":"busy"'; [ "$t" -lt 6000 ] && pass "and root doesn't wait for that program: $t ms" || fail "root waited: $t ms"
+    is "both are still there" "$(findmnt -rno FSTYPE $M | tr '\n' ' ')" "ext4 fuse.bindfs "
+    t=$(ms timeout 40 "$B/safe-e2e" end $U plain); is "lord-sessiond, plainly: the same" "$(cat /tmp/ms.out)" "left 1"; [ "$t" -lt 6000 ] && pass "$t ms" || fail "$t ms"
+    t=$(ms timeout 40 "$B/safe-e2e" end $U certain); is "a sign-out: closed" "$(cat /tmp/ms.out) $(live) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "left 0 0 0"; [ "$t" -lt 9000 ] && pass "$t ms" || fail "$t ms"
+    none_left "covered: no key" "$KEY"
+    for p in $(pgrep -x bindfs); do kill -9 $p; done; gone "covered"
+else echo "      skipped: bindfs"; fi
 is "nothing open: nothing to do" "$(sign_out)" "left 0"
 is "whole after all of it" "$(e $U "open|$S|password|$P" die >/dev/null; cat $M/letter.txt)" "the letter"
 is "another person's sign-out doesn't touch it" "$("$B/safe-e2e" end $V certain) $(live)" "left 0 1"

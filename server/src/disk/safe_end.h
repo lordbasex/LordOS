@@ -25,11 +25,12 @@ typedef struct {
     int (*umount)(const char *dir);
     int (*detach)(const char *dir);                                     /* the lazy one */
     void (*rmpoint)(const char *dir);
-    int (*trim)(const char *dir, unsigned minor, int ms);
-    int (*sync)(const char *dir, unsigned minor, int ms);
+    int (*top)(const char *dir, unsigned minor);                        /* fd of that mapping's own top folder; -EBUSY: something else is mounted over it */
+    int (*trim)(int top, int ms);
+    int (*sync)(int top, int ms);
     int (*hold)(const char *name, int ms, int *frozen);                 /* who may freeze or thaw it: fd. frozen: whose, 0 not. ms: how long to wait for a keeper to let go */
     void (*mark)(int hold, int frozen);
-    int (*freeze)(const char *dir, unsigned minor, int on);             /* only a mount of that mapping */
+    int (*freeze)(int top, int on);
     void (*let_go)(int hold, const char *name, int gone);
     void (*close)(int fd);
     void (*nap)(int ms);

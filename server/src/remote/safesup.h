@@ -5,6 +5,15 @@
 
 #include <sys/types.h>
 
+/* The record of who has a session, for whether their safes are theirs to look after: root's own, with no socket and nothing the person can
+ * answer, hold or delay. The process that waits for a lord-server (sess.c session_reaper) has a shared lock on
+ * <SD_SAFES_DIR>/session-<uid>, taken before that lord-server is started; the kernel lets go of it when that process ends or gives it up,
+ * and it goes on through a restart of lord-sessiond. Without that lock there is no session here, whoever says so. The fd, or -1 */
+int  sd_safes_session(uid_t uid);
+#ifndef SD_SAFES_DIR
+#define SD_SAFES_DIR "/run/lordos"
+#endif
+
 /* In the process that waited for that lord-server (sess.c session_reaper): returns when the person has no open safe, or another session.
  *   signed_out 1   it ended by itself (a sign-out, a shut down): the ones with a file open are closed too, for certain
  *              0   it died: nobody signed out. First it waits a while for a new session, which takes them back; then a plain unmount,

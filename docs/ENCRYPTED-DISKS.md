@@ -749,6 +749,11 @@ Found with a real kernel:
 - **Two sessions of one person** (the monitor and the remote desktop) are one `lord-server`. If there is another one alive when one ends,
   the safes are its own and nothing is closed. A text console or `ssh` of that person doesn't count as a session: signing out of the
   desktop closes the safe under them.
+- **Who has a session is root's own record**, never something of the person's: the process that waits for a `lord-server` keeps a lock on
+  `/run/lordos/session-<uid>` (root, 0600) from before it starts it, and the kernel lets go of it however that process ends. No
+  socket is asked: a program of theirs could answer there, or never answer. Without that lock there is no session, and the safes close.
+- **Something mounted over a safe's folder** (which is the person's, so a FUSE program of theirs can be there): root asks the kernel which
+  mount it is before opening anything, so it never waits for that program. ⏏ says that the safe is in use and leaves both; a sign-out closes it all the same.
 - **The user switcher** leaves the other session running behind: it locks, and only the safes that close on lock do.
 - **One found open whose choices aren't known yet:** they are kept by the safe's id, which `lord-vault` reads from its header. A lock or
   a sleep that comes before the answer waits for it; if there is no answer, the safe is closed, whatever was chosen. It is asked

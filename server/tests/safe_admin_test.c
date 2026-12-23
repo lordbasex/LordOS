@@ -41,10 +41,10 @@ int admin_parent_gone(void) { return parent_gone; }
 int fstool_run(const char *p, const char *const a[], const char *d, const char *i, char *c, size_t n, int q) { (void)p; (void)a; (void)d; (void)i; (void)c; (void)n; (void)q; return -1; }
 
 /* ---- the pretend kernel ---- */
-enum { F_SAFEFILE = 10, F_SAFELOCK, F_LOOP, F_DEV, F_HOLD, F_BELOW };
+enum { F_SAFEFILE = 10, F_SAFELOCK, F_LOOP, F_DEV, F_HOLD, F_BELOW, F_TOP = 100 };
 enum { T_NONE, T_CRYPT, T_ERROR };
 /* table: at work; next: loaded and waiting. Either being the cipher's is the key in the kernel */
-typedef struct { int used, opened, mounted, deferred, table, next, held, frozen; char name[96], uuid[128]; unsigned minor; char at[256]; } Map;
+typedef struct { int used, opened, mounted, deferred, table, next, held, frozen, cover, tops; char name[96], uuid[128]; unsigned minor; char at[256]; } Map;
 static Map map[32];
 static struct {
     unsigned maj, min, uid; uint64_t ino, size; int regular, local, inside, missing, link;  /* the file */
@@ -70,7 +70,7 @@ static void settle(void) {
     for (int i = 0; i < 32; i++) {
         Map *m = &map[i];
         if (!m->used) continue;
-        m->opened = m->mounted + m->held + (K.dev_open && K.dev_of == i);
+        m->opened = m->mounted + m->held + m->tops + (K.dev_open && K.dev_of == i);
         if (m->deferred && !m->opened) memset(m, 0, sizeof *m);
         keys += m->used && keyed(m);
     }
@@ -175,11 +175,15 @@ static int o_own(const char *d) { (void)d; return fail("own") ? -EIO : 0; }
 static int o_mounts(unsigned mi, const char *user, char *d, size_t n) { (void)user; d[0] = 0; Map *m = of(mi); if (!m || !m->mounted) return 0; snprintf(d, n, "%s\n", m->at); return 1; }
 static Map *at(const char *d) { for (int i = 0; i < 32; i++) if (map[i].used && map[i].mounted && !strcmp(map[i].at, d)) return &map[i]; check(0, "nothing is mounted on %s", d); return NULL; }
 /* unmounted while frozen, the file system stays in the kernel, and with it the mapping and the key */
-static int o_umount(const char *d) { note_("umount"); if (K.busy) return -EBUSY; Map *m = at(d); m->mounted = 0; m->held += m->frozen; settle(); return 0; }
-static int o_detach(const char *d) { note_("detach"); Map *m = at(d); check(m->table == T_ERROR, "a lazy unmount with the key still there"); m->mounted = 0; m->held += K.busy; settle(); return 0; }
+static int covers_gone;
+static int o_umount(const char *d) { note_("umount"); Map *m = at(d); if (m->cover) { m->cover--; covers_gone++; return 0; } if (K.busy || m->tops) return -EBUSY; m->mounted = 0; m->held += m->frozen; settle(); return 0; }
+static int o_detach(const char *d) { note_("detach"); Map *m = at(d); if (m->cover) { m->cover--; return 0; } check(m->table == T_ERROR, "a lazy unmount with the key still there"); m->mounted = 0; m->held += K.busy; settle(); return 0; }
 static void o_rm(const char *d) { if (!strcmp(d, K.point)) K.point[0] = 0; }
-static int o_trim(const char *d, unsigned mi, int ms) { check(at(d) == of(mi) && ms > 0 && ms <= 2000, "trim"); note_("trim"); K.trims++; return K.trim_fails ? -EOPNOTSUPP : 0; }
-static int o_sync(const char *d, unsigned mi, int ms) { (void)ms; check(at(d) == of(mi) && !of(mi)->frozen, "sync"); note_("sync"); return K.sync_fails ? -ETIMEDOUT : 0; }
+/* the top folder of it: a descriptor, which holds the mount like any other. Something of the person's mounted over it is not it */
+static int o_top(const char *d, unsigned mi) { Map *m = at(d); check(m == of(mi), "another mount"); if (m->cover) return -EBUSY; m->tops++; settle(); return F_TOP + (int)(m - map); }
+static Map *top(int fd) { check(fd >= F_TOP && map[fd - F_TOP].tops > 0, "on a folder that isn't open: %d", fd); return &map[fd - F_TOP]; }
+static int o_trim(int fd, int ms) { top(fd); check(ms > 0 && ms <= 2000, "trim"); note_("trim"); K.trims++; return K.trim_fails ? -EOPNOTSUPP : 0; }
+static int o_sync(int fd, int ms) { (void)ms; check(!top(fd)->frozen, "sync"); note_("sync"); return K.sync_fails ? -ETIMEDOUT : 0; }
 static int o_hold(const char *name, int ms, int *frozen) {
     (void)name;
     note_("hold");
@@ -191,26 +195,26 @@ static int o_hold(const char *name, int ms, int *frozen) {
     return F_HOLD;
 }
 static void o_mark(int h, int uid) { check(h == F_HOLD, "mark"); K.mark = uid; }
-static int o_freeze(const char *d, unsigned mi, int on) {
-    Map *m = at(d);
-    check(m == of(mi), "another mount");
+static int o_freeze(int fd, int on) {
+    Map *m = top(fd);
     check(K.hold || !on, "frozen without a keeper");
     check(K.mark || !on, "frozen without its mark");
     if (on) { if (fail("freeze")) return -EIO; if (m->frozen) return -EBUSY; m->frozen = 1; } else { note_("thaw"); m->frozen = 0; }
     return 0;
 }
 static void o_let(int h, const char *name, int gone) { (void)name; check(h == F_HOLD && K.hold, "let go"); K.hold = 0; if (gone) K.mark = 0; }
-static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; settle(); }
+static void o_close(int fd) { if (fd == F_SAFEFILE) K.file_open = 0; if (fd == F_SAFELOCK) K.lock = 0; if (fd == F_LOOP) K.loop_fd = 0; if (fd == F_DEV) K.dev_open = 0; if (fd >= F_TOP) top(fd)->tops--; settle(); }
 static void o_nap(int ms) { (void)ms; }
 static int o_orphan(void) { return K.orphan; }
 static const SafeSys fake = { o_open, o_stat, o_local, o_inside, o_loop, o_create, o_load, o_dopen, o_key, o_add, o_drop, o_tool, o_mkpoint, o_mount, o_own, o_close, o_orphan };
-static const SafeEndSys fake_end = { o_lock, o_list, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
+static const SafeEndSys fake_end = { o_lock, o_list, o_status, o_remove, o_error, o_resume, o_mounts, o_umount, o_detach, o_rm, o_top, o_trim, o_sync, o_hold, o_mark, o_freeze, o_let, o_close, o_nap };
 /* the disk below, for the keeper */
 static int r_below(unsigned mi, const SafeId *id) { check(of(mi) && id->ino == 4242, "below"); return fail("below") ? -ESTALE : F_BELOW; }
 static int r_room(int fd, uint64_t *l, uint64_t *m) { check(fd == F_BELOW, "room"); *l = K.room_at && K.looks >= K.room_at ? K.limit + SAFE_ROOM_MORE : K.left; *m = K.limit; return 0; }
 static int r_stuck(void) { return K.stuck_from && K.looks >= K.stuck_from; }
 static int r_orphan(void) { return K.orphan_at && K.looks >= K.orphan_at; }
-static int r_wait(int ms) { check(map[0].frozen && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 100 || (K.asked_at && K.looks >= K.asked_at); }
+static int cover_at;
+static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check(map[0].frozen && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 100 || (K.asked_at && K.looks >= K.asked_at); }
 static void r_signals(void) { note_("signals"); }
 static const SafeRoomSys fake_room = { r_below, r_room, r_stuck, r_orphan, r_wait, r_signals };
 
@@ -234,7 +238,7 @@ static jmp_buf dead;
 static int kill_at;
 static void killer(int step) { if (step == kill_at) longjmp(dead, 1); }
 /* a killed process: its descriptors and its own keyring go, and nothing of ours runs */
-static void die(void) { K.file_open = K.lock = K.loop_fd = K.dev_open = K.key_in_ring = K.hold = 0; settle(); }
+static void die(void) { K.file_open = K.lock = K.loop_fd = K.dev_open = K.key_in_ring = K.hold = 0; for (int i = 0; i < 32; i++) map[i].tops = 0; settle(); }
 
 int main(void) {
     safe_sys = &fake;
@@ -497,6 +501,15 @@ int main(void) {
     check(!strcmp(shut("8.1.4242"), "ERR safe.failed") && map[0].mounted, "one that doesn't let go: nothing is unmounted while frozen: %s", said);
     /* in use and frozen: as little time as needed without it, and nothing is trimmed */
     KILLED; K.busy = 1; check(!strcmp(shut("8.1.4242"), "ERR safe.busy") && !K.trims && !map[0].frozen, "%s: %s", said, K.log);
+
+    /* the person mounts something of theirs over the safe's folder, which is theirs to do: it is never taken for the safe */
+    reset(); ask(OLD); map[0].cover = 2; K.log[0] = 0; covers_gone = 0;
+    check(!strcmp(shut("8.1.4242"), "ERR safe.busy") && map[0].cover == 2 && !covers_gone && map[0].mounted && !K.trims, "⏏: it stays, and so does what is theirs: %s: %s", said, K.log);
+    check(!strcmp(end_(SAFE_CERTAIN), "closed") && !keyed(&map[0]) && !map[0].mounted && !K.loop, "a sign-out: the key goes, whatever is on top: %s", K.log);
+    FULL; map[0].cover = 1; check(!strcmp(freeze_("8.1.4242"), "ERR safe.failed") && !map[0].frozen && !K.mark, "nothing of theirs is frozen: %s", said);
+    FULL; cover_at = 2; K.asked_at = 5; check(!strcmp(freeze_("8.1.4242"), "OK asked") && !map[0].frozen && !map[0].tops, "covered while it was frozen: thawed all the same, by what it was frozen with: %s", said);
+    cover_at = 0;
+    KILLED; map[0].cover = 1; K.busy = 1; check(!strcmp(end_(SAFE_CERTAIN), "closed") && !keyed(&map[0]), "covered, frozen and without a keeper: the key goes: %s", K.log);
 
     /* the limit measured in stage 0 */
     check(saferoom_limit("MemTotal:  1 kB\nDirty:   1024 kB\nWriteback:  2048 kB\nWritebackTmp: 9 kB\n") == (3ull << 20) + (512ull << 20), "Dirty + Writeback + 512 MB");

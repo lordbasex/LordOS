@@ -6,6 +6,10 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
@@ -13,7 +17,9 @@ static int fails, total;
 /* what safesup.c needs of the rest, not called here */
 void sd_log(const char *f, ...) { (void)f; }
 int sd_session_running(uid_t u) { (void)u; return 0; }
-int sd_session_connect(uid_t u) { (void)u; return -1; }
+/* a program of the person's that listens where their lord-server would, and answers */
+static int connects;
+int sd_session_connect(uid_t u) { (void)u; connects++; return dup(0); }
 double rd_now(void) { return 0; }
 int safe_users(unsigned *u, int m) { (void)u; (void)m; return 0; }
 int safe_end_all(unsigned u, const char *n, int h) { (void)u; (void)n; (void)h; return 0; }
@@ -43,6 +49,32 @@ static const SdSafesSys fake = { users, running, lock_, unlock_, end_, now_, nap
 static void reset(void) { memset(&W, 0, sizeof W); t = 1000; W.open[0] = 1; }
 
 int main(void) {
+    /* the real rule of whether somebody has a session: root's own record, and nothing that the person can answer, hold or delay */
+    const SdSafesSys *real = sd_safes_sys;
+    uid_t me = 61234;
+    check(!real->running(me) && !connects, "their program answers on the socket: that isn't a session, and nobody asks it (%d)", connects);
+    int p[2], st;
+    char b;
+    if (pipe(p)) return 1;
+    for (int two = 0; two < 2; two++) {
+        pid_t c[2];
+        for (int i = 0; i <= two; i++) {
+            fflush(NULL);
+            if (!(c[i] = fork())) { int f = sd_safes_session(me); if (write(p[1], f >= 0 ? "y" : "n", 1) < 0) _exit(1); for (;;) pause(); }
+            check(read(p[0], &b, 1) == 1 && b == 'y', "a session's record");
+        }
+        check(real->running(me), "a session");
+        check(!real->running(me + 1), "not another person's");
+        kill(c[0], SIGKILL); waitpid(c[0], &st, 0);
+        check(real->running(me) == two, "one of %d ended, killed", two + 1);
+        if (two) { kill(c[1], SIGKILL); waitpid(c[1], &st, 0); check(!real->running(me), "and the other"); }
+    }
+    char rec[128];
+    struct stat ms;
+    snprintf(rec, sizeof rec, "%s/session-%u", SD_SAFES_DIR, (unsigned)me);
+    check(!stat(rec, &ms) && (ms.st_mode & 0777) == 0600, "nobody else can open it, and so nobody else can lock it");
+    unlink(rec);
+
     sd_safes_sys = &fake;
     /* a sign-out: at once, and also with a file open */
     reset(); W.busy[0] = 1; sd_safes_ended(1000, "ana", 1);

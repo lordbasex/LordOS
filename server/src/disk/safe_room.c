@@ -18,8 +18,8 @@
  * Killed itself (SIGKILL), it leaves its mark without a lock, and the first of these that comes thaws: lord-server, which sees it end
  * without an OK; safe-close; lord-sessiond, which looks every few seconds (remote/sess.c).
  *
- * Only a file system on a mapping of that person's safes is ever frozen: the folder is opened and what it is on is checked on the
- * descriptor the call is made with (safe_end.c open_top). */
+ * Only a file system on a mapping of that person's safes is ever frozen: which mount the folder is on is asked of the kernel before it is
+ * opened, and the call is made with that descriptor (safe_end.c k_top). */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -48,7 +48,7 @@ static void no(const char *word) { admin_say("ERR", "safe.%s", word); }   /* i18
 /* ---- what is asked of the system ---- */
 
 /* the safe's file, by the path the kernel has for the loop device, only to ask how full its disk is: it has to be that very file.
- * A name (O_PATH), not an open file; nothing of the safe itself is held, or it could never be unmounted */
+ * A name (O_PATH), not an open file */
 static int k_below(unsigned mi, const SafeId *id) {
     char p[400], path[PATH_MAX];
     int fd = -ENOENT;
@@ -123,7 +123,7 @@ void safe_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     SafeId id;
     SafeMap m;
     uint64_t left = 0, limit = 0;
-    int below = -1, h = -1, frozen = 0, e;
+    int below = -1, h = -1, top = -1, frozen = 0, e;
     if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
     k->signals();
     if (safe_live((unsigned)r->uid, &id, &m) || s->mounts(m.minor, r->user, dir, sizeof dir) <= 0) { no("missing"); return; }
@@ -132,9 +132,12 @@ void safe_act_freeze(const AdminReq *r, const char *arg, size_t len) {
     if (left >= limit) { admin_say("OK", "room"); goto out; }                /* i18n-ok */
     /* not while it is being closed, and never two */
     if ((h = s->hold(m.name, 0, &frozen)) < 0) { no("in-use"); goto out; }
+    /* kept until it is thawed, with this and not by its path: by then the person may have mounted something over the folder. Whoever unmounts it
+     * asks us to let go first */
+    if ((top = s->top(dir, m.minor)) < 0) { safe_failed("opening its folder", top); no("failed"); goto out; }
     /* the mark first: killed between one and the other, it is thawed for nothing. frozen here: a keeper that was killed left it so */
     s->mark(h, (int)r->uid);
-    e = s->freeze(dir, m.minor, 1);
+    e = s->freeze(top, 1);
     if (e && !(e == -EBUSY && frozen)) {
         /* EBUSY: root froze it by hand (fsfreeze); it isn't ours to thaw */
         safe_failed("freezing it", e);
@@ -150,13 +153,16 @@ void safe_act_freeze(const AdminReq *r, const char *arg, size_t len) {
         else if ((stuck = k->stuck() ? stuck + 1 : 0) >= STUCK_LOOKS) why = "stuck";
         else if (k->room(below, &left, &limit) || left >= limit + SAFE_ROOM_MORE) why = "room";     /* it can't be known: never kept for that */
     }
-    for (int t = 0; (e = s->freeze(dir, m.minor, 0)) && t < 20; t++) s->nap(100);
+    for (int t = 0; (e = s->freeze(top, 0)) && t < 20; t++) s->nap(100);
     if (e) { safe_failed("thawing it", e); no("failed"); goto out; }        /* the mark stays: lord-sessiond goes on trying */
     s->mark(h, 0);
+    s->close(top);
+    top = -1;
     s->let_go(h, m.name, 0);
     h = -1;
     admin_say("OK", "%s", why);                                             /* i18n-ok */
 out:
+    if (top >= 0) s->close(top);                                            /* before the lock: who waits for it unmounts next */
     if (h >= 0) s->let_go(h, m.name, 0);
     if (below >= 0) s->close(below);
 }

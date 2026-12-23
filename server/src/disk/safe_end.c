@@ -174,50 +174,83 @@ static void unescape(char *s) {
     *o = 0;
 }
 
-static int k_mounts(unsigned mi, const char *user, char *dirs, size_t n) {
+/* Read whole: the paths in it are the person's (what they mount, and where), and part of a long line must never be taken for another.
+ * fn: 1 to stop */
+static int mountinfo(int (*fn)(void *ud, unsigned id, unsigned ma, unsigned mi, char *at), void *ud) {
     FILE *f = fopen("/proc/self/mountinfo", "re");
-    static char line[PATH_MAX * 3], root[PATH_MAX], at[PATH_MAX];
-    char base[96];
-    int k = 0;
-    size_t o = 0;
-    dirs[0] = 0;
+    char *line = NULL;
+    size_t cap = 0;
     if (!f) return -errno;
-    size_t bl = (size_t)snprintf(base, sizeof base, "/media/%.64s/", user);
-    while (fgets(line, sizeof line, f)) {
-        unsigned ma, m;
-        if (sscanf(line, "%*u %*u %u:%u %4095s %4095s", &ma, &m, root, at) != 4 || m != mi || !safe_in_safe(ma, m)) continue;
-        unescape(at);
-        if (strncmp(at, base, bl) || strchr(at, '\n')) continue;
-        size_t l = strlen(at);
-        if (o + l + 2 > n) break;
-        memcpy(dirs + o, at, l);
-        o += l;
-        dirs[o++] = '\n';
-        dirs[o] = 0;
-        k++;
+    for (int stop = 0; !stop && getline(&line, &cap, f) > 0;) {
+        unsigned id, ma, mi;
+        int n = 0;
+        if (sscanf(line, "%u %*u %u:%u %*s %n", &id, &ma, &mi, &n) != 3 || !n) continue;
+        line[n + strcspn(line + n, " ")] = 0;
+        unescape(line + n);
+        stop = fn(ud, id, ma, mi, line + n);
     }
+    free(line);
     fclose(f);
-    return k;
+    return 0;
+}
+
+typedef struct { unsigned mi; char base[96]; size_t bl, o, n; char *dirs; int k; } Where;
+static int where(void *ud, unsigned id, unsigned ma, unsigned mi, char *at) {
+    Where *w = ud;
+    size_t l = strlen(at);
+    (void)id;
+    if (mi != w->mi || !safe_in_safe(ma, mi) || strncmp(at, w->base, w->bl) || strchr(at, '\n') || w->o + l + 2 > w->n) return 0;
+    memcpy(w->dirs + w->o, at, l);
+    w->o += l;
+    w->dirs[w->o++] = '\n';
+    w->dirs[w->o] = 0;
+    w->k++;
+    return 0;
+}
+static int k_mounts(unsigned mi, const char *user, char *dirs, size_t n) {
+    Where w = { .mi = mi, .dirs = dirs, .n = n };
+    dirs[0] = 0;
+    w.bl = (size_t)snprintf(w.base, sizeof w.base, "/media/%.64s/", user);
+    int e = mountinfo(where, &w);
+    return e ? e : w.k;
 }
 
 static int k_umount(const char *dir) { return umount2(dir, UMOUNT_NOFOLLOW) ? -errno : 0; }
 static int k_detach(const char *dir) { return umount2(dir, MNT_DETACH | UMOUNT_NOFOLLOW) ? -errno : 0; }
 static void k_rmpoint(const char *dir) { rmdir(dir); }
 
-/* the top folder of that mapping's file system, and of no other */
-static int open_top(const char *dir, unsigned mi) {
-    int fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    struct stat st;
-    if (fd < 0) return -errno;
-    if (fstat(fd, &st) || minor(st.st_dev) != mi || !safe_in_safe(major(st.st_dev), mi)) { close(fd); return -ENODEV; }
+typedef struct { unsigned id, mi; int ours; } Which;
+static int which(void *ud, unsigned id, unsigned ma, unsigned mi, char *at) {
+    Which *w = ud;
+    (void)at;
+    if (id != w->id) return 0;
+    w->ours = mi == w->mi && safe_in_safe(ma, mi);
+    return 1;
+}
+/* The top folder of that mapping's file system, and of no other. It belongs to the person, who can mount something over it (a FUSE file
+ * system, which a program of theirs answers for). So first only its name is held (O_PATH), which asks nothing of whoever is there; the kernel
+ * says which mount that is; and only when it is the safe's is it opened, from that same place */
+static int k_top(const char *dir, unsigned mi) {
+    char p[64], t[256];
+    int name = open(dir, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), fd = -EBUSY;
+    if (name < 0) return -errno;
+    snprintf(p, sizeof p, "/proc/self/fdinfo/%d", name);
+    int f = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t r = f >= 0 ? read(f, t, sizeof t - 1) : -1;
+    if (f >= 0) close(f);
+    t[r > 0 ? r : 0] = 0;
+    const char *m = strstr(t, "mnt_id:");
+    Which w = { m ? (unsigned)strtoul(m + 7, NULL, 10) : 0, mi, 0 };
+    if (w.id) mountinfo(which, &w);
+    if (w.ours && (fd = openat(name, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) fd = -errno;
+    close(name);
     return fd;
 }
 
 /* a piece at a time until ms are over, from one chosen at random: a big safe is done over several closings */
-static int k_trim(const char *dir, unsigned mi, int ms) {
-    int fd = open_top(dir, mi), t0 = safe_mono_ms(), r = 0;
+static int k_trim(int fd, int ms) {
+    int t0 = safe_mono_ms(), r = 0;
     struct statvfs v;
-    if (fd < 0) return fd;
     const uint64_t piece = 1ull << 30;
     uint64_t n = !fstatvfs(fd, &v) ? ((uint64_t)v.f_blocks * v.f_frsize + piece) / piece + 1 : 1, at = 0;
     if (getrandom(&at, sizeof at, GRND_NONBLOCK) != sizeof at) at = 0;
@@ -226,15 +259,14 @@ static int k_trim(const char *dir, unsigned mi, int ms) {
         struct fstrim_range g = { .start = (at + i) % n * piece, .len = piece };
         if (ioctl(fd, FITRIM, &g) && errno != EINVAL) { r = -errno; break; }     /* EINVAL: past the end */
     }
-    close(fd);
     return r;
 }
 
 /* in a process of its own, which stays behind if the disk doesn't answer */
-static int k_sync(const char *dir, unsigned mi, int ms) {
+static int k_sync(int fd, int ms) {
     pid_t p = fork();
     if (p < 0) return -errno;
-    if (!p) { int fd = open_top(dir, mi); _exit(fd < 0 || syncfs(fd)); }
+    if (!p) _exit(syncfs(fd) != 0);
     for (int t0 = safe_mono_ms(), st;; usleep(10000)) {
         pid_t r = waitpid(p, &st, WNOHANG);
         if (r == p) return WIFEXITED(st) && !WEXITSTATUS(st) ? 0 : -EIO;
@@ -276,11 +308,8 @@ static void k_mark(int h, int uid) {
     int n = uid ? snprintf(t, sizeof t, "%d\n", uid) : 0;
     if (ftruncate(h, 0) || (n && pwrite(h, t, (size_t)n, 0) != n)) safe_failed("its mark", -errno);
 }
-static int k_freeze(const char *dir, unsigned mi, int on) {
-    int fd = open_top(dir, mi);
-    if (fd < 0) return fd;
+static int k_freeze(int fd, int on) {
     int r = ioctl(fd, on ? FIFREEZE : FITHAW, 0) ? -errno : 0;
-    close(fd);
     return !on && r == -EINVAL ? 0 : r;                        /* it wasn't frozen */
 }
 static void k_let_go(int h, const char *name, int gone) {
@@ -296,7 +325,7 @@ static void k_nap(int ms) { usleep((useconds_t)ms * 1000); }
 static
 #endif
 const SafeEndSys safe_end_kernel = { k_lock, k_list, k_dm_status, k_dm_remove, k_dm_load_error, k_dm_resume, k_mounts, k_umount, k_detach, k_rmpoint,
-                                     k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap };
+                                     k_top, k_trim, k_sync, k_hold, k_mark, k_freeze, k_let_go, k_close, k_nap };
 const SafeEndSys *safe_end_sys = &safe_end_kernel;
 
 /* ================= the rules ================= */
@@ -309,15 +338,15 @@ int safe_wait_gone(const char *name, int ms) {
     }
 }
 
-/* the folders of a mapping: all of them, unmounted lazily (only without its key) */
+/* the folders of a mapping: all of them, unmounted lazily (only without its key), with whatever the person mounted over them: from the top,
+ * until the safe's own is gone */
 static void bury(const SafeMap *m, const char *user) {
     static char dirs[PATH_MAX * 2];
-    if (safe_end_sys->mounts(m->minor, user, dirs, sizeof dirs) <= 0) return;
-    for (char *d = dirs, *nl; (nl = strchr(d, '\n')); d = nl + 1) {
-        *nl = 0;
-        int e = safe_end_sys->detach(d);
-        if (e) safe_failed("leaving its folder", e);
-        safe_end_sys->rmpoint(d);
+    for (int i = 0; i < 64 && safe_end_sys->mounts(m->minor, user, dirs, sizeof dirs) > 0; i++) {
+        *strchr(dirs, '\n') = 0;
+        int e = safe_end_sys->detach(dirs);
+        if (e) { safe_failed("leaving its folder", e); return; }
+        safe_end_sys->rmpoint(dirs);
     }
 }
 
@@ -344,9 +373,18 @@ int safe_live(unsigned uid, const SafeId *id, SafeMap *out) {
     return n < 0 ? n : -ENXIO;
 }
 
+/* only for the certain way: what the person mounted over it goes first (the lazy unmount that follows would take it along anyway), so that what
+ * waits in it can be thawed and written */
+static int uncovered(const char *dir, unsigned mi) {
+    int top;
+    for (int i = 0; (top = safe_end_sys->top(dir, mi)) == -EBUSY && i < 32; i++) if (safe_end_sys->detach(dir)) break;
+    return top;
+}
+
 static const char *certain(unsigned uid, const SafeMap *m, const char *user, const char *dir) {
     const SafeEndSys *s = safe_end_sys;
-    int e = dir ? s->sync(dir, m->minor, SAFE_SYNC_MS) : 0;
+    int top = dir ? uncovered(dir, m->minor) : -ENOENT, e = top >= 0 ? s->sync(top, SAFE_SYNC_MS) : 0;
+    if (top >= 0) s->close(top);
     if (e) safe_failed("writing what was pending", e);          /* and it goes on: the key has to go */
     if ((e = s->dm_load_error(m->name, m->sectors))) { safe_failed("loading the end's table", e); return "failed"; }
     SAFE_STEP(20);
@@ -383,12 +421,17 @@ const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how) 
     char *d = dirs, *nl;
     for (; !why && (nl = strchr(d, '\n')); d = nl + 1) {
         *nl = 0;
+        int top = how == SAFE_CERTAIN ? uncovered(d, m.minor) : s->top(d, m.minor);
+        /* something of the person's is mounted over it: it is in use, and that isn't ours to unmount */
+        if (top < 0) { why = top == -EBUSY ? "busy" : "failed"; break; }
         if (d == dirs) {
-            if ((frozen || h < 0) && (e = s->freeze(d, m.minor, 0))) { safe_failed("thawing it", e); if (how == SAFE_PLAIN) { why = "failed"; break; } }
+            if ((frozen || h < 0) && (e = s->freeze(top, 0))) { safe_failed("thawing it", e); if (how == SAFE_PLAIN) why = "failed"; }
             else if (frozen) s->mark(h, 0);
             /* on a full disk what waited is writing again: no longer than needed */
-            if (!frozen && (e = s->trim(d, m.minor, SAFE_TRIM_MS)) && e != -EOPNOTSUPP) safe_failed("giving space back", e);
+            if (!why && !frozen && (e = s->trim(top, SAFE_TRIM_MS)) && e != -EOPNOTSUPP) safe_failed("giving space back", e);
         }
+        s->close(top);
+        if (why) break;
         /* a thumbnailer or a folder being listed lets go in a moment; an open file doesn't */
         for (int t = 0; t < (frozen ? 3 : 10) && (e = s->umount(d)) == -EBUSY; t++) s->nap(100);
         if (e) { why = e == -EBUSY ? "busy" : "failed"; break; }
@@ -433,7 +476,10 @@ int safe_thaw(unsigned uid, const char *user, const SafeId *id, int ask) {
     if (h < 0) return h;
     if (frozen && s->mounts(m.minor, user, dirs, sizeof dirs) > 0) {
         *strchr(dirs, '\n') = 0;
-        for (int t = 0; t < 3 && (e = s->freeze(dirs, m.minor, 0)); t++) s->nap(50);
+        int top = s->top(dirs, m.minor);
+        e = top < 0 ? top : 0;
+        for (int t = 0; top >= 0 && t < 3 && (e = s->freeze(top, 0)); t++) s->nap(50);
+        if (top >= 0) s->close(top);
         if (e) safe_failed("thawing it", e); else s->mark(h, 0);
         s->let_go(h, m.name, 0);
         return e;
