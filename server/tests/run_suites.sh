@@ -74,6 +74,21 @@ quick() {
             esac
         else skip "cube-snap-gpu-test" "a render node (/dev/dri/renderD*)"; fi
     else skip "cube-snap-gpu-test" "build/cube-snap-gpu-test (make, Mesa's -dev packages)"; fi
+    # a full-screen buffer shown directly and then composed again, with the real Mesa of every render node (#573): only
+    # buffers of its own, offscreen. An Intel card is the one that ends the process when a buffer's handle is lost
+    if [ -x build/scanout-test ]; then
+        srun=0
+        for rn in /dev/dri/renderD*; do
+            [ -r "$rn" ] && [ -w "$rn" ] || continue
+            build/scanout-test "$rn" >"$T/out" 2>&1
+            case $? in
+                0) ok "scanout-test $(basename "$rn") (direct scanout keeps Mesa's handles)"; srun=1 ;;
+                77) ;;
+                *) bad "scanout-test $(basename "$rn") (direct scanout keeps Mesa's handles)"; srun=1 ;;
+            esac
+        done
+        [ "$srun" = 1 ] || skip "scanout-test (real Mesa)" "a render node with EGL that imports dmabufs"
+    else skip "scanout-test (real Mesa)" "build/scanout-test (make, Mesa's -dev packages)"; fi
     # terminal emulator (examples of docs/TERMINAL.md and docs/VM-SETUP.md)
     vt "vt-dump: colors, resize and search" 'hello\033[31m red\r\n' 20 5 12 6 red <<'EOF'
 --- 20x5 cursor 0,1 history 0 alt 0
@@ -2240,5 +2255,9 @@ case $? in
     77) skip "luks2-sandbox-test" "seccomp" ;;
     *) bad "luks2-sandbox-test" ;;
 esac
+# the KDBX writer and KeePassXC on each other's files (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md)
+if ! have keepassxc-cli; then skip "kdbxw-cli" "keepassxc-cli"
+elif [ ! -x build/kdbxw-tool ]; then skip "kdbxw-cli" "build/kdbxw-tool"
+else run "kdbxw-cli (KeePassXC opens and changes our files, and we its own)" sh tests/kdbxw_cli.sh; fi
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }

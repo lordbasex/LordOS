@@ -31,7 +31,7 @@
       const real = list();
       if (!globalThis.__appScene.meridianInstalled || real.some((x) => x.id === 'meridian')) return real;
       return real.concat([{ id: 'meridian', current: false, meta: JSON.stringify(meridian), user: true, trusted: true, caps: ['battery', 'media'],
-        source: 'catalog', installedVersion: '1.1.2', installedAuthor: 'TarsiusDev' }]);
+        failed: !!globalThis.__appScene.meridianFailed, failedWhy: '', source: 'catalog', installedVersion: '1.1.2', installedAuthor: 'TarsiusDev' }]);
     };
   }
 })();

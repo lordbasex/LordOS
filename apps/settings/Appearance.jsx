@@ -1,19 +1,20 @@
 // Settings → Appearance (0.8.9.6.3; the mockup approved by the maintainer on 2026-11-28, docs/design/THEMES-CATALOG.md):
 // a gallery of desktop styles, official and community, installed or listed in LordOS's verified styles catalog.
-//   - the hero: the selected style's large picture split dark | light (its real screenshots when the catalog has them,
-//     else drawn from its wallpaper and chrome), its name, ★ Official or Community, In use, author, categories, version,
-//     description, the Preview control (Dark / Light: only the pictures of the hero and the cards, never the system's
-//     mode; it opens on the mode in use), its own wallpaper, Apply (or In use, Install, Update, Remove) and Style Settings;
+//   - the hero: the style in use, whatever is picked below, until another is applied (GitHub #587): its large picture
+//     (its real screenshots when the catalog has them, else drawn from its wallpaper and chrome), its name, ★ Official
+//     or Community, In use, author, categories, version, description, the Preview control (Dark / Light: only the
+//     pictures of the hero and the cards, never the system's mode; it opens on the mode in use), its own wallpaper and
+//     Style Settings;
 //   - search, the filters with their counts and Install from a File… (a panel: drop the .zip or choose it, and what is
 //     checked before it runs);
 //   - the categories as stacked cards that fan out under the pointer (a style can be in several), and a category's
-//     grid of style cards (lift and "See How It Looks" under the pointer; a click selects it into the hero);
+//     grid of style cards (lift and "See How It Looks" under the pointer; a click picks it into the bar under the page);
 //   - each style's page ("ficha") with tabs: General (Mode, accent, transparency, scroll bars, its wallpaper: they apply
 //     to all of LordOS), Windows (the window options), "<Style> Options" (its theme.json options and parts) and About.
 //     General and Windows show only what the style follows (theme.json "supports", sdk/thememeta.js themeSupports) and
 //     say so when they leave something out.
-//   - the bar under the page (AppearanceBar, drawn by index.jsx after its scroll view): the picked style's picture, name
-//     and the hero's buttons, so Apply is in view wherever the gallery is scrolled; the picked card shows them too, and
+//   - the bar under the page (AppearanceBar, drawn by index.jsx after its scroll view): the picked style's picture, name,
+//     badges and buttons (Apply, Install, Remove, Style Settings: its page), in view wherever the gallery is scrolled;
 //     a double click on a card applies it (a click only picks; an agent's double click only picks);
 // Install, Update, Remove and Apply are final buttons for Hands (an agent never presses them); installing from a file
 // stays the person's own (the file dialog), as before. The catalog is fetched only when this page opens (at most every
@@ -45,10 +46,10 @@ const RING = '#ff3b6b';
 
 // bumped when something here changes a style without changing this page's state (an install, Try Again, a removal)
 const galleryRev = createStore(0);
-// The style picked in the gallery, for the bar index.jsx keeps under the page (AppearanceBar): its name and the same
-// buttons as the hero, in view however far down the page is. Before it, Apply was only in the hero at the top: a
-// person who picked a card at the bottom of a small screen saw nothing change and no button to press.
-const chosen = createStore(null);          // { e } after a card was picked; null on a style's page and when leaving
+// The style picked in the gallery, for the bar index.jsx keeps under the page (AppearanceBar): what it is and its
+// buttons, in view however far down the page is. The hero at the top stays the style in use (GitHub #587), so this bar is
+// where a picked style is applied, installed or opened, one that isn't installed too.
+const chosen = createStore(null);          // { e, current } after a card was picked; null on a style's page and when leaving
 const chosenApi = { ask: null, settings: null, key: '' };
 // the input being handled is an AI agent's: Apply is the person's own (a final button), so a double click of an
 // agent's on a card only picks it
@@ -64,12 +65,13 @@ export function AppearanceBar() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: t.control }}>
       <Hairline edge="top" />
       <StylePicture e={e} w={64} h={36} radius={6} />
-      <View style={{ flex: 1, minWidth: 120, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ flex: 1, minWidth: 120, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 700, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{e.name}</Text>
-        {e.official ? <Text accessibilityLabel={tr('settings.appearance.official')} style={{ fontSize: 12, color: '#d9a400' }}>★</Text> : null}
+        <Badges e={e} />
       </View>
       <StyleActions e={e} onAsk={(what) => chosenApi.ask && chosenApi.ask(e, what)} />
-      {e.installed ? <Button final={false} label={`⚙ ${tr('settings.appearance.styleSettings')}`} onClick={() => chosenApi.settings && chosenApi.settings(e)} /> : null}
+      <Button final={false} label={`⚙ ${tr('settings.appearance.styleSettings')}`} onClick={() => chosenApi.settings && chosenApi.settings(e)} />
+      {e.failed ? <View style={{ width: '100%' }}><Failed e={e} current={c.current} /></View> : null}
     </View>
   );
 }
@@ -873,8 +875,8 @@ export function Appearance() {
   const [asking, setAsking] = useState(null);       // { e, what: 'trust' | 'remove' }
   const unsavedNow = useStore(unsavedAsk);
   useEffect(() => () => unsavedAsk.set(null), []);
-  // the hero's Preview (and the cards'): opens on the mode the hero's style would show in (the one in use: the mode now;
-  // another: its remembered or declared mode, Luna light) and again when the hero or the mode changes, never changes it
+  // the hero's Preview (and the cards'): opens on the mode in use, and again when it or the style in use changes; it
+  // never changes the mode
   const [settingsNow] = useSettings();
   const [preview, setPreview] = useState(() => previewView(settingsNow));
   const page = useRef(null);
@@ -882,7 +884,10 @@ export function Appearance() {
   const catList = catalog && Array.isArray(catalog.categories) ? catalog.categories : KNOWN_CATEGORIES.map((id) => ({ id }));
   const catName = (id) => categoryName(catList.find((c) => c.id === id) || { id }, lang, tOptional);
   const current = all.find((e) => e.current) || null;
-  const hero = all.find((e) => e.id === selected) || current || all[0] || null;
+  // the hero is the style in use, with its Style Settings, until another is applied; a picked card goes to the bar
+  // under the page and never takes its place (GitHub #587)
+  const hero = current || all[0] || null;
+  const picked = (selected && all.find((e) => e.id === selected)) || null;
   const heroKey = hero ? `${hero.id}\u0000${hero.current ? 1 : 0}\u0000${hero.defaultMode || ''}` : '';
   useEffect(() => { setPreview(previewView(settingsNow, hero)); }, [settingsNow.mode, settingsNow.modeAuto, heroKey]);
   const category = typeof view === 'string' && view.startsWith('cat:') ? view.slice(4) : null;
@@ -916,9 +921,9 @@ export function Appearance() {
   useEffect(() => {
     chosenApi.ask = ask;
     chosenApi.settings = (e) => subPage.set(`style:${e.id}`);
-    const e = selected && !ficha && hero && hero.id === selected ? hero : null;
+    const e = ficha ? null : picked;
     const key = e ? [e.id, e.name, e.action, !!e.current, !!e.failed, !!e.trusted, !!e.installed, e.needsLordOS || '', e.catalogVersion || '', e.revoked ? 1 : 0].join('\u0000') : '';
-    if (key !== chosenApi.key) { chosenApi.key = key; chosen.set(e ? { e } : null); }
+    if (key !== chosenApi.key) { chosenApi.key = key; chosen.set(e ? { e, current } : null); }
   });
   useEffect(() => () => { chosenApi.key = ''; chosenApi.ask = null; chosen.set(null); }, []);
 
@@ -937,7 +942,7 @@ export function Appearance() {
       <View ref={page}>
         <Hero e={hero} current={current} catName={catName} view={preview} onView={setPreview} onSettings={() => subPage.set(`style:${hero.id}`)} onAsk={(what) => ask(hero, what)} />
       </View>
-      {/* a category's page: the hero stays on top (a click on a card selects into it), then the category and its grid */}
+      {/* a category's page: the hero stays on top, then the category and its grid */}
       {category ? null : (
         <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -993,7 +998,7 @@ export function Appearance() {
         <View focusable={shown.length > 0} focusRing={false} onKeyDown={grid.keys} onBlur={grid.clear}
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, paddingTop: 6 }}>
           {shown.map((e, i) => (
-            <StyleCard key={e.id} e={e} w={cardW} view={preview} selected={hero.id === e.id} lit={grid.lit === i} onPick={() => setSelected(e.id)} onAsk={ask} />
+            <StyleCard key={e.id} e={e} w={cardW} view={preview} selected={(picked || hero).id === e.id} lit={grid.lit === i} onPick={() => setSelected(e.id)} onAsk={ask} />
           ))}
           {empty ? <Text style={{ flex: 1, paddingVertical: spacing.l, fontSize: typeScale.callout, color: t.textDim, textAlign: 'center' }}>{empty}</Text> : null}
         </View>

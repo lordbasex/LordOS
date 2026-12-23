@@ -119,8 +119,14 @@ lighter frames never move the grid.
   is.
 - **Direct scanout:** if the fullscreen window has a dmabuf the size of the output
   (XRGB/ARGB8888, one plane), there are no menus on top and the cursor goes through the cursor
-  plane, its buffer goes straight to the primary plane (`PRIME_FD_TO_HANDLE` + `ADDFB2` + page
-  flip): zero copies. The buffer is returned to the app when it's no longer on screen.
+  plane, its buffer goes straight to the primary plane (`gbm_bo_import` + `ADDFB2` + page
+  flip): zero copies. The buffer is returned to the app when it's no longer on screen. The import goes
+  through GBM and never through our own `PRIME_FD_TO_HANDLE`: Mesa works on the same DRM file, where a buffer
+  has one uncounted GEM handle, and closing it took it from Mesa's texture of that buffer (#573: Intel's and AMD's
+  drivers `abort()` at the next frame that draws it). A buffer the driver refuses (import, `ADDFB2` or flip) is
+  composed, the log says why once, and others of the same size, format, modifier and stride aren't tried again until
+  the GPU context is made anew. `build/scanout-test` injects each refusal; with a render node as its argument it runs
+  on the real Mesa, offscreen.
 - **Cursor:** on the GPU path it goes through the KMS cursor plane (`DRM_IOCTL_MODE_CURSOR2`), so
   moving the mouse composites nothing. If the driver has no cursor plane, it's drawn as a quad
   (`LORD_SW_CURSOR=1` or `lordos.swcursor=1` forces it). The plane's buffer is the driver's

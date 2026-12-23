@@ -24,7 +24,9 @@ static size_t put_utf8(char *d, uint32_t cp) {
 /* Appends s[a..b) to *buf (decoding entities if decode). The result is never longer than the
  * input (an entity takes at least as much space as its UTF-8). */
 static int append(char **buf, size_t *n, const char *s, size_t a, size_t b, int decode) {
-    char *d = sm_realloc(*buf, *n + (b - a) + 1);
+    size_t need = *n + (b - a) + 1, have = sm_size(*buf);
+    if (*buf && need > have && need < 2 * have) need = 2 * have;      /* text cut in many pieces (comments, CDATA): no copy for each */
+    char *d = sm_realloc(*buf, need);
     if (!d) return -1;
     *buf = d;
     size_t o = *n;

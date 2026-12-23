@@ -1,0 +1,106 @@
+/* kdbxw.h — KeePass databases read, changed and written back: KDBX 4.1 (docs/PASSWORDS-KDBX.md).
+ *
+ * Written from the published format, https://keepass.info/help/kb/kdbx.html and its KDBX_XML.xsd. Not used by Passwords
+ * yet: today it only imports (kdbx.h).
+ *
+ * The document is the file's own XML tree, not a copy of the parts we know. What another program wrote and this code
+ * doesn't understand stays in the tree and is written back: elements, attributes, custom data, header fields. Kept apart
+ * from the tree: the attachments, and the header.
+ *
+ *   - Pure: bytes in, bytes out. No path, descriptor or lock; the caller saves.
+ *   - Everything decrypted lives in the secrets arena (smem.h) and is wiped when freed.
+ *   - Bounded: kdbxw_max_plain, the reader's own limits on depth, nodes and attachments. What this writes, kdbx.h reads.
+ *   - Every write takes a new master seed, IV, KDF salt and inner key, as the format asks.
+ *
+ * Not kept, because the reader's tree doesn't hold them: XML comments and processing instructions, and white space
+ * between elements. An attachment no entry refers to is dropped. A 3.1 file is written back as 4.1. */
+#ifndef LORD_VAULT_KDBXW_H
+#define LORD_VAULT_KDBXW_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include "kdbx.h"
+#include "xmlmini.h"
+
+enum { KDBX_KDF_AES = 0, KDBX_KDF_ARGON2D = 1, KDBX_KDF_ARGON2ID = 2 };
+typedef struct { int alg; uint64_t iter, mem_kib; uint32_t lanes; } KdbxKdf;      /* AES-KDF: iter = rounds */
+
+/* What opening found that the caller may have to tell the person (KdbxDoc.notes) */
+enum {
+    KDBXW_NEWER = 1,        /* a minor version above 4.1: something in it may be lost when it is written back */
+    KDBXW_WAS_V3 = 2,       /* a 3.1 file: written back as 4.1 */
+    KDBXW_CANT_WRITE = 4,   /* kdbxw_write would refuse it: text or names no strict XML reader takes, or nested too deep */
+    KDBXW_LOST_REF = 8,     /* an attachment whose contents aren't in the file or can't be read: it stays, empty. Written
+                             * over that file, what was there is gone */
+};
+
+typedef struct {
+    XNode *root;                        /* <KeePassFile>; protected values in the clear */
+    KdbxBin *bins; int nbins;           /* Ref="n" in the tree is an index here */
+    KdbxFld *outer; int nouter;
+    KdbxFld *inner; int ninner;
+    int cipher, gzip;                   /* KDBX_CHACHA20 or KDBX_AES256 */
+    KdbxKdf kdf;
+    uint8_t *kdfx; size_t kdfxlen;      /* the KDF dictionary's items this code doesn't set, as they came */
+    int minor;                          /* of the file opened */
+    unsigned notes;
+} KdbxDoc;
+
+extern size_t kdbxw_max_plain;          /* contents before encrypting, attachments included: 256 MiB */
+
+/* An empty database with its root group. ChaCha20, gzip, Argon2id 64 MiB x 3, 4 lanes until the caller changes them. */
+int  kdbxw_new(KdbxDoc *d, const char *name, int64_t now);
+/* comp: kdbx_composite. err: kdbx_parse's codes. */
+int  kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[32], char *err, size_t errn);
+void kdbxw_free(KdbxDoc *d);
+/* The file, in smem. It runs the KDF. err: "memory", "too-big", "too-deep", "bad-text", "bad-kdf", "random", "corrupt". */
+int  kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outlen, char *err, size_t errn);
+/* 1 if both hold the same: every element, attribute, value, attachment and kept header field. where (optional) gets the
+ * path of the first difference: element names only, never a value. To check a file just written before trusting it. */
+int  kdbxw_equal(const KdbxDoc *a, const KdbxDoc *b, char *where, size_t n);
+
+/* ---- the tree. A setter answers 0, or -1 (no memory, or text XML can't carry) with nothing changed. ---- */
+
+XNode *kdbxw_meta(const KdbxDoc *d);
+XNode *kdbxw_top(const KdbxDoc *d);                                     /* the root group */
+XNode *kdbxw_find(const KdbxDoc *d, const char *kind, const uint8_t uuid[16]);   /* "Group" or "Entry"; never in a history */
+int    kdbxw_uuid(const XNode *n, uint8_t out[16]);                    /* 0, or -1 if it has none */
+/* uuid NULL: a random one. The times are now. */
+XNode *kdbxw_group_add(XNode *parent, const char *name, const uint8_t uuid[16], int64_t now);
+XNode *kdbxw_entry_add(XNode *group, const uint8_t uuid[16], int64_t now);
+int    kdbxw_child_set(XNode *n, const char *name, const char *text);  /* a simple child element, such as IconID */
+
+/* Strings ("Title", "UserName", "Password", "URL", "Notes" or any other name). A value with characters XML can't carry is
+ * stored protected, whatever prot says. */
+const char *kdbxw_str(const XNode *entry, const char *key, int *prot);  /* NULL if there is none */
+int    kdbxw_str_set(XNode *entry, const char *key, const char *value, int prot);
+int    kdbxw_str_del(XNode *entry, const char *key);                    /* 1 if there was one */
+/* Tags of an entry or a group. One holding ';' or ',' is refused: other programs would split it. */
+int    kdbxw_tags_set(XNode *n, const char *const *tags, int ntags);
+/* A time of Times (CreationTime, ExpiryTime…) or of Meta, in Unix seconds. 0: absent or not understood. */
+int64_t kdbxw_time(const XNode *n, const char *name);
+int    kdbxw_time_set(XNode *n, const char *name, int64_t t);
+/* Custom data of Meta, a group or an entry: the only place where KeePassXC keeps what isn't its own. value NULL: remove. */
+const char *kdbxw_custom(const XNode *n, const char *key);
+int    kdbxw_custom_set(XNode *n, const char *key, const char *value);
+
+/* Attachments. The same contents are stored once. */
+int    kdbxw_attach(KdbxDoc *d, XNode *entry, const char *name, const uint8_t *data, size_t len, int prot);
+int    kdbxw_detach(XNode *entry, const char *name);
+const KdbxBin *kdbxw_attachment(const KdbxDoc *d, const XNode *entry, const char *name);
+
+/* Before changing an entry: keeps it as it is in its history, at most max versions (-1: any number), oldest out first. */
+int    kdbxw_history_push(XNode *entry, int max);
+/* To another group, remembering the one it came from. -1 for a group moved into itself, the root group, or groups nested too deep. */
+int    kdbxw_move(XNode *n, XNode *group, int64_t now);
+/* To the recycle bin, made with this name if there is none. */
+int    kdbxw_recycle(KdbxDoc *d, XNode *n, const char *bin_name, int64_t now);
+/* For good, leaving in DeletedObjects the record that keeps a merge from bringing it back. */
+int    kdbxw_delete(KdbxDoc *d, XNode *n, int64_t now);
+
+/* Public custom data (header field 12): byte strings anyone can read without the key, authenticated once it is open.
+ * v NULL: remove. get answers NULL if there is none or its dictionary isn't valid. */
+const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len);
+int    kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len);
+
+#endif
