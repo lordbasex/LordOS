@@ -1,7 +1,7 @@
 // safemodel.js — safes (docs/ENCRYPTED-DISKS.md part A; "Caja fuerte", "Cofre"): an encrypted file that opens as a disk
 // in Files. The pure half: names, sizes and places, a safe's states, the sidebar's list, when one closes by itself, the
 // recovery key's groups, the ways to open and what each error says. No lord.*, no React and no text of a password
-// (tests: server/tests/safe_model_test.mjs). The native calls are safe.js's; the sheets are safesheets.jsx.
+// (tests: server/tests/safe_model_test.mjs). The native calls are safenative.js's; the sheets are safesheets.jsx.
 //
 // NOT IN ANY RELEASE: lord-server has no safes yet, and without them nothing of this shows (safe.js safesAvailable).
 
@@ -237,7 +237,7 @@ export const groupMatches = (code, index, typed) => { const g = recoveryGroups(c
 export const recoveryPlace = (file, { path, mount }) => (mount && within(String(file), mount) ? 'inside' : folder(file) === folder(path) ? 'beside' : null);
 
 // ---- errors: a closed list ----
-// Every code safe.js's natives may answer with, and only these; each has its text (errorKey). An unknown one is
+// Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
   'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'failed']);

@@ -80,7 +80,7 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 
 In development, in no release: the sheets of safes (`sdk/safesheets.jsx`, docs/ENCRYPTED-DISKS.md 4.5) are the first forms
 with **no** ordinary field to fall back to. Their natives (`lord.safe.create`, `.open`, `.addWay`, `.removeWay`,
-`.newRecovery`; `sdk/safe.js`) are not written.
+`.newRecovery`; `sdk/safenative.js`) are not written.
 
 Each of these natives builds the same request the shell used to build with the string in it, from the field's
 buffer, and sends it where it went before: the same closed root actions with the same argument (validated on the

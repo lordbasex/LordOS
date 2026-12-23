@@ -1,4 +1,4 @@
-// safestandin.js — a stand-in for lord.safe (safe.js has the contract), for the tests and for a developer's own build
+// safestandin.js — a stand-in for lord.safe (safenative.js has the contract), for the tests and for a developer's own build
 // (LORD_SAFES_STANDIN=1 npm run build). IT ENCRYPTS NOTHING: a "safe" here is a small text file, and "opening" it shows an
 // ordinary folder. It is in no normal build's bundle: safe.js drops it when __LORD_SAFES_STANDIN__ is false.
 //

@@ -106,7 +106,7 @@ The screens and the rules are written against a stand-in; the natives are not. W
 | Piece | Where |
 |---|---|
 | The rules: names, places, sizes, states, the sidebar's list, 4.3, ways to open, errors | `sdk/safemodel.js` (`tests/safe_model_test.mjs`) |
-| **The native calls**: names, arguments, answers, error codes | `sdk/safe.js`, top of the file |
+| **The native calls**: names, arguments, answers, error codes | `sdk/safenative.js` (`sdk/safe.js` asks and keeps what is open) |
 | The sheets | `sdk/safesheets.jsx`; Files draws them over its window |
 | Passwords → Safes | `apps/passwords/Safes.jsx`: it lists and asks; the **desktop** draws the sheet (`SafePrompt`) |
 | The stand-in, which encrypts nothing | `sdk/safestandin.js`, only in a build with `LORD_SAFES_STANDIN=1` (`tests/safe_release_test.mjs`) |

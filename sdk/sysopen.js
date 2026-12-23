@@ -24,7 +24,7 @@ import { books as addressBooks, contacts } from './contacts.js';
 import { runsCode } from './runscode.js';
 import { guidePageUrl } from './mailguidemodel.js';
 import { isArchive } from './archive.js';
-import { safesAvailable } from './safe.js';
+import { safesAvailable } from './safenative.js';
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
