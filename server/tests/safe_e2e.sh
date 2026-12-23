@@ -1,7 +1,7 @@
 #!/bin/sh
 # safe_e2e.sh — safes with a real kernel (docs/ENCRYPTED-DISKS.md part A): the real root helper, lord-vault in its sandbox and
 # safe/safe.c, driven by build/safe-e2e. AS ROOT, IN A THROWAWAY VIRTUAL MACHINE ONLY: it kills root helpers on purpose, leaves
-# keys in the kernel on purpose, and makes users and mounts. Needs e2fsprogs; optional: cryptsetup-bin, bindfs, NFS, strace, the
+# keys in the kernel on purpose, and makes users and mounts. Needs e2fsprogs and dmsetup; optional: cryptsetup-bin, bindfs, NFS, strace, the
 # software security key (build/softfido, /dev/uhid).
 #
 #   sudo sh tests/safe_e2e.sh --yes-this-is-a-throwaway-vm [folder with safe-e2e, lord-vault, softfido, luks2-test]
@@ -20,12 +20,13 @@ has() { case $2 in *"$3"*) pass "$1" ;; *) fail "$1 (wanted: $3)" "$2" ;; esac; 
 hasnt() { case $2 in *"$3"*) fail "$1 (not wanted: $3)" "$2" ;; *) pass "$1" ;; esac; }
 is() { if [ "$2" = "$3" ]; then pass "$1"; else fail "$1: '$2', wanted '$3'"; fi; }
 e() { "$B/safe-e2e" "$@" 2>>$ERR; }
-maps() { cat /sys/block/dm-*/dm/uuid 2>/dev/null | grep -c '^LORDSAFE-'; }
+maps() { dmsetup info -c --noheadings -o uuid 2>/dev/null | grep -c '^LORDSAFE-'; }          # (one without a table isn't in /sys)
 loops() { ls -d /sys/block/loop*/loop 2>/dev/null | wc -l; }
 copies() { "$B/safe-e2e" count "$1"; }
 gone() { i=0; while [ $i -lt 50 ] && { [ "$(maps)" != 0 ] || [ "$(loops)" != "$LOOPS0" ]; }; do sleep 0.1; i=$((i + 1)); done; is "$1: no mapping and no loop device" "$(maps) $(loops)" "0 $LOOPS0"; }
 id_of() { stat -c '%Hd.%Ld.%i' "$1"; }
 
+command -v dmsetup >/dev/null || { echo "safe-e2e: needs dmsetup"; exit 2; }
 for u in $U $V; do id $u >/dev/null 2>&1 || useradd -m -s /bin/sh $u; done
 [ -e $S ] && { echo "safe-e2e: $S is there: this machine was used already; take a new one"; exit 2; }
 : > $ERR
@@ -60,12 +61,10 @@ NAME=$(cat /sys/block/$D/dm/name)
 hasnt "the mapping's name doesn't say the safe's" "$NAME" Papers
 
 echo "== where the key is, open"
-if command -v dmsetup >/dev/null; then
-    o=$(dmsetup table --showkeys "$NAME")
-    has "one crypt table, by the key's name" "$o" "crypt aes-xts-plain64 :64:logon:lordsafe:"
-    has "4096-byte sectors, and nothing else asked for" "$o" " 0 1 sector_size:4096"
-    hasnt "no key in the table" "$o" "$(echo "$KEY" | cut -c1-32)"
-fi
+o=$(dmsetup table --showkeys "$NAME")
+has "one crypt table, by the key's name" "$o" "crypt aes-xts-plain64 :64:logon:lordsafe:"
+has "4096-byte sectors, and nothing else asked for" "$o" " 0 1 sector_size:4096"
+hasnt "no key in the table" "$o" "$(echo "$KEY" | cut -c1-32)"
 is "none of ours in /proc/keys" "$(grep -c lordsafe /proc/keys)" 0
 is "one copy of each half in all the memory: the cipher's" "$(copies "$KEY")" "1 1"
 o=$(for p in /proc/[0-9]*; do [ "$(readlink "$p/exe")" = "$B/safe-e2e" ] && continue; tr '\0' '\n' < "$p/cmdline"; tr '\0' '\n' < "$p/environ"; done 2>/dev/null

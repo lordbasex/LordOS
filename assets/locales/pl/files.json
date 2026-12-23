@@ -467,5 +467,7 @@
   "undo.why.noFolder": "Folderu „{name}” już nie ma.",
   "undo.why.notEmpty": "Folder „{name}” nie jest już pusty.",
   "undo.why.notInTrash": "„{name}” nie ma już w Koszu.",
-  "undo.partial": "Część kroków została już wykonana; nic nie zostało nadpisane."
+  "undo.partial": "Część kroków została już wykonana; nic nie zostało nadpisane.",
+  "kind.safe": "Sejf",
+  "group.kind.safe": "Sejfy"
 }

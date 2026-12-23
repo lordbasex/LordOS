@@ -33,7 +33,6 @@
 #include "fstool.h"
 #include "safedm.h"
 
-#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -132,20 +131,26 @@ static int k_lock(unsigned uid) {
     return fd;
 }
 
-/* every mapping of a safe of uid's */
+static int dm_call(unsigned long req, const char *name, const char *uuid, uint32_t flags, void *buf, size_t n);
+static int k_dm_status(const char *name, char *uuid, size_t n, unsigned *mi, int *opened);
+
+/* every mapping of a safe of uid's. Asked of the device mapper itself: one without a table (killed at step 3) is in no folder
+ * of /sys */
 static int k_list(unsigned uid, SafeId *ids, int max) {
-    DIR *d = opendir("/sys/block");
-    struct dirent *e;
+    static union { struct dm_ioctl d; char b[65536]; } l;
+    memset(&l, 0, sizeof l);
+    if (dm_call(DM_LIST_DEVICES, "", NULL, 0, &l, sizeof l) || (l.d.flags & DM_BUFFER_FULL_FLAG)) return SAFE_OPEN_MAX;    /* can't tell: no more */
     int n = 0;
-    while (d && (e = readdir(d))) {
-        char p[PATH_MAX], u[160];
+    for (size_t at = l.d.data_start; at + sizeof(struct dm_name_list) < sizeof l;) {
+        const struct dm_name_list *e = (const void *)(l.b + at);
+        char u[160];
         unsigned who;
         SafeId id;
-        if (strncmp(e->d_name, "dm-", 3)) continue;
-        snprintf(p, sizeof p, "/sys/block/%s/dm/uuid", e->d_name);
-        if (!sysline(p, u, sizeof u) && !safedm_parse(u, &who, &id) && who == uid) { if (n < max) ids[n] = id; n++; }
+        if (!e->dev) break;
+        if (!strncmp(e->name, "lordos-safe-", 12) && !k_dm_status(e->name, u, sizeof u, NULL, NULL) && !safedm_parse(u, &who, &id) && who == uid) { if (n < max) ids[n] = id; n++; }
+        if (!e->next) break;
+        at += e->next;
     }
-    if (d) closedir(d);
     return n;
 }
 

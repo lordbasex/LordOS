@@ -3,7 +3,7 @@
 // template, own fields, tags, the generator, 2FA from a QR). Layout per docs/DESIGN.md: a
 // largeTitle header, fields in an inset group, one primary action (Edit / Save).
 import {
-  View, Text, Image, useTheme, useStore, Button, TextInput, Toggle, ScrollView, Markdown, EmptyState, textDirection, direction, wm, formatDate, formatTime, formatBytes, t,
+  safesListed, askSafe, View, Text, Image, useTheme, useStore, Button, TextInput, Toggle, ScrollView, Markdown, EmptyState, textDirection, direction, wm, formatDate, formatTime, formatBytes, t,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { app, req, copySecret, copyText, revealField, upsertItem, dropItem, toast, errorText, appMode } from './api.js';
@@ -14,6 +14,7 @@ import {
 import { Glyph } from './glyphs.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { MailKeyPanel, isMailKey } from './MailKeys.jsx';
+import { isSafeItem } from './Safes.jsx';
 
 const HIDDEN = new Set(['hidden', 'totp', 'pin']);
 const DAY = 86400;
@@ -309,6 +310,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
           </View>
         )}
         {fields.length ? <Group>{fields}</Group> : null}
+        {isSafeItem(e) && safesListed() ? <Button small label={t('safes.open.title', { name: e.title })} onClick={() => askSafe('open', e.f.find((f) => f.k === 'safe_file')?.v || '')} style={{ alignSelf: 'flex-start' }} /> : null}
         {mailKey ? <MailKeyPanel e={e} onChanged={load} /> : null}
         {(e.cat === 'wifi' || b?.id === 'wifi') && (
           <View style={{ gap: 10, alignItems: 'flex-start' }}>

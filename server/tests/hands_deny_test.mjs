@@ -663,5 +663,13 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Settings → Android: the microphone switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.mic\} onChange=\{\(v\) => setAndroidMic\(v\)/.test(page));
   yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
 }
+{
+  // safes (docs/ENCRYPTED-DISKS.md): every sheet, the closed rows, ⏏ and the menu's rows are the person's at every level
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8');
+  const sheets = src('sdk/safesheets.jsx'), files = src('apps/files/index.jsx');
+  yes('safes: the one sheet every screen is drawn in is never an agent\'s', /<DenyView handsDeny="never" handsSurface="safes"/.test(sheets) && (sheets.match(/<WindowSheet>/g) || []).length === 1);
+  yes('safes: so are the menu\'s rows', /const own = \(label, onClick\) => \(\{ label, onClick, handsDeny: 'never' \}\)/.test(sheets) && (files.match(/label: tr\('safes\.menu\.new'\), handsDeny: 'never'/g) || []).length === 2);
+  yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -451,5 +451,7 @@
   "undo.why.noFolder": "「{name}」のフォルダがもうありません。",
   "undo.why.notEmpty": "フォルダ「{name}」はもう空ではありません。",
   "undo.why.notInTrash": "「{name}」はもうゴミ箱にありません。",
-  "undo.partial": "一部の手順はすでに実行されていました。上書きされたものはありません。"
+  "undo.partial": "一部の手順はすでに実行されていました。上書きされたものはありません。",
+  "kind.safe": "金庫",
+  "group.kind.safe": "金庫"
 }

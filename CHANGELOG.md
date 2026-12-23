@@ -10,15 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-### Added
+### In development, not in any release
 
-- **Safes, in development: the LUKS2 format library** (`server/src/vault/luks2.c`, docs/ENCRYPTED-DISKS.md section 6.4). It
-  makes, reads and changes the header of an encrypted disk image that any Linux with `cryptsetup` opens: passwords
-  (Argon2id), security keys (systemd's `systemd-fido2` token) and a recovery key, each in its own slot; the last one can't
-  be removed. Unsupported settings, a damaged file and a wrong password are three different errors. Every change survives a
-  cut at any point, and everything a hostile file asks for is bounded. **Nothing uses it yet**: there is no safe to make or
-  open in this version. Tests: known vectors, cuts at every write, both ways against Debian's cryptsetup, under
-  lord-vault's sandbox, and fuzzing with ASan and UBSan.
+- **Safes ("Caja fuerte", "Cofre").** An encrypted file that opens as a disk in Files (docs/ENCRYPTED-DISKS.md, part A), and
+  that any Linux with `cryptsetup` opens too: a LUKS2 image with AES-256-XTS and ext4 inside.
+  - **Opening one:** a password (Argon2id), a FIDO2 security key (systemd's `systemd-fido2` token, with its PIN if it has one),
+    the recovery key, or the password kept in Passwords, off at first. Each is a slot of its own; the last password or key can't
+    be removed, the recovery key is replaced and never removed, and changing any of them asks for a way that stays.
+  - **Who does what:** `lord-vault`, in its sandbox, reads the file's header from a descriptor and works out the volume key; the
+    key goes to the root helper through a pipe, and nowhere else. Two new root actions, `safe-open` and `safe-close`, attach the
+    encrypted part of the file, set up one fixed `dm-crypt` table and mount it with `nosuid,nodev`; root never reads the header
+    and never sees a password. The file system is made and checked by `mkfs.ext4` and `e2fsck` without root's powers.
+  - **Closing:** with the eject button, at sign-out, when the computer sleeps (it waits for it), and, if chosen for that safe, when
+    the screen locks or after 5, 15 or 60 minutes without use. A plain unmount: with a file open it stays open and says who has
+    it. "Closed" is said only when the kernel no longer has the key.
+  - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved searches of its files, no names of them in
+    the logs; deleting uses the safe's own Trash.
+  - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
+    Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36
+    languages.
+  - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
+    and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
 ## [0.8.10.3-beta] - 2026-12-23
 

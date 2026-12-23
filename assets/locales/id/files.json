@@ -451,5 +451,7 @@
   "undo.why.noFolder": "Folder “{name}” sudah tidak ada.",
   "undo.why.notEmpty": "Folder “{name}” sudah tidak kosong.",
   "undo.why.notInTrash": "“{name}” sudah tidak ada di Sampah.",
-  "undo.partial": "Sebagian langkahnya sudah dilakukan; tidak ada yang ditimpa."
+  "undo.partial": "Sebagian langkahnya sudah dilakukan; tidak ada yang ditimpa.",
+  "kind.safe": "Brankas",
+  "group.kind.safe": "Brankas"
 }

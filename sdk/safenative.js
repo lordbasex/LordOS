@@ -1,0 +1,97 @@
+// safenative.js — the native calls of safes, in one place and with no import (docs/ENCRYPTED-DISKS.md part A). This file
+// is the whole contract of `lord.safe`, which DOES NOT EXIST yet: the exceptions S1 to S5 of that document are
+// approved (AGENTS.md, 2026-12-23) and nobody has written it. Without it safesAvailable() is false and nothing of safes
+// shows anywhere: no menu row, no icon, no text. The rules are safemodel.js's; the sheets safesheets.jsx.
+//
+// ---- the natives (CALLS below, checked by server/tests/safes_files_scene.mjs) ----
+//
+// `lord.safe` lives in the desktop's own context only: never in an isolated app, never through the broker, and out of a
+// community theme's `lord`. path: a .safe file of the person's. json: a string, one JSON object with the members listed
+// and no other. fields: { member: handle }, secret fields' handles (docs/TEXT-INPUT-SECRET.md): lord-server reads the
+// text from them in C and wipes them whatever it answers. No call takes, and none returns, a password or a PIN: a string
+// in a field's place is refused here, before the native (secretsOf). The recovery key is the one secret that is ever
+// given back: it is made to be shown, once, by `create` and `newRecovery`.
+//
+//   list()                        → [{ path, mount, readOnly }]   the open safes of this session, at most 8
+//   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
+//                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
+//   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
+//                                       done: { recovery, mount }: made, and open
+//   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
+//                                       recovery, pin; done: { mount, readOnly }
+//   close(path)                   → id; done: {}; error 'busy' carries by: [{ app, file }]. Never forced
+//   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
+//   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
+//                                       and the proof's; done: { ways }
+//   removeWay(path, json, fields) → id; json { id, proof }; the proof's fields; done: { ways }
+//   newRecovery(path, json, fields) → id; json { proof }; the proof's fields; done: { recovery }: the old one stops working
+//   setClosing(path, json)        → bool; json { sleep, lock, idle }: kept by lord-server for this safe, out of
+//                                       lord.fs's reach (fsops_protected)
+//
+// proof: one of the ways that stays ('password', 'key', 'recovery'), with its field proofPassword, proofRecovery or
+// proofPin: the volume key of an open safe is only in the kernel, so changing how one opens needs a slot opened again.
+//
+// id: a number over 0 (0: refused before it began). What happens arrives as globalThis.__lordSafe(id, what, json):
+//   'insert'   no security key yet: waiting for one        'touch'   it waits for a finger
+//   'work'     touched, or being tried or checked          'done'    json: the answer above
+//   'error'    json { code, by }: a code of safemodel.js ERRORS or SILENT
+// and, with id 0, what happened by itself:
+//   'opened' { path, mount }   'closed' { path, why }   'left' { path, why, by }: it had to close (why: safemodel.js
+//   CLOSE_EVENTS) but something is using it, so it stays open
+//
+// Hands: create, open, close, addWay, removeWay, newRecovery and setClosing are the person's only: they belong on
+// hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
+// This side refuses them too, before asking (mine). list and info say nothing a listing of the folder and of /media doesn't,
+// but info reads a header: refused as well.
+//
+// ---- the Passwords app ----
+// Passwords is an isolated app. It lists the safes and asks for New, Open, Close, Ways to open and When it closes; the
+// DESKTOP draws the sheet (safesheets.jsx SafePrompt) and does the work, so no password, no recovery key and no security
+// key of a safe goes through the app (AGENTS.md S5: "the desktop's own safe prompt … No app gets the device"). Two calls
+// cross the broker (APP_CALLS), for the `passwords` system app only, and nothing above does:
+//
+//   lord.safe.rows()              → a string, the JSON list the desktop last published: [{ path, name, where, state }]
+//                                   (where: the folder as shown, "~/Documents"; state: safemodel.js STATES)
+//   lord.safe.ask(kind, path)     → bool: the desktop was asked. kind: 'new' (path ''), 'open', 'close', 'show', 'ways' or
+//                                   'closing'; path: one of rows(). Person-only: refused while an agent owns the input, and a
+//                                   path that isn't in the list is refused by the desktop again (askSafe)
+//   globalThis.__lordSafeRows(json)    in the app: the list changed
+//
+// and on the desktop's side of lord.safe: publish(json) → bool, the list for the app; lord-server hands an app's request on
+// as globalThis.__lordSafeAsk(kind, path).
+//
+// A password kept in Passwords is an item of the category `safe` that only lord-vault makes, inside `create` with keep:
+// title the safe's name, sub the file's path, fields password and safe_file. It is Passwords' like any other item after
+// that: seen, copied and deleted there. `open` with way 'passwords' has lord-vault read it for itself.
+
+// name → the members its json may have and the fields it may be given; 'sync' answers at once
+const PROOF = ['proofPassword', 'proofRecovery', 'proofPin'];
+export const CALLS = Object.freeze({
+  list: { sync: true },
+  info: { path: true },
+  create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
+  open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },
+  close: { path: true, person: true },
+  cancel: { sync: true },
+  addWay: { path: true, json: ['kind', 'label', 'proof'], fields: ['password', 'repeat', 'pin', ...PROOF], person: true },
+  removeWay: { path: true, json: ['id', 'proof'], fields: PROOF, person: true },
+  newRecovery: { path: true, json: ['proof'], fields: PROOF, person: true },
+  setClosing: { path: true, sync: true, json: ['sleep', 'lock', 'idle'], person: true },
+  publish: { sync: true },
+});
+export const APP_CALLS = Object.freeze(['rows', 'ask']);
+export const ASKS = Object.freeze(['new', 'open', 'close', 'show', 'ways', 'closing']);
+
+// the desktop's lord.safe, whole; null when any call is missing, and in an isolated app
+export const safeApi = () => {
+  if (typeof lord === 'undefined' || typeof lord.appId === 'string') return null;       // an isolated app has none
+  const s = lord.safe;
+  return s && Object.keys(CALLS).every((k) => typeof s[k] === 'function') ? s : null;
+};
+export const safesAvailable = () => { try { return !!safeApi(); } catch (e) { return false; } };
+
+// the app's two calls, in its own process; null anywhere else
+export const safeAppApi = () => {
+  if (typeof lord === 'undefined' || lord.appId !== 'passwords') return null;
+  return lord.safe && APP_CALLS.every((k) => typeof lord.safe[k] === 'function') ? lord.safe : null;
+};

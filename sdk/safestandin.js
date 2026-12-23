@@ -1,0 +1,177 @@
+// safestandin.js — a stand-in for lord.safe (safenative.js has the contract), for the tests and for a developer's own build
+// (LORD_SAFES_STANDIN=1 npm run build). IT ENCRYPTS NOTHING: a "safe" here is a small text file, and "opening" it shows an
+// ordinary folder. It is in no normal build's bundle: safe.js drops it when __LORD_SAFES_STANDIN__ is false.
+//
+// It never sees a password either. It is given the secret fields' handles, as lord-server will be, and asks lord.secret
+// what the desktop may ask: how many characters there are and whether two fields are the same. The "right" password is
+// one as long as the one the safe was made with. Then it closes the fields, as the native will wipe them.
+//
+// globalThis.__safeStandin (the tests, a developer's console):
+//   touch()                     the finger on the security key (or set touchMs: it comes by itself)
+//   plug(on)                    the security key plugged in or not
+//   set({ speed, touchMs, busy: { path: [{ app, file }] }, vaultLocked, fail })     fail: the next call's error code
+//   add(path, safe)             a safe that is already there: { length, key, kept, size, used }
+//   event(why)                  'sleep', 'lock', 'idle' (with minutes), 'signout': what lord-server does then
+import { closesOn, closingOf, canRemove, PASSWORD_MIN, safeName } from './safemodel.js';
+
+export const STANDIN_MARK = 'LordOS safe stand-in: nothing in it is encrypted';
+const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'];
+
+export function createSafeStandin({ say, secret, files, root, timer = setTimeout } = {}) {
+  const made = new Map(), open = new Map(), running = new Map();
+  const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, plugged: true };
+  let next = 1, turn = 0, touched = null;
+  const send = (id, what, data) => say(id, what, data ? JSON.stringify(data) : undefined);
+  const later = (ms, fn) => timer(fn, Math.max(0, ms * k.speed));
+  const recovery = () => { turn++; return CODE.map((_, i) => CODE[(i + turn - 1) % CODE.length]).join('-'); };
+  const waysOf = (s) => [
+    ...s.passwords.map((_, i) => ({ id: `p${i}`, kind: 'password', label: '', added: s.at })),
+    ...s.keys.map((label, i) => ({ id: `k${i}`, kind: 'key', label, added: s.at })), { id: 'r', kind: 'recovery', label: '', added: s.at }];
+  const chars = (h) => (h ? secret().chars(h) : 0);
+
+  // one request: the fields are read once and closed whatever happens, then the steps, then the answer
+  function run(fields, read, work) {
+    const id = next++;
+    let bad = null;
+    try { if (k.fail) { bad = k.fail; k.fail = null; } else read(); } catch (e) { bad = e.code || 'failed'; }
+    for (const h of Object.values(fields || {})) secret().close(h);
+    const job = { over: false };
+    running.set(id, job);
+    const end = (what, data) => { if (job.over) return; job.over = true; running.delete(id); if (touched?.id === id) touched = null; send(id, what, data); };
+    job.cancel = () => end('error', { code: 'cancelled' });
+    const fail = (code, by) => end('error', { code, by });
+    later(350, () => { if (job.over) return; if (bad) fail(bad); else work({ done: (d) => end('done', d), fail, id, job }); });
+    return id;
+  }
+  const stop = (code) => { throw Object.assign(new Error(code), { code }); };
+  // the security key's turn: plugged in, then a finger
+  function key(ctx, then) {
+    if (!k.plugged) { send(ctx.id, 'insert'); later(4000, () => { if (!ctx.job.over && !k.plugged) ctx.fail('no-key'); else if (!ctx.job.over) key(ctx, then); }); return; }
+    send(ctx.id, 'touch');
+    const go = () => { if (ctx.job.over || touched?.id !== ctx.id) return; touched = null; send(ctx.id, 'work'); later(500, () => { if (!ctx.job.over) then(); }); };
+    touched = { id: ctx.id, go };
+    if (k.touchMs != null) later(k.touchMs, go);
+  }
+  const need = (path) => made.get(path) || (files.isSafe(path) ? (made.set(path, { passwords: [12], keys: [], kept: false, size: 20 * 1024 ** 3, used: 3 * 1024 ** 3, at: 0, closing: closingOf() }), made.get(path)) : null);
+  // the way that proves it: a password of the right length, the recovery key (47 or 40 characters), the key
+  const right = (s, way, h) => (way === 'password' ? s.passwords.includes(chars(h)) : way === 'recovery' ? [47, 40].includes(chars(h)) : way === 'key' ? s.keys.length > 0 : false);
+  const mountOf = (path) => `${root()}/${safeName(path)}`;
+  const enter = (path) => { const mount = mountOf(path); files.folder(mount); open.set(path, mount); return mount; };
+  const leave = (path) => { open.delete(path); };
+
+  const safe = {
+    list: () => [...open].map(([path, mount]) => ({ path, mount, readOnly: false })),
+    info: (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
+    create: (path, json, fields) => {
+      const a = JSON.parse(json);
+      let len = 0;
+      return run(fields, () => {
+        if (files.exists(path)) stop('exists');
+        if (open.size >= 8) stop('too-many');
+        if (a.password) {
+          len = chars(fields.password);
+          if (len < PASSWORD_MIN) stop('short');
+          if (!secret().same(fields.password, fields.repeat)) stop('mismatch');
+        } else if (!a.key) stop('failed');
+      }, (c) => {
+        const make = () => later(900, () => {
+          if (c.job.over) return;
+          files.write(path, `${STANDIN_MARK}\n`);
+          made.set(path, { passwords: a.password ? [len] : [], keys: a.key ? ['YubiKey 5C NFC'] : [], kept: !!a.keep, size: a.size, used: 40 * 1024 ** 2, at: Date.now(), closing: closingOf() });
+          c.done({ recovery: recovery(), mount: enter(path) });
+        });
+        if (a.key) key(c, make); else make();
+      });
+    },
+    open: (path, json, fields) => {
+      const { way } = JSON.parse(json);
+      return run(fields, () => {
+        const s = need(path);
+        if (!s) stop(files.exists(path) ? 'not-safe' : 'missing');
+        if (open.has(path)) return;
+        if (open.size >= 8) stop('too-many');
+        if (way === 'passwords') { if (k.vaultLocked) stop('vault-locked'); if (!s.kept) stop('not-kept'); return; }
+        if (way !== 'key' && !right(s, way, fields[way])) stop('wrong');
+        if (way === 'key' && !s.keys.length) stop('other-key');
+      }, (c) => { const go = () => c.done({ mount: enter(path) }); if (way === 'key') key(c, go); else go(); });
+    },
+    close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done({}); } }),
+    cancel: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
+    addWay: (path, json, fields) => {
+      const a = JSON.parse(json);
+      let len = 0;
+      return run(fields, () => {
+        const s = need(path);
+        if (!s) stop('not-safe');
+        if (a.kind === 'password') { len = chars(fields.password); if (len < PASSWORD_MIN) stop('short'); if (!secret().same(fields.password, fields.repeat)) stop('mismatch'); }
+        proof(s, a.proof, fields);
+      }, (c) => {
+        const s = need(path);
+        const add = () => { if (a.kind === 'password') s.passwords.push(len); else s.keys.push(a.label || 'YubiKey 5C NFC'); c.done({ ways: waysOf(s) }); };
+        const then = () => (a.kind === 'key' ? key(c, add) : add());
+        if (a.proof === 'key') key(c, then); else then();
+      });
+    },
+    removeWay: (path, json, fields) => {
+      const a = JSON.parse(json);
+      return run(fields, () => {
+        const s = need(path);
+        if (!s) stop('not-safe');
+        if (!canRemove(waysOf(s), a.id)) stop('last-way');
+        proof(s, a.proof, fields);
+      }, (c) => {
+        const s = need(path), i = Number(String(a.id).slice(1));
+        const go = () => { (String(a.id)[0] === 'p' ? s.passwords : s.keys).splice(i, 1); c.done({ ways: waysOf(s) }); };
+        if (a.proof === 'key') key(c, go); else go();
+      });
+    },
+    newRecovery: (path, json, fields) => {
+      const a = JSON.parse(json);
+      return run(fields, () => { const s = need(path); if (!s) stop('not-safe'); proof(s, a.proof, fields); },
+        (c) => { const go = () => c.done({ recovery: recovery() }); if (a.proof === 'key') key(c, go); else go(); });
+    },
+    publish: (json) => { k.published = json; return true; },
+    setClosing: (path, json) => { const s = need(path); if (!s) return false; s.closing = closingOf(JSON.parse(json)); return true; },
+  };
+  function proof(s, way, fields) {
+    if (way === 'key') { if (!s.keys.length) stop('other-key'); return; }
+    if (!right(s, way, way === 'password' ? fields.proofPassword : fields.proofRecovery)) stop('wrong');
+  }
+  const control = {
+    published: () => k.published || '[]',
+    touch: () => { if (touched) touched.go(); },
+    plug: (on) => { k.plugged = !!on; },
+    set: (o) => Object.assign(k, o),
+    add: (path, s = {}) => made.set(path, { passwords: s.length ? [s.length] : [], keys: s.key ? [s.key] : [], kept: !!s.kept, size: s.size || 20 * 1024 ** 3, used: s.used || 0, at: s.at || 0, closing: closingOf(s.closing) }),
+    openNow: (path) => { const mount = enter(path); send(0, 'opened', { path, mount }); return mount; },
+    event: (why, minutes = 0) => {
+      for (const path of [...open.keys()]) {
+        if (!closesOn(need(path)?.closing, why, minutes)) continue;
+        const by = k.busy[path];
+        if (by?.length) send(0, 'left', { path, why, by });
+        else { leave(path); send(0, 'closed', { path, why }); }
+      }
+    },
+  };
+  return { safe, control };
+}
+
+// a developer's build: over the real lord.fs and lord.secret; the "disks" are folders in ~/.cache/lordos-safe-standin
+export function installSafeStandin() {
+  if (typeof lord === 'undefined' || lord.safe || typeof lord.appId === 'string') return;
+  const there = (p) => { try { return lord.fs.stat(p); } catch (e) { return null; } };
+  const { safe, control } = createSafeStandin({
+    say: (id, what, json) => globalThis.__lordSafe?.(id, what, json),
+    secret: () => lord.secret,
+    root: () => `${lord.fs.home()}/.cache/lordos-safe-standin`,
+    files: {
+      exists: (p) => !!there(p),
+      isSafe: (p) => { try { return String(lord.fs.read(p, 'text')).startsWith(STANDIN_MARK); } catch (e) { return false; } },
+      write: (p, text) => lord.fs.write(p, text),
+      folder: (p) => { if (!there(p)) { const up = p.slice(0, p.lastIndexOf('/')); if (!there(up)) lord.fs.mkdir(up); lord.fs.mkdir(p); } },
+    },
+  });
+  lord.safe = safe;
+  globalThis.__safeStandin = control;
+  console.warn('safes: the stand-in is on (LORD_SAFES_STANDIN): nothing is encrypted');
+}

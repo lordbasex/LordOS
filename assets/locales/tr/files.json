@@ -459,5 +459,7 @@
   "undo.why.noFolder": "“{name}” öğesinin klasörü artık yok.",
   "undo.why.notEmpty": "“{name}” klasörü artık boş değil.",
   "undo.why.notInTrash": "“{name}” artık Çöp Kutusunda değil.",
-  "undo.partial": "Adımlarından bazıları zaten yapılmıştı; hiçbir şeyin üzerine yazılmadı."
+  "undo.partial": "Adımlarından bazıları zaten yapılmıştı; hiçbir şeyin üzerine yazılmadı.",
+  "kind.safe": "Kasa",
+  "group.kind.safe": "Kasalar"
 }

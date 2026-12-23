@@ -16,6 +16,8 @@ const EXT = {
 };
 const BY_EXT = new Map();
 for (const [kind, list] of Object.entries(EXT)) for (const e of list) BY_EXT.set(e, kind);
+// a kind only some computers have (safe.js: a .safe file is a safe only where lord-server opens them)
+export const addKind = (ext, kind) => { BY_EXT.set(ext, kind); };
 
 // Extensionless names that are text (Makefile, README…).
 const TEXT_NAMES = /^(makefile|dockerfile|readme|license|copying|authors|changelog|todo|news|install|\.bashrc|\.profile|\.zshrc|\.gitignore|\.editorconfig)$/i;

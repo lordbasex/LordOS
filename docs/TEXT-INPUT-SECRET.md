@@ -78,6 +78,10 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 | Passwords (isolated): unlock (password, security key's PIN, recovery key), a new vault, its settings (change the password, add a way to unlock), importing a vault or a .kdbx file, Mail keys' passphrases | `lord.vault.requestSecret(verb, fields, json, { fds })` | lord-vault, as the app's own request ("Isolated apps") |
 | Mail (isolated): an account's password, when it is added and when it is asked again | `lord.secret.use('mail.auth', …)` | the keyring item and lord-maild's `auth` ("Isolated apps") |
 
+In development, in no release: the sheets of safes (`sdk/safesheets.jsx`, docs/ENCRYPTED-DISKS.md 4.5) are the first forms
+with **no** ordinary field to fall back to. Their natives (`lord.safe.create`, `.open`, `.addWay`, `.removeWay`,
+`.newRecovery`; `sdk/safenative.js`) are not written.
+
 Each of these natives builds the same request the shell used to build with the string in it, from the field's
 buffer, and sends it where it went before: the same closed root actions with the same argument (validated on the
 root side as ever), the same vault request with a JavaScript request's rights, the same `backup_unlock`, the same
