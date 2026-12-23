@@ -65,6 +65,10 @@ LordOS-themes-official@fb3a7fc39ec7. The paper's edition of 2026-12-24 ("0.8.10.
   nothing is made over it, nor over the session keyring, and Mail holds the message. Mail → Settings → Security no longer says
   "No key yet" of each account while the keys can't be read, or Passwords is locked (`vault_probe`; `build/vault-e2e`,
   `mail_compose_scene.mjs`).
+- **Mail's Open Passwords opens Passwords.** The button of Mail → Settings → Security, and Show in Passwords in a key's menu, did
+  nothing: Mail runs on its own and could ask only for Calendar, Contacts and Reminders. It can bring Passwords' window to
+  the front now, and nothing more: it can't say what to show there, and an AI agent's press never opens it
+  (`brokermail_sys_open`; `build/brokermail-test`).
 - **Passwords: exporting a Mail key that can't be exported leaves no empty file.** The file was chosen first, and choosing it
   creates it, or empties the one that was there: when the export then failed, an empty file looked like a copy, or a good
   copy was gone. Now the encrypted copy is made first and its file chosen after, and it is written even if Passwords locks

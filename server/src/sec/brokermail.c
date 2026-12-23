@@ -541,6 +541,14 @@ void brokermail_sys_open(int conn, int fd, uint32_t reqid, const char *app, char
     const char *nw = rest_of(payload, len, &rl);
     uint32_t jl = 0;
     const char *json = rest_of(nw, rl, &jl);
+    /* Passwords, from Mail only ("Open Passwords": the keys that sign and decrypt are there): its one window comes to the front.
+     * Mail says nothing of what it shows or does (the args are written here, empty), and an AI agent's press never opens it */
+    if (!strcmp(target, "passwords")) {
+        if (role_of(conn, app) != ROLE_MAIL || nw[0] != '0' || jl != 2 || memcmp(json, "{}", 2) || brokersrv_hands_owns()) { reply(fd, reqid, BST_DENIED, NULL); return; }
+        brokersrv_shell_event("launch", "{\"app\":\"passwords\",\"new\":false,\"args\":{}}");
+        reply(fd, reqid, BST_OK, NULL);
+        return;
+    }
     int ok = (!strcmp(target, "mail") || !strcmp(target, "calendar") || !strcmp(target, "contacts") || !strcmp(target, "reminders"));
     JDoc d;
     /* args only: a small JSON object, never a path (these apps never open files by path) */

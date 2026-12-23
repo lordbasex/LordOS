@@ -426,6 +426,14 @@ int main(void) {
     check(sysopen(0, "calendar", 0, "{\"path\":\"/etc/passwd\"}") == BST_DENIED, "no \"path\" in the args");
     check(sysopen(0, "calendar", 0, "[1,2]") == BST_DENIED, "args must be an object");
     check(sysopen(5, "mail", 0, "{}") == BST_DENIED, "a user package cannot open them");
+    /* Passwords: its window, from Mail, and nothing else */
+    check(sysopen(0, "passwords", 0, "{}") == BST_OK && !strcmp(shell_kind, "launch") && !strcmp(shell_json, "{\"app\":\"passwords\",\"new\":false,\"args\":{}}"), "Mail → Passwords: the window");
+    check(sysopen(0, "passwords", 0, "{\"id\":\"x\"}") == BST_DENIED && !shell_kind[0], "never with something to show or do in it");
+    check(sysopen(0, "passwords", 1, "{}") == BST_DENIED && !shell_kind[0], "nor one window more each time");
+    check(sysopen(3, "passwords", 0, "{}") == BST_DENIED && sysopen(5, "passwords", 0, "{}") == BST_DENIED && !shell_kind[0], "nor from Contacts or a user package");
+    agent_owns = 1;
+    check(sysopen(0, "passwords", 0, "{}") == BST_DENIED && !shell_kind[0], "nor with an AI agent's input");
+    agent_owns = 0;
 
     /* Mail stage 7 (mail/mailxjobs.h): a large attachment through the cloud, meeting prep's local search */
     {
