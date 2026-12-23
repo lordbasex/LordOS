@@ -26,6 +26,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   making it with a password instead and then touching the key wrote an empty vault over the new one. Whether there is a
   vault is now looked at when it is written, not when it was asked for (`vault_create` in `vault/vault.c`;
   `build/vault-fido-test`).
+- **What is picked in the Open or Save dialog is what an isolated app gets.** The session opened the chosen path following
+  links and emptying it at once. Something able to change that folder could put a link there between the choice and the
+  opening, and the app got another file, or LordOS emptied it. Now it is opened without following a link and without
+  emptying it, checked to be a regular file at that very path, and only then emptied; a FIFO or a device put there no
+  longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
+  dialog either. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
+  `build/broker-restrict-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
