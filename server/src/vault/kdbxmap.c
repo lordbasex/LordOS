@@ -30,6 +30,12 @@ static int seq(const char *a, const char *b) { return !strcmp(a ? a : "", b ? b 
 static int is(const XNode *n, const char *name) { return !strcmp(n->name, name); }
 static int builtin(const char *id) { for (int i = 0; BUILTIN[i]; i++) if (!strcmp(id, BUILTIN[i])) return 1; return 0; }
 static int system_cat(const char *id) { return !strcmp(id, "mailkeys") || !strcmp(id, "keyring") || !strcmp(id, "secrets"); }
+static int cat_id_ok(const char *id) {
+    size_t n = strlen(id);
+    if (!n || n > 64) return 0;
+    for (; *id; id++) if (!((*id >= 'a' && *id <= 'z') || (*id >= 'A' && *id <= 'Z') || (*id >= '0' && *id <= '9') || *id == '-' || *id == '_')) return 0;
+    return 1;
+}
 static int hidden_type(const char *t) { return t && (!strcmp(t, "hidden") || !strcmp(t, "totp") || !strcmp(t, "pin")); }
 static int is_true(const char *s) { return !strcmp(s, "True") || !strcmp(s, "true") || !strcmp(s, "1"); }
 
@@ -74,8 +80,25 @@ static XNode *idx_get(const Idx *x, const uint8_t id[16], const char *kind) {
     IdxItem *i = x->n ? bsearch(id, x->v, (size_t)x->n, sizeof *x->v, idx_cmp) : NULL;
     if (!i) return NULL;
     while (i > x->v && !memcmp(i[-1].id, id, 16)) i--;      /* two with one UUID: a damaged file; the first of its kind */
-    for (; i < x->v + x->n && !memcmp(i->id, id, 16); i++) if (is(i->n, kind)) return i->n;
+    for (; i < x->v + x->n && !memcmp(i->id, id, 16); i++) if (i->n && is(i->n, kind)) return i->n;
     return NULL;
+}
+/* Whatever takes a node out of the tree says so here first: an index never points at one that is gone. A node is freed
+ * with all it holds, so its children leave the index too. (Moving one doesn't free it.) */
+static void idx_forget(Idx *x, const XNode *n) {
+    int leaf = is(n, "Entry");
+    for (int i = 0; i < x->n; i++) for (const XNode *p = x->v[i].n; p; p = leaf ? NULL : p->parent) if (p == n) { x->v[i].n = NULL; break; }
+}
+/* n's place in the index is c's from now on, and n is freed */
+static void idx_replace(Idx *x, XNode *n, XNode *c) {
+    for (int i = 0; i < x->n; i++) if (x->v[i].n == n) x->v[i].n = c;
+    idx_forget(x, n);
+    kdbxw_drop(n);
+}
+static int idx_delete(Idx *x, KdbxDoc *d, XNode *n, int64_t now) {
+    if (n == kdbxw_top(d) || !n->parent) return -1;
+    idx_forget(x, n);
+    return kdbxw_delete(d, n, now);
 }
 
 /* ---- attachments ---- */
@@ -440,6 +463,7 @@ static VEntry *read_entry(const KdbxDoc *d, const XNode *en, const char *cat, in
         if (e->rotate < 0 || e->rotate > 3650) e->rotate = 0;
         e->pwch = (int64_t)vj_getn(it, 0, "pw", 0);
         vj_getsbuf(it, 0, "c", ic, sizeof ic);
+        if (!cat_id_ok(ic) || system_cat(ic)) ic[0] = 0;     /* a file can't put its items in the system's categories */
     }
     if (binned) {
         uint8_t p[16];
@@ -455,7 +479,7 @@ static VEntry *read_entry(const KdbxDoc *d, const XNode *en, const char *cat, in
         if (it && (int64_t)vj_getn(it, 0, "tr", 0)) e->trash = (int64_t)vj_getn(it, 0, "tr", 0);
         if (e->trash <= 0) e->trash = e->modified > 0 ? e->modified : 1;
     }
-    e->cat = sm_strdup(cat ? cat : ic[0] && !system_cat(ic) ? ic : "general");
+    e->cat = sm_strdup(cat ? cat : ic[0] ? ic : "general");
     /* the password changed after we last wrote the item: another program did it, then */
     const char *pw = vm_field(e, "password");
     if (pw && pw[0]) {
@@ -504,12 +528,6 @@ static int gcat_add(GCats *c, XNode *g, const char *id) {
     return 0;
 }
 
-static int cat_id_ok(const char *id) {
-    size_t n = strlen(id);
-    if (!n || n > 64) return 0;
-    for (; *id; id++) if (!((*id >= 'a' && *id <= 'z') || (*id >= 'A' && *id <= 'Z') || (*id >= '0' && *id <= '9') || *id == '-' || *id == '_')) return 0;
-    return 1;
-}
 
 /* The category of each group (not of the bin nor of what is in it), and the person's own ones as JSON */
 static int read_cats(const KdbxDoc *d, XNode *g, const XNode *bin, const char *parent, GCats *c, VjB *b) {
@@ -847,7 +865,7 @@ static XNode *cat_group(KdbxDoc *d, GCats *c, const char *id, int64_t now) {
 }
 
 /* the person's categories: names, parents, icons */
-static int write_cats(KdbxDoc *d, GCats *c, const char *was, const char *cats, int64_t now) {
+static int write_cats(KdbxDoc *d, Idx *x, GCats *c, const char *was, const char *cats, int64_t now) {
     Vj j, o;
     if (seq(was, cats)) return 0;
     if (!cats || vj_parse(&j, cats, strlen(cats))) return -1;
@@ -891,16 +909,16 @@ static int write_cats(KdbxDoc *d, GCats *c, const char *was, const char *cats, i
     }
     /* the ones taken away: only when nothing is left in them */
     for (int i = 0, k = 1; have_o && vj_type(&o, 0) == VJ_ARR && i < o.t[0].count && !bad; i++, k = o.t[k].next) {
-        char id[72], x[72];
+        char id[72], other[72];
         int still = 0;
         vj_getsbuf(&o, k, "id", id, sizeof id);
-        for (int q = 0, m = 1; q < n; q++, m = j.t[m].next) { vj_getsbuf(&j, m, "id", x, sizeof x); still |= !strcmp(x, id); }
+        for (int q = 0, m = 1; q < n; q++, m = j.t[m].next) { vj_getsbuf(&j, m, "id", other, sizeof other); still |= !strcmp(other, id); }
         XNode *g = still ? NULL : group_of_cat(c, id);
         int full = 0;
         for (int q = 0; g && q < g->nkids; q++) full |= is(g->kids[q], "Entry") || is(g->kids[q], "Group");
         if (g && !full) {
             for (int q = 0; q < c->n; q++) if (c->v[q].g == g) { c->v[q] = c->v[--c->n]; break; }
-            bad = kdbxw_delete(d, g, now);
+            bad = idx_delete(x, d, g, now);
         }
     }
     if (have_o) vj_free(&o);
@@ -915,7 +933,7 @@ int kmap_store(KdbxDoc *d, const VModel *m, int64_t now) {
     Idx x;
     GCats c;
     if (load_all(&was, d, &x, &c)) return -1;
-    int bad = write_cats(d, &c, was.cats, m->cats, now);
+    int bad = write_cats(d, &x, &c, was.cats, m->cats, now);
     if (!bad && !seq(was.meta, m->meta)) bad = kdbxw_custom_set(kdbxw_meta(d), SETTINGS, m->meta);
     if (!bad && !seq(was.tags, m->tags)) bad = kdbxw_custom_set(kdbxw_meta(d), TAGS, m->tags);
     VEntry **sorted = sm_alloc(sizeof *sorted * (size_t)(was.n + 1)), **now_s = sm_alloc(sizeof *now_s * (size_t)(m->n + 1));
@@ -957,7 +975,7 @@ int kmap_store(KdbxDoc *d, const VModel *m, int64_t now) {
         uint8_t u[16];
         if (nn && bsearch(&was.e[i], now_s, (size_t)nn, sizeof *now_s, entry_ptr_cmp)) continue;
         XNode *en = unhex(was.e[i]->id, u) ? NULL : idx_get(&x, u, "Entry");
-        if (en) bad = kdbxw_delete(d, en, now);
+        if (en) bad = idx_delete(&x, d, en, now);
     }
     sm_free(sorted);
     sm_free(now_s);
@@ -1263,18 +1281,28 @@ static void node_hash(const KdbxDoc *d, const XNode *n, uint8_t out[16]) {
     memcpy(out, s.v, 16);
 }
 
+/* by id, and an entry before a group with the same one */
+static int snap_cmp(const void *a, const void *b) {
+    const KSnapItem *x = a, *y = b;
+    int r = memcmp(x->id, y->id, 16);
+    return r ? r : x->group - y->group;
+}
+
 int ksnap_take(KSnap *s, const KdbxDoc *d) {
     Idx x;
     memset(s, 0, sizeof *s);
     if (idx_make(&x, d)) return -1;
     if (!(s->v = sm_alloc(sizeof *s->v * (size_t)(x.n + 1)))) { sm_free(x.v); return -1; }
-    for (int i = 0; i < x.n; i++) {                          /* already in the order of the ids */
-        memcpy(s->v[i].id, x.v[i].id, 16);
-        s->v[i].group = is(x.v[i].n, "Group");
-        node_hash(d, x.v[i].n, s->v[i].h);
+    for (int i = 0; i < x.n; i++) {
+        const char *kind = is(x.v[i].n, "Group") ? "Group" : "Entry";
+        if (idx_get(&x, x.v[i].id, kind) != x.v[i].n) continue;     /* an id used twice: the first one, as everywhere here */
+        KSnapItem *v = &s->v[s->n++];
+        memcpy(v->id, x.v[i].id, 16);
+        v->group = kind[0] == 'G';
+        node_hash(d, x.v[i].n, v->h);
     }
-    s->n = x.n;
     sm_free(x.v);
+    if (s->n > 1) qsort(s->v, (size_t)s->n, sizeof *s->v, snap_cmp);
     return 0;
 }
 void ksnap_free(KSnap *s) { sm_free(s->v); memset(s, 0, sizeof *s); }
@@ -1294,14 +1322,17 @@ int ksnap_parse(KSnap *s, const char *text) {
     if (!b || n % 33) { sm_free(b); return -1; }
     if (!(s->v = sm_alloc(sizeof *s->v * (n / 33 + 1)))) { sm_free(b); return -1; }
     s->n = (int)(n / 33);
-    for (int i = 0; i < s->n; i++) { memcpy(s->v[i].id, b + 33 * i, 16); memcpy(s->v[i].h, b + 33 * i + 16, 16); s->v[i].group = b[33 * i + 32]; }
+    for (int i = 0; i < s->n; i++) { memcpy(s->v[i].id, b + 33 * i, 16); memcpy(s->v[i].h, b + 33 * i + 16, 16); s->v[i].group = b[33 * i + 32] != 0; }
     sm_free(b);
-    if (s->n > 1) qsort(s->v, (size_t)s->n, sizeof *s->v, idx_cmp);
+    if (s->n > 1) qsort(s->v, (size_t)s->n, sizeof *s->v, snap_cmp);
+    for (int i = 1; i < s->n; i++) if (!snap_cmp(&s->v[i - 1], &s->v[i])) { ksnap_free(s); return -1; }     /* not one of ours */
     return 0;
 }
 
-static const KSnapItem *snap_get(const KSnap *s, const uint8_t id[16]) {
-    return s && s->n ? bsearch(id, s->v, (size_t)s->n, sizeof *s->v, idx_cmp) : NULL;
+static const KSnapItem *snap_get(const KSnap *s, const uint8_t id[16], int group) {
+    KSnapItem k = { .group = group };
+    memcpy(k.id, id, 16);
+    return s && s->n ? bsearch(&k, s->v, (size_t)s->n, sizeof *s->v, snap_cmp) : NULL;
 }
 
 static int conflict(KMerge *o, const uint8_t id[16], int kind, int mine) {
@@ -1366,8 +1397,8 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
     /* what came from theirs, to tell */
     for (int i = 0; i < xt.n; i++) {
         uint8_t h[16];
-        if (!is(xt.v[i].n, "Entry")) continue;
-        const KSnapItem *b = snap_get(base, xt.v[i].id);
+        if (!is(xt.v[i].n, "Entry") || idx_get(&xt, xt.v[i].id, "Entry") != xt.v[i].n) continue;
+        const KSnapItem *b = snap_get(base, xt.v[i].id, 0);
         node_hash(t, xt.v[i].n, h);
         if (!idx_get(&xo, xt.v[i].id, "Entry")) { if (!b) out->added++; }
         else if (b && memcmp(b->h, h, 16)) out->changed++;
@@ -1376,8 +1407,8 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
     for (int i = 0; i < xo.n && !bad; i++) {
         XNode *g = xo.v[i].n;
         uint8_t h[16], ht[16];
-        if (!is(g, "Group") || !is(g->parent, "Group")) continue;
-        const KSnapItem *b = snap_get(base, xo.v[i].id);
+        if (!is(g, "Group") || !is(g->parent, "Group") || idx_get(&xo, xo.v[i].id, "Group") != g) continue;
+        const KSnapItem *b = snap_get(base, xo.v[i].id, 1);
         node_hash(o, g, h);
         if (b && !memcmp(b->h, h, 16)) continue;
         XNode *m = idx_get(&xt, xo.v[i].id, "Group");
@@ -1396,7 +1427,7 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
         uint8_t h[16], ht[16];
         if (!is(e, "Entry") || idx_get(&xo, xo.v[i].id, "Entry") != e) continue;
         const uint8_t *id = xo.v[i].id;
-        const KSnapItem *b = snap_get(base, id);
+        const KSnapItem *b = snap_get(base, id, 0);
         node_hash(o, e, h);
         if (b && !memcmp(b->h, h, 16)) continue;
         XNode *m = idx_get(&xt, id, "Entry"), *g;
@@ -1415,8 +1446,7 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
             XNode *c = kdbxw_copy_into(t, g, o, e);
             if (!c) { bad = 1; break; }
             if (both) bad = into_history(t, c, t, m);
-            for (int k = 0; k < xt.n; k++) if (xt.v[k].n == m) xt.v[k].n = c;
-            kdbxw_drop(m);
+            idx_replace(&xt, m, c);
         } else bad = into_history(t, m, o, e);
         if (both && !bad) bad = conflict(out, id, KC_BOTH, ours);
     }
@@ -1437,12 +1467,12 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
         if (b->group) {
             int full = 0;
             for (int k = 0; k < m->nkids; k++) full |= is(m->kids[k], "Entry") || is(m->kids[k], "Group");
-            if (!full && m != kdbxw_top(t)) bad = kdbxw_delete(t, m, now);
+            if (!full && m != kdbxw_top(t)) bad = idx_delete(&xt, t, m, now);
             continue;
         }
         node_hash(t, m, ht);
         if (memcmp(ht, b->h, 16)) bad = conflict(out, b->id, KC_DELETED_HERE, 0);
-        else bad = kdbxw_delete(t, m, now);
+        else bad = idx_delete(&xt, t, m, now);
     }
     /* our settings and names of tags: ours when we have them (they have no other owner) */
     static const char *const mine[] = { SETTINGS, TAGS, NAMES, "LordOS_MailKeys", NULL };

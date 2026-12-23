@@ -317,6 +317,72 @@ static void test_merge(void) {
     kmerge_free(&r); ksnap_free(&s1); ksnap_free(&s2); ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
 }
 
+/* a file with UUIDs used twice, and by a group and an entry at once: another program's mistake, or on purpose (review of
+ * 2026-12-23). One case at a time: each read freed memory before it was fixed. */
+static void set_id(XNode *n, const uint8_t u[16]) { char *t = b64_encode(u, 16); kdbxw_child_set(n, "UUID", t); sm_free(t); }
+
+static void test_ids(int which) {
+    KdbxDoc o, t;
+    KSnap b;
+    KMerge r;
+    VModel m;
+    uint8_t u[16];
+    if (which == 0) {                                        /* the same (id, kind) twice in what both had, deleted here */
+        two(&o, &t, &b);
+        uid(ID(5), u);
+        KSnap twice = { sm_alloc(sizeof *b.v * (size_t)(b.n + 1)), 0 };
+        for (int i = 0; i < b.n; i++) { twice.v[twice.n++] = b.v[i]; if (!memcmp(b.v[i].id, u, 16)) twice.v[twice.n++] = b.v[i]; }
+        kdbxw_delete(&o, ent(&o, ID(5)), NOW);
+        ok(!kmap_merge(&t, &o, &twice, NOW + 9, &r) && !ent(&t, ID(5)), "an id twice in the snapshot");
+        kmerge_free(&r);
+        char *txt = ksnap_text(&twice);
+        KSnap p;
+        ok(ksnap_parse(&p, txt) == -1 && !p.v, "and such a snapshot isn't read");
+        sm_free(txt);
+        ksnap_free(&twice);
+        /* two entries with one id in the file itself */
+        set_id(kdbxw_entry_add(kdbxw_top(&o), NULL, NOW), (uid(ID(1), u), u));
+        ksnap_free(&b);
+        ok(!ksnap_take(&b, &o), "snapshot");
+        int same = 0;
+        for (int i = 1; i < b.n; i++) same += !memcmp(b.v[i].id, b.v[i - 1].id, 16) && b.v[i].group == b.v[i - 1].group;
+        ok(!same, "each id once");
+        ksnap_free(&b); kdbxw_free(&o); kdbxw_free(&t);
+    } else if (which == 1) {                                 /* a category taken away whose group has the id of an entry */
+        make(&o, &m);
+        vm_free(&m);
+        uid(ID(5), u);
+        XNode *g = kdbxw_group_add(kdbxw_top(&o), "Shared", u, NOW);
+        kdbxw_custom_set(g, "LordOS_Category", "{\"id\":\"u9\",\"icon\":\"key\"}");
+        kdbxw_move(ent(&o, ID(5)), kdbxw_group_add(kdbxw_top(&o), "Later", NULL, NOW), NOW);     /* after it in the file, so the group is met first */
+        ok(!kmap_load(&m, &o), "load");
+        sm_free(m.cats);
+        m.cats = sm_strdup("[]");
+        for (int i = 0; i < m.n; i++) if (!strcmp(m.e[i]->cat, "u2")) { sm_free(m.e[i]->cat); m.e[i]->cat = sm_strdup("general"); }
+        vm_find(&m, ID(5))->fav = 1;
+        ok(!kmap_store(&o, &m, NOW + 1), "a group and an entry with one id");
+        VModel v;
+        ok(!kmap_load(&v, &o) && vm_find(&v, ID(5)) && vm_find(&v, ID(5))->fav && !strstr(v.cats, "u9"), "the entry is changed, the group is gone");
+        vm_free(&v); vm_free(&m); kdbxw_free(&o);
+    } else {                                                 /* in the bin, saying it is in a category of the system's */
+        static const char *const cats[] = { "mailkeys", "keyring", "secrets", "../x", "a b" };
+        for (int i = 0; i < 5; i++) {
+            char j[100];
+            kdbxw_new(&o, "R", NOW);
+            XNode *e = kdbxw_entry_add(kdbxw_top(&o), NULL, NOW);
+            snprintf(j, sizeof j, "{\"v\":1,\"c\":\"%s\",\"f\":[]}", cats[i]);
+            kdbxw_custom_set(e, "LordOS_Item", j);
+            ok(!kmap_load(&m, &o) && m.n == 1 && eq(m.e[0]->cat, "general"), "not a category a file can name");
+            vm_free(&m);
+            kdbxw_recycle(&o, e, "Bin", NOW);
+            kdbxw_child_set(e, "PreviousParentGroup", "");
+            ok(!kmap_load(&m, &o) && m.n == 1 && m.e[0]->trash && eq(m.e[0]->cat, "general") && !m.e[0]->mailkey, "nor in the bin");
+            vm_free(&m);
+            kdbxw_free(&o);
+        }
+    }
+}
+
 /* random changes on both sides: nothing that either had is lost, and the result is a good file */
 static uint32_t rs = 7;
 static uint32_t rnd(void) { rs = rs * 1103515245u + 12345u; return rs >> 8; }
@@ -399,7 +465,9 @@ static void test_big(void) {
     ksnap_free(&s); vm_free(&m); vm_free(&v); kdbxw_free(&d);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc > 1) { test_ids(atoi(argv[1])); printf("case %s: %d/%d\n", argv[1], total - fails, total); return fails ? 1 : 0; }
+    for (int i = 0; i < 3; i++) test_ids(i);
     test_round();
     test_changes();
     test_foreign();

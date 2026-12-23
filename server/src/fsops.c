@@ -54,11 +54,32 @@ static int pathf(char *out, size_t n, const char *fmt, ...) {
 
 static char home[PATH_MAX], media1[PATH_MAX], media2[PATH_MAX], remote_root[PATH_MAX];
 
+/* Where the Passwords vault is (vault/vplace.c's record: "path …", "old-path …"), for the processes that aren't
+ * lord-server and share these rules. lord-server's own changes go through fsops_protect_file. */
+static void vault_place(void) {
+    char p[PATH_MAX + 64], b[4 * PATH_MAX + 512];
+    struct stat st;
+    pathf(p, sizeof p, "%s%s", home, "/.local/share/lordos/vault/place");
+    int fd = home[0] ? open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK) : -1;
+    ssize_t n = fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) ? -1 : read(fd, b, sizeof b - 1);
+    if (fd >= 0) close(fd);
+    fsops_protect_file(FSOPS_PF_VAULT, "");
+    fsops_protect_file(FSOPS_PF_VAULT_OLD, "");
+    if (n <= 0) return;
+    b[n] = 0;
+    for (char *s = b, *e; (e = strchr(s, '\n')); s = e + 1) {
+        *e = 0;
+        if (!strncmp(s, "path /", 6)) fsops_protect_file(FSOPS_PF_VAULT, s + 5);
+        else if (!strncmp(s, "old-path /", 10)) fsops_protect_file(FSOPS_PF_VAULT_OLD, s + 9);
+    }
+}
+
 void fsops_init(const char *h, const char *user) {
     pathf(home, sizeof home, "%s", h);
     pathf(remote_root, sizeof remote_root, "%s/.local/share/lordos/remote", home);
     pathf(media1, sizeof media1, "/media/%s", user && *user ? user : "-");
     pathf(media2, sizeof media2, "/run/media/%s", user && *user ? user : "-");
+    vault_place();
 }
 
 static int under(const char *p, const char *root) {
@@ -66,19 +87,30 @@ static int under(const char *p, const char *root) {
     return n > 1 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/');
 }
 
-int fsops_allowed(const char *real) { return under(real, home) || under(real, media1) || under(real, media2); }
 const char *fsops_home(void) { return home; }
 
 /* Reading only (0.8.5, Files → This computer): the whole tree as the session user, so the system's
  * own permissions decide, except the kernel's and the runtime's pseudo-filesystems: /proc (this
  * process's memory, environment and open files), /sys, /dev and /run (the session's sockets and
  * runtime files; /run/media/$USER stays a root). Writing keeps fsops_allowed. */
-static char pfile[FSOPS_PF_COUNT][PATH_MAX];
+/* each slot has two texts, so that one can be set in vault/vplace.c's thread while the others read */
+static char pbuf[FSOPS_PF_COUNT][2][PATH_MAX];
+static _Atomic int pcur[FSOPS_PF_COUNT];
+#define PFILE(i) (pbuf[i][pcur[i]])
 
 static int family_match(const char *real, const char *file) {
     size_t n = strlen(file);
     return n && !strncmp(real, file, n) && (real[n] == 0 || real[n] == '.');
 }
+
+/* the Passwords vault, wherever it is, and the folder of the ones LordOS keeps: only lord-vault and vault/vplace.c */
+int fsops_vault(const char *real) {
+    char p[PATH_MAX + 64];
+    pathf(p, sizeof p, "%s%s", home, "/.local/share/lordos/vault");
+    return family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD)) || (home[0] && under(real, p));
+}
+
+int fsops_allowed(const char *real) { return (under(real, home) || under(real, media1) || under(real, media2)) && !fsops_vault(real); }
 
 /* Hands' action log folder where it really is (handslog_dir_real): with ~/.local or ~/.local/state a link to another
  * disk the lexical path below doesn't match what realpath gave lord.fs */
@@ -88,7 +120,8 @@ void fsops_protect_hands(const char *real) {
 }
 
 int fsops_readable(const char *real) {
-    if (family_match(real, pfile[FSOPS_PF_XAUTH])) return 0;       /* the X cookie (xauth.h) */
+    if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 0;       /* the X cookie (xauth.h) */
+    if (fsops_vault(real)) return 0;
     if (hands_real[0] && under(real, hands_real)) return 0;
     /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
      * through lord.fs (Files, the editor), where an agent's hands could */
@@ -134,12 +167,14 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
 
 void fsops_protect_file(int slot, const char *real) {
     if (slot < 0 || slot >= FSOPS_PF_COUNT) return;
-    if (!real || snprintf(pfile[slot], sizeof pfile[slot], "%s", real) >= (int)sizeof pfile[slot]) pfile[slot][0] = 0;
+    char *b = pbuf[slot][!pcur[slot]];
+    if (!real || snprintf(b, PATH_MAX, "%s", real) >= PATH_MAX) b[0] = 0;
+    pcur[slot] = !pcur[slot];
 }
 
 /* real is one of the protected files or of its family */
 static int pfile_match(const char *real) {
-    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (family_match(real, pfile[i])) return 1;
+    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (family_match(real, PFILE(i))) return 1;
     return 0;
 }
 
@@ -189,7 +224,7 @@ int fsops_protected_resolved(const char *real) {
         pathf(p, sizeof p, "%s%s", home, protect[i]);
         if (p[0] && resolved_hit(real, p)) return 1;
     }
-    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (pfile[i][0] && resolved_hit(real, pfile[i])) return 1;
+    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (PFILE(i)[0] && resolved_hit(real, PFILE(i))) return 1;
     return 0;
 }
 
@@ -197,7 +232,7 @@ int fsops_protected_resolved(const char *real) {
 int fsops_protected_below(const char *real) {
     if (hands_real[0] && strcmp(hands_real, real) && under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
-        if (pfile[i][0] && strcmp(pfile[i], real) && under(pfile[i], real)) return 1;
+        if (PFILE(i)[0] && strcmp(PFILE(i), real) && under(PFILE(i), real)) return 1;
     for (int i = 0; protect[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, protect[i]);

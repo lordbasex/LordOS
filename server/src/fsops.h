@@ -14,14 +14,19 @@ int  fsops_allowed(const char *real);          /* already resolved path (realpat
  * share that stopped answering. Doesn't touch the path itself and waits under a second. */
 int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
+int  fsops_vault(const char *real);            /* the Passwords vault, or in the folder of the ones LordOS keeps */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
 /* Files protected with their family (the file, and "<file>." followed by anything: .tmp-…, .1 … .5, .bak), set at
  * run time: the Terminal's configuration may be anywhere the user chose (termconf.h). "" clears a slot.
  * FSOPS_PF_XAUTH (xwayland.c): the X cookie's files, $XDG_RUNTIME_DIR/lord-xauth.<n>; lord.fs neither writes nor
- * reads them (fsops_readable), wherever the runtime folder is. */
-enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_COUNT };
+ * reads them (fsops_readable), wherever the runtime folder is.
+ * FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD (vault/vplace.c; AGENTS.md "Passwords on a .kdbx", K3): the Passwords vault where the
+ * person keeps it, and the one from before a conversion. Out of every root (fsops_allowed): no app of LordOS's reads,
+ * changes, moves or deletes it, and no folder that holds it is renamed or lent (fsops_protected_below, _resolved). Other
+ * processes that use these rules (lordos-machines, lord-clean) read the place by themselves (fsops_init). */
+enum { FSOPS_PF_TERMINAL, FSOPS_PF_TERMINAL_CUSTOM, FSOPS_PF_SETTINGS, FSOPS_PF_XAUTH, FSOPS_PF_VAULT, FSOPS_PF_VAULT_OLD, FSOPS_PF_COUNT };
 void fsops_protect_file(int slot, const char *real);
 /* real is, lies under or holds a protected path, each protected path resolved first (links followed): for folders
  * handed to something outside lord.fs (a machine's writable share) */
