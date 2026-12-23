@@ -594,6 +594,9 @@ static void seg_cands(Seg *s) {
         stem[sl + 1] = 0;
         if ((l = skk_line(stem, 1, &kl))) skk_cands(l, kl, suf, s->cand, &s->ncand, SEG_CAND - 2);
     }
+    /* A reading with no dictionary candidate, or with a long-vowel mark, is most
+     * likely a loanword: katakana comes before hiragana instead of last. */
+    if (!plain_first && (s->ncand == 0 || strstr(r, "ー"))) add_to(s->cand, &s->ncand, SEG_CAND, kata);
     add_to(s->cand, &s->ncand, SEG_CAND, r);
     add_to(s->cand, &s->ncand, SEG_CAND, kata);
 }
