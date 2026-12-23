@@ -46,3 +46,9 @@ build/kdbxmap-fuzz: tests/kdbxmap_fuzz.c tests/covfuzz.h tests/import_smem_shim.
 	$(KDBXW_CC) $(KDBXW_SAN) -fsanitize-coverage=trace-pc -o $@ tests/kdbxmap_fuzz.c tests/import_smem_shim.c src/vault/kdbxmap.c src/vault/kdbxw.c src/vault/vmodel.c src/vault/totp.c $(KDBXW_DEP) -lm
 	./$@ 5 || { rm -f $@; exit 1; }
 test: build/kdbxmap-fuzz
+# the security key's and the recovery key's ways into a .kdbx (src/vault/kways.c)
+build/kways-test: tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kways.h src/vault/kdbxw.c $(KDBXW_DEP) $(KDBXW_HDR)
+	@mkdir -p build
+	$(KDBXW_CC) $(KDBXW_SAN) -o $@ tests/kways_test.c tests/import_smem_shim.c src/vault/kways.c src/vault/kdbxw.c $(KDBXW_DEP) -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/kways-test

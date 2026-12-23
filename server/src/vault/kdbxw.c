@@ -630,6 +630,26 @@ const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len) {
     return r < 0 ? NULL : v;
 }
 
+const uint8_t *kdbxw_public_of(const uint8_t *f, size_t n, const char *name, size_t *len) {
+    if (n < 12 || memcmp(f, SIG, 8) || f[10] != 4 || f[11]) return NULL;
+    for (size_t p = 12; n - p >= 5;) {
+        uint8_t id = f[p];
+        size_t sz = rd32(f + p + 1);
+        p += 5;
+        if (!id || sz > n - p) return NULL;
+        if (id == 12) {
+            KdbxFld one = { 12, (uint8_t *)f + p, sz };
+            KdbxDoc d;
+            memset(&d, 0, sizeof d);
+            d.outer = &one;
+            d.nouter = 1;
+            return kdbxw_public(&d, name, len);
+        }
+        p += sz;
+    }
+    return NULL;
+}
+
 int kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len) {
     KdbxFld *f = public_field(d);
     Buf b = { .max = 1u << 20 };

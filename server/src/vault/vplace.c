@@ -396,38 +396,77 @@ static int open_file(int dfd, const char *name) {
     return fd;
 }
 
-/* one of the last versions, in our own folder: name.<time>.<n>. fd: its contents */
-static void keep(int fd, const char *name) {
-    char dir[PATH_MAX], p[PATH_MAX + 300], t[PATH_MAX + 320];
-    if (joined(dir, sizeof dir, g_dir, "kept")) return;
-    mkdir(dir, 0700);
-    struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    snprintf(p, sizeof p, "%s/%lld%03ld-%.200s", dir, (long long)ts.tv_sec, ts.tv_nsec / 1000000, name);
-    snprintf(t, sizeof t, "%s.tmp", p);
-    int o = open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-    if (o < 0) return;
-    char *b = malloc(1 << 16);
-    off_t at = 0;
-    int bad = !b;
-    for (ssize_t r; !bad && (r = pread(fd, b, 1 << 16, at)) != 0;) { if (r < 0) { if (errno == EINTR) continue; bad = 1; } else { bad = write_all(o, b, (size_t)r); at += r; } }
-    free(b);
-    bad = bad || fsync(o);
-    close(o);
-    if (bad || rename(t, p)) { unlink(t); return; }
-    /* the oldest go */
-    DIR *d = opendir(dir);
-    char names[64][280];
+/* The last versions, in our own folder: <time, 13 digits>-<name>. The newest is the vault as it was last read or saved
+ * here, so it is what "open the last copy" opens. */
+#define KEPT_LIST 64
+static int kept_list(DIR *d, char v[KEPT_LIST][280]) {
     int n = 0;
-    for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.' && n < 64) snprintf(names[n++], sizeof names[0], "%.279s", e->d_name);
-    for (int over = n - VPLACE_KEPT; over > 0; over--) {
-        int m = 0;
-        for (int i = 1; i < n; i++) if (strcmp(names[i], names[m]) < 0) m = i;
-        unlinkat(dirfd(d), names[m], 0);
-        snprintf(names[m], sizeof names[m], "%s", names[--n]);
+    for (struct dirent *e; d && (e = readdir(d));) if (e->d_name[0] != '.' && strlen(e->d_name) > 14 && e->d_name[13] == '-' && n < KEPT_LIST) snprintf(v[n++], 280, "%.279s", e->d_name);
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && strcmp(v[j - 1], v[j]) > 0; j--) { char t[280]; memcpy(t, v[j], 280); memcpy(v[j], v[j - 1], 280); memcpy(v[j - 1], t, 280); }
+    return n;
+}
+static DIR *kept_open(void) { char dir[PATH_MAX]; return joined(dir, sizeof dir, g_dir, "kept") ? NULL : opendir(dir); }
+
+/* the newest one of this name: its descriptor, or -1 */
+static int kept_newest(const char *name) {
+    static char v[KEPT_LIST][280];
+    DIR *d = kept_open();
+    int n = kept_list(d, v), fd = -1;
+    for (int i = n - 1; i >= 0 && fd < 0; i--) if (!strncmp(v[i] + 14, name, 200)) fd = open_file(dirfd(d), v[i]);
+    if (d) closedir(d);
+    return fd;
+}
+
+/* a version with these contents is among the kept ones, and isn't the newest: somebody put an old one back */
+static int kept_older(const char *name, const uint8_t sha[32]) {
+    static char v[KEPT_LIST][280];
+    DIR *d = kept_open();
+    int n = kept_list(d, v), last = 1, older = 0;
+    for (int i = n - 1; i >= 0; i--) {
+        if (strncmp(v[i] + 14, name, 200)) continue;
+        uint8_t h[32];
+        int fd = open_file(dirfd(d), v[i]);
+        if (fd >= 0 && !sha_fd(fd, h) && !memcmp(h, sha, 32)) { older = !last; close(fd); break; }
+        if (fd >= 0) close(fd);
+        last = 0;
     }
     if (d) closedir(d);
+    return older;
 }
+
+/* fd's contents kept as the newest, unless they already are */
+static void keep(int fd, const char *name) {
+    static char v[KEPT_LIST][280];
+    char dir[PATH_MAX], p[PATH_MAX + 300], t[PATH_MAX + 320];
+    uint8_t h[32], o[32];
+    if (joined(dir, sizeof dir, g_dir, "kept") || sha_fd(fd, h)) return;
+    mkdir(dir, 0700);
+    int was = kept_newest(name);
+    int same = was >= 0 && !sha_fd(was, o) && !memcmp(h, o, 32);
+    if (was >= 0) close(was);
+    if (same) return;
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    long long ms = (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+    DIR *d = opendir(dir);
+    int n = kept_list(d, v);
+    if (n) { long long l = strtoll(v[n - 1], NULL, 10); if (ms <= l) ms = l + 1; }      /* the clock went back: still the newest */
+    snprintf(p, sizeof p, "%s/%013lld-%.200s", dir, ms, name);
+    snprintf(t, sizeof t, "%s/.new", dir);
+    unlink(t);
+    int w = open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    char *b = malloc(1 << 16);
+    off_t at = 0;
+    int bad = !b || w < 0;
+    for (ssize_t r; !bad && (r = pread(fd, b, 1 << 16, at)) != 0;) { if (r < 0) { if (errno == EINTR) continue; bad = 1; } else { bad = write_all(w, b, (size_t)r); at += r; } }
+    free(b);
+    bad = bad || fsync(w);
+    if (w >= 0) close(w);
+    if (bad || rename(t, p)) unlink(t);
+    else for (int i = 0; d && i < n + 1 - VPLACE_KEPT; i++) unlinkat(dirfd(d), v[i], 0);      /* the oldest go */
+    if (d) closedir(d);
+}
+static void keep_at(int dfd, const char *name) { int fd = open_file(dfd, name); if (fd >= 0) { keep(fd, name); close(fd); } }
 
 static int swap_names(int dfd, const char *a, const char *b) {
     if (vplace_test_noswap) { errno = EINVAL; return -1; }
@@ -516,6 +555,8 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
     STEP("saved");
     memcpy(seen, sha, 32);
     have_seen = 1;
+    keep_at(dfd, name);
+    STEP("new-kept");
     r = 0;
 out:
     if (cur >= 0) close(cur);
@@ -625,7 +666,13 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     if (!strcmp(op, "read")) {
         /* the vault, or the one before ("old") */
         const Where *w = json_get(d->root, "old") ? &R.old : &R.now;
-        int dfd = -1, fd = -1;
+        int dfd = -1, fd = -1, older = 0;
+        if (json_get(d->root, "kept")) {                     /* the last copy: its disk isn't there, or the file is damaged */
+            fd = w->path[0] ? kept_newest(base_of(w->path)) : -1;
+            *outfd = fd;
+            if (fd < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"}", w->kind);
+            return;
+        }
         why = w->path[0] ? disk_state(w) : "none";
         if (!why[0]) {
             dfd = open_parent(w->path);
@@ -633,12 +680,20 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             why = fd >= 0 ? NULL : errno == EACCES ? "readonly" : "missing";
         }
         if (fd >= 0 && w == &R.now) {
-            if (sha_fd(fd, seen)) why = "io"; else have_seen = 1;
+            if (sha_fd(fd, seen)) why = "io"; else { have_seen = 1; older = kept_older(base_of(w->path), seen); }
         }
         if (dfd >= 0) close(dfd);
         if (why) { if (fd >= 0) close(fd); answer(rep, rn, why); return; }
         *outfd = fd;
-        snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"}", w->kind);
+        snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"%s}", w->kind, older ? ",\"older\":true" : "");
+        return;
+    }
+    if (!strcmp(op, "good")) {                               /* lord-vault opened what it read: that version is worth keeping */
+        int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
+        if (fd >= 0 && known(fd)) keep(fd, base_of(R.now.path));
+        if (fd >= 0) close(fd);
+        if (dfd >= 0) close(dfd);
+        answer(rep, rn, NULL);
         return;
     }
     if (!strcmp(op, "buf")) {

@@ -12,7 +12,8 @@
  *   - lord-vault asks over a socket of its own (vplace_serve), answered by a thread: the desktop never waits.
  *   - A save writes a new file beside, syncs it, swaps the two names and looks at what came out: if it isn't the version
  *     last read or written, another program changed it, everything goes back and lord-vault is told to merge.
- *   - The folder is watched. The last versions are kept in ~/.local/share/lordos/vault/kept.
+ *   - The folder is watched. The last versions are kept in ~/.local/share/lordos/vault/kept, the one of now too: a
+ *     damaged file or a disk that isn't there leave something to open.
  *
  * Safes (docs/ENCRYPTED-DISKS.md): when they exist, a vault may be in an open one. See vplace_check, "SAFES". */
 #ifndef LORD_VAULT_VPLACE_H
@@ -22,7 +23,7 @@
 #include <stdint.h>
 
 #define VPLACE_MAX (640u << 20)          /* the largest file handled: .lvault's own limit */
-#define VPLACE_KEPT 3
+#define VPLACE_KEPT 4                    /* the vault as it is, and the three before */
 
 enum { VPW_REMOVABLE = 1, VPW_FAT = 2 };
 

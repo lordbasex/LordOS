@@ -120,6 +120,8 @@ int    kdbxw_delete(KdbxDoc *d, XNode *n, int64_t now);
 /* Public custom data (header field 12): byte strings anyone can read without the key, authenticated once it is open.
  * v NULL: remove. get answers NULL if there is none or its dictionary isn't valid. */
 const uint8_t *kdbxw_public(const KdbxDoc *d, const char *name, size_t *len);
+/* the same from a file's own bytes, before it is opened (nothing of it is authenticated yet) */
+const uint8_t *kdbxw_public_of(const uint8_t *file, size_t n, const char *name, size_t *len);
 int    kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len);
 
 #endif

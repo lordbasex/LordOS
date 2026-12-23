@@ -36,6 +36,9 @@ enum {
     VF_EBADKEY = -5,       /* no factor opens a slot (wrong password, another key…) */
     VF_ECORRUPT = -6,      /* opened the slot but the body fails authentication: tampered */
     VF_ENOMEM = -7, VF_ENOSLOT = -8,
+    VF_EREADONLY = -9,     /* a last copy, or a file this version can't write back whole */
+    VF_ECHANGED = -10,     /* an .lvault in a folder of the person's, changed by another program: nothing was written */
+    VF_ENOTSAVED = -11,    /* its disk isn't there, or it can't be written now */
 };
 
 typedef struct { uint32_t m_kib, t_cost, lanes; } VKdf;
@@ -71,6 +74,7 @@ typedef struct {
 typedef struct {
     const char *password;          /* VS_PASSWORD, VS_PASSKEY, VS_SESSION */
     const uint8_t *keyfile;        /* 32 bytes: BLAKE2b of the key file (vf_keyfile_hash) */
+    const uint8_t *kraw; size_t krawn;     /* the key file itself: a .kdbx has its own way of reading it (kdbx.h) */
     const uint8_t *fido;           /* 32 bytes: hmac-secret output of the key */
     const char *recovery;          /* the recovery key as typed */
 } VFactors;
@@ -107,6 +111,10 @@ void vf_header_new(VHeader *h);
 void vf_keyfile_hash(const uint8_t *data, size_t len, uint8_t out[32]);
 /* New recovery key: 40 Crockford base32 characters in 8 groups ("ABCDE-FGHJK-…"). */
 void vf_recovery_new(char out[48]);
+/* the 32 bytes a typed recovery key comes to, for a .kdbx (kways.h). 0, or -1: it isn't one */
+int  vf_recovery_secret(const char *typed, uint8_t out[32]);
+/* the same key as it is printed, however it was typed. 0, or -1 */
+int  vf_recovery_print(const char *typed, char out[48]);
 /* Argon2id parameters to take about target_ms on this machine (measures). */
 void vf_calibrate(int target_ms, VKdf *out, int *measured_ms);
 /* Derives with Argon2id (memory in smem). 0 ok. */

@@ -132,13 +132,23 @@ static void test_save(void) {
         placed();
         vplace_test_noswap = noswap;
         ok(good(with("save", 0, body(1, "two"))) && has(P("Docs/v.kdbx"), body(1, "two")) && !there(P("Docs/v.kdbx.lordos-tmp")), "saved");
-        for (int i = 0; i < 6; i++) { usleep(2000); ok(good(with("save", 0, body(1, "again"))), "saved again"); }
+        for (int i = 0; i < 6; i++) { char a[8]; snprintf(a, sizeof a, "v%d", i); ok(good(with("save", 0, body(1, a))), "saved again"); }
         FILE *f;
         char c[PATH_MAX + 100];
         int n = -1;
         snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/kept"));
         if ((f = popen(c, "r"))) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); }
         ok(n == VPLACE_KEPT, "the last versions are kept, and no more");
+        ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "v5")), "the last copy is the vault as it is now");
+        const char *o = ask("{\"op\":\"read\"}");
+        ok(good(o) && !strstr(o, "older") && out_is(body(1, "v5")), "not an old one");
+        put(P("Docs/v.kdbx"), body(1, "v3"));
+        o = ask("{\"op\":\"read\"}");
+        ok(good(o) && strstr(o, "\"older\":true"), "an old version put back is noticed");
+        put(P("Docs/v.kdbx"), body(1, "new"));
+        ok(!strstr(ask("{\"op\":\"read\"}"), "older") && good(ask("{\"op\":\"good\"}")), "one never seen isn't");
+        ask("{\"op\":\"read\",\"kept\":true}");
+        ok(out_is(body(1, "new")), "and once opened it is the last copy");
         /* another program changed it: nothing is written, and its version is handed over */
         put(P("Docs/v.kdbx"), body(1, "theirs"));
         const char *r = with("save", 0, body(1, "ours"));

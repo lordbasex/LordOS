@@ -52,6 +52,8 @@ int   vm_index(const VModel *m, const char *id);
 /* Creates or updates from the UI JSON (object in j/tok). Hidden fields that arrive
  * with "keep":true keep their previous value. Saves history if anything changed. *out = the entry. */
 int   vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t errn);
+VEntry *vm_copy(const VEntry *e);                          /* whole, its past and extras too */
+int   vm_put(VModel *m, VEntry *e);                        /* takes e, in the place of the one with its id if there is one */
 int   vm_remove(VModel *m, const char *id);               /* delete permanently (empty the trash) */
 void  vm_entry_free(VEntry *e);
 const char *vm_field(const VEntry *e, const char *key);   /* value of the first field with that key */

@@ -535,6 +535,42 @@ int vm_index(const VModel *m, const char *id) {
     return -1;
 }
 
+VEntry *vm_copy(const VEntry *e) {
+    VEntry *c = sm_alloc(sizeof *c);
+    if (!c) return NULL;
+    *c = *e;
+    c->cat = sm_strdup(e->cat); c->title = sm_strdup(e->title); c->notes = sm_strdup(e->notes);
+    c->hist = sm_strdup(e->hist); c->x = sm_strdup(e->x); c->fold = NULL;
+    c->nf = c->ntags = c->natt = 0;
+    c->f = sm_alloc(sizeof(VField) * (size_t)(e->nf + 1));
+    c->tags = sm_alloc(sizeof(char *) * (size_t)(e->ntags + 1));
+    c->att = sm_alloc(sizeof(VAtt) * (size_t)(e->natt + 1));
+    int bad = !c->f || !c->tags || !c->att;
+    for (int i = 0; !bad && i < e->nf; i++) {
+        VField *f = &c->f[c->nf++];
+        f->k = sm_strdup(e->f[i].k); f->t = sm_strdup(e->f[i].t); f->l = sm_strdup(e->f[i].l); f->v = sm_strdup(e->f[i].v);
+        bad = !f->k || !f->t || !f->v;
+    }
+    for (int i = 0; !bad && i < e->ntags; i++) bad = !(c->tags[c->ntags++] = sm_strdup(e->tags[i]));
+    for (int i = 0; !bad && i < e->natt; i++) {
+        VAtt *a = &c->att[c->natt++];
+        *a = e->att[i];
+        a->name = sm_strdup(e->att[i].name); a->mime = sm_strdup(e->att[i].mime);
+        bad = !a->name || !a->mime;
+    }
+    if (bad) { vm_entry_free(c); return NULL; }
+    vm_refresh(c);
+    return c;
+}
+
+int vm_put(VModel *m, VEntry *e) {
+    int i = vm_index(m, e->id);
+    if (i < 0) { if (push(m, e)) { vm_entry_free(e); return -1; } }
+    else { vm_entry_free(m->e[i]); m->e[i] = e; }
+    m->dirty = 1;
+    return 0;
+}
+
 int vm_remove(VModel *m, const char *id) {
     int i = vm_index(m, id);
     if (i < 0) return -1;
