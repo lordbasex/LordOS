@@ -21,6 +21,7 @@
 #include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <sys/statvfs.h>
 #include <sys/syscall.h>
 #include <time.h>
@@ -544,6 +545,27 @@ static int swap_note(const Where *w, const uint8_t now[32], const uint8_t was[32
     close(fd);
     return bad ? -1 : 0;
 }
+/* After a file took a name: the name, then the file again. On FAT a name says where the file starts and how long it is, and the
+ * kernel only writes that in the name's place with the file itself: with the folder alone synced, a cut in the next seconds left
+ * the vault empty (200 cuts, 2026-12-23). In this order the old version is whole until the new one is there; whoever replaces a
+ * file keeps it open until this is done, so that its room isn't given to anything else before. */
+static void name_synced(int dfd, const char *name) {
+    fsync(dfd);
+    int f = open_file(dfd, name);
+    if (f >= 0) { fsync(f); close(f); }
+    fsync(dfd);
+}
+/* Two names can't be exchanged safely: neither has a journal, and for a moment both would lead to the same file, which one of
+ * them is about to remove. (The kernel does offer it on FAT.) */
+static int no_exchange(int dfd) {
+    struct statfs f;
+    unsigned long t = fstatfs(dfd, &f) ? 0 : (unsigned long)f.f_type & 0xffffffff;
+#ifdef VPLACE_TEST
+    if (vplace_test_noswap) return 1;
+#endif
+    return t == 0x4d44 || t == 0x2011bab0;
+}
+
 static int swap_names(int dfd, const char *a, const char *b);
 /* A temporary left by a cut: removed when it is known to be ours or the version before; put back in its place when it is the one
  * another program had just written; and otherwise left beside, as "<name>.1.kdbx": of the vault's family, so no app touches it
@@ -567,6 +589,7 @@ static int tmp_settle(const Where *w, int dfd) {
     int back = ok && !mine && cur >= 0 && !sha_fd(cur, c) && !memcmp(c, now, 32);
     if (fd >= 0) close(fd);
     if (cur >= 0) close(cur);
+    if (back && no_exchange(dfd)) back = 0;                  /* left beside instead */
     if (back) { if (swap_names(dfd, tmp, name)) return -1; fsync(dfd); }
     if (mine || back) return unlinkat(dfd, tmp, 0) ? -1 : 0;
     for (int i = 1; i < 100; i++) {
@@ -660,7 +683,7 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
             if (errno == EEXIST || !fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW) || renameat(dfd, tmp, dfd, name)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
         }
     } else if (swap_note(w, sha, seen)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
-    else if (!swap_names(dfd, tmp, name)) {
+    else if (!no_exchange(dfd) && !swap_names(dfd, tmp, name)) {
         STEP("swapped");
         int out = open_file(dfd, tmp);                       /* what was there a moment ago */
         if (out < 0 || !known(out)) {
@@ -686,7 +709,7 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
         if (renameat(dfd, tmp, dfd, name)) { *why = io_word(errno); unlinkat(dfd, tmp, 0); goto out; }
         STEP("renamed");
     }
-    fsync(dfd);
+    name_synced(dfd, name);                                  /* cur, the version before, is still open */
     STEP("saved");
     memcpy(seen, sha, 32);
     have_seen = 1;
@@ -721,7 +744,7 @@ static int make_new(Cand *c, size_t size, const uint8_t sha[32], const char **wh
         if (e) { *why = e == EEXIST ? "exists" : io_word(e); unlinkat(dfd, tmp, 0); r = -1; }
     }
     STEP("new-renamed");
-    if (!r) { fsync(dfd); c->made = 1; memcpy(c->sha, sha, 32); STEP("new-synced"); }
+    if (!r) { name_synced(dfd, base_of(c->path)); c->made = 1; memcpy(c->sha, sha, 32); STEP("new-synced"); }
     close(dfd);
     return r;
 }

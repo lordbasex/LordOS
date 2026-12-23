@@ -175,6 +175,7 @@ static void one(const uint8_t *p, size_t n) {
     hostile(&t, &in, (int)(k >> 4));
     person(&o, &in, (int)(how >> 3 & 7));
     if (how & 64) hostile(&o, &in, 6);
+    kmap_stale(&t, &o, s.v ? &s : NULL);
     NEED(!kmap_merge(&t, &o, s.v ? &s : NULL, NOW + 3, &r));
     merges++;
     conflicts += (unsigned)r.n;

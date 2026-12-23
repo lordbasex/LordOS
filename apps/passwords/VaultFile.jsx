@@ -290,7 +290,7 @@ function KeepKeys({ keys, kept, onKept, onErr, removing = true }) {      // remo
       ))}</Group>
       {fido ? <PasswordField field={pin} placeholder={t('passwords.fido.pinOptional')} /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {fido ? <Button small label={st.touch ? t('passwords.fido.touchShort') : busy ? t('passwords.fido.insertShort') : t('passwords.file.touchOne')} onClick={() => !busy && add('fido')} /> : null}
+        {fido ? <Button small label={busy && st.touch ? t('passwords.fido.touchShort') : busy ? t('passwords.fido.insertShort') : t('passwords.file.touchOne')} onClick={() => !busy && add('fido')} /> : null}
         {file ? <Button small label={t('passwords.unlock.chooseKeyfile')} onClick={() => !busy && setPicking(true)} /> : null}
       </View>
       {picking && <FilePicker title={t('passwords.unlock.chooseKeyfile')} onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); add('keyfile', p); }} />}
@@ -367,7 +367,7 @@ export function WaysSheet({ what, slot, onClose }) {
 // ---- today's vault as a .kdbx ----
 export function ConvertSheet({ onClose }) {
   const st = useStore(app);
-  const slots = st.status?.main?.slots || [];
+  const [slots] = useState(() => st.status?.main?.slots || []);      // today's vault's: once converted, the status is the new one's
   const [place, setPlace, placeErr] = useSuggested(true);
   const [found, setFound] = useState(null);       // what there is, once prepared
   const [kept, setKept] = useState([]);
@@ -402,7 +402,7 @@ export function ConvertSheet({ onClose }) {
     pw.clear(); pw2.clear();
     setBusy(false);
   };
-  if (res && !told) return <Sheet title={t('passwords.recovery.title')} onClose={() => setTold(true)} width={600}><RecoveryView code={res.recovery} onDone={() => { req('recovery-seen').catch(() => {}); setTold(true); }} /></Sheet>;
+  if (res && !told) return <Sheet title={t('passwords.recovery.title')} onClose={() => setTold(true)} width={600}><RecoveryView code={res.recovery} onDone={() => { req('recovery-seen').then(refreshStatus).catch(() => {}); setTold(true); }} /></Sheet>;
   if (res) {
     const lost = keys.filter((k) => !kept.includes(k.id));
     return (

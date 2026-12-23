@@ -220,7 +220,7 @@ export function CreateView() {
     req('strength', { password: pw.text }).then((r) => live && setScore(r)).catch(() => {});
     return () => { live = false; };
   }, [pw.chars, pw.text, pw.native]);
-  if (recovery) return <RecoveryView code={recovery} onDone={() => { setRecovery(null); app.set((s) => ({ ...s, hold: false })); if (places) req('recovery-seen').catch(() => {}); refreshStatus(); }} />;
+  if (recovery) return <RecoveryView code={recovery} onDone={() => { setRecovery(null); app.set((s) => ({ ...s, hold: false })); (places ? req('recovery-seen').catch(() => {}) : Promise.resolve()).then(refreshStatus); }} />;
   if (open) {
     return (
       <Shell>

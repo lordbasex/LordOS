@@ -116,12 +116,12 @@
     V.answers['slot-add'] = { ok: true, slot: 'aa' };
     await press(F('touchOne'));
     await shot('convert, keys');
-    V.answers.create = { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH', items: 4, atts: 1, fixed: 0 };
+    V.answers.create = () => { V.main = kdbx({ slots: [{ id: 'dd', type: 'password', main: true }, { id: 'ee', type: 'fido', label: 'YubiKey azul', created: now }, { id: 'ff', type: 'recovery' }] }); return { ok: true, recovery: 'ABCDE-FGHJK-MNPQR-STVWX-YZ012-34567-89ABC-DEFGH', items: 4, atts: 1, fixed: 0 }; };
     await press(F('convertButton'));
     await wait('the new recovery key', () => has(t('passwords.recovery.title')));
     await press(t('passwords.recovery.confirm'));
     await press(t('passwords.recovery.done'));
-    await wait('what became of it, and the key that is missing', () => has(F('convertedHint', { items: 4, atts: 1 })) && has(F('addThem', { names: 'YubiKey de repuesto' })));
+    await wait('what became of it, and the key that is missing', () => has(F('convertedHint', { items: 4, atts: 1 })) && has(F('addThem', { names: 'YubiKey de repuesto' })) && !has(F('recoveryNew')));
     await shot('converted');
     V.offer = false;
     await say({ ...kdbx(), unlocked: false });
