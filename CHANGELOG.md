@@ -10,6 +10,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Passwords can keep the vault in a `.kdbx` file, in the folder you choose.** It is a standard file: other password
+  managers open it with your password. The first time, Passwords says where it goes and lets you choose another folder or
+  open a file you already have. A security key, a key file and the recovery key still open it here; other programs keep
+  what they need and don't use it.
+- **Another program can change the file while Passwords is open.** The changes show up at once. If both sides changed
+  different things, they are joined; if both changed the same item, Passwords shows the two and you choose, and the other
+  stays in the item's history. What that program wrote over without having seen it comes back. If its password was changed
+  there, Passwords asks for it once and your keys work again.
+- **A disk that isn't connected, a full one, a file cut short:** Passwords says so, keeps your changes here, encrypted, and
+  saves them when it can. Nothing is written over a file that can't be read. The last copies of the vault are kept in
+  LordOS's own folder.
+- **Today's vault stays as it is until you say so.** Settings → File → Convert… makes the new file and compares every item and
+  attachment with the vault before using it. You get a new recovery key, and each security key that has to open the new file
+  is touched then. The vault from before stays until you delete it, and you can go back to it, with or without what changed
+  since. Today's vault can also be moved to another folder as it is.
+- **No other LordOS app can read, change, move, lend or share the vault's file**, whatever its name or the folder it is
+  reached through, and a machine isn't given a folder that has it, not even to read.
+- Mail's private keys don't go in that file: they stay in a small vault of their own in LordOS's folder, opened by the
+  first one. If you take only the `.kdbx` to another computer, export those keys apart.
+
+  (`docs/PASSWORDS-KDBX.md`; `vault/{kdbxw,kdbxmap,kways,vkdbx,vplace}.c`, `apps/passwords/VaultFile.jsx`; a real security
+  key hasn't been tried yet: `docs/PASSWORDS-YUBIKEY-TEST.md`)
+
 ### Fixed
 
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never

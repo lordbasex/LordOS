@@ -312,13 +312,13 @@ secret that is only there.
 |---|---|---|
 | The vault, swapped with the new version (`save`) | The version that comes out is the one last read or saved | It goes to `kept` before the temporary is removed. If it is another program's, it goes back and is merged |
 | The same on a disk that can't swap (FAT) | Looked at just before | The known version is in `kept` first. A program that writes in that very instant is overwritten: **the only gap, and it can't be closed on those disks** |
-| A temporary left by a cut (`tmp_settle`) | No swap was under way, or it is what was being written, or the version before | Otherwise it is another program's: put back in its place, or left with a name the person sees |
+| A temporary left by a cut (`tmp_settle`) | No swap was under way, or it is what was being written, or the version before | Otherwise it is another program's: put back in its place, or left beside as `<name>.kdbx.1.kdbx`, which no other app may touch, and Passwords says so with a button to open it |
 | A new file (`new`) | Never over one that is there | |
 | A new file that didn't pass its check (`undo`) | It has exactly what we wrote, and isn't the vault yet | The vault is still the one of before |
 | The vault's old place, after moving (`use`, "drop") | Its bytes are the ones read back from the new place | They are also in `kept`, with the `.bak` |
 | The vault from before a conversion (`old-delete`) | The person asks and confirms, and the one of now is there | It is what they asked |
 | The oldest of `kept`, over four | A newer version was just kept | Each was the base of the next. A later version than one put back is set apart and not counted |
-| `kept`, after taking away a password or a key (`forget`) | Only this vault's, and only when the version of now is among them | It is what they asked. One set apart as later stays, and is told |
+| `kept`, after taking away a password or a key (`forget`; what is due is in the list `v-<id>/forget`, one line per removal, and each one leaves it only when the cleaning is confirmed) | Only this vault's, and only when the version of now is among them | It is what they asked. One set apart as later stays, and is told |
 | `pending….kdbx` overwritten | By the open vault that wrote it | All of it is in the new one |
 | `pending….kdbx` removed | The vault's file, read again, holds the same as what is open, which has it joined | It is in the file |
 | Our copy of the ways, removed | It can't be rewritten and is of another ring key | It isn't a secret of the person's, and it is wrong |
@@ -351,6 +351,15 @@ an entry wins whole and the other goes to its history, with the past of both; ne
 **asks** in two cases: both sides changed the same entry since they were last equal (it shows both, and suggests the
 newest), and the other side deleted something changed here. Before a merge, the file as it was goes to the kept
 versions.
+
+**Written over without having been seen.** Another program may have read the file before our last save and write it after:
+its version has none of what was just saved, and nobody decided that. Two things tell it from a change made on purpose: an
+entry that is gone without being in `DeletedObjects`, and one that is older than the version both had. Those are ours again:
+they are put back and saved, theirs stays in the entry's past, and nobody is asked (`kmap_stale`). The random key that opens
+Mail's keys is looked at the same way. A program that deletes for good without writing it down in `DeletedObjects` will see
+what it deleted come back; KeePassXC and KeePass write it down. Found on 2026-12-23 with `keepassxc-cli` adding at the same
+time: 1 of 40 saves was lost, and only the kept versions had it. With Passwords **locked** there is nothing to compare with:
+what was written over then is only in the kept versions (6.5).
 
 KDBX doesn't detect an old version put in the place of a new one, and neither does `.lvault`. LordOS recognises one it
 had kept, says so, and keeps the later one apart (6.5).
@@ -514,6 +523,8 @@ ships today had the first of these: a gzip of 65 KB with a limit of 1,000 bytes 
 
 **Not tested:** KeePassXC's window (only its command line), KeePass 2, programs for phones, a real security key, a real
 disk or power cut. Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
+
+A real key is tried by hand: [PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md).
 
 ## 14. Sources
 
