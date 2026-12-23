@@ -34,10 +34,14 @@ The paper's edition of 2026-12-23 ("0.8.10.3 Beta"), the feature pages and the F
   0.8.10.2: about 50 s on a virtual machine with one processor core.
 - **If the computer was restarted halfway through**, the Store can finish it. Open Store → Updates. If it says "An update
   was interrupted", press Finish the Update. If it doesn't, press Check for updates, then Update (or Update all). Then
-  restart. Only if that doesn't work, paste this whole line in the Terminal, and restart when it ends:
-  - `sudo apt update; cd $(mktemp -d) && apt download lordos lordos-themes && sudo dpkg -iB *.deb; sudo dpkg --configure -a; sudo apt --fix-broken full-upgrade`
-- That line may show some errors on the way; what counts is how it ends. It downloads LordOS again and changes nothing on a
-  computer that is fine. We tried both ways on virtual machines reset at different moments of the update.
+  restart. Only if that doesn't work, run these five in the Terminal, one at a time and in this order, and restart:
+  - `sudo apt update`
+  - `cd $(mktemp -d) && apt download lordos lordos-themes`
+  - `sudo dpkg -iB *.deb`
+  - `sudo dpkg --configure -a`
+  - `sudo apt --fix-broken full-upgrade`
+- Some of them may show errors; what counts is that the last one ends without any. They download LordOS again and change
+  nothing on a computer that is fine. We tried both ways on virtual machines reset at different moments of the update.
 
 ### Security
 
