@@ -12,9 +12,11 @@
 #include "../hands/hands.h"
 #include "../safe/safe.h"
 #include "../safe/safelist.h"
+#include "../safe/safewait.h"
 #include "../sec/brokersafe.h"
 #include "../secret/secfield.h"
 
+#include <unistd.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -180,6 +182,18 @@ static JSValue f_mount_of(JSContext *c, JSValueConst t, int argc, JSValueConst *
     return JS_NewString(c, m);
 }
 
+/* seen(archive, name) → the folder in its safe for what is looked at inside it, or "" (safelist_seen_dir) */
+static JSValue f_seen(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *a = argc > 1 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL, *n = a && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    char m[PATH_MAX] = "", d[PATH_MAX] = "";
+    /* not while its disk is full: this thread would wait with it (safewait.h) */
+    if (n && safelist_mount_of(a, m, sizeof m) && !safewait_is(m)) { int fd = safelist_seen_dir(a, n, d, sizeof d); if (fd >= 0) close(fd); }
+    if (n) JS_FreeCString(c, n);
+    if (a) JS_FreeCString(c, a);
+    return JS_NewString(c, d);
+}
+
 static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
@@ -217,6 +231,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("wasOpen", 0, f_was_open),
     JS_CFUNC_DEF("outside", 1, f_outside),
     JS_CFUNC_DEF("mountOf", 1, f_mount_of),
+    JS_CFUNC_DEF("seen", 2, f_seen),
     JS_CFUNC_MAGIC_DEF("info", 1, f_call, SAFE_INFO),
     JS_CFUNC_MAGIC_DEF("create", 3, f_call, SAFE_CREATE),
     JS_CFUNC_MAGIC_DEF("open", 3, f_call, SAFE_OPEN),

@@ -132,6 +132,7 @@ export { docAvailable, DocImage, releaseImage, releaseBlob, saveBlob, fontInfo, 
 export { pdf } from './pdf.js';
 export { archive } from './archive.js';
 export { print, queueName } from './print.js';
+import { startPrintForget } from './print.js';
 export { emoji, Grid as EmojiGrid, ToneBar as EmojiToneBar } from './emoji.jsx';
 import { PrintDialog } from './printdialog.jsx';
 import { RestorePrompt, startSessionRestore, markThemeSwitch, unmarkThemeSwitch, logOut, themeFellBack } from './sessionrestore.jsx';
@@ -674,6 +675,7 @@ export function startShell(element) {
   startMail();                          // new-mail notifications and passwords on demand (docs/MAIL.md)
   startReminders();                     // calendar and reminder alarms, with the apps closed
   startAndroidReceived();               // files Android apps shared with LordOS: "Show in Files" (androidreceived.js)
+  startPrintForget();                  // what was printed and is still to be taken out of the printing system (printforget.js)
   startSafes();                         // safes: what is open, and the list Passwords shows (safe.js; nothing without lord.safe)
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();

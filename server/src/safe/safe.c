@@ -309,9 +309,7 @@ static void do_open(Op *o) {
     safelist_refresh();
     if (!why) {
         /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
-        char seen[PATH_MAX + 32];
-        snprintf(seen, sizeof seen, "%s/.lordos-archives", o->mount);
-        fsops_drop(seen);
+        if (safelist_seen_clear(o->mount)) fprintf(stderr, "safes: what was looked at in an archive of one couldn't be deleted from it: %s\n", strerror(errno));
     }
     finish(o, why, NULL);
 }

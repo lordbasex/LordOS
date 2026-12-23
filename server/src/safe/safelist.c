@@ -4,10 +4,12 @@
 #endif
 #include "safelist.h"
 #include "safehide.h"
+#include "../fsops.h"
 
 #include <ctype.h>
 #include <stdarg.h>
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -183,6 +185,38 @@ int safelist_mount_of(const char *path, char *out, size_t n) {
         if (l[i].mount[0] && l[i].maj == major(st.st_dev) && l[i].min == minor(st.st_dev) && strlen(l[i].mount) < n) snprintf(out, n, "%s", l[i].mount);
     free(l);
     return out[0] != 0;
+}
+
+int safelist_seen_dir(const char *archive, const char *name, char *out, size_t n) {
+    char mount[PATH_MAX];
+    out[0] = 0;
+    size_t l = name ? strspn(name, "0123456789abcdef") : 0;
+    if (!l || l > 8 || name[l]) return -EINVAL;
+    if (!safelist_mount_of(archive, mount, sizeof mount)) return -EXDEV;
+    struct stat top, st;
+    int fd = open(mount, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC), e = 0;
+    if (fd < 0) return -errno;
+    if (fstat(fd, &top) || !safelist_dev(top.st_dev)) { close(fd); return -EXDEV; }
+    const char *const step[] = { SAFELIST_SEEN, name };
+    for (int i = 0; i < 2; i++) {
+        if (mkdirat(fd, step[i], 0700) && errno != EEXIST) e = -errno;
+        int next = e ? -1 : openat(fd, step[i], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (!e && next < 0) e = -errno;
+        close(fd);
+        if (!e && (fstat(next, &st) || st.st_dev != top.st_dev)) e = -EXDEV;       /* something mounted there */
+        if (e) { if (next >= 0) close(next); return e; }
+        fd = next;
+    }
+    if (snprintf(out, n, "%s/" SAFELIST_SEEN "/%s", mount, name) >= (int)n) { out[0] = 0; close(fd); return -ENAMETOOLONG; }
+    return fd;
+}
+
+int safelist_seen_clear(const char *mount) {
+    char p[PATH_MAX];
+    struct stat st;
+    if (snprintf(p, sizeof p, "%s/" SAFELIST_SEEN, mount) >= (int)sizeof p) return -1;
+    if (lstat(p, &st)) return errno == ENOENT ? 0 : -1;
+    return S_ISDIR(st.st_mode) ? fsops_drop(p) : unlink(p);
 }
 
 void safelist_refresh(void) {

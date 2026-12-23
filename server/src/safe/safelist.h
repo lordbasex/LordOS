@@ -37,6 +37,13 @@ int  safelist_was_open(void);
 int  safelist_outside(const char *path);
 int  safelist_dev(dev_t dev);
 int  safelist_mount_of(const char *path, char *out, size_t n);
+/* The folder, in the safe an archive is in, for what is looked at inside it: <the safe>/.lordos-archives/<name>, made if it isn't there. What is
+ * given is the folder that was opened, each step without following a link and still on that safe's own disk, so that nothing left there beforehand (a
+ * safe made by somebody else, another program) can take it outside. name: 1 to 8 hexadecimal digits. fd, or -errno and no path.
+ * clear: empties it, when a safe opens; whatever else has that name goes. 0 */
+#define SAFELIST_SEEN ".lordos-archives"
+int  safelist_seen_dir(const char *archive, const char *name, char *out, size_t n);
+int  safelist_seen_clear(const char *mount);
 void safelist_refresh(void);
 int  safelist_inside(const char *real);
 extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */

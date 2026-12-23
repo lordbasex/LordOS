@@ -9,7 +9,8 @@
  *                                              pageinfo setfield annot undo blob list)
  *   savePdf(sid, path)                       → id (new copy, never overwrites)
  *   arcList(path | [volumes])                → { sid, req } (a split archive: every volume, in order)
- *   arcExtract(path | [volumes], folder, json, exists) → { sid, req } (new folder unless exists=true)
+ *   arcExtract(path | [volumes], folder, json, exists) → { sid, req } (new folder unless exists=true; 'safe': folder is a name, in the
+ *                                              folder of the archive's own safe for this, safe/safelist.h safelist_seen_dir)
  *   arcCreate([paths], dest.zip)             → { sid, req }
  *   util(op, json, path?, output?)           → id (fontinfo fontrender fontgrid maketext makeimage
  *                                              decode convert), in a utilities session
@@ -25,6 +26,8 @@
 #include "../doc/proto.h"
 #include "../doc/wire.h"
 #include "../fsops.h"
+#include "../safe/safelist.h"
+#include "../safe/safewait.h"
 #include "../secret/secfield.h"
 #include "../secret/seckeep.h"
 #include "../secret/secuse.h"
@@ -327,17 +330,27 @@ static JSValue f_arc_extract(JSContext *c, JSValueConst t, int argc, JSValueCons
     if (argc < 2) return throw_path(c);
     const char *d = arg_str(c, argc, argv, 1);
     char target[PATH_MAX + 300];
-    int bad = !d || js_sys_resolve_target(d, target, sizeof target);
+    int in_safe = argc > 3 && JS_IsString(argv[3]), sfd = -1;
+    if (d && in_safe) {
+        JSValue f0 = JS_IsArray(c, argv[0]) ? JS_GetPropertyUint32(c, argv[0], 0) : JS_DupValue(c, argv[0]);
+        const char *a = JS_IsString(f0) ? JS_ToCString(c, f0) : NULL;
+        char m[PATH_MAX];
+        if (a && safelist_mount_of(a, m, sizeof m) && !safewait_is(m)) sfd = safelist_seen_dir(a, d, target, sizeof target);
+        if (a) JS_FreeCString(c, a);
+        JS_FreeValue(c, f0);
+    }
+    int bad = !d || (in_safe ? sfd < 0 : js_sys_resolve_target(d, target, sizeof target) != 0);
     if (d) JS_FreeCString(c, d);
     if (bad) return throw_path(c);
     DocInitFd *init = calloc(DOC_INIT_FDS, sizeof *init);
-    if (!init) return JS_ThrowOutOfMemory(c);
+    if (!init) { if (sfd >= 0) close(sfd); return JS_ThrowOutOfMemory(c); }
     JSValue exc = JS_UNDEFINED;
     int n = open_volumes(c, argv[0], init, &exc);
-    if (n < 0) { free(init); return exc; }
+    if (n < 0) { free(init); if (sfd >= 0) close(sfd); return exc; }
     int existing = argc > 3 && JS_ToBool(c, argv[3]) > 0;
-    int dfd = -1, e = 0;
-    if (!existing && mkdir(target, 0755)) e = errno;
+    int dfd = sfd, e = 0;
+    if (dfd >= 0) { /* the folder that was opened, and not its path again */ }
+    else if (!existing && mkdir(target, 0755)) e = errno;
     else if ((dfd = open(target, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)) < 0) e = errno;
     if (dfd < 0) {
         for (int i = 0; i < n; i++) close(init[i].fd);

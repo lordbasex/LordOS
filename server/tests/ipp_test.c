@@ -280,20 +280,22 @@ static void t_forget(void) {
     snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
     if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 4)) { CHECK(0, "socket"); return; }
     cups_socket = path;
-    cups_forget_ms = 1;
     pthread_t t;
     pthread_create(&t, NULL, cupsd, &l);
+    /* one look, and never a wait: it has not ended, it says so; it has, it is taken out */
     for (int st = 7; st <= 9; st++) {
-        JBuf o;
-        jb_init(&o);
-        asked[0] = 0; job_state = st; looks_left = 2; job_there = 1;
-        CHECK(!cups_forget(12, &o) && !strcmp(asked, "aaaP") && !job_there, "state %d: looked at until it ended, and then taken out: %s", st, asked);
-        jb_free(&o);
+        JBuf o1, o2;
+        jb_init(&o1); jb_init(&o2);
+        asked[0] = 0; job_state = st; looks_left = 1; job_there = 1;
+        CHECK(!cups_forget(12, &o1) && !strcmp(asked, "a") && job_there && strstr(o1.p, "\"gone\":false"), "still printing: one look and back: %s %s", asked, o1.p);
+        CHECK(!cups_forget(12, &o2) && !strcmp(asked, "aaP") && !job_there && strstr(o2.p, "\"gone\":true"), "state %d: taken out: %s %s", st, asked, o2.p);
+        jb_free(&o1); jb_free(&o2);
     }
     JBuf o;
     jb_init(&o);
     asked[0] = 0; job_there = 0;
-    CHECK(!cups_forget(12, &o) && !strcmp(asked, "a"), "one that isn't there any more: %s", asked);
+    CHECK(!cups_forget(12, &o) && !strcmp(asked, "a") && strstr(o.p, "\"gone\":true"), "one that isn't there any more: %s", asked);
+    jb_free(&o); jb_init(&o);
     asked[0] = 0; job_there = 1; looks_left = 9;
     CHECK(!cups_cancel(12, &o) && !strcmp(asked, "C"), "cancel is only that: %s", asked);
     CHECK(cups_forget(0, &o) == -1, "no job");

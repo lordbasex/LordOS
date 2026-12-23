@@ -48,7 +48,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
   `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
 - **A recovery key's print dialog** is the person's alone: Hands doesn't reach it, its preview is in no capture or remote screen, it isn't offered as a
-  PDF in Documents, and the job is taken out of CUPS, which keeps each document for a day, once it is printed (`sdk/printdialog.jsx`, `lord.print.forget`).
+  PDF in Documents, and the job is taken out of CUPS, which keeps each document for a day, once it is printed (`sdk/printdialog.jsx`, `sdk/printforget.js`).
 - **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
   copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
   destination still stores the full size (its format has no holes), but what is restored from it has them again.

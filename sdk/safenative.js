@@ -18,6 +18,7 @@
 //                                       to be isn't written down once one has been open (insafe.js)
 //   mountOf(path)                 → the folder of the open safe it is in, by any link; '' none. What is taken out of a file to be looked at
 //                                       goes there (apps/files/archive.js)
+//   seen(archive, name)           → the folder for that, checked and made; '' it can't be: a link was left with its name, its disk is full
 //   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
@@ -79,6 +80,7 @@ export const CALLS = Object.freeze({
   wasOpen: { sync: true },
   outside: { sync: true },
   mountOf: { sync: true },
+  seen: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },

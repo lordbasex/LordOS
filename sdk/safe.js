@@ -154,6 +154,7 @@ export const safes = {
   holds: (dir) => !!safeAt(safesState.get(), dir),
   // the folder of the open safe a path is in, whatever link it was reached by
   mountHolding: (path) => { try { return String(safeApi()?.mountOf(path) || ''); } catch (e) { return ''; } },
+  seenIn: (archive, name) => { try { return String(safeApi()?.seen(archive, name) || ''); } catch (e) { return ''; } },
   // does a value have a path that may be inside a safe, open now or before in this session? (insafe.js)
   names: namesSafe,
   // the closed row stops saying why the last try failed (its sheet was closed)

@@ -211,20 +211,24 @@ check('closed: nothing left on the screen', !notices().length, JSON.stringify(no
 // that nobody can say is outside isn't taken out by itself
 {
   const went = [];
-  lord.doc = { ...lord.doc, available: () => true, arcExtract: (file, dest) => { went.push(dest); const e = new Error('stop'); e.code = 'stop'; throw e; } };
+  lord.doc = { ...lord.doc, available: () => true, arcExtract: (file, dest, json, how) => { went.push(how === 'safe' ? `safe:${dest}` : dest); const e = new Error('stop'); e.code = 'stop'; throw e; } };
   const look = async (file) => { went.length = 0; const why = await extractEntry({ arc: { file, inner: 'passport.pdf' } }).then(() => 'ok', (e) => e.message); return [went[0] || null, why]; };
-  const was = lord.safe.wasOpen, out = lord.safe.outside, mo = lord.safe.mountOf;
+  let blocked = false;
+  const sn = lord.safe.seen, was = lord.safe.wasOpen, out = lord.safe.outside, mo = lord.safe.mountOf;
   lord.safe.wasOpen = () => false; lord.safe.mountOf = () => '';
   check('no safe has been open: the cache', (await look(`${HOME}/a.zip`))[0]?.startsWith(`${HOME}/.cache/lordos/archives/`), JSON.stringify(went));
   lord.safe.wasOpen = () => true;
   lord.safe.mountOf = (p) => (p.startsWith('/media/test/Papers/') || p.startsWith(`${HOME}/link/`) ? '/media/test/Papers' : '');
+  lord.safe.seen = (a, n) => (blocked ? '' : `/media/test/Papers/.lordos-archives/${n}`);
   lord.safe.outside = (p) => p.startsWith(`${HOME}/`) && !p.startsWith(`${HOME}/link/`);
-  check('in a safe: on its own disk', (await look('/media/test/Papers/docs.zip'))[0]?.startsWith('/media/test/Papers/.lordos-archives/'), JSON.stringify(went));
-  check('by a link in the home: the same', (await look(`${HOME}/link/docs.zip`))[0]?.startsWith('/media/test/Papers/.lordos-archives/'), JSON.stringify(went));
+  check('in a safe: on its own disk', /^safe:[0-9a-f]{1,8}$/.test((await look('/media/test/Papers/docs.zip'))[0]), JSON.stringify(went));
+  check('by a link in the home: the same', /^safe:[0-9a-f]{1,8}$/.test((await look(`${HOME}/link/docs.zip`))[0]), JSON.stringify(went));
+  blocked = true;
+  { const b = await look('/media/test/Papers/docs.zip'); check('in a safe where that folder can\'t be (a link was left there): nowhere else', b[0] === null && b[1] === 'docs.extractFirst', JSON.stringify(b)); }
   check('outside, for sure: the cache', (await look(`${HOME}/a.zip`))[0]?.startsWith(`${HOME}/.cache/lordos/archives/`), JSON.stringify(went));
   const r = await look('/media/test/net/b.zip');
   check('nobody knows: nowhere, and it says what to do', r[0] === null && r[1] === 'docs.extractFirst', JSON.stringify(r));
-  Object.assign(lord.safe, { wasOpen: was, outside: out, mountOf: mo });
+  Object.assign(lord.safe, { seen: sn, wasOpen: was, outside: out, mountOf: mo });
 }
 
 // in the isolated app: only rows and ask, and nothing of the desktop's natives

@@ -15,6 +15,8 @@
 //   scanCaps(scanner), scan(scanner, settings) → { file, format, bytes }
 //   submit(printer, blob | pdfPath, options) → { job }
 import { safeWasOpen } from './insafe.js';
+import { settings } from './settings.js';
+import { createForgetter } from './printforget.js';
 import { createStore } from './store.js';
 import { tOptional } from './i18n.js';
 import { errorText } from './errors.js';
@@ -52,6 +54,13 @@ const call = (fn) => { try { return wait(fn()); } catch (e) { return Promise.rej
 // System dialog (drawn by <PrintDialog />, which startShell mounts)
 export const printRequest = createStore(null);    // { source, resolve }
 
+// (the ones an earlier session left are looked at again when this one starts: startPrintForget)
+const forgetter = createForgetter({
+  ask: (id) => call(() => lord.print.forget(id)), load: () => settings.get().printForget, save: (ids) => settings.set({ printForget: ids }),
+  later: (fn, ms) => setTimeout(fn, ms), now: () => Date.now(),
+});
+export const startPrintForget = () => { if (has()) forgetter.start(); };
+
 export const print = {
   available: () => has(),
   hasCups: () => has() && lord.print.hasCups(),
@@ -67,7 +76,7 @@ export const print = {
   // forget: out of the printing system once it is printed (it keeps each document for a day, outside a safe). Also for everything that is printed
   // once a safe has been open in the session: a document that was built says nothing of where it came from
   submit: (printer, source, options = {}, { forget = false } = {}) => call(() => lord.print.submit(printer, source, JSON.stringify(options))).then((r) => {
-    if ((forget || safeWasOpen()) && r?.job > 0) call(() => lord.print.forget(r.job)).catch(() => { /* it goes by itself, a day later */ });
+    if (forget || safeWasOpen()) forgetter.add(r?.job);
     return r;
   }),
   // Opens the dialog. source.secret: a recovery key. The dialog is the person's alone, its preview is in no capture, and it isn't offered as a PDF.

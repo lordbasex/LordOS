@@ -152,6 +152,11 @@ any app has it without drawing anything of its own:
 **The preview** is the same PDF that gets sent, drawn by lord-doc, and with a range it shows only
 those pages. If the paper changes, the text or the image is rebuilt. Esc or Cancel close it.
 
+**A secret** (`print.open({ secret: true })`: a recovery key): the dialog is the person's alone (Hands doesn't reach it), its preview is in no capture, the
+job's name says nothing and it isn't offered as a PDF. **What mustn't stay in CUPS**, which keeps each document in its spool for a day: a secret, and anything
+printed once a safe has been open in the session. CUPS 2.4 has no way to say it for one job, so it is taken out afterwards (`sdk/printforget.js`,
+`lord.print.forget(job)`: one look, and Cancel-Job with `purge-job` when it has ended).
+
 ### API (`sdk/print.js`, `lord.print` in `js_print.c`)
 
 | | |

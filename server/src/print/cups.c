@@ -234,21 +234,20 @@ static int job_ask(int op, int job, int purge, int *state, JBuf *out) {
 
 int cups_cancel(int job, JBuf *out) { return job_ask(IPP_OP_CANCEL_JOB, job, 0, NULL, out); }
 
-int cups_forget_ms = 3000;
 int cups_forget(int job, JBuf *out) {
-    for (int i = 0; i < 1200; i++) {
-        int state = 0;
-        JBuf t;
-        jb_init(&t);
-        int r = job_ask(IPP_OP_GET_JOB_ATTRIBUTES, job, 0, &state, &t);
-        int gone = r && t.p && strstr(t.p, "\"not-found\"");
-        jb_free(&t);
-        if (gone) { jb_raw(out, "{}"); return 0; }
-        if (!r && state >= 7) return job_ask(IPP_OP_CANCEL_JOB, job, 1, NULL, out);      /* 7 canceled, 8 aborted, 9 completed */
-        usleep((useconds_t)cups_forget_ms * 1000);
+    int state = 0;
+    JBuf t;
+    jb_init(&t);
+    int r = job_ask(IPP_OP_GET_JOB_ATTRIBUTES, job, 0, &state, &t), gone = r && t.p && strstr(t.p, "\"not-found\"");
+    if (r && !gone) { *out = t; return -1; }                 /* why, as the others say it */
+    jb_free(&t);
+    if (!gone && state >= 7) {                               /* 7 canceled, 8 aborted, 9 completed */
+        if (job_ask(IPP_OP_CANCEL_JOB, job, 1, NULL, out)) return -1;
+        jb_free(out);
+        gone = 1;
     }
-    err(out, "timeout", "job");
-    return -1;
+    jb_printf(out, "{\"gone\":%s}", gone ? "true" : "false");
+    return 0;
 }
 
 int cups_valid_name(const char *s) {

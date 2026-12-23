@@ -5,7 +5,7 @@
  *   printers()                       CUPS printers and the default one
  *   jobs()                           unfinished jobs (from all users)
  *   cancel(job)
- *   forget(job)                         when it has ended, out of CUPS: its document and its name
+ *   forget(job)                         { gone }: when it has ended, out of CUPS, its document and its name; false while it hasn't
  *   submit(printer, source, options)     source: a lord.doc blob (built PDF) or the path of a
  *                                    PDF; options { name, copies, pages, sides, color, media, orientation }
  *   add(name, uri, info, location)   driverless printing (IPP Everywhere) printer

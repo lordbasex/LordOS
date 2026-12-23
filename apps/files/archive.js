@@ -45,31 +45,32 @@ export function archiveEntries(loc) {
 export const archiveState = (path) => lists.get(path) || null;
 
 // Where what is looked at inside an archive goes: the archive's own disk when that is a safe (lord-server empties it when the safe opens), or it
-// would stay in the home, readable, after the safe closed; the cache otherwise (lord-server empties it when a session starts). null: once a safe has been
-// open, an archive that isn't known to be outside one (a network folder, a disk that is gone): it has to be extracted somewhere chosen
-function placeFor(file) {
-  const safe = safes.mountHolding(file);
-  if (safe) return { root: safe, dirs: ['.lordos-archives'] };
-  return safes.names(file) ? null : { root: fs.home(), dirs: ['.cache', 'lordos', 'archives'] };
+// would stay in the home, readable, after the safe closed; the cache otherwise (lord-server empties it when a session starts). null: it has to be
+// extracted somewhere chosen. That is: in a safe where that folder can't be (a link was left with its name), or, once a safe has been open, an archive
+// that isn't known to be outside one (a network folder, a disk that is gone)
+function placeFor(file, name) {
+  if (safes.mountHolding(file)) { const dir = safes.seenIn(file, name); return dir ? { dir, to: name, existing: 'safe' } : null; }
+  if (safes.names(file)) return null;
+  let dir = fs.home();
+  for (const p of ['.cache', 'lordos', 'archives', name]) { dir = `${dir}/${p}`; try { fs.mkdir(dir); } catch (e) { /* already there */ } }
+  return { dir, to: dir, existing: true };
 }
 // one folder per archive's path and date
-function cacheDir(file) {
-  const place = placeFor(file);
-  if (!place) throw new Error(t('docs.extractFirst'));
+const nameOf = (file) => {
   let h = 2166136261;
   const key = `${file}|${lists.get(file)?.mtime || 0}`;
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  let dir = place.root;
-  for (const p of [...place.dirs, h.toString(16)]) { dir = `${dir}/${p}`; try { fs.mkdir(dir); } catch (e) { /* already there */ } }
-  return dir;
-}
+  return h.toString(16);
+};
 
 // Extracts an entry and returns its real path (to open or view it).
 export async function extractEntry(e) {
-  const dir = cacheDir(e.arc.file);
-  const real = `${dir}/${e.arc.inner}`;
+  const place = placeFor(e.arc.file, nameOf(e.arc.file));
+  if (!place) throw new Error(t('docs.extractFirst'));
+  const real = `${place.dir}/${e.arc.inner}`;
   try { fs.stat(real); return real; } catch (err) { /* it has to be extracted */ }
-  await archive.extract(e.arc.file, dir, { only: [e.arc.inner], existing: true });
+  // in a safe lord-server decides on the folder again, by what it opens: the name goes, not the path
+  await archive.extract(e.arc.file, place.to, { only: [e.arc.inner], existing: place.existing });
   return real;
 }
 

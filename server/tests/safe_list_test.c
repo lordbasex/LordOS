@@ -43,10 +43,11 @@ static void put(const char *text, const char *fmt, ...) {
     fclose(f);
 }
 
+int fsops_drop(const char *p) { return rmdir(p); }      /* (fsops.c's own is tried in fsops_test.c) */
 static int remote(const char *p) { return strstr(p, "/docs") != NULL; }
 
 int main(void) {
-    snprintf(root, sizeof root, "/tmp/lordos-safelist-XXXXXX");
+    snprintf(root, sizeof root, "/var/tmp/lordos-safelist-XXXXXX");              /* a disk with a number of its own, which /tmp may not be */
     if (!mkdtemp(root)) return 1;
     char sys[300], proc[300], u[160], real[600];
     snprintf(sys, sizeof sys, "%s/sys", root);
@@ -147,8 +148,33 @@ int main(void) {
 #define MOF(p_) (snprintf(lk, sizeof lk, "%s/home/%s", root, p_), safelist_mount_of(lk, mo, sizeof mo))
         check(MOF("link/Taxes/y") && !strcmp(mo, tgt) && MOF("docs/inner/y") && !strcmp(mo, tgt) && MOF("chain/Taxes") && !strcmp(mo, tgt), "the safe it is in: %s", mo);
         check(!MOF("link/none") && !mo[0] && !safelist_mount_of("relative", mo, sizeof mo) && !safelist_mount_of(NULL, mo, sizeof mo), "nothing there");
+        /* the folder in it for what is looked at inside its archives: the one that was opened, never one that a link leads to */
+        char ar[1100], seen[1200], evil[1100], p1[1200];
+        snprintf(ar, sizeof ar, "%s/docs.zip", tgt); put("x", "/media/ana/Safe/docs.zip");
+        snprintf(evil, sizeof evil, "%s/home/evil", root); put(NULL, "/home/evil");
+        snprintf(p1, sizeof p1, "%s/.lordos-archives", tgt);
+        int sfd = safelist_seen_dir(ar, "5c76582", seen, sizeof seen);
+        struct stat a1, b1;
+        check(sfd >= 0 && !strncmp(seen, p1, strlen(p1)) && !fstat(sfd, &a1) && !stat(seen, &b1) && a1.st_ino == b1.st_ino, "made in the safe: %d %s", sfd, seen);
+        if (sfd >= 0) close(sfd);
+        snprintf(lk, sizeof lk, "%s/home/link/docs.zip", root);
+        check((sfd = safelist_seen_dir(lk, "5c76582", seen, sizeof seen)) >= 0 && !strncmp(seen, p1, strlen(p1)), "by a link to the archive: the same place"); if (sfd >= 0) close(sfd);
+        char h1[1300]; snprintf(h1, sizeof h1, "%s/5c76582", p1);
+        rmdir(h1); check(!symlink(evil, h1) && safelist_seen_dir(ar, "5c76582", seen, sizeof seen) < 0 && !seen[0], "its own folder is a link out");
+        unlink(h1); rmdir(p1);
+        check(!symlink(evil, p1) && safelist_seen_dir(ar, "5c76582", seen, sizeof seen) < 0, ".lordos-archives is a link out");
+        snprintf(h1, sizeof h1, "%s/5c76582", evil); check(access(h1, F_OK), "and nothing was made there");
+        check(!safelist_seen_clear(tgt) && lstat(p1, &a1) && !access(evil, F_OK), "at opening the link goes, and not what it leads to");
+        put("x", "/media/ana/Safe/.lordos-archives"); check(safelist_seen_dir(ar, "5c76582", seen, sizeof seen) < 0 && !safelist_seen_clear(tgt) && lstat(p1, &a1), "a file with that name");
+        check((sfd = safelist_seen_dir(ar, "5c76582", seen, sizeof seen)) >= 0, "and then it can be made"); if (sfd >= 0) close(sfd);
+        unlink(ar); rmdir(h1); snprintf(h1, sizeof h1, "%s/5c76582", p1); rmdir(h1); rmdir(p1); rmdir(evil);
+        put("x", "/media/ana/Safe/docs.zip");
+        static const char *const badn[] = { "", ".", "..", "a/b", "../x", "ABC", "5c76582x", "123456789", NULL };
+        for (int i = 0; badn[i]; i++) check(safelist_seen_dir(ar, badn[i], seen, sizeof seen) < 0, "a name: %s", badn[i]);
         put("254:0\n", "/sys/block/dm-0/dev");
         check(!MOF("link/Taxes/y") && !mo[0], "on another disk");
+        check(safelist_seen_dir(ar, "5c76582", seen, sizeof seen) < 0, "an archive that isn't in a safe");
+        unlink(ar);
         put("LVM-xyz\n", "/sys/dev/block/%u:%u/dm/uuid", major(st.st_dev), minor(st.st_dev));
         check(!safelist_dev(st.st_dev) && OUT("link/Taxes/y"), "another disk");
     }
