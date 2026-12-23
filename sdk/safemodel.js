@@ -167,22 +167,26 @@ const inText = (s, f) => {
   for (const p of [f, encodeURI(f)]) for (let i = s.indexOf(p); i >= 0; i = s.indexOf(p, i + 1)) { const c = s[i + p.length]; if (c === undefined || '/"\'\n\r\t\0#?<>|'.includes(c)) return true; }
   return false;
 };
-// folders: the paths. v: anything JSON has; deep, keys included
-export function namesAny(folders, v) {
-  if (typeof v === 'string') return folders.some((f) => f && inText(v, f));
-  if (Array.isArray(v)) return v.some((x) => namesAny(folders, x));
-  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => namesAny(folders, k) || namesAny(folders, x));
+// a text that is a path as a whole ("~/x", a file: address too), else ''
+const pathOf = (s) => { if (s.length > 4096 || !/^(\/|~\/|file:\/\/\/)/.test(s) || /[\n\0]/.test(s)) return ''; if (!s.startsWith('file:')) return s; try { return decodeURIComponent(s.slice(7)); } catch (e) { return ''; } };
+// folders: the paths. v: anything JSON has; deep, keys included. leads (optional): does this path lead into one by another way,
+// a link? (lord-server's answer: the text alone can't tell)
+export function namesAny(folders, v, leads) {
+  if (typeof v === 'string') { if (folders.some((f) => f && inText(v, f))) return true; const p = leads && folders.length ? pathOf(v) : ''; return !!p && leads(p); }
+  if (Array.isArray(v)) return v.some((x) => namesAny(folders, x, leads));
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => namesAny(folders, k, leads) || namesAny(folders, x, leads));
   return false;
 }
 // The same value without it: a list loses the whole item that names one (its other members say what it was called), an
 // object the member or the key that does. The very same value when there is nothing to leave out.
-export function withoutNames(folders, v) {
-  if (!v || typeof v !== 'object' || !namesAny(folders, v)) return typeof v === 'string' && namesAny(folders, v) ? '' : v;
-  if (Array.isArray(v)) return v.filter((x) => !namesAny(folders, x));
+export function withoutNames(folders, v, leads) {
+  if (!namesAny(folders, v, leads)) return v;
+  if (typeof v === 'string') return '';
+  if (Array.isArray(v)) return v.filter((x) => !namesAny(folders, x, leads));
   const out = {};
   for (const [k, x] of Object.entries(v)) {
-    if (namesAny(folders, k) || (typeof x === 'string' && namesAny(folders, x))) continue;
-    out[k] = withoutNames(folders, x);
+    if (namesAny(folders, k, leads) || (typeof x === 'string' && namesAny(folders, x, leads))) continue;
+    out[k] = withoutNames(folders, x, leads);
   }
   return out;
 }

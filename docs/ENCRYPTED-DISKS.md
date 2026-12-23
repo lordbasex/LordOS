@@ -262,7 +262,8 @@ a safe is not a secret. What was read from it can stay in freed memory until it 
 
 What LordOS writes, and what happens there with a file inside a safe. One rule decides in the desktop, `namesSafe` and `withoutSafes`
 (`sdk/insafe.js`), over every folder a safe has opened on since the session began, so a save that comes after it closed says
-nothing either. `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
+nothing either. A path is followed too (`lord.safe.leads`): one that gets there by a link in the home, or by another mount of the
+same disk, counts, and so does that link once the safe is closed. `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
 `tests/safe_marker_e2e.sh` looks for a marker in the whole home and the logs.
 
 | Where | What it would say | With a safe |
@@ -270,7 +271,7 @@ nothing either. `tests/safe_outside_test.mjs` fails when a new place writes to t
 | Settings (`settings.json`): recent folders, a folder's view and column widths, favourites, the Text Editor's recent files, the windows that come back at sign-in or after a change of style, desktop widgets, any other setting with a path | paths, names | **Left out** at the one place that writes the file (`settingsText`), whoever put it there. A window comes back without its file |
 | Unsaved work carried over a change of style | text, paths | **Never on the disk**, for any file: lord-server's memory (`lord.themes.keepCarry`). A change of language keeps it in JavaScript's |
 | Tags and comments | paths, a comment | Not kept for what is inside. A file that goes into a safe loses the ones it had, however it got there (`onFileMoved`) |
-| The clipboard's history | copied text and pictures | What is copied **while a safe is open**, from any program, stays in memory and is not saved. A snippet is saved: it is asked for |
+| The clipboard's history | copied text and pictures | What is copied **once a safe has been open in the session**, from any program, stays in memory and is not saved, after the safe closed too: a window can go on showing what it read. A snippet is saved: it is asked for |
 | Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`) leaves out paths in a safe |
 | Player's library (`music.json`) | paths, titles | Only the Music folder is scanned; paths in a safe are left out |
 | Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made (`media_thumb`) |

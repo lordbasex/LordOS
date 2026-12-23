@@ -32,7 +32,7 @@ import { ContextMenu } from './contextmenu.jsx';
 import { stepSel, scrollFor, hoverGate, rowWindow, quickPanelSpot } from './clipboardpanelmodel.js';
 import { addSnippet, updateSnippet, removeSnippet, moveSnippet, matchSnippet, parseSnippets, serializeSnippets, nameFor, SNIPPET_MAX_COUNT, SNIPPET_MAX_BYTES } from './snippetsmodel.js';
 import * as fs from './fs.js';
-import { safeIsOpen, namesSafe } from './insafe.js';
+import { safeWasOpen, namesSafe } from './insafe.js';
 
 const DIR = '.local/share/lordos/clipboard';
 const FILE = `${DIR}/history.json`;
@@ -89,8 +89,9 @@ function prune(list) {
   return out;
 }
 
-// what goes to the disk: not what was copied while a safe was open (it may have come from inside one, whatever program copied
-// it: it stays in this session's history), nor what names one
+// what goes to the disk: not what was copied once a safe has been open in this session (it may have come from inside one,
+// whatever program copied it, and a window can show it after the safe closed: it stays in this session's history), nor what
+// names one. The mark stays with the entry, copied again or not
 const toSave = () => clipboardHistory.get().filter((x) => !x.brief && !namesSafe(x));
 
 function scheduleSave() {
@@ -121,7 +122,7 @@ function push(item, same) {
   load();
   clipboardHistory.set((list) => {
     const old = list.find(same);
-    const entry = { ...item, id: old?.id || newId(), time: Date.now(), pinned: old?.pinned || false, ...(safeIsOpen() ? { brief: 1 } : null) };
+    const entry = { ...item, id: old?.id || newId(), time: Date.now(), pinned: old?.pinned || false, ...(old?.brief || safeWasOpen() ? { brief: 1 } : null) };
     entry.type = clipboardKind(entry);
     return prune([entry, ...list.filter((x) => !same(x))]);
   });
@@ -140,7 +141,7 @@ function rememberImage(tmpPath, origin, gen) {
   // the compositor's preview lives in $XDG_RUNTIME_DIR (lost on reboot): copy it to home
   let path = tmpPath;
   let bytes = 0;
-  if (conf().save && lord.clipboard.saveImage && !safeIsOpen()) {
+  if (conf().save && lord.clipboard.saveImage && !safeWasOpen()) {
     try {
       ensureDir();
       const name = `img-${Date.now().toString(36)}-${gen || 0}.png`;

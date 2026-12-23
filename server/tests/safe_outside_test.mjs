@@ -36,7 +36,7 @@ const has = (f, s, why) => { n++; if (!readFileSync(root + f, 'utf8').includes(s
 has('sdk/sessionrestore.jsx', 'safes.names(args)', 'the saved windows name nothing inside a safe');
 has('sdk/index.js', 'namesSafe(w.args)', 'nor the ones a change of style opens again');
 has('sdk/index.js', 'lord.themes.keepCarry(', 'what they carry stays in lord-server');
-has('sdk/clipboard.js', '!safeIsOpen()', 'a picture copied while a safe is open is not saved');
+has('sdk/clipboard.js', '!safeWasOpen()', 'a picture copied once a safe was open is not saved');
 has('server/src/media/media.c', 'safelist_inside(real)', 'no thumbnail');
 has('server/src/lordlog.c', 'safehide(', 'no name in the logs');
 console.log(bad ? `safe-outside-test: ${bad} FAILED` : `safe-outside-test: ok (${n} places)`);

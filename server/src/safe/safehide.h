@@ -42,8 +42,21 @@ static inline int safehide_plain_disk(const char *base, size_t n, const char *sy
     return plain;
 }
 
-/* cuts line in place; the new length */
-static inline size_t safehide(char *line, size_t n, const char *sys, const char *proc) {
+/* The other ways a safe was reached by, a link in the home (safelist.c writes them, one a line, in the session's runtime folder) */
+#define SAFEHIDE_FILE "safe-folders"
+
+/* cuts line in place; the new length. ways: that file, or NULL */
+static inline size_t safehide(char *line, size_t n, const char *sys, const char *proc, const char *ways) {
+    FILE *w = ways && strchr(line, '/') ? fopen(ways, "re") : NULL;
+    char *one = NULL;
+    size_t cap = 0;
+    while (w && getline(&one, &cap, w) > 0) {
+        size_t l = strcspn(one, "\n");
+        one[l] = 0;
+        for (char *p = l ? strstr(line, one) : NULL; p; p = strstr(p + 1, one)) if (p[l] == '/' && p[l + 1]) { p[l + 1] = '*'; p[l + 2] = 0; n = (size_t)(p + l + 2 - line); }
+    }
+    free(one);
+    if (w) fclose(w);
     for (char *p = line; (p = strstr(p, "/media/")); p += 7) {
         char *user = p + 7, *disk = strchr(user, '/');
         if (!disk || disk == user || !disk[1]) continue;

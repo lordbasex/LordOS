@@ -25,6 +25,11 @@ int  safelist_io(const SafeOpen *o, uint64_t *n);
  * path is in an open safe, by the folders of the last refresh (no system call: every thumbnail and log line asks) */
 void safelist_refresh(void);
 /* every folder a safe of this session has opened on, closed or not (at most 64, the oldest goes first): fn(path, open now) */
+/* whether a path (absolute, or "~/…"), or what would be there, leads into one of those folders: by itself, by links (followed
+ * here one by one, so a link to a safe that has closed still says where it led), or by another mount of an open one. The way it
+ * took is then one of the folders too. Nothing on a network or FUSE mount is touched: a safe is never there */
+int  safelist_leads(const char *path);
+extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */
 void safelist_folders(void (*fn)(const char *path, int open, void *ctx), void *ctx);
 int  safelist_inside(const char *real);
 /* whether a real path is an open safe's file, or a folder with one below it: it isn't moved, renamed or trashed (fsops.h

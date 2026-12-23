@@ -62,6 +62,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
   const safe = {
     list: () => [...open].map(([path, mount]) => ({ path, mount, readOnly: false })),
     folders: () => [...ever].map((path) => ({ path, open: [...open.values()].includes(path) })),
+    leads: () => false,
     info: (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
     create: (path, json, fields) => {
       const a = JSON.parse(json);

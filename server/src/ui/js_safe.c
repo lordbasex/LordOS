@@ -6,7 +6,7 @@
  * key comes only as a secret field's handle, read here in C into the request and wiped whatever the answer; a string in its
  * place is refused. The recovery key of a new safe is the one secret given back, to be shown once.
  *
- * All but list, folders, cancel and publish are the person's only: hands.c's hands_native_guard, and again here, whatever the run. */
+ * All but list, folders, leads, cancel and publish are the person's only: hands.c's hands_native_guard, and again here, whatever the run. */
 #include "js_safe.h"
 #include "js_err.h"
 #include "../hands/hands.h"
@@ -175,6 +175,14 @@ static JSValue f_folders(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return f.a;
 }
 
+static JSValue f_leads(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int r = p && safelist_leads(p);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewBool(c, r);
+}
+
 static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
@@ -210,6 +218,7 @@ static JSValue f_publish(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("list", 0, f_list),
     JS_CFUNC_DEF("folders", 0, f_folders),
+    JS_CFUNC_DEF("leads", 1, f_leads),
     JS_CFUNC_MAGIC_DEF("info", 1, f_call, SAFE_INFO),
     JS_CFUNC_MAGIC_DEF("create", 3, f_call, SAFE_CREATE),
     JS_CFUNC_MAGIC_DEF("open", 3, f_call, SAFE_OPEN),

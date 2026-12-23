@@ -41,6 +41,8 @@ static void put(const char *text, const char *fmt, ...) {
     fclose(f);
 }
 
+static void count_folders(const char *path, int open, void *ctx) { (void)path; (void)open; ++*(int *)ctx; }
+
 int main(void) {
     snprintf(root, sizeof root, "/tmp/lordos-safelist-XXXXXX");
     if (!mkdtemp(root)) return 1;
@@ -48,6 +50,9 @@ int main(void) {
     snprintf(sys, sizeof sys, "%s/sys", root);
     snprintf(proc, sizeof proc, "%s/proc", root);
     safelist_sys = sys; safelist_proc = proc;
+    snprintf(real, sizeof real, "%s/run", root);
+    setenv("XDG_RUNTIME_DIR", real, 1);
+    put(NULL, "/run/lordos");
     put(NULL, "/sys/block");
     SafeOpen *o = calloc(16, sizeof *o);
     check(safelist(o, 16) == 0, "none");
@@ -91,6 +96,38 @@ int main(void) {
     check(safelist_holds("/home/ana/My papers.safe") && safelist_holds("/home/ana") && safelist_holds("/home") && !safelist_holds("/home/an") &&
           !safelist_holds("/home/ana/My papers.safe2") && !safelist_holds("/home/ana/x") && !safelist_holds("") && !safelist_holds(NULL), "an open safe's file, and the folders over it");
 
+    /* the same folder by other ways: a link in the home, one to a folder inside, a chain, a relative one; and after it closed */
+    char lk[1024], tgt[700], sub[900];
+    snprintf(tgt, sizeof tgt, "%s/media/ana/Safe", root);
+    put(NULL, "/media/ana/Safe/Taxes"); put(NULL, "/home/docs");
+    snprintf(mi, sizeof mi, "50 22 254:0 / %s rw,nosuid,nodev - ext4 /dev/dm-0 rw\n", tgt);
+    put(mi, "/proc/self/mountinfo");
+    safelist_refresh();
+#define LINK(to, name) do { snprintf(lk, sizeof lk, "%s/home/" name, root); unlink(lk); if (symlink(to, lk)) abort(); } while (0)
+#define IN(path) (snprintf(lk, sizeof lk, "%s/home/%s", root, path), safelist_leads(lk))
+    LINK(tgt, "link");
+    snprintf(sub, sizeof sub, "%s/Taxes", tgt);
+    LINK(sub, "docs/inner"); LINK("../media/ana/Safe", "relative"); LINK("link", "chain"); LINK("loop", "loop");
+    for (int closed = 0; closed < 2; closed++) {
+        check(IN("link/x.txt") && IN("link") && IN("docs/inner/deep/new file.txt") && IN("relative/x") && IN("chain/Taxes/y"), "by a link (%s)", closed ? "closed" : "open");
+        check(!IN("docs/x.txt") && !IN("loop/x") && !IN("x") && !safelist_leads("") && !safelist_leads("relative") && !safelist_leads(NULL), "and not by the others");
+        /* closed: the folder is gone and the links lead nowhere */
+        rmdir(sub); rmdir(tgt); put("", "/proc/self/mountinfo");
+        safelist_refresh();
+    }
+    {   /* and told to the process that writes the log */
+        char f[400], t[8192] = "";
+        snprintf(f, sizeof f, "%s/run/lordos/" SAFEHIDE_FILE, root);
+        int fd = open(f, O_RDONLY);
+        check(fd >= 0 && read(fd, t, sizeof t - 1) > 0 && strstr(t, "/home/link\n") && strstr(t, "/media/ana/Safe\n"), "%s", t);
+        close(fd);
+    }
+    int nf = 0;
+    safelist_folders(count_folders, &nf);
+    check(nf >= 5, "the ways it was reached are kept with its folder: %d", nf);
+    snprintf(mi, sizeof mi, "22 1 8:1 / / rw - ext4 /dev/sda1 rw\n50 22 254:0 / /media/ana/My\\040papers rw - ext4 /dev/dm-0 rw\n51 22 8:17 / /media/ana/USB rw - vfat /dev/sdb1 rw\n52 22 254:2 / /media/ana/Other rw - ext4 /dev/dm-2 rw\n");
+    put(mi, "/proc/self/mountinfo");
+
     /* the log */
     static const char *const lines[][2] = {
         { "js: can't open /media/ana/My papers/Divorce 2026.odt: No such file", "js: can't open /media/ana/My papers/*" },
@@ -98,11 +135,15 @@ int main(void) {
         { "a safe that closed: /media/ana/Gone/letter.txt", "a safe that closed: /media/ana/Gone/*" },
         { "/media/ana/USB/a and /media/ana/My papers/b", "/media/ana/USB/a and /media/ana/My papers/*" },
         { "short: /media/ana/Gone/x", "short: /media/ana/Gone/*" },
+        { "by a link: /home/ana/link/Divorce 2026.odt", "by a link: /home/ana/link/*" }, { "/home/ana/linked/x and /home/ana/link", NULL },
         { "mounted at /media/ana/My papers", NULL }, { "/media/ana/My papers/", NULL }, { "/media/", NULL }, { "/media//x/y", NULL }, { "nothing", NULL }, { "", NULL } };
+    char ways[400];
+    put("/home/ana/link\n", "/run/ways");
+    snprintf(ways, sizeof ways, "%s/run/ways", root);
     for (size_t i = 0; i < sizeof lines / sizeof *lines; i++) {
         char t[512];
         snprintf(t, sizeof t, "%s", lines[i][0]);
-        size_t l = safehide(t, strlen(t), sys, proc);
+        size_t l = safehide(t, strlen(t), sys, proc, ways);
         check(!strcmp(t, lines[i][1] ? lines[i][1] : lines[i][0]) && l == strlen(t), "%s -> %s", lines[i][0], t);
     }
 

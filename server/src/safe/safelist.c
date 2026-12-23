@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #endif
 #include "safelist.h"
+#include "safehide.h"
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -116,7 +117,24 @@ static char *in[SAFE_OPEN_MAX * 2], *of[SAFE_OPEN_MAX * 2];
 static int nin, nof;
 #define EVER_MAX 64
 static char *ever[EVER_MAX];
+static unsigned dev[SAFE_OPEN_MAX * 2][2];       /* the open ones' devices */
+static int ndev;
 static int n_ever;
+
+/* with mu */
+static void remember_folder(const char *path) {
+    for (int k = 0; k < n_ever; k++) if (!strcmp(ever[k], path)) return;
+    if (n_ever == EVER_MAX) { free(ever[0]); memmove(ever, ever + 1, sizeof *ever * (size_t)--n_ever); }
+    if (!(ever[n_ever] = strdup(path))) return;
+    n_ever++;
+    /* the process that writes the log hides what is under them (safehide.h): memory of the session's, gone with it */
+    char p[PATH_MAX];
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    if (!rt || snprintf(p, sizeof p, "%s/lordos/" SAFEHIDE_FILE, rt) >= (int)sizeof p) return;
+    int fd = open(p, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    for (int i = 0; fd >= 0 && i < n_ever; i++) if (!strchr(ever[i], '\n')) dprintf(fd, "%s\n", ever[i]);
+    if (fd >= 0) close(fd);
+}
 
 void safelist_refresh(void) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
@@ -124,14 +142,11 @@ void safelist_refresh(void) {
     pthread_mutex_lock(&mu);
     while (nin) free(in[--nin]);
     while (nof) free(of[--nof]);
+    ndev = 0;
     for (int i = 0; i < n; i++) {
-        int k = 0;
-        while (k < n_ever && strcmp(ever[k], l[i].mount)) k++;
-        if (l[i].mount[0] && k == n_ever) {
-            if (n_ever == EVER_MAX) { free(ever[0]); memmove(ever, ever + 1, sizeof *ever * (size_t)--n_ever); }
-            if ((ever[n_ever] = strdup(l[i].mount))) n_ever++;
-        }
+        if (l[i].mount[0]) remember_folder(l[i].mount);
         if (l[i].mount[0] && (in[nin] = strdup(l[i].mount))) nin++;
+        if (l[i].mount[0]) { dev[ndev][0] = l[i].maj; dev[ndev++][1] = l[i].min; }
         if (l[i].file[0] && (of[nof] = strdup(l[i].file))) nof++;
     }
     pthread_mutex_unlock(&mu);
@@ -150,6 +165,104 @@ void safelist_folders(void (*fn)(const char *path, int open, void *ctx), void *c
     pthread_mutex_lock(&mu);
     for (int i = 0; i < n_ever; i++) { int o = 0; for (int k = 0; k < nin; k++) o |= !strcmp(in[k], ever[i]); fn(ever[i], o, ctx); }
     pthread_mutex_unlock(&mu);
+}
+
+static int under_ever(const char *p) {
+    int hit = 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < n_ever && !hit; i++) { size_t l = strlen(ever[i]); hit = !strncmp(p, ever[i], l) && (!p[l] || p[l] == '/'); }
+    pthread_mutex_unlock(&mu);
+    return hit;
+}
+
+/* is the file system of st an open safe's? Then, for one mounted at another place too (a bind mount), which */
+static int another_mount(const struct stat *st, const char *path, char *at, size_t n) {
+    int mine = 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < ndev; i++) mine |= dev[i][0] == major(st->st_dev) && dev[i][1] == minor(st->st_dev);
+    pthread_mutex_unlock(&mu);
+    if (!mine) return 0;
+    char p[256], *line = NULL;
+    size_t cap = 0, best = 0;
+    snprintf(p, sizeof p, "%s/self/mountinfo", safelist_proc);
+    FILE *f = fopen(p, "re");
+    while (f && getline(&line, &cap, f) > 0) {
+        unsigned ma, mi;
+        int o = 0;
+        if (sscanf(line, "%*u %*u %u:%u %*s %n", &ma, &mi, &o) != 2 || !o || ma != major(st->st_dev) || mi != minor(st->st_dev)) continue;
+        char *m = line + o;
+        m[strcspn(m, " \n")] = 0;
+        unescape(m);
+        size_t ml = strlen(m);
+        if (ml > best && !strncmp(path, m, ml) && (!path[ml] || path[ml] == '/')) { best = ml; snprintf(at, n, "%s", m); }
+    }
+    free(line);
+    if (f) fclose(f);
+    return best > 0;
+}
+
+int (*safelist_remote)(const char *path);
+
+int safelist_leads(const char *path) {
+    char todo[PATH_MAX * 2], done[PATH_MAX] = "", way[PATH_MAX] = "", given[PATH_MAX];
+    int links = 0, first = 1;
+    pthread_mutex_lock(&mu);
+    int any = n_ever;
+    pthread_mutex_unlock(&mu);
+    if (!any || !path || (path[0] != '/' && strncmp(path, "~/", 2))) return 0;
+    const char *h = path[0] == '~' ? getenv("HOME") : "";
+    if (!h || snprintf(given, sizeof given, "%s%s", h, path + (path[0] == '~')) >= (int)sizeof given) return 0;
+    if (under_ever(given)) return 1;
+    snprintf(todo, sizeof todo, "%s", given);
+    /* one component at a time; `way` is how far of the path as it was given `done` stands for */
+    char *p = todo;
+    size_t taken = 0;                        /* bytes of `given` used up, while no link was followed after them */
+    while (*p) {
+        while (*p == '/') p++;
+        if (!*p) break;
+        size_t n = strcspn(p, "/"), dl = strlen(done);
+        if (first) { const char *g = given + taken; g += strspn(g, "/"); g += strcspn(g, "/"); taken = (size_t)(g - given); snprintf(way, sizeof way, "%.*s", (int)taken, given); }
+        if (n == 1 && p[0] == '.') { p += n; continue; }
+        if (n == 2 && p[0] == '.' && p[1] == '.') { char *s = strrchr(done, '/'); if (s) *s = 0; p += n; continue; }
+        if (dl + n + 2 > sizeof done) return 0;
+        done[dl] = '/';
+        memcpy(done + dl + 1, p, n);
+        done[dl + 1 + n] = 0;
+        p += n;
+        if (under_ever(done)) {
+            /* what it was given by, up to where it got there, is one more name of that folder */
+            pthread_mutex_lock(&mu);
+            if (way[0]) remember_folder(way);
+            pthread_mutex_unlock(&mu);
+            return 1;
+        }
+        struct stat st;
+        if (safelist_remote && safelist_remote(done)) return 0;
+        if (lstat(done, &st)) continue;      /* not there (yet, or any more): the rest is as it is written */
+        if (S_ISLNK(st.st_mode)) {
+            char to[PATH_MAX], rest[PATH_MAX * 2];
+            ssize_t r = readlink(done, to, sizeof to - 1);
+            if (r <= 0 || ++links > 40) return 0;
+            to[r] = 0;
+            if (snprintf(rest, sizeof rest, "%s%s", to, p) >= (int)sizeof rest) return 0;
+            snprintf(todo, sizeof todo, "%s", rest);
+            p = todo;
+            /* its components aren't the given path's: `way` waits until they are done. The simplest true thing is to keep the
+             * way up to this link, which is what led there */
+            first = 0;
+            if (to[0] == '/') done[0] = 0; else { char *s = strrchr(done, '/'); if (s) *s = 0; }
+            continue;
+        }
+        char at[PATH_MAX];
+        if (S_ISDIR(st.st_mode) && major(st.st_dev) && another_mount(&st, done, at, sizeof at)) {
+            pthread_mutex_lock(&mu);
+            remember_folder(at);
+            if (way[0]) remember_folder(way);
+            pthread_mutex_unlock(&mu);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int safelist_holds(const char *real) {

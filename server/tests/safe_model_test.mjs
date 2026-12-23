@@ -116,6 +116,11 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
     editor: { wrap: true, recent: ['/media/alex/Papers/secret.txt'] }, shots: { dir: '/media/alex/Papers', copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }, { id: 'app:pdf', args: { path: '/media/alex/Papers/Passport.pdf' } }] } }),
     { mode: 'dark', files: { recentFolders: ['/home/alex'], folderViews: { '/home/alex': { view: 'icons' } }, favoriteFolders: [] }, editor: { wrap: true, recent: [] }, shots: { copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }] } });
   same('tags', W({ '/media/alex/Papers/x': ['red'], '/home/alex/y': ['blue'] }), { '/home/alex/y': ['blue'] });
+  // a path that leads there by a link: asked of lord-server (lord.safe.inside), only for what looks like a path
+  const asked = [], leads = (p) => { asked.push(p); return p === '/home/alex/link/x.txt'; };
+  same('by a link', [M.namesAny(F, '/home/alex/link/x.txt', leads), M.namesAny(F, 'file:///home/alex/link/x.txt', leads), M.namesAny(F, 'some words', leads), M.namesAny(F, { a: ['/home/alex/y'] }, leads)], [true, true, false, false]);
+  same('asked only of paths', asked, ['/home/alex/link/x.txt', '/home/alex/link/x.txt', '/home/alex/y']);
+  same('left out too', M.withoutNames(F, { r: ['/home/alex/link/x.txt', '/home/alex/y'] }, leads), { r: ['/home/alex/y'] });
   same('a text alone', [W('/media/alex/Papers/x'), W('hello')], ['', 'hello']);
 }
 const en = JSON.parse(readFileSync(`${root}assets/locales/en/safes.json`, 'utf8'));
