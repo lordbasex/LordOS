@@ -427,7 +427,21 @@ KeePass 2 and one program for phones; only KeePassXC and `pykeepass` have been t
 The code of stage 0, on 2026-12-23. How to run it: `make -C server build/kdbxw-test`, and `tests/kdbxw_cli.sh` where
 `keepassxc-cli` is installed.
 
-@@RESULTS@@
+| Test | Result |
+|---|---|
+| Our writer against our reader, ASan and UBSan (`build/kdbxw-test`): every cipher, KDF and compression twice; text of every kind; unknown elements and fields; history, bin, deleting; the five sample files of `tests/import/` rewritten; every allocation failing once | 291 of 291 |
+| The same over the real secrets arena (`build/kdbxw-arena-test`), which also sees that nothing went to the ordinary heap and the arena ends empty | 300 of 300 |
+| Changed bytes and cuts, one file per cipher | every byte and every length noticed (1,031 and 1,026 bytes) |
+| `keepassxc-cli` 2.7.10 (`tests/kdbxw_cli.sh`, in a Debian 13 VM): 24 of our files opened, with their code, tags, hidden fields and attachments; changed there and read back; its own files, 3.1 and 4.1, rewritten by us and opened there; its merge | 109 of 109 |
+| `pykeepass` 4.1.1 on one of our files | reads it |
+| Fuzzing, ASan and UBSan, guided by coverage: 4 processes, 35 minutes each | 3.1 million cases, 233,000 opened, 1.28 million files written and read back the same, no failure |
+| Importing, with the reader changed for this: `build/import-test`; and `build/vault-e2e` with the real `lord-vault`, in the VM | 150 of 150; 120 of 120 |
+
+A file someone sends, with its password, is hostile input. The security review of this code found two ways to make a small
+one take a lot, and looking for more of the same found others. The size of a compressed part is now checked before it is
+inflated; what is inflated or copied out of a file has one limit for everything together; at most 1,024 unknown header
+fields are kept, outside and inside; and no attachment is searched for among all the others when opening. The importer that
+ships today had the first of these: a gzip of 65 KB with a limit of 1,000 bytes was refused, but after taking 134 MB.
 
 **Not tested:** KeePassXC's window (only its command line), KeePass 2, programs for phones, a real security key, a real
 disk or power cut. Sharing entries between people (KeeShare), Auto-Type and passkeys of our own are not in this design.
