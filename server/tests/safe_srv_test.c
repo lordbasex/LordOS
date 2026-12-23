@@ -187,6 +187,19 @@ int main(void) {
     UNTIL(ended(id));
     check(strstr(last_json, "\"id\":\"0\"") && strstr(last_json, "\"kind\":\"recovery\"") && strstr(last_json, "\"closing\":{\"sleep\":true,\"lock\":false,\"idle\":0}") &&
           strstr(last_json, "\"kept\":false") && strstr(last_json, "\"size\":1056964608"), "%s", last_json);
+    /* already open: said at once; there without a folder (a killed helper's, or held): root is asked, and tells */
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(ended(id));
+    check(!sent_open && strstr(last_json, "\"mount\""), "%s", last_json);
+    opened[0].mount[0] = 0;
+    fresh();
+    id = ask(SAFE_OPEN);
+    UNTIL(sent_open);
+    check(sent_open == 1, "root decides");
+    nopen = 0;
+    root_says();
+    UNTIL(ended(id));
     /* in use */
     fresh();
     busy = 1;

@@ -282,9 +282,11 @@ static void do_open(Op *o) {
     int fd = open_file(o, O_RDWR, &o->sid, &st, &why), p[2];
     if (fd < 0) { finish(o, why, NULL); return; }
     SafeOpen *is = malloc(sizeof *is);
-    if (is && safelist_find(&o->sid, is)) {                   /* another window opened it, or an earlier session */
+    /* open already: another window did it, or an earlier session. One that is there without a folder is root's to tell: what a
+     * killed helper left, which it removes, or one that something still holds, which it refuses */
+    if (is && safelist_find(&o->sid, is) && is->mount[0]) {
         close(fd);
-        if (is->mount[0]) snprintf(o->mount, sizeof o->mount, "%s", is->mount); else why = "in-use";
+        snprintf(o->mount, sizeof o->mount, "%s", is->mount);
         free(is);
         finish(o, why, NULL);
         return;

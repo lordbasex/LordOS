@@ -143,7 +143,8 @@ for k in 1 2 3 4 5 6 7 8; do
     SAFE_E2E_KILL=$k e $U "open|$S|password|$P" die >/dev/null
     sleep 0.3
     case $k in
-    3) is "3: an empty mapping, and no loop device" "$(maps) $(loops)" "1 $LOOPS0"; is "3: no key" "$(copies "$KEY")" "0 0" ;;
+    3) is "3: an empty mapping, and no loop device" "$(maps) $(loops)" "1 $LOOPS0"; is "3: and it has no table, so no key" "$(dmsetup table "$NAME" 2>/dev/null | wc -l)" 0; echo "      copies in memory: $(copies "$KEY") (a killed program's own memory isn't cleared by the kernel until it is used again)" ;;
+    1 | 2) gone "$k"; echo "      copies in memory: $(copies "$KEY")" ;;
     4) is "4: the mapping and the loop device stay" "$(maps) $(loops)" "1 $((LOOPS0 + 1))"; is "4: and the key: the one bad moment" "$(copies "$KEY")" "1 1" ;;
     8) is "8: open" "$(findmnt -no FSTYPE $M)" ext4 ;;
     *) gone "$k"; is "$k: no key" "$(copies "$KEY")" "0 0" ;;

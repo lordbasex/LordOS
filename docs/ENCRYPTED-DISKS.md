@@ -1,7 +1,7 @@
 # Encrypted disks and safes (design)
 
-**Status: part A (safes) goes first, decided by the maintainer on 2026-12-23, and is in development. Parts B and C are a
-proposal. No release has any of it.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of
+**Status: part A (safes) goes first, decided by the maintainer on 2026-12-23, and is in development: it is
+written, and section 17 says how, with what was tried. Parts B and C are a proposal. No release has any of it.** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; none of the exceptions of
 section 12 exists until it is approved and recorded there. Stage 0 was run on 2026-12-23: section 16 has the numbers.
 
 Three things, in this order, on one engine:
@@ -103,7 +103,8 @@ with an ordinary unmount if a program still has a file open. Section 16.2 has th
 
 ### 4.5 The screens, as written (in development, shown by no release)
 
-The screens and the rules are written against a stand-in; the natives are not. Without them none of it shows.
+They need `lord.safe` (section 17), which a session has when its lord-server has `lord-vault` and its root helper. Without it
+none of it shows.
 
 | Piece | Where |
 |---|---|
@@ -111,7 +112,7 @@ The screens and the rules are written against a stand-in; the natives are not. W
 | **The native calls**: names, arguments, answers, error codes | `sdk/safenative.js` (`sdk/safe.js` asks and keeps what is open) |
 | The sheets | `sdk/safesheets.jsx`; Files draws them over its window |
 | Passwords → Safes | `apps/passwords/Safes.jsx`: it lists and asks; the **desktop** draws the sheet (`SafePrompt`) |
-| The stand-in, which encrypts nothing | `sdk/safestandin.js`, only in a build with `LORD_SAFES_STANDIN=1` (`tests/safe_release_test.mjs`) |
+| The two tests' stand-in, which encrypts nothing | `server/tests/safes_scene/standin.js`; no build has it |
 | Checks and pictures | `tests/safes_files_scene.mjs`; `tests/app_scene_headless.sh safes_scene` |
 
 What was decided while writing them:
@@ -193,7 +194,9 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 
 - Header: two copies of at most 4 MiB each (the format's own limit), checksums checked, JSON depth and counts bounded, one data segment only.
 - Argon2id: at most 1 GiB per slot, 12 passes over it, and 40 GiB-passes for all the slots tried in one opening; PBKDF2,
-  20 million iterations per slot and 40 million in all. `lord-vault` passes a lower memory limit (section 6.4).
+  20 million iterations per slot and 40 million in all. `lord-vault` passes a lower memory limit, 512 MiB (`SAFE_ARGON_KIB`).
+- The safe's id in the header is text of the file's: only the form every tool writes (8-4-4-4-12 hexadecimal digits) is taken, by
+  the library and again by lord-server.
 - The same file must never be open twice: two mappings over one ext4 destroy it. Root names the mapping after the file's
   device and inode, so the second one fails (section 16.11).
 - The file must be a regular file of the user, on a local disk: not on a network share, a cloud mount or inside another
@@ -204,12 +207,12 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 
 The person who knows the password can put any bytes they like inside, and the kernel's ext4 code will read them. A USB
 stick has the same risk today: any signed-in user can mount one. `e2fsck` first, `nosuid,nodev`, and ext4 only make it
-smaller, not zero. The owner can also write to the file while it is open; an open safe's file is locked against our own
-programs, but Linux gives no way to forbid it to all of them.
+smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
+trash an open safe's file (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
 ### 6.4 The format library
 
-`server/src/vault/luks2.{c,h}` (in development; no program links it yet) is the reader and writer of 6.1. It works on a
+`server/src/vault/luks2.{c,h}` (in development; only `lord-vault` links it) is the reader and writer of 6.1. It works on a
 descriptor or on callbacks, and never on a path. Tests: `build/luks2-test` (vectors, damaged and unsupported headers, a
 cut at every write), `tests/luks2_cryptsetup.sh` (both ways against `cryptsetup`), `build/luks2-sandbox-test` (under
 `lord-vault`'s sandbox: no new system call) and `build/luks2-fuzz`.
@@ -625,3 +628,95 @@ Not needed: `cryptsetup` or `dmsetup`, another mount option, a udev rule, or loa
 A real security key; NVMe, mechanical and USB disks; a computer without AES instructions; arm64; power cuts on a host that
 isn't ext4; real sleep on real hardware; memory limits of `lord-vault` for Argon2id at 1 GiB; and a safe made with one user id
 opened by a person with another (ext4 keeps the numbers, so on another Linux the files may belong to someone else).
+
+## 17. As built (in development)
+
+### 17.1 The pieces
+
+| Piece | Where |
+|---|---|
+| A safe's requests: make, open, ways, add, remove, recovery key, repair | `server/src/vault/safevault.c`, inside `lord-vault`. Each on a thread of its own, one at a time |
+| The two root actions | `server/src/disk/safe_admin.c`; names and checks shared in `safedm.h`; `fstool.c` runs `mkfs.ext4` and `e2fsck` |
+| The session's side | `server/src/safe/safe.c` (requests, when they close), `safelist.c` (what is open, from `/sys` and `/proc`), `safeconf.c` (`~/.config/lordos/safes.json`) |
+| `lord.safe` | `server/src/ui/js_safe.c`, the desktop's own context only; the contract is `sdk/safenative.js` |
+| Passwords' two calls | `BOP_SAFE`: `server/src/sec/brokersafe.c`, `server/src/ui/js_brokersafe.c` |
+
+- **The key's way.** lord-server makes a pipe. Its writing end goes to `lord-vault` with the file's descriptor, its reading end to
+  the root helper with the request (`admin_send_fd`, only for `safe-open`). lord-server never reads it. It holds the 64 bytes
+  from when the password is right until root reads them, milliseconds.
+- **What root is told:** `new` or `old`, the two numbers, the file's device and inode as `lord-vault` read it, and the path. The
+  file it opens has to be that one, so a file swapped in between is refused.
+- **`lord-vault` never gets a path.** With "Also keep the password in Passwords" it gets two texts to show in the item, the name
+  and where the safe was; it finds the item again by the id in the safe's header, so a moved safe is still found.
+- **No labels in the header.** What each way is called and when it was added are kept by lord-server on this computer
+  (`safes.json`), so another computer shows them without a name.
+- **Files' protected list** has `safes.json`: no app changes when a safe closes.
+
+### 17.2 `safe-open` and `safe-close`
+
+The order is that of 16.12 without its placeholder. The key is read first, before anything is locked or made: 64 bytes and the
+end of the pipe, against one deadline of 5 seconds. The lock is one file per person (`/run/lordos/safe-<uid>.lock`), waited for
+at most 10 seconds, so nothing one person does holds another's safe.
+
+| Killed after | What stays |
+|---|---|
+| 1 file, 2 loop device | nothing |
+| 3 mapping created | an empty mapping, no loop device. The next `safe-open` of that person removes it |
+| **4 table loaded** | **the mapping, the loop device and the key** |
+| 5 removal promised, 6 resumed, 7 checked | nothing |
+| 8 mounted | the safe is open; closing it cleans everything |
+| closing, after the unmount | nothing |
+
+**The one bad moment** is between 4 and 5: opening the device and the promise, two system calls with every signal held, so only
+`SIGKILL` or the computer stopping hits it. Without the `error` placeholder (16.12 b, not approved) it can't be closed: the
+promise needs the device, and the device needs a table. What it leaves is removed by the next `safe-open` or `safe-close` of
+that person, and by nothing before that.
+
+A program that is killed doesn't clear its own memory: a copy of the key can stay in freed memory until it is used again, if the
+helper is killed between reading the key and handing it to the kernel. Every other way out wipes it.
+
+Found with a real kernel:
+
+- **An empty mapping isn't in `/sys`.** Leftovers have to be asked of the device mapper (`DM_LIST_DEVICES`).
+- **`/dev/dm-N` belongs to root alone until udev gets to it**, and then the tools, which run as nobody in the `disk` group, can't
+  open it: one opening in a few failed. The helper gives it Debian's own owner and mode itself.
+- **A private view of the disks (16.2) doesn't hold a safe.** Removing the folder after the unmount takes the mount out of the other
+  views too. A file open inside one does hold it, and then the person is told that it is in use, by which program, and later that it closed.
+
+### 17.3 When it closes
+
+- **Sign-out:** last of all, after the apps, the terminals and the desktop are gone. Asked up to three times in 15 seconds.
+- **Sleep:** the computer waits (logind's delay, at most 4 seconds) for the ones that are closing. Also when the session isn't the one
+  on the screen.
+- **Lock, and switching user:** for the safes that ask for it.
+- **While one is opening:** what root doesn't have yet is stopped, a new safe or a change of its ways too; what root is already doing
+  can't be stopped, so the safe is closed as soon as it is open if its choices say so. The sleep waits for both.
+- **Not used:** no reads and no writes on its disk, looked at every 30 seconds. A file that is open but not touched doesn't count as
+  use: then it can't close, and the person is told once.
+- **If lord-server dies**, its safes stay open. The next session of that person finds them, lists them and closes them as its own.
+  Between one and the other nothing does (16.12 d, not approved).
+
+### 17.4 What isn't written outside
+
+No thumbnail of a file inside a safe is made (`media_thumb`). Files keeps no tag, comment, favourite, recent folder, view or column
+width of what is inside; the Text Editor no recent file; and the windows that come back after signing in or changing the style come
+back without it. Search has no index on disk and doesn't leave the home folder. In LordOS's logs a path inside a safe ends at the
+safe's folder (`safehide.h`), a safe that has just closed included. Deleting goes to the safe's own `.Trash-<uid>`.
+
+**What does get out:** what is copied to the clipboard goes in its history like any other text; Linux programs keep their own lists
+and copies, and their own logs; the window's title says the file's name while it is open.
+
+### 17.5 Person-only
+
+`safe.info`, `create`, `open`, `close`, `addWay`, `removeWay`, `newRecovery`, `setClosing` and Passwords' `ask` are refused to an
+agent's input at every level, by name (`hands_native_guard`) and again in the native.
+
+### 17.6 Tests
+
+| Test | What |
+|---|---|
+| `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, refusals |
+| `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request |
+| `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
+| `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
+| `tests/safe_e2e.sh` | all of it with a real kernel. As root, **only in a throwaway virtual machine**: `make -C server build/safe-e2e` first |
