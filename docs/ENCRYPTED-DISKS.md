@@ -155,8 +155,9 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 
 ### 6.2 Limits on a hostile file
 
-- Header: at most 16 MiB, both checksums checked, JSON depth and counts bounded, one data segment only.
-- Argon2id: at most 1 GiB and a bounded time, so a crafted file can't take the computer's memory.
+- Header: two copies of at most 4 MiB each (the format's own limit), checksums checked, JSON depth and counts bounded, one data segment only.
+- Argon2id: at most 1 GiB per slot, 12 passes over it, and 40 GiB-passes for all the slots tried in one opening; PBKDF2,
+  20 million iterations per slot and 40 million in all. `lord-vault` passes a lower memory limit (section 6.4).
 - The file must be a regular file of the user, on a local disk: not on a network share, a cloud mount or inside another
   safe.
 - At most 8 open safes per user.
@@ -167,6 +168,32 @@ The person who knows the password can put any bytes they like inside, and the ke
 stick has the same risk today: any signed-in user can mount one. `e2fsck` first, `nosuid,nodev`, and ext4 only make it
 smaller, not zero. The owner can also write to the file while it is open; an open safe's file is locked against our own
 programs, but Linux gives no way to forbid it to all of them.
+
+### 6.4 The format library
+
+`server/src/vault/luks2.{c,h}` (in development; no program links it yet) is the reader and writer of 6.1. It works on a
+descriptor or on callbacks, and never on a path. Tests: `build/luks2-test` (vectors, damaged and unsupported headers, a
+cut at every write), `tests/luks2_cryptsetup.sh` (both ways against `cryptsetup`), `build/luks2-sandbox-test` (under
+`lord-vault`'s sandbox: no new system call) and `build/luks2-fuzz`. What writing it showed:
+
+- **Three numbers, not two, for root.** With 4096-byte sectors the `dm-crypt` table needs `sector_size:4096`; with 512 it
+  doesn't have it. Ours can be made with either; a `cryptsetup` file can have either.
+- **What systemd puts in a FIDO2 slot.** The slot's password is the *base64 text* of the 32 bytes, derived with
+  PBKDF2-SHA512 and 1000 iterations (the secret is already strong), so SHA-512 is needed too. Our recovery slots do the
+  same and carry systemd's `systemd-recovery` token.
+- **The relying party.** systemd makes its credentials for `io.systemd.cryptsetup` and stores it in the token;
+  `ctap2.c` has Passwords' own name fixed (`contrasenas.lordos`). It needs it as a parameter.
+- **Memory.** `cryptsetup` uses up to 1 GiB of Argon2 by default, and `lord-vault`'s sandbox stops at 1024 MB (and
+  slows down from 768). Until that is decided, such a slot from another Linux is "unsupported" there. Ours use at most
+  256 MiB (`vf_calibrate`).
+- **A broken slot looks like a wrong password.** LUKS2 has no checksum over the slot areas. Only an erased area (all
+  zeros) can be told apart.
+- **The recovery key on another Linux** is typed exactly as it was shown, capitals and dashes included. Only LordOS
+  forgives lower case and spaces.
+- **Removing a slot** rewrites the header first and clears the area after, so a cut never leaves the last way to open
+  dead; what a cut leaves behind is cleared by the next removal. Clearing overwrites once: a copy-on-write disk, an SSD
+  or a backup may keep the old bytes.
+- **A header holds about 19 security keys** with short identifiers (its text has 12 KiB), or more passwords, up to 32.
 
 ## 7. What it protects, and what it doesn't
 

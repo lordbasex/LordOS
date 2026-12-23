@@ -10,6 +10,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Safes, in development: the LUKS2 format library** (`server/src/vault/luks2.c`, docs/ENCRYPTED-DISKS.md section 6.4). It
+  makes, reads and changes the header of an encrypted disk image that any Linux with `cryptsetup` opens: passwords
+  (Argon2id), security keys (systemd's `systemd-fido2` token) and a recovery key, each in its own slot; the last one can't
+  be removed. Unsupported settings, a damaged file and a wrong password are three different errors. Every change survives a
+  cut at any point, and everything a hostile file asks for is bounded. **Nothing uses it yet**: there is no safe to make or
+  open in this version. Tests: known vectors, cuts at every write, both ways against Debian's cryptsetup, under
+  lord-vault's sandbox, and fuzzing with ASan and UBSan.
+
 ## [0.8.10.3-beta] - 2026-12-23
 
 The release after 0.8.10.2-beta, with new amd64 images: the desktop comes seconds sooner after the password and a style

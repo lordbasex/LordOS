@@ -2201,5 +2201,19 @@ else run "mail trash scenario (deleting for good is the person's)" python3 -I te
 if ! have python3; then skip "pim persist scenario" "python3"
 elif [ ! -x build/maild-cli ] || [ ! -x build/lord-maild ]; then skip "pim persist scenario" "build/maild-cli and build/lord-maild (make build/maild-cli)"
 else run "pim persist scenario (local calendars survive a late cache key)" python3 -I tests/mail_fixture/pim_persist_scenario.py; fi
+# safes: LordOS's LUKS2 headers against Debian's cryptsetup, both ways (files only, no root), and the same library under
+# lord-vault's sandbox (build/luks2-test and build/luks2-fuzz run inside their own rules)
+sh tests/luks2_cryptsetup.sh >"$T/out" 2>&1
+case $? in
+    0) ok "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
+    77) skip "luks2-cryptsetup" "cryptsetup (cryptsetup-bin)" ;;
+    *) bad "luks2-cryptsetup (tests/luks2_cryptsetup.sh)" ;;
+esac
+build/luks2-sandbox-test >"$T/out" 2>&1
+case $? in
+    0) ok "luks2-sandbox-test" ;;
+    77) skip "luks2-sandbox-test" "seccomp" ;;
+    *) bad "luks2-sandbox-test" ;;
+esac
 printf '== %d passed, %d failed, %d skipped\n' "$pass" "$fails" "$skips"
 [ "$fails" -eq 0 ] || { echo "failed: $failed"; exit 1; }
