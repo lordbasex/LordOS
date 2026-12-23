@@ -696,7 +696,8 @@ at most 10 seconds, so nothing one person does holds another's safe.
 | closing, after the unmount | nothing |
 
 **The one bad moment** is between 4 and 5: opening the device and the promise, two system calls with every signal held, so only
-`SIGKILL` or the computer stopping hits it. Without the `error` placeholder (16.12 b, not approved) it can't be closed: the
+`SIGKILL` or the computer stopping hits it. From the start of one call to the start of the other took 3.7 ms under `strace`, most
+of it the kernel setting up the cipher. Without the `error` placeholder (16.12 b, not approved) it can't be closed: the
 promise needs the device, and the device needs a table. What it leaves is removed by the next `safe-open` or `safe-close` of
 that person, and by nothing before that.
 
@@ -743,3 +744,21 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
 | `tests/safe_e2e.sh` | all of it with a real kernel. As root, **only in a throwaway virtual machine**: `make -C server build/safe-e2e` first |
+| `tests/safe_marker_e2e.sh` | a real session, with a control: a unique name and text used by the apps from an open safe, and looked for in the home, the logs, `/tmp` and `/run/user` |
+
+### 17.7 What was tried
+
+On 2026-12-23, in a throwaway virtual machine (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
+
+- `tests/safe_e2e.sh`: RESULT_E2E. Killed after each step and at closing, the key counted in all the memory, all the refusals with root asked directly too
+  (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe, wrong numbers, `/etc/passwd`, a block device), the
+  ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to open, Passwords, the software security
+  key with and without a PIN and plugged in late, and closing by itself after 5 minutes.
+- A session on the machine's screen, with its keyboard and mouse: New Safe in Files, the recovery key and its group typed back, eject, a wrong
+  password and the right one, the open safe's file dragged to a folder (refused), Passwords in its own process making, closing and
+  opening one with the password it keeps, the screen's lock with "closes on lock", and signing out.
+- `tests/safe_marker_e2e.sh`: 26 of 26, and its control 24 of 24 on an ordinary disk: there the same steps leave the marks in the
+  settings, the tags, the comments, the clipboard's history and the log.
+
+**Not tried:** a real security key; a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
+without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.
