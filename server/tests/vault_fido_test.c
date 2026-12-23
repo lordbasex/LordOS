@@ -53,7 +53,7 @@ int main(void) {
     char d[] = "build/vault-fido-XXXXXX";
     int s[2];
     if (!mkdtemp(d) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s) || pipe2(fpipe, O_CLOEXEC)) return 1;
-    vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
+    vault_no_place = 1; vault_dirfd = open(d, O_RDONLY | O_DIRECTORY);
     chans[0].fd = s[0]; chans[0].role = ROLE_APP; chans[0].serial = next_serial++; nchans = 1; peer = s[1]; fido_fd = 0;
     /* a vault with only a key */
     start("{\"op\":\"create\",\"method\":\"fido\"}");

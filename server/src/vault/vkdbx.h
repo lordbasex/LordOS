@@ -11,6 +11,7 @@
 
 #include "vault_int.h"
 
+extern int vault_no_place;                                 /* lord-server said that every vault is in the folder. Without that, no socket is "not known", never "none" */
 extern int vault_place_fd;                                 /* the socket, or -1 */
 
 /* the place, asked for now: NULL when the vault is the .lvault of always, in our own folder */

@@ -11,6 +11,9 @@
 #include "secret/secuse_app.h"
 #include "secret/secvault.h"
 
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <stdio.h>
@@ -86,6 +89,34 @@ static void jstr(const char *r, const char *key, char *out, size_t n) {
 static int openr(const char *p) { return open(p, O_RDONLY | O_CLOEXEC); }
 static int openw(const char *p) { return open(p, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600); }
 
+/* The vault is in a folder of the person's, and the socket on which lord-vault asks for it can't be made: nothing is started
+ * that would say that there is no vault; the next request tries again. In a process and a home of its own (LORD_E2E_NOSOCK) */
+int __real_socketpair(int d, int t, int p, int sv[2]);
+static int sp_calls, sp_fail;
+int __wrap_socketpair(int d, int t, int p, int sv[2]) { if (++sp_calls == sp_fail) { errno = EMFILE; return -1; } return __real_socketpair(d, t, p, sv); }
+static void no_place_socket(void) {
+    char h[] = "/tmp/vault-e2e-place-XXXXXX", c[2048];
+    int st = 1;
+    fflush(stdout);
+    pid_t p = mkdtemp(h) ? fork() : -1;
+    if (!p) {
+        setenv("HOME", h, 1);
+        snprintf(c, sizeof c, "mkdir -p '%s/.local/share/lordos/vault' '%s/Elsewhere' && chmod 700 '%s/.local/share/lordos/vault' && printf 'a vault' > '%s/Elsewhere/v.kdbx' && printf 'lordos-vault-place 1\nkind kdbx\npath %s/Elsewhere/v.kdbx\n' > '%s/.local/share/lordos/vault/place' && chmod 600 '%s/.local/share/lordos/vault/place'", h, h, h, h, h, h, h);
+        if (system(c)) _exit(2);
+        for (sp_fail = 1; sp_fail <= 2; sp_fail++) { sp_calls = 0; if (!vc_start()) _exit(3); }       /* its own channel; the vault's place */
+        sp_fail = 0;
+        if (vc_start()) _exit(4);
+        const char *r = req("{\"op\":\"status\"}", NULL, 0);
+        if (!strstr(r, "\"main\":{\"exists\":false,\"unreadable\":true") || !strstr(r, "\"places\":true")) { printf("  %.300s\n", r); _exit(5); }
+        if (!err(req("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "exists")) _exit(6);
+        _exit(0);
+    }
+    check(p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) && !WEXITSTATUS(st), "without the socket for the vault's place nothing starts, and then the vault that is elsewhere is seen");
+    if (st) printf("  ended with %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+    snprintf(c, sizeof c, "find '%s' -delete", h);
+    if (system(c)) { /* left */ }
+}
+
 int main(void) {
     char home[] = "/tmp/vault-e2e-pw-116-XXXXXX";
     if (!mkdtemp(home)) return 1;
@@ -93,6 +124,7 @@ int main(void) {
     setenv("XDG_RUNTIME_DIR", "/nonexistent", 1);
     unsetenv("DBUS_SESSION_BUS_ADDRESS");
     check(vc_available(), "lord-vault next to the binary");
+    no_place_socket();
     check(vc_start() == 0, "launch lord-vault");
     const char *r;
     char p[512], rec[64];

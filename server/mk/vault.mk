@@ -60,7 +60,7 @@ $(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/fsops.h src/vau
 VC_SRC := src/vault/vclient.c src/vault/vplace.c src/vault/vwire.c src/vault/fidodev.c src/fsops.c src/sec/json.c src/pkg/crypto.c
 # lord-vault end to end with lord-server's client (needs build/lord-vault; does not run by itself)
 build/vault-e2e: tests/vault_e2e.c $(VC_SRC) src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secuse_app.h src/secret/secvault.c src/secret/secvault.h src/secret/secuse.c $(VAULT_HDR) build/lord-vault
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_e2e.c $(VC_SRC) src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secvault.c src/secret/secuse.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=socketpair -o $@ tests/vault_e2e.c $(VC_SRC) src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secvault.c src/secret/secuse.c -lpthread
 # the keyring op of isolated .lpk apps (src/sec/brokerkr.c) against lord-vault (needs build/lord-vault)
 build/brokerkr-e2e: tests/brokerkr_e2e.c src/sec/brokerkr.c $(VC_SRC) src/sec/broker_int.h src/sec/broker.h $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokerkr_e2e.c src/sec/brokerkr.c $(VC_SRC) -lpthread

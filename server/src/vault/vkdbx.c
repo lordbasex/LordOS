@@ -25,7 +25,7 @@
 #define PROOF_MS 180000
 
 int vault_place_fd = -1;
-static int place_broke;                                      /* lord-server's side was there and went */
+int vault_no_place;
 
 #ifdef VKDBX_TEST
 int (*vkdbx_step)(const char *where);                      /* tests/vkdbx_test.c: 1 makes that step fail */
@@ -103,7 +103,7 @@ static int rpc(const char *json, int *fd, char *rep, size_t rn, char *err, size_
         if (r < 0 && errno == EINTR) continue;
         VMsg m;
         if (r <= 0) { rpc_lost = 1; return -1; }
-        if (vw_recv(vault_place_fd, &m, &vw_malloc)) { close(vault_place_fd); vault_place_fd = -1; place_broke = rpc_lost = 1; return -1; }
+        if (vw_recv(vault_place_fd, &m, &vw_malloc)) { close(vault_place_fd); vault_place_fd = -1; rpc_lost = 1; return -1; }
         int ours = m.id == id && m.json;
         if (ours) {
             snprintf(rep, rn, "%.*s", (int)(m.len < rn ? m.len : rn - 1), m.json);
@@ -136,7 +136,7 @@ int vp_unknown;
 const char *vp_where(void) {
     char err[64];
     vp_unknown = 0;
-    if (vault_place_fd < 0 && !place_broke) return where_s[0] = 0, NULL;
+    if (vault_place_fd < 0 && vault_no_place) return where_s[0] = 0, NULL;
     if (rpc("{\"op\":\"where\"}", NULL, where_s, sizeof where_s, err, sizeof err) || strstr(where_s, "\"state\":\"unknown\"") == where_s + 11) return vp_unknown = 1, where_s[0] = 0, NULL;
     return strstr(where_s, "\"state\":\"none\"") == where_s + 11 ? NULL : where_s;
 }

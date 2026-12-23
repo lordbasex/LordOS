@@ -228,8 +228,12 @@ int vc_start(void) {
     if (fstat(dfd, &st) || st.st_uid != getuid()) { close(dfd); return -1; }
     fchmod(dfd, 0700);
     fsops_vault_open(dfd);                      /* what lord-vault will write in: protected from lord.fs from before it starts */
-    int sv[2];
+    int sv[2], ps[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { close(dfd); return -1; }
+    /* the socket on which it asks for the vault's own file, when the person keeps it in a folder of theirs (vplace.h). Without it
+     * lord-vault couldn't tell a vault that is elsewhere from none, so it isn't started: the next request tries again */
+    struct passwd *pw = getpwuid(getuid());
+    if (vplace_init(home, pw ? pw->pw_name : NULL, place_told) || socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, ps)) { close(sv[0]); close(sv[1]); close(dfd); return -1; }
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_adddup2(&fa, sv[1], 3);
@@ -254,18 +258,16 @@ int vc_start(void) {
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
     close(sv[1]);
-    if (r) { close(sv[0]); close(dfd); return -1; }
+    if (r) { close(sv[0]); close(dfd); close(ps[0]); close(ps[1]); return -1; }
     pid = p;
-    /* the folder; the session's bus, if there is one; and the socket on which it asks for the vault's own file, when the
-     * person keeps it in a folder of theirs (vplace.h) */
-    int fds[3] = { dfd, connect_bus(), -1 }, nf = fds[1] >= 0 ? 2 : 1, ps[2] = { -1, -1 };
-    struct passwd *pw = getpwuid(getuid());
-    if (!vplace_init(home, pw ? pw->pw_name : NULL, place_told) && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, ps)) fds[nf++] = ps[1];
-    const char *init = ps[1] >= 0 ? "{\"op\":\"init\",\"place\":true}" : "{\"op\":\"init\"}";
+    /* the folder; the session's bus, if there is one; and that socket. It is told how many, and ends if it gets fewer */
+    int fds[3] = { dfd, connect_bus(), -1 }, nf = fds[1] >= 0 ? 2 : 1;
+    fds[nf++] = ps[1];
+    const char *init = nf == 3 ? "{\"op\":\"init\",\"bus\":true,\"place\":true}" : "{\"op\":\"init\",\"bus\":false,\"place\":true}";
     int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
     for (int i = 0; i < nf; i++) close(fds[i]);
-    if (sr) { close(sv[0]); if (ps[0] >= 0) close(ps[0]); return -1; }
-    if (ps[0] >= 0) vplace_serve(ps[0]);
+    if (sr) { close(sv[0]); close(ps[0]); return -1; }
+    if (vplace_serve(ps[0])) { close(sv[0]); return -1; }     /* its end closed: lord-vault ends too */
     /* the init reply also goes through the queue (id 0) */
     pthread_mutex_lock(&mu);
     sock = sv[0];
