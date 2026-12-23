@@ -12,6 +12,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
+  capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
+  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
 - **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
   shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
   then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those

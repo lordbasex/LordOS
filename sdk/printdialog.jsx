@@ -9,6 +9,7 @@ import { t, locale } from './i18n.js';
 import { Button, Segmented, Stepper, TextInput, ScrollView } from './components.jsx';
 import { print, printRequest } from './print.js';
 import { pdf } from './pdf.js';
+import { DenyView } from './handsscope.js';
 import { DocImage, releaseImage, releaseBlob, saveBlob, makeTextPdf, makeImagePdf } from './doc.js';
 
 const MEDIA = { a4: 'iso_a4_210x297mm', letter: 'na_letter_8.5x11in', legal: 'na_legal_8.5x14in', a5: 'iso_a5_148x210mm' };
@@ -78,6 +79,7 @@ function Row({ label, children, th }) {
 function Dialog({ req }) {
   const th = useTheme();
   const src = req.source || {};
+  const secret = !!src.secret;
   const [printers, setPrinters] = useState(null);
   const [error, setError] = useState(null);
   const [dest, setDest] = useState(null);
@@ -95,8 +97,8 @@ function Dialog({ req }) {
   useEffect(() => {
     print.printers().then((r) => {
       setPrinters(r.printers);
-      setDest(r.default && r.printers.some((p) => p.name === r.default) ? r.default : r.printers[0]?.name || PDF_DEST);
-    }).catch((e) => { setPrinters([]); setDest(PDF_DEST); setError(e.code === 'no-cups' ? t('print.noCups') : null); });
+      setDest(r.default && r.printers.some((p) => p.name === r.default) ? r.default : r.printers[0]?.name || (secret ? null : PDF_DEST));
+    }).catch((e) => { setPrinters([]); setDest(secret ? null : PDF_DEST); setError(e.code === 'no-cups' ? t('print.noCups') : null); });
   }, []);
 
   // the PDF that will be printed (and the preview)
@@ -134,10 +136,10 @@ function Dialog({ req }) {
   const hasDuplex = printer && (printer.sides || []).some((s) => s.startsWith('two-sided'));
 
   async function go() {
-    if (!doc || busy || badPages) return;
+    if (!doc || busy || badPages || !dest) return;
     setBusy(true);
     try {
-      if (dest === PDF_DEST) {
+      if (dest === PDF_DEST && !secret) {
         const dir = `${lord.fs.home()}/${['Documentos', 'Documents'].find((d) => { try { return lord.fs.stat(d).dir; } catch (e) { return false; } }) || ''}`.replace(/\/$/, '');
         const base = String(src.title || t('print.untitled')).replace(/\.[^.]+$/, '').replace(/[/\\\u0000-\u001f]/g, '_').slice(0, 80) || 'pdf';
         let name = `${base}.pdf`;
@@ -148,7 +150,7 @@ function Dialog({ req }) {
         finish({ saved: out });
         return;
       }
-      const opts = { name: src.title || '', copies, color: hasColor ? color : 'monochrome', media: MEDIA[paper] };
+      const opts = { name: secret ? '' : src.title || '', copies, color: hasColor ? color : 'monochrome', media: MEDIA[paper] };
       if (pages) opts.pages = pagesText;
       if (hasDuplex) opts.sides = duplex;
       const r = await print.submit(dest, blob || src.path, opts);
@@ -159,8 +161,8 @@ function Dialog({ req }) {
     }
   }
 
-  const destOptions = [...(printers || []).map((p) => ({ id: p.name, label: p.info || p.name, sub: stateLabel(p) })), { id: PDF_DEST, label: t('print.saveAsPdf'), sub: '' }];
-  return (
+  const destOptions = [...(printers || []).map((p) => ({ id: p.name, label: p.info || p.name, sub: stateLabel(p) })), ...(secret ? [] : [{ id: PDF_DEST, label: t('print.saveAsPdf'), sub: '' }])];
+  const body = (
     <View style={{ position: 'absolute', ...mainBox(), backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 720, borderRadius: 14, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 20px 50px rgba(0,0,0,0.5)', overflow: 'hidden' }}>
         <View style={{ height: 40, justifyContent: 'center', paddingHorizontal: 16 }}>
@@ -169,12 +171,13 @@ function Dialog({ req }) {
         <View style={{ height: 1, backgroundColor: th.separator }} />
         <View style={{ flexDirection: 'row' }}>
           <View style={{ backgroundColor: th.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.04)' }}>
-            <Preview doc={doc} pages={pages} th={th} />
+            <View protected={secret}><Preview doc={doc} pages={pages} th={th} /></View>
           </View>
           <View style={{ flex: 1, padding: 14, gap: 6 }}>
             <Row th={th} label={t('print.printer')}>
               <View style={{ flex: 1, height: 120, borderRadius: 7, border: `1px solid ${th.separator}`, backgroundColor: th.inputBg }}>
                 <ScrollView style={{ flex: 1 }}>
+                  {printers && !destOptions.length ? <Text style={{ margin: 8, fontSize: 12, color: th.textDim }}>{t('print.noPrinters')}</Text> : null}
                   {printers == null ? <Text style={{ margin: 8, fontSize: 12, color: th.textDim }}>{t('print.searching')}</Text>
                     : destOptions.map((o) => (
                       <View key={o.id} onClick={() => setDest(o.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 28, paddingHorizontal: 8,
@@ -219,6 +222,8 @@ function Dialog({ req }) {
       </View>
     </View>
   );
+  if (src.secret) return <DenyView handsDeny="never" handsSurface="print" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>{body}</DenyView>;
+  return body;
 }
 
 export function PrintDialog() {

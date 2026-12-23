@@ -663,5 +663,12 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   yes('Settings → Android: the microphone switch is never an agent\'s', /<Toggle small handsDeny="never" on=\{st\.mic\} onChange=\{\(v\) => setAndroidMic\(v\)/.test(page));
   yes('setAndroidMic refuses an agent\'s input before it asks root, and saves nothing itself', /export function setAndroidMic\(on\) \{\n  if \(agentInput\(\)\) return Promise\.reject\(codeError\(refuseAgentInput\('person-only'\)\)\);\n  return admin\.run\('android-mic', on \? 'on' : 'off'\)/.test(sys) && !/mic: !!on/.test(sys));
 }
+{
+  // a recovery key goes from its window, which is closed to agents, to the print dialog, which isn't: so it says that it is a secret
+  const src = (f) => readFileSync(`${root}${f}`, 'utf8'), pd = src('sdk/printdialog.jsx');
+  yes('a secret print is the person\'s alone, and out of every capture', /if \(src\.secret\) return <DenyView handsDeny="never" handsSurface="print"/.test(pd) && /<View protected=\{secret\}/.test(pd));
+  yes('and it isn\'t offered as a PDF in a folder', /\.\.\.\(secret \? \[\] : \[\{ id: PDF_DEST/.test(pd) && /if \(dest === PDF_DEST && !secret\)/.test(pd));
+  yes('Passwords\' recovery key is printed as one', (() => { const l = src('apps/passwords/Lock.jsx').split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); })());
+}
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
