@@ -54,8 +54,8 @@ If a browser watches the session that's on the monitor, the session composites o
 long as that connection lasts (the image has to be in memory to send it). When nobody is left
 watching, it goes back to the GPU on its own. It was like that in M7 too.
 
-- **Who answers there is checked.** The socket is in a folder of the user's, so any program of theirs can take its place, and it would be lent the
-  graphics card and the keyboard and mouse, and be given the password just typed (for the keyring). `lord-sessiond` connects without waiting and goes on
+- **Who answers there is checked.** The socket is in a folder of the user's, so answering there proves nothing, and what goes through it is the
+  monitor, the input devices and the password for the keyring. `lord-sessiond` connects without waiting and goes on
   only if who listens is the `lord-server` it started for that account: the socket's credentials and its pidfd, and then the kernel's process list, as when it
   starts (`sess_connect` in `remote/adopt.c`). The same for the login screen's. Somebody else there is not used and a new session is started, which
   takes the socket back; the log says so. If a session of theirs was open behind that program, it goes on running but can't be reached: nothing of the user's

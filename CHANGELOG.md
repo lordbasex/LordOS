@@ -18,11 +18,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
   itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
   user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
-- **A program in the place of a user's session got the screen, the keyboard and the password.** When someone signs in, `lord-sessiond` connects to
-  their session's socket, in a folder of theirs, and believed whoever answered. A program already running as that user could listen there: it was given the
-  password just typed, the graphics card and the keyboard and mouse, and the screen stayed black. One that didn't accept held up signing in. Now only the
-  `lord-server` that `lord-sessiond` started for that account is accepted, on the screen and from the remote desktop, and it never waits for a user's program. Every
-  version up to 0.8.10.3 has the bug (`sess_connect`; `build/adopt-test`).
+- **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
+  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
+  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
+  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
+  Every version up to 0.8.10.3 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
