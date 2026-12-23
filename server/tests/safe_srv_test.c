@@ -101,6 +101,8 @@ static int in_use_set;
 int (*safelist_remote)(const char *);
 int fsops_remote_path(const char *p) { (void)p; return 0; }
 void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_holds; }
+static int will;
+void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }
 int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "Wri\"ter"); snprintf(u[0].file, 256, "a@1@%%.odt"); return 1; }
 static char home[128];
@@ -177,6 +179,7 @@ int main(void) {
     fresh();
     int id = ask(SAFE_OPEN);
     UNTIL(sent_open);
+    check(will > 0, "the session is told before root is asked");
     check(strstr(vault_req, "\"password\":\"correct horse\"") && !strstr(sent_arg, "correct"), "%s", sent_arg);
     root_says();
     UNTIL(ended(id));

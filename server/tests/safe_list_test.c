@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 static int fails, total;
@@ -41,7 +42,7 @@ static void put(const char *text, const char *fmt, ...) {
     fclose(f);
 }
 
-static void count_folders(const char *path, int open, void *ctx) { (void)path; (void)open; ++*(int *)ctx; }
+static int remote(const char *p) { return strstr(p, "/docs") != NULL; }
 
 int main(void) {
     snprintf(root, sizeof root, "/tmp/lordos-safelist-XXXXXX");
@@ -56,6 +57,8 @@ int main(void) {
     put(NULL, "/sys/block");
     SafeOpen *o = calloc(16, sizeof *o);
     check(safelist(o, 16) == 0, "none");
+    safelist_refresh();
+    check(!safelist_was_open(), "none has been open");
     /* dm-0: mine and open. dm-1: another person's. dm-2: a disk of something else. dm-3: mine, unmounted and held */
     snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4242\n", getuid());
     put(u, "/sys/block/dm-0/dm/uuid"); put("254:0\n", "/sys/block/dm-0/dev"); put(NULL, "/sys/block/dm-0/slaves/loop7");
@@ -96,54 +99,48 @@ int main(void) {
     check(safelist_holds("/home/ana/My papers.safe") && safelist_holds("/home/ana") && safelist_holds("/home") && !safelist_holds("/home/an") &&
           !safelist_holds("/home/ana/My papers.safe2") && !safelist_holds("/home/ana/x") && !safelist_holds("") && !safelist_holds(NULL), "an open safe's file, and the folders over it");
 
-    /* the same folder by other ways: a link in the home, one to a folder inside, a chain, a relative one; and after it closed */
-    char lk[1024], tgt[700], sub[900];
+    /* known to be outside, or not: by itself, by links of every kind, open, and after it closed, with the links deleted too */
+    char lk[1024], tgt[700], sub[900], ho[400], f[1000];
+    snprintf(ho, sizeof ho, "%s/home", root);
+    setenv("HOME", ho, 1);
     snprintf(tgt, sizeof tgt, "%s/media/ana/Safe", root);
-    put(NULL, "/media/ana/Safe/Taxes"); put(NULL, "/home/docs");
-    snprintf(mi, sizeof mi, "50 22 254:0 / %s rw,nosuid,nodev - ext4 /dev/dm-0 rw\n", tgt);
-    put(mi, "/proc/self/mountinfo");
-    safelist_refresh();
+    put(NULL, "/media/ana/Safe/Taxes"); put(NULL, "/home/docs"); put("x", "/home/docs/plain.txt"); put("x", "/media/ana/Safe/Taxes/y");
 #define LINK(to, name) do { snprintf(lk, sizeof lk, "%s/home/" name, root); unlink(lk); if (symlink(to, lk)) abort(); } while (0)
-#define IN(path) (snprintf(lk, sizeof lk, "%s/home/%s", root, path), safelist_leads(lk))
-    LINK(tgt, "link");
+#define OUT(path) (snprintf(lk, sizeof lk, "%s/home/%s", root, path), safelist_outside(lk))
     snprintf(sub, sizeof sub, "%s/Taxes", tgt);
-    LINK(sub, "docs/inner"); LINK("../media/ana/Safe", "relative"); LINK("link", "chain"); LINK("loop", "loop");
-    for (int closed = 0; closed < 2; closed++) {
-        check(IN("link/x.txt") && IN("link") && IN("docs/inner/deep/new file.txt") && IN("relative/x") && IN("chain/Taxes/y"), "by a link (%s)", closed ? "closed" : "open");
-        check(!IN("docs/x.txt") && !IN("loop/x") && !IN("x") && !safelist_leads("") && !safelist_leads("relative") && !safelist_leads(NULL), "and not by the others");
-        /* closed: the folder is gone and the links lead nowhere */
-        rmdir(sub); rmdir(tgt); put("", "/proc/self/mountinfo");
-        safelist_refresh();
+    LINK(tgt, "link"); LINK(sub, "docs/inner"); LINK("../media/ana/Safe", "relative"); LINK("link", "chain"); LINK("loop", "loop"); LINK("docs", "d2");
+    /* what the kernel says of its device: here, of the one these files are on */
+    struct stat st;
+    stat(tgt, &st);
+    check(OUT("docs/plain.txt") && OUT("d2/plain.txt") && OUT("docs") && safelist_outside("~/docs/plain.txt") && safelist_outside("/"), "outside");
+    check(!OUT("docs/none.txt") && !OUT("loop/x") && !OUT("none/../docs") && !safelist_outside("") && !safelist_outside("docs") && !safelist_outside(NULL), "not there: not known");
+    if (major(st.st_dev)) {
+        snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4242\n", getuid());
+        put(u, "/sys/dev/block/%u:%u/dm/uuid", major(st.st_dev), minor(st.st_dev));
+        check(safelist_dev(st.st_dev) && !OUT("link/Taxes/y") && !OUT("docs/inner/y") && !OUT("relative/Taxes/y") && !OUT("chain/Taxes") && !OUT("docs/plain.txt"), "on a safe's disk, by any way");
+        put("LVM-xyz\n", "/sys/dev/block/%u:%u/dm/uuid", major(st.st_dev), minor(st.st_dev));
+        check(!safelist_dev(st.st_dev) && OUT("link/Taxes/y"), "another disk");
     }
-    {   /* and told to the process that writes the log */
-        char f[400], t[8192] = "";
-        snprintf(f, sizeof f, "%s/run/lordos/" SAFEHIDE_FILE, root);
-        int fd = open(f, O_RDONLY);
-        check(fd >= 0 && read(fd, t, sizeof t - 1) > 0 && strstr(t, "/home/link\n") && strstr(t, "/media/ana/Safe\n"), "%s", t);
-        close(fd);
-    }
-    int nf = 0;
-    safelist_folders(count_folders, &nf);
-    check(nf >= 5, "the ways it was reached are kept with its folder: %d", nf);
-    snprintf(mi, sizeof mi, "22 1 8:1 / / rw - ext4 /dev/sda1 rw\n50 22 254:0 / /media/ana/My\\040papers rw - ext4 /dev/dm-0 rw\n51 22 8:17 / /media/ana/USB rw - vfat /dev/sdb1 rw\n52 22 254:2 / /media/ana/Other rw - ext4 /dev/dm-2 rw\n");
-    put(mi, "/proc/self/mountinfo");
+    snprintf(f, sizeof f, "%s/y", sub); unlink(f); rmdir(sub); rmdir(tgt);
+    check(!OUT("link/Taxes/y") && !OUT("docs/inner/y") && !OUT("relative") && !OUT("chain/Taxes"), "closed: the links lead nowhere");
+    snprintf(f, sizeof f, "%s/home/link", root); unlink(f);
+    check(!OUT("link/Taxes/y"), "and deleted");
+    safelist_remote = remote;
+    check(!OUT("docs/plain.txt"), "a network or cloud folder isn't touched: not known");
+    safelist_remote = NULL;
+    snprintf(f, sizeof f, "%s/run/lordos/" SAFEHIDE_FLAG, root);
+    check(safelist_was_open() && !access(f, F_OK), "that one was open is for the whole session, and the log is told");
 
-    /* the log */
+    /* the log, once a safe has been open */
     static const char *const lines[][2] = {
-        { "js: can't open /media/ana/My papers/Divorce 2026.odt: No such file", "js: can't open /media/ana/My papers/*" },
-        { "media: /media/ana/USB/song.mp3 has no tags", NULL }, { "media: /media/ana/Other/song.mp3", NULL },
-        { "a safe that closed: /media/ana/Gone/letter.txt", "a safe that closed: /media/ana/Gone/*" },
-        { "/media/ana/USB/a and /media/ana/My papers/b", "/media/ana/USB/a and /media/ana/My papers/*" },
-        { "short: /media/ana/Gone/x", "short: /media/ana/Gone/*" },
-        { "by a link: /home/ana/link/Divorce 2026.odt", "by a link: /home/ana/link/*" }, { "/home/ana/linked/x and /home/ana/link", NULL },
-        { "mounted at /media/ana/My papers", NULL }, { "/media/ana/My papers/", NULL }, { "/media/", NULL }, { "/media//x/y", NULL }, { "nothing", NULL }, { "", NULL } };
-    char ways[400];
-    put("/home/ana/link\n", "/run/ways");
-    snprintf(ways, sizeof ways, "%s/run/ways", root);
+        { "js: can't open /media/ana/My papers/Divorce 2026.odt: No such file", "js: can't open /media/*" }, { "by a link: /home/ana/link/Divorce 2026.odt gone", "by a link: /home/ana/*" },
+        { "theme /home/ana/.local/share/lordos/themes/x and /home/ana/.config/lordos/a", NULL }, { "theme /home/ana/.config/lordos/a and ~/Documents/x", "theme /home/ana/.config/lordos/a and ~/*" },
+        { "/run/media/ana/x", "/run/media/*" }, { "x /mnt/y/z", "x /mnt/*" }, { "/home/bruno/x and /home/ana2/x", NULL }, { "in /home/ana and /media/ .", NULL }, { "nothing", NULL }, { "", NULL }, { "/home/ana/a", "/home/ana/*" },
+        { "/home/ana/Documents/a /media/ana/b", "/home/ana/*" } };
     for (size_t i = 0; i < sizeof lines / sizeof *lines; i++) {
         char t[512];
         snprintf(t, sizeof t, "%s", lines[i][0]);
-        size_t l = safehide(t, strlen(t), sys, proc, ways);
+        size_t l = safehide(t, strlen(t), "/home/ana");
         check(!strcmp(t, lines[i][1] ? lines[i][1] : lines[i][0]) && l == strlen(t), "%s -> %s", lines[i][0], t);
     }
 

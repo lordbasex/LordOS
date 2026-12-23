@@ -311,7 +311,7 @@ import { SafePrompt } from './safesheets.jsx';
 import { startSafes } from './safe.js';
 import { namesSafe } from './insafe.js';
 import { settingsText } from './settings.js';
-export { namesSafe, withoutSafes } from './insafe.js';
+export { namesSafe, safeGate } from './insafe.js';
 export * as safeModel from './safemodel.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';

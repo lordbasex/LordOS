@@ -25,7 +25,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the screen locks or after 5, 15 or 60 minutes without use. A plain unmount: with a file open it stays open and says who has
     it. "Closed" is said only when the kernel no longer has the key.
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
-    the logs; what is copied once a safe has been open in the session isn't saved with the clipboard's history; deleting uses the safe's own Trash. Also for
+    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; deleting uses the safe's own Trash. Also for
     every other file: the unsaved text a window keeps over a change of style no longer goes through a file in `~/.cache`.
   - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
     Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36

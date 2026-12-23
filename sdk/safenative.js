@@ -13,9 +13,9 @@
 // given back: it is made to be shown, once, by `create` and `newRecovery`.
 //
 //   list()                        → [{ path, mount, readOnly }]   the open safes of this session, at most 8
-//   folders()                     → [{ path, open }]   every folder a safe has opened on since the session began, and the other
-//                                       ways it was reached by, at most 64: what names one is written nowhere outside (insafe.js)
-//   leads(path)                   → bool: does this path lead into one of them, by a link or another mount? Closed ones too
+//   wasOpen()                     → bool: has a safe been open in this session, closed since or not?
+//   outside(path)                 → bool: is this path there now, on a disk of this computer, and not in a safe? What isn't known
+//                                       to be isn't written down once one has been open (insafe.js)
 //   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
@@ -71,8 +71,8 @@
 const PROOF = ['proofPassword', 'proofRecovery', 'proofPin'];
 export const CALLS = Object.freeze({
   list: { sync: true },
-  folders: { sync: true },
-  leads: { sync: true },
+  wasOpen: { sync: true },
+  outside: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },

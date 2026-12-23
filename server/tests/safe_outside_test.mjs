@@ -1,5 +1,5 @@
 // node tests/safe_outside_test.mjs — every place of the desktop's JavaScript that writes to the disk is known, and is one of:
-//   gated   what names a safe's folder is left out (sdk/insafe.js), or the write is refused
+//   gated   a path that isn't known to be outside a safe is left out (sdk/insafe.js), or the write is refused
 //   asked   the person asked for that file, there: Save, Export
 //   none    it can't have a file's name or content
 // (docs/ENCRYPTED-DISKS.md section 7 has the table, the C side's too). A write that isn't here fails: say which it is.
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const WHERE = {
   gated: {
-    'sdk/settings.js': 'settingsText', 'sdk/index.js': 'settingsText', 'sdk/clipboard.js': 'toSave()', 'sdk/spotlight.js': 'withoutSafes', 'apps/files/ops.js': 'withoutSafes', 'apps/player/library.js': 'withoutSafes',
+    'sdk/settings.js': 'settingsText', 'sdk/index.js': 'settingsText', 'sdk/clipboard.js': 'toSave()', 'sdk/spotlight.js': 'gate(', 'apps/files/ops.js': 'Gate(', 'apps/player/library.js': 'safeGate(',
   },
   asked: ['sdk/safesheets.jsx', 'apps/logs/index.jsx', 'apps/logs/hands.jsx', 'apps/databases/console.jsx', 'apps/editor/index.jsx', 'apps/sysinfo/index.jsx', 'apps/sysinfo/performance.jsx', 'apps/passwords/Lock.jsx', 'apps/machines/logs.jsx', 'apps/machines/settingswin.jsx',
     'apps/disks/resize.jsx', 'apps/files/index.jsx', 'apps/notes/store.js', 'apps/settings/HandsSkills.jsx', 'apps/settings/PersonalVoice.jsx', 'apps/imager/platform.js', 'apps/terminal/ClaudeBar.jsx'],
@@ -37,7 +37,7 @@ has('sdk/sessionrestore.jsx', 'safes.names(args)', 'the saved windows name nothi
 has('sdk/index.js', 'namesSafe(w.args)', 'nor the ones a change of style opens again');
 has('sdk/index.js', 'lord.themes.keepCarry(', 'what they carry stays in lord-server');
 has('sdk/clipboard.js', '!safeWasOpen()', 'a picture copied once a safe was open is not saved');
-has('server/src/media/media.c', 'safelist_inside(real)', 'no thumbnail');
+has('server/src/media/media.c', 'safelist_dev(st.st_dev)', 'no thumbnail');
 has('server/src/lordlog.c', 'safehide(', 'no name in the logs');
 console.log(bad ? `safe-outside-test: ${bad} FAILED` : `safe-outside-test: ok (${n} places)`);
 process.exit(bad ? 1 : 0);

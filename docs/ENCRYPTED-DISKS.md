@@ -260,10 +260,17 @@ compressed memory (zram) on a normal LordOS; a disk swap that a person set up ca
 file's full path can be read by the computer's other users in `/sys` and the mount's name in `/proc` (section 16.1): the name of
 a safe is not a secret. What was read from it can stay in freed memory until it is reused (section 16.11).
 
-What LordOS writes, and what happens there with a file inside a safe. One rule decides in the desktop, `namesSafe` and `withoutSafes`
-(`sdk/insafe.js`), over every folder a safe has opened on since the session began, so a save that comes after it closed says
-nothing either. A path is followed too (`lord.safe.leads`): one that gets there by a link in the home, or by another mount of the
-same disk, counts, and so does that link once the safe is closed. `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
+What LordOS writes, and what happens there with a file inside a safe. **One rule, and no list of names to keep right:** until a safe
+is opened nothing changes; once one has been open in the session, closed since or not, a path is written only if it is known to
+be outside. lord-server says so (`lord.safe.outside`): it is there now, on a disk of this computer, and no folder on the way, every
+link followed, is on a safe's device. So a link, another mount, a folder that is gone after the safe closed or a link that was
+deleted need no rule of their own: none of them is known to be outside. A list of the safes' folders was tried first, and
+each way around it (a link, a bind mount, a full list, a name that was gone) needed one more entry.
+
+**What it costs:** after a safe has been open, that session doesn't add to its settings a path it can't check: a disk that was
+unplugged, a network or a cloud folder. What the file had already stays (`safeGate`). The next session is as usual.
+
+`sdk/insafe.js` has the rule, `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
 `tests/safe_marker_e2e.sh` looks for a marker in the whole home and the logs.
 
 | Where | What it would say | With a safe |
@@ -272,10 +279,10 @@ same disk, counts, and so does that link once the safe is closed. `tests/safe_ou
 | Unsaved work carried over a change of style | text, paths | **Never on the disk**, for any file: lord-server's memory (`lord.themes.keepCarry`). A change of language keeps it in JavaScript's |
 | Tags and comments | paths, a comment | Not kept for what is inside. A file that goes into a safe loses the ones it had, however it got there (`onFileMoved`) |
 | The clipboard's history | copied text and pictures | What is copied **once a safe has been open in the session**, from any program, stays in memory and is not saved, after the safe closed too: a window can go on showing what it read. A snippet is saved: it is asked for |
-| Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`) leaves out paths in a safe |
-| Player's library (`music.json`) | paths, titles | Only the Music folder is scanned; paths in a safe are left out |
-| Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made (`media_thumb`) |
-| Logs (`/var/log/lordos`) | paths | Cut at the safe's folder (`safehide.h`). An app's own log and a Linux program's are written as they are |
+| Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`): the same rule |
+| Player's library (`music.json`) | paths, titles | Only the Music and Videos folders are scanned; the same rule |
+| Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made for a file on a safe's device (`media_thumb`) |
+| Logs (`/var/log/lordos`) | paths | Once a safe has been open in the session, a line is cut where it names something of the person's: in the home folder, but for LordOS's own folders in it, and in `/media`, `/mnt` and `/run/media` (`safehide.h`). A name without its folder isn't recognised. A Linux program's own log is written as it is |
 | Trash | the file | The safe's own `.Trash-<uid>` |
 | Copies lent to Flatpak apps | the file | Only files under the home folder are lent; one in a safe is opened in place |
 | Undo in Files, a window's title, notices | names | In memory. The notice about a safe that stayed open names the program, not the file |
@@ -693,8 +700,9 @@ at most 10 seconds, so nothing one person does holds another's safe.
 promise needs the device, and the device needs a table. What it leaves is removed by the next `safe-open` or `safe-close` of
 that person, and by nothing before that.
 
-A program that is killed doesn't clear its own memory: a copy of the key can stay in freed memory until it is used again, if the
-helper is killed between reading the key and handing it to the kernel. Every other way out wipes it.
+Freed memory isn't cleared until it is used again (16.11). A copy of the key can be there for a while in two cases: the page of the
+pipe it came through, and the helper's own memory if it is killed between reading the key and handing it to the kernel. Every
+other way out wipes it.
 
 Found with a real kernel:
 

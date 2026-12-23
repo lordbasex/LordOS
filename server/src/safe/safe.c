@@ -271,6 +271,7 @@ static const char *root_open(Op *o, const char *mode, int pipe_fd) {
     if (!arg) { close(pipe_fd); return "failed"; }
     snprintf(arg, PATH_MAX + 128, "%s\n%llu\n%llu\n%u.%u.%llu\n%s", mode, (unsigned long long)o->ans.off, (unsigned long long)o->ans.len, o->sid.maj, o->sid.min,
              (unsigned long long)o->sid.ino, o->real);
+    safelist_will_open();
     const char *why = ask_root(o, "safe-open", arg, pipe_fd, o->mount, sizeof o->mount);
     free(arg);
     return why;

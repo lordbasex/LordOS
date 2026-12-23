@@ -161,35 +161,44 @@ export const safeAt = (safes, dir) => Object.keys(safes || {}).find((p) => isOpe
 export const openAmong = (safes, paths) => Object.keys(safes || {}).filter((p) => isOpenState(safes[p]) && (paths || []).some((x) => within(p, x)));
 
 // ---- what is inside isn't written outside (section 7; insafe.js) ----
-// Does a text have the path of one of the folders in it, as a path or in a file: address? "/media/ana/Papers 2" isn't in
-// "/media/ana/Papers".
-const inText = (s, f) => {
-  for (const p of [f, encodeURI(f)]) for (let i = s.indexOf(p); i >= 0; i = s.indexOf(p, i + 1)) { const c = s[i + p.length]; if (c === undefined || '/"\'\n\r\t\0#?<>|'.includes(c)) return true; }
-  return false;
-};
-// a text that is a path as a whole ("~/x", a file: address too), else ''
-const pathOf = (s) => { if (s.length > 4096 || !/^(\/|~\/|file:\/\/\/)/.test(s) || /[\n\0]/.test(s)) return ''; if (!s.startsWith('file:')) return s; try { return decodeURIComponent(s.slice(7)); } catch (e) { return ''; } };
-// folders: the paths. v: anything JSON has; deep, keys included. leads (optional): does this path lead into one by another way,
-// a link? (lord-server's answer: the text alone can't tell)
-export function namesAny(folders, v, leads) {
-  if (typeof v === 'string') { if (folders.some((f) => f && inText(v, f))) return true; const p = leads && folders.length ? pathOf(v) : ''; return !!p && leads(p); }
-  if (Array.isArray(v)) return v.some((x) => namesAny(folders, x, leads));
-  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => namesAny(folders, k, leads) || namesAny(folders, x, leads));
+// The rule has no list of names: once a safe has been open in the session, a path is written only if it is known to be outside.
+// `outside(path)` is lord-server's answer (lord.safe.outside): it is there now, and not in a safe. What isn't there, a link that
+// leads nowhere any more, or a disk that can't be asked, isn't known, so it isn't written.
+
+// The path in a text that is one: "/…", "~/…", "file:///…", or after a word and a colon ("file:/home/…"). '' when it isn't
+export function pathIn(s) {
+  if (typeof s !== 'string') return '';
+  const m = /^(?:[\w.-]+:)?(\/(?!\/)[\s\S]*|~\/[\s\S]*)$/.exec(s);
+  if (m) return m[1];
+  if (/^file:\/\/\/?/.test(s)) { try { return decodeURIComponent(s.replace(/^file:\/\/[^/]*/, '')); } catch (e) { return '/?'; } }
+  // words with the path of a disk in them ("cp /media/…"): where it ends can't be told
+  return /\/(?:media|mnt)\/[^\s/]/.test(s) || /\/home\/[^\s/]+\/./.test(s) ? '/?' : '';
+}
+// every path in a value, keys included: fn(path, text)
+function eachPath(v, fn) {
+  if (typeof v === 'string') { const p = pathIn(v); return p ? fn(p, v) : false; }
+  if (Array.isArray(v)) return v.some((x) => eachPath(x, fn));
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => eachPath(k, fn) || eachPath(x, fn));
   return false;
 }
-// The same value without it: a list loses the whole item that names one (its other members say what it was called), an
-// object the member or the key that does. The very same value when there is nothing to leave out.
-export function withoutNames(folders, v, leads) {
-  if (!namesAny(folders, v, leads)) return v;
+// Does a value have a path that isn't known to be outside? kept: the texts that are in the file already (a Set), which say
+// nothing new
+export const unknownPath = (v, outside, kept) => eachPath(v, (p, text) => !(kept && kept.has(text)) && !(p !== '/?' && outside(p)));
+// The same value without those: a list loses the whole item (its other members say what it was called), an object the member
+// or the key. The very same value when there is nothing to leave out.
+export function onlyKnown(v, outside, kept) {
+  if (!unknownPath(v, outside, kept)) return v;
   if (typeof v === 'string') return '';
-  if (Array.isArray(v)) return v.filter((x) => !namesAny(folders, x, leads));
+  if (Array.isArray(v)) return v.filter((x) => !unknownPath(x, outside, kept));
   const out = {};
   for (const [k, x] of Object.entries(v)) {
-    if (namesAny(folders, k, leads) || (typeof x === 'string' && namesAny(folders, x, leads))) continue;
-    out[k] = withoutNames(folders, x, leads);
+    if (unknownPath(k, outside, kept) || (typeof x === 'string' && unknownPath(x, outside, kept))) continue;
+    out[k] = onlyKnown(x, outside, kept);
   }
   return out;
 }
+// the texts with a path in a value, for `kept`
+export function pathTexts(v) { const s = new Set(); eachPath(v, (p, text) => { s.add(text); return false; }); return s; }
 
 // ---- when it closes by itself (section 4.3) ----
 // signout and turning off always; sleep on at first; the screen's lock and a time without use, a choice per safe.

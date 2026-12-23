@@ -6,7 +6,7 @@
  * key comes only as a secret field's handle, read here in C into the request and wiped whatever the answer; a string in its
  * place is refused. The recovery key of a new safe is the one secret given back, to be shown once.
  *
- * All but list, folders, leads, cancel and publish are the person's only: hands.c's hands_native_guard, and again here, whatever the run. */
+ * All but list, wasOpen, outside, cancel and publish are the person's only: hands.c's hands_native_guard, and again here, whatever the run. */
 #include "js_safe.h"
 #include "js_err.h"
 #include "../hands/hands.h"
@@ -160,25 +160,12 @@ static JSValue f_list(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return v;
 }
 
-typedef struct { JSContext *c; JSValue a; uint32_t n; } Folders;
-static void one_folder(const char *path, int open, void *ctx) {
-    Folders *f = ctx;
-    JSValue o = JS_NewObject(f->c);
-    JS_SetPropertyStr(f->c, o, "path", JS_NewString(f->c, path));
-    JS_SetPropertyStr(f->c, o, "open", JS_NewBool(f->c, open));
-    JS_SetPropertyUint32(f->c, f->a, f->n++, o);
-}
-static JSValue f_folders(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t; (void)argc; (void)argv;
-    Folders f = { c, JS_NewArray(c), 0 };
-    safelist_folders(one_folder, &f);
-    return f.a;
-}
-
-static JSValue f_leads(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+static JSValue f_was_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return JS_NewBool(c, safelist_was_open()); }
+static JSValue f_outside(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
-    int r = p && safelist_leads(p);
+    size_t n = 0;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    int r = p && strlen(p) == n && safelist_outside(p);
     if (p) JS_FreeCString(c, p);
     return JS_NewBool(c, r);
 }
@@ -217,8 +204,8 @@ static JSValue f_publish(JSContext *c, JSValueConst t, int argc, JSValueConst *a
 
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("list", 0, f_list),
-    JS_CFUNC_DEF("folders", 0, f_folders),
-    JS_CFUNC_DEF("leads", 1, f_leads),
+    JS_CFUNC_DEF("wasOpen", 0, f_was_open),
+    JS_CFUNC_DEF("outside", 1, f_outside),
     JS_CFUNC_MAGIC_DEF("info", 1, f_call, SAFE_INFO),
     JS_CFUNC_MAGIC_DEF("create", 3, f_call, SAFE_CREATE),
     JS_CFUNC_MAGIC_DEF("open", 3, f_call, SAFE_OPEN),

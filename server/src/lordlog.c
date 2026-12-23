@@ -362,8 +362,9 @@ static void scan(const char *dir, const Out *outs, int nout) {
 }
 
 static void stamper(int in, int raw, Out *outs, int nout, const char *scan_dir) {
-    char wb[PATH_MAX];
-    const char *rt = getenv("XDG_RUNTIME_DIR"), *ways = rt && snprintf(wb, sizeof wb, "%s/lordos/" SAFEHIDE_FILE, rt) < (int)sizeof wb ? wb : NULL;
+    char flag[PATH_MAX];
+    const char *rt = getenv("XDG_RUNTIME_DIR"), *home = getenv("HOME");
+    int safes = 0, can = rt && snprintf(flag, sizeof flag, "%s/lordos/" SAFEHIDE_FLAG, rt) < (int)sizeof flag;
     static char buf[LINE_MAX_BYTES + 1];
     size_t len = 0;
     int last = 0;                                   /* the previous line's output, level, subsystem */
@@ -389,7 +390,8 @@ static void stamper(int in, int raw, Out *outs, int nout, const char *scan_dir) 
                 size_t ll = i - start;
                 start = i < len ? i + 1 : i;
                 if (ll && line[ll - 1] == '\r') ((char *)line)[--ll] = 0;
-                ll = safehide((char *)line, ll, "/sys", "/proc", ways);
+                if (!safes && can && !access(flag, F_OK)) safes = 1;       /* a safe has been open in this session: from now on */
+                if (safes) ll = safehide((char *)line, ll, home);
                 if (raw >= 0) {
                     ((char *)line)[ll] = '\n';
                     if (write(raw, line, ll + 1) < 0) { /* the journal is gone: the file still gets it */ }

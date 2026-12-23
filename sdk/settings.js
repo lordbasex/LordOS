@@ -4,7 +4,7 @@ import { createStore, useStore } from './store.js';
 import { markExistingUser } from './firststartmodel.js';
 import { withWidgetCities } from './weathermodel.js';
 import { moveRetiredTheme } from './themesmovedmodel.js';
-import { withoutSafes } from './insafe.js';
+import { safeGate } from './insafe.js';
 
 const DEFAULTS = {
   mode: 'dark',          // 'dark' | 'light'
@@ -221,8 +221,9 @@ export const settings = createStore(load());
 // first window took (sdk/components.jsx AppHost, sdk/packages.js isolatedApp, docs/PRIVACY.md).
 globalThis.__lordTiming = !!settings.get().debugTiming;
 
-// the file's text: everything but what names a folder of a safe, whoever put it in the settings (insafe.js)
-export const settingsText = () => JSON.stringify(withoutSafes(settings.get()), null, 2);
+// the file's text: everything but the paths that may be inside a safe, whoever put them in the settings (insafe.js)
+const gate = safeGate(settings.get());
+export const settingsText = () => JSON.stringify(gate(settings.get()), null, 2);
 
 let pending = 0;
 settings.subscribe(() => {

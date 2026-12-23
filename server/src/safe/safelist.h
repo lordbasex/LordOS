@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 typedef struct {
     SafeId id;
@@ -21,17 +22,21 @@ int  safelist_find(const SafeId *id, SafeOpen *o);     /* 1 found */
 /* how much was read from and written to it since it opened, in sectors: whether it is being used */
 int  safelist_io(const SafeOpen *o, uint64_t *n);
 
-/* What is inside a safe isn't written down outside it (section 7). refresh: after one opens or closes. inside: whether a real
- * path is in an open safe, by the folders of the last refresh (no system call: every thumbnail and log line asks) */
+/* What is inside a safe isn't written down outside it (section 7, sdk/insafe.js). There is no list of names: once a safe has been
+ * open in the session, a path is written only if it is known to be outside.
+ *   will_open  before root is asked: from here on, for the whole session (also told to the process that writes the log)
+ *   was_open   it was
+ *   outside    path (absolute, or "~/…") is there now, on a local disk, and not in a safe, by any way: every link is followed and
+ *              every folder on the way is looked at. Nothing on a network or FUSE mount is touched: not known
+ *   dev        a file's device is an open safe's
+ * refresh: after one opens or closes, for inside and holds: they are for what is open now, with no system call */
+void safelist_will_open(void);
+int  safelist_was_open(void);
+int  safelist_outside(const char *path);
+int  safelist_dev(dev_t dev);
 void safelist_refresh(void);
-/* every folder a safe of this session has opened on, closed or not (at most 64, the oldest goes first): fn(path, open now) */
-/* whether a path (absolute, or "~/…"), or what would be there, leads into one of those folders: by itself, by links (followed
- * here one by one, so a link to a safe that has closed still says where it led), or by another mount of an open one. The way it
- * took is then one of the folders too. Nothing on a network or FUSE mount is touched: a safe is never there */
-int  safelist_leads(const char *path);
-extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */
-void safelist_folders(void (*fn)(const char *path, int open, void *ctx), void *ctx);
 int  safelist_inside(const char *real);
+extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */
 /* whether a real path is an open safe's file, or a folder with one below it: it isn't moved, renamed or trashed (fsops.h
  * fsops_set_in_use) */
 int  safelist_holds(const char *real);

@@ -104,24 +104,25 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   const T = JSON.parse(readFileSync(`${root}assets/locales/${lang}/safes.json`, 'utf8'));
   same(`${lang}: every error has its text`, M.ERRORS.filter((c) => !T[M.errorKey(c).slice(6)]), []);
 }
-// what is inside isn't written outside (section 7)
+// what is inside isn't written outside (section 7): only a path that is known to be outside
 {
-  const F = ['/media/alex/Papers', '/media/alex/Año nuevo'], N = (v) => M.namesAny(F, v), W = (v) => M.withoutNames(F, v);
-  same('a text that names one', ['/media/alex/Papers', '/media/alex/Papers/a b.odt', 'file:///media/alex/A%C3%B1o%20nuevo/x', '{"p":"/media/alex/Papers/x"}', 'cp /media/alex/Papers/x /tmp'].map(N), [true, true, true, true, true]);
-  same('one that does not', ['/media/alex/Papers 2/x', '/media/alex/Paper', '/media/alex', '/home/alex/Papers', '', null, 7, undefined].map(N), [false, false, false, false, false, false, false, false]);
-  same('no folders', [M.namesAny([], '/media/alex/Papers'), M.withoutNames([], { a: 1 })], [false, { a: 1 }]);
+  const there = new Set(['/home/alex', '/home/alex/y', '/home/alex/a b', '/media/alex/USB/x']), asked = [];
+  const out = (p) => { asked.push(p); return there.has(p); }, U = (v, k) => M.unknownPath(v, out, k), K = (v, k) => M.onlyKnown(v, out, k);
+  same('paths in a text', ['/a/b', '~/x', 'file:///a%20b/c', 'file:/home/x', 'cp /media/alex/P/x .', 'see /home/alex/link/x now', '//x', 'https://a.b/c/d', 'image/png', 'America/Argentina', 'words / more', '', null, 7].map(M.pathIn),
+    ['/a/b', '~/x', '/a b/c', '/home/x', '/?', '/?', '', '', '', '', '', '', '', '']);
+  same('known to be outside', ['/home/alex/y', 'file:///home/alex/a%20b', '/media/alex/USB/x', 'some words', 'https://a.b/c'].map((v) => U(v)), [false, false, false, false, false]);
+  // inside, reached by a link, gone since it closed, by a link that was deleted: lord-server says no to all of them alike
+  same('not known', ['/media/alex/Papers/x', '/home/alex/link/x', '/home/alex/gone', 'cp /media/alex/Papers/x /tmp', { a: [{ '/home/alex/link': 1 }] }].map((v) => U(v)), [true, true, true, true, true]);
+  same('a text that can\'t be asked about isn\'t', asked.includes('/?'), false);
   const plain = { mode: 'dark', files: { recentFolders: ['/home/alex'] } };
-  yes('nothing to leave out: the very same value', W(plain) === plain);
-  same('settings', W({ mode: 'dark', files: { recentFolders: ['/media/alex/Papers/Taxes', '/home/alex'], folderViews: { '/media/alex/Papers': { view: 'list' }, '/home/alex': { view: 'icons' } }, favoriteFolders: [{ path: '/media/alex/Papers/Taxes', name: 'Taxes' }] },
+  yes('nothing to leave out: the very same value', K(plain) === plain);
+  same('settings', K({ mode: 'dark', files: { recentFolders: ['/media/alex/Papers/Taxes', '/home/alex'], folderViews: { '/media/alex/Papers': { view: 'list' }, '/home/alex': { view: 'icons' } }, favoriteFolders: [{ path: '/home/alex/link/Taxes', name: 'Taxes' }] },
     editor: { wrap: true, recent: ['/media/alex/Papers/secret.txt'] }, shots: { dir: '/media/alex/Papers', copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }, { id: 'app:pdf', args: { path: '/media/alex/Papers/Passport.pdf' } }] } }),
     { mode: 'dark', files: { recentFolders: ['/home/alex'], folderViews: { '/home/alex': { view: 'icons' } }, favoriteFolders: [] }, editor: { wrap: true, recent: [] }, shots: { copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }] } });
-  same('tags', W({ '/media/alex/Papers/x': ['red'], '/home/alex/y': ['blue'] }), { '/home/alex/y': ['blue'] });
-  // a path that leads there by a link: asked of lord-server (lord.safe.inside), only for what looks like a path
-  const asked = [], leads = (p) => { asked.push(p); return p === '/home/alex/link/x.txt'; };
-  same('by a link', [M.namesAny(F, '/home/alex/link/x.txt', leads), M.namesAny(F, 'file:///home/alex/link/x.txt', leads), M.namesAny(F, 'some words', leads), M.namesAny(F, { a: ['/home/alex/y'] }, leads)], [true, true, false, false]);
-  same('asked only of paths', asked, ['/home/alex/link/x.txt', '/home/alex/link/x.txt', '/home/alex/y']);
-  same('left out too', M.withoutNames(F, { r: ['/home/alex/link/x.txt', '/home/alex/y'] }, leads), { r: ['/home/alex/y'] });
-  same('a text alone', [W('/media/alex/Papers/x'), W('hello')], ['', 'hello']);
+  // what the file has already stays: a favourite on a disk that isn't plugged in now
+  const file = { favoriteFolders: [{ path: '/media/alex/Old disk/Photos', name: 'Photos' }], tags: { '/media/alex/Old disk/a': ['red'] } }, kept = M.pathTexts(file);
+  same('its texts', [...kept], ['/media/alex/Old disk/Photos', '/media/alex/Old disk/a']);
+  same('kept, and a new one left out', K({ favoriteFolders: [...file.favoriteFolders, { path: '/media/alex/Papers/T', name: 'T' }], tags: file.tags }, kept), file);
 }
 const en = JSON.parse(readFileSync(`${root}assets/locales/en/safes.json`, 'utf8'));
 same('every text has its code', Object.keys(en).filter((k) => k.startsWith('err.') && !M.ERRORS.includes(k.slice(4))), []);
