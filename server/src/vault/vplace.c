@@ -473,7 +473,7 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
     if (ds[0]) { *why = ds; return -1; }
     int dfd = open_parent(w->path), r = -1;
     if (dfd < 0) { *why = "missing"; return -1; }
-    snprintf(tmp, sizeof tmp, "%s" TMP_SUFFIX, name);
+    snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, name);
     int cur = open_file(dfd, name);
     if (cur < 0 && errno == ENOENT && !again) {              /* a program may be replacing it right now */
         for (int i = 0; i < 10 && cur < 0; i++) { usleep(100000); cur = open_file(dfd, name); }
@@ -533,7 +533,7 @@ static int make_new(Cand *c, size_t size, const uint8_t sha[32], const char **wh
     if (strcmp(real, c->path)) { *why = "gone"; return -1; }
     int dfd = open_parent(c->path);
     if (dfd < 0) { *why = "gone"; return -1; }
-    snprintf(tmp, sizeof tmp, "%s" TMP_SUFFIX, base_of(c->path));
+    snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, base_of(c->path));
     int r = write_tmp(dfd, tmp, size, why);
     if (!r && syscall(SYS_renameat2, dfd, tmp, dfd, base_of(c->path), RENAME_NOREPLACE)) {
         struct stat st;
@@ -716,7 +716,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
                 keep(fd, base_of(was.path));
                 STEP("moved-kept");
                 unlinkat(dfd, base_of(was.path), 0);
-                if (own) { snprintf(bak, sizeof bak, "%s.bak", base_of(was.path)); unlinkat(dfd, bak, 0); }
+                if (own) { snprintf(bak, sizeof bak, "%.255s.bak", base_of(was.path)); unlinkat(dfd, bak, 0); }
                 fsync(dfd);
                 STEP("moved-gone");
             } else snprintf(rep, rn, "{\"ok\":true,\"left\":true}");
@@ -752,7 +752,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         Where old = R.old;
         int dfd = disk_state(&old)[0] ? -1 : open_parent(old.path);
         char bak[320];
-        snprintf(bak, sizeof bak, "%s.bak", base_of(old.path));
+        snprintf(bak, sizeof bak, "%.255s.bak", base_of(old.path));
         if (dfd < 0 || (unlinkat(dfd, base_of(old.path), 0) && errno != ENOENT)) { if (dfd >= 0) close(dfd); answer(rep, rn, "io"); return; }
         unlinkat(dfd, bak, 0);
         fsync(dfd);

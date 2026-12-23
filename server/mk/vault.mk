@@ -52,9 +52,9 @@ all: build/lord-vault
 endif
 # lord-server side: launching lord-vault, its channel and lord.vault (src/vault/vclient.c, src/ui/js_vault.c).
 # They are added to build/lord-server as prerequisites ($^ includes them in the link).
-VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/ui/js_vault.o
+VC_OBJ := build/obj/vault/vclient.o build/obj/vault/vplace.o build/obj/vault/vwire.o build/obj/vault/fidodev.o build/obj/ui/js_vault.o
 build/lord-server: $(VC_OBJ)
-$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h)
+$(VC_OBJ): $(wildcard src/vault/vclient.h src/vault/vplace.h src/fsops.h src/vault/vwire.h src/vault/fidodev.h src/ui/js_vault.h)
 # lord-vault end to end with lord-server's client (needs build/lord-vault; does not run by itself)
 build/vault-e2e: tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secuse_app.h src/secret/secvault.c src/secret/secvault.h src/secret/secuse.c src/sec/json.c $(VAULT_HDR) build/lord-vault
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_e2e.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c src/secret/secuse_app.c src/secret/secvault.c src/secret/secuse.c src/sec/json.c -lpthread
@@ -64,3 +64,10 @@ build/brokerkr-e2e: tests/brokerkr_e2e.c src/sec/brokerkr.c src/sec/json.c src/v
 # demo vault for the screenshots (not a test)
 build/vault-demo: tests/vault_demo.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c $(VAULT_HDR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/vault_demo.c src/vault/vclient.c src/vault/vwire.c src/vault/fidodev.c src/vault/vjson.c src/vault/smem.c -lpthread
+# where the vault is and saving it there, lord-server's side (src/vault/vplace.c), with a kill at every step
+VPLACE_SRC := src/vault/vplace.c src/vault/vwire.c src/fsops.c src/sec/json.c src/pkg/crypto.c
+build/vplace-test: tests/vplace_test.c $(VPLACE_SRC) src/vault/vplace.h src/vault/vwire.h src/fsops.h src/sec/json.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -DVPLACE_TEST -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/vplace_test.c $(VPLACE_SRC) -lpthread
+	./$@ || { rm -f $@; exit 1; }
+test: build/vplace-test

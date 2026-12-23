@@ -1432,7 +1432,7 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     int d = fsops_share_down(full);
     if (down) *down = d;
     if (d || !realpath(full[0] ? full : "/", rdir)) return -1;
-    if (!fsops_allowed(rdir)) return -1;
+    if (!fsops_allowed(rdir)) return fsops_vault(rdir) ? -2 : -1;
     if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) return -1;
     if (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) return -1;
     if (fsops_protected(out)) return -2;

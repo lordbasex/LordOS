@@ -1,0 +1,388 @@
+/* vplace_test.c — where the Passwords vault is and saving it there (src/vault/vplace.c), in a temporary home: which places
+ * are taken, saving over a file another program changed, moving, converting, going back; a kill at every step of each;
+ * the protection of the file (fsops.c); and the thread with the folder's watch. Nothing here is a real vault: files that
+ * begin like one. */
+#include "vault/vplace.h"
+#include "vault/vwire.h"
+#include "fsops.h"
+#include "pkg/crypto.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+static int fails, total;
+static void check_(int ok, const char *what, int line) { total++; if (!ok) { fails++; printf("FAIL line %d: %s\n", line, what); } }
+#define ok(c, w) check_(!!(c), w, __LINE__)
+static char home[PATH_MAX];
+static char rep[20000];
+static int out = -1;
+static char noted[256];
+static void note(const char *j) { snprintf(noted, sizeof noted, "%s", j); }
+
+static const char *P(const char *rel) { static char b[8][PATH_MAX + 64]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
+static void put(const char *path, const char *text) { FILE *f = fopen(path, "w"); if (f) { fwrite(text, 1, strlen(text), f); fclose(f); } }
+/* contents that begin like a .kdbx (k 1) or a .lvault */
+static const char *body(int k, const char *tag) { static char b[8][200]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s%-180s", k ? "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5" : "LORDVLT\x1a", tag); return b[i]; }
+static int has(const char *path, const char *text) {
+    char b[400] = "";
+    FILE *f = fopen(path, "r");
+    size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0;
+    if (f) fclose(f);
+    return f && n == strlen(text) && !memcmp(b, text, n);
+}
+static int there(const char *path) { struct stat st; return !lstat(path, &st); }
+static const char *ask(const char *json) { if (out >= 0) close(out); vplace_handle(json, strlen(json), rep, sizeof rep, &out); return rep; }
+static int good(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
+static int err(const char *r, const char *c) { char b[64]; snprintf(b, sizeof b, "\"error\":\"%s\"", c); return strstr(r, b) != NULL; }
+static int out_is(const char *text) { char b[400] = ""; ssize_t n = out >= 0 ? pread(out, b, sizeof b - 1, 0) : -1; return n == (ssize_t)strlen(text) && !memcmp(b, text, (size_t)n); }
+
+/* what lord-vault does: a memory file, filled, and then the request with its size and hash */
+static const char *with(const char *op, unsigned to, const char *text) {
+    char j[300], hex[65];
+    uint8_t h[32];
+    ask("{\"op\":\"buf\"}");
+    if (out < 0 || write(out, text, strlen(text)) < 0) return "";
+    sha256(text, strlen(text), h);
+    hex_encode(h, 32, hex);
+    snprintf(j, sizeof j, "{\"op\":\"%s\",\"to\":%u,\"size\":%zu,\"sha\":\"%s\"}", op, to, strlen(text), hex);
+    return ask(j);
+}
+static const char *use(unsigned to, const char *kind, const char *before) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"%s\",\"before\":\"%s\"}", to, kind, before); return ask(j); }
+static const char *check_new(unsigned to) { char j[80]; snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", to); return ask(j); }
+
+static void wipe(const char *dir) { char c[PATH_MAX + 64]; snprintf(c, sizeof c, "find '%s' -mindepth 1 -delete 2>/dev/null", dir); if (system(c)) { /* */ } }
+static void fresh(void) {
+    wipe(home);
+    mkdir(P(".local"), 0700); mkdir(P(".local/share"), 0700); mkdir(P(".local/share/lordos"), 0700); mkdir(P(".local/share/lordos/vault"), 0700);
+    mkdir(P("Docs"), 0755);
+    fsops_init(home, "tester");
+    vplace_test_noswap = 0;
+    vplace_test_fs = NULL;
+    vplace_step = NULL;
+    ok(!vplace_init(home, "tester", note), "init");
+}
+static unsigned cand(const char *path, int existing) { const char *why; char j[9000]; unsigned t = vplace_candidate(path, existing, &why, j, sizeof j); if (!t) printf("  %s: %s\n", path, why); return t; }
+
+/* a .kdbx in use at Docs/v.kdbx, holding "one" */
+static void placed(void) {
+    fresh();
+    unsigned t = cand(P("Docs/v.kdbx"), 0);
+    ok(t && good(with("new", t, body(1, "one"))) && good(check_new(t)) && out_is(body(1, "one")) && good(use(t, "kdbx", "leave")), "made");
+}
+
+static const char *why_of(const char *path, int existing) { char r[PATH_MAX]; unsigned w; const char *e = vplace_check(path, existing, r, sizeof r, &w); return e ? e : ""; }
+
+static void test_places(void) {
+    fresh();
+    const char *w;
+    char j[9000];
+    ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), ""), "a folder of the person's");
+    ok(!strcmp(why_of(P("a.kdbx"), 0), ""), "the home");
+    ok(!strcmp(why_of("/tmp/a.kdbx", 0), "temp") || !strcmp(why_of("/tmp/a.kdbx", 0), "outside"), "/tmp");
+    ok(!strcmp(why_of("/etc/a.kdbx", 0), "outside"), "the system's");
+    ok(!strcmp(why_of(P("none/a.kdbx"), 0), "nofolder") && !strcmp(why_of(P("Docs/.a"), 0), "name") && !strcmp(why_of("rel", 0), "name") && !strcmp(why_of(P("Docs/a\nb"), 0), "name"), "names");
+    mkdir(P(".hidden"), 0700); mkdir(P(".local/share/Trash"), 0700); mkdir(P(".local/share/Trash/files"), 0700); mkdir(P("Cloud"), 0755); mkdir(P("Cloud/acc"), 0755); mkdir(P("Android"), 0755);
+    ok(!strcmp(why_of(P(".hidden/a.kdbx"), 0), "hidden") && !strcmp(why_of(P(".local/share/Trash/files/a.kdbx"), 0), "trash"), "hidden folders and the Trash");
+    ok(!strcmp(why_of(P("Cloud/acc/a.kdbx"), 0), "cloud") && !strcmp(why_of(P("Android/a.kdbx"), 0), "shared"), "Cloud and Android");
+    static const char *const fs[][2] = { { "nfs4", "network" }, { "cifs", "network" }, { "fuse.sshfs", "network" }, { "fuse.rclone", "cloud" }, { "tmpfs", "temp" }, { "9p", "network" }, { "ext4", "" }, { "vfat", "" }, { "exfat", "" }, { "fuseblk", "" } };
+    for (size_t i = 0; i < sizeof fs / sizeof *fs; i++) { vplace_test_fs = fs[i][0]; ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), fs[i][1]), fs[i][0]); }
+    vplace_test_fs = NULL;
+    mkdir(P("open"), 0755); chmod(P("open"), 0777); mkdir(P("ro"), 0755); chmod(P("ro"), 0555);
+    ok(!strcmp(why_of(P("open/a.kdbx"), 0), "others"), "a folder anyone can write");
+    ok(getuid() == 0 || !strcmp(why_of(P("ro/a.kdbx"), 0), "readonly"), "read only");
+    chmod(P("ro"), 0755);
+    put(P("Docs/there.kdbx"), body(1, "x"));
+    ok(!strcmp(why_of(P("Docs/there.kdbx"), 0), "exists") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "") && !strcmp(why_of(P("Docs"), 1), "notfile") && !strcmp(why_of(P("Docs/gone"), 1), "gone"), "a file that is there");
+    char r[PATH_MAX];
+    ok(!symlink(P("Docs/there.kdbx"), P("link.kdbx")) && !vplace_check(P("link.kdbx"), 1, r, sizeof r, NULL) && !strcmp(r, P("Docs/there.kdbx")), "a link is followed once, to the file");
+    ok(!symlink("/etc", P("etc")) && !strcmp(why_of(P("etc/a.kdbx"), 0), "outside"), "a link out of the home");
+    unsigned t = vplace_suggested("Contraseñas", "Contraseñas.kdbx", &w, j, sizeof j);
+    ok(t && strstr(j, "\"folder\":\"~/Contraseñas\"") && !there(P("Contraseñas")), "suggested; nothing made yet");
+    ok(!vplace_suggested("../x", "a", &w, j, sizeof j) && !vplace_suggested("a/b", "a", &w, j, sizeof j) && !vplace_suggested(".x", "a", &w, j, sizeof j), "only plain names");
+    ok(good(with("new", t, body(1, "s"))) && has(P("Contraseñas/Contraseñas.kdbx"), body(1, "s")), "made when used");
+    struct stat st;
+    ok(!stat(P("Contraseñas"), &st) && (st.st_mode & 0777) == 0700 && !stat(P("Contraseñas/Contraseñas.kdbx"), &st) && (st.st_mode & 0777) == 0600, "for the person only");
+}
+
+static void test_requests(void) {
+    placed();
+    ok(err(ask("{\"op\":\"nothing\"}"), "bad-request") && err(ask("x"), "bad-request") && err(ask("[]"), "bad-request"), "bad requests");
+    ok(err(with("new", 12345, body(1, "z")), "gone"), "a number nobody chose");
+    ok(err(with("save", 0, "not a vault, whatever it says it is, and long enough to be taken for one of them"), "bad-request"), "only a vault is saved");
+    ask("{\"op\":\"buf\"}");
+    ok(err(ask("{\"op\":\"save\",\"size\":188,\"sha\":\"00\"}"), "bad-request"), "a hash that isn't");
+    unsigned t = cand(P("Docs/w.kdbx"), 0);
+    put(P("Docs/w.kdbx"), "mine");
+    ok(err(with("new", t, body(1, "z")), "exists") && has(P("Docs/w.kdbx"), "mine"), "never over a file that appeared");
+    const char *w = ask("{\"op\":\"where\"}");
+    ok(good(w) && strstr(w, "\"state\":\"ok\"") && strstr(w, "\"name\":\"v.kdbx\"") && strstr(w, "\"folder\":\"~/Docs\"") && !strstr(w, home), "where, without the path");
+}
+
+static void test_save(void) {
+    for (int noswap = 0; noswap < 2; noswap++) {
+        placed();
+        vplace_test_noswap = noswap;
+        ok(good(with("save", 0, body(1, "two"))) && has(P("Docs/v.kdbx"), body(1, "two")) && !there(P("Docs/v.kdbx.lordos-tmp")), "saved");
+        for (int i = 0; i < 6; i++) { usleep(2000); ok(good(with("save", 0, body(1, "again"))), "saved again"); }
+        FILE *f;
+        char c[PATH_MAX + 100];
+        int n = -1;
+        snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/kept"));
+        if ((f = popen(c, "r"))) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); }
+        ok(n == VPLACE_KEPT, "the last versions are kept, and no more");
+        /* another program changed it: nothing is written, and its version is handed over */
+        put(P("Docs/v.kdbx"), body(1, "theirs"));
+        const char *r = with("save", 0, body(1, "ours"));
+        ok(good(r) && strstr(r, "\"changed\":true") && out_is(body(1, "theirs")) && has(P("Docs/v.kdbx"), body(1, "theirs")), "changed by another program");
+        ok(good(with("save", 0, body(1, "merged"))) && has(P("Docs/v.kdbx"), body(1, "merged")), "then the merge is saved");
+        /* gone */
+        unlink(P("Docs/v.kdbx"));
+        ok(err(with("save", 0, body(1, "x")), "missing") && !there(P("Docs/v.kdbx")) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"missing\""), "not made again by itself");
+        char j[300], hex[65];
+        uint8_t h[32];
+        ask("{\"op\":\"buf\"}");
+        const char *b = body(1, "back");
+        ok(write(out, b, strlen(b)) > 0, "fill");
+        sha256(b, strlen(b), h);
+        hex_encode(h, 32, hex);
+        snprintf(j, sizeof j, "{\"op\":\"save\",\"again\":true,\"size\":%zu,\"sha\":\"%s\"}", strlen(b), hex);
+        ok(good(ask(j)) && has(P("Docs/v.kdbx"), b), "but when the person says so");
+        /* the folder replaced by a link: not followed */
+        rename(P("Docs"), P("Other"));
+        ok(!symlink(P("Other"), P("Docs")) && err(with("save", 0, body(1, "x")), "missing") && has(P("Other/v.kdbx"), b), "a link put in the way isn't followed");
+        unlink(P("Docs"));
+        rename(P("Other"), P("Docs"));
+    }
+    /* between the look and the swap */
+    placed();
+    extern void race(const char *);
+    vplace_step = race;
+    const char *r = with("save", 0, body(1, "ours"));
+    vplace_step = NULL;
+    ok(good(r) && strstr(r, "\"changed\":true") && out_is(body(1, "raced")) && has(P("Docs/v.kdbx"), body(1, "raced")), "changed at the last moment: theirs stays");
+}
+void race(const char *w) { if (!strcmp(w, "tmp-synced")) { put(P("Docs/n"), body(1, "raced")); rename(P("Docs/n"), P("Docs/v.kdbx")); } }
+
+static void test_move(void) {
+    /* the vault of always, in our folder */
+    fresh();
+    put(P(".local/share/lordos/vault/contrasenas.lvault"), body(0, "lv"));
+    put(P(".local/share/lordos/vault/contrasenas.lvault.bak"), body(0, "b"));
+    ok(strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\""), "the vault of always has no place");
+    unsigned t = cand(P("Docs/m.lvault"), 0);
+    ok(good(with("new", t, body(0, "lv"))) && good(check_new(t)) && good(use(t, "lvault", "drop")), "moved");
+    ok(has(P("Docs/m.lvault"), body(0, "lv")) && !there(P(".local/share/lordos/vault/contrasenas.lvault")) && !there(P(".local/share/lordos/vault/contrasenas.lvault.bak")), "it is there and not here");
+    /* again, to another folder */
+    ok(good(ask("{\"op\":\"read\"}")) && out_is(body(0, "lv")), "read");
+    t = cand(P("n.lvault"), 0);
+    ok(good(with("new", t, body(0, "lv"))) && good(use(t, "lvault", "drop")) && has(P("n.lvault"), body(0, "lv")) && !there(P("Docs/m.lvault")), "moved again");
+    /* the one there changed meanwhile: it isn't deleted */
+    ok(good(ask("{\"op\":\"read\"}")), "read");
+    t = cand(P("Docs/o.lvault"), 0);
+    ok(good(with("new", t, body(0, "lv"))), "new");
+    put(P("n.lvault"), body(0, "changed"));
+    ok(strstr(use(t, "lvault", "drop"), "\"left\":true") && has(P("n.lvault"), body(0, "changed")), "one that changed meanwhile stays");
+    ok(!vplace_init(home, "tester", note) && strstr(ask("{\"op\":\"where\"}"), "\"name\":\"o.lvault\""), "it is remembered");
+}
+
+static void test_convert(void) {
+    fresh();
+    const char *lv = P(".local/share/lordos/vault/contrasenas.lvault");
+    put(lv, body(0, "lv"));
+    unsigned t = cand(P("Docs/c.kdbx"), 0);
+    ok(good(with("new", t, body(1, "k"))) && good(use(t, "kdbx", "old")), "converted");
+    const char *w = ask("{\"op\":\"where\"}");
+    ok(has(lv, body(0, "lv")) && strstr(w, "\"old\":{\"kind\":\"lvault\"") && strstr(w, "\"own\":true"), "the one from before stays, and is said");
+    ok(good(ask("{\"op\":\"read\",\"old\":true}")) && out_is(body(0, "lv")), "and can be read");
+    ok(good(ask("{\"op\":\"back\"}")) && strstr(ask("{\"op\":\"where\"}"), "\"state\":\"none\"") && has(P("Docs/c.kdbx"), body(1, "k")) && has(lv, body(0, "lv")), "back; both files are there");
+    ok(err(ask("{\"op\":\"back\"}"), "missing") && err(ask("{\"op\":\"old-delete\"}"), "missing"), "nothing to go back to");
+    t = cand(P("Docs/d.kdbx"), 0);
+    ok(good(with("new", t, body(1, "k2"))) && good(use(t, "kdbx", "old")), "again");
+    /* opening another file doesn't make it forget the one that waits */
+    put(P("Docs/e.kdbx"), body(1, "e"));
+    t = cand(P("Docs/e.kdbx"), 1);
+    ok(good(check_new(t)) && out_is(body(1, "e")) && good(use(t, "kdbx", "old")) && strstr(ask("{\"op\":\"where\"}"), "\"old\":{\"kind\":\"lvault\"") && has(P("Docs/d.kdbx"), body(1, "k2")), "another file the person has");
+    ok(good(ask("{\"op\":\"old-delete\"}")) && !there(lv) && !strstr(ask("{\"op\":\"where\"}"), "\"old\""), "deleted by the person");
+    /* taking back a file just made */
+    t = cand(P("Docs/u.kdbx"), 0);
+    char j[60];
+    snprintf(j, sizeof j, "{\"op\":\"undo\",\"to\":%u}", t);
+    ok(good(with("new", t, body(1, "u"))) && good(ask(j)) && !there(P("Docs/u.kdbx")), "undone");
+    t = cand(P("Docs/u.kdbx"), 0);
+    snprintf(j, sizeof j, "{\"op\":\"undo\",\"to\":%u}", t);
+    ok(good(with("new", t, body(1, "u"))), "new");
+    put(P("Docs/u.kdbx"), "person's now");
+    ok(err(ask(j), "io") && there(P("Docs/u.kdbx")), "but not one that isn't ours any more");
+}
+
+/* ---- a kill at every step ---- */
+
+static int left_steps;
+static void killer(const char *w) { (void)w; if (!--left_steps) _exit(9); }
+
+/* what the child does, by kind; the parent then looks at what is left. → 1 when it was killed */
+static int killed_at(int kind, int step, unsigned t) {
+    fflush(stdout);
+    pid_t p = fork();
+    if (!p) {
+        left_steps = step;
+        vplace_step = killer;
+        if (kind == 0) with("save", 0, body(1, "two"));
+        if (kind == 1 || kind == 2) { with("new", t, kind == 1 ? body(0, "lv") : body(1, "k")); check_new(t); use(t, kind == 1 ? "lvault" : "kdbx", kind == 1 ? "drop" : "old"); }
+        if (kind == 3) ask("{\"op\":\"back\"}");
+        if (kind == 4) ask("{\"op\":\"old-delete\"}");
+        _exit(0);
+    }
+    int st;
+    waitpid(p, &st, 0);
+    return WIFEXITED(st) && WEXITSTATUS(st) == 9;
+}
+
+static void test_kills(void) {
+    static const char *const names[] = { "save", "move", "convert", "go back", "delete the old one" };
+    for (int noswap = 0; noswap < 2; noswap++) for (int kind = 0; kind < 5; kind++) {
+        int steps = 0, bad = 0;
+        const char *lv;
+        for (int step = 1; step < 200; step++) {
+            unsigned t = 0;
+            if (kind == 0) placed();
+            else {
+                fresh();
+                put(P(".local/share/lordos/vault/contrasenas.lvault"), body(0, "lv"));
+                t = cand(P("Docs/c"), 0);
+                if (kind > 2) { with("new", t, body(1, "k")); use(t, "kdbx", "old"); }
+            }
+            vplace_test_noswap = noswap;
+            int killed = killed_at(kind, step, t);
+            /* a new session */
+            fsops_init(home, "tester");
+            vplace_init(home, "tester", note);
+            const char *w = ask("{\"op\":\"where\"}");
+            char ws[2000];
+            snprintf(ws, sizeof ws, "%.1999s", w);
+            lv = P(".local/share/lordos/vault/contrasenas.lvault");
+            int now_c = strstr(ws, "\"state\":\"ok\"") && strstr(ws, "\"name\":\"c\"");
+            int is_default = strstr(ws, "\"state\":\"none\"") != NULL;
+            if (kind == 0) {
+                int one = has(P("Docs/v.kdbx"), body(1, "one")), two = has(P("Docs/v.kdbx"), body(1, "two"));
+                if (!(one || two) || (!killed && !two)) bad++;
+                /* and it can be saved again, whatever was left */
+                if (!good(ask("{\"op\":\"read\"}")) || !good(with("save", 0, body(1, "three"))) || !has(P("Docs/v.kdbx"), body(1, "three")) || there(P("Docs/v.kdbx.lordos-tmp"))) bad++;
+            } else if (kind == 1) {
+                /* one place or the other, and there is a whole vault there */
+                if (now_c ? !has(P("Docs/c"), body(0, "lv")) : !is_default || !has(lv, body(0, "lv"))) bad++;
+                if (!killed && (!now_c || there(lv))) bad++;
+            } else if (kind == 2) {
+                if (!has(lv, body(0, "lv"))) bad++;                            /* the one from before is never touched */
+                if (now_c ? !has(P("Docs/c"), body(1, "k")) || !strstr(ws, "\"old\"") : !is_default) bad++;
+                if (!killed && !now_c) bad++;
+            } else if (kind == 3) {
+                if (!has(lv, body(0, "lv")) || !has(P("Docs/c"), body(1, "k")) || (now_c ? !strstr(ws, "\"old\"") : !is_default)) bad++;
+            } else if (!now_c || !has(P("Docs/c"), body(1, "k")) || (!killed && (there(lv) || strstr(ws, "\"old\"")))) bad++;
+            if (!killed) break;
+            steps++;
+        }
+        ok(!bad && steps > 0, names[kind]);
+        printf("  %s%s: killed at each of %d steps, %d bad\n", names[kind], noswap ? " (a disk that can't swap names)" : "", steps, bad);
+    }
+}
+
+static void test_protect(void) {
+    placed();
+    char v[PATH_MAX];                                        /* P()'s texts are reused */
+    snprintf(v, sizeof v, "%s", P("Docs/v.kdbx"));
+    ok(!fsops_allowed(v) && !fsops_readable(v) && fsops_protected(v), "nobody else reads or writes it");
+    ok(!fsops_allowed(P("Docs/v.kdbx.lordos-tmp")) && !fsops_readable(P("Docs/v.kdbx.bak")), "nor what is written beside it");
+    ok(fsops_protected_resolved(P("Docs")) && fsops_protected_below(P("Docs")) && !fsops_protected(P("Docs")) && fsops_allowed(P("Docs/other.txt")), "its folder can't be lent; the other files are as always");
+    ok(!fsops_readable(P(".local/share/lordos/vault/contrasenas.lvault")) && !fsops_readable(P(".local/share/lordos/vault/kept/x")) && !fsops_allowed(P(".local/share/lordos/vault")), "nor our own folder");
+    char e[200], o[PATH_MAX], d[PATH_MAX];
+    int down;
+    ok(fsops_rename(P("Docs"), P("Docs2"), e, sizeof e) == -1 && fsops_rename(v, P("x"), e, sizeof e) == -1 && there(v), "nor is it renamed, nor its folder");
+    ok(fsops_resolve_target(v, o, sizeof o, d, sizeof d, &down) == -2 && fsops_resolve_target(P(".local/share/lordos/vault/x"), o, sizeof o, d, sizeof d, &down) == -2 && fsops_resolve_readable(v, o, &down) == -2, "said as protected");
+    /* another process, that only knows the home */
+    pid_t p = fork();
+    if (!p) { fsops_protect_file(FSOPS_PF_VAULT, ""); int was = fsops_allowed(v); fsops_init(home, "tester"); _exit(was && !fsops_allowed(v) && !fsops_readable(v) ? 0 : 1); }
+    int st;
+    waitpid(p, &st, 0);
+    ok(!st, "another process finds it by itself");
+    /* what it was before a conversion is protected too; after going back, the .kdbx is the person's file again */
+    fresh();
+    put(P(".local/share/lordos/vault/contrasenas.lvault"), body(0, "lv"));
+    unsigned t = cand(P("Docs/c.kdbx"), 0);
+    with("new", t, body(1, "k")); use(t, "kdbx", "old");
+    ok(!fsops_allowed(P("Docs/c.kdbx")), "in use");
+    ask("{\"op\":\"back\"}");
+    ok(fsops_allowed(P("Docs/c.kdbx")), "not in use");
+}
+
+static int lent(const char *d) { return strstr(d, "/Docs") != NULL; }
+
+/* over the socket, with the folder watched */
+static int rpc(int s, const char *j, char *r, size_t n, int *fd) {
+    VMsg m;
+    if (vw_send(s, VW_REQ, 1, j, strlen(j), NULL, 0) || vw_recv(s, &m, &vw_malloc)) return -1;
+    snprintf(r, n, "%s", m.json ? m.json : "");
+    *fd = m.nfds ? m.fds[0] : -1;
+    m.nfds = 0;
+    vw_msg_free(&m, &vw_malloc);
+    return 0;
+}
+static int noted_in(const char *w, int ms) { for (int i = 0; i < ms / 20; i++) { if (strstr(noted, w)) return 1; usleep(20000); } return 0; }
+
+static void test_thread(void) {
+    placed();
+    vplace_set_lent(lent);
+    ok(!strcmp(why_of(P("Docs/q.kdbx"), 0), "shared"), "a folder lent to an app or a machine");
+    vplace_set_lent(NULL);
+    int sv[2], fd = -1;
+    char r[3000];
+    ok(!socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) && !vplace_serve(sv[0]), "serve");
+    ok(!rpc(sv[1], "{\"op\":\"read\"}", r, sizeof r, &fd) && good(r) && fd >= 0, "read over the socket");
+    if (fd >= 0) close(fd);
+    usleep(100000);
+    noted[0] = 0;
+    put(P("Docs/other"), "x");
+    ok(!noted_in("place-changed", 700), "another file in the folder says nothing");
+    put(P("Docs/v.kdbx"), body(1, "theirs"));
+    ok(noted_in("place-changed", 3000), "a change by another program is told");
+    ok(!rpc(sv[1], "{\"op\":\"read\"}", r, sizeof r, &fd) && good(r), "read again");
+    if (fd >= 0) close(fd);
+    noted[0] = 0;
+    /* as most programs save: a new file over the old */
+    put(P("Docs/tmp1"), body(1, "theirs2"));
+    rename(P("Docs/tmp1"), P("Docs/v.kdbx"));
+    ok(noted_in("place-changed", 3000), "saved by a rename");
+    noted[0] = 0;
+    unlink(P("Docs/v.kdbx"));
+    ok(noted_in("\"state\":\"missing\"", 4000), "taken away is told");
+    put(P("Docs/v.kdbx"), body(1, "theirs2"));
+    ok(noted_in("\"state\":\"ok\"", 4000), "and back");
+    close(sv[1]);
+    usleep(100000);
+}
+
+int main(void) {
+    char t[] = "/var/tmp/vplace-test-XXXXXX";
+    if (!mkdtemp(t) || !realpath(t, home)) return 1;
+    test_places();
+    test_requests();
+    test_save();
+    test_move();
+    test_convert();
+    test_kills();
+    test_protect();
+    test_thread();
+    wipe(home);
+    rmdir(home);
+    printf("vplace-test: %d/%d\n", total - fails, total);
+    return fails ? 1 : 0;
+}
