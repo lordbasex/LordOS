@@ -45,9 +45,6 @@ unsigned vplace_candidate(const char *path, int existing, const char **why, char
 /* <home>/<folder>/<name>: the suggested place. Both are plain names; the folder is made when it is used. */
 unsigned vplace_suggested(const char *folder, const char *name, const char **why, char *json, size_t jn);
 
-/* 1 when dir holds, is or is in a folder lent to something that isn't the person: an app, a machine, Android */
-void vplace_set_lent(int (*fn)(const char *dir));
-
 #ifdef VPLACE_TEST
 extern void (*vplace_step)(const char *where);          /* called between every two things that touch the disk */
 extern const char *vplace_test_fs;                      /* the file system name to believe */

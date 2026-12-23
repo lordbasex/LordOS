@@ -60,11 +60,8 @@ static uint8_t seen[32];                                         /* the version 
 static int have_seen;
 static int buf_fd = -1;                                          /* the memory file lord-vault is filling */
 static void (*notify_fn)(const char *json);
-static int (*lent_fn)(const char *dir);
 static int wake_fd = -1, running;
 static pthread_t srv_thread;
-
-void vplace_set_lent(int (*fn)(const char *)) { lent_fn = fn; }
 
 typedef struct { unsigned token; int existing, made, suggested; time_t at; char path[PATH_MAX]; uint8_t sha[32]; } Cand;
 static Cand cands[6];
@@ -271,7 +268,7 @@ const char *vplace_check(const char *path, int existing, char *real, size_t n, u
     if (fsops_protected(rdir)) return "protected";
     char and[PATH_MAX + 16];
     snprintf(and, sizeof and, "%s/Android", g_home);
-    if (under(rdir, and) || (lent_fn && lent_fn(rdir))) return "shared";
+    if (under(rdir, and)) return "shared";
     if (stat(rdir, &st) || !S_ISDIR(st.st_mode)) return "nofolder";
     if (st.st_uid != geteuid() || (st.st_mode & S_IWOTH && strcmp(fs, "vfat") && strcmp(fs, "exfat") && strncmp(fs, "ntfs", 4) && strcmp(fs, "fuseblk"))) return "others";
     if (faccessat(AT_FDCWD, rdir, W_OK | X_OK, AT_EACCESS)) return "readonly";

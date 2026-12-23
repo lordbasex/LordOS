@@ -1097,5 +1097,7 @@
   "android.microgFailed": "Setarea microG nu a putut fi schimbată",
   "android.leftovers": "Datele Android lăsate de un cont anterior cu același număr nu au putut fi încă eliminate; până atunci Android rămâne oprit",
   "android.microgUnavailable": "microG nu poate fi instalat încă pe acest LordOS",
-  "android.microgGapps": "microG nu poate fi folosit cât timp Google Play este instalat în Android"
+  "android.microgGapps": "microG nu poate fi folosit cât timp Google Play este instalat în Android",
+  "fs.vaultLeftOut": "Dosarul a fost copiat fără seiful Parole. Pentru a face o copie a seifului, folosiți Exportă în Parole.",
+  "vm.shareVault": "Acel dosar conține seiful Parole. O mașină nu îl poate vedea: partajați un dosar fără el."
 }

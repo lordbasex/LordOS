@@ -1097,5 +1097,7 @@
   "android.microgFailed": "Nie udało się zmienić ustawienia microG",
   "android.leftovers": "Nie udało się jeszcze usunąć danych Androida pozostawionych przez wcześniejsze konto o tym samym numerze; do tego czasu Android pozostaje wyłączony",
   "android.microgUnavailable": "Na tym LordOS nie można jeszcze zainstalować microG",
-  "android.microgGapps": "Nie można używać microG, gdy w Androidzie jest zainstalowane Google Play"
+  "android.microgGapps": "Nie można używać microG, gdy w Androidzie jest zainstalowane Google Play",
+  "fs.vaultLeftOut": "Folder skopiowano bez Twojego sejfu Haseł. Aby zrobić kopię sejfu, użyj polecenia Eksportuj w Hasłach.",
+  "vm.shareVault": "W tym folderze jest Twój sejf Haseł. Maszyna nie może go widzieć: udostępnij folder bez niego."
 }

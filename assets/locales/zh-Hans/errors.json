@@ -1095,5 +1095,7 @@
   "android.microgFailed": "无法更改 microG 设置",
   "android.leftovers": "同一编号的旧帐户留下的 Android 数据暂时无法删除;删除之前 Android 保持关闭",
   "android.microgUnavailable": "此 LordOS 暂时还无法安装 microG",
-  "android.microgGapps": "Android 中安装了 Google Play 时无法使用 microG"
+  "android.microgGapps": "Android 中安装了 Google Play 时无法使用 microG",
+  "fs.vaultLeftOut": "文件夹已复制，但不包含你的“密码”保险库。要制作保险库的副本，请使用“密码”中的“导出”。",
+  "vm.shareVault": "该文件夹中有你的“密码”保险库。不能让机器看到它：请共享一个不含保险库的文件夹。"
 }

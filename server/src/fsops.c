@@ -23,6 +23,10 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <linux/fs.h>
+#include <linux/openat2.h>
+#include <poll.h>
+#include <stdint.h>
 #include <sys/vfs.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -36,6 +40,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <sys/statvfs.h>
 #include <sys/xattr.h>
 #include <time.h>
@@ -121,26 +127,48 @@ void fsops_protect_hands(const char *real) {
  * conversion; and the folder of the vaults LordOS keeps, whole. They are recognised by what they are, device and inode, and
  * by text too: a FAT, exFAT or NTFS disk opens V.KDBX for v.kdbx, a hard link or a bind mount gives a file another path,
  * and ~/.local may be a link to another disk.
- *   Nothing is remembered from the start of the process: each question looks at where things are now (at most every 50 ms,
- * and always while the folder isn't there), so a disk mounted later or a link changed while running count; and the folder
- * lord-vault has open goes on counting wherever the link points afterwards (fsops_vault_open). A link to a disk that isn't
- * there protects the place it names. A path that can't be followed (a loop) protects any ".../lordos/vault". Every thread
- * asks (fsasync.c's workers): vmu. */
+ *   Nothing is remembered from the start of the process: where things are is looked at every 50 ms while somebody asks, so
+ * a disk mounted later or a link changed while running count; and the folder lord-vault has open goes on counting wherever
+ * the link points afterwards (fsops_vault_open). A link to a disk that isn't there protects the place it names. A path that
+ * can't be followed (a loop) protects any ".../lordos/vault". Every thread asks (fsasync.c's workers): vmu. */
 #define VAULT_DIR "/.local/share/lordos/vault"
 #define VAULT_UP 48
+static void unescape_mount(char *s);
+static int remote_type(const char *ty);
 typedef struct { dev_t dev; ino_t ino; } Id;
-typedef struct { char path[PATH_MAX]; Id up[VAULT_UP]; int n, there; } Place;     /* up[0]: the folder itself, when it is there; then the ones above */
-/* the file, and the one from before: itself (file), the folder it is in and the ones above (in.up), and whether names there
- * don't tell upper from lower case (fold) */
-typedef struct { Place in; Id file; int has, fold; char name[NAME_MAX + 1]; } Filed;
-static struct { Place now, open; Filed f[2]; int lost; double at; } vault;
+/* up[0]: the folder itself, when it is there; then the ones above. mnt: the mount it is reached through (0: not known).
+ * fold: names on its way may not tell upper from lower case */
+typedef struct { char path[PATH_MAX]; Id up[VAULT_UP]; int n, there, fold; uint64_t mnt; } Place;
+/* the file, and the one from before: itself (file), the folder it is in and the ones above (in) */
+typedef struct { Place in; Id file; int has; char name[NAME_MAX + 1]; } Filed;
+static struct { Place now, open; Filed f[2]; int lost, openfd, looked; unsigned tick; double at; } vault = { .openfd = -1 };
 static pthread_mutex_t vmu = PTHREAD_MUTEX_INITIALIZER;
+/* the mounts that decide whether a path is on a server: every network one, and what is mounted under them. Read again only
+ * when the kernel says that the mounts changed */
+typedef struct { char *path; size_t len; int remote; } Mount;
+static struct { Mount *m; int n, fd; } mounts = { .fd = -1 };
 
 /* another home, perhaps: where the path leads is looked at again. The folder that is open stays (a new theme calls
  * fsops_init again with lord-vault running) */
-static void vault_forget(void) { pthread_mutex_lock(&vmu); vault.now.there = 0; pthread_mutex_unlock(&vmu); }
+static void vault_forget(void) {
+    pthread_mutex_lock(&vmu);
+    vault.looked = 0;
+    if (mounts.fd >= 0) close(mounts.fd);
+    mounts.fd = -1;
+    pthread_mutex_unlock(&vmu);
+}
 static double coarse(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC_COARSE, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static int id_same(const Id *a, const Id *b) { return a->ino == b->ino && a->dev == b->dev; }
+
+/* what path is, or what fd is open on (path ""), and through which mount. 0, or -1 */
+static int look_at(int fd, const char *path, Id *id, uint64_t *mnt) {
+    struct statx x;
+    if (statx(fd, path, AT_EMPTY_PATH | AT_NO_AUTOMOUNT | AT_STATX_DONT_SYNC, STATX_INO | STATX_MNT_ID, &x)) return -1;
+    id->dev = makedev(x.stx_dev_major, x.stx_dev_minor);
+    id->ino = x.stx_ino;
+    if (mnt) *mnt = x.stx_mask & STATX_MNT_ID ? x.stx_mnt_id : 0;
+    return 0;
+}
 
 /* the identities of dir (o[0], *there) and of the folders above it */
 static int ids_up(const char *dir, Id *o, int max, int *there) {
@@ -149,8 +177,7 @@ static int ids_up(const char *dir, Id *o, int max, int *there) {
     if (there) *there = 0;
     pathf(p, sizeof p, "%s", dir);
     for (int first = 1; p[0] && n < max; first = 0) {
-        struct stat st;
-        if (!stat(p, &st)) { o[n].dev = st.st_dev; o[n++].ino = st.st_ino; if (first && there) *there = 1; }
+        if (!look_at(AT_FDCWD, p, &o[n], NULL)) { n++; if (first && there) *there = 1; }
         char *s = strrchr(p, '/');
         if (!s || s == p) break;
         *s = 0;
@@ -158,32 +185,45 @@ static int ids_up(const char *dir, Id *o, int max, int *there) {
     return n;
 }
 
-/* What a path is: its own identity (*there) and those of the folders above it. A path on a Cloud account or a network share
- * isn't touched (n 0): lord.fs promises not to make the interface wait for a server (fsops_remote_path), and the vaults
- * are never on one. The folders above are kept while the questions stay in one folder, for 50 ms. */
-static int what_is(const char *real, Id *me, int *there, Id *up) {
-    static _Thread_local char last[PATH_MAX];
-    static _Thread_local Id ids[VAULT_UP];
-    static _Thread_local int n, remote;
-    static _Thread_local double at;
-    char d[PATH_MAX];
-    struct stat st;
-    double t = coarse();
-    *there = 0;
-    pathf(d, sizeof d, "%s", real);
-    char *s = strrchr(d, '/');
-    if (!s) return 0;
-    if (s == d) s++;
-    *s = 0;
-    if (strcmp(d, last) || t - at >= 0.05 || t < at) {
-        remote = fsops_remote_path(real);
-        n = remote ? 0 : ids_up(d, ids, VAULT_UP, NULL);
-        pathf(last, sizeof last, "%s", d);
-        at = t;
+/* with vmu held */
+static void mounts_look(void) {
+    struct pollfd pf = { .fd = mounts.fd, .events = POLLPRI };
+    if (mounts.fd >= 0 && poll(&pf, 1, 0) == 0) return;
+    if (mounts.fd < 0) mounts.fd = open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
+    for (int i = 0; i < mounts.n; i++) free(mounts.m[i].path);
+    mounts.n = 0;
+    int fd = mounts.fd < 0 ? -1 : fcntl(mounts.fd, F_DUPFD_CLOEXEC, 0);
+    if (fd < 0) return;
+    lseek(fd, 0, SEEK_SET);
+    FILE *f = fdopen(fd, "r");
+    if (!f) { close(fd); return; }
+    char line[4096], mnt[2048], ty[64];
+    int servers = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%*s %2047s %63s", mnt, ty) != 2) continue;
+        unescape_mount(mnt);
+        Mount *q = realloc(mounts.m, sizeof *q * (size_t)(mounts.n + 1));
+        char *d = q ? strdup(mnt) : NULL;
+        if (q) mounts.m = q;
+        if (!d) continue;
+        q[mounts.n++] = (Mount){ d, strlen(d), remote_type(ty) };
+        servers += remote_type(ty);
     }
-    if (!remote && !stat(real, &st)) { me->dev = st.st_dev; me->ino = st.st_ino; *there = 1; }
-    if (up) memcpy(up, ids, sizeof *up * (size_t)n);
-    return n;
+    fclose(f);
+    if (!servers) { for (int i = 0; i < mounts.n; i++) free(mounts.m[i].path); mounts.n = 0; }     /* what most have: nothing to compare with */
+}
+
+/* with vmu held: fsops_remote_path, from the list kept */
+static int on_server(const char *real) {
+    size_t best = 0;
+    int remote = 0;
+    for (int i = 0; i < mounts.n; i++) {
+        const Mount *m = &mounts.m[i];
+        if (m->len < best || (strcmp(m->path, "/") && (strncmp(real, m->path, m->len) || (real[m->len] && real[m->len] != '/')))) continue;
+        best = m->len;
+        remote = m->remote;
+    }
+    return remote;
 }
 
 /* p with every link on its way followed by hand, so that what doesn't exist (yet) has a path all the same. 0, or -1: a
@@ -216,7 +256,12 @@ static int follow(const char *p, char *out, size_t n) {
 }
 
 #ifdef FSOPS_TEST
-int fsops_test_fold;
+int fsops_test_fold, fsops_test_mode;                          /* mode: 1 the texts and nothing else; 2 every folder above, always */
+#define TEST_MODE fsops_test_mode
+#define FOLD_ALWAYS 1
+#else
+#define FOLD_ALWAYS 0
+#define TEST_MODE 0
 #endif
 static int folds(const char *dir) {
     struct statfs f;
@@ -225,7 +270,17 @@ static int folds(const char *dir) {
 #endif
     if (statfs(dir, &f)) return 0;
     unsigned long t = (unsigned long)f.f_type & 0xffffffff;
-    return t == 0x4d44 /* vfat */ || t == 0x2011bab0 /* exfat */ || t == 0x5346544e || t == 0x7366746e /* ntfs, ntfs3 */ || t == 0x65735546 /* fuseblk: ntfs-3g */;
+    if (t == 0x4d44 /* vfat */ || t == 0x2011bab0 /* exfat */ || t == 0x5346544e || t == 0x7366746e /* ntfs, ntfs3 */ || t == 0x65735546 /* fuseblk: ntfs-3g */) return 1;
+    char p[PATH_MAX];                                        /* ext4 and f2fs have it folder by folder */
+    pathf(p, sizeof p, "%s", dir);
+    for (char *s; p[0]; *s = 0) {
+        int fd = open(p, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NONBLOCK), fl = 0;
+        int yes = fd >= 0 && !ioctl(fd, FS_IOC_GETFLAGS, &fl) && (fl & FS_CASEFOLD_FL);
+        if (fd >= 0) close(fd);
+        if (yes) return 1;
+        if (!(s = strrchr(p, '/'))) break;
+    }
+    return 0;
 }
 
 /* a name of the family of base ("v.kdbx", "v.kdbx.lordos-tmp"); fold: upper and lower case alike, and any letter that
@@ -241,16 +296,43 @@ static int family_name(const char *name, const char *base, int fold) {
     return !*name || *name == '.';
 }
 
-/* with vmu held */
+/* with vmu held: what the folder p->path is now */
+static void place_look(Place *p) {
+    Id was[2] = { p->up[0], p->up[1] }, me;
+    uint64_t mnt = 0;
+    int before = p->there, n = p->n;
+    p->n = ids_up(p->path, p->up, VAULT_UP, &p->there);
+    p->mnt = p->there && !look_at(AT_FDCWD, p->path, &me, &mnt) ? mnt : 0;
+    if (!p->there) p->fold = 0;
+    else if (FOLD_ALWAYS || !before || n != p->n || !id_same(&was[0], &p->up[0]) || (n > 1 && !id_same(&was[1], &p->up[1]))) p->fold = folds(p->path);
+}
+
+/* With vmu held: where the vault is, at most every 50 ms (whether there is one or not), and at once when lord-server says
+ * that it changed. In between, what is asked costs no look at the vault's own places. */
 static void vault_look(void) {
     double t = coarse();
     char p[PATH_MAX + 64];
-    if (vault.now.there && !vault.lost && t - vault.at < 0.05 && t >= vault.at) return;
+    if (vault.looked && t - vault.at < 0.05 && t >= vault.at) return;
+    vault.looked = 1;
     vault.at = t;
+    vault.tick++;
+    mounts_look();
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
     vault.lost = home[0] && follow(p, vault.now.path, sizeof vault.now.path);
     if (!home[0] || vault.lost) vault.now.path[0] = 0;
-    vault.now.n = ids_up(vault.now.path, vault.now.up, VAULT_UP, &vault.now.there);
+    place_look(&vault.now);
+    if (vault.openfd >= 0) {                                 /* moved while it was open: where it is now */
+        char l[64], r[PATH_MAX];
+        snprintf(l, sizeof l, "/proc/self/fd/%d", vault.openfd);
+        ssize_t n = readlink(l, r, sizeof r - 1);
+        r[n > 0 ? n : 0] = 0;
+        if (r[0] == '/' && strcmp(r, vault.open.path)) {
+            Id self = vault.open.up[0];
+            pathf(vault.open.path, sizeof vault.open.path, "%s", r);
+            place_look(&vault.open);
+            if (!vault.open.there || !id_same(&self, &vault.open.up[0])) { vault.open.up[0] = self; vault.open.n = vault.open.there = 1; vault.open.mnt = 0; }
+        }
+    }
     for (int k = 0; k < 2; k++) {
         Filed *f = &vault.f[k];
         char d[PATH_MAX];
@@ -259,14 +341,11 @@ static void vault_look(void) {
         f->has = d[0] && !stat(d, &st) && S_ISREG(st.st_mode);
         if (f->has) { f->file.dev = st.st_dev; f->file.ino = st.st_ino; }
         char *s = strrchr(d, '/');
-        f->in.path[0] = f->name[0] = 0;
-        f->in.n = f->in.there = f->fold = 0;
-        if (!s) continue;
+        if (!s) { f->in.path[0] = f->name[0] = 0; f->in.n = f->in.there = f->in.fold = 0; continue; }
         *s = 0;
         snprintf(f->name, sizeof f->name, "%.*s", NAME_MAX, s + 1);
         pathf(f->in.path, sizeof f->in.path, "%s", d[0] ? d : "/");
-        f->in.n = ids_up(f->in.path, f->in.up, VAULT_UP, &f->in.there);
-        f->fold = folds(f->in.path);
+        place_look(&f->in);
     }
 }
 
@@ -274,43 +353,121 @@ static void vault_look(void) {
  * for as long as that descriptor is in use, whatever the path leads to later. -1: none */
 void fsops_vault_open(int dirfd) {
     char l[64], r[PATH_MAX] = "";
-    struct stat st;
     ssize_t n = -1;
-    if (dirfd >= 0 && !fstat(dirfd, &st)) { snprintf(l, sizeof l, "/proc/self/fd/%d", dirfd); n = readlink(l, r, sizeof r - 1); }
+    if (dirfd >= 0) { snprintf(l, sizeof l, "/proc/self/fd/%d", dirfd); n = readlink(l, r, sizeof r - 1); }
     r[n > 0 ? n : 0] = 0;
     pthread_mutex_lock(&vmu);
+    if (vault.openfd >= 0) close(vault.openfd);
+    vault.openfd = -1;
+    vault.looked = 0;
     memset(&vault.open, 0, sizeof vault.open);
     if (dirfd >= 0) {
-        if (r[0] == '/') { pathf(vault.open.path, sizeof vault.open.path, "%s", r); vault.open.n = ids_up(r, vault.open.up, VAULT_UP, NULL); }
-        if (!vault.open.n) vault.open.n = 1;
-        if (!fstat(dirfd, &st)) { vault.open.up[0].dev = st.st_dev; vault.open.up[0].ino = st.st_ino; vault.open.there = 1; }
+        Id self;
+        vault.openfd = fcntl(dirfd, F_DUPFD_CLOEXEC, 0);
+        if (r[0] == '/') { pathf(vault.open.path, sizeof vault.open.path, "%s", r); place_look(&vault.open); }
+        if (!look_at(dirfd, "", &self, NULL)) {
+            if (!vault.open.there || !id_same(&self, &vault.open.up[0])) { vault.open.n = 1; vault.open.mnt = 0; }
+            vault.open.up[0] = self;
+            vault.open.there = 1;
+        }
     }
     pthread_mutex_unlock(&vmu);
 }
 
+/* Is a folder the vault's, or in it? *id: what it is (zeros: it isn't there). Its text already said no. With no link on its
+ * way, on the same mount as the vault and names that tell case apart, two different texts are two different folders and that
+ * is the answer. Otherwise (a link, the same disk mounted twice or bound elsewhere, a FAT disk) every folder above it is
+ * compared. w: the vault's folder by its path, and the one that is open. */
+typedef struct { Id id; uint64_t mnt; int there, fold; } Spot;
+/* no "//", "." nor "..": a path as realpath gives it */
+static int plain(const char *p) {
+    for (const char *s = p; (s = strchr(s, '/')); s++)
+        if (s[1] == '/' || (s[1] == '.' && (!s[2] || s[2] == '/' || (s[2] == '.' && (!s[3] || s[3] == '/'))))) return 0;
+    return 1;
+}
+static int dir_in_vault(const char *d, const Spot w[2], Id *id) {
+    struct open_how how = { .flags = O_PATH | O_DIRECTORY | O_CLOEXEC, .resolve = RESOLVE_NO_SYMLINKS };
+    uint64_t mnt = 0;
+    int fd = (int)syscall(SYS_openat2, AT_FDCWD, d, &how, sizeof how);
+    int walk = TEST_MODE == 2 || fd < 0 || look_at(fd, "", id, &mnt) || !mnt || !plain(d);
+    if (fd >= 0) close(fd);
+    for (int k = 0; k < 2 && !walk; k++) {
+        if (!w[k].there) continue;
+        if (id_same(id, &w[k].id)) return 1;
+        walk = id->dev == w[k].id.dev && (mnt != w[k].mnt || w[k].fold);
+    }
+    if (!walk) return 0;
+    Id up[VAULT_UP];
+    int there, n = ids_up(d, up, VAULT_UP, &there);
+    if (there) *id = up[0]; else memset(id, 0, sizeof *id);
+    for (int i = 0; i < n; i++) for (int k = 0; k < 2; k++) if (w[k].there && id_same(&up[i], &w[k].id)) return 1;
+    return 0;
+}
+
+/* Asked for every file of a copy or a search, so the usual answer, no, has to be cheap: the texts, one look at what real is,
+ * and for a folder that wasn't the last one asked about, one more (dir_in_vault). A path on a Cloud account or a network
+ * share isn't touched: lord.fs promises not to make the interface wait for a server, and the vaults are never on one.
+ * tests/fsops_test.c bounds the cost against the texts alone. */
 int fsops_vault(const char *real) {
+    static _Thread_local char last[PATH_MAX];
+    static _Thread_local unsigned tick;
+    static _Thread_local int last_in;
+    static _Thread_local Id last_id;
     char p[PATH_MAX + 64];
-    Id up[VAULT_UP], me;
-    int there;
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
     if (under(real, p) || family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD))) return 1;
-    int n = what_is(real, &me, &there, up), hit = 0;
+    if (TEST_MODE == 1) return 0;
+
+    Spot w[2], file[2], in[2];
     pthread_mutex_lock(&vmu);
     vault_look();
-    const Place *w[2] = { &vault.now, &vault.open };
-    for (int k = 0; k < 2 && !hit; k++) {
-        hit = (w[k]->path[0] && under(real, w[k]->path)) || (there && w[k]->there && id_same(&me, &w[k]->up[0]));
-        for (int i = 0; i < n && !hit && w[k]->there; i++) hit = id_same(&up[i], &w[k]->up[0]);
-    }
-    for (int k = 0; k < 2 && !hit; k++) {
+    unsigned now = vault.tick;
+    int hit = 0, any = 0, remote = on_server(real);
+    for (int k = 0; k < 2; k++) {
+        const Place *v = k ? &vault.open : &vault.now;
         const Filed *f = &vault.f[k];
-        const char *b = strrchr(real, '/');
-        hit = (f->has && there && id_same(&me, &f->file)) || (f->in.there && n && id_same(&up[0], &f->in.up[0]) && b && family_name(b + 1, f->name, f->fold));
+        hit |= v->path[0] && under(real, v->path);
+        w[k] = (Spot){ v->up[0], v->mnt, v->there, v->fold };
+        file[k] = (Spot){ .id = f->file, .there = f->has };
+        in[k] = (Spot){ .id = f->in.up[0], .there = f->in.there };
+        any |= v->there || f->has || f->in.there;
     }
     for (const char *s = real; vault.lost && !hit && (s = strstr(s, "/lordos/vault")); s++) hit = !s[13] || s[13] == '/';
     pthread_mutex_unlock(&vmu);
+    if (hit || remote || !any) return hit;
+
+    Id me;
+    int there = !look_at(AT_FDCWD, real, &me, NULL);
+    for (int k = 0; k < 2 && there; k++) if ((w[k].there && id_same(&me, &w[k].id)) || (file[k].there && id_same(&me, &file[k].id))) return 1;
+    const char *b = strrchr(real, '/');
+    size_t l = b ? (size_t)(b - real) : 0;
+    if (!b || l >= sizeof last) return 0;
+    if (!l) l = 1;
+    if (tick != now || strncmp(last, real, l) || last[l]) {
+        memcpy(last, real, l);
+        last[l] = 0;
+        tick = now;
+        last_in = dir_in_vault(last, w, &last_id);
+    }
+    if (last_in) return 1;
+    for (int k = 0; k < 2; k++) {
+        if (!in[k].there || !id_same(&last_id, &in[k].id)) continue;
+        pthread_mutex_lock(&vmu);
+        hit |= vault.f[k].name[0] && family_name(b + 1, vault.f[k].name, vault.f[k].in.fold);
+        pthread_mutex_unlock(&vmu);
+    }
     return hit;
+}
+
+/* what real is, for the two questions that follow (*there: it exists and isn't on a server). Leaves vmu held */
+static void what_is(const char *real, Id *me, int *there) {
+    pthread_mutex_lock(&vmu);
+    vault_look();
+    int remote = on_server(real);
+    pthread_mutex_unlock(&vmu);
+    *there = !remote && !look_at(AT_FDCWD, real, me, NULL);
+    pthread_mutex_lock(&vmu);
 }
 
 int fsops_vault_holds(const char *real) {
@@ -320,10 +477,9 @@ int fsops_vault_holds(const char *real) {
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
     const char *t[3] = { p, PFILE(FSOPS_PF_VAULT), PFILE(FSOPS_PF_VAULT_OLD) };
     for (int i = 0; i < 3; i++) if (t[i][0] && strcmp(t[i], real) && (under(t[i], real) || !strcmp(real, "/"))) return 1;
+    if (TEST_MODE == 1) return 0;
     int there, hit = 0;
-    what_is(real, &me, &there, NULL);
-    pthread_mutex_lock(&vmu);
-    vault_look();
+    what_is(real, &me, &there);
     const Place *w[2] = { &vault.now, &vault.open };
     for (int k = 0; k < 2 && !hit; k++) {
         hit = w[k]->path[0] && strcmp(w[k]->path, real) && under(w[k]->path, real);
@@ -331,6 +487,20 @@ int fsops_vault_holds(const char *real) {
     }
     for (int k = 0; k < 2 && !hit && there; k++) for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
     if (vault.lost && !hit) { size_t l = strlen(real); hit = l >= 7 && !strcmp(real + l - 7, "/lordos"); }
+    pthread_mutex_unlock(&vmu);
+    return hit;
+}
+
+int fsops_vault_file_in(const char *real) {
+    Id me;
+    int there, hit = 0;
+    if (!real || !home[0]) return 0;
+    for (int k = 0; k < 2; k++) { const char *p = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT); if (p[0] && (family_match(real, p) || under(p, real) || !strcmp(real, "/"))) return 1; }
+    what_is(real, &me, &there);
+    for (int k = 0; k < 2 && !hit && there; k++) {
+        hit = vault.f[k].has && id_same(&me, &vault.f[k].file);
+        for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
+    }
     pthread_mutex_unlock(&vmu);
     return hit;
 }
@@ -1244,7 +1414,6 @@ static int has_ci(const char *hay, const char *needle) {
  * can't block the interface's thread; st_dev catches the rest (a bind mount, one made during the walk). */
 #define WALK_SKIP_MAX 64
 typedef struct { char m[WALK_SKIP_MAX][PATH_MAX]; int n; dev_t dev; } WalkSkip;
-static void unescape_mount(char *s);
 static void walk_skip_init(WalkSkip *w, const char *root) {
     w->n = 0;
     struct stat st;

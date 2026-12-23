@@ -282,8 +282,8 @@ past it. Every way to a file asks it:
 | Rename, move, Trash, delete | Refused, for the file and for the folders it is in |
 | Copy | The file is refused. **A folder that holds it is copied without it, and Files says so.** Today a `.lvault` could be copied by hand; the way to have a copy is Passwords → Export |
 | The system's Open and Save dialog of another app, and a photo's or video's | Refused (`brokersrv_pick_path`) |
-| Folders lent to Flatpak apps | A folder that holds it isn't lent |
-| Folders shared with a machine | Refused when the machine can write. **When it can only read: not yet** (section 12) |
+| Folders lent to Flatpak apps | A folder that holds it isn't lent. One lent before stops being lent the next time the app starts |
+| Folders shared with a machine | A folder that holds it isn't shared, not to read either. Looked at when it is shared and at every start |
 | Folders shared on the network | Not in LordOS yet. The question to ask is the same |
 | An AI agent (Hands) | Passwords is the person's alone, and choosing where the vault goes is refused on its input |
 

@@ -16,6 +16,7 @@ int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
 int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
 int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */
+int  fsops_vault_file_in(const char *real);    /* real is, or holds, the vault's own file where the person keeps it (or the one from before) */
 void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */

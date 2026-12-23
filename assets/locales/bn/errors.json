@@ -1096,5 +1096,7 @@
   "android.microgFailed": "microG সেটিং পরিবর্তন করা যায়নি",
   "android.leftovers": "একই নম্বরের আগের অ্যাকাউন্টের রেখে যাওয়া Android ডেটা এখনও মোছা যায়নি; তা না হওয়া পর্যন্ত Android বন্ধ থাকবে",
   "android.microgUnavailable": "এই LordOS-এ এখনও microG ইনস্টল করা যায় না",
-  "android.microgGapps": "Android-এ Google Play ইনস্টল থাকা অবস্থায় microG ব্যবহার করা যায় না"
+  "android.microgGapps": "Android-এ Google Play ইনস্টল থাকা অবস্থায় microG ব্যবহার করা যায় না",
+  "fs.vaultLeftOut": "আপনার পাসওয়ার্ড ভল্ট ছাড়াই ফোল্ডারটি কপি হয়েছে। ভল্টের কপি করতে পাসওয়ার্ড অ্যাপে “এক্সপোর্ট” ব্যবহার করুন।",
+  "vm.shareVault": "ওই ফোল্ডারে আপনার পাসওয়ার্ড ভল্ট আছে। কোনো মেশিন সেটি দেখতে পারে না: সেটি নেই এমন একটি ফোল্ডার শেয়ার করুন।"
 }

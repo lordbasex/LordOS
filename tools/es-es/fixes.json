@@ -55,5 +55,9 @@
   "passwords.mailkeys.lostFix": [["y mandá la clave", "y envía la clave"]],
   "passwords.mailkeys.lostFixSmime": [["importalo:", "impórtalo:"]],
   "passwords.mailkeys.lostShort": [["Perdió su", "Ha perdido su"]],
-  "passwords.mailkeys.lostRevoke": [["Avisá a quienes tienen tu clave pública que no la usen más", "Avisa a quienes tienen tu clave pública de que dejen de usarla"]]
+  "passwords.mailkeys.lostRevoke": [["Avisá a quienes tienen tu clave pública que no la usen más", "Avisa a quienes tienen tu clave pública de que dejen de usarla"]],
+  "passwords.file.addThem": [["Agregalas", "Añádelas"]],
+  "passwords.file.waysLost": [["Agregalas", "Añádelas"]],
+  "passwords.file.differs": [["no quedó de todos modos", "no ha quedado igual"]],
+  "passwords.file.err.different": [["no quedó de todos modos", "no ha quedado igual"]]
 }

@@ -1075,6 +1075,8 @@ static int renew(Vault *v) {
     return r;
 }
 
+static int answer_room(VjB *b);
+
 /* ================= opening ================= */
 
 /* changes that were left waiting, put into nd. 1 if there were; -1: nd is half changed and is thrown away */
@@ -1489,7 +1491,8 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
         snprintf(err, sizeof err, "different");
         goto fail;
     }
-    if (base_of_doc(&base, &k->d)) { vm_free(&view); goto fail; }
+    VjB o;
+    if (base_of_doc(&base, &k->d) || answer_room(&o)) { vm_free(&view); goto fail; }
     char more[120];
     snprintf(more, sizeof more, ",\"kind\":\"kdbx\",\"vault\":\"%s\",\"before\":\"%s\"", k->id, conv ? "old" : "leave");
     int u = rpc_to("use", arm->to, more, NULL, rep, sizeof rep, err, sizeof err);
@@ -1498,7 +1501,7 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
         used = w && strstr(w, "\"kind\":\"kdbx\"") != NULL;
         u = !used;
     }
-    if (u) { vm_free(&view); goto fail; }
+    if (u) { vb_free(&o); vm_free(&view); goto fail; }
     sm_free(b);
     sm_free(g);
     vm_free(&m);
@@ -1518,8 +1521,6 @@ void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, cons
     ready_start(k);
     good(k);
     va_disarm();
-    VjB o;
-    vb_init(&o);
     vb_open(&o, '{');
     vb_kb(&o, "ok", 1);
     vb_ks(&o, "recovery", rec);
@@ -1624,6 +1625,15 @@ static int proved(Kd *k, const char *old, char *err, size_t errn) {
     return ok;
 }
 
+/* room for an answer that tells a new recovery key, had before the change it tells of is made: with no memory left after it,
+ * the key would never be seen. -1: no memory */
+static int answer_room(VjB *b) {
+    vb_init(b);
+    b->p = sm_alloc(1024);
+    b->cap = b->p ? 1024 : 0;
+    return b->p ? 0 : -1;
+}
+
 /* slot-add, slot-del, password-change and recovery-new: what is wanted is built apart, and change_keys does the rest. */
 void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id) {
     Kd *k = v->k;
@@ -1670,14 +1680,14 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
         snprintf(err, sizeof err, "memory");
         if (pw && label_set(o, "main", label ? label : "")) goto no;
     }
+    VjB b;
+    if (answer_room(&b)) goto no;
     int r = change_keys(v, o, !add, g, ng, err, sizeof err);
     o = NULL;
     k->lost_ways = lost && (r || add);
-    if (r) goto no;
+    if (r) { vb_free(&b); goto no; }
     if (add) since_add(k, g->salt); else if (k->o->main != KM_RECOVERY) since_add(k, g[ng - 1].salt);     /* the key added, or the new recovery key */
     if (!add) va_disarm();
-    VjB b;
-    vb_init(&b);
     vb_open(&b, '{');
     vb_kb(&b, "ok", 1);
     if (rec[0]) vb_ks(&b, "recovery", rec);

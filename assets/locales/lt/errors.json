@@ -1097,5 +1097,7 @@
   "android.microgFailed": "Nepavyko pakeisti microG nustatymo",
   "android.leftovers": "Ankstesnės to paties numerio paskyros palikti „Android“ duomenys dar nepašalinti; iki tol „Android“ lieka išjungtas",
   "android.microgUnavailable": "microG dar negalima įdiegti šioje LordOS",
-  "android.microgGapps": "microG negalima naudoti, kol Android įdiegta Google Play"
+  "android.microgGapps": "microG negalima naudoti, kol Android įdiegta Google Play",
+  "fs.vaultLeftOut": "Aplankas nukopijuotas be jūsų Slaptažodžių saugyklos. Norėdami padaryti saugyklos kopiją, naudokite „Eksportuoti“ programoje „Slaptažodžiai“.",
+  "vm.shareVault": "Šiame aplanke yra jūsų Slaptažodžių saugykla. Mašina negali jos matyti: bendrinkite aplanką be jos."
 }

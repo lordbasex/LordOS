@@ -1096,5 +1096,7 @@
   "android.microgFailed": "Hindi mabago ang setting ng microG",
   "android.leftovers": "Hindi pa naaalis ang Android data na iniwan ng naunang account na may parehong numero; nananatiling naka-off ang Android hanggang doon",
   "android.microgUnavailable": "Hindi pa mai-install ang microG sa LordOS na ito",
-  "android.microgGapps": "Hindi magagamit ang microG habang naka-install ang Google Play sa Android"
+  "android.microgGapps": "Hindi magagamit ang microG habang naka-install ang Google Play sa Android",
+  "fs.vaultLeftOut": "Kinopya ang folder nang wala ang vault mo sa Mga Password. Para gumawa ng kopya ng vault, gamitin ang Mag-export sa Mga Password.",
+  "vm.shareVault": "Nasa folder na iyon ang vault mo sa Mga Password. Hindi ito maaaring makita ng isang makina: mag-share ng folder na wala ito."
 }

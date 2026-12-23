@@ -454,7 +454,6 @@ static void test_protect(void) {
     ok(fsops_allowed(P("Docs/c.kdbx")), "not in use");
 }
 
-static int lent(const char *d) { return strstr(d, "/Docs") != NULL; }
 
 /* over the socket, with the folder watched */
 static int rpc(int s, const char *j, char *r, size_t n, int *fd) {
@@ -470,9 +469,6 @@ static int noted_in(const char *w, int ms) { for (int i = 0; i < ms / 20; i++) {
 
 static void test_thread(void) {
     placed();
-    vplace_set_lent(lent);
-    ok(!strcmp(why_of(P("Docs/q.kdbx"), 0), "shared"), "a folder lent to an app or a machine");
-    vplace_set_lent(NULL);
     int sv[2], fd = -1;
     char r[3000];
     ok(!socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv) && !vplace_serve(sv[0]), "serve");

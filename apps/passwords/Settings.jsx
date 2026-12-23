@@ -3,18 +3,19 @@
 // (Group) with the one primary action in the footer (docs/DESIGN.md).
 import { View, Text, useTheme, useStore, Button, TextInput, PasswordField, usePassword, samePasswords, Segmented, requestPermission, t, formatDate } from '@lordos/sdk';
 import { useState } from 'react';
-import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, setMeta, setCats, setTags, APP_ID } from './api.js';
+import { app, req, reqSecret, PLAIN, refreshStatus, reload, errorText, toast, isKdbx, placesOk, setMeta, setCats, setTags, APP_ID } from './api.js';
 import { allCategories, BUILTIN, ICONS, COLORS, FIELD_TYPES, catName, builtinById } from './templates.js';
 import { Sheet, Label, Hint, Warning, FilePicker, Choice, CatIcon, StrengthBar, Group, Check, RED, GREEN, fileReq, fileName } from './ui.jsx';
 import { Glyph, iconKind } from './glyphs.jsx';
 import { RecoveryView } from './Lock.jsx';
+import { FileTab } from './VaultFile.jsx';
 
 // The glyph of each way to unlock (drawn: glyphs.jsx).
 const slotIcon = { password: 'lock', keyfile: 'drive', passkey: 'drive', fido: 'key', recovery: 'note', session: 'person' };
 
 // ---- settings ----
 
-export function SettingsSheet({ onClose }) {
+export function SettingsSheet({ onClose, onSheet }) {
   const th = useTheme();
   const st = useStore(app);
   const [tab, setTab] = useState('unlock');
@@ -28,6 +29,7 @@ export function SettingsSheet({ onClose }) {
   const [err, setErr] = useState('');
   const slots = st.status?.main?.slots || [];
   const meta = st.meta || {};
+  const kdbx = isKdbx(st);
   const wipe = () => { pw.clear(); pw2.clear(); old.clear(); pin.clear(); };
   const reset = () => { setAdd(null); wipe(); setPath(''); setErr(''); };
   const done = async (msg) => { await refreshStatus(); toast(msg); reset(); };
@@ -59,8 +61,8 @@ export function SettingsSheet({ onClose }) {
   if (rec) return <Sheet title={t('passwords.recovery.title')} onClose={() => setRec(null)} width={600}><RecoveryView code={rec} onDone={() => setRec(null)} /></Sheet>;
   return (
     <Sheet title={t('passwords.set.title')} onClose={onClose} width={560}>
-      <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ['prefs', t('passwords.set.tabPrefs')]]} />
-      {tab === 'unlock' ? (
+      <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
+      {tab === 'file' ? <FileTab onSheet={onSheet} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
           <Hint>{t('passwords.set.unlockHint')}</Hint>
           <Group>{slots.map((s) => (
@@ -72,18 +74,18 @@ export function SettingsSheet({ onClose }) {
                   {s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }) : ''}{s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}
                 </Text>
               </View>
-              {s.type === 'recovery'
-                ? <Button small label={t('passwords.set.newRecovery')} onClick={() => run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
-                : <Button small destructive label={t('passwords.set.remove')} onClick={() => run(async () => { await req('slot-del', { slot: s.id }); await done(t('passwords.set.removed')); })} />}
+              {s.main && kdbx ? null : s.type === 'recovery'
+                ? <Button small label={t('passwords.set.newRecovery')} onClick={() => kdbx ? onSheet('ways', { what: 'recovery' }) : run(async () => { const r = await req('recovery-new'); await refreshStatus(); setRec(r.recovery); })} />
+                : <Button small destructive label={t('passwords.set.remove')} onClick={() => kdbx ? onSheet('ways', { what: 'del', slot: s }) : run(async () => { await req('slot-del', { slot: s.id }); await done(t('passwords.set.removed')); })} />}
             </View>
           ))}</Group>
           {!add && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.change')} onClick={() => setAdd('change')} />}
-              {!slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => setAdd('password')} />}
-              <Button small label={t('passwords.set.addKeyfile')} onClick={() => setAdd('keyfile')} />
-              <Button small label={t('passwords.set.addPasskey')} onClick={() => setAdd('passkey')} />
-              <Button small label={t('passwords.set.addFido')} onClick={() => setAdd('fido')} />
+              {slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.change')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('change'))} />}
+              {!slots.some((s) => s.type === 'password') && <Button small label={t('passwords.set.addPassword')} onClick={() => (kdbx ? onSheet('ways', { what: 'password' }) : setAdd('password'))} />}
+              <Button small label={t('passwords.set.addKeyfile')} onClick={() => (kdbx ? onSheet('ways', { what: 'keyfile' }) : setAdd('keyfile'))} />
+              <Button small label={t('passwords.set.addPasskey')} onClick={() => (kdbx ? onSheet('ways', { what: 'passkey' }) : setAdd('passkey'))} />
+              <Button small label={t('passwords.set.addFido')} onClick={() => (kdbx ? onSheet('ways', { what: 'fido' }) : setAdd('fido'))} />
             </View>
           )}
           {add && (
@@ -253,7 +255,7 @@ export function ExportSheet({ onClose }) {
         </View>
       )}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
-      {picking && <FilePicker save suggest={kind === 'csv' ? 'passwords.csv' : 'passwords-backup.lvault'} title={t('passwords.exp.title')} onClose={() => setPicking(false)} onPick={go} />}
+      {picking && <FilePicker save suggest={kind === 'csv' ? 'passwords.csv' : isKdbx() ? 'passwords-backup.kdbx' : 'passwords-backup.lvault'} title={t('passwords.exp.title')} onClose={() => setPicking(false)} onPick={go} />}
     </Sheet>
   );
 }

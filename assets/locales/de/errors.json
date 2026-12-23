@@ -1096,5 +1096,7 @@
   "android.microgFailed": "Die microG-Einstellung konnte nicht geändert werden",
   "android.leftovers": "Android-Daten eines früheren Kontos mit derselben Nummer konnten noch nicht entfernt werden; bis dahin bleibt Android aus",
   "android.microgUnavailable": "microG kann auf diesem LordOS noch nicht installiert werden",
-  "android.microgGapps": "microG kann nicht verwendet werden, solange Google Play in Android installiert ist"
+  "android.microgGapps": "microG kann nicht verwendet werden, solange Google Play in Android installiert ist",
+  "fs.vaultLeftOut": "Der Ordner wurde ohne deinen Tresor von Passwörter kopiert. Um eine Kopie des Tresors zu erstellen, verwende „Exportieren“ in Passwörter.",
+  "vm.shareVault": "Dieser Ordner enthält deinen Tresor von Passwörter. Eine Maschine kann ihn nicht sehen: Teile einen Ordner ohne ihn."
 }

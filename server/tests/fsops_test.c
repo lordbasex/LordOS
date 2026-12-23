@@ -12,7 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sched.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
@@ -563,6 +566,7 @@ static void vault_links(void) {
     CHECK(PROT("/later/disk/share/lordos/vault/x") && HOLD("/later/disk/share"));
     /* …and reached by another name of that disk (a bind mount can't be made here: a second link) */
     snprintf(b, sizeof b, "%s/again", h2);
+    usleep(80000);                                           /* by another name, from the next look on; by its own, at once (above) */
     CHECK(!symlink(IN("/later/disk"), b) && PROT("/again/share/lordos/vault/x") && HOLD("/again/share"));
     /* a link that goes round: nobody can say where it is, so every such name is protected */
     snprintf(b, sizeof b, "%s/.local/share", h2);
@@ -605,7 +609,9 @@ static void vault_placed(void) {
     CHECK(fsops_vault(v) && !fsops_allowed(v) && !fsops_readable(v) && fsops_protected(v));
     path(a, "keep/in"); CHECK(fsops_vault_holds(a) && !fsops_vault(a) && fsops_allowed(a) && fsops_protected_resolved(a));
     path(a, "keep"); CHECK(fsops_vault_holds(a)); path(a, "keep/in/deep"); CHECK(!fsops_vault_holds(a) && !fsops_vault(a));
-    path(a, "keep/in/other.txt"); CHECK(!fsops_vault(a) && fsops_allowed(a));
+    path(a, "keep/in/other.txt"); CHECK(!fsops_vault(a) && fsops_allowed(a) && !fsops_vault_file_in(a));
+    path(a, "keep"); CHECK(fsops_vault_file_in(a) && fsops_vault_file_in(v)); path(a, ".local"); CHECK(!fsops_vault_file_in(a));     /* our own folder is another question */
+    path(a, "to-keep"); path(b, "keep/in"); CHECK(!symlink(b, a) && fsops_vault_file_in(a));
     /* another name of the same file */
     path(b, "hard");
     CHECK(!link(v, b) && fsops_vault(b) && !fsops_readable(b));
@@ -649,12 +655,121 @@ static void vault_placed(void) {
     CHECK(fsops_allowed(v) && !fsops_vault(v));
 }
 
+/* The quick answer (same mount, no link on the way: the text is enough) against looking at every folder above, over random
+ * paths: links, the vault's folder and the file's bound to other places, both moved while open. In a namespace of its own;
+ * where one can't be made, without the bound ones. */
+static unsigned rnd(void) { static unsigned x = 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
+static void vault_quick(void) {
+    extern int fsops_test_mode, fsops_test_fold;
+    char q[600], a[1024], b[1024], v[1024];
+    snprintf(q, sizeof q, "%s/quick", H);
+#define Q(s) (snprintf(a, sizeof a, "%s%s", q, s), a)
+#define Q2(s) (snprintf(b, sizeof b, "%s%s", q, s), b)
+    static const char *const dirs[] = { "", "/.local", "/share", "/share/lordos", "/share/lordos/vault", "/share/lordos/vault/in", "/docs", "/docs/k", "/docs/k/deep", "/other", "/other/lordos", "/other/lordos/vault", "/b1", "/b2", "/b3", NULL };
+    for (int i = 0; dirs[i]; i++) mkdir(Q(dirs[i]), 0700);
+    static const char *const files[] = { "/share/lordos/vault/x", "/share/lordos/vault/in/x", "/docs/k/v.kdbx", "/docs/k/x", "/docs/k/deep/x", "/other/lordos/vault/x", "/x", NULL };
+    for (int i = 0; files[i]; i++) { int f = open(Q(files[i]), O_CREAT | O_WRONLY, 0600); if (f >= 0) close(f); }
+    CHECK(!symlink(Q("/share"), Q2("/.local/share")) && !symlink(Q("/docs"), Q2("/ln")) && !symlink(Q("/share/lordos"), Q2("/other/ln")) && !link(Q("/docs/k/v.kdbx"), Q2("/other/hard")));
+    uid_t me = getuid();
+    gid_t grp = getgid();
+    int ns = !unshare(CLONE_NEWUSER | CLONE_NEWNS);
+    if (ns) {
+        char m[64];
+        int f = open("/proc/self/setgroups", O_WRONLY); if (f >= 0) { if (write(f, "deny", 4) != 4) ns = 0; close(f); }
+        snprintf(m, sizeof m, "%u %u 1", me, me); f = open("/proc/self/uid_map", O_WRONLY); if (f >= 0) { if (write(f, m, strlen(m)) < 0) ns = 0; close(f); }
+        snprintf(m, sizeof m, "%u %u 1", grp, grp); f = open("/proc/self/gid_map", O_WRONLY); if (f >= 0) { if (write(f, m, strlen(m)) < 0) ns = 0; close(f); }
+        ns = ns && !mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) && !mount(Q("/share"), Q2("/b1"), NULL, MS_BIND, NULL) && !mount(Q("/docs/k"), Q2("/b2"), NULL, MS_BIND, NULL) && !mount(Q("/share/lordos/vault"), Q2("/b3"), NULL, MS_BIND, NULL);
+    }
+    if (!ns) fprintf(stderr, "  no namespace of its own here: without the bind mounts\n");
+    fsops_init(q, "nadie");
+    snprintf(v, sizeof v, "%s/docs/k/v.kdbx", q);
+    fsops_protect_file(FSOPS_PF_VAULT, v);
+    if (ns) {
+        CHECK(fsops_vault(Q("/b1/lordos/vault/x")) && fsops_vault(Q("/b1/lordos/vault/new")) && fsops_vault(Q("/b3/in/x")) && fsops_vault(Q("/b3")) && fsops_vault(Q("/b2/v.kdbx")) && fsops_vault(Q("/b2/v.kdbx.lordos-tmp")));
+        CHECK(!fsops_vault(Q("/b1/lordos")) && fsops_vault_holds(Q("/b1/lordos")) && fsops_vault_holds(Q("/b1")) && fsops_vault_holds(Q("/b2")) && fsops_vault_file_in(Q("/b2")) && !fsops_vault(Q("/b2/x")) && !fsops_vault(Q("/b2/deep/x")));
+    }
+    static const char *const part[] = { "share", "lordos", "vault", "in", "x", "docs", "k", "deep", "v.kdbx", "V.KDBX", "v.kdbx.old", "other", "ln", "hard", "b1", "b2", "b3", ".local", "new", "..", "." };
+    int open_fd = -1, yes = 0, differ = 0, n = 0;
+    for (int i = 0; i < 60000; i++) {
+        if (i % 1000 == 999) {                               /* something moves; what is known is looked at again */
+            int k = (int)(rnd() % 5);
+            if (k == 0) { if (rename(Q("/share/lordos/vault"), Q2("/other/moved"))) { rename(Q("/other/moved"), Q2("/share/lordos/vault")); } }
+            else if (k == 1) { if (rename(Q("/docs/k"), Q2("/docs/k2"))) rename(Q("/docs/k2"), Q2("/docs/k")); }
+            else if (k == 2) { fsops_vault_open(-1); if (open_fd >= 0) close(open_fd); open_fd = open(Q("/share/lordos/vault"), O_PATH | O_DIRECTORY | O_CLOEXEC); if (open_fd >= 0) fsops_vault_open(open_fd); }
+            else if (k == 3) fsops_test_fold = !fsops_test_fold;
+            else { unlink(Q("/.local/share")); CHECK(!symlink(rnd() % 2 ? Q("/share") : Q("/other"), Q2("/.local/share"))); }
+            fsops_protect_file(FSOPS_PF_VAULT, v);
+        }
+        size_t l = (size_t)snprintf(a, sizeof a, "%s", q);
+        for (int k = (int)(rnd() % 6) + 1; k > 0; k--) l += (size_t)snprintf(a + l, sizeof a - l, "/%s", rnd() % 8 ? part[rnd() % (sizeof part / sizeof *part)] : "moved");
+        fsops_test_mode = 0;
+        int quick = fsops_vault(a) | fsops_vault_holds(a) << 1;
+        fsops_test_mode = 2;
+        fsops_protect_file(FSOPS_PF_VAULT, v);               /* nothing kept from the quick one */
+        int walk = fsops_vault(a) | fsops_vault_holds(a) << 1;
+        n++;
+        yes += walk != 0;
+        if (quick != walk) { if (differ++ < 5) fprintf(stderr, "  %s: %d, and %d looking at everything\n", a, quick, walk); }
+        if (rnd() % 3 == 0) fsops_protect_file(FSOPS_PF_VAULT, v);
+    }
+    fsops_test_mode = fsops_test_fold = 0;
+    CHECK(!differ && yes > n / 20 && yes < n);
+    printf("  the vault, quick against looking at everything: %d paths%s, %d of the vault, %d differ\n", n, ns ? " with bind mounts" : "", yes, differ);
+
+    /* What it costs, against the texts alone (what it was before the vault was known by what it is). It is asked for every
+     * file of a copy: at 50 us instead of 1.4 fsasync.c's queue filled up. The best of many rounds, in the same run. */
+    static char one[2000][700], across[2000][700];
+    mkdir(Q("/many"), 0700);
+    for (int i = 0; i < 2000; i++) {
+        snprintf(one[i], sizeof one[i], "%s/many/f%d", q, i);
+        snprintf(across[i], sizeof across[i], "%s/many/d%d", q, i % 200); mkdir(across[i], 0700);
+        snprintf(across[i], sizeof across[i], "%s/many/d%d/f%d", q, i * 7 % 200, i);
+        int f = open(one[i], O_CREAT | O_WRONLY, 0600); if (f >= 0) close(f);
+    }
+    for (int i = 0; i < 2000; i++) { int f = open(across[i], O_CREAT | O_WRONLY, 0600); if (f >= 0) close(f); }
+    for (int vault = 0; vault < 2; vault++) {
+        char bare[700];
+        snprintf(bare, sizeof bare, "%s/many", q);           /* a home without a vault, and one with it */
+        fsops_protect_file(FSOPS_PF_VAULT, vault ? v : "");
+        fsops_vault_open(-1);
+        fsops_init(vault ? q : bare, "nadie");
+        double best[2][4];
+        for (int m = 0; m < 2; m++) for (int k = 0; k < 4; k++) best[m][k] = 1e9;
+        for (int r = 0; r < 60; r++) for (int k = 0; k < 4; k++) for (int m = 0; m < 2; m++) {
+            struct timespec t0, t1;
+            int hits = 0;
+            fsops_test_mode = m;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            for (int i = 0; i < 2000; i++) { const char *f = k & 1 ? across[i] : one[i]; hits += k & 2 ? fsops_protected_below(f) : fsops_protected(f); }
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            double us = ((double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec)) / 2e6;
+            if (us < best[m][k]) best[m][k] = us;
+            CHECK(!hits);
+        }
+        fsops_test_mode = 0;
+        printf("  %s: texts %.2f %.2f %.2f %.2f us; whole %.2f %.2f %.2f %.2f us (one folder, across; the same below)\n", vault ? "with a vault" : "without one", best[1][0], best[1][1], best[1][2], best[1][3], best[0][0], best[0][1], best[0][2], best[0][3]);
+        for (int k = 0; k < 4; k++) CHECK(best[0][k] < best[1][k] * (k == 1 ? 6 : 4) + 0.5);
+    }
+    if (open_fd >= 0) close(open_fd);
+#undef Q
+#undef Q2
+}
+/* in a process of its own: before any thread, and the namespace ends with it */
+static void vault_quick_child(void) {
+    int st = 0;
+    fflush(NULL);
+    pid_t p = fork();
+    if (!p) { checks = fails = 0; vault_quick(); fflush(NULL); _exit(fails ? 1 : 0); }
+    CHECK(p > 0 && waitpid(p, &st, 0) == p && WIFEXITED(st) && !WEXITSTATUS(st));
+}
+
 int main(void) {
     test_remote_child();
     test_mount_type();
     test_marks();
     snprintf(H, sizeof H, "/tmp/fsops-test-%d", (int)getpid());
     mkdir(H, 0755);
+    vault_quick_child();
     fsops_init(H, "nadie");
     char a[512], b[512], err[256];
 

@@ -1096,5 +1096,7 @@
   "android.microgFailed": "microG کی ترتیب تبدیل نہیں ہو سکی",
   "android.leftovers": "اسی نمبر والے پچھلے اکاؤنٹ کا چھوڑا ہوا Android ڈیٹا ابھی ہٹایا نہیں جا سکا؛ تب تک Android بند رہے گا",
   "android.microgUnavailable": "microG ابھی اس LordOS پر انسٹال نہیں ہو سکتا",
-  "android.microgGapps": "جب تک Android میں Google Play انسٹال ہے microG استعمال نہیں ہو سکتا"
+  "android.microgGapps": "جب تک Android میں Google Play انسٹال ہے microG استعمال نہیں ہو سکتا",
+  "fs.vaultLeftOut": "فولڈر آپ کے ”پاس ورڈز“ والے والٹ کے بغیر کاپی ہوا۔ والٹ کی نقل بنانے کے لیے ”پاس ورڈز“ میں ”برآمد کریں“ استعمال کریں۔",
+  "vm.shareVault": "اس فولڈر میں آپ کا ”پاس ورڈز“ والا والٹ ہے۔ کوئی مشین اسے نہیں دیکھ سکتی: ایسا فولڈر شیئر کریں جس میں یہ نہ ہو۔"
 }

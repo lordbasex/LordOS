@@ -240,7 +240,8 @@ static void same_everywhere(int who, int after_ok, int forget) {
     size_t cn = 0;
     char wp[80];
     uint8_t *c = own_read(own_path(V->k->id, "ways", wp, sizeof wp), &cn);
-    ok(!c || (cn == dn + WHEAD && !memcmp(c + WHEAD, db, dn)), "and in our copy");
+    /* or the one from before a way was added, of the same ring key: it is used only if the file loses its own, and written again at the next save */
+    ok(!c || (cn == dn + WHEAD && !memcmp(c + WHEAD, db, dn)) || (after_ok && !forget && cn >= WHEAD + 17 && dn >= 17 && !memcmp(c + WHEAD + 1, db + 1, 16)), "and in our copy");
     free(c);
     if (after_ok && forget) {
         DIR *d = opendir(own("kept"));
@@ -263,6 +264,7 @@ static void goes_on(int who) {
 static int count, at;
 static char where[64];
 static int step_fail(const char *w) { if (++count != at) return 0; snprintf(where, sizeof where, "%.60s", w); return 1; }
+static int stuck;                                            /* children that never got to run: the test's own forks of a process with threads */
 static int pcount, pat, pmode;
 static uint8_t *theirs; static size_t theirs_n;
 static void outside_write(void) {
@@ -394,9 +396,10 @@ static int test_change(const Change *c) {
         vault_up();
         fflush(stdout);
         pid_t p = fork();
-        if (!p) { server_up(); const char *u = unlock_old(); if (!good_(u)) _exit(2);                    /* a process with threads doesn't always fork well: again, not the end */ c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
+        if (!p) { alarm(120); server_up(); const char *u = unlock_old(); if (!good_(u)) _exit(2);                    /* a process with threads doesn't always fork well: again, not the end */ c->prep(); pcount = 0; vplace_step = place_fail; const char *q = run(c); if (!good_(q)) printf("    in the one to kill: %s after %d steps\n", q, pcount); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
+        if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { ok(++stuck < 20, "not stuck"); if (stuck < 20) pat--; continue; }     /* a lock some other thread had when it was copied: once more */
         if (WEXITSTATUS(st) == 2) { ok(++again < 20, "it opens before it is killed"); if (again < 20) pat--; continue; }
         if (WEXITSTATUS(st)) break;
         n5++;
@@ -652,9 +655,10 @@ static void test_copies(void) {
         if (pmode == 3) {
             fflush(stdout);
             pid_t p = fork();
-            if (!p) { server_up(); pcount = 0; vplace_step = place_fail; unlock_old(); _exit(1); }
+            if (!p) { alarm(120); server_up(); pcount = 0; vplace_step = place_fail; unlock_old(); _exit(1); }
             int st = 0;
             waitpid(p, &st, 0);
+            if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { ok(++stuck < 20, "not stuck"); if (stuck < 20) pat--; continue; }     /* a lock some other thread had when it was copied: once more */
             if (WEXITSTATUS(st)) break;
             n4++;
         } else {
@@ -983,9 +987,10 @@ static void test_convert(void) {
         lv_up();
         fflush(stdout);
         pid_t p = fork();
-        if (!p) { server_up(); conv_prep(); pcount = 0; vplace_step = place_fail; conv_run(); _exit(1); }
+        if (!p) { alarm(120); server_up(); conv_prep(); pcount = 0; vplace_step = place_fail; conv_run(); _exit(1); }
         int st = 0;
         waitpid(p, &st, 0);
+        if (WIFSIGNALED(st) && WTERMSIG(st) == SIGALRM) { ok(++stuck < 20, "not stuck"); if (stuck < 20) pat--; continue; }     /* a lock some other thread had when it was copied: once more */
         if (WEXITSTATUS(st)) break;
         n5++;
         snprintf(ctx, sizeof ctx, "convert; killed at %d", pat);
