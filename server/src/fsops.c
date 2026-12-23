@@ -23,6 +23,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <sys/vfs.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <pwd.h>
@@ -74,12 +75,14 @@ static void vault_place(void) {
     }
 }
 
+static void vault_forget(void);
 void fsops_init(const char *h, const char *user) {
     pathf(home, sizeof home, "%s", h);
     pathf(remote_root, sizeof remote_root, "%s/.local/share/lordos/remote", home);
     pathf(media1, sizeof media1, "/media/%s", user && *user ? user : "-");
     pathf(media2, sizeof media2, "/run/media/%s", user && *user ? user : "-");
     vault_place();
+    vault_forget();
 }
 
 static int under(const char *p, const char *root) {
@@ -87,6 +90,8 @@ static int under(const char *p, const char *root) {
     return n > 1 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/');
 }
 
+/* the Passwords vault is out of every root: lord-vault's and vault/vplace.c's alone */
+int fsops_allowed(const char *real) { return (under(real, home) || under(real, media1) || under(real, media2)) && !fsops_vault(real); }
 const char *fsops_home(void) { return home; }
 
 /* Reading only (0.8.5, Files → This computer): the whole tree as the session user, so the system's
@@ -103,20 +108,231 @@ static int family_match(const char *real, const char *file) {
     return n && !strncmp(real, file, n) && (real[n] == 0 || real[n] == '.');
 }
 
-/* the Passwords vault, wherever it is, and the folder of the ones LordOS keeps: only lord-vault and vault/vplace.c */
-int fsops_vault(const char *real) {
-    char p[PATH_MAX + 64];
-    pathf(p, sizeof p, "%s%s", home, "/.local/share/lordos/vault");
-    return family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD)) || (home[0] && under(real, p));
-}
-
-int fsops_allowed(const char *real) { return (under(real, home) || under(real, media1) || under(real, media2)) && !fsops_vault(real); }
-
 /* Hands' action log folder where it really is (handslog_dir_real): with ~/.local or ~/.local/state a link to another
  * disk the lexical path below doesn't match what realpath gave lord.fs */
 static char hands_real[PATH_MAX];
 void fsops_protect_hands(const char *real) {
     if (!real || real[0] != '/' || snprintf(hands_real, sizeof hands_real, "%s", real) >= (int)sizeof hands_real) hands_real[0] = 0;
+}
+
+/* ---- is this the Passwords vault, or does it hold it? ----
+ * The one answer every gate asks for (docs/PASSWORDS-KDBX.md 6.4 lists them; AGENTS.md "Passwords on a .kdbx", K3). Three
+ * things are the vault: the file where the person keeps it, with its family ("v.kdbx.lordos-tmp"); the one from before a
+ * conversion; and the folder of the vaults LordOS keeps, whole. They are recognised by what they are, device and inode, and
+ * by text too: a FAT, exFAT or NTFS disk opens V.KDBX for v.kdbx, a hard link or a bind mount gives a file another path,
+ * and ~/.local may be a link to another disk.
+ *   Nothing is remembered from the start of the process: each question looks at where things are now (at most every 50 ms,
+ * and always while the folder isn't there), so a disk mounted later or a link changed while running count; and the folder
+ * lord-vault has open goes on counting wherever the link points afterwards (fsops_vault_open). A link to a disk that isn't
+ * there protects the place it names. A path that can't be followed (a loop) protects any ".../lordos/vault". Every thread
+ * asks (fsasync.c's workers): vmu. */
+#define VAULT_DIR "/.local/share/lordos/vault"
+#define VAULT_UP 48
+typedef struct { dev_t dev; ino_t ino; } Id;
+typedef struct { char path[PATH_MAX]; Id up[VAULT_UP]; int n, there; } Place;     /* up[0]: the folder itself, when it is there; then the ones above */
+/* the file, and the one from before: itself (file), the folder it is in and the ones above (in.up), and whether names there
+ * don't tell upper from lower case (fold) */
+typedef struct { Place in; Id file; int has, fold; char name[NAME_MAX + 1]; } Filed;
+static struct { Place now, open; Filed f[2]; int lost; double at; } vault;
+static pthread_mutex_t vmu = PTHREAD_MUTEX_INITIALIZER;
+
+/* another home, perhaps: where the path leads is looked at again. The folder that is open stays (a new theme calls
+ * fsops_init again with lord-vault running) */
+static void vault_forget(void) { pthread_mutex_lock(&vmu); vault.now.there = 0; pthread_mutex_unlock(&vmu); }
+static double coarse(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC_COARSE, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
+static int id_same(const Id *a, const Id *b) { return a->ino == b->ino && a->dev == b->dev; }
+
+/* the identities of dir (o[0], *there) and of the folders above it */
+static int ids_up(const char *dir, Id *o, int max, int *there) {
+    char p[PATH_MAX];
+    int n = 0;
+    if (there) *there = 0;
+    pathf(p, sizeof p, "%s", dir);
+    for (int first = 1; p[0] && n < max; first = 0) {
+        struct stat st;
+        if (!stat(p, &st)) { o[n].dev = st.st_dev; o[n++].ino = st.st_ino; if (first && there) *there = 1; }
+        char *s = strrchr(p, '/');
+        if (!s || s == p) break;
+        *s = 0;
+    }
+    return n;
+}
+
+/* What a path is: its own identity (*there) and those of the folders above it. A path on a Cloud account or a network share
+ * isn't touched (n 0): lord.fs promises not to make the interface wait for a server (fsops_remote_path), and the vaults
+ * are never on one. The folders above are kept while the questions stay in one folder, for 50 ms. */
+static int what_is(const char *real, Id *me, int *there, Id *up) {
+    static _Thread_local char last[PATH_MAX];
+    static _Thread_local Id ids[VAULT_UP];
+    static _Thread_local int n, remote;
+    static _Thread_local double at;
+    char d[PATH_MAX];
+    struct stat st;
+    double t = coarse();
+    *there = 0;
+    pathf(d, sizeof d, "%s", real);
+    char *s = strrchr(d, '/');
+    if (!s) return 0;
+    if (s == d) s++;
+    *s = 0;
+    if (strcmp(d, last) || t - at >= 0.05 || t < at) {
+        remote = fsops_remote_path(real);
+        n = remote ? 0 : ids_up(d, ids, VAULT_UP, NULL);
+        pathf(last, sizeof last, "%s", d);
+        at = t;
+    }
+    if (!remote && !stat(real, &st)) { me->dev = st.st_dev; me->ino = st.st_ino; *there = 1; }
+    if (up) memcpy(up, ids, sizeof *up * (size_t)n);
+    return n;
+}
+
+/* p with every link on its way followed by hand, so that what doesn't exist (yet) has a path all the same. 0, or -1: a
+ * loop, or too long */
+static int follow(const char *p, char *out, size_t n) {
+    char todo[PATH_MAX * 2], done[PATH_MAX] = "";
+    int links = 0;
+    if (snprintf(todo, sizeof todo, "%s", p) >= (int)sizeof todo) return -1;
+    for (char *c = todo; *c;) {
+        while (*c == '/') c++;
+        size_t l = strcspn(c, "/");
+        if (!l) break;
+        char part[NAME_MAX + 1], at[PATH_MAX], to[PATH_MAX], rest[PATH_MAX * 2];
+        if (l >= sizeof part) return -1;
+        memcpy(part, c, l);
+        part[l] = 0;
+        c += l;
+        if (!strcmp(part, ".")) continue;
+        if (!strcmp(part, "..")) { char *s = strrchr(done, '/'); if (s) *s = 0; continue; }
+        if (snprintf(at, sizeof at, "%s/%s", done, part) >= (int)sizeof at) return -1;
+        ssize_t k = readlink(at, to, sizeof to - 1);
+        if (k < 0) { memcpy(done, at, sizeof done); continue; }
+        to[k] = 0;
+        if (++links > 40 || snprintf(rest, sizeof rest, "%s%s", to, c) >= (int)sizeof rest) return -1;
+        if (to[0] == '/') done[0] = 0;
+        memcpy(todo, rest, sizeof todo);
+        c = todo;
+    }
+    return snprintf(out, n, "%s", done[0] ? done : "/") >= (int)n ? -1 : 0;
+}
+
+#ifdef FSOPS_TEST
+int fsops_test_fold;
+#endif
+static int folds(const char *dir) {
+    struct statfs f;
+#ifdef FSOPS_TEST
+    if (fsops_test_fold) return 1;
+#endif
+    if (statfs(dir, &f)) return 0;
+    unsigned long t = (unsigned long)f.f_type & 0xffffffff;
+    return t == 0x4d44 /* vfat */ || t == 0x2011bab0 /* exfat */ || t == 0x5346544e || t == 0x7366746e /* ntfs, ntfs3 */ || t == 0x65735546 /* fuseblk: ntfs-3g */;
+}
+
+/* a name of the family of base ("v.kdbx", "v.kdbx.lordos-tmp"); fold: upper and lower case alike, and any letter that
+ * isn't ASCII taken as alike too, since each file system has its own idea of those */
+static int family_name(const char *name, const char *base, int fold) {
+    for (; *base; name++, base++) {
+        unsigned char a = (unsigned char)*name, b = (unsigned char)*base;
+        if (a == b) continue;
+        if (!fold || !a) return 0;
+        if (a >= 0x80 && b >= 0x80) continue;
+        if (tolower(a) != tolower(b)) return 0;
+    }
+    return !*name || *name == '.';
+}
+
+/* with vmu held */
+static void vault_look(void) {
+    double t = coarse();
+    char p[PATH_MAX + 64];
+    if (vault.now.there && !vault.lost && t - vault.at < 0.05 && t >= vault.at) return;
+    vault.at = t;
+    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    vault.lost = home[0] && follow(p, vault.now.path, sizeof vault.now.path);
+    if (!home[0] || vault.lost) vault.now.path[0] = 0;
+    vault.now.n = ids_up(vault.now.path, vault.now.up, VAULT_UP, &vault.now.there);
+    for (int k = 0; k < 2; k++) {
+        Filed *f = &vault.f[k];
+        char d[PATH_MAX];
+        struct stat st;
+        pathf(d, sizeof d, "%s", PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT));
+        f->has = d[0] && !stat(d, &st) && S_ISREG(st.st_mode);
+        if (f->has) { f->file.dev = st.st_dev; f->file.ino = st.st_ino; }
+        char *s = strrchr(d, '/');
+        f->in.path[0] = f->name[0] = 0;
+        f->in.n = f->in.there = f->fold = 0;
+        if (!s) continue;
+        *s = 0;
+        snprintf(f->name, sizeof f->name, "%.*s", NAME_MAX, s + 1);
+        pathf(f->in.path, sizeof f->in.path, "%s", d[0] ? d : "/");
+        f->in.n = ids_up(f->in.path, f->in.up, VAULT_UP, &f->in.there);
+        f->fold = folds(f->in.path);
+    }
+}
+
+/* lord-server has just opened the folder it gives lord-vault (vault/vclient.c, before it starts): this one is protected
+ * for as long as that descriptor is in use, whatever the path leads to later. -1: none */
+void fsops_vault_open(int dirfd) {
+    char l[64], r[PATH_MAX] = "";
+    struct stat st;
+    ssize_t n = -1;
+    if (dirfd >= 0 && !fstat(dirfd, &st)) { snprintf(l, sizeof l, "/proc/self/fd/%d", dirfd); n = readlink(l, r, sizeof r - 1); }
+    r[n > 0 ? n : 0] = 0;
+    pthread_mutex_lock(&vmu);
+    memset(&vault.open, 0, sizeof vault.open);
+    if (dirfd >= 0) {
+        if (r[0] == '/') { pathf(vault.open.path, sizeof vault.open.path, "%s", r); vault.open.n = ids_up(r, vault.open.up, VAULT_UP, NULL); }
+        if (!vault.open.n) vault.open.n = 1;
+        if (!fstat(dirfd, &st)) { vault.open.up[0].dev = st.st_dev; vault.open.up[0].ino = st.st_ino; vault.open.there = 1; }
+    }
+    pthread_mutex_unlock(&vmu);
+}
+
+int fsops_vault(const char *real) {
+    char p[PATH_MAX + 64];
+    Id up[VAULT_UP], me;
+    int there;
+    if (!real || !home[0]) return 0;
+    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    if (under(real, p) || family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD))) return 1;
+    int n = what_is(real, &me, &there, up), hit = 0;
+    pthread_mutex_lock(&vmu);
+    vault_look();
+    const Place *w[2] = { &vault.now, &vault.open };
+    for (int k = 0; k < 2 && !hit; k++) {
+        hit = (w[k]->path[0] && under(real, w[k]->path)) || (there && w[k]->there && id_same(&me, &w[k]->up[0]));
+        for (int i = 0; i < n && !hit && w[k]->there; i++) hit = id_same(&up[i], &w[k]->up[0]);
+    }
+    for (int k = 0; k < 2 && !hit; k++) {
+        const Filed *f = &vault.f[k];
+        const char *b = strrchr(real, '/');
+        hit = (f->has && there && id_same(&me, &f->file)) || (f->in.there && n && id_same(&up[0], &f->in.up[0]) && b && family_name(b + 1, f->name, f->fold));
+    }
+    for (const char *s = real; vault.lost && !hit && (s = strstr(s, "/lordos/vault")); s++) hit = !s[13] || s[13] == '/';
+    pthread_mutex_unlock(&vmu);
+    return hit;
+}
+
+int fsops_vault_holds(const char *real) {
+    char p[PATH_MAX + 64];
+    Id me;
+    if (!real || !home[0]) return 0;
+    pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
+    const char *t[3] = { p, PFILE(FSOPS_PF_VAULT), PFILE(FSOPS_PF_VAULT_OLD) };
+    for (int i = 0; i < 3; i++) if (t[i][0] && strcmp(t[i], real) && (under(t[i], real) || !strcmp(real, "/"))) return 1;
+    int there, hit = 0;
+    what_is(real, &me, &there, NULL);
+    pthread_mutex_lock(&vmu);
+    vault_look();
+    const Place *w[2] = { &vault.now, &vault.open };
+    for (int k = 0; k < 2 && !hit; k++) {
+        hit = w[k]->path[0] && strcmp(w[k]->path, real) && under(w[k]->path, real);
+        for (int i = w[k]->there; i < w[k]->n && !hit && there; i++) hit = id_same(&me, &w[k]->up[i]);
+    }
+    for (int k = 0; k < 2 && !hit && there; k++) for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
+    if (vault.lost && !hit) { size_t l = strlen(real); hit = l >= 7 && !strcmp(real + l - 7, "/lordos"); }
+    pthread_mutex_unlock(&vmu);
+    return hit;
 }
 
 int fsops_readable(const char *real) {
@@ -144,7 +360,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
                                            "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
                                            "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
-                                           "/.local/share/lordos/vault",    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
+                                           VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
                                            "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
                                            "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
                                            "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */
@@ -170,6 +386,7 @@ void fsops_protect_file(int slot, const char *real) {
     char *b = pbuf[slot][!pcur[slot]];
     if (!real || snprintf(b, PATH_MAX, "%s", real) >= PATH_MAX) b[0] = 0;
     pcur[slot] = !pcur[slot];
+    if (slot == FSOPS_PF_VAULT || slot == FSOPS_PF_VAULT_OLD) vault_forget();
 }
 
 /* real is one of the protected files or of its family */
@@ -181,6 +398,7 @@ static int pfile_match(const char *real) {
 int fsops_protected(const char *real) {
     if (pfile_match(real)) return 1;
     if (hands_real[0] && under(real, hands_real)) return 1;
+    if (fsops_vault(real)) return 1;
     for (int i = 0; protect[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, protect[i]);
@@ -231,6 +449,7 @@ int fsops_protected_resolved(const char *real) {
 /* Is a protected path strictly below real? (Cleaner's rule table: a rule's root must not hold one.) */
 int fsops_protected_below(const char *real) {
     if (hands_real[0] && strcmp(hands_real, real) && under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
+    if (fsops_vault_holds(real)) return 1;
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
         if (PFILE(i)[0] && strcmp(PFILE(i), real) && under(PFILE(i), real)) return 1;
     for (int i = 0; protect[i]; i++) {
@@ -548,6 +767,7 @@ static int copy_tree(const char *s, const char *d, FsJob *j, Pool *p, int depth)
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         return symlink(t, d);
     }
+    if (fsops_vault(s)) { __atomic_fetch_add(&j->left_out, 1, __ATOMIC_RELAXED); return 0; }     /* the rest is copied, and it is said at the end */
     if (S_ISREG(st.st_mode)) {
         __atomic_fetch_add(&j->files, 1, __ATOMIC_RELAXED);
         if (depth > 0 && (uint64_t)st.st_size <= POOL_SMALL) {
@@ -615,7 +835,7 @@ static void *job_main(void *arg) {
     Pool pool;
     pool_init(&pool, j, j->check ? 1 : POOL_THREADS);   /* a Cloud account or a network share: one file at a time */
     pool_stop = &pool.err;
-    int r = copy_tree(j->src, j->dst, j, &pool, 0);
+    int r = fsops_vault(j->src) ? (errno = EPERM, -1) : copy_tree(j->src, j->dst, j, &pool, 0);
     pool_stop = NULL;
     int e = pool_finish(&pool, r ? (errno ? errno : EIO) : 0);   /* every worker joined before anything is removed */
     if (e) {
@@ -624,6 +844,9 @@ static void *job_main(void *arg) {
         j->failed = 1;
     } else if (j->move && rm_tree_patient(j->src)) {
         lerr_set(j->error, sizeof j->error, "fs.moveRemoveFailed", "errno", lerr_errno(errno), NULL);
+        j->failed = 1;
+    } else if (__atomic_load_n(&j->left_out, __ATOMIC_RELAXED)) {
+        seterr(j->error, sizeof j->error, "fs.vaultLeftOut");     /* everything else is there, and stays */
         j->failed = 1;
     }
     __atomic_store_n(&j->done, 1, __ATOMIC_RELEASE);
@@ -1420,6 +1643,8 @@ int fsops_resolve_readable(const char *path, char *out, int *down) {
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down) {
     char full[PATH_MAX * 2];
     if (down) *down = 0;
+    if (n) out[0] = 0;
+    if (dir && dn) dir[0] = 0;
     full_of(path, full, sizeof full);
     size_t len = strlen(full);
     while (len > 1 && full[len - 1] == '/') full[--len] = 0;
@@ -1432,11 +1657,14 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     int d = fsops_share_down(full);
     if (down) *down = d;
     if (d || !realpath(full[0] ? full : "/", rdir)) return -1;
-    if (!fsops_allowed(rdir)) return fsops_vault(rdir) ? -2 : -1;
-    if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) return -1;
-    if (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) return -1;
-    if (fsops_protected(out)) return -2;
-    return 0;
+    int vault = fsops_vault(rdir);                           /* a folder inside a root that isn't one for anybody: protected, not outside */
+    if (!vault && !fsops_allowed(rdir)) return -1;
+    if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n || (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn)) {
+        if (n) out[0] = 0;
+        if (dir && dn) dir[0] = 0;
+        return -1;
+    }
+    return vault || fsops_protected(out) ? -2 : 0;
 }
 
 int fsops_name_too_long(const char *path) {
@@ -1474,12 +1702,14 @@ int fsops_resolve_stat(const char *path, char *target, size_t n, int *down) {
 }
 
 /* lord.fs.copy's source (never a move's): in the writable roots as fsops_resolve_target says (0, or -2 for a protected
- * one, which a copy may still read), and outside them only a regular file where reading is allowed (1): what a Linux
+ * one, which a copy may still read; -3 for the Passwords vault, which it may not; a folder that holds it is copied
+ * without it, and the job says so), and outside them only a regular file where reading is allowed (1): what a Linux
  * app hands over in a drag or a copy, such as the message Thunderbird writes to /tmp for a drop (GitHub #188). Its
  * folder is resolved and its own name kept, so a link is refused, not followed; a folder outside the roots is refused
  * too, so a copy never walks into a mount below it that reading leaves out (/proc, /run). -1 refused. */
 int fsops_resolve_copy_source(const char *path, char *out, size_t n, int *down) {
     int r = fsops_resolve_target(path, out, n, NULL, 0, down);
+    if (r != -1 && fsops_vault(out)) { out[0] = 0; return -3; }
     if (r != -1 || (down && *down)) return r;
     struct stat st;
     if (fsops_resolve_stat(path, out, n, down) != 1 || lstat(out, &st) || !S_ISREG(st.st_mode)) return -1;

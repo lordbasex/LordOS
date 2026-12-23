@@ -14,7 +14,9 @@ int  fsops_allowed(const char *real);          /* already resolved path (realpat
  * share that stopped answering. Doesn't touch the path itself and waits under a second. */
 int fsops_share_fs(const char *fstype);
 int fsops_share_down(const char *path);
-int  fsops_vault(const char *real);            /* the Passwords vault, or in the folder of the ones LordOS keeps */
+int  fsops_vault(const char *real);            /* is it the Passwords vault (its family, another name of it, or in the folder of the ones LordOS keeps)? */
+int  fsops_vault_holds(const char *real);      /* a folder that holds it, at any depth */
+void fsops_vault_open(int dirfd);              /* the folder lord-vault is about to get; -1: none */
 int  fsops_readable(const char *real);         /* (0.8.5) read-only: the whole tree but /proc, /sys, /dev, /run */
 int  fsops_protected(const char *real);        /* folders JS does not write to (launcher, apps, settings) */
 int  fsops_protected_below(const char *real);  /* a protected path lies strictly below real (rule tables) */
@@ -43,6 +45,7 @@ int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
 #define FSJOB_MAX 8
 typedef struct {
     int id, used, move, done, failed, cancel;
+    int left_out;                     /* the Passwords vault was in what was copied, and wasn't copied (error fs.vaultLeftOut) */
     int try_rename;                 /* a move on a slow mount: the rename is tried on the job's thread, not the caller's */
     int check;                      /* on a slow mount: the source's and the destination's lstat on the job's thread too */
     char src[4096], dst[4096];

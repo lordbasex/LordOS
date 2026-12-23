@@ -625,6 +625,33 @@ int main(void) {
     path(a, ".config/lordos/machines-transfer.json.tmp");
     CHECK(fsops_protected(a));
 
+    /* the vaults' folder reached through a link (~/.local/share moved to another disk): lord.fs works on the real path,
+     * which the text of the protected one doesn't match */
+    {
+        char h2[300], keep[512];
+        snprintf(keep, sizeof keep, "%s", H);
+        snprintf(h2, sizeof h2, "%.280s/linked-home", H);
+        mkdir(h2, 0700);
+        static const char *const made[] = { "/.local", "/disk", "/disk/share", "/disk/share/lordos", "/disk/share/lordos/vault", NULL };
+        for (int i = 0; made[i]; i++) { snprintf(a, sizeof a, "%s%s", h2, made[i]); mkdir(a, 0700); }
+        snprintf(a, sizeof a, "%s/disk/share", h2);
+        snprintf(b, sizeof b, "%s/.local/share", h2);
+        CHECK(!symlink(a, b));
+        fsops_init(h2, "x");
+        char t2[1024], d2[1024];
+        int down;
+        snprintf(a, sizeof a, "%s/.local/share/lordos/vault/contrasenas.lvault", h2);
+        CHECK(fsops_resolve_target(a, t2, sizeof t2, d2, sizeof d2, &down) == -2);
+        CHECK(fsops_protected(t2) && strstr(t2, "/disk/share/lordos/vault/"));
+        snprintf(a, sizeof a, "%s/disk/share/lordos", h2);
+        CHECK(fsops_protected_below(a) && !fsops_protected(a));
+        snprintf(b, sizeof b, "%s/disk/moved", h2);
+        CHECK(fsops_rename(a, b, err, sizeof err) == -1 && !strncmp(err, "fs.protected", 12));
+        snprintf(a, sizeof a, "%s/disk/share/lordos/other", h2);
+        CHECK(!fsops_protected(a));
+        fsops_init(keep, "nadie");
+    }
+
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
      * the protected path with it, or bring a crafted one in */
     static const char *const dirs[] = { ".config", ".config/lordos", ".config/plain", ".local", ".local/share", ".local/share/lordos",

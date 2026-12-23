@@ -644,7 +644,7 @@ static int path_under(const char *path, const char *dir) {
 }
 
 static int grant_ok(const char *path) {
-    if (fsops_protected(path)) return 0;
+    if (fsops_protected(path) || fsops_vault_holds(path)) return 0;      /* with the Passwords vault in it: not even to read */
     const char *h = getenv("HOME");
     char home[PATH_MAX], full[PATH_MAX + 64];
     if (!h || !realpath(h, home)) return 0;
