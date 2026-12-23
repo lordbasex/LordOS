@@ -5647,7 +5647,8 @@ unsigned wl_new_content(void) {
 
 /* Direct scanout: the fullscreen window has a dmabuf the size of the output, there are no
  * menus on top, the safety band draws nothing over it (the privacy pill, Hands' banner, a prompt: composed while one
- * shows) and the cursor does not need to be drawn (cursor plane or hidden). */
+ * shows) and the cursor does not need to be drawn (cursor plane or hidden). A buffer the driver refuses is composed:
+ * then scanout_done is never called, and the reference taken for the screen is given back here. */
 static void scanout_done(void *data) {
     Dmabuf *d = data;
     d->scanned = 0;
