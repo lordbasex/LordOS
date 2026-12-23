@@ -303,6 +303,13 @@ export * as imageEdit from './imageeditmodel.js';   // the image editor's math (
 export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKAGES, enhancedName, imageMenu } from './upscale.js';   // Real-ESRGAN (lord-upscale; docs/AI.md "Image")
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
+// safes (docs/ENCRYPTED-DISKS.md): in no release yet; without lord.safe, safesAvailable() is false and nothing shows
+export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safesListed, useSafeRows, askSafe } from './safe.js';
+export { SafeSheets, SafePrompt, safeMenu } from './safesheets.jsx';
+export { SafeGlyph, SafeIcon, LockGlyph } from './fileglyphs.jsx';
+import { SafePrompt } from './safesheets.jsx';
+import { startSafes } from './safe.js';
+export * as safeModel from './safemodel.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';
 export { parseSmartctl, prettyAttrName, ATTR_KEYS, HEALTH_RANK } from './smartparse.js';
@@ -669,6 +676,7 @@ export function startShell(element) {
   startMail();                          // new-mail notifications and passwords on demand (docs/MAIL.md)
   startReminders();                     // calendar and reminder alarms, with the apps closed
   startAndroidReceived();               // files Android apps shared with LordOS: "Show in Files" (androidreceived.js)
+  startSafes();                         // safes: what is open, and the list Passwords shows (safe.js; nothing without lord.safe)
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
@@ -761,7 +769,7 @@ export function LocaleRoot({ children }) {
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay, MaximizeMenu),
-    at('modal', PrintDialog, RestorePrompt, FirstStart),
+    at('modal', SafePrompt, PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, HandsApprove, HandsConfirm, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor, AlmaPanel),

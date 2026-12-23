@@ -99,6 +99,33 @@ is then in memory while the computer sleeps, and the notice says it.
 - Off at first, because then whoever opens Passwords opens the safe too.
 - The password goes from `lord-vault` to `lord-vault`: it never crosses JavaScript.
 
+### 4.5 The screens, as written (in development, shown by no release)
+
+The screens and the rules are written against a stand-in; the natives are not. Without them none of it shows.
+
+| Piece | Where |
+|---|---|
+| The rules: names, places, sizes, states, the sidebar's list, 4.3, ways to open, errors | `sdk/safemodel.js` (`tests/safe_model_test.mjs`) |
+| **The native calls**: names, arguments, answers, error codes | `sdk/safe.js`, top of the file |
+| The sheets | `sdk/safesheets.jsx`; Files draws them over its window |
+| Passwords → Safes | `apps/passwords/Safes.jsx`: it lists and asks; the **desktop** draws the sheet (`SafePrompt`) |
+| The stand-in, which encrypts nothing | `sdk/safestandin.js`, only in a build with `LORD_SAFES_STANDIN=1` (`tests/safe_release_test.mjs`) |
+| Checks and pictures | `tests/safes_files_scene.mjs`; `tests/app_scene_headless.sh safes_scene` |
+
+What was decided while writing them:
+
+- **Passwords, PINs and a typed recovery key only go in secret fields**, with no ordinary field to fall back to. So they can't be
+  typed from a remote desktop or with the on-screen keyboard: the sheet says so. A plugged-in security key still works.
+- **Changing how a safe opens asks for one of the ways that stay**, because the key of an open safe is only in the kernel.
+- **"The last way can't be removed" doesn't count the recovery key.** That one is replaced, never removed.
+- **Cloud folders are refused**, as section 6.2 says. Section 9's "Files says so when a safe is made in a cloud folder"
+  is that refusal; a file moved there later is not covered yet.
+- **Closing with something in use** names the program and the file on the sheet. The notice after a sleep or a lock names
+  only the program, because it can be read on the lock screen.
+- **Two calls cross the broker**, for Passwords only: the list (name, folder, state) and "show this sheet". No password,
+  recovery key or security key goes through the app.
+- A theme that draws its own Files sidebar (Luna) shows no safes in it, as it shows no other disk; the file's menu has it all.
+
 ## 5. Security keys (YubiKey 5C NFC)
 
 LordOS has its own FIDO2 client (`server/src/vault/ctap2.c`), used today to unlock Passwords. It uses `hmac-secret`: the

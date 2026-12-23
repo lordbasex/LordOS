@@ -1,0 +1,190 @@
+// safes_files_scene.mjs — a scene of tests/menubar_test.mjs (not run by itself): safes (docs/ENCRYPTED-DISKS.md part A) in
+// Files and Passwords' list, first without lord.safe, as in every release: no menu row, no icon, no kind, no sidebar row, no
+// section, no text; then over the stand-in (sdk/safestandin.js): sdk/safe.js's contract (which natives, which members, only
+// handles in the fields), the sheets with secret fields, and that an AI agent's input opens and changes nothing.
+import { kids } from './files_sidebar_scene_lord.js';
+import React from 'react';
+import * as rt from '@lordos/runtime';
+import { AppWindowContext } from '../../sdk/components.jsx';
+import { settings } from '../../sdk/settings.js';
+import { kindOf } from '../../sdk/filekinds.js';
+import * as S from '../../sdk/safe.js';
+import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
+import { createSafeStandin } from '../../sdk/safestandin.js';
+import { SafesView } from '../../apps/passwords/Safes.jsx';
+import Files from '../../apps/files/index.jsx';
+
+const { texts, parents, removed } = globalThis.__lordTest;
+const h = React.createElement;
+const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 5)); };
+const check = (name, ok, detail = '') => console.log(ok ? `ok ${name}` : `FAIL ${name} ${detail}`);
+const inTree = (id) => { for (let n = id; n; n = parents.get(n)) if (removed.has(n)) return false; return true; };
+const shown = () => [...texts].filter(([id]) => inTree(id)).map(([, s]) => s);
+const nodeOf = (label) => parents.get([...texts].filter(([id, s]) => s === label && inTree(id)).pop()?.[0]);
+const click = async (label, b = 0) => { const n = nodeOf(label); if (!n) { check(`press ${label}`, false, JSON.stringify(shown().slice(-20))); return; } globalThis.__lordEvent('down', n, 40, 150, b); globalThis.__lordEvent('up', n, 40, 150, b); await flush(); };
+const HOME = '/home/test', DOC = `${HOME}/Papers.safe`;
+// a window with its overlay host, where its sheets are drawn
+function Win({ children }) {
+  const [host, setHost] = React.useState(null);
+  return h(rt.View, { style: { width: 1100, height: 700 } }, h(AppWindowContext.Provider, { value: { id: 'files-1', args: {}, overlayHost: host } }, children), h(rt.View, { ref: setHost }));
+}
+const mount = (el) => rt.render(h(Win, null, el));
+
+// the folder has a .safe file
+const files = new Set([DOC]);
+const realStat = lord.fs.stat;
+const fsApi = { list: lord.fs.list, stat: (p) => (files.has(p) ? { name: p.split('/').pop(), path: p, dir: false, size: 48, mtime: 1 } : realStat(p)) };
+{ const base = lord.fs; lord.fs = new Proxy(base, { get: (o, k) => (k in fsApi ? fsApi[k] : k === 'listAsync' ? (p) => { const req = Math.floor(Math.random() * 1e9); setTimeout(() => globalThis.__lordFsReply(req, { entries: p === HOME ? [...o.list(p), { name: 'Papers.safe', dir: false, size: 48, mtime: 1 }] : [] }), 0); return req; } : o[k]) }); }
+
+// ---- 1. without lord.safe: nothing ----
+check('no natives, no safes', !S.safesAvailable() && !S.safesListed());
+settings.set({ safes: { known: [DOC] } });                          // even with a list left behind in the settings
+mount(h(Files));
+await flush(); await flush();
+check('Files lists the file as any other', shown().includes('Papers.safe') && kindOf({ name: 'Papers.safe' }) === 'other', JSON.stringify(shown().slice(-12)));
+check('no row in the sidebar', !shown().includes('Papers'));
+await click('Papers.safe', 2);
+check('nor in the file\'s menu', shown().includes('files.menu.getInfo') && !shown().some((x) => String(x).startsWith('safes.')), JSON.stringify(shown().filter((x) => /safe/i.test(x))));
+check('asking opens nothing', S.askSafe('new') === false && S.askSafe('open', DOC) === false && S.safeAsked.get() === null);
+let threw = null;
+try { await S.safes.open(DOC, { way: 'password' }, { password: 3 }); } catch (e) { threw = e.code; }
+check('a call fails, asking nothing', threw === 'failed');
+S.safes.leave(DOC);
+mount(h(SafeSheets, { ask: null, onAsk: () => {}, onOpened: () => {}, onClosed: () => {}, onMade: () => {} }));
+await flush();
+check('no text of a safe anywhere', !shown().some((x) => String(x).startsWith('safes.')), JSON.stringify(shown()));
+
+// ---- 2. the contract, over the stand-in ----
+const fields = new Map();
+let next = 1, keys = 0;
+lord.secret = {
+  add: () => { fields.set(next, 0); return next++; }, open: () => 0, focus: (k) => { keys = k && fields.has(k) ? k : 0; return !k || fields.has(k); },
+  close: (k) => fields.delete(k), chars: (k) => fields.get(k) || 0, same: (a, b) => a !== b && fields.has(a) && fields.get(a) === fields.get(b),
+  check: (k, rule) => (rule === 'strength' && fields.get(k) ? { score: 3, bits: 60, common: false } : null), paste: () => false, caps: () => false, usable: () => usable,
+};
+let usable = true;
+const type = async (n) => { if (!keys) return false; fields.set(keys, fields.get(keys) + n); globalThis.__lordSecret(keys, 'change', fields.get(keys)); await flush(); return true; };
+const field = (n) => { fields.set(next, n); return next++; };
+const written = [];
+const { safe, control } = createSafeStandin({ say: (id, what, json) => globalThis.__lordSafe(id, what, json), secret: () => lord.secret, root: () => '/media/test',
+  files: { exists: (p) => files.has(p), isSafe: (p) => files.has(p), write: (p) => { files.add(p); written.push(p); }, folder: () => {} } });
+control.set({ speed: 0, touchMs: null });
+const asked = [];
+lord.safe = Object.fromEntries(Object.keys(safe).map((k) => [k, (...a) => { asked.push([k, ...a]); return safe[k](...a); }]));
+check('the stand-in has every native of the contract and no other', JSON.stringify(Object.keys(safe).sort()) === JSON.stringify(Object.keys(S.CALLS).sort()));
+check('now there are safes', S.safesAvailable());
+{ const one = lord.safe.setClosing; delete lord.safe.setClosing; check('one native missing: no safes at all', !S.safesAvailable()); lord.safe.setClosing = one; }
+control.add(DOC, { length: 12, key: 'YubiKey 5C NFC' });
+const code = async (p) => { try { await p; return 'ok'; } catch (e) { return e instanceof TypeError ? 'TypeError' : e.code; } };
+check('a password as a string never reaches the native', await code(S.safes.open(DOC, { way: 'password' }, { password: 'secreto 12345' })) === 'TypeError' && !asked.some((a) => a[0] === 'open'), JSON.stringify(asked));
+check('nor an unknown field or member', await code(S.safes.open(DOC, { way: 'password' }, { pass: 1 })) === 'TypeError' && await code(S.safes.open(DOC, { way: 'password', password: 'x' }, {})) === 'TypeError');
+check('it is closed again after that', !S.safesState.get()[DOC] || S.safesState.get()[DOC].state === 'error', JSON.stringify(S.safesState.get()));
+S.safes.settle(DOC);
+check('a wrong password', await code(S.safes.open(DOC, { way: 'password' }, { password: field(5) })) === 'wrong' && S.safesState.get()[DOC].error === 'wrong');
+check('the right one', await code(S.safes.open(DOC, { way: 'password' }, { password: field(12) })) === 'ok' && S.safes.mountOf(DOC) === '/media/test/Papers');
+check('the fields are spent', fields.size === 0, String(fields.size));
+check('it is a known safe', S.knownSafes().includes(DOC));
+control.set({ busy: { [DOC]: [{ app: 'Writer', file: 'Contract.odt' }] } });
+check('busy: open still, and by whom', await code(S.safes.close(DOC)) === 'busy' && S.safesState.get()[DOC].by[0].app === 'Writer');
+control.event('sleep');
+await flush();
+check('sleep with a file open: it stays open', S.safesState.get()[DOC].state === 'busy');
+S.safes.leave(DOC);
+control.set({ busy: {} });
+control.event('lock');
+check('the screen locks: open (off at first)', S.safesState.get()[DOC]?.state === 'open');
+check('its choices are kept', S.safes.setClosing(DOC, { sleep: true, lock: true, idle: 15 }) === true && (await S.safes.info(DOC)).closing.idle === 15);
+control.event('lock');
+check('and now it closes', !S.safesState.get()[DOC]);
+{ const p = S.safes.open(DOC, { way: 'key' }, {}); await flush(); await flush(); check('a security key waits for the touch', S.safesState.get()[DOC].state === 'touch'); p.cancel(); check('Cancel: closed, nothing to say', await code(p) === 'cancelled' && !S.safesState.get()[DOC]); }
+{ const info = await S.safes.info(DOC); check('the recovery key can\'t be removed', await code(S.safes.removeWay(DOC, { id: 'r', proof: 'password' }, { proofPassword: field(12) })) === 'last-way' && info.ways.length === 3); }
+check('a way is removed with one that stays', await code(S.safes.removeWay(DOC, { id: 'k0', proof: 'password' }, { proofPassword: field(12) })) === 'ok' && await code(S.safes.removeWay(DOC, { id: 'p0', proof: 'recovery' }, { proofRecovery: field(47) })) === 'last-way');
+
+// ---- 3. an AI agent's input ----
+const refused = [];
+let agent = false;
+lord.hands = { injecting: () => agent, refuseInput: (w) => refused.push(w) };
+agent = true;
+asked.length = 0;
+const agentCodes = [await code(S.safes.open(DOC, { way: 'recovery' }, { recovery: 1 })), await code(S.safes.create(`${HOME}/N.safe`, { size: 1, password: true, key: false, keep: false }, {})), await code(S.safes.close(DOC)), await code(S.safes.addWay(DOC, { kind: 'key', label: '', proof: 'key' }, {})), await code(S.safes.removeWay(DOC, { id: 'p0', proof: 'key' }, {})), await code(S.safes.newRecovery(DOC, { proof: 'key' }, {}))];
+check('an agent opens, makes, closes and changes nothing', agentCodes.every((c) => c === 'refused') && S.safes.setClosing(DOC, {}) === false && !asked.length, JSON.stringify([agentCodes, asked]));
+check('and is told it is the person\'s', refused.length > 0 && refused.every((w) => w === 'person-only'));
+check('nor through Passwords\' ask', S.askSafe('new') === false && S.askSafe('open', DOC) === false);
+agent = false;
+
+// ---- 4. Files ----
+settings.set({ safes: { known: [DOC] } });
+mount(h('view', { style: {} }));
+await flush();
+mount(h(Files));
+await flush(); await flush();
+check('the sidebar has its row', shown().includes('Papers'));
+agent = true;
+await click('Papers');
+check('an agent\'s click on it asks nothing', !shown().includes('safes.open.title'));
+agent = false;
+await click('Papers');
+await flush();
+check('the person\'s click asks', shown().includes('safes.open.title') && !!keys, JSON.stringify(shown().slice(-14)));
+await type(12);
+await click('files.menu.open');
+await flush(); await flush();
+check('it opens', S.safesState.get()[DOC]?.state === 'open', JSON.stringify([S.safesState.get(), shown().slice(-8)]));
+check('and what it holds isn\'t kept in Recent folders', !(settings.get().files?.recentFolders || []).some((p) => p.startsWith('/media/test')), JSON.stringify(settings.get().files));
+control.event('signout');
+await flush();
+check('it closed by itself: the window leaves the folder that is gone', !shown().includes('safes.open.title') && !S.safesState.get()[DOC]);
+
+// ---- 5. a new safe, without this computer's keyboard and with it ----
+let ask = null, made = null, opened = null;
+const sheets = () => mount(h('view', null, h(SafeSheets, { ask, onAsk: (a) => { ask = a; sheets(); }, onOpened: (p, m) => { opened = m; }, onClosed: () => {}, onMade: (p) => { made = p; } })));
+usable = false;
+ask = { kind: 'new', dir: HOME };
+sheets(); await flush();
+check('no keyboard of this computer: it says so and has no field', shown().includes('safes.noKeyboard') && !shown().includes('passwords.method.password • ') && fields.size === 0);
+asked.length = 0;
+await click('cloud.crypt.create');
+check('and nothing is made', !asked.some((a) => a[0] === 'create'));
+usable = true;
+await new Promise((r) => setTimeout(r, 1700)); await flush();
+check('the keyboard is back: so are the fields', !shown().includes('safes.noKeyboard') && shown().includes('safes.repeat'));
+await click('safes.repeat'); await type(9);
+await click('cloud.crypt.create');
+check('a short password is said before asking', shown().includes('safes.err.short') && !asked.some((a) => a[0] === 'create'), JSON.stringify(shown().slice(-6)));
+await click('passwords.method.password'); await type(10);
+await click('cloud.crypt.create');
+check('two different ones too', shown().includes('safes.err.mismatch') && !asked.some((a) => a[0] === 'create'), JSON.stringify(shown().slice(-6)));
+ask = null; sheets(); await flush();
+ask = { kind: 'new', dir: HOME }; sheets(); await flush();
+await click('safes.repeat'); await type(10);
+await click('passwords.method.password'); await type(10);
+await click('cloud.crypt.create'); await flush(); await flush(); await flush();
+const c = asked.find((a) => a[0] === 'create');
+check('it is made, with handles and no text', !!c && Object.values(c[3]).every(Number.isInteger) && JSON.stringify(JSON.parse(c[2])) === JSON.stringify({ size: 20 * 1024 ** 3, password: true, key: false, keep: false }), JSON.stringify(c));
+check('and then the recovery key', made && ask?.kind === 'recovery' && shown().includes('safes.recovery.nobody'), JSON.stringify(ask && ask.kind));
+await click('passwords.recovery.done');
+check('Done waits for the group typed back', ask?.kind === 'recovery' && opened === null);
+
+// ---- 6. Passwords' list and the desktop's prompt ----
+mount(h('view', null, h(SafesView, { onOpenItem: () => {} }), h(SafePrompt)));
+S.startSafes();
+await flush();
+check('Passwords lists it', shown().includes('Papers') && shown().includes('safes.menu.new') && S.safesListed(), JSON.stringify(shown()));
+check('lord-server has the list for the app: path, name, folder and state only', (() => { const r = JSON.parse(control.published()); return r.length > 0 && r.every((x) => Object.keys(x).join() === 'path,name,where,state'); })(), control.published());
+check('a path that isn\'t in the list is refused', globalThis.__lordSafeAsk('open', '/etc/passwd.safe') === false && globalThis.__lordSafeAsk('format', DOC) === false);
+check('the app\'s Open is the desktop\'s sheet', globalThis.__lordSafeAsk('open', DOC) === true);
+await flush(); await flush();
+check('shown', shown().includes('safes.open.title'));
+check('one at a time', globalThis.__lordSafeAsk('new', '') === false);
+await click('files.cancel');
+check('Cancel closes it', S.safeAsked.get() === null && !shown().includes('safes.open.title'));
+
+// in the isolated app: only rows and ask, and nothing of the desktop's natives
+lord.appId = 'passwords';
+const appSaid = [];
+lord.safe = { rows: () => JSON.stringify([{ path: DOC, name: 'Papers', where: '~', state: 'open' }]), ask: (k, p) => { appSaid.push([k, p]); return true; } };
+check('in Passwords\' process: listed, not available', S.safesListed() && !S.safesAvailable());
+check('its Close crosses as (kind, path)', S.askSafe('close', DOC) === true && JSON.stringify(appSaid) === JSON.stringify([['close', DOC]]));
+lord.appId = 'mail';
+check('no other app has them', !S.safesListed() && !S.askSafe('new'));
+process.exit(0);

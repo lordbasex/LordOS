@@ -459,5 +459,7 @@
   "undo.why.noFolder": "A pasta de “{name}” não existe mais.",
   "undo.why.notEmpty": "A pasta “{name}” não está mais vazia.",
   "undo.why.notInTrash": "“{name}” não está mais no Lixo.",
-  "undo.partial": "Alguns dos passos já tinham sido feitos; nada foi sobrescrito."
+  "undo.partial": "Alguns dos passos já tinham sido feitos; nada foi sobrescrito.",
+  "kind.safe": "Cofre",
+  "group.kind.safe": "Cofres"
 }

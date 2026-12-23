@@ -8,11 +8,12 @@ import {
   formatBytes, t as tr, ScrollView, Toolbar, ToolbarButton, ToolbarGroup, SearchField, Hairline, direction, spacing, typeScale, registerDockActions,
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
-  ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
+  ConfirmDialog, Checkbox, Spinner, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
   keyFocused, FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames, nameSortKey, canShareWithAndroid, AndroidShareSheet, trashMenuItems, countTrash, handsEvent, handsNews, handsForget,
+  DenyView, safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forgetSafe, forgetSafes, safeMoved, safeModel, SafeSheets, safeMenu,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
+import { TAG_COLORS, TrashGlyph, DriveGlyph, LockGlyph, SafeGlyph, EntryIcon, NewFolderGlyph, PlaceIcon, folderKindAt } from './glyphs.jsx';
 import { filesViewModel, addressPath, SKIN_PLACES } from './skinmodel.js';
 import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
 import { shownFileName } from './names.js';
@@ -261,6 +262,12 @@ export default function Files() {
   };
   const [sharing, setSharing] = useState(null);           // Cloud: the Share Link sheet's entry
   const [droidShare, setDroidShare] = useState(null);     // "Share with an Android app": the paths whose apps are listed
+  // safes (sdk/safesheets.jsx; docs/ENCRYPTED-DISKS.md): only where lord-server has them, in no release yet
+  const withSafes = safesAvailable();
+  const safeMap = useSafes();
+  const safesKnown = useKnownSafes();
+  const [safeAsk, setSafeAsk] = useState(null);           // the sheet shown: { kind, path | dir }
+  useEffect(() => { if (withSafes) safes.refresh(); }, []);
   const [offlineAsk, setOfflineAsk] = useState(null);     // Cloud: a file that isn't here, with the cloud out of reach
   const [userSettings] = useSettings();
   // folders on a Cloud account or a network share: listed, created, renamed and sent to the Trash off lord-server's
@@ -478,12 +485,12 @@ export default function Files() {
 
   const viewOf = (l) => { const k = viewKey(l); return { ...viewFor(filesPrefs(), l), sortChosen: !!k && !!filesPrefs().folderViews[k] }; };
   // what this place shows is kept for it, across windows and restarts (in settings.json, never as a file in the folder)
-  const keepView = (view, sort, zoom = tab.zoom) => { const k = viewKey(tab.loc); if (k) setPrefs({ folderViews: folderViewsWith(filesPrefs().folderViews, k, { view, sort, zoom }) }); };
+  const keepView = (view, sort, zoom = tab.zoom) => { const k = safes.holds(tab.loc.path) ? null : viewKey(tab.loc); if (k) setPrefs({ folderViews: folderViewsWith(filesPrefs().folderViews, k, { view, sort, zoom }) }); };
   function navigate(next, push = true) {
     if (sameLoc(next, tab.loc)) return;
     if (tab.loc.type === 'network') netExpanded.current = expanded;      // back in Network, what was unfolded stays
     setSelected(new Set()); setRenaming(null); setQuery(''); setDebounced(''); setExpanded(next.type === 'network' ? netExpanded.current : new Set());
-    if (next.type === 'dir') noteFolder(next.path);
+    if (next.type === 'dir' && !safes.holds(next.path)) noteFolder(next.path);      // what a safe holds isn't kept outside it
     patchTab((x) => ({ loc: next, back: push ? [...x.back, { ...x.loc, chain: x.chain || [] }].slice(-50) : x.back, fwd: push ? [] : x.fwd, chain: [], ...viewOf(next) }));
   }
   // in the column view each folder opened down the columns is a step too (GitHub #133: Back left the column view for the
@@ -637,7 +644,13 @@ export default function Files() {
       setRenaming({ path: `${at}/${name}`, value: name });
     } catch (e) { report(e); }
   };
-  const startRename = (e = first) => { if (e && !e.app && !e.trash && blocked()) return; if (e && !e.app && !e.trash && wDir !== null) { setSelected(new Set([e.path])); setRenaming({ path: e.path, value: e.name }); } };
+  // an open safe's file stays where it is and as it is called: Close first. true when it was said
+  const heldOpen = (paths) => {
+    const held = withSafes ? safeModel.openAmong(safeMap, paths) : [];
+    if (held.length) setMsg(tr('safes.closeFirst', { name: safeModel.safeName(held[0]) }));
+    return held.length > 0;
+  };
+  const startRename = (e = first) => { if (e && heldOpen([e.path])) return; if (e && !e.app && !e.trash && blocked()) return; if (e && !e.app && !e.trash && wDir !== null) { setSelected(new Set([e.path])); setRenaming({ path: e.path, value: e.name }); } };
   // The slow second click on a selected item's name renames it in place (sdk/slowclick.js: after the double-click
   // interval, within 1.5 s, the pointer still, no modifier, one item selected, the window already focused). Only what
   // Rename would change without a word: never a read-only folder (no notice pops up for a click), the Trash, an archive's
@@ -667,10 +680,10 @@ export default function Files() {
     const go = () => {
       if (fs.isRemote(r.path)) {
         // on a slow folder the server renames it (rclone moves it at the provider): off the thread, shown when done
-        fs.renameAsync(r.path, to).then(() => { moveTags(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
+        fs.renameAsync(r.path, to).then(() => { moveTags(r.path, to); safeMoved(r.path, to); rdirs.settle([r.path]); bump(); setSelected(new Set([to])); }, report);
         return;
       }
-      try { fs.rename(r.path, to); undo.rename(r.path, to); moveTags(r.path, to); bump(); setSelected(new Set([to])); } catch (e) { report(e); }
+      try { fs.rename(r.path, to); undo.rename(r.path, to); moveTags(r.path, to); safeMoved(r.path, to); bump(); setSelected(new Set([to])); } catch (e) { report(e); }
     };
     const ext = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
     const entry = byPath.get(r.path);
@@ -750,7 +763,7 @@ export default function Files() {
   };
   const toTrash = (paths = selPaths) => {
     if (paths.length && blocked()) return;
-    if (!paths.length || readOnly || loc.type === 'network') return;
+    if (!paths.length || readOnly || loc.type === 'network' || heldOpen(paths)) return;
     // deleting from the Trash for good is the person's own: never an AI agent's key or click (Hands; lord-server also
     // refuses fs.removeFromTrash to an agent's input)
     if (loc.type === 'trash') { if (agentRefused()) return; askDelete(paths); return; }
@@ -806,7 +819,7 @@ export default function Files() {
   };
   const trashRef = useRef(toTrash);
   trashRef.current = toTrash;
-  const cutSel = (paths = selPaths) => { if (!paths.length || blocked()) return; if (!readOnly) cutFiles(paths); };
+  const cutSel = (paths = selPaths) => { if (!paths.length || blocked() || heldOpen(paths)) return; if (!readOnly) cutFiles(paths); };
   // Put Back All (the Trash's menu, #303): everything goes back where it was, after asking
   const askRestoreAll = () => setConfirm({ text: tr('files.confirm.restoreAll'), detail: tr('files.confirm.restoreAllDetail'), ok: tr('files.menu.restore'),
     run: () => { let ids = []; try { ids = fs.trashList().map((x) => x.id); } catch (e) { report(e); } restore(ids); } });
@@ -835,6 +848,35 @@ export default function Files() {
       () => { setVolumes(fs.volumes()); setMsg(tr(r.action === 'disk-eject' ? 'disks.ejected' : 'disks.unmounted')); if (curDir && (curDir === path || curDir.startsWith(`${path}/`))) navigate(homeLoc()); },
       (e) => setMsg(e.message));
   };
+  // ---- safes ----
+  // opening asks (sdk/safesheets.jsx); one that is open is a folder. Never an AI agent's (docs/HANDS.md)
+  const openSafe = (path) => {
+    const s = safeMap[path];
+    if (safeModel.isOpenState(s) && s.mount) { navigate(dirLoc(s.mount)); return; }
+    if (!safeModel.isWorking(s) && !safeRefusesAgent()) setSafeAsk({ kind: 'open', path });
+  };
+  const safeClosed = (path) => setMsg(tr('safes.closed', { name: safeModel.safeName(path) }));
+  const closeSafe = (path) => {
+    if (safeModel.isWorking(safeMap[path]) || safeRefusesAgent()) return;
+    safes.close(path).then(() => safeClosed(path), (e) => { if (e.code === 'busy') setSafeAsk({ kind: 'busy', path }); else if (safeModel.errorKey(e.code)) setMsg(tr(safeModel.errorKey(e.code))); });
+  };
+  const newSafe = () => { if (!safeRefusesAgent()) setSafeAsk({ kind: 'new', dir: wDir || dirs.find((d) => d.label === 'documents')?.path || fs.home() }); };
+  const safeActs = { close: closeSafe, ask: (a) => { if (!safeRefusesAgent()) setSafeAsk(a); } };
+  // a safe that closed, here, in another window or by itself: this window doesn't stay in a folder that is gone
+  const openMounts = Object.values(safeMap).filter((s) => safeModel.isOpenState(s) && s.mount).map((s) => s.mount);
+  const hadMounts = useRef([]);
+  useEffect(() => {
+    const gone = hadMounts.current.filter((m) => !openMounts.includes(m));
+    hadMounts.current = openMounts;
+    if (curDir && gone.some((m) => curDir === m || curDir.startsWith(`${m}/`))) navigate(homeLoc());
+  }, [openMounts.join('\n')]);
+  // opened from elsewhere (the desktop's icons, a search: sdk/sysopen.js)
+  useEffect(() => {
+    if (!withSafes || !args?.safe || !args.nonce || askedNonces.has(args.nonce)) return;
+    askedNonces.add(args.nonce);
+    openSafe(String(args.safe));
+  }, [args?.nonce]);
+  const safeRows = useMemo(() => (withSafes ? safeModel.sidebarSafes(safesKnown, safeMap, (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } }) : []), [safesKnown.join('\n'), safeMap, volumes, version]);
   // next to each item: in the column view one picked in a deeper column stays in its own folder
   const duplicate = (paths = selPaths) => { if (paths.length && blocked()) return; if (wDir && paths.length) for (const g of byFolder(paths)) undoDone((onDone) => transfer(g.paths, g.dir, false, knownNames(g.dir), onDone)); };
   // Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Edit menu): what this window did last, refused with the reason when the disk
@@ -892,6 +934,7 @@ export default function Files() {
     if (e.netHost) { if (e.ways[0]) openWay(e.ways[0], e.netHost); else setMsg(tr('files.net.nothing')); return; }
     if (e.trash) { setSelected(new Set([e.path])); setQuick(true); return; }
     if (!e.dir && cloudModel.cantOpen(cf.accountOf(e.path), cf.status[e.path])) { setOfflineAsk(e); return; }
+    if (withSafes && safeModel.isSafeEntry(e)) { openSafe(e.path); return; }
     if (prefs.foldersInTabs && e.dir && !e.arc && !e.app) { newTabAt({ type: 'dir', path: e.path }); return; }
     openEntry(e, ctx);
   };
@@ -1168,7 +1211,8 @@ export default function Files() {
     // an unfolded folder's in the list)
     const here = wDir && (colItems || listItems) ? fs.parent(e.path) || wDir : wDir;
     return [
-      { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list) },
+      { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list), ...(withSafes && list.some(safeModel.isSafeEntry) ? { handsDeny: 'never' } : null) },
+      ...(withSafes && list.length === 1 && safeModel.isSafeEntry(e) ? [...safeMenu(e.path, safeModel.isOpenState(safeMap[e.path]), safeActs), '-'] : []),
       ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
       // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
@@ -1212,7 +1256,7 @@ export default function Files() {
     if (loc.type === 'trash') return [{ label: tr('files.menu.emptyTrash'), danger: true, final: true, onClick: askEmpty, disabled: !entries.length }, '-', { label: tr('files.menu.view'), submenu: viewItems }];
     return [
       // on the empty space: the folder shown (the selection the click cleared doesn't count); the last column's in columns
-      ...(wDir || roWhy ? [{ label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null, shownView === 'columns' ? undefined : curDir) }, { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) }, '-'] : []),
+      ...(wDir || roWhy ? [{ label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null, shownView === 'columns' ? undefined : curDir) }, ...(withSafes && wDir ? [{ label: tr('safes.menu.new'), handsDeny: 'never', onClick: newSafe }] : []), { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) }, '-'] : []),
       { label: tr('files.menu.view'), submenu: viewItems },
       { label: tr('files.menu.sortBy'), submenu: sortItems },
       { label: tr('files.menu.groupBy'), submenu: groupItems },
@@ -1342,7 +1386,8 @@ export default function Files() {
       { label: tr('files.menu.file'), items: [
         { label: tr('files.menu.newWindow'), hint: '❖N', onClick: () => wm.open('files', { new: true }) },
         { label: tr('files.menu.newTab'), hint: '❖T', onClick: () => newTabAt() },
-        { label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null), disabled: !wDir && !roWhy }, '-',
+        { label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null), disabled: !wDir && !roWhy },
+        ...(withSafes ? [{ label: tr('safes.menu.new'), handsDeny: 'never', onClick: newSafe }] : []), '-',
         { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(), disabled: !sel.length },
         { label: tr('files.menu.getInfo'), hint: '❖I', onClick: () => setInfo(true) },
         { label: tr('files.menu.rename'), hint: '↵', onClick: () => startRename(), disabled: sel.length !== 1 || (!wDir && !roWhy) },
@@ -1388,12 +1433,12 @@ export default function Files() {
       ] },
       { label: tr('files.settings.title'), items: [{ label: tr('files.settings.open'), hint: '❖,', onClick: () => setSheet('settings') }] },
     ]));
-  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick, sideOn]);
+  }, [tab.view, tab.back.length, tab.fwd.length, tab.loc, tab.chain, flat, colItems, listItems, hidden, selected, sel.length, clip, curDir, readOnly, roWhy, active, tabs.length, prefs.recentFolders.length, zoom, zoomable, split, undoTick, sideOn, safeMap]);
 
   // ---- view ----
   const columns = columnsOf(prefs);
   // the column view's widths, per folder (GitHub #99)
-  const onColWidth = (dir, w) => setPrefs({ colWidths: colWidthsWith(filesPrefs().colWidths, dir, w) });
+  const onColWidth = (dir, w) => !safes.holds(dir) && setPrefs({ colWidths: colWidthsWith(filesPrefs().colWidths, dir, w) });
   const onHeaderMenu = (ev) => {
     const p = local(ev);
     setMenu({ x: p.x, y: p.y, items: ALL_COLUMNS.map((k) => ({ label: tr(`files.col.${k}`), checked: columns.shown.includes(k), onClick: () => setPrefs({ columns: toggleColumn(columnsOf(filesPrefs()), k) }) })) });
@@ -1540,7 +1585,7 @@ export default function Files() {
   const locRows = [
     side('computer') && <SideItem key="computer" t={t} label={computerName()} icon={<DriveGlyph color={t.accent} />} selected={sideSel(computerLoc())} onClick={() => navigate(computerLoc())} />,
     lan.available() && side('network') && <SideItem key="network" t={t} label={tr('files.place.network')} icon={<NetGlyph color={t.accent} />} selected={sideSel({ type: 'network' })} onClick={() => navigate({ type: 'network' })} />,
-    ...(side('volumes') ? volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home())).map((v) => {
+    ...(side('volumes') ? volumes.filter((v) => !cloudModel.isCloudVolume(v, fs.home()) && !openMounts.includes(v.path)).map((v) => {
       const rel = volumeRelease(diskList, v.path, v.fs);
       return (
         <DropSideItem key={v.path} dnd={dnd} t={t} label={isShareFs(v.fs) ? shareTitle(v.name) : v.name} icon={<DriveGlyph color={t.accent} />} selected={sideSel(dirLoc(v.path))} onClick={() => navigate(dirLoc(v.path))}
@@ -1557,6 +1602,28 @@ export default function Files() {
       <SideItem key={p.name} t={t} dim label={p.label || tr('files.disk.unnamed', { size: formatBytes(p.size) })} icon={<DriveGlyph color={t.textDim} />}
         onClick={() => mount(p)} />
     )) : []),
+    // the safes opened from this computer: an open one is a disk with an open lock and ⏏, a closed one asks. A closed row is
+    // the person's alone, as what it opens is (docs/HANDS.md)
+    ...(side('volumes') ? safeRows.map((r) => {
+      const working = safeModel.isWorking(safeMap[r.path]);
+      const lock = working ? <Spinner size={11} color={t.textDim} /> : <LockGlyph color={t.textDim} size={11} open={r.open} />;
+      const label = r.where ? `${r.name} (${r.where})` : r.name;
+      const menu = (ev) => sideMenu(ev, [
+        { label: tr('files.menu.open'), onClick: () => openSafe(r.path), handsDeny: r.open ? undefined : 'never' },
+        ...(r.open ? [{ label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(r.mount)) }] : []), '-',
+        ...safeMenu(r.path, r.open, safeActs), '-',
+        { label: tr('safes.menu.show'), onClick: () => { navigate(dirLoc(fs.parent(r.path) || '/')); setSelected(new Set([r.path])); } },
+        ...(r.open ? [] : [{ label: tr('files.side.remove'), onClick: () => forgetSafe(r.path) }]),
+        ...(safesKnown.length > 1 && safesKnown.some((p) => !safeModel.isOpenState(safeMap[p])) ? [{ label: tr('safes.menu.forgetAll'), onClick: forgetSafes }] : []),
+      ]);
+      return (
+        <DenyView key={r.path} handsDeny={r.open ? undefined : 'never'}>
+          {r.open ? <DropSideItem dnd={dnd} t={t} label={label} icon={<SafeGlyph color={t.accent} />} accessory={lock} selected={sideSel(dirLoc(r.mount))} onClick={() => openSafe(r.path)}
+            drop={{ dropPath: r.mount }} trail={working ? null : { glyph: '⏏', onClick: () => closeSafe(r.path), handsDeny: 'never', label: tr('safes.menu.close') }} onContext={menu} />
+            : <SideItem t={t} dim label={label} icon={<SafeGlyph color={t.textDim} />} accessory={lock} onClick={() => openSafe(r.path)} onContext={menu} />}
+        </DenyView>
+      );
+    }) : []),
     // the Trash stays the last of Locations, where people look for it (#303); right click: its quick menu
     side('trash') && <DropSideItem key="trash" dnd={dnd} t={t} label={tr('files.place.trash')} icon={<TrashGlyph color={t.accent} />} selected={sideSel({ type: 'trash' })} onClick={() => navigate({ type: 'trash' })}
       drop={{ dropTrash: true }} onContext={trashMenuAt} />,
@@ -1891,6 +1958,8 @@ export default function Files() {
       {sheet === 'goto' && <GoToFolder start={curDir ? `${curDir}/` : ''} onClose={() => setSheet(null)} onGo={(p) => { setSheet(null); navigate(dirLoc(p)); }} />}
       {sheet === 'connect' && <ConnectServer onClose={() => setSheet(null)} onConnect={connectTo} onBrowse={() => { setSheet(null); navigate({ type: 'network' }); }} />}
       {sheet && sheet.startsWith('settings') && <FilesSettings start={sheet.split(':')[1]} onClose={() => setSheet(null)} />}
+      {withSafes && <SafeSheets ask={safeAsk} onAsk={setSafeAsk} onOpened={(p, mount) => { setVolumes(fs.volumes()); if (mount) navigate(dirLoc(mount)); }}
+        onClosed={(p) => { setVolumes(fs.volumes()); safeClosed(p); }} onMade={() => bump()} />}
       {connAsk && <ConnectSheet ask={connAsk} onClose={() => setConnAsk(null)} onMounted={(at, note, name) => { if (at.startsWith('/')) noteOrigin(at, `${connAsk.kind}://${connAsk.host || connAsk.addr}/${String(name).replace(/^\/+/, '')}`); setConnAsk(null); setVolumes(fs.volumes()); setMsg(note); if (at.startsWith('/')) navigate(dirLoc(at)); }} />}
       {remoteAsk && <RemoteSheet ask={remoteAsk} onClose={() => setRemoteAsk(null)} onMounted={(at) => { const a = remoteAsk; noteOrigin(at, `${a.kind}://${a.user ? `${a.user}@` : ''}${a.host}${a.port ? `:${a.port}` : ''}${a.path ? `/${a.path.replace(/^\/+/, '')}` : ''}`); setRemoteAsk(null); setVolumes(fs.volumes()); navigate(dirLoc(at)); }}
         onStore={(pkg) => { setRemoteAsk(null); wm.open('store', { args: { search: pkg, package: pkg } }); }}

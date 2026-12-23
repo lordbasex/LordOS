@@ -7,7 +7,7 @@
 // the detail pane; under 960 px the columns get narrower so nothing is clipped.
 import {
   View, Text, useTheme, useStore, useAppWindow, useKeyboard, Button, ScrollView, SearchField, SectionTitle, ToolbarButton, EmptyState,
-  hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, safesListed, useSafeRows, SafeGlyph,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText } from './api.js';
@@ -20,6 +20,7 @@ import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { SettingsSheet, ImportSheet, ExportSheet, CategorySheet, TagSheet } from './Settings.jsx';
 import { MailKeyImportSheet } from './MailKeys.jsx';
+import { SafesView } from './Safes.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
 // ---- the app icon: a padlock with three dots, our own ----
@@ -77,6 +78,7 @@ function inCat(entryCat, catId, cats) {
 
 function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
   const th = useTheme();
+  const safeCount = useSafeRows().length;
   const st = useStore(app);
   const cats = allCategories(st.cats);
   const live = st.entries.filter((e) => !e.trash);
@@ -106,6 +108,8 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
         <SideRow icon="wifi" label={t('passwords.side.wifi')} count={count((e) => inCat(e.cat, 'wifi', cats))} selected={sel === 'cat:wifi'} onClick={() => onSel('cat:wifi')} />
         <SideRow icon="note" label={t('passwords.side.notes')} count={count((e) => inCat(e.cat, 'notes', cats))} selected={sel === 'cat:notes'} onClick={() => onSel('cat:notes')} />
         <SideRow icon="card" label={t('passwords.side.cards')} count={count((e) => inCat(e.cat, 'cards', cats))} selected={sel === 'cat:cards'} onClick={() => onSel('cat:cards')} />
+        {/* safes (Safes.jsx): only where LordOS has them, in no release yet */}
+        {safesListed() ? <SideRow icon={<SafeGlyph size={15} color={sel === 'safes' ? '#fff' : th.accent} />} label={t('safes.list.title')} count={safeCount} selected={sel === 'safes'} onClick={() => onSel('safes')} /> : null}
         <SideRow icon="archive" label={t('passwords.side.archived')} count={count((e) => e.arch)} selected={sel === 'archived'} onClick={() => onSel('archived')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
           <View style={{ flex: 1 }}><SectionTitle>{t('passwords.side.categories')}</SectionTitle></View>
@@ -204,7 +208,7 @@ export default function Passwords() {
 
   const lock = () => req('lock').then(refreshStatus).catch(() => {});
   const newEntry = () => {
-    const catId = sel.startsWith('cat:') ? sel.slice(4) : sel === 'login' || sel === 'trash' || sel === 'security' || sel === 'codes' ? 'internet' : 'internet';
+    const catId = sel.startsWith('cat:') ? sel.slice(4) : sel === 'login' || sel === 'trash' || sel === 'security' || sel === 'codes' || sel === 'safes' ? 'internet' : 'internet';
     setEditing({ new: catId });
     setCur(null);
   };
@@ -287,7 +291,7 @@ export default function Passwords() {
     : sel === 'trash' ? t('passwords.side.trash') : sel === 'login' ? t('passwords.side.login') : sel.startsWith('tag:') ? `#${sel.slice(4)}`
       : sel.startsWith('cat:') ? catName(cats.find((c) => c.id === sel.slice(4)) || builtinById(sel.slice(4))) : '';
   listRef.current = list;
-  const fullPane = sel === 'security' || sel === 'codes';
+  const fullPane = sel === 'security' || sel === 'codes' || (sel === 'safes' && !editing);
   const narrow = winW < 960;
   const sideW = narrow ? 200 : 220, listW = narrow ? 250 : 290;
   const catOf = (e) => cats.find((c) => c.id === e.cat) || builtinById(e.cat) || { id: e.cat };
@@ -328,6 +332,7 @@ export default function Passwords() {
       {fullPane ? (
         <View style={{ flex: 1, minWidth: 0 }}>{toggle ? <View style={{ height: 36, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>{toggle}</View> : null}{sel === 'security'
           ? <SecurityView onOpen={(id) => { setSel('all'); setCur(id); }} />
+          : sel === 'safes' ? <SafesView onOpenItem={(id) => { setSel('all'); setCur(id); }} />
           : <CodesView onOpen={(id) => { setSel('all'); setCur(id); }} />}</View>
       ) : (
         <>

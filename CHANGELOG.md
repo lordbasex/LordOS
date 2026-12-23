@@ -10,6 +10,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### In development, not in any release
+
+- **Safes ("Caja fuerte", "Cofre"): the screens.** An encrypted file that opens as a disk in Files
+  (docs/ENCRYPTED-DISKS.md, part A). This is the interface and its rules over a stand-in; the part that encrypts is not
+  written, so **nothing of this shows or works yet**. Files: New Safe, the recovery key (print, save, one group typed
+  back), opening with a password, a security key, the recovery key or Passwords, who is using a safe that can't close, the
+  ways to open it, when it closes by itself, and safes in the sidebar with their lock. Passwords: a Safes section and an item
+  type for a safe's password. Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the
+  person's alone for Hands. In all 36 languages.
+
 ## [0.8.10.3-beta] - 2026-12-23
 
 The release after 0.8.10.2-beta, with new amd64 images: the desktop comes seconds sooner after the password and a style
