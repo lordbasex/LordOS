@@ -273,8 +273,10 @@ Still open, with what is built unless the maintainer says otherwise:
 
 1. **Closing on screen lock:** off at first, because a locked screen often has work open.
 2. **The recovery key:** always made.
-3. **The exceptions S1 to S5** of section 12: until they are approved, only the parts that need none of them are written
-   (the LUKS2 format as a library with its tests, the screens against a stand-in, and stage 0 in a throwaway VM).
+
+The exceptions S1 to S5 of section 12 were approved by the maintainer on 2026-12-23, and with them that safes are linked
+with the Passwords app (section 4.4): Passwords lists the safes and opens, closes and creates them, besides Files. S6 and
+S7 are not approved.
 
 ## 15. Not in this design
 
