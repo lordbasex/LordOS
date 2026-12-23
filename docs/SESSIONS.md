@@ -359,8 +359,8 @@ after the screen went dark`.
   - the new `lord-sessiond` finds them in the kernel's process list (`remote/adopt.c`): a person's process whose parent is root's, is called
     `lord-sessreap` and runs `lord-sessiond`'s own file, which is the one that waits for each session's `lord-server`. It asks nothing of the
     sessions' sockets: they are the users', and a program there could answer for a session that isn't, or never answer and keep
-    everybody out. A session started by a version before 0.8.9.6.3 has no such parent: it goes on, and it is listed again once that
-    person signs in;
+    everybody out. A session started by a version before 0.8.9.6.3 has no such parent: it goes on, and signing in returns to it, but
+    it isn't in the list of open sessions until that person signs out and in;
   - `lord-netd` keeps running too and the new `lord-sessiond` adopts it: the network is not cut;
   - the login screen does **not** survive: it keeps no state, so `lord-sessiond` stops every
     process of `lordos-greeter` when it stops, and any left over (after a crash) when it starts,
