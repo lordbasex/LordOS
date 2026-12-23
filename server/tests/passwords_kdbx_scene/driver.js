@@ -112,7 +112,7 @@
     await shot('convert, where');
     V.answers.prepare = (q) => (q.what === 'convert' ? { ok: true, items: 4, atts: 1, mailkeys: 0, bytes: 100, big: false } : { ok: true });
     await press(F('continue'));
-    await wait('the keys, and the new recovery key, before anything is done', () => has(F('convertKeys')) && !has(F('goes')) && !asked('create'));
+    await wait('the keys, and the new recovery key, before converting', () => has(F('convertKeys')) && !has(F('goes')) && V.reqs.filter((q) => q.op === 'create').length === 1);
     V.answers['slot-add'] = { ok: true, slot: 'aa' };
     await press(F('touchOne'));
     await shot('convert, keys');

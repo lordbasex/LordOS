@@ -64,14 +64,14 @@ export function SettingsSheet({ onClose, onSheet }) {
       <Segmented appearance="neutral" fill value={tab} onChange={setTab} options={[['unlock', t('passwords.set.tabUnlock')], ...(placesOk() ? [['file', t('passwords.file.tab')]] : []), ['prefs', t('passwords.set.tabPrefs')]]} />
       {tab === 'file' ? <FileTab onSheet={onSheet} /> : tab === 'unlock' ? (
         <View style={{ gap: 10 }}>
-          <Hint>{t('passwords.set.unlockHint')}</Hint>
+          {kdbx ? null : <Hint>{t('passwords.set.unlockHint')}</Hint>}
           <Group>{slots.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
               <Glyph kind={slotIcon[s.type] || 'key'} size={16} color={th.accent} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 13, color: th.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{t(`passwords.method.${s.type}`)}{s.label ? ` · ${s.label}` : ''}</Text>
                 <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-                  {s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }) : ''}{s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}
+                  {s.m ? t('passwords.set.kdf', { m: Math.round(s.m / 1024), t: s.t }).replace(/\s*·\s*$/, s.created ? ' ·' : '') : ''}{s.created ? ` ${formatDate(new Date(s.created * 1000))}` : ''}
                 </Text>
               </View>
               {s.main && kdbx ? null : s.type === 'recovery'
