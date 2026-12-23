@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
+  shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
+  then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those
+  versions can't be brought back from the vault**: import them again from the file you exported (the same key takes the
+  place of the one that was lost), or make new ones and send people the new public key. Mail now says that there is no
+  key, instead of failing without saying why (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-test`,
+  `build/vault-e2e`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
