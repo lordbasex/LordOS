@@ -96,19 +96,43 @@ async function chromium() {
     key: async (key, alt) => { for (const type of ['rawKeyDown', ...(key === 'Enter' ? ['char'] : []), 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: KEYS[key], modifiers: alt ? 1 : 0, ...(type === 'char' ? { text: '\r' } : {}) }); await sleep(120); },
     type: async (text) => { await cmd('Input.insertText', { text }); await sleep(50); },
     shot: async (f) => fs.writeFileSync(f, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64')),
-    async popup(f, then) {
-      const sw = await until(async () => (await targets()).find((t) => t.type === 'service_worker' && t.url.includes(extId)));
-      const ss = await attach(sw);
-      await ev('chrome.action.openPopup()', ss);
-      const p = await until(async () => (await targets()).find((t) => t.url.endsWith('/popup.html')));
+    // The popup, opened by the extension or here with its button. Everything in it is pressed with real events.
+    async find(ms = 1500) {
+      const p = await until(async () => (await targets()).find((t) => t.url.endsWith('/popup.html')), ms).catch(() => null);
+      if (!p) return null;
       const ps = await attach(p);
       if (dark) await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }, ps);
-      await until(() => ev(READY, ps)); await sleep(200);
-      const text = await ev('document.body.innerText', ps);
-      if (f) fs.writeFileSync(f, Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' }, ps)).data, 'base64'));
-      if (then) await ev(then, ps).catch(() => {});
-      await sleep(500);
-      await c.send('Target.closeTarget', { targetId: p.targetId }).catch(() => {});
+      // (a popup that has just closed never answers)
+      const soon = (job) => Promise.race([job, sleep(1500).then(() => { throw new Error('the popup is gone'); })]);
+      return { id: p.targetId, ev: (js) => soon(ev(js, ps)), send: (m, x) => soon(c.send(m, x, ps)) };
+    },
+    async open() {
+      const sw = await until(async () => (await targets()).find((t) => t.type === 'service_worker' && t.url.includes(extId)));
+      await ev('chrome.action.openPopup()', await attach(sw));
+      return this.find(8000);
+    },
+    async press(p, selector) {
+      const at = await p.ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`).catch(() => null);
+      if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }).catch(() => {});
+      return !!at;
+    },
+    async shotOf(p, f) { if (f) fs.writeFileSync(f, Buffer.from((await p.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
+    async accept(f) {
+      const p = await this.find();
+      if (!p) return null;
+      await until(() => p.ev(READY)); await sleep(700);
+      const text = await p.ev('document.body.innerText');
+      await this.shotOf(p, f);
+      await this.press(p, '.acts .main'); await sleep(900);
+      return text;
+    },
+    async popup(f, then) {
+      const p = await this.open();
+      await until(() => p.ev(READY)); await sleep(700);
+      const text = await p.ev('document.body.innerText');
+      await this.shotOf(p, f);
+      if (then) { await this.press(p, then); await sleep(900); }
+      await c.send('Target.closeTarget', { targetId: p.id }).catch(() => {});
       return text;
     },
   };
@@ -222,7 +246,7 @@ async function run() {
   eq('the menu opens', (await layers()).length, 2);
   await pic('menu');
   await b.key('Enter'); await sleep(500);
-  if (b.accept) eq('Firefox: a pick in the page fills nothing by itself', await val('p'), '');
+  if (b.name === 'firefox') eq('a pick in the page fills nothing by itself', await val('p'), '');
   await b.accept?.(out && path.join(out, `confirmar-${b.name}${dark ? '-oscuro' : ''}.png`));
   eq('the first login is typed', [await val('u'), await val('p')], ['ana@example.com', 'demo-One-1']);
 
@@ -237,13 +261,36 @@ async function run() {
   await b.key('Enter'); await sleep(500); await b.accept?.();
   eq('and works', await val('p'), 'demo-One-1');
 
-  // another host of the site: one more click
-  await b.nav(`${WWW}/login`); await openMenu('p');
-  await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(700);
+  // another host of the site: asked in the popup, never in the page
+  const third = async () => { await b.nav(`${WWW}/login`); await openMenu('p'); await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); };
+  await third(); await sleep(700);
   eq('another host: nothing yet', await val('p'), '');
-  await pic('otro-host');
-  await b.key('ArrowDown'); await b.key('ArrowDown'); await b.key('Enter'); await sleep(500); await b.accept?.();
-  eq('after saying yes', await val('p'), 'demo-Three-3');
+  const asked = await b.accept(out && path.join(out, `otro-host-${b.name}${dark ? '-oscuro' : ''}.png`));
+  if (b.name === 'chromium') eq('the popup names both hosts and both answers', ['www.example.com', 'accounts.example.com', ...(lang === 'es' ? ['Siempre acá', 'Usar una vez'] : [])].every((x) => asked?.includes(x)), true);
+  eq('after saying yes, once', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 1]);
+
+  if (b.name === 'chromium') {
+    // a page that has the person hitting keys when the popup opens
+    const keys = async (p, list, repeat) => { for (const [key, code] of list) for (const type of ['rawKeyDown', ...(key === 'Enter' ? ['char'] : []), 'keyUp']) await p.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, autoRepeat: !!repeat && type === 'rawKeyDown', ...(type === 'char' ? { text: '\r' } : {}) }).catch(() => {}); };
+    const MASH = [['Tab', 9], ['Enter', 13], ['ArrowRight', 39], ['Enter', 13], ['Tab', 9], ['Tab', 9], ['Enter', 13]];
+    await third();
+    let p = await b.find(5000);
+    for (let i = 0; i < 25; i++) { await keys(p, MASH); await sleep(60); }
+    eq('keys hit without a pause answer nothing', [await val('p'), !!(await b.find(300))], ['', true]);
+    await sleep(700); await keys(p, [['Enter', 13], ['Enter', 13]]); await sleep(500);
+    eq('nor does Enter with nothing chosen', await val('p'), '');
+    await keys(p, Array(10).fill(['Tab', 9]), true); await keys(p, [['Enter', 13]]); await sleep(500);
+    eq('nor a key held down', await val('p'), '');
+    await until(async () => { await b.press(p, '.acts button'); await sleep(700); return !(await b.find(200)); }, 6000).catch(() => {});
+    eq('Cancel closes the popup', [!!(await b.find(300)), await val('p')], [false, '']);
+    // clicks too: the popup opens under a finger that is already clicking
+    await third(); p = await b.find(5000); await until(() => p.ev(`!!document.querySelector('.acts .main')`));
+    for (let i = 0; i < 12; i++) { await b.press(p, '.acts .main'); await sleep(80); }
+    eq('clicks without a pause answer nothing', await val('p'), '');
+    await sleep(700); await b.press(p, '.acts button:nth-child(2)'); await sleep(900);
+    eq('"Always Here" is a button of its own, and does what it says', [await val('p'), getState().logins[2].urls.length], ['demo-Three-3', 2]);
+    setState({});
+  }
 
   // hidden fields next to a visible form
   await b.nav(`${WWW}/hidden-mixed`); await openMenu('p'); await b.key('Enter'); await sleep(500); await b.accept?.();
@@ -326,17 +373,16 @@ async function run() {
   eq('an http login on its own http page', await val('p'), 'demo-Four-4');
   await b.nav('https://www.examp1e.com/login'); await openMenu('p'); await pic('sitio-parecido'); await b.key('Enter'); await sleep(400);
   eq('a look-alike', await val('p'), '');
-  await b.nav(`${WWW}/steal-action`); await openMenu('p'); await b.key('Enter'); await sleep(600);
-  eq('a form that sends elsewhere: asks', await val('p'), '');
-  await pic('envia-a-otro-sitio');
+  await b.nav(`${WWW}/steal-action`); await openMenu('p'); await pic('envia-a-otro-sitio'); await b.click(...await firstRow()); await sleep(600); await b.accept();
+  eq('a form that sends elsewhere', await val('p'), '');
   await b.nav(`${WWW}/plain-action`); await openMenu('p'); await b.click(...await firstRow()); await sleep(400);
   eq('a form that drops the encryption', await val('p'), '');
   for (const [page, what] of [['clobbered', 'a form that hides its address behind its fields'], ['base-moved', 'a page that moves where addresses start'], ['button-action', 'a button outside the form that sends it elsewhere'],
     ['two-actions', 'a harmless address in front of another'], ['script-action', 'a script address in front of another'], ['image-action', 'an image that sends the form elsewhere']]) {
     await b.nav(`${WWW}/${page}`); await openMenu('p');
     const up = (await layers()).length;
-    await b.key('Enter'); await sleep(600);
-    eq(`${what}: asks`, [up, await val('p')], [2, '']);
+    await b.click(...await firstRow()); await sleep(500);
+    eq(what, [up, await val('p')], [2, '']);
   }
 
   // a code
@@ -355,9 +401,10 @@ async function run() {
   await pic('guardar');
   let r = await menuBox();
   if (r) await b.click(r[2] - 40, r[3] - 26);
-  await b.accept?.(); await sleep(900);
+  await sleep(700);
+  eq('the card in the page keeps nothing by itself', getState().logins.some((l) => l.password === 'Clave-nueva-1'), false);
+  await b.accept(out && path.join(out, `guardar-pregunta-${b.name}${dark ? '-oscuro' : ''}.png`)); await sleep(900);
   eq('kept', getState().logins.at(-1).user, 'nueva@example.com');
-  await pic('guardado');
   await b.nav(`${WWW}/login`); await focus('u'); await b.type('ana@example.com'); await focus('p'); await b.type('Cambiada-2'); await b.key('Enter');
   await until(() => b.ev('document.title === "Home"')); await sleep(1200);
   await pic('actualizar');
@@ -369,7 +416,7 @@ async function run() {
   // the popup
   setState({});
   await b.nav(`${WWW}/login`);
-  text = await b.popup(out && path.join(out, `barra-${b.name}${dark ? '-oscuro' : ''}.png`), `document.querySelector('button.row').click()`);
+  text = await b.popup(out && path.join(out, `barra-${b.name}${dark ? '-oscuro' : ''}.png`), 'button.row');
   if (text !== null) eq('the popup lists them', ['ana@example.com', 'ana.trabajo@example.com'].every((u) => text.includes(u)), true);
   eq('and fills the page', await val('p'), 'demo-One-1');
 

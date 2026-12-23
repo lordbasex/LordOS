@@ -78,34 +78,40 @@ export function sameSite(a, b, siteOf) {
   return !!s && s === siteOf(y.host);
 }
 
-// Where a form sends what is typed in it. A form put into a page by someone who can write HTML there but not run
-// scripts would take the password to another site with nothing to see: that needs the person's word.
-//   'ok' | 'elsewhere' (another site) | 'plain' (from https to http: never filled)
-export function actionRisk(actionText, pageText, siteOf) {
-  if (!actionText) return 'ok';
-  const page = parseOrigin(pageText);
-  const target = parseOrigin(actionText);
-  if (!page) return 'elsewhere';
-  if (!target) return /^javascript:/i.test(actionText) ? 'ok' : 'elsewhere';
-  if (page.https && !target.https) return 'plain';
-  return target.origin === page.origin || sameSite(target.origin, page.origin, siteOf) ? 'ok' : 'elsewhere';
+// ---- what the page says about itself ----
+//
+// Everything a page declares that a decision rests on goes through this one function, and every surface (the menu, a pick
+// in it, the toolbar's popup, the moment of writing) uses the answer as it is: nobody asks again in another way, and
+// nothing in it can be overridden by a click. When in doubt it says no.
+//
+//   declared: { actions: every address the form can send to, ancestors: the origins around a frame }
+//   page:     { origin, frame }: the browser's word
+//
+//   → { place: 'top' | 'own' (a frame in its own site) | 'foreign' (in another's, or not known),
+//       send:  true, or false: this form is not filled,
+//       why:   '' | 'away' (some address is another site, or drops the encryption) | 'unknown' (it can't be told),
+//       to:    every distinct place that made it so, for the person to read,
+//       menu:  whether the menu in the page may offer anything }
+const MAX_ACTIONS = 64, MAX_ADDRESS = 8192, MAX_AROUND = 32;
+
+function wayOut(text, page, siteOf) {
+  if (/^javascript:/i.test(text)) return '';                      // sends nothing by itself; a page that runs scripts needs no form
+  const target = parseOrigin(text);
+  if (!target) return text.slice(0, 40);
+  if (page.https && !target.https) return `http://${target.host}`;
+  return target.origin === page.origin || sameSite(target.origin, page.origin, siteOf) ? '' : target.host;
 }
 
-// The worst of all the addresses a form can send to, and which one: the order they come in must not matter.
-const WORSE = { ok: 0, elsewhere: 1, plain: 2 };
-export function formRisk(actions, pageText, siteOf) {
-  let out = { risk: 'ok', to: '' };
-  if (!Array.isArray(actions) || actions.length > 64) return { risk: 'elsewhere', to: '?' };
-  for (const a of actions) {
-    const risk = typeof a === 'string' && a.length <= 8192 ? actionRisk(a, pageText, siteOf) : 'elsewhere';
-    if (WORSE[risk] > WORSE[out.risk]) out = { risk, to: parseOrigin(a)?.host || String(a).slice(0, 60) };
+export function verdict(page, declared, siteOf) {
+  const at = parseOrigin(page.origin);
+  const { actions, ancestors } = declared || {};
+  let place = 'top';
+  if (page.frame !== 0) {
+    const known = Array.isArray(ancestors) && ancestors.length > 0 && ancestors.length <= MAX_AROUND;
+    place = at && known && ancestors.every((a) => sameSite(a, at.origin, siteOf)) ? 'own' : 'foreign';
   }
-  return out;
-}
-
-// A frame may offer its menu only when everything around it is the same site. unknown: the browser didn't say.
-export function framePlace(origin, ancestors, framed, siteOf) {
-  if (!framed) return 'top';
-  if (!Array.isArray(ancestors) || !ancestors.length) return 'foreign';
-  return ancestors.every((a) => sameSite(a, origin, siteOf)) ? 'own' : 'foreign';
+  const readable = !!at && Array.isArray(actions) && actions.length <= MAX_ACTIONS && actions.every((a) => typeof a === 'string' && a && a.length <= MAX_ADDRESS);
+  const to = readable ? [...new Set(actions.map((a) => wayOut(a, at, siteOf)).filter(Boolean))] : [];
+  const send = readable && !to.length;
+  return Object.freeze({ place, send, why: send ? '' : readable ? 'away' : 'unknown', to: Object.freeze(to), menu: send && place !== 'foreign' });
 }

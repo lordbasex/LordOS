@@ -41,12 +41,6 @@
   "otherHost": {
     "message": "Este inicio de sesión se guardó para $1. ¿Lo querés usar en $2?"
   },
-  "sendsElsewhere": {
-    "message": "Este formulario manda lo que escribís a otro sitio: $1."
-  },
-  "sendsPlain": {
-    "message": "Este formulario mandaría tu contraseña sin cifrar. LordOS no lo completa."
-  },
   "foreign": {
     "message": "Este formulario es de $1, dentro de la página de otro sitio. Para completarlo, usá el botón de LordOS en la barra del navegador."
   },
@@ -69,7 +63,7 @@
     "message": "Siempre acá"
   },
   "useOnce": {
-    "message": "Usar acá"
+    "message": "Usar una vez"
   },
   "suggest": {
     "message": "Sugerir una contraseña segura"
@@ -110,12 +104,6 @@
   "notNow": {
     "message": "Ahora no"
   },
-  "saved": {
-    "message": "Quedó guardado en Contraseñas."
-  },
-  "updated": {
-    "message": "Contraseña actualizada."
-  },
   "noPage": {
     "message": "Esta página no se puede completar."
   },
@@ -154,5 +142,23 @@
   },
   "confirmOutside": {
     "message": "Para terminar, apretá el botón de LordOS en la barra del navegador."
+  },
+  "sendsTo": {
+    "message": "Este formulario mandaría tu contraseña a: $1. LordOS no lo completa."
+  },
+  "sendsUnknown": {
+    "message": "No se puede saber a dónde mandaría tu contraseña este formulario. LordOS no lo completa."
+  },
+  "saveMore": {
+    "message": "Guardar…"
+  },
+  "updateMore": {
+    "message": "Actualizar…"
+  },
+  "filling": {
+    "message": "Completando…"
+  },
+  "saving": {
+    "message": "Guardando…"
   }
 }

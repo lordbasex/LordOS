@@ -22,8 +22,9 @@
 
   const fieldsOf = (g) => [g.user, g.password, g.code, ...g.fresh].filter(Boolean);
   const groupOf = (el) => found.find((g) => fieldsOf(g).includes(el)) || null;
-  // Every address the form can send to, read again each time it matters. LordOS's rules judge them all (background.js).
-  const actionsOf = (g) => (g.form ? [...new Set(pw.raw.actions(g.form).map((a) => { try { return new URL(a, pw.raw.base()).href; } catch { return 'invalid:'; } }))] : []);
+  // Every address the form can send to, read again each time it matters. One that can't be read is '', which
+  // makes the whole form unfit (match.js, verdict).
+  const actionsOf = (g) => (g.form ? [...new Set(pw.raw.actions(g.form).map((a) => { try { return new URL(a, pw.raw.base()).href; } catch { return ''; } }))] : []);
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // ---- filling ----
@@ -44,7 +45,7 @@
     return now && fieldsOf(now).every(pw.uncovered) ? now : null;
   }
 
-  // actions: the addresses the form had when this was allowed
+  // actions: the addresses the form had when this was judged
   function put(g, r, actions) {
     const now = still(g);
     if (!now || !same(actionsOf(now), actions)) return 'moved';
@@ -79,8 +80,10 @@
 
     const load = async () => {
       const r = await send('menu', { actions });
-      if (r.foreign) { show([{ head: r.host }, { note: msg('foreign', r.host) }]); return; }
-      const head = { head: r.host };
+      const head = { head: r.host || location.host };
+      const v = r.verdict;
+      if (v && v.place === 'foreign') { show([head, { note: msg('foreign', r.host) }]); return; }
+      if (v && !v.send) { show([head, { note: v.why === 'away' ? msg('sendsTo', v.to.join(', ')) : msg('sendsUnknown') }]); return; }
       if (r.error === 'locked') {
         show([head, { text: msg('locked') }, { acts: [{ label: msg('unlock'), main: true, run: async () => {
           show([head, { text: msg('unlocking') }]);
@@ -89,14 +92,14 @@
         } }] }]);
         return;
       }
-      if (r.error) { show([head, { text: oops(r.error) }]); return; }
-      if (r.risk === 'plain') { show([head, { note: msg('sendsPlain') }]); return; }
+      if (r.error || !v) { show([head, { text: oops(r.error) }]); return; }
       show(rows(r, head));
     };
 
-    const pick = (l, extra, what) => async () => {
+    // Only a login of this very address may come back at once; the rest is asked in the toolbar's popup (background.js).
+    const pick = (l, what) => async () => {
       if (!same(actionsOf(g), actions)) { actions = actionsOf(g); load(); return; }           // changed since it was read: judged again
-      const r = await send('fill', { id: l.id, what, actions, ...extra });
+      const r = await send('fill', { id: l.id, kind: l.kind, what, actions });
       if (r.outside) { if (r.opened) closeMenu(); else show([{ head: location.host }, { text: msg('confirmOutside') }]); return; }
       const bad = r.error || put(g, r, actions);
       if (bad) show([{ head: location.host }, { text: oops(bad) }]); else closeMenu();
@@ -124,19 +127,8 @@
       const usable = r.logins.filter((l) => what !== 'code' || l.code);
       for (const l of usable) {
         const title = l.user || l.title, sub = l.user ? l.title : l.host;
-        if (l.kind === 'insecure') { out.push({ row: { icon: 'lock', title, sub: msg('insecure'), off: true, dim: true } }); continue; }
-        const go = l.kind === 'exact' && r.risk === 'ok'
-          ? pick(l, {}, what)
-          // another address of the same site, or a form that sends elsewhere: said in full, and one more click
-          : () => show([head,
-            l.kind === 'site' && { note: msg('otherHost', l.host, r.host) },
-            r.risk === 'elsewhere' && { note: msg('sendsElsewhere', r.to) },
-            { acts: [
-              { label: msg('cancel'), run: () => show(rows(r, head)) },
-              l.kind === 'site' && r.risk === 'ok' && { label: msg('alwaysHere'), run: pick(l, { also: true, sure: true }, what) },
-              { label: msg('useOnce'), main: true, run: pick(l, { sure: true }, what) },
-            ].filter(Boolean) }].filter(Boolean));
-        out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title, sub: l.kind === 'site' ? msg('savedFor', l.host) : sub, run: go } });
+        if (l.kind === 'insecure') out.push({ row: { icon: 'lock', title, sub: msg('insecure'), off: true, dim: true } });
+        else out.push({ row: { icon: what === 'code' ? 'clock' : 'user', title, sub: l.kind === 'site' ? msg('savedFor', l.host) : sub, run: pick(l, what) } });
       }
       if (!usable.length) out.push({ text: msg(what === 'code' ? 'noCodes' : 'noLogins') });
       out.push({ line: true }, openRow);
@@ -224,28 +216,20 @@
     if (pw.find().some((g) => g.kind === 'login')) return;               // still (or again) at the sign-in: it didn't work
     const { offer: o } = await send('offer');
     if (!o || card) return;
-    const say = (blocks) => card?.set(blocks);
     const done = () => { const c = card; card = null; c?.layer.close(); };
-    const answer = (act) => async () => {
-      if (o.status === 'locked' && act === 'save') say([{ head: msg('name') }, { text: msg('unlocking') }]);
-      const r = await send('answer', { act });
-      if (r.outside) { if (r.opened) done(); else say([{ head: msg('name') }, { text: msg('confirmOutside') }, { acts: [{ label: msg('close'), run: done }] }]); return; }
-      if (r.error) { say([{ head: msg('name') }, { text: oops(r.error) }, { acts: [{ label: msg('close'), run: done }] }]); return; }
-      if (!r.done || act !== 'save') { done(); return; }
-      say([{ head: msg('name') }, { text: msg(o.status === 'changed' ? 'updated' : 'saved') }]);
-      setTimeout(done, 2500);
-    };
+    // nothing is kept from here: the button takes the question to the toolbar's popup
     card = pw.card([
       { head: msg('name') },
       { text: o.status === 'changed' ? msg('askUpdate') : msg('askSave') },
       { row: { icon: 'user', title: o.user || msg('noUser'), sub: o.host, off: true } },
-      o.status === 'locked' && { text: msg('lockedSave') },
       { acts: [
-        o.status !== 'changed' && { label: msg('never'), run: answer('never') },
-        { label: msg('notNow'), run: answer('dismiss') },
-        { label: msg(o.status === 'changed' ? 'update' : o.status === 'locked' ? 'unlockSave' : 'save'), main: true, run: answer('save') },
-      ].filter(Boolean) },
-    ].filter(Boolean), () => { card = null; });
+        { label: msg('notNow'), run: () => { send('dismiss'); done(); } },
+        { label: msg(o.status === 'changed' ? 'updateMore' : 'saveMore'), main: true, run: async () => {
+          const r = await send('review');
+          if (r.opened || r.error) done(); else card?.set([{ head: msg('name') }, { text: msg('confirmOutside') }, { acts: [{ label: msg('close'), run: done }] }]);
+        } },
+      ] },
+    ], () => { card = null; });
   }
 
   // ---- the toolbar's popup asks ----

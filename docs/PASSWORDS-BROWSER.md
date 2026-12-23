@@ -163,7 +163,7 @@ answer. An unknown action is an error.
 | `hello` | | `ready`, `locked`, `none` (no vault yet) or `off` |
 | `unlock` | | `ready`, or that it was cancelled. LordOS shows its prompt |
 | `logins` | the page's address | for each login that fits: its id, title, user name, the host it was saved for, `exact`, `site` or `insecure`, and whether it has a 2FA code. **No password** |
-| `fill` | the id, the address, `login` or `code` | that user name and password, or that code. The address is matched again |
+| `fill` | the id, the address, `login` or `code`, and how: `exact` (only a login of this very address), `once` (also one of the same site) or `always` (the same, and the address is added to it) | that user name and password, or that code. The address is matched again |
 | `check` | address, user, password just typed | `new`, `changed`, `same` or `never` |
 | `save` | the same, and the id when it is a change | that it was kept. A change keeps the old password in the entry's history |
 | `never` | address | that it won't be offered there again. Kept in the vault, not in the browser |
@@ -185,7 +185,7 @@ address is always the browser's word (`sender.origin`), never text from the page
 |---|---|---|
 | `https://www.example.com` | `https://www.example.com` | **exact**: offered |
 | `http://example.com` | `https://example.com` | **exact**: the site moved to https |
-| `https://accounts.example.com` | `https://www.example.com` | **site**: listed apart, "Saved for accounts.example.com". One more click, "Use Here" or "Always Here" |
+| `https://accounts.example.com` | `https://www.example.com` | **site**: listed apart, "Saved for accounts.example.com". Asked in the toolbar's popup: "Always Here" or "Use Once" |
 | `https://example.com` | `http://example.com` | **insecure**: named, never filled |
 | `https://example.com` | `https://example.com:8443` | nothing: another port is another server |
 | `https://ana.github.io` | `https://eve.github.io` | nothing: `github.io` is a public suffix |
@@ -199,8 +199,9 @@ address is always the browser's word (`sender.origin`), never text from the page
 - **Look-alikes** need no list of their own: a site that isn't the saved one gets nothing, and the menu shows its real name
   (`xn--…` as such). An empty menu where there should be a login is the warning.
 - **http.** A login saved for a plain page (a router) is filled there, with a warning. One saved for https never is.
-- **Forms that send elsewhere.** To another site: said, with its name, and one more click. From https to http: never filled
-  ([how it is read](#what-the-page-can-change-under-us)).
+- **Forms that send elsewhere** aren't filled: to another site, from https to http, or to where can't be told. The menu says so and
+  names every place. **No button overrides it.** Some sites do sign in through another company's address; there the person
+  copies the password from Passwords. We prefer that to a question most people would answer yes to.
 - **Frames.** Inside another site's page our menu offers nothing. The toolbar's popup, which no page can draw over, says whose
   form it is and fills it there. A frame whose surroundings the browser doesn't tell counts as another site's. A
   sandboxed frame has no address and gets nothing.
@@ -208,46 +209,65 @@ address is always the browser's word (`sender.origin`), never text from the page
   the user name and password (or code) of one form are written, checked again at the moment of writing.
 - **Nothing is filled without a click** or key in our own menu: not on load, not with one match.
 
-### A page that wants our button pressed
+### One verdict, one place to answer
 
-Any site can lay something over an extension's menu, or make it transparent, and get a click meant for something else
-("DOM-based extension clickjacking", [Marek Tóth](https://marektoth.com/blog/dom-based-extension-clickjacking/), 2025,
-against eleven password managers). Our menu is in a closed shadow root in the browser's top layer, and a click counts only
-if the browser says a person made it, the menu has been still and in sight for 450 ms, nothing around it is transparent or
-filtered, nothing else is in the top layer (components are looked into, closed ones too), no page transition is running
-and the button isn't covered at its centre or corners. If the page covers the menu, it goes back on top and starts
-counting again; after twelve times it closes (`guard.js`).
+Two rounds of review found ways around the first code, always in the same two spots: deciding from something the page says, and
+asking the person where the page can reach. So both are now one thing each.
 
-**Those checks aren't enough by themselves,** because a page's script can run after them and before the screen is drawn. Only the
-browser knows what was really shown. So:
+**The verdict** (`verdict()` in `match.js`). Everything a page declares that matters goes in: every address its form can send to
+and what is around its frame. One frozen answer comes out: where this is (the page, a frame of its own site, a frame in
+another's), whether it may be filled, and if not, why and every place that made it so. The menu, a pick in it, the popup
+and the moment before writing all use that answer as it is. What can't be read (too many addresses, too long, not an
+address, no list) is a no like any other. No request carries a "the person agreed": there is nothing to agree to.
 
-- **Chromium** says it (`IntersectionObserver` with `trackVisibility`): without its yes, a click doesn't count, and each no
-  starts the 450 ms again. The menu in the page fills.
-- **Firefox has no such thing, so there the menu in the page only proposes.** Nothing is filled: the toolbar's popup opens by
-  itself with "¿Completar este inicio de sesión en www.example.com?" and the person presses **Completar** there. That window
-  is the browser's; no page can draw over it. Saving and updating are confirmed there too. If the browser doesn't open it,
-  the menu says to press the button in the toolbar. One more click, always, in exchange for not trusting a check we know
-  can be beaten. When LordOS's own prompt exists and asks for that login, it takes the popup's place, so there is never one
-  after the other.
+**The place to answer is the toolbar's popup.** It is the browser's window: no page can draw over it or press in it. A click in the
+page can do this much and no more:
+
+| In the page | Chromium | Firefox |
+|---|---|---|
+| Pick a login of this very address | Fills it | Opens the popup: "¿Completar este inicio de sesión en www.example.com?" |
+| Pick a login of another host of the site | Opens the popup | Opens the popup |
+| "Guardar…" or "Actualizar…" in the card | Opens the popup | Opens the popup |
+| "Ahora no", suggest a password, unlock (LordOS's prompt), open Passwords | Does it: nothing is given away or changed | Does it |
+
+If the browser doesn't open the popup, the page says to press the button in the toolbar.
+
+**Why Chromium may fill and Firefox may not.** Any site can lay something over an extension's menu, or make it transparent, and get a
+click meant for something else ("DOM-based extension clickjacking",
+[Marek Tóth](https://marektoth.com/blog/dom-based-extension-clickjacking/), 2025, against eleven password managers). Our menu is in a closed
+shadow root in the browser's top layer, and a click counts only if the browser says a person made it, the menu has been
+still and in sight for 450 ms, nothing around it is transparent or filtered, nothing else is in the top layer (components
+are looked into, closed ones too), no page transition is running and the button isn't covered at its centre or corners
+(`guard.js`). That isn't enough by itself: a page's script can run after our checks and before the screen is drawn. Chromium
+tells us what was really shown (`IntersectionObserver` with `trackVisibility`), and without its yes a click doesn't count. Firefox
+has no such thing, so there nothing is filled from the page.
+
+**The popup can't be covered, but it can be opened at a bad moment,** with the person clicking fast or hitting keys in a page that asked
+for it. So nothing in it has the focus, no button answers until half a second after each drawing, any key or click before
+that starts the half second again, and held keys don't count. Each question ends with the popup closed, Cancel too.
+"Always Here" is a button of its own.
+
+When LordOS's own prompt exists and asks about that login, it takes this popup's place, so there is never one after the other.
 
 ```
- Firefox      ┌─────────────────────────────────────┐
-              │ 🔑 Contraseñas de LordOS            │
-              │ ¿Completar este inicio de sesión    │
-              │ en www.example.com?                 │
-              │  E  ana@example.com                 │
-              │     Example                         │
-              │            (Cancelar)  [Completar]  │
-              └─────────────────────────────────────┘
+ ┌──────────────────────────────────────────┐   ┌──────────────────────────────────────────┐
+ │ 🔑 Contraseñas de LordOS                 │   │ 🔑 Contraseñas de LordOS                 │
+ │ ¿Completar este inicio de sesión en      │   │ ¿Guardar este inicio de sesión en        │
+ │ www.example.com?                         │   │ Contraseñas?                             │
+ │  E  ana                                  │   │  w  nueva@example.com                    │
+ │     Example Accounts                     │   │     www.example.com                      │
+ │ ⚠ Este inicio de sesión se guardó para   │   │                                          │
+ │   accounts.example.com…                  │   │                                          │
+ │ (Cancelar) (Siempre acá) [Usar una vez]  │   │   (Nunca acá) (Ahora no) [Guardar]       │
+ └──────────────────────────────────────────┘   └──────────────────────────────────────────┘
 ```
 
 ### What the page can change under us
 
-Between the look and the fill the page's scripts may run. So everything a decision rests on is read again when it is used:
+Between the look and the fill the page's scripts may run. So everything the verdict rests on is read again when it is used:
 
-- **Where the form sends.** Every address counts: the form's, and that of every button and image that belongs to it, also those
-  outside it. The worst decides, whatever their order, and it is the one shown. They are read when the menu opens, when a
-  login is picked and right before writing; if they changed, nothing is written.
+- **Where the form sends.** The form's address, and that of every button and image that belongs to it, also those outside it. Read
+  when the menu opens, when a login is picked and right before writing; if they changed, nothing is written.
 - **The page's own names.** A field called `action`, `elements` or `parentElement` hides that property of its form. Nothing is
   read as a property of the page's elements where that can happen, only through the browser's own functions (`pw.raw` in
   `detect.js`).
@@ -261,8 +281,7 @@ Between the look and the fill the page's scripts may run. So everything a decisi
 - **Once filled, the page has the password.** Its scripts can read the field, send it anywhere or change the form afterwards. That is
   what filling is. A site with somebody else's script in it takes what is filled there, as it would take what is typed.
   What the extension guarantees is *which address* gets it.
-- **To trick the person into both clicks** with words: "press the key, then Completar, to win". Exact addresses limit it to that
-  site's own login.
+- **To trick the person** with words: "press the key, then Completar, to win". The matching limits it to that site's own logins.
 - **In Chromium, to flicker:** the browser looks at most every 100 ms. A cover drawn only between two looks would be missed.
   We haven't seen it done. LordOS's prompt, the first time for each site, is the answer to it.
 - **To be seen from outside:** a small window of the page's own (picture in picture) or another program's window over the
@@ -280,14 +299,14 @@ Our own extension. In the field, the key; then the menu:
 ```
  Correo      [                              ]
  Contraseña  [                          (🔑)]
-             ┌──────────────────────────────────┐      ┌──────────────────────────────────┐
-             │ 🔑 www.example.com               │      │ 🔑 www.example.com               │
-             │ 👤 ana@example.com               │      │ ⚠ Este inicio de sesión se       │
-             │    Example                       │      │   guardó para accounts.example…  │
-             │ 👤 ana.trabajo@example.com       │  ──▶ │   ¿Lo querés usar en www.exam…?  │
-             │    Example (trabajo)             │      │ (Cancelar)(Siempre acá)[Usar acá]│
-             │ 👤 ana                           │      └──────────────────────────────────┘
-             │    Guardada para accounts.exam…  │       another host of the same site
+             ┌──────────────────────────────────┐
+             │ 🔑 www.example.com               │
+             │ 👤 ana@example.com               │
+             │    Example                       │
+             │ 👤 ana.trabajo@example.com       │
+             │    Example (trabajo)             │
+             │ 👤 ana                           │   another host of the same site:
+             │    Guardada para accounts.exam…  │   the popup asks
              │ ──────────────────────────────── │
              │ 🔑 Abrir Contraseñas             │
              └──────────────────────────────────┘
@@ -323,11 +342,12 @@ wrong password leaves it there), a card at the top corner:
                                    │ Contraseñas?                                │
                                    │ 👤 nueva@example.com                        │
                                    │    www.example.com                          │
-                                   │       (Nunca acá) (Ahora no) [Guardar]      │
+                                   │                   (Ahora no) [Guardar…]     │
                                    └─────────────────────────────────────────────┘
 ```
 
-A changed password says "¿Actualizar la contraseña guardada…?" and changes that entry. The value waits at most a minute in
+**Guardar…** takes the question to the toolbar's popup, where it is answered. A changed password says "¿Actualizar la contraseña
+guardada…?" and changes that entry. The value waits at most a minute in
 the extension's memory, never on disk. If it was typed inside another site's page, only the popup offers it. A browser
 that shuts the extension's background down in that minute loses the offer, not the password the person typed.
 
@@ -496,12 +516,12 @@ None of this is written. Each is a new exception for `AGENTS.md`.
 
 | File | What |
 |---|---|
-| `match.js` | The rules of [Matching](#matching); pure |
+| `match.js` | The rules of [Matching](#matching) and the verdict on what a page declares; pure |
 | `detect.js` | Which fields are a sign-in, a new account, a change or a code; what is visible |
 | `guard.js` | The layer our menu is in, and whether a click on it is the person's |
 | `ui.js`, `content.js` | The key, the menu and the card; filling and noticing a sign-in |
 | `background.js`, `host.js` | Who may ask for what; the closed list and its answers |
-| `popup.*` | The toolbar's popup |
+| `popup.*` | The toolbar's popup, where every question is answered |
 | `_locales/` | en, es, pt |
 
 It asks for `nativeMessaging` and `publicSuffix`, and runs on http and https pages. It stores nothing. The pages of the
@@ -524,16 +544,19 @@ The first three run in `make -C server test`. `tests/pwext/standin.mjs` is the s
 in any package.
 
 **Results, 2026-12-23** (Debian 13.7 VM, 4 vCPUs, Chromium 156.0.8078.159 headless, Firefox ESR 153.9.0 under Xvfb): matching
-105 checks, detection 470, background 75; in the browsers, 52 in Chromium and 49 in Firefox, all passing, in light and dark.
+110 checks, detection 478, background 102; in the browsers, 60 in Chromium and 50 in Firefox, all passing, in light and dark.
 The browser runs found what the node tests couldn't: the key and the menu raising each other forever, a form whose field
 is named `elements` hiding where it sends, the offer to save lost when the next page loaded before LordOS answered, and
-our own menu counting as a cover over the second password field. A review then found four ways around the checks (a harmless
+our own menu counting as a cover over the second password field. A first review found four ways around the checks (a harmless
 address in front of a bad one, an image as the button, renamed parents, covers whose events are hidden), and looking for more
 of the family gave three others (a form changed after the menu opened, a field clipped away, a field under a neighbour).
-Each was made to fail first, is fixed and has its check.
+A second one found
+the question itself weak (one bad address shown out of several, a "yes" that covered what couldn't be read, keys steered into
+it, "remember" not said), which led to [one verdict and one place to answer](#one-verdict-one-place-to-answer), and we found that
+a frame deep enough lost the outermost, hostile, page around it. Each has a check that fails on the code before it.
 
 **Known gaps.** In Firefox the menu inside another site's frame wasn't seen in the test (the driver's clicks didn't reach the frame); that
 nothing is filled there is checked in the background's test. In the test's Xvfb the keyboard didn't reach Firefox's popup, so choosing there without the pointer is
-untried; it takes the focus and arrows, Tab and Enter are its keys. Sign-in forms in closed shadow roots aren't seen. Six-box codes are written whole in the first box, and pages
+untried; arrows, Tab and Enter are its keys, and in Chromium they work. Sign-in forms in closed shadow roots aren't seen. Six-box codes are written whole in the first box, and pages
 that don't spread it need typing. Nothing was tried on real sites, only on fixtures. Chrome, Edge, Brave and Mozilla's own
 Firefox weren't tried: only Debian's builds.

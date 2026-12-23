@@ -28,8 +28,8 @@ export function standin(state) {
       const l = s.logins.find((x) => x.id === q.id);
       const kind = l && kindOf(l, q.origin);
       if (!l) return { error: 'not-found' };
-      if (kind !== 'exact' && kind !== 'site') return { error: 'mismatch' };
-      if (q.also && kind === 'site') l.urls.push(q.origin);
+      if (kind !== 'exact' && !(kind === 'site' && (q.how === 'once' || q.how === 'always'))) return { error: 'mismatch' };
+      if (q.how === 'always' && kind === 'site') l.urls.push(q.origin);
       if (q.what === 'code') return l.code ? { code: l.code } : { error: 'not-found' };
       return { user: l.user, password: l.password };
     },

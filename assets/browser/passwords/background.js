@@ -4,24 +4,25 @@
 // or a content script says. A secret only ever leaves here as the answer to the document that asked for it. Nothing
 // is written anywhere: what waits for "Save?" lives in this memory for a minute.
 import { ask } from './host.js';
-import { parseOrigin, sameSite, formRisk, framePlace } from './match.js';
+import { parseOrigin, sameSite, verdict } from './match.js';
 
 const api = globalThis.browser ?? globalThis.chrome;
 const POPUP = api.runtime.getURL('popup.html');
 const PENDING_MS = 60_000;
 const PICK_MS = 5_000;
 
-// Firefox can't say whether our menu was really in sight, so there a click in a page is only a proposal: it is confirmed in
-// the toolbar's popup. (Only Firefox has getBrowserInfo.)
-const OUTSIDE = typeof api.runtime.getBrowserInfo === 'function';
+// What a click in a page can do, at most: in Chromium, fill a login of that very address (the browser vouches that our menu
+// was in sight); in Firefox, which can't vouch for it, nothing. Everything else is only proposed, and the person decides in
+// the toolbar's popup, the one surface no page can draw over or press in. (Only Firefox has getBrowserInfo.)
+const VOUCHED = typeof api.runtime.getBrowserInfo !== 'function';
 const PROPOSAL_MS = 60_000;
 
 const siteOf = (host) => { try { return api.publicSuffix.getDomain(host) || ''; } catch { return ''; } };
 
 const pending = new Map();         // tab → { origin, user, password, status, id, foreign, at }
 const checking = new Map();        // tab → LordOS is being asked about it: the next page may load before it answers
-const picks = new Map();           // nonce → { tab, frame, origin, id, what, also, at }
-const proposals = new Map();       // tab → the login picked in a page, waiting for the popup
+const picks = new Map();           // nonce → { tab, frame, origin, id, what, how, at }
+const proposals = new Map();       // tab → { ask: 'fill', frame, origin, id, what } or { ask: 'save' }, waiting for the popup
 const reports = new Map();         // tab → frames that answered the popup's question
 
 const text = (v, max = 1024) => typeof v === 'string' && v.length > 0 && v.length <= max && !v.includes('\0');
@@ -32,10 +33,10 @@ function pageOf(sender) {
   const at = parseOrigin(sender.origin);
   const url = parseOrigin(sender.url);
   if (!at || !url || at.origin !== url.origin) return null;
-  return { ...at, tab: sender.tab.id, frame: sender.frameId || 0, incognito: !!sender.tab.incognito };
+  return { ...at, tab: sender.tab.id, frame: typeof sender.frameId === 'number' ? sender.frameId : -1, incognito: !!sender.tab.incognito };
 }
 
-const placeOf = (page, m) => framePlace(page.origin, Array.isArray(m.ancestors) ? m.ancestors.slice(0, 16) : null, page.frame !== 0, siteOf);
+const judge = (page, m) => verdict(page, m, siteOf);
 
 function badge(tab) {
   const on = pending.has(tab) || proposals.has(tab);
@@ -49,8 +50,10 @@ function waiting(tab) {
 }
 const offerOf = (p) => ({ host: parseOrigin(p.origin).host, user: p.user, status: p.status });
 
-// Opens the popup over the page; where the browser doesn't let us, the page says to press the button.
-async function outside() {
+// Puts a question for the popup and opens it; where the browser doesn't let us, the page says to press the button.
+async function propose(tab, what) {
+  proposals.set(tab, Object.freeze({ ...what, at: Date.now() }));
+  badge(tab);
   try { await api.action.openPopup(); return { outside: true, opened: true }; } catch { return { outside: true }; }
 }
 function proposed(tab) {
@@ -58,46 +61,40 @@ function proposed(tab) {
   if (p && Date.now() - p.at > PROPOSAL_MS) { proposals.delete(tab); badge(tab); return null; }
   return p || null;
 }
+const drop = (tab) => { proposals.delete(tab); badge(tab); };
 
-async function values(page, m) {
-  const r = await ask(api, 'fill', { id: m.id, origin: page.origin, what: m.what === 'code' ? 'code' : 'login', ...(m.also === true ? { also: true } : {}) });
+async function values(page, { id, what, how }) {
+  const r = await ask(api, 'fill', { id, origin: page.origin, what: what === 'code' ? 'code' : 'login', how });
   if (r.error) return { error: r.error };
-  return m.what === 'code' ? { code: r.code } : { user: r.user, password: r.password };
+  return what === 'code' ? { code: r.code } : { user: r.user, password: r.password };
 }
 
 const fromPage = {
   // the person opened the menu in a field
   async menu(page, m) {
-    const place = placeOf(page, m);
-    if (place === 'foreign') return { foreign: true, host: page.host };
+    const v = judge(page, m);
+    if (!v.menu) return { host: page.host, verdict: v };
     const r = await ask(api, 'logins', { origin: page.origin });
-    return { host: page.host, https: page.https, ...formRisk(m.actions, page.origin, siteOf), error: r.error, logins: r.logins || [] };
+    return { host: page.host, https: page.https, verdict: v, error: r.error, logins: r.logins || [] };
   },
-  // and picked a login: checked again, the page may have changed since
+  // and picked a login: judged again, the page may have changed since
   async fill(page, m) {
-    if (placeOf(page, m) === 'foreign') return { error: 'denied' };
-    const { risk } = formRisk(m.actions, page.origin, siteOf);
-    if (risk === 'plain' || (risk === 'elsewhere' && m.sure !== true)) return { error: 'denied' };
-    if (!OUTSIDE) return values(page, m);
-    proposals.set(page.tab, { frame: page.frame, origin: page.origin, id: String(m.id), what: m.what === 'code' ? 'code' : 'login', also: m.also === true, at: Date.now() });
-    badge(page.tab);
-    return outside();
+    if (!judge(page, m).menu) return { error: 'denied' };
+    if (VOUCHED && m.kind === 'exact') return values(page, { id: m.id, what: m.what, how: 'exact' });
+    if (typeof m.id !== 'string') return { error: 'bad-request' };
+    return propose(page.tab, { ask: 'fill', frame: page.frame, origin: page.origin, id: m.id, what: m.what === 'code' ? 'code' : 'login' });
   },
-  // the answer to a pick in the toolbar's popup: only the frame it was made for, still at the same origin
+  // the answer to a pick in the toolbar's popup: only the frame it was made for, still at the same origin, still fit
   async picked(page, m) {
     const p = picks.get(m.nonce);
     picks.delete(m.nonce);
     if (!p || Date.now() - p.at > PICK_MS || p.tab !== page.tab || p.frame !== page.frame || p.origin !== page.origin) return { error: 'denied' };
-    // the popup said what the form did when the person looked at it: worse now, no
-    const { risk, to } = formRisk(m.actions, page.origin, siteOf);
-    if (risk === 'plain' || (risk === 'elsewhere' && p.to !== to)) return { error: 'moved' };
-    return values(page, p);
+    return judge(page, m).send ? values(page, p) : { error: 'moved' };
   },
   async here(page, m) {
     const list = reports.get(page.tab);
     if (!list || list.length >= 32 || !['login', 'user', 'code', 'none'].includes(m.form)) return {};
-    list.push({ frame: page.frame, origin: page.origin, host: page.host, https: page.https, form: m.form,
-      place: placeOf(page, m), ...formRisk(m.actions, page.origin, siteOf) });
+    list.push({ frame: page.frame, origin: page.origin, host: page.host, https: page.https, form: m.form, verdict: judge(page, m) });
     return {};
   },
   async unlock() { return ask(api, 'unlock'); },
@@ -115,30 +112,30 @@ const fromPage = {
   // is there something to offer in this page? Only at the top, and only on the site it was typed in.
   async offer(page) {
     await checking.get(page.tab);
-    const p = waiting(page.tab);
-    if (!p || p.foreign || page.frame !== 0 || !sameSite(p.origin, page.origin, siteOf)) return {};
-    return { offer: offerOf(p) };
+    const p = shownIn(page);
+    return p ? { offer: offerOf(p) } : {};
   },
-  async answer(page, m) {
-    const p = waiting(page.tab);
-    if (!p || p.foreign || page.frame !== 0 || !sameSite(p.origin, page.origin, siteOf)) return { error: 'not-found' };
-    // a click a page may have stolen must not change what is kept
-    if (OUTSIDE && m.act === 'save') return outside();
-    return settle(page.tab, p, m.act);
-  },
+  // the card in the page: it can be sent away or taken to the popup, never answered there
+  async dismiss(page) { const p = shownIn(page); return p ? settle(page.tab, p, 'dismiss') : {}; },
+  async review(page) { return shownIn(page) ? propose(page.tab, { ask: 'save' }) : { error: 'not-found' }; },
+};
+
+const shownIn = (page) => {
+  const p = waiting(page.tab);
+  return p && !p.foreign && page.frame === 0 && sameSite(p.origin, page.origin, siteOf) ? p : null;
 };
 
 async function consider(page, m) {
   const r = await ask(api, 'check', { origin: page.origin, user: m.user, password: m.password });
   if (r.error ? r.error !== 'locked' : r.status !== 'new' && r.status !== 'changed') return;
   pending.set(page.tab, { origin: page.origin, user: m.user, password: m.password, status: r.error ? 'locked' : r.status,
-    id: r.id, foreign: placeOf(page, m) === 'foreign', at: Date.now() });
+    id: r.id, foreign: judge(page, m).place === 'foreign', at: Date.now() });
   setTimeout(() => waiting(page.tab), PENDING_MS + 100);
   badge(page.tab);
 }
 
 async function settle(tab, p, act) {
-  const done = () => { p.password = ''; pending.delete(tab); badge(tab); };
+  const done = () => { p.password = ''; pending.delete(tab); drop(tab); };
   if (act === 'dismiss') { done(); return {}; }
   if (act === 'never') {
     const r = await ask(api, 'never', { origin: p.origin });
@@ -182,16 +179,16 @@ const fromPopup = {
     return out;
   },
   async pick(m) {
-    if (typeof m.tab !== 'number' || typeof m.frame !== 'number' || !parseOrigin(m.origin)) return { error: 'bad-request' };
+    if (typeof m.tab !== 'number' || typeof m.frame !== 'number' || !parseOrigin(m.origin) || !['exact', 'once', 'always'].includes(m.how)) return { error: 'bad-request' };
     const nonce = crypto.randomUUID();
-    picks.set(nonce, { tab: m.tab, frame: m.frame, origin: m.origin, id: m.id, what: m.what, also: m.also === true, to: typeof m.to === 'string' ? m.to : '', at: Date.now() });
-    proposals.delete(m.tab); badge(m.tab);
+    picks.set(nonce, Object.freeze({ tab: m.tab, frame: m.frame, origin: m.origin, id: m.id, what: m.what, how: m.how, at: Date.now() }));
+    drop(m.tab);
     try {
       const r = await api.tabs.sendMessage(m.tab, { t: 'pick', nonce, what: m.what === 'code' ? 'code' : 'login' }, { frameId: m.frame });
       return r && r.done ? { done: true } : { error: (r && r.error) || 'not-found' };
     } catch { return { error: 'not-found' }; } finally { picks.delete(nonce); }
   },
-  async drop(m) { proposals.delete(m.tab); badge(m.tab); return {}; },
+  async drop(m) { drop(m.tab); return {}; },
   async unlock() { return ask(api, 'unlock'); },
   async open() { await ask(api, 'open'); return {}; },
   async answer(m) {

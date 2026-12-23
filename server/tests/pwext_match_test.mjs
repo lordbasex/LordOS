@@ -1,6 +1,6 @@
 // pwext_match_test.mjs — which saved login a page may be offered (assets/browser/passwords/match.js): the exact
 // address, the same site under the public suffix rules, and every trick a page's address can play.
-import { parseOrigin, parseSaved, compare, best, sameSite, actionRisk, formRisk, framePlace } from '../../assets/browser/passwords/match.js';
+import { parseOrigin, parseSaved, compare, best, sameSite, verdict } from '../../assets/browser/passwords/match.js';
 import { siteOf } from './pwext/standin.mjs';
 
 let n = 0, bad = 0;
@@ -77,29 +77,35 @@ eq('best of several', best(['https://accounts.example.com', 'https://www.example
 eq('none', best([], 'https://www.example.com', siteOf), null);
 eq('no list', best(undefined, 'https://www.example.com', siteOf), null);
 
-// where a form sends
+// ---- the verdict on what a page declares ----
 const page = 'https://www.example.com';
-eq('no action', actionRisk('', page, siteOf), 'ok');
-eq('same site', actionRisk('https://login.example.com/x', page, siteOf), 'ok');
-eq('script', actionRisk('javascript:void(0)', page, siteOf), 'ok');
-eq('another site', actionRisk('https://collector.test/x', page, siteOf), 'elsewhere');
-eq('without encryption', actionRisk('http://www.example.com/x', page, siteOf), 'plain');
-eq('unreadable', actionRisk('invalid:', page, siteOf), 'elsewhere');
-eq('mail', actionRisk('mailto:eve@evil.test', page, siteOf), 'elsewhere');
-eq('neighbour under a public suffix', actionRisk('https://eve.github.io', 'https://ana.github.io', siteOf), 'elsewhere');
+const send = (actions, origin = page) => { const v = verdict({ origin, frame: 0 }, { actions }, siteOf); return v.send ? 'yes' : `${v.why} ${v.to.join(' ')}`.trim(); };
+eq('nowhere in particular', send([]), 'yes');
+eq('same site', send(['https://login.example.com/x', 'https://www.example.com/y']), 'yes');
+eq('script', send(['javascript:void(0)']), 'yes');
+eq('another site', send(['https://collector.test/x']), 'away collector.test');
+eq('without encryption', send(['http://www.example.com/x']), 'away http://www.example.com');
+eq('a plain page to itself', send(['http://router.lan/login'], 'http://router.lan'), 'yes');
+eq('mail', send(['mailto:eve@evil.test']), 'away mailto:eve@evil.test');
+eq('neighbour under a public suffix', send(['https://eve.github.io'], 'https://ana.github.io'), 'away eve.github.io');
+eq('every place it could go to, whatever the order', [send(['https://login.example.com/', 'https://collector.test/x', 'https://other.test/', 'https://collector.test/y']), send(['http://www.example.com/', 'javascript:0', 'https://collector.test/x'])],
+  ['away collector.test other.test', 'away http://www.example.com collector.test']);
+// what can't be read is a no as firm as any other
+eq('unreadable', [undefined, null, 'https://www.example.com', {}, [''], [7], [null], Array(65).fill('https://www.example.com/'), [`https://www.example.com/${'a'.repeat(8200)}`]].map((a) => send(a)), Array(9).fill('unknown'));
+eq('no declaration at all', [verdict({ origin: page, frame: 0 }, undefined, siteOf).send, verdict({ origin: 'null', frame: 0 }, { actions: [] }, siteOf).send], [false, false]);
 
-eq('all of a form\'s addresses, whatever their order', [['https://login.example.com/', 'https://collector.test/x'], ['https://collector.test/x', 'https://login.example.com/'], ['javascript:0', 'https://collector.test/x'],
-  ['https://collector.test/x', 'http://www.example.com/'], ['https://login.example.com/', ''], [], ['invalid:']].map((l) => { const r = formRisk(l, page, siteOf); return `${r.risk} ${r.to}`; }),
-['elsewhere collector.test', 'elsewhere collector.test', 'elsewhere collector.test', 'plain www.example.com', 'ok ', 'ok ', 'elsewhere invalid:']);
-eq('nothing readable is not a clean answer', [formRisk(undefined, page, siteOf).risk, formRisk('x', page, siteOf).risk, formRisk([7], page, siteOf).risk, formRisk(Array(65).fill(''), page, siteOf).risk], ['elsewhere', 'elsewhere', 'elsewhere', 'elsewhere']);
-
-// frames
-eq('the page itself', framePlace(page, null, false, siteOf), 'top');
-eq('own frame', framePlace('https://login.example.com', ['https://www.example.com'], true, siteOf), 'own');
-eq('frame in another site', framePlace(page, ['https://evil.test'], true, siteOf), 'foreign');
-eq('own site around, another further out', framePlace(page, ['https://www.example.com', 'https://evil.test'], true, siteOf), 'foreign');
-eq('a sandboxed page around it', framePlace(page, ['null'], true, siteOf), 'foreign');
-eq('the browser didn\'t say', [framePlace(page, null, true, siteOf), framePlace(page, [], true, siteOf), framePlace(page, 'x', true, siteOf)], ['foreign', 'foreign', 'foreign']);
+const place = (origin, ancestors) => { const v = verdict({ origin, frame: 3 }, { actions: [], ancestors }, siteOf); return `${v.place} ${v.menu}`; };
+eq('the page itself, whatever it says', verdict({ origin: page, frame: 0 }, { actions: [], ancestors: ['https://evil.test'] }, siteOf).place, 'top');
+eq('own frame', place('https://login.example.com', ['https://www.example.com']), 'own true');
+eq('frame in another site', place(page, ['https://evil.test']), 'foreign false');
+eq('own site around, another further out', place(page, ['https://www.example.com', 'https://evil.test']), 'foreign false');
+eq('another one, behind many', place(page, [...Array(20).fill('https://www.example.com'), 'https://evil.test']), 'foreign false');
+eq('too many to believe', place(page, Array(40).fill('https://www.example.com')), 'foreign false');
+eq('a sandboxed page around it', place(page, ['null']), 'foreign false');
+eq('the browser didn\'t say', [place(page, null), place(page, []), place(page, 'x')], ['foreign false', 'foreign false', 'foreign false']);
+eq('no menu for a form that isn\'t filled', verdict({ origin: page, frame: 0 }, { actions: ['https://collector.test/'] }, siteOf).menu, false);
+const v = verdict({ origin: page, frame: 0 }, { actions: ['https://collector.test/'] }, siteOf);
+eq('nobody changes it afterwards', [Object.isFrozen(v), Object.isFrozen(v.to)], [true, true]);
 eq('same site needs https', [sameSite('http://a.example.com', 'http://b.example.com', siteOf), sameSite('https://a.example.com', 'https://b.example.com', siteOf)], [false, true]);
 
 console.log(`${bad ? '✗' : '✓'} pwext-match: ${n - bad}/${n}`);

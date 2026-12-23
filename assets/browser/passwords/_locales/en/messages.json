@@ -41,12 +41,6 @@
   "otherHost": {
     "message": "This login was saved for $1. Do you want to use it on $2?"
   },
-  "sendsElsewhere": {
-    "message": "This form sends what you type to another site: $1."
-  },
-  "sendsPlain": {
-    "message": "This form would send your password without encryption. LordOS doesn't fill it."
-  },
   "foreign": {
     "message": "This form is from $1, inside another site's page. To fill it, use the LordOS button in the browser's toolbar."
   },
@@ -69,7 +63,7 @@
     "message": "Always Here"
   },
   "useOnce": {
-    "message": "Use Here"
+    "message": "Use Once"
   },
   "suggest": {
     "message": "Suggest a strong password"
@@ -110,12 +104,6 @@
   "notNow": {
     "message": "Not Now"
   },
-  "saved": {
-    "message": "Saved in Passwords."
-  },
-  "updated": {
-    "message": "Password updated."
-  },
   "noPage": {
     "message": "This page can't be filled."
   },
@@ -154,5 +142,23 @@
   },
   "confirmOutside": {
     "message": "To finish, press the LordOS button in the browser's toolbar."
+  },
+  "sendsTo": {
+    "message": "This form would send your password to: $1. LordOS doesn't fill it."
+  },
+  "sendsUnknown": {
+    "message": "It isn't possible to tell where this form sends your password. LordOS doesn't fill it."
+  },
+  "saveMore": {
+    "message": "Save…"
+  },
+  "updateMore": {
+    "message": "Update…"
+  },
+  "filling": {
+    "message": "Filling…"
+  },
+  "saving": {
+    "message": "Saving…"
   }
 }

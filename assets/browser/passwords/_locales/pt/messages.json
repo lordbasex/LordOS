@@ -41,12 +41,6 @@
   "otherHost": {
     "message": "Este login foi salvo para $1. Quer usá-lo em $2?"
   },
-  "sendsElsewhere": {
-    "message": "Este formulário envia o que você digita para outro site: $1."
-  },
-  "sendsPlain": {
-    "message": "Este formulário enviaria sua senha sem criptografia. O LordOS não o preenche."
-  },
   "foreign": {
     "message": "Este formulário é de $1, dentro da página de outro site. Para preenchê-lo, use o botão do LordOS na barra do navegador."
   },
@@ -69,7 +63,7 @@
     "message": "Sempre aqui"
   },
   "useOnce": {
-    "message": "Usar aqui"
+    "message": "Usar uma vez"
   },
   "suggest": {
     "message": "Sugerir uma senha forte"
@@ -110,12 +104,6 @@
   "notNow": {
     "message": "Agora não"
   },
-  "saved": {
-    "message": "Salvo em Senhas."
-  },
-  "updated": {
-    "message": "Senha atualizada."
-  },
   "noPage": {
     "message": "Esta página não pode ser preenchida."
   },
@@ -154,5 +142,23 @@
   },
   "confirmOutside": {
     "message": "Para terminar, clique no botão do LordOS na barra do navegador."
+  },
+  "sendsTo": {
+    "message": "Este formulário enviaria sua senha para: $1. O LordOS não o preenche."
+  },
+  "sendsUnknown": {
+    "message": "Não é possível saber para onde este formulário enviaria sua senha. O LordOS não o preenche."
+  },
+  "saveMore": {
+    "message": "Salvar…"
+  },
+  "updateMore": {
+    "message": "Atualizar…"
+  },
+  "filling": {
+    "message": "Preenchendo…"
+  },
+  "saving": {
+    "message": "Salvando…"
   }
 }
