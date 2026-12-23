@@ -39,5 +39,12 @@ has('sdk/index.js', 'lord.themes.keepCarry(', 'what they carry stays in lord-ser
 has('sdk/clipboard.js', '!safeWasOpen()', 'a picture copied once a safe was open is not saved');
 has('server/src/media/media.c', 'safelist_dev(st.st_dev)', 'no thumbnail');
 has('server/src/lordlog.c', 'safehide(', 'no name in the logs');
+// a file's bare name isn't recognised in the log (safehide.h cuts paths): no line of ours says one
+for (const f of files) for (const l of readFileSync(root + f, 'utf8').split('\n')) {
+  if (!/console\.(log|warn|error|info|debug)\(/.test(l) || /^\s*\/\//.test(l)) continue;
+  const said = l.slice(l.search(/console\.(log|warn|error|info|debug)\(/));
+  if (/\$\{(fs\.)?base[nN]ame\(|\$\{(e|f|entry|file)\.name\}/.test(said)) say(`${f}: a file's name in the log: ${said.slice(0, 120)}`);
+}
+has('apps/files/index.jsx', 'console.log(`files: ${e?.code ||', 'an error is logged by its code: its text has the file\'s name');
 console.log(bad ? `safe-outside-test: ${bad} FAILED` : `safe-outside-test: ok (${n} places)`);
 process.exit(bad ? 1 : 0);

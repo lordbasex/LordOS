@@ -282,7 +282,7 @@ unplugged, a network or a cloud folder. What the file had already stays (`safeGa
 | Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`): the same rule |
 | Player's library (`music.json`) | paths, titles | Only the Music and Videos folders are scanned; the same rule |
 | Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made for a file on a safe's device (`media_thumb`) |
-| Logs (`/var/log/lordos`) | paths | Once a safe has been open in the session, a line is cut where it names something of the person's: in the home folder, but for LordOS's own folders in it, and in `/media`, `/mnt` and `/run/media` (`safehide.h`). A name without its folder isn't recognised. A Linux program's own log is written as it is |
+| Logs (`/var/log/lordos`) | paths | Once a safe has been open in the session, a line is cut where it names something of the person's: in the home folder, but for LordOS's own folders in it, and in `/media`, `/mnt` and `/run/media` (`safehide.h`). A name without its folder can't be recognised, so no line of ours says one (the test looks). A Linux program's own log is written as it is |
 | Trash | the file | The safe's own `.Trash-<uid>` |
 | Copies lent to Flatpak apps | the file | Only files under the home folder are lent; one in a safe is opened in place |
 | Undo in Files, a window's title, notices | names | In memory. The notice about a safe that stayed open names the program, not the file |

@@ -56,6 +56,10 @@ function start() {
       let src = null;
       try { src = lord.fs.read(`${dir}/cmd-${n}.js`); } catch (e) { src = null; }
       if (src == null) break;
+      // (a change of style or a new session starts this again: what has its answer already isn't run twice)
+      let done = false;
+      try { done = !!lord.fs.stat(`${dir}/out-${n}.json`); } catch (e) { done = false; }
+      if (done) { n++; continue; }
       runOne(n++, src);
     }
     setTimeout(tick, 200);

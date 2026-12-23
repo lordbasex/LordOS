@@ -603,7 +603,7 @@ export default function Files() {
   const bounds = () => { const l = root.current ? lord.getLayout(root.current.id) : [0, 0, 800, 600]; return { w: l[2], h: l[3] }; };
 
   // ---- actions ----
-  const report = (e) => { console.log(`files: ${e?.message || e}`); setMsg(String(e?.message || e)); };
+  const report = (e) => { console.log(`files: ${e?.code || 'error'}`); setMsg(String(e?.message || e)); };
   // the read-only notice (GitHub #139): an action that would change a folder Files only browses says why, with the way
   // to change it (the Terminal there), instead of being greyed out or doing nothing. true when it was shown.
   const blocked = (why = roWhy, dir = curDir) => {
