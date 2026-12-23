@@ -51,7 +51,7 @@
   "settings.removed": "Az Android eltávolítva.",
   "settings.removing": "Az Android eltávolítása…",
   "settings.needsPc": "Az Android-alkalmazásokhoz egyelőre 64 bites PC (x86-64) kell.",
-  "settings.soon": "Hamarosan: az Android-alkalmazások még fejlesztés alatt állnak, és a LordOS egy későbbi verziójában érkeznek. Egyelőre nincs mit bekapcsolni.",
+  "settings.soon": "Hamarosan: az Android-alkalmazások még nem érhetők el. Amint elérhetők lesznek, a kapcsoló magától megjelenik itt, új LordOS-verzió nélkül.",
   "settings.start": "Android indítása",
   "settings.starting": "Az Android indítása…",
   "settings.openAndroidSettings": "Android-beállítások megnyitása",

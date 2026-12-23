@@ -655,7 +655,7 @@ built from the theme's tokens:
   first (`themes/README.md`): a local commit there, then `tools/themes-sync.mjs --from` pins it here.
 - **New scene:** `desk_icons_switch_scene` turns the icons off and on again from Settings in every official style.
 
-### 12.2 Icons of the places and disks (GitHub #410, in development)
+### 12.2 Icons of the places and disks (GitHub #410, since 0.8.10.3)
 
 - **Drawings.** `sdk/placeicons.jsx` `<DesktopPlaceIcon />`: Home, the Trash (the Dock's picture, empty or full), and a
   disk by kind: internal, external, stick, card, optical, image, network. Sources in `assets/brand/desktop/*.svg`,

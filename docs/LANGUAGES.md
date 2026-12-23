@@ -6,7 +6,7 @@ languages, each one complete too (every one of the 12,486 keys; see "26 language
 "Catalan, Filipino and Swahili":
 Indonesian, Japanese, German, Hindi, Malay, Bengali, Simplified and Traditional Chinese, Ukrainian, Polish, Arabic,
 Vietnamese, Swedish, Greek, Dutch, Turkish, Hungarian, Persian, Russian, Romanian, Finnish, Urdu, Bulgarian, Korean,
-Thai and Azerbaijani; then Catalan, Filipino and Swahili), and since 0.8.10.3 (in development) in **Spanish (Spain)**,
+Thai and Azerbaijani; then Catalan, Filipino and Swahili), and since 0.8.10.3 in **Spanish (Spain)**,
 `es-ES` (see "Spanish (Spain)" below): 36 languages. The project's rule (maintainer's business rule, 2026-11-15) is that a language
 ships complete, never partial, and that every text added or changed in English reaches every language in the same
 release or pre-release. More languages are added with packs, without touching code.
@@ -673,7 +673,7 @@ translates the desktop, Settings, Files, About and the Calculator; the Terminal 
 ## Spanish (Spain)
 
 LordOS's Spanish (`es`) is Rioplatense: it uses vos ("Mantené", "arrastrá", "podés") and Argentina's words
-(computadora, mouse, acá). Since 0.8.10.3 (in development, GitHub #405) **Spanish (Spain)**, `es-ES`, is a language of
+(computadora, mouse, acá). Since 0.8.10.3 (GitHub #405) **Spanish (Spain)**, `es-ES`, is a language of
 its own, complete like every other: tú ("Mantén", "arrastra", "puedes") and Spain's words (ordenador, ratón, aquí,
 móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 
@@ -682,7 +682,7 @@ móvil, portátil, añadir, pulsar, vídeo, tarjeta gráfica).
 | `es` | Español (Argentina) | es_AR | one-other | ltr | 0–9 | Inter |
 | `es-ES` | Español (España) | es_ES | one-other | ltr | 0–9 | Inter |
 
-- **The names.** Since 0.8.10.3 (in development) `es` is called **Español (Argentina)**, "Spanish (Argentina)" in English,
+- **The names.** Since 0.8.10.3 `es` is called **Español (Argentina)**, "Spanish (Argentina)" in English,
   everywhere a language is picked or shown: the login screen, the installer and the first start, Settings, the Imager, the
   ISO's boot menu and lordos.org/language. Until then it was "Español". Only the name changed: the code is still `es`, and
   no saved setting changes. It comes from `assets/locales/es/meta.json`; its name in another language is

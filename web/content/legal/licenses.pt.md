@@ -47,9 +47,9 @@ Desde a 0.8.7 o `lordos` também depende do FreeRDP (Apache-2.0), rclone (MIT), 
 
 Desde a 0.8.8 o `lordos` também depende do polkit (`polkitd` e `pkexec`, LGPL-2.0 ou posterior), para que os apps Linux que pedem direitos de administrador recebam o aviso de administrador do LordOS, e recomenda o libnss-mdns (LGPL-2.1 ou posterior), que resolve os nomes `.local`. As imagens acrescentam o wireless-regdb (ISC), o banco de dados das regras de Wi-Fi de cada país, e o libnss-mdns; as ISOs também trazem o firmware-brcm80211, firmware de Wi-Fi Broadcom não livre mas redistribuível, da seção `non-free-firmware` do Debian (a imagem para Raspberry Pi já o tinha para o Wi-Fi da placa). Desde a 0.8.10 as ISOs também trazem o firmware-mediatek (Wi-Fi MediaTek como o MT7921) e o firmware-intel-graphics, da mesma seção e nas mesmas condições.
 
-## Imagem Android (em desenvolvimento)
+## Imagem Android
 
-A imagem Android do LordOS para PCs x86-64 (em desenvolvimento, não está em nenhum lançamento; o último lançamento, a 0.8.10.2 Beta, sai sem ela) é baseada no [LineageOS](https://lineageos.org) e no [Android Open Source Project](https://source.android.com), com partes do [Waydroid](https://waydro.id). Cada um mantém a sua própria licença, principalmente a Apache License 2.0. Nós mesmos compilamos a imagem, então o LordOS a mostra com o nosso próprio nome ("Android 17 · LordOS (compilação 26)"); ela não é uma compilação oficial do LineageOS nem tem o endosso do projeto LineageOS. Android é uma marca da Google LLC.
+A imagem Android do LordOS para PCs x86-64 (o pacote `lordos-android-image`, ainda não publicado; o LordOS vai instalá-lo só quando você ativar os apps Android) é baseada no [LineageOS](https://lineageos.org) e no [Android Open Source Project](https://source.android.com), com partes do [Waydroid](https://waydro.id). Cada um mantém a sua própria licença, principalmente a Apache License 2.0. Nós mesmos compilamos a imagem, então o LordOS a mostra com o nosso próprio nome ("Android 17 · LordOS (compilação 26)"); ela não é uma compilação oficial do LineageOS nem tem o endosso do projeto LineageOS. Android é uma marca da Google LLC.
 
 ## Código-fonte
 

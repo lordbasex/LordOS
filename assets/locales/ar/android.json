@@ -55,7 +55,7 @@
   "settings.removed": "أُزيل Android.",
   "settings.removing": "جارٍ إزالة Android…",
   "settings.needsPc": "تحتاج تطبيقات Android حاليًا إلى حاسوب 64 بت (x86-64).",
-  "settings.soon": "قريبًا: تطبيقات Android ما زالت قيد التطوير وتصل في إصدار لاحق من LordOS. لا يوجد ما يمكن تشغيله بعد.",
+  "settings.soon": "قريبًا: تطبيقات Android ليست متاحة بعد. وعندما تتاح سيظهر المفتاح هنا من تلقاء نفسه، دون إصدار جديد من LordOS.",
   "settings.start": "تشغيل Android",
   "settings.starting": "جارٍ تشغيل Android…",
   "settings.openAndroidSettings": "فتح إعدادات Android",

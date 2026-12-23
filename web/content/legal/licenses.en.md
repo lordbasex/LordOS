@@ -47,9 +47,9 @@ Since 0.8.7 `lordos` also depends on FreeRDP (Apache-2.0), rclone (MIT), fuse3 (
 
 Since 0.8.8 `lordos` also depends on polkit (`polkitd` and `pkexec`, LGPL-2.0-or-later), so Linux apps that ask for administrator rights get LordOS's administrator prompt, and recommends libnss-mdns (LGPL-2.1-or-later), which resolves `.local` names. The images add wireless-regdb (ISC), the database of Wi-Fi's country rules, and libnss-mdns; the ISOs also carry firmware-brcm80211, Broadcom Wi-Fi firmware that is non-free but redistributable, from Debian's `non-free-firmware` section (the Raspberry Pi image already had it for the board's own Wi-Fi). Since 0.8.10 the ISOs also carry firmware-mediatek (MediaTek Wi-Fi such as the MT7921) and firmware-intel-graphics, from the same section and under the same terms.
 
-## Android image (in development)
+## Android image
 
-LordOS's Android image for x86-64 PCs (in development, not in a release; the latest release, 0.8.10.2 Beta, ships without it) is based on [LineageOS](https://lineageos.org) and the [Android Open Source Project](https://source.android.com), with parts of [Waydroid](https://waydro.id). Each keeps its own license, mostly the Apache License 2.0. We build the image ourselves, so LordOS shows it under our own name ("Android 17 · LordOS (build 26)"); it is not an official LineageOS build and is not endorsed by the LineageOS project. Android is a trademark of Google LLC.
+LordOS's Android image for x86-64 PCs (the package `lordos-android-image`, not published yet; LordOS will install it only when you turn on Android apps) is based on [LineageOS](https://lineageos.org) and the [Android Open Source Project](https://source.android.com), with parts of [Waydroid](https://waydro.id). Each keeps its own license, mostly the Apache License 2.0. We build the image ourselves, so LordOS shows it under our own name ("Android 17 · LordOS (build 26)"); it is not an official LineageOS build and is not endorsed by the LineageOS project. Android is a trademark of Google LLC.
 
 ## Source code
 

@@ -404,7 +404,7 @@ then copied and configured as in an erase install, except:
 
 - grub goes in `EFI/LordOS` on the existing EFI partition (`--bootloader-id=LordOS`, no `--removable`),
   and nothing is written to the disk's first sectors: no BIOS grub in this mode.
-- The removable path (in development, after 0.8.10.2; decided 2026-12-21): **only when `EFI/BOOT` doesn't
+- The removable path (since 0.8.10.3; decided 2026-12-21): **only when `EFI/BOOT` doesn't
   exist** on that EFI partition (in any case; an empty folder or a file of that name counts as existing),
   a copy of `EFI/LordOS/grubx64.efi` goes to `EFI/BOOT/BOOTX64.EFI` (`BOOTAA64.EFI` on arm64) with the
   marker `EFI/BOOT/LORDOS.TXT`, which records the copy's SHA-256 (`server/src/pkg/efifallback.c`). So the

@@ -52,7 +52,7 @@
   "settings.removed": "Android pašalintas.",
   "settings.removing": "Šalinamas Android…",
   "settings.needsPc": "Kol kas Android programoms reikia 64 bitų kompiuterio (x86-64).",
-  "settings.soon": "Netrukus: Android programos dar kuriamos ir atsiras vėlesnėje LordOS versijoje. Kol kas nėra ko įjungti.",
+  "settings.soon": "Netrukus: Android programos dar neprieinamos. Kai jos atsiras, jungiklis čia pasirodys savaime, be naujos LordOS versijos.",
   "settings.start": "Paleisti Android",
   "settings.starting": "Paleidžiamas Android…",
   "settings.openAndroidSettings": "Atverti Android nustatymus",

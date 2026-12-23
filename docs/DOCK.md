@@ -6,7 +6,7 @@ In **Settings → Desktop & Dock** you choose:
 - its size, magnification and how much it magnifies;
 - whether it hides: never, only while a window covers it, or always (0.8.8.6, issue #46);
 - whether it shows recent apps;
-- **Minimize on click** (in development, GitHub #427; off by default): a click on the app in front minimizes its
+- **Minimize on click** (since 0.8.10.3, GitHub #427; off by default): a click on the app in front minimizes its
   windows and another click brings them back (see "Minimize on click" below);
 - **Reset Dock to defaults** (the theme's apps, after a confirmation in the page).
 
@@ -38,7 +38,7 @@ Everything is applied live, without restarting, and is saved in
 | `dockAutohide` | `true`/`false`: the Dock hides | `false` |
 | `dockIntellihide` | `true`/`false`: with `dockAutohide`, it hides only while a window covers it (0.8.8.6) | `false` |
 | `dockRecents` | `true`/`false`: the last 3 used apps that are not pinned, after a separator line | `false` |
-| `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (in development, #427) | `false` |
+| `dockClickMinimize` | `true`/`false`: a click on the app in front minimizes its windows, another brings them back (since 0.8.10.3, #427) | `false` |
 | `taskbarPosition` | `bottom`, `top`, `left`, `right` (Classic theme) | `bottom` |
 | `taskbarAlign` | `center`, `start`: where the taskbar's buttons go when it is at the bottom or top (Classic theme, 0.8.3) | `center` |
 | `loginApps` | Dock item ids opened when the session starts (Options › Open at Login, 0.8.5) | `[]` |
@@ -171,7 +171,7 @@ while it has windows: `fn(entry)` returns true when it handled the click. Machin
 machines are open; every other app keeps the usual click. Its Window menu can start with the app's own items too
 (`registerWindowMenuItems(appId, fn)` in `sdk/windowmenu.js`, Machines: "Machines Library", ❖0).
 
-**Minimize on click (in development, GitHub #427).** With Settings → Desktop & Dock → **Minimize on click** on
+**Minimize on click (since 0.8.10.3, GitHub #427).** With Settings → Desktop & Dock → **Minimize on click** on
 (`settings.dockClickMinimize`, off by default), `dockActivate` asks the pure `dockClickAction` (`sdk/dockmodel.js`)
 before the usual click:
 

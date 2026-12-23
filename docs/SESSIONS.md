@@ -640,7 +640,7 @@ desktop"); none takes a value from a user or an app:
   device back (`min(ram / 2, 4096)`, the kernel's compressor); `systemd.zram=0` on the kernel's command line makes
   none. Existing installs get it from migration `016-0.8.10.1-zram` ([UPDATES.md](UPDATES.md), "Migrations"), without
   a restart.
-  **At a shutdown it is turned off last** (in development after 0.8.10.2, #500). Before, systemd turned it off while the
+  **At a shutdown it is turned off last** (since 0.8.10.3, #500). Before, systemd turned it off while the
   session's programs were still running (they outlive `lordos.service`, `KillMode=process`), so everything in it was
   decompressed first: 0.6 s for 1.2 GB on a test VM. Two things stopped it: the slice systemd makes for
   `systemd-zram-setup@.service`, and the swap units it derives from `/dev/disk/by-diskseq`, `by-label` and `by-uuid`.

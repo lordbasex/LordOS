@@ -3,7 +3,7 @@
 The technical paper (https://lordos.org/paper/, `docs/PAPER.md`) makes claims about LordOS. This page was
 written against its 0.8.0 edition and lists each claim with how it is checked today and its state in 0.8.5, with rows added for the
 0.8.6 edition (published with the 0.8.6-beta release on 2026-10-30) and for what the paper marks in 0.8.7, and one section per 0.8.8.x release up to 0.8.8.9 (2026-11-15), and one for 0.8.9 (2026-11-18; the 0.8.8.10 pre-release
-never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21, the latest release; the paper's current edition), and one for the work still in development after it (Android apps), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
+never shipped) and each 0.8.9.x release up to 0.8.9.6.3 (2026-11-30), one for 0.8.10 and one for 0.8.10.1 (both 2026-12-07), one for 0.8.10.2 (2026-12-21) and several for 0.8.10.3 (2026-12-23, the latest release; the paper's current edition), so anyone can see what is proven, what was measured once and what is not tested. **The rows marked
 Outdated were corrected in the paper's 0.8.5 edition (2026-10-26; published with the 0.8.5-beta release on
 2026-10-27)**, which also separates whole-system
 memory from a process's RSS (§7.1) and points to versioned results (§11.5, `docs/RESULTS.md`).
@@ -146,7 +146,7 @@ memory from a process's RSS (§7.1) and points to versioned results (§11.5, `do
 | 4.3 | `lord.fs` refuses a parent of a protected path | Test (`fsops-test`) | Holds |
 | 5.1 | Files → Network: one bounded pass, read by a sandboxed helper, JS names no address | Test (`lan-test` under ASan and UBSan, 40,000 damaged answers); a pass on the real LAN on VM 116 and VM 125, outside a session | Holds outside a session; no pass through the `lan` connector inside a session is recorded |
 | 5.1 | `share-mount`: guest, password and NFS 4.2 | VM 125 against a test server over a veth | Measured once; a real NFS server **Untested** |
-| 5.1 | SMB guest (in development, #390): after a refused anonymous session, the list and the mount use the server's Guest account with an empty password; a slow share isn't described read-only (#491); never `noperm` | Test (`build/lan-guest-test`, a fake Windows server: Guest only after the refusal, never in a pass over the network; `build/share-opts-test`, the mount's options); `share-cli` and `lan-list` against Samba 4.22 on a PROXMOX2 test machine (kernel 7.0) in a private network namespace, the mount through Guest, and the old and new `fsops_resolve_stat` on a link delayed with `netem` (old: `writable:false`; new: "doesn't answer") (the list through Guest isn't shown there: Samba refuses IPC$ to guests whenever it refuses it to anonymous sessions) | Holds on Samba and the fake server; a Windows computer **Untested** |
+| 5.1 | SMB guest (since 0.8.10.3, #390): after a refused anonymous session, the list and the mount use the server's Guest account with an empty password; a slow share isn't described read-only (#491); never `noperm` | Test (`build/lan-guest-test`, a fake Windows server: Guest only after the refusal, never in a pass over the network; `build/share-opts-test`, the mount's options); `share-cli` and `lan-list` against Samba 4.22 on a PROXMOX2 test machine (kernel 7.0) in a private network namespace, the mount through Guest, and the old and new `fsops_resolve_stat` on a link delayed with `netem` (old: `writable:false`; new: "doesn't answer") (the list through Guest isn't shown there: Samba refuses IPC$ to guests whenever it refuses it to anonymous sessions) | Holds on Samba and the fake server; a Windows computer **Untested** |
 | 5.1 | SMB with a password: sign-in, share list, mount, reading a file | One real share on a desktop system with a local account (`FILES.md`), and that test server | Measured once; no other SMB server tried; listing the shares of a server outside the local network is refused |
 | 5.1 | RDP refuses RDP's own security before any credential | Test (`rdesk_rdp_test.c`, stub server; the old setting sent 395 bytes); xrdp over TLS on the test VM | Holds |
 | 5.1 | SMB sign-in carries a target name and MIC and needs the server's signature | Test (`lan-test`); `lan-list` against Samba on the test VM, right and wrong password | Holds on Samba and on the one real share above |
@@ -205,7 +205,7 @@ memory from a process's RSS (§7.1) and points to versioned results (§11.5, `do
 | 5.1 | CDs and DVDs mount read-only; destructive actions refuse an optical drive on the root side | `CHANGELOG.md`, 0.8.8.7-beta (#92) | Not automated; seen with a virtual machine's disc image per the changelog |
 | 5.1 | Asynchronous `lord.fs` calls refuse exactly what the synchronous ones refuse | Test (`build/fsasync-test`, `tests/files_remote_test.mjs`) | Holds |
 | 5.1 | (since 0.8.10, #303) Files' sidebar: Home among the Favorites, removable and reorderable Favorites kept in `settings.json`, Locations before the cloud accounts with the Trash last; special-folder glyphs from user-dirs.dirs in every view and the file dialog; the Trash's quick menu with Empty Trash… final and its count on the workers | Test (`tests/folder_kinds_test.mjs`, `files_sidebar_model_test.mjs`, `trash_menu_model_test.mjs`, `files_sidebar_scene.mjs`); headless screenshots (`tests/files_sidebar_headless_scene`) in Flow, Classic, Workspaces and Luna, dark, light and Arabic | Holds in the tests; not yet on a real session |
-| 5.1 | (in development) Files' split view: two panes with their own place, history, view and selection; Tab, F3, F5 and F6; copies and moves to the other pane through the same copy engine and conflict dialog as a drag; no new permission | Test (`tests/files_split_model_test.mjs`, `files_split_scene.mjs` with the real Files component, `appskin_test.mjs` for the skin's view model) | Holds in the tests; not yet checked on a real session or with a screenshot |
+| 5.1 | (since 0.8.10.3) Files' split view: two panes with their own place, history, view and selection; Tab, F3, F5 and F6; copies and moves to the other pane through the same copy engine and conflict dialog as a drag; no new permission | Test (`tests/files_split_model_test.mjs`, `files_split_scene.mjs` with the real Files component, `appskin_test.mjs` for the skin's view model) | Holds in the tests; not yet checked on a real session or with a screenshot |
 | 7.2 | 1,520 12-megapixel photos: 10 GB in 23 s (killed) → 265 MB at most, no pause over 0.4 s; 300 photos, 154 MB | Measured once (`CHANGELOG.md`, 0.8.8.7-beta, #71, #82) | Measured |
 | 3.6 | A hardware H.264 stream whose first keyframe doesn't decode falls back to x264 | Test (`build/encheck-test`, `build/lmstream-test` in `test-full`) | Holds where FFmpeg's -dev packages and, for VA-API, a render node exist |
 | 3.6 | Every lit display gets a black frame of its own mode, let go with `CLOSEFB`, at each hand-off | Design (`lord-sessiond`); `CHANGELOG.md`, 0.8.8.7-beta | Not automated; amdgpu's warning is what was seen before |
@@ -372,13 +372,13 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
-## In development after 0.8.10.2: icons of the desktop's places and disks (#410; the paper's edition of 2026-12-22)
+## 0.8.10.3: icons of the desktop's places and disks (#410; the paper's edition of 2026-12-22)
 
 | Section | Claim | Evidence | Verdict |
 |---|---|---|---|
 | 8 | Home, the Trash and each kind of disk have their own icon; a system's mark comes only from partition types and labels; external and internal disks have a switch each | Test (`tests/diskicon_test.mjs`, 60; `tests/desk_icons_model_test.mjs`); headless scene over made-up disks in Flow, Classic, Luna (Arabic), Workspaces and Cube (`tests/desk_places_scene`) | Holds; not checked with real disks holding other systems |
 
-## In development after 0.8.10.2: shutdown time (#500)
+## 0.8.10.3: shutdown time (#500)
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -387,13 +387,13 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 7.1 | The swap is turned off after every process has ended | The shutdown's journal on that VM (no stop of `dev-zram0.swap`); `server/tests/zram_shutdown_test.sh` checks the two files and the package | Measured; the files by test |
 | 7.1 | lord-server leaves its JavaScript heap to the kernel | Test (`server/tests/exit_speed.sh`; fails without it) | Holds |
 
-## In development after 0.8.10.2: Minimize on click (#427; the paper's edition of 2026-12-21)
+## 0.8.10.3: Minimize on click (#427; the paper's edition of 2026-12-21)
 
 | § | Claim | How | State |
 |---|---|---|---|
 | 8 | Settings → Desktop & Dock → Minimize on click, off by default: a click on the Dock or taskbar icon of the app in front minimizes all its windows on the desktop in view, the next click brings back the ones it minimized (or else the most recent), an app behind another one comes forward as before; the menu's Open and keyboard shortcuts never minimize; Flow, Classic, Luna and Cube, community themes through `"supports"` `dockClickMinimize`; LordOS, isolated and Linux windows alike | Test (`dock-model-test`: `dockClickAction` and the wiring; `theme-supports-test`; `tests/app_scene_headless.sh bar_dock_options_scene`: a native window through `dockActivate`; `dock_click_scene` in Flow, Classic and Luna: a real Wayland client's window, a real pointer press on Flow's Dock item) | Holds in the tests and headless; Cube, an isolated app's window and an Xwayland window not exercised by a scene (same `wm.minimize`/`wm.focus` path) |
 
-## In development after 0.8.10.2: login and theme load time (#500)
+## 0.8.10.3: login and theme load time (#500)
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -402,21 +402,23 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 4.2 | Loading the theme is linear in its number of variables | Test (`build/qjs-scale-test`: 40,000 variables at most 8 times the processor time of 10,000 and under 5 s; 18 times and 9.0 s without the patch) | Holds |
 | 4.2 | Settings → Session shows what opens at login and how long the desktop took | Test (`tests/login_items_model_test.mjs`); the page itself by hand with `tests/app_scene_headless.sh settings_session_scene` (headless, English and Arabic, the startup numbers stubbed) | Partly tested |
 
-## In development after 0.8.10.2 (first in the paper's edition of 2026-12-07, "0.8.10.1 Beta + in development"): Android apps
+## 0.8.10.3 (first in the paper's edition of 2026-12-07, in development): Android apps
 
-Since the paper's edition of 2026-12-21 the latest release is 0.8.10.2 Beta, which ships without Android apps (no
-`lordos-bridge-android` package and no Android image). §10.3 no longer says "no Android container in LordOS" (the
-decision of 2026-11-22 and 2026-11-24, superseded on 2026-12-06): it describes Android apps in LordOS's own unprivileged
-container as in development and not in a release, and the abstract points to it. Nothing below is in a release or
-claimed to work for users; nothing was tried on real hardware.
+0.8.10.3 Beta (2026-12-23) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
+`lordos-bridge-android` are not published yet, so nobody can turn it on. §10.3 was written again for that edition: what is
+ready, what is missing, and a paragraph on what was tried and what was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
+is the first. Nothing here was tried on real hardware by the project.
 
 | § | Claim | How | State |
 |---|---|---|---|
+| 10.3 | What was tried with Android before 0.8.10.3: turning it on from the two packages, the three Store origins, windows and resize, sound, the clipboard, files both ways, sharing, pause, stop and removal | By hand on virtual machines without a graphics card, with TEST images (Android 17, builds b25 and b25b): QA rounds 14 and 15 (2026-12-20) and the round on 0.8.10.3~rc1 (2026-12-22, from the packages). Memory at rest 2.26 to 2.44 GiB (the service cgroup, 60 s after the checks, four boots of b25b-series images) | Holds on virtual machines; no real hardware; the signed release image did not exist yet when this row was written |
+| 10.3 | While no source carries the two packages, Settings and the Store say "Soon" and turning Android on is refused; once one does, the switch appears with no restart | Test (`tests/android_offer_scene.mjs`); by hand on 2026-12-22, headless, with the real theme, `lord-server` and package index and no `lord-droid`: LordOS's live index, then the same with both packages added while Settings was open | Holds |
+| 10.3 | Android draws with the processor in 0.8.10.3 | `sdk/androidsysmodel.js` `startArgOf` passes only the language and the time zone to `android-start`; `lord-droid` renders in software unless it gets `gpu=` | Holds (code) |
 | 0, 10.3 | Android apps on x86-64 PCs in LordOS's own unprivileged container: `lord-droid`, started only through `admin.c`, puts Android in a user-namespace container (subordinate uid range, own scope, seccomp, device filter), not Waydroid's privileged container nor a Machines VM | `docs/ROADMAP.md` ("Android apps"); `docs/LORDBRIDGE.md`; LordBridge's `docs/PHASES.md` (A0 part 2, A1) | Design approved 2026-12-06; in development; not in `main` |
 | 10.3 | Android runs from LordOS's own image `lordos-android` (LineageOS 23.2, Android 16; LineageOS 24.0 / Android 17 chosen 2026-12-14 as the only image, in development, `ro.build.version.sdk=37` in the 24.0 TEST image's build.prop, and the Store's Vendor apps list targets SDK 37); in its TEST images each app opens as its own LordOS window with LordOS's frames, resizes, and copy and paste work both ways | LordBridge's `docs/PHASES.md` ("Status 2026-12-07", A5) | Seen only in TEST images on test VMs and the build host; no release build yet |
 | 10.3 | Written in LordOS, not working end to end: the drop on an Android window and Files → Share with an Android App (S1, S2, S4, S6, S7): `lord-server` takes the drop (own pointer only, never an agent), copies at most 20 regular files (2 GB each, 4 GB in all) into `~/Android/From LordOS/<id>/` under cleaned names and runs `lord-droid-wm share`; copies removed once read, when the app closes its last window, an hour after they were handed over and when Android stops | `server/src/droid/droidshare.c`, `server/src/wl/wl.c` (`droid_*`), `sdk/androidshare.js`; `CHANGELOG.md` [Unreleased]; `AGENTS.md` ("Files between LordOS and Android apps") | `droidshare-test`, `android-share-model-test`, `hands-test`, `community-theme-headless`; Android sees the copies only once the container binds `~/Android`, not built |
 | 10.3 | Done on a LordOS branch, not released: a launcher category and a Store section for Android apps, icons in LordOS's shape with a green A | `docs/ROADMAP.md` ("Android apps"); LordBridge's `docs/PHASES.md` (`feat/android-apps-ux`) | Not merged, not in a release |
-| 10.3 | Written on a LordOS branch, not released (A1): Settings → Android (switch; since 0.8.10.3, in development, the image is the package `lordos-android-image` from the signed APT repository, which `lordos-bridge-android` depends on with a version range, installed by the package engine; none published yet; microphone off by default; `~/Android`; Remove, which leaves `~/Android` where it is), six closed `android-*` admin actions, the lifecycle (started on demand, frozen 5 s after the last window, stopped after 10 minutes, 5–60 chosen, background apps, at logout) and a menu bar item | `server/src/droid/droid_admin.c`, `sdk/androidsysmodel.js`, `sdk/androidsys.js`, `apps/settings/Android.jsx`; `AGENTS.md` "Android (stage A1)" | Test (`build/droid-admin-test`: every refusal, binder, start/stop/freeze/mic, remove that leaves the package's images, `android-remove all` refused with nothing touched while dpkg's `lock-frontend` or `lock` is held; `tests/android_sys_model_test.mjs`: the `pkg-remove` retry, entries hidden without the person's data, the hint's sizes from the plan; `android_offer_scene.mjs`: one `pkg-install` of both packages after a free-space check, `pkg-remove` of both on Remove completely; `tests/migration_android_images_test.sh`; `android_remove_scene.mjs`: `~/Android` never moved or trashed and the question says it stays); on the headless test VM with the b25b packages from a local signed repository (21 December 2026): turn on, start, Remove completely refused with Android, data and both packages intact while a held dpkg lock, then removed cleanly; no stale entry after turning on again; hint "602 MB to download, 2.5 GB once installed"; none published |
+| 10.3 | Written on a LordOS branch, not released (A1): Settings → Android (switch; since 0.8.10.3 the image is the package `lordos-android-image` from the signed APT repository, which `lordos-bridge-android` depends on with a version range, installed by the package engine; none published yet; microphone off by default; `~/Android`; Remove, which leaves `~/Android` where it is), six closed `android-*` admin actions, the lifecycle (started on demand, frozen 5 s after the last window, stopped after 10 minutes, 5–60 chosen, background apps, at logout) and a menu bar item | `server/src/droid/droid_admin.c`, `sdk/androidsysmodel.js`, `sdk/androidsys.js`, `apps/settings/Android.jsx`; `AGENTS.md` "Android (stage A1)" | Test (`build/droid-admin-test`: every refusal, binder, start/stop/freeze/mic, remove that leaves the package's images, `android-remove all` refused with nothing touched while dpkg's `lock-frontend` or `lock` is held; `tests/android_sys_model_test.mjs`: the `pkg-remove` retry, entries hidden without the person's data, the hint's sizes from the plan; `android_offer_scene.mjs`: one `pkg-install` of both packages after a free-space check, `pkg-remove` of both on Remove completely; `tests/migration_android_images_test.sh`; `android_remove_scene.mjs`: `~/Android` never moved or trashed and the question says it stays); on the headless test VM with the b25b packages from a local signed repository (21 December 2026): turn on, start, Remove completely refused with Android, data and both packages intact while a held dpkg lock, then removed cleanly; no stale entry after turning on again; hint "602 MB to download, 2.5 GB once installed"; none published |
 | 10.3 | Approved 2026-12-07, not yet written: the other `lord-server` and `admin.c` hooks, F-Droid and IzzyOnDroid in the Store, Android's side of files through `~/Android` (S5 and the container's bind) | `docs/ROADMAP.md` ("Android apps"); LordBridge's `docs/PHASES.md`; each hook goes into `AGENTS.md` when written | Design (approved) |
 | 10.3 | (2026-12-08) Settings → Android's switch only on x86-64 PCs; elsewhere it stays off and says "Android apps need a 64-bit PC (x86-64) for now", and `turnOnAndroid` refuses before downloading or installing anything | Test (`server/tests/android_sys_model_test.mjs`: x86_64 allowed, aarch64/arm64/armv7l/i686/unknown refused); `sdk/androidsys.js` `androidSupported`, `apps/settings/Android.jsx` | Holds in the test; not yet seen on a Raspberry Pi screen |
 | 10.3 | (2026-12-08) The lifecycle never freezes Android before its launcher is up (`launcher_s` >= 0 in lord-droid's state file) and 30 s more (10 minutes after the start if it never shows up), nor while it says it is busy; Settings → Android has Start Android, the Android apps list and Open Android settings | Test (`tests/android_sys_model_test.mjs`, `build/droid-admin-test`) | Holds in the tests; the app buttons need lord-droid-wm's launch, whose person-to-root step is not approved yet |
@@ -430,9 +432,9 @@ claimed to work for users; nothing was tried on real hardware.
 | 10.3 | (2026-12-14) An Android app the person chose ("Stop when its window closes", `android.stopOnClose`; "Run in the background" wins) is force-stopped 1 s after LordOS closes its last window; opt-in, never during the session's end, one compositor.log line per stop asked; root runs only `am force-stop --user 0 <pkg>` for a package in Android's app list, never Android's core or microG | `server/src/droid/droidshare.c` (`dsh_stop_*`, `verb_job`), `wl/wl.c` (`droid_stop_tick`, `wl_close_all`), `ui/js_sys.c` (`f_quit`), `build/droidshare-test`; LordOS-bridge `ctlproto.c` (`ctl_stop_pkg_ok`), `main.c` (`app <uid> stop`), `build/ctl-test`, `tests/droid_app_cli_test.sh` | Holds in the tests; not yet tried end to end on a VM |
 | 10.3 | (2026-12-19, renamed 2026-12-20) Settings → Android's "Version" row says "Android 17 · LordOS (build N)", N the image's own build number (`ro.lordos.image.build`, the dist directory's `-b<N>`), and never LineageOS's name; "Android 17 · LordOS" for an image built before the number; "—" for an image not started since it was installed or replaced; LineageOS and AOSP credited in About | Test (`build/droid-admin-test`, `tests/android_sys_model_test.mjs`, every catalog checked for "LordOS" and no base name; LordOS-bridge `droid-test`, `boot-check.sh`) | Holds in tests; not seen on screen with a numbered image yet (the first is the next build, b26) |
 
-## In development after 0.8.10.2 (first in the paper's edition of 2026-12-20): Files' Undo and Redo
+## 0.8.10.3 (first in the paper's edition of 2026-12-20): Files' Undo and Redo
 
-§5.1 has a new bullet on Files, marked in development. None of it is in a release.
+§5.1 has a new bullet on Files, marked "since 0.8.10.3".
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -440,14 +442,14 @@ claimed to work for users; nothing was tried on real hardware.
 | 5.1 | An undo whose target changed meanwhile is refused as a whole before any step, and nothing is ever overwritten | Test (`tests/file_undo_model_test.mjs`: taken, gone, changed, no folder, not empty, not in the Trash, busy; the fake disk fails on any overwrite; the scene's taken name leaves both files as they were) | Holds |
 | 5.1 | A copy undone goes to the Trash, never deleted; deleting for good is never undoable | Test (model test: the copy in the Trash, redo from there); design (`askDelete` and Empty Trash record nothing) | Holds |
 
-## In development after 0.8.10.2 (the paper's edition of 2026-12-21, "0.8.10.2 Beta + in development"): the input source over Linux apps (#529)
+## 0.8.10.3 (the paper's edition of 2026-12-21): the input source over Linux apps (#529)
 
 | § | Claim | How | State |
 |---|---|---|---|
 | 5 | With two or more input sources, Ctrl+Alt+Space and Super+Alt+Space switch the source over a Linux app too, in every key table and with none; with one source the app keeps them; a machine or remote desktop holding the shortcuts still gets them | Test (`build/keygrab-test`: one source passes, two take, exact modifiers, every table, refused names; `build/kbinhibit-test` and `kbinhibit_model_test.mjs`: an active inhibitor gets them; `grab_name_test.mjs`: the `+kbd` name); a headless scene (`inputsource_bar_scene`, Flow and Classic: the grab name with one and two sources and the shell's ⌃⌥Space; its keys skip `wl_key`) | Holds in tests and headless; not yet tried with a real Linux app on a VM |
 | 5 | Classic's input-source indicator also shows on a taskbar at the left or right | Headless scene (`inputsource_bar_scene` with classic, screenshot) | Holds headless |
 
-## In development after 0.8.10.2: small changes (the paper's edition of 2026-12-21, §5 "Small changes in development")
+## 0.8.10.3: small changes (the paper's edition of 2026-12-21, §5 "Small changes since 0.8.10.3")
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -470,18 +472,18 @@ claimed to work for users; nothing was tried on real hardware.
 | 6.2 | A message with more files than libwayland has room for (MSG_CTRUNC) leaves none open | Test (`tests/wlfds_headless.sh` ctrunc: 64 connections of 253 files) | Holds |
 | 6.2 | The floods were also run with `lord-server` built with ASan and UBSan | Run by hand (no Makefile target for an ASan `lord-server`) | Holds, once, on the author's PC |
 
-## In development after 0.8.10.2 (the paper's edition of 2026-12-22): Machines' shared folders for another guest uid (#498)
+## 0.8.10.3 (the paper's edition of 2026-12-22): Machines' shared folders for another guest uid (#498)
 
-§5.1's Machines bullet gains one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+§5.1's Machines bullet gains one sentence, marked "since 0.8.10.3".
 
 | § | Claim | How | State |
 |---|---|---|---|
 | 5.1 | Every guest user can create files in a writable share or the transfer folder, each one the person's own on this computer; the chosen owner in the guest has full use, the others create and delete but don't rewrite | Test (`build/vmvfsargs-test`, `build/xferguest-test`, `build/vm-test`); a real Debian 13 guest under KVM on a PROXMOX2 test VM (virtiofsd 1.13.2, guest uids 1000, 1001, 1002, root) | Holds in tests and on one test VM |
 | 5.1 | An owner other than 1000 takes rewriting away from uid 1000, its own files included, and Configure and the window's offer say so | The same test VM (uid 1000 couldn't rewrite with owner 1001); the warning's text and its key in `vm_model_test.mjs` | Holds on one test VM; the warning not seen on a desktop |
 
-## In development after 0.8.10.2 (the paper's edition of 2026-12-21): Spanish (Spain), `es-ES` (#405)
+## 0.8.10.3 (the paper's edition of 2026-12-21): Spanish (Spain), `es-ES` (#405)
 
-§4.4's paragraph ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+§4.4's paragraph ends with one sentence, marked "since 0.8.10.3".
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -491,9 +493,9 @@ claimed to work for users; nothing was tried on real hardware.
 | 4.4 | LordOS's Spanish is called "Español (Argentina)" wherever a language is picked; its code is still `es` | Test (`tests/localename_test.mjs`, `lang_picker_test.mjs`: names, order and search in the 36 catalogs; `imager_core_test.mjs`; `livestart_test.mjs`: the ISO's boot entry) | Holds in tests; seen on a headless screen (Settings at 540 px and up, the login screen at 1024×768); the ISO, the first start and the Pi not booted with it |
 | 4.4 | A text es-ES lacks comes from es before the other preferred languages and English | Test (`tests/lang_chain_test.mjs`, over the real catalogs) | Holds in tests |
 
-## In development after 0.8.10.2 (the paper's edition of 2026-12-22): Style colours of one's own (GitHub #481)
+## 0.8.10.3 (the paper's edition of 2026-12-22): Style colours of one's own (GitHub #481)
 
-§8 gets one bullet, marked in development (after 0.8.10.2). None of it is in a release.
+§8 gets one bullet, marked "since 0.8.10.3".
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -502,18 +504,18 @@ claimed to work for users; nothing was tried on real hardware.
 | 8 | The accent border goes around the window that has the keyboard, Linux windows included, with no lord-server change; inside the frame when maximized or snapped; none in full screen | Scene `style_colors_scene` (Flow en dark, Classic ar light): one border, just outside the focused window's frame, on a LordOS window, a Linux window framed by the theme and one with its own frame (`build/deco-client`), following the focus and the width, just inside the frame when snapped and maximized, absent in full screen. An Xwayland window was not in the scene: it is framed by the same `WindowShell` | Holds in a headless scene; not on the VM or real hardware |
 | 8 | Widgets color tints the cards, a widget's own colour comes first, and the text keeps its contrast in both modes | Test (`style_colors_model_test.mjs`: a dark card stays dark and a light one light for all nine colours); scene: tinted, the widget's own wins, Automatic gives the usual card back | Holds in tests |
 
-## In development after 0.8.10.2 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
+## 0.8.10.3 (the paper's edition of 2026-12-21): the installer's EFI fallback on a shared EFI partition
 
-§5.6's Advanced-mode bullet ends with one sentence, marked in development (after 0.8.10.2). None of it is in a release.
+§5.6's Advanced-mode bullet ends with one sentence, marked "since 0.8.10.3".
 
 | § | Claim | How | State |
 |---|---|---|---|
 | 5.6 | Beside another system on UEFI (and Advanced keeping an EFI partition), a copy of LordOS's GRUB goes to `EFI/BOOT` only when that folder doesn't exist, marked with its SHA-256 | Test (`build/efifallback-test`: absent → written, existing / empty / a file → untouched, the dry run's line in `build/install-plan-test`); PROXMOX2 test VMs with an EFI partition already holding `EFI/BOOT` and with an empty one | Holds in tests and on the test VMs |
 | 5.6 | The disk still boots after the LordOS firmware entry is deleted | PROXMOX2 test VM (OVMF), `efibootmgr -B`, reboot | Holds on a VM; not on real hardware |
 | 5.6 | Updates refresh the copy only while it is LordOS's; another system's `EFI/BOOT`, even beside our marker, is never written to | Test (`build/efifallback-test`: ours → refreshed, replaced loader → untouched by refresh and undo) | Holds in tests |
-## In development after 0.8.10.2 (the paper's edition of 2026-12-21): Files' tabs keep their scroll, more sidebar options
+## 0.8.10.3 (the paper's edition of 2026-12-21): Files' tabs keep their scroll, more sidebar options
 
-§5's Files bullets gain one, marked in development (#407 point 2 and #411). None of it is in a release.
+§5's Files bullets gain one, marked "since 0.8.10.3" (#407 point 2 and #411).
 
 | § | Claim | How | State |
 |---|---|---|---|
@@ -527,7 +529,7 @@ The paper's edition names 0.8.10.2 Beta as the latest release (with new images, 
 development: §10.3 and the section above) and turns the "in development (after 0.8.10.1)" labels of the work merged since
 into "since 0.8.10.2" (§5.1 Files and Mail, §6.2, §6.7 Hands, §8, §9); §10.1 gets an "In 0.8.10.2" paragraph and the
 release table a row. §10.2's "Switching theme ... unsaved text is lost, with no warning" is replaced by what is still lost.
-Still in development or awaiting approval, and labelled so: Android apps, Sentinela and its model packages, the Brain on
+Still in development or awaiting approval at that time, and labelled so: Android apps, Sentinela and its model packages, the Brain on
 the GPU, `alma corregir`, `lord-nvgpu` on NVIDIA hardware.
 
 | § | Claim | How | State |
@@ -1082,7 +1084,7 @@ not inside `lord-server`'s window on a real display.
 | 10.1 | The in-development summary (Windows 11, tools, clipboard, transfer folder, Open with, apps mode, sound, networks, 3D for Linux, boot order, start resolution, clones, full-rate picture, the Store by origin, the desktop's pauses) | The rows above; `CHANGELOG.md` "0.8.9.5-beta" | As the rows above |
 | 10.2 | Checked on one amd64 PC with KVM, mostly through `lordvm-dev`; apps mode not seen on a real display, Configure's sound and network panes not on screen; Windows 2D and amd64 only; a dropped file readable by every Windows account while it passes; a bridged machine unseen by the firewall | `docs/VIRTUALIZATION.md` ("Status and how to continue", 6.7.1, 6.5); `CHANGELOG.md` "0.8.9.5-beta" | Limits stated; the listed gaps **Untested** |
 | 10.3 | Planned and not built: 3D for Windows machines with a dedicated second GPU (an Intel GPU share through GVT-g is built since 0.8.9.5, row below), Windows on arm64, USB passthrough, dragging files out of a machine | `docs/MACHINES-GPU.md` Part 2 (Mode A hands-on results 2026-11-21, not a feature); `docs/VIRTUALIZATION.md` 6.6 | Planned |
-| 10.3 | (21 December 2026, in development) About credits LineageOS and the Android Open Source Project only while Android is installed or offered (`androidSys.offered`), so a release without Android names neither (QA RC2-01) | Test (`tests/rc2_low_scene.mjs`: About without Android, offered, installed, and again without) | Holds in the test; not yet seen on screen in a build |
+| 10.3 | (21 December 2026, since 0.8.10.3) About credits LineageOS and the Android Open Source Project only while Android is installed or offered (`androidSys.offered`), so a release without Android names neither (QA RC2-01) | Test (`tests/rc2_low_scene.mjs`: About without Android, offered, installed, and again without) | Holds in the test; not yet seen on screen in a build |
 | 8 | Since 0.8.9.5: Workspaces' quick launch per display and the suggestion of its usual apps (SDK record by connector, small and pruned, suggested only once seen twice, never opened without a click, "Don't suggest" per display, Settings off and Clear) | Test (`server/tests/display_apps_model_test.mjs`; `workspaces_scene.mjs` on three stub displays: the card per display, nothing opened by itself, Open from ⌃F2 in the usual layout and order, offered once); a headless screenshot (2026-11-22) | Holds in the tests and headless; real monitors, right to left and a real session's record over days **Untested** |
 | 3.4 | Since 0.8.9.5: Wayland conformance 100 % for all 48 globals and X11 100 % (`_NET_WM_STATE_ABOVE` honoured with always on top, stacking apart from focus in the SDK for every theme); errors raised where Mutter or wlroots raise them; hostile clients never crash `lord-server` | Test (`make -C server wl-conformance`, `docs/wayland-conformance.json`; `build/wlfuzz-client` in `make test`, also against an ASan/UBSan build; `tests/always_on_top_scene.mjs` over the four themes); screenshots of foot, zenity (GTK 4), FeatherPad (Qt 6), vkcube, es2gears, Chromium 156 and xterm (also xterm always on top) on a headless `lord-server` (`docs/wayland-proofs/`), 2026-11-22 | Holds on the dev machine; not on the VM or real hardware yet (tablet wheel, touch orientation, Firefox untried) |
 | 3.4 | Since 0.8.9.5: each conformance item has a depth (complete: 48 of 48 globals since branch `feat/wl-conformance-complete`, 29 before it; 23 of 28 X11 items; partial; general; code only for X11 items with nothing to run headless), published item by item with the screenshots on lordos.org/wayland-protocols-table/ and in `docs/WAYLAND.md` | Test (`server/tests/wayland_table_test.mjs` in `make test`: the page's data, `docs/WAYLAND.md`'s generated table and its summary lines against `docs/wayland-conformance.json`, every scored global against `docs/wayland-protocols.json`, every screenshot shown; `validateWeb` refuses hostile values in the new fields) | Holds |
@@ -1103,7 +1105,7 @@ not inside `lord-server`'s window on a real display.
 | 6.5 | Since 0.8.9.5: Screenshots' `screen` permission starts allowed (GitHub #219): a default under the saved decisions, only that app and permission, never the broker's; a saved Don't Allow wins and stays; Privacy lists built-in apps that declare a permission | Test (`perms-default-test`, `privacy_model_test.mjs`); `CHANGELOG.md` "0.8.9.5-beta" | Holds; not yet checked on the VM |
 | 6.11 | Since 0.8.9.5: with that default, a protected window is still black in captures of the screen or an area, and Screenshots' window capture of it is refused with nothing painted | Test (`engine-test` `test_capture_protected`) | Holds |
 | 6.11 | Since 0.8.9.5: every password surface is protected (password fields, the keyring and polkit prompts), so a password is never captured | Test (`password_protect_scene.mjs`, `engine-test`) | Holds; not yet checked on the VM |
-| 5.1 | Since 0.8.9.5: Print Screen's action chosen in Screenshots' Options (#202); a failed capture told as it is (#219); This Computer, read only, in the wallpaper's file dialog (#219); the clipboard history's full panel scrolls only by the person and follows the arrow keys (#203, #204); waking turns the screen on (#214), also from the lock screen a dark screen locked to (#534, in development) | Test (`screenshots_toolbar_model_test.mjs`, `screenshots_toolbar_scene.mjs`, `filepicker_model_test.mjs`, `clipboard_panel_model_test.mjs`, `sleeplock-test`); #534 also on a test VM (live 0.8.10.1 + the fix: the connector's DPMS Off after QMP `system_wakeup` before, On after), and on a local QEMU VM booted afresh: the first and the second S3 sleep of a boot, and two s2idle sleeps whose clocks went on, woken with the ACPI power button, all On | Holds in the tests; #534 checked on VMs, not yet on a laptop |
+| 5.1 | Since 0.8.9.5: Print Screen's action chosen in Screenshots' Options (#202); a failed capture told as it is (#219); This Computer, read only, in the wallpaper's file dialog (#219); the clipboard history's full panel scrolls only by the person and follows the arrow keys (#203, #204); waking turns the screen on (#214), also from the lock screen a dark screen locked to (#534, since 0.8.10.3) | Test (`screenshots_toolbar_model_test.mjs`, `screenshots_toolbar_scene.mjs`, `filepicker_model_test.mjs`, `clipboard_panel_model_test.mjs`, `sleeplock-test`); #534 also on a test VM (live 0.8.10.1 + the fix: the connector's DPMS Off after QMP `system_wakeup` before, On after), and on a local QEMU VM booted afresh: the first and the second S3 sleep of a boot, and two s2idle sleeps whose clocks went on, woken with the ACPI power button, all On | Holds in the tests; #534 checked on VMs, not yet on a laptop |
 | 5.1, 10.1 | Since 0.8.9.6: reading aloud in French ([#215](https://github.com/lordbasex/LordOS/issues/215)), German, Italian and Dutch (Kyutai's HD models; audio.cpp's GGUF as standard, Kyutai's own 6-layer folder for Dutch), with numbers, times, dates, money, ordinals and abbreviations written out as words for each, and the language told among seven | Test (`saytext_test.c`, 541 checks; `voicecatalog_test.mjs`; `tts_test.sh` HD and standard per language where installed); listen-free check of every new model on the CPU and the GPU (`docs/VOICE.md`, "French, German, Italian and Dutch") | Tested; a whisper.cpp round trip not done yet; packages built by the maintainer |
 | 6.7 | Since 0.8.9.6.3: Mail's Sign in with Microsoft (approved 2026-11-29): the authorize address built in C from fixed constants with a fresh state and PKCE S256; `lord-oauthcb` on one 127.0.0.1 port, seccomp allowlist (read, write, close, poll, accept, exit), no files, 5 minutes, 8 KiB per request, only `GET /?code=…&state=…`; state compared in constant time; the code exchanged by `lord-maild` at the fixed token endpoint, allowed only while such an account exists; tokens never in JavaScript | Test (`mail-test` part "oauth" incl. RFC 7636 appendix B, `mailnet-test` fake token server, `oauthcb-test` parser + 200,000-case fuzz + the binary over loopback, `mailc-test`, `brokermail-test`, `mail_oauth_model_test.mjs`) | Holds in tests; **not yet tried with a real Microsoft account** |
 | 6.7 | Since 0.8.10: Alma as a Hands client with the small local model (Qwen3 1.7B): useless on its first real run (2026-12-04); the loop now looks first and after every act, shows the model a short view, proposes the app an order names, drops steps unrelated to the order; apps may declare skills as data; 5 of 28 orders before, 28, 28, 28 and 27 after (four runs); on a second set written afterwards 6 of 24 before, 20 and 19 after; three things in one order 1 of 6 | Measurement (`server/tests/alma_eval.mjs`: the installed model on its own engine, a private headless desktop per order, the product's loop and request, every card approved by the harness; the desktop's state is the judge) and tests (`alma_hands_model_test.mjs`, `llm-engine-test`, `hands-test`, `hands_e2e.py` 19) | Holds on that set, on one machine; **the larger model is the next row; not tried on the maintainer's desktop after the change**; orders that say too little and orders nothing can do still go wrong |
