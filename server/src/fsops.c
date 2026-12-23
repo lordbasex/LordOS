@@ -968,7 +968,7 @@ static void url_decode(const char *s, char *out, size_t n) {
  * .trashinfo and for choosing the trash. dest (optional) gets the item's path inside the Trash. On
  * failure errno says why. */
 static int trash_put(int dirfd, const char *from, const char *real, char *destout, size_t destn, char *err, size_t errlen) {
-    if (fsops_protected_below(real)) { seterr(err, errlen, "fs.protected"); errno = EPERM; return -1; }
+    if (fsops_protected_below(real) || fsops_vault(real)) { seterr(err, errlen, "fs.protected"); errno = EPERM; return -1; }
     char dir[PATH_MAX], top[PATH_MAX];
     int rel;
     if (trash_dir_for(real, dir, sizeof dir, top, sizeof top, &rel) || mkdirs_trash(dir)) { seterr(err, errlen, "fs.noTrash"); errno = EIO; return -1; }
