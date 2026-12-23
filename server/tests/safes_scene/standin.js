@@ -1,6 +1,6 @@
-// safestandin.js — a stand-in for lord.safe (safenative.js has the contract), for the tests and for a developer's own build
-// (LORD_SAFES_STANDIN=1 npm run build). IT ENCRYPTS NOTHING: a "safe" here is a small text file, and "opening" it shows an
-// ordinary folder. It is in no normal build's bundle: safe.js drops it when __LORD_SAFES_STANDIN__ is false.
+// standin.js — a stand-in for lord.safe (sdk/safenative.js has the contract), for two tests of the screens: safes_files_scene.mjs
+// and app_scene_headless.sh safes_scene. IT ENCRYPTS NOTHING: a "safe" here is a small text file, and "opening" it shows an
+// ordinary folder. No bundle and no build has it. With the real lord-server: tests/safe_e2e.sh.
 //
 // It never sees a password either. It is given the secret fields' handles, as lord-server will be, and asks lord.secret
 // what the desktop may ask: how many characters there are and whether two fields are the same. The "right" password is
@@ -12,7 +12,7 @@
 //   set({ speed, touchMs, busy: { path: [{ app, file }] }, vaultLocked, fail })     fail: the next call's error code
 //   add(path, safe)             a safe that is already there: { length, key, kept, size, used }
 //   event(why)                  'sleep', 'lock', 'idle' (with minutes), 'signout': what lord-server does then
-import { closesOn, closingOf, canRemove, PASSWORD_MIN, safeName } from './safemodel.js';
+import { closesOn, closingOf, canRemove, PASSWORD_MIN, safeName } from '../../../sdk/safemodel.js';
 
 export const STANDIN_MARK = 'LordOS safe stand-in: nothing in it is encrypted';
 const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'];
@@ -156,7 +156,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
   return { safe, control };
 }
 
-// a developer's build: over the real lord.fs and lord.secret; the "disks" are folders in ~/.cache/lordos-safe-standin
+// the headless scene: over the real lord.fs and lord.secret; the "disks" are folders in ~/.cache/lordos-safe-standin
 export function installSafeStandin() {
   if (typeof lord === 'undefined' || lord.safe || typeof lord.appId === 'string') return;
   const there = (p) => { try { return lord.fs.stat(p); } catch (e) { return null; } };
@@ -173,5 +173,5 @@ export function installSafeStandin() {
   });
   lord.safe = safe;
   globalThis.__safeStandin = control;
-  console.warn('safes: the stand-in is on (LORD_SAFES_STANDIN): nothing is encrypted');
+  console.warn('safes: the stand-in is on: nothing is encrypted');
 }

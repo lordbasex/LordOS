@@ -107,12 +107,22 @@ pkill -x sleep; sleep 0.5
 o=$(e $U "wait|800" "moment|sleep" settle die)
 has "the computer sleeps: closed" "$o" '0 closed {"path":"'"$S"'","why":"sleep"}'
 gone "closed"
+# a program with a view of the disks of its own (16.2). Removing the folder takes the mount out of that view too; an open file
+# there still holds it
 e $U "open|$S|password|$P" die >/dev/null
 unshare -m --propagation private sleep 61 &
 sleep 1
+has "a private view of the disks doesn't hold it" "$(e $U "wait|800" "close|$S" die)" '2 done'
+gone "private view"
+pkill -x sleep
+e $U "open|$S|password|$P" die >/dev/null
+unshare -m --propagation private su $U -c "exec sleep 61 < $M/letter.txt" &
+sleep 1
 o=$(e $U "wait|800" "close|$S" die)
-has "a private view of the disks holds it: unmounted, and said to be in use" "$o" '"code":"busy"'
+has "but a file open in one does: unmounted, and said to be in use" "$o" '"code":"busy"'
+has "and by whom" "$o" '"app":"sleep"'
 is "it does stay" "$(maps)" 1
+is "with its key" "$(copies "$KEY")" "1 1"
 has "and it isn't opened over that" "$(e $U "wait|800" "open|$S|password|$P" die)" '"code":"in-use"'
 pkill -x sleep
 gone "it goes when that program ends"

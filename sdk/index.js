@@ -308,7 +308,7 @@ export { safes, safesAvailable, safeRefusesAgent, useSafes, useKnownSafes, forge
 export { SafeSheets, SafePrompt, safeMenu } from './safesheets.jsx';
 export { SafeGlyph, SafeIcon, LockGlyph } from './fileglyphs.jsx';
 import { SafePrompt } from './safesheets.jsx';
-import { startSafes } from './safe.js';
+import { startSafes, safes } from './safe.js';
 export * as safeModel from './safemodel.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';
@@ -496,7 +496,7 @@ export const themes = {
     let reopen = [];
     try {
       reopen = open.filter((w) => plan.keep.has(w.id))
-        .map((w) => ({ app: w.app, id: w.id, args: w.args ? JSON.parse(JSON.stringify(w.args)) : null, minimized: !!w.minimized,
+        .map((w) => ({ app: w.app, id: w.id, args: w.args && !safes.names(w.args) ? JSON.parse(JSON.stringify(w.args)) : null, minimized: !!w.minimized,
           frame: { x: w.x, y: w.y, w: w.w, h: w.h }, maximized: !!w.maximized, desk: indexOfDesktop(w.desktop) }));
     } catch (e) { reopen = []; }
     let entry = null;

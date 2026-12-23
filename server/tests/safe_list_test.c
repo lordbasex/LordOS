@@ -88,6 +88,9 @@ int main(void) {
     check(safelist_inside("/media/ana/My papers/x/y") && safelist_inside("/media/ana/My papers") && !safelist_inside("/media/ana/My papers 2/x") &&
           !safelist_inside("/media/ana/USB/x") && !safelist_inside(NULL), "inside");
 
+    check(safelist_holds("/home/ana/My papers.safe") && safelist_holds("/home/ana") && safelist_holds("/home") && !safelist_holds("/home/an") &&
+          !safelist_holds("/home/ana/My papers.safe2") && !safelist_holds("/home/ana/x") && !safelist_holds("") && !safelist_holds(NULL), "an open safe's file, and the folders over it");
+
     /* the log */
     static const char *const lines[][2] = {
         { "js: can't open /media/ana/My papers/Divorce 2026.odt: No such file", "js: can't open /media/ana/My papers/*" },

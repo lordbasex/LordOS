@@ -1,6 +1,6 @@
 // panels.jsx — Quick Preview, Get Info and confirm (the context menu is the SDK's, sdk/contextmenu.jsx).
 // All are drawn inside the window, with coordinates relative to it.
-import { View, Text, TextInput, Button, ToolbarButton, Hairline, ScrollView, useTheme, formatBytes, formatDate, formatTime, direction, typeScale, spacing, t as tr, openMarkup, imageEdit, fs, ConfirmDialog } from '@lordos/sdk';
+import { View, Text, TextInput, Button, ToolbarButton, Hairline, ScrollView, useTheme, formatBytes, formatDate, formatTime, direction, typeScale, spacing, t as tr, openMarkup, imageEdit, fs, safes, ConfirmDialog } from '@lordos/sdk';
 export { ContextMenu } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Preview, kindLabel } from './views.jsx';
@@ -107,7 +107,7 @@ export function InfoPanel({ e, onClose, openers, extra }) {
           {e.trash && <Row t={t} k={tr('files.info.deleted')} v={(e.deleted || '').replace('T', ' ')} />}
         </View>
       )}
-      {!e.trash && !e.app && !e.arc ? (
+      {!e.trash && !e.app && !e.arc && !safes.names(e.path) ? (
         <View style={{ gap: 3 }}>
           <Text style={{ fontSize: typeScale.caption, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{tr('files.col.comments')}</Text>
           <TextInput value={comment} onChange={(v) => { setCommentText(v); setComment(e.path, v); }} placeholder={tr('files.info.addComment')} />

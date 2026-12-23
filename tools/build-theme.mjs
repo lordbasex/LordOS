@@ -10,12 +10,6 @@ import { reactStopPlugin } from './react-stop-patch.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-// LORD_SAFES_STANDIN=1: a developer's build where sdk/safestandin.js plays lord.safe (sdk/safe.js). It encrypts nothing;
-// a normal build leaves the file out of every bundle. Never for a package.
-const STANDIN = process.env.LORD_SAFES_STANDIN === '1';
-if (STANDIN) console.warn('LORD_SAFES_STANDIN: this build has the safes stand-in, which encrypts nothing. Never ship it.');
-const DEFINE = { 'process.env.NODE_ENV': '"production"', __LORD_SAFES_STANDIN__: String(STANDIN) };
-
 // Virtual module '@lordos/apps': one entry per apps/<id>/manifest.json.
 const appsPlugin = {
   name: 'lordos-apps',
@@ -68,7 +62,7 @@ async function buildTheme(name) {
       '@lordos/sdk': path.join(root, 'sdk', 'index.js'),
     },
     plugins: [appsPlugin, reactStopPlugin],   // React goes on after a task the watchdog stopped (react-stop-patch.mjs)
-    define: DEFINE,
+    define: { 'process.env.NODE_ENV': '"production"' },
     metafile: true,
     logLevel: 'warning',
     // LORD_SOURCEMAP=1: theme.bundle.js.map next to it, for tools/stall-where.mjs (the stall detector's stacks). The
@@ -91,7 +85,7 @@ async function buildAppHost() {
     bundle: true, format: 'iife', target: 'es2020', minify: true, jsx: 'automatic',
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
     plugins: [reactStopPlugin],
-    define: DEFINE, metafile: true, logLevel: 'warning',
+    define: { 'process.env.NODE_ENV': '"production"' }, metafile: true, logLevel: 'warning',
   });
   const bytes = Object.values(result.metafile.outputs)[0].bytes;
   console.log(`app-host: ${(bytes / 1024).toFixed(0)} KB in ${Date.now() - t0} ms`);
@@ -121,7 +115,7 @@ async function buildThemeHost() {
     banner: { js: '"use strict";' },
     alias: { '@lordos/runtime': path.join(root, 'runtime', 'index.js'), '@lordos/sdk': path.join(root, 'sdk', 'index.js') },
     plugins: [appsPlugin, madePlugin, reactStopPlugin],
-    define: DEFINE, metafile: true, logLevel: 'warning',
+    define: { 'process.env.NODE_ENV': '"production"' }, metafile: true, logLevel: 'warning',
   });
   const bytes = Object.values(result.metafile.outputs).find((o) => o.bytes).bytes;
   console.log(`theme-host: ${(bytes / 1024).toFixed(0)} KB in ${Date.now() - t0} ms`);
@@ -152,7 +146,7 @@ async function buildSysApps() {
     const result = await build({
       entryPoints: [path.join(dir, id, 'index.jsx')],
       bundle: true, write: false, format: 'iife', globalName: '__lordosApp', target: 'es2020', minify: true,
-      jsx: 'automatic', plugins: [sharedPlugin], define: DEFINE, logLevel: 'warning',
+      jsx: 'automatic', plugins: [sharedPlugin], define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'warning',
     });
     fs.writeFileSync(path.join(out, 'app.js'), result.outputFiles[0].contents);
     fs.writeFileSync(path.join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

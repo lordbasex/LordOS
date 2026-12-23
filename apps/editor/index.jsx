@@ -4,7 +4,7 @@
 // See docs/EDITOR.md.
 import {
   View, Text, TextInput, Button, ScrollView, ToolbarButton, direction, useTheme, useLocale, useAppWindow, useKeyboard, wm, fs, formatBytes, addListener, hasTextFocus, print, speechItems, registerSelection, ContextMenu, settings, useSettings,
-  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, handsEvent, takeCarried, useUnsavedWork,
+  useSidebar, SidebarToggle, SidebarOverlay, SkinRegion, useSkinned, handsEvent, takeCarried, useUnsavedWork, safes,
 } from '@lordos/sdk';
 import { tabsToCarry, carryToTabs } from './carrymodel.js';
 import { editorViewModel, skinCommand } from './skinmodel.js';
@@ -46,6 +46,8 @@ const dirOf = (p) => String(p).split('/').slice(0, -1).join('/');
 
 // File → Open Recent (#113): settings.json "editor": { recent } (recent.js)
 const editorPrefs = () => ({ recent: [], ...(settings.get().editor || {}) });
+// (a file inside an open safe is never written down here: sdk/safe.js)
+const noteRecent = (abs) => { if (!safes.names(abs)) setRecent((l) => addRecent(l, abs)); };
 const setRecent = (fn) => settings.set({ editor: { ...editorPrefs(), recent: fn(editorPrefs().recent) } });
 const fileExists = (p) => { const st = fs.stat(p); return !!st && !st.dir; };
 
@@ -325,7 +327,7 @@ export default function Editor() {
       setActiveId(nt.id);
       setOverlay(null);
       setMsg(null);
-      setRecent((l) => addRecent(l, abs));
+      noteRecent(abs);
       if (!fromTree && !root && !tabs.some((x) => x.path)) setRoot(dirOf(relOf(abs)));
     } catch (e) { setMsg({ ok: false, text: `${baseName(abs)}: ${e.message}` }); setOverlay(null); say(openedEvent(false)); }
   };
@@ -345,7 +347,7 @@ export default function Editor() {
         tb.path = abs;
         tb.langId = languageFor(abs).id;
       }
-      setRecent((l) => addRecent(l, abs));
+      noteRecent(abs);
       setMsg({ ok: true, text: tr('editor.saved', { name: baseName(abs) }) });
       setTabs((ts) => [...ts]);
       say(savedEvent(true));

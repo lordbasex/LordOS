@@ -96,6 +96,9 @@ int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < nopen; i+
 static uint64_t io = 100;
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; *n = io; return 0; }
 void safelist_refresh(void) {}
+int safelist_holds(const char *p) { (void)p; return 0; }
+static int in_use_set;
+void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_holds; }
 int safelist_inside(const char *p) { (void)p; return 0; }
 int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "Wri\"ter"); snprintf(u[0].file, 256, "a@1@%%.odt"); return 1; }
 static char home[128];
@@ -131,7 +134,7 @@ int main(void) {
     int fd = open(file, O_RDWR | O_CREAT, 0600);
     if (fd < 0 || ftruncate(fd, 1 << 30)) return 1;
     close(fd);
-    check(!safe_start(say), "start");
+    check(!safe_start(say) && in_use_set, "start");
 
     /* what a file can make lord-vault say: its id, above all, which is text of the file's */
     static const char *const ids[] = { "%", "%%", "%@9", "0123456789012345678901234567890123456%@", "012345678901234567890123456789012345%@9", "@999999999@", "\\\",\\\"x\\\":\\\"", "",

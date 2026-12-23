@@ -217,7 +217,12 @@ static void seterrno(char *e, size_t n, int no) { if (e && n) lerr_set(e, n, "sy
 /* Moving a parent of a protected path takes the protected path with it, and a folder arriving under such a
  * name brings its own: neither may happen through rename, move, Trash or restore. RENAME_NOREPLACE: the
  * kernel refuses an existing target, with no gap between a check and the rename. */
+static int (*in_use)(const char *real);
+void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
+static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
+
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
+    if (held(from, err, errlen)) return -1;
     if (fsops_protected(from) || fsops_protected(to) || fsops_protected_below(from) || fsops_protected_below(to)) {
         seterr(err, errlen, "fs.protected");
         return -1;
@@ -599,6 +604,7 @@ static void *job_main(void *arg) {
 
 int fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen) {
     struct stat st;
+    if (move && held(src, err, errlen)) return -1;
     if ((move && fsops_protected_below(src)) || fsops_protected_below(dst)) { seterr(err, errlen, "fs.protected"); return -1; }
     /* a Cloud account or a network share (from the mount table, without touching the paths): the lstat calls go to
      * the job's thread (job_main), so a missing name's lookup never waits on the server here */
@@ -751,12 +757,13 @@ static int trash_put(int dirfd, const char *from, const char *real, char *destou
     return 0;
 }
 
-int fstrash_put(const char *real, char *err, size_t errlen) { return trash_put(AT_FDCWD, real, real, NULL, 0, err, errlen); }
+int fstrash_put(const char *real, char *err, size_t errlen) { return held(real, err, errlen) ? -1 : trash_put(AT_FDCWD, real, real, NULL, 0, err, errlen); }
 
 /* (Cleaner) The same Trash, for a name in an already open folder: a folder swapped for a link after
  * the caller checked it can't redirect the move. */
 int fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, size_t destn, char *err, size_t errlen) {
     if (strchr(name, '/')) { seterr(err, errlen, "sys.badArgument"); errno = EINVAL; return -1; }
+    if (held(real, err, errlen)) return -1;
     return trash_put(dirfd, name, real, dest, destn, err, errlen);
 }
 

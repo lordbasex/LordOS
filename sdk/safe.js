@@ -1,11 +1,7 @@
 // safe.js — safes on the desktop: asking lord-server, what is open now, the known ones and the list Passwords shows
 // (docs/ENCRYPTED-DISKS.md part A). The native calls are safenative.js's, the rules safemodel.js's, the sheets
-// safesheets.jsx's. Without lord.safe, as in every release, safesAvailable() is false and nothing of safes shows.
-//
-// ---- the stand-in ----
-// safestandin.js plays lord.safe for the tests, and for a developer's own build: LORD_SAFES_STANDIN=1 npm run build. It
-// encrypts nothing. A normal build has __LORD_SAFES_STANDIN__ false and leaves the file out of every bundle
-// (server/tests/safe_release_test.mjs), so no setting and no file of a release can turn it on.
+// safesheets.jsx's. Without lord.safe (a lord-server without its root helper or lord-vault) safesAvailable() is false and
+// nothing of safes shows.
 import { useEffect } from 'react';
 import { createStore, useStore } from './store.js';
 import { settings, useSettings } from './settings.js';
@@ -17,10 +13,6 @@ import { safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILEN
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { CALLS, ASKS, safeApi, safeAppApi, safesAvailable } from './safenative.js';
-import { installSafeStandin } from './safestandin.js';
-
-// eslint-disable-next-line no-undef
-if (typeof __LORD_SAFES_STANDIN__ !== 'undefined' && __LORD_SAFES_STANDIN__) installSafeStandin();
 
 if (safesAvailable()) addKind('safe', 'safe');        // Files' Kind column and groups; without safes it is any file
 
@@ -148,6 +140,9 @@ export const safes = {
   mountOf: (path) => { const s = safesState.get()[path]; return isOpenState(s) ? s.mount || '' : ''; },
   // is this folder inside an open safe? (what it holds isn't written down outside it: Recents, a folder's view)
   holds: (dir) => !!safeAt(safesState.get(), dir),
+  // does a value (a path, a window's args) name something inside an open safe? Then it is written nowhere outside it: tags,
+  // comments, favourites, Recents, the windows that come back at the next sign-in
+  names: (v) => (typeof v === 'string' ? !!safeAt(safesState.get(), v) : !!v && typeof v === 'object' && Object.values(v).some((x) => safes.names(x))),
   // the closed row stops saying why the last try failed (its sheet was closed)
   settle: (path) => { if (safesState.get()[path]?.state === 'error') move(path, { type: 'closed' }); },
   addWay: (path, args, fields, step) => chain(ask('addWay', path, { args, fields, step }), (r) => waysOf(r.ways)),

@@ -112,15 +112,19 @@ int safelist_io(const SafeOpen *o, uint64_t *n) {
 /* ---- what is inside ---- */
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static char *in[SAFE_OPEN_MAX * 2];
-static int nin;
+static char *in[SAFE_OPEN_MAX * 2], *of[SAFE_OPEN_MAX * 2];
+static int nin, nof;
 
 void safelist_refresh(void) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
     pthread_mutex_lock(&mu);
     while (nin) free(in[--nin]);
-    for (int i = 0; i < n; i++) if (l[i].mount[0] && (in[nin] = strdup(l[i].mount))) nin++;
+    while (nof) free(of[--nof]);
+    for (int i = 0; i < n; i++) {
+        if (l[i].mount[0] && (in[nin] = strdup(l[i].mount))) nin++;
+        if (l[i].file[0] && (of[nof] = strdup(l[i].file))) nof++;
+    }
     pthread_mutex_unlock(&mu);
     free(l);
 }
@@ -129,6 +133,15 @@ int safelist_inside(const char *real) {
     int hit = 0;
     pthread_mutex_lock(&mu);
     for (int i = 0; real && i < nin && !hit; i++) { size_t l = strlen(in[i]); hit = !strncmp(real, in[i], l) && (!real[l] || real[l] == '/'); }
+    pthread_mutex_unlock(&mu);
+    return hit;
+}
+
+int safelist_holds(const char *real) {
+    int hit = 0;
+    size_t l = real ? strlen(real) : 0;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; l && i < nof && !hit; i++) hit = !strncmp(of[i], real, l) && (!of[i][l] || of[i][l] == '/');
     pthread_mutex_unlock(&mu);
     return hit;
 }

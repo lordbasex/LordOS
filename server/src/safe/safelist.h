@@ -25,6 +25,9 @@ int  safelist_io(const SafeOpen *o, uint64_t *n);
  * path is in an open safe, by the folders of the last refresh (no system call: every thumbnail and log line asks) */
 void safelist_refresh(void);
 int  safelist_inside(const char *real);
+/* whether a real path is an open safe's file, or a folder with one below it: it isn't moved, renamed or trashed (fsops.h
+ * fsops_set_in_use) */
+int  safelist_holds(const char *real);
 
 /* Who is using it, of this user's programs: the program's name and one file each, at most max. A program with its own view of
  * the disks that only holds the mount has no file. The names are other programs' text */

@@ -1,7 +1,7 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh safes_scene: the screens of safes
 // (docs/ENCRYPTED-DISKS.md 4 and 5) over the stand-in: Files' sidebar and icons, New safe, its recovery key, opening with
 // a password and with a security key, something using it, the ways to open, when it closes, and Passwords → Safes with
-// the desktop's own prompt over it. Needs themes built with LORD_SAFES_STANDIN=1. Run it in es, ar and every official
+// the desktop's own prompt over it. Run it in es, ar and every official
 // theme, dark and light; SCENE_SIZE=1920x1080 SCENE_TIMEOUT=240. Lines start with "APP-SCENE" in the shell log.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');

@@ -862,6 +862,7 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     if (efd < 0) return -1;
     safeconf_load(fsops_home());
     vc_set_safe_hook(on_vault);
+    fsops_set_in_use(safelist_holds);
     say = fn;
     safelist_refresh();
     /* the ones an earlier session left open: when they close is asked of their headers, for their id */

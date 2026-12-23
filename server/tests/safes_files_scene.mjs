@@ -1,6 +1,6 @@
 // safes_files_scene.mjs — a scene of tests/menubar_test.mjs (not run by itself): safes (docs/ENCRYPTED-DISKS.md part A) in
-// Files and Passwords' list, first without lord.safe, as in every release: no menu row, no icon, no kind, no sidebar row, no
-// section, no text; then over the stand-in (sdk/safestandin.js): sdk/safe.js's contract (which natives, which members, only
+// Files and Passwords' list, first without lord.safe: no menu row, no icon, no kind, no sidebar row, no
+// section, no text; then over the stand-in (safes_scene/standin.js): sdk/safe.js's contract (which natives, which members, only
 // handles in the fields), the sheets with secret fields, and that an AI agent's input opens and changes nothing.
 import { kids } from './files_sidebar_scene_lord.js';
 import React from 'react';
@@ -10,7 +10,7 @@ import { settings } from '../../sdk/settings.js';
 import { kindOf } from '../../sdk/filekinds.js';
 import * as S from '../../sdk/safe.js';
 import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
-import { createSafeStandin } from '../../sdk/safestandin.js';
+import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
 import Files from '../../apps/files/index.jsx';
 

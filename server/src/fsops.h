@@ -31,6 +31,10 @@ const char *fsops_home(void);                  /* the resolved home folder given
  * a link on its way leads. "" or NULL clears it */
 void fsops_protect_hands(const char *real);
 
+/* Files in use that lord.fs doesn't move, rename or put in the Trash, nor a folder with one of them: 1 for such a real path
+ * (an open safe's file, safe/safelist.h; NULL: none) */
+void fsops_set_in_use(int (*fn)(const char *real));
+
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
 

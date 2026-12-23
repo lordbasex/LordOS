@@ -650,6 +650,8 @@ export default function Files() {
     if (held.length) setMsg(tr('safes.closeFirst', { name: safeModel.safeName(held[0]) }));
     return held.length > 0;
   };
+  const heldRef = useRef(heldOpen);
+  heldRef.current = heldOpen;
   const startRename = (e = first) => { if (e && heldOpen([e.path])) return; if (e && !e.app && !e.trash && blocked()) return; if (e && !e.app && !e.trash && wDir !== null) { setSelected(new Set([e.path])); setRenaming({ path: e.path, value: e.name }); } };
   // The slow second click on a selected item's name renames it in place (sdk/slowclick.js: after the double-click
   // interval, within 1.5 s, the pointer still, no modifier, one item selected, the window already focused). Only what
@@ -1156,6 +1158,7 @@ export default function Files() {
       if (other) { try { other(p.paths, { alt: !!e.alt, x: e.x, y: e.y }); } catch (err) { console.warn('files drop:', err); } return; }
       if (target === 'fav:') { p.paths.forEach(addFavorite); return; }
       if (p.favOnly || !target || p.paths.includes(target)) return;      // a mounted volume is never moved
+      if ((target === 'trash:' || !e.alt) && heldRef.current(p.paths)) return;    // nor an open safe's file
       if (target === 'trash:') { trashRef.current(p.paths); return; }       // (cloud paths are asked about and deleted there)
       send(p.paths, target, !e.alt, knownNames(target));
     });
@@ -1213,7 +1216,7 @@ export default function Files() {
     return [
       { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list), ...(withSafes && list.some(safeModel.isSafeEntry) ? { handsDeny: 'never' } : null) },
       ...(withSafes && list.length === 1 && safeModel.isSafeEntry(e) ? [...safeMenu(e.path, safeModel.isOpenState(safeMap[e.path]), safeActs), '-'] : []),
-      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
+      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), disabled: safes.names(e.path), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
       // pictures: ✨ Alma (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
@@ -1241,8 +1244,8 @@ export default function Files() {
         ...(e.dir && list.length === 1 ? [{ label: tr('files.split.openOther'), onClick: () => openInOther(e.path) }] : [])] : []),
       ...(wDir ? [{ label: tr('files.menu.newFolderWith', { count: paths.length }), onClick: () => newFolder(paths, here) }] : []),
       '-',
-      { header: tr('files.menu.tags') }, tagSwatches(paths),
-    ];
+      ...(paths.some((p) => !safes.names(p)) ? [{ header: tr('files.menu.tags') }, tagSwatches(paths)] : []),      // tags are kept outside a safe
+    ].filter((x, i, a) => x !== '-' || (i < a.length - 1 && a[i + 1] !== '-'));
   }
   function bgMenu() {
     const viewItems = VIEWS.map((v, i) => ({ label: tr(`files.view.${v}`), hint: `❖${i + 1}`, checked: tab.view === v, onClick: () => setView(v) }));
@@ -1524,7 +1527,7 @@ export default function Files() {
     { label: tab.sort.desc ? tr('files.sort.desc') : tr('files.sort.asc'), onClick: () => { const sort = { ...tab.sort, desc: !tab.sort.desc }; patchTab({ sort }); keepView(tab.view, sort); } },
   ];
   const viewMenuItems = () => VIEWS.map((v, i) => ({ label: tr(`files.view.${v}`), hint: `❖${i + 1}`, checked: tab.view === v, onClick: () => setView(v) }));
-  const tagItems = () => (sel.length ? [{ header: tr('files.menu.tags') }, tagSwatches(selPaths)] : [{ header: tr('files.menu.tags') }, { label: tr('files.noSelection'), disabled: true }]);
+  const tagItems = () => (sel.length && selPaths.some((p) => !safes.names(p)) ? [{ header: tr('files.menu.tags') }, tagSwatches(selPaths)] : [{ header: tr('files.menu.tags') }, { label: tr('files.noSelection'), disabled: true }]);
   const actionItems = () => (sel.length && first ? itemMenu(first) : bgMenu());
   // narrow windows: one view button with a menu, tags inside "⋯", a shorter search field
   const width = useWidth(root, 960);

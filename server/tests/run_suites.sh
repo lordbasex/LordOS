@@ -357,8 +357,6 @@ EOF
     if have node; then run "files-scrollmemo-test (apps/files/scrollmemo.js, each tab's scroll per place, #407)" node tests/files_scrollmemo_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi
     if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
-    # no bundle of a normal build has the safes' stand-in, which encrypts nothing
-    if have node; then node tests/safe_release_test.mjs >"$T/out" 2>&1; case $? in 0) ok "safe-release-test (no built bundle has sdk/safestandin.js)" ;; 77) skip "safe-release-test" "npm run build" ;; *) bad "safe-release-test (no built bundle has sdk/safestandin.js)" ;; esac; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi
     if have node; then run "calculator-model-test (apps/calculator/model.js, % and ±, #271)" node tests/calculator_model_test.mjs; fi

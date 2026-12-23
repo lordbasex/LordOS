@@ -1,6 +1,6 @@
 #!/bin/sh
 # setup.sh HOME — the scene's home (tests/app_scene_headless.sh safes_scene): the user folders and a few files, and two
-# files of the safes' stand-in (sdk/safestandin.js; nothing in them is encrypted).
+# files of the safes' stand-in (standin.js; nothing in them is encrypted).
 H=${1:?usage: setup.sh HOME}
 mkdir -p "$H/.config" "$H/Desktop" "$H/Documents/2026" "$H/Downloads" "$H/Music" "$H/Pictures" "$H/Videos" \
     "$H/.cache/lordos-safe-standin/Papers/Taxes" "$H/.cache/lordos-safe-standin/Papers/House" || exit 1

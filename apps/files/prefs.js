@@ -1,6 +1,6 @@
 // prefs.js — Files → Settings, kept in settings.json under `files`. Every value here changes something (docs/FILES.md,
 // "Settings").
-import { settings, useSettings } from '@lordos/sdk';
+import { settings, useSettings, safes } from '@lordos/sdk';
 import { normalColumns } from './columns.js';
 import { SIDE_DEFAULT } from './viewprefs.js';
 import { hideItem, cleanOrder, setAllItems } from './sidebarmodel.js';
@@ -66,6 +66,7 @@ export function togglePin(pin) {
   setPrefs({ pins: pins.some((p) => p.path === pin.path) ? pins.filter((p) => p.path !== pin.path) : [...pins, pin] });
 }
 export function addFavoriteFolder(fav) {
+  if (safes.names(fav.path)) return;                       // a folder inside a safe isn't written down outside it
   const list = filesPrefs().favoriteFolders;
   if (!list.some((x) => x.path === fav.path)) setPrefs({ favoriteFolders: [...list, fav] });
 }
