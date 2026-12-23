@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "És en un disc diferent del de la seva Paperera",
   "fs.trashRestoreExists": "Ja hi ha un fitxer amb aquest nom a la ubicació original",
   "fs.watchRemote": "No es poden seguir els canvis a les carpetes del núvol i de xarxa; en lloc d'això, la carpeta es torna a llistar",
+  "fs.waiting": "No hi ha espai al disc. Torna-ho a provar quan n’hi hagi",
   "fw.bpfConfig": "no s’ha pogut configurar BPF: {errno}",
   "fw.bpfMaps": "no s’han pogut crear els mapes BPF: {errno}",
   "fw.bpfMissing": "falta el programa {program}",

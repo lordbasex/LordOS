@@ -5,11 +5,11 @@
 import { useEffect } from 'react';
 import { createStore, useStore } from './store.js';
 import { settings, useSettings } from './settings.js';
-import { notify } from './notify.js';
+import { notify, dismissNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
 import * as fs from './fs.js';
-import { safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, usersOf } from './safemodel.js';
+import { safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -72,8 +72,9 @@ globalThis.__lordSafe = (id, what, json) => {
   }
   if (typeof data.path !== 'string') return;
   if (what === 'opened') move(data.path, { type: 'opened', mount: data.mount });
-  else if (what === 'closed') move(data.path, { type: 'closed' });
+  else if (what === 'closed') { tellRoom(what, data.path); move(data.path, { type: 'closed' }); }
   else if (what === 'left') tellLeft(data);
+  else tellRoom(what, data.path);
 };
 
 // A safe that had to close and couldn't. The notice names the program and never the file: it may be read on the lock
@@ -83,6 +84,16 @@ function tellLeft({ path, why, by }) {
   if (!kind) return;
   const app = usersOf(by).find((u) => u.app)?.app || t('safes.busy.someApp');
   notify({ app: 'files', title: t('safes.left.title', { name: safeName(path) }), body: [t('safes.left.body', { app }), kind === 'sleep' ? t('safes.left.sleep') : ''].filter(Boolean).join(' ') });
+}
+
+// The disk that holds an open safe's file is almost full, or full: programs that write in it wait until there is room. That notice stays
+// until it is so no more; the next one takes its place.
+const roomTold = new Map();                           // path → the notification
+function tellRoom(what, path) {
+  const n = roomNotice(what);
+  if (!n && what !== 'closed') return;
+  if (roomTold.has(path)) { dismissNotification(roomTold.get(path)); roomTold.delete(path); }
+  if (n) roomTold.set(path, notify({ app: 'files', title: t(`safes.room.${n.text}.title`, { name: safeName(path) }), body: t(`safes.room.${n.text}.body`, { name: safeName(path) }), sticky: n.stays }));
 }
 
 // the native's answer as a promise with .cancel(); step(what) as it goes

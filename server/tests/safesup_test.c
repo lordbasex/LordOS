@@ -1,0 +1,83 @@
+/* safesup_test.c — when lord-sessiond closes a person's safes (src/remote/safesup.c), against a clock and sessions of the test's own. */
+#include "remote/safesup.h"
+#include "remote/sessiond.h"
+#include "disk/safe_end.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+
+/* what safesup.c needs of the rest, not called here */
+void sd_log(const char *f, ...) { (void)f; }
+int sd_session_running(uid_t u) { (void)u; return 0; }
+int sd_session_connect(uid_t u) { (void)u; return -1; }
+double rd_now(void) { return 0; }
+int safe_users(unsigned *u, int m) { (void)u; (void)m; return 0; }
+int safe_end_all(unsigned u, const char *n, int h) { (void)u; (void)n; (void)h; return 0; }
+int safe_thaw(unsigned u, const char *n, const SafeId *i, int a) { (void)u; (void)n; (void)i; (void)a; return 0; }
+void safe_frozen_left(void (*fn)(unsigned, const SafeId *)) { (void)fn; }
+
+static double t;
+static struct { int open[3], busy[3]; double back_at, frees_at; int ends, certains, locked, lock_fails, in_lock_back; } W;    /* 1000, 1001, 1002 */
+static int users(unsigned *u, int max) { int n = 0; for (int i = 0; i < 3 && n < max; i++) if (W.open[i]) u[n++] = 1000 + (unsigned)i; return n; }
+static int running(uid_t u) { if (u == 1001) return 1; return u == 1000 && ((W.back_at && t >= W.back_at) || (W.in_lock_back && W.locked)); }
+static int lock_(uid_t u) { (void)u; if (W.lock_fails) { W.lock_fails--; return -1; } check(!W.locked, "locked twice"); W.locked = 1; return 7; }
+static void unlock_(int fd) { check(fd == 7 && W.locked, "unlock"); W.locked = 0; }
+static int end_(uid_t u, const char *name, int certain) {
+    check(W.locked, "closed while a session of theirs could start");
+    check(!running(u), "closed under a session that is there");
+    check(!strcmp(name, "ana"), "%s", name);
+    W.ends++; W.certains += certain;
+    if (W.frees_at && t >= W.frees_at) W.busy[u - 1000] = 0;
+    if (W.busy[u - 1000] && !certain) return 1;
+    W.open[u - 1000] = 0;
+    return 0;
+}
+static double now_(void) { return t; }
+static void nap(double s) { t += s; if (t > 100000) { check(0, "it never ended"); _Exit(1); } }
+static void look(void) {}
+static const SdSafesSys fake = { users, running, lock_, unlock_, end_, now_, nap, look };
+static void reset(void) { memset(&W, 0, sizeof W); t = 1000; W.open[0] = 1; }
+
+int main(void) {
+    sd_safes_sys = &fake;
+    /* a sign-out: at once, and also with a file open */
+    reset(); W.busy[0] = 1; sd_safes_ended(1000, "ana", 1);
+    check(!W.open[0] && W.certains == 1 && t == 1000 && !W.locked, "closed at once: %.0f s", t - 1000);
+    /* nothing open: nothing is done, not even the lock */
+    reset(); W.open[0] = 0; W.lock_fails = 1; sd_safes_ended(1000, "ana", 1);
+    check(!W.ends && W.lock_fails == 1, "nothing to do");
+    /* another person's are not touched */
+    reset(); W.open[1] = W.open[2] = 1; sd_safes_ended(1000, "ana", 1);
+    check(!W.open[0] && W.open[1] && W.open[2], "only theirs");
+    /* they signed out of one session and have another already (the monitor's and the browser's are one; this one is new) */
+    reset(); W.back_at = 1000; W.busy[0] = 1; sd_safes_ended(1000, "ana", 1);
+    check(W.open[0] && !W.ends && !W.locked, "a new session has them");
+    reset(); W.in_lock_back = 1; sd_safes_ended(1000, "ana", 1);
+    check(W.open[0] && !W.ends && !W.locked, "it started while the lock was waited for");
+    /* lord-server died: a while for them to come back, and never the certain way */
+    reset(); W.back_at = 1008; sd_safes_ended(1000, "ana", 0);
+    check(W.open[0] && !W.ends, "they were back in 8 s and took them");
+    reset(); sd_safes_ended(1000, "ana", 0);
+    check(!W.open[0] && !W.certains && t - 1000 >= 15 && t - 1000 < 20, "nobody came: closed after %.0f s", t - 1000);
+    reset(); W.busy[0] = 1; W.frees_at = 1100; sd_safes_ended(1000, "ana", 0);
+    check(!W.open[0] && !W.certains && W.ends > 3 && t - 1000 < 125, "in use: again until that program ends (%d times)", W.ends);
+    reset(); W.busy[0] = 1; W.back_at = 1200; sd_safes_ended(1000, "ana", 0);
+    check(W.open[0] && !W.certains && !W.locked, "or until they are back");
+    reset(); W.lock_fails = 2; sd_safes_ended(1000, "ana", 1);
+    check(!W.open[0] && t - 1000 == 20, "the lock couldn't be had: again");
+    /* the look of lord-sessiond itself: a minute without a session, both looks seeing the same */
+    unsigned u[8];
+    reset(); W.open[1] = 1;                                     /* 1001 has a session all the time (the user switcher leaves it running) */
+    check(!sd_safes_due(2000, u, 8) && !sd_safes_due(2059, u, 8), "not yet");
+    check(sd_safes_due(2060, u, 8) == 1 && u[0] == 1000, "1000's, and not those of who has a session behind another one's");
+    check(!sd_safes_due(2065, u, 8), "not again at once");
+    check(sd_safes_due(2121, u, 8) == 1, "again a minute later");
+    W.back_at = 1; t = 2122; check(!sd_safes_due(2125, u, 8), "back");
+    W.back_at = 0; check(!sd_safes_due(2190, u, 8) && !sd_safes_due(2200, u, 8) && sd_safes_due(2250, u, 8) == 1, "and the minute starts again");
+    printf("safesup-test: %d checks, %d failed\n", total, fails);
+    return fails != 0;
+}

@@ -477,7 +477,7 @@ function WaysToOpen({ path, onClose, onRecovery }) {
   if (job) {
     const title = job.kind === 'remove' ? tr('safes.ways.removeTitle', { way: named(job.way) }) : tr(`safes.ways.${{ password: 'addPassword', key: 'addKey', recovery: 'newRecovery' }[job.kind]}`).replace(/\s*(…|\.\.\.)$/, '');
     return (
-      <Sheet title={title} sub={job.kind === 'recovery' ? tr('safes.ways.recoveryNote') : job.kind === 'key' ? tr('safes.ways.keyNote') : undefined} icon={<StateIcon path={path} />} width={460} onClose={back}
+      <Sheet title={title} sub={{ recovery: `${tr('safes.ways.recoveryNote')} ${tr('safes.ways.oldCopies')}`, remove: tr('safes.ways.oldCopies'), key: tr('safes.ways.keyNote') }[job.kind]} icon={<StateIcon path={path} />} width={460} onClose={back}
         footer={<><Button label={tr('files.menu.back')} onClick={back} />
           <Button primary destructive={job.kind === 'remove'} busy={w.busy} disabled={!u.ready} label={tr({ remove: 'passwords.set.remove', recovery: 'cloud.crypt.create' }[job.kind] || 'passwords.edit.addField')} onClick={go} /></>}>
         <FormFields>

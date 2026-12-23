@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Berada di disk yang berbeda dari Sampah-nya",
   "fs.trashRestoreExists": "Sudah ada berkas dengan nama itu di lokasi asli",
   "fs.watchRemote": "Perubahan di folder cloud dan jaringan tidak dapat diikuti; folder akan dicantumkan ulang sebagai gantinya",
+  "fs.waiting": "Tidak ada ruang di disk. Coba lagi setelah ada",
   "fw.bpfConfig": "tidak dapat mengonfigurasi BPF: {errno}",
   "fw.bpfMaps": "tidak dapat membuat map BPF: {errno}",
   "fw.bpfMissing": "program {program} tidak ada",

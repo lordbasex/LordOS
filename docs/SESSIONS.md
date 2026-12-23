@@ -353,6 +353,9 @@ after the screen went dark`.
 
   ![Switch user](login-switch-user.png)
 - **Log out:** ends that user's `lord-server` and the monitor goes back to the login screen.
+  Then the process that waited for it closes the encrypted safes that person left open, also with a file in use
+  (`remote/safesup.c`, docs/ENCRYPTED-DISKS.md 17.3); that person's next session starts after that. A `lord-server` that died isn't a
+  log out: they are closed 15 seconds later, only if the person isn't back and nothing uses them.
 - **Restarting `lord-sessiond`:**
   - sessions stay alive (`KillMode=process`), and on return you get back in through the login
     screen;

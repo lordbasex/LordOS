@@ -225,6 +225,7 @@ void brokersrv_revoke(const char *app, const char *perm);
 /* The user picked a file in the system dialog (powerbox): lord-server opens it and passes
  * the fd to the app. Empty or NULL path = cancelled. */
 void brokersrv_pick_result(uint32_t reqid, const char *path);
+int  brokersrv_pick_reads(uint32_t ui);         /* 1: a file asked for to read, not to save */
 /* The user picked an item from an app's menu (from the system menu bar): the app is notified
  * through the broker. */
 void brokersrv_menu_click(const char *app, const char *item);

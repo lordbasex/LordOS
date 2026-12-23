@@ -34,6 +34,9 @@ void fsops_protect_hands(const char *real);
 /* Files in use that lord.fs doesn't move, rename or put in the Trash, nor a folder with one of them: 1 for such a real path
  * (an open safe's file, safe/safelist.h; NULL: none) */
 void fsops_set_in_use(int (*fn)(const char *real));
+/* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
+void fsops_set_waiting(int (*fn)(const char *real));
+int  fsops_waiting(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);
@@ -110,7 +113,7 @@ void fs_volumes(FsVolFn fn, void *ud);
  * because the share it lies on doesn't answer (fsops_share_down). */
 int fsops_resolve_readable(const char *path, char *out, int *down);    /* 0; -1 refused or missing; -2 exists but not read */
 /* A destination inside the writable roots, even if it doesn't exist yet: the parent resolved, the last name kept.
- * 0; -1 outside the roots; -2 protected (fsops_protected). dir (optional) gets the resolved parent. */
+ * 0; -1 outside the roots; -2 protected (fsops_protected); -3 fsops_waiting. dir (optional) gets the resolved parent. */
 int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_t dn, int *down);
 /* 1 when the last name of path is longer than a file system takes (255 bytes, NAME_MAX): fsops_resolve_target refuses it
  * with -1, and lord.fs says the name is too long instead of "outside your home folder" (GitHub #102) */

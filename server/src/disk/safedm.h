@@ -6,6 +6,9 @@
  *                                                         name, which the kernel refuses (no race and no lock file)
  *   uuid   LORDSAFE-<uid>-<major>.<minor>.<inode>         whose it is: safe-close only finds the caller's own
  *
+ * and after either, "~<1-9>" when an earlier mapping of that file is still there without its key: a safe closed at sign-out while a
+ * program had a file open (safe_end.c). The same file is never open twice: the lock of its owner and that list see to it.
+ *
  * Neither says what the safe is called: every user of the computer can read them. */
 #ifndef LORD_DISK_SAFEDM_H
 #define LORD_DISK_SAFEDM_H
@@ -21,12 +24,19 @@
 
 typedef struct { unsigned maj, min; uint64_t ino; } SafeId;
 
-static inline void safedm_name(const SafeId *s, char *out, size_t n) {
-    snprintf(out, n, "lordos-safe-%u.%u.%llu", s->maj, s->min, (unsigned long long)s->ino);
+#define SAFE_GEN_MAX 9
+static inline void safedm_gen(int gen, char out[4]) { out[0] = 0; if (gen > 0 && gen <= SAFE_GEN_MAX) { out[0] = '~'; out[1] = (char)('0' + gen); out[2] = 0; } }
+static inline void safedm_name(const SafeId *s, int gen, char *out, size_t n) {
+    char g[4];
+    safedm_gen(gen, g);
+    snprintf(out, n, "lordos-safe-%u.%u.%llu%s", s->maj, s->min, (unsigned long long)s->ino, g);
 }
-static inline void safedm_uuid(const SafeId *s, unsigned uid, char *out, size_t n) {
-    snprintf(out, n, SAFEDM_UUID "%u-%u.%u.%llu", uid, s->maj, s->min, (unsigned long long)s->ino);
+static inline void safedm_uuid(const SafeId *s, int gen, unsigned uid, char *out, size_t n) {
+    char g[4];
+    safedm_gen(gen, g);
+    snprintf(out, n, SAFEDM_UUID "%u-%u.%u.%llu%s", uid, s->maj, s->min, (unsigned long long)s->ino, g);
 }
+static inline int safedm_same(const SafeId *a, const SafeId *b) { return a->maj == b->maj && a->min == b->min && a->ino == b->ino; }
 
 /* digits only, no sign, no leading zeros, up to max; the character after it, or NULL */
 static inline const char *safedm_num(const char *p, uint64_t max, uint64_t *v) {
@@ -50,9 +60,18 @@ static inline int safedm_id(const char *s, SafeId *o) {
     o->maj = (unsigned)a; o->min = (unsigned)b; o->ino = c;
     return 0;
 }
-/* a mapping's uuid: 0 and whose and which when it is a safe's */
-static inline int safedm_parse(const char *uuid, unsigned *uid, SafeId *o) {
+/* a mapping's uuid: 0 and whose and which when it is a safe's (gen may be NULL) */
+static inline int safedm_parse(const char *uuid, unsigned *uid, SafeId *o, int *gen) {
     uint64_t u;
+    char t[96];
+    size_t l = strlen(uuid);
+    int g = l > 2 && uuid[l - 2] == '~' && uuid[l - 1] >= '1' && uuid[l - 1] <= '0' + SAFE_GEN_MAX ? uuid[l - 1] - '0' : 0;
+    if (g) l -= 2;
+    if (l >= sizeof t) return -1;
+    memcpy(t, uuid, l);
+    t[l] = 0;
+    uuid = t;
+    if (gen) *gen = g;
     if (strncmp(uuid, SAFEDM_UUID, sizeof SAFEDM_UUID - 1)) return -1;
     const char *p = safedm_num(uuid + sizeof SAFEDM_UUID - 1, UINT32_MAX, &u);
     if (!p || *p++ != '-' || safedm_id(p, o)) return -1;

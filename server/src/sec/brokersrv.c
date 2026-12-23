@@ -140,6 +140,8 @@ static int send_reply(int fd, uint32_t reqid, int status, const void *data, uint
 typedef struct { int used, save; uint32_t ui, reqid; int fd; char id[48]; } Pick;
 static Pick picks[MAX_PENDING];
 
+int brokersrv_pick_reads(uint32_t ui) { for (int i = 0; i < MAX_PENDING; i++) if (picks[i].used && picks[i].ui == ui) return !picks[i].save; return 0; }
+
 void brokersrv_pick_result(uint32_t ui, const char *path) {
     if (brokercam_pick_result(ui, path)) return;     /* a camera photo/video save */
     for (int i = 0; i < MAX_PENDING; i++) {

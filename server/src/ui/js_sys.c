@@ -1349,7 +1349,7 @@ static JSValue fs_path_error(JSContext *c, int r) {
     int long_name = name_long;
     name_long = 0;                      /* told once: a later refusal by another check isn't taken for this one */
     if (r == -1 && long_name) return js_throw_code(c, "fs.nameTooLong", "max", "255", NULL);
-    return js_throw_code(c, r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
+    return js_throw_code(c, r == -3 ? "fs.waiting" : r == -2 ? "fs.protected" : share_down ? "share.notResponding" : "fs.outsideHome", NULL);
 }
 
 /* lord.fs.write(path, text | ArrayBuffer): creates or replaces the file atomically. */
@@ -1469,7 +1469,7 @@ static JSValue f_fs_copy(JSContext *c, JSValueConst this_val, int argc, JSValueC
      * (fsops_resolve_copy_source, GitHub #188); copying FROM a protected folder is allowed */
     int r = !a || !b ? -1 : move ? resolve_target(a, from, sizeof from, NULL, 0) : fsops_resolve_copy_source(a, from, sizeof from, &share_down);
     if (!move && r == -1) name_long = !share_down && fsops_name_too_long(a);
-    if (!move && (r == -2 || r == 1)) r = 0;
+    if (!move && (r == -2 || r == -3 || r == 1)) r = 0;
     if (!r) r = resolve_target(b, to, sizeof to, NULL, 0);
     if (a) JS_FreeCString(c, a);
     if (b) JS_FreeCString(c, b);

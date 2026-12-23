@@ -28,6 +28,7 @@
  * It's the only LordOS program that links OpenSSL (TLS): lord-server doesn't. */
 #include "../hw/resumewatch.h"
 #include "sessiond.h"
+#include "safesup.h"
 #include "rtcwire.h"
 #include "../sec/cgroup.h"
 #include "proto.h"
@@ -1798,6 +1799,7 @@ int main(int argc, char **argv) {
         while ((pid = waitpid(-1, &st, WNOHANG)) > 0) {
             if (sd_netd_reaped(pid, st)) continue;     /* lord-netd (netsup.c) */
             if (sd_cgroup_reaped(pid, st)) continue;   /* cgroup placement service (cgsup.c) */
+            if (sd_safes_reaped(pid)) continue;        /* a look at safes without a session (safesup.c) */
             if (pid == worker_pid) {
                 worker_pid = -1;
                 WorkKind k = pending;
@@ -1819,6 +1821,7 @@ int main(int argc, char **argv) {
         if (r > 0 && p[4].fd >= 0 && p[4].revents) sd_netd_event();
         sd_netd_tick();
         sd_cgroup_tick();
+        sd_safes_tick();
         if (r > 0 && (p[0].revents & POLLIN)) from_worker();
         if (r > 0 && lfd >= 0 && (p[1].revents & POLLIN)) accept_remote();
         if (r > 0 && p[2].fd >= 0 && p[2].fd == sd_mon_fd() && p[2].revents) monitor_event();

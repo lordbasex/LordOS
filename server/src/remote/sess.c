@@ -7,6 +7,7 @@
  * So that two places at once don't create two sessions of the same user, creation goes through a
  * per-user lock (/run/lordos/spawn-<uid>.lock). */
 #include "sessiond.h"
+#include "safesup.h"
 #include "../sec/cgroup.h"
 #include "rsec.h"
 #include "../par.h"
@@ -283,10 +284,11 @@ static int binary_ok(void) {
 
 /* The parent of a session's lord-server, and only that (0.8.9.6.3): it waits for it and logs how it ended, its exit
  * status or the signal that killed it, which nobody could tell before (the session was reparented to PID 1). Nothing of
- * lord-sessiond's stays open in it but its log (stderr); it never talks to anyone and leaves with the session. It is not
+ * lord-sessiond's stays open in it but its log (stderr); it leaves with the session, once the safes the session left open are closed
+ * (safesup.h). It is not
  * a subreaper: lord-server's own children still go to PID 1 when it ends, so their "getppid() == 1" checks (admin.c,
  * doc/helper.c, monitor/nvgpu_main.c) keep working. */
-static void session_reaper(pid_t pid, const char *user, int greeter) {
+static void session_reaper(pid_t pid, uid_t uid, const char *user, int greeter) {
     syscall(SYS_close_range, 3, ~0u, 0);
     prctl(PR_SET_NAME, "lord-sessreap");
     signal(SIGHUP, SIG_IGN);                /* lord-sessiond's reload and stop are not for it */
@@ -306,6 +308,8 @@ static void session_reaper(pid_t pid, const char *user, int greeter) {
         if (greeter) sd_log("the login screen (lord-server pid %d, as %s) ended: %s", (int)pid, user, how);
         else sd_log("%s's session (lord-server pid %d) ended: %s", user, (int)pid, how);
     }
+    /* the safes it left open (safesup.h): a clean end is a sign-out; anything else, a lord-server that died */
+    if (!greeter) sd_safes_ended(uid, user, r == pid && WIFEXITED(st) && !WEXITSTATUS(st));
     _exit(0);
 }
 
@@ -325,7 +329,7 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
         if (fork() != 0) _exit(0);         /* grandchild: not left as anyone's child here */
         /* the reaper above the session; if that fork fails the session starts without one, as before */
         pid_t sp = fork();
-        if (sp > 0) session_reaper(sp, user, greeter);
+        if (sp > 0) session_reaper(sp, uid, user, greeter);
         signal(SIGTERM, SIG_DFL);
         signal(SIGHUP, SIG_DFL);
         if (greeter) {                      /* the one login screen whose low OOM score the sweep keeps (cgsup.c) */

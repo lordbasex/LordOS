@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "휴지통과 다른 디스크에 있습니다",
   "fs.trashRestoreExists": "원래 위치에 같은 이름의 파일이 이미 있습니다",
   "fs.watchRemote": "클라우드 및 네트워크 폴더의 변경 사항은 추적할 수 없습니다. 대신 폴더를 다시 나열합니다",
+  "fs.waiting": "디스크에 공간이 없습니다. 공간이 생기면 다시 시도하세요",
   "fw.bpfConfig": "BPF를 구성할 수 없습니다: {errno}",
   "fw.bpfMaps": "BPF 맵을 만들 수 없습니다: {errno}",
   "fw.bpfMissing": "{program} 프로그램이 없습니다",

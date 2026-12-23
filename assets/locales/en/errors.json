@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "It is on a different disk than its Trash",
   "fs.trashRestoreExists": "There is already a file with that name in the original location",
   "fs.watchRemote": "Changes in cloud and network folders can't be followed; the folder is listed again instead",
+  "fs.waiting": "There is no space on the disk. Try again once there is",
   "fw.bpfConfig": "could not configure BPF: {errno}",
   "fw.bpfMaps": "could not create the BPF maps: {errno}",
   "fw.bpfMissing": "the {program} program is missing",

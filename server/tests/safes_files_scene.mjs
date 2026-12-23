@@ -9,6 +9,7 @@ import { AppWindowContext } from '../../sdk/components.jsx';
 import { settings } from '../../sdk/settings.js';
 import { kindOf } from '../../sdk/filekinds.js';
 import * as S from '../../sdk/safe.js';
+import { notifications } from '../../sdk/notify.js';
 import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
 import { createSafeStandin } from './safes_scene/standin.js';
 import { SafesView } from '../../apps/passwords/Safes.jsx';
@@ -178,6 +179,32 @@ check('shown', shown().includes('safes.open.title'));
 check('one at a time', globalThis.__lordSafeAsk('new', '') === false);
 await click('files.cancel');
 check('Cancel closes it', S.safeAsked.get() === null && !shown().includes('safes.open.title'));
+
+// removing a way isn't a new lock (docs/ENCRYPTED-DISKS.md section 7): both sheets that take one away say it
+const says = (k) => shown().some((x) => String(x).includes(k));
+check('a second password, so that one can go', await code(S.safes.addWay(DOC, { kind: 'password', label: '', proof: 'password' }, { password: field(12), repeat: field(12), proofPassword: field(12) })) === 'ok');
+check('its ways', globalThis.__lordSafeAsk('ways', DOC) === true);
+await flush(); await flush();
+check('the list of ways says nothing of it', !says('safes.ways.oldCopies') && shown().includes('safes.ways.replace'), JSON.stringify(shown().slice(-14)));
+await click('safes.ways.replace');
+check('a new recovery key: older copies open with the old one', says('safes.ways.recoveryNote') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
+await click('files.menu.back');
+await click('passwords.set.remove');
+check('removing a password or a key: older copies still open with it', says('safes.ways.removeTitle') && says('safes.ways.oldCopies'), JSON.stringify(shown().slice(-10)));
+await click('files.menu.back');
+await click('files.close');
+
+// its disk fills: a notice that stays while programs wait, and goes when there is room
+const notices = () => notifications.get().filter((n) => String(n.title).startsWith('safes.room.')).map((n) => [n.title, !!n.sticky]);
+const room = (what) => globalThis.__lordSafe(0, what, JSON.stringify({ path: DOC, left: 1 }));
+room('low');
+check('almost full', JSON.stringify(notices()) === '[["safes.room.low.title",false]]', JSON.stringify(notices()));
+room('waiting');
+check('waiting: it takes its place, and stays', JSON.stringify(notices()) === '[["safes.room.wait.title",true]]', JSON.stringify(notices()));
+room('goes');
+check('and it goes on', JSON.stringify(notices()) === '[["safes.room.goes.title",false]]', JSON.stringify(notices()));
+room('waiting'); room('closed');
+check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
 
 // in the isolated app: only rows and ask, and nothing of the desktop's natives
 lord.appId = 'passwords';

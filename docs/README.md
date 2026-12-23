@@ -80,6 +80,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [SECURITY-REVIEW-0.8.0.md](SECURITY-REVIEW-0.8.0.md) | Security review before 0.8.0-beta: every finding and its status |
 | [PASSWORDS.md](PASSWORDS.md) | Passwords and the system keyring |
 | [ENCRYPTED-DISKS.md](ENCRYPTED-DISKS.md) | Safes (an encrypted file that opens as a disk): how they are built, in development; and the design, not built, of encrypted drives in Disks and of encrypting the computer from the installer |
+| [SAFES-YUBIKEY-TEST.md](SAFES-YUBIKEY-TEST.md) | The procedure to try a real YubiKey on a safe, in a local virtual machine (not run yet) |
 | [PASSWORDS-KDBX.md](PASSWORDS-KDBX.md) | Design: the Passwords vault as a KeePass file (.kdbx) in a folder the person chooses (proposal; only the writer exists) |
 | [COMPLIANCE.md](COMPLIANCE.md) | Licence compliance, the SBOM, and the standards our processes align with |
 | [SOURCE-OFFER.md](SOURCE-OFFER.md) | The written offer for the source of the GPL programs in the images, and each image's list of source packages |

@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Está em outro disco que a sua Lixeira",
   "fs.trashRestoreExists": "Já existe um arquivo com esse nome no local original",
   "fs.watchRemote": "Não é possível acompanhar as alterações em pastas da nuvem ou de rede; a pasta é listada de novo em vez disso",
+  "fs.waiting": "Não há espaço no disco. Tente de novo quando houver",
   "fw.bpfConfig": "não foi possível configurar o BPF: {errno}",
   "fw.bpfMaps": "não foi possível criar os mapas BPF: {errno}",
   "fw.bpfMissing": "falta o programa {program}",

@@ -1,5 +1,6 @@
 /* js_sec.c — lord.perms and lord.sign (see js_sec.h). Strict input validation; the permission
  * state lives in perms.c (a file the apps cannot write). */
+#include "../fsops.h"
 #include "js_hands.h"
 #include "js_sec.h"
 #include "js_sys.h"
@@ -208,7 +209,9 @@ static JSValue f_broker_pick_result(JSContext *c, JSValueConst t, int argc, JSVa
     int64_t reqid = 0;
     JS_ToInt64(c, &reqid, argv[0]);
     const char *path = JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
-    brokersrv_pick_result((uint32_t)reqid, path);
+    /* saving in a safe whose disk is full: this thread would wait with it (safe/safewait.h) */
+    int wait = path && !brokersrv_pick_reads((uint32_t)reqid) && fsops_waiting(path);
+    brokersrv_pick_result((uint32_t)reqid, wait ? NULL : path);
     if (path) JS_FreeCString(c, path);
     return JS_UNDEFINED;
 }

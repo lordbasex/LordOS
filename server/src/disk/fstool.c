@@ -48,7 +48,7 @@ static int safe_mapping(const char *part) {
     u[strcspn(u, "\n")] = 0;
     unsigned uid;
     SafeId id;
-    return !safedm_parse(u, &uid, &id);
+    return !safedm_parse(u, &uid, &id, NULL);
 }
 static int device_ok(const char *prog, const char *part) {
     int mk = !strcmp(prog, MKFS_EXT4);

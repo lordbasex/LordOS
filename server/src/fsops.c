@@ -219,6 +219,9 @@ static void seterrno(char *e, size_t n, int no) { if (e && n) lerr_set(e, n, "sy
  * kernel refuses an existing target, with no gap between a check and the rename. */
 static int (*in_use)(const char *real);
 void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
+static int (*waits)(const char *real);
+void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
+int fsops_waiting(const char *real) { return waits && waits(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {
@@ -912,6 +915,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
     if (fsops_protected(dest) || fsops_protected_below(dest)) { seterr(err, errlen, "fs.protected"); return -1; }
     struct stat st;
     if (!lstat(dest, &st)) { seterr(err, errlen, "fs.trashRestoreExists"); return -1; }
+    if (fsops_waiting(dest) || fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
     if (rename(id, dest)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -922,6 +926,7 @@ int fstrash_restore(const char *id, char *err, size_t errlen) {
 int fstrash_remove(const char *id, char *err, size_t errlen) {
     char dir[PATH_MAX], name[NAME_MAX + 16];
     if (trash_id(id, dir, sizeof dir, name, sizeof name)) { seterr(err, errlen, "fs.notInTrash"); return -1; }
+    if (fsops_waiting(id)) { seterr(err, errlen, "fs.waiting"); return -1; }
     if (rm_tree(id)) { seterrno(err, errlen, errno); return -1; }
     char info[PATH_MAX * 2];
     pathf(info, sizeof info, "%s/info/%s.trashinfo", dir, name);
@@ -933,6 +938,7 @@ int fstrash_empty(void) {
     TrashDirs *t = trash_dirs();
     int n = 0;
     for (int i = 0; i < t->n; i++) {
+        if (fsops_waiting(t->dirs[i])) continue;
         char files[PATH_MAX + 8], infos[PATH_MAX + 8];
         pathf(files, sizeof files, "%s/files", t->dirs[i]);
         pathf(infos, sizeof infos, "%s/info", t->dirs[i]);
@@ -1410,7 +1416,7 @@ int fsops_resolve_target(const char *path, char *out, size_t n, char *dir, size_
     if ((size_t)snprintf(out, n, "%s/%s", rdir, base) >= n) return -1;
     if (dir && (size_t)snprintf(dir, dn, "%s", rdir) >= dn) return -1;
     if (fsops_protected(out)) return -2;
-    return 0;
+    return fsops_waiting(out) ? -3 : 0;
 }
 
 int fsops_name_too_long(const char *path) {

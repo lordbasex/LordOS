@@ -92,7 +92,8 @@ the password, the security key and the recovery key, nobody opens the safe, us i
 
 If a file is open at one of these moments, the safe stays open and the person is told. For sleep this matters: the key
 is then in memory while the computer sleeps, and the notice says it. Signing out is different: "always" can't be kept
-with an ordinary unmount if a program still has a file open. Section 16.2 has the way that works, which needs approval.
+with an ordinary unmount if a program still has a file open, so then it is closed for certain (17.3): what was written is there,
+and that program gets errors from then on.
 
 ### 4.4 With Passwords
 
@@ -250,10 +251,19 @@ What writing it showed:
 |---|---|
 | The computer, disk or stick is stolen while the safe is closed | yes |
 | Someone copies the closed file (a backup, the cloud, a shared folder) | yes |
+| A password or a security key that was lost or is known to somebody, after removing it | **only from someone who has no older copy of the file** (below) |
 | Another user of this computer, safe open | yes, by permissions |
 | An administrator, safe open | no |
 | A malicious program running as you, safe open | **no**: it reads what you can read |
 | Someone changes bytes of the closed file | they can damage it, not read it. Encryption here hides; it does not prove nothing was changed |
+
+**Removing a way to open it is not a new lock.** Every way (password, security key, recovery key) wraps the same volume key, the one the
+contents are encrypted with. Removing one wipes its slot in this file, and this file doesn't open with it any more. A copy from
+before (a backup, the cloud's old versions, even only its first 16 MB) still has that slot: with it and the lost key or password one
+gets the volume key, which also opens the file of today. `tests/safe_e2e.sh` does it. Replacing the recovery key is the same.
+Only another volume key would end it, which means encrypting everything again; that isn't in this design. So the sheets that
+remove a way or replace the recovery key say it: older copies still open with it, and after a loss the safe thing is a new safe and
+moving everything there. The old safe and its copies are then to be deleted.
 
 **Leaks outside the safe.** A safe is worth little if the desktop copies its contents elsewhere. Memory pushed out goes to
 compressed memory (zram) on a normal LordOS; a disk swap that a person set up can hold what was read. While a safe is open, its
@@ -321,7 +331,7 @@ it should be open only for as long as the work takes.
   don't `fsync` lose what they wrote without an error (section 16.5). It warns under 2 GB and stops writing while the free
   space is under **what the computer still has to write plus 512 MB** (`Dirty` + `Writeback` in `/proc/meminfo`), looked at
   every second or faster. A fixed 1 GB may not be enough on a computer with a lot of memory. Remounting read-only is
-  refused while a file is open for writing; freezing works. Neither is in S1.
+  refused while a file is open for writing; freezing works, and is what is done (17.4).
 - **FAT32, exFAT and NTFS:** there, the safe takes its full size at once and never gives space back. FAT32 takes at most
   4 GB, and seconds per GB to create. ext4 and btrfs keep it sparse (section 16.7).
 - **Giving space back** after deleting: on closing, with `fstrim`, under a second for a 2 GB safe. It shows on the outside
@@ -635,9 +645,10 @@ what the calls ask for, it needs `CAP_SYS_ADMIN`, and `CAP_SETUID`/`CAP_SETGID` 
 8. `mkdir` and `mount("ext4", MS_NOSUID|MS_NODEV, "errors=remount-ro")` under `/media/<user>`.
 
 `safe-close`: find the mapping by its UUID and the caller's uid; `FITRIM`; `umount2(UMOUNT_NOFOLLOW)`; `DM_DEV_STATUS` until `ENXIO`,
-and say so if it doesn't come; `rmdir`. Never `MNT_DETACH` or `MNT_FORCE`.
+and say so if it doesn't come; `rmdir`. Never `MNT_DETACH` or `MNT_FORCE` (after a sign-out, `lord-sessiond` may: 17.3).
 
-Against the approval recorded in `AGENTS.md` (S1 to S5), **these need the maintainer's word**:
+Beyond the first approval in `AGENTS.md` (S1 to S5), these were asked for apart. **The maintainer approved the five on 2026-12-23**
+(`AGENTS.md`, "Safes: five more steps", with their limits); 17.2 to 17.4 say how they are built:
 
 | | What | Why |
 |---|---|---|
@@ -664,7 +675,8 @@ opened by a person with another (ext4 keeps the numbers, so on another Linux the
 | Piece | Where |
 |---|---|
 | A safe's requests: make, open, ways, add, remove, recovery key, repair | `server/src/vault/safevault.c`, inside `lord-vault`. Each on a thread of its own, one at a time |
-| The two root actions | `server/src/disk/safe_admin.c`; names and checks shared in `safedm.h`; `fstool.c` runs `mkfs.ext4` and `e2fsck` |
+| The root actions | `server/src/disk/safe_admin.c` opens, `safe_end.c` closes, `safe_room.c` freezes and thaws; names and checks shared in `safedm.h`; `fstool.c` runs `mkfs.ext4` and `e2fsck` |
+| After the session | `lord-sessiond`: `server/src/remote/safesup.c`, which links `safe_end.c` and nothing that opens |
 | The session's side | `server/src/safe/safe.c` (requests, when they close), `safelist.c` (what is open, from `/sys` and `/proc`), `safeconf.c` (`~/.config/lordos/safes.json`) |
 | `lord.safe` | `server/src/ui/js_safe.c`, the desktop's own context only; the contract is `sdk/safenative.js` |
 | Passwords' two calls | `BOP_SAFE`: `server/src/sec/brokersafe.c`, `server/src/ui/js_brokersafe.c` |
@@ -682,24 +694,25 @@ opened by a person with another (ext4 keeps the numbers, so on another Linux the
 
 ### 17.2 `safe-open` and `safe-close`
 
-The order is that of 16.12 without its placeholder. The key is read first, before anything is locked or made: 64 bytes and the
-end of the pipe, against one deadline of 5 seconds. The lock is one file per person (`/run/lordos/safe-<uid>.lock`), waited for
-at most 10 seconds, so nothing one person does holds another's safe.
+The order is that of 16.12. The key is read first, before anything is locked or made: 64 bytes and the end of the pipe, against one
+deadline of 5 seconds. The lock is one file per person (`/run/lordos/safe-<uid>.lock`), waited for at most 10 seconds, so nothing
+one person does holds another's safe.
 
 | Killed after | What stays |
 |---|---|
 | 1 file, 2 loop device | nothing |
-| 3 mapping created | an empty mapping, no loop device. The next `safe-open` of that person removes it |
-| **4 table loaded** | **the mapping, the loop device and the key** |
-| 5 removal promised, 6 resumed, 7 checked | nothing |
-| 8 mounted | the safe is open; closing it cleans everything |
+| 3 mapping created, 4 placeholder loaded | an empty mapping, without a key or a loop device. The next `safe-open` of that person removes it |
+| 5 removal promised, 6 the cipher's table loaded, 7 resumed, 8 checked | nothing |
+| 9 mounted | the safe is open; closing it cleans everything |
 | closing, after the unmount | nothing |
 
-**The one bad moment** is between 4 and 5: opening the device and the promise, two system calls with every signal held, so only
-`SIGKILL` or the computer stopping hits it. From the start of one call to the start of the other took 3.7 ms under `strace`, most
-of it the kernel setting up the cipher. Without the `error` placeholder (16.12 b, not approved) it can't be closed: the
-promise needs the device, and the device needs a table. What it leaves is removed by the next `safe-open` or `safe-close` of
-that person, and by nothing before that.
+**The placeholder** (approved, b) is a table with only dm's `error` target. It is there because the promise of removal needs the
+device open, and the device needs a table. It is never put to work: the cipher's table replaces it while both are waiting, so there
+is no moment in which a killed helper leaves the key in the kernel.
+
+**Giving space back** (approved, a): the table has `allow_discards`, and closing first writes what is pending and asks for `FITRIM`, 1 GB at a
+time from a piece chosen at random, for at most 1.5 seconds: the computer waits 4 to sleep, and a big safe is done over several
+closings. Not while it is frozen (17.4), and on FAT32, exFAT and NTFS the disk can't.
 
 Freed memory isn't cleared until it is used again (16.11). A copy of the key can be there for a while in two cases: the page of the
 pipe it came through, and the helper's own memory if it is killed between reading the key and handing it to the kernel. Every
@@ -715,7 +728,13 @@ Found with a real kernel:
 
 ### 17.3 When it closes
 
-- **Sign-out:** last of all, after the apps, the terminals and the desktop are gone. Asked up to three times in 15 seconds.
+- **Sign-out:** last of all, after the apps, the terminals and the desktop are gone, `lord-server` asks for a plain unmount, and once
+  more a second later. **What is still in use then is `lord-sessiond`'s** (approved, c and d): the process that waited for that
+  `lord-server` sees it end cleanly and closes that person's safes for certain. `syncfs`; the table replaced by `error`, which makes the
+  kernel wipe the key and free the loop device; a lazy unmount. About a second. `lord-server` can't ask for this: no action does it,
+  so ⏏, a lock and a sleep never can. Meanwhile that person's next session waits to start.
+- **The program that still had a file open** keeps running, with "Input/output error" for what it hadn't read, and holds a mapping with
+  no key until it ends. The safe opens again all the same: the new mapping's name gets a number (`~1` to `~9`).
 - **Sleep:** the computer waits (logind's delay, at most 4 seconds) for the ones that are closing. Also when the session isn't the one
   on the screen.
 - **Lock, and switching user:** for the safes that ask for it.
@@ -723,8 +742,14 @@ Found with a real kernel:
   can't be stopped, so the safe is closed as soon as it is open if its choices say so. The sleep waits for both.
 - **Not used:** no reads and no writes on its disk, looked at every 30 seconds. A file that is open but not touched doesn't count as
   use: then it can't close, and the person is told once.
-- **If lord-server dies**, its safes stay open. The next session of that person finds them, lists them and closes them as its own.
-  Between one and the other nothing does (16.12 d, not approved).
+- **If lord-server dies**, that isn't a sign-out. `lord-sessiond` waits 15 seconds for the person to be in again: the new session finds
+  its safes, lists them and closes them as its own. If nobody comes, a plain unmount, and again every 10 seconds while a program has a file
+  open; never the certain way. If that process is killed too, `lord-sessiond` itself looks, and closes what has been open for a
+  minute without a session.
+- **Two sessions of one person** (the monitor and the remote desktop) are one `lord-server`. If there is another one alive when one ends,
+  the safes are its own and nothing is closed. A text console or `ssh` of that person doesn't count as a session: signing out of the
+  desktop closes the safe under them.
+- **The user switcher** leaves the other session running behind: it locks, and only the safes that close on lock do.
 - **One found open whose choices aren't known yet:** they are kept by the safe's id, which `lord-vault` reads from its header. A lock or
   a sleep that comes before the answer waits for it; if there is no answer, the safe is closed, whatever was chosen. It is asked
   again after 10 seconds, then twice as long each time up to 5 minutes, and from then on the person's choices count.
@@ -733,27 +758,54 @@ Found with a real kernel:
   the kernel has for the open one, eject closes the file that is at the path or, if that one isn't open, the one that was there, and Files doesn't
   move or delete an open safe's file by any name.
 
-### 17.4 What isn't written outside
+### 17.4 The disk below fills
+
+(Approved, e.) `lord-server` looks at the disk that holds each open safe's file, between once a second and once in 10 depending on how
+far it is from full (`safe/safewait.c`). Under 2 GB it says so, once. Under `Dirty` + `Writeback` + 512 MB (16.5) it asks root for
+`safe-freeze`: programs that write in the safe wait, and go on by themselves when there is 512 MB more than that. A notice stays on
+the screen meanwhile.
+
+**`safe-freeze` stays running: it is the safe's keeper.** It looks at the disk itself before freezing and until it thaws, whatever
+`lord-server` said, and it freezes only a folder whose file system is on one of that person's own mappings, checked on the descriptor it
+uses. While it runs it has a lock on `/run/lordos/safe-room-<mapping>`, and that file says that the safe is frozen.
+
+| It thaws when | How |
+|---|---|
+| There is room | it looks four times a second |
+| ⏏, a sign-out, a sleep | they ask its process to let go, and wait. **Never unmounted frozen**: the file system would stay in the kernel, with the key |
+| `lord-server` or the root helper dies | the kernel sends it a signal (`PR_SET_PDEATHSIG`) |
+| The desktop itself is waiting for the disk for a second | it was writing in that safe, and with the desktop stuck nobody could make room |
+| It is killed itself | the lock goes and the mark stays: `lord-server` sees it end and asks for `safe-thaw`; so does whoever closes the safe; and `lord-sessiond` looks every 5 seconds |
+
+- **lord-server doesn't write in a safe that waits**, from before it asks: `lord.fs` answers `fs.waiting`, and a save asked for by an
+  isolated app is refused.
+- **Sleep:** a program that waits for a frozen file system can't be put to sleep, and then the computer doesn't sleep. So it goes on
+  first, isn't stopped again for 6 seconds, and is after the wake. In those seconds a program that writes at full speed could still fill
+  the disk: the choice was between that and a laptop that stays awake in a bag.
+- **At sign-out** they are let go before the programs are asked to end: one that waits couldn't.
+
+### 17.5 What isn't written outside
 
 Section 7 has the table: every place, and what it does.
 
-### 17.5 Person-only
+### 17.6 Person-only
 
 `safe.info`, `create`, `open`, `close`, `addWay`, `removeWay`, `newRecovery`, `setClosing` and Passwords' `ask` are refused to an
 agent's input at every level, by name (`hands_native_guard`) and again in the native.
 
-### 17.6 Tests
+### 17.7 Tests
 
 | Test | What |
 |---|---|
-| `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, refusals |
-| `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request |
+| `build/safe-admin-test` | the root actions over a pretend kernel: the order, every call failing, killed at every step, the certain close, the keeper and its death, refusals |
+| `build/safe-srv-test` | lord-server's side: hostile answers; the lock, sleep and sign-out in the middle of a request; the disk below filling |
+| `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
 | `tests/safe_e2e.sh` | all of it with a real kernel. As root, **only in a throwaway virtual machine**: `make -C server build/safe-e2e` first |
 | `tests/safe_marker_e2e.sh` | a real session, with a control: a unique name and text used by the apps from an open safe, and looked for in the home, the logs, `/tmp` and `/run/user` |
 
-### 17.7 What was tried
+### 17.8 What was tried
 
 On 2026-12-23, in a throwaway virtual machine (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 

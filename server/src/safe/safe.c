@@ -5,6 +5,7 @@
 #include "safe.h"
 #include "safeconf.h"
 #include "safelist.h"
+#include "safewait.h"
 #include "../admin.h"
 #include "../fsops.h"
 #include "../sec/json.h"
@@ -95,7 +96,7 @@ typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, 
 static Known known[SAFECONF_MAX];
 static int nknown;
 
-static int same(const SafeId *a, const SafeId *b) { return a->maj == b->maj && a->min == b->min && a->ino == b->ino; }
+#define same safedm_same
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 static double wall_ms(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return (double)t.tv_sec * 1e3 + (double)(t.tv_nsec / 1000000); }
 
@@ -706,6 +707,7 @@ static void ended(Op *o, const char *what, char *json) {
         if (!k) k = known_add(o->path, &o->sid);
         if (k) { k->open = 1; k->told = k->held = 0; k->io_at = k->look_at = 0; }
         fprintf(stderr, "safes: one was opened\n");
+        safewait_look();
     }
     if (o->what == SAFE_CLOSE) {
         int gone = o->why[0] && json && strstr(json, "\"missing\"");      /* it had closed already */
@@ -763,6 +765,7 @@ void safe_dispatch(void) {
 
 int safe_admin_reply(int id, const char *kind, const char *text) {
     if (id <= 0) return 0;
+    if (safewait_reply(id, kind, text)) return 1;
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
         if (!o->used || o->admin != id) continue;
@@ -827,6 +830,7 @@ static int close_for(Known *k, const char *why) {
 }
 
 /* lord-vault is reading which one it is */
+static int letting_go;                  /* for a sleep: what waited is asked to go on, and the sleep waits for it */
 static int unknown_yet(const Known *k) {
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].what == SAFE_INFO && same(&ops[i].whose, &k->id)) return !k->uuid[0];
     return 0;
@@ -845,6 +849,7 @@ static void ask_uuid(Known *k, double now) {
  * them. Then the ones that are open. */
 int safe_moment(const char *why) {
     int n = 0, sleep = !strcmp(why, "sleep");
+    if (sleep) { safewait_let_go(0); letting_go = 1; }
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
         if (o->used && o->what == SAFE_INFO) {
@@ -867,7 +872,7 @@ int safe_moment(const char *why) {
 int safe_closing(void) {
     int n = 0;
     for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && (ops[i].what == SAFE_CLOSE || ops[i].must);
-    return n;
+    return n + (letting_go && safewait_busy());
 }
 
 double safe_timeout(double now) {
@@ -879,6 +884,8 @@ double safe_timeout(double now) {
         if (known[i].open && safeconf_get(known[i].uuid)->idle) SOONER(known[i].look_at);
         if (known[i].open && !known[i].uuid[0] && !unknown_yet(&known[i])) SOONER(known[i].ask_at);
     }
+    double t = safewait_timeout(now);
+    if (t >= 0) SOONER(now + t);
 #undef SOONER
     return best;
 }
@@ -887,6 +894,8 @@ void safe_tick(double now) {
     static double held_at;
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].want && now >= ops[i].look_at) look_for_key(&ops[i], now);
     int look = now - held_at >= GONE_MS;
+    safewait_tick(now);
+    if (letting_go && !safewait_busy()) letting_go = 0;
     for (int i = 0; i < nknown; i++) {
         Known *k = &known[i];
         if (k->held && look) {
@@ -908,6 +917,18 @@ void safe_tick(double now) {
     }
 }
 
+/* ---- the disk below is about to fill (safewait.h) ---- */
+
+static void wait_tell(const char *what, const SafeOpen *s, double left) {
+    char *q = NULL, *j;
+    const Known *k = known_of(&s->id);
+    quoted(&q, k && k->open ? k->path : s->file);
+    if (q && asprintf(&j, "{\"path\":%s,\"left\":%.0f}", q, left) >= 0) { say(0, what, j); free(j); }
+    free(q);
+}
+/* the session is going to end: nothing waits any more, or its programs couldn't be ended */
+void safe_ending(void) { if (say) safewait_let_go(1); }
+
 /* ---- the session's start and end ---- */
 
 int safe_start(void (*fn)(int id, const char *what, const char *json)) {
@@ -918,6 +939,8 @@ int safe_start(void (*fn)(int id, const char *what, const char *json)) {
     safeconf_load(fsops_home());
     vc_set_safe_hook(on_vault);
     fsops_set_in_use(safelist_holds);
+    fsops_set_waiting(safewait_is);
+    safewait_start(wait_tell);
     safelist_remote = fsops_remote_path;
     say = fn;
     safelist_refresh();
@@ -951,15 +974,15 @@ static int rooted(void) {
 }
 static void nobody(int id, const char *what, const char *json) { (void)id; (void)what; (void)json; }
 
-/* Sign-out. lord-server's loop is over: root's answers are read here. A safe that something still uses stays open (a plain
- * unmount is all that is approved: closing it for certain is docs/ENCRYPTED-DISKS.md 16.12 c, and would go here), and the
- * next session of this person lists it. */
+/* Sign-out. lord-server's loop is over: root's answers are read here. A plain unmount, and once more a moment later for a program that is
+ * still ending. One that something still uses stays open for now: lord-sessiond, which sees this process end, closes it for certain
+ * (remote/safesup.c); no request of this process can */
 void safe_stop(void) {
     if (!say) return;
     say = nobody;
     double end = now_ms() + 15000;
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && !ops[i].silent) safe_cancel(ops[i].id);
-    /* a program that is still ending may let go of its file a moment later: asked up to three times */
+    safe_ending();
     int asked = 0;
     double again = 0;
     while (now_ms() < end && admin_fd() >= 0) {
@@ -968,7 +991,7 @@ void safe_stop(void) {
             SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
             int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
             int turn = now_ms() >= again;
-            for (int i = 0; i < n && asked < 3 && turn; i++) {
+            for (int i = 0; i < n && asked < 2 && turn; i++) {
                 char arg[80];
                 snprintf(arg, sizeof arg, "%u.%u.%llu", l[i].id.maj, l[i].id.min, (unsigned long long)l[i].id.ino);
                 stop_id[i] = admin_send("safe-close", arg, strlen(arg));
@@ -976,7 +999,7 @@ void safe_stop(void) {
             }
             free(l);
             if (!n) break;                                      /* every one is closed: nothing is waited for */
-            if (turn) { if (asked++ >= 3) break; again = now_ms() + 2000; }
+            if (turn) { if (asked++ >= 2) break; again = now_ms() + 1000; }
         }
         struct pollfd p[2] = { { admin_fd(), POLLIN, 0 }, { efd, POLLIN, 0 } };
         poll(p, 2, 200);

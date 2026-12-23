@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Znajduje się na innym dysku niż jego Kosz",
   "fs.trashRestoreExists": "W pierwotnym miejscu jest już plik o tej nazwie",
   "fs.watchRemote": "Nie można śledzić zmian w folderach w chmurze i sieciowych; zamiast tego folder jest wyświetlany ponownie",
+  "fs.waiting": "Na dysku nie ma miejsca. Spróbuj ponownie, gdy będzie",
   "fw.bpfConfig": "nie udało się skonfigurować BPF: {errno}",
   "fw.bpfMaps": "nie udało się utworzyć map BPF: {errno}",
   "fw.bpfMissing": "brakuje programu {program}",

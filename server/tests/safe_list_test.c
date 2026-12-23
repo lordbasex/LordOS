@@ -67,7 +67,11 @@ int main(void) {
     put(u, "/sys/block/dm-1/dm/uuid"); put("254:1\n", "/sys/block/dm-1/dev");
     put("CRYPT-LUKS2-0011\n", "/sys/block/dm-2/dm/uuid"); put("254:2\n", "/sys/block/dm-2/dev");
     snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4244\n", getuid());
-    put(u, "/sys/block/dm-3/dm/uuid"); put("254:3\n", "/sys/block/dm-3/dev");
+    put(u, "/sys/block/dm-3/dm/uuid"); put("254:3\n", "/sys/block/dm-3/dev"); put(NULL, "/sys/block/dm-3/slaves/loop8");
+    /* dm-4: mine, closed for certain at a sign-out while a program had a file open: no disk below it, so no key. Not an open safe */
+    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4245~1\n", getuid());
+    put(u, "/sys/block/dm-4/dm/uuid"); put("254:4\n", "/sys/block/dm-4/dev"); put(NULL, "/sys/block/dm-4/slaves");
+    snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4244\n", getuid());
     put(u, "/sys/block/sda/dm/uuid");
     put("8:1\n", "/sys/block/sda/dev");
     char mi[2048];

@@ -1,6 +1,7 @@
 /* safe_srv_test.c — lord-server's side of a safe (src/safe/safe.c) with a pretend lord-vault, root helper and kernel: answers
  * that a hostile file could cause, and every change of the session (the lock, sleep, sign-out, another user) arriving in the
  * middle of a request. */
+#include "safe/safewait.h"
 #include "admin.h"
 #include "bgsave.h"
 #include "fsops.h"
@@ -11,6 +12,7 @@
 #include "vault/fidodev.h"
 #include "vault/vclient.h"
 
+#include <sys/wait.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -57,6 +59,7 @@ int fidodev_open(const char *p) { (void)p; return -1; }
 /* ---- root and the kernel ---- */
 static int apipe[2], next_admin = 1, last_admin, sent_open, sent_close, auto_reply;
 static char sent[4096], sent_arg[4096];
+static int freezes, thaws, freeze_id, thaw_id, gate_at_ask;
 static SafeOpen opened[4];
 static int nopen;
 static int busy;
@@ -64,6 +67,8 @@ int admin_fd(void) { return apipe[0]; }
 int admin_send(const char *a, const char *arg, size_t n) {
     snprintf(sent, sizeof sent, "%s", a);
     snprintf(sent_arg, sizeof sent_arg, "%.*s", (int)n, arg);
+    if (!strcmp(a, "safe-freeze")) { freezes++; freeze_id = next_admin; gate_at_ask = safewait_is("/media/ana/50% @3@ off/x"); return next_admin++; }
+    if (!strcmp(a, "safe-thaw")) { thaws++; thaw_id = next_admin; return next_admin++; }
     if (!strcmp(a, "safe-open")) sent_open++; else sent_close++;
     if (auto_reply && write(apipe[1], "x", 1) < 0) abort();
     return last_admin = next_admin++;
@@ -94,6 +99,9 @@ void admin_dispatch(void (*fn)(int, const char *, const char *)) {
 int safelist(SafeOpen *o, int max) { int n = nopen < max ? nopen : max; memcpy(o, opened, sizeof *o * (size_t)n); return n; }
 int safelist_find(const SafeId *id, SafeOpen *o) { for (int i = 0; i < nopen; i++) if (opened[i].id.ino == id->ino) { if (o) *o = opened[i]; return 1; } return 0; }
 static uint64_t io = 100;
+static uint64_t room_left = 100ull << 30, room_limit = 512ull << 20;
+static int looks;
+static int room(const char *f, uint64_t *l, uint64_t *m) { (void)f; looks++; *l = room_left; *m = room_limit; return 0; }
 int safelist_io(const SafeOpen *o, uint64_t *n) { (void)o; *n = io; return 0; }
 void safelist_refresh(void) {}
 int safelist_holds(const char *p) { (void)p; return 0; }
@@ -101,6 +109,8 @@ static int in_use_set;
 int (*safelist_remote)(const char *);
 int fsops_remote_path(const char *p) { (void)p; return 0; }
 void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_holds; }
+static int waiting_set;
+void fsops_set_waiting(int (*fn)(const char *)) { waiting_set = fn == safewait_is; }
 static int will;
 void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }
@@ -135,6 +145,7 @@ static const char *ino_of(const char *p) { static char t[32]; struct stat st; sn
 
 int main(void) {
     main_thread = pthread_self();
+    safewait_room = room;
     snprintf(home, sizeof home, "/tmp/lordos-safesrv-XXXXXX");
     if (!mkdtemp(home) || pipe2(apipe, O_NONBLOCK)) return 1;
     snprintf(file, sizeof file, "%s/Papers.safe", home);
@@ -413,6 +424,92 @@ int main(void) {
     pump(50);
     check(!saw("0:left "), "told once: %s", log_);
     close_all();
+
+    /* ---- the disk below fills (safe/safewait.c) ---- */
+    fresh();
+    id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id));
+    const char *in = "/media/ana/50% @3@ off/letter", *near = "/media/ana/50% @3@ off2/letter";
+    double c = now_ms();
+#define ROOM(l, m) (room_left = (uint64_t)(l) << 20, room_limit = (uint64_t)(m) << 20)
+#define TICKS(ms) do { double e_ = c + (ms); while (c < e_) { double w_ = safe_timeout(c); check(w_ >= 0 && w_ <= 30000, "%.0f", w_); c += w_ > 20 ? w_ : 20; safe_tick(c); } pump(3); } while (0)
+    ROOM(100000, 512); safewait_look(); safe_tick(c); looks = 0; TICKS(60000);
+    check(looks >= 5 && looks <= 8 && !freezes && !saw("0:low"), "a lot of room: looked at every 10 s (%d)", looks);
+    ROOM(4000, 512); TICKS(10000); looks = 0; TICKS(10000);
+    check(looks >= 5 && looks <= 11 && !freezes, "less: every second or two (%d)", looks);
+    ROOM(1900, 512); TICKS(3000);
+    check(saw("0:low ") && strstr(last_json, "\"left\":1992294400") && !freezes, "%s", last_json);
+    log_[0] = 0; TICKS(5000);
+    check(!saw("0:low"), "told once");
+    ROOM(3500, 512); TICKS(3000); ROOM(1900, 512); TICKS(3000);
+    check(saw("0:low "), "and again after there was room");
+    check(!safewait_is(in), "nothing waits yet");
+    /* Dirty + Writeback count: 1.5 GB left and 1.2 to be written */
+    ROOM(1500, 1712); TICKS(1500);
+    check(freezes == 1 && gate_at_ask, "asked, and nothing of ours writes there from before that");
+    check(!strcmp(sent, "safe-freeze") && strstr(sent_arg, ino_of(file)), "%s %s", sent, sent_arg);
+    check(!saw("0:waiting"), "not said before it is so");
+    TICKS(5000); check(freezes == 1, "asked once");
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    check(saw("0:waiting ") && safewait_is(in) && safewait_is("/media/ana/50% @3@ off") && !safewait_is(near) && !safewait_is(home), "%s", log_);
+    ROOM(5000, 512); TICKS(3000);
+    check(safewait_is(in) && !saw("0:goes"), "root says when it goes on");
+    safe_admin_reply(freeze_id, "OK", "room");
+    check(saw("0:goes ") && !safewait_is(in), "%s", log_);
+    /* its keeper was killed: thawed at once, and until then nothing writes there */
+    ROOM(300, 512); TICKS(3000); safe_admin_reply(freeze_id, "LOG", "frozen"); check(safewait_is(in), "again"); thaws = 0;
+    safe_admin_reply(freeze_id, "ERR", "admin.actionFailed");
+    check(thaws == 1 && safewait_is(in), "asked to thaw it");
+    safe_admin_reply(thaw_id, "OK", "thawed");
+    check(!safewait_is(in), "it goes on");
+    freezes = 0; c = now_ms(); TICKS(4000); check(!freezes, "not again at once"); TICKS(3000); check(freezes == 1, "and again if it is still so");
+    /* the desktop itself was stuck: nothing is said, and it is asked for again */
+    safe_admin_reply(freeze_id, "LOG", "frozen"); log_[0] = 0; safe_admin_reply(freeze_id, "OK", "stuck");
+    check(!saw("0:goes") && !safewait_is(in), "%s", log_);
+    TICKS(1500); check(freezes == 2, "%d", freezes);
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    /* the computer is going to sleep: it goes on first, and the sleep waits for that; and it isn't stopped again on the way */
+    check(safe_set_closing(file, 0, 0, 0) == 1, "it stays open on sleep"); thaws = freezes = 0; c = now_ms();
+    safe_moment("sleep");
+    check(thaws == 1 && safe_closing() == 1, "the sleep waits: %d", safe_closing());
+    safe_admin_reply(thaw_id, "OK", "thawed"); safe_admin_reply(freeze_id, "OK", "asked");
+    check(!safe_closing(), "it can sleep");
+    TICKS(4500); check(!freezes, "not while it goes to sleep"); TICKS(3000); check(freezes == 1, "after it, yes");
+    /* one that was on its way when all were let go */
+    safe_admin_reply(freeze_id, "OK", "room"); TICKS(1500); thaws = 0; safe_moment("sleep"); check(thaws == 1, "asked"); safe_admin_reply(thaw_id, "OK", "thawed");
+    safe_admin_reply(freeze_id, "LOG", "frozen");
+    check(thaws == 2, "it was frozen after that: asked again");
+    safe_admin_reply(thaw_id, "OK", "thawed"); safe_admin_reply(freeze_id, "OK", "asked");
+    /* a lock leaves it waiting; the user switcher locks too: the session goes on behind, and so does its look at the disk */
+    freezes = 0; c = now_ms() + 7000; TICKS(1500); check(freezes == 1, "%d", freezes); safe_admin_reply(freeze_id, "LOG", "frozen"); thaws = 0; safe_moment("lock");
+    check(!thaws && safewait_is(in), "a lock leaves it waiting");
+    ROOM(100000, 512); safe_admin_reply(freeze_id, "OK", "room");
+    close_all();
+    safewait_look(); safe_tick(c + 60000);
+    check(safewait_timeout(c + 60001) < 0, "without an open one nobody looks");
+
+    /* sign-out with one that waits and is in use: let go before its programs are asked to end, asked for twice, and left to
+     * lord-sessiond. In a process of its own: safe_stop is for once */
+    fflush(NULL);
+    pid_t kid = fork();
+    if (!kid) {
+        fails = total = 0;
+        main_thread = pthread_self();
+        fresh();
+        now_open();
+        safewait_look(); ROOM(300, 512); c += 200000; safe_tick(c); safe_admin_reply(freeze_id, "LOG", "frozen");
+        check(safewait_is(in), "it waits"); thaws = 0;
+        safe_ending();
+        check(thaws == 1, "let go"); freezes = 0; safe_tick(c + 20000); check(!freezes, "and no more of it");
+        busy = auto_reply = 1; sent_close = 0;
+        double s0 = now_ms();
+        safe_stop();
+        check(sent_close == 2 && nopen == 1 && now_ms() - s0 < 3000, "asked %d times, %.0f ms", sent_close, now_ms() - s0);
+        fflush(NULL);
+        _exit(fails != 0);
+    }
+    int kst = 0;
+    waitpid(kid, &kst, 0);
+    check(WIFEXITED(kst) && !WEXITSTATUS(kst), "the sign-out with one that waits");
 
     /* sign-out while root is opening one: waited for, and closed */
     fresh();

@@ -10,19 +10,27 @@
  *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        settle  until none is running
  *     vault|JSON                          a request to lord-vault as lord-server's own code (Passwords' vault)
  *     root|<safe-open's argument>         rootclose|<safe-close's>      straight to the root helper
+ *     rootact|<action>|<argument>         any other of its actions: safe-freeze, safe-thaw
+ *     write|path|bytes                    this thread, lord-server's own, writes a file and waits for the disk: "wrote <ms> <errno>"
+ *     waits|path                          whether lord-server keeps from writing there: "waits <0|1>"
  *     die                                 as if lord-server were killed: nothing is closed
  *   At the end, safe_stop() as at sign-out. Prints each event: "<id> <what> <json>", and "<id> text" of what was asked.
  *   SAFE_E2E_KILL=n: the root action kills itself (SIGKILL) after its step n (safe_admin.c)
  *
+ *   safe-e2e end <user> plain|certain     what lord-sessiond does once that session has ended (safe_end_all): "left <n>"
+ *   safe-e2e look                         and to what a killed keeper left frozen
  *   safe-e2e count <hex>                  how many copies of each half of it are in all the memory (/proc/kcore), as root */
 #include "admin.h"
 #include "disk/safe_admin.h"
+#include "disk/safe_end.h"
 #include "fsops.h"
 #include "safe/safe.h"
 #include "safe/safelist.h"
+#include "safe/safewait.h"
 #include "vault/vclient.h"
 
 #include <elf.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <poll.h>
@@ -121,17 +129,32 @@ static int run(char *cmd) {
         raw = a[0][4] ? admin_send("safe-close", a[1], strlen(a[1])) : admin_send_fd("safe-open", a[1], strlen(a[1]), p[0]);
         for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn();
     }
+    else if (!strcmp(a[0], "rootact")) { raw = admin_send(a[1], a[2], strlen(a[2])); for (double e = now_ms() + 15000; raw > 0 && now_ms() < e;) turn(); }
+    else if (!strcmp(a[0], "waits")) printf("waits %d\n", safewait_is(a[1]));
+    else if (!strcmp(a[0], "write")) {
+        double t = now_ms();
+        long n = atol(a[2]);
+        char *b = calloc(1, (size_t)n);
+        int f = open(a[1], O_WRONLY | O_CREAT | O_TRUNC, 0600), e = f < 0 || write(f, b, (size_t)n) != n || fsync(f) ? errno : 0;
+        printf("wrote %.0f %d\n", now_ms() - t, e);
+        if (f >= 0) close(f);
+        free(b);
+    }
     else if (!strcmp(a[0], "die")) { printf("died\n"); fflush(NULL); kill(getpid(), SIGKILL); }
     else { printf("? %s\n", a[0]); exit(2); }
     return 0;
 }
 
+static void look_one(unsigned uid, const SafeId *id) { struct passwd *p = getpwuid(uid); printf("thaw %d\n", p ? safe_thaw(uid, p->pw_name, id, 0) : 1); }
+
 int main(int argc, char **argv) {
+    if (getenv("SAFE_E2E_KILL")) { kill_step = atoi(getenv("SAFE_E2E_KILL")); safe_test_step = killer; }
+    if (argc == 4 && !strcmp(argv[1], "end")) { struct passwd *p = getpwnam(argv[2]); printf("left %d\n", p ? safe_end_all(p->pw_uid, argv[2], !strcmp(argv[3], "certain") ? SAFE_CERTAIN : SAFE_PLAIN) : -1); return 0; }
+    if (argc == 2 && !strcmp(argv[1], "look")) { safe_frozen_left(look_one); return 0; }
     if (argc == 3 && !strcmp(argv[1], "count")) return count_key(argv[2]);
     struct passwd *pw = argc > 2 ? getpwnam(argv[1]) : NULL;
     if (!pw || getuid()) { fprintf(stderr, "safe-e2e: as root: safe-e2e <user> <command>...\n"); return 2; }
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (getenv("SAFE_E2E_KILL")) { kill_step = atoi(getenv("SAFE_E2E_KILL")); safe_test_step = killer; }
     signal(SIGPIPE, SIG_IGN);
     char home[4096], user[64];
     snprintf(home, sizeof home, "%s", pw->pw_dir);

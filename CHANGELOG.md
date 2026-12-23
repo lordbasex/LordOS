@@ -18,12 +18,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the recovery key, or the password kept in Passwords, off at first. Each is a slot of its own; the last password or key can't
     be removed, the recovery key is replaced and never removed, and changing any of them asks for a way that stays.
   - **Who does what:** `lord-vault`, in its sandbox, reads the file's header from a descriptor and works out the volume key; the
-    key goes to the root helper through a pipe, and nowhere else. Two new root actions, `safe-open` and `safe-close`, attach the
+    key goes to the root helper through a pipe, and nowhere else. The root actions `safe-open` and `safe-close` attach the
     encrypted part of the file, set up one fixed `dm-crypt` table and mount it with `nosuid,nodev`; root never reads the header
     and never sees a password. The file system is made and checked by `mkfs.ext4` and `e2fsck` without root's powers.
   - **Closing:** with the eject button, at sign-out, when the computer sleeps (it waits for it), and, if chosen for that safe, when
     the screen locks or after 5, 15 or 60 minutes without use. A plain unmount: with a file open it stays open and says who has
-    it. "Closed" is said only when the kernel no longer has the key.
+    it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
+    what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
+    dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
+  - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
+    says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
+  - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
+    thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
     the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; deleting uses the safe's own Trash. Also for
     every other file: the unsaved text a window keeps over a change of style no longer goes through a file in `~/.cache`.

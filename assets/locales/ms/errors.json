@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Ia berada pada cakera yang berbeza daripada Tong Sampahnya",
   "fs.trashRestoreExists": "Sudah ada fail dengan nama itu di lokasi asal",
   "fs.watchRemote": "Perubahan dalam folder awan dan rangkaian tidak dapat diikuti; folder akan disenaraikan semula sebagai gantinya",
+  "fs.waiting": "Tiada ruang pada cakera. Cuba lagi apabila ada",
   "fw.bpfConfig": "tidak dapat mengkonfigurasi BPF: {errno}",
   "fw.bpfMaps": "tidak dapat mencipta peta BPF: {errno}",
   "fw.bpfMissing": "program {program} tiada",

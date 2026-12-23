@@ -78,14 +78,15 @@ int safelist(SafeOpen *o, int max) {
         if (!safedm_devname(e->d_name) || line_of(u, sizeof u, "%s/block/%.32s/dm/uuid", safelist_sys, e->d_name)) continue;
         SafeOpen *x = &o[n];
         memset(x, 0, sizeof *x);
-        if (safedm_parse(u, &uid, &x->id) || uid != (unsigned)getuid()) continue;
+        if (safedm_parse(u, &uid, &x->id, NULL) || uid != (unsigned)getuid()) continue;
         if (line_of(u, sizeof u, "%s/block/%.32s/dev", safelist_sys, e->d_name) || sscanf(u, "%u:%u", &x->maj, &x->min) != 2) continue;
         snprintf(p, sizeof p, "%s/block/%.32s/slaves", safelist_sys, e->d_name);
         DIR *s = opendir(p);
         struct dirent *l;
-        while (s && (l = readdir(s))) if (!strncmp(l->d_name, "loop", 4)) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, l->d_name);
+        int below = 0;
+        while (s && (l = readdir(s))) if (!strncmp(l->d_name, "loop", 4) && ++below) line_of(x->file, sizeof x->file, "%s/block/%.32s/loop/backing_file", safelist_sys, l->d_name);
         if (s) closedir(s);
-        n++;
+        if (below) n++;                 /* no disk below: closed for certain at a sign-out while a program had a file open. No key, and not open */
     }
     if (d) closedir(d);
     mounts_of(o, n);
@@ -136,7 +137,7 @@ int safelist_dev(dev_t dev) {
     char u[160];
     unsigned uid;
     SafeId id;
-    return major(dev) && !line_of(u, sizeof u, "%s/dev/block/%u:%u/dm/uuid", safelist_sys, major(dev), minor(dev)) && !safedm_parse(u, &uid, &id);
+    return major(dev) && !line_of(u, sizeof u, "%s/dev/block/%u:%u/dm/uuid", safelist_sys, major(dev), minor(dev)) && !safedm_parse(u, &uid, &id, NULL);
 }
 
 int safelist_outside(const char *path) {

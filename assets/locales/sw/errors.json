@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Iko kwenye diski tofauti na Tupio lake",
   "fs.trashRestoreExists": "Tayari kuna faili yenye jina hilo mahali asili",
   "fs.watchRemote": "Mabadiliko katika folda za wingu na mtandao hayawezi kufuatiliwa; badala yake folda inaorodheshwa upya",
+  "fs.waiting": "Hakuna nafasi kwenye diski. Jaribu tena ikipatikana",
   "fw.bpfConfig": "haikuweza kusanidi BPF: {errno}",
   "fw.bpfMaps": "haikuweza kuunda ramani za BPF: {errno}",
   "fw.bpfMissing": "programu {program} haipo",

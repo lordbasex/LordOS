@@ -5002,6 +5002,7 @@ int main(int argc, char **argv) {
         if (!s.greeter && !ui.quit_by_theme && jst_is_user_bundle(current, cid, sizeof cid)) jst_session_ended(cid);
     }
     if (ui.quit_requested && !s.headless) mirror_session("{\"a\":\"logout\"}");
+    safe_ending();                        /* a program that waits for a full disk (safe/safewait.h) couldn't be closed */
     if (!s.greeter) login_end();          /* the next session starts its login apps again (loginonce.h) */
     js_before_exit();                     /* what is open goes to settings.json, marked clean */
     bgsave_flush(NULL);                   /* every save still on bgsave.c's worker is on the disk before the session ends */

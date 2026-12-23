@@ -280,6 +280,7 @@
   "fs.trashOtherDisk": "Den ligger på en annan disk än sin papperskorg",
   "fs.trashRestoreExists": "Det finns redan en fil med det namnet på den ursprungliga platsen",
   "fs.watchRemote": "Ändringar i moln- och nätverksmappar kan inte följas; mappen listas om i stället",
+  "fs.waiting": "Det finns inget utrymme på disken. Försök igen när det finns",
   "fw.bpfConfig": "kunde inte konfigurera BPF: {errno}",
   "fw.bpfMaps": "kunde inte skapa BPF-mapparna: {errno}",
   "fw.bpfMissing": "programmet {program} saknas",

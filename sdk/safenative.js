@@ -41,6 +41,9 @@
 // and, with id 0, what happened by itself:
 //   'opened' { path, mount }   'closed' { path, why }   'left' { path, why, by }: it had to close (why: safemodel.js
 //   CLOSE_EVENTS) but something is using it, so it stays open
+//   'low' { path, left }   the disk that holds an open safe's file has under 2 GB left
+//   'waiting' { path }     that disk is about to fill: who writes in the safe waits. lord.fs answers `fs.waiting` there meanwhile
+//   'goes' { path }        there is room again, and they went on
 //
 // Hands: create, open, close, addWay, removeWay, newRecovery and setClosing are the person's only: they belong on
 // hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
