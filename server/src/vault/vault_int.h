@@ -27,6 +27,8 @@ typedef struct {
     PendAtt *pend; int npend;
     double last_use;
     int autolock_s;            /* 0 = never (the session keyring) */
+    int placed;                /* it is where the person chose, and lord-server keeps it (vkdbx.h) */
+    struct Kd *k;              /* it is a .kdbx, and this is what is open (vkdbx.c) */
 } Vault;
 
 /* tag: an app channel's name for lord-server's control channel (attach's "tag", > 0; 0: none): the channel an app-req is for */

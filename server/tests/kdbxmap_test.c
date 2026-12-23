@@ -465,11 +465,143 @@ static void test_big(void) {
     ksnap_free(&s); vm_free(&m); vm_free(&v); kdbxw_free(&d);
 }
 
+/* Memory that ends at any point (every allocation failing once): what is copied, loaded, changed or read from a file is
+ * whole, or isn't there. An item with a mark (a sealed token, one of Mail's keys) never comes out as an ordinary one. */
+extern long sm_test_fail;
+static const char MARKED[] =
+    "{\"v\":1,\"meta\":{\"autolock\":60},\"cats\":[{\"id\":\"g1\",\"name\":\"Uno\"}],\"tags\":[\"a\"],\"entries\":["
+    "{\"id\":\"00000000000000000000000000000001\",\"cat\":\"keyring\",\"title\":\"tok\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"s1\"}],\"x\":{\"kr\":{\"owner\":\"mail-oauth\"}}},"
+    "{\"id\":\"00000000000000000000000000000002\",\"cat\":\"mailkeys\",\"title\":\"key\",\"f\":[{\"k\":\"private_key\",\"t\":\"hidden\",\"v\":\"s2\"}],\"x\":{\"mk\":{\"kind\":\"pgp\"}}},"
+    "{\"id\":\"00000000000000000000000000000003\",\"cat\":\"g1\",\"title\":\"it\",\"notes\":\"n\",\"tags\":[\"a\",\"b\"],\"created\":5,\"modified\":6,\"f\":[{\"k\":\"username\",\"t\":\"text\",\"l\":\"U\",\"v\":\"me\"}],"
+    "\"att\":[{\"id\":\"0000000000000000000000000000000a\",\"name\":\"f\",\"mime\":\"m\",\"size\":1,\"nonce\":\"000000000000000000000000000000000000000000000001\",\"mac\":\"00000000000000000000000000000001\"}],"
+    "\"hist\":[{\"t\":4,\"title\":\"it\",\"f\":[{\"k\":\"username\",\"t\":\"text\",\"v\":\"old\"}]}],\"x\":{\"z\":1}}]}";
+static char *entry_text(const VEntry *e) {
+    VModel one = { .e = (VEntry **)&e, .n = 1, .meta = (char *)"{}", .cats = (char *)"[]", .tags = (char *)"[]" };
+    size_t n;
+    return vm_dump(&one, &n);
+}
+static int marks_ok(const VModel *m) {
+    const VEntry *a = vm_find(m, "00000000000000000000000000000001"), *b = vm_find(m, "00000000000000000000000000000002"), *c = vm_find(m, "00000000000000000000000000000003");
+    return a && b && c && a->sealed && !a->mailkey && b->mailkey && !b->sealed && !c->sealed && !c->mailkey;
+}
+static void test_memory_ends(void) {
+    VModel m, t;
+    size_t n;
+    ok(!vm_load(&m, MARKED, strlen(MARKED)) && marks_ok(&m), "marked items");
+    int lost = 0, refused = 0, whole = 0;
+    for (int i = 0; i < m.n; i++) {
+        char *want = entry_text(m.e[i]);
+        for (long k = 1; k < 400; k++) {
+            sm_test_fail = k;
+            VEntry *c = vm_copy(m.e[i]);
+            int spent = !sm_test_fail;
+            sm_test_fail = 0;
+            if (c) { char *got = entry_text(c); if (!eq(got, want) || c->sealed != m.e[i]->sealed || c->mailkey != m.e[i]->mailkey || !c->fold) lost++; else whole++; sm_free(got); vm_entry_free(c); } else refused++;
+            if (!spent) break;
+        }
+        sm_free(want);
+    }
+    ok(!lost && refused && whole, "a copy is whole or isn't");
+    if (lost) printf("  %d copies came out with something missing\n", lost);
+    char *all = vm_dump(&m, &n);
+    lost = refused = 0;
+    for (long k = 1; k < 4000; k++) {
+        sm_test_fail = k;
+        int r = vm_load(&t, MARKED, strlen(MARKED)), spent = !sm_test_fail;
+        sm_test_fail = 0;
+        if (r) refused++; else { char *got = vm_dump(&t, &n); if (!eq(got, all) || !marks_ok(&t)) { if (!lost) printf("  k %ld\n   %s\n   %s\n", k, got ? got : "-", all); lost++; } sm_free(got); vm_free(&t); }
+        if (!spent) break;
+    }
+    ok(!lost && refused, "a vault opens whole or doesn't");
+    if (lost) printf("  %d loads came out with something missing\n", lost);
+    /* a change to each: it is made, or everything stays as it was */
+    lost = refused = 0;
+    for (int i = 0; i < 4; i++) for (long k = 1; k < 4000; k++) {
+        static const char *const ed[4] = { "{\"id\":\"00000000000000000000000000000001\",\"cat\":\"keyring\",\"title\":\"tok\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"new\"}]}",
+            "{\"id\":\"00000000000000000000000000000002\",\"cat\":\"mailkeys\",\"title\":\"key\",\"f\":[{\"k\":\"private_key\",\"t\":\"hidden\",\"keep\":true}],\"x\":{\"mk\":{\"kind\":\"pgp\"}}}",
+            "{\"id\":\"00000000000000000000000000000003\",\"cat\":\"g1\",\"title\":\"it2\",\"notes\":\"n2\",\"tags\":[\"c\"],\"f\":[{\"k\":\"username\",\"t\":\"text\",\"l\":\"U\",\"keep\":true}]}",
+            "{\"cat\":\"keyring\",\"title\":\"tok2\",\"created\":1,\"modified\":1,\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"x\"}],\"x\":{\"kr\":{\"owner\":\"mail-oauth\"}}}" };
+        Vj j;
+        VEntry *e = NULL;
+        char err[64];
+        if (vm_load(&t, MARKED, strlen(MARKED)) || vj_parse(&j, ed[i], strlen(ed[i]))) { ok(0, "setup"); return; }
+        sm_test_fail = k;
+        int r = vm_upsert(&t, &j, 0, &e, err, sizeof err), spent = !sm_test_fail;
+        sm_test_fail = 0;
+        if (r) { refused++; char *got = vm_dump(&t, &n); if (!eq(got, all)) lost++; sm_free(got); }
+        else if (!marks_ok(&t) || !e->hist || !e->title || !e->cat || (i == 3 ? !e->sealed : i == 1 ? !eq(vm_field(e, "private_key"), "s2") : 0) ||
+                 (i == 2 && (e->natt != 1 || !eq(vm_field(e, "username"), "me") || strcmp(e->notes ? e->notes : "", "n2") || e->ntags != 1 || !strstr(e->hist, "\"old\"") || !e->x || strcmp(e->f[0].l ? e->f[0].l : "", "U")))) lost++;
+        vj_free(&j);
+        vm_free(&t);
+        if (!spent) break;
+    }
+    ok(!lost && refused, "a change is made whole or isn't made");
+    if (lost) printf("  %d changes came out with something missing\n", lost);
+    /* the same items out of a .kdbx */
+    KdbxDoc d;
+    lost = refused = 0;
+    kdbxw_new(&d, "t", 1);
+    for (int a = 0; a < m.e[2]->natt; a++) { sm_free(m.e[2]->att[a].name); sm_free(m.e[2]->att[a].mime); }
+    m.e[2]->natt = 0;
+    att(&d, m.e[2], "f.txt", "text/plain", "contents");
+    ok(!kmap_store(&d, &m, 9), "in a file");
+    vm_free(&t);
+    ok(!kmap_load(&t, &d), "and out");
+    char *file = vm_dump(&t, &n);
+    vm_free(&t);
+    for (long k = 1; k < 20000; k++) {
+        sm_test_fail = k;
+        int r = kmap_load(&t, &d), spent = !sm_test_fail;
+        sm_test_fail = 0;
+        if (r) refused++; else { char *got = vm_dump(&t, &n); if (!eq(got, file)) lost++; sm_free(got); vm_free(&t); }
+        if (!spent) break;
+    }
+    ok(!lost && refused, "a file is read whole or isn't");
+    if (lost) printf("  %d reads came out with something missing\n", lost);
+    /* saving a change, and merging: done, or refused and done the next time, with nothing of the person's lost */
+    lost = refused = 0;
+    uint8_t *f;
+    char err[64];
+    d.kdf = (KdbxKdf){ KDBX_KDF_AES, 1, 0, 1 };
+    ok(!kdbxw_write(&d, COMP, &f, &n, err, sizeof err), "written");
+    for (long k = 1; k < 20000; k++) {
+        KdbxDoc a, b;
+        KSnap base;
+        KMerge g;
+        VModel w, u;
+        if (kdbxw_open(&a, f, n, COMP, err, sizeof err) || kdbxw_open(&b, f, n, COMP, err, sizeof err) || kmap_load(&w, &a) || ksnap_take(&base, &a)) { ok(0, "setup"); break; }
+        VEntry *e = w.e[0];
+        sm_free(e->title); e->title = sm_strdup("changed"); e->modified = NOW;
+        sm_test_fail = k;
+        int r = kmap_store(&a, &w, NOW), spent = !sm_test_fail;
+        sm_test_fail = 0;
+        if (r) { refused++; r = kmap_store(&a, &w, NOW); }
+        if (r || kmap_load(&u, &a)) lost++;
+        else { if (!kmap_same(&w, get, &a, &u, get, &a, err, sizeof err)) lost++; vm_free(&u); }
+        sm_test_fail = k;
+        r = kmap_merge(&b, &a, &base, NOW, &g);
+        int spent2 = !sm_test_fail;
+        sm_test_fail = 0;
+        if (r) refused++;
+        else { if (kmap_load(&u, &b)) lost++; else { if (!kmap_same(&w, get, &a, &u, get, &b, err, sizeof err)) lost++; vm_free(&u); } kmerge_free(&g); }
+        vm_free(&w); ksnap_free(&base); kdbxw_free(&a); kdbxw_free(&b);
+        if (!spent && !spent2) break;
+    }
+    ok(!lost && refused, "a change is saved or merged whole, or refused");
+    if (lost) printf("  %d saves or merges lost something\n", lost);
+    sm_free(f);
+    sm_free(file);
+    kdbxw_free(&d);
+    sm_free(all);
+    vm_free(&m);
+}
+
 int main(int argc, char **argv) {
     if (argc > 1) { test_ids(atoi(argv[1])); printf("case %s: %d/%d\n", argv[1], total - fails, total); return fails ? 1 : 0; }
     for (int i = 0; i < 3; i++) test_ids(i);
     test_round();
     test_changes();
+    test_memory_ends();
     test_foreign();
     test_fit();
     test_merge();

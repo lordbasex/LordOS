@@ -1,0 +1,58 @@
+/* vkdbx.h — lord-vault's side of a vault kept where the person chose (docs/PASSWORDS-KDBX.md; AGENTS.md "Passwords on a
+ * .kdbx"): opening, saving, merging and converting, and the ways to open of kways.h.
+ *
+ * lord-vault opens no folder but its own: the file's bytes come from lord-server as a descriptor, and go to it, already
+ * encrypted, in a memory file (vplace.h), over a socket only the two of them have. In our own folder lord-vault keeps three
+ * things: a copy of the wrapped keys ("ways"), changes that couldn't be saved yet, encrypted with the vault's own key
+ * ("pending.kdbx"), and Mail's private keys, which never go in the .kdbx ("mail-<id>.lvault"; K7 wasn't approved). */
+#ifndef LORD_VAULT_VKDBX_H
+#define LORD_VAULT_VKDBX_H
+
+#include "vault_int.h"
+
+extern int vault_place_fd;                                 /* the socket, or -1 */
+
+/* the place, asked for now: NULL when the vault is the .lvault of always, in our own folder */
+const char *vp_where(void);
+int  vp_kdbx(const Vault *v);                              /* it is open, and is a .kdbx */
+
+/* What the next create / unlock / slot-add is for, said beforehand by an ordinary request ("prepare"): those requests carry
+ * a password, are built by lord-server from a secret field, and take no more members (secret/secuse_app.c). */
+enum { VA_NONE = 0, VA_CREATE, VA_CONVERT, VA_OPEN, VA_COPY, VA_BACK, VA_RENEW, VA_REKEY };
+int  va_armed(void);
+void va_disarm(void);
+
+/* The vault's bytes: *fd open to read, and which kind it is. err: the place's state when it can't be had. */
+int  vp_source(Vault *v, int *fd, int *kdbx, char *err, size_t errn);
+void kd_probe(Vault *v);                                   /* locked: what is there and the ways to open it, without the key */
+int  kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
+void kd_lock(Vault *v);
+int  kd_save(Vault *v);
+int  vp_lvault_save(Vault *v, const uint8_t *plain, size_t plen, const VAttOut *outs, int no);   /* an .lvault the person moved */
+int  vp_opened(Vault *v, char *err, size_t errn);          /* an .lvault opened with VA_OPEN: it is the vault now */
+int  kd_att_add(Vault *v, VEntry *e, VAtt *a, const uint8_t *data, size_t len);
+const uint8_t *kd_att(Vault *v, const VAtt *a, size_t *len);
+int  kd_export(Vault *v, int fd);                          /* a copy of the .kdbx, with the same key */
+
+/* requests; each answers */
+int  kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, VMsg *m, Vault *v);      /* 1 if it was one of its own */
+void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido);
+void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id);
+/* a way of today's vault, for the new one (VA_CONVERT): proved by opening the old slot */
+void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, int slot, const uint8_t salt[32]);
+/* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */
+int  kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
+void kd_place_event(const char *op, const char *state);    /* "place-changed", "place-state" */
+void kd_status(VjB *b, Vault *v);                          /* members of the status, in the vault's object */
+
+/* vault.c's */
+void vault_event(const char *ev, int v);
+uint8_t *vault_att_plain(Vault *v, const VAtt *a, size_t *len);
+int  vault_load_lvault(Vault *v, int fd, int type, const VFactors *f, char *err, size_t errn);
+void vault_release(Vault *v);                              /* everything the open vault holds, with no event */
+void vault_probe(Vault *v);
+int  vault_write_all(int fd, const void *p, size_t n);
+const char *vault_slot_type(int t);
+int  vault_hex(const char *s, uint8_t *out, size_t n);
+
+#endif

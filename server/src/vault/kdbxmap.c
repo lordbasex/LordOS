@@ -368,9 +368,9 @@ static int read_atts(const KdbxDoc *d, const XNode *en, const Vj *it, VEntry *e)
         char *mm = it ? vj_gets(it, vj_get(it, 0, "m"), name) : NULL;
         a->mime = mm && mm[0] ? mm : sm_strdup(mime_of(name));
         if (mm && !mm[0]) sm_free(mm);
+        e->natt++;                                           /* counted first: what frees the item frees these */
         if (!a->name || !a->mime) return -1;
         kmap_set_bin(a, e->id, d->bins[bin].data, d->bins[bin].len, bin);
-        e->natt++;
     }
     return 0;
 }
@@ -627,10 +627,13 @@ static int load_all(VModel *m, const KdbxDoc *d, Idx *x, GCats *c) {
 int kmap_load(VModel *m, const KdbxDoc *d) {
     Idx x;
     GCats c;
+    unsigned f = sm_failures();
     if (load_all(m, d, &x, &c)) return -1;
     sm_free(x.v);
     sm_free(c.v);
-    return 0;
+    if (f == sm_failures()) return 0;
+    vm_free(m);                                              /* a piece is missing: saving it would take it out of the file */
+    return -1;
 }
 
 /* ---- items → the document ---- */
@@ -928,12 +931,13 @@ static int write_cats(KdbxDoc *d, Idx *x, GCats *c, const char *was, const char 
 
 static int entry_ptr_cmp(const void *a, const void *b) { return strcmp((*(VEntry *const *)a)->id, (*(VEntry *const *)b)->id); }
 
-int kmap_store(KdbxDoc *d, const VModel *m, int64_t now) {
+static int kmap_store_all(KdbxDoc *d, const VModel *m, int64_t now) {
     VModel was;
     Idx x;
     GCats c;
+    unsigned f = sm_failures();
     if (load_all(&was, d, &x, &c)) return -1;
-    int bad = write_cats(d, &x, &c, was.cats, m->cats, now);
+    int bad = f != sm_failures() || write_cats(d, &x, &c, was.cats, m->cats, now);
     if (!bad && !seq(was.meta, m->meta)) bad = kdbxw_custom_set(kdbxw_meta(d), SETTINGS, m->meta);
     if (!bad && !seq(was.tags, m->tags)) bad = kdbxw_custom_set(kdbxw_meta(d), TAGS, m->tags);
     VEntry **sorted = sm_alloc(sizeof *sorted * (size_t)(was.n + 1)), **now_s = sm_alloc(sizeof *now_s * (size_t)(m->n + 1));
@@ -984,6 +988,7 @@ int kmap_store(KdbxDoc *d, const VModel *m, int64_t now) {
     vm_free(&was);
     return bad ? -1 : 0;
 }
+int kmap_store(KdbxDoc *d, const VModel *m, int64_t now) { unsigned f = sm_failures(); return kmap_store_all(d, m, now) || f != sm_failures() ? -1 : 0; }
 
 /* ---- what the file couldn't hold as it is ---- */
 
@@ -1022,7 +1027,7 @@ static int fit_atts(VEntry *e) {
     return n;
 }
 
-int kmap_fit(VModel *m) {
+static int kmap_fit_all(VModel *m) {
     int n = 0;
     Vj j;
     VjB b;
@@ -1102,6 +1107,7 @@ int kmap_fit(VModel *m) {
     sm_free(ids);
     return n;
 }
+int kmap_fit(VModel *m) { unsigned f = sm_failures(); int n = kmap_fit_all(m); return f != sm_failures() ? -1 : n; }
 
 /* ---- the same, whatever it is kept in ---- */
 
@@ -1288,7 +1294,7 @@ static int snap_cmp(const void *a, const void *b) {
     return r ? r : x->group - y->group;
 }
 
-int ksnap_take(KSnap *s, const KdbxDoc *d) {
+static int ksnap_take_all(KSnap *s, const KdbxDoc *d) {
     Idx x;
     memset(s, 0, sizeof *s);
     if (idx_make(&x, d)) return -1;
@@ -1304,6 +1310,13 @@ int ksnap_take(KSnap *s, const KdbxDoc *d) {
     sm_free(x.v);
     if (s->n > 1) qsort(s->v, (size_t)s->n, sizeof *s->v, snap_cmp);
     return 0;
+}
+int ksnap_take(KSnap *s, const KdbxDoc *d) {
+    unsigned f = sm_failures();
+    if (ksnap_take_all(s, d)) return -1;
+    if (f == sm_failures()) return 0;
+    ksnap_free(s);
+    return -1;
 }
 void ksnap_free(KSnap *s) { sm_free(s->v); memset(s, 0, sizeof *s); }
 
@@ -1388,7 +1401,7 @@ static int into_history(KdbxDoc *d, XNode *en, const KdbxDoc *src, const XNode *
     return 0;
 }
 
-int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMerge *out) {
+static int kmap_merge_all(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMerge *out) {
     Idx xt, xo;
     memset(out, 0, sizeof *out);
     if (idx_make(&xt, t)) return -1;
@@ -1484,6 +1497,13 @@ int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMe
     sm_free(xo.v);
     if (bad) kmerge_free(out);
     return bad ? -1 : 0;
+}
+int kmap_merge(KdbxDoc *t, const KdbxDoc *o, const KSnap *base, int64_t now, KMerge *out) {
+    unsigned f = sm_failures();
+    if (kmap_merge_all(t, o, base, now, out)) return -1;
+    if (f == sm_failures()) return 0;
+    kmerge_free(out);
+    return -1;
 }
 
 int kmap_swap(KdbxDoc *d, const uint8_t id[16], int64_t now) {

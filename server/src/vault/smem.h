@@ -18,6 +18,9 @@
 void  sm_harden_process(void);
 void *sm_alloc(size_t n);                 /* zeroed; NULL if out of memory */
 void *sm_realloc(void *p, size_t n);
+/* how many allocations of this thread have answered NULL so far. Code that builds something out of many small pieces
+ * compares it before and after, so that none of them can be missing without it being noticed */
+unsigned sm_failures(void);
 void  sm_free(void *p);                   /* wipes and frees (NULL does nothing) */
 char *sm_strdup(const char *s);           /* NULL → NULL */
 char *sm_strndup(const char *s, size_t n);
