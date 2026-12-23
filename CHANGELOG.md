@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Passwords: a vault made with only a security key opens with that key.** The key's credential wasn't written in the
+  vault, so afterwards the key never opened it: only the recovery key did. For a vault made that way, open it with the
+  recovery key and add the security key again in Settings. A key added later, or next to a password, was always right.
+- **Passwords: a security key touched late never replaces a vault.** Starting a new vault with a security key, giving it up,
+  making it with a password instead and then touching the key wrote an empty vault over the new one. Whether there is a
+  vault is now looked at when it is written, not when it was asked for (`vault_create` in `vault/vault.c`;
+  `build/vault-fido-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
