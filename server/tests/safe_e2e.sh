@@ -239,11 +239,11 @@ none_left "none of the key" "$KEY"; pkill -x sleep; gone "private view, certain"
 if command -v bindfs >/dev/null; then
     e $U "open|$S|password|$P" die >/dev/null
     mkdir -p $H/over; chown $U: $H/over; echo user_allow_other >> /etc/fuse.conf       # the worst case: root too is sent to that program
-    su $U -c "bindfs $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
+    su $U -c "bindfs -o nonempty $H/over $M"; for p in $(pgrep -x bindfs); do kill -STOP $p; done
     ms() { T0=$(date +%s%N); "$@" > /tmp/ms.out 2>/dev/null; echo $((($(date +%s%N) - T0) / 1000000)); }
     t=$(ms timeout 40 "$B/safe-e2e" $U "wait|300" "close|$S" die)
     has "covered: ⏏ says it is in use" "$(cat /tmp/ms.out)" '"code":"busy"'; [ "$t" -lt 6000 ] && pass "and root doesn't wait for that program: $t ms" || fail "root waited: $t ms"
-    is "both are still there" "$(findmnt -rno FSTYPE $M | tr '\n' ' ')" "ext4 fuse.bindfs "
+    is "both are still there" "$(findmnt -rno FSTYPE $M | tr '\n' ' ')" "ext4 fuse "
     t=$(ms timeout 40 "$B/safe-e2e" end $U plain); is "lord-sessiond, plainly: the same" "$(cat /tmp/ms.out)" "left 1"; [ "$t" -lt 6000 ] && pass "$t ms" || fail "$t ms"
     t=$(ms timeout 40 "$B/safe-e2e" end $U certain); is "a sign-out: closed" "$(cat /tmp/ms.out) $(live) $(findmnt -rno TARGET | grep -c "^/media/$U/")" "left 0 0 0"; [ "$t" -lt 9000 ] && pass "$t ms" || fail "$t ms"
     none_left "covered: no key" "$KEY"
