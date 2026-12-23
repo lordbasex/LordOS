@@ -46,7 +46,9 @@ int vplace_test_noswap;
 #define vplace_test_noswap 0
 #endif
 
-typedef struct { char kind[8]; char path[PATH_MAX]; char disk[PATH_MAX]; } Where;          /* disk: its mount point when it isn't the home's */
+/* vault: whose it is, 32 hex digits lord-vault reads inside it once it opens; "" until then. What is kept here of a vault is in
+ * v-<that>, and nowhere else */
+typedef struct { char kind[8]; char path[PATH_MAX]; char disk[PATH_MAX]; char vault[33]; } Where;          /* disk: its mount point when it isn't the home's */
 static struct {
     Where now, old;             /* now.path "" : the default vault. old: the one before a conversion, until the person deletes it */
     long long old_date;
@@ -167,6 +169,7 @@ static void protect(void) {
     fsops_protect_file(FSOPS_PF_VAULT_OLD, R.old.path);
 }
 
+static int vault_ok(const char *v) { return strlen(v) == 32 && strspn(v, "0123456789abcdef") == 32; }
 static int path_ok(const char *p) {
     if (p[0] != '/' || strlen(p) >= PATH_MAX - 64) return 0;
     for (; *p; p++) if ((unsigned char)*p < 0x20 || *p == 0x7f) return 0;
@@ -197,6 +200,7 @@ static void record_read(void) {
         else if (!strcmp(k, "path") && path_ok(v)) snprintf(w->path, sizeof w->path, "%s", v);
         else if (!strcmp(k, "disk") && path_ok(v)) snprintf(w->disk, sizeof w->disk, "%s", v);
         else if (!strcmp(k, "date") && w == &R.old) R.old_date = atoll(v);
+        else if (!strcmp(k, "vault") && vault_ok(v)) memcpy(w->vault, v, 33);
     }
 }
 
@@ -214,6 +218,8 @@ static int record_write(void) {
     if (R.now.path[0] && R.now.disk[0]) fprintf(f, "disk %s\n", R.now.disk);
     if (R.old.path[0]) fprintf(f, "old-kind %s\nold-path %s\nold-date %lld\n", R.old.kind, R.old.path, R.old_date);
     if (R.old.path[0] && R.old.disk[0]) fprintf(f, "old-disk %s\n", R.old.disk);
+    if (R.now.path[0] && R.now.vault[0]) fprintf(f, "vault %s\n", R.now.vault);
+    if (R.old.path[0] && R.old.vault[0]) fprintf(f, "old-vault %s\n", R.old.vault);
     int bad = fflush(f) || fsync(fd);
     fclose(f);
     STEP("record-written");
@@ -396,8 +402,8 @@ static int open_file(int dfd, const char *name) {
     return fd;
 }
 
-/* The last versions, in our own folder: <time, 13 digits>-<name>. The newest is the vault as it was last read or saved
- * here, so it is what "open the last copy" opens. */
+/* The last versions of a vault, in its own folder here, v-<vault>/kept: <time, 13 digits>-<name>. The newest is the vault as it
+ * was last read or saved here, so it is what "open the last copy" opens. A vault that hasn't said who it is keeps none. */
 #define KEPT_LIST 64
 static int kept_list(DIR *d, char v[KEPT_LIST][280]) {
     int n = 0;
@@ -405,86 +411,173 @@ static int kept_list(DIR *d, char v[KEPT_LIST][280]) {
     for (int i = 1; i < n; i++) for (int j = i; j > 0 && strcmp(v[j - 1], v[j]) > 0; j--) { char t[280]; memcpy(t, v[j], 280); memcpy(v[j], v[j - 1], 280); memcpy(v[j - 1], t, 280); }
     return n;
 }
-static DIR *kept_open(void) { char dir[PATH_MAX]; return joined(dir, sizeof dir, g_dir, "kept") ? NULL : opendir(dir); }
+/* its folder, made if make; kept: the one inside */
+static int own_dir(const Where *w, int kept, int make, char *dir, size_t n) {
+    char v[PATH_MAX];
+    if (!w->vault[0] || snprintf(v, sizeof v, "%s/v-%s", g_dir, w->vault) >= (int)sizeof v || snprintf(dir, n, "%s%s", v, kept ? "/kept" : "") >= (int)n) return -1;
+    if (make) { mkdir(v, 0700); if (kept) mkdir(dir, 0700); }
+    int fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    return fd;
+}
+static DIR *kept_open(const Where *w, int make) {
+    char dir[PATH_MAX];
+    int fd = own_dir(w, 1, make, dir, sizeof dir);
+    DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!d && fd >= 0) close(fd);
+    return d;
+}
 
-/* the newest one of this name: its descriptor, or -1 */
-static int kept_newest(const char *name) {
+/* the newest one: its descriptor, or -1 */
+static int kept_newest(const Where *w) {
     static char v[KEPT_LIST][280];
-    DIR *d = kept_open();
-    int n = kept_list(d, v), fd = -1;
-    for (int i = n - 1; i >= 0 && fd < 0; i--) if (!strncmp(v[i] + 14, name, 200)) fd = open_file(dirfd(d), v[i]);
+    DIR *d = kept_open(w, 0);
+    int n = kept_list(d, v), fd = n ? open_file(dirfd(d), v[n - 1]) : -1;
+    if (d) closedir(d);
+    return fd;
+}
+
+/* the version that was the last one when an older one was put back in its place */
+static int kept_later(const Where *w) {
+    DIR *d = kept_open(w, 0);
+    char best[280] = "";
+    for (struct dirent *e; d && (e = readdir(d));) if (!strncmp(e->d_name, "later-", 6) && strcmp(e->d_name, best) > 0) snprintf(best, sizeof best, "%.279s", e->d_name);
+    int fd = best[0] ? open_file(dirfd(d), best) : -1;
     if (d) closedir(d);
     return fd;
 }
 
 /* a version with these contents is among the kept ones, and isn't the newest: somebody put an old one back */
-static int kept_older(const char *name, const uint8_t sha[32]) {
+static int kept_older(const Where *w, const uint8_t sha[32], int pin) {
     static char v[KEPT_LIST][280];
-    DIR *d = kept_open();
-    int n = kept_list(d, v), last = 1, older = 0;
+    DIR *d = kept_open(w, 0);
+    int n = kept_list(d, v), older = 0;
     for (int i = n - 1; i >= 0; i--) {
-        if (strncmp(v[i] + 14, name, 200)) continue;
         uint8_t h[32];
-        int fd = open_file(dirfd(d), v[i]);
-        if (fd >= 0 && !sha_fd(fd, h) && !memcmp(h, sha, 32)) { older = !last; close(fd); break; }
+        int fd = open_file(dirfd(d), v[i]), same = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, sha, 32);
         if (fd >= 0) close(fd);
-        last = 0;
+        if (same) { older = i < n - 1; break; }
     }
+    /* what is later than it may be nowhere else now: it stays until the person takes it out ("later-…", not counted in keep) */
+    if (older && pin) { char p[300]; snprintf(p, sizeof p, "later-%.280s", v[n - 1]); syscall(SYS_renameat2, dirfd(d), v[n - 1], dirfd(d), p, RENAME_NOREPLACE); }
     if (d) closedir(d);
     return older;
 }
 
-/* fd's contents kept as the newest, unless they already are */
-static void keep(int fd, const char *name) {
+/* fd's contents kept as the newest, unless they already are; and then the oldest go, over VPLACE_KEPT */
+static void keep(const Where *w, int fd) {
     static char v[KEPT_LIST][280];
-    char dir[PATH_MAX], p[PATH_MAX + 300], t[PATH_MAX + 320];
+    char p[300];
     uint8_t h[32], o[32];
-    if (joined(dir, sizeof dir, g_dir, "kept") || sha_fd(fd, h)) return;
-    mkdir(dir, 0700);
-    int was = kept_newest(name);
-    int same = was >= 0 && !sha_fd(was, o) && !memcmp(h, o, 32);
+    DIR *d = sha_fd(fd, h) ? NULL : kept_open(w, 1);
+    if (!d) return;
+    int was = kept_newest(w), same = was >= 0 && !sha_fd(was, o) && !memcmp(h, o, 32);
     if (was >= 0) close(was);
-    if (same) return;
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     long long ms = (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-    DIR *d = opendir(dir);
     int n = kept_list(d, v);
     if (n) { long long l = strtoll(v[n - 1], NULL, 10); if (ms <= l) ms = l + 1; }      /* the clock went back: still the newest */
-    snprintf(p, sizeof p, "%s/%013lld-%.200s", dir, ms, name);
-    snprintf(t, sizeof t, "%s/.new", dir);
-    unlink(t);
-    int w = open(t, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (same || ms > 9999999999999LL) { closedir(d); return; }
+    snprintf(p, sizeof p, "%013lld-%.200s", ms, base_of(w->path));
+    unlinkat(dirfd(d), ".new", 0);
+    int f = openat(dirfd(d), ".new", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     char *b = malloc(1 << 16);
     off_t at = 0;
-    int bad = !b || w < 0;
-    for (ssize_t r; !bad && (r = pread(fd, b, 1 << 16, at)) != 0;) { if (r < 0) { if (errno == EINTR) continue; bad = 1; } else { bad = write_all(w, b, (size_t)r); at += r; } }
+    int bad = !b || f < 0;
+    for (ssize_t r; !bad && (r = pread(fd, b, 1 << 16, at)) != 0;) { if (r < 0) { if (errno == EINTR) continue; bad = 1; } else { bad = write_all(f, b, (size_t)r); at += r; } }
     free(b);
-    bad = bad || fsync(w);
-    if (w >= 0) close(w);
-    if (bad || rename(t, p)) unlink(t);
-    else for (int i = 0; d && i < n + 1 - VPLACE_KEPT; i++) unlinkat(dirfd(d), v[i], 0);      /* the oldest go */
-    if (d) closedir(d);
+    bad = bad || fsync(f);
+    if (f >= 0) close(f);
+    if (bad || syscall(SYS_renameat2, dirfd(d), ".new", dirfd(d), p, RENAME_NOREPLACE)) unlinkat(dirfd(d), ".new", 0);
+    else for (int i = 0; i < n + 1 - VPLACE_KEPT; i++) unlinkat(dirfd(d), v[i], 0);
+    closedir(d);
 }
-/* after a key or a password was taken away: the copies here that it still opens go, all but the version just saved. How many
- * couldn't be removed */
-static int kept_only(const uint8_t sha[32]) {
-    DIR *d = kept_open();
+/* the person took a key or a password away: of this vault's copies here, only the one with these contents stays, which is there.
+ * By what is in them, whatever their name or date says. How many couldn't be removed */
+static int kept_only(const Where *w, const uint8_t sha[32]) {
+    DIR *d = kept_open(w, 0);
     int left = 0;
-    if (!d) return errno != ENOENT;
-    /* by what is in them, whatever their name or date says; and everything in that folder is one of ours */
+    if (!d) return 1;
     for (struct dirent *e; (e = readdir(d));) {
         uint8_t h[32];
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         int fd = open_file(dirfd(d), e->d_name), same = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, sha, 32);
         if (fd >= 0) close(fd);
-        if (!same && unlinkat(dirfd(d), e->d_name, 0)) left++;
+        if (!same && (!strncmp(e->d_name, "later-", 6) || unlinkat(dirfd(d), e->d_name, 0))) left++;      /* a later version than one put back isn't thrown away: it is said */
     }
     fsync(dirfd(d));
     closedir(d);
     return left;
 }
-static void keep_at(int dfd, const char *name) { int fd = open_file(dfd, name); if (fd >= 0) { keep(fd, name); close(fd); } }
+static void keep_at(const Where *w, int dfd, const char *name) { int fd = open_file(dfd, name); if (fd >= 0) { keep(w, fd); close(fd); } }
+
+/* lord-vault says whose the vault here is, once it has opened it: its folder is there from then on, with the file's name, for
+ * the person to know it by */
+static int vault_is(Where *w, const char *id) {
+    char dir[PATH_MAX];
+    if (!vault_ok(id)) return -1;
+    int fresh = strcmp(w->vault, id) != 0;
+    memcpy(w->vault, id, 33);
+    int fd = own_dir(w, 0, 1, dir, sizeof dir);
+    if (fd < 0) return -1;
+    int f = openat(fd, "name", O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (f >= 0) { write_all(f, base_of(w->path), strlen(base_of(w->path))); close(f); }
+    close(fd);
+    return fresh;
+}
+
+/* ---- the temporary file ----
+ * It is ours until the moment the two names are swapped; from then on it is what was there: the version we knew, or one another
+ * program had just written, which goes back at once. If both of us are killed in between, that version is only there. So before
+ * swapping, v-<vault>/swap says what is being written and over what, and a temporary that is neither is never removed. */
+static int swap_note(const Where *w, const uint8_t now[32], const uint8_t was[32]) {
+    char dir[PATH_MAX], t[2 * 65 + 2], a[65], b[65];
+    int fd = own_dir(w, 0, 1, dir, sizeof dir), bad = 1;
+    if (fd < 0) return w->vault[0] ? -1 : 0;                 /* one that hasn't said who it is yet: nothing of anybody's is in the file but ours */
+    if (!now) bad = unlinkat(fd, "swap", 0) && errno != ENOENT;
+    else {
+        hex_encode(now, 32, a); hex_encode(was, 32, b);
+        snprintf(t, sizeof t, "%s %s\n", a, b);
+        unlinkat(fd, ".swap", 0);
+        int f = openat(fd, ".swap", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        bad = f < 0 || write_all(f, t, strlen(t)) || fsync(f);
+        if (f >= 0) close(f);
+        bad = bad || renameat(fd, ".swap", fd, "swap");
+    }
+    close(fd);
+    return bad ? -1 : 0;
+}
+static int swap_names(int dfd, const char *a, const char *b);
+/* A temporary left by a cut: removed when it is known to be ours or the version before; put back in its place when it is the one
+ * another program had just written; and otherwise left, under a name the person sees. 0 when there is none any more. */
+static int tmp_settle(const Where *w, int dfd) {
+    char dir[PATH_MAX], tmp[300], t[140] = "", seen_as[320];
+    uint8_t now[32], was[32], h[32], c[32];
+    const char *name = base_of(w->path);
+    struct stat st;
+    snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, name);
+    if (fstatat(dfd, tmp, &st, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT ? 0 : -1;
+    int o = own_dir(w, 0, 0, dir, sizeof dir), f = o >= 0 ? openat(o, "swap", O_RDONLY | O_NOFOLLOW | O_CLOEXEC) : -1;
+    ssize_t n = f >= 0 ? read(f, t, sizeof t - 1) : -1;
+    if (f >= 0) close(f);
+    if (o >= 0) close(o);
+    if (n != 130 || t[64] != ' ') return unlinkat(dfd, tmp, 0) ? -1 : 0;     /* no swap was under way: an unfinished write of ours */
+    t[64] = t[129] = 0;
+    int fd = open_file(dfd, tmp), cur = open_file(dfd, name);
+    int ok = fd >= 0 && !hex_decode(t, now, 32) && !hex_decode(t + 65, was, 32) && !sha_fd(fd, h);
+    int mine = ok && (!memcmp(h, now, 32) || !memcmp(h, was, 32));
+    int back = ok && !mine && cur >= 0 && !sha_fd(cur, c) && !memcmp(c, now, 32);
+    if (fd >= 0) close(fd);
+    if (cur >= 0) close(cur);
+    if (back) { if (swap_names(dfd, tmp, name)) return -1; fsync(dfd); }
+    if (mine || back) return unlinkat(dfd, tmp, 0) ? -1 : 0;
+    for (int i = 1; i < 100; i++) {
+        snprintf(seen_as, sizeof seen_as, "%.240s (%d).kdbx", name, i);
+        if (!syscall(SYS_renameat2, dfd, tmp, dfd, seen_as, RENAME_NOREPLACE)) return 0;
+        if (errno != EEXIST) return -1;
+    }
+    return -1;
+}
 
 static int swap_names(int dfd, const char *a, const char *b) {
     if (vplace_test_noswap) { errno = EINVAL; return -1; }
@@ -497,7 +590,6 @@ static const char *io_word(int e) {
 
 /* The memory file's bytes as a new file in dfd, synced: 0 and its hash; *why otherwise. */
 static int write_tmp(int dfd, const char *tmp, size_t size, const char **why) {
-    unlinkat(dfd, tmp, 0);                                   /* what a cut left; its contents are the vault's or the version before */
     int o = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (o < 0) { *why = io_word(errno); return -1; }
     STEP("tmp-made");
@@ -542,6 +634,11 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
         for (int i = 0; i < 10 && cur < 0; i++) { usleep(100000); cur = open_file(dfd, name); }
         if (cur < 0) { *why = "missing"; goto out; }
     } else if (cur < 0 && errno != ENOENT) { *why = io_word(errno); goto out; }
+    if (part != SV_COMMIT) {                                 /* it may put another program's version back in its place: before looking */
+        int had = cur >= 0;
+        if (tmp_settle(w, dfd)) { *why = "io"; goto out; }
+        if (had) { close(cur); cur = open_file(dfd, name); if (cur < 0) { *why = "missing"; goto out; } }
+    }
     if (cur >= 0 && !known(cur)) { if (part == SV_COMMIT) unlinkat(dfd, tmp, 0); *theirs = cur; cur = -1; r = 1; goto out; }
     if (part == SV_COMMIT) {
         uint8_t h[32];
@@ -564,7 +661,8 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
             struct stat st;
             if (errno == EEXIST || !fstatat(dfd, name, &st, AT_SYMLINK_NOFOLLOW) || renameat(dfd, tmp, dfd, name)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
         }
-    } else if (!swap_names(dfd, tmp, name)) {
+    } else if (swap_note(w, sha, seen)) { *why = "io"; unlinkat(dfd, tmp, 0); goto out; }
+    else if (!swap_names(dfd, tmp, name)) {
         STEP("swapped");
         int out = open_file(dfd, tmp);                       /* what was there a moment ago */
         if (out < 0 || !known(out)) {
@@ -577,16 +675,16 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
         }
         if (fsync(dfd)) { /* the swap is what matters */ }
         STEP("folder-synced");
-        keep(out, name);
+        keep(w, out);
         close(out);
         STEP("kept");
         unlinkat(dfd, tmp, 0);
     } else {                                                 /* no swapping here (FAT): looked at once more, then over it */
-        int out = open_file(dfd, name);
-        if (out < 0 || !known(out)) { unlinkat(dfd, tmp, 0); if (out >= 0) { *theirs = out; r = 1; } else *why = "missing"; goto out; }
-        keep(out, name);
-        close(out);
+        keep(w, cur);                                        /* the one we know, which is what goes */
         STEP("kept");
+        int out = open_file(dfd, name);                      /* the last thing before the rename: what is left is that instant */
+        if (out < 0 || !known(out)) { unlinkat(dfd, tmp, 0); if (out >= 0) { *theirs = out; r = 1; } else *why = "missing"; goto out; }
+        close(out);
         if (renameat(dfd, tmp, dfd, name)) { *why = io_word(errno); unlinkat(dfd, tmp, 0); goto out; }
         STEP("renamed");
     }
@@ -594,10 +692,11 @@ static int save(const Where *w, size_t size, const uint8_t sha[32], int again, i
     STEP("saved");
     memcpy(seen, sha, 32);
     have_seen = 1;
-    keep_at(dfd, name);
+    keep_at(w, dfd, name);
     STEP("new-kept");
     r = 0;
 out:
+    if (part != SV_STAGE) { struct stat t; if (fstatat(dfd, tmp, &t, AT_SYMLINK_NOFOLLOW) && errno == ENOENT) swap_note(w, NULL, NULL); }
     if (cur >= 0) close(cur);
     close(dfd);
     return r;
@@ -614,6 +713,8 @@ static int make_new(Cand *c, size_t size, const uint8_t sha[32], const char **wh
     int dfd = open_parent(c->path);
     if (dfd < 0) { *why = "gone"; return -1; }
     snprintf(tmp, sizeof tmp, "%.255s" TMP_SUFFIX, base_of(c->path));
+    struct stat left;
+    if (!fstatat(dfd, tmp, &left, AT_SYMLINK_NOFOLLOW)) { close(dfd); *why = "exists"; return -1; }      /* somebody's: not ours to remove */
     int r = write_tmp(dfd, tmp, size, why);
     if (!r && syscall(SYS_renameat2, dfd, tmp, dfd, base_of(c->path), RENAME_NOREPLACE)) {
         struct stat st;
@@ -690,7 +791,7 @@ static void where_json(char *out, size_t n) {
     if (!R.now.path[0]) { snprintf(out, n, "{\"ok\":true,\"state\":\"none\"%s}", od); return; }
     names_json(R.now.path, nm, sizeof nm);
     jstr(dk, sizeof dk, R.now.disk[0] ? base_of(R.now.disk) : "");
-    snprintf(out, n, "{\"ok\":true,\"state\":\"%s\",\"kind\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}", state_of(&R.now), R.now.kind, dk,
+    snprintf(out, n, "{\"ok\":true,\"state\":\"%s\",\"kind\":\"%s\",\"vault\":\"%s\",\"disk\":\"%s\",\"removable\":%s,%s%s}", state_of(&R.now), R.now.kind, R.now.vault, dk,
              under(R.now.path, m1) || !strncmp(R.now.path, "/run/media/", 11) ? "true" : "false", nm, od);
 }
 
@@ -707,7 +808,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         const Where *w = json_get(d->root, "old") ? &R.old : &R.now;
         int dfd = -1, fd = -1, older = 0;
         if (json_get(d->root, "kept")) {                     /* the last copy: its disk isn't there, or the file is damaged */
-            fd = w->path[0] ? kept_newest(base_of(w->path)) : -1;
+            fd = !w->path[0] ? -1 : json_get(d->root, "later") ? kept_later(w) : kept_newest(w);
             *outfd = fd;
             if (fd < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"kind\":\"%s\"}", w->kind);
             return;
@@ -715,13 +816,14 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         why = w->path[0] ? disk_state(w) : "none";
         if (!why[0]) {
             dfd = open_parent(w->path);
+            if (dfd >= 0 && w == &R.now && !have_staged && !json_get(d->root, "peek")) tmp_settle(w, dfd);
             fd = dfd >= 0 ? open_file(dfd, base_of(w->path)) : -1;
             why = fd >= 0 ? NULL : errno == EACCES ? "readonly" : "missing";
         }
         /* "peek": only to look at it. lord-vault doesn't take it in, so it isn't the version it knows, and a save goes on
          * noticing that it changed */
         if (fd >= 0 && w == &R.now && !json_get(d->root, "peek")) {
-            if (sha_fd(fd, seen)) why = "io"; else { have_seen = 1; older = kept_older(base_of(w->path), seen); }
+            if (sha_fd(fd, seen)) why = "io"; else { have_seen = 1; older = kept_older(w, seen, 0); }
         }
         if (dfd >= 0) close(dfd);
         if (why) { if (fd >= 0) close(fd); answer(rep, rn, why); return; }
@@ -731,17 +833,26 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     }
     if (!strcmp(op, "good")) {                               /* lord-vault opened what it read: that version is worth keeping */
         int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
-        if (fd >= 0 && known(fd)) keep(fd, base_of(R.now.path));
+        /* it opened, and it is this vault: another one may have been put in that place */
+        const char *id = str(d, "vault");
+        int fresh = R.now.path[0] ? vault_is(&R.now, id) : -1;
+        if (fresh > 0 && record_write()) fresh = -1;
+        if (fresh >= 0 && fd >= 0 && known(fd)) { kept_older(&R.now, seen, 1); keep(&R.now, fd); }
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
-        answer(rep, rn, NULL);
+        answer(rep, rn, fresh < 0 ? "io" : NULL);
         return;
     }
     if (!strcmp(op, "forget")) {
         /* a key or a password was taken away: of the copies here, only the one of the vault as it is now stays. The same however
          * many times it is asked, so an answer that gets lost is asked for again */
         int dfd = R.now.path[0] && !disk_state(&R.now)[0] ? open_parent(R.now.path) : -1, fd = dfd >= 0 ? open_file(dfd, base_of(R.now.path)) : -1;
-        int left = fd >= 0 && known(fd) ? (keep(fd, base_of(R.now.path)), kept_only(seen)) : -1;
+        if (fd >= 0 && known(fd)) keep(&R.now, fd);
+        if (fd >= 0) close(fd);
+        /* they are in our folder, so the vault's disk isn't needed; but not one goes until the version of now is among them */
+        uint8_t h[32];
+        fd = have_seen && R.now.path[0] ? kept_newest(&R.now) : -1;
+        int left = fd >= 0 && !sha_fd(fd, h) && !memcmp(h, seen, 32) ? kept_only(&R.now, seen) : -1;
         if (fd >= 0) close(fd);
         if (dfd >= 0) close(dfd);
         if (left < 0) answer(rep, rn, "missing"); else snprintf(rep, rn, "{\"ok\":true,\"left\":%d}", left);
@@ -823,13 +934,15 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
         }
         Where was = R.now, old = R.old;
         long long od = R.old_date;
-        if (!was.path[0]) { set_where(&was, "lvault", ""); default_path(was.path, sizeof was.path); }
+        int had_default = !was.path[0];
+        if (had_default) { set_where(&was, "lvault", ""); default_path(was.path, sizeof was.path); }
         struct stat st;
         int had = !lstat(was.path, &st);
         if (!strcmp(before, "old") && had && !R.old.path[0]) {   /* one from before that waits is never forgotten */
             R.old = was; R.old_date = (long long)time(NULL); }
         set_where(&R.now, kind, c->path);
-        if (record_write()) { R.now = was; R.old = old; R.old_date = od; char def[PATH_MAX]; default_path(def, sizeof def); if (!strcmp(R.now.path, def)) memset(&R.now, 0, sizeof R.now); answer(rep, rn, "io"); return; }
+        if (vault_is(&R.now, str(d, "vault")) < 0) { R.now = was; if (had_default) memset(&R.now, 0, sizeof R.now); R.old = old; R.old_date = od; answer(rep, rn, "bad-request"); return; }
+        if (record_write()) { R.now = was; R.old = old; R.old_date = od; if (had_default) memset(&R.now, 0, sizeof R.now); answer(rep, rn, "io"); return; }
         protect();
         STEP("used");
         if (!strcmp(before, "drop") && had && strcmp(was.path, R.now.path)) {
@@ -840,11 +953,14 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
             char def[PATH_MAX], bak[320];
             default_path(def, sizeof def);
             int own = !strcmp(was.path, def);
-            if (fd >= 0 && !sha_fd(fd, h) && (own || (have_seen && !memcmp(h, seen, 32)))) {
-                keep(fd, base_of(was.path));
+            if (fd >= 0 && !sha_fd(fd, h) && !memcmp(h, c->sha, 32)) {      /* the very bytes that are in the new place, read back from it */
+                Where *kw = was.vault[0] ? &was : &R.now;
+                snprintf(bak, sizeof bak, "%.255s.bak", base_of(was.path));
+                if (own) keep_at(kw, dfd, bak);
+                keep(kw, fd);
                 STEP("moved-kept");
                 unlinkat(dfd, base_of(was.path), 0);
-                if (own) { snprintf(bak, sizeof bak, "%.255s.bak", base_of(was.path)); unlinkat(dfd, bak, 0); }
+                if (own) unlinkat(dfd, bak, 0);
                 fsync(dfd);
                 STEP("moved-gone");
             } else snprintf(rep, rn, "{\"ok\":true,\"left\":true}");
@@ -877,6 +993,7 @@ static void handle(const JDoc *d, char *rep, size_t rn, int *outfd) {
     }
     if (!strcmp(op, "old-delete")) {                         /* the person's, in Settings, after confirming */
         if (!R.old.path[0]) { answer(rep, rn, "missing"); return; }
+        if (strcmp(state_of(&R.now), "ok")) { answer(rep, rn, "missing"); return; }      /* not while the one of now isn't there: it could be the only one */
         Where old = R.old;
         int dfd = disk_state(&old)[0] ? -1 : open_parent(old.path);
         char bak[320];

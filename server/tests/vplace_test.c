@@ -28,7 +28,7 @@ static int out = -1;
 static char noted[256];
 static void note(const char *j) { snprintf(noted, sizeof noted, "%s", j); }
 
-static const char *P(const char *rel) { static char b[8][PATH_MAX + 64]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
+static const char *P(const char *rel) { static char b[8][PATH_MAX + 160]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s/%s", home, rel); return b[i]; }
 static void put(const char *path, const char *text) { FILE *f = fopen(path, "w"); if (f) { fwrite(text, 1, strlen(text), f); fclose(f); } }
 /* contents that begin like a .kdbx (k 1) or a .lvault */
 static const char *body(int k, const char *tag) { static char b[8][200]; static int i; i = (i + 1) % 8; snprintf(b[i], sizeof b[i], "%s%-180s", k ? "\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5" : "LORDVLT\x1a", tag); return b[i]; }
@@ -45,7 +45,8 @@ static int good(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
 static int err(const char *r, const char *c) { char b[64]; snprintf(b, sizeof b, "\"error\":\"%s\"", c); return strstr(r, b) != NULL; }
 static int out_is(const char *text) { char b[400] = ""; ssize_t n = out >= 0 ? pread(out, b, sizeof b - 1, 0) : -1; return n == (ssize_t)strlen(text) && !memcmp(b, text, (size_t)n); }
 
-static int count_kept(void) { char c[PATH_MAX + 100]; int n = -1; snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/kept")); FILE *f = popen(c, "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
+#define VID "00112233445566778899aabbccddeeff"
+static int count_kept(void) { char c[PATH_MAX + 100]; int n = -1; snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/v-" VID "/kept")); FILE *f = popen(c, "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
 /* what lord-vault does: a memory file, filled, and then the request with its size and hash */
 static const char *with(const char *op, unsigned to, const char *text) {
     char j[300], hex[65];
@@ -57,7 +58,7 @@ static const char *with(const char *op, unsigned to, const char *text) {
     snprintf(j, sizeof j, "{\"op\":\"%s\",\"to\":%u,\"size\":%zu,\"sha\":\"%s\"}", op, to, strlen(text), hex);
     return ask(j);
 }
-static const char *use(unsigned to, const char *kind, const char *before) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"%s\",\"before\":\"%s\"}", to, kind, before); return ask(j); }
+static const char *use(unsigned to, const char *kind, const char *before) { char j[200]; snprintf(j, sizeof j, "{\"op\":\"use\",\"to\":%u,\"kind\":\"%s\",\"before\":\"%s\",\"vault\":\"" VID "\"}", to, kind, before); return ask(j); }
 static const char *check_new(unsigned to) { char j[80]; snprintf(j, sizeof j, "{\"op\":\"check\",\"to\":%u}", to); return ask(j); }
 
 static void wipe(const char *dir) { char c[PATH_MAX + 64]; snprintf(c, sizeof c, "find '%s' -mindepth 1 -delete 2>/dev/null", dir); if (system(c)) { /* */ } }
@@ -128,6 +129,85 @@ static void test_requests(void) {
     ok(good(w) && strstr(w, "\"state\":\"ok\"") && strstr(w, "\"name\":\"v.kdbx\"") && strstr(w, "\"folder\":\"~/Docs\"") && !strstr(w, home), "where, without the path");
 }
 
+/* whose the copies are: a vault that hasn't said it keeps none; another one put in the same place has its own */
+static int count_of(const char *id) { char c[PATH_MAX + 200]; int n = 0; snprintf(c, sizeof c, "ls '%s/v-%s/kept' 2>/dev/null | wc -l", P(".local/share/lordos/vault"), id); FILE *f = popen(c, "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); } return n; }
+static void test_whose(void) {
+    placed();
+    with("save", 0, body(1, "a")); with("save", 0, body(1, "b"));
+    int n = count_kept();
+    put(P("Docs/v.kdbx"), body(1, "another vault"));
+    ok(err(ask("{\"op\":\"good\"}"), "io") && err(ask("{\"op\":\"good\",\"vault\":\"../../x\"}"), "io"), "whose, or nothing");
+    ask("{\"op\":\"read\"}");
+    ok(good(ask("{\"op\":\"good\",\"vault\":\"ffffffffffffffffffffffffffffffff\"}")) && count_of("ffffffffffffffffffffffffffffffff") == 1 && count_kept() == n, "another vault in that place has its own copies");
+    ok(strstr(ask("{\"op\":\"forget\"}"), "\"left\":0") && count_kept() == n && count_of("ffffffffffffffffffffffffffffffff") == 1, "and cleaning them doesn't touch the others'");
+    ok(strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"ffffffffffffffffffffffffffffffff\""), "it is known the next time");
+    ok(!vplace_init(home, "tester", note) && strstr(ask("{\"op\":\"where\"}"), "\"vault\":\"ffffffffffffffffffffffffffffffff\""), "and after starting again");
+}
+
+/* ---- no version that is only in one place is ever removed ---- */
+static int anywhere(const char *text) {                      /* in the vault's folder or in ours, under whatever name */
+    char c[2 * PATH_MAX], h[65];
+    uint8_t s[32];
+    sha256(text, strlen(text), s);
+    hex_encode(s, 32, h);
+    snprintf(c, sizeof c, "find '%s' '%s' -type f -exec sha256sum {} + | grep -q %s", P("Docs"), P(".local"), h);
+    return system(c) == 0;
+}
+static int inject_at, die_at, at_n;
+static char other[600];
+static void inject_die(const char *w) {
+    (void)w;
+    at_n++;
+    if (at_n == inject_at) put(P("Docs/v.kdbx"), other);
+    if (at_n == die_at) _exit(0);
+}
+static void test_only_copy(void) {
+    int cases = 0, lost = 0, front = 0;
+    snprintf(other, sizeof other, "%s", body(1, "theirs, just written"));
+    for (int noswap = 0; noswap < 2; noswap++) for (inject_at = 1; inject_at < 14; inject_at++) for (die_at = inject_at; die_at < 16; die_at++) {
+        placed();
+        vplace_test_noswap = noswap;
+        fflush(stdout);
+        pid_t p = fork();
+        if (!p) { at_n = 0; vplace_step = inject_die; with("save", 0, body(1, "ours")); _exit(1); }
+        int st = 0;
+        waitpid(p, &st, 0);
+        if (WEXITSTATUS(st)) break;
+        if (noswap && inject_at >= 5) continue;              /* over it by name: the gap the document tells, between the last look and the rename */
+        cases++;
+        ok(!vplace_init(home, "tester", note), "again");
+        vplace_test_noswap = noswap;
+        ask("{\"op\":\"read\"}");
+        int here = anywhere(other);
+        front += out_is(other);
+        for (int i = 0; i < 6 && here; i++) { char v[24]; snprintf(v, sizeof v, "later%d", i); const char *a = with("save", 0, body(1, v)); if (i == 0 && strstr(a, "changed")) with("save", 0, body(1, v)); if (i == 0) here = anywhere(other); }
+        if (!here) { lost++; printf("  lost: written at step %d, killed at %d%s\n", inject_at, die_at, noswap ? ", no swap" : ""); }
+    }
+    vplace_test_noswap = 0;
+    ok(!lost, "another program's version, with both of us killed at any moment");
+    printf("  written by another while saving, and killed: %d cases, %d lost, in its place in %d\n", cases, lost, front);
+    /* an old version put back: the later one stays here however many times it is saved after */
+    placed();
+    for (int i = 0; i < 3; i++) { char v[8]; snprintf(v, sizeof v, "n%d", i); with("save", 0, body(1, v)); }
+    put(P("Docs/v.kdbx"), body(1, "n0"));
+    ok(strstr(ask("{\"op\":\"read\"}"), "older") && good(ask("{\"op\":\"good\",\"vault\":\"" VID "\"}")), "an old one, put back");
+    for (int i = 0; i < 10; i++) { char v[8]; snprintf(v, sizeof v, "m%d", i); with("save", 0, body(1, v)); }
+    ok(anywhere(body(1, "n2")) && good(ask("{\"op\":\"read\",\"kept\":true,\"later\":true}")) && out_is(body(1, "n2")), "the later one is still here, and can be opened");
+    ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "m9")), "and the last copy is the one of now");
+    ok(strstr(ask("{\"op\":\"forget\"}"), "\"left\":1") && anywhere(body(1, "n2")), "taking a key away doesn't throw it out: it is said");
+    /* somebody's file with our temporary's name where a new one is going */
+    unsigned t = cand(P("Docs/z.kdbx"), 0);
+    put(P("Docs/z.kdbx.lordos-tmp"), "somebody's");
+    ok(err(with("new", t, body(1, "z")), "exists") && has(P("Docs/z.kdbx.lordos-tmp"), "somebody's"), "isn't removed");
+    /* moving today's vault: the version before it goes with the last ones */
+    fresh();
+    put(P(".local/share/lordos/vault/contrasenas.lvault"), "LORDVLT\x1a today's vault, long enough to be one: ........................................");
+    put(P(".local/share/lordos/vault/contrasenas.lvault.bak"), "LORDVLT\x1a the version before that one, also long enough: ...............................");
+    t = cand(P("Docs/m.lvault"), 0);
+    ok(good(with("new", t, "LORDVLT\x1a today's vault, long enough to be one: ........................................")) && good(check_new(t)) && good(use(t, "lvault", "drop")), "moved");
+    ok(!there(P(".local/share/lordos/vault/contrasenas.lvault")) && !there(P(".local/share/lordos/vault/contrasenas.lvault.bak")) && anywhere("LORDVLT\x1a the version before that one, also long enough: ..............................."), "nothing of it is lost");
+}
+
 /* a change of keys: written beside and read back before it takes the vault's place */
 static void test_stage(void) {
     for (int noswap = 0; noswap < 2; noswap++) {
@@ -160,7 +240,7 @@ static void test_save(void) {
         FILE *f;
         char c[PATH_MAX + 100];
         int n = -1;
-        snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/kept"));
+        snprintf(c, sizeof c, "ls '%s' | wc -l", P(".local/share/lordos/vault/v-" VID "/kept"));
         if ((f = popen(c, "r"))) { if (fscanf(f, "%d", &n) != 1) n = -1; pclose(f); }
         ok(n == VPLACE_KEPT, "the last versions are kept, and no more");
         ok(good(ask("{\"op\":\"read\",\"kept\":true}")) && out_is(body(1, "v5")), "the last copy is the vault as it is now");
@@ -171,7 +251,7 @@ static void test_save(void) {
         ok(good(o) && strstr(o, "\"older\":true"), "an old version put back is noticed");
         put(P("Docs/v.kdbx"), body(1, "new"));
         ok(good(ask("{\"op\":\"read\",\"peek\":true}")) && out_is(body(1, "new")) && strstr(with("save", 0, body(1, "ours")), "changed") && has(P("Docs/v.kdbx"), body(1, "new")), "looking at it isn't knowing it: nothing is written over");
-        ok(!strstr(ask("{\"op\":\"read\"}"), "older") && good(ask("{\"op\":\"good\"}")), "one never seen isn't");
+        ok(!strstr(ask("{\"op\":\"read\"}"), "older") && good(ask("{\"op\":\"good\",\"vault\":\"" VID "\"}")), "one never seen isn't");
         ask("{\"op\":\"read\",\"kept\":true}");
         ok(out_is(body(1, "new")), "and once opened it is the last copy");
         /* another program changed it: nothing is written, and its version is handed over */
@@ -412,6 +492,8 @@ int main(void) {
     test_requests();
     test_save();
     test_stage();
+    test_whose();
+    test_only_copy();
     test_move();
     test_convert();
     test_kills();

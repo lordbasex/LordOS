@@ -17,6 +17,8 @@
 #include "../media/aring.h"
 #include "../keyboard.h"
 #include "../vault/vclient.h"
+#include "../vault/vplace.h"
+#include "../fsops.h"
 #include "../pkg/crypto.h"
 #include "../app/app.h"
 #include "../remote/share.h"
@@ -136,21 +138,47 @@ static double mono_s(void);
 static int send_reply(int fd, uint32_t reqid, int status, const void *data, uint32_t len);
 
 /* picker (powerbox): avisos pendientes de que el usuario elija un archivo */
-typedef struct { int used, save; uint32_t ui, reqid; int fd; char id[48]; } Pick;
+typedef struct { int used, save, place; uint32_t ui, reqid; int fd; char id[48]; } Pick;
 static Pick picks[MAX_PENDING];
+
+int brokersrv_pick_path(const char *path, char *real, size_t n) {
+    char full[PATH_MAX], dir[PATH_MAX];
+    if (!path || path[0] != '/' || snprintf(full, sizeof full, "%s", path) >= (int)sizeof full) return -1;
+    if (!realpath(full, dir)) {
+        char *s = errno == ENOENT ? strrchr(full, '/') : NULL;
+        if (!s || !s[1] || !strcmp(s + 1, "..") || !strcmp(s + 1, ".")) return -1;
+        *s = 0;
+        if (!realpath(full[0] ? full : "/", dir)) return -1;
+        size_t l = strlen(dir);
+        if (snprintf(dir + l, sizeof dir - l, "%s%s", l > 1 ? "/" : "", s + 1) >= (int)(sizeof dir - l)) return -1;
+    }
+    if (fsops_vault(dir) || snprintf(real, n, "%s", dir) >= (int)n) return -1;
+    return 0;
+}
+
+/* the vault's place (BOP_VAULT_PLACE): checked, and told as a number */
+static void place_result(const Pick *p, const char *path) {
+    char j[2 * PATH_MAX];
+    const char *why = NULL;
+    if (!path || !path[0]) { send_reply(p->fd, p->reqid, BST_DENIED, NULL, 0); return; }      /* cancelled */
+    if (vplace_candidate(path, !p->save, &why, j, sizeof j)) send_reply(p->fd, p->reqid, BST_OK, j, (uint32_t)strlen(j));
+    else { if (!why) why = "io"; send_reply(p->fd, p->reqid, BST_ERROR, why, (uint32_t)strlen(why)); }
+}
 
 void brokersrv_pick_result(uint32_t ui, const char *path) {
     if (brokercam_pick_result(ui, path)) return;     /* a camera photo/video save */
     for (int i = 0; i < MAX_PENDING; i++) {
         if (!picks[i].used || picks[i].ui != ui) continue;
         uint32_t reqid = picks[i].reqid;
+        if (picks[i].place) { Pick p = picks[i]; picks[i].used = 0; place_result(&p, path); return; }
         int f = -1;
+        char real[PATH_MAX];
         const char *name = path ? strrchr(path, '/') : NULL;
         name = name ? name + 1 : path;
         if (path && path[0] && restrict_blocks_pkg(picks[i].id, FW_R_NO_FILES)) path = NULL;   /* restricted meanwhile */
         if (path && path[0]) {
             /* lord-server abre el archivo con los permisos del usuario; la app recibe solo el fd */
-            f = open(path, picks[i].save ? (O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC) : (O_RDONLY | O_CLOEXEC), 0644);
+            if (!brokersrv_pick_path(path, real, sizeof real)) f = open(real, picks[i].save ? (O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC) : (O_RDONLY | O_CLOEXEC), 0644);
         }
         if (f >= 0) { send_reply_fd(picks[i].fd, reqid, BST_OK, name, (uint32_t)strlen(name), f); close(f); }
         else send_reply(picks[i].fd, reqid, BST_DENIED, NULL, 0);
@@ -856,6 +884,31 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         int r = vc_fido_attach(name, sizeof name);
         if (r) send_reply(fd, h->reqid, BST_ERROR, r == -1 ? "no-device" : "no-access", r == -1 ? 9 : 9);
         else send_reply(fd, h->reqid, BST_OK, name, (uint32_t)strlen(name));
+        break;
+    }
+    case BOP_VAULT_PLACE: {
+        if (!a->vault) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        if (deny_restricted(fd, h->reqid, a->id, FW_R_NO_FILES)) break;
+        const char *end = payload + h->len, *b = memchr(payload, 0, h->len);
+        b = b ? b + 1 : "";
+        if (!strcmp(payload, "suggested")) {
+            const char *c = b < end ? memchr(b, 0, (size_t)(end - b)) : NULL, *why = NULL;
+            char j[2 * PATH_MAX];
+            if (vplace_suggested(b, c ? c + 1 : "", &why, j, sizeof j)) send_reply(fd, h->reqid, BST_OK, j, (uint32_t)strlen(j));
+            else { if (!why) why = "io"; send_reply(fd, h->reqid, BST_ERROR, why, (uint32_t)strlen(why)); }
+            break;
+        }
+        int save = !strcmp(payload, "save");
+        if (!save && strcmp(payload, "open")) { send_reply(fd, h->reqid, BST_ERROR, "bad-request", 11); break; }
+        for (int i = 0; i < MAX_PENDING; i++) if (!picks[i].used) {
+            picks[i] = (Pick){ .used = 1, .save = save, .place = 1, .ui = next_ui_id(), .reqid = h->reqid, .fd = fd };
+            snprintf(picks[i].id, sizeof picks[i].id, "%s", a->id);
+            char sq[300];
+            json_quote(sq, sizeof sq, b);
+            queue_evt("pick", "{\"reqid\":%u,\"app\":\"%s\",\"save\":%s,\"suggest\":%s}", picks[i].ui, a->id, save ? "true" : "false", sq);
+            return;
+        }
+        send_reply(fd, h->reqid, BST_DENIED, NULL, 0);
         break;
     }
     case BOP_COMPANION:

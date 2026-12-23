@@ -18,6 +18,10 @@
 #include "fw/rules.h"
 #include "media/media_int.h"
 #include "errcode.h"
+#include "fsops.h"
+#include "pkg/crypto.h"
+#include "vault/vplace.h"
+#include <limits.h>
 
 #include "sec/brokerclip.h"
 #include "hands/handsev.h"
@@ -56,7 +60,6 @@ void term_clipboard_wipe(void) {}
 const char *kb_layouts(void) { return "us"; }
 const char *kb_variants(void) { return ""; }
 int kb_group(void) { return 0; }
-void sha256(const void *d, size_t n, uint8_t out[32]) { (void)d; (void)n; memset(out, 0, 32); }
 int vc_fido_attach(char *name, size_t n) { snprintf(name, n, "test key"); return 0; }
 void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)app; (void)payload; (void)len; }
 int brokerkr_resolve(uint32_t prompt, int allow) { (void)prompt; (void)allow; return 0; }
@@ -500,6 +503,37 @@ int main(void) {
     restrict_app("lpk:game", 0);
     snprintf(ph, sizeof ph, "close %d", sid);
     CALLS(BOP_CAMERA, ph);
+
+    /* ---- the Passwords vault (AGENTS.md "Passwords on a .kdbx", K2, K3) ---- */
+    {
+        char real[PATH_MAX], v[900], l[900];
+        snprintf(v, sizeof v, "%s/vault.kdbx", home);
+        snprintf(l, sizeof l, "%s/other-name", home);
+        { int f = open(v, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (f >= 0) { if (write(f, "vault", 5) != 5) fails++; close(f); } }
+        fsops_init(home, "nobody-here");
+        fsops_protect_file(FSOPS_PF_VAULT, v);
+        check(symlink(v, l) == 0, "vault: a link to it");
+        for (int save = 0; save < 2; save++) for (int i = 0; i < 2; i++) {
+            check(call(BOP_PICK, save ? "1\0x.txt" : "0\0x.txt", 7) == 0 && has_event("pick"), "vault: the picker opens");
+            unsigned id = 0;
+            for (int q = 0; q < nevs; q++) { const char *w = strstr(evs[q], "\"reqid\":"); if (strstr(evs[q], "pick") && w) id = (unsigned)strtoul(w + 8, NULL, 10); }
+            brokersrv_pick_result(id, i ? l : v);
+            read_reply();
+            check(got_status == BST_DENIED, "vault: not handed over to an app, picked by its name or through a link");
+        }
+        struct stat st;
+        check(!stat(v, &st) && st.st_size == 5, "vault: and saving over it didn't empty it");
+        snprintf(real, sizeof real, "%s/vault.kdbx.lordos-tmp", home);
+        check(brokersrv_pick_path(real, real, sizeof real) == -1, "vault: nor its temporary");
+        snprintf(real, sizeof real, "%s/new.txt", home);
+        check(!brokersrv_pick_path(real, real, sizeof real) && strstr(real, "/new.txt"), "vault: a new file elsewhere is fine");
+        vplace_init(home, "nobody-here", NULL);
+        check(call(BOP_VAULT_PLACE, "suggested\0Folder\0a.kdbx", 23) && ((got_status == BST_OK && strstr(got, "\"to\":")) || (got_status == BST_ERROR && !strcmp(got, "temp"))), "vault: Passwords gets a number for a place, or why not (a home in /tmp)");
+        check(!strstr(got, home), "vault: and no path");
+        check(call(BOP_VAULT_PLACE, "read\0/etc/passwd", 16) && got_status == BST_ERROR, "vault: nothing else can be asked");
+        check(brokersrv_hands_refuses(BOP_VAULT_PLACE, 1, 1, 0) && !brokersrv_hands_refuses(BOP_VAULT_PLACE, 0, 0, 0), "vault: never on an AI agent's input");
+        fsops_protect_file(FSOPS_PF_VAULT, "");
+    }
 
     /* ---- USB (the FIDO2 key of Passwords) ---- */
     check(call(BOP_VAULT_FIDO, NULL, 0) && got_status == BST_OK && !strcmp(got, "test key"), "usb: the key is attached with the permission");

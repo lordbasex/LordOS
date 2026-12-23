@@ -221,6 +221,7 @@ int vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t e
     }
     if (vault_load_lvault(v, fd, type, f, err, errn)) return -1;
     if (v == &vaults[V_MAIN] && vp_opened(v, err, errn)) { vault_release(v); return -1; }
+    if (v == &vaults[V_MAIN]) vp_good(v);
     vault_event("unlocked", (int)(v - vaults));
     if (v == &vaults[V_LOGIN]) keyring_lock_changed();
     return 0;
@@ -335,16 +336,15 @@ int vault_save(Vault *v) {
     return VF_OK;
 }
 
-int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out, int replace) {
-    if (v->unlocked && !replace) return VF_EEXIST;
-    if (v->unlocked) vault_lock(v);
+int vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out) {
+    if (v->unlocked) return VF_EEXIST;
     VHeader mine = v->h;                          /* the caller's key, for a FIDO2 one: looking at the folder reads the slots there */
     memset(&v->h, 0, sizeof v->h);
     vault_probe(v);
     if (v->placed) return VF_EEXIST;              /* where the person chose: never written over from here (vkdbx.c, vplace.c) */
     /* one that can't be opened just now (its permissions, too many files) is there too */
     struct stat st;
-    if (!replace && (v->exists || !fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)) return VF_EEXIST;
+    if ((v->exists || !fstatat(vault_dirfd, v->file, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)) return VF_EEXIST;
     VHeader h;
     vf_header_new(&h);
     uint8_t *vk = sm_alloc(32);
@@ -394,7 +394,6 @@ typedef struct {
     int fd;
     VKdf kdf;
     char label[64];
-    int replace;
     /* result */
     int err;
     uint8_t secret[32];
@@ -469,14 +468,14 @@ static void fido_done(void) {
         if (fj.kind == FJ_CREATE && fj.purpose == FP_KDBX) kd_create(c, fj.id, v, VS_FIDO2, &f, fj.label, &s);
         else if (fj.kind == FJ_ADD && fj.purpose == FP_KDBX) kd_slot(c, fj.id, v, "slot-add", VS_FIDO2, &f, NULL, fj.label, &s, NULL);
         else if (fj.kind == FJ_CREATE) {
-            if (v->unlocked && !fj.replace) { reply_err(c, fj.id, "exists"); goto out; }
+            if (v->unlocked) { reply_err(c, fj.id, "exists"); goto out; }
             vf_header_free(&v->h);
             memset(&v->h, 0, sizeof v->h);
             v->h.slots[0] = s;
             char rec[48];
             char meta[64];
             snprintf(meta, sizeof meta, "{\"autolock\":300,\"clip\":30}");
-            int r = vault_create(v, VS_FIDO2, &f, &fj.kdf, fj.label, meta, rec, fj.replace);
+            int r = vault_create(v, VS_FIDO2, &f, &fj.kdf, fj.label, meta, rec);
             if (r != VF_OK) { vault_probe(v); reply_err(c, fj.id, vf_strerror(r)); }
             else {
                 VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ks(&b, "recovery", rec); vb_close(&b, '}');
@@ -504,7 +503,6 @@ static int fido_start(Chan *c, uint32_t id, int kind, int vi, const Vj *j, int o
     int a = vi == V_MAIN ? va_armed() : VA_NONE;
     fj.vgen = vaults[vi].gen;
     fj.agen = va_gen();
-    fj.replace = vj_getb(j, o, "replace", 0);
     fj.purpose = (kind == FJ_CREATE ? a == VA_CREATE || a == VA_CONVERT : kind == FJ_UNLOCK ? a >= VA_OPEN : vaults[vi].k != NULL) ? FP_KDBX : FP_PLAIN;
     vj_getsbuf(j, o, "pin", fj.pin, sizeof fj.pin);
     vj_getsbuf(j, o, "label", fj.label, sizeof fj.label);
@@ -621,7 +619,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     /* where the person chose, as a .kdbx (vkdbx.c): the place and the rest were said before ("prepare") */
     int placed = vi == V_MAIN && (va_armed() == VA_CREATE || va_armed() == VA_CONVERT);
     if (!placed || !v->unlocked) vault_probe(v);
-    if (v->exists && va_armed() != VA_CONVERT && (placed || !vj_getb(j, 0, "replace", 0))) { reply_err(c, id, "exists"); return; }
+    if (v->exists && va_armed() != VA_CONVERT) { reply_err(c, id, "exists"); return; }
     char method[16] = "";
     vj_getsbuf(j, 0, "method", method, sizeof method);
     int type = slot_type_of(method);
@@ -662,7 +660,7 @@ static void op_create(Chan *c, uint32_t id, const Vj *j, const VMsg *m) {
     snprintf(meta, sizeof meta, "{\"autolock\":%d,\"clip\":30}", vi == V_MAIN ? 300 : 0);
     char label[64] = "";
     vj_getsbuf(j, 0, "label", label, sizeof label);
-    int r = vault_create(v, type, &f, &kdf, label, meta, vi == V_MAIN ? rec : NULL, vj_getb(j, 0, "replace", 0));
+    int r = vault_create(v, type, &f, &kdf, label, meta, vi == V_MAIN ? rec : NULL);
     factors_free(&F);
     if (r != VF_OK) { reply_err(c, id, vf_strerror(r)); return; }
     VjB b;

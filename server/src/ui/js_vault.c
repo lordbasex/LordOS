@@ -371,6 +371,22 @@ static JSValue fa_fido_attach(JSContext *c, JSValueConst t, int argc, JSValueCon
     return o;
 }
 
+/* lord.vault.place('suggested', folder, name) | ('save', name) | ('open') → { to, … } | null when the person cancels; or
+ * { error }: why the vault can't be there. The system's dialog is drawn by lord-server (BOP_VAULT_PLACE) */
+static JSValue fa_place(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *s[3] = { "", "", "" };
+    char *out = NULL, err[64];
+    for (int i = 0; i < 3 && i < argc; i++) if (JS_IsString(argv[i])) { const char *x = JS_ToCString(c, argv[i]); if (x) s[i] = x; }
+    int r = js_broker_vault_place(s[0], s[1], s[2], &out, err, sizeof err);
+    for (int i = 0; i < 3; i++) if (s[i][0]) JS_FreeCString(c, s[i]);
+    if (r > 0) return JS_NULL;
+    if (r < 0) { JSValue o = JS_NewObject(c); JS_SetPropertyStr(c, o, "error", JS_NewString(c, err)); return o; }
+    JSValue v = JS_ParseJSON(c, out, strlen(out), "<place>");
+    free(out);
+    return v;
+}
+
 static JSValue fa_noop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; return JS_UNDEFINED; }
 
 static const JSCFunctionListEntry vault_app_funcs[] = {
@@ -381,6 +397,7 @@ static const JSCFunctionListEntry vault_app_funcs[] = {
     JS_CFUNC_DEF("pending", 0, fa_pending),
     JS_CFUNC_DEF("lock", 1, fa_lock),
     JS_CFUNC_DEF("fidoAttach", 1, fa_fido_attach),
+    JS_CFUNC_DEF("place", 3, fa_place),
     JS_CFUNC_DEF("promptDone", 2, fa_noop),
 };
 

@@ -229,7 +229,7 @@ void keyring_session_password(const char *pass) {
     if (!strcmp(err, "not-found")) {
         VKdf kdf;
         vf_calibrate(400, &kdf, NULL);               /* login must not wait long */
-        if (vault_create(v, VS_SESSION, &f, &kdf, "", "{\"autolock\":0}", NULL, 0) == VF_OK) {
+        if (vault_create(v, VS_SESSION, &f, &kdf, "", "{\"autolock\":0}", NULL) == VF_OK) {
             fprintf(stderr, "lord-vault: session keyring created\n");
             keyring_lock_changed();
         }

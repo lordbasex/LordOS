@@ -2,9 +2,10 @@
  * .kdbx"): opening, saving, merging and converting, and the ways to open of kways.h.
  *
  * lord-vault opens no folder but its own: the file's bytes come from lord-server as a descriptor, and go to it, already
- * encrypted, in a memory file (vplace.h), over a socket only the two of them have. In our own folder lord-vault keeps three
- * things: a copy of the wrapped keys ("ways"), changes that couldn't be saved yet, encrypted with the vault's own key
- * ("pending.kdbx"), and Mail's private keys, which never go in the .kdbx ("mail-<id>.lvault"; K7 wasn't approved). */
+ * encrypted, in a memory file (vplace.h), over a socket only the two of them have. In our own folder each vault has one of its
+ * own, v-<id>, with a copy of its wrapped keys ("ways"), its changes that couldn't be saved yet, encrypted with its own key
+ * ("pending….kdbx"), and its last versions ("kept", lord-server's). Mail's private keys never go in the .kdbx: they are in
+ * "mail-<id>.lvault" (K7 wasn't approved). */
 #ifndef LORD_VAULT_VKDBX_H
 #define LORD_VAULT_VKDBX_H
 
@@ -46,6 +47,7 @@ int  kd_proved(Vault *v);                                  /* the person showed 
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
 /* unlock while it is open: another vault, another program's password, or going back to the one before. 1: answered */
 int  kd_unlock_armed(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
+void vp_good(Vault *v);                                    /* an .lvault in a place of the person's, opened: whose it is */
 void kd_place_event(const char *op, const char *state);    /* "place-changed", "place-state" */
 void kd_status(VjB *b, Vault *v);                          /* members of the status, in the vault's object */
 

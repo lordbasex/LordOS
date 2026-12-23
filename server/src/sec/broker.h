@@ -93,6 +93,10 @@ enum BrokerOp {
                          * "paste\0h" | "check\0h\0rule" | "caps" | "usable" | "use\0verb\0fields\0rid\0json" (+ files): the one
                          * use of the fields named, through the CLOSED table of secret/secuse_app.c. Events come back as
                          * "secret" {h, what, chars, caps}. See sec/brokersecret.c, docs/TEXT-INPUT-SECRET.md */
+    BOP_VAULT_PLACE,    /* (Passwords only) where its vault goes, chosen by the person in the system's dialog: payload
+                         * "suggested\0folder\0name" (no dialog: a folder of its own in the home) | "save\0name" | "open" → JSON
+                         * {"to":n,"folder","name",…}: a number, never a path or a descriptor (vault/vplace.h); an error is why
+                         * that place can't be. Refused on an AI agent's input. AGENTS.md "Passwords on a .kdbx", K2 */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -124,6 +128,9 @@ int  brokersrv_count(void);
 /* The app on broker fd `fd` was spawned with a channel to lord-vault (system Passwords app): it may
  * use BOP_VAULT_FIDO. */
 void brokersrv_set_vault(int fd, unsigned tag);
+/* What the person picked, as it can be opened for an app: its real path (a new file: its folder's, and its name). 0, or -1: it
+ * can't be followed, or it is the Passwords vault, which is no other app's (K3) */
+int  brokersrv_pick_path(const char *path, char *real, size_t n);
 /* The app on broker fd `fd` is a system package (assets/sysapps, verified by app_package_dir): it
  * keeps the keyring owner and lord-maild access it had in-process. */
 void brokersrv_set_system(int fd);

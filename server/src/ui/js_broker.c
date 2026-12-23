@@ -376,6 +376,22 @@ int js_broker_vault_fido(char *name, size_t n, char *err, size_t en) {
     return -1;
 }
 
+int js_broker_vault_place(const char *kind, const char *a, const char *b, char **out, char *err, size_t en) {
+    char pl[1200];
+    int n = snprintf(pl, sizeof pl, "%s%c%s%c%s", kind, 0, a, 0, b), st = BST_ERROR;
+    uint32_t len = 0;
+    *out = NULL;
+    snprintf(err, en, "io");
+    if (n < 0 || n >= (int)sizeof pl || rpc(BOP_VAULT_PLACE, pl, (uint32_t)n, &st, out, &len)) return -1;
+    if (st == BST_OK && *out) return 0;
+    int r = -1;
+    if (st == BST_DENIED && !len) r = 1;
+    else if (len && *out) snprintf(err, en, "%s", st == BST_DENIED ? "restricted" : *out);
+    free(*out);
+    *out = NULL;
+    return r;
+}
+
 /* ---- lord.broker: pedir un permiso (aviso del sistema) y marcar un dispositivo en uso ---- */
 
 /* RPC que recibe un fd por SCM_RIGHTS (powerbox). Devuelve el fd, o -1; name el nombre elegido. */
