@@ -182,8 +182,8 @@ struct GpuTex {
 /* What is on screen (or on its way): a BO of the gbm_surface or an app's dmabuf. */
 typedef struct {
     int kind;                           /* 0 nothing, 1 GBM BO, 2 direct scanout */
-    struct gbm_bo *bo;
-    uint32_t fb, handles[4];
+    struct gbm_bo *bo;                  /* 1: the surface's; 2: the app's dmabuf imported (gpu_scanout_tear), ours to destroy */
+    uint32_t fb;
     void (*done)(void *);
     void *data;
 } Shown;
@@ -225,6 +225,8 @@ static struct {
     PFNEGLQUERYDMABUFFORMATSEXTPROC query_formats;
     PFNEGLQUERYDMABUFMODIFIERSEXTPROC query_modifiers;
     long frames, scanouts, torn;        /* torn: direct scanouts flipped asynchronously (tearing-control) */
+    int noscan;                         /* a kind of buffer the driver refused to show directly (scan_refused): composed */
+    GpuDmabuf noscan_d;                 /* its size, format, modifier, stride and offset */
     char render_node[64];               /* where Mesa renders (on the Pi 5: v3d, not vc4) */
     unsigned gen;                       /* this context's generation (0 = none) */
     int scissor;                        /* the buffer-age scissor: LORD_GPU_SCISSOR=1 and EGL_EXT_buffer_age */
@@ -406,11 +408,7 @@ static void release(GOut *o, Shown *s) {
     if (s->kind == 1 && s->bo) gbm_surface_release_buffer(o->gs, s->bo);
     if (s->kind == 2) {
         kms_rm_fb(G.k, s->fb);
-        for (int i = 0; i < 4; i++) {
-            int dup = 0;
-            for (int j = 0; j < i; j++) if (s->handles[j] == s->handles[i]) dup = 1;
-            if (!dup) kms_close_handle(G.k, s->handles[i]);
-        }
+        if (s->bo) gbm_bo_destroy(s->bo);       /* Mesa closes the GEM handle once its textures are gone too */
         if (s->done) s->done(s->data);
     }
     memset(s, 0, sizeof *s);
@@ -452,9 +450,16 @@ static uint32_t fb_for_bo(struct gbm_bo *bo) {
     return fb;
 }
 
+/* On failure (-1) nothing of next is kept and its done is not called: an app's buffer stays the caller's (calling it
+ * too released the buffer twice, and glibc aborted lord-server on the double free: #573). */
 static int present(GOut *o, Shown next) {
     if (o->first) {
-        if (kms_set_fb(o->k, next.fb)) { fprintf(stderr, "gpu: SETCRTC failed (%s)\n", strerror(errno)); release(o, &next); return -1; }
+        if (kms_set_fb(o->k, next.fb)) {
+            fprintf(stderr, "gpu: SETCRTC failed (%s)\n", strerror(errno));
+            next.done = NULL;
+            release(o, &next);
+            return -1;
+        }
         o->first = 0;
         release(o, &o->front);
         o->front = next;
@@ -462,9 +467,12 @@ static int present(GOut *o, Shown next) {
     }
     o->pending = next;
     if (kms_flip_fb(o->k, next.fb, o)) {
-        fprintf(stderr, "gpu: page flip failed (%s)\n", strerror(errno));
+        int e = errno;
+        fprintf(stderr, "gpu: page flip failed (%s)\n", strerror(e));
         memset(&o->pending, 0, sizeof o->pending);
+        next.done = NULL;
         release(o, &next);
+        errno = e;
         return -1;
     }
     return 0;
@@ -2296,42 +2304,76 @@ int gpu_frame(int out, const Canvas *scene, Rect dmg, void (*draw_layer)(int lay
 }
 /* ---- direct scanout ---- */
 
+/* The driver refused this buffer on the plane (step: what, e: why). Others like it are composed from now on, for as long
+ * as this context lives, instead of being tried, and maybe a modeset with them, on every frame. A refusal that isn't
+ * about the buffer (no DRM master, a flip still going, no memory) is forgotten: the next frame tries again. */
+static void scan_refused(const GpuDmabuf *d, const char *step, int e) {
+    if (e == EACCES || e == EPERM || e == EBUSY || e == ENOMEM || e == EMFILE || e == ENFILE) { dbg("scanout: %s failed (%s)", step, strerror(e)); return; }
+    fprintf(stderr, "gpu: direct scanout refused by the driver (%s: %s; %dx%d %08x mod %llx stride %u): composed instead\n", step, strerror(e),
+            d->width, d->height, d->fourcc, (unsigned long long)d->modifier, d->stride[0]);
+    G.noscan = 1;
+    G.noscan_d = *d;
+}
+
+static int scan_was_refused(const GpuDmabuf *d) {
+    const GpuDmabuf *n = &G.noscan_d;
+    return G.noscan && n->width == d->width && n->height == d->height && n->fourcc == d->fourcc && n->modifier == d->modifier &&
+           n->stride[0] == d->stride[0] && n->offset[0] == d->offset[0];
+}
+
 int gpu_can_scanout(const GpuDmabuf *d, int w, int h) {
     /* and that the primary plane accepts the modifier (vc4: linear only; not v3d's UIF) */
-    return G.on && d->width == w && d->height == h && d->nplanes == 1 &&
+    return G.on && !scan_was_refused(d) && d->width == w && d->height == h && d->nplanes == 1 &&
            (d->fourcc == DRM_FORMAT_XRGB8888 || d->fourcc == DRM_FORMAT_ARGB8888) &&
            kms_scanout_ok(G.k, DRM_FORMAT_XRGB8888, d->modifier);
+}
+
+/* The dmabuf as a BO of the card's GBM device, for its GEM handle. Through Mesa, never with our own PRIME ioctl: GBM and
+ * EGL work on this same DRM file, where the kernel has one handle per buffer, not counted, so the handle an ioctl
+ * gives is the one Mesa's texture of that buffer uses, and closing it when the buffer left the screen took it from
+ * Mesa. The next frame that drew that texture named a handle that was gone: Intel's drivers (crocus, iris) abort() when
+ * the kernel refuses a batch, which ended the session (#573), others drop the frame. And the number was given to the next
+ * buffer, which Mesa then took for the old one. gbm_bo_import shares Mesa's own reference count. */
+static struct gbm_bo *scan_import(const GpuDmabuf *d) {
+    if (d->nplanes != 1) { errno = EINVAL; return NULL; }
+    if (d->modifier == DRM_FORMAT_MOD_INVALID && !d->offset[0]) {
+        struct gbm_import_fd_data f = { .fd = d->fd[0], .width = (uint32_t)d->width, .height = (uint32_t)d->height,
+                                        .stride = d->stride[0], .format = d->fourcc };
+        return gbm_bo_import(G.gbm, GBM_BO_IMPORT_FD, &f, GBM_BO_USE_SCANOUT);
+    }
+    struct gbm_import_fd_modifier_data m = { .width = (uint32_t)d->width, .height = (uint32_t)d->height, .format = d->fourcc,
+                                             .num_fds = 1, .fds = { d->fd[0], -1, -1, -1 }, .strides = { (int)d->stride[0] },
+                                             .offsets = { (int)d->offset[0] }, .modifier = d->modifier };
+    return gbm_bo_import(G.gbm, GBM_BO_IMPORT_FD_MODIFIER, &m, GBM_BO_USE_SCANOUT);
 }
 
 int gpu_scanout_tear(const GpuDmabuf *d, void (*done)(void *), void *data, int tear) {
     GOut *o = &G.out[0];                /* one display only (wl_try_scanout) */
     if (!G.on || !o->used || o->first) return -1;
-    Shown s = { .kind = 2, .done = done, .data = data };
-    for (int i = 0; i < d->nplanes; i++)
-        if (kms_prime_import(G.k, d->fd[i], &s.handles[i])) {
-            for (int j = 0; j < i; j++) kms_close_handle(G.k, s.handles[j]);
-            dbg("scanout: PRIME import failed (%s)", strerror(errno));
-            return -1;
-        }
+    errno = 0;
+    Shown s = { .kind = 2, .bo = scan_import(d), .done = done, .data = data };
+    if (!s.bo) { scan_refused(d, "import", errno); return -1; }
+    uint32_t handles[4] = { gbm_bo_get_handle_for_plane(s.bo, 0).u32 };
+    if (!handles[0] || handles[0] == UINT32_MAX) { gbm_bo_destroy(s.bo); scan_refused(d, "handle", EINVAL); return -1; }
     /* ARGB on the primary plane is shown as XRGB (the output has nothing below it) */
     uint32_t fourcc = d->fourcc == DRM_FORMAT_ARGB8888 ? DRM_FORMAT_XRGB8888 : d->fourcc;
-    if (kms_add_fb2(G.k, (uint32_t)d->width, (uint32_t)d->height, fourcc, s.handles, d->stride, d->offset, d->modifier, &s.fb)) {
-        dbg("scanout: ADDFB2 failed (%s)", strerror(errno));
-        s.done = NULL;
-        s.kind = 2;
-        release(o, &s);
+    if (kms_add_fb2(G.k, (uint32_t)d->width, (uint32_t)d->height, fourcc, handles, d->stride, d->offset, d->modifier, &s.fb)) {
+        int e = errno;
+        gbm_bo_destroy(s.bo);
+        scan_refused(d, "ADDFB2", e);
         return -1;
     }
+    o->k->async_next = tear;            /* (kms_flip_fb: only when the driver can, and back at vblank if it refuses) */
+    int r = present(o, s);
+    o->k->async_next = 0;
+    if (r) { scan_refused(d, "page flip", errno); return -1; }
     G.scanouts++;
     total_scanouts++;
     gsc_reset(&o->sc);                  /* the UI changed with nothing composed */
     o->sc_busy = 1;
     if (G.debug && (G.scanouts == 1 || G.scanouts % 300 == 0)) dbg("direct scanout: %ld frames (composed %ld)", G.scanouts, G.frames);
-    o->k->async_next = tear;            /* (kms_flip_fb: only when the driver can, and back at vblank if it refuses) */
-    int r = present(o, s);
-    o->k->async_next = 0;
     if (tear && o->k->flip_async && !G.torn++ && G.debug) dbg("direct scanout: asynchronous page flips (tearing-control async)");
-    return r;
+    return 0;
 }
 
 int gpu_scanout(const GpuDmabuf *d, void (*done)(void *), void *data) { return gpu_scanout_tear(d, done, data, 0); }

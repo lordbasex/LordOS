@@ -664,19 +664,6 @@ int kms_add_fb2(Kms *k, uint32_t w, uint32_t h, uint32_t fourcc, const uint32_t 
 
 void kms_rm_fb(Kms *k, uint32_t fb) { if (fb) xioctl(k->fd, DRM_IOCTL_MODE_RMFB, &fb); }
 
-int kms_prime_import(Kms *k, int dmabuf_fd, uint32_t *handle) {
-    struct drm_prime_handle p = { .fd = dmabuf_fd };
-    if (xioctl(k->fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &p)) return -1;
-    *handle = p.handle;
-    return 0;
-}
-
-void kms_close_handle(Kms *k, uint32_t handle) {
-    if (!handle) return;
-    struct drm_gem_close c = { .handle = handle };
-    xioctl(k->fd, DRM_IOCTL_GEM_CLOSE, &c);
-}
-
 int kms_set_fb(Kms *k, uint32_t fb) {
     struct drm_mode_crtc set = {
         .crtc_id = k->crtc_id, .fb_id = fb,

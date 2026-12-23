@@ -74,13 +74,11 @@ void kms_dispatch_heads(Kms **heads, int n);
  * kms_close turns its CRTC off and leaves the fd open. 0 if it shows. */
 int  kms_head_open(Kms *k, int fd, uint32_t conn_id, const struct drm_mode_modeinfo *mode);
 
-/* Framebuffer from GEM handles of the KMS fd (a GBM BO, or an imported dmabuf). With modifier
+/* Framebuffer from GEM handles of the KMS fd (a GBM BO, or a dmabuf GBM imported). With modifier
  * != DRM_FORMAT_MOD_INVALID, DRM_MODE_FB_MODIFIERS is used. 0 on success. */
 int  kms_add_fb2(Kms *k, uint32_t w, uint32_t h, uint32_t fourcc, const uint32_t handles[4],
                  const uint32_t pitches[4], const uint32_t offsets[4], uint64_t modifier, uint32_t *fb);
 void kms_rm_fb(Kms *k, uint32_t fb);
-int  kms_prime_import(Kms *k, int dmabuf_fd, uint32_t *handle);    /* dmabuf → GEM handle */
-void kms_close_handle(Kms *k, uint32_t handle);
 /* First modeset with our own framebuffer, and page flip to one (data comes back in on_flip). */
 int  kms_set_fb(Kms *k, uint32_t fb);
 int  kms_flip_fb(Kms *k, uint32_t fb, void *data);
