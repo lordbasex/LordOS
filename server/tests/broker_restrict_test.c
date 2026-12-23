@@ -561,10 +561,19 @@ int main(void) {
         snprintf(pick_, sizeof pick_, "%s/link", rh);
         check(!symlink(victim, pick_) && (f = brokersrv_open_picked(pick_, 0)) >= 0, "picked: a link that was there is followed to the file it names");
         close(f);
+        f = brokersrv_open_picked(pick_, 1);
+        check(f < 0 && !stat(victim, &st) && st.st_size == 8, "picked: but saving doesn't follow it, and the file it names keeps its text");
+        if (f >= 0) close(f);
         snprintf(pick_, sizeof pick_, "%s/.config", rh); mkdir(pick_, 0700);
         snprintf(pick_, sizeof pick_, "%s/.config/autostart", rh); mkdir(pick_, 0700);
         snprintf(pick_, sizeof pick_, "%s/.config/autostart/x.desktop", rh);
         check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: a protected place isn't written");
+        /* the same with ~/.config moved elsewhere and a link left in its place */
+        snprintf(dir, sizeof dir, "%s/.config", rh); snprintf(vdir, sizeof vdir, "%s/moved-config", rh);
+        check(!rename(dir, vdir) && !symlink(vdir, dir), "picked: (~/.config behind a link)");
+        check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by the name it goes by");
+        snprintf(pick_, sizeof pick_, "%s/moved-config/autostart/x.desktop", rh);
+        check(brokersrv_open_picked(pick_, 1) == -1 && stat(pick_, &st), "picked: nor by its real one");
     }
 
     /* ---- USB (the FIDO2 key of Passwords) ---- */

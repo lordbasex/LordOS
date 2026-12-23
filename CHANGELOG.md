@@ -31,7 +31,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   opening, and the app got another file, or LordOS emptied it. Now it is opened without following a link and without
   emptying it, checked to be a regular file at that very path, and only then emptied; a FIFO or a device put there no
   longer holds the desktop. Places no app may write (startup, the Passwords vaults' folder…) aren't written through the
-  dialog either. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
+  dialog either, also when their folder is behind a link, and saving over a link is refused. The same for the photos and videos an app saves from the camera (`brokersrv_open_picked`;
   `build/broker-restrict-test`).
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or

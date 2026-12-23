@@ -144,6 +144,9 @@ int brokersrv_open_picked(const char *path, int save) {
     char full[PATH_MAX], real[PATH_MAX], at[64], now[PATH_MAX];
     struct stat st;
     if (!path || path[0] != '/' || snprintf(full, sizeof full, "%s", path) >= (int)sizeof full) return -1;
+    /* saving never follows a link in the file's own place: which one the person picked and which was put there since can't be
+     * told apart here. Reading does: files behind links are opened every day, and nothing is lost */
+    if (save && !lstat(full, &st) && S_ISLNK(st.st_mode)) return -1;
     if (!realpath(full, real)) {                 /* a new file: its folder, and the name typed */
         char *s = save && errno == ENOENT ? strrchr(full, '/') : NULL;
         if (!s || !s[1] || !strcmp(s + 1, ".") || !strcmp(s + 1, "..") || !lstat(full, &st)) return -1;
@@ -152,7 +155,7 @@ int brokersrv_open_picked(const char *path, int save) {
         size_t l = strlen(real);
         if (snprintf(real + l, sizeof real - l, "%s%s", l > 1 ? "/" : "", s + 1) >= (int)(sizeof real - l)) return -1;
     }
-    if (save && fsops_protected(real)) return -1;             /* what lord.fs doesn't write for anybody, the vault's folder included */
+    if (save && fsops_protected_resolved(real)) return -1;    /* what lord.fs doesn't write for anybody, also with ~/.config or another folder behind a link */
     /* no link followed at the end, nothing emptied yet, and a FIFO or a device put there doesn't hold the desktop */
     int f = open(real, (save ? O_WRONLY | O_CREAT : O_RDONLY) | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC, 0644);
     if (f < 0) return -1;
