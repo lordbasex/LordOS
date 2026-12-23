@@ -174,7 +174,14 @@ programs, but Linux gives no way to forbid it to all of them.
 `server/src/vault/luks2.{c,h}` (in development; no program links it yet) is the reader and writer of 6.1. It works on a
 descriptor or on callbacks, and never on a path. Tests: `build/luks2-test` (vectors, damaged and unsupported headers, a
 cut at every write), `tests/luks2_cryptsetup.sh` (both ways against `cryptsetup`), `build/luks2-sandbox-test` (under
-`lord-vault`'s sandbox: no new system call) and `build/luks2-fuzz`. What writing it showed:
+`lord-vault`'s sandbox: no new system call) and `build/luks2-fuzz`.
+
+Tried by hand on 2026-12-23 in a Debian 13 VM (cryptsetup 2.7.5, systemd 257): a file of ours, with 512 and with 4096-byte
+sectors, mapped by `cryptsetup` and by a table made only from our answer, with the same data after changing its slots;
+and a software FIDO2 key, with and without PIN, enrolled by systemd and opened by us, and the other way round. A real
+YubiKey has not been tried.
+
+What writing it showed:
 
 - **Three numbers, not two, for root.** With 4096-byte sectors the `dm-crypt` table needs `sector_size:4096`; with 512 it
   doesn't have it. Ours can be made with either; a `cryptsetup` file can have either.
