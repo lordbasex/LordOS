@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Treu-los",
   "settings.section.security": "Seguretat",
   "crypto.err.no-key": "Aquest compte no té clau a Contrasenyes.",
+  "crypto.err.key-lost": "La clau d’aquest compte ha perdut la part privada. Obre-la a Contrasenyes → Claus de correu per veure com recuperar-la.",
   "crypto.err.locked": "Contrasenyes està bloquejat: desbloquegeu-lo i torneu-ho a provar.",
   "crypto.err.no-vault": "Configureu primer Contrasenyes: les claus es guarden allà.",
   "crypto.err.not-for-me": "Aquest missatge no es va xifrar per a la vostra clau.",

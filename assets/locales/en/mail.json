@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Remove Them",
   "settings.section.security": "Security",
   "crypto.err.no-key": "This account has no key in Passwords.",
+  "crypto.err.key-lost": "The key of this account lost its private part. Open it in Passwords → Mail keys to see how to get it back.",
   "crypto.err.locked": "Passwords is locked: unlock it and try again.",
   "crypto.err.no-vault": "Set up Passwords first: the keys are kept there.",
   "crypto.err.not-for-me": "This message was not encrypted for your key.",

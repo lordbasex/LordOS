@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Les retirer",
   "settings.section.security": "Sécurité",
   "crypto.err.no-key": "Ce compte n'a pas de clé dans Mots de passe.",
+  "crypto.err.key-lost": "La clé de ce compte a perdu sa partie privée. Ouvrez-la dans Mots de passe → Clés de courrier pour voir comment la récupérer.",
   "crypto.err.locked": "Mots de passe est verrouillé : déverrouillez et réessayez.",
   "crypto.err.no-vault": "Configurez d'abord Mots de passe : les clés y sont gardées.",
   "crypto.err.not-for-me": "Ce message n'a pas été chiffré pour votre clé.",

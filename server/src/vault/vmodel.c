@@ -309,6 +309,7 @@ static void hexs(VjB *b, const uint8_t *p, size_t n) {
     vb_str(b, h);
 }
 
+/* reveal: 0 hidden fields as "has", 1 with their value (never one of Mail's private keys), 2 everything: the vault's own file */
 static void fields_json(VjB *b, const VEntry *e, int reveal) {
     vb_key(b, "f");
     vb_open(b, '[');
@@ -319,7 +320,7 @@ static void fields_json(VjB *b, const VEntry *e, int reveal) {
         vb_ks(b, "k", f->k);
         vb_ks(b, "t", f->t);
         if (f->l) vb_ks(b, "l", f->l);
-        if (e->mailkey && f->k && !strcmp(f->k, "private_key")) vb_kb(b, "has", 1);     /* never its value (mailkeys.c) */
+        if (reveal < 2 && e->mailkey && f->k && !strcmp(f->k, "private_key")) vb_kb(b, "has", f->v && f->v[0]);     /* never its value (mailkeys.c) */
         else if (reveal || !hidden_type(f->t)) vb_ks(b, "v", f->v);
         else vb_kb(b, "has", f->v && f->v[0]);
         vb_close(b, '}');
@@ -381,7 +382,7 @@ char *vm_dump(const VModel *m, size_t *len) {
         vb_sep(&b);
         vb_open(&b, '{');
         entry_common(&b, e);
-        fields_json(&b, e, 1);
+        fields_json(&b, e, 2);
         atts_json(&b, e, 1);
         vb_key(&b, "hist"); vb_raw(&b, e->hist ? e->hist : "[]");
         if (e->x) { vb_key(&b, "x"); vb_raw(&b, e->x); }
@@ -465,6 +466,11 @@ static const char *subtitle(const VEntry *e, char *tmp, size_t n) {
     return "";
 }
 
+int vm_mailkey_lost(const VEntry *e) {
+    const char *k = e->mailkey ? vm_field(e, "private_key") : "";
+    return e->mailkey && (!k || !k[0]);
+}
+
 void vm_list_json(VjB *b, const VModel *m) {
     vb_open(b, '[');
     char tmp[64];
@@ -489,6 +495,7 @@ void vm_list_json(VjB *b, const VModel *m) {
         if (e->rotate) vb_kn(b, "rotate", e->rotate);
         if (vm_field_type(e, "totp")) vb_kb(b, "totp", 1);
         if (e->natt) vb_kn(b, "natt", e->natt);
+        if (vm_mailkey_lost(e)) vb_kb(b, "keyLost", 1);
         const char *exp = vm_field(e, "expiry");
         if (exp && exp[0]) vb_ks(b, "exp", exp);
         if (e->ntags) tags_json(b, e);

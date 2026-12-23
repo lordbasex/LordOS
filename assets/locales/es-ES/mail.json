@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Quitarlos",
   "settings.section.security": "Seguridad",
   "crypto.err.no-key": "Esta cuenta no tiene clave en Contraseñas.",
+  "crypto.err.key-lost": "La clave de esta cuenta ha perdido su parte privada. Ábrela en Contraseñas → Claves de correo para ver cómo recuperarla.",
   "crypto.err.locked": "Contraseñas está bloqueado: desbloquéalo y prueba de nuevo.",
   "crypto.err.no-vault": "Primero configura Contraseñas: las claves se guardan ahí.",
   "crypto.err.not-for-me": "Este mensaje no se cifró para tu clave.",

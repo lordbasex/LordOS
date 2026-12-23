@@ -663,6 +663,7 @@
   "crypto.removeMissing": "Entfernen",
   "settings.section.security": "Sicherheit",
   "crypto.err.no-key": "Dieses Konto hat keinen Schlüssel in Passwörter.",
+  "crypto.err.key-lost": "Der Schlüssel dieses Kontos hat seinen privaten Teil verloren. Öffne ihn unter Passwörter → E-Mail-Schlüssel, um zu sehen, wie du ihn zurückbekommst.",
   "crypto.err.locked": "Passwörter ist gesperrt: entsperren und erneut versuchen.",
   "crypto.err.no-vault": "Richten Sie zuerst Passwörter ein: dort liegen die Schlüssel.",
   "crypto.err.not-for-me": "Diese Nachricht wurde nicht für Ihren Schlüssel verschlüsselt.",
