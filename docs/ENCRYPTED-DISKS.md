@@ -757,12 +757,13 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 
 On 2026-12-23, in a throwaway virtual machine (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 
-- `tests/safe_e2e.sh`: RESULT_E2E. Killed after each step and at closing, the key counted in all the memory, all the refusals with root asked directly too
+- `tests/safe_e2e.sh`: 209 checks, 0 failed. Killed after each step and at closing, the key counted in all the memory, all the refusals with root asked directly too
   (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe, wrong numbers, `/etc/passwd`, a block device), the
   ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to open, Passwords, the software security
   key with and without a PIN and plugged in late, and closing by itself after 5 minutes.
 - A session on the machine's screen, with its keyboard and mouse: New Safe in Files, the recovery key and its group typed back, eject, a wrong
-  password and the right one, the open safe's file dragged to a folder (refused), Passwords in its own process making, closing and
+  password and the right one, the open safe's file dragged to a folder (refused), the file moved by another program and another put at
+  its path (the open one still closed on lock, as chosen for it), Passwords in its own process making, closing and
   opening one with the password it keeps, the screen's lock with "closes on lock", and signing out.
 - `tests/safe_marker_e2e.sh`: 26 of 26, and its control 24 of 24 on an ordinary disk: there the same steps leave the marks in the
   settings, the tags, the comments, the clipboard's history and the log.
