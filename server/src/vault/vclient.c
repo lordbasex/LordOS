@@ -2,7 +2,6 @@
 #include "vclient.h"
 #include "vwire.h"
 #include "fidodev.h"
-#include "../fsops.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -224,7 +223,6 @@ int vc_start(void) {
     struct stat st;
     if (fstat(dfd, &st) || st.st_uid != getuid()) { close(dfd); return -1; }
     fchmod(dfd, 0700);
-    fsops_vault_open(dfd);                      /* what lord-vault will write in: protected from lord.fs from before it starts */
     int sv[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) { close(dfd); return -1; }
     posix_spawn_file_actions_t fa;
