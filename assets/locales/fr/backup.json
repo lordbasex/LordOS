@@ -18,6 +18,8 @@
     "one": "{count} machine était en cours d’exécution : ses disques dans cette sauvegarde sont ceux de la précédente",
     "other": "{count} machines étaient en cours d’exécution : leurs disques dans cette sauvegarde sont ceux de la précédente"
   },
+  "safeOpen": "{name} : ouvert, non copié. Dernière copie : {when}",
+  "safeOpenNever": "{name} : ouvert, jamais copié. Fermez-le pour qu’il soit dans la prochaine sauvegarde.",
   "todayAt": "aujourd’hui à {time}",
   "now": "Sauvegarder maintenant",
   "pause": "Suspendre",

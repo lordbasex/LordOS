@@ -222,6 +222,7 @@ void fsops_set_in_use(int (*fn)(const char *real)) { in_use = fn; }
 static int (*waits)(const char *real);
 void fsops_set_waiting(int (*fn)(const char *real)) { waits = fn; }
 int fsops_waiting(const char *real) { return waits && waits(real); }
+int fsops_in_use(const char *real) { return in_use && in_use(real); }
 static int held(const char *real, char *err, size_t errlen) { if (!in_use || !in_use(real)) return 0; seterrno(err, errlen, errno = EBUSY); return 1; }
 
 int fsops_rename(const char *from, const char *to, char *err, size_t errlen) {

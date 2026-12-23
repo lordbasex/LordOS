@@ -18,6 +18,8 @@
     "one": "{count} maskin var igång: dess diskar i den här säkerhetskopian är från den förra",
     "other": "{count} maskiner var igång: deras diskar i den här säkerhetskopian är från den förra"
   },
+  "safeOpen": "{name}: öppet, inte kopierat. Senaste kopia: {when}",
+  "safeOpenNever": "{name}: öppet, aldrig kopierat. Stäng det så att det kommer med i nästa säkerhetskopia.",
   "todayAt": "i dag kl. {time}",
   "now": "Säkerhetskopiera nu",
   "pause": "Pausa",

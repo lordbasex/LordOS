@@ -36,11 +36,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
     Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36
     languages.
+  - **Backups:** an open safe isn't copied, as it is a disk in use, nor one that is opened while it is being copied; it is known by its
+    file's device and inode, never by its path. The page and `lordos-backup status` say which ones and since when ("Papers: open, not copied
+    since Tuesday 10:00"), in all languages. Its last copy stays in every new backup, so deleting the old ones doesn't lose it. Restoring never
+    replaces an open safe: the restored one goes next to it. A closed one is restored byte for byte, with its holes.
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
 ### Fixed
 
+- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
+  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
+  destination still stores the full size (its format has no holes), but what is restored from it has them again.
+- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
+  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
+  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
+- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
+  large file has its name without all its data.
+- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file

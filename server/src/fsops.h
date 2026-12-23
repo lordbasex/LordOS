@@ -37,6 +37,7 @@ void fsops_set_in_use(int (*fn)(const char *real));
 /* a path nothing is written to for now (a safe whose disk is full, safe/safewait.h): fsops_resolve_target answers -3 */
 void fsops_set_waiting(int (*fn)(const char *real));
 int  fsops_waiting(const char *real);
+int  fsops_in_use(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);

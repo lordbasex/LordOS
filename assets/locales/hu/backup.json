@@ -18,6 +18,8 @@
     "one": "{count} gép futott: a lemezei ebben a mentésben az előzőből származnak",
     "other": "{count} gép futott: a lemezeik ebben a mentésben az előzőből származnak"
   },
+  "safeOpen": "{name}: nyitva, nem készült róla másolat. Utolsó másolat: {when}",
+  "safeOpenNever": "{name}: nyitva, még soha nem készült róla másolat. Zárd be, hogy bekerüljön a következő mentésbe.",
   "todayAt": "ma {time}-kor",
   "now": "Mentés most",
   "pause": "Szüneteltetés",

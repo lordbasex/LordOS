@@ -18,6 +18,7 @@
 #include "vmmeta.h"
 #include "crypt.h"
 #include "../fsops.h"
+#include "../safe/safelist.h"
 #include "../sec/json.h"
 #include "../vm/machine.h"
 
@@ -38,6 +39,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -82,6 +84,8 @@ static struct {
     time_t when;
     char id[BK_ID_LEN];
     char vm_names[BK_VM_NAMES][BK_VM_NAME];    /* running machines whose disks were carried over */
+    int nsafes;                                 /* open safes that weren't copied */
+    struct { char name[BK_VM_NAME]; time_t copied; } safes[BK_SAFES];
 } last;
 /* pending restore / delete */
 static struct { int pending; char id[BK_ID_LEN], *rels[BK_RESTORE_MAX], suffix[80], to[PATH_MAX]; int nrels, replace; } rjob;
@@ -129,6 +133,13 @@ static int hold_running_machine(BkRun *r, const char *rel) {
     char dir[PATH_MAX];
     if ((size_t)snprintf(dir, sizeof dir, "%s/%.*s", r->home, (int)n, rel) >= sizeof dir) return 0;
     return vm_dir_active(dir, lordvm_pid_alive);
+}
+
+/* an open safe is known by its file's device and inode (safe/safelist.h, from /sys), never by its path */
+static int open_safe(BkRun *r, dev_t dev, ino_t ino) {
+    (void)r;
+    SafeId id = { major(dev), minor(dev), ino };
+    return safelist_find(&id, NULL);
 }
 
 static void emit(void) { if (efd >= 0) { uint64_t one = 1; if (write(efd, &one, sizeof one) < 0) { /* full: a notification is already pending */ } } }
@@ -369,6 +380,7 @@ static void do_snapshot(void) {
     run.key = dest_enc && have_key ? key : NULL;
     run.checkpoint = checkpoint;
     run.hold = hold_running_machine;
+    run.in_use = open_safe;
     run.progress = progress;
     run.vm_meta = bk_vm_meta;           /* machine.json: "backup": false and the name (docs/VIRTUALIZATION.md 6.14) */
     state = S_RUNNING;
@@ -410,6 +422,11 @@ static void do_snapshot(void) {
     last.vm_left_out = run.vm_left_out;
     last.vm_nnames = run.vm_nnames;
     memcpy(last.vm_names, run.vm_busy_names, sizeof last.vm_names);
+    last.nsafes = run.safes_open < BK_SAFES ? (int)run.safes_open : BK_SAFES;
+    for (int i = 0; i < last.nsafes; i++) {
+        snprintf(last.safes[i].name, sizeof last.safes[i].name, "%s", run.safes[i].name);
+        last.safes[i].copied = run.safes[i].copied;
+    }
     snprintf(last.id, sizeof last.id, "%s", r == 0 ? run.id : "");
     /* the log's level comes from its words (lordlog_level): "errors" only when there were some */
     char errs[48] = "";
@@ -659,7 +676,8 @@ void backup_dispatch(void (*fn)(const char *json)) {
 char *backup_status_json(void) {
     if (!started) return NULL;
     pthread_mutex_lock(&mu);
-    static char qf[1100], qe[600], qd[PATH_MAX * 2], qr[600], qn[BK_VM_NAMES * (BK_VM_NAME * 6 + 4) + 4];
+    static char qf[1100], qe[600], qd[PATH_MAX * 2], qr[600], qn[BK_VM_NAMES * (BK_VM_NAME * 6 + 4) + 4],
+                qs[BK_SAFES * (BK_VM_NAME * 6 + 48) + 4];
     json_quote(qf, sizeof qf, cur_file);
     {   /* last.machinesBusyNames: the names are clean UTF-8 (engine.c); json_quote escapes the rest */
         size_t o = 0;
@@ -670,6 +688,17 @@ char *backup_status_json(void) {
         }
         qn[o++] = ']';
         qn[o] = 0;
+    }
+    {   /* last.safesOpen: [{ name, copied }] (names clean, as above) */
+        size_t o = 0;
+        qs[o++] = '[';
+        for (int i = 0; i < last.nsafes; i++) {
+            o += (size_t)snprintf(qs + o, sizeof qs - o, "%s{\"name\":", i ? "," : "");
+            o += json_quote(qs + o, sizeof qs - o - 2, last.safes[i].name);
+            o += (size_t)snprintf(qs + o, sizeof qs - o, ",\"copied\":%lld}", (long long)last.safes[i].copied);
+        }
+        qs[o++] = ']';
+        qs[o] = 0;
     }
     json_quote(qe, sizeof qe, last_error);
     json_quote(qd, sizeof qd, cfg.dest);
@@ -691,7 +720,7 @@ char *backup_status_json(void) {
         qfail[o++] = ']';
         qfail[o] = 0;
     }
-    size_t cap = 2048 + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qc) + strlen(qfail);
+    size_t cap = 2048 + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
     char *s = malloc(cap);
     if (!s) { pthread_mutex_unlock(&mu); return NULL; }
     struct stat st;
@@ -704,7 +733,7 @@ char *backup_status_json(void) {
              "\"next\":%lld,\"lastOk\":%lld,"
              "\"progress\":{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":%s},"
              "\"last\":{\"when\":%lld,\"ok\":%d,\"id\":\"%s\",\"files\":%llu,\"copied\":%llu,\"linked\":%llu,\"bytes\":%llu,\"errors\":%llu,\"secs\":%.1f,\"error\":%s,"
-             "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu},"
+             "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
              "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
              "\"encryption\":true,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
@@ -714,7 +743,7 @@ char *backup_status_json(void) {
              (unsigned long long)run.total_bytes, (unsigned long long)run.copied, (unsigned long long)run.linked, qf,
              (long long)last.when, last.ok, last.id, (unsigned long long)last.files, (unsigned long long)last.copied,
              (unsigned long long)last.linked, (unsigned long long)last.bytes, (unsigned long long)last.errors, last.secs, qe,
-             (unsigned long long)last.vm_busy, qn, (unsigned long long)last.vm_left_out,
+             (unsigned long long)last.vm_busy, qn, (unsigned long long)last.vm_left_out, qs,
              rres.done ? "true" : "false", rres.ok ? "true" : "false", rres.id, (unsigned long long)rres.files, (unsigned long long)rres.kept,
              (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, qr,
              rres.count, rres.index, qc, rres.nfailed, qfail,

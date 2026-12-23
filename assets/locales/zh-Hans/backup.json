@@ -17,6 +17,8 @@
   "machinesBusy": {
     "other": "{count} 台虚拟机正在运行：此备份中它们的磁盘来自上一次备份"
   },
+  "safeOpen": "{name}：已打开，未复制。上次复制：{when}",
+  "safeOpenNever": "{name}：已打开，从未复制过。请将其关闭，以便下次备份包含它。",
   "todayAt": "今天 {time}",
   "now": "立即备份",
   "pause": "暂停",

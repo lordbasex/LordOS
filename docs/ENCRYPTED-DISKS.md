@@ -319,12 +319,16 @@ it should be open only for as long as the work takes.
 
 ## 9. Backups, cloud and space
 
-- **LordOS Backups:** a closed safe is copied as a file, and **whole, at its full size, every time it changed**: Backups
-  keeps unchanged files as hard links and doesn't compare blocks or keep holes (section 16.10). A 20 GB safe with 1 GB
-  inside takes 20 GB of each backup after a day on which it was opened. This has to be solved before stage 1 ships: at
-  the least keep the holes; the split format below solves the rest. An open one is left
-  for the next run, because a copy of a disk in use may be broken. The contents of an open safe (`/media/…`) are not in
-  the backup, which the person must know: Backups' page lists "Papers.safe: open, not copied since Tuesday".
+- **LordOS Backups, a closed safe:** copied as a file when it changed, and opening it is enough to change it. The copy takes **what the
+  safe holds, not its full size** (holes are kept). On a backup disk with Btrfs or XFS, not encrypted, it takes only what changed. On ext4,
+  the recommended one, a safe with 1 GB inside takes 1 GB more in each backup after it was opened. On an **encrypted** destination it takes its
+  full size each time, 20 GB for a 20 GB safe, and so it does on exFAT and FAT32. [BACKUP-CHANGES.md](BACKUP-CHANGES.md) proposes how to
+  store only what changed there too: it needs a new kind of file in the backups, so it isn't built.
+- **LordOS Backups, an open one:** never copied, because a copy of a disk in use may be broken. One opened while it is being copied counts as
+  open. It is known by its file's device and inode (17.3), never by its path. Its last copy goes on being part of each new backup, or deleting
+  the old ones would lose it, and the page says it: "Papers: open, not copied since Tuesday 10:00", or that there is no copy yet. The next
+  backup after it is closed copies it. The contents of an open safe (`/media/…`) are never in the backup.
+- **Restoring a safe** gives the same file, with its holes. An open safe is never replaced, even when asked to: the restored one goes next to it.
 - **Cloud:** each change uploads the whole file. Files says so when a safe is made in, or moved to, a cloud folder. A
   split format like macOS's sparse bundle solves it and is a later stage.
 - **The disk under it is full:** the safe says it can hold 20 GB but the disk has 1. Writing then fails, and programs that
@@ -617,9 +621,22 @@ restic on the closed file, 2 GB with 1.5 GB inside:
 | 10 MB in 100 places | 243 MB |
 | 10 MB in 2,560 places of 4 KB | 1,366 MB |
 
-**LordOS Backups doesn't work like restic.** `server/src/backup/engine.c` links unchanged files and copies changed ones whole.
-Opening a safe is enough to change its date, and a copy made the way the engine does filled the holes: a file of 50 MB on
-disk became 2,049 MB. (Read in the code and tried with the same reads and writes, not with Backups itself.)
+**LordOS Backups doesn't work like restic:** it links unchanged files and copies changed ones whole. Measured with its own engine, a file of
+2 GB with 50 MB in it (this is where stage 0 had only read the code):
+
+| | Before | Now |
+|---|---|---|
+| First copy, ext4 | 2,048 MB, 1.9 s | 50 MB, 0.1 s |
+| 4 KB changed inside: one more copy | 2,048 MB | 50 MB; Btrfs and XFS: 4 KB |
+| Restored | 2,048 MB | 50 MB |
+| Encrypted destination | 2,048 MB | 2,048 MB; restored, 50 MB |
+
+And a real safe of 2 GB that held 566 MB, after 10 MB more were written inside: 573 MB on ext4, 10 MB on Btrfs, 11 MB on XFS, 2,048 MB on exFAT.
+
+**Power cuts** (`tests/backup_powercut.sh`, a virtual machine stopped with no warning, ext4 on both sides, no write cache): 10 in the middle of a
+backup and 10 in the middle of a restore. Every backup in the list was whole, the next one went on from what was left, and no restored file looked
+finished without being so. The same with the engine's `fsync` taken out: in one of 8, a restored safe had its size and its date and not its data,
+and the next restore took it for done.
 
 ### 16.11 Other things found
 
@@ -808,6 +825,9 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
 | `build/safe-list-test`, `build/brokersafe-test`, `tests/safe_native_test.mjs` | what is open and what is hidden in logs; Passwords' calls; the contract of `sdk/safenative.js` |
 | `tests/safe_e2e.sh` | all of it with a real kernel. As root, **only in a throwaway virtual machine**: `make -C server build/safe-e2e` first |
+| `build/backup-safes-test` | Backups: holes; a safe open before, opened during and at the very end of its copy; restoring over an open one; killed at every step |
+| `tests/backup_safes_e2e.sh` | the same with real safes and Backups' own thread, on ext4, Btrfs, XFS and exFAT. As root, only in a throwaway virtual machine |
+| `tests/backup_powercut.sh` | the machine cut off in the middle of backups and restores |
 | `tests/safe_marker_e2e.sh` | a real session, with a control: a unique name and text used by the apps from an open safe, and looked for in the home, the logs, `/tmp` and `/run/user` |
 
 ### 17.8 What was tried
