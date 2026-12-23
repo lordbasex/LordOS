@@ -298,6 +298,7 @@ static int push(VModel *m, VEntry *e) {
 }
 
 int vm_load(VModel *m, const char *json, size_t len) {
+    unsigned failed = sm_failures();
     vm_init(m);
     Vj j;
     if (vj_parse(&j, json, len) || vj_type(&j, 0) != VJ_OBJ) { vj_free(&j); return -1; }
@@ -317,6 +318,7 @@ int vm_load(VModel *m, const char *json, size_t len) {
         }
     }
     vj_free(&j);
+    if (failed != sm_failures()) { vm_free(m); return -1; }     /* an id or a mark that couldn't be read */
     return 0;
 }
 
@@ -329,6 +331,7 @@ static void hexs(VjB *b, const uint8_t *p, size_t n) {
     vb_str(b, h);
 }
 
+/* reveal: 0 hidden fields as "has", 1 with their value (never one of Mail's private keys), 2 everything: the vault's own file */
 static void fields_json(VjB *b, const VEntry *e, int reveal) {
     vb_key(b, "f");
     vb_open(b, '[');
@@ -339,7 +342,7 @@ static void fields_json(VjB *b, const VEntry *e, int reveal) {
         vb_ks(b, "k", f->k);
         vb_ks(b, "t", f->t);
         if (f->l) vb_ks(b, "l", f->l);
-        if (e->mailkey && f->k && !strcmp(f->k, "private_key")) vb_kb(b, "has", 1);     /* never its value (mailkeys.c) */
+        if (reveal < 2 && e->mailkey && f->k && !strcmp(f->k, "private_key")) vb_kb(b, "has", f->v && f->v[0]);     /* never its value (mailkeys.c) */
         else if (reveal || !hidden_type(f->t)) vb_ks(b, "v", f->v);
         else vb_kb(b, "has", f->v && f->v[0]);
         vb_close(b, '}');
@@ -401,7 +404,7 @@ char *vm_dump(const VModel *m, size_t *len) {
         vb_sep(&b);
         vb_open(&b, '{');
         entry_common(&b, e);
-        fields_json(&b, e, 1);
+        fields_json(&b, e, 2);
         atts_json(&b, e, 1);
         vb_key(&b, "hist"); vb_raw(&b, e->hist ? e->hist : "[]");
         if (e->x) { vb_key(&b, "x"); vb_raw(&b, e->x); }
@@ -701,7 +704,9 @@ static int add_history(VEntry *e, const VEntry *old, int64_t now) {
 int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t errn) {
     if (vj_type(j, tok) != VJ_OBJ) { snprintf(err, errn, "bad-entry"); return -1; }
     char id[40] = "";
+    unsigned failed = sm_failures();
     vj_getsbuf(j, tok, "id", id, sizeof id);
+    if (failed != sm_failures()) { snprintf(err, errn, "memory"); return -1; }
     int idx = id[0] ? vm_index(m, id) : -1;
     if (id[0] && idx < 0 && !valid_id(id)) { snprintf(err, errn, "bad-id"); return -1; }
     VEntry *old = idx >= 0 ? m->e[idx] : NULL;
@@ -726,7 +731,7 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         }
         if (!str_eq(vm_field(e, "password"), vm_field(old, "password"))) e->pwch = now;
         vm_refresh(e);
-        if (bad || !marks_right(e)) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }      /* the one there is untouched */
+        if (bad || !marks_right(e) || failed != sm_failures()) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }      /* the one there is untouched */
         /* attachments: kept (they are added and removed with their own requests) */
         e->att = old->att; e->natt = old->natt;
         old->att = NULL; old->natt = 0;
@@ -740,7 +745,7 @@ int vm_upsert(VModel *m, const Vj *j, int tok, VEntry **out, char *err, size_t e
         e->trash = 0;
         e->hist = sm_strdup("[]");
         vm_refresh(e);
-        if (!e->hist || !marks_right(e) || push(m, e)) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }
+        if (!e->hist || !marks_right(e) || failed != sm_failures() || push(m, e)) { vm_entry_free(e); snprintf(err, errn, "memory"); return -1; }
     }
     m->dirty = 1;
     if (out) *out = e;

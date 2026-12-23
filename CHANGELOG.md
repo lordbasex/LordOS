@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail's private keys are really saved in Passwords.** The vault's file was written without them: the rule that never
+  shows a private key was also applied to the file itself. A key made or imported worked until Passwords was locked, and
+  then only its public part was left. Every version from 0.8.10-beta to 0.8.10.3-beta has the bug. **Keys kept with those
+  versions can't be brought back from the vault**: import them again from the file you exported (the same key takes the
+  place of the one that was lost), or make new ones and send people the new public key. Mail now says that there is no
+  key, instead of failing without saying why (`fields_json` in `vault/vmodel.c`, `vault/mailkeys.c`; `build/vault-test`,
+  `build/vault-e2e`).
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read

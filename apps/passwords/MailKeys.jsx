@@ -19,6 +19,7 @@ export const isMailKey = (e) => e && e.cat === 'mailkeys' && !!mk(e);
 // lord-vault's and lord-mailpriv's reasons, in words
 function keyError(code) {
   const known = ['bad-pass', 'need-pass', 'malformed', 'unsupported', 'bad-key', 'locked', 'helper', 'busy', 'write'];
+  if (code === 'no-key') return t('mail.crypto.err.no-key');
   return known.includes(code) ? t(`passwords.mailkeys.err.${code}`) : errorText(code);
 }
 

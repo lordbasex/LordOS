@@ -495,12 +495,37 @@ static void test_timing(void) {
     check(t > 250 && t < 2000, "unlock within range (0.25–2 s)");
 }
 
+/* Mail's private keys: written in the vault's file, and in nothing else */
+static void test_mailkey(void) {
+    static const char v[] = "{\"v\":1,\"entries\":[{\"id\":\"00000000000000000000000000000002\",\"cat\":\"mailkeys\",\"title\":\"Ana\","
+                            "\"f\":[{\"k\":\"public_key\",\"t\":\"multiline\",\"v\":\"PUB\"},{\"k\":\"private_key\",\"t\":\"hidden\",\"v\":\"PRIVATE BYTES\"}],\"x\":{\"mk\":{\"kind\":\"pgp\"}}}]}";
+    VModel m, n;
+    size_t l = 0;
+    check(!vm_load(&m, v, strlen(v)) && m.n == 1 && m.e[0]->mailkey, "mail key: loaded");
+    char *s = vm_dump(&m, &l);
+    check(s && !vm_load(&n, s, l) && n.n == 1 && n.e[0]->mailkey && vm_field(n.e[0], "private_key") && !strcmp(vm_field(n.e[0], "private_key"), "PRIVATE BYTES"),
+       "mail key: still there after the vault is written and opened again");
+    sm_free(s);
+    VjB b;
+    vb_init(&b);
+    vm_entry_json(&b, n.e[0], 1, 1);
+    check(b.p && !strstr(b.p, "PRIVATE BYTES") && strstr(b.p, "PUB"), "mail key: never shown, not even revealed");
+    vb_free(&b);
+    vb_init(&b);
+    vm_list_json(&b, &n);
+    check(b.p && !strstr(b.p, "PRIVATE BYTES"), "mail key: nor in the list");
+    vb_free(&b);
+    vm_free(&m);
+    vm_free(&n);
+}
+
 int main(void) {
     sm_harden_process();
     test_json();
     test_format();
     test_save();
     test_model();
+    test_mailkey();
     test_totp();
     test_gen();
     test_wire();
