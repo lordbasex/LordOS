@@ -15,8 +15,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **The Passwords vaults' folder is protected also when it is reached through a link.** With `~/.local`, `~/.local/share` or
   the folder itself moved to another disk and a link left in its place, Files and the other apps could rename, move or
   delete the encrypted vault there, or write over it: the check compared the path with the link's name. They couldn't read
-  what is in it without its password. The real folder is found at the start and refused the same (`server/src/fsops.c`;
-  `build/fsops-test`).
+  what is in it without its password. Now the folder is
+  recognised by what it is (device and inode) wherever the link leads at that moment, so a disk connected later or a link
+  changed while running count too, and the folder the Passwords helper has open stays protected (`server/src/fsops.c`,
+  `vault/vclient.c`; `build/fsops-test`).
 - **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
   its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
   of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
