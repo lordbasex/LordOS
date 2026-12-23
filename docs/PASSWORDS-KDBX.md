@@ -1,9 +1,9 @@
-# Passwords on a KeePass file (design)
+# Passwords on a KeePass file
 
-**Status: a proposal, asked for by the maintainer on 2026-12-23, for a version after 0.8.10.3. Built so far: the KDBX
-4.1 writer (`server/src/vault/kdbxw.c`) and its tests, used by nothing yet. Passwords still keeps its `.lvault`
-([PASSWORDS.md](PASSWORDS.md)).** Where this file and `AGENTS.md` differ, `AGENTS.md` wins; nothing in section 11
-exists until it is approved and recorded there.
+**Status: built, in development for a version after 0.8.10.3, and not released.** The maintainer approved K1 to K6 and K9 on
+2026-12-23 (`AGENTS.md`, "Passwords on a `.kdbx`"); not K7, so Mail's private keys stay out of the file, and safes (K8) come
+later. Not tried yet with a real security key ([PASSWORDS-YUBIKEY-TEST.md](PASSWORDS-YUBIKEY-TEST.md)). Where this file and
+`AGENTS.md` differ, `AGENTS.md` wins. What was tried, and with what result, is in section 13.
 
 What was asked: the vault is a standard KeePass file (`.kdbx`); Passwords asks where to keep it; a vault can be moved to
 any folder later; and today's vault can be turned into a `.kdbx` and moved.
@@ -528,6 +528,7 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 | Power cuts while saving without a pause (`cuts.py`): the disk copied as it is at 200 random instants, without flushing it, on each of ext4, FAT32, exFAT and Btrfs; each copy mounted and opened | 800 of 800 open, with every item answered as saved before the cut (84,000 looked for) |
 | The same on FAT32 **before the fix**: the name was synced and not the file again | 192 of the first copies had an empty vault |
 | Passwords and `keepassxc-cli` saving the same file in turns and at once (`turns.py`), 240 rounds | 320 items, none lost |
+| `lord-vault`, `lord-server` or both killed while saving (`kills.py`), 45 times | 168 answered as saved, none lost; the file opens each time |
 | By hand: first run, moving to a stick, unplugged with changes, the same item changed on both sides, the password changed there with Passwords open and locked, a security key (software) added, used and taken off, converting a vault made by 0.8.10.3's own `lord-vault`, going back, opening another file, the last copy | as section 7 to 9 say |
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
 | Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
