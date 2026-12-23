@@ -884,7 +884,35 @@ static JSValue f_catalog_shot(JSContext *c, JSValueConst t, int argc, JSValueCon
     return r == 1 ? JS_NewString(c, path) : JS_NULL;
 }
 
+/* lord.themes.keepCarry(text) → bool, lord.themes.carried() → the text: what the windows carry over a change of style
+ * (sdk/themecarrymodel.js): it lives here because the JavaScript context goes away, and only here, because it has the text of
+ * files (docs/ENCRYPTED-DISKS.md section 7). "" empties it. LordOS's own code only (no rule in jst_policy) */
+#define CARRY_CAP (32u << 20)
+static char *carry;
+static size_t carry_n;
+static JSValue f_keep_carry(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t n = 0;
+    const char *s = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    char *k = s && n && n <= CARRY_CAP ? malloc(n + 1) : NULL;
+    int ok = s && (!n || k);
+    if (k) memcpy(k, s, n + 1);
+    if (s) JS_FreeCString(c, s);
+    if (ok) {
+        if (carry) { explicit_bzero(carry, carry_n); free(carry); }
+        carry = k;
+        carry_n = k ? n : 0;
+    }
+    return JS_NewBool(c, ok);
+}
+static JSValue f_carried(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return JS_NewStringLen(c, carry ? carry : "", carry_n);
+}
+
 static const JSCFunctionListEntry user_funcs[] = {
+    JS_CFUNC_DEF("keepCarry", 1, f_keep_carry),
+    JS_CFUNC_DEF("carried", 0, f_carried),
     JS_CFUNC_DEF("install", 1, f_install),
     JS_CFUNC_DEF("installJob", 1, f_install_job),
     JS_CFUNC_DEF("installFromCatalog", 1, f_install_catalog),

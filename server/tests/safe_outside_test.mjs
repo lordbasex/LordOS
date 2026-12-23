@@ -1,0 +1,43 @@
+// node tests/safe_outside_test.mjs — every place of the desktop's JavaScript that writes to the disk is known, and is one of:
+//   gated   what names a safe's folder is left out (sdk/insafe.js), or the write is refused
+//   asked   the person asked for that file, there: Save, Export
+//   none    it can't have a file's name or content
+// (docs/ENCRYPTED-DISKS.md section 7 has the table, the C side's too). A write that isn't here fails: say which it is.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const WHERE = {
+  gated: {
+    'sdk/settings.js': 'settingsText', 'sdk/index.js': 'settingsText', 'sdk/clipboard.js': 'toSave()', 'sdk/spotlight.js': 'withoutSafes', 'apps/files/ops.js': 'withoutSafes', 'apps/player/library.js': 'withoutSafes',
+  },
+  asked: ['sdk/safesheets.jsx', 'apps/logs/index.jsx', 'apps/logs/hands.jsx', 'apps/databases/console.jsx', 'apps/editor/index.jsx', 'apps/sysinfo/index.jsx', 'apps/sysinfo/performance.jsx', 'apps/passwords/Lock.jsx', 'apps/machines/logs.jsx',
+    'apps/disks/resize.jsx', 'apps/files/index.jsx', 'apps/notes/store.js', 'apps/settings/HandsSkills.jsx', 'apps/settings/PersonalVoice.jsx', 'apps/imager/platform.js', 'apps/terminal/ClaudeBar.jsx'],
+  none: ['sdk/fs.js', 'sdk/cloudcheck.js', 'sdk/cloudmock.js', 'sdk/describe.js', 'sdk/voicemanager.js', 'sdk/sentinela.js', 'apps/settings/Cloud.jsx', 'apps/machines/store.js', 'apps/machines/settingswin.jsx', 'apps/machines/meta.js', 'apps/machines/logos.js', 'apps/mail/store.js', 'apps/mail/prefs.js'],
+};
+// a call that writes: lord.fs.write(Async), the clipboard's store, the settings
+const WRITES = /\b(?:fs\.write(?:Async)?|saveStore|writeStore|settings\.save)\s*\(/;
+const files = [];
+const walk = (d) => { for (const n of readdirSync(root + d)) { const p = `${d}/${n}`; if (statSync(root + p).isDirectory()) walk(p); else if (/\.jsx?$/.test(n)) files.push(p); } };
+walk('sdk'); walk('apps');
+let bad = 0, n = 0;
+const say = (t) => { bad++; console.log(`FAIL ${t}`); };
+const known = new Set([...Object.keys(WHERE.gated), ...WHERE.asked, ...WHERE.none]);
+for (const f of files) {
+  const text = readFileSync(root + f, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+  if (!WRITES.test(text)) { if (known.has(f)) say(`${f} writes nothing any more: take it out of the list`); continue; }
+  n++;
+  if (!known.has(f)) { say(`${f} writes to the disk and isn't in the list: can it have the name or the content of a file inside a safe?`); continue; }
+  const gate = WHERE.gated[f];
+  if (gate) for (const l of text.split('\n')) if (WRITES.test(l) && !/^(export )?(const|function) /.test(l.trim()) && !l.includes(gate) && !l.includes('items: []') && !/writeStore\(|saveStore\(name|fs\.write\(`\$\{DIR\}/.test(l) && !/save\(text/.test(l)) say(`${f}: a write without ${gate}: ${l.trim().slice(0, 120)}`);
+}
+// and what isn't a write of its own: the windows that come back, what the clipboard keeps, thumbnails, the log
+const has = (f, s, why) => { n++; if (!readFileSync(root + f, 'utf8').includes(s)) say(`${f}: ${why}`); };
+has('sdk/sessionrestore.jsx', 'safes.names(args)', 'the saved windows name nothing inside a safe');
+has('sdk/index.js', 'namesSafe(w.args)', 'nor the ones a change of style opens again');
+has('sdk/index.js', 'lord.themes.keepCarry(', 'what they carry stays in lord-server');
+has('sdk/clipboard.js', '!safeIsOpen()', 'a picture copied while a safe is open is not saved');
+has('server/src/media/media.c', 'safelist_inside(real)', 'no thumbnail');
+has('server/src/lordlog.c', 'safehide(', 'no name in the logs');
+console.log(bad ? `safe-outside-test: ${bad} FAILED` : `safe-outside-test: ok (${n} places)`);
+process.exit(bad ? 1 : 0);

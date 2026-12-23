@@ -205,7 +205,7 @@ if command -v bindfs >/dev/null; then
     rmdir /media/$U/fuse
 else echo "      skipped: bindfs"; fi
 if command -v exportfs >/dev/null; then
-    exportfs -o rw,insecure,no_subtree_check 127.0.0.1:$H 2>/dev/null; mkdir -p /media/$U/nfs
+    exportfs -o rw,insecure,no_subtree_check,no_root_squash 127.0.0.1:$H 2>/dev/null; mkdir -p /media/$U/nfs
     if timeout 40 mount -t nfs 127.0.0.1:$H /media/$U/nfs 2>/dev/null; then
         has "on a network share" "$(try /media/$U/nfs/Papers.safe)" '"code":"place"'
         has "root, by itself, too" "$(e $U "root|old~16777216~$N~$(id_of /media/$U/nfs/Papers.safe)~/media/$U/nfs/Papers.safe")" "ERR safe.place"

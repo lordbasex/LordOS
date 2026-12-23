@@ -18,7 +18,7 @@ export const STANDIN_MARK = 'LordOS safe stand-in: nothing in it is encrypted';
 const CODE = ['7KQ2M', 'XW4TB', '9HRF3', 'C8VNZ', 'P5D1J', 'G6YSE', '2TKMA', 'R4BXQ'];
 
 export function createSafeStandin({ say, secret, files, root, timer = setTimeout } = {}) {
-  const made = new Map(), open = new Map(), running = new Map();
+  const made = new Map(), open = new Map(), running = new Map(), ever = new Set();
   const k = { speed: 1, touchMs: 1500, busy: {}, vaultLocked: false, fail: null, plugged: true };
   let next = 1, turn = 0, touched = null;
   const send = (id, what, data) => say(id, what, data ? JSON.stringify(data) : undefined);
@@ -56,11 +56,12 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
   // the way that proves it: a password of the right length, the recovery key (47 or 40 characters), the key
   const right = (s, way, h) => (way === 'password' ? s.passwords.includes(chars(h)) : way === 'recovery' ? [47, 40].includes(chars(h)) : way === 'key' ? s.keys.length > 0 : false);
   const mountOf = (path) => `${root()}/${safeName(path)}`;
-  const enter = (path) => { const mount = mountOf(path); files.folder(mount); open.set(path, mount); return mount; };
+  const enter = (path) => { const mount = mountOf(path); files.folder(mount); ever.add(mount); open.set(path, mount); return mount; };
   const leave = (path) => { open.delete(path); };
 
   const safe = {
     list: () => [...open].map(([path, mount]) => ({ path, mount, readOnly: false })),
+    folders: () => [...ever].map((path) => ({ path, open: [...open.values()].includes(path) })),
     info: (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
     create: (path, json, fields) => {
       const a = JSON.parse(json);

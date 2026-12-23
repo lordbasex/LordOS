@@ -160,6 +160,33 @@ export function sidebarSafes(known, safes, exists = () => true) {
 export const safeAt = (safes, dir) => Object.keys(safes || {}).find((p) => isOpenState(safes[p]) && safes[p].mount && within(String(dir || ''), safes[p].mount)) || null;
 export const openAmong = (safes, paths) => Object.keys(safes || {}).filter((p) => isOpenState(safes[p]) && (paths || []).some((x) => within(p, x)));
 
+// ---- what is inside isn't written outside (section 7; insafe.js) ----
+// Does a text have the path of one of the folders in it, as a path or in a file: address? "/media/ana/Papers 2" isn't in
+// "/media/ana/Papers".
+const inText = (s, f) => {
+  for (const p of [f, encodeURI(f)]) for (let i = s.indexOf(p); i >= 0; i = s.indexOf(p, i + 1)) { const c = s[i + p.length]; if (c === undefined || '/"\'\n\r\t\0#?<>|'.includes(c)) return true; }
+  return false;
+};
+// folders: the paths. v: anything JSON has; deep, keys included
+export function namesAny(folders, v) {
+  if (typeof v === 'string') return folders.some((f) => f && inText(v, f));
+  if (Array.isArray(v)) return v.some((x) => namesAny(folders, x));
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => namesAny(folders, k) || namesAny(folders, x));
+  return false;
+}
+// The same value without it: a list loses the whole item that names one (its other members say what it was called), an
+// object the member or the key that does. The very same value when there is nothing to leave out.
+export function withoutNames(folders, v) {
+  if (!v || typeof v !== 'object' || !namesAny(folders, v)) return typeof v === 'string' && namesAny(folders, v) ? '' : v;
+  if (Array.isArray(v)) return v.filter((x) => !namesAny(folders, x));
+  const out = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (namesAny(folders, k) || (typeof x === 'string' && namesAny(folders, x))) continue;
+    out[k] = withoutNames(folders, x);
+  }
+  return out;
+}
+
 // ---- when it closes by itself (section 4.3) ----
 // signout and turning off always; sleep on at first; the screen's lock and a time without use, a choice per safe.
 export const IDLE_CHOICES = Object.freeze([0, 5, 15, 60]);      // minutes; 0: never

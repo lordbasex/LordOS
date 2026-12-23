@@ -1,9 +1,9 @@
 // safenative.js — the native calls of safes, in one place and with no import (docs/ENCRYPTED-DISKS.md part A). This file
-// is the whole contract of `lord.safe`, which DOES NOT EXIST yet: the exceptions S1 to S5 of that document are
-// approved (AGENTS.md, 2026-12-23) and nobody has written it. Without it safesAvailable() is false and nothing of safes
+// is the whole contract of `lord.safe`, written in server/src/ui/js_safe.c and
+// js_brokersafe.c (AGENTS.md, 2026-12-23: S1 to S5). Without it safesAvailable() is false and nothing of safes
 // shows anywhere: no menu row, no icon, no text. The rules are safemodel.js's; the sheets safesheets.jsx.
 //
-// ---- the natives (CALLS below, checked by server/tests/safes_files_scene.mjs) ----
+// ---- the natives (CALLS below, checked by server/tests/safe_native_test.mjs) ----
 //
 // `lord.safe` lives in the desktop's own context only: never in an isolated app, never through the broker, and out of a
 // community theme's `lord`. path: a .safe file of the person's. json: a string, one JSON object with the members listed
@@ -13,6 +13,8 @@
 // given back: it is made to be shown, once, by `create` and `newRecovery`.
 //
 //   list()                        → [{ path, mount, readOnly }]   the open safes of this session, at most 8
+//   folders()                     → [{ path, open }]   every folder a safe has opened on since the session began, at most 64: what
+//                                       names one is written nowhere outside (insafe.js)
 //   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
@@ -68,6 +70,7 @@
 const PROOF = ['proofPassword', 'proofRecovery', 'proofPin'];
 export const CALLS = Object.freeze({
   list: { sync: true },
+  folders: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },

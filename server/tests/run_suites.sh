@@ -356,6 +356,8 @@ EOF
     if have node; then run "folder-kinds-test (sdk/folderkinds.js + folderglyphs.js, the special folders' glyphs, #303)" node tests/folder_kinds_test.mjs; fi
     if have node; then run "files-scrollmemo-test (apps/files/scrollmemo.js, each tab's scroll per place, #407)" node tests/files_scrollmemo_test.mjs; fi
     if have node; then run "files-sidebar-model-test (apps/files/sidebarmodel.js, Favorites order/hide/reorder, #303)" node tests/files_sidebar_model_test.mjs; fi
+    # every place that writes to the disk: none with what is inside a safe
+    if have node; then run "safe-outside-test (docs/ENCRYPTED-DISKS.md section 7: what is inside a safe isn't written outside)" node tests/safe_outside_test.mjs; fi
     if have node; then run "safe-model-test (sdk/safemodel.js, safes: names, places, states, the sidebar, closing, ways, errors)" node tests/safe_model_test.mjs; fi
     if have node; then run "files-split-model-test (apps/files/splitmodel.js, the split view: two panes, swap, F3/Tab/F5/F6, copy/move to the other pane)" node tests/files_split_model_test.mjs; fi
     if have node; then run "trash-menu-model-test (sdk/trashmenumodel.js, the Trash's quick menu, #303)" node tests/trash_menu_model_test.mjs; fi

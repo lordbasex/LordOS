@@ -32,6 +32,7 @@ import { ContextMenu } from './contextmenu.jsx';
 import { stepSel, scrollFor, hoverGate, rowWindow, quickPanelSpot } from './clipboardpanelmodel.js';
 import { addSnippet, updateSnippet, removeSnippet, moveSnippet, matchSnippet, parseSnippets, serializeSnippets, nameFor, SNIPPET_MAX_COUNT, SNIPPET_MAX_BYTES } from './snippetsmodel.js';
 import * as fs from './fs.js';
+import { safeIsOpen, namesSafe } from './insafe.js';
 
 const DIR = '.local/share/lordos/clipboard';
 const FILE = `${DIR}/history.json`;
@@ -88,12 +89,16 @@ function prune(list) {
   return out;
 }
 
+// what goes to the disk: not what was copied while a safe was open (it may have come from inside one, whatever program copied
+// it: it stays in this session's history), nor what names one
+const toSave = () => clipboardHistory.get().filter((x) => !x.brief && !namesSafe(x));
+
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
     if (!conf().save) return;
-    try { writeStore('history.json', JSON.stringify({ version: 1, items: clipboardHistory.get() })); } catch (e) { console.log(`clipboard: history not saved: ${e.message}`); }
+    try { writeStore('history.json', JSON.stringify({ version: 1, items: toSave() })); } catch (e) { console.log(`clipboard: history not saved: ${e.message}`); }
   }, 600);
 }
 
@@ -116,7 +121,7 @@ function push(item, same) {
   load();
   clipboardHistory.set((list) => {
     const old = list.find(same);
-    const entry = { ...item, id: old?.id || newId(), time: Date.now(), pinned: old?.pinned || false };
+    const entry = { ...item, id: old?.id || newId(), time: Date.now(), pinned: old?.pinned || false, ...(safeIsOpen() ? { brief: 1 } : null) };
     entry.type = clipboardKind(entry);
     return prune([entry, ...list.filter((x) => !same(x))]);
   });
@@ -135,7 +140,7 @@ function rememberImage(tmpPath, origin, gen) {
   // the compositor's preview lives in $XDG_RUNTIME_DIR (lost on reboot): copy it to home
   let path = tmpPath;
   let bytes = 0;
-  if (conf().save && lord.clipboard.saveImage) {
+  if (conf().save && lord.clipboard.saveImage && !safeIsOpen()) {
     try {
       ensureDir();
       const name = `img-${Date.now().toString(36)}-${gen || 0}.png`;
@@ -200,7 +205,7 @@ export const clipboard = {
     scheduleSave();
   },
   // On logout (session.quit): clears the history if the user asked for it.
-  beforeLogout() { if (conf().clearOnLogout) { clipboard.clear({ keepPinned: true }); if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } try { writeStore('history.json', JSON.stringify({ version: 1, items: clipboardHistory.get() })); } catch (e) { /* */ } } if (snipTimer) saveSnippetsNow(); },
+  beforeLogout() { if (conf().clearOnLogout) { clipboard.clear({ keepPinned: true }); if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } try { writeStore('history.json', JSON.stringify({ version: 1, items: toSave() })); } catch (e) { /* */ } } if (snipTimer) saveSnippetsNow(); },
   // Re-copies and pastes: into the text field that had focus or into the frontmost Linux app
   // (synthetic Ctrl+V for that app only). Returns 'pasted' or 'copied'.
   paste(item, target) {

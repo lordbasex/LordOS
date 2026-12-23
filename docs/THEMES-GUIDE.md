@@ -90,8 +90,8 @@ Linux windows stay connected and get the new frame; so do isolated apps' windows
 registered with `wm.setUnsavedWork(id, { dirty, carry })` (or `useUnsavedWork(dirty, carry)`; never a close guard,
 which may ask the person or close a Linux app). A window whose `carry()` returns a state gets it back in the new
 theme from `takeCarried(id)` (the Text Editor's tabs, unsaved text included, still unsaved;
-`apps/editor/carrymodel.js`); the states travel in `~/.cache/lordos/theme-carry.json`, written synchronously before
-`lord.themes.use` and emptied 15 s after the new context started, so the old theme can read it again if the new one
+`apps/editor/carrymodel.js`); the states stay in lord-server's memory, never in a file (`lord.themes.keepCarry` before
+`lord.themes.use`), and are emptied 15 s after the new context started, so the old theme can read it again if the new one
 fails at its start (`sdk/themecarrymodel.js`, at most 10 M characters; a watchdog fallback later carries nothing). Stores that save
 a moment after the last change register `onBeforeThemeSwitch(fn)` and write first (Notes). A window that is `dirty()`
 but can't carry (Databases' pending changes and query text not run, a PDF form's password field; PDF annotations and

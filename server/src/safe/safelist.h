@@ -24,6 +24,8 @@ int  safelist_io(const SafeOpen *o, uint64_t *n);
 /* What is inside a safe isn't written down outside it (section 7). refresh: after one opens or closes. inside: whether a real
  * path is in an open safe, by the folders of the last refresh (no system call: every thumbnail and log line asks) */
 void safelist_refresh(void);
+/* every folder a safe of this session has opened on, closed or not (at most 64, the oldest goes first): fn(path, open now) */
+void safelist_folders(void (*fn)(const char *path, int open, void *ctx), void *ctx);
 int  safelist_inside(const char *real);
 /* whether a real path is an open safe's file, or a folder with one below it: it isn't moved, renamed or trashed (fsops.h
  * fsops_set_in_use) */

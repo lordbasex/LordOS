@@ -104,6 +104,20 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   const T = JSON.parse(readFileSync(`${root}assets/locales/${lang}/safes.json`, 'utf8'));
   same(`${lang}: every error has its text`, M.ERRORS.filter((c) => !T[M.errorKey(c).slice(6)]), []);
 }
+// what is inside isn't written outside (section 7)
+{
+  const F = ['/media/alex/Papers', '/media/alex/Año nuevo'], N = (v) => M.namesAny(F, v), W = (v) => M.withoutNames(F, v);
+  same('a text that names one', ['/media/alex/Papers', '/media/alex/Papers/a b.odt', 'file:///media/alex/A%C3%B1o%20nuevo/x', '{"p":"/media/alex/Papers/x"}', 'cp /media/alex/Papers/x /tmp'].map(N), [true, true, true, true, true]);
+  same('one that does not', ['/media/alex/Papers 2/x', '/media/alex/Paper', '/media/alex', '/home/alex/Papers', '', null, 7, undefined].map(N), [false, false, false, false, false, false, false, false]);
+  same('no folders', [M.namesAny([], '/media/alex/Papers'), M.withoutNames([], { a: 1 })], [false, { a: 1 }]);
+  const plain = { mode: 'dark', files: { recentFolders: ['/home/alex'] } };
+  yes('nothing to leave out: the very same value', W(plain) === plain);
+  same('settings', W({ mode: 'dark', files: { recentFolders: ['/media/alex/Papers/Taxes', '/home/alex'], folderViews: { '/media/alex/Papers': { view: 'list' }, '/home/alex': { view: 'icons' } }, favoriteFolders: [{ path: '/media/alex/Papers/Taxes', name: 'Taxes' }] },
+    editor: { wrap: true, recent: ['/media/alex/Papers/secret.txt'] }, shots: { dir: '/media/alex/Papers', copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }, { id: 'app:pdf', args: { path: '/media/alex/Papers/Passport.pdf' } }] } }),
+    { mode: 'dark', files: { recentFolders: ['/home/alex'], folderViews: { '/home/alex': { view: 'icons' } }, favoriteFolders: [] }, editor: { wrap: true, recent: [] }, shots: { copy: true }, sessionSaved: { windows: [{ id: 'app:files', args: { path: '/home/alex' } }] } });
+  same('tags', W({ '/media/alex/Papers/x': ['red'], '/home/alex/y': ['blue'] }), { '/home/alex/y': ['blue'] });
+  same('a text alone', [W('/media/alex/Papers/x'), W('hello')], ['', 'hello']);
+}
 const en = JSON.parse(readFileSync(`${root}assets/locales/en/safes.json`, 'utf8'));
 same('every text has its code', Object.keys(en).filter((k) => k.startsWith('err.') && !M.ERRORS.includes(k.slice(4))), []);
 same('every place has its text', ['network', 'cloud', 'inside', 'readonly'].filter((w) => !en[`place.${w}`]), []);

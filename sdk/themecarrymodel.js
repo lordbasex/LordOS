@@ -10,13 +10,11 @@
 // A dirty window that can't carry (no carry, carry threw, or past the size budget) is "unsaved": themes.use refuses
 // to switch while there is one, unless the person chose Switch anyway in Settings' dialog (Appearance.jsx).
 //
-// The carried states go to a file of the person's own (CARRY_FILE, written before lord.themes.use, read by the new
-// context and emptied a few seconds after it started: sdk/index.js readCarry): never settings.json, whose window args the session autosave keeps for days.
+// The carried states stay in lord-server's memory (lord.themes.keepCarry before lord.themes.use, lord.themes.carried in the new
+// context, emptied a few seconds after it started: sdk/index.js readCarry): never a file, and never settings.json.
 
-export const CARRY_FILE = '.cache/lordos/theme-carry.json';
-export const CARRY_DIR = '.cache/lordos';
-// characters of JSON for every window together: at most 3 UTF-8 bytes each stays under lord.fs.write's 32 MB
-// (FS_WRITE_MAX, js_sys.c); the editor opens files up to 8 MB
+// characters of JSON for every window together: at most 3 UTF-8 bytes each stays under lord-server's 32 MB (js_theme.c
+// CARRY_CAP); the editor opens files up to 8 MB
 export const CARRY_MAX = 10 * 1024 * 1024;
 export const REOPEN_MAX = 8;                  // windows the new theme opens again, besides those carrying unsaved work
 const FORMAT = 1;
@@ -60,14 +58,14 @@ export function planSwitch(wins, hooksOf, max = CARRY_MAX) {
   return { carry, unsaved, keep, bytes };
 }
 
-// The file's text for a plan's carried states (null when there is nothing to carry).
+// The text for a plan's carried states (null when there is nothing to carry).
 export function encodeCarry(carry) {
   const ids = carry ? Object.keys(carry) : [];
   if (!ids.length) return null;
   return JSON.stringify({ format: FORMAT, windows: carry });
 }
 
-// The file's text read back → a Map id → state (empty for anything else: an old or broken file, another format).
+// The text read back → a Map id → state (empty for anything else: broken, another format).
 // A window id is what wm.open gives a LordOS app ("editor", "editor#2"): anything else is dropped.
 export function decodeCarry(text) {
   const out = new Map();

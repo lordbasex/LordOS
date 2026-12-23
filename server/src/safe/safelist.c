@@ -114,6 +114,9 @@ int safelist_io(const SafeOpen *o, uint64_t *n) {
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static char *in[SAFE_OPEN_MAX * 2], *of[SAFE_OPEN_MAX * 2];
 static int nin, nof;
+#define EVER_MAX 64
+static char *ever[EVER_MAX];
+static int n_ever;
 
 void safelist_refresh(void) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
@@ -122,6 +125,12 @@ void safelist_refresh(void) {
     while (nin) free(in[--nin]);
     while (nof) free(of[--nof]);
     for (int i = 0; i < n; i++) {
+        int k = 0;
+        while (k < n_ever && strcmp(ever[k], l[i].mount)) k++;
+        if (l[i].mount[0] && k == n_ever) {
+            if (n_ever == EVER_MAX) { free(ever[0]); memmove(ever, ever + 1, sizeof *ever * (size_t)--n_ever); }
+            if ((ever[n_ever] = strdup(l[i].mount))) n_ever++;
+        }
         if (l[i].mount[0] && (in[nin] = strdup(l[i].mount))) nin++;
         if (l[i].file[0] && (of[nof] = strdup(l[i].file))) nof++;
     }
@@ -135,6 +144,12 @@ int safelist_inside(const char *real) {
     for (int i = 0; real && i < nin && !hit; i++) { size_t l = strlen(in[i]); hit = !strncmp(real, in[i], l) && (!real[l] || real[l] == '/'); }
     pthread_mutex_unlock(&mu);
     return hit;
+}
+
+void safelist_folders(void (*fn)(const char *path, int open, void *ctx), void *ctx) {
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < n_ever; i++) { int o = 0; for (int k = 0; k < nin; k++) o |= !strcmp(in[k], ever[i]); fn(ever[i], o, ctx); }
+    pthread_mutex_unlock(&mu);
 }
 
 int safelist_holds(const char *real) {

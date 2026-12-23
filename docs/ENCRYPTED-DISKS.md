@@ -255,13 +255,33 @@ What writing it showed:
 | A malicious program running as you, safe open | **no**: it reads what you can read |
 | Someone changes bytes of the closed file | they can damage it, not read it. Encryption here hides; it does not prove nothing was changed |
 
-**Leaks outside the safe.** A safe is worth little if the desktop copies its contents elsewhere, so while a file is
-inside one: no thumbnails in `~/.cache`, no Recents, not in Search's index, no file names in the logs, and deleting uses
-the safe's own Trash. Memory pushed out goes to compressed memory (zram) on a normal LordOS, but a person who set up a
-disk swap gets a warning. While a safe is open, its file's full path can be read by the computer's other users in `/sys`
-and the mount's name in `/proc` (section 16.1): the name of a safe is not a secret. What was read from it can stay in
-freed memory until it is reused (section 16.11). Other programs (an office suite's autosave, for example) keep their
-own copies where they want: the Help page says it.
+**Leaks outside the safe.** A safe is worth little if the desktop copies its contents elsewhere. Memory pushed out goes to
+compressed memory (zram) on a normal LordOS; a disk swap that a person set up can hold what was read. While a safe is open, its
+file's full path can be read by the computer's other users in `/sys` and the mount's name in `/proc` (section 16.1): the name of
+a safe is not a secret. What was read from it can stay in freed memory until it is reused (section 16.11).
+
+What LordOS writes, and what happens there with a file inside a safe. One rule decides in the desktop, `namesSafe` and `withoutSafes`
+(`sdk/insafe.js`), over every folder a safe has opened on since the session began, so a save that comes after it closed says
+nothing either. `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
+`tests/safe_marker_e2e.sh` looks for a marker in the whole home and the logs.
+
+| Where | What it would say | With a safe |
+|---|---|---|
+| Settings (`settings.json`): recent folders, a folder's view and column widths, favourites, the Text Editor's recent files, the windows that come back at sign-in or after a change of style, desktop widgets, any other setting with a path | paths, names | **Left out** at the one place that writes the file (`settingsText`), whoever put it there. A window comes back without its file |
+| Unsaved work carried over a change of style | text, paths | **Never on the disk**, for any file: lord-server's memory (`lord.themes.keepCarry`). A change of language keeps it in JavaScript's |
+| Tags and comments | paths, a comment | Not kept for what is inside. A file that goes into a safe loses the ones it had, however it got there (`onFileMoved`) |
+| The clipboard's history | copied text and pictures | What is copied **while a safe is open**, from any program, stays in memory and is not saved. A snippet is saved: it is asked for |
+| Search | names | No index on the disk; the one in memory and Recents look only in the home folder. What was picked (`spotlight.json`) leaves out paths in a safe |
+| Player's library (`music.json`) | paths, titles | Only the Music folder is scanned; paths in a safe are left out |
+| Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made (`media_thumb`) |
+| Logs (`/var/log/lordos`) | paths | Cut at the safe's folder (`safehide.h`). An app's own log and a Linux program's are written as they are |
+| Trash | the file | The safe's own `.Trash-<uid>` |
+| Copies lent to Flatpak apps | the file | Only files under the home folder are lent; one in a safe is opened in place |
+| Undo in Files, a window's title, notices | names | In memory. The notice about a safe that stayed open names the program, not the file |
+| Hands' audit log | what an agent did, with the names of the controls it pressed, which can be files | **Written**: an agent can use an open safe as any program can (below), and its trail has to say what it did |
+| Alma | what is asked of it | In memory; its models run here. What it remembers is what the person asked it to remember |
+| A wallpaper, an avatar, an attachment, a backup, a print | a copy | **Made**: the person asked for that copy |
+| Linux programs | their own recent lists, autosaves, thumbnails and logs | Not LordOS's to say: the Help page tells it |
 
 **Agents.** Creating, opening, changing how it opens and the recovery key are the person's alone, like Passwords. Hands
 can't do them. An agent that runs programs as the person can read an open safe, as in the table above.
@@ -698,13 +718,7 @@ Found with a real kernel:
 
 ### 17.4 What isn't written outside
 
-No thumbnail of a file inside a safe is made (`media_thumb`). Files keeps no tag, comment, favourite, recent folder, view or column
-width of what is inside; the Text Editor no recent file; and the windows that come back after signing in or changing the style come
-back without it. Search has no index on disk and doesn't leave the home folder. In LordOS's logs a path inside a safe ends at the
-safe's folder (`safehide.h`), a safe that has just closed included. Deleting goes to the safe's own `.Trash-<uid>`.
-
-**What does get out:** what is copied to the clipboard goes in its history like any other text; Linux programs keep their own lists
-and copies, and their own logs; the window's title says the file's name while it is open.
+Section 7 has the table: every place, and what it does.
 
 ### 17.5 Person-only
 

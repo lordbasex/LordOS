@@ -3,7 +3,7 @@
 // Walks ~/Music and ~/Videos (bounded), reads the tags with media.probe (lord-media, in the
 // background) and stores what it read in ~/.cache/lordos/music.json (by path, size and date), so
 // next time nothing that did not change is read again.
-import { fs, media, userDirs, createStore } from '@lordos/sdk';
+import { fs, media, userDirs, createStore, withoutSafes } from '@lordos/sdk';
 import { compareNames } from '../../sdk/collate.js';
 
 export const AUDIO = /\.(mp3|ogg|oga|opus|flac|wav|m4a|aac|wma|aif|aiff|ape|mka)$/i;
@@ -82,7 +82,7 @@ export async function scan() {
   library.set({ scanning: false });
   if (todo.length || Object.keys(cache).length !== Object.keys(next).length) {
     try { fs.mkdir('.cache/lordos'); } catch (e) { /* already there */ }
-    try { await fs.writeAsync(CACHE, JSON.stringify(next)); } catch (e) { /* no disk */ }
+    try { await fs.writeAsync(CACHE, JSON.stringify(withoutSafes(next))); } catch (e) { /* no disk */ }
   }
   running = false;
 }

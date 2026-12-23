@@ -1,7 +1,7 @@
 // ops.js — what the Files windows share: the file clipboard and copy jobs in progress (the SDK's, sdk/fileops.js, shared
 // with the desktop's icons), color tags and opening files with the right app.
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, appsOff, openersAvailable, offerActivate,
-  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, safes,
+  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, namesSafe, withoutSafes, onFileMoved,
   fsVersion, bumpFiles as bump, fileClipboard, copyFiles, cutFiles, canPasteFiles as canPaste, freeName, fileJobState as jobState,
   fileJobsWaiting as jobsWaiting, fileJobErrors as jobErrors, cancelFileJob as cancelJob, transferFiles as transfer,
   transferFilesAsking as transferAsking, pastePlan, pasteFiles as paste } from '@lordos/sdk';
@@ -20,11 +20,11 @@ export const tagStore = createStore((() => {
 })());
 export const tagsOf = (path) => tagStore.get()[path] || [];
 export function toggleTag(paths, color) {
-  const kept = paths.filter((p) => !safes.names(p));      // this file is outside the safe: nothing of what is in one
+  const kept = paths.filter((p) => !namesSafe(p));      // this file is outside the safe: nothing of what is in one
   if (!kept.length) return;
   const all = toggledTags(tagStore.get(), kept, color);
   tagStore.set(() => all);                 // whole, not merged: a removed last tag stays removed (#181)
-  try { fs.mkdir('.local/share/lordos'); fs.write(TAGS_FILE, JSON.stringify(all, null, 1)); } catch (e) { /* no disk */ }
+  try { fs.mkdir('.local/share/lordos'); fs.write(TAGS_FILE, JSON.stringify(withoutSafes(all), null, 1)); } catch (e) { /* no disk */ }
 }
 // Comments, kept like tags (~/.local/share/lordos/comments.json: path → text).
 const COMMENTS_FILE = '.local/share/lordos/comments.json';
@@ -34,24 +34,26 @@ export const commentStore = createStore((() => {
 export const commentOf = (path) => commentStore.get()[path] || '';
 const saveComments = (all) => {
   commentStore.set(() => all);
-  try { fs.mkdir('.local/share/lordos'); fs.write(COMMENTS_FILE, JSON.stringify(all, null, 1)); } catch (e) { /* no disk */ }
+  try { fs.mkdir('.local/share/lordos'); fs.write(COMMENTS_FILE, JSON.stringify(withoutSafes(all), null, 1)); } catch (e) { /* no disk */ }
 };
-export function setComment(path, text) { if (!safes.names(path)) saveComments(withComment(commentStore.get(), path, text)); }
+export function setComment(path, text) { if (!namesSafe(path)) saveComments(withComment(commentStore.get(), path, text)); }
 function forgetMarks(path) {
   const off = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== path && !k.startsWith(`${path}/`)));
   const tags = off(tagStore.get()), comments = off(commentStore.get());
-  if (Object.keys(tags).length !== Object.keys(tagStore.get()).length) { tagStore.set(() => tags); try { fs.write(TAGS_FILE, JSON.stringify(tags, null, 1)); } catch (e) { /* no disk */ } }
+  if (Object.keys(tags).length !== Object.keys(tagStore.get()).length) { tagStore.set(() => tags); try { fs.write(TAGS_FILE, JSON.stringify(withoutSafes(tags), null, 1)); } catch (e) { /* no disk */ } }
   if (Object.keys(comments).length !== Object.keys(commentStore.get()).length) saveComments(comments);
 }
+// a file that went into a safe by a drag, a paste, the desktop's icons or Undo: by the shared hook, not by who moved it
+onFileMoved((from, to) => { if (namesSafe(to)) forgetMarks(from); });
 // Moving or renaming keeps the tags and the comment.
 export function moveTags(from, to) {
-  if (safes.names(to)) { forgetMarks(from); return; }     // it goes into a safe: what was said of it outside goes away
+  if (namesSafe(to)) { forgetMarks(from); return; }     // it goes into a safe: what was said of it outside goes away
   const comments = movedKey(commentStore.get(), from, to);
   if (comments !== commentStore.get()) saveComments(comments);
   const next = movedKey(tagStore.get(), from, to);
   if (next === tagStore.get()) return;
   tagStore.set(() => next);
-  try { fs.write(TAGS_FILE, JSON.stringify(next, null, 1)); } catch (e) { /* no disk */ }
+  try { fs.write(TAGS_FILE, JSON.stringify(withoutSafes(next), null, 1)); } catch (e) { /* no disk */ }
 }
 
 // ---- open ----
