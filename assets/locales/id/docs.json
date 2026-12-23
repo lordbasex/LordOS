@@ -26,6 +26,7 @@
     "other": "Diekstrak ke “{name}” ({count} berkas); {skipped} dilewati demi keamanan"
   },
   "extractError": "Tidak dapat mengekstrak “{name}” ({error})",
+  "extractFirst": "Ini belum bisa dibuka dari dalam arsip. Ekstrak arsipnya terlebih dahulu.",
   "opening": "Membuka “{name}”…",
   "loading": "Memuat…",
   "locked": "dilindungi kata sandi",

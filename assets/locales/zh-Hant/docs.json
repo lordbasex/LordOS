@@ -26,6 +26,7 @@
     "other": "已解壓縮到「{name}」（{count} 個檔案）；為了安全略過了 {skipped} 個"
   },
   "extractError": "無法解壓縮「{name}」（{error}）",
+  "extractFirst": "目前無法直接從壓縮檔中開啟。請先解壓縮。",
   "opening": "正在開啟「{name}」…",
   "loading": "正在載入…",
   "locked": "受密碼保護",

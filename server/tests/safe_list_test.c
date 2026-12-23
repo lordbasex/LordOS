@@ -2,6 +2,7 @@
  * (safeconf.c) and what the log hides (safehide.h), over folders made here in place of /sys and /proc. */
 #include "bgsave.h"
 #include "safe/safeconf.h"
+#include "sec/json.h"
 #include "safe/safehide.h"
 #include "safe/safelist.h"
 
@@ -137,6 +138,17 @@ int main(void) {
         snprintf(u, sizeof u, "LORDSAFE-%u-8.1.4242\n", getuid());
         put(u, "/sys/dev/block/%u:%u/dm/uuid", major(st.st_dev), minor(st.st_dev));
         check(safelist_dev(st.st_dev) && !OUT("link/Taxes/y") && !OUT("docs/inner/y") && !OUT("relative/Taxes/y") && !OUT("chain/Taxes") && !OUT("docs/plain.txt"), "on a safe's disk, by any way");
+        /* which safe a path is in, by any link: here the open one has the device these files are on */
+        char mo[1024], dv[32];
+        snprintf(dv, sizeof dv, "%u:%u\n", major(st.st_dev), minor(st.st_dev));
+        put(dv, "/sys/block/dm-0/dev");
+        snprintf(mi, sizeof mi, "50 22 %u:%u / %s rw,nosuid,nodev - ext4 /dev/dm-0 rw\n", major(st.st_dev), minor(st.st_dev), tgt);
+        put(mi, "/proc/self/mountinfo");
+#define MOF(p_) (snprintf(lk, sizeof lk, "%s/home/%s", root, p_), safelist_mount_of(lk, mo, sizeof mo))
+        check(MOF("link/Taxes/y") && !strcmp(mo, tgt) && MOF("docs/inner/y") && !strcmp(mo, tgt) && MOF("chain/Taxes") && !strcmp(mo, tgt), "the safe it is in: %s", mo);
+        check(!MOF("link/none") && !mo[0] && !safelist_mount_of("relative", mo, sizeof mo) && !safelist_mount_of(NULL, mo, sizeof mo), "nothing there");
+        put("254:0\n", "/sys/block/dm-0/dev");
+        check(!MOF("link/Taxes/y") && !mo[0], "on another disk");
         put("LVM-xyz\n", "/sys/dev/block/%u:%u/dm/uuid", major(st.st_dev), minor(st.st_dev));
         check(!safelist_dev(st.st_dev) && OUT("link/Taxes/y"), "another disk");
     }
@@ -182,6 +194,32 @@ int main(void) {
     put("{\"x\":{},\"0123abcd-0000-4000-8000-0123456789ab\":{\"idle\":7,\"ways\":{\"99\":{\"label\":\"x\"},\"-1\":{}}},\"0123abcd-0000-4000-8000-0123456789a\":{\"lock\":true}}", "/home/.config/lordos/safes.json");
     safeconf_load(real);
     check(safeconf_get(id1)->idle == 0 && safeconf_get(id1)->sleep, "what isn't one of the choices is the usual one");
+    /* a file planted by a program of theirs: every way there can be, names that grow six times when they are written, and dates of 300 digits
+     * (the scan's F4). It is written again without a byte past the end (build/safe-list-test has the address sanitizer) */
+    for (int k = 0; k < 4; k++) {
+        static const char *const num[] = { "1e308", "-1e308", "1e15", "12345" };
+        char *big = malloc(1 << 20);
+        size_t o_ = (size_t)sprintf(big, "{\"%s\":{\"sleep\":true,\"ways\":{", id1);
+        for (int w = 0; w < SAFECONF_WAYS; w++) {
+            o_ += (size_t)sprintf(big + o_, "%s\"%d\":{\"label\":\"", w ? "," : "", w);
+            for (int c_ = 0; c_ < 63; c_++) o_ += (size_t)sprintf(big + o_, "\\u0001");
+            o_ += (size_t)sprintf(big + o_, "\",\"added\":%s}", num[k]);
+        }
+        sprintf(big + o_, "}}}");
+        put(big, "/home/.config/lordos/safes.json");
+        free(big);
+        safeconf_load(real);
+        SafeConf x = *safeconf_get(id1);
+        check(x.way[31].added == (k == 3 ? 12345 : 0), "a date that can't be is none: %g", x.way[31].added);
+        for (int w = 0; w < SAFECONF_WAYS; w++) if (k < 3) x.way[w].added = k ? -1e308 : 1e308;      /* and from inside too */
+        x.lock = 1;
+        saved[0] = 0;
+        safeconf_set(&x);
+        JDoc d_;
+        size_t l_ = strlen(saved);
+        if (l_) { check(!json_parse(saved, l_, &d_, NULL, 0) && strstr(saved, "\"lock\":true") && saved[l_ - 2] == '}', "what is written is whole"); json_free(&d_); }
+        else check(k != 3, "nothing was written");
+    }
     put("not json", "/home/.config/lordos/safes.json");
     safeconf_load(real);
     check(safeconf_get(id1)->sleep, "a broken file");

@@ -4070,6 +4070,16 @@ static void bss_no_huge_pages(void) {
     fclose(f);
 }
 
+/* what was looked at inside archives in earlier sessions (apps/files/archive.js): nothing deleted it before this, so it can have what was in
+ * an archive of any time. On a thread: it can be a lot */
+static void *drop_archives(void *arg) { if (fsops_drop(arg)) fprintf(stderr, "lord-server: the archives' copies couldn't be deleted: %s\n", strerror(errno)); free(arg); return NULL; }
+static void drop_seen_archives(void) {
+    char *p;
+    pthread_t t;
+    if (!fsops_home()[0] || asprintf(&p, "%s/.cache/lordos/archives", fsops_home()) < 0) return;
+    if (pthread_create(&t, NULL, drop_archives, p)) free(p); else pthread_detach(t);
+}
+
 int main(int argc, char **argv) {
     bss_no_huge_pages();
     wdog_crash_hooks(LORD_VERSION " (" LORD_BUILD ")");     /* a crash leaves its C stack in the log (wdog.h) */
@@ -4299,6 +4309,7 @@ int main(int argc, char **argv) {
     if (ok && !s.greeter) portal_start();   /* dark mode, accent and buttons for GTK/GNOME/Qt (ui/portal.c) */
     if (ok && !s.greeter) sni_start();      /* the tray icons of Linux apps (ui/sni.c) */
     if (ok && !s.greeter) term_restore();   /* shells still alive from the previous start */
+    if (ok && !s.greeter && session_user) drop_seen_archives();
     netrec_init(ok && !s.greeter && session_user != NULL);   /* the Monitor's traffic history (monitor/netrec.c) */
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;

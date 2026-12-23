@@ -38,6 +38,7 @@
     "other": "Extras în „{name}” ({count} de fișiere); {skipped} omise din motive de siguranță"
   },
   "extractError": "„{name}” nu a putut fi extras ({error})",
+  "extractFirst": "Acum nu se poate deschide din interiorul arhivei. Extrageți mai întâi arhiva.",
   "opening": "Se deschide „{name}”…",
   "loading": "Se încarcă…",
   "locked": "protejat cu parolă",

@@ -41,6 +41,8 @@ for i, o in enumerate(objs): at.append(len(out)); out += b'%d 0 obj' % (i + 1) +
 x = len(out)
 out += b'xref\n0 6\n0000000000 65535 f \n' + b''.join(b'%010d 00000 n \n' % a for a in at) + b'trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF' % x
 open(f'{m}/{n}.pdf', 'wb').write(out)
+import zipfile
+with zipfile.ZipFile(f'{m}/{n}.zip', 'w') as z: z.writestr(f'{n}-inside.txt', t + ' inside an archive'); z.writestr(f'{n}-sub/deep.txt', t + ' deeper')
 P
 chown -R "$U": "$M/$NAME".* "$M/${NAME}dir"
 # a tagged file outside that goes into the safe by a move job, as a drag or a paste does it
@@ -59,6 +61,7 @@ for a in "editor txt" "editor md" "photos png" "pdf pdf" "player wav"; do
     set -- $a
     step "$1: $NAME.$2" "$P wm.open('$1', { new: true, args: { path: M + '/' + N + '.$2' } }); await sleep(3500); return 1;"
 done
+step "Files: what is inside an archive, looked at and opened, also by the link" "$P const see = (p, i) => files.extractEntry({ arc: { file: p, inner: i } }); const a = await see(M + '/' + N + '.zip', N + '-inside.txt'), b = await see(H + '/docslink/' + N + '.zip', N + '-sub/deep.txt'); if (!String(lord.fs.read(a)).includes(T) || !String(lord.fs.read(b)).includes(T)) throw new Error('not read'); wm.open('files', { new: true, args: { path: M } }); wm.open('editor', { new: true, args: { path: a } }); await sleep(3000); return [a, b];"
 step "by the link: Files, a tag, a favourite, the Text Editor" "$P const L = H + '/docslink'; wm.open('files', { new: true, args: { path: L + '/' + N + 'dir' } }); files.toggleTag([L + '/' + N + '.md'], 'green'); files.addFavoriteFolder({ path: L + '/' + N + 'dir', name: N, address: '' }); files.noteFolder(L + '/' + N + 'dir'); wm.open('editor', { new: true, args: { path: L + '/' + N + '.txt' } }); sdk.settings.set({ e2eList: [{ name: N, path: L + '/' + N + '.txt' }] }); await sleep(4000); return 1;"
 step "copied: its text and its path" "$P sdk.clipboard.set(T + ' copied'); await sleep(300); sdk.clipboard.setFiles([M + '/' + N + '.txt']); await sleep(1500); const pic = await sdk.media.screenshot('screenshots'), cp = await sdk.media.copyImage(pic); globalThis.markPic = pic; if (!cp.ok) throw new Error('no picture ' + JSON.stringify([pic, cp])); await sleep(2500); return sdk.clipboardHistory.get().length;"
 imgs() { find "$H/.local/share/lordos/clipboard" -name 'img-*' 2>/dev/null | wc -l; }
@@ -88,7 +91,7 @@ echo "== looked for"
 sync
 if [ "$SAFE" = - ]; then
     o=$(grep -rlaE "$NAME|$TEXT" "$H" /var/log/lordos 2>/dev/null | grep -v "/\.e2e/" | sort)
-    for f in settings.json tags.json comments.json clipboard/history.json shell.log; do case $o in *"$f"*) pass "the control finds them in $f" ;; *) fail "the control finds nothing in $f" "$o" ;; esac; done
+    for f in settings.json tags.json comments.json clipboard/history.json shell.log cache/lordos/archives; do case $o in *"$f"*) pass "the control finds them in $f" ;; *) fail "the control finds nothing in $f" "$o" ;; esac; done
     echo "safe-marker-e2e (control): $ok ok, $bad failed"; [ $bad = 0 ]; exit
 fi
 for where in "$H" /var/log/lordos /tmp "/run/user/$(id -u "$U")" /var/tmp; do

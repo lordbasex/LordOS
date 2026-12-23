@@ -669,6 +669,11 @@ yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /front
   const sheets = src('sdk/safesheets.jsx'), files = src('apps/files/index.jsx');
   yes('safes: the one sheet every screen is drawn in is never an agent\'s', /<DenyView handsDeny="never" handsSurface="safes"/.test(sheets) && (sheets.match(/<WindowSheet>/g) || []).length === 1);
   yes('safes: so are the menu\'s rows', /const own = \(label, onClick\) => \(\{ label, onClick, handsDeny: 'never' \}\)/.test(sheets) && (files.match(/label: tr\('safes\.menu\.new'\), handsDeny: 'never'/g) || []).length === 2);
+  // a recovery key goes from its sheet, which is closed to agents, to the print dialog, which isn't: so it says that it is a secret
+  const pd = src('sdk/printdialog.jsx');
+  yes('a secret print is the person\'s alone, and out of every capture', /if \(src\.secret\) return <DenyView handsDeny="never" handsSurface="print"/.test(pd) && /<View protected=\{secret\}/.test(pd));
+  yes('and it isn\'t offered as a PDF in a folder', /\.\.\.\(secret \? \[\] : \[\{ id: PDF_DEST/.test(pd) && /if \(dest === PDF_DEST && !secret\)/.test(pd));
+  yes('every recovery key is printed as one', ['sdk/safesheets.jsx', 'apps/passwords/Lock.jsx'].every((f) => { const l = src(f).split('\n').filter((x) => /print\.open\(/.test(x)); return l.length === 1 && /secret: true/.test(l[0]); }));
   yes('safes: a closed row and ⏏ too', /<DenyView key=\{r\.path\} handsDeny=\{r\.open \? undefined : 'never'\}>/.test(files) && /onClick: \(\) => closeSafe\(r\.path\), handsDeny: 'never'/.test(files));
 }
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);

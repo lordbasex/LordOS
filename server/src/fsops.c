@@ -294,6 +294,15 @@ static int rm_tree_patient(const char *p) {
     return r;
 }
 
+int fsops_drop(const char *real) {
+    char r[PATH_MAX];
+    struct stat st;
+    /* the folder itself, not one a link leads to (a link on the way, ~/.cache on another disk, is the person's own) */
+    if (lstat(real, &st)) return errno == ENOENT ? 0 : -1;
+    if (!S_ISDIR(st.st_mode) || !realpath(real, r) || !fsops_allowed(r) || !strcmp(r, home) || !strcmp(r, media1) || !strcmp(r, media2) || fsops_protected(r) || fsops_protected_below(r)) { errno = EPERM; return -1; }
+    return rm_tree(r);
+}
+
 /* ---- copy / move ---- */
 
 static FsJob jobs[FSJOB_MAX];

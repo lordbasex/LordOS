@@ -32,6 +32,7 @@
     "other": "Extret a «{name}» ({count} fitxers); se n’han omès {skipped} per seguretat"
   },
   "extractError": "No s’ha pogut extreure «{name}» ({error})",
+  "extractFirst": "Ara això no es pot obrir des de dins de l’arxiu comprimit. Extreu-ne primer el contingut.",
   "opening": "S’està obrint «{name}»…",
   "loading": "S’està carregant…",
   "locked": "protegit amb contrasenya",

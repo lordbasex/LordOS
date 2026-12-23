@@ -32,6 +32,7 @@
     "other": "Extracted to “{name}” ({count} files); {skipped} skipped for safety"
   },
   "extractError": "Could not extract “{name}” ({error})",
+  "extractFirst": "This can't be opened from inside the archive now. Extract the archive first.",
   "opening": "Opening “{name}”…",
   "loading": "Loading…",
   "locked": "password protected",

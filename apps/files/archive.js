@@ -1,9 +1,9 @@
 // archive.js — archives in Files: browse them like a folder, open or view a file inside
-// (only that one is extracted, to the cache), "Extract Here" and "Compress". The work is done by
+// (only that one is extracted: placeFor), "Extract Here" and "Compress". The work is done by
 // the confined helper lord-doc (libarchive), which never writes outside the destination folder
 // (see docs/DOCUMENTS.md).
 //   location: { type: 'archive', path: '/…/photos.zip', inner: 'folder/sub' }
-import { archive, createStore, fs } from '@lordos/sdk';
+import { archive, createStore, fs, safes, t } from '@lordos/sdk';
 import { bump, freeName } from './ops.js';
 
 const lists = new Map();            // path → { mtime, state: 'loading' | 'ok' | 'error', dirs, info, error }
@@ -44,26 +44,32 @@ export function archiveEntries(loc) {
 }
 export const archiveState = (path) => lists.get(path) || null;
 
-// cache folder for what is extracted from this archive (one per path and date)
+// Where what is looked at inside an archive goes: the archive's own disk when that is a safe (lord-server empties it when the safe opens), or it
+// would stay in the home, readable, after the safe closed; the cache otherwise (lord-server empties it when a session starts). null: once a safe has been
+// open, an archive that isn't known to be outside one (a network folder, a disk that is gone): it has to be extracted somewhere chosen
+function placeFor(file) {
+  const safe = safes.mountHolding(file);
+  if (safe) return { root: safe, dirs: ['.lordos-archives'] };
+  return safes.names(file) ? null : { root: fs.home(), dirs: ['.cache', 'lordos', 'archives'] };
+}
+// one folder per archive's path and date
 function cacheDir(file) {
+  const place = placeFor(file);
+  if (!place) throw new Error(t('docs.extractFirst'));
   let h = 2166136261;
   const key = `${file}|${lists.get(file)?.mtime || 0}`;
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  for (const p of ['.cache', '.cache/lordos', '.cache/lordos/archives']) { try { fs.mkdir(p); } catch (e) { /* already there */ } }
-  const dir = `${fs.home()}/.cache/lordos/archives/${h.toString(16)}`;
-  try { fs.mkdir(dir); } catch (e) { /* already there */ }
+  let dir = place.root;
+  for (const p of [...place.dirs, h.toString(16)]) { dir = `${dir}/${p}`; try { fs.mkdir(dir); } catch (e) { /* already there */ } }
   return dir;
 }
 
-// Extracts an entry to the cache and returns its real path (to open or view it).
-const extracted = new Map();
+// Extracts an entry and returns its real path (to open or view it).
 export async function extractEntry(e) {
   const dir = cacheDir(e.arc.file);
   const real = `${dir}/${e.arc.inner}`;
-  if (extracted.get(real)) return real;
-  try { fs.stat(real); extracted.set(real, true); return real; } catch (err) { /* it has to be extracted */ }
+  try { fs.stat(real); return real; } catch (err) { /* it has to be extracted */ }
   await archive.extract(e.arc.file, dir, { only: [e.arc.inner], existing: true });
-  extracted.set(real, true);
   return real;
 }
 

@@ -16,7 +16,7 @@ test: build/safe-vault-e2e
 # the open safes as /sys and /proc say them, what is kept of each, and what the log hides
 build/safe-list-test: tests/safe_list_test.c src/safe/safelist.c src/safe/safeconf.c src/sec/json.c $(wildcard src/safe/*.h) src/disk/safedm.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/safe_list_test.c src/safe/safelist.c src/safe/safeconf.c src/sec/json.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/safe_list_test.c src/safe/safelist.c src/safe/safeconf.c src/sec/json.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-list-test
 # lord-server's side with a pretend lord-vault and root: hostile answers, and the lock, sleep and sign-out in the middle

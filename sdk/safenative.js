@@ -16,6 +16,8 @@
 //   wasOpen()                     → bool: has a safe been open in this session, closed since or not?
 //   outside(path)                 → bool: is this path there now, on a disk of this computer, and not in a safe? What isn't known
 //                                       to be isn't written down once one has been open (insafe.js)
+//   mountOf(path)                 → the folder of the open safe it is in, by any link; '' none. What is taken out of a file to be looked at
+//                                       goes there (apps/files/archive.js)
 //   info(path)                    → id; done: { ways: [{ id, kind: 'password' | 'key' | 'recovery', label, added }],
 //                                       size, used, kept (Passwords has its password), closing: { sleep, lock, idle } }
 //   create(path, json, fields)    → id; json { size, password, key, keep }; fields password, repeat, pin
@@ -76,6 +78,7 @@ export const CALLS = Object.freeze({
   list: { sync: true },
   wasOpen: { sync: true },
   outside: { sync: true },
+  mountOf: { sync: true },
   info: { path: true },
   create: { path: true, json: ['size', 'password', 'key', 'keep'], fields: ['password', 'repeat', 'pin'], person: true },
   open: { path: true, json: ['way'], fields: ['password', 'recovery', 'pin'], person: true },

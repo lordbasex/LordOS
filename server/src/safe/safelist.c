@@ -173,6 +173,18 @@ int safelist_outside(const char *path) {
     return 1;
 }
 
+int safelist_mount_of(const char *path, char *out, size_t n) {
+    struct stat st;
+    out[0] = 0;
+    if (!path || path[0] != '/' || !safelist_was_open() || (safelist_remote && safelist_remote(path)) || stat(path, &st)) return 0;
+    SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
+    int k = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
+    for (int i = 0; i < k && !out[0]; i++)
+        if (l[i].mount[0] && l[i].maj == major(st.st_dev) && l[i].min == minor(st.st_dev) && strlen(l[i].mount) < n) snprintf(out, n, "%s", l[i].mount);
+    free(l);
+    return out[0] != 0;
+}
+
 void safelist_refresh(void) {
     SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
     int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;

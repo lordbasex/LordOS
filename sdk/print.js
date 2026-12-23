@@ -14,6 +14,7 @@
 //   discover() → { printers: [{ name, uri, addr, port, model, uuid, color, duplex }], scanners: [{ name, addr, port, rs, model }] }
 //   scanCaps(scanner), scan(scanner, settings) → { file, format, bytes }
 //   submit(printer, blob | pdfPath, options) → { job }
+import { safeWasOpen } from './insafe.js';
 import { createStore } from './store.js';
 import { tOptional } from './i18n.js';
 import { errorText } from './errors.js';
@@ -63,8 +64,14 @@ export const print = {
   discover: () => call(() => lord.print.discover()),
   scanCaps: (s) => call(() => lord.print.scanCaps(s.addr, s.port, s.rs || 'eSCL')),
   scan: (s, settings) => call(() => lord.print.scan(s.addr, s.port, s.rs || 'eSCL', JSON.stringify(settings))),
-  submit: (printer, source, options = {}) => call(() => lord.print.submit(printer, source, JSON.stringify(options))),
-  // Opens the dialog. If one is already open, the new one waits its turn (returns null).
+  // forget: out of the printing system once it is printed (it keeps each document for a day, outside a safe). Also for everything that is printed
+  // once a safe has been open in the session: a document that was built says nothing of where it came from
+  submit: (printer, source, options = {}, { forget = false } = {}) => call(() => lord.print.submit(printer, source, JSON.stringify(options))).then((r) => {
+    if ((forget || safeWasOpen()) && r?.job > 0) call(() => lord.print.forget(r.job)).catch(() => { /* it goes by itself, a day later */ });
+    return r;
+  }),
+  // Opens the dialog. source.secret: a recovery key. The dialog is the person's alone, its preview is in no capture, and it isn't offered as a PDF.
+  // If one is already open, the new one waits its turn (returns null).
   open(source) {
     if (printRequest.get()) return Promise.resolve(null);
     return new Promise((resolve) => printRequest.set({ source, resolve }));

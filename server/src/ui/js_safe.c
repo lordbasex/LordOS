@@ -170,6 +170,16 @@ static JSValue f_outside(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_NewBool(c, r);
 }
 
+static JSValue f_mount_of(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t n = 0;
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    char m[PATH_MAX] = "";
+    if (p && strlen(p) == n) safelist_mount_of(p, m, sizeof m);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewString(c, m);
+}
+
 static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
@@ -206,6 +216,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("list", 0, f_list),
     JS_CFUNC_DEF("wasOpen", 0, f_was_open),
     JS_CFUNC_DEF("outside", 1, f_outside),
+    JS_CFUNC_DEF("mountOf", 1, f_mount_of),
     JS_CFUNC_MAGIC_DEF("info", 1, f_call, SAFE_INFO),
     JS_CFUNC_MAGIC_DEF("create", 3, f_call, SAFE_CREATE),
     JS_CFUNC_MAGIC_DEF("open", 3, f_call, SAFE_OPEN),

@@ -31,7 +31,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
-    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; deleting uses the safe's own Trash. Also for
+    the logs: once a safe has been open, a session writes down only the paths it knows to be outside; what is copied once a safe has been open in the session isn't saved with the clipboard's history; what is looked at inside an archive in it stays on its own disk; what is printed doesn't stay in CUPS; deleting uses the safe's own Trash. Also for
     every other file: the unsaved text a window keeps over a change of style no longer goes through a file in `~/.cache`.
   - **Files, Passwords:** New Safe and the safes in the sidebar; Passwords has a Safes section, and the desktop draws the sheets.
     Passwords, PINs and recovery keys are typed only into secret fields, and all of it is the person's alone for Hands. In all 36
@@ -45,6 +45,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
+  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
+- **A recovery key's print dialog** is the person's alone: Hands doesn't reach it, its preview is in no capture or remote screen, it isn't offered as a
+  PDF in Documents, and the job is taken out of CUPS, which keeps each document for a day, once it is printed (`sdk/printdialog.jsx`, `lord.print.forget`).
 - **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
   copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
   destination still stores the full size (its format has no holes), but what is restored from it has them again.

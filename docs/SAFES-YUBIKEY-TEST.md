@@ -1,8 +1,8 @@
 # Safes: trying a real YubiKey 5C NFC
 
 Safes have only been tried with our software security key (`tests/fido-soft`). This is the shortest way to try a real one before a
-release: the key is plugged into this computer and handed to a throwaway virtual machine, about 15 minutes. **Written from the code and
-QEMU's manual; nobody has run it yet.** Only the USB side of the key is used, not its NFC.
+release: the key is plugged into this computer and handed to a throwaway virtual machine, about 15 minutes. **The machine and its command
+were started once without a key, on another computer; nothing with a real key has been tried yet.** Only the USB side of the key is used, not its NFC.
 
 What it does to the key: two or three credentials that aren't stored in it (nothing takes up one of its slots), and one or two of its
 eight PIN tries, which a right PIN gives back. Nothing is reset or reconfigured.
@@ -32,8 +32,15 @@ Unplug the key and plug it in again after that. While the machine has the key, t
 
 ## The disk
 
-A Debian 13 with this branch's build and the user `alex` (password `lordos`), made from the machine the end-to-end tests ran in. Copy
-it to the computer, or make another: Debian's `genericcloud` image, `lordos.org/install.sh`, then `dpkg -i` of the package that
+A Debian 13 with this branch's build (commit `0c2e30725`) and the user `alex` (password `lordos`), made on 2026-12-23 from the machine the
+end-to-end tests ran in: 1.4 GB, on the maintainer's Proxmox host. In an empty folder:
+
+```sh
+scp PROXMOX2:/var/lib/vz/template/safes-key.qcow2 .
+echo "85da9740aed7eda1175f6349216053cfcf72e8f10efec20020a597899629ce16  safes-key.qcow2" | sha256sum -c
+```
+
+To make another one instead: Debian's `genericcloud` image, `lordos.org/install.sh`, then `dpkg -i` of the package that
 `tools/iso/mkdeb.sh` makes from the branch. Nothing is written to it (`-snapshot`): each start is a new one.
 
 ## Start
@@ -75,4 +82,4 @@ sudo rm /run/udev/rules.d/99-safes-key.rules && sudo udevadm control --reload
 sudo apt remove qemu-system-gui
 ```
 
-Unplug the key once. Delete `safes-key.qcow2`.
+Unplug the key once. Delete `safes-key.qcow2`, here and on the Proxmox host.

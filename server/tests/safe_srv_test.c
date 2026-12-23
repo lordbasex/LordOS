@@ -110,11 +110,13 @@ int (*safelist_remote)(const char *);
 int fsops_remote_path(const char *p) { (void)p; return 0; }
 void fsops_set_in_use(int (*fn)(const char *)) { in_use_set = fn == safelist_holds; }
 static int waiting_set;
+int fsops_drop(const char *p) { (void)p; return 0; }
 void fsops_set_waiting(int (*fn)(const char *)) { waiting_set = fn == safewait_is; }
 static int will;
 void safelist_will_open(void) { will++; }
 int safelist_inside(const char *p) { (void)p; return 0; }
-int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "Wri\"ter"); snprintf(u[0].file, 256, "a@1@%%.odt"); return 1; }
+static const char *user_app = "Wri\"ter", *user_file = "a@1@%.odt";
+int safelist_users(const SafeOpen *o, SafeUser *u, int max) { (void)o; (void)max; snprintf(u[0].app, 64, "%s", user_app); snprintf(u[0].file, 256, "%s", user_file); return 1; }
 static char home[128];
 const char *fsops_home(void) { return home; }
 int fsops_resolve_target(const char *p, char *out, size_t n, char *d, size_t dn, int *down) { (void)d; (void)dn; (void)down; snprintf(out, n, "%s", p); return 0; }
@@ -347,6 +349,21 @@ int main(void) {
     root_says();
     UNTIL(saw("0:closed "));
     check(strstr(last_json, "\"why\":\"lock\"") && !nopen && !safe_closing(), "%s", last_json);
+
+    /* what uses it is called like the word for a safe that had closed already (the scan's F3): it is in use, it stays, and it is told */
+    for (int k = 0; k < 2; k++) {
+        fresh();
+        id = ask(SAFE_OPEN); UNTIL(sent_open); root_says(); UNTIL(ended(id));
+        safe_set_closing(file, 1, 1, 0);
+        user_app = k ? "missing" : "Wri\"ter"; user_file = k ? "x" : "missing";
+        fresh(); busy = 1;
+        safe_moment("lock"); UNTIL(sent_close); root_says(); pump(30);
+        check(saw("0:left ") && strstr(last_json, "\"missing\""), "%s called missing: told: %s", k ? "a program" : "a file", log_);
+        check(safe_moment("lock") == 1, "and the next lock tries again"); UNTIL(sent_close == 2); busy = 0; if (sent_close == 2) root_says(); else { nopen = 0; }
+        pump(30);
+        user_app = "Wri\"ter"; user_file = "a@1@%.odt";
+        close_all();
+    }
 
     static const char *const moments[] = { "lock", "sleep" };
     for (int m = 0; m < 2; m++) {

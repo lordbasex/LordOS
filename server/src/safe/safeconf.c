@@ -25,6 +25,9 @@ int safeconf_uuid_ok(const char *u) {
 }
 int safeconf_idle_ok(double m) { return m == 0 || m == 5 || m == 15 || m == 60; }
 
+/* when it was added, in ms: up to the year 2100. The file is the person's, so any program of theirs can have written any number there */
+static double date_ok(double ms) { return ms >= 0 && ms <= 4102444800000.0 ? ms : 0; }
+
 static void defaults(SafeConf *c, const char *uuid) {
     memset(c, 0, sizeof *c);
     snprintf(c->uuid, sizeof c->uuid, "%s", uuid);
@@ -56,7 +59,7 @@ void safeconf_load(const char *home) {
                     if (s < 0 || s >= SAFECONF_WAYS) continue;
                     const char *l = json_str(w, "label");
                     snprintf(c->way[s].label, sizeof c->way[s].label, "%s", l ? l : "");
-                    c->way[s].added = json_num(w, "added", 0);
+                    c->way[s].added = date_ok(json_num(w, "added", 0));
                 }
             }
             json_free(&d);
@@ -77,7 +80,8 @@ static void save(void) {
     size_t cap = 4096 + (size_t)n * (256 + SAFECONF_WAYS * (64 * 6 + 64)), o = 0;
     char *t = file[0] ? malloc(cap) : NULL, q[64 * 6 + 8], tmp[PATH_MAX + 8];
     if (!t) return;
-#define P(...) do { int k_ = snprintf(t + o, cap - o, __VA_ARGS__); if (k_ > 0) o += (size_t)k_; } while (0)
+    /* o stops at cap: one step past it and what is left would be a huge number */
+#define P(...) do { int k_ = o < cap ? snprintf(t + o, cap - o, __VA_ARGS__) : 0; if (k_ > 0) o += (size_t)k_; } while (0)
     P("{");
     for (int i = 0; i < n; i++) {
         const SafeConf *c = &list[i];
@@ -86,7 +90,7 @@ static void save(void) {
         for (int s = 0, k = 0; s < SAFECONF_WAYS; s++) {
             if (!c->way[s].added && !c->way[s].label[0]) continue;
             json_quote(q, sizeof q, c->way[s].label);
-            P("%s\"%d\":{\"label\":%s,\"added\":%.0f}", k++ ? "," : "", s, q, c->way[s].added);
+            P("%s\"%d\":{\"label\":%s,\"added\":%.0f}", k++ ? "," : "", s, q, date_ok(c->way[s].added));
         }
         P("}}");
     }

@@ -364,7 +364,7 @@ function RecoveryKey({ path, mount, code, onDone }) {
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.s }}>
-        {print.available() ? <Button label={tr('passwords.recovery.print')} onClick={() => print.open({ title: tr('safes.recovery.paperTitle', { name }), text, mono: true })} /> : null}
+        {print.available() ? <Button label={tr('passwords.recovery.print')} onClick={() => print.open({ title: tr('safes.recovery.paperTitle', { name }), text, mono: true, secret: true })} /> : null}
         <Button label={tr('passwords.recovery.save')} onClick={() => setSaving(true)} />
       </View>
       {said ? <Dim style={{ textAlign: 'center' }}>{said}</Dim> : null}

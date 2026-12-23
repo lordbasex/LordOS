@@ -29,11 +29,14 @@ int  safelist_io(const SafeOpen *o, uint64_t *n);
  *   outside    path (absolute, or "~/…") is there now, on a local disk, and not in a safe, by any way: every link is followed and
  *              every folder on the way is looked at. Nothing on a network or FUSE mount is touched: not known
  *   dev        a file's device is an open safe's
+ *   mount_of   the folder of the open safe a path is in, by any way (links followed): 1 */
+/*
  * refresh: after one opens or closes, for inside, which makes no system call */
 void safelist_will_open(void);
 int  safelist_was_open(void);
 int  safelist_outside(const char *path);
 int  safelist_dev(dev_t dev);
+int  safelist_mount_of(const char *path, char *out, size_t n);
 void safelist_refresh(void);
 int  safelist_inside(const char *real);
 extern int (*safelist_remote)(const char *path);         /* fsops_remote_path, set by safe.c: the mount table alone says */

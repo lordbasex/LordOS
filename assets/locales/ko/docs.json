@@ -26,6 +26,7 @@
     "other": "“{name}”에 풀었습니다(파일 {count}개). 안전을 위해 {skipped}개를 건너뛰었습니다"
   },
   "extractError": "“{name}”을(를) 풀 수 없습니다({error})",
+  "extractFirst": "지금은 압축 파일 안에서 바로 열 수 없습니다. 먼저 압축을 푸세요.",
   "opening": "“{name}” 여는 중…",
   "loading": "불러오는 중…",
   "locked": "암호로 보호됨",

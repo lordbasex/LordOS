@@ -280,7 +280,7 @@ each way around it (a link, a bind mount, a full list, a name that was gone) nee
 **What it costs:** after a safe has been open, that session doesn't add to its settings a path it can't check: a disk that was
 unplugged, a network or a cloud folder. What the file had already stays (`safeGate`). The next session is as usual.
 
-`sdk/insafe.js` has the rule, `tests/safe_outside_test.mjs` fails when a new place writes to the disk without being on its list, and
+`sdk/insafe.js` has the rule, `tests/safe_outside_test.mjs` fails when a new place writes to the disk, or makes a copy of a file, without being on its list, and
 `tests/safe_marker_e2e.sh` looks for a marker in the whole home and the logs.
 
 | Where | What it would say | With a safe |
@@ -293,12 +293,16 @@ unplugged, a network or a cloud folder. What the file had already stays (`safeGa
 | Player's library (`music.json`) | paths, titles | Only the Music and Videos folders are scanned; the same rule |
 | Thumbnails (`~/.cache/lordos/thumbs`) | pictures | Not made for a file on a safe's device (`media_thumb`) |
 | Logs (`/var/log/lordos`) | paths | Once a safe has been open in the session, a line is cut where it names something of the person's: in the home folder, but for LordOS's own folders in it, and in `/media`, `/mnt` and `/run/media` (`safehide.h`). A name without its folder can't be recognised, so no line of ours says one (the test looks). A Linux program's own log is written as it is |
+| What is looked at or opened inside an archive | a file of it, whole | On the safe's own disk (`.lordos-archives`), by any link to it, and emptied when the safe opens again. For an archive outside, `~/.cache/lordos/archives`, emptied when each session starts (it never was until this version, safe or not). Once a safe has been open, one that isn't known to be outside, on a network folder, has to be extracted first |
+| Printing | the document and its name, in CUPS's spool, root's, for a day | What is printed once a safe has been open in the session, and a recovery key always, is taken out of CUPS when it has been printed. If the session ends before that, it stays its day |
+| A recovery key that is printed | the key | The print dialog is the person's alone then (Hands never reaches it), its preview is in no capture and on no remote screen, its name says nothing, and it isn't offered as a PDF |
+| PDF pages, a video's frame, Quick Look | pictures | In memory |
 | Trash | the file | The safe's own `.Trash-<uid>` |
-| Copies lent to Flatpak apps | the file | Only files under the home folder are lent; one in a safe is opened in place |
+| Copies lent to Flatpak apps | the file | Only files under the home folder are lent, by their real path, so a link to one in a safe isn't: it is opened in place |
 | Undo in Files, a window's title, notices | names | In memory. The notice about a safe that stayed open names the program, not the file |
 | Hands' audit log | what an agent did, with the names of the controls it pressed, which can be files | **Written**: an agent can use an open safe as any program can (below), and its trail has to say what it did |
 | Alma | what is asked of it | In memory; its models run here. What it remembers is what the person asked it to remember |
-| A wallpaper, an avatar, an attachment, a backup, a print | a copy | **Made**: the person asked for that copy |
+| A wallpaper, an avatar, an attachment, a note's picture, a file put in a machine's or Android's shared folder, a cloud folder (its upload cache too), a web app's upload, a backup, Save As, an export | a copy | **Made**: the person asked for that copy |
 | Linux programs | their own recent lists, autosaves, thumbnails and logs | Not LordOS's to say: the Help page tells it |
 
 **Agents.** Creating, opening, changing how it opens and the recovery key are the person's alone, like Passwords. Hands
@@ -832,18 +836,26 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 
 ### 17.8 What was tried
 
-On 2026-12-23, in a throwaway virtual machine (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
+On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 
-- `tests/safe_e2e.sh`: 209 checks, 0 failed. Killed after each step and at closing, the key counted in all the memory, all the refusals with root asked directly too
-  (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe, wrong numbers, `/etc/passwd`, a block device), the
-  ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to open, Passwords, the software security
-  key with and without a PIN and plugged in late, and closing by itself after 5 minutes.
-- A session on the machine's screen, with its keyboard and mouse: New Safe in Files, the recovery key and its group typed back, eject, a wrong
-  password and the right one, the open safe's file dragged to a folder (refused), the file moved by another program and another put at
-  its path (the open one still closed on lock, as chosen for it), Passwords in its own process making, closing and
-  opening one with the password it keeps, the screen's lock with "closes on lock", and signing out.
+- `tests/safe_e2e.sh`: 323 checks, 0 failed. Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
+  each kind of close; all the refusals with root asked directly too (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe,
+  wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
+  open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
+  itself after 5 minutes, and a program of the person's, stopped, mounted over the safe's folder.
+- **The disk below filling**, on ext4 and btrfs: with a program writing at full speed the safe waited with 344 to 500 MB left, and every byte was
+  there once there was room. Its keeper killed, lord-server killed, all of them killed at once, the desktop's own thread writing in it (free after
+  0.9 s), going to sleep, ⏏ and a sign-out while it waited.
+- **40 power cuts** (`qm stop` at a random moment, 3 to 14 s into writing), 20 with the safe on ext4 and 20 on btrfs: 10,422 files that had been
+  `fsync`ed, none missing or damaged; every safe opened, closed and opened again.
+- **Real sessions**, with `lord-sessiond`, on the machine's screen with its keyboard and mouse: New Safe in Files, eject, a wrong password, the open
+  safe's file dragged and moved, Passwords in its own process, the screen's lock. A sign-out with a program that had a file open and sat on the
+  person's session socket without answering: closed in 4 s, no copy of the key, the login screen as always. `lord-server` killed: closed 15 s
+  later; and with the person back in 4 s, still open and theirs. The user switcher: another person in and out, nothing changed. `lord-sessiond`
+  restarted with a safe open: untouched, and closed at the sign-out. The notices of a full disk, and the sheet that removes a password.
 - `tests/safe_marker_e2e.sh`: 26 of 26, and its control 24 of 24 on an ordinary disk: there the same steps leave the marks in the
   settings, the tags, the comments, the clipboard's history and the log.
+- `tests/backup_safes_e2e.sh`: 34 of 34.
 
-**Not tried:** a real security key; a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
+**Not tried:** a real security key (`SAFES-YUBIKEY-TEST.md` has the procedure); a real sleep (only the signal's path, in `build/sleeplock-test` and `build/safe-srv-test`); a computer
 without AES instructions; arm64; a safe of hundreds of GB, whose check before opening (`e2fsck -f`) takes longer the more it holds.

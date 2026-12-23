@@ -70,6 +70,8 @@ int  fstrash_any(void);                  /* 1: some trash holds something (no si
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
 int  fstrash_empty(void);
+/* deletes a folder of LordOS's own with what is in it, where the writable roots are; never through a link. 0 gone */
+int  fsops_drop(const char *real);
 
 /* ---- bounded walks ---- */
 typedef struct { double size; long files, dirs; int complete; } FsDu;

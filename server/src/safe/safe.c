@@ -75,6 +75,7 @@ typedef struct {
     Answer ans;
     double used_bytes;
     char mount[PATH_MAX];
+    char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
     int must;                               /* (main thread) moments that came while root was opening it: closed once it is open */
 } Op;
 
@@ -245,6 +246,7 @@ static const char *ask_root(Op *o, const char *action, const char *arg, int fd, 
 static void quoted(char **s, const char *v) { size_t n = strlen(v) * 6 + 8; *s = malloc(n); if (*s) json_quote(*s, n, v); }
 
 static void finish(Op *o, const char *why, char *json) {
+    snprintf(o->code, sizeof o->code, "%s", why ? why : "");
     if (why) {
         free(json);
         json = malloc(64);
@@ -305,6 +307,12 @@ static void do_open(Op *o) {
     if ((why = ask_vault(o, fds, 2))) close(p[0]);
     else why = root_open(o, "old", p[0]);
     safelist_refresh();
+    if (!why) {
+        /* what was looked at inside an archive in it, the last time it was open (apps/files/archive.js) */
+        char seen[PATH_MAX + 32];
+        snprintf(seen, sizeof seen, "%s/.lordos-archives", o->mount);
+        fsops_drop(seen);
+    }
     finish(o, why, NULL);
 }
 
@@ -399,6 +407,7 @@ static void do_close(Op *o) {
         if (why && (!strcmp(why, "busy") || !strcmp(why, "held"))) {
             if (!strcmp(why, "held")) s->mount[0] = 0;        /* unmounted: whoever has it in its own view */
             j = users_json(s, "busy");
+            snprintf(o->code, sizeof o->code, "busy");
             free(s);
             post_text(M_END, o, !strcmp(why, "held") ? "held" : "error", j, -1);
             return;
@@ -710,7 +719,7 @@ static void ended(Op *o, const char *what, char *json) {
         safewait_look();
     }
     if (o->what == SAFE_CLOSE) {
-        int gone = o->why[0] && json && strstr(json, "\"missing\"");      /* it had closed already */
+        int gone = o->why[0] && !strcmp(o->code, "missing");      /* it had closed already */
         for (int i = 0; i < nknown && (ok || held || gone); i++) {
             if (!known[i].open || !same(&known[i].id, &o->sid)) continue;
             k->open = 0;

@@ -10,6 +10,7 @@ import { admin } from '../../../sdk/admin.js';
 import * as sdk from '../../../sdk/index.js';
 import * as filesOps from '../../../apps/files/ops.js';
 import * as filesPrefs from '../../../apps/files/prefs.js';
+import * as filesArchive from '../../../apps/files/archive.js';
 import { safes } from '../../../sdk/safe.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,7 +42,7 @@ function start() {
     let out;
     try {
       const fn = new AsyncFunction('lord', 'wm', 'admin', 'launchApp', 'sleep', 'log', 'mh', 'sdk', 'files', 'safes', src);
-      const value = await fn(lord, wm, admin, launchApp, sleep, log, globalThis.mh || null, sdk, { ...filesOps, ...filesPrefs }, safes);
+      const value = await fn(lord, wm, admin, launchApp, sleep, log, globalThis.mh || null, sdk, { ...filesOps, ...filesPrefs, ...filesArchive }, safes);
       out = { ok: true, value: value === undefined ? null : value, logs: mine };
     } catch (e) {
       out = { ok: false, error: String((e && (e.code || e.message)) || e), detail: e && e.stack ? String(e.stack) : null, logs: mine };

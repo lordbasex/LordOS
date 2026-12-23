@@ -204,28 +204,51 @@ int cups_jobs(JBuf *out) {
     return 0;
 }
 
-int cups_cancel(int job, JBuf *out) {
+/* one request about one job of the person's: 0, and its state when it is asked for */
+static int job_ask(int op, int job, int purge, int *state, JBuf *out) {
     if (job <= 0) { err(out, "bad-request", "job"); return -1; }
     char uri[64];
     snprintf(uri, sizeof uri, "ipp://localhost/jobs/%d", job);
     IppBuf q;
-    ipp_init(&q, IPP_OP_CANCEL_JOB, reqid++);
+    ipp_init(&q, (uint16_t)op, reqid++);
     ipp_group(&q, IPP_G_OPERATION);
     ipp_add_str(&q, IPP_T_CHARSET, "attributes-charset", "utf-8");
     ipp_add_str(&q, IPP_T_LANGUAGE, "attributes-natural-language", "en");
     ipp_add_str(&q, IPP_T_URI, "job-uri", uri);
     ipp_add_str(&q, IPP_T_NAME, "requesting-user-name", user());
+    if (purge) ipp_add_bool(&q, "purge-job", 1);
+    if (state) ipp_add_str(&q, IPP_T_KEYWORD, "requested-attributes", "job-state");
     ipp_end(&q);
     IppMsg m;
     PResp raw;
     int r = do_ipp("/jobs", &q, -1, 0, &m, &raw, 10000, out);
     ipp_free(&q);
     if (r) return -1;
+    if (state) *state = ipp_int(ipp_find(&m, NULL, IPP_G_JOB, "job-state"), 0);
     ipp_msg_free(&m);
     presp_free(&raw);
     jb_free(out);
     jb_printf(out, "{\"job\":%d}", job);
     return 0;
+}
+
+int cups_cancel(int job, JBuf *out) { return job_ask(IPP_OP_CANCEL_JOB, job, 0, NULL, out); }
+
+int cups_forget_ms = 3000;
+int cups_forget(int job, JBuf *out) {
+    for (int i = 0; i < 1200; i++) {
+        int state = 0;
+        JBuf t;
+        jb_init(&t);
+        int r = job_ask(IPP_OP_GET_JOB_ATTRIBUTES, job, 0, &state, &t);
+        int gone = r && t.p && strstr(t.p, "\"not-found\"");
+        jb_free(&t);
+        if (gone) { jb_raw(out, "{}"); return 0; }
+        if (!r && state >= 7) return job_ask(IPP_OP_CANCEL_JOB, job, 1, NULL, out);      /* 7 canceled, 8 aborted, 9 completed */
+        usleep((useconds_t)cups_forget_ms * 1000);
+    }
+    err(out, "timeout", "job");
+    return -1;
 }
 
 int cups_valid_name(const char *s) {

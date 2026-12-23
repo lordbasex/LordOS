@@ -152,6 +152,8 @@ export const safes = {
   mountOf: (path) => { const s = safesState.get()[path]; return isOpenState(s) ? s.mount || '' : ''; },
   // is this folder inside an open safe? (what it holds isn't written down outside it: Recents, a folder's view)
   holds: (dir) => !!safeAt(safesState.get(), dir),
+  // the folder of the open safe a path is in, whatever link it was reached by
+  mountHolding: (path) => { try { return String(safeApi()?.mountOf(path) || ''); } catch (e) { return ''; } },
   // does a value have a path that may be inside a safe, open now or before in this session? (insafe.js)
   names: namesSafe,
   // the closed row stops saying why the last try failed (its sheet was closed)

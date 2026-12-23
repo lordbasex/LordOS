@@ -8,6 +8,7 @@ import * as rt from '@lordos/runtime';
 import { AppWindowContext } from '../../sdk/components.jsx';
 import { settings } from '../../sdk/settings.js';
 import { kindOf } from '../../sdk/filekinds.js';
+import { extractEntry } from '../../apps/files/archive.js';
 import * as S from '../../sdk/safe.js';
 import { notifications } from '../../sdk/notify.js';
 import { SafeSheets, SafePrompt } from '../../sdk/safesheets.jsx';
@@ -205,6 +206,26 @@ room('goes');
 check('and it goes on', JSON.stringify(notices()) === '[["safes.room.goes.title",false]]', JSON.stringify(notices()));
 room('waiting'); room('closed');
 check('closed: nothing left on the screen', !notices().length, JSON.stringify(notices()));
+
+// what is looked at inside an archive goes to the archive's own disk when that is a safe, by any link (the scan's F1); and once one has been open, an archive
+// that nobody can say is outside isn't taken out by itself
+{
+  const went = [];
+  lord.doc = { ...lord.doc, available: () => true, arcExtract: (file, dest) => { went.push(dest); const e = new Error('stop'); e.code = 'stop'; throw e; } };
+  const look = async (file) => { went.length = 0; const why = await extractEntry({ arc: { file, inner: 'passport.pdf' } }).then(() => 'ok', (e) => e.message); return [went[0] || null, why]; };
+  const was = lord.safe.wasOpen, out = lord.safe.outside, mo = lord.safe.mountOf;
+  lord.safe.wasOpen = () => false; lord.safe.mountOf = () => '';
+  check('no safe has been open: the cache', (await look(`${HOME}/a.zip`))[0]?.startsWith(`${HOME}/.cache/lordos/archives/`), JSON.stringify(went));
+  lord.safe.wasOpen = () => true;
+  lord.safe.mountOf = (p) => (p.startsWith('/media/test/Papers/') || p.startsWith(`${HOME}/link/`) ? '/media/test/Papers' : '');
+  lord.safe.outside = (p) => p.startsWith(`${HOME}/`) && !p.startsWith(`${HOME}/link/`);
+  check('in a safe: on its own disk', (await look('/media/test/Papers/docs.zip'))[0]?.startsWith('/media/test/Papers/.lordos-archives/'), JSON.stringify(went));
+  check('by a link in the home: the same', (await look(`${HOME}/link/docs.zip`))[0]?.startsWith('/media/test/Papers/.lordos-archives/'), JSON.stringify(went));
+  check('outside, for sure: the cache', (await look(`${HOME}/a.zip`))[0]?.startsWith(`${HOME}/.cache/lordos/archives/`), JSON.stringify(went));
+  const r = await look('/media/test/net/b.zip');
+  check('nobody knows: nowhere, and it says what to do', r[0] === null && r[1] === 'docs.extractFirst', JSON.stringify(r));
+  Object.assign(lord.safe, { wasOpen: was, outside: out, mountOf: mo });
+}
 
 // in the isolated app: only rows and ask, and nothing of the desktop's natives
 lord.appId = 'passwords';

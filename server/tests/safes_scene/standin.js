@@ -62,6 +62,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
   const safe = {
     list: () => [...open].map(([path, mount]) => ({ path, mount, readOnly: false })),
     wasOpen: () => ever.size > 0,
+    mountOf: (p) => [...open.values()].find((m) => p === m || p.startsWith(`${m}/`)) || '',
     outside: (p) => files.exists(p) && ![...open.values()].some((m) => p === m || p.startsWith(`${m}/`)),
     info: (path) => run(null, () => { if (!need(path)) stop('not-safe'); }, (c) => { const s = need(path); c.done({ size: s.size, used: s.used, kept: s.kept, closing: s.closing, ways: waysOf(s) }); }),
     create: (path, json, fields) => {

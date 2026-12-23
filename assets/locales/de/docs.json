@@ -32,6 +32,7 @@
     "other": "Entpackt nach „{name}“ ({count} Dateien); {skipped} aus Sicherheitsgründen übersprungen"
   },
   "extractError": "„{name}“ konnte nicht entpackt werden ({error})",
+  "extractFirst": "Das lässt sich gerade nicht direkt aus dem Archiv öffnen. Entpacke zuerst das Archiv.",
   "opening": "„{name}“ wird geöffnet …",
   "loading": "Wird geladen …",
   "locked": "passwortgeschützt",
