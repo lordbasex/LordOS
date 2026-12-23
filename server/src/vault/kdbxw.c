@@ -429,15 +429,20 @@ static int is_binval(const XNode *n) { return named(n, "Value") && named(n->pare
 static int set_ref(XNode *v, int i) { char t[16]; snprintf(t, sizeof t, "%d", i); return attr_set(v, "Ref", t); }
 
 /* takes data (in smem) or frees it; the index, or -1 */
-static int bin_add(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
+static int bin_push(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
     if (!data) return -1;
-    for (int i = 0; i < d->nbins; i++)
-        if (d->bins[i].len == len && d->bins[i].flags == flags && !memcmp(d->bins[i].data, data, len)) { sm_free(data); return i; }
-    KdbxBin *b = d->nbins < MAX_BINS ? sm_realloc(d->bins, sizeof(KdbxBin) * (size_t)(d->nbins + 1)) : NULL;
+    size_t need = sizeof(KdbxBin) * (size_t)(d->nbins + 1);
+    KdbxBin *b = d->nbins >= MAX_BINS ? NULL : need <= sm_size(d->bins) ? d->bins : sm_realloc(d->bins, 2 * need);
     if (!b) { sm_free(data); return -1; }
     d->bins = b;
     b[d->nbins] = (KdbxBin){ flags, data, len };
     return d->nbins++;
+}
+/* the same, but the contents we already have aren't stored twice */
+static int bin_add(KdbxDoc *d, uint8_t *data, size_t len, uint8_t flags) {
+    for (int i = 0; data && i < d->nbins; i++)
+        if (d->bins[i].len == len && d->bins[i].flags == flags && !memcmp(d->bins[i].data, data, len)) { sm_free(data); return i; }
+    return bin_push(d, data, len, flags);
 }
 
 int kdbxw_attach(KdbxDoc *d, XNode *e, const char *name, const uint8_t *data, size_t len, int prot) {
@@ -616,9 +621,12 @@ int kdbxw_public_set(KdbxDoc *d, const char *name, const uint8_t *v, size_t len)
 
 /* ---- opening ---- */
 
+/* What the attachments of one file may still take once inflated, all together; big: one didn't fit. */
+typedef struct { size_t left; int big; } Room;
+
 /* An attachment's bytes, wherever a file has them in its XML: base64 (or, protected, already the bytes) and perhaps gzip.
- * NULL with *lost: they can't be read; NULL without it: no memory. */
-static uint8_t *xml_bytes(const XNode *n, size_t *len, int *lost) {
+ * NULL with *lost: they can't be read; NULL without it: no memory, or no room left (room->big). */
+static uint8_t *xml_bytes(const XNode *n, size_t *len, int *lost, Room *room) {
     uint8_t *raw;
     *len = n->tlen;
     *lost = 0;
@@ -631,59 +639,58 @@ static uint8_t *xml_bytes(const XNode *n, size_t *len, int *lost) {
         raw = b64_decode(xml_text(n), n->tlen, len);
     }
     if (raw && is_true(xml_attr(n, "Compressed"))) {
-        uint8_t *u = vstb_gunzip(raw, *len, kdbxw_max_plain, len);
+        size_t size = vstb_gunzip_size(raw, *len);
+        room->big = size > room->left;
+        uint8_t *u = room->big ? NULL : vstb_gunzip(raw, *len, room->left, len);
         sm_free(raw);
-        *lost = !u;
+        *lost = !u && !room->big;
         raw = u;
     }
+    if (raw && *len > room->left) { room->big = 1; sm_free(raw); raw = NULL; }
+    if (raw) room->left -= *len;
     return raw;
 }
 
-/* A 3.1 file's attachments: Meta/Binaries/Binary ID="n", base64 and perhaps gzip. ids[i]: the ID of bins[i]. */
-static int v3_bins(KdbxDoc *d, int **ids) {
+/* A 3.1 file's attachments: Meta/Binaries/Binary ID="n". (*ids)[n]: where that one is in bins, or -1. */
+static int v3_bins(KdbxDoc *d, int **ids, Room *room) {
     XNode *bs = xml_child(kdbxw_meta(d), "Binaries");
-    *ids = sm_alloc(sizeof(int) * (size_t)(bs && bs->nkids ? bs->nkids : 1));
-    if (!*ids) return -1;
+    if (!(*ids = sm_alloc(sizeof(int) * (MAX_BINS + 1)))) return -1;
+    for (int i = 0; i <= MAX_BINS; i++) (*ids)[i] = -1;
     for (int i = 0; bs && i < bs->nkids; i++) {
         XNode *b = bs->kids[i];
         const char *id = xml_attr(b, "ID");
-        if (!id || *id < '0' || *id > '9' || d->nbins >= MAX_BINS) continue;
-        size_t n;
+        long n = id && *id >= '0' && *id <= '9' ? strtol(id, NULL, 10) : -1;
+        if (n < 0 || n > MAX_BINS || (*ids)[n] >= 0) continue;
+        size_t len;
         int lost;
-        uint8_t *raw = xml_bytes(b, &n, &lost);
+        uint8_t *raw = xml_bytes(b, &len, &lost, room);
         if (lost) continue;                                 /* fix_refs says so */
-        KdbxBin *nb = raw ? sm_realloc(d->bins, sizeof(KdbxBin) * (size_t)(d->nbins + 1)) : NULL;
-        if (!nb) { sm_free(raw); return -1; }
-        d->bins = nb;
-        nb[d->nbins] = (KdbxBin){ is_prot(b) ? 1 : 0, raw, n };
-        (*ids)[d->nbins++] = atoi(id);
+        if (((*ids)[n] = bin_push(d, raw, len, is_prot(b) ? 1 : 0)) < 0) return -1;
     }
     drop(bs);
     return 0;
 }
 
 /* Attachments: every one ends up as a valid Ref. ids: a 3.1 file's, NULL otherwise. */
-static int fix_refs(KdbxDoc *d, XNode *n, const int *ids, int nids) {
+static int fix_refs(KdbxDoc *d, XNode *n, const int *ids, Room *room) {
     if (is_binval(n)) {
         if (attr_find(n, "Ref")) {
-            int r = bin_ref(n), i = -1;
-            if (!ids) i = r < d->nbins ? r : -1;
-            else for (int k = 0; k < nids && i < 0; k++) if (ids[k] == r) i = k;
-            if (i < 0) { d->notes |= KDBXW_LOST_REF; i = bin_add(d, sm_alloc(1), 0, 0); }
+            int r = bin_ref(n), i = r < 0 ? -1 : ids ? ids[r] : r < d->nbins ? r : -1;
+            if (i < 0) { d->notes |= KDBXW_LOST_REF; i = bin_push(d, sm_alloc(1), 0, 0); }
             if (i < 0 || set_ref(n, i)) return -1;
         } else {                                            /* the contents right here */
             size_t len;
             int lost;
-            uint8_t *raw = xml_bytes(n, &len, &lost);
+            uint8_t *raw = xml_bytes(n, &len, &lost, room);
             if (lost) { d->notes |= KDBXW_LOST_REF; raw = sm_alloc(1); len = 0; }
-            int i = bin_add(d, raw, len, is_prot(n) ? 1 : 0);
+            int i = bin_push(d, raw, len, is_prot(n) ? 1 : 0);
             if (i < 0 || set_ref(n, i)) return -1;
             attr_del(n, "Protected");
             attr_del(n, "Compressed");
             xml_set_text(n, NULL, 0);
         }
     }
-    for (int i = 0; i < n->nkids; i++) if (fix_refs(d, n->kids[i], ids, nids)) return -1;
+    for (int i = 0; i < n->nkids; i++) if (fix_refs(d, n->kids[i], ids, room)) return -1;
     return 0;
 }
 
@@ -726,6 +733,7 @@ int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[3
     d->gzip = r.gzip;
     d->minor = r.minor;
     int *ids = NULL, bad = 0;
+    Room room = { kdbxw_max_plain, 0 };
     if (r.major == 4) {
         if (r.minor > 1) d->notes |= KDBXW_NEWER;
         bad = split_kdf(d, r.kdf, r.kdflen);
@@ -733,12 +741,12 @@ int kdbxw_open(KdbxDoc *d, const uint8_t *data, size_t len, const uint8_t comp[3
         d->notes |= KDBXW_WAS_V3;
         d->kdf = (KdbxKdf){ KDBX_KDF_AES, r.rounds, 0, 1 };
         drop(xml_child(kdbxw_meta(d), "HeaderHash"));
-        bad = v3_bins(d, &ids) || v3_times(d->root);
+        bad = v3_bins(d, &ids, &room) || v3_times(d->root);
     }
     sm_free(r.kdf);
-    if (!bad) bad = fix_refs(d, d->root, ids, d->nbins);
+    if (!bad) bad = fix_refs(d, d->root, ids, &room);
     sm_free(ids);
-    if (bad) { kdbxw_free(d); return fail(err, errn, "memory"); }
+    if (bad) { bad = room.big || d->nbins >= MAX_BINS; kdbxw_free(d); return fail(err, errn, bad ? "too-big" : "memory"); }
     if (!kdbxw_top(d)) { kdbxw_free(d); return fail(err, errn, "corrupt"); }
     long nodes = 0;
     if (check(d->root, 1, &nodes)) d->notes |= KDBXW_CANT_WRITE;
@@ -1089,7 +1097,7 @@ int kdbxw_write(KdbxDoc *d, const uint8_t comp[32], uint8_t **out, size_t *outle
     *outlen = 0;
     if (!d->root) return fail(err, errn, "corrupt");
     if (d->cipher < 0 || d->cipher > 1 || d->kdf.alg < 0 || d->kdf.alg > 2) return fail(err, errn, "bad-kdf");
-    if (d->kdf.mem_kib > 0x7fffffffull) return fail(err, errn, "too-big");
+    if (d->kdf.mem_kib > 0x7fffffffull || d->nouter > KDBX_MAX_FIELDS || d->ninner > KDBX_MAX_FIELDS) return fail(err, errn, "too-big");
     const char *bad = check(d->root, 1, &nodes);
     if (!bad) bad = plaintext(d, &plain);
     if (!bad && d->gzip) {

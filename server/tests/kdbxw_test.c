@@ -4,6 +4,7 @@
  * over malloc (import_smem_shim.c); KDBXW_ARENA builds the same without sanitizers over the real arena, and also checks
  * that nothing decrypted touched the libc heap. KeePassXC itself is asked by tests/kdbxw_cli.sh. */
 #include "vault/kdbxw.c"
+#include "kdbxw_v3.h"
 
 #include <time.h>
 
@@ -26,6 +27,7 @@ void *__wrap_calloc(size_t a, size_t b) { heap_calls++; return __real_calloc(a, 
 void *__wrap_realloc(void *p, size_t n) { heap_calls++; return __real_realloc(p, n); }
 #else
 extern long sm_test_fail;
+extern size_t sm_test_peak;
 #endif
 
 static const uint8_t COMP[32] = { 1, 2, 3, 4, 5 };
@@ -269,10 +271,11 @@ static void test_v3(void) {
         "<Binary><Key>d</Key><Value Ref='9'/></Binary><Binary><Key>e</Key><Value Ref='77'/></Binary></Entry></Group></Root></KeePassFile>";
     KdbxDoc d;
     int *ids = NULL;
+    Room room = { 1000, 0 };
     memset(&d, 0, sizeof d);
     d.kdf = FAST;
     d.root = xml_parse(x, sizeof x - 1, NULL);
-    ok(d.root && !v3_bins(&d, &ids) && !v3_times(d.root) && !fix_refs(&d, d.root, ids, d.nbins), "v3");
+    ok(d.root && !v3_bins(&d, &ids, &room) && !v3_times(d.root) && !fix_refs(&d, d.root, ids, &room) && room.left == 1000 - 9, "v3");
     sm_free(ids);
     XNode *e = xml_child(kdbxw_top(&d), "Entry");
     static const char *const want[] = { "a", "hi", "b", "hello", "c", "in", "d", "", "e", "" };
@@ -285,6 +288,105 @@ static void test_v3(void) {
        !strchr(xml_text(xml_child(kdbxw_meta(&d), "MasterKeyChanged")), '-'), "dates");
     ok(round_trip(&d, COMP, NULL, "v3"), "written as 4.1");
     kdbxw_free(&d);
+}
+
+/* Small files that ask for a lot (security review of 2026-12-23) */
+static void test_floods(void) {
+    char err[64] = "", t[64];
+    KdbxDoc d;
+    uint8_t *zero = sm_alloc(1u << 20), *o;
+    size_t zn = 0, m = 0, keep_w = kdbxw_max_plain, keep = kdbx_max_payload;
+    uint8_t *gz = gz_pack(zero, 1u << 20, 1u << 20, &zn);
+    ok(gz && zn < 8192, "1 MiB in a few KB");
+    ok((o = vstb_gunzip(gz, zn, 1u << 20, &m)) && m == 1u << 20, "exactly the limit");
+    sm_free(o);
+#ifndef KDBXW_ARENA
+    sm_test_peak = 0;
+#endif
+    ok(!vstb_gunzip(gz, zn, (1u << 20) - 1, &m), "one over the limit");
+    uint8_t end[4];
+    memcpy(end, gz + zn - 4, 4);
+    wr32(gz + zn - 4, 1000);
+    ok(!vstb_gunzip(gz, zn, 1u << 30, &m), "more inside than it says");
+    wr32(gz + zn - 4, 1u << 29);
+    ok(!vstb_gunzip(gz, zn, 1u << 30, &m), "it says more than it could hold");
+#ifndef KDBXW_ARENA
+    ok(sm_test_peak <= 1001, "and nothing was allocated for it");
+#endif
+    memcpy(gz + zn - 4, end, 4);
+    /* 40 of them: each fits, all together don't; in Meta (3.1's way) or inside the entry */
+    char *b64 = b64_encode(gz, zn);
+    kdbxw_max_plain = kdbx_max_payload = 16u << 20;
+    uint8_t comp[32];
+    kdbx_composite("pw", NULL, 0, comp, err, sizeof err);
+    for (int inl = 0; inl < 2; inl++) for (int n = 10; n <= 40; n += 30) {
+        Buf x = { .max = 4u << 20 }, f = { .max = 5u << 20 };
+        puts0(&x, "<KeePassFile><Meta><Binaries>");
+        for (int i = 0; !inl && i < n; i++) { snprintf(t, sizeof t, "<Binary ID='%d' Compressed='True'>", i); puts0(&x, t); puts0(&x, b64); puts0(&x, "</Binary>"); }
+        puts0(&x, "</Binaries></Meta><Root><Group><Entry>");
+        for (int i = 0; inl && i < n; i++) { puts0(&x, "<Binary><Key>a</Key><Value Compressed='True'>"); puts0(&x, b64); puts0(&x, "</Value></Binary>"); }
+        puts0(&x, "</Entry></Group></Root></KeePassFile>");
+        ok(!x.bad && !seal_v3(comp, x.p, x.n, &f), "v3 file");
+        int r = kdbxw_open(&d, f.p, f.n, comp, err, sizeof err);
+        ok(n == 10 ? !r && d.nbins == n : r && eq(err, "too-big"), "attachments are counted together");
+        if (!r) kdbxw_free(&d);
+        ImpList l;
+        memset(&l, 0, sizeof l);
+        r = kdbx_parse(f.p, f.n, "pw", NULL, 0, &l);
+        ok(inl || (n == 10 ? !r : r && eq(l.err, "too-big")), "and by the importer");
+        imp_free(&l);
+        sm_free(x.p);
+        sm_free(f.p);
+    }
+    /* the importer copies: one attachment named 40 times, and a long group name above 40,000 groups */
+    for (int k = 0; k < 2; k++) {
+        Buf x = { .max = 8u << 20 }, f = { .max = 9u << 20 };
+        puts0(&x, "<KeePassFile><Meta><Binaries><Binary ID='0' Compressed='True'>");
+        puts0(&x, b64);
+        puts0(&x, "</Binary></Binaries></Meta><Root><Group><Group><Name>");
+        for (int i = 0; k && i < 1000; i++) put8(&x, 'n');
+        puts0(&x, "</Name><Entry>");
+        for (int i = 0; !k && i < 40; i++) puts0(&x, "<Binary><Key>a</Key><Value Ref='0'/></Binary>");
+        puts0(&x, "</Entry>");
+        for (int i = 0; k && i < 40000; i++) puts0(&x, "<Group/>");
+        puts0(&x, "</Group></Group></Root></KeePassFile>");
+        ImpList l;
+        memset(&l, 0, sizeof l);
+        ok(!x.bad && !seal_v3(comp, x.p, x.n, &f) && kdbx_parse(f.p, f.n, "pw", NULL, 0, &l) && eq(l.err, "too-big"), "the importer's copies are bounded");
+        imp_free(&l);
+        ok(!kdbxw_open(&d, f.p, f.n, comp, err, sizeof err) && d.nbins == 1, "the document doesn't copy");
+        kdbxw_free(&d);
+        sm_free(x.p);
+        sm_free(f.p);
+    }
+    kdbxw_max_plain = keep_w;
+    kdbx_max_payload = keep;
+    sm_free(b64);
+    sm_free(gz);
+    sm_free(zero);
+    /* header fields, in and out: 1024 are kept, one more is refused */
+    for (int inner = 0; inner < 2; inner++) for (int n = KDBX_MAX_FIELDS; n <= KDBX_MAX_FIELDS + 1; n++) {
+        KdbxDoc b;
+        Buf p = { 0 }, f = { 0 };
+        uint8_t *w;
+        size_t wn;
+        kdbxw_new(&d, "T", NOW);
+        d.kdf = FAST;
+        d.gzip = 0;
+        KdbxFld *a = sm_alloc(sizeof(KdbxFld) * (size_t)n);
+        for (int i = 0; i < n; i++) a[i] = (KdbxFld){ 200, (uint8_t *)sm_strdup("v"), 1 };
+        if (inner) { d.inner = a; d.ninner = n; } else { d.outer = a; d.nouter = n; }
+        ok(!plaintext(&d, &p) && !seal(&d, COMP, &p, &f), "a flood");
+        int r = kdbxw_open(&b, f.p, f.n, COMP, err, sizeof err);
+        ok(n > KDBX_MAX_FIELDS ? r && eq(err, "too-big") : !r && kdbxw_equal(&d, &b, NULL, 0), "header fields are bounded");
+        if (!r) kdbxw_free(&b);
+        r = kdbxw_write(&d, COMP, &w, &wn, err, sizeof err);
+        ok(n > KDBX_MAX_FIELDS ? r && eq(err, "too-big") : !r, "and never written");
+        sm_free(w);
+        sm_free(p.p);
+        sm_free(f.p);
+        kdbxw_free(&d);
+    }
 }
 
 static void test_tamper(void) {
@@ -388,8 +490,7 @@ static void test_gzip(void) {
             in[i] = kind == 0 ? 0 : kind == 1 ? (uint8_t)(r >> 16) : kind == 2 ? (uint8_t)"<Entry><String>"[i % 15] : kind == 3 ? (uint8_t)("ab"[r >> 30 & 1]) : (uint8_t)(i % 32768 < 300 ? i % 251 : r >> 24);
         }
         uint8_t *z = gz_pack(in, n, 1u << 20, &zn), *o = z ? vstb_gunzip(z, zn, 1u << 20, &m) : NULL;
-        /* stb answers NULL for no output at all */
-        if (!z || (n && (!o || m != n || memcmp(o, in, n))) || zn > n + 18 + 5 * (n / 65535 + 1) + 5) bad++;
+        if (!z || !o || (n && ( memcmp(o, in, n))) || m != n || zn > n + 18 + 5 * (n / 65535 + 1) + 5) bad++;
         sm_free(z);
         sm_free(o);
         free(in);
@@ -486,6 +587,7 @@ int main(void) {
     test_unknown();
     test_real_files();
     test_v3();
+    test_floods();
     test_tamper();
     test_fresh();
     test_limits();

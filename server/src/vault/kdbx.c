@@ -19,7 +19,7 @@
 uint64_t kdbx_max_aes_rounds = 500000000ull;
 uint64_t kdbx_max_argon_kib = 2ull * 1024 * 1024;
 
-#define MAX_PAYLOAD (512u * 1024 * 1024)
+size_t kdbx_max_payload = 512u * 1024 * 1024;
 
 static const uint8_t SIG[8] = { 0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5 };
 static const uint8_t U_AES[16] = { 0x31,0xc1,0xf2,0xe6,0xbf,0x71,0x43,0x50,0xbe,0x58,0x05,0x21,0x6a,0xfc,0x5a,0xff };
@@ -436,7 +436,14 @@ typedef struct {
     Bin *bins; int nbins;
     int v4;
     char recycle[64];
+    size_t left;            /* bytes the walk may still copy: one attachment can be named, and a group's path repeated, many times */
 } Walk;
+
+static int spend(Walk *w, size_t n) {
+    if (n > w->left) return fail(w->l, "too-big");
+    w->left -= n;
+    return 0;
+}
 
 static int64_t kp_time(const char *t) {
     if (!t || !*t) return 0;
@@ -480,6 +487,7 @@ static int walk_entry(Walk *w, const XNode *en, const char *group) {
     ImpEntry *e = imp_add(w->l);
     if (!e) return -1;
     e->kind = sm_strdup("login");
+    if (group && spend(w, strlen(group))) return -1;
     if (group) e->group = sm_strdup(group);
     const char *totp_seed = NULL, *totp_set = NULL;
     const char *to_secret = NULL, *to_len = NULL, *to_period = NULL, *to_alg = NULL;
@@ -537,6 +545,7 @@ static int walk_entry(Walk *w, const XNode *en, const char *group) {
                 data = own;
             }
             if (!data && dlen) continue;
+            if (spend(w, dlen)) { sm_free(own); return -1; }
             ImpAttach *a = sm_realloc(e->atts, sizeof(ImpAttach) * (size_t)(e->natts + 1));
             if (!a) { sm_free(own); return -1; }
             e->atts = a;
@@ -587,6 +596,7 @@ static int walk_group(Walk *w, const XNode *g, const char *path, int depth) {
             if (w->recycle[0] && !strcmp(uuid, w->recycle)) continue;
             const char *name = xml_text(xml_child(c, "Name"));
             size_t pl = path ? strlen(path) : 0, nl = strlen(name);
+            if (spend(w, 2 * (pl + nl))) return -1;
             char *np = sm_alloc(pl + nl + 2 + (nl ? 0 : 1));
             if (!np) return -1;
             if (path) { memcpy(np, path, pl); np[pl++] = '/'; }
@@ -630,7 +640,7 @@ static int parse_xml(const uint8_t *xml, size_t xlen, KdbxStream *s, Bin *bins, 
     if (strcmp(root->name, "KeePassFile")) { xml_free(root); return fail(l, "corrupt"); }
     if (unprotect(root, s, raw != NULL)) { xml_free(root); return fail(l, "corrupt"); }
     XNode *meta = xml_child(root, "Meta");
-    Walk w = { l, bins, nbins, v4, "" };
+    Walk w = { l, bins, nbins, v4, "", kdbx_max_payload };
     Bin *v3bins = NULL;
     int rc = 0;
     if (meta) {
@@ -652,6 +662,7 @@ static int parse_xml(const uint8_t *xml, size_t xlen, KdbxStream *s, Bin *bins, 
         XNode *bs = xml_child(meta, "Binaries");
         if (!v4 && bs && bs->nkids) {
             int maxid = -1;
+            size_t left = kdbx_max_payload;                      /* for all of them together */
             for (int i = 0; i < bs->nkids; i++) { const char *id = xml_attr(bs->kids[i], "ID"); int v = id ? atoi(id) : -1; if (v > maxid && v < 100000) maxid = v; }
             if (maxid >= 0) {
                 v3bins = sm_alloc(sizeof(Bin) * (size_t)(maxid + 1));
@@ -666,8 +677,10 @@ static int parse_xml(const uint8_t *xml, size_t xlen, KdbxStream *s, Bin *bins, 
                     if (!raw) continue;
                     if (is_true(xml_attr(b, "Compressed"))) {
                         size_t z = 0;
-                        uint8_t *u = vstb_gunzip(raw, m, MAX_PAYLOAD, &z);
+                        if (vstb_gunzip_size(raw, m) > left) { sm_free(raw); rc = fail(l, "too-big"); break; }
+                        uint8_t *u = vstb_gunzip(raw, m, left, &z);
                         sm_free(raw);
+                        if (u) left -= z;
                         if (!u) continue;
                         raw = u; m = z;
                     }
@@ -680,8 +693,9 @@ static int parse_xml(const uint8_t *xml, size_t xlen, KdbxStream *s, Bin *bins, 
     }
     if (raw) { raw->root = root; return 0; }
     XNode *top = xml_child(xml_child(root, "Root"), "Group");
-    if (!top) rc = fail(l, "corrupt");
-    else if (walk_group(&w, top, NULL, 0)) rc = fail(l, "memory");
+    if (rc) { /* said already */ }
+    else if (!top) rc = fail(l, "corrupt");
+    else if (walk_group(&w, top, NULL, 0)) rc = l->err[0] ? -1 : fail(l, "memory");
     if (v3bins) { for (int i = 0; i < w.nbins; i++) sm_free(v3bins[i].own); sm_free(v3bins); }
     xml_free(root);
     return rc;
@@ -695,8 +709,11 @@ static uint8_t *dup_bytes(const uint8_t *p, size_t n) {
     return d;
 }
 
+/* room for one more of size sz in an array of n, doubling (sm_realloc keeps the block while it fits) */
+static void *grow(void *a, int n, size_t sz) { return n && (n & (n - 1)) ? a : sm_realloc(a, sz * (size_t)(n ? 2 * n : 1)); }
+
 static int raw_bin(KdbxRaw *r, uint8_t flags, const uint8_t *p, size_t n) {
-    KdbxBin *b = sm_realloc(r->bins, sizeof(KdbxBin) * (size_t)(r->nbins + 1));
+    KdbxBin *b = grow(r->bins, r->nbins, sizeof *b);
     if (!b) return -1;
     r->bins = b;
     b[r->nbins].flags = flags;
@@ -706,13 +723,15 @@ static int raw_bin(KdbxRaw *r, uint8_t flags, const uint8_t *p, size_t n) {
     return 0;
 }
 
-static int raw_fld(KdbxFld **a, int *cnt, uint8_t id, const uint8_t *p, size_t n) {
-    KdbxFld *f = sm_realloc(*a, sizeof(KdbxFld) * (size_t)(*cnt + 1));
-    if (!f) return -1;
+/* keeps a header field: 0, or -1 with the error said */
+static int raw_fld(ImpList *l, KdbxFld **a, int *cnt, uint8_t id, const uint8_t *p, size_t n) {
+    if (*cnt >= KDBX_MAX_FIELDS) return fail(l, "too-big");
+    KdbxFld *f = grow(*a, *cnt, sizeof *f);
+    if (!f) return fail(l, "memory");
     *a = f;
     f[*cnt].id = id;
     f[*cnt].len = n;
-    if (!(f[*cnt].v = dup_bytes(p, n))) return -1;
+    if (!(f[*cnt].v = dup_bytes(p, n))) return fail(l, "memory");
     (*cnt)++;
     return 0;
 }
@@ -754,7 +773,7 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
         hmac_sha256_v(bk, 64, parts, lens, x);
         if (!vc_equal(x, mac, 32)) { fail(l, "corrupt"); goto out; }
         if (!sz) break;
-        if (ctn + sz > MAX_PAYLOAD) { fail(l, "too-big"); goto out; }
+        if (ctn + sz > kdbx_max_payload) { fail(l, "too-big"); goto out; }
         if (ctn + sz > ctcap) {
             size_t nc = ctcap ? ctcap : 65536;
             while (nc < ctn + sz) nc *= 2;
@@ -773,8 +792,8 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
     const uint8_t *body = pt;
     size_t bn = ptn;
     if (h->comp == 1) {
-        plain = vstb_gunzip(pt, ptn, MAX_PAYLOAD, &bn);
-        if (!plain) { fail(l, "corrupt"); goto out; }
+        plain = vstb_gunzip(pt, ptn, kdbx_max_payload, &bn);
+        if (!plain) { fail(l, vstb_gunzip_size(pt, ptn) > kdbx_max_payload ? "too-big" : "corrupt"); goto out; }
         body = plain;
     }
     /* inner header */
@@ -794,7 +813,7 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
         else if (id == 2) { skey = body + q; sklen = sz; }
         else if (id == 3 && sz >= 1) {
             if (nbins >= 100000) { fail(l, "too-big"); goto bins_out; }
-            Bin *nb = sm_realloc(bins, sizeof(Bin) * (size_t)(nbins + 1));
+            Bin *nb = grow(bins, nbins, sizeof *nb);
             if (!nb) { fail(l, "memory"); goto bins_out; }
             bins = nb;
             bins[nbins].data = body + q + 1;
@@ -802,7 +821,7 @@ static int read_v4(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
             bins[nbins].own = NULL;
             nbins++;
             if (raw && raw_bin(raw, body[q], body + q + 1, sz - 1)) { fail(l, "memory"); goto bins_out; }
-        } else if (raw && raw_fld(&raw->inner, &raw->ninner, id, body + q, sz)) { fail(l, "memory"); goto bins_out; }
+        } else if (raw && raw_fld(l, &raw->inner, &raw->ninner, id, body + q, sz)) goto bins_out;
         q += sz;
     }
     KdbxStream st;
@@ -857,8 +876,8 @@ static int read_v3(const uint8_t *d, size_t len, const Hdr *h, const uint8_t com
     const uint8_t *body = blocks;
     if (h->comp == 1) {
         size_t z = 0;
-        plain = vstb_gunzip(blocks, bn, MAX_PAYLOAD, &z);
-        if (!plain) { fail(l, "corrupt"); goto out; }
+        plain = vstb_gunzip(blocks, bn, kdbx_max_payload, &z);
+        if (!plain) { fail(l, vstb_gunzip_size(blocks, bn) > kdbx_max_payload ? "too-big" : "corrupt"); goto out; }
         body = plain;
         bn = z;
     }
@@ -919,7 +938,7 @@ int kdbx_read_raw(const uint8_t *d, size_t len, const uint8_t comp[32], KdbxRaw 
             uint8_t id = d[p];
             size_t sz = rd32(d + p + 1);
             p += 5;
-            if (id >= 12 && raw_fld(&r->outer, &r->nouter, id, d + p, sz)) rc = fail(&l, "memory");
+            if (id >= 12 && raw_fld(&l, &r->outer, &r->nouter, id, d + p, sz)) rc = -1;
             p += sz;
         }
     }

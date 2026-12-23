@@ -10,6 +10,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Importing a hostile `.kdbx` can no longer take all the memory of the Passwords helper.** A small file, with a password
+  its author gives, could hold compressed parts that inflate to gigabytes, or name one attachment or a long folder thousands
+  of times. The size a compressed part states is now checked before a byte of it is inflated, and what comes out of one file
+  has one limit for everything together (512 MB): past it, the import says the file is too big (`vault/vstb.c`,
+  `vault/kdbx.c`, `vault/xmlmini.c`; `build/kdbxw-test`).
+
 ### Internal
 
 - **A KDBX 4.1 writer** (`server/src/vault/kdbxw.c`, in development; Passwords doesn't use it yet and nothing changes for

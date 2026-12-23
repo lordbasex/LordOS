@@ -6,11 +6,13 @@
  *   2  the XML of a 3.1 file
  *   3  public custom data and KDF items for the header, and then changes to them
  *   4  a series of calls to the tree's setters
+ *   5  header fields of a 4.1 file, as id, size and value
  * What must hold: whatever opens and isn't marked KDBXW_CANT_WRITE can be written, and what is written opens again the same.
  *
  * kdbxw-fuzz [seconds [seed]] changes its own seeds and keeps the cases that reach code no other did (gcc's
  * -fsanitize-coverage=trace-pc). A failure leaves the case in build/kdbxw-fuzz.case; kdbxw-fuzz case FILE runs one again. */
 #include "vault/kdbxw.c"
+#include "kdbxw_v3.h"
 
 #include <signal.h>
 #include <time.h>
@@ -51,43 +53,6 @@ static void open_and_again(const uint8_t *f, size_t n) {
     opened++;
     again(&d);
     kdbxw_free(&d);
-}
-
-static void put16(Buf *b, uint32_t v) { put8(b, (uint8_t)v); put8(b, (uint8_t)(v >> 8)); }
-
-/* a 3.1 file around this XML: AES-256, one KDF round, no compression, Salsa20 inside */
-static void seal_v3(const uint8_t *xml, size_t n, Buf *out) {
-    uint8_t t[32], v[8] = { 1 };
-    memset(t, 0x5a, 32);
-#define F(id, p, l) do { put8(out, id); put16(out, l); put(out, p, l); } while (0)
-    put(out, SIG, 8);
-    put32(out, 0x00030001);
-    F(2, U_CIPHER[0], 16);
-    F(3, "\0\0\0\0", 4);
-    F(4, t, 32); F(5, t, 32); F(6, v, 8); F(7, t, 16); F(8, t, 32); F(9, t, 32);
-    F(10, "\2\0\0\0", 4);
-    F(0, "\r\n\r\n", 4);
-#undef F
-    Buf p = { .max = out->max };
-    uint8_t h[32], tk[32], mk[32], iv[16], pad[16];
-    put(&p, t, 32);
-    if (n) { put32(&p, 0); sha256(xml, n, h); put(&p, h, 32); put32(&p, (uint32_t)n); put(&p, xml, n); }
-    put32(&p, n ? 1 : 0);
-    memset(h, 0, 32);
-    put(&p, h, 32);
-    put32(&p, 0);
-    size_t m = 16 - p.n % 16;
-    memset(pad, (int)m, 16);
-    put(&p, pad, m);
-    NEED(!p.bad && !kdbx_aes_kdf(COMP, t, 1, tk));
-    Sha256 s;
-    sha256_init(&s); sha256_update(&s, t, 32); sha256_update(&s, tk, 32); sha256_final(&s, mk);
-    Aes a;
-    aes_init(&a, mk, 256);
-    memcpy(iv, t, 16);
-    NEED(!aes_cbc_encrypt(&a, iv, p.p, p.p, p.n));
-    put(out, p.p, p.n);
-    sm_free(p.p);
 }
 
 static void small(KdbxDoc *d) {
@@ -159,11 +124,12 @@ static void one(const uint8_t *p, size_t n) {
     kdbxw_max_plain = 4u << 20;
     kdbx_max_aes_rounds = 1000;
     kdbx_max_argon_kib = 256;
+    kdbx_max_payload = 8u << 20;
     if (!n) return;
     In in = { p + 1, n - 1 };
     Buf plain = { .max = 4u << 20 }, out = { 0 };
     KdbxDoc d;
-    switch (p[0] % 5) {
+    switch (p[0] % 6) {
     case 0: {
         KdbxDoc e;
         char err[64];
@@ -181,7 +147,7 @@ static void one(const uint8_t *p, size_t n) {
         break;
     case 2:
         out.max = 5u << 20;
-        seal_v3(in.p, in.n, &out);
+        NEED(!seal_v3(COMP, in.p, in.n, &out));
         open_and_again(out.p, out.n);
         break;
     case 3: {
@@ -210,6 +176,31 @@ static void one(const uint8_t *p, size_t n) {
         break;
     }
     case 4: calls(in); break;
+    case 5: {                                               /* ids 12 and up: below, they are the format's own */
+        small(&d);
+        d.outer = sm_alloc(sizeof(KdbxFld) * 8192);
+        while (in.n >= 5 && d.nouter < 8192) {
+            uint8_t id = take(&in);
+            size_t l = rd32(in.p);
+            in.p += 4; in.n -= 4;
+            if (l > in.n) l = in.n;
+            d.outer[d.nouter] = (KdbxFld){ id < 12 ? 12 : id, sm_alloc(l + 1), l };
+            if (l) memcpy(d.outer[d.nouter].v, in.p, l);
+            d.nouter++;
+            in.p += l; in.n -= l;
+        }
+        NEED(!plaintext(&d, &plain));
+        d.gzip = 0;
+        plain.max += 64;
+        NEED(!seal(&d, COMP, &plain, &out));
+        KdbxDoc e;
+        char err[64] = "";
+        int r = kdbxw_open(&e, out.p, out.n, COMP, err, sizeof err);
+        NEED(d.nouter > KDBX_MAX_FIELDS ? r && !strcmp(err, "too-big") : !r);
+        if (!r) { NEED(kdbxw_equal(&d, &e, NULL, 0)); again(&e); kdbxw_free(&e); }
+        kdbxw_free(&d);
+        break;
+    }
     }
     sm_free(plain.p);
     sm_free(out.p);
@@ -245,7 +236,7 @@ __attribute__((no_sanitize_coverage)) static int runs_new(const uint8_t *p, size
 typedef struct { uint8_t *p; size_t n; } Case;
 #define MAXSEEDS 20000
 static Case seeds[MAXSEEDS];
-static int nseeds, of[5][MAXSEEDS], nof[5];                 /* of: which are of each kind */
+static int nseeds, of[6][MAXSEEDS], nof[6];                 /* of: which are of each kind */
 static uint64_t rs;
 static uint32_t rnd(void) { rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return (uint32_t)(rs >> 16); }
 
@@ -293,6 +284,37 @@ static void make_seeds(void) {
     seed(1, odd, sizeof odd - 1);
     seed(2, v3, sizeof v3 - 1);
     seed(3, dicts, sizeof dicts - 1);
+    /* many attachments, each a small gzip of a lot; and one that says less than it holds */
+    Buf z = { .max = MAXN };
+    uint8_t *zero = sm_alloc(1u << 20);
+    size_t zn = 0;
+    uint8_t *gz = gz_pack(zero, 1u << 20, 1u << 20, &zn);
+    char *b64 = b64_encode(gz, zn), t[64];
+    puts0(&z, "<KeePassFile><Meta><Binaries>");
+    for (int i = 0; i < 12; i++) { snprintf(t, sizeof t, "<Binary ID='%d' Compressed='True'>", i); puts0(&z, t); puts0(&z, b64); puts0(&z, "</Binary>"); }
+    puts0(&z, "</Binaries></Meta><Root><Group><Entry>");
+    for (int i = 0; i < 12; i++) { snprintf(t, sizeof t, "<Binary><Key>a</Key><Value Ref='%d'/></Binary>", i % 13); puts0(&z, t); }
+    puts0(&z, "</Entry></Group></Root></KeePassFile>");
+    seed(2, z.p, z.n);
+    z.n = 0;
+    gz[zn - 2] = 0;
+    sm_free(b64);
+    b64 = b64_encode(gz, zn);
+    puts0(&z, "<KeePassFile><Meta/><Root><Group><Entry><Binary><Key>a</Key><Value Compressed='True'>");
+    puts0(&z, b64);
+    puts0(&z, "</Value></Binary></Entry></Group></Root></KeePassFile>");
+    seed(2, z.p, z.n);
+    sm_free(b64); sm_free(gz); sm_free(zero);
+    /* a flood of header fields: inside (kind 1) and outside (kind 5) */
+    for (int many = 0; many < 2; many++) {
+        z.n = 0;
+        for (int i = 0; i < (many ? 1100 : 1000); i++) put_field(&z, 9, "x", 1);
+        seed(5, z.p, z.n);
+        put_field(&z, 0, NULL, 0);
+        puts0(&z, "<KeePassFile><Root><Group/></Root></KeePassFile>");
+        seed(1, z.p, z.n);
+    }
+    sm_free(z.p);
     uint8_t c[600];
     for (int k = 0; k < 40; k++) {
         for (size_t i = 0; i < sizeof c; i++) c[i] = (uint8_t)rnd();
@@ -396,7 +418,7 @@ int main(int argc, char **argv) {
     unsigned long runs = 0, places = 0;
     for (int i = 0; i < nseeds; i++) { memcpy(cur, seeds[i].p, curn = seeds[i].n); runs_new(cur, curn); }
     for (time_t end = time(NULL) + secs; time(NULL) < end;) for (int k = 0; k < 64; k++, runs++) {
-        static const uint8_t share[16] = { 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 4 };
+        static const uint8_t share[16] = { 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 4, 4, 5 };
         int m = share[rnd() & 15];
         const Case *c = &seeds[of[m][rnd() % (uint32_t)nof[m]]];
         memcpy(cur, c->p, c->n);

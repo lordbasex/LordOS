@@ -10,7 +10,8 @@
 void sm_wipe(void *p, size_t n) { if (p && n) explicit_bzero(p, n); }
 void sm_harden_process(void) {}
 long sm_test_fail;                      /* n > 0: the n-th allocation from now answers NULL, once (kdbxw_test.c) */
-void *sm_alloc(size_t n) { return sm_test_fail && !--sm_test_fail ? NULL : calloc(1, n ? n : 1); }
+size_t sm_test_peak;                    /* the largest block asked for */
+void *sm_alloc(size_t n) { if (n > sm_test_peak) sm_test_peak = n; return sm_test_fail && !--sm_test_fail ? NULL : calloc(1, n ? n : 1); }
 size_t sm_size(const void *p) { return p ? malloc_usable_size((void *)p) : 0; }
 void sm_free(void *p) { if (p) { explicit_bzero(p, malloc_usable_size(p)); free(p); } }
 void *sm_realloc(void *p, size_t n) {

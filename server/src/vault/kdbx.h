@@ -26,6 +26,9 @@ int kdbx_keyfile_key(const uint8_t *kf, size_t n, uint8_t out[32]);
  * Default: 500 million AES-KDF rounds and 2 GiB of memory for Argon2. */
 extern uint64_t kdbx_max_aes_rounds;
 extern uint64_t kdbx_max_argon_kib;
+/* What a file's contents may come to once inflated, and, apart, what is copied out of them when importing: attachments
+ * compressed on their own (3.1), one attachment named by many entries, the path of every group. 512 MiB ("too-big"). */
+extern size_t kdbx_max_payload;
 
 /* AES-KDF (transforming the composite key): AES-NI if the CPU has it, otherwise T-tables.
  * kdbx_aes_kdf_mode = 1 forces the tables; kdbx_aes_kdf_ref uses the bytewise AES from vcrypto.c
@@ -41,6 +44,7 @@ typedef struct { int kind; uint8_t key[32], nonce[12], buf[64]; int pos; uint64_
 int  kdbx_stream_init(KdbxStream *s, uint32_t id, const uint8_t *key, size_t klen);
 void kdbx_stream_xor(KdbxStream *s, uint8_t *p, size_t n);
 
+#define KDBX_MAX_FIELDS 1024            /* header fields kept in outer, and in inner: more is "too-big" */
 enum { KDBX_AES256 = 0, KDBX_CHACHA20 = 1 };
 typedef struct { uint8_t flags; uint8_t *data; size_t len; } KdbxBin;
 typedef struct { uint8_t id; uint8_t *v; size_t len; } KdbxFld;

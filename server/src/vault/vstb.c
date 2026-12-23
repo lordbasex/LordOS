@@ -32,19 +32,15 @@
 #endif
 #include "../ui/pngcheck.h"
 
-uint8_t *vstb_inflate_raw(const uint8_t *in, size_t len, size_t max, size_t *outlen) {
-    if (len > 0x7fffffff) return NULL;
-    int n = 0;
-    char *out = stbi_zlib_decode_malloc_guesssize_headerflag((const char *)in, (int)len, (int)(len * 4 + 64 < 0x7fffffff ? len * 4 + 64 : 0x7fffffff), &n, 0);
-    if (!out) return NULL;
-    if ((size_t)n > max) { sm_free(out); return NULL; }
-    *outlen = (size_t)n;
-    return (uint8_t *)out;
+size_t vstb_gunzip_size(const uint8_t *in, size_t len) {
+    if (len < 18 || in[0] != 0x1f || in[1] != 0x8b || in[2] != 8) return 0;
+    const uint8_t *t = in + len - 4;
+    return (size_t)t[0] | (size_t)t[1] << 8 | (size_t)t[2] << 16 | (size_t)t[3] << 24;
 }
 
 uint8_t *vstb_gunzip(const uint8_t *in, size_t len, size_t max, size_t *outlen) {
     /* 10-byte header (1f 8b 08 flg mtime xfl os) + optional fields + deflate + crc32 + isize */
-    if (len < 18 || in[0] != 0x1f || in[1] != 0x8b || in[2] != 8) return NULL;
+    if (len < 18 || len > 0x7fffffff || in[0] != 0x1f || in[1] != 0x8b || in[2] != 8) return NULL;
     uint8_t flg = in[3];
     size_t p = 10;
     if (flg & 4) { if (p + 2 > len) return NULL; size_t x = in[p] | (size_t)in[p + 1] << 8; p += 2 + x; }
@@ -52,7 +48,15 @@ uint8_t *vstb_gunzip(const uint8_t *in, size_t len, size_t max, size_t *outlen) 
     if (flg & 16) { while (p < len && in[p]) p++; p++; }
     if (flg & 2) p += 2;
     if (p + 8 > len) return NULL;
-    return vstb_inflate_raw(in + p, len - p - 8, max, outlen);
+    /* Into exactly the size its trailer states, never growing: what a small file can make us take is known, and refused,
+     * before a byte is inflated. Deflate can't do better than 1032 to 1, so a bigger claim is false. */
+    size_t want = vstb_gunzip_size(in, len), dn = len - p - 8;
+    if (want > max || want > 0x7fffffff || want / 1032 > dn) return NULL;
+    uint8_t *out = sm_alloc(want + 1);
+    if (!out) return NULL;
+    if (stbi_zlib_decode_noheader_buffer((char *)out, (int)want, (const char *)in + p, (int)dn) != (int)want) { sm_free(out); return NULL; }
+    *outlen = want;
+    return out;
 }
 
 uint32_t *vstb_decode_argb(const uint8_t *in, size_t len, int *w, int *h) {

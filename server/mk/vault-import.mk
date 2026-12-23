@@ -12,7 +12,7 @@ test: build/import-test
 # The KDBX 4.1 writer (src/vault/kdbxw.c; docs/PASSWORDS-KDBX.md). Not in lord-vault yet: Passwords still keeps its .lvault.
 KDBXW_DEP := src/vault/kdbx.c src/vault/xmlmini.c src/vault/vimport.c src/vault/csvp.c src/vault/vjson.c src/vault/vcrypto.c src/pkg/crypto.c \
              build/obj/vault/vstb.o build/obj/vault/monocypher.o
-KDBXW_HDR := src/vault/kdbxw.c src/vault/kdbxw.h $(IMPORT_HDR)
+KDBXW_HDR := src/vault/kdbxw.c src/vault/kdbxw.h tests/kdbxw_v3.h $(IMPORT_HDR)
 KDBXW_SAN = $(if $(IMPORT_SAN),$(IMPORT_SAN) -fno-sanitize-recover=undefined)
 KDBXW_CC = $(CC) $(CPPFLAGS) $(VAULT_CPP) $(CFLAGS) $(WARN) -std=c11
 build/kdbxw-test: tests/kdbxw_test.c tests/import_smem_shim.c $(KDBXW_DEP) $(KDBXW_HDR)
