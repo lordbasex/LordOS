@@ -177,6 +177,10 @@ actions, Debian's packages installed with port 445 staying closed, changes and r
 crashed or connected, folders swapped for links, networks plugged in and out, Wi-Fi with a copied name, accounts removed,
 and the machine compared before and after.
 
+Again on 2026-12-24 on a virtual machine of another host (Debian's cloud image with kernel 6.12.122): 237 checks passed.
+Also there, by hand: sharing back by itself after a restart, the `lordos` package's trigger after a Samba update, and its
+removal with Samba installed (section 13).
+
 It needed three corrections to the design (section 16), none of them a new privilege. It also showed that:
 
 - systemd takes a service's run folder away a moment **after** a stop has answered, so `pdbedit` and `testparm` have a
