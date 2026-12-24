@@ -90,7 +90,7 @@ source. We have not rebuilt it. LordOS's own Android 17 tree already contains Go
 ### 3.3 What our container would have to allow
 
 By reading, nothing new: `lord-droid`'s seccomp filter blocks none of the calls the translator needs for apps.
-**A new exception on the host is not needed if binfmt_misc is left out.** Shipping a translator is still a new
+**No new exception on the host is needed**, with binfmt_misc or without it (section 5). Shipping a translator is still a new
 component that opens untrusted code, so it needs the maintainer's review and an entry in `AGENTS.md`.
 
 ## 4. Does it fit the released image (b26)?
@@ -113,7 +113,10 @@ Facts so far:
 
 - b26 boots with Digitalis in LordOS's normal unprivileged container, with the released `lord-droid` unchanged.
   First boot took 138.6 s with it and 136.4 s without (one boot each, busy host).
-- **binfmt_misc was not used.** The bridge loaded without it, and Android announces `x86_64,arm64-v8a`.
+- **binfmt_misc is not needed for apps.** The bridge loaded without it, and Android announces `x86_64,arm64-v8a`. What
+  fails without it is an ARM helper program that an app starts as a separate process.
+- **Turned on, binfmt_misc stays inside Android.** On kernel 6.12 the container gets its own private table: the two ARM entries
+  appeared there, the app's helper ran, and the VM's own table did not change. So helpers need no exception on the host either.
 - Our own ARM64 command-line program ran through Digitalis's program runner. It passed the checks of threads, locks, atomics,
   thread variables, C++ exceptions, crashes caught by the program, an undefined instruction, code rewritten while
   running, and the refusal to jump into data.
@@ -192,3 +195,96 @@ F-Droid's index of 2026-12-23, 5,169 apps, newest version of each:
 
 20 of the 392 have an older version in the index that would run today, 17 of them with an x86_64 build, so the count
 is 372 if any version is accepted. F-Droid says nothing about commercial games, where ARM-only is far more common (guess).
+
+## 8. The free alternatives
+
+Read, not run. Speeds are not compared, because we measured only Digitalis.
+
+| Option | Licence | What it gives | What is missing for Android |
+|---|---|---|---|
+| **Digitalis** | Apache-2.0 | the translator and the bridge to Android's libraries (graphics, sound, JNI, camera) | 32-bit ARM, and the fixes of section 9 |
+| **Berberis**, Google's public code | Apache-2.0 | the same frame, already in our Android 17 tree | an ARM64 decoder, interpreter and compiler |
+| **Dynarmic** | 0BSD | an ARM processor as a library, 32 and 64 bits | everything about Android: system calls, loader, JNI, graphics, sound, signals |
+| **QEMU, user mode** | GPL-2.0 for the program | runs whole ARM programs, correct and well known | apps load ARM libraries inside Android's own x86_64 process, which QEMU doesn't do |
+| **box64, FEX-Emu** | MIT | mature designs to learn from | they translate the other way (PC programs on ARM) |
+| **Our own from zero** | ours | full control and a clean origin | everything (LordOS-bridge `docs/ANDROID.md` 5.2) |
+
+### If a piece raises a legal doubt, can we write it ourselves?
+
+Yes, piece by piece. The base and the slot in Android are Google's public code, so only Digitalis's own parts are in question:
+
+| Piece | Lines, about | How hard to replace |
+|---|---|---|
+| Licence headers, debug switches, the 48,032 encodings | few | easy: restore, remove, make our own list from the ARM manual |
+| Bridges to Android's libraries | 4,000 | medium: Google's RISC-V ones are public and show how |
+| System calls, loader, signals | 6,700 | medium: Google published ARM64 versions for Android 17 |
+| Decoder, interpreter and compiler | 68,000 | **hard: this is the heart, and the part doubt 1 is about** |
+
+To replace the heart cleanly, whoever writes it must work from ARM's public manual and Google's public RISC-V
+translator, without reading Digitalis's version. The agent that did this lab has read parts of it and should not write that piece.
+
+## 9. Recommendation
+
+**Keep it as the first candidate, as our own fork built from source, but don't put it in the image yet.** It is the
+only free option we found that already joins an ARM64 translator to Android 17, and it ran in our container without
+weakening it. Three things decide whether it goes on:
+
+1. The maintainer accepts doubt 1, with a lawyer's opinion if it matters to them.
+2. Firefox's hang is found and fixed, or shown to be fixed in their newer source.
+3. A security review of the fork passes.
+
+If 1 fails, drop Digitalis and use Google's Berberis with a heart of our own. Contributing fixes to the project is worth
+doing later. It means public contact, so it is the maintainer's decision.
+
+**What the fork must change:** remove the debug switches or make them read-only, restore Google's notices, leave out the
+48,032 encodings, tell the person when an app's own filter can't work, and pin every version.
+
+### Work left, in agent hours
+
+These are guesses. The basis is what is known: a full Android build takes 2 to 4 h, an incremental one 10 to 40 min, and the
+same plan's stage for downloaded translators was estimated at 25 h.
+
+| Work | Hours |
+|---|---|
+| Fork, notices, build inside our Android 17 tree | 8-14 |
+| Remove the switches, the filter notice, tests | 4-8 |
+| Find Firefox's hang | 4-20, the least certain |
+| Security review of the fork | 6-10 |
+| 30 to 40 F-Droid apps, with and without a graphics card | 10-16 |
+| Store labels ("needs ARM translation"), on/off setting, documents | 8-12 |
+| **Total** | **40-80** |
+
+Afterwards, each new Android version needs the fork moved and tested again (guess: 8-20 h a year, plus fixes). Writing
+the heart ourselves is several hundred hours (a weak guess: this project needed more than 700 commits over nine months).
+
+### What the maintainer would have to approve
+
+In plain words:
+
+1. **Using code by one independent author**, who says they looked at how Google's closed version is put together. We found
+   nothing copied, but nobody can promise it.
+2. **Keeping a copy of our own.** If the author stops, we look after it.
+3. **A new piece inside Android that runs programs made for phones.** It stays inside the same closed box as today. The PC
+   itself gives no new permission, so no exception is needed there. The rule book (`AGENTS.md`) would still get an entry.
+4. **That some apps lose one of their own protections** (the filter of 3.2), or that we block or mark those apps.
+5. **Off or on by default.** We suggest off, with a button that says some apps will be slower or won't open.
+
+## 10. Commercial games worth trying, by the maintainer
+
+We downloaded none. The project says some work; we checked none. In this order:
+
+1. Simple 2D or 3D games made with Unity, such as endless runners and puzzles (Subway Surfers is this kind).
+2. Games with their own engine, such as Angry Birds or Cut the Rope. Old versions may be 32-bit only and won't open.
+3. Heavy 3D games: only with the graphics card working in Android.
+
+Expect trouble with games that need Google Play services, that check for an emulator, or that use anti-cheat. A translator doesn't solve those.
+
+## 11. What was not tried
+
+- Building from source: it must not run on the maintainer's PC, and the test host had no memory for it.
+- The newest source (2026-12-21): we ran the published bundle of 2026-11-23.
+- A real graphics card, Vulkan games, a real sound card, the camera, and real hardware. Everything ran in a VM with software graphics.
+- LordOS's own windows: Android drew on a test screen, not in a LordOS session.
+- Chromium, apps with anti-cheat, and any commercial app.
+- Long use: no app ran for more than about five minutes.
+- Comparing speed with Dynarmic, QEMU or the closed translators.
