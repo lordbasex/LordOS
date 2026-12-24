@@ -174,4 +174,6 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 |---|---|
 | [HANDWIRED_NOTES.md](HANDWIRED_NOTES.md) | Research notes on a related UI project |
 - [LORDBRIDGE.md](LORDBRIDGE.md) — LordBridge, the separate project for Windows (Wine), games (Proton) and Android apps: phases and what it needs from LordOS.
+- [ANDROID-B27.md](ANDROID-B27.md) — what the next Android image takes in: every page of Android's Settings opened on b26, the crashes found and their patches, and what only a build can prove.
+- [ANDROID-BLUETOOTH.md](ANDROID-BLUETOOTH.md) — design only: Android's "Connected devices" opening LordOS's Bluetooth settings, and a virtual Bluetooth adapter for Android apps; what works today and what has to be approved.
 - [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md) — the Android image as the APT package `lordos-android-image`: where it lives, install, upgrade, removal, disk space, what replaced the old download.
