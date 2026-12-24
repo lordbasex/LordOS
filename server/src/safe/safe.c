@@ -17,6 +17,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,7 +77,7 @@ typedef struct {
     double used_bytes;
     char mount[PATH_MAX];
     char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
-    int must;                               /* (main thread) moments that came while root was opening it: closed once it is open */
+    int must;                               /* (main thread) moments that came while it was opening: its safe's, once it has ended (settle) */
 } Op;
 
 static Op ops[OPS_MAX];
@@ -93,7 +94,7 @@ static Msg *mhead, *mtail;
 /* the safes this session knows, each by its file's device and inode: at an open safe's path there may be another file by now, and then
  * there may be two entries with one path. Their id in the header, and how they are being used */
 /* uuid: "" until lord-vault has read it; asked again at ask_at, ask_ms after the last time */
-typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held; uint64_t io; double io_at, look_at, ask_at, ask_ms; } Known;
+typedef struct { char path[PATH_MAX]; char uuid[40]; SafeId id; int open, told, held, due; uint64_t io; double io_at, look_at, ask_at, ask_ms; } Known;
 static Known known[SAFECONF_MAX];
 static int nknown;
 
@@ -342,7 +343,7 @@ static void do_create(Op *o) {
 drop:
     if (why) {                                               /* it was never one: not left half made. Only the file made here */
         struct stat now;
-        if (!fstat(fd, &st) && !fstatat(df, base, &now, AT_SYMLINK_NOFOLLOW) && now.st_ino == st.st_ino && now.st_dev == st.st_dev) unlinkat(df, base, 0);
+        if (!fstat(fd, &st) && !fstatat(df, base, &now, AT_SYMLINK_NOFOLLOW) && now.st_ino == st.st_ino && now.st_dev == st.st_dev && !safelist_find(&o->sid, NULL)) unlinkat(df, base, 0);
     }
 out:
     if (fd >= 0) close(fd);
@@ -700,9 +701,61 @@ static char *done_json(const Op *o) {
 }
 
 static int close_for(Known *k, const char *why);
+static void ask_uuid(Known *k, double now);
+static int unknown_yet(const Known *k);
 /* one whose choices can't be known (no uuid) closes: left open is what the person may have asked not to happen */
 static int moment_closes(const char *uuid, const char *why) { const SafeConf *c = safeconf_get(uuid); return !uuid[0] || (!strcmp(why, "sleep") ? c->sleep : c->lock); }
 enum { MUST_LOCK = 1, MUST_SLEEP = 2 };
+
+/* ---- what is open, and the moments it has to close at: one place for both ----
+ *
+ *   a request     lord-vault → root is asked → root has answered → ended: done, an error, or an error with the safe open all the same (root's answer was lost)
+ *   a moment      a lock or a sleep comes at any of them, once or both
+ *
+ * THE RULE: whatever root has open for this person is known here, and a moment is owed to it (Known.due) until it has closed or was tried and is in use. A moment that
+ * comes while a request is opening one is the request's (Op.must) and becomes the safe's when it ends, however it ends. tests/safe_moments_test.c has the whole table. */
+
+/* The kernel's list, against what is known: one that is open and that no request is at is taken in, and shown. uuid: of the safe with that id, when it is known */
+static void adopt(const SafeId *id, const char *path, const char *uuid) {
+    SafeOpen *l = malloc(sizeof *l * SAFE_OPEN_MAX * 2);
+    int n = l ? safelist(l, SAFE_OPEN_MAX * 2) : 0;
+    for (int i = 0; i < n; i++) {
+        Known *k = known_of(&l[i].id);
+        const int its = id && same(id, &l[i].id);
+        int at = 0;
+        if (!l[i].mount[0] || !l[i].file[0] || (k && k->open)) continue;
+        pthread_mutex_lock(&mu);
+        for (int o = 0; o < OPS_MAX; o++) at |= ops[o].used && (ops[o].what == SAFE_OPEN || ops[o].what == SAFE_CREATE || ops[o].what == SAFE_CLOSE) && same(&ops[o].sid, &l[i].id);
+        pthread_mutex_unlock(&mu);
+        if (at || !(k = known_add(its && is_at(path, id) ? path : l[i].file, &l[i].id))) continue;
+        k->open = 1; k->told = k->held = 0; k->io_at = k->look_at = 0;
+        if (its && uuid[0]) snprintf(k->uuid, sizeof k->uuid, "%s", uuid);
+        fprintf(stderr, "safes: one was found open\n");
+        char *p = NULL, *m = NULL, *j = NULL;
+        quoted(&p, k->path); quoted(&m, l[i].mount);
+        if (p && m && asprintf(&j, "{\"path\":%s,\"mount\":%s}", p, m) >= 0) { say(0, "opened", j); free(j); }
+        free(p); free(m);
+        if (!k->uuid[0]) ask_uuid(k, now_ms());
+        safewait_look();
+    }
+    free(l);
+}
+
+/* Each open one that is owed a moment closes, if that is what its choices say. One whose choices are being read waits for them (that request's end comes here); one
+ * that couldn't be asked to close, because every place for a request is taken, is asked again (safe_timeout). How many it asked */
+static int settle(void) {
+    int n = 0;
+    for (int i = 0; i < nknown; i++) {
+        Known *k = &known[i];
+        if (!k->open) k->due = 0;
+        if (!k->due || unknown_yet(k)) continue;
+        const char *why = (k->due & MUST_LOCK) && moment_closes(k->uuid, "lock") ? "lock" : (k->due & MUST_SLEEP) && moment_closes(k->uuid, "sleep") ? "sleep" : NULL;
+        if (why && !close_for(k, why)) continue;
+        k->due = 0;
+        n += why != NULL;
+    }
+    return n;
+}
 
 static void ended(Op *o, const char *what, char *json) {
     int held = !strcmp(what, "held"), ok = !strcmp(what, "done");
@@ -734,12 +787,18 @@ static void ended(Op *o, const char *what, char *json) {
     if (ok && !o->silent) json = mine = done_json(o);
     if (!o->silent) say(o->id, held ? "error" : what, json);
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
-    int must = (ok || o->what == SAFE_INFO) && k && k->open ? o->must : 0;     /* (no answer: moment_closes) */
-    explicit_bzero(&o->ans, sizeof o->ans);
+    const SafeId sid = o->sid;
+    const int must = o->must;
+    char path[PATH_MAX], uuid[40] = "";
+    snprintf(path, sizeof path, "%s", o->path);
+    if (o->ans.ok) snprintf(uuid, sizeof uuid, "%s", o->ans.uuid);
+    explicit_bzero((char *)o + offsetof(Op, ans), sizeof o->ans);
+    pthread_mutex_lock(&mu);
     o->used = 0;
-    /* the screen was locked or the computer is going to sleep, and it was opening then */
-    if ((must & MUST_LOCK) && moment_closes(k->uuid, "lock")) close_for(k, "lock");
-    else if ((must & MUST_SLEEP) && moment_closes(k->uuid, "sleep")) close_for(k, "sleep");
+    pthread_mutex_unlock(&mu);
+    adopt(&sid, path, uuid);
+    if ((k = known_of(&sid)) && k->open) k->due |= must;
+    settle();
 }
 
 int safe_fd(void) { return efd; }
@@ -853,33 +912,26 @@ static void ask_uuid(Known *k, double now) {
 
 /* What is on its way when it happens: a request that root doesn't have yet is stopped (a password being tried, a security key
  * waited for, ways being changed: nobody is there to go on with it); one that root is opening can't be, and is closed as soon as
- * it is open. One that an earlier session left open and whose choices aren't known yet (lord-vault is reading its id) waits for
- * them. Then the ones that are open. */
+ * it is open (settle). One that an earlier session left open and whose choices aren't known yet (lord-vault is reading its id) waits for
+ * them. */
 int safe_moment(const char *why) {
-    int n = 0, sleep = !strcmp(why, "sleep");
+    const int sleep = !strcmp(why, "sleep"), bit = sleep ? MUST_SLEEP : MUST_LOCK;
     if (sleep) { safewait_let_go(0); letting_go = 1; }
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
-        if (o->used && o->what == SAFE_INFO) {
-            Known *k = known_of(&o->whose);
-            if (k && k->open && unknown_yet(k)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
-            continue;
-        }
-        if (!o->used || o->silent || o->what == SAFE_CLOSE) continue;
-        if (!safe_cancel(o->id) && (o->what == SAFE_OPEN || o->what == SAFE_CREATE)) o->must |= sleep ? MUST_SLEEP : MUST_LOCK;
+        if (!o->used || o->silent || o->what == SAFE_CLOSE || o->what == SAFE_INFO) continue;
+        safe_cancel(o->id);
+        if (o->what == SAFE_OPEN || o->what == SAFE_CREATE) o->must |= bit;
     }
-    for (int i = 0; i < nknown; i++) {
-        Known *k = &known[i];
-        if (!k->open || unknown_yet(k) || !moment_closes(k->uuid, why)) continue;
-        k->told = 0;                                       /* each time it happens is told */
-        n += close_for(k, why);
-    }
-    return n;
+    adopt(NULL, NULL, "");
+    for (int i = 0; i < nknown; i++) if (known[i].open) { known[i].due |= bit; known[i].told = 0; }       /* each time it happens is told */
+    return settle();
 }
 
 int safe_closing(void) {
     int n = 0;
     for (int i = 0; i < OPS_MAX; i++) n += ops[i].used && (ops[i].what == SAFE_CLOSE || ops[i].must);
+    for (int i = 0; i < nknown; i++) n += known[i].open && known[i].due;
     return n + (letting_go && safewait_busy());
 }
 
@@ -889,6 +941,7 @@ double safe_timeout(double now) {
     for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].want) SOONER(ops[i].look_at);
     for (int i = 0; i < nknown; i++) {
         if (known[i].held) SOONER(now + GONE_MS);
+        if (known[i].open && known[i].due && !unknown_yet(&known[i])) SOONER(now + 100);
         if (known[i].open && safeconf_get(known[i].uuid)->idle) SOONER(known[i].look_at);
         if (known[i].open && !known[i].uuid[0] && !unknown_yet(&known[i])) SOONER(known[i].ask_at);
     }
@@ -906,6 +959,7 @@ void safe_tick(double now) {
     for (int i = 0; i < OPS_MAX; i++) closing |= ops[i].used && ops[i].what == SAFE_CLOSE;
     safewait_tick(now, closing);
     if (letting_go && !safewait_busy()) letting_go = 0;
+    settle();
     for (int i = 0; i < nknown; i++) {
         Known *k = &known[i];
         if (k->held && look) {

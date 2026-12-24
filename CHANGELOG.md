@@ -26,6 +26,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     it. "Closed" is said only when the kernel no longer has the key. **At sign-out it always closes**, also with a file open:
     what was written is kept, `lord-sessiond` replaces the disk under it by one that only gives errors, and the key is gone. If lord-server
     dies and nobody signs in again, `lord-sessiond` closes them too, with a plain unmount.
+    A safe that root opened and whose answer was lost is known too: until now it stayed open through locks, sleeps and unused time, until the sign-out.
   - **Space:** what is deleted inside goes back to the disk when the safe closes. When the disk that holds it is about to fill, LordOS
     says so; and before it is full the safe waits, so that nothing a program saves is lost, until there is room.
   - **How much is used:** Files no longer shows a safe of up to 100 GB as 100 GB. Its list, sorting and groups use what the file takes; Get Info, the preview and the
