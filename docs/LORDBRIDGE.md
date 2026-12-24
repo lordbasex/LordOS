@@ -7,11 +7,18 @@ switch like `nvm` (`lordos-bridge runtime use wine 9.0`, a per-app pin). macOS a
 
 Status (after 0.8.10.4, December 2026): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
 Android's first stage is in LordOS 0.8.10.3 and later (x86-64 PCs). Its two packages, `lordos-android-image` 17.0+b26 and
-`lordos-bridge-android` 0.0.4, are in LordOS's APT repository, published apart from any LordOS version, so Settings → Android
+`lordos-bridge-android` 0.0.5, are in LordOS's APT repository, published apart from any LordOS version, so Settings → Android
 offers the switch. The Windows stages follow.
 Nothing in LordOS needs LordBridge until the person turns on Android apps.
 
 ## Android (beta, for LordOS 0.8.10.3 and later)
+
+**Its network, and saying when there is none.** Android's network is `pasta`, under Debian's own AppArmor profile where that is loaded
+(since 0.0.5; before, that profile stopped it and Android had no network). In development, with `lordos-bridge-android` 0.0.6:
+`lord-droid` writes `net=on`, `starting` or `off` in its state file, `lord.android.state().net` gives exactly one of those words or
+`""`, and `off` is told once per start with what to do (`sdk/androidsysmodel.js` `netNotice`, `netRow`). `off` means that Android's
+own network process ended, not that the internet doesn't answer: a computer without a default route, or a firewall rule for
+`lordos:android`, isn't told as a fault; Settings → Android's "Network" row names it.
 
 Direction approved on 2026-12-06, replacing the 2026-11-22/24 decision that left Android containers out of LordOS
 (and Waydroid's root LXC container, the earlier plan for phase 4):

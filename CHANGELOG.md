@@ -49,6 +49,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
+- **Android on the graphics card** (docs/ANDROID-GPU.md). Android drew with the processor on every computer, because LordOS never
+  told it which card to use. Now it starts on the card the desktop itself renders on. *Tried on one real card,
+  an AMD RX 580: a game that took about nine processor cores took under 5 % of one. Not on Intel yet.*
+  - **Which cards:** AMD (`amdgpu`), Intel (`i915`, `xe`) and a virtio-gpu with 3D, the ones Android's image has a driver for. Not
+    NVIDIA. With no such card, or a desktop drawn by the processor, Android uses the processor as before.
+  - **If it doesn't work:** when Android doesn't finish starting with the card, or the desktop can't read its pictures, it is
+    started once more without it, a notification says so, and that card isn't tried again until Android is updated or the person
+    asks. The same after two starts that hung the computer.
+  - **The choice:** Settings → Android → Graphics has the graphics card (the default) or the processor, and shows which one is in use.
+  - **Frames:** a video's layer is shown (its colour planes come in one piece), and a layer in a format that can't be shown stays
+    empty instead of closing every Android window.
+  - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
+
+- **LordOS says when Android has no network.** Until now its apps just stayed offline. When Android's own network ends, a notice
+  says so once per start and what to do: stop Android and start it again, and install the updates if it happens again. Settings →
+  Android has a "Network" row with the same advice.
+  - **When it isn't said:** while Android is starting or paused, while the computer itself is offline, and while the person blocks
+    Android in the firewall (Settings → Privacy). In the last two the row says "Offline" or "Blocked in Settings → Privacy".
+  - It needs `lordos-bridge-android` 0.0.6, not published yet; with an older one there is no row and no notice. The word (`on`,
+    `starting` or `off`, nothing else) comes from the state file `lord-droid` writes (`lord.android.state().net`). Tests:
+    `build/droid-admin-test`, `tests/android_sys_model_test.mjs`, `tests/android_net_scene.mjs`.
+
+### Android has a network where AppArmor is on (`lordos-bridge-android` 0.0.5, no new LordOS version)
+
+- **Fixed: Android had no network at all where Debian's AppArmor profiles are loaded.** That is a Debian 13 with LordOS added by
+  `install.sh`, and a LordOS installed from its ISO once `apt` has updated the kernel, which brings the `apparmor` package.
+  AppArmor stopped `pasta`, the program that gives Android its network, from opening a file where the launcher had put it. The
+  launcher now uses the place Debian's own profile allows; AppArmor's rules don't change. The update arrives in Store → Updates;
+  if Android is running, stop it and start it again.
+
 ### Android apps are available (two packages, no new LordOS version)
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are

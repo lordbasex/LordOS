@@ -7,6 +7,8 @@
 // belongs to Android's own users), and for an administrator the images too. The person's ~/Android folder stays, and
 // the dialog says so: it holds the protected ~/Android/From LordOS (fsops_protected), so it can't be moved.
 // Every switch here is the person's: lord.admin.request is refused to an AI agent's input, and the page is person-only.
+// Graphics (docs/ANDROID-GPU.md): the graphics card (the default) or the processor, which one Android draws with now, why
+// the card isn't used when it isn't, and trying again a card that didn't work.
 // microG (LordOS-bridge docs/proto/microg-eval.md, M1–M7, approved 2026-12-08): off by default; its card shows only
 // when the Android store can install from microG's own source (sdk/microg.js), with the honest list of what works and
 // what doesn't, a confirmation, and "Keep Android running for notifications" (M5) while it is on.
@@ -15,6 +17,7 @@ import {
   admin, useSettings, fs, useLauncherApps, launchApp, direction, formatBytes, useSystemInfo,
   androidSys, refreshAndroidSys, androidSupported, androidOfferNow, ensureAndroid, androidInfo, androidTurnOnSize, turnOnAndroid, removeAndroid, stopAndroid, setAndroidMic, androidPrefs, setAndroidPrefs,
   ANDROID_IDLE_CHOICES, androidVersionLabel, microgAvailable, setMicrog, microgLeftoversNow, restartAndroid,
+  androidNetRow, androidGpuPlan, setAndroidGpu, retryAndroidGpu, gpuInUse, gpuNote, gpuRestartNeeded,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message, PopUp } from './ui.jsx';
@@ -33,7 +36,7 @@ export function AndroidSettings() {
   const st = useStore(androidSys);
   const prefs = androidPrefs(s);
   const [step, setStep] = useState(null);
-  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'storage')
+  const [msg, setMsg] = useState(null);          // { ok, text, at }: said by the control it answers ('top' | 'apps' | 'mic' | 'gpu' | 'storage')
   const [ask, setAsk] = useState(null);          // 'data' | 'all' | 'microgOn' | 'microgOff' while the confirmation shows
   const [mgStep, setMgStep] = useState(null);
   const [mgMsg, setMgMsg] = useState(null);      // the switch's outcome, said in its own card (QA: failures were silent)
@@ -109,14 +112,22 @@ export function AndroidSettings() {
     const list = prefs.stopOnClose.filter((p) => p !== pkg);
     setAndroidPrefs(v ? { stopOnClose: [...list, pkg], background: prefs.background.filter((p) => p !== pkg) } : { stopOnClose: list });
   };
+  const gpu = androidGpuPlan(st);
+  const drawing = gpuInUse(st);
+  const gpuWhy = gpuNote(gpu);
+  const cardName = (st.gpu && st.gpu.name) || '';
   const stateText = st.running ? (st.frozen ? tr('android.status.paused') : st.memoryMiB
     ? tr('android.status.runningMemory', { mb: String(st.memoryMiB) }) : tr('android.status.running')) : tr('android.settings.stopped');
   const busy = !!st.busy || !!step;
+  // Android's network (lord-droid's net=): the row only while it runs; what to do when it has none
+  const net = androidNetRow(st);
+  const netText = net === 'on' ? tr('network.status.connected') : net === 'starting' ? tr('android.settings.starting') : net === 'offline' ? tr('cloud.state.offline')
+    : net === 'blocked' ? tr('android.net.state.blocked') : tr('android.net.state.off');
   const ver = androidVersionLabel(st.version);
   const versionText = ver ? tr(ver.key, ver.vars) : '—';
   // An answer is drawn beside what was pressed: at the page's end, "Nothing was removed" was below the fold (QA 0.8.10.3
   // R10). A place that is gone (Android removed) says it at the top.
-  const places = { apps: on, mic: on, storage: st.installed || st.images };
+  const places = { apps: on, mic: on, gpu: on, storage: st.installed || st.images };
   const msgAt = msg ? (places[msg.at] ? msg.at : 'top') : '';
   const answer = (at) => (msgAt === at ? <View key={`msg-${at}`} style={{ paddingVertical: at === 'top' ? 0 : spacing.s }}><Message msg={msg} /></View> : null);
 
@@ -134,6 +145,8 @@ export function AndroidSettings() {
         {on ? <ValueRow label={tr('android.settings.state')} value={stateText} /> : null}
         {/* the installed images' version, stopped too (what lord-droid read from them at its last start); "—" until then */}
         {on ? <ValueRow label={tr('android.settings.imageVersion')} value={versionText} /> : null}
+        {on && net ? <ValueRow label={tr('shell.cc.network')} value={netText} /> : null}
+        {on && net === 'off' ? <Note>{tr('android.net.off')}</Note> : null}
         {on && st.running ? (
           <Actions style={{ paddingVertical: spacing.s }}>
             <Button small label={tr('android.status.stop')} disabled={busy} onClick={() => stopAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'top' }))} />
@@ -195,6 +208,24 @@ export function AndroidSettings() {
               <Toggle small on={prefs.stopOnClose.includes(a.pkg)} onChange={(v) => toggleStop(a.pkg, v)} />
             </SettingRow>
           ))}
+        </Section>
+      ) : null}
+      {on ? (
+        <Section title={tr('android.gpu.title')} footer={tr('android.gpu.footer')}>
+          <SettingRow label={tr('android.gpu.use')}>
+            <PopUp value={prefs.gpu} onChange={setAndroidGpu} options={[['card', tr('android.gpu.card')], ['cpu', tr('android.gpu.cpu')]]} />
+          </SettingRow>
+          <ValueRow label={tr('android.gpu.inUse')} value={drawing === 'card' ? cardName || tr('android.gpu.card') : drawing === 'cpu' ? tr('android.gpu.cpu') : '—'} />
+          {gpuWhy ? <Note>{tr(gpuWhy === 'failed' ? 'android.gpu.failed' : gpuWhy === 'node' || gpuWhy === 'driver' ? 'android.gpu.cant' : 'android.gpu.none')}</Note> : null}
+          {gpuRestartNeeded(st, gpu) && st.busy !== 'starting' ? <Note>{tr('android.gpu.next')}</Note> : null}
+          {gpuWhy === 'failed' || (gpuRestartNeeded(st, gpu) && !busy) ? (
+            <Actions style={{ paddingVertical: spacing.s }}>
+              {gpuWhy === 'failed' ? <Button small label={tr('android.gpu.retry')} disabled={busy} onClick={retryAndroidGpu} /> : null}
+              {gpuRestartNeeded(st, gpu) ? <Button small label={tr('android.microg.restart')} disabled={busy}
+                onClick={() => { setMsg(null); restartAndroid().catch((e) => setMsg({ ok: false, text: errorText(e), at: 'gpu' })); }} /> : null}
+            </Actions>
+          ) : null}
+          {answer('gpu')}
         </Section>
       ) : null}
       {on ? (

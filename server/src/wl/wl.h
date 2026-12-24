@@ -259,4 +259,8 @@ int  wl_foreign_surface(const char *handle);
 typedef void (*WlEventFn)(int id, const char *type, const char *json);
 void wl_events(WlEventFn fn);
 
+/* How many of Android's buffers were refused since lord-server started (each ends its composer's connection): on the
+ * graphics card, that card can't show Android (lord.android.state().refused, docs/ANDROID-GPU.md) */
+unsigned wl_droid_refused(void);
+
 #endif
