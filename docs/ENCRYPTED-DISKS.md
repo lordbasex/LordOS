@@ -858,6 +858,7 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 | `build/safe-moments-test` | the whole table: opening, making, a smaller copy, ⏏ or one an earlier session left open; at each of its steps; done, an error, an error with the safe open, in use, or in use until it ends; and a lock, a sleep, both, Cancel, ⏏, a time without use, a sign-out or lord-server killed. 6,820 cases |
 | `build/safe-grow-test`, `build/safe-copy-test` | how much a safe grows and when, a full disk, impossible answers; everything Make It Smaller copies, and every difference it has to find |
 | `tests/safe_grow_e2e.sh` | section 18 with a real kernel, on ext4, exFAT, FAT32, btrfs and XFS: as root, only in a throwaway virtual machine |
+| `tests/safe_replay.py` | a power cut at every write (18.10): as root, only in a throwaway virtual machine |
 | `tests/powercut/run.sh` | real power cuts (18.10) |
 | `build/safesup-test` | when `lord-sessiond` closes, with a clock and sessions of its own |
 | `build/safe-vault-e2e` | the real `lord-vault`, in its sandbox, with the software security key |
@@ -900,8 +901,8 @@ without AES instructions; arm64; a safe of hundreds of GB, whose check before op
 
 ## 18. A file that is as small as what it holds
 
-**Status: designed and approved on 2026-12-24 (18.8), built the same day, in development and shipped by no release. The cut at closing is built and switched off (`SAFE_CUT_ON 0` in
-`server/src/disk/saferoom.h`) until 20 real power cuts of it have gone well (18.10). 18.1 to 18.8 are the design as it was approved; 18.9 is what was built, and where it is different.**
+**Status: designed and approved on 2026-12-24 (18.8), built the same day, in development and shipped by no release: first the power cuts of 18.10. 18.1 to 18.8 are the design as it was approved; 18.9 is what was
+built, and where it is different. The largest difference: nothing is cut at closing.**
 
 Asked by the maintainer after using a safe: its file must weigh what is in it and grow as things are put in, so that it can be copied anywhere a folder is
 mounted (a stick, another disk, a cloud's folder) by any program. Today's file is as long as its maximum, with holes. LordOS shows what it really takes, but
@@ -997,7 +998,7 @@ Before it ships: 20 real power cuts while growing and 20 while making it smaller
 | Piece | Where |
 |---|---|
 | The maximum: a token `lordos-safe` in the header, that no slot uses | `vault/luks2.c` (`luks2_create_growing`, `luks2_twin`) |
-| The mapping under the cipher, `safe-grow`, the pause, the read-only opening, the cut | `disk/safe_grow.c`, `safe_admin.c`; `safemap.h` (where what is used ends), `saferoom.h` (the numbers and the switch) |
+| The mapping under the cipher, `safe-grow`, the pause, the read-only opening | `disk/safe_grow.c`, `safe_admin.c`; `saferoom.h` (the numbers) |
 | How much, when, and the file's length | `safe/safegrow.c` in lord-server, a thread for each open safe; root never writes the file and is never told a size |
 | Make It Smaller | `do_shrink` in `safe/safe.c`; `safe/safecopy.c` copies and compares; the sheet in `sdk/safesheets.jsx` |
 
@@ -1007,31 +1008,37 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
 
 **Different from the design:**
 
-- **Room ahead follows the speed.** ext4 took 12 seconds to grow once, with a program writing at full speed on a slow disk. So there are 2 GB ahead, or 12 seconds of what has been written lately, 8 GB at most. More isn't
-  better: ext4 puts new folders anywhere in the space it has, and the cut ends where the last one is.
-- **exFAT and FAT32 have numbers of their own:** 1 GB ahead on exFAT, which takes the space at once, and 384 MB on FAT32, which writes every byte.
+- **Nothing is cut at closing, and root never runs `resize2fs` on a safe.** It was built and taken out. Replaying a power cut at every write (18.10) showed that a `resize2fs` that is cut off leaves a file system that only a check that
+  answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
+  again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
+  Smaller, which works beside it, gives it back.
+- **Room ahead follows what is going on,** because it stays: 320 MB while nothing much goes in. While it is being filled, 1 GB, or 12 seconds of what has been written lately, 8 GB at most: ext4 took 12 seconds to grow once, with a program
+  writing at full speed on a slow disk. On FAT32, where every byte of a longer file is written, 832 MB.
 - **A safe is said to be open once it has room ahead** (2 seconds at most, and not one moment more when the screen locks or the computer sleeps). A program that wrote the instant it was mounted found it full.
-- **Where to cut** comes from `FS_IOC_GETFSMAP`, which any user may ask. Root asks it again, and after the unmount it reads ext4's list of groups: a table that is needed, or a file without contents, past the place means that it isn't cut.
-- **It isn't cut** for a lock or a sleep, which can't wait for it; with more than 200,000 files, because the check before it would take too long; nor when somebody is still writing.
 - **Make It Smaller makes a new safe and copies the files into it**, instead of shrinking a copy of the file. It needs only room for what is inside, it works on a stick, and nothing is ever moved in a file system that has something in it.
   The old one is opened only to be read. The new file has another name until every file was read back from its disk and compared.
 
 **Limits:**
 
 - A program that asks for all its space first, and for more than there is ahead, is told that there isn't (`fallocate`). LordOS's own copies ask for it before they start.
-- On exFAT and FAT32 a program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last.
+- A program that writes several hundred MB in an instant could still find it full: every look is 50 ms from the last. On FAT32, where a longer file is written whole, who writes a lot waits for seconds at a time.
 - FAT32: 4 GB for each safe, as before.
-- After deleting things the file stays as long as it was if what is left is far in it. Make It Smaller is for that.
+- After deleting things the file stays as long as it was. Make It Smaller is for that.
 
-### 18.10 Real power cuts
+**A damaged safe.** When it opens, `e2fsck -p` repairs what can't lose anything. When it can't, the safe isn't opened and the person is told, and from then on it is left alone: a later opening doesn't run it again, and not a byte of the file
+changes (`build/safe-admin-test`, on a real image). `-y` is never used.
 
-What it has to pass before the cut is switched on, and before any of section 18 is shipped: 20 cuts while growing and 20 while cutting, on ext4, exFAT and FAT32, with every saved file whole.
+### 18.10 Power cuts
 
-| | What stops | What it proves | Counts |
+Before any of section 18 is shipped, a power cut has to lose nothing that had been saved: while a safe grows, and while Make It Smaller works beside it. Three ways to try it, that prove different things, and are counted apart:
+
+| | How | What it proves | What it doesn't |
 |---|---|---|---|
-| A program killed, a virtual machine switched off | the programs, or the guest. The computer below goes on, and writes down what it had been given | the order in which things are written | no |
-| **A USB stick or disk pulled out while it works** | the drive loses its power, and with it whatever was in its own memory; the computer goes on | all of it for that stick, and so for exFAT and FAT32, which are for sticks. Not what a disk inside a computer does with its own memory | for sticks |
-| **A computer unplugged while it works** (a laptop without its battery) | everything at once | all of it for that computer's disk, and so for ext4 | for the disk inside |
+| **Every write** (`tests/safe_replay.py`) | in a virtual machine, `dm-log-writes` records every write to the disk the file is on, with its flushes. The disk is made again as it was after any of them, thousands of times, a third of them with writes that no flush had confirmed lost at random, and the safe is opened with LordOS's own code | that no order of the writes loses anything, on ext4, exFAT and FAT32 | a drive that says it has written something and hasn't |
+| **A stick pulled out** (`tests/powercut/run.sh`) | a person, with a USB stick or disk, while it works | that drive, with whatever was in its own memory. For exFAT and FAT32, which are for sticks | what a disk inside a computer does with its memory |
+| **A computer unplugged** (the same script) | a person, with a computer that doesn't matter (a laptop without its battery) | everything at once, on that computer's own disk | other disks |
 
-`server/tests/powercut/run.sh` does both, for a person who isn't a programmer: it says when to pull and what to do next, goes on by itself after a restart, checks every file and keeps the count. A cut that didn't fall in what is being
-tried isn't counted. `tests/powercut/mkkit.sh` makes the folder to give them.
+A program killed or a virtual machine switched off proves less than any of these, and isn't counted.
+
+By hand there are 40: 20 while it grows and 20 while Make It Smaller works, most of them on exFAT and FAT32, which have no journal. Nobody can aim at a moment that lasts a fraction of a second, so the script writes down which step each pull hit,
+and says which ones are missing. It says when to pull and what to do next, checks every file, keeps the count, and can be left and taken up another day. `tests/powercut/mkkit.sh` makes the folder to give to whoever does it.
