@@ -252,6 +252,34 @@ eq('launch gate: an agent, the person\'s Stop on its way', M.launchGate({ agent:
 eq('freeze order: counts until answered, and no longer than its limit', [M.freezeOrdered(0, 5000), M.freezeOrdered(1000, 1000), M.freezeOrdered(1000, 1000 + M.FREEZE_ORDER_MS - 1), M.freezeOrdered(1000, 1000 + M.FREEZE_ORDER_MS), M.freezeOrdered(5000, 1000)], [false, true, true, false, true]);
 eq('start arg: no spaces, no options', [M.startArgOf({ set: { locale: 'es-AR --mic', tz: 'UTC mic=on' } }), M.startArgOf({ set: { locale: 'es-AR\n', tz: '/UTC' } }), M.startArgOf({ set: { locale: 5, tz: null } })], ['', '', '']);
 eq('start arg: too long a tz', M.startArgOf({ set: { tz: `${'A'.repeat(30)}/${'B'.repeat(30)}/${'C'.repeat(10)}` } }), '');
+// ---- Android's network (net=): each word, garbage, once per run, and the cases that aren't Android's fault ----
+for (const v of ['on', 'starting', 'off']) eq(`net word ${v}`, M.androidNetOf(v), v);
+for (const v of ['', 'On', 'off ', 'offline', 'on\noff', null, undefined, 1, {}, ['off']]) eq(`net not taken: ${JSON.stringify(v)}`, M.androidNetOf(v), '');
+eq('online: a default route', M.computerOnline([{ dst: '10.0.0.0/8' }, { dst: 'default', dev: 'eth0' }]), true);
+eq('offline: none', [M.computerOnline([]), M.computerOnline([{ dst: '172.17.0.0/16' }, null])], [false, false]);
+eq('online: unknown counts as yes', [M.computerOnline(null), M.computerOnline(undefined)], [true, true]);
+{
+  const up = { running: true, ready: true, frozen: false, net: 'off' };
+  const n = (told, st, o = {}) => M.netNotice({ told, st, online: true, blocked: false, ...o });
+  eq('net off: said', n(false, up), { told: true, say: true });
+  eq('net off: once', n(true, up), { told: true, say: false });
+  eq('net off: a new run says it again', n(n(true, { running: false, net: '' }).told, up), { told: true, say: true });
+  eq('net on, starting, none, garbage: nothing', ['on', 'starting', '', 'broken'].map((net) => n(false, { ...up, net })), Array(4).fill({ told: false, say: false }));
+  eq('while Android starts: waits', n(false, { ...up, ready: false }), { told: false, say: false });
+  eq('paused: waits', n(false, { ...up, frozen: true }), { told: false, say: false });
+  eq('the computer is offline: waits', n(false, up, { online: false }), { told: false, say: false });
+  eq('the firewall blocks it: waits', n(false, up, { blocked: true }), { told: false, say: false });
+  eq('back online, unblocked: said then', n(n(false, up, { online: false }).told, up), { told: true, say: true });
+  eq('came back on and ended again: not twice in a run', n(n(true, { ...up, net: 'on' }).told, up), { told: true, say: false });
+  eq('a new desktop finds it off (theme switch): not again', n(null, up), { told: true, say: false });
+  eq('a new desktop finds it on, then it ends: said', n(n(null, { ...up, net: 'on' }).told, up), { told: true, say: true });
+  eq('a new desktop with Android stopped', n(null, { running: false }), { told: false, say: false });
+  eq('nothing at all', M.netNotice(), { told: false, say: false });
+  const row = (net, o = {}) => M.netRow({ st: { ...up, net }, online: true, blocked: false, ...o });
+  eq('row: each word', ['on', 'starting', 'off', '', 'junk'].map((x) => row(x)), ['on', 'starting', 'off', '', '']);
+  eq('row: blocked, offline', [row('on', { blocked: true }), row('on', { online: false }), row('off', { online: false }), row('', { blocked: true })], ['blocked', 'offline', 'offline', '']);
+  eq('row: stopped', M.netRow({ st: { running: false, net: 'off' }, online: true }), '');
+}
 eq('readonly is not off', M.sharedOffWhy('on readonly'), '');
 eq('every reason has a key', M.SHARED_OFF.map((w) => M.sharedNotice('on', `off ${w}`).key), M.SHARED_OFF.map((w) => `android.shared.off.${w}`));
 
