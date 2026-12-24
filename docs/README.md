@@ -174,4 +174,5 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 |---|---|
 | [HANDWIRED_NOTES.md](HANDWIRED_NOTES.md) | Research notes on a related UI project |
 - [LORDBRIDGE.md](LORDBRIDGE.md) — LordBridge, the separate project for Windows (Wine), games (Proton) and Android apps: phases and what it needs from LordOS.
+- [ANDROID-CONTROLLERS.md](ANDROID-CONTROLLERS.md) — design only: how game controllers (DualSense, Switch Pro, Xbox and others) would reach Android games; four ways compared, a recommendation, a test plan and what has to be approved.
 - [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md) — the Android image as the APT package `lordos-android-image`: where it lives, install, upgrade, removal, disk space, what replaced the old download.
