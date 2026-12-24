@@ -12,7 +12,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { View, Text, addListener, mainBox } from '@lordos/runtime';
 import { Button, TextInput, ScrollView, Toggle, Segmented, Spinner, FormFields } from './components.jsx';
-import { Checkbox, Dropdown, Hairline, spacing, typeScale } from './controls.jsx';
+import { Checkbox, Dropdown, Hairline, ProgressBar, spacing, typeScale } from './controls.jsx';
 import { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
 import { DenyView } from './handsscope.js';
 import { WindowSheet, OverlayLayer } from './layers.js';
@@ -301,8 +301,8 @@ function NewSafe({ dir: from, mounts, onClose, onMade }) {
                   <Dropdown width={190} value={chosen} onChange={setSize} options={choices.map((s) => [s, s === M.usualSize(free, place) ? tr('safes.new.suggested', { size: sizeName(s) }) : sizeName(s)])} />
                   <Dim style={{ flex: 1 }}>{tr('safes.new.free', { size: formatBytes(free) })}</Dim>
                 </View>
-                <Dim>{tr(place.full ? 'safes.new.whole' : 'safes.new.grows', { size: sizeName(chosen) })}</Dim>
-                {!place.full && M.isLarge(chosen, free) ? <Dim>{tr('safes.new.large')}</Dim> : null}
+                <Dim>{tr('safes.new.grows', { size: sizeName(chosen) })}</Dim>
+                {M.isLarge(chosen, free) ? <Dim>{tr('safes.new.large')}</Dim> : null}
               </View>
             </Row>
           ) : null}
@@ -559,6 +559,66 @@ function WhenItCloses({ path, onClose }) {
 // ---- what is shown ----
 // ask: { kind: 'new', dir } | { kind: 'recovery', path, mount, code } | { kind: 'open' | 'busy' | 'ways' | 'closing', path }
 // onOpened(path, mount): it is open, go there; onClosed(path): it is closed; onKnown: a new file is in the folder
+// ---- made smaller ----
+
+// A new safe beside this one, as long as what it holds (safenative.js shrink). This one is only read; and only the person deletes it, later, in Files
+function MakeSmaller({ path, onClose, onMade }) {
+  const t = useTheme();
+  const name = M.safeName(path);
+  const [info, failed] = useInfo(path);
+  const ways = info?.ways || [];
+  const u = useUnlock(ways);
+  const w = useWork();
+  const [at, setAt] = useState(null);                     // { part, done, total }
+  const [made, setMade] = useState(null);
+  const [size] = useState(() => { try { return fs.stat(path); } catch (e) { return null; } });
+  const close = () => { if (w.busy) w.cancel(); u.clear(); onClose(); };
+  const go = (way = u.way) => {
+    if (w.busy || (way !== 'passwords' && !u.ready)) return;
+    const to = M.smallerFile(path, tr('safes.smaller.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
+    const fields = way === 'passwords' ? {} : u.fields(false);
+    setAt(null);
+    w.run((step) => safes.shrink(path, { way, to }, fields, (what, data) => { if (what === 'progress') setAt(data); else step(what); }), (r) => { setMade(r); onMade?.(r.path); });
+  };
+  const error = failed || w.error;
+  const part = at?.total > 0 ? Math.min(1, at.done / at.total) : null;
+  if (made) {
+    return (
+      <Sheet title={tr('safes.smaller.done', { name: M.safeName(made.path) })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={460} onClose={onClose}
+        footer={<Button primary label={tr('files.close')} onClick={onClose} />}>
+        <View style={{ gap: spacing.s }}>
+          <Row label={lead(M.safeName(made.path))}><Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{formatBytes(made.size)}</Text></Row>
+          <Row label={lead(name)}><Text style={{ fontSize: typeScale.body, color: t.textDim, textAlign: 'start' }}>{formatBytes(made.was)}</Text></Row>
+        </View>
+        <Note>{tr('safes.smaller.keep', { name })}</Note>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title={tr('safes.smaller.title', { name })} sub={size ? tr('safes.smaller.now', { size: formatBytes(size.size), used: formatBytes(M.shownSize({ ...size, name: `${name}.safe` })) }) : ''} icon={<SafeIcon size={44} />} width={460} onClose={close}
+      footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
+        <>
+          {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy} onClick={() => go('passwords')} /> : null}
+          {info?.kept ? <View style={{ flexGrow: 1 }} /> : null}
+          <Button label={tr('files.cancel')} onClick={close} />
+          <Button primary busy={w.busy} label={tr('safes.smaller.go')} disabled={!info || !u.ready} onClick={() => go()} />
+        </>
+      )}>
+      <Dim>{tr('safes.smaller.how', { name })}</Dim>
+      {!info && !failed ? <Waiting /> : null}
+      {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
+      {w.busy && !at ? <Step step={w.step} idle={tr('safes.smaller.starting')} /> : null}
+      {w.busy && at ? (
+        <View accessibilityRole="progressbar" style={{ gap: 6 }}>
+          <ProgressBar value={part} />
+          <Dim>{tr(at.part === 'compare' ? 'safes.smaller.comparing' : 'safes.smaller.copying', { done: formatBytes(at.done), total: formatBytes(at.total) })}</Dim>
+        </View>
+      ) : null}
+      <Problem>{errText(error)}</Problem>
+    </Sheet>
+  );
+}
+
 export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
   const map = useSafes();
   if (!ask) return null;
@@ -570,6 +630,7 @@ export function SafeSheets({ ask, onAsk, onOpened, onClosed, onMade }) {
     case 'open': return <OpenSafe key={ask.path} path={ask.path} onClose={close} onOpened={(p, m) => { onAsk(null); onOpened(p, m); }} />;
     case 'busy': return <BusySafe key={ask.path} path={ask.path} onClose={close} onClosed={(p) => { onAsk(null); onClosed(p); }} />;
     case 'ways': return <WaysToOpen key={ask.path} path={ask.path} onClose={close} onRecovery={(path, code) => onAsk({ kind: 'recovery', path, code, mount: '' })} />;
+    case 'smaller': return <MakeSmaller key={ask.path} path={ask.path} onClose={close} onMade={onMade} />;
     case 'closing': return <WhenItCloses key={ask.path} path={ask.path} onClose={close} />;
     default: return null;
   }
@@ -583,6 +644,7 @@ export function safeMenu(path, open, a) {
     open ? own(tr('safes.menu.close'), () => a.close(path)) : null,
     own(tr('safes.menu.ways'), () => a.ask({ kind: 'ways', path })),
     own(tr('safes.menu.closing'), () => a.ask({ kind: 'closing', path })),
+    open ? null : own(tr('safes.menu.smaller'), () => a.ask({ kind: 'smaller', path })),
   ].filter(Boolean);
 }
 

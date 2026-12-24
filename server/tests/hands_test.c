@@ -1977,7 +1977,7 @@ static void native_guard(void) {
                               /* (2026-12-08) the Store's Android section: install, update, remove, a repository's switch */
                               "android.store.install", "android.store.remove", "android.store.setRepo",
                               /* (2026-12-23) safes */
-                              "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery",
+                              "safe.info", "safe.create", "safe.open", "safe.close", "safe.addWay", "safe.removeWay", "safe.newRecovery", "safe.shrink",
                               "safe.setClosing", "safe.ask" };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");

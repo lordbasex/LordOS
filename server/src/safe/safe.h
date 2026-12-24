@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 
-enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY };
+enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK };
 
 /* A request's secret texts, straight from the secret fields (secret/secfield.h): what isn't used is NULL */
 typedef struct { const char *name, *text; size_t n; } SafeSecret;
@@ -18,7 +18,8 @@ typedef struct {
     const char *path;
     double size;                            /* create */
     int password, key, keep;                /* create: which ways; keep: its password in Passwords */
-    const char *way;                        /* open: password, key, recovery, passwords; add: password, key */
+    const char *to;                         /* shrink: the new file, beside it */
+    const char *way;                        /* open and shrink: password, key, recovery, passwords; add: password, key */
     const char *proof;                      /* add, remove, new recovery key: password, key, recovery */
     const char *label;                      /* add */
     const char *id;                         /* remove: one of info's */

@@ -92,6 +92,7 @@ static const struct { int what; const char *json[6], *fields[8]; int nargs; } CA
     [SAFE_ADD] = { SAFE_ADD, { "kind", "label", "proof", NULL }, { "password", "repeat", "pin", PROOFS, NULL }, 3 },
     [SAFE_REMOVE] = { SAFE_REMOVE, { "id", "proof", NULL }, { PROOFS, NULL }, 3 },
     [SAFE_NEWRECOVERY] = { SAFE_NEWRECOVERY, { "proof", NULL }, { PROOFS, NULL }, 3 },
+    [SAFE_SHRINK] = { SAFE_SHRINK, { "way", "to", NULL }, { "password", "recovery", "pin", NULL }, 3 },
 };
 
 /* the person's own call? An agent's is refused at every level (docs/HANDS.md) */
@@ -124,14 +125,15 @@ static JSValue f_call(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
         bad = members(c, a, CALL[what].json) != 0;
     }
     Take k = { .r = { .what = what }, .names = name, .n = n };
-    char *way = NULL, *proof = NULL, *label = NULL, *wid = NULL;
+    char *way = NULL, *proof = NULL, *label = NULL, *wid = NULL, *to = NULL;
     const char *path = bad ? NULL : JS_ToCString(c, argv[0]);
     if (!bad && CALL[what].json[0]) {
-        way = str_of(c, a, what == SAFE_OPEN ? "way" : "kind", &bad);
+        way = str_of(c, a, what == SAFE_OPEN || what == SAFE_SHRINK ? "way" : "kind", &bad);
+        to = str_of(c, a, "to", &bad);
         proof = str_of(c, a, "proof", &bad);
         label = str_of(c, a, "label", &bad);
         wid = str_of(c, a, "id", &bad);
-        if ((what == SAFE_OPEN && !one_of(way, OPENS)) || (what == SAFE_ADD && !one_of(way, KINDS)) || (what >= SAFE_ADD && !one_of(proof, WAYS)) ||
+        if (((what == SAFE_OPEN || what == SAFE_SHRINK) && !one_of(way, OPENS)) || (what == SAFE_SHRINK && !to) || (what == SAFE_ADD && !one_of(way, KINDS)) || (what >= SAFE_ADD && what <= SAFE_NEWRECOVERY && !one_of(proof, WAYS)) ||
             (what == SAFE_REMOVE && !wid)) bad = 1;
         k.r.size = num_of(c, a, "size", 0);
         k.r.password = what == SAFE_ADD ? way && !strcmp(way, "password") : bool_of(c, a, "password");
@@ -142,13 +144,13 @@ static JSValue f_call(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     JS_FreeValue(c, a);
     int agent = agents();
     if (!bad && !agent && path) {
-        k.r.path = path; k.r.way = way; k.r.proof = proof; k.r.label = label; k.r.id = wid;
+        k.r.path = path; k.r.way = way; k.r.proof = proof; k.r.label = label; k.r.id = wid; k.r.to = to;
         /* a password that isn't there fails as "short", and a field that lord-server had wiped (its five minutes) as "wrong" */
         if (!n) take(NULL, NULL, &k);
         else if (secfield_take_all(h, n, take, &k)) { k.r.no = k.r.password ? "short" : "wrong"; k.id = safe_request(&k.r); }
     } else for (int i = 0; i < n; i++) secfield_close(h[i]);
     if (path) JS_FreeCString(c, path);
-    free(way); free(proof); free(label); free(wid);
+    free(way); free(proof); free(label); free(wid); free(to);
     if (agent) return js_throw_code(c, "hands.refused", NULL);
     if (bad) return js_throw_code(c, "sys.badArgument", NULL);
     return JS_NewInt32(c, k.id);
@@ -240,6 +242,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_MAGIC_DEF("addWay", 3, f_call, SAFE_ADD),
     JS_CFUNC_MAGIC_DEF("removeWay", 3, f_call, SAFE_REMOVE),
     JS_CFUNC_MAGIC_DEF("newRecovery", 3, f_call, SAFE_NEWRECOVERY),
+    JS_CFUNC_MAGIC_DEF("shrink", 3, f_call, SAFE_SHRINK),
     JS_CFUNC_DEF("setClosing", 2, f_set_closing),
     JS_CFUNC_DEF("publish", 1, f_publish),
 };

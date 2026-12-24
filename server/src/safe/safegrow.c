@@ -35,6 +35,7 @@ typedef struct {
     int used, gone, holding, longer;    /* holding: it is being closed; longer: its file is being made longer now */
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
+    int exact;
     int holes, full, tight;             /* full: the disk below had no room for more */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -48,19 +49,20 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes) {
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int holes, int exact) {
     /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on a stick every byte of it is written */
     uint64_t ahead = holes ? 2 * GB : 256 * MB, low = holes ? 1536 * MB : 96 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
     /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
      * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (SAFE_GROW_LOW) */
     if (holes && rate * 12 > ahead) ahead = rate * 12 < 8 * GB ? rate * 12 : 8 * GB, low = ahead * 3 / 4;
+    if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
     if (files < FILES_LOW && to < len + 512 * MB) to = len + 512 * MB;
     to = (to + 16 * MB - 1) / (16 * MB) * (16 * MB);
     uint64_t over = to % FLEX;
-    if (holes && files >= FILES_LOW && over && over <= 512 * MB && to - over > len && to - over - len + avail >= want + low) to -= over;
+    if (holes && !exact && files >= FILES_LOW && over && over <= 512 * MB && to - over > len && to - over - len + avail >= want + low) to -= over;
     return to < max ? to : max;
 }
 
@@ -162,7 +164,7 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->holes) : len, room = 0;
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->holes, x->exact) : len, room = 0;
         if (to > len && !x->holes && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
@@ -314,6 +316,13 @@ void safegrow_room(const char *real, uint64_t n) {
         for (double end = clock_ms() + ASK_MS; x->used && !x->gone && !x->holding && !x->full && x->len < most && x->avail < n && clock_ms() < end;) nap(200);
         if (!--x->waiting) x->want = 0;
     }
+    pthread_mutex_unlock(&mu);
+}
+
+void safegrow_exact(const SafeId *id) {
+    pthread_mutex_lock(&mu);
+    Grow *x = of(id);
+    if (x) x->exact = 1;
     pthread_mutex_unlock(&mu);
 }
 

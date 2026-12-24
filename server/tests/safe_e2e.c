@@ -7,6 +7,7 @@
  *     open|path|way[|text]                close|path        info|path        list
  *     add|path|new password|proof way|text     add-key|path|new pin|proof way|text     remove|path|id|proof way|text
  *     recovery|path|proof way|text        closing|path|sleep|lock|idle
+ *     shrink|path|new file|way[|text]     cancel  the last one asked
  *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        settle  until none is running
  *     vault|JSON                          a request to lord-vault as lord-server's own code (Passwords' vault)
  *     root|<safe-open's argument>         rootclose|<safe-close's>      straight to the root helper
@@ -128,6 +129,7 @@ static void backup_done(int restore) {
     printf("backup: no end\n");
 }
 
+static int last_id;
 static int run(char *cmd) {
     char *a[8] = { 0 };
     int n = 0;
@@ -139,13 +141,14 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "create-key")) { r.what = SAFE_CREATE; r.size = atof(a[2]); r.key = 1; k = secret(s, k, "pin", a[3]); r.password = a[4] != NULL; k = secret(s, k, "password", a[4]); }
     else if (!strcmp(a[0], "open")) { r.what = SAFE_OPEN; r.way = a[2]; k = secret(s, k, !strcmp(a[2], "key") ? "pin" : a[2], a[3]); }
     else if (!strcmp(a[0], "close")) r.what = SAFE_CLOSE;
+    else if (!strcmp(a[0], "shrink")) { r.what = SAFE_SHRINK; r.to = a[2]; r.way = a[3]; k = secret(s, k, !strcmp(a[3], "key") ? "pin" : a[3], a[4]); }
     else if (!strcmp(a[0], "info")) r.what = SAFE_INFO;
 #define PROOF(w, t) do { r.proof = w; k = secret(s, k, !strcmp(w, "key") ? "proofPin" : !strcmp(w, "recovery") ? "proofRecovery" : "proofPassword", t); } while (0)
     else if (!strcmp(a[0], "add")) { r.what = SAFE_ADD; r.way = "password"; k = secret(s, k, "password", a[2]); PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "add-key")) { r.what = SAFE_ADD; r.way = "key"; r.label = "The blue one"; k = secret(s, k, "pin", a[2]); PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "remove")) { r.what = SAFE_REMOVE; r.id = a[2]; PROOF(a[3], a[4]); }
     else if (!strcmp(a[0], "recovery")) { r.what = SAFE_NEWRECOVERY; PROOF(a[2], a[3]); }
-    if (r.what) { r.nsecret = k; int id = safe_request(&r); printf("%d %s %s\n", id, a[0], a[1]); return id; }
+    if (r.what) { r.nsecret = k; int id = last_id = safe_request(&r); printf("%d %s %s\n", id, a[0], a[1]); return id; }
     char err[512] = "";
     if (!strcmp(a[0], "backup-to")) {
         char j[5000], user[64], home[4096];
@@ -166,6 +169,7 @@ static int run(char *cmd) {
         if (backup_restore(a[1], a[2], atoi(a[3]), " (restored)", NULL, err, sizeof err)) printf("restore: %s\n", err); else backup_done(1);
         return 0;
     }
+    if (!strcmp(a[0], "cancel")) { printf("cancel %d\n", safe_cancel(last_id)); return 0; }
     if (!strcmp(a[0], "list")) { char *j = safe_list_json(); printf("list %s\n", j); free(j); }
     else if (!strcmp(a[0], "closing")) printf("closing %d\n", safe_set_closing(a[1], atoi(a[2]), atoi(a[3]), atof(a[4])));
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));

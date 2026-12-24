@@ -20,7 +20,7 @@ build/safe-list-test: tests/safe_list_test.c src/safe/safelist.c src/safe/safeco
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-list-test
 # lord-server's side with a pretend lord-vault and root: hostile answers, and the lock, sleep and sign-out in the middle
-SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safeconf.c src/sec/json.c
+SAFE_SRV_SRC := tests/safe_srv_test.c src/safe/safe.c src/safe/safewait.c src/safe/safegrow.c src/safe/safecopy.c src/safe/safeconf.c src/sec/json.c
 build/safe-srv-test: $(SAFE_SRV_SRC) $(wildcard src/safe/*.h) src/disk/safedm.h src/vault/vclient.h src/admin.h src/disk/saferoom.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ $(SAFE_SRV_SRC) -lpthread

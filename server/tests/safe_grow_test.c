@@ -91,19 +91,19 @@ int main(void) {
 #define RND(n) ((((uint64_t)rand_r(&seed) << 31) ^ (uint64_t)rand_r(&seed)) % (n))
     for (int i = 0; i < 400000; i++) {
         uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB);
-        int h = (int)RND(2);
+        int h = (int)RND(2), ex = !RND(4);
         uint64_t rate = RND(3) ? 0 : RND(4 * GB);
-        uint64_t to = safegrow_target(len, max, us, av, fi, want, rate, h);
+        uint64_t to = safegrow_target(len, max, us, av, fi, want, rate, h, ex);
         if (to < len || to > max || to % 4096) { check(0, "len %llu max %llu -> %llu", (unsigned long long)len, (unsigned long long)max, (unsigned long long)to); break; }
-        if (to < max && av + (to - len) < want + (h ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
+        if (to < max && av + (to - len) < want + (ex ? 32 * MB : h ? GB : 96 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
         if (to < max && fi < 4096 && to < len + 256 * MB) { check(0, "no room for more files"); break; }
     }
     total++;
-    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 1) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
-    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) == 304 * MB, "on a stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) / MB);
-    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, 0) == 256 * MB, "and nothing while there is some");
+    check(safegrow_target(128 * MB, 100 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 1, 0) == 2 * GB, "a new one: 2 GB and not a little more, which would leave ext4's tables of the next 2 at its end");
+    check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0, 0) == 304 * MB, "on a stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0, 0) / MB);
+    check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, 0, 0) == 256 * MB, "and nothing while there is some");
 
-    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, 1) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1) == 20 * GB, "filled fast: twelve seconds of it ahead");
+    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, 1, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
 
     char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
     if (!mkdtemp(dir)) return 1;

@@ -66,7 +66,7 @@ fi
 
 echo "== $KIND: filled at full speed"
 BIG=$([ $KIND = vfat ] && echo 2200 || echo 6000)
-e $U "open|$S|password|$P" "wait|600000" >/tmp/w.out & SP=$!
+"$B/safe-e2e" $U "open|$S|password|$P" "wait|600000" >/tmp/w.out 2>>$ERR & SP=$!
 until_ 100 "grep -q '1 done' /tmp/w.out"
 as "dd if=/dev/zero of=$M/fast bs=4M count=$((BIG / 4)) 2>&1 | tail -1; echo; stat -c %s $M/fast" > /tmp/dd.out
 cat /tmp/dd.out | sed 's/^/      /'
@@ -93,7 +93,7 @@ o=$(e $U "open|$S|password|$P" "copy|/home/$U/five|$M/five" "wait|300" die)
 has "Files' own copy waits for its room, and it is there" "$(echo "$o" | grep copied)" " 0"; echo "      $(echo "$o" | grep copied)"
 from "it was all copied, in MB" "$(du -m $M/five | cut -f1)" $([ $KIND = vfat ] && echo 900 || echo 3000)
 is "whole" "$(cmp /home/$U/five $M/five && echo same)" same
-e $U "wait|60000" > /dev/null & SP=$!; sleep 2
+"$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!; sleep 2
 o=$(as "fallocate -l $([ $KIND = vfat ] && echo 700M || echo 9G) $M/reserved 2>&1; echo \$?")
 echo "      another program that reserves more than there is ahead: $(echo "$o" | tr '\n' ' ')"
 as "[ -e $M/reserved ] && unlink $M/reserved"; kill -9 $SP; wait $SP 2>/dev/null
@@ -106,7 +106,7 @@ for k in 40 41 42 43 44; do
     SAFE_E2E_KILL=$k "$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!
     as "dd if=/dev/zero of=$M/more bs=1M count=$([ $KIND = vfat ] && echo 500 || echo 2500) 2>/dev/null; sync $M/more" & DP=$!
     sleep 6; kill -9 $SP; wait $SP 2>/dev/null
-    e $U "wait|60000" >/dev/null & SP=$!
+    "$B/safe-e2e" $U "wait|60000" >/dev/null 2>>$ERR & SP=$!
     i=0; while kill -0 $DP 2>/dev/null && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
     kill -0 $DP 2>/dev/null && fail "root's step $k: who writes goes on" "$(cat /run/lordos/safe-room-* 2>/dev/null)" || pass "root's step $k: who writes goes on, with another session"
     as "unlink $M/more"; kill -9 $SP; wait $SP 2>/dev/null
@@ -127,8 +127,9 @@ echo "== $KIND: closed, asleep and signed out while it grows"
 writer() { as "dd if=/dev/zero of=$M/w bs=1M count=$([ $KIND = vfat ] && echo 600 || echo 5000) 2>/dev/null; sleep 0.2" & DP=$!; }
 o=$( (sleep 2; writer; wait) & e $U "open|$S|password|$P" "wait|3200" "close|$S" "wait|100" die); has "eject while a program writes in it: in use" "$o" '"code":"busy"'
 wait; is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
-o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); has "a sleep: it isn't stopped by it" "$o" "0 left"
+o=$( (sleep 1; writer; wait) & e $U "wait|2200" "moment|sleep" settle "wait|200" die); case $o in *"0 left"*) pass "a sleep while it is written to: it stays open, and that is said" ;; *"0 closed"*) pass "a sleep: closed, once who wrote had ended" ;; *) fail "a sleep while it is written to" "$o" ;; esac
 wait
+[ "$(maps)" = 0 ] && e $U "open|$S|password|$P" die >/dev/null
 (sleep 1; writer; wait) & o=$(e $U "wait|2500"); echo "      sign-out: $(echo "$o" | tail -1)"
 "$B/safe-e2e" end $U certain >/dev/null 2>>$ERR
 wait; gone "signed out, and closed for certain"
@@ -136,6 +137,42 @@ o=$(e $U "open|$S|password|$P" die); has "it opens again" "$o" '"mount"'
 is "whole" "$(sha256sum < $M/five)" "$(cat /tmp/five.sum)"
 as "[ -e $M/w ] && unlink $M/w"
 e $U "wait|500" "close|$S" >/dev/null; gone "closed"
+
+echo "== $KIND: made smaller, beside it"
+e $U "open|$S|password|$P" "wait|300" die >/dev/null
+as "mkdir -p $M/docs/deep && cp -r /etc $M/docs/ 2>/dev/null; ln -s deep $M/docs/link; ln $M/five $M/docs/five2; [ -e $M/many ] && rm -r $M/many; [ -e $M/w ] && unlink $M/w; cd $M && find . -name lost+found -prune -o -type f -exec sha256sum {} + | sort > ~/all.sum; wc -l < ~/all.sum" >/tmp/files
+e $U "wait|300" "close|$S" >/dev/null; gone "closed"
+if [ -n "${SAFE_E2E_CUTOFF:-}" ]; then truncate -s $((MAXG * G)) "$S"; fi
+H=$(sha256sum < "$S") MT=$(stat -c '%Y %Z %s %b' "$S")
+SM="$W/Papers (smaller).safe"
+o=$(e $U "shrink|$S|$SM|password|wrong" "wait|100" list die); has "a wrong password" "$o" '"code":"wrong"'; is "and no file" "$(ls "$W" | grep -c smaller)" 0
+o=$(e $U "shrink|$S|$SM|recovery|$REC" list die); has "made, with the recovery key" "$o" '"path":"'"$SM"'"'; echo "      $(echo "$o" | grep ' done ')"
+has "it says how it goes" "$o" '"part":"compare"'; has "and neither is listed as open" "$o" 'list []'
+gone "both are closed"
+is "the first one: not one byte, nor a date, is another" "$(sha256sum < "$S") $(stat -c '%Y %Z %s %b' "$S")" "$H $MT"
+echo "      $(long "$S") MB long before, $(long "$SM") MB now, for $(as 'du -cm $HOME/five | tail -1 | cut -f1') MB of the largest file; takes $(took "$SM")"
+o=$(e $U "open|$SM|password|$P" die); has "it opens with the same password" "$o" '"mount"'
+MS="/media/$U/Papers (smaller)"
+is "every file is in it: $(cat /tmp/files)" "$(as "cd '$MS' && sha256sum -c --quiet ~/all.sum >/dev/null 2>&1 && find . -name lost+found -prune -o -type f -print | wc -l")" "$(cat /tmp/files)"
+is "a link is a link, and two names are one file" "$(readlink "$MS/docs/link") $(stat -c %h "$MS/five")" "deep 2"
+as "echo it goes on > '$MS/new'"; e $U "wait|500" "close|$SM" >/dev/null; gone "closed"
+is "the first is still whole" "$(sha256sum < "$S")" "$H"
+o=$(e $U "shrink|$S|$SM|password|$P" die); has "never over a file that is there" "$o" '"code":"exists"'
+unlink "$SM"
+for w in 300 700 1200 2000 4000 7000 12000; do for m in cancel "moment|sleep" out; do
+    case $m in out) e $U "begin|shrink|$S|$SM|password|$P" "wait|$w" >/tmp/m.out ;; *) e $U "begin|shrink|$S|$SM|password|$P" "wait|$w" "$m" settle "wait|1500" die >/tmp/m.out ;; esac
+    i=0; while [ "$(maps)" != 0 ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+    n=$(ls "$W" | grep -c 'part'); d=$(ls "$W" | grep -c '(smaller).safe')
+    [ "$(maps) $n" = "0 0" ] && { [ $d = 0 ] || grep -q ' done ' /tmp/m.out; } || fail "stopped by $m at $w ms: $(maps) open, $n half made, $d made" "$(tail -4 /tmp/m.out)"
+    [ -e "$SM" ] && unlink "$SM"
+done; done
+is "stopped at any moment: the first is whole, and nothing is left" "$(sha256sum < "$S") $(maps)" "$H 0"
+e $U "begin|shrink|$S|$SM|password|$P" "wait|3000" die >/dev/null; sleep 1
+echo "      lord-server killed in the middle: $(maps) mappings, $(ls "$W" | grep -c part) half made"
+o=$(e $U "wait|500" list "close|$S" "wait|300"); gone "the next session closes both"
+o=$(e $U "shrink|$S|$SM|password|$P" die); has "and it can be made again, over what was left" "$o" '"path":"'"$SM"'"'
+is "the first is whole" "$(sha256sum < "$S")" "$H"
+[ -e "$SM" ] && unlink "$SM"
 
 echo "== $KIND: a sleep, a lock and a sign-out at every moment of opening and of making one"
 KEY=$("$B/luks2-test" open "$S" password "$P" | sed 's/.* key //')

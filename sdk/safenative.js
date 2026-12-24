@@ -31,6 +31,10 @@
 //                                       and the proof's; done: { ways }
 //   removeWay(path, json, fields) → id; json { id, proof }; the proof's fields; done: { ways }
 //   newRecovery(path, json, fields) → id; json { proof }; the proof's fields; done: { recovery }: the old one stops working
+//   shrink(path, json, fields)    → id; json { way, to }: way and fields as open's, of a closed safe. Makes the new file `to` beside it, a safe with the same
+//                                       ways and everything in this one, as long as what it holds, and compares every file; this one is only read.
+//                                       done: { path, size, was, files }. Meanwhile 'progress' { part: 'copy' | 'compare', done, total } (bytes).
+//                                       cancel(id) stops it, also in the middle, and nothing of the new one is left
 //   setClosing(path, json)        → bool; json { sleep, lock, idle }: kept by lord-server for this safe, out of
 //                                       lord.fs's reach (fsops_protected)
 //
@@ -40,6 +44,7 @@
 // id: a number over 0 (0: refused before it began). What happens arrives as globalThis.__lordSafe(id, what, json):
 //   'insert'   no security key yet: waiting for one        'touch'   it waits for a finger
 //   'work'     touched, or being tried or checked          'done'    json: the answer above
+//   'progress' of shrink, above
 //   'error'    json { code, by }: a code of safemodel.js ERRORS or SILENT
 // and, with id 0, what happened by itself:
 //   'opened' { path, mount }   'closed' { path, why }   'left' { path, why, by }: it had to close (why: safemodel.js
@@ -48,7 +53,7 @@
 //   'waiting' { path }     that disk is about to fill: who writes in the safe waits. lord.fs answers `fs.waiting` there meanwhile
 //   'goes' { path }        there is room again, and they went on
 //
-// Hands: create, open, close, addWay, removeWay, newRecovery and setClosing are the person's only: they belong on
+// Hands: create, open, close, addWay, removeWay, newRecovery, shrink and setClosing are the person's only: they belong on
 // hands_native_guard's refused list and refuse again in the native while an agent's input is delivered (docs/HANDS.md).
 // This side refuses them too, before asking (mine). list and info say nothing a listing of the folder and of /media doesn't,
 // but info reads a header: refused as well.
@@ -90,6 +95,7 @@ export const CALLS = Object.freeze({
   addWay: { path: true, json: ['kind', 'label', 'proof'], fields: ['password', 'repeat', 'pin', ...PROOF], person: true },
   removeWay: { path: true, json: ['id', 'proof'], fields: PROOF, person: true },
   newRecovery: { path: true, json: ['proof'], fields: PROOF, person: true },
+  shrink: { path: true, json: ['way', 'to'], fields: ['password', 'recovery', 'pin'], person: true },
   setClosing: { path: true, sync: true, json: ['sleep', 'lock', 'idle'], person: true },
   publish: { sync: true },
 });

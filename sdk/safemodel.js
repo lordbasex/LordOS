@@ -92,7 +92,8 @@ export function usualSize(free, place = {}) {
 // part: 0 to 1 for the bar, or null when it would be invented: a closed one whose file takes its whole size from the start (FAT32, exFAT) says nothing of the inside.
 // nearly: open, and under a tenth of it is left. below: that disk is what stops it.
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
-export function spaceOf({ open = false, size, disk, total, inside, hostFree } = {}) {
+// grows: how large its header lets it get, when it is known: one whose file is only as long as it needs. Without it a file with holes is one of a fixed size
+export function spaceOf({ open = false, size, disk, total, inside, hostFree, grows } = {}) {
   const file = num(size), takes = num(disk), host = num(hostFree);
   if (open) {
     const max = num(total), left = num(inside);
@@ -103,8 +104,8 @@ export function spaceOf({ open = false, size, disk, total, inside, hostFree } = 
     return spaceFrom({ open: true, used, max, free: room });
   }
   if (!file || takes === null) return null;
-  const used = Math.min(file, takes);
-  return spaceFrom({ open: false, used, max: file, free: host === null ? null : Math.min(file - used, host) });
+  const used = Math.min(file, takes), max = Math.max(num(grows) || 0, file);
+  return spaceFrom({ open: false, used, max, free: host === null ? null : Math.min(max - used, host) });
 }
 // the same from the numbers alone, as Passwords gets them (a list of rows)
 export function spaceFrom({ open = false, used, max, free } = {}) {
@@ -117,6 +118,17 @@ export function spaceFrom({ open = false, used, max, free } = {}) {
 export const samePlaces = (a, b, text) => (!a || !b ? a === b : a.open === b.open && a.nearly === b.nearly && a.below === b.below && ['used', 'max', 'free'].every((k) => (a[k] === null || b[k] === null ? a[k] === b[k] : text(a[k]) === text(b[k]))));
 // what a file's row and its order by size go by: for a safe, what it takes
 export const shownSize = (e) => (isSafeEntry(e) && num(e.disk) !== null && e.disk < e.size ? e.disk : e?.size);
+
+// Is a smaller copy worth offering? Its file is much longer than what it takes, or, on a disk that can't tell, than half of what it could be
+export const worthSmaller = (size, disk) => num(size) !== null && num(disk) !== null && size - disk > 2 * GB && size > disk * 1.5;
+// the name of the smaller copy: like the safe's, said to be smaller, and with a number while somebody has it
+export function smallerFile(path, named, taken) {
+  for (let n = 1; n < 100; n++) {
+    const file = safeFile(folder(path), `${named}${n > 1 ? ` ${n}` : ''}`);
+    if (!taken(file)) return file;
+  }
+  return '';
+}
 
 // ---- a safe's states ----
 //
@@ -320,7 +332,7 @@ export const recoveryPlace = (file, { path, mount }) => (mount && within(String(
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);
