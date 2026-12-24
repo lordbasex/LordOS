@@ -29,6 +29,7 @@
 #include "../hw/resumewatch.h"
 #include "sessiond.h"
 #include "safesup.h"
+#include "adopt.h"
 #include "rtcwire.h"
 #include "../sec/cgroup.h"
 #include "proto.h"
@@ -615,7 +616,7 @@ static void send_keyring(int fd, char *pass) {
     memcpy(buf, &len, 4);
     buf[4] = RP_KEYRING;
     memcpy(buf + 5, pass, n);
-    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL);
+    ssize_t w = send(fd, buf, 5 + n, MSG_NOSIGNAL | MSG_DONTWAIT);
     (void)w;
     explicit_bzero(buf, sizeof buf);
 }
@@ -1635,6 +1636,20 @@ static void on_term(int s) { (void)s; stop = 1; }
 static void on_hup(int s) { (void)s; reload = 1; }
 static void on_vt(int s) { if (s == SIGUSR1) vt_leave = 1; else vt_back = 1; }
 
+static void adopted(pid_t pid, uid_t uid) {
+    struct passwd *pw = getpwuid(uid);
+    if (!pw) return;
+    for (int i = 0; i < SD_MAX_SESSIONS; i++) {
+        if (rd_shared->sessions[i].pid) continue;
+        rd_shared->sessions[i] = (SdSession){ .pid = pid, .uid = uid, .since = rd_now() };
+        snprintf(rd_shared->sessions[i].user, sizeof rd_shared->sessions[i].user, "%.32s", pw->pw_name);
+        /* it keeps the environment it started with: LORD_GPU or LORD_SW_CURSOR set since then reach it only
+         * after logging out (KillMode=process keeps sessions across a restart of the service; #57) */
+        sd_log("%s's session is still open (it keeps the GPU settings it started with until it logs out)", pw->pw_name);
+        return;
+    }
+}
+
 int main(int argc, char **argv) {
     int no_monitor = 0;
     for (int i = 1; i < argc; i++) {
@@ -1704,26 +1719,9 @@ int main(int argc, char **argv) {
     sd_dummy_init();
     load_lockout();
     unblock_requests();
-    /* sessions that stayed alive from before a service restart */
-    for (uid_t u = 1000; u < 1100; u++) {
-        int fd = sd_session_connect(u);
-        if (fd < 0) continue;
-        struct ucred cr;
-        socklen_t cl = sizeof cr;
-        struct passwd *pw = getpwuid(u);
-        if (pw && !getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cr, &cl) && cr.uid == u) {
-            for (int i = 0; i < SD_MAX_SESSIONS; i++) {
-                if (rd_shared->sessions[i].pid) continue;
-                rd_shared->sessions[i] = (SdSession){ .pid = cr.pid, .uid = u, .since = rd_now() };
-                snprintf(rd_shared->sessions[i].user, sizeof rd_shared->sessions[i].user, "%s", pw->pw_name);
-                break;
-            }
-            /* it keeps the environment it started with: LORD_GPU or LORD_SW_CURSOR set since then reach it only
-             * after logging out (KillMode=process keeps sessions across a restart of the service; #57) */
-            sd_log("%s's session is still open (it keeps the GPU settings it started with until it logs out)", pw->pw_name);
-        }
-        close(fd);
-    }
+    /* sessions that stayed alive from before a service restart: from the kernel, never from the sockets where they would answer, which are the
+     * users' (adopt.h). Nothing else runs yet, so whoever held this up would keep everybody out */
+    if (sd_exe()[0]) adopt_sessions("/proc", sd_exe(), adopted);
     /* app scopes are root's: placed on request (cgsup.c). Started only here: its child reads rd_shared (which
      * lord-server pids keep the low OOM score), so the shared state must exist and already list the sessions that
      * stayed alive. Forked before the mmap (0.8.10-beta to 0.8.10.1), the child had rd_shared NULL and died in

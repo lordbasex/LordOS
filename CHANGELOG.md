@@ -43,24 +43,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
-### Fixed
-
-- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
-  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
-- **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
-  was put on by path, and a failure went unnoticed. lord-server now puts it on the folder it opened, and extracting fails when it can't.
-- **A recovery key's print dialog** is the person's alone: Hands doesn't reach it, its preview is in no capture or remote screen, it isn't offered as a
-  PDF in Documents, and the job is taken out of CUPS, which keeps each document for a day, once it is printed (`sdk/printdialog.jsx`, `sdk/printforget.js`).
-- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
-  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
-  destination still stores the full size (its format has no holes), but what is restored from it has them again.
-- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
-  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
-  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
-- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
-  large file has its name without all its data.
-- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
-
 ### Android apps are available (two packages, no new LordOS version)
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
@@ -81,6 +63,49 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **README, the site and the paper say so:** the FAQ's two questions on Android, the Desktops and Private by design pages, the
   licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
   `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
+
+### Fixed
+
+- **What was looked at inside an archive stayed in the home folder for good.** Files takes a file out of an archive to show or open it, into
+  `~/.cache/lordos/archives`, and nothing deleted it. That folder is now emptied when a session starts, with what older versions left in it.
+- **What comes out of an archive that a machine sent keeps its mark, or isn't opened.** The mark that stops Files from opening a program from a machine
+  was put on by path, and a failure went unnoticed. lord-server now puts it on the folder it opened, and extracting fails when it can't.
+- **A document printed once a safe has been open, and a recovery key always, doesn't stay in the printing system.** CUPS keeps each one for a day; now it is taken out
+  when it has been printed (`sdk/printforget.js`).
+- **Backups: files with holes no longer take their full size.** Safes, virtual machines' raw disks, databases and other sparse files were
+  copied, and restored, with their holes filled: 2 GB that held 50 MB became 2 GB each time they changed. Now 50 MB, both ways. An encrypted
+  destination still stores the full size (its format has no holes), but what is restored from it has them again.
+- **Backups: only the blocks that changed, on Btrfs and XFS.** On a backup disk with one of those, not encrypted, a changed file of 1 MiB or more shares
+  what didn't change with the previous backup: 10 MB changed inside a safe take 10 MB, not all of it. What is stored is a plain file as before,
+  and existing backups aren't touched. On ext4 a changed file is still stored whole; `docs/BACKUP-CHANGES.md` has a proposal, with numbers.
+- **Backups: a full disk no longer makes a file with holes delete more old backups than it needs**, and after a power cut in the middle of a restore no
+  large file has its name without all its data.
+- **Help said that backups can't be encrypted, and named their folder wrongly.** They can (Settings → Encryption), and it is `LordOS-Backups`.
+- **An app just installed always shows in the launcher.** The list of apps was read again only when its folder's time had
+  changed, and that time advances in steps of up to 10 ms: an entry written as the list was being read stayed out of the
+  launcher, the search and the Store until something else changed there ("android.noLauncherEntry" when opening an Android
+  app just installed). A list read less than 50 ms after a change is no longer kept (`server/src/apps.c`; test in
+  `build/apps-actions-test`). `lordos-bridge-android` 0.0.4 avoids it on 0.8.10.3 and 0.8.10.4.
+- **A recovery key's print dialog is the person's alone.** The window with Passwords' recovery key is closed to agents (Hands) and out of every
+  capture; its Print button passed the key to the system's print dialog, which wasn't. Now that dialog is too, and it doesn't offer "Save as PDF", which left
+  the key in Documents. In the released versions Passwords runs in its own process, where that button isn't shown (`sdk/printdialog.jsx`).
+- **A user's program could stop everybody from signing in when `lord-sessiond` started, or pass for a session.** After a restart (an update
+  of LordOS, for one) `lord-sessiond` looks for the sessions that are still open. It did so by connecting to each user's own session
+  socket and waiting. A program of a user's listening there without accepting held it for good, before the login screen came up; and one that
+  answered was listed as that user's session. Now it asks the kernel: a session is the child of the process with which `lord-sessiond`
+  itself waits for it. Nothing that a user can answer or hold up is asked, sessions that were open are taken back as before, and the ones of
+  user ids past 1099, which it didn't look for, are too. Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Security: signing in could hand the typed password, the screen and the keyboard to another program of the same account.** It needed a program
+  already running in that account on this computer when its owner signed in on the monitor. It could then get that account's password as typed,
+  and the graphics card and input devices for as long as it had the screen. It didn't give one account another's password by itself, and it couldn't be
+  done from the network without an account. Now `lord-sessiond` only signs people in to the session it started itself, and never waits for a program of theirs.
+  Every version up to 0.8.10.4 has the bug (`server/src/remote/adopt.c`; `build/adopt-test`).
+- **Logs: a line written while a helper writes too stays whole and in its own file.** lord-server sent each line to its log
+  as its first letter and then the rest, and a helper process writing between the two (they share the log's pipe) made
+  two wrong lines: "jsandbox-helper..." and, in `compositor.log` instead of `shell.log`, "s: theme ... loaded". Nothing
+  else was affected. Lines now go out in one write (`server/src/lordlog.c`), and so does the helpers' line about their
+  sandbox (`server/src/sec/sandbox.c`), which was cut at 128 bytes. Test: `build/lordlog-test` with a helper writing
+  beside the shell; without the change about 250 of 700 lines went to the wrong file.
 
 ## [0.8.10.4-beta] - 2026-12-24
 

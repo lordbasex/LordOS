@@ -8,6 +8,7 @@
  * per-user lock (/run/lordos/spawn-<uid>.lock). */
 #include "sessiond.h"
 #include "safesup.h"
+#include "adopt.h"
 #include "../sec/cgroup.h"
 #include "rsec.h"
 #include "../par.h"
@@ -19,6 +20,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <limits.h>
 #include <shadow.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -238,21 +240,31 @@ struct passwd *sd_system_user(const char *name, const char *home) {
 
 /* ---- sessions ---- */
 
-static int connect_path(const char *p) {
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    if (fd < 0 || strlen(p) >= sizeof a.sun_path) { if (fd >= 0) close(fd); return -1; }
-    memcpy(a.sun_path, p, strlen(p) + 1);
-    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0) return fd;
-    close(fd);
+const char *sd_exe(void) {
+    static char exe[PATH_MAX];
+    if (exe[0]) return exe;
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    exe[n > 0 ? n : 0] = 0;
+    char *gone = strstr(exe, " (deleted)");                     /* upgraded under us: the reapers' is compared without it too */
+    if (gone && !gone[10]) *gone = 0;
+    return exe;
+}
+
+/* Who answers has to be the lord-server that was started from here for that account (adopt.h). A full one is tried again for a while: the
+ * session is there, busy, and a second one would leave what is open in it behind. fd, or -1 */
+static int connect_path(const char *p, uid_t uid, int patient) {
+    int e = -1;
+    for (int i = 0; i < (patient ? 250 : 1); i++) {             /* 5 s */
+        if (i) usleep(20000);
+        e = sess_connect(p, "/proc", sd_exe(), uid);
+        if (e != -EAGAIN) break;
+    }
+    if (e >= 0) return e;
+    if (patient && (e == -EPERM || e == -EAGAIN)) sd_log("%s: %s", p, e == -EPERM ? "who answers there isn't a session started from here: not used" : "it doesn't take anybody in");
     return -1;
 }
 
-int sd_session_connect(uid_t uid) {
-    char p[108];
-    snprintf(p, sizeof p, "/run/user/%u/lordos/remote.sock", (unsigned)uid);
-    return connect_path(p);
-}
+static void sess_path(uid_t uid, char *p, size_t n) { snprintf(p, n, "/run/user/%u/lordos/remote.sock", (unsigned)uid); }
 
 int sd_session_running(uid_t uid) {
     int r = 0;
@@ -329,10 +341,11 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
     if (pid == 0) {
         setsid();
         if (fork() != 0) _exit(0);         /* grandchild: not left as anyone's child here */
-        /* the reaper above the session; if that fork fails the session starts without one, as before */
         int record = greeter ? -1 : sd_safes_session(uid);      /* before it starts: that they have a session (safesup.h) */
         if (!greeter && record < 0) sd_log("no record of %s's session: safes left open are closed under it", user);
+        /* the reaper above the session: by it lord-sessiond knows its own (adopt.h), so with no memory for it there is no session */
         pid_t sp = fork();
+        if (sp < 0) { sd_log("%s: %s", user, strerror(errno)); _exit(1); }
         if (sp > 0) session_reaper(sp, uid, user, greeter, record);
         if (record >= 0) close(record);     /* lord-server's copy: without the lock, which is the process's above */
         signal(SIGTERM, SIG_DFL);
@@ -400,9 +413,9 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
     if (pid > 0) while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
 }
 
-static int wait_socket(const char *path, uid_t uid, int greeter) {
+static int wait_socket(const char *path, uid_t uid) {
     for (int i = 0; i < 1000; i++) {              /* up to 20 s while the theme loads, every 20 ms */
-        int fd = greeter ? connect_path(path) : sd_session_connect(uid);
+        int fd = connect_path(path, uid, 0);
         if (fd >= 0) return fd;
         usleep(20000);
     }
@@ -415,7 +428,9 @@ int sd_session_get(const struct passwd *pw, int w, int h) {
     snprintf(lockp, sizeof lockp, SD_RUN_DIR "/spawn-%u.lock", (unsigned)pw->pw_uid);
     int lk = open(lockp, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (lk >= 0) flock(lk, LOCK_EX);
-    int fd = sd_session_connect(pw->pw_uid);
+    char sock[64];
+    sess_path(pw->pw_uid, sock, sizeof sock);
+    int fd = connect_path(sock, pw->pw_uid, 1);
     if (fd < 0 && binary_ok()) {
         char rt[64];
         snprintf(rt, sizeof rt, "/run/user/%u", (unsigned)pw->pw_uid);
@@ -448,7 +463,7 @@ int sd_session_get(const struct passwd *pw, int w, int h) {
             if (lordlog_prepare_user(pw->pw_name, pw->pw_uid, pw->pw_gid))
                 sd_log("no " LORDLOG_ROOT "/users/%s (%s): the session logs to ~/.cache/lordos", pw->pw_name, strerror(errno));
             spawn(pw, rt, lang, w, h, 0);
-            fd = wait_socket(NULL, pw->pw_uid, 0);
+            fd = wait_socket(sock, pw->pw_uid);
             if (fd < 0) sd_log("%s's session did not start (see " LORDLOG_ROOT "/users/%s/compositor.log)", pw->pw_name, pw->pw_name);
         }
     }
@@ -458,9 +473,10 @@ int sd_session_get(const struct passwd *pw, int w, int h) {
 
 int sd_greeter_get(int w, int h) {
     const char *sock = SD_GREETER_RUN "/lordos/remote.sock";
-    int fd = connect_path(sock);
+    struct passwd *pw = getpwnam(SD_GREETER_USER);
+    int fd = pw ? connect_path(sock, pw->pw_uid, 1) : -1;
     if (fd >= 0 || !binary_ok()) return fd;
-    struct passwd *pw = sd_system_user(SD_GREETER_USER, "/var/lib/" SD_GREETER_USER);
+    pw = sd_system_user(SD_GREETER_USER, "/var/lib/" SD_GREETER_USER);
     if (!pw) { sd_log("no user %s", SD_GREETER_USER); return -1; }
     uid_t uid = pw->pw_uid;
     gid_t gid = pw->pw_gid;
@@ -475,7 +491,7 @@ int sd_greeter_get(int w, int h) {
     read_lang("/etc/default/locale", 1, lang, sizeof lang);
     if (lordlog_prepare_user(pw->pw_name, uid, gid)) sd_log("no " LORDLOG_ROOT "/users/%s (%s)", pw->pw_name, strerror(errno));
     spawn(pw, SD_GREETER_RUN, lang, w, h, 1);
-    fd = wait_socket(sock, 0, 1);
+    fd = wait_socket(sock, uid);
     if (fd < 0) sd_log("the login screen did not start (see " LORDLOG_ROOT "/users/%s/compositor.log)", SD_GREETER_USER);
     return fd;
 }

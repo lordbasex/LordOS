@@ -496,6 +496,41 @@ if [ -e /dev/uhid ] && [ -x "$B/softfido" ]; then
     gone "plugged in late"
 else echo "      skipped: needs /dev/uhid and build/softfido"; fi
 
+echo "== the sessions themselves: signing out, lord-server killed, lord-sessiond restarted"
+# $S has only $Q by now ("the ways to open"). A program of theirs in the place of their session's socket, all the while: nobody of root's asks it anything
+KEY2=$("$B/luks2-test" open $S password "$Q" | sed 's/.* key //')
+cat > /tmp/inplace.py <<'EOF'
+import os, socket, sys, time
+p = f'/run/user/{os.getuid()}/lordos/remote.sock'
+if os.path.lexists(p): os.unlink(p)
+s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(5); got = open('/tmp/inplace.said', 'ab', 0)
+while True:
+    c, _ = s.accept()
+    while d := c.recv(65536): got.write(d)
+EOF
+: > /tmp/inplace.said; chmod 666 /tmp/inplace.said
+inplace() { stop inplace; su $U -c 'echo $$ > /tmp/e2e-inplace.pid; exec python3 -I /tmp/inplace.py' & sleep 1; }
+opened() { e $U "open|$S|password|$Q" die >/dev/null; live; }
+closed_in() { T0=$(date +%s%N); for i in $(seq $(($1 * 10))); do [ "$(live)" = 0 ] && break; sleep 0.1; done; t=$((($(date +%s%N) - T0) / 1000000)); [ "$(live)" = 0 ]; }
+is "open" "$(opened)" 1; hold reader $M/letter.txt; inplace
+P0=$(session_of $U); kill -TERM "$P0"
+closed_in 15 && pass "signed out with a file open: closed, in $t ms" || fail "signed out: not closed after $t ms"
+none_left "none of its key, with that program running" "$KEY2"; is "it runs" "$(runs reader && echo yes)" yes; stop reader; gone "signed out"
+sign_in $U && pass "signed in again, with somebody else at the socket" || fail "couldn't sign in again"
+P1=$(session_of $U); [ -n "$P1" ] && [ "$P1" != "$P0" ] && pass "in a new session" || fail "no new session: '$P1'"
+is "it was told nothing: neither the password nor anything else" "$(wc -c < /tmp/inplace.said)" 0; stop inplace
+is "open again" "$(opened)" 1
+systemctl restart lordos; for i in $(seq 100); do systemctl is-active -q lordos && break; sleep 0.1; done; sleep 70
+is "lord-sessiond restarted, 70 seconds later: the session is theirs, and the safe open" "$(session_of $U) $(live)" "$P1 1"
+sign_in $U; is "and signing in goes back to it" "$(session_of $U) $(live)" "$P1 1"
+kill -9 "$P1"; sleep 3; sign_in $U
+P2=$(session_of $U); sleep 20; is "lord-server killed, and back in 3 seconds: still open" "$([ -n "$P2" ] && [ "$P2" != "$P1" ] && echo new) $(live)" "new 1"
+kill -9 "$P2"; closed_in 30 && [ $t -gt 10000 ] && pass "killed, and nobody back: closed after $t ms" || fail "killed: $(live) after $t ms"
+none_left "none of its key" "$KEY2"; gone "killed"
+sign_in $U; is "whole" "$(opened; cat $M/letter.txt; e $U "wait|800" "close|$S" die | grep -c '2 done')" "1
+the letter
+1"
+
 echo "== at the end"
 hasnt "no password in what lord-server and its helper wrote" "$(cat $ERR)" "$P"
 hasnt "nor in the helper's log" "$(cat /var/log/lordos/admin.log 2>/dev/null)" "$P"
