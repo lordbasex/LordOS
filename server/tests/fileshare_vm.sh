@@ -258,7 +258,7 @@ part "networks"
 # something talks to that router, as anything on the computer does with the network it uses; without it the kernel doesn't
 # know its hardware address and the network isn't recognised (docs/FOLDER-SHARING.md section 11.2, "Limits")
 talk() { python3 -c 'import socket,sys; socket.socket(2,2).sendto(b"x",(sys.argv[1],9))' $1; sleep 1; }
-snet() { cat /run/lordos-fileshare-net/state 2>/dev/null | tr '\n' ';'; }
+snet() { sort /run/lordos-fileshare-net/state 2>/dev/null | tr '\n' ';'; }
 wait_for() { for _ in $(seq 40); do [ "$(eval "$2")" = "$3" ] && break; sleep 0.25; done; yes "$1" "$(eval "$2")" "$3"; }
 W=$(systemctl show -p MainPID --value lordos-fileshare-net)
 yes "lord-sharenet: nobody, no capability" "$(grep -E '^(CapPrm|CapEff|CapBnd|CapAmb|NoNewPrivs)' /proc/$W/status | tr -s '\t\n' '  ') $(awk '/^Uid/ { print ($2 > 60000 && $2 < 65535) ? "own" : $2 }' /proc/$W/status)" "CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1  own"
