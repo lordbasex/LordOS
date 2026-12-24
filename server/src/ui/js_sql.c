@@ -46,6 +46,7 @@ static JSValue f_save_favorites(JSContext *c, JSValueConst t, int argc, JSValueC
     int r = sql_favorites_save(j, len);
     JS_FreeCString(c, j);
     if (r == 1) return js_throw_code(c, "sys.badArgument", NULL);
+    if (r == 3) return js_throw_code(c, "fileshare.placeShared", NULL);
     if (r) return js_throw_code(c, "sys.writeFailed", "path", sql_favorites_path(), NULL);
     return JS_TRUE;
 }

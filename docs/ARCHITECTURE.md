@@ -53,6 +53,7 @@ like React Native but on top of our display server.
 | `server/src/netperm/`, `server/src/fw/`, `js_fw.c` | **M8** | Per-app firewall: the root service `lord-netperm` enforces the rules with cgroup BPF in the sessions; Rule column in the Monitor and Trusted / Restricted apps in Settings (see `FIREWALL.md`) |
 | `server/src/media/hwdec.c`, `sdk/video.js`, `assets/browser/video/` | **0.8.2** | Video in the browser without hardware decoding: per-boot VP9/AV1 decoding probe, the closed admin action `video-optimize` and LordOS's own Chromium extension that asks YouTube for H.264 and offers a lower quality when video stutters (see `VIDEO.md`) |
 | `server/src/fan/`, `js_fan.c`, `sdk/cooling.jsx` | **M8** | Fans: the root service `lord-fand` drives them by temperature; Settings → Cooling and Monitor → Cooling (see `FANS.md`) |
+| `server/src/share/`, `js_fileshare.c`, `apps/settings/FolderSharing.jsx` | **in development** | Folder sharing over SMB (#528): the closed `fileshare-*` actions, Debian's `smbd` in LordOS's own unit without root, the root mount helper `lord-sharemount` and the network check `lord-sharenet` (see `FOLDER-SHARING.md`) |
 | `server/src/monitor/`, `js_monitor.c`, `apps/monitor/` | **M8** | Monitor: CPU, memory, network, disks, processes and per-app connections with a map; its own thread only while the app is open, sock_diag and country by IP from a local database (see `MONITOR.md`) |
 | `server/src/vault/`, `js_vault.c`, `sdk/vault.js`, `apps/passwords` | **M9** | Passwords and the system keyring (the Passwords UI runs as its own isolated process): the sandboxed helper `lord-vault` (Monocypher: XChaCha20-Poly1305, Argon2id), own `.lvault` format, FIDO2/CTAP2 client, session keyring opened at login, Secret Service on D-Bus with own code (see `PASSWORDS.md`) |
 | `server/src/net/netd.c`, `remote/netsup.c` | **M9** | `lord-netd`: the network belongs to the system. A root service started and supervised by `lord-sessiond` at boot, serving the `net-*` actions for every session (see `NETWORK.md`) |
@@ -128,6 +129,9 @@ program that `lord-server` starts on demand for X11 apps (`WAYLAND.md`, "X11 app
 The X window manager inside `lord-server` speaks the X11 protocol itself (`server/src/wl/xwm.c`,
 `x11wire.c`): no libxcb or libX11. Without the package, X11 apps simply don't open.
 
+**Samba** (Debian's `samba` package, in development) is not linked by anything either: Settings → Sharing → Folder sharing
+installs it on demand, and LordOS's own unit runs its `smbd` without root (`FOLDER-SHARING.md`).
+
 **systemd-zram-generator** (Debian's package, 1.2.1; 0.8.10.1, approved by the maintainer on 2026-12-07) is a
 packaging `Depends` of `lordos`, not linked by anything: systemd runs it at boot to make `/dev/zram0`, sized by
 LordOS's drop-in `/usr/lib/systemd/zram-generator.conf.d/50-lordos.conf` (`packaging/systemd/zram-generator-lordos.conf`;
@@ -157,6 +161,10 @@ Besides `lord-server`, these programs and helpers run (root services, then sandb
 - **`lord-fand`** (root, `lord-fand.service`): fans by temperature from the first boot (the
   Raspberry Pi 5 fan header and motherboard PWM chips). No capabilities, no network, executes
   nothing; sessions pick a profile over `/run/lordos/fand.sock`. See `FANS.md`.
+- **`lordos-fileshare.service`** (in development; off until Settings → Sharing turns it on): Debian's `smbd` as the system
+  user `lordos-share`, seeing only the shared folders. Root runs only in `lord-sharemount`, which its unit starts to bring
+  those folders in and take them away. **`lord-sharenet`** (`lordos-fileshare-net.service`, no privilege) keeps it stopped
+  away from the networks where it was turned on. See `FOLDER-SHARING.md`.
 
 - **`lord-doc`** (M9): the documents helper. `lord-server` launches it when needed, with a
   fixed path (next to its binary) and no arguments. It runs as the user, without network and sandboxed

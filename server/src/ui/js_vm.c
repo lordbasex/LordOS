@@ -108,6 +108,7 @@
 #include "../vm/vmkeysrv.h"
 #include "../vault/vclient.h"
 #include "../vault/vplace.h"
+#include "../share/shserved.h"
 #include "../vm/vmexport.h"
 #include "../keyboard.h"
 #include "../pkg/crypto.h"
@@ -1468,8 +1469,8 @@ static int share_writable_ok(const char *path) {
 }
 /* the Passwords vault's file isn't shared with a machine in any way, not to read either (AGENTS.md "Passwords on a .kdbx", K3) */
 static int share_vault(const char *path) { char real[PATH_MAX]; return realpath(path, real) && fsops_vault_file_in(real); }
-/* and the vault isn't put in a folder a machine has (vplace_check asks, from any thread) */
-static int vault_shared(const char *dir) { char lib[PATH_MAX]; return !library(lib, sizeof lib, 0) && vm_dir_shared(lib, dir); }
+/* and the vault isn't put in a folder a machine has, nor in one other computers have open (vplace_check asks, from any thread) */
+static int vault_shared(const char *dir) { char lib[PATH_MAX]; if (sh_dir_served(dir)) return 1; return !library(lib, sizeof lib, 0) && vm_dir_shared(lib, dir); }
 static int machine_shares_ok(const char *dir) {
     VmMachine m;
     char err[256];

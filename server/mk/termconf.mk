@@ -8,7 +8,7 @@ build/obj/ui/js_sys.o: src/termconf.h
 
 # paths, the default and a chosen file, unavailable places, atomic writes, backups, the migration, protection
 test: build/termconf-test
-build/termconf-test: tests/termconf_test.c src/termconf.c src/fsops.c src/termconf.h src/fsops.h
+build/termconf-test: tests/termconf_test.c src/termconf.c src/share/shserved.c src/fsops.c src/termconf.h src/fsops.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/termconf_test.c src/termconf.c src/fsops.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/termconf_test.c src/termconf.c src/share/shserved.c src/fsops.c
 	./$@ || { rm -f $@; exit 1; }

@@ -205,6 +205,8 @@ Part C uses Debian's `cryptsetup` at start, because that is what Debian's boot k
 - The file must be a regular file of the user, on a local disk: not on a network share, a cloud mount or inside another
   safe.
 - At most 8 open safes per user.
+- Folder sharing over the network (in development, [FOLDER-SHARING.md](FOLDER-SHARING.md) section 7) never shares an open
+  safe, never keeps one from closing, and leaves out every `*.safe` file of a shared folder.
 
 ### 6.3 A risk that stays
 

@@ -6,7 +6,11 @@
  *   make -C server build/sqlc-test        (also in `make test`) */
 #include "../src/sql/sqlc.h"
 #include "../src/sql/sshtun.h"
+#include "../src/fsops.h"
+#include "../src/share/shserved.h"
 
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -253,6 +257,66 @@ static void test_ssh(void) {
     CHECK(valid_fav("\"type\":\"ssh\",\"host\":\"localhost\",\"ssh\":{\"host\":\"1.2.3.4\",\"hostKey\":\"\"}"), "a favorite whose key is not known yet");
 }
 
+/* a folder of this test's, as if other computers had it open (share/shserved.h) */
+static void serve(const char *dir) {
+    static char f[PATH_MAX];
+    snprintf(f, sizeof f, "/tmp/%s-mountinfo-%d", "sqlc", (int)getpid());
+    if (!dir) { unlink(f); sh_mountinfo = "/proc/self/mountinfo"; return; }
+    FILE *o = fopen(f, "w");
+    if (!o) { perror(f); exit(1); }
+    fprintf(o, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 %s /run/lordos-fileshare/s/1 rw - ext4 x rw\n", dir);
+    fclose(o);
+    sh_mountinfo = f;
+}
+
+/* the certificate authority's file in a folder a visitor may write to: it isn't believed */
+static void test_ca(void) {
+    char dir[] = "/tmp/sqlc-ca.XXXXXX", h[PATH_MAX], p[PATH_MAX + 32];
+    const char *why = "";
+    if (!mkdtemp(dir) || !realpath(dir, h)) { CHECK(0, "mkdtemp"); return; }
+    setenv("HOME", h, 1);
+    fsops_init(h, "nobody");
+    snprintf(p, sizeof p, "%s/certs", h); mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/certs/ca.pem", h);
+    int fd = open(p, O_WRONLY | O_CREAT, 0600);
+    if (fd >= 0) close(fd);
+    fd = sql_open_ca("~/certs/ca.pem", &why);
+    CHECK(fd >= 0, "nobody else has it open");
+    if (fd >= 0) close(fd);
+    CHECK(sql_open_ca("~/certs/none.pem", &why) < 0 && !strcmp(why, "tls"), "not there");
+    snprintf(p, sizeof p, "%s/certs", h);
+    serve(p);
+    fd = sql_open_ca("~/certs/ca.pem", &why);
+    CHECK(fd < 0 && !strcmp(why, "caserved"), "in a shared folder");
+    if (fd >= 0) close(fd);
+    snprintf(p, sizeof p, "%s/link.pem", h);
+    if (symlink("certs/ca.pem", p)) perror("symlink");
+    CHECK(sql_open_ca("~/link.pem", &why) < 0 && !strcmp(why, "caserved"), "nor by a link to it");
+    /* nor kept in a favorite: what a visitor changed while it was open would be believed afterwards */
+    static const char fav[] = "{\"version\":1,\"groups\":[],\"favorites\":[{\"id\":\"f1\",\"name\":\"x\",\"type\":\"tcp\",\"host\":\"db\",\"port\":3306,\"tls\":{\"mode\":\"verify\",\"ca\":\"%s\"}}]}";
+    char j[2048], l1[2048];
+    snprintf(j, sizeof j, fav, "~/certs/ca.pem");
+    CHECK(sql_favorites_save(j, strlen(j)) == 3, "saved with an authority in a shared folder");
+    snprintf(l1, sizeof l1, fav, "link.pem");
+    CHECK(sql_favorites_save(l1, strlen(l1)) == 3, "or behind a link");
+    serve(NULL);
+    CHECK(sql_favorites_save(j, strlen(j)) == 0, "nobody has it open");
+    snprintf(p, sizeof p, "%s/certs", h);
+    serve(p);
+    CHECK(sql_favorites_save(j, strlen(j)) == 0, "one that was there already doesn't stop the others from being saved");
+    CHECK(sql_open_ca("~/certs/ca.pem", &why) < 0 && !strcmp(why, "caserved"), "and is asked about at each connection");
+    serve(NULL);
+    unlink(sql_favorites_path());
+    snprintf(p, sizeof p, "%s/.config/lordos/databases", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config/lordos", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config", h); rmdir(p);
+    snprintf(p, sizeof p, "%s/link.pem", h);
+    unlink(p);
+    snprintf(p, sizeof p, "%s/certs/ca.pem", h); unlink(p);
+    snprintf(p, sizeof p, "%s/certs", h); rmdir(p);
+    rmdir(h);
+}
+
 int main(void) {
     unsetenv("LORDOS_SESSIOND");
     test_validator();
@@ -260,6 +324,7 @@ int main(void) {
     test_socket();
     test_files();
     test_ssh();
+    test_ca();
     printf("sqlc-test: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

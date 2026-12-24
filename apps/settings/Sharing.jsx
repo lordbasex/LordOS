@@ -8,6 +8,7 @@ import {
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, Note, Message, StatusDot, tint } from './ui.jsx';
+import { FolderSharingSection } from './FolderSharing.jsx';
 
 
 // This machine's LAN IPv4 addresses (to build the URL).
@@ -451,6 +452,7 @@ export function SharingSettings() {
       </Section>
       <SshSection isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} />
       {isAdmin && sshLogin.status().installed ? <RootSshSection ips={ips} hostname={info.hostname} /> : null}
+      <FolderSharingSection isAdmin={isAdmin} ips={ips} user={info.user} hostname={info.hostname} />
     </Stack>
   );
 }

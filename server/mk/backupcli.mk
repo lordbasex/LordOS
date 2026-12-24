@@ -12,10 +12,10 @@ build/lordos-backup: $(BKCLI_SRC) src/backup/bkcli.h src/cli/mcli.h src/sec/json
 # rules against the engine's own (bk_id_valid, bk_rel_valid), the snapshots folder's name parts and the home folder's
 # paths, under ASan and UBSan
 test: build/bkcli-test
-build/bkcli-test: tests/bkcli_test.c src/backup/bkcli.c src/backup/bkcli.h src/backup/engine.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o
+build/bkcli-test: tests/bkcli_test.c src/backup/bkcli.c src/backup/bkcli.h src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 \
-		-o $@ tests/bkcli_test.c src/backup/bkcli.c src/backup/engine.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o -lpthread
+		-o $@ tests/bkcli_test.c src/backup/bkcli.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
 
 # end to end (tests/backup_cli_e2e.py): a headless lord-server-test in its own user and mount namespaces (an empty

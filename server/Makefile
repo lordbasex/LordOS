@@ -1050,9 +1050,9 @@ build/dnsmap-test: tests/dnsmap_test.c src/fw/dnsmap.c src/fw/rules.c src/fw/fwm
 # backup engine: snapshots, hard links, restore, retention, interruptions, exclusions, encryption
 build/lord-server: build/obj/vault/monocypher.o
 test: build/backup-test
-build/backup-test: tests/backup_test.c src/backup/engine.c src/backup/crypt.c src/fsops.c src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
+build/backup-test: tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o -lpthread
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=c11 -o $@ tests/backup_test.c src/backup/engine.c src/share/shserved.c src/backup/crypt.c src/fsops.c build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # Monitor's MaxMind DB reader (country of an IP): known lookups and broken files
 build/mmdb-test: tests/mmdb_test.c src/monitor/mmdb.c src/monitor/mmdb.h src/pkg/xz.c build/obj/ui/stb.o

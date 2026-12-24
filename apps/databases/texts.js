@@ -24,6 +24,7 @@ export function errText(e) {
     case 'connect': return tr('databases.err.connect', { message: d.message || '' });
     case 'tls': return d.message === 'full-auth-needs-tls' ? tr('databases.err.fullAuthTls') : tr('databases.err.tls', { message: d.message || '' });
     case 'cert': return tr('databases.err.cert');
+    case 'caserved': return tr('databases.err.tls', { message: `${tr('databases.f.ca')}: ${tr('errors.fileshare.placeShared')}` });
     case 'auth': return tr('databases.err.auth');
     case 'closed': return tr('databases.err.closed');
     case 'busy': return tr('databases.err.busy');

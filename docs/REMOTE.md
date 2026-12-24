@@ -20,6 +20,7 @@ The port is **5673**, which spells "LORD" on a phone keypad.
   with lossless PNG tiles. It is the only way: a browser without WebRTC gets a page that says so,
   and a connection that can't be made says why (see [When it can't connect](#when-it-cant-connect)).
   See [Video (WebRTC)](#video-webrtc).
+- **Folder sharing** over SMB is the last section of the same page: see [FOLDER-SHARING.md](FOLDER-SHARING.md).
 - **Terminal access** (SSH) is a separate switch on the same page: see
   [Remote login (SSH)](#remote-login-ssh).
 

@@ -266,6 +266,9 @@ Before 0.8.8.7 this was the `"terminal"` key of `settings.json`.
   to it; if one is, *Use the File That Is There* or *Replace It*. `settings.json` keeps only `"terminalConfigPath"`;
   every later change (profiles, colors, shortcuts, an import) is written there. *Back to the Default Location* moves
   it back. *Show in Files* opens its folder.
+- **Not in a folder other computers have open** (Settings → Sharing → Folder sharing): a visitor who may write there would
+  type commands in your Terminal. That place is refused, and looked at again at every read and write, with the links on its
+  way ([FOLDER-SHARING.md](FOLDER-SHARING.md) 7.1). If the file is found in one, it isn't read: the Terminal goes back to its own copy in the default place, forgets that location and says so.
 - **Writing** (`server/src/termconf.c`, `lord.termconf` in `ui/js_termconf.c`): a temporary file, `fsync`, `rename`,
   the folder `fsync`ed; always `0600` (a profile's initial text can name SSH keys). Before a write, when the newest
   backup is more than 10 minutes old, the backups move up (`terminal.json.1` … `.5`). A chosen file's folder is never

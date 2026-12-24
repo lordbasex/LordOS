@@ -1,0 +1,116 @@
+/* fsprotect.h — the paths of a home that nothing outside LordOS's own code may write or be handed (fsops.c's deny list),
+ * and the check that finds them behind links. No state of a session: lord.fs asks through fsops.c with its own home, and
+ * the root side of folder sharing (share/shfolder.c) asks with the home of the person who shares, so there is one list
+ * and not a copy of it. Header only: libc and nothing else. */
+#ifndef LORD_FSPROTECT_H
+#define LORD_FSPROTECT_H
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* p is root or lies under it */
+static inline int fsprotect_under(const char *p, const char *root) {
+    size_t n = strlen(root);
+    return n > 1 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/');
+}
+
+#define VAULT_DIR "/.local/share/lordos/vault"
+
+/* below the home; the last entry is NULL */
+static const char *const fsprotect_paths[] = { "/.local/share/applications", "/.config/autostart",
+                                           "/.local/share/lordos/apps", "/.config/lordos/settings.json",
+                                           "/.config/lordos/permisos.json",
+                                           "/.config/lordos/firewall.json", /* network permissions: an app does not write its own rules */
+                                           "/.config/lordos/fwlists.json",  /* (0.8.5) subscribed blocklists: only lord.fw */
+                                           "/.config/lordos/fwlists.txt",   /* their compiled entries, read by lord-netperm */
+                                           "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
+                                           "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
+                                           "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
+                                           "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
+                                           "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
+                                           "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
+                                           "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
+                                           VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
+                                           "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
+                                           "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
+                                           "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */
+                                           "/.config/lordos/web",           /* Web apps' registry (what lord-web starts, its permissions, the icons): only lord.webapps (docs/WEBAPPS.md) */
+                                           "/.local/share/lordos/web",      /* Web apps' data, cookies and caches, per profile: only lord-web */
+                                           "/.local/share/flatpak",         /* Flatpak installations, the trusted keys, overrides and exports: only `flatpak` run by the Store (docs/FLATPAK.md, E6) */
+                                           "/.config/lordos/wl-sessions",   /* Linux apps' window sessions (xdg-session-management): only lord-server (src/wl/xsstore.h) */
+                                           "/.config/lordos/sentinela",     /* (0.8.9.6) Sentinela's blocklist (programs ended whenever they start): only lord.sentinela.block/unblock (src/llm/blockwatch.h) */
+                                           "/.local/share/lordos/themes",   /* (0.8.9.6.2) community themes: the code LordOS built and the person's confirmation, only lord-server (ui/themestore.c) */
+                                           "/.local/share/lordos/lent",     /* (0.8.9.6.3) where a Flatpak app's lent copy is put back: only lord-server (src/fplent.c) */
+                                           "/.local/share/lordos/themes-catalog", /* (0.8.9.6.3) the verified styles catalog, its rollback state and screenshots: only lord-server (fetch/tcsvc.c) */
+                                           "/.config/lordos/flatpak-folders.json",     /* (0.8.9.6.3) the folders each Flatpak app may change: only the person, through lord.flatpak.allowFolder (src/fpfolders.c) */
+                                           "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
+                                           "/.config/lordos/machines-transfer.json",     /* (0.8.10, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
+                                           "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
+                                           "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
+                                           "/Android/From LordOS",          /* (S2, 2026-12-07) the copies of files shared with Android apps: only lord-server writes them (droid/droidshare.h) */
+                                           "/.local/share/lordos/android",  /* (X12, 2026-12-07) Android: the Store's pinned repository keys and verified caches, the app icons LordOS shows: only lord-server and LordOS's Android helpers (AGENTS.md "Android") */
+                                           NULL };
+
+/* p with its longest existing prefix resolved and the rest added back as written: a protected file that doesn't exist
+ * yet is still where its folder really is (~/.config a link elsewhere, terminal.json not written yet). 0, or -1. */
+static inline int fsprotect_resolve(const char *p, char *out, size_t n) {
+    char head[PATH_MAX], r[PATH_MAX];
+    if (snprintf(head, sizeof head, "%s", p) >= (int)sizeof head) return -1;
+    size_t cut = strlen(head);
+    for (;;) {
+        head[cut] = 0;
+        if (realpath(cut ? head : "/", r)) break;
+        char *s = strrchr(head, '/');
+        if (!s) return -1;
+        cut = (size_t)(s - head);
+    }
+    const char *tail = p + cut;                     /* "" or "/rest/of/path" */
+    if (!strcmp(r, "/") && tail[0] == '/') tail++;
+    int w = snprintf(out, n, "%s%s", r, tail);
+    return w < 0 || (size_t)w >= n ? -1 : 0;
+}
+
+/* Everything a path goes through: at gets each folder, link and file on its way, by its real path, and the end. A link is
+ * whoever may write in its folder's to point elsewhere, so where a path ends isn't all there is to ask. What doesn't exist is
+ * taken as written. 1 as soon as at says so, or when it can't be told */
+static inline int fsprotect_walk(const char *path, int (*at)(const char *real, const void *u), const void *u) {
+    char todo[2 * PATH_MAX], done[PATH_MAX] = "", to[PATH_MAX], rest[2 * PATH_MAX];
+    int links = 0;
+    if (!path || path[0] != '/' || strlen(path) >= PATH_MAX) return 1;
+    snprintf(todo, sizeof todo, "%s", path);
+    for (char *p = todo;;) {
+        p += strspn(p, "/");
+        if (!*p) return 0;
+        size_t n = strcspn(p, "/"), dl = strlen(done);
+        if (n == 1 && p[0] == '.') { p += n; continue; }
+        if (n == 2 && p[0] == '.' && p[1] == '.') { char *s = strrchr(done, '/'); if (s) *s = 0; p += n; continue; }
+        if (dl + n + 2 > sizeof done) return 1;
+        done[dl] = '/';
+        memcpy(done + dl + 1, p, n);
+        done[dl + 1 + n] = 0;
+        p += n;
+        if (at(done, u)) return 1;
+        struct stat st;
+        if (lstat(done, &st) || !S_ISLNK(st.st_mode)) continue;
+        ssize_t r = readlink(done, to, sizeof to - 1);
+        if (r <= 0 || (size_t)r >= sizeof to - 1 || ++links > 40) return 1;
+        to[r] = 0;
+        if (snprintf(rest, sizeof rest, "%s%s", to, p) >= (int)sizeof rest) return 1;
+        snprintf(todo, sizeof todo, "%s", rest);
+        p = todo;
+        char *s = strrchr(done, '/');
+        if (to[0] == '/') done[0] = 0; else if (s) *s = 0;
+    }
+}
+
+static inline int fsprotect_hit(const char *real, const char *p) {
+    char q[PATH_MAX];
+    if (fsprotect_resolve(p, q, sizeof q)) return 1;   /* can't tell where it is: treated as a hit */
+    return fsprotect_under(real, q) || (strcmp(q, real) && fsprotect_under(q, real));
+}
+
+#endif

@@ -18,6 +18,7 @@
  *   depth, and without following links. */
 
 #include "fsops.h"
+#include "fsprotect.h"
 #include "errcode.h"
 
 #include <ctype.h>
@@ -91,13 +92,8 @@ void fsops_init(const char *h, const char *user) {
     vault_forget();
 }
 
-static int under(const char *p, const char *root) {
-    size_t n = strlen(root);
-    return n > 1 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/');
-}
-
 /* the Passwords vault is out of every root: lord-vault's and vault/vplace.c's alone */
-int fsops_allowed(const char *real) { return (under(real, home) || under(real, media1) || under(real, media2)) && !fsops_vault(real); }
+int fsops_allowed(const char *real) { return (fsprotect_under(real, home) || fsprotect_under(real, media1) || fsprotect_under(real, media2)) && !fsops_vault(real); }
 const char *fsops_home(void) { return home; }
 
 /* Reading only (0.8.5, Files → This computer): the whole tree as the session user, so the system's
@@ -131,7 +127,6 @@ void fsops_protect_hands(const char *real) {
  * a disk mounted later or a link changed while running count; and the folder lord-vault has open goes on counting wherever
  * the link points afterwards (fsops_vault_open). A link to a disk that isn't there protects the place it names. A path that
  * can't be followed (a loop) protects any ".../lordos/vault". Every thread asks (fsasync.c's workers): vmu. */
-#define VAULT_DIR "/.local/share/lordos/vault"
 #define VAULT_UP 48
 static void unescape_mount(char *s);
 static int remote_type(const char *ty);
@@ -416,7 +411,7 @@ int fsops_vault(const char *real) {
     char p[PATH_MAX + 64];
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
-    if (under(real, p) || family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD))) return 1;
+    if (fsprotect_under(real, p) || family_match(real, PFILE(FSOPS_PF_VAULT)) || family_match(real, PFILE(FSOPS_PF_VAULT_OLD))) return 1;
     if (TEST_MODE == 1) return 0;
 
     Spot w[2], file[2], in[2];
@@ -427,7 +422,7 @@ int fsops_vault(const char *real) {
     for (int k = 0; k < 2; k++) {
         const Place *v = k ? &vault.open : &vault.now;
         const Filed *f = &vault.f[k];
-        hit |= v->path[0] && under(real, v->path);
+        hit |= v->path[0] && fsprotect_under(real, v->path);
         w[k] = (Spot){ v->up[0], v->mnt, v->there, v->fold };
         file[k] = (Spot){ .id = f->file, .there = f->has };
         in[k] = (Spot){ .id = f->in.up[0], .there = f->in.there };
@@ -476,13 +471,13 @@ int fsops_vault_holds(const char *real) {
     if (!real || !home[0]) return 0;
     pathf(p, sizeof p, "%s%s", home, VAULT_DIR);
     const char *t[3] = { p, PFILE(FSOPS_PF_VAULT), PFILE(FSOPS_PF_VAULT_OLD) };
-    for (int i = 0; i < 3; i++) if (t[i][0] && strcmp(t[i], real) && (under(t[i], real) || !strcmp(real, "/"))) return 1;
+    for (int i = 0; i < 3; i++) if (t[i][0] && strcmp(t[i], real) && (fsprotect_under(t[i], real) || !strcmp(real, "/"))) return 1;
     if (TEST_MODE == 1) return 0;
     int there, hit = 0;
     what_is(real, &me, &there);
     const Place *w[2] = { &vault.now, &vault.open };
     for (int k = 0; k < 2 && !hit; k++) {
-        hit = w[k]->path[0] && strcmp(w[k]->path, real) && under(w[k]->path, real);
+        hit = w[k]->path[0] && strcmp(w[k]->path, real) && fsprotect_under(w[k]->path, real);
         for (int i = w[k]->there; i < w[k]->n && !hit && there; i++) hit = id_same(&me, &w[k]->up[i]);
     }
     for (int k = 0; k < 2 && !hit && there; k++) for (int i = 0; i < vault.f[k].in.n && !hit; i++) hit = id_same(&me, &vault.f[k].in.up[i]);
@@ -495,7 +490,7 @@ int fsops_vault_file_in(const char *real) {
     Id me;
     int there, hit = 0;
     if (!real || !home[0]) return 0;
-    for (int k = 0; k < 2; k++) { const char *p = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT); if (p[0] && (family_match(real, p) || under(p, real) || !strcmp(real, "/"))) return 1; }
+    for (int k = 0; k < 2; k++) { const char *p = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT); if (p[0] && (family_match(real, p) || fsprotect_under(p, real) || !strcmp(real, "/"))) return 1; }
     what_is(real, &me, &there);
     for (int k = 0; k < 2 && !hit && there; k++) {
         hit = vault.f[k].has && id_same(&me, &vault.f[k].file);
@@ -514,7 +509,7 @@ int fsops_vault_cover(const char *h, char out[2][4096]) {
         if (v[0] != '/' || !l || l >= 4096) return -1;
         memcpy(out[n], v, l);
         out[n][l] = 0;
-        if (under(h, out[n])) return -1;                 /* the home, or what holds it: it can't be closed */
+        if (fsprotect_under(h, out[n])) return -1;                 /* the home, or what holds it: it can't be closed */
         if (!n || strcmp(out[0], out[n])) n++;
     }
     return n;
@@ -523,50 +518,16 @@ int fsops_vault_cover(const char *h, char out[2][4096]) {
 int fsops_readable(const char *real) {
     if (family_match(real, PFILE(FSOPS_PF_XAUTH))) return 0;       /* the X cookie (xauth.h) */
     if (fsops_vault(real)) return 0;
-    if (hands_real[0] && under(real, hands_real)) return 0;
+    if (hands_real[0] && fsprotect_under(real, hands_real)) return 0;
     /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
      * through lord.fs (Files, the editor), where an agent's hands could */
-    { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && under(real, hl)) return 0; }
+    { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && fsprotect_under(real, hl)) return 0; }
     if (fsops_allowed(real)) return 1;
     if (real[0] != '/') return 0;
     static const char *const pseudo[] = { "/proc", "/sys", "/dev", "/run", NULL };
-    for (int i = 0; pseudo[i]; i++) if (under(real, pseudo[i])) return 0;
+    for (int i = 0; pseudo[i]; i++) if (fsprotect_under(real, pseudo[i])) return 0;
     return 1;
 }
-
-static const char *const protect[] = { "/.local/share/applications", "/.config/autostart",
-                                           "/.local/share/lordos/apps", "/.config/lordos/settings.json",
-                                           "/.config/lordos/permisos.json",
-                                           "/.config/lordos/firewall.json", /* network permissions: an app does not write its own rules */
-                                           "/.config/lordos/fwlists.json",  /* (0.8.5) subscribed blocklists: only lord.fw */
-                                           "/.config/lordos/fwlists.txt",   /* their compiled entries, read by lord-netperm */
-                                           "/.cache/lordos/fwlists",        /* their downloads: only lord-server writes them */
-                                           "/.cache/lordos/web",            /* Web apps' own icons, shown as that app in the Dock: only lord.webapps (docs/WEBAPPS.md) */
-                                           "/.config/lordos/safes.json",    /* when each safe closes by itself: only the person, through lord.safe.setClosing (src/safe/safeconf.h) */
-                                           "/.config/lordos/safes.json.tmp", /* and the file it is written to first */
-                                           "/.config/lordos/backup.json",   /* Backups: decides where the data goes */
-                                           "/.config/lordos/mail",          /* Mail accounts and trusted certificates: only lord.mail.saveConfig (docs/MAIL.md) */
-                                           "/.local/share/lordos/mail",     /* Mail cache: only lord-maild writes it */
-                                           VAULT_DIR,    /* Passwords vaults: only lord-vault writes them (docs/PASSWORDS.md) */
-                                           "/.config/lordos/databases",     /* Databases favorites (hosts, trusted certificates): only lord.sql.saveFavorites (docs/DATABASES.md) */
-                                           "/.config/lordos/global-shortcuts.json",     /* the keys each Linux app may have: only the person, through the portal's sheet or Settings (docs/SHORTCUTS.md) */
-                                           "/.config/lordos/global-shortcuts.json.tmp", /* and the file it is written to first */
-                                           "/.config/lordos/web",           /* Web apps' registry (what lord-web starts, its permissions, the icons): only lord.webapps (docs/WEBAPPS.md) */
-                                           "/.local/share/lordos/web",      /* Web apps' data, cookies and caches, per profile: only lord-web */
-                                           "/.local/share/flatpak",         /* Flatpak installations, the trusted keys, overrides and exports: only `flatpak` run by the Store (docs/FLATPAK.md, E6) */
-                                           "/.config/lordos/wl-sessions",   /* Linux apps' window sessions (xdg-session-management): only lord-server (src/wl/xsstore.h) */
-                                           "/.config/lordos/sentinela",     /* (0.8.9.6) Sentinela's blocklist (programs ended whenever they start): only lord.sentinela.block/unblock (src/llm/blockwatch.h) */
-                                           "/.local/share/lordos/themes",   /* (0.8.9.6.2) community themes: the code LordOS built and the person's confirmation, only lord-server (ui/themestore.c) */
-                                           "/.local/share/lordos/lent",     /* (0.8.9.6.3) where a Flatpak app's lent copy is put back: only lord-server (src/fplent.c) */
-                                           "/.local/share/lordos/themes-catalog", /* (0.8.9.6.3) the verified styles catalog, its rollback state and screenshots: only lord-server (fetch/tcsvc.c) */
-                                           "/.config/lordos/flatpak-folders.json",     /* (0.8.9.6.3) the folders each Flatpak app may change: only the person, through lord.flatpak.allowFolder (src/fpfolders.c) */
-                                           "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
-                                           "/.config/lordos/machines-transfer.json",     /* (0.8.10, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
-                                           "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
-                                           "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
-                                           "/Android/From LordOS",          /* (S2, 2026-12-07) the copies of files shared with Android apps: only lord-server writes them (droid/droidshare.h) */
-                                           "/.local/share/lordos/android",  /* (X12, 2026-12-07) Android: the Store's pinned repository keys and verified caches, the app icons LordOS shows: only lord-server and LordOS's Android helpers (AGENTS.md "Android") */
-                                           NULL };
 
 void fsops_protect_file(int slot, const char *real) {
     if (slot < 0 || slot >= FSOPS_PF_COUNT) return;
@@ -584,12 +545,12 @@ static int pfile_match(const char *real) {
 
 int fsops_protected(const char *real) {
     if (pfile_match(real)) return 1;
-    if (hands_real[0] && under(real, hands_real)) return 1;
+    if (hands_real[0] && fsprotect_under(real, hands_real)) return 1;
     if (fsops_vault(real)) return 1;
-    for (int i = 0; protect[i]; i++) {
+    for (int i = 0; fsprotect_paths[i]; i++) {
         char p[PATH_MAX + 64];
-        pathf(p, sizeof p, "%s%s", home, protect[i]);
-        if (under(real, p)) return 1;
+        pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
+        if (fsprotect_under(real, p)) return 1;
     }
     return 0;
 }
@@ -598,51 +559,28 @@ int fsops_protected(const char *real) {
  * folder handed outside lord.fs, such as a machine's writable share: with ~/.config a link to another disk, the real
  * folder holding settings.json is not under home/.config, and a lexical check would miss it. A protected path that
  * doesn't exist yet is taken as written. */
-/* p with its longest existing prefix resolved and the rest added back as written: a protected file that doesn't exist
- * yet is still where its folder really is (~/.config a link elsewhere, terminal.json not written yet). 0, or -1. */
-static int resolve_prefix(const char *p, char *out, size_t n) {
-    char head[PATH_MAX], r[PATH_MAX];
-    if (snprintf(head, sizeof head, "%s", p) >= (int)sizeof head) return -1;
-    size_t cut = strlen(head);
-    for (;;) {
-        head[cut] = 0;
-        if (realpath(cut ? head : "/", r)) break;
-        char *s = strrchr(head, '/');
-        if (!s) return -1;
-        cut = (size_t)(s - head);
-    }
-    const char *tail = p + cut;                     /* "" or "/rest/of/path" */
-    if (!strcmp(r, "/") && tail[0] == '/') tail++;
-    return pathf(out, n, "%s%s", r, tail) < 0 ? -1 : 0;
-}
-
-static int resolved_hit(const char *real, const char *p) {
-    char q[PATH_MAX];
-    if (resolve_prefix(p, q, sizeof q)) return 1;   /* can't tell where it is: treated as a hit */
-    return under(real, q) || (strcmp(q, real) && under(q, real));
-}
 int fsops_protected_resolved(const char *real) {
     if (fsops_protected(real) || fsops_protected_below(real)) return 1;
-    if (hands_real[0] && (under(real, hands_real) || under(hands_real, real))) return 1;
-    for (int i = 0; protect[i]; i++) {
+    if (hands_real[0] && (fsprotect_under(real, hands_real) || fsprotect_under(hands_real, real))) return 1;
+    for (int i = 0; fsprotect_paths[i]; i++) {
         char p[PATH_MAX + 64];
-        pathf(p, sizeof p, "%s%s", home, protect[i]);
-        if (p[0] && resolved_hit(real, p)) return 1;
+        pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
+        if (p[0] && fsprotect_hit(real, p)) return 1;
     }
-    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (PFILE(i)[0] && resolved_hit(real, PFILE(i))) return 1;
+    for (int i = 0; i < FSOPS_PF_COUNT; i++) if (PFILE(i)[0] && fsprotect_hit(real, PFILE(i))) return 1;
     return 0;
 }
 
 /* Is a protected path strictly below real? (Cleaner's rule table: a rule's root must not hold one.) */
 int fsops_protected_below(const char *real) {
-    if (hands_real[0] && strcmp(hands_real, real) && under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
+    if (hands_real[0] && strcmp(hands_real, real) && fsprotect_under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
     if (fsops_vault_holds(real)) return 1;
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
-        if (PFILE(i)[0] && strcmp(PFILE(i), real) && under(PFILE(i), real)) return 1;
-    for (int i = 0; protect[i]; i++) {
+        if (PFILE(i)[0] && strcmp(PFILE(i), real) && fsprotect_under(PFILE(i), real)) return 1;
+    for (int i = 0; fsprotect_paths[i]; i++) {
         char p[PATH_MAX + 64];
-        pathf(p, sizeof p, "%s%s", home, protect[i]);
-        if (strcmp(p, real) && under(p, real)) return 1;
+        pathf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
+        if (strcmp(p, real) && fsprotect_under(p, real)) return 1;
     }
     return 0;
 }
@@ -1123,7 +1061,7 @@ static int mount_top(const char *real, char *out, size_t n) {
 /* Trash folder for a path: the home one or $mount/.Trash-$uid. rel = 1 if Path is relative. */
 static int trash_dir_for(const char *real, char *dir, size_t n, char *top, size_t tn, int *rel) {
     struct stat a, b;
-    if (under(real, home) && !lstat(home, &a) && !lstat(real, &b) && a.st_dev == b.st_dev) {
+    if (fsprotect_under(real, home) && !lstat(home, &a) && !lstat(real, &b) && a.st_dev == b.st_dev) {
         pathf(dir, n, "%s/.local/share/Trash", home);
         top[0] = 0;
         *rel = 0;
@@ -1763,13 +1701,13 @@ static void sh_reread(void) {
 }
 
 int fsops_share_down(const char *path) {
-    if (!under(path, media1) && !under(path, media2) && !under(path, remote_root)) return 0;
+    if (!fsprotect_under(path, media1) && !fsprotect_under(path, media2) && !fsprotect_under(path, remote_root)) return 0;
     pthread_once(&sh_once, sh_init);
     pthread_mutex_lock(&sh_mu);
     long long now = mono_ms();
     if (now - sh_read > 2000 || !sh_read) { sh_reread(); sh_read = now; }
     int k = -1;
-    for (int i = 0; i < nsh; i++) if (under(path, sh[i].mnt)) k = i;
+    for (int i = 0; i < nsh; i++) if (fsprotect_under(path, sh[i].mnt)) k = i;
     if (k < 0) { pthread_mutex_unlock(&sh_mu); return 0; }
     ShareMount *m = &sh[k];
     int down = 0;

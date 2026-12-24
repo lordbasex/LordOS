@@ -71,6 +71,7 @@ used for a Linux app's administrator prompt (`server/src/hw/pkagent.c`), made re
 | The Store, administrator rescue: root's password (`apps/store/rescue.js`) | `lord.users.rescue(handle)` | the root helper's `admin-rescue` (the password alone) |
 | Settings → Sharing, root over SSH: the administrator's password | `lord.sshroot.set(mode, handle)`, `lord.sshroot.key(op, handle, text)` | `ssh-root` (`mode \n password`), `ssh-root-key` (`add\|remove \n password \n key line or fingerprint`) |
 | Settings → Sharing, root's new password and its repeat | `lord.sshroot.password(admin, new, repeat)` | `ssh-root-password` (`password \n new password`) |
+| Settings → Sharing, a folder sharing password and its repeat | `lord.fileshare.setPassword(user, password, repeat)` | `fileshare-password` (`set \n user \n password`) |
 | Settings → Sharing, the TURN password | `lord.remote.setIce(lines, handle)` | `remote-ice`: the lines JavaScript built without it, then `turn_pass=<the field>` |
 | The installer and the first start's account: the password and its repeat (`apps/installer`) | `lord.install.start(action, job, password, repeat)` | `install-run` / `install-account`: the job JavaScript built without it, with `"password"` added as its first member |
 | A machine's recovery key (`apps/machines/vmkey.jsx`) | `lord.vm.keyEnterSecret(id, handle, name)`; `lord.secret.check(handle, 'hex64')` enables the button | `vmkey_enter` (the session keyring, as `lord.vm.keyEnter`) |

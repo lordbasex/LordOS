@@ -4,6 +4,7 @@
  * `make build/termconf-test` */
 #include "../src/termconf.h"
 #include "../src/fsops.h"
+#include "../src/share/shserved.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -27,6 +28,18 @@ static void age(const char *rel, int secs) {
     utimensat(AT_FDCWD, p, t, 0);
 }
 static int has_code(const char *err, const char *code) { return !strncmp(err, code, strlen(code)); }
+
+/* a folder of this test's, as if other computers had it open (share/shserved.h) */
+static void serve(const char *dir) {
+    static char f[PATH_MAX];
+    snprintf(f, sizeof f, "/tmp/%s-mountinfo-%d", "termconf", (int)getpid());
+    if (!dir) { unlink(f); sh_mountinfo = "/proc/self/mountinfo"; return; }
+    FILE *o = fopen(f, "w");
+    if (!o) { perror(f); exit(1); }
+    fprintf(o, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 %s /run/lordos-fileshare/s/1 rw - ext4 x rw\n", dir);
+    fclose(o);
+    sh_mountinfo = f;
+}
 
 int main(void) {
     char tmpl[] = "/tmp/termconf-test-XXXXXX";
@@ -102,6 +115,50 @@ int main(void) {
     free(t);
     snprintf(p, sizeof p, "%s/Media-not-mounted/terminal.json", H);
     check(!termconf_set_custom(p, err, sizeof err), "a file in a folder that isn't there yet can be chosen (a disk mounted later)");
+
+    /* a folder other computers have open (Settings → Sharing): a visitor who may write there would type commands here */
+    mk("/Sync"); mk("/Sync/in");
+    snprintf(a, sizeof a, "%s/Sync", H);
+    snprintf(b, sizeof b, "%s/Sync/in/terminal.json", H);
+    termconf_set_custom("", err, sizeof err);
+    serve(a);
+    check(termconf_set_custom(b, err, sizeof err) && has_code(err, "fileshare.placeShared"), "in a shared folder: refused");
+    check(!termconf_is_custom() && !fsops_protected(b), "and the place didn't change");
+    snprintf(p, sizeof p, "%s/Backups/Renamed/terminal.json", H);
+    check(!termconf_set_custom(p, err, sizeof err) && termconf_is_custom() && !termconf_served(), "a folder beside it is fine");
+    check(termconf_set_custom(b, err, sizeof err) && !strcmp(termconf_path(), p) && fsops_protected(p), "refused again: the one before stays, and protected");
+    serve(NULL);
+    check(!termconf_set_custom(b, err, sizeof err) && !termconf_write(b, "{\"mine\":1}", 10, &mt, err, sizeof err), "nobody has it open: chosen and written");
+    serve(a);
+    check(termconf_served() && !termconf_read(termconf_path(), &len, &mt, err, sizeof err) && has_code(err, "termconf.shared"), "opened to others since: not read");
+    check(termconf_write(termconf_path(), "{}", 2, &mt, err, sizeof err) && has_code(err, "termconf.shared"), "nor written");
+    t = termconf_read(termconf_cache(), &len, &mt, err, sizeof err);
+    check(t != NULL, "the default one is there");
+    free(t);
+    /* its folder replaced since by a link to one of those: the path is the same and the file isn't */
+    serve(NULL);
+    mk("/Conf");
+    snprintf(p, sizeof p, "%s/Conf/terminal.json", H);
+    check(!termconf_set_custom(p, err, sizeof err) && !termconf_write(p, "{\"mine\":2}", 10, &mt, err, sizeof err), "chosen in an ordinary folder");
+    snprintf(a, sizeof a, "%s/Conf", H); snprintf(b, sizeof b, "%s/Conf-old", H);
+    rename(a, b);
+    snprintf(b, sizeof b, "%s/Sync/in", H);
+    if (symlink(b, a)) perror("symlink");
+    snprintf(b, sizeof b, "%s/Sync", H);
+    serve(b);
+    check(termconf_served() && !termconf_read(termconf_path(), &len, &mt, err, sizeof err) && has_code(err, "termconf.shared"), "a link to a shared folder on its way: not read");
+    put("/Sync/in/terminal.json", "{\"theirs\":1}");
+    check(termconf_write(termconf_path(), "{\"mine\":3}", 10, &mt, err, sizeof err) && has_code(err, "termconf.shared") && !exists("/Sync/in/terminal.json.1"), "nor written, nothing left there");
+    termconf_set_custom("", err, sizeof err);
+    check(termconf_set_custom(p, err, sizeof err) && has_code(err, "fileshare.placeShared"), "nor chosen by that path");
+    /* and a link that is itself in a shared folder: a visitor can make it lead elsewhere */
+    mk("/Mine");
+    snprintf(a, sizeof a, "%s/Sync/way", H); snprintf(b, sizeof b, "%s/Mine", H);
+    if (symlink(b, a)) perror("symlink");
+    snprintf(p, sizeof p, "%s/Sync/way/terminal.json", H);
+    check(termconf_set_custom(p, err, sizeof err) && has_code(err, "fileshare.placeShared"), "through a link in a shared folder: refused");
+    serve(NULL);
+    termconf_set_custom("", err, sizeof err);
 
     /* a link or a folder in its place */
     termconf_set_custom("", err, sizeof err);

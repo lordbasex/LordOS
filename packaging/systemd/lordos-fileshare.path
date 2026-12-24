@@ -1,0 +1,12 @@
+# Starts folder sharing when lord-sharenet says that this computer is on a network where it was turned on
+# (lordos-fileshare-net.service; docs/FOLDER-SHARING.md section 11.2).
+[Unit]
+Description=LordOS folder sharing: start on a known network
+Documentation=https://github.com/lordbasex/LordOS/blob/main/docs/FOLDER-SHARING.md
+
+[Path]
+PathExists=/run/lordos-fileshare-net/here
+Unit=lordos-fileshare.service
+
+[Install]
+WantedBy=multi-user.target

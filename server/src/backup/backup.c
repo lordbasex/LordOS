@@ -164,6 +164,7 @@ static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en
     if (fsops_cloud_path(r)) { lerr_set(err, en, "backup.destCloud", NULL); return -1; }
     /* the home folder (or a folder of it, on its disk) is what is copied: the folder picker saved ~ itself once */
     if (bk_dest_in_source(r, home)) { lerr_set(err, en, "backup.destInHome", NULL); return -1; }
+    if (bk_dest_shared(r)) { lerr_set(err, en, "fileshare.placeShared", NULL); return -1; }
     if (access(r, W_OK)) { lerr_set(err, en, "backup.destUnwritable", NULL); return -1; }
     snprintf(real, n, "%s", r);
     return 0;
@@ -363,6 +364,13 @@ static void do_snapshot(void) {
         emit();
         return;
     }
+    if (bk_dest_shared(c.dest)) {
+        last.ok = 0;
+        last.when = last_try = time(NULL);
+        snprintf(last_error, sizeof last_error, "fileshare.placeShared");
+        emit();
+        return;
+    }
     if (bk_dest_in_source(dreal, home)) {
         /* a destination saved before 0.8.9.6.3 in the home folder itself: no run, and the reason in the app */
         last.ok = 0;
@@ -465,9 +473,10 @@ static void do_restore(void) {
     snprintf(rres.id, sizeof rres.id, "%s", id);
     rres.count = n;
     BkItem *items = calloc((size_t)(n > 0 ? n : 1), sizeof *items);
-    if (!items || machine_dir(&c, machine, sizeof machine)) {
+    const char *no = !items ? "backup.restoreStartFailed" : machine_dir(&c, machine, sizeof machine) ? "backup.noDestination" : bk_dest_shared(c.dest) ? "fileshare.placeShared" : NULL;
+    if (no) {
         rres.done = 1;
-        snprintf(rres.error, sizeof rres.error, "%s", items ? "backup.noDestination" : "backup.restoreStartFailed");
+        snprintf(rres.error, sizeof rres.error, "%s", no);
         free(items);
         for (int i = 0; i < n; i++) free(rels[i]);
         emit();
@@ -912,6 +921,10 @@ int backup_restore_list(const char *id, const char *const *rels, int nrels, int 
     if (to && to[0]) {
         if (!realpath(to, tr) || !fsops_allowed(tr) || fsops_protected(tr)) { lerr_set(err, n, "backup.destNotAllowed", NULL); return -1; }
     }
+    pthread_mutex_lock(&mu);
+    Config now = cfg;
+    pthread_mutex_unlock(&mu);
+    if (now.dest[0] && bk_dest_shared(now.dest)) { lerr_set(err, n, "fileshare.placeShared", NULL); return -1; }
     char *copy[BK_RESTORE_MAX] = { 0 };
     for (int i = 0; i < nrels; i++)
         if (!(copy[i] = strdup(rels[i]))) { for (int k = 0; k < i; k++) free(copy[k]); lerr_set(err, n, "backup.restoreStartFailed", NULL); return -1; }

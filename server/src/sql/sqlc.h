@@ -27,7 +27,8 @@ const char *sql_favorites_path(void);           /* ~/.config/lordos/databases/fa
 char *sql_favorites_read(size_t *len);
 /* 1 if json is a favorites file we accept; why (optional) says what is wrong otherwise. */
 int  sql_favorites_valid(const char *json, size_t len, char *why, size_t wn);
-/* Validates and writes the file (0600, atomic). 0, 1 if refused, 2 if it could not be written. */
+/* Validates and writes the file (0600, atomic). 0, 1 if refused, 2 if it could not be written, 3 if a certificate authority is
+ * being put in a folder other computers have open. */
 int  sql_favorites_save(const char *json, size_t len);
 
 typedef struct {
@@ -47,6 +48,10 @@ int  sql_fav_find(const char *json, size_t len, const char *id, SqlFav *f);
 /* May lord-server connect to this Unix socket (already resolved with realpath)? Not the session's
  * or the system's own sockets (runtime dir, D-Bus, systemd, X11, LordOS). */
 int  sql_socket_ok(const char *real, const char *runtime_dir);
+
+/* The certificate authority's file of a favorite, open; or -1 and why: "tls" (it can't be read), "caserved" (it is in a folder
+ * other computers have open). Asked at every connection. */
+int  sql_open_ca(const char *path, const char **why);
 
 /* A request {"op":…} from JS. → request id (its answer comes through sql_poll), or -1 when
  * lord-sql is not available. */

@@ -305,6 +305,7 @@ EOF
     run "migration 018 android-image leftovers" sh tests/migration_android_images_test.sh
     # (0.8.10.3) USB scanners: the scanner group made and every person's account in it (GitHub #370)
     run "migration 019 scanner-group" sh tests/migration_scanner_group_test.sh
+    run "migration 020 folder-sharing, and the unit's limits" sh tests/migration_folder_sharing_test.sh
     # (0.8.9.6) LordOS as a Machines guest: the agent port for the video group, lordos-guest started after the update
     run "migrations 012, 013 guest-agent port" sh tests/migration_guest_port_test.sh
     # the LordOS Guest Tools disc's installer: its choices per package manager, init system and prompt (tools/guest/install.sh)
@@ -1127,6 +1128,7 @@ EOF
     if have node; then run "stream-model-test (sdk/streammodel.js)" node tests/stream_model_test.mjs; else skip "stream-model-test" node; fi
     # (0.8.8.8, #112) Flow's minimize effect: which windows start it, none with Reduce motion
     if have node; then run "minimize-model-test (themes/default/minimize.js)" node tests/minimize_model_test.mjs; else skip "minimize-model-test" node; fi
+    if have node; then run "fileshare-model-test (sdk/filesharemodel.js)" node tests/fileshare_model_test.mjs; else skip "fileshare-model-test" "node"; fi
     if have node; then run "share-model-test (sdk/sharemodel.js)" node tests/share_model_test.mjs
     else skip "share-model-test" "node"; fi
     if have node; then run "gtk-defaults-test (assets/gtk, #52)" node tests/gtk_defaults_test.mjs; fi

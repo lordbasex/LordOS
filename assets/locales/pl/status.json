@@ -216,5 +216,14 @@
   "android.micOff": "Android nie może używać mikrofonu",
   "android.removed": "Android został usunięty",
   "android.microgOn": "microG jest włączone; zadziała przy uruchomieniu Androida",
-  "android.microgOff": "microG jest wyłączone; zadziała przy uruchomieniu Androida"
+  "android.microgOff": "microG jest wyłączone; zadziała przy uruchomieniu Androida",
+  "fileshare.on": "Udostępnianie folderów jest włączone",
+  "fileshare.off": "Udostępnianie folderów jest wyłączone",
+  "fileshare.saved": "Zapisano",
+  "fileshare.removed": "Usunięto udostępnianie folderów",
+  "fileshare.removedKept": "Usunięto udostępnianie folderów. Samba zostaje, bo potrzebuje jej coś innego; sama się nie uruchamia.",
+  "users.shareLeftovers": "Nie udało się usunąć czegoś z udostępniania folderów po wcześniejszym koncie {name}, więc udostępnianie folderów jest wyłączone",
+  "fileshare.onWifi": "Udostępnianie folderów jest włączone: {name}",
+  "fileshare.onWired": "Udostępnianie folderów jest włączone: sieć przewodowa",
+  "fileshare.onBoth": "Udostępnianie folderów jest włączone: {name}, sieć przewodowa"
 }

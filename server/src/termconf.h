@@ -18,15 +18,16 @@
 
 void termconf_init(const char *home);
 /* The file to use: "" for the default one. Absolute, ".json", in the home folder or under /media/<user>, not
- * a protected path. 0, or -1 with a code line in err. */
+ * a protected path, nor in a folder other computers have open (share/shserved.h). 0, or -1 with a code line in err. */
 int termconf_set_custom(const char *path, char *err, size_t n);
 const char *termconf_path(void);         /* the active file */
 const char *termconf_cache(void);        /* the default file (also the cache of a chosen one) */
 int termconf_is_custom(void);
+int termconf_served(void);               /* the chosen one is in a folder other computers have open: read and write refuse it */
 
 /* The file's text (malloc, NUL-terminated) and its mtime; NULL with a code line in err: termconf.missing (no file),
  * termconf.unavailable (its folder isn't there: a disk not mounted, a folder renamed), termconf.denied,
- * termconf.notRegular, termconf.tooLarge */
+ * termconf.notRegular, termconf.tooLarge, termconf.shared (the chosen file, in a folder other computers have open) */
 char *termconf_read(const char *path, size_t *len, double *mtime, char *err, size_t n);
 /* Atomic write of path (0600, fsync), a backup of the previous version first (path.1 … path.5) when the last one
  * is older than TERMCONF_BACKUP_EVERY. 0 and *mtime, or -1 with a code line. */
