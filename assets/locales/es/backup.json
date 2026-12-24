@@ -17,7 +17,7 @@
   "check.empty": "Archivos cifrados con una clave vacía: {count}",
   "check.broken": "Archivos que no se pueden abrir: {count}",
   "check.where": "En estas copias: {list}",
-  "check.what": "Una versión anterior de LordOS los dejó así. Quien tenga este disco puede leerlos. La próxima copia hace copias correctas de los archivos que todavía existen. Restaura de estas copias lo que haga falta y después elimínalas.",
+  "check.what": "Una versión anterior de LordOS los dejó así. Quien tenga este disco puede leerlos. La próxima copia hace copias correctas de los archivos que todavía existen. Conviene restaurar de estas copias lo que haga falta y después eliminarlas.",
   "check.ok": "Las copias cifradas están bien. Archivos revisados: {count}",
   "lastOk": "Última copia: {when}",
   "never": "Todavía no se hizo ninguna copia",
