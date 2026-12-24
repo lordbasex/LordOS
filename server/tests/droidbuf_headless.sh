@@ -39,4 +39,5 @@ want plain 9997 3
 kill -0 $P 2>/dev/null || { echo "FAIL: lord-server died"; bad=1; }
 T=$(find "$D" -name '*.log' -exec cat {} + | grep -c "an Android layer in format")
 [ "$T" = 3 ] || { echo "FAIL: each format is told once in the log, not $T times"; bad=1; }
+[ "$(find "$D" -name '*.log' -exec cat {} + | grep -c "Android's buffer refused without the GPU.*(0 on the card")" = 1 ] || { echo "FAIL: the refusal is logged once, and not counted against the card"; bad=1; }
 exit $bad

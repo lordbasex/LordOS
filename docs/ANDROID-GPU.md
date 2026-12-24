@@ -29,10 +29,12 @@ the person can open it (a child with the person's ids reopens it). No new root a
 
 A start with the card is watched for as long as it takes to settle (`sdk/androidgpumodel.js`). It failed when:
 
-- Android is gone (`GPU_GONE_MS`), or its launcher isn't up in 2 minutes;
+- Android is gone (`GPU_GONE_MS`), or its launcher isn't up in 3 minutes;
 - its system services went down twice before staying up 30 s;
 - its System UI was started again three times. It is the first of Android's programs that draws; on a card Android can't
-  draw on it dies over and over while the launcher counts as up (seen on a virtio-gpu without 3D).
+  draw on it dies over and over while the launcher counts as up (seen on a virtio-gpu without 3D);
+- at any time, also long after the start, lord-server couldn't import two of its composer's buffers: its windows would
+  stay empty.
 
 Then Android is stopped and started **once** without the card. When that start works, the card is remembered in
 `settings.android.gpuFailed`, by its driver and PCI ids and by the installed images, and a notification says so. The next
@@ -60,9 +62,9 @@ on, so on a computer with two cards both sides still speak of the same one.
   lord-server finds them from Android's layout and checks that they lie inside the buffer (`server/src/wl/droidbuf.h`).
 - **A layer that can't be shown** (another format, or a 16-bit game or a video while the desktop is off the GPU) stays empty.
   Refusing it is a protocol error that ends the composer's connection, and with it every Android window. The four 32-bit
-  formats are still refused: a card that can't import those can't show Android.
-- **Off the GPU** (the session in the background, a recording, a remote viewer) an implicit layout is read back through the
-  driver and only then taken for linear: mapped as linear, a tiled ARGB8888 buffer would come out scrambled.
+  formats are still refused: a card that can't import those can't show Android, and it is started again on the processor.
+- **Off the GPU** (the session in the background, a recording, a remote viewer) Android's buffer in a layout it doesn't
+  name is read through the driver before it is taken for linear.
 
 ## Seeing it without `nsenter`
 
@@ -84,8 +86,7 @@ done
 
 `build/droid-gpu-test` (the offer, with a fake `/sys`), `build/droid-admin-test` (`render=`), `build/droidbuf-test` (a video's
 planes), `droidbuf_headless.sh` (a refused layer never ends the composer's connection), `android_gpu_model_test.mjs` (the plan,
-the watch, the memory), `android_gpu_scene.mjs` (the whole way back, and Settings). `gpudmabuf_headless.sh` needs a render node
-that makes GBM buffers, which the test virtual machines don't have.
+the watch, the memory), `android_gpu_scene.mjs` (the whole way back, and Settings).
 
 By hand, 2026-12-24, on a virtual machine with a virtio-gpu without 3D that a test build of lord-server offered as a card
 (image b26, `lord-droid` 0.0.4): the System UI kept dying, Android was stopped and started once without the card, the card was

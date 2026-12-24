@@ -48,7 +48,7 @@ import { admin } from './admin.js';
 import { settings, saveSettingsNow, takeAndroidMicCarry } from './settings.js';
 import { windows } from './windows.js';
 import { step, initial, idleMinutesOf, backgroundList, isAndroidWindowId, sharedNotice, androidArchOk, androidSettingsOf, launchWait, launchWaitStart, startArgOf, startRetryArg, launchGate, freezeOrdered, launchFailedOf, androidVersionOf, sameAndroidVersion, androidOffer, androidRoom, androidSizeOf, androidRemoveNames, androidEntriesShown, ANDROID_IMAGE_PACKAGE, REMOVE_PKG_TRIES, REMOVE_PKG_WAIT_MS, pkgBusyCode, settingsPushAllowed, SETTINGS_SETTLE_MS } from './androidsysmodel.js';
-import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart } from './androidgpumodel.js';
+import { androidRenderOk, androidGpuChoice, gpuMark, gpuPlan, gpuTryNext, gpuWatch, gpuWatchStart, gpuRefused } from './androidgpumodel.js';
 import { keepsAndroidRunning } from './microgmodel.js';
 import { androidEntries } from './androidentries.js';
 import { androidLook } from './androidlook.js';
@@ -80,7 +80,7 @@ export function refreshAndroidSys() {
     ready: st.ready === true, androidBusy: st.busy === 'install' ? 'install' : '',
     microg: st.microg === true, microgSupported: st.microgSupported === true, mic: st.mic === true,
     // the card it draws on ('' the processor), the one a start could be given, the installed images' stamp (js_droidsys.c)
-    render: androidRenderOk(st.render) ? st.render : '', systemUi: Number(st.systemUi) || 0, gpu: st.gpu && typeof st.gpu === 'object' ? st.gpu : null, imageId: typeof st.imageId === 'string' ? st.imageId : '',
+    render: androidRenderOk(st.render) ? st.render : '', systemUi: Number(st.systemUi) || 0, refused: Number(st.refused) || 0, gpu: st.gpu && typeof st.gpu === 'object' ? st.gpu : null, imageId: typeof st.imageId === 'string' ? st.imageId : '',
     // the last launched app closed as it opened (lord-droid-wm's launch_failed=, C-1): { pkg, at } (at: unix seconds)
     launchFailed: launchFailedOf(st.launchFailed) };
   // the installed images' version, Android running or not (null: no images, or not recorded since they changed); the
@@ -232,7 +232,7 @@ function start() {
   const g = plan.render ? gpuBegin(plan) : gpuEnd();
   busy('starting');
   return askStart(startArg(plan.render))
-    .then(() => { if (g && gw === g) g.w = gpuWatchStart(Date.now(), plan.render); busy(null); refreshAndroidSys(); })
+    .then(() => { if (g && gw === g) g.w = gpuWatchStart(Date.now(), plan.render, g.refused); busy(null); refreshAndroidSys(); })
     .catch((e) => { if (g && gw === g) { gpuEnd(); setAndroidPrefs({ gpuTry: null }); } life = initial(); busy(null, e); refreshAndroidSys(); throw e; });
 }
 
@@ -250,14 +250,17 @@ export function retryAndroidGpu() { setAndroidPrefs({ gpu: 'card', gpuFailed: nu
 // with it), 'back' (being started again without it) or 'cpu' (that start being watched), timer }. The timer is set in the
 // start itself, so its runs have the start's own origin (js_prelude.h): the person's, or the desktop's.
 let gw = null;
+// the start that worked and still runs on the card: its first window may open much later, and its buffers be refused then
+let cardRun = null;
 function gpuEnd() {
+  cardRun = null;
   if (gw) clearInterval(gw.timer);
   gw = null;
   return null;
 }
 function gpuBegin(plan, adopted) {
   gpuEnd();
-  const g = { plan, name: (androidSys.get().gpu || {}).name || '', w: null, step: 'card', timer: 0 };
+  const g = { plan, name: (androidSys.get().gpu || {}).name || '', refused: androidSys.get().refused || 0, w: null, step: 'card', timer: 0 };
   // on the disk before Android touches the card: a computer that hangs with it finds the count at the next start
   if (!adopted) { setAndroidPrefs({ gpuTry: gpuTryNext(androidPrefs().gpuTry, plan) }); try { saveSettingsNow('queued'); } catch (e) { /* saved in 300 ms */ } }
   g.timer = setInterval(() => gpuTick(g), 1000);
@@ -285,10 +288,19 @@ function gpuTick(g) {
     // it works, or what runs is another start's: either way this one got its answer
     gpuEnd();
     setAndroidPrefs({ gpuTry: null });
+    if (r.verdict === 'ok') cardRun = g;
     return;
   }
   console.log(`android: it didn't finish starting on ${g.plan.render} (${g.plan.card}, ${r.why}); started once more without the graphics card`);
   gpuBack(g);
+}
+// the lifecycle's tick: Android running on the card since a start that worked, and lord-server can't take its buffers
+function gpuLate(st) {
+  const g = cardRun;
+  if (!g || gw) return;
+  if (!st.running || st.render !== g.plan.render) { cardRun = null; return; }
+  if (!gpuRefused(st, g.refused)) return;
+  gpuBegin(g.plan, true).w = gpuWatchStart(Date.now(), g.plan.render, g.refused);     // judged at its next look: 'buffers'
 }
 // stopped, then started without the card. An answer that comes after the person's Stop (gw is another's) changes nothing
 async function gpuBack(g) {
@@ -509,7 +521,7 @@ export function startAndroidSys(registerItem) {
   // a start on the card not judged yet when this context began (a theme switch): judged here
   if (st.running && st.render && (!st.ready || androidPrefs().gpuTry)) {
     const p = gpuPlan({ offer: st.gpu, imageId: st.imageId });
-    if (p.render === st.render) gpuBegin(p, true).w = gpuWatchStart(Date.now(), p.render);
+    if (p.render === st.render) gpuBegin(p, true).w = gpuWatchStart(Date.now(), p.render, st.refused);
   }
   let last = -1;
   windows.subscribe(() => {
@@ -537,6 +549,7 @@ export function startAndroidSys(registerItem) {
       apply({ type: 'tick', now, idleMinutes: p.idleMinutes, background: keepsAndroidRunning(p, s.microg), busy: !!s.androidBusy || jobsBusyNow() });
     }
     follow(s);
+    gpuLate(s);
     nextAt = now + (s.running ? 5000 : 30000) - 500;
   };
   setInterval(tick, 5000);

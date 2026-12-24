@@ -23,7 +23,7 @@ stop() {
     P='' D='' C=''
 }
 trap stop EXIT
-# one run: $1 = extra environment for lord-server ("" or LORD_CPU_DMAREAD=0), $2 = argb for ARGB8888 buffers; sets R (0 shown, 1 failed, 77 skipped)
+# one run: $1 = extra environment for lord-server ("" or LORD_CPU_DMAREAD=0); sets R (0 shown, 1 failed, 77 skipped)
 run() {
     D=$(mktemp -d "${TMPDIR:-/tmp}/lgd.XXXXXX") || exit 1
     mkdir -p "$D/home/.config/lordos"
@@ -42,7 +42,7 @@ run() {
     [ -n "$S" ] || { echo "lord-server made no Wayland socket"; tail -20 "$D/server.log"; R=1; return; }
     sleep 2.5                                   # the theme is up
     mkfifo "$D/in"
-    XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" ./build/gpudmabuf-client "$NODE" $2 <"$D/in" >"$D/client.out" 2>&1 &
+    XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY="$S" ./build/gpudmabuf-client "$NODE" <"$D/in" >"$D/client.out" 2>&1 &
     C=$!
     exec 3>"$D/in"
     i=0
@@ -89,13 +89,6 @@ case $R in
     0) echo "ok   a GPU app's ABGR8888 buffers on the CPU path: shown and released, frame after frame" ;;
     77) exit 77 ;;
     *) echo "FAIL a GPU app's buffers on the CPU path"; tail -20 "$D/server.log"; exit 1 ;;
-esac
-stop
-run "" argb
-case $R in
-    0) echo "ok   its ARGB8888 buffers, in the driver's own layout: shown as drawn, not scrambled" ;;
-    77) echo "     (ARGB8888: GBM can't make or map one here)" ;;
-    *) echo "FAIL a GPU app's ARGB8888 buffers on the CPU path"; tail -20 "$D/server.log"; exit 1 ;;
 esac
 stop
 run "LORD_CPU_DMAREAD=0"

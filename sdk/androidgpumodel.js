@@ -6,16 +6,18 @@
 //   the choice   settings.android.gpu: 'card' (the default) or 'cpu' (Settings → Android → Graphics)
 //   the way back a start with the card is watched. Android gone, its launcher not up in GPU_READY_MS, or its system
 //                services down GPU_DROPS times, or its System UI (the first of its programs that draws) started again
-//                GPU_UI_CHANGES times, before all of it stays up GPU_SETTLE_MS: Android is stopped and started once
+//                GPU_UI_CHANGES times, before all of it stays up GPU_SETTLE_MS; or, at any time, lord-server couldn't import
+//                GPU_REFUSED of its buffers (its windows would stay empty): Android is stopped and started once
 //                without the card. Only when that start works is the card to blame: it is remembered (gpuFailed) for that
 //                card and those images, and not tried again until either changes or the person asks
 //   a hang       settings.android.gpuTry counts the starts with the card that never got an answer (the computer or the
 //                session went down with them): after GPU_TRIES of them the card counts as failed too
-export const GPU_READY_MS = 120000;
+export const GPU_READY_MS = 180000;
 export const GPU_GONE_MS = 1500;
 export const GPU_SETTLE_MS = 30000;
 export const GPU_DROPS = 2;
 export const GPU_UI_CHANGES = 3;
+export const GPU_REFUSED = 2;
 export const GPU_TRIES = 2;
 
 const CARD_RE = /^[a-z0-9_-]{1,24}:[0-9a-f]{1,8}:[0-9a-f]{1,8}$/;
@@ -53,10 +55,12 @@ export function gpuTryNext(tried, { card, image }) {
 }
 
 // ---- the watch of a start: gpuWatch(w, st, now) → { w, verdict, why } ----
-// st: lord.android.state()'s running, frozen, ready, render, systemUi (its process, 0 none); verdict: 'wait', 'ok', 'failed' (why 'gone', 'timeout', 'drops', 'ui') or
+// st: lord.android.state()'s running, frozen, ready, render, systemUi (its process, 0 none); verdict: 'wait', 'ok', 'failed' (why 'gone', 'timeout', 'drops', 'ui', 'buffers') or
 // 'other' (what runs isn't on the card asked for: another start's; nothing is concluded). card false: the start without
 // the card that follows a failure, done as soon as its launcher is up
-export const gpuWatchStart = (now, render = '') => ({ since: Number(now) || 0, render, goneAt: 0, readyAt: 0, drops: 0, ui: 0, uiChanges: 0 });
+export const gpuWatchStart = (now, render = '', refused = 0) => ({ since: Number(now) || 0, render, refused: Number(refused) || 0, goneAt: 0, readyAt: 0, drops: 0, ui: 0, uiChanges: 0 });
+// lord-server refused enough of Android's buffers since `from` of them, with Android on a card
+export const gpuRefused = (st, from) => !!st && androidRenderOk(st.render) && (Number(st.refused) || 0) - (Number(from) || 0) >= GPU_REFUSED;
 export function gpuWatch(w, st, now) {
   const s = { ...w }, a = st || {}, t = Number(now) || 0;
   const end = (verdict, why = '') => ({ w: s, verdict, why });
@@ -67,6 +71,7 @@ export function gpuWatch(w, st, now) {
   s.goneAt = 0;
   // the state file is written a moment after the service starts: only another node, or none once the launcher is up
   if (a.render ? a.render !== s.render : a.ready && s.render) return end('other');
+  if (s.render && gpuRefused(a, s.refused)) return end('failed', 'buffers');
   // paused with its launcher up: it lived through its start, and nothing more can be seen of it now
   if (a.frozen) return end(a.ready ? 'ok' : 'wait');
   const ui = Number(a.systemUi) || 0;

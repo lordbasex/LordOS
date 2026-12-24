@@ -44,16 +44,19 @@ eq('up and it stays up', run([[1000, boot], [20000, up], [49000, up], [50000, up
 eq('gone at once', run([[1000, off], [2000, off], [3000, off]]), [3000, 'failed', 'gone']);
 eq('one look without it is not gone', run([[1000, off], [2000, boot]]), ['', 'wait', '']);
 eq('gone after it was up', run([[1000, boot], [20000, up], [25000, off], [27000, off]]), [27000, 'failed', 'gone']);
-eq('its launcher never up', run([[1000, boot], [119000, boot], [120000, boot]]), [120000, 'failed', 'timeout']);
-eq('a slow start is not a failure', run([[1000, boot], [119000, up], [149000, up]]), [149000, 'ok', '']);
+eq('its launcher never up', run([[1000, boot], [179000, boot], [180000, boot]]), [180000, 'failed', 'timeout']);
+eq('a slow start is not a failure', run([[1000, boot], [179000, up], [209000, up]]), [209000, 'ok', '']);
 eq('down once and back', run([[1000, up], [5000, boot], [30000, up], [60000, up]]), [60000, 'ok', '']);
 eq('down twice', run([[1000, up], [5000, boot], [15000, up], [20000, boot]]), [20000, 'failed', 'drops']);
-eq('down once, never back', run([[1000, up], [5000, boot], [125000, boot]]), [125000, 'failed', 'timeout']);
+eq('down once, never back', run([[1000, up], [5000, boot], [185000, boot]]), [185000, 'failed', 'timeout']);
 // its launcher counts as up while nothing of Android can draw: its System UI dies over and over (a virtio-gpu without 3D)
 const ui = (systemUi, more) => ({ ...up, systemUi, ...more });
 eq('System UI started four times', run([[1000, ui(1750)], [6000, ui(1858)], [11000, ui(0)], [12000, ui(1963)], [17000, ui(2066)]]), [17000, 'failed', 'ui']);
 eq('System UI started twice, then quiet', run([[1000, ui(1750)], [6000, ui(1858)], [31000, ui(1858)], [36000, ui(1858)]]), [36000, 'ok', '']);
 eq('its services down once is not the UI\'s too', run([[1000, ui(1750)], [5000, { ...boot, systemUi: 0 }], [30000, ui(9000)], [60000, ui(9000)]]), [60000, 'ok', '']);
+eq('its buffers refused', run([[1000, up], [2000, { ...up, refused: 1 }], [3000, { ...up, refused: 2 }]]), [3000, 'failed', 'buffers']);
+eq('refused before this start: not its own', G.gpuWatch(G.gpuWatchStart(0, 'renderD129', 7), { ...up, refused: 8 }, 1000).verdict, 'wait');
+eq('refused without the card: nothing about it', G.gpuRefused({ render: '', refused: 9 }, 0), false);
 eq('paused after its start', run([[1000, ui(1750)], [9000, ui(0, { frozen: true })]]), [9000, 'ok', '']);
 eq('the state file not written yet', run([[1000, { running: true, ready: false, render: '' }]]), ['', 'wait', '']);
 eq('another start\'s Android (the processor)', run([[1000, { running: true, ready: true, render: '' }]]), [1000, 'other', '']);

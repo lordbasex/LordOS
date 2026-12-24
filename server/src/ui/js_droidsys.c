@@ -3,7 +3,7 @@
  * (LordOS-bridge docs/ANDROID.md §2, §7; hook X7, approved 2026-12-07; AGENTS.md "Android (stage A1)"):
  *
  *   lord.android.state() → { installed, images, data, running, frozen, memoryMiB, tasks, shared, ready, busy, launchFailed, microg,
- *                            version, render, systemUi, gpu, imageId }
+ *                            version, render, systemUi, refused, gpu, imageId }
  *     installed   /usr/lib/lordos/bin/lord-droid is there (the lordos-bridge-android package)
  *     images      /var/lib/lordos/android/images/{system,vendor}.img are both there
  *     data        the person's /var/lib/lordos/android/<uid> is there (made at Android's first start, deleted by
@@ -28,6 +28,7 @@
  *                 draws with the processor or is stopped
  *     systemUi    the process id of Android's System UI while it draws on a card (0 otherwise, or none): one that keeps
  *                 changing is Android failing to draw (droidgpu_systemui)
+ *     refused     how many buffers of Android's composer lord-server refused since it started (wl.h wl_droid_refused)
  *     gpu         { render, card, name, why }: the card a start could be given now (droid/droid_gpu.h): the one this
  *                 desktop renders on; render and card "" and why it isn't offered otherwise ("gpu", "software", "node",
  *                 "driver"); name: the desktop's renderer as people read it
@@ -45,6 +46,7 @@
 #include "../droid/droid_admin.h"
 #include "../droid/droid_gpu.h"
 #include "../gpu/gpu.h"
+#include "../wl/wl.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -164,6 +166,7 @@ static JSValue f_state(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
         sysui = droidgpu_systemui(dir, "/proc");
     }
     JS_SetPropertyStr(c, o, "systemUi", JS_NewInt32(c, sysui));
+    JS_SetPropertyStr(c, o, "refused", JS_NewUint32(c, wl_droid_refused()));
     JS_SetPropertyStr(c, o, "gpu", gpu_offer(c));
     struct stat is, iv;
     if (images && !stat(DROIDA_VAR "/images/system.img", &is) && !stat(DROIDA_VAR "/images/vendor.img", &iv))

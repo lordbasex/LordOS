@@ -29,13 +29,14 @@ Date.now = () => clock;
 const ticks = new Map();
 let tid = 1000000;
 const realInterval = globalThis.setInterval, realClear = globalThis.clearInterval;
-globalThis.setInterval = (fn, ms, ...a) => { if (ms !== 1000) return realInterval(fn, ms, ...a); ticks.set(++tid, fn); return tid; };
+let lifeTick = () => {};
+globalThis.setInterval = (fn, ms, ...a) => { if (ms === 5000) { lifeTick = fn; return ++tid; } if (ms !== 1000) return realInterval(fn, ms, ...a); ticks.set(++tid, fn); return tid; };
 globalThis.clearInterval = (id) => { if (!ticks.delete(id)) realClear(id); };
 const seconds = async (n) => { for (let i = 0; i < n; i++) { clock += 1000; for (const fn of [...ticks.values()]) fn(); await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 1)); } };
 
 const CARD = { render: 'renderD129', card: 'amdgpu:1002:67df', name: 'AMD Radeon RX 580 Series', why: '' };
 const IMAGE = '2299658240-1797989820-349642752-1797989820';
-const st = { installed: true, images: true, data: true, running: false, frozen: false, ready: false, memoryMiB: 0, tasks: 0, shared: '', render: '', systemUi: 0, gpu: CARD, imageId: IMAGE };
+const st = { installed: true, images: true, data: true, running: false, frozen: false, ready: false, memoryMiB: 0, tasks: 0, shared: '', render: '', systemUi: 0, refused: 0, gpu: CARD, imageId: IMAGE };
 lord.system = { info: () => ({ user: 'test', arch: 'x86_64', admin: true, memTotalKB: 8000000, memAvailableKB: 4000000, cores: 4 }), cpuTimes: () => [100, 50] };
 lord.android = { state: () => ({ ...st }), store: new Proxy({ available: () => true }, { get: (o, k) => (k in o ? o[k] : () => undefined) }) };
 const asked = [];
@@ -146,7 +147,7 @@ await reset();
 onStart = () => { if (!st.render) st.ready = true; };
 await AS.ensureAndroid();
 refuse = 2;
-await seconds(130);
+await seconds(190);
 check('refused twice, then done', asked.filter((a) => a === 'android-stop').length === 3 && starts().length === 2 && !!saved().gpuFailed, asked.join('|'));
 
 // 8. two starts that never got an answer (the computer hung): the processor
@@ -176,4 +177,19 @@ Object.assign(st, { running: true, ready: true, render: 'renderD129', systemUi: 
 AS.startAndroidSys();
 await seconds(35);
 check('a theme switch: judged by the new context', !saved().gpuTry && !saved().gpuFailed && ticks.size === 0 && starts().length === 0, JSON.stringify([asked, saved()]));
+
+// 12. it worked, and much later its first window's buffers are refused: the lifecycle's own tick sees it
+await reset();
+onStart = () => { st.ready = true; };
+st.refused = 5;
+await AS.ensureAndroid();
+await seconds(35);
+check('works, whatever was refused before it', starts().length === 1 && !saved().gpuTry && ticks.size === 0, JSON.stringify([asked, saved()]));
+await seconds(300);
+st.refused = 7;
+clock += 6000;
+lifeTick();
+await seconds(3);
+await flush();
+check('refused later: once without the card, remembered', starts().join('|') === 'android-start gpu=renderD129|android-start' && !!saved().gpuFailed && said() === 1, JSON.stringify([asked, saved()]));
 process.exit(0);

@@ -1212,9 +1212,9 @@ static void take_buffer(Surf *s, struct wl_resource *buf, BufBox dmg, SobjPoint 
         s->content = 1;
         free(s->px);
         s->px = NULL;
-    } else if (dm && dm->d.modifier == DRM_FORMAT_MOD_INVALID && dm_cpu_read(s, dm) == 0) {
-        /* off the GPU, a layout the app doesn't name (every buffer of a card without modifiers, as AMD's before Vega): the
-         * driver knows it, and it is seldom linear; mapped as if it were, the window showed scrambled tiles */
+    } else if (dm && dm->droid && dm->d.modifier == DRM_FORMAT_MOD_INVALID && dm_cpu_read(s, dm) == 0) {
+        /* off the GPU, Android's buffer in a layout it doesn't name: the driver's own, read through it before it is taken
+         * for linear (map_linear) */
         color_convert(s, cv);
         wl_buffer_send_release(buf);
     } else if (dm && map_linear(s, dm) == 0) {
@@ -7977,6 +7977,8 @@ static void params_add(struct wl_client *c, struct wl_resource *r, int32_t fd, u
 
 /* Can we show it? On GPU, it must import as an EGLImage; on CPU, it must be linear and mappable. */
 static int gpu_format_known(const GpuDmabuf *g);
+static unsigned droid_refused;           /* Android's buffers this card's driver couldn't import, since lord-server started */
+unsigned wl_droid_refused(void) { return droid_refused; }
 static int dmabuf_usable(Dmabuf *d) {
     if (dm_tex(d)) return 1;
     /* no GPU, or a dmabuf EGL does not import (for example udmabuf with a driver that does not
@@ -7986,8 +7988,8 @@ static int dmabuf_usable(Dmabuf *d) {
     if (dm_linear(d) || (!gpu_active() && (dm_rd(d) || gpu_format_known(&d->d)))) return 1;
     /* Android's composer (droidbuf.h): a refusal ends its connection, and with it every Android window. A layer in another
      * format than the four it is told of (a video, a 16-bit game) that can't be shown now stays empty instead: off the GPU
-     * it is held and shown once the GPU is back. Those four are refused as anyone's: Android can't be shown on this card
-     * at all, and the start's watch falls back to the processor (docs/ANDROID-GPU.md) */
+     * it is held and shown once the GPU is back. Those four are refused as anyone's and counted (wl_droid_refused): Android
+     * can't be shown on this card at all, and the desktop starts it again on the processor (docs/ANDROID-GPU.md) */
     if (!d->droid || droidbuf_rgb32(d->d.fourcc)) return 0;
     static uint32_t told[8];
     for (int i = 0; i < 8; i++) {
@@ -8074,6 +8076,12 @@ static void params_create_common(struct wl_client *c, struct wl_resource *r, uin
     d->planes = wlfds_dmabuf_keep(c);           /* counted since params_add, until dm_unref frees it */
     if (flags || !dmabuf_usable(d)) {
         if (!flags && !gpu_active()) import_refused_cpu(&d->d);
+        if (d->droid) {
+            /* only the card's own refusals count: off the GPU for a while says nothing about it */
+            if (gpu_active() && droid_refused < 1000000) droid_refused++;
+            fprintf(stderr, "wayland: Android's buffer refused %s: %dx%d format %08x modifier %llx stride %u (%u on the card so far)\n",
+                    gpu_active() ? "by this card's driver" : "without the GPU", w, h, format, (unsigned long long)d->d.modifier, d->d.stride[0], droid_refused);
+        }
         dm_unref(d);
         if (buffer_id) wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_WL_BUFFER, "could not import");
         else zwp_linux_buffer_params_v1_send_failed(r);

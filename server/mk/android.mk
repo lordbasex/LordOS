@@ -3,7 +3,7 @@
 # lord.android's read-only state (src/ui/js_droidsys.c). lord-droid itself comes from the lordos-bridge-android package.
 DROID_SRV_SRC := src/droid/droid_admin.c src/droid/droid_gpu.c src/ui/js_droidsys.c
 DROID_SRV_OBJ := $(DROID_SRV_SRC:src/%.c=build/obj/%.o)
-$(DROID_SRV_OBJ): $(wildcard src/droid/*.h) src/admin.h src/errcode.h src/pkg/crypto.h src/sec/codesig.h src/ui/js_droidsys.h src/gpu/gpu.h src/gpu/swrender.h
+$(DROID_SRV_OBJ): $(wildcard src/droid/*.h) src/admin.h src/errcode.h src/pkg/crypto.h src/sec/codesig.h src/ui/js_droidsys.h src/gpu/gpu.h src/gpu/swrender.h src/wl/wl.h
 build/lord-server: $(DROID_SRV_OBJ)
 build/obj/admin.o: src/droid/droid_admin.h
 build/obj/ui/js.o: src/ui/js_droidsys.h

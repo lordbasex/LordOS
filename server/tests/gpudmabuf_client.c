@@ -8,10 +8,7 @@
  * the second one is released too is what a frozen app never saw. Then it prints "SHOWN <top> <bottom>" (the RGB of the
  * upper and lower half the display should show) and stays up until stdin closes, so the script can take the frame.
  *
- * With "argb" its buffers are ARGB8888, which the CPU path could also map: on a card whose driver names no modifier (AMD's
- * before Vega) they are tiled all the same, and mapped as linear they showed scrambled (docs/ANDROID-GPU.md).
- *
- *   gpudmabuf-client [render node [argb]]     exit 77: no render node or GBM; 1: a protocol error or no release */
+ *   gpudmabuf-client [render node]     exit 77: no render node or GBM; 1: a protocol error or no release */
 #include <fcntl.h>
 #include <gbm.h>
 #include <poll.h>
@@ -36,7 +33,7 @@ static struct xdg_wm_base *wm;
 static struct zwp_linux_dmabuf_v1 *dmabuf;
 static struct wl_surface *surf;
 static Buf bufs[2];
-static int configured, argb;
+static int configured;
 
 static void buf_release(void *data, struct wl_buffer *b) { (void)b; Buf *f = data; f->busy = 0; f->released++; }
 static const struct wl_buffer_listener buf_listener = { buf_release };
@@ -69,9 +66,9 @@ static int fill(Buf *b, uint32_t top, uint32_t bottom) {
         for (int x = 0; x < W; x++) {
             uint32_t rgb = y < H / 2 ? top : bottom;
             uint8_t *p = m + (size_t)y * stride + (size_t)x * 4;
-            p[0] = (uint8_t)(argb ? rgb : rgb >> 16);
+            p[0] = (uint8_t)(rgb >> 16);
             p[1] = (uint8_t)(rgb >> 8);
-            p[2] = (uint8_t)(argb ? rgb >> 16 : rgb);
+            p[2] = (uint8_t)rgb;
             p[3] = 0xff;
         }
     gbm_bo_unmap(b->bo, map_data);
@@ -79,17 +76,17 @@ static int fill(Buf *b, uint32_t top, uint32_t bottom) {
 }
 
 static int make(struct gbm_device *g, Buf *b) {
-    b->bo = gbm_bo_create(g, W, H, argb ? GBM_FORMAT_ARGB8888 : GBM_FORMAT_ABGR8888, GBM_BO_USE_RENDERING);
+    b->bo = gbm_bo_create(g, W, H, GBM_FORMAT_ABGR8888, GBM_BO_USE_RENDERING);
     if (!b->bo) return -1;
     b->fd = gbm_bo_get_fd(b->bo);
     if (b->fd < 0) return -1;
     uint64_t mod = gbm_bo_get_modifier(b->bo);
     struct zwp_linux_buffer_params_v1 *p = zwp_linux_dmabuf_v1_create_params(dmabuf);
     zwp_linux_buffer_params_v1_add(p, b->fd, 0, gbm_bo_get_offset(b->bo, 0), gbm_bo_get_stride(b->bo), (uint32_t)(mod >> 32), (uint32_t)mod);
-    b->b = zwp_linux_buffer_params_v1_create_immed(p, W, H, argb ? DRM_FORMAT_ARGB8888 : DRM_FORMAT_ABGR8888, 0);
+    b->b = zwp_linux_buffer_params_v1_create_immed(p, W, H, DRM_FORMAT_ABGR8888, 0);
     zwp_linux_buffer_params_v1_destroy(p);
     wl_buffer_add_listener(b->b, &buf_listener, b);
-    printf("buffer: %s modifier 0x%016llx\n", argb ? "ARGB8888" : "ABGR8888", (unsigned long long)mod);
+    printf("buffer: ABGR8888 modifier 0x%016llx\n", (unsigned long long)mod);
     return 0;
 }
 
@@ -119,7 +116,6 @@ static void show(Buf *b) {
 
 int main(int argc, char **argv) {
     const char *node = argc > 1 ? argv[1] : "/dev/dri/renderD128";
-    argb = argc > 2 && !strcmp(argv[2], "argb");
     int dfd = open(node, O_RDWR | O_CLOEXEC);
     struct gbm_device *g = dfd >= 0 ? gbm_create_device(dfd) : NULL;
     if (!g) { printf("skipped: needs a render node with GBM (%s)\n", node); return 77; }
@@ -138,7 +134,7 @@ int main(int argc, char **argv) {
     xdg_toplevel_set_app_id(top, "lordos.gpudmabuf-client");
     wl_surface_commit(surf);
     if (wait_for(dpy, &configured, 1, 5000)) { fprintf(stderr, "no configure\n"); return 1; }
-    for (int i = 0; i < 2; i++) if (make(g, &bufs[i])) { printf("skipped: GBM can't make the buffer\n"); return 77; }
+    for (int i = 0; i < 2; i++) if (make(g, &bufs[i])) { printf("skipped: GBM can't make an ABGR8888 buffer\n"); return 77; }
     static const uint32_t colour[2] = { 0x2080e0, 0xe04020 };
     for (int i = 0; i < 2; i++) if (fill(&bufs[i], colour[i], colour[1 - i])) { printf("skipped: GBM can't map the buffer\n"); return 77; }
     /* the first colour, then the second; each must come back (wl_buffer.release): a held buffer never does */
