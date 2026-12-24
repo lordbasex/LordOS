@@ -238,10 +238,24 @@ stick has the same risk today: any signed-in user can mount one. `e2fsck` first,
 smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
 trash an open safe's file (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
-**A damaged safe is worse, so it isn't mounted.** One that `e2fsck -p` gave up is known to be corrupt, and it can be somebody else's: reading it through the kernel's ext4 driver, as root, is where that driver's bugs are. Opening
-it read-only was approved and built, and is switched off (`SAFE_RESCUE_MOUNT` in `disk/safe_admin.h`; root refuses the word) while another way is decided: getting the files out with a program that has none of root's powers, without
-mounting anything. Tried on 2026-12-24 on ten damaged images. Where both work they give the same files. Three that the kernel refuses to mount still gave some of theirs. And `debugfs`'s own `rdump` follows a name like `../../x` out of
-the folder it was given, so it can only run where nothing else can be written.
+**A damaged safe is worse, so it is never mounted.** One that `e2fsck -p` gave up is known to be corrupt, and it can be somebody else's: the kernel's ext4 driver, as root, isn't given it to read. Its files are copied out
+instead, when the person asks for it after that answer (`lord.safe.rescue`):
+
+- **Root** (`safe-open`'s word `rescue`) makes the mappings read-only and runs `debugfs`, with one fixed command, `rdump / <the new folder>`. Only for a safe that says it was given up, and in which `e2fsck -n` ends with exit code 4: it worked to
+  the end and found errors. Any other code (it couldn't work, it was stopped, it died) opens nothing.
+- **`debugfs` has none of root's powers** (`sandbox.h` `SandboxFsToolCfg.out_uid`): it runs as the person, in the group `disk` only, so that their own programs can't look into it; Landlock lets it read that mapping, and make files and folders in the
+  new folder and nowhere else; no link, device or socket, no other program, no network. Changing permissions, owners or dates does nothing, because Landlock has no say in those and a damaged image can hold names like `../../x`: so **the files don't
+  keep their dates**. It dies with root's helper.
+- **It always ends:** no file larger than the whole safe, and in all no more than twice what the safe holds written and eight times read, 1 GB more each. Folders that go round in circles and sizes that lie end there. If several files lie about their size, the
+  ones that come after them may not come out.
+- **What comes out isn't encrypted,** and the screen says so, with how many files came out, how many things couldn't be read, and that some may be damaged without a sign, because ext4 has no checksum of what is in a file. The new folder is never inside a safe
+  or a folder shared on the network; lord-server decides it with the folder as it really is, whatever link leads to it. In a Cloud or network folder, or when it can't be known whether it is shared (root tells it only to an administrator), only if
+  the person says yes.
+- **Cancel deletes what it had copied.** Any other end (a sleep, a sign-out, a full disk, the damage itself) keeps it. Each of those folders is written down before the first file is there (`safe/saferescue.c`, by its inode) and is told, at the next sign-in too,
+  until the person deletes it or keeps it.
+
+Tried on 2026-12-24 on ten damaged images, against mounting them read-only: where both work they give the same files, and three that the kernel refuses to mount still gave some of theirs. `debugfs` by itself did write outside the folder it was given. Test:
+`tests/safe_rescue_e2e.sh`, with hostile images and with a program in `debugfs`'s place that tries everything (`tests/rescue_probe.c`).
 
 ### 6.4 The format library
 
@@ -1017,11 +1031,11 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
   answers yes to everything (`e2fsck -y`) goes on with, and nothing in it says that it was that and not real damage: `e2fsck -p`, when it gives up, leaves exactly the same marks, and there `-y` loses the names of the files. It can't be done
   again (it refuses without that check), and what would undo it is a file with the safe's contents outside it. On exFAT making the file shorter can also leave exFAT without the file. So **a closed safe keeps what it had ahead**, and Make It
   Smaller, which works beside it, gives it back.
-- **(Being decided, not built)** Who writes would wait for every growth, unless there are 2 GB free inside. ext4 grows in milliseconds when nothing is left to be written, and took 1.2 s with a fast copy going on and up to 82 s on a slow stick: whatever the room ahead was, it got filled
-  meanwhile. Freezing it first puts what was written on its disk, so there is nothing left to wait for when it grows.
-- **So the room ahead is only what goes in before it is noticed, because it stays in the file:** 320 MB while nothing much goes in; while it is being filled, three tenths of a second of how fast that is, twice (on a disk without holes 192 MB more, a little at
-  a time, because each step is written there). Whoever looks at the room, 20 to 50 ms from one look to the next, never waits for a disk itself. **Never more than an eighth of what is inside**, or a fixed limit while that is less, and 2 GB at most. The figures
-  are in 18.11 (`tests/safe_grow_measure.sh`).
+- **At most 16 MB of what is written in it waits to be written down** (`strict_limit` and `max_bytes` of the mapping's own `/sys/class/bdi/`, set as it opens; a kernel that doesn't take them opens it all the same). A growth begins by freezing it, and that writes
+  down what waits first: with hundreds of MB waiting, one `write()` stood still for 69 s on a slow stick. It also is what lets the room ahead be small: a fast copy got ahead of it before.
+- **Room ahead is what goes in before it is noticed, because it stays in the file:** 320 MB while nothing much goes in; while it is being filled, three tenths of a second of how fast that is, twice; on a disk without holes, 192 MB and then 64 at a time, because
+  each step is written there. **Never more than an eighth of what is inside,** or 768 MB while that is less, and 2 GB at most. Whoever looks at the room, 20 to 50 ms from one look to the next, never waits for a disk.
+- **lord-server's own thread never waits with it:** while a safe grows, `lord.fs`'s synchronous calls answer `fs.growing` there and the desktop goes on. If who writes waits for more than a second and a half, the desktop says "Making room in…".
 - **A large free end is said, once for each safe,** when the person closes it: a gigabyte, and a fifth of its file. The notice says how much and opens Make It Smaller. Below that it is what every safe keeps.
 - **On exFAT and NTFS lord-server writes the new part before root uses it.** They take the space at once, but keep how far the file has been written, and when something is written farther on they fill what is before with zeros. ext4 puts its tables
   far on as it grows, so on a stick of 10 MB/s one growth took 82 s and the next 52 (measured), at the only moment when who writes can't be made to wait: the room was filled meanwhile, and a file of 900 MB failed at 344. Now it is written 16 MB
@@ -1054,3 +1068,22 @@ A program killed or a virtual machine switched off proves less than any of these
 
 By hand there are 40: 20 while it grows and 20 while Make It Smaller works, most of them on exFAT and FAT32, which have no journal. Nobody can aim at a moment that lasts a fraction of a second, so the script writes down which step each pull hit,
 and says which ones are missing. It says when to pull and what to do next, checks every file, keeps the count, and can be left and taken up another day. `tests/powercut/mkkit.sh` makes the folder to give to whoever does it.
+
+### 18.11 What it costs who writes
+
+`tests/safe_grow_measure.sh`, in a virtual machine, on 2026-12-24. A program that saves one file as fast as it can and times each of its writes. The slow disk is limited to 10 MB/s of writing and 25 of reading; its file is 600 MB, and the fast disk's, 3 GB.
+One run for each line, so they aren't exact: the plain slow disk's longest wait was 0.6 s in one run and 1.9 in another.
+
+| Disk | | Longest wait of one write | Longest pause for a growth | Until all of it is on the disk | Free at its end |
+|---|---|---|---|---|---|
+| Slow, exFAT | the disk alone | 0.6 s | - | 60 s | - |
+| | a safe, no limit on what waits | 45.1 s | 45.1 s | 141 s | 325 MB |
+| | **a safe, 16 MB** | **6.5 s** | 8.3 s | 136 s | 215 MB |
+| Slow, FAT32 | the disk alone | 4.5 s | - | 61 s | - |
+| | a safe, no limit on what waits | 23.3 s | 23.4 s | 130 s | 357 MB |
+| | **a safe, 16 MB** | **10.2 s** | 9.3 s | 135 s | 215 MB |
+| Fast, ext4 | the disk alone | under 0.1 s | - | 7 s | - |
+| | a safe, no limit on what waits | 0.7 s | 0.7 s | 10 s | 633 MB |
+| | **a safe, 16 MB** | **0.4 s** | 0.4 s | 14 s | 335 MB |
+
+On exFAT, FAT32 and NTFS every byte is written twice as a safe grows, which is why it takes about twice as long there. With the limit there are more waits of over a second (25 to 36 instead of 3 to 6): steady and slow, and not stopped for most of a minute.

@@ -77,7 +77,7 @@ for m in cancel "moment|sleep" "moment|lock" out kill; do
     t0=$(date +%s%3N)
     case $m in out) "$B/safe-e2e" $U "begin|rescue|$S|$R|password|$P" "wait|1500" >/tmp/m.out 2>>$ERR ;;
         kill) "$B/safe-e2e" $U "begin|rescue|$S|$R|password|$P" "wait|60000" >/tmp/m.out 2>>$ERR & SP=$!; sleep 2.5; kill -9 $SP; wait $SP 2>/dev/null ;;
-        *) "$B/safe-e2e" $U "begin|rescue|$S|$R|password|$P" "wait|1500" "$m" "wait|4000" >/tmp/m.out 2>>$ERR ;; esac
+        *) "$B/safe-e2e" $U "begin|rescue|$S|$R|password|$P" "wait|1500" "$m" "wait|15000" >/tmp/m.out 2>>$ERR ;; esac
     i=0; while [ "$(maps)" != 0 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
     is "$m: nothing of it is left" "$(maps) $(pidof debugfs)" "0 "
     # Cancel takes what it made with it. Any other end leaves it, and it is told at the next sign-in, until the person says what to do

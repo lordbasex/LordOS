@@ -41,6 +41,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     When closing leaves a large free end (a gigabyte, and a fifth of its file) that is said once for that safe, with how much it is and a button for Make It Smaller. When programs wait because its file is being
     made longer, which on a slow stick takes seconds, the desktop goes on and says so ("Making room in …"). On exFAT, FAT32 and NTFS every byte is written twice as it grows, so filling it takes about twice as long as filling the stick.
   - **A damaged safe is left alone:** what a check can't repair without losing something isn't repaired, and later openings don't change a byte of it.
+  - **Its files can be copied out** when a check can't repair it: after that answer, "Rescue Its Files…" asks where to and copies them to a new folder, without opening or mounting the safe, and without changing it. They aren't encrypted there, and
+    the screen says so, with how many came out, how many things couldn't be read, and that some may be damaged without a sign. Cancel deletes what it had copied; whatever else ends it, what was saved stays and is told, at the next sign-in too, with
+    a button to delete it. Never into a safe or a folder shared on the network; into a Cloud folder only after a yes. A program with none of root's powers does the reading (docs/ENCRYPTED-DISKS.md 6.3).
   - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
     only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
