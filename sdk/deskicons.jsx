@@ -68,7 +68,7 @@ import { TextInput, hasTextFocus } from './components.jsx';
 import { ConfirmDialog } from './controls.jsx';
 import { EntryIcon } from './fileglyphs.jsx';
 import { DesktopPlaceIcon } from './placeicons.jsx';
-import { workAreaOf, wm, desktopFocus, setDesktopFocus } from './windows.js';
+import { workAreaOf, wm, windows, desktopFocus, setDesktopFocus } from './windows.js';
 import { desktopWidgets } from './widgets.js';
 import { t, direction } from './i18n.js';
 import * as fs from './fs.js';
@@ -79,7 +79,7 @@ import { dockId } from './dockmodel.js';
 import { slowClick } from './slowclick.js';
 import { rectOf as bandRectOf, hitPaths, modeOf, combine, sameSet, DRAG_MIN, frameGate } from './marquee.js';
 import { renameSelection } from './filenames.js';
-import { copyFiles, cutFiles, canPaste, pastePlan, paste, transfer, fileClipboard, fsVersion, freeName } from './fileops.js';
+import { copyFiles, cutFiles, canPaste, pastePlan, paste, transfer, fileClipboard, fsVersion, freeName, setFailTeller } from './fileops.js';
 import { pasteAsk } from './clipfiles.js';
 import { notify } from './notify.js';
 import { errorText } from './errors.js';
@@ -278,6 +278,8 @@ function openItem(it) {
 }
 
 function say(title) { try { notify({ app: 'files', title }); } catch (e) { /* no notifications */ } }
+// a copy or a move that failed later, with no Files window to show it
+setFailTeller((lines) => { if ((windows.get() || []).some((w) => w.app === 'files')) return false; say(lines.slice(0, 3).join('\n')); return true; });
 
 // ---- the SDK's part of the empty-space menu ----
 // ctx: { display, x, y, cell?, onNewFolder?, onPaste? } (the component passes its own handlers; a theme calling it for

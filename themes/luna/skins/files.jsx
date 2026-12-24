@@ -247,12 +247,10 @@ export function StatusBar({ model }) {
     <View style={{ height: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, backgroundColor: t.statusBg, borderTop: `1px solid ${t.separator}` }}>
       {job ? (
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ flexShrink: 1, minWidth: 40, fontSize: 11, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...fontOf(font) }}>{job.label}</Text>
+          <Text style={{ fontSize: 11, color: t.text, whiteSpace: 'nowrap', ...fontOf(font) }}>{job.label}</Text>
           <View style={{ width: 140, height: 12, border: `1px solid ${t.separator}`, backgroundColor: t.inputBg, padding: 1, flexDirection: 'row', gap: 2, overflow: 'hidden', direction: 'ltr' }}>
-            {Array.from({ length: Math.round(job.fraction * 17) }, (_, i) => <View key={i} style={{ width: 6, height: 8, backgroundColor: job.cancelling ? t.textDim : '#2fb32f' }} />)}
+            {Array.from({ length: Math.round(job.fraction * 17) }, (_, i) => <View key={i} style={{ width: 6, height: 8, backgroundColor: '#2fb32f' }} />)}
           </View>
-          {job.detail ? <Text style={{ flexShrink: 1, minWidth: 40, fontSize: 11, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...fontOf(font) }}>{job.detail}</Text> : null}
-          {job.cancelling ? null : <View onClick={() => model.actions.cancelJob()} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 10, color: t.text }}>✕</Text></View>}
         </View>
       ) : (
         <Text style={{ flex: 1, fontSize: 11, color: model.status.message ? t.accent : t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start', ...fontOf(font) }}>

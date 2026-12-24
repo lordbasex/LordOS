@@ -1,5 +1,5 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh files_copyfail_scene (2026-12-24): Files over a real
-// slow disk, on a throwaway VM: one of under 1 GB with FAT32 mounted on /media/$USER/STICK, holding keep.txt (a loop image, or
+// slow disk, on a throwaway VM: one of under 1 GB with FAT32 mounted on /media/$USER/STICK, holding keep.txt and lordos-test-disk (a loop image, or
 // the kernel's scsi_debug with removable=1 delay=30 max_queue=1). A copy that has no room is refused at once and the reason
 // stays; a drag onto the disk shows a + and copies; the bar says how much is written; its ✕ is heard at once, and in the end
 // the folder shows what the disk holds. Lines start with "APP-SCENE" in the shell log. Files there named as ours are removed.
@@ -60,7 +60,15 @@
       ev('down', from, ...a); await sleep(50);
       ev('move', from, a[0] + 20, a[1]); await sleep(50);
       ev('move', side, ...b); await sleep(300);
-      step('a drag onto the disk shows a +', said('+'));
+      const pluses = () => vis().filter(([s]) => s === '+').length;
+      const mod = async (name, code, down, flags) => { globalThis.__lordKey(code, down, name, '', '', flags); await sleep(200); return pluses(); };
+      const n0 = pluses();
+      const seen = [n0, await mod('Shift', 42, 1, 1), await mod('Shift', 42, 0, 0)];
+      step('a drag onto the disk shows a +, none while Shift is held, the pointer still', n0 > 0 && seen[1] === n0 - 1 && seen[2] === n0, seen.join(' '));
+      ev('move', from, a[0] + 20, a[1]); await sleep(300);
+      const own = [pluses(), await mod('Alt', 56, 1, 4), await mod('Alt', 56, 0, 0)];
+      step('onto its own folder none, one while the copy key is held', own[0] === n0 - 1 && own[1] === n0 && own[2] === n0 - 1, own.join(' '));
+      ev('move', side, ...b); await sleep(300);
       await shot('drag');
       ev('up', side, ...b);
     } else {                                   // Luna's item view has no drag: pasted
@@ -75,9 +83,10 @@
     const j = lord.fs.jobs()[0];
     step('it copies, and the bar says how much', !!j && !j.move && said(T('files.job.copying', { name: 'Fits.bin' })) && said(sdk.formatBytes(j.total)), j ? `${j.bytes} of ${j.total}` : 'no job');
     await shot('bar');
-    const x = vis().filter(([s]) => s === '✕').map(([, id]) => id).pop();
+    const bar = textId(T('files.job.copying', { name: 'Fits.bin' }));      // (Luna's own bar has no ✕: its label holds it all)
+    const x = bar ? vis().filter(([s]) => s === '✕').map(([, id]) => id).pop() : 0;
     const t0 = Date.now();
-    await click(x, 0);
+    if (x) await click(x, 0); else sdk.cancelFileJob(j.id);
     await sleep(60);
     step('the ✕ is heard at once', said(T('files.job.cancelling')));
     await shot('cancelling');
@@ -87,6 +96,12 @@
     step('the folder shows what the disk holds', !names().includes('Fits.bin') && !textId('Fits.bin') && !!textId('keep.txt'), names().join(' '));
     step('the original is there', lord.fs.stat(`${S}/Fits.bin`).size === 150 * 1048576);
     await shot('after');
+    for (const w of sdk.windows.get() || []) sdk.wm.close(w.id);
+    await sleep(800);
+    sdk.fileJobErrors.set([]);
+    sdk.transferFiles([`${S}/Disk.img`], D, false);
+    step('with no Files window, a notification says what failed', (await until(() => said('Disk.img\u2069: '), 5000)) >= 0);
+    await shot('notified');
     log('end');
   })();
 })();

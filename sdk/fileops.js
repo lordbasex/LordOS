@@ -98,6 +98,11 @@ const failText = (f) => named(f.src, f.error?.message || f.error);
 // fn(src, dst) after every move that ended well, whoever asked for it (Files, a paste, a drag, the desktop's icons, Undo)
 const movedHooks = new Set();
 export const onFileMoved = (fn) => { movedHooks.add(fn); return () => movedHooks.delete(fn); };
+// Files' windows show what failed; with none open (a drop on the desktop's icons), the desktop says it (sdk/deskicons.jsx):
+// fn(lines) → true when it did
+let teller = null;
+export const setFailTeller = (fn) => { teller = fn; };
+const told = (lines) => { try { return !!(teller && teller(lines)); } catch (e) { return false; } };
 let polling = null;
 function poll() {
   const { finished, failed, running } = queue.drain();
@@ -105,7 +110,7 @@ function poll() {
   for (const j of finished) if (j.move && !j.failed) for (const fn of movedHooks) { try { fn(j.src, j.dst); } catch (e) { console.log(`fileops: ${e?.message || e}`); } }
   startsFailed(failed);
   const errs = [...finished.filter((j) => j.failed).map((j) => { const why = whyFailed(j.error); return why && named(j.src, why); }).filter(Boolean), ...failed.map(failText)];
-  if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
+  if (errs.length && !told(errs)) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
   // told to Hands' events bus (docs/HANDS.md "App events"): how many copies or moves ended, never their names
   if (finished.length) handsEvent('files', 'transfer-finished', { op: finished.some((j) => j.move) ? 'move' : 'copy', count: finished.length, failed: finished.filter((j) => j.failed).length, by: 'person' });

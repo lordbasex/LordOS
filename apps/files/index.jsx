@@ -1774,7 +1774,7 @@ export default function Files() {
     loc: baseLoc, title, crumbs: crumbs.map((c) => ({ label: c.label, folder: c.loc.type === 'dir' })), readOnly, readOnlyText: roWhy && loc.type === 'dir' ? tr(`files.readOnly.${roWhy}`) : null,
     writable: !!wDir, canBack: !!tab.back.length, canForward: !!tab.fwd.length, canUp: (!!curDir && curDir !== '/' && curDir !== fs.home()) || baseLoc.type === 'archive',
     view: shownView, views: VIEWS, sort: sortBy, zoom, query, items: flat, selected, cut, renaming, shownName: viewCtx.shownName,
-    places: skinPlaces(), statusText, message: msg, job: bar ? { label: bar.label, detail: bar.detail, fraction: bar.fraction, cancelling: bar.cancelling } : null,
+    places: skinPlaces(), statusText, message: msg, job: bar ? { label: [bar.label, bar.detail].filter(Boolean).join(' '), fraction: bar.fraction, cancelling: bar.cancelling } : null,
     emptyText: viewCtx.emptyText, loading: !!entries.loading, canPaste: canPaste(clip), FileIcon: iconRef.current, folderKindOf: folderKindAt,
     split: split ? { side: split.side, title: placeTitle(split.other.loc), loc: split.other.loc, canTransfer: !!otherTarget } : null,
   }, skinActions.current.stable) : null;

@@ -76,7 +76,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 - **Files: copying to a slow USB stick.** The bar ran ahead of the disk and then stood still, and its ✕ seemed to do nothing for minutes.
   - The bar says how much is written of how much, and that a slow disk is still writing. The ✕ says "Cancelling…" at once, and
-    what it waits for if that takes long. Luna's bar has a ✕ too.
+    what it waits for if that takes long. A style's own bar says the same.
   - On a disk that is plugged in, a copy stays within a few megabytes of it, so a cancel takes seconds. The computer's own disks work as before.
   - **Files with holes** (safes, raw disk images) keep them where the disk can: 100 GB that hold 7 are 7 to write, not 100.
   - **A copy that can't work is refused before it starts**, saying why: a file of 4 GB or more on a FAT32 disk, by its name, or not

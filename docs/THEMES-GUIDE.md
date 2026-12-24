@@ -757,7 +757,7 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   folder shown (`{ name, kind, dir, size, mtime, count }`), for a "Details" box;
 - `places`: `[{ id, label, kind, folder, selected }]` (`folder` as in `items`) for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
   `videos`, `computer`, `network`, `recent`, `trash` (those that exist here);
-- `status`: `{ text, message, job: { label, detail, fraction, cancelling } | null }` (`detail`: how much is written, or what a cancel waits for;
+- `status`: `{ text, message, job: { label, fraction, cancelling } | null }` (`label` also says how much is written, or what a cancel waits for;
   `actions.cancelJob()` is its ✕, not to be offered while `cancelling`); `empty` (the text for an empty folder), `loading`,
   `canPaste`;
 - `FileIcon`: a component `({ item, size })` that draws the item's own icon (a thumbnail, the pack's, or ours);
