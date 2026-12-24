@@ -78,6 +78,12 @@ yes_ "cryptsetup adds a slot" cs luksAddKey --key-file "$T/pass" --pbkdf argon2i
 yes_ "and removes ours" cs luksKillSlot --key-file "$T/new" "$F" 0
 has "its maximum is still there" "max 107374182400" "$($OUR max "$F" 2>&1)"
 yes_ "we open what it left" $OUR open "$F" password two
+# the same ways for a smaller copy
+F2=$T/twin; file "$F2"
+yes_ "the same header in another file" $OUR twin "$F" "$F2" 53687091200
+yes_ "cryptsetup opens it with the same password" theirs "$F2" two
+k=$(our_key "$F" password two); [ ${#k} = 128 ] && [ "$k" = "$(their_key "$F2" two)" ]; ok $? "and it is the same volume key"
+has "with its own maximum" "max 53687091200" "$($OUR max "$F2" 2>&1)"
 
 # ---- cryptsetup's, read by us ----
 mk() { f=$1 p=$2; shift 2; pass "$p"; cs luksFormat --type luks2 --key-file "$T/pass" "$@" "$f"; }

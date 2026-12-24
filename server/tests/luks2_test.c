@@ -711,6 +711,36 @@ static void growing(void) {
     luks2_info(l, &i);
     CHECK(i.max == max);
     luks2_free(l);
+    /* the same ways for another new file, larger or smaller: every one opens both with one key; the first isn't written, not a byte, and each goes on by itself */
+    {
+        Disk t;
+        disk_new(&t);
+        memset(t.b, 0xaa, 60000);
+        L2Io tio = disk_io(&t);
+        L2 *n = NULL;
+        uint8_t *was = malloc(DISK);
+        char rk[48];
+        L2Fido f = fido();
+        static const uint8_t hm[32] = { 1, 2, 3 };
+        CHECK(!luks2_recovery_new(rk));
+        L2Key r = rec(rk), fk = { L2K_FIDO2, hm, 32, &f };
+        CHECK(luks2_load(&io, 0, &l, NULL) == LUKS2_OK && luks2_add(l, vk, &r, NULL, NULL) == LUKS2_OK && luks2_add(l, vk, &fk, NULL, NULL) == LUKS2_OK);
+        memcpy(was, d.b, DISK);
+        d.record = 1; d.nops = 0;
+        CHECK(luks2_twin(l, &tio, 65536 - 4096, &n) == LUKS2_EINVAL && luks2_twin(l, &tio, 0, &n) == LUKS2_EINVAL);
+        CHECK(luks2_twin(l, &tio, 50ull << 30, &n) == LUKS2_OK && n);
+        CHECK(!memcmp(was, d.b, DISK) && d.nops == 0);
+        luks2_info(n, &i);
+        L2Info o;
+        luks2_info(l, &o);
+        CHECK(i.max == 50ull << 30 && o.max == max && !strcmp(i.uuid, o.uuid) && i.nslots == 3 && i.nslots == o.nslots && !i.one_copy);
+        const L2Key *each[] = { &b, &r, &fk };
+        for (int k = 0; k < 3; k++) CHECK(luks2_open(n, each[k], -1, got, NULL) == LUKS2_OK && !memcmp(got, vk, 64));
+        CHECK(luks2_remove(n, 1) == LUKS2_OK && luks2_open(l, &b, -1, got, NULL) == LUKS2_OK);         /* a way taken from one stays in the other */
+        luks2_free(n); luks2_free(l);
+        free(was);
+        disk_free(&t);
+    }
     /* what somebody writes there never keeps it from being read, and is never taken for a maximum when it can't be one */
     CHECK(edited(&d, "\"max\":\"107374182400\"", "\"max\":\"107374182401\"") == 0);
     CHECK(edited(&d, "\"max\":\"107374182401\"", "\"max\":\"-07374182400\"") == 0);
@@ -819,6 +849,13 @@ static int tool(int argc, char **argv) {
             int s = -1;
             if (!(r = luks2_open(l, &k, -1, vk, NULL))) r = luks2_add(l, vk, &n, &kdf, &s);
             if (!r) printf("slot %d\n", s);
+        } else if (!strcmp(cmd, "twin") && argc == 5) {
+            L2Io to;
+            L2 *t = NULL;
+            int f2 = open(argv[3], O_RDWR);
+            if (f2 < 0 || luks2_io_fd(&to, f2)) { perror(argv[3]); return 2; }
+            r = luks2_twin(l, &to, strtoull(argv[4], NULL, 10), &t);
+            luks2_free(t);
         } else if (!strcmp(cmd, "max")) {
             luks2_info(l, &inf);
             printf("max %llu length %llu\n", (unsigned long long)inf.max, (unsigned long long)inf.data_len);

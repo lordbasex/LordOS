@@ -52,8 +52,9 @@ uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t ava
     /* room ahead: it takes nothing on a disk that keeps holes, and is cut off when it closes; on a stick every byte of it is written */
     uint64_t ahead = holes ? 2 * GB : 256 * MB, low = holes ? 1536 * MB : 96 * MB;
     if (holes && SAFE_CUT_ON && used / 4 > ahead) ahead = used / 4 < 64 * GB ? used / 4 : 64 * GB, low = ahead / 2;
-    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured): room for twice that */
-    if (holes && rate * 20 > ahead) ahead = rate * 20 < 64 * GB ? rate * 20 : 64 * GB, low = ahead * 3 / 4;
+    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured). Not more than that, and not for a moment's writing: it
+     * puts new folders anywhere in the space it has, and where the last one is, the cut at closing ends. For a sudden one there is the pause (SAFE_GROW_LOW) */
+    if (holes && rate * 12 > ahead) ahead = rate * 12 < 8 * GB ? rate * 12 : 8 * GB, low = ahead * 3 / 4;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
     if (files < FILES_LOW && to < len + 512 * MB) to = len + 512 * MB;
@@ -141,7 +142,7 @@ static void *follow(void *arg) {
     Grow *x = arg;
     uint64_t io = 0, was = 0;
     double again = 0, written = 0, at = 0;
-    uint64_t before = 0, rate = 0;
+    uint64_t before = 0, rate = 0, last = 0;
     pthread_mutex_lock(&mu);
     while (!x->gone) {
         const SafeOpen s = x->s;
@@ -152,10 +153,14 @@ static void *follow(void *arg) {
         int known = !stop && !safegrow_inside(s.mount, &used, &avail, &files);
         if (!safelist_io(&s, &io) && io != was) { was = io; written = clock_ms(); }
         if (known) {
-            /* the fastest it has been in the last seconds, forgotten little by little */
+            /* second by second; what it has kept up in the last two whole ones */
             const double t = clock_ms(), ms = t - at;
-            if (at > 0 && ms >= 1) { uint64_t r = used > before ? (uint64_t)((double)(used - before) * 1000 / ms) : 0; rate = r > rate ? r : (uint64_t)((double)rate * (ms < 10000 ? 1 - ms / 10000 : 0)); }
-            at = t; before = used;
+            if (!at) at = t, before = used;
+            else if (ms >= 1000) {
+                uint64_t r = used > before ? (uint64_t)((double)(used - before) * 1000 / ms) : 0;
+                rate = r < last ? r : last;
+                last = r; at = t; before = used;
+            }
         }
         uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rate, x->holes) : len, room = 0;
         if (to > len && !x->holes && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);

@@ -1,0 +1,99 @@
+/* safe_copy_test.c — what "Make it smaller" copies and compares (src/safe/safecopy.c), on ordinary folders: every kind of thing, each difference found, what can't be read,
+ * a full disk, and being stopped. */
+#include "safe/safecopy.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <sys/xattr.h>
+#include <unistd.h>
+
+static int fails, total;
+#define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+static char dir[64];
+static const char *P(const char *f, ...) { static char b[4][1200]; static int k; char *o = b[k++ & 3]; int n = snprintf(o, 1200, "%s/", dir); va_list ap; va_start(ap, f); vsnprintf(o + n, 1200 - (size_t)n, f, ap); va_end(ap); return o; }
+static void put(const char *name, const char *text) { int fd = open(P("a/%s", name), O_WRONLY | O_CREAT | O_TRUNC, 0644); if (fd < 0 || write(fd, text, strlen(text)) != (ssize_t)strlen(text) || close(fd)) abort(); }
+static uint64_t steps;
+static void on_step(void *ud, uint64_t n) { (void)ud; steps += n; }
+static int sh(const char *f, ...) { char c[4000], k[3000]; va_list ap; va_start(ap, f); vsnprintf(k, sizeof k, f, ap); va_end(ap); snprintf(c, sizeof c, "cd %s && %s", dir, k); return system(c); }
+static void again(void) { if (sh("chmod -R u+rwX b 2>/dev/null; find b -mindepth 1 -delete")) abort(); }
+
+int main(void) {
+    snprintf(dir, sizeof dir, "/var/tmp/lordos-safecopy-XXXXXX");
+    if (!mkdtemp(dir) || sh("mkdir a b")) return 1;
+    SafeCopy c = { .step = on_step };
+    check(!safecopy_all(P("a"), P("b"), &c) && !safecopy_same(P("a"), P("b"), &c) && !c.items, "an empty one");
+
+    /* everything a person has in a folder */
+    put("letter.txt", "the letter"); put("empty", ""); put(".hidden", "x"); put("Año nuevo \xf0\x9f\x8e\x89.txt", "y"); put("new\nline", "z"); put("-rf", "w");
+    if (sh("mkdir -p a/deep/$(printf 'd/%%.0s' $(seq 60)) a/closed a/lost+found && echo in > a/deep/d/d/in.txt && ln -s letter.txt a/link && ln -s /nowhere/at/all a/broken && ln -s ../../etc a/out"
+           " && ln a/letter.txt a/deep/again.txt && ln a/letter.txt a/third && mkfifo a/pipe && chmod 4751 a/empty && chmod 0400 a/.hidden && echo k > a/closed/k && chmod 0500 a/closed && chmod 1777 a/deep"
+           " && dd if=/dev/urandom of=a/big bs=1M count=5 2>/dev/null && dd if=/dev/urandom of=a/holes bs=64k count=1 seek=800 2>/dev/null && truncate -s 90M a/holes && truncate -s 3M a/allhole"
+           " && touch -d '1999-12-31 23:59:58.123456789' a/letter.txt && touch -h -d '2001-02-03' a/link && touch -d '1980-01-01 00:00:01.5' a/deep")) return 1;
+    int marks = !setxattr(P("a/big"), "user.lordos.origin", "http://x", 8, 0);
+    char large[3000];
+    memset(large, 'q', sizeof large);
+    if (marks) { setxattr(P("a/deep"), "user.tag", "red", 3, 0); setxattr(P("a/empty"), "user.large", large, sizeof large, 0); }
+    struct sockaddr_un su = { .sun_family = AF_UNIX };
+    snprintf(su.sun_path, sizeof su.sun_path, "%s/a/sock", dir);
+    int s = socket(AF_UNIX, SOCK_STREAM, 0);
+    check(!bind(s, (struct sockaddr *)&su, sizeof su), "a socket");
+    check(!safecopy_count(P("a"), &c) && c.bytes > (90u << 20) + (5u << 20) && c.bytes < 110u << 20, "%llu bytes, %ld", (unsigned long long)c.bytes, c.items);
+    long items = c.items;
+    steps = 0;
+    int r = safecopy_all(P("a"), P("b"), &c);
+    check(!r && c.items == items && steps < 8u << 20, "%d %s: %s; %llu written", r, c.where, strerror(c.err), (unsigned long long)steps);
+    r = safecopy_same(P("a"), P("b"), &c);
+    check(!r && c.items == items, "%d %s", r, c.where);
+    struct stat x, y;
+    check(!stat(P("b/holes"), &x) && x.st_size == 90 << 20 && x.st_blocks * 512 < 8 << 20, "its holes stay: %lld", (long long)x.st_blocks * 512);
+    check(!stat(P("b/letter.txt"), &x) && !stat(P("b/deep/again.txt"), &y) && x.st_ino == y.st_ino && x.st_nlink == 3, "one file with three names");
+    check(!lstat(P("b/link"), &x) && S_ISLNK(x.st_mode) && x.st_mtim.tv_sec < 981200000 && lstat(P("b/sock"), &y), "links as links; no socket");
+    check(!stat(P("b/empty"), &x) && (x.st_mode & 07777) == 04751 && !stat(P("b/closed"), &x) && (x.st_mode & 07777) == 0500, "modes");
+    char v[64] = "";
+    if (marks) check(getxattr(P("b/big"), "user.lordos.origin", v, sizeof v) == 8 && getxattr(P("b/empty"), "user.large", NULL, 0) == 3000, "marks"); else puts("safe-copy-test: skipped: marks, this disk has none");
+    /* the same by a program that isn't ours */
+    check(!sh("diff -r --no-dereference a/deep b/deep && cmp a/big b/big && cmp a/holes b/holes && [ \"$(cd a && find . ! -type s -printf '%%P %%m %%T@ %%y %%l %%n\\n' | sort | sed 's/^ .*//' | md5sum)\" = \"$(cd b && find . -printf '%%P %%m %%T@ %%y %%l %%n\\n' | sort | sed 's/^ .*//' | md5sum)\" ]") || geteuid() == 0, "find and diff agree");
+
+    /* every difference is found, and where */
+    static const struct { const char *cmd, *where; } diff[] = {
+        { "printf X | dd of=b/big bs=1 seek=4000000 conv=notrunc 2>/dev/null; touch -r a/big b/big", "big" }, { "touch b/big", "big" }, { "chmod 0600 b/letter.txt", "deep/again.txt" },
+        { "rm b/link; ln -s letter.txx b/link; touch -h -r a/link b/link", "link" }, { "rm b/pipe", "pipe" }, { "touch b/deep/d/more; touch -r a/deep/d b/deep/d", "deep/d" }, { "touch b/one-more", "" },
+        { "rm b/third; cp -p b/letter.txt b/third", NULL }, { "truncate -s 89M b/holes; touch -r a/holes b/holes", "holes" }, { "chmod 700 b/closed; echo l > b/closed/k; touch -r a/closed/k b/closed/k; touch -r a/closed b/closed; chmod 500 b/closed", "closed/k" },
+        { "rm b/empty; mkdir b/empty", "empty" }, { "mv b/letter.txt b/letter2.txt", NULL } };
+    for (size_t i = 0; i < sizeof diff / sizeof *diff; i++) {
+        again();
+        if (safecopy_all(P("a"), P("b"), &c) || sh("%s", diff[i].cmd)) { check(0, "%zu: %s", i, c.where); continue; }
+        r = safecopy_same(P("a"), P("b"), &c);
+        check(r == SAFECOPY_DIFFERS && (!diff[i].where || !strcmp(c.where, diff[i].where)), "%s: %d at '%s'", diff[i].cmd, r, c.where);
+    }
+    if (marks) {
+        again(); check(!safecopy_all(P("a"), P("b"), &c), "again"); setxattr(P("b/big"), "user.lordos.origin", "http://y", 8, 0); check(safecopy_same(P("a"), P("b"), &c) == SAFECOPY_DIFFERS, "a mark");
+        setxattr(P("b/big"), "user.lordos.origin", "http://x", 8, 0); setxattr(P("b/big"), "user.more", "1", 1, 0); check(safecopy_same(P("a"), P("b"), &c) == SAFECOPY_DIFFERS && !strcmp(c.where, "big"), "one mark more: %s", c.where);
+    }
+    /* what can't be read or copied is said, and by its name */
+    if (geteuid()) {
+        again(); chmod(P("a/big"), 0); r = safecopy_all(P("a"), P("b"), &c); check(r == SAFECOPY_READ && c.err == EACCES && !strcmp(c.where, "big"), "%d %s", r, c.where); chmod(P("a/big"), 0644);
+        again(); chmod(P("a/deep"), 0); r = safecopy_count(P("a"), &c); check(r == SAFECOPY_READ && !strcmp(c.where, "deep"), "%d %s", r, c.where); chmod(P("a/deep"), 01777);
+        if (sh("touch -d '1980-01-01 00:00:01.5' a/deep")) return 1;
+        again(); chmod(P("b"), 0500); r = safecopy_all(P("a"), P("b"), &c); check(r == SAFECOPY_WRITE, "%d", r); chmod(P("b"), 0700);
+    }
+    /* something is there already: never over it */
+    again(); if (sh("echo mine > b/letter.txt")) return 1;
+    r = safecopy_all(P("a"), P("b"), &c); check(r == SAFECOPY_WRITE && c.err == EEXIST && !sh("grep -q mine b/letter.txt"), "%d %s", r, c.where);
+    /* stopped */
+    int halt = 1;
+    again(); c.stop = &halt; check(safecopy_all(P("a"), P("b"), &c) == SAFECOPY_STOPPED && safecopy_same(P("a"), P("b"), &c) == SAFECOPY_STOPPED, "stopped");
+    c.stop = NULL;
+    check(safecopy_all(P("none"), P("b"), &c) == SAFECOPY_READ, "no folder");
+    close(s);
+    if (sh("chmod -R u+rwX a b; find . -mindepth 1 -delete") || rmdir(dir)) printf("(left in %s)\n", dir);
+    printf("safe-copy-test: %d checks, %d failed\n", total, fails);
+    return fails != 0;
+}

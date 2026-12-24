@@ -154,6 +154,10 @@ int luks2_create(const L2Io *io, uint32_t sector_size, const L2Key *k, const L2K
 #define L2_GROW_MAX (1ull << 46)               /* 64 TiB */
 int luks2_create_growing(const L2Io *io, uint32_t sector_size, uint64_t max, const L2Key *k, const L2Kdf *kdf, uint8_t vk[L2_VK_LEN], L2 **out);
 
+/* The same header in another new file, for a copy of the safe: every way opens both, with the same volume key and the same id. max: as above, for the new one. The
+ * other file is only read. LUKS2_EUNSUP when its data doesn't start where ours does (made by another program): there is nowhere to put its slots */
+int luks2_twin(const L2 *l, const L2Io *to, uint64_t max, L2 **out);
+
 /* Changes. Each one leaves, at every moment, a file that opens with the ways it had before or with
  * the new ones: slot areas are written before the header that names them, and the two copies of the
  * header one after the other. After an error, load again before trying another change.

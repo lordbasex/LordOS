@@ -48,6 +48,7 @@ static void wake(void) { __atomic_store_n(&woken, 1, __ATOMIC_RELEASE); }
 /* the main loop: root makes it as large as its file is */
 static char file[300];
 static uint64_t file_len(void) { struct stat st; return stat(file, &st) ? 0 : (uint64_t)st.st_size; }
+static int taken;
 static void turn(void) {
     if (!__atomic_exchange_n(&woken, 0, __ATOMIC_ACQ_REL)) { usleep(1000); return; }
     int was = asked;
@@ -63,7 +64,7 @@ static void turn(void) {
     if (n > inside_len) inside_len = n;
     snprintf(t, sizeof t, "%llu", (unsigned long long)inside_len);
     pthread_mutex_unlock(&mu);
-    check(safegrow_reply(last_id, "LOG", "frozen") && safegrow_reply(last_id, "OK", t), "ours");
+    if (safegrow_reply(last_id, "LOG", "frozen")) taken += safegrow_reply(last_id, "OK", t);       /* (one that closed meanwhile has nobody to answer to) */
 }
 #define UNTIL(c) do { for (double e_ = now_ms() + 5000; !(c) && now_ms() < e_;) turn(); } while (0)
 static void pump(int ms) { for (double e = now_ms() + ms; now_ms() < e;) turn(); }
@@ -102,7 +103,7 @@ int main(void) {
     check(safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) == 304 * MB, "on a stick, 256 MB ahead: %llu", (unsigned long long)safegrow_target(128 * MB, 3 * GB, 36 * MB, 92 * MB, 30000, 0, 0, 0) / MB);
     check(safegrow_target(256 * MB, 3 * GB, 36 * MB, 200 * MB, 30000, 0, 0, 0) == 256 * MB, "and nothing while there is some");
 
-    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 450 * MB, 1) >= 23 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1) == 20 * GB, "filled fast: twenty seconds of it ahead");
+    check(safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 600 * MB, 1) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 15 * GB, 5 * GB, 1000000, 0, 0, 1) == 20 * GB, "filled fast: twelve seconds of it ahead");
 
     char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
     if (!mkdtemp(dir)) return 1;
@@ -239,6 +240,7 @@ int main(void) {
         used = inside_len = 128 * MB; is_open = 1; asked = 0; safegrow_look(); pump(400);
         check(!asked && file_len() == OFF + 128 * MB && !safegrow_more("/media/ana/Papers"), "%d: left alone", k);
     }
+    check(taken > 10, "root's answers are taken: %d", taken);
     unlink(file); rmdir(dir);
     printf("safe-grow-test: %d checks, %d failed\n", total, fails);
     return fails != 0;

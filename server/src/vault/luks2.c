@@ -1057,6 +1057,67 @@ int luks2_create_growing(const L2Io *io, uint32_t sector_size, uint64_t max, con
     return LUKS2_OK;
 }
 
+int luks2_twin(const L2 *l, const L2Io *to, uint64_t max, L2 **out) {
+    *out = NULL;
+    if (l->data_off != L2_DATA_OFF || 2 * l->hsize + l->ksize > L2_DATA_OFF) return LUKS2_EUNSUP;
+    if (to->size < L2_DATA_OFF + 4096 || to->size % 4096 || !max || max % 4096 || max > L2_GROW_MAX || max < to->size - L2_DATA_OFF) return LUKS2_EINVAL;
+    const Vj *j = &l->j;
+    /* its text, with our token for the new size: a number no token of it has */
+    VjB b;
+    char m[24], no[12];
+    uint64_t v;
+    uint32_t used = 0;
+    vb_init(&b);
+    vb_open(&b, '{');
+    for (int k = 1; k < j->t[0].next; k = j->t[k + 1].next) {
+        raw_key(&b, j, k);
+        if (!is(j, k, "tokens")) { raw(&b, j, k + 1); continue; }
+        vb_open(&b, '{');
+        for (int t = k + 2; t < j->t[k + 1].next; t = j->t[t + 1].next) {
+            if (is(j, get(j, t + 1, "type", VJ_STR), "lordos-safe")) continue;
+            if (!num(j, t, L2_MAX_TOKENS - 1, &v)) used |= 1u << v;
+            raw_key(&b, j, t); raw(&b, j, t + 1);
+        }
+        int n = 0;
+        while (n < L2_MAX_TOKENS - 1 && used >> n & 1) n++;
+        if (used >> n & 1) { vb_free(&b); return LUKS2_EFULL; }
+        snprintf(no, sizeof no, "%d", n);
+        vb_sep(&b); vb_str(&b, no); vb_raw(&b, ":{\"type\":\"lordos-safe\",\"keyslots\":[],\"max\":\"");
+        snprintf(m, sizeof m, "%llu", (unsigned long long)max); vb_raw(&b, m); vb_raw(&b, "\"}");
+        vb_close(&b, '}');
+    }
+    vb_close(&b, '}');
+    int r = b.oom ? LUKS2_ENOMEM : b.n >= l->hsize - BIN ? LUKS2_EFULL : zero_range(to, 0, L2_DATA_OFF);
+    /* the slots, and only then the header that names them */
+    uint8_t *p = r ? NULL : malloc(1 << 20);
+    if (!r && !p) r = LUKS2_ENOMEM;
+    for (uint64_t at = 2 * l->hsize, end = at + l->ksize; !r && at < end;) {
+        size_t n = end - at < (1 << 20) ? (size_t)(end - at) : 1 << 20;
+        if (l->io.read(l->io.ctx, at, p, n) || to->write(to->ctx, at, p, n)) r = LUKS2_EIO;
+        at += n;
+    }
+    free(p);
+    if (!r && to->sync(to->ctx)) r = LUKS2_EIO;
+    L2 *n = r ? NULL : calloc(1, sizeof *n);
+    if (!r && !n) r = LUKS2_ENOMEM;
+    if (!r) {
+        *n = *l;
+        n->j = (Vj){ 0 };
+        n->io = *to;
+        n->jlen = b.n;
+        n->seq = 1;
+        n->json = malloc(b.n + 1);
+        if (!n->json) r = LUKS2_ENOMEM;
+        else {
+            memcpy(n->json, b.p, b.n + 1);
+            if (!(r = parse_json(n, NULL)) && !(r = write_copy(n, 0))) r = write_copy(n, 1);
+        }
+        luks2_free(n);
+    }
+    vb_free(&b);
+    return r ? r : luks2_load(to, l->argon_kib, out, NULL);       /* read back from the file: what is given is what is there */
+}
+
 /* ================= what it says ================= */
 
 void luks2_info(const L2 *l, L2Info *i) {
