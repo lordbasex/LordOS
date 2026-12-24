@@ -25,7 +25,4 @@ int safecopy_count(const char *from, SafeCopy *c);                    /* bytes a
 int safecopy_all(const char *from, const char *to, SafeCopy *c);      /* on the disk when it returns */
 int safecopy_same(const char *a, const char *b, SafeCopy *c);         /* b is read from its disk and not from memory */
 
-/* the files under dir, which came out of a damaged safe: the person's, with plain permissions. How many there are */
-long safecopy_plain(const char *dir);
-
 #endif

@@ -5,6 +5,7 @@
 #include "safe.h"
 #include "safeconf.h"
 #include "safecopy.h"
+#include "saferescue.h"
 #include "safegrow.h"
 #include "safelist.h"
 #include "safewait.h"
@@ -66,7 +67,9 @@ typedef struct {
     char path[PATH_MAX], real[PATH_MAX];    /* as it was asked for; where it really is */
     double size;
     int password, key, keep, slot;
-    int cloud;                              /* rescue: the person said yes to a folder that isn't only on this computer */
+    int cloud, unknown;                     /* rescue: the person said yes to a folder that isn't only on this computer, or that may be shared */
+    int by_person;                          /* they pressed Cancel: not a sleep, a lock or a sign-out */
+    char *shares; size_t nshares;           /* rescue: what root said of the folders shared on the network, a line each */
     int closer; double close_at;            /* rescue: root was asked to end it, and when to ask again (main thread) */
     char way[12], label[64];
     char *req;                              /* the request for lord-vault: locked memory, wiped as soon as it is sent */
@@ -521,20 +524,55 @@ out:
 
 /* Its files into a new folder, without opening it: nothing is mounted, and root and debugfs do the reading (disk/safe_admin.c). What comes out is the person's, with plain permissions,
  * whatever the damaged one said about them */
+/* Is it in a folder that this person shares on the network? NULL it isn't; else "shared", or "share-unknown": root doesn't say it to who isn't an administrator. Asked of root, with the path as it
+ * really is: a link to a shared folder is that folder. (Somebody else's share is of a folder of theirs, and this one is made where only this person writes) */
+static const char *share_of(Op *o, const char *real) {
+    if (access("/usr/sbin/smbd", X_OK)) return NULL;
+    const char *why = ask_root(o, "fileshare-status", "", -1, NULL, 0);
+    pthread_mutex_lock(&mu);
+    char *t = o->shares;
+    o->shares = NULL; o->nshares = 0;
+    pthread_mutex_unlock(&mu);
+    int known = 0, hit = 0;
+    for (char *save = NULL, *l = t && !why ? strtok_r(t, "\n", &save) : NULL; l; l = strtok_r(NULL, "\n", &save)) {
+        JDoc d;
+        char *j = strchr(l, ' '), there[PATH_MAX];
+        if (!j || json_parse(j + 1, strlen(j + 1), &d, NULL, 0)) { known = 0; hit = 0; break; }
+        if (!strncmp(l, "fileshare ", 10)) known = !json_bool(d.root, "broken", 1);
+        const char *p = strncmp(l, "share ", 6) ? NULL : json_str(d.root, "path");
+        if (p) {
+            if (!realpath(p, there)) snprintf(there, sizeof there, "%s", p);
+            const size_t n = strlen(there);
+            hit |= !strncmp(real, there, n) && (real[n] == '/' || !real[n] || (n && there[n - 1] == '/'));
+        }
+        json_free(&d);
+    }
+    free(t);
+    return hit ? "shared" : known ? NULL : "share-unknown";
+}
 static void do_rescue(Op *o) {
     char real[PATH_MAX], said[128] = "", how[16] = "", *json = NULL;
     const char *why = NULL;
     struct stat st;
     SafeOpen *is = malloc(sizeof *is);
-    int fd = open_file(o, O_RDONLY, &o->sid, &st, &why), p[2] = { -1, -1 }, made = 0;
+    int fd = open_file(o, O_RDONLY, &o->sid, &st, &why), p[2] = { -1, -1 }, made = 0, df = -1;
+    char name[NAME_MAX + 1];
+    struct stat ds;
     long unread = 0, files = 0;
     unsigned long long bytes = 0;
     if (fd < 0) goto out;
     if (!is || safelist_find(&o->sid, is)) { why = is ? "in-use" : "failed"; goto out; }
     if (strpbrk(o->to, "\n\r") || fsops_resolve_target(o->to, real, sizeof real, NULL, 0, NULL) || safelist_inside(real)) { why = "place"; goto out; }
     if (!o->cloud && fsops_remote_path(real)) { why = "cloud"; goto out; }
+    if ((why = share_of(o, real)) && (strcmp(why, "share-unknown") || !o->unknown)) goto out;
+    why = NULL;
+    if (cancelled(o)) { why = "cancelled"; goto out; }
     if (mkdir(real, 0700)) { why = errno == EEXIST ? "exists" : errno == ENOSPC || errno == EDQUOT ? "space" : "place"; goto out; }
     made = 1;
+    /* written down before there is anything in it. Without that nothing comes out: a sign-out in the middle would leave it there, unencrypted, and nobody would say so */
+    snprintf(name, sizeof name, "%.*s", (int)(strlen(strrchr(o->path, '/') + 1) - 5), strrchr(o->path, '/') + 1);
+    df = open(real, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (df < 0 || fstat(df, &ds) || ds.st_uid != getuid() || saferescue_add(real, name, &ds)) { why = "failed"; goto out; }
     if (pipe2(p, O_CLOEXEC)) { why = "failed"; goto out; }
     pthread_mutex_lock(&mu);
     o->pair[0] = o->sid;                                        /* it isn't one that is open, for whoever lists them */
@@ -546,8 +584,20 @@ static void do_rescue(Op *o) {
     why = root_rescue(o, real, k, said, sizeof said);
     if (why && !strcmp(why, "check")) why = "norescue";
     if (!why && sscanf(said, "%ld %llu %15s", &unread, &bytes, how) != 3) why = "failed";
-    files = safecopy_plain(real);
+    /* Cancel: what this made goes with it. Any other end keeps what was saved, and it is told */
+    pthread_mutex_lock(&mu);
+    const int person = o->by_person;
+    pthread_mutex_unlock(&mu);
+    if (person) {
+        int e = saferescue_delete(real);
+        if (!e) { made = 0; why = "cancelled"; goto out; }
+        fprintf(stderr, "safes: what had come out of a damaged one couldn't be deleted: %s\n", strerror(-e));
+        snprintf(how, sizeof how, "left");
+        why = NULL;
+    }
+    files = saferescue_plain(df);
     if (!why && !files) why = !strcmp(how, "stopped") ? "cancelled" : !strcmp(how, "space") ? "space" : "norescue";
+    if (files && why) { snprintf(how, sizeof how, "died"); why = NULL; }     /* something is there: that is what has to be said */
     if (!why) {
         char *q = NULL;
         quoted(&q, o->to);
@@ -555,7 +605,8 @@ static void do_rescue(Op *o) {
         free(q);
     }
 out:
-    if (made && !files) rmdir(real);                            /* only while it is empty */
+    if (made && !files && !saferescue_empty(df) && !rmdir(real)) saferescue_forget(real);      /* nothing but empty folders came out */
+    if (df >= 0) close(df);
     if (fd >= 0) close(fd);
     for (int i = 0; i < 2; i++) if (p[i] >= 0) close(p[i]);
     free(is);
@@ -649,6 +700,7 @@ static void *op_thread(void *arg) {
     case SAFE_CLOSE: do_close(o); break;
     case SAFE_SHRINK: do_shrink(o); break;
     case SAFE_RESCUE: do_rescue(o); break;
+    case SAFE_DROP: { int e = saferescue_delete(o->path); finish(o, !e ? NULL : e == -ENOENT || e == -ESTALE ? "missing" : "failed", NULL); break; }
     default: do_change(o); break;
     }
     return NULL;
@@ -733,7 +785,7 @@ static int add_secret(Op *o, const SafeSecret *s) {
 
 static int build(Op *o, const SafeReq *r) {
     static const char *const verb[] = { "", "safe-info", "safe-create", "safe-open", "", "safe-add", "safe-remove", "safe-recovery", "safe-twin", "safe-open" };
-    if (o->no || r->what == SAFE_CLOSE) return 0;
+    if (o->no || r->what == SAFE_CLOSE || r->what == SAFE_DROP) return 0;
     o->req = mmap(NULL, REQ_CAP, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (o->req == MAP_FAILED) { o->req = NULL; return -1; }
     if (mlock(o->req, REQ_CAP)) { /* the limit is reached: it is wiped as soon as it is sent all the same */ }
@@ -769,7 +821,7 @@ static int begin(const SafeReq *r, const char *why, int silent, const SafeId *si
     if (next_id > 1 << 30) next_id = 1;
     o->what = r->what; o->size = r->size; o->password = r->password; o->keep = r->keep && r->password;
     o->key = r->what == SAFE_ADD ? r->way && !strcmp(r->way, "key") : r->key;
-    o->no = r->no; o->silent = silent; o->cloud = r->cloud;
+    o->no = r->no; o->silent = silent; o->cloud = r->cloud; o->unknown = r->unknown;
     if (sid && r->what == SAFE_INFO) o->whose = *sid;
     else if (sid) o->sid = *sid;
     else if (r->what == SAFE_CLOSE) { const Known *k = open_at(r->path); if (k) o->whose = k->id; }
@@ -814,6 +866,12 @@ static void end_rescue(Op *o, double now) {
     o->close_at = now + 1000;
 }
 
+int safe_cancel_person(int id) {
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < OPS_MAX; i++) if (ops[i].used && ops[i].id == id) ops[i].by_person = 1;
+    pthread_mutex_unlock(&mu);
+    return safe_cancel(id);
+}
 int safe_cancel(int id) {
     for (int i = 0; i < OPS_MAX; i++) {
         Op *o = &ops[i];
@@ -1031,7 +1089,7 @@ static void ended(Op *o, const char *what, char *json) {
             else if (!gone && (!k || !k->told)) { if (k) k->told = 1; tell("left", o->path, o->why, json); }
         }
     }
-    if (ok && !o->silent && !LONG(o)) json = mine = done_json(o);
+    if (ok && !o->silent && !LONG(o) && o->what != SAFE_DROP) json = mine = done_json(o);
     if (!o->silent) say(o->id, held ? "error" : what, json);
     if (mine) { explicit_bzero(mine, strlen(mine)); free(mine); }
     const SafeId sid = o->sid, sid2 = o->was[1];              /* (the other one of a smaller copy) */
@@ -1092,6 +1150,14 @@ int safe_admin_reply(int id, const char *kind, const char *text) {
         if (o->used && o->closer == id) return 1;
         if (!o->used || o->admin != id) continue;
         if (strcmp(kind, "OK") && strcmp(kind, "ERR")) {
+            if (o->what == SAFE_RESCUE && (!strncmp(text, "fileshare ", 10) || !strncmp(text, "share ", 6))) {
+                const size_t l = strlen(text);
+                pthread_mutex_lock(&mu);
+                char *p = o->nshares + l + 2 < 4 << 20 ? realloc(o->shares, o->nshares + l + 2) : NULL;
+                if (p) { memcpy(p + o->nshares, text, l); memcpy(p + o->nshares + l, "\n", 2); o->shares = p; o->nshares += l + 1; }
+                pthread_mutex_unlock(&mu);
+                return 1;
+            }
             unsigned long long n;
             char j[80];
             if (o->what == SAFE_RESCUE && !o->silent && sscanf(text, "rescued %llu", &n) == 1) { snprintf(j, sizeof j, "{\"part\":\"rescue\",\"done\":%llu,\"total\":0}", n); say(o->id, "progress", j); }

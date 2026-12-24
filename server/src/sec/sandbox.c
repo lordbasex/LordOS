@@ -1529,6 +1529,7 @@ int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]) {
     if (setgroups(1, &g) || setresgid(g, g, g) || setresuid(to, to, to)) return -1;
     uid_t ru, eu, su;
     if (getresuid(&ru, &eu, &su) || ru != to || eu != to || su != to) return -1;
+    if (cfg->out_uid > 0 && (prctl(PR_SET_PDEATHSIG, SIGKILL, 0, 0, 0) || getppid() != cfg->parent)) return -1;
     if (apply_nopriv() || drop_caps()) return -1;
     /* every capability really gone (setresuid to non-root clears them; checked, not assumed) */
     struct __user_cap_header_struct hdr = { 0x20080522, 0 };

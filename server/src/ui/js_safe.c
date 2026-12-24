@@ -11,6 +11,7 @@
 #include "js_err.h"
 #include "../hands/hands.h"
 #include "../safe/safe.h"
+#include "../safe/saferescue.h"
 #include "../safe/safelist.h"
 #include "../safe/safewait.h"
 #include "../sec/brokersafe.h"
@@ -89,11 +90,12 @@ static const struct { int what; const char *json[6], *fields[8]; int nargs; } CA
     [SAFE_CREATE] = { SAFE_CREATE, { "size", "password", "key", "keep", NULL }, { "password", "repeat", "pin", NULL }, 3 },
     [SAFE_OPEN] = { SAFE_OPEN, { "way", NULL }, { "password", "recovery", "pin", NULL }, 3 },
     [SAFE_CLOSE] = { SAFE_CLOSE, { NULL }, { NULL }, 1 },
+    [SAFE_DROP] = { SAFE_DROP, { NULL }, { NULL }, 1 },
     [SAFE_ADD] = { SAFE_ADD, { "kind", "label", "proof", NULL }, { "password", "repeat", "pin", PROOFS, NULL }, 3 },
     [SAFE_REMOVE] = { SAFE_REMOVE, { "id", "proof", NULL }, { PROOFS, NULL }, 3 },
     [SAFE_NEWRECOVERY] = { SAFE_NEWRECOVERY, { "proof", NULL }, { PROOFS, NULL }, 3 },
     [SAFE_SHRINK] = { SAFE_SHRINK, { "way", "to", NULL }, { "password", "recovery", "pin", NULL }, 3 },
-    [SAFE_RESCUE] = { SAFE_RESCUE, { "way", "to", "cloud", NULL }, { "password", "recovery", "pin", NULL }, 3 },
+    [SAFE_RESCUE] = { SAFE_RESCUE, { "way", "to", "cloud", "unknown", NULL }, { "password", "recovery", "pin", NULL }, 3 },
 };
 
 /* the person's own call? An agent's is refused at every level (docs/HANDS.md) */
@@ -141,6 +143,7 @@ static JSValue f_call(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
         k.r.key = bool_of(c, a, "key");
         k.r.keep = bool_of(c, a, "keep");
         k.r.cloud = bool_of(c, a, "cloud");
+        k.r.unknown = bool_of(c, a, "unknown");
         if (what == SAFE_CREATE && !k.r.password && !k.r.key) bad = 1;
     }
     JS_FreeValue(c, a);
@@ -166,6 +169,21 @@ static JSValue f_list(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return v;
 }
 
+/* what came out of damaged safes and the person hasn't said what to do with; and that they have, and it stays */
+static JSValue f_rescued(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    char *j = saferescue_json();
+    JSValue v = j ? JS_ParseJSON(c, j, strlen(j), "<safe>") : JS_NewArray(c);
+    free(j);
+    return v;
+}
+static JSValue f_keep_rescued(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (agents()) return js_throw_code(c, "hands.refused", NULL);
+    const char *p = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    if (p) { saferescue_forget(p); JS_FreeCString(c, p); }
+    return JS_UNDEFINED;
+}
 static JSValue f_was_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return JS_NewBool(c, safelist_was_open()); }
 static JSValue f_outside(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -202,7 +220,7 @@ static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     (void)t;
     int32_t id = 0;
     if (argc > 0) JS_ToInt32(c, &id, argv[0]);
-    return JS_NewBool(c, id > 0 && safe_cancel(id));
+    return JS_NewBool(c, id > 0 && safe_cancel_person(id));
 }
 
 static JSValue f_set_closing(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -246,6 +264,9 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_MAGIC_DEF("newRecovery", 3, f_call, SAFE_NEWRECOVERY),
     JS_CFUNC_MAGIC_DEF("shrink", 3, f_call, SAFE_SHRINK),
     JS_CFUNC_MAGIC_DEF("rescue", 3, f_call, SAFE_RESCUE),
+    JS_CFUNC_MAGIC_DEF("dropRescued", 1, f_call, SAFE_DROP),
+    JS_CFUNC_DEF("rescued", 0, f_rescued),
+    JS_CFUNC_DEF("keepRescued", 1, f_keep_rescued),
     JS_CFUNC_DEF("setClosing", 2, f_set_closing),
     JS_CFUNC_DEF("publish", 1, f_publish),
 };

@@ -251,6 +251,7 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
     if (rd < 0 || at < 0 || fstat(rd, &a) || fstat(at, &b) || !S_ISBLK(a.st_mode) || !S_ISBLK(b.st_mode) || a.st_rdev != b.st_rdev || ioctl(rd, BLKROGET, &ro) || !ro) goto out;
     if (fstat(out, &o) || !S_ISDIR(o.st_mode) || o.st_uid != uid) goto out;
     if (pipe2(pi, O_CLOEXEC) || pipe2(st, O_CLOEXEC)) goto out;
+    const pid_t helper = getpid();
     pid = fork();
     if (!pid) {
         /* 0 nothing, 1 and 2 the pipe, 3 the mapping, 4 the program, 5 the mapping's O_PATH, 6 the status pipe, 7 the new folder */
@@ -268,7 +269,7 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
         const struct rlimit f = { most, most };
         umask(077);
         if (chdir("/") || setrlimit(RLIMIT_FSIZE, &f)) _exit(127);
-        SandboxFsToolCfg cfg = { .bin_fd = 4, .dev_fd = 5, .disk_gid = g->gr_gid, .out_uid = uid, .out_fd = 7 };
+        SandboxFsToolCfg cfg = { .bin_fd = 4, .dev_fd = 5, .disk_gid = g->gr_gid, .out_uid = uid, .out_fd = 7, .parent = helper };
         sandbox_exec_fs_tool(&cfg, (char *const *)argv);
         char x = 'S';
         if (write(6, &x, 1) < 0) { /* the parent sees EOF and an exit code instead */ }
@@ -280,11 +281,16 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
     /* what it says: a line for each thing it couldn't read. The names in them are the person's, and go nowhere */
     char line[512], buf[4096];
     size_t ll = 0;
-    int over = 0, eof = 0;
+    int over = 0, eof = 0, status = 0;
     uint64_t got = 0, put = 0;
-    while (!eof) {
-        struct pollfd p = { pi[0], POLLIN, 0 };
-        int k = poll(&p, 1, 500);
+    /* until the process itself has ended: one that closes its output and goes on is still watched, and still stopped */
+    for (;;) {
+        siginfo_t ended = { 0 };
+        const int done = !waitid(P_PID, (id_t)pid, &ended, WEXITED | WNOHANG | WNOWAIT) && ended.si_pid == pid;
+        if (done && eof) break;
+        struct pollfd p = { eof ? -1 : pi[0], POLLIN, 0 };
+        int k = poll(&p, 1, done ? 0 : eof ? 50 : 500);
+        if (done && k <= 0) break;                             /* it left nothing more to be read */
         if (k > 0) {
             ssize_t r = read(pi[0], buf, sizeof buf);
             if (r <= 0 && !(r < 0 && errno == EINTR)) eof = 1;
@@ -300,14 +306,15 @@ int fstool_rescue(const char *part, int out, unsigned uid, uint64_t most, int (*
         struct timespec t;
         clock_gettime(CLOCK_MONOTONIC, &t);
         const int64_t now = (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-        if (over || (k > 0 && now - last < 500)) continue;
+        if (over) { kill(pid, SIGKILL); continue; }
+        if (now - last < 500) continue;
         last = now;
         io_of(pid, &got, &put);
         how->too_much = put > 2 * most + (1ull << 30) || got > 8 * most + (1ull << 30);
         how->stopped = step && step(ud, put);
         if (how->too_much || how->stopped || how->no_space) { kill(pid, SIGKILL); over = 1; }
     }
-    int status = 0;
+    io_of(pid, &got, &put);                                     /* all of it: it has ended, or is about to, and nobody has collected it yet */
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
     char x = 0;
     ssize_t sr;

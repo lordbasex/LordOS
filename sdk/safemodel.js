@@ -345,7 +345,7 @@ export const rescueFolder = (dir, words, taken) => { for (let i = 1; ; i++) { co
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.
 export const ERRORS = Object.freeze(['wrong', 'other-key', 'pin', 'pin-needed', 'pin-locked', 'no-key', 'no-touch', 'key-unsupported', 'vault-locked', 'not-kept', 'busy',
-  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
+  'not-safe', 'settings', 'exists', 'space', 'place', 'too-many', 'in-use', 'check', 'norescue', 'cloud', 'shared', 'share-unknown', 'last-way', 'mismatch', 'short', 'missing', 'unreadable', 'differs', 'failed']);
 export const SILENT = Object.freeze(['cancelled', 'refused']);
 export const errorCode = (code) => (ERRORS.includes(code) ? code : 'failed');
 export const errorKey = (code) => (!code || SILENT.includes(code) ? null : code === 'last-way' ? 'safes.ways.last' : `safes.err.${errorCode(code)}`);

@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 
-enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK, SAFE_RESCUE };
+enum { SAFE_INFO = 1, SAFE_CREATE, SAFE_OPEN, SAFE_CLOSE, SAFE_ADD, SAFE_REMOVE, SAFE_NEWRECOVERY, SAFE_SHRINK, SAFE_RESCUE, SAFE_DROP };
 /* two that take as long as a copy does, and stop when they are told to */
 #define LONG(o) ((o)->what == SAFE_SHRINK || (o)->what == SAFE_RESCUE)
 
@@ -21,7 +21,7 @@ typedef struct {
     double size;                            /* create */
     int password, key, keep;                /* create: which ways; keep: its password in Passwords */
     const char *to;                         /* shrink: the new file, beside it; rescue: the new folder */
-    int cloud;                              /* rescue: also into a folder of a cloud or of the network, where the files aren't encrypted */
+    int cloud, unknown;                     /* rescue: also into a folder of a cloud or of the network, or one that may be shared: the files aren't encrypted there */
     const char *way;                        /* open, shrink and rescue: password, key, recovery, passwords; add: password, key */
     const char *proof;                      /* add, remove, new recovery key: password, key, recovery */
     const char *label;                      /* add */
@@ -34,6 +34,7 @@ typedef struct {
 int    safe_start(void (*say)(int id, const char *what, const char *json));
 int    safe_request(const SafeReq *r);      /* its id, or 0 */
 int    safe_cancel(int id);
+int    safe_cancel_person(int id);          /* the person's own Cancel: a rescue then deletes what it had copied out */
 int    safe_set_closing(const char *path, int sleep, int lock, double idle);    /* 1 done: the safe has to be known (info, open) */
 char  *safe_list_json(void);                /* malloc: [{path, mount, readOnly}] */
 

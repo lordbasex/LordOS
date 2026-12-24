@@ -8,7 +8,6 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -282,23 +281,3 @@ static int run(const char *from, const char *to, SafeCopy *c, int what) {
 int safecopy_count(const char *from, SafeCopy *c) { return run(from, NULL, c, 0); }
 int safecopy_all(const char *from, const char *to, SafeCopy *c) { return run(from, to, c, 1); }
 int safecopy_same(const char *a, const char *b, SafeCopy *c) { return run(a, b, c, 2); }
-
-/* ---- what came out of a damaged one ---- */
-
-/* files only readable and writable by the person, folders theirs: no owner, permission or link of the damaged one's comes with them (sandbox.h makes none), but they were made in the group "disk" */
-static __thread long plain_files;
-static int plain(const char *path, const struct stat *st, int kind, struct FTW *f) {
-    (void)f;
-    if (kind == FTW_F && S_ISREG(st->st_mode)) plain_files++;
-    if (!S_ISREG(st->st_mode) && !S_ISDIR(st->st_mode)) return 0;
-    if (st->st_gid != getgid() && lchown(path, (uid_t)-1, getgid())) { /* a disk without owners */ }
-    if ((st->st_mode & 07777) != (S_ISDIR(st->st_mode) ? 0700 : 0600) && fchmodat(AT_FDCWD, path, S_ISDIR(st->st_mode) ? 0700 : 0600, 0)) { /* or without permissions */ }
-    return 0;
-}
-long safecopy_plain(const char *dir) {
-    char lost[PATH_MAX];
-    plain_files = 0;
-    if (nftw(dir, plain, 32, FTW_PHYS | FTW_MOUNT)) return plain_files;
-    if ((size_t)snprintf(lost, sizeof lost, "%s/lost+found", dir) < sizeof lost && rmdir(lost)) { /* there is something in it, or there is none */ }
-    return plain_files;
-}

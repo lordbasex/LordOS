@@ -115,6 +115,7 @@ typedef struct {
      * those, and a damaged image may hold names like ../../x */
     uid_t out_uid;
     int out_fd;
+    pid_t parent;           /* and it dies with this one: set after the change of user, which clears it */
 } SandboxFsToolCfg;
 int sandbox_exec_fs_tool(const SandboxFsToolCfg *cfg, char *const argv[]);
 

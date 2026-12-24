@@ -1,8 +1,10 @@
 /* safe_copy_test.c — what "Make it smaller" copies and compares (src/safe/safecopy.c), on ordinary folders: every kind of thing, each difference found, what can't be read,
  * a full disk, and being stopped. */
 #include "safe/safecopy.h"
+#include "safe/saferescue.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <pthread.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -17,6 +19,8 @@
 
 static int fails, total;
 #define check(ok, ...) do { total++; if (!(ok)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+const char *fsops_home(void);
+const char *fsops_home(void) { return "/nowhere"; }
 static char dir[64];
 static const char *P(const char *f, ...) { static char b[4][1200]; static int k; char *o = b[k++ & 3]; int n = snprintf(o, 1200, "%s/", dir); va_list ap; va_start(ap, f); vsnprintf(o + n, 1200 - (size_t)n, f, ap); va_end(ap); return o; }
 static void put(const char *name, const char *text) { int fd = open(P("a/%s", name), O_WRONLY | O_CREAT | O_TRUNC, 0644); if (fd < 0 || write(fd, text, strlen(text)) != (ssize_t)strlen(text) || close(fd)) abort(); }
@@ -107,6 +111,33 @@ int main(void) {
     again(); c.stop = &halt; check(safecopy_all(P("a"), P("b"), &c) == SAFECOPY_STOPPED && safecopy_same(P("a"), P("b"), &c) == SAFECOPY_STOPPED, "stopped");
     c.stop = NULL;
     check(safecopy_all(P("none"), P("b"), &c) == SAFECOPY_READ, "no folder");
+    /* what comes out of a damaged one: written down, made plain, and deleted: only that very folder, whatever is in it, and following no link */
+    {
+        char list[PATH_MAX], r1[PATH_MAX], *j;
+        struct stat st, x;
+        snprintf(list, sizeof list, "%s/rescued.json", dir); saferescue_file = list;
+        snprintf(r1, sizeof r1, "%s/out \"1\"", dir);
+        j = saferescue_json(); check(j && !strcmp(j, "[]"), "%s", j); free(j);
+        if (sh("mkdir keep 'out \"1\"' && echo mine > keep/file && cd 'out \"1\"' && mkdir -p a/b/c 'x y' && echo 1 > a/b/c/f && echo 2 > g && chmod 755 a g && chmod 4755 a/b/c/f && ln -s ../keep l && ln -s ../../keep/file a/m && mkfifo p") || stat(r1, &st)) return 1;
+        check(!saferescue_add(r1, "Papers", &st), "written down");
+        j = saferescue_json(); check(j && strstr(j, "\"name\":\"Papers\"") && strstr(j, "out \\\"1\\\""), "%s", j); free(j);
+        /* deeper than a path can be: folders that went round */
+        int d = open(r1, O_RDONLY | O_DIRECTORY | O_CLOEXEC), at = dup(d);
+        for (int i = 0; i < 1500; i++) { if (mkdirat(at, "round and round", 0755)) break; int n = openat(at, "round and round", O_RDONLY | O_DIRECTORY | O_CLOEXEC); close(at); at = n; int f = openat(at, "f", O_WRONLY | O_CREAT | O_CLOEXEC, 0755); if (f >= 0) close(f); }
+        close(at);
+        check(saferescue_plain(d) == 1502, "every file is counted");
+        check(!sh("[ $(find 'out \"1\"' \\( -type f ! -perm 600 -o -type d ! -perm 700 \\) ! -path 'out \"1\"' | wc -l) = 0 ]"), "plain, at any depth");
+        check(!fstatat(d, "deep 1", &x, 0) && !sh("grep -q mine keep/file && [ $(stat -c %a keep/file) != 600 ]"), "what is too deep can be reached; what a link points to isn't touched");
+        close(d);
+        /* another folder with that name now: it stays */
+        check(!sh("mv 'out \"1\"' moved && mkdir 'out \"1\"' && echo other > 'out \"1\"/o'") && saferescue_delete(r1) == -ESTALE && !sh("[ -e 'out \"1\"/o' ]"), "another one with its name");
+        j = saferescue_json(); check(j && !strcmp(j, "[]"), "it isn't told as if it were that one: %s", j); free(j);
+        check(!sh("rm -r 'out \"1\"' && ln -s keep 'out \"1\"'") && saferescue_delete(r1) < 0 && !sh("grep -q mine keep/file"), "nor a link");
+        check(!sh("rm 'out \"1\"' && mv moved 'out \"1\"'") && !saferescue_delete(r1) && lstat(r1, &x) && !sh("grep -q mine keep/file"), "that one: all of it, and nothing that a link points to");
+        check(saferescue_delete(r1) == -ENOENT && saferescue_delete(P("keep")) == -ENOENT && !sh("grep -q mine keep/file"), "one that was never made by this");
+        if (sh("mkdir two") || stat(P("two"), &st) || saferescue_add(P("two"), "Two", &st)) return 1;
+        saferescue_forget(P("two")); j = saferescue_json(); check(j && !strcmp(j, "[]") && !lstat(P("two"), &x), "kept: %s", j); free(j);
+    }
     close(s);
     if (sh("chmod -R u+rwX a b; find . -mindepth 1 -delete") || rmdir(dir)) printf("(left in %s)\n", dir);
     printf("safe-copy-test: %d checks, %d failed\n", total, fails);

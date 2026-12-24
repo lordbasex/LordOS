@@ -102,7 +102,7 @@ static void root_does(void (*say_it)(int, const char *, const char *)) {
     const int who = q[0].id;
     snprintf(act, sizeof act, "%s", q[0].act); snprintf(arg, sizeof arg, "%s", q[0].arg);
     memmove(q, q + 1, sizeof q[0] * (size_t)--nq);
-    const int bad = !spoiled && ((!strcmp(act, "safe-open") && (ending == E_ERR || ending == E_LOST) && nopened == lost_at) || (!strcmp(act, "safe-close") && ending == E_BUSY)) || (!strcmp(act, "safe-close") && ending == E_HELD);
+    const int bad = (!spoiled && ((!strcmp(act, "safe-open") && (ending == E_ERR || ending == E_LOST) && nopened == lost_at) || (!strcmp(act, "safe-close") && ending == E_BUSY))) || (!strcmp(act, "safe-close") && ending == E_HELD);
     if (!strcmp(act, "safe-open")) nopened++;
     if (bad) spoiled = 1;
     if (!strcmp(act, "safe-open")) {

@@ -636,6 +636,7 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
   const [yes, setYes] = useState(false);
   const [done, setDone] = useState(0);
   const [out, setOut] = useState(null);
+  const dropping = useWork();
   // the folders shared on the network: until it is known, nothing goes anywhere. null: it couldn't be known
   const [shared, setShared] = useState(undefined);
   useEffect(() => {
@@ -645,7 +646,9 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
     else fileshare.status().then((s) => put(s.shares.map((x) => x.path).filter(Boolean)), () => put(null));
     return () => { alive = false; };
   }, []);
-  const why = shared === undefined ? null : M.rescuePlace({ dir, mounts, remote: fs.isRemote(dir), shared });
+  // only so that it is asked before the password is typed: lord-server decides, with the folder as it really is and whatever link leads to it
+  const said = { cloud: 'cloud', 'share-unknown': 'unknown' }[w.error];
+  const why = said || (shared === undefined ? null : M.rescuePlace({ dir, mounts, remote: fs.isRemote(dir), shared }));
   const ready = shared !== undefined && (!why || ((why === 'cloud' || why === 'unknown') && yes));
   const close = () => { if (w.busy) w.cancel(); u.clear(); onClose(); };
   const go = (way = u.way) => {
@@ -653,24 +656,28 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
     const to = M.rescueFolder(dir, tr('safes.rescue.name', { name }), (f) => { try { fs.stat(f); return true; } catch (e) { return false; } });
     const fields = way === 'passwords' ? {} : u.fields(false);
     setDone(0);
-    w.run((step) => safes.rescue(path, { way, to, cloud: why === 'cloud' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); }), (r) => { setOut(r); onMade?.(r.path); });
+    w.run((step) => safes.rescue(path, { way, to, cloud: why === 'cloud' && yes, unknown: why === 'unknown' && yes }, fields, (what, data) => { if (what === 'progress') setDone(Number(data?.done) || 0); else step(what); }), (r) => { setOut(r); onMade?.(r.path); });
   };
+  const keep = () => { safes.keepRescued(out.path); onClose(); };
+  const drop = () => { if (!dropping.busy) dropping.run(() => safes.dropRescued(out.path), onClose); };
   if (out) {
     return (
-      <Sheet title={tr('safes.rescue.done', { name })} sub={shortPath(out.path)} icon={<SafeIcon size={44} />} width={460} onClose={onClose}
-        footer={<><Button label={tr('files.close')} onClick={onClose} /><Button primary label={tr('safes.rescue.show')} onClick={() => { onClose(); wm.open('files', { new: true, args: { path: out.path, nonce: Date.now() } }); }} /></>}>
+      <Sheet title={tr('safes.rescue.done', { name })} sub={shortPath(out.path)} icon={<SafeIcon size={44} />} width={460} onClose={keep}
+        footer={<><Button label={tr('safes.rescue.delete')} busy={dropping.busy} onClick={drop} /><View style={{ flexGrow: 1 }} /><Button label={tr('files.close')} disabled={dropping.busy} onClick={keep} /><Button primary disabled={dropping.busy} label={tr('safes.rescue.show')} onClick={() => { keep(); wm.open('files', { new: true, args: { path: out.path, nonce: Date.now() } }); }} /></>}>
         <View style={{ gap: spacing.s }}>
           <Row label={tr('safes.rescue.files')}><Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{formatNumber(out.files)}</Text></Row>
           <Row label={tr('safes.rescue.unread')}><Text style={{ fontSize: typeScale.body, fontWeight: 600, color: out.unread ? '#ff9f0a' : t.text, textAlign: 'start' }}>{formatNumber(out.unread)}</Text></Row>
         </View>
         {out.how !== 'all' ? <Note tone="warn">{tr(out.how === 'space' ? 'safes.rescue.space' : 'safes.rescue.early')}</Note> : null}
         <Note tone="warn">{tr('safes.rescue.doubt')}</Note>
+        <Note tone="warn">{tr('safes.rescue.plain', { folder: shortPath(out.path) })}</Note>
+        <Problem>{errText(dropping.error)}</Problem>
       </Sheet>
     );
   }
   return (
     <Sheet title={tr('safes.rescue.title', { name })} sub={shortPath(fs.parent(path))} icon={<SafeIcon size={44} />} width={460} onClose={close}
-      over={picking ? <FilePicker mode="folder" title={tr('safes.rescue.where')} start={dir} finalPick onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); setYes(false); setDir(Array.isArray(p) ? p[0] : p); }} /> : null}
+      over={picking ? <FilePicker mode="folder" title={tr('safes.rescue.where')} start={dir} finalPick onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); setYes(false); w.clear(); setDir(Array.isArray(p) ? p[0] : p); }} /> : null}
       footer={failed ? <Button label={tr('files.close')} onClick={close} /> : (
         <>
           {info?.kept ? <Button label={tr('safes.open.withPasswords')} disabled={w.busy || !ready} onClick={() => go('passwords')} /> : null}
@@ -692,7 +699,7 @@ function RescueFiles({ path, mounts, onClose, onMade }) {
       {!info && !failed ? <Waiting /> : null}
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={done ? tr('safes.rescue.copied', { size: formatBytes(done) }) : tr('safes.rescue.checking')} /> : null}
-      <Problem>{why === 'inside' || why === 'shared' ? tr(`safes.rescue.not.${why}`) : errText(failed || w.error)}</Problem>
+      <Problem>{why === 'inside' || why === 'shared' ? (why === 'shared' ? errText('shared') : tr('safes.rescue.not.inside')) : said ? '' : errText(failed || w.error)}</Problem>
     </Sheet>
   );
 }

@@ -8,10 +8,10 @@ import { settings, useSettings } from './settings.js';
 import { notify, dismissNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
-import { windows } from './windows.js';
+import { windows, wm } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { errorKey, GROWING_MS, GROWN_MS, spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -111,6 +111,19 @@ function tellGrowing(on, path) {
   else if (!g.note) g.timer = setTimeout(() => { g.note = notify({ app: 'files', title: t('safes.room.grows.title', { name: safeName(path) }), body: t('safes.room.grows.body'), sound: false, sticky: true }); }, GROWING_MS);
 }
 
+// Files that came out of a damaged safe and nobody was told about, because the session ended first: said at the next one, with where they are, and that they aren't encrypted
+function tellRescued() {
+  let list = [];
+  try { list = safeApi()?.rescued?.() || []; } catch (e) { return; }
+  for (const x of list) {
+    if (!x || typeof x.path !== 'string') continue;
+    let id = 0;
+    id = notify({ app: 'files', title: t('safes.rescue.found', { name: String(x.name || '') }), body: t('safes.rescue.plain', { folder: x.path }), sticky: true,
+      actions: [{ id: 'delete', label: t('safes.rescue.delete'), run: () => { if (mine()) safes.dropRescued(x.path).then(() => dismissNotification(id), (e) => notify({ app: 'files', title: t(errorKey(e.code)) })); } },
+        { id: 'show', label: t('safes.rescue.show'), primary: true, run: () => { if (!mine()) return; safes.keepRescued(x.path); wm.open('files', { new: true, args: { path: x.path, nonce: Date.now() } }); } }] });
+  }
+}
+
 // Closed by the person, and a lot of free space stays in its file: said once for each safe, with how much it is, and a way to give it back. Never again for that one, whatever they do
 export const offered = () => cleanKnown(settings.get().safes?.offered);
 function offerSmaller(path, spare) {
@@ -196,6 +209,9 @@ export const safes = {
   }),
   // the files of a damaged one, into the new folder args.to. It stays closed and as it is
   rescue: (path, args, fields, step) => chain(ask('rescue', path, { args, fields, step }), (r) => ({ path: String(r.path || ''), files: Number(r.files) || 0, unread: Number(r.unread) || 0, how: String(r.how || 'all') })),
+  // what came out of a damaged one stays, not encrypted, until the person says what to do with it: deleted, or theirs from now on
+  dropRescued: (path) => ask('dropRescued', path),
+  keepRescued: (path) => { if (mine()) { try { safeApi()?.keepRescued(path); } catch (e) { /* it is told again */ } } },
   setClosing: (path, options) => { if (!mine()) return false; try { return !!safeApi()?.setClosing(path, membersOf('setClosing', closingOf(options))); } catch (e) { return false; } },
 };
 export const useSafes = () => useStore(safesState);
@@ -290,6 +306,7 @@ export function startSafes() {                        // startShell, once
   if (watching || !safesAvailable()) return;
   watching = true;
   safes.refresh();
+  tellRescued();
   publish();
   safesState.subscribe(publish);
   safeSpaces.subscribe(publish);

@@ -7,6 +7,7 @@ set -u
 B=$2 W=$3 U=ana P='correct horse battery' ERR=/tmp/safe-moments.err S="$3/Moments.safe" M=/media/ana/Moments ok=0 bad=0
 pass() { ok=$((ok + 1)); echo "ok    $1"; }
 fail() { bad=$((bad + 1)); echo "FAIL  $1"; }
+keys() { dmsetup table 2>/dev/null | grep -c '^lordos-safe-.* crypt '; }
 maps() { dmsetup info -c --noheadings -o uuid 2>/dev/null | grep -c '^LORDSAFE'; }
 now() { date +%s%3N; }
 mkdir -p /run/lordos; : > $ERR
@@ -30,6 +31,8 @@ for what in "moment|lock" "moment|sleep" "close|$S" out; do for gone in no yes; 
     [ $gone = no ] || kill -9 $(ps -o pid= --ppid $DP) $DP 2>/dev/null
     if [ "$what" = out ]; then kill -9 $SP; wait $SP 2>/dev/null; "$B/safe-e2e" end $U certain >/dev/null 2>>$ERR; else wait $SP; fi
     t=$(($(now) - t0)); left=$(maps)
+    # signed out for certain: the key is gone, whatever still holds a file
+    [ "$what" != out ] || left=$(keys)
     kill -9 $(ps -o pid= --ppid $DP) $DP 2>/dev/null; wait $DP 2>/dev/null
     echo "      $name, $fell: $t ms, $([ "$left" = 0 ] && echo closed || echo "stays open"); $(grep -o '"code":"[a-z-]*"\|[0-9]* left\|[0-9]* closed' /tmp/m.out | tail -2 | tr '\n' ' ')"
     [ "$fell" = "while it waited" ] || fail "$name: it had to fall while it waited"

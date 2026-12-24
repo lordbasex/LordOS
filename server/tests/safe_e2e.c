@@ -35,6 +35,7 @@
 #include "safe/safe.h"
 #include "safe/safegrow.h"
 #include "safe/safelist.h"
+#include "safe/saferescue.h"
 #include "safe/safewait.h"
 #include "sec/json.h"
 #include "vault/vclient.h"
@@ -84,6 +85,17 @@ static void killer(int step) {
         if (f >= 0) { if (write(f, t, (size_t)n) != n || fsync(f)) { /* only for whoever looks at where a cut fell */ } close(f); }
     }
     if (step == kill_step) kill(getpid(), SIGKILL);
+}
+
+/* what root says of the folders shared on the network, without Samba: SAFE_E2E_SHARES, one path */
+void __real_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
+void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len);
+void __wrap_fileshare_act_status(const AdminReq *r, const char *arg, size_t len) {
+    const char *p = getenv("SAFE_E2E_SHARES");
+    if (!p) { __real_fileshare_act_status(r, arg, len); return; }
+    admin_say("LOG", "fileshare {\"installed\":true,\"on\":true,\"active\":true,\"broken\":%s,\"devices\":\"recent\",\"passwords\":[]}", p[0] == '/' ? "false" : "true");
+    if (p[0] == '/') admin_say("LOG", "share {\"name\":\"Shared\",\"owner\":\"ana\",\"mine\":true,\"access\":\"rw\",\"guests\":false,\"state\":\"ok\",\"path\":\"%s\",\"people\":{}}", p);
+    admin_say("OK", "fileshare.saved");
 }
 
 static int count_key(const char *hex) {
@@ -152,6 +164,8 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "open")) { r.what = SAFE_OPEN; r.way = a[2]; k = secret(s, k, !strcmp(a[2], "key") ? "pin" : a[2], a[3]); }
     else if (!strcmp(a[0], "close")) r.what = SAFE_CLOSE;
     else if (!strcmp(a[0], "shrink")) { r.what = SAFE_SHRINK; r.to = a[2]; r.way = a[3]; k = secret(s, k, !strcmp(a[3], "key") ? "pin" : a[3], a[4]); }
+    else if (!strcmp(a[0], "rescue") || !strcmp(a[0], "rescue-cloud") || !strcmp(a[0], "rescue-unknown")) { r.what = SAFE_RESCUE; r.cloud = !strcmp(a[0], "rescue-cloud"); r.unknown = !strcmp(a[0], "rescue-unknown"); r.to = a[2]; r.way = a[3]; k = secret(s, k, !strcmp(a[3], "key") ? "pin" : a[3], a[4]); }
+    else if (!strcmp(a[0], "drop")) r.what = SAFE_DROP;
     else if (!strcmp(a[0], "info")) r.what = SAFE_INFO;
 #define PROOF(w, t) do { r.proof = w; k = secret(s, k, !strcmp(w, "key") ? "proofPin" : !strcmp(w, "recovery") ? "proofRecovery" : "proofPassword", t); } while (0)
     else if (!strcmp(a[0], "add")) { r.what = SAFE_ADD; r.way = "password"; k = secret(s, k, "password", a[2]); PROOF(a[3], a[4]); }
@@ -179,8 +193,9 @@ static int run(char *cmd) {
         if (backup_restore(a[1], a[2], atoi(a[3]), " (restored)", NULL, err, sizeof err)) printf("restore: %s\n", err); else backup_done(1);
         return 0;
     }
-    if (!strcmp(a[0], "cancel")) { printf("cancel %d\n", safe_cancel(last_id)); return 0; }
+    if (!strcmp(a[0], "cancel")) { printf("cancel %d\n", safe_cancel_person(last_id)); return 0; }
     if (!strcmp(a[0], "list")) { char *j = safe_list_json(); printf("list %s\n", j); free(j); }
+    else if (!strcmp(a[0], "rescued")) { char *j = saferescue_json(); printf("rescued %s\n", j); free(j); }
     else if (!strcmp(a[0], "closing")) printf("closing %d\n", safe_set_closing(a[1], atoi(a[2]), atoi(a[3]), atof(a[4])));
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));
     else if (!strcmp(a[0], "wait")) for (double e = now_ms() + atof(a[1]); now_ms() < e;) turn();
