@@ -33,7 +33,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     status bar say "7.1 GB of up to 100 GB". Each safe has a bar with its percentage in Passwords → Safes and in Get Info, and an open one a thin bar in Files'
     sidebar. It warns, with words, when a safe is nearly full or its disk has less room than it may still take. New Safe explains "Up to", marks a
     suggested size and says when the one chosen is more than half of the free space. For this, `lord.fs.stat`, `statAsync`, `list` and `listAsync` also give `disk`,
-    what a file takes on its disk. A file that is itself small and grows is designed, not built (docs/ENCRYPTED-DISKS.md section 18).
+    what a file takes on its disk.
+  - **The file is as small as what it holds, and grows.** Until now a safe of up to 100 GB was a file 100 GB long with holes, and any program that doesn't know about them
+    copied, or uploaded, all of it. A new one is about 100 MB long and gets longer while it is filled, up to the maximum chosen, on any disk, also on exFAT and FAT32. Nothing asks for the password
+    again, and it is still LUKS2 with ext4, which any Linux opens. A program that writes faster than it grows waits a moment and gets no error; Files asks for the room before it copies. When it
+    closes, the free space at its end is cut off (built, and switched off until it has passed real power cuts). The safes there are go on opening as they are.
+  - **Make It Smaller,** in the menu of a closed safe: a new one beside it with the same password and keys, as long as what it holds, and every file compared. The old one is only read, and
+    only the person deletes it. Cancel, a sleep or a sign-out stops it at any moment, and nothing half made is left.
   - **Removing a password or a key** says what it can't do: older copies of the file still open with it, and after a loss the safe
     thing is a new safe (docs/ENCRYPTED-DISKS.md section 7).
   - **What is inside stays inside:** no thumbnails, Recents, tags, favourites or saved windows of its files, and no names of them in
