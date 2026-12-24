@@ -14,21 +14,24 @@ static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
 static int finger;                      /* it was touched */
 static uint8_t made[32];
 static void wait_finger(void) { pthread_mutex_lock(&tmu); while (!finger) pthread_cond_wait(&tcv, &tmu); pthread_mutex_unlock(&tmu); }
-int fido_hmac_secret(int fd, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
+int fido_hmac_secret(int fd, const char *rp, const char *pin, const uint8_t *cred, size_t cl, const uint8_t salt[32], uint8_t out[32], int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
-    if (cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;
+    if (strcmp(rp, FIDO_RP_ID) || cl != sizeof made || memcmp(cred, made, cl)) return FIDO_ERR_NO_CREDENTIAL;      /* Passwords' own, never a safe's */
     wait_finger();
     crypto_blake2b_keyed(out, 32, made, 32, salt, 32);
     return FIDO_OK;
 }
-int fido_make_credential(int fd, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
+int fido_make_credential(int fd, const char *rp, const char *pin, uint8_t *cred, size_t *cl, int ms, FidoStatusCb cb, void *ud) {
     (void)fd; (void)pin; (void)ms; (void)cb; (void)ud;
+    if (strcmp(rp, FIDO_RP_ID)) return FIDO_ERR_IO;
     wait_finger();
     vc_random(made, sizeof made);
     memcpy(cred, made, sizeof made);
     *cl = sizeof made;
     return FIDO_OK;
 }
+int fido_get_info(int fd, FidoInfo *info) { (void)fd; (void)info; return FIDO_ERR_IO; }      /* (these two: only safevault.c) */
+void fido_cancel(int fd) { (void)fd; }
 const char *fido_strerror(int e) { return e == FIDO_ERR_NO_CREDENTIAL ? "no-credential" : "error"; }
 
 static int peer;
