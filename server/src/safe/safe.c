@@ -106,7 +106,7 @@ static void (*say)(int id, const char *what, const char *json);
 
 /* what threads leave for the main loop */
 enum { M_SAY = 1, M_ADMIN, M_END };
-typedef struct Msg { struct Msg *next; int type, op, fd, id; char what[12]; char *text; } Msg;
+typedef struct Msg { struct Msg *next; int type, op, fd, id; char what[24]; char *text; } Msg;
 static Msg *mhead, *mtail;
 
 /* the safes this session knows, each by its file's device and inode: at an open safe's path there may be another file by now, and then
