@@ -69,6 +69,11 @@ typedef struct {
 extern const SafeGrowSys *safe_grow_sys;
 int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro);
 int safe_given_up(int dev);
+/* Mounting a damaged safe to read it is OFF: root refuses the word. It has the kernel's ext4 driver read, as root, an image that is known to be corrupt and may be somebody else's.
+ * Reading its files without mounting it is being decided (docs/ENCRYPTED-DISKS.md 6.3). The unit test turns it on to try it */
+#ifndef SAFE_RESCUE_MOUNT
+#define SAFE_RESCUE_MOUNT 0
+#endif
 #define SAFE_WAITING_MAX (16u << 20)       /* bytes: what the freeze of a safe that grows has to write down first */
 int safe_super(int dev, uint64_t *bytes, uint64_t *free_);     /* ext4's superblock: how large, how much is free; -ENOENT there is none */
 /* the loop device under a safe, straight or through its inner mapping (*in: that one's minor + 1, or 0) */

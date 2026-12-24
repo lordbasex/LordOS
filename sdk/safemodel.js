@@ -332,6 +332,9 @@ export const groupMatches = (code, index, typed) => { const g = recoveryGroups(c
 // said). null: a good place.
 export const recoveryPlace = (file, { path, mount }) => (mount && within(String(file), mount) ? 'inside' : folder(file) === folder(path) ? 'beside' : null);
 
+// Rescuing the files of a damaged safe isn't offered yet: root refuses it (disk/safe_admin.h SAFE_RESCUE_MOUNT)
+export const RESCUE = false;
+
 // ---- errors: a closed list ----
 // Every code safenative.js's calls may answer with, and only these; each has its text (errorKey). An unknown one is
 // 'failed'. SILENT: the person's own Cancel, and an agent's refused input (docs/HANDS.md): nothing to say.

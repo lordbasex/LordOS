@@ -126,7 +126,8 @@ check_() { # WHAT
     if [ "$1" = smaller ]; then
         # the person's own was only read: not one byte of it is another. What was being made is there whole, or it isn't there
         [ -e "$S" ] || opens "$S" "$M" || return 1
-        [ "$(sha256sum < "$S")" = "$(get "sum.$KIND")" ] || { put why "the original isn't as it was"; return 1; }
+        # (only when the copy had begun: before that what it was isn't known, and opening it to look changes it, as it always does)
+        [ "$(get phase)" != smaller ] || [ "$(sha256sum < "$S")" = "$(get "sum.$KIND")" ] || { put why "the original isn't as it was"; return 1; }
         rm -f "$W/Cuts (smaller).part.safe"
         [ ! -e "$W/Cuts (smaller).safe" ] || { opens "$W/Cuts (smaller).safe" "/media/$U/Cuts (smaller)" || return 1; rm -f "$W/Cuts (smaller).safe"; }
     fi
@@ -151,7 +152,7 @@ work() { # WHAT
         # (the stick may have been pulled out already)
         [ -s "$S" ] || { gone "$KIND" && return; stop_ cant_prepare; }
     fi
-    rm -f "$D/step"
+    rm -f "$D/step" "$D/sum.$KIND"
     if [ "$1" = grow ]; then
         SAFE_E2E_STEPS=$D/step "$D/bin/safe-e2e" $U "open|$S|password|$P" "wait|3600000" >/dev/null 2>>"$D/log" & SP=$!
         t=0; while ! mountpoint -q "$M" && [ $t -lt 300 ]; do sleep 0.1; t=$((t + 1)); done; sleep 1

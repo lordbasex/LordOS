@@ -209,6 +209,7 @@ N=$(($(stat -c %s "$S") - 16777216)) ID=$(stat -c '%Hd.%Ld.%i' "$S")
 for m in 4096 $((N - 4096)) $((N + 512)) 70368744181760 9223372036854771712 -1 x; do
     o=$(e $U "root|old~16777216~$((N / 4096 * 4096))~$m~$ID~$S" die); has "a maximum of $m" "$o" "ERR safe.numbers"
 done
+o=$(e $U "root|rescue~16777216~$((N / 4096 * 4096))~0~$ID~$S" die); has "mounting a damaged one to read it is off" "$o" "ERR safe.numbers"
 o=$(e $U "rootact|safe-grow|$ID" "rootact|safe-grow|/etc/passwd" "rootact|safe-grow|1.1.1" die)
 is "root makes nothing larger that isn't open" "$(echo "$o" | grep -c 'ERR safe\.')" 3
 e $U "open|$S|password|$P" die >/dev/null

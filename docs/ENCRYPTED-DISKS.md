@@ -238,6 +238,11 @@ stick has the same risk today: any signed-in user can mount one. `e2fsck` first,
 smaller, not zero. The owner can also write to the file while it is open; Files doesn't move, rename or
 trash an open safe's file (`fsops_set_in_use`), but nothing stops another program from writing to it.
 
+**A damaged safe is worse, so it isn't mounted.** One that `e2fsck -p` gave up is known to be corrupt, and it can be somebody else's: reading it through the kernel's ext4 driver, as root, is where that driver's bugs are. Opening
+it read-only was approved and built, and is switched off (`SAFE_RESCUE_MOUNT` in `disk/safe_admin.h`; root refuses the word) while another way is decided: getting the files out with a program that has none of root's powers, without
+mounting anything. Tried on 2026-12-24 on ten damaged images. Where both work they give the same files. Three that the kernel refuses to mount still gave some of theirs. And `debugfs`'s own `rdump` follows a name like `../../x` out of
+the folder it was given, so it can only run where nothing else can be written.
+
 ### 6.4 The format library
 
 `server/src/vault/luks2.{c,h}` (in development; only `lord-vault` links it) is the reader and writer of 6.1. It works on a
@@ -1033,7 +1038,7 @@ that was cut short isn't opened: ext4's own size is compared with the file's bef
 - After deleting things the file stays as long as it was. Make It Smaller is for that.
 
 **A damaged safe.** When it opens, `e2fsck -p` repairs what can't lose anything. When it can't, the safe isn't opened and the person is told, and from then on it is left alone: a later opening doesn't run it again, and not a byte of the file
-changes (`build/safe-admin-test`, on a real image). `-y` is never used.
+changes (`build/safe-admin-test`, on a real image). `-y` is never used. Getting its files out is section 6.3.
 
 ### 18.10 Power cuts
 

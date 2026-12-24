@@ -413,7 +413,7 @@ function OpenSafe({ path, onClose, onOpened }) {
       {info && !w.busy ? <Unlock ways={ways} u={u} autoFocus onSubmit={() => go()} onCancel={close} /> : null}
       {w.busy ? <Step step={w.step} idle={tr('safes.open.opening')} /> : null}
       <Problem>{errText(error)}</Problem>
-      {w.error === 'check' && !rescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { setRescue(true); w.clear(); }} /></View> : null}
+      {M.RESCUE && w.error === 'check' && !rescue ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.rescue.ask')} onClick={() => { setRescue(true); w.clear(); }} /></View> : null}
       {error === 'vault-locked' ? <View style={{ alignItems: 'flex-start' }}><Button small label={tr('safes.open.unlockPasswords')} onClick={() => { wm.open('passwords'); if (desktop) close(); }} /></View> : null}
     </Sheet>
   );

@@ -273,6 +273,7 @@ static int parse_open(char *a, OpenArg *o) {
     const char *e;
     if (!strcmp(f[0], "new")) o->fresh = 1; else if (!strcmp(f[0], "old") || !strcmp(f[0], "ro") || !strcmp(f[0], "rescue")) o->fresh = 0; else return -1;
     o->ro = !strcmp(f[0], "rescue") ? 2 : f[0][0] == 'r';
+    if (o->ro == 2 && !SAFE_RESCUE_MOUNT) return -1;
     if (!(e = safedm_num(f[1], INT64_MAX, &o->off)) || *e || !(e = safedm_num(f[2], INT64_MAX, &o->len)) || *e ||
         !(e = safedm_num(f[3], INT64_MAX, &o->max)) || *e || safedm_id(f[4], &o->id)) return -1;
     o->path = f[5];
@@ -406,7 +407,9 @@ static const char *do_open(const AdminReq *r, const OpenArg *a, char *dir, size_
     if (a->ro == 2 && !s->given_up(dev)) { fprintf(stderr, "safe: a rescue of one that no check gave up\n"); why = "failed"; goto out; }
     if (!a->ro && !a->fresh && s->given_up(dev) == 1) { fprintf(stderr, "safe: a check gave it up before: not touched\n"); why = "check"; goto out; }
     e = s->tool("/usr/sbin/e2fsck", ck, dm);
-    if (a->ro == 2 ? e <= 0 : e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e <= 0 ? "failed" : "check"; goto out; }
+    /* a rescue: 4 and nothing else, the check ended and found errors that it left there. Any other says nothing about what is inside: 8 it couldn't work, 32 it was stopped, 128 and more
+     * it died, which an image made to do that can bring about */
+    if (a->ro == 2 ? e != 4 : e != 0 && (e != 1 || a->ro)) { fprintf(stderr, "safe: e2fsck: %d\n", e); why = e < 0 || (a->ro == 2 && !e) ? "failed" : "check"; goto out; }
     if (!whole(a, dev)) { why = "check"; goto out; }            /* its journal may have said more */
     STEP(8);
     if (s->orphan()) { why = "failed"; goto out; }

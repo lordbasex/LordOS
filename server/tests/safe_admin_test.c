@@ -526,6 +526,8 @@ int main(void) {
         K.ro = 2; check(!strcmp(shut("8.1.4242"), "OK closed") && nothing_left(), "it closes like any other: %s", said);
     }
     reset(); K.e2 = 4; check(!strcmp(ask(RES("0")), "ERR safe.failed") && !strstr(K.log, "e2fsck") && nothing_left(), "one that no check gave up: %s", said);
+    static const int ends_[] = { 1, 2, 3, 5, 8, 12, 16, 32, 64, 126, 127, 128, 134, 137, 139, 255 };
+    for (size_t i = 0; i < sizeof ends_ / sizeof *ends_; i++) { reset(); K.given = 1; K.e2 = ends_[i]; check(!strcmp(ask(RES("0")), "ERR safe.check") && !strstr(K.log, "mount") && nothing_left(), "the check didn't end finding errors, %d: %s", ends_[i], said); }
     reset(); K.given = 1; K.e2 = 0; check(!strcmp(ask(RES("0")), "ERR safe.failed") && nothing_left(), "one without errors: %s", said);
     reset(); K.given = 1; K.e2 = 4; check(!strcmp(ask(OLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "and to write in it, it isn't opened: %s", said);
     for (int i = 1; i < 60; i++) {
