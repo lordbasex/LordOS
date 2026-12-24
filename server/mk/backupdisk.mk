@@ -10,3 +10,12 @@ build/backup-disk-test: tests/backup_disk_test.c src/backup/backup.c $(BKDISK_SR
 	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 $(patsubst %,-Wl$(bkdisk_comma)--wrap=%,$(BKDISK_WRAP)) \
 		-o $@ tests/backup_disk_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
 	./$@ || { rm -f $@; exit 1; }
+
+# What was once encrypted is never written in the clear (tests/backup_enc_test.c): Lock, other settings, another
+# destination, the disk unplugged or encryption.json unreadable at every point where backup.c lets go of its mutex
+test: build/backup-enc-test
+build/backup-enc-test: tests/backup_enc_test.c src/backup/backup.c $(BKDISK_SRC) src/backup/backup.h src/backup/engine.h src/backup/crypt.h src/fsops.h build/obj/vault/monocypher.o
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -isystem ../third_party/monocypher $(CFLAGS) $(WARN) -std=gnu11 $(patsubst %,-Wl$(bkdisk_comma)--wrap=%,open stat opendir fsops_allowed) \
+		-o $@ tests/backup_enc_test.c $(BKDISK_SRC) build/obj/vault/monocypher.o -lpthread
+	./$@ || { rm -f $@; exit 1; }

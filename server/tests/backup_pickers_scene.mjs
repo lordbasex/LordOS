@@ -157,4 +157,8 @@ check('…the typed path still there to correct, and the old destination back', 
 await press(backupEn.useFolder);
 await tell({ pending: false, done: true, ok: true, error: '' });
 check('taken: the row to type a path closes', !shown(backupEn.useFolder) && shown(backupEn.typePath));
+// encryption.json that can't be read: the reason, and no way to start encryption over it
+await tell({ pending: false, done: true, ok: true, error: '' }, { encryptionUnreadable: true });
+check('encryption.json unreadable: said, with no switch to turn encryption on', !shown(backupEn.encOffHelp) && !shown(backupEn.encTurnOn)
+  && [...texts].some(([id, x]) => inTree(id) && (String(x) === 'backup.encUnreadable' || String(x) === errorsEn['backup.encUnreadable'])));
 process.exit(0);

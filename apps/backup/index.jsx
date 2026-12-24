@@ -384,6 +384,10 @@ function Encryption({ st, cfg, save }) {
   };
   const unlock = () => run(() => { if (p1.native) backup.unlockSecret(p1.take(), 0, false); else backup.unlock(p1.text, false); });
   const setup = !destEnc && (wantOn || cfg.encrypt);
+  // encryption.json is there and can't be read: nothing is backed up in the clear, and the reason is said
+  if (st && st.encryptionUnreadable) {
+    return <GroupBox title={tr('backup.encryption')}><Row style={{ minHeight: 48 }}><Label size={typeScale.callout} style={{ flex: 1, lineHeight: 1.35, color: '#e5534b' }}>{errText('backup.encUnreadable')}</Label></Row></GroupBox>;
+  }
   // whether the backups there are encrypted isn't known until the disk answers: neither "turn it on" nor "it is off"
   if (st && st.checking && !destEnc && !busy && !wantOn) {
     return <GroupBox title={tr('backup.encryption')}><Row style={{ minHeight: 48 }}><Label dim size={typeScale.callout}>{tr('backup.checking')}</Label></Row></GroupBox>;

@@ -63,7 +63,9 @@ struct BkRun {
     void (*progress)(BkRun *r, const char *rel);   /* when moving to a new file (relative to home) */
     void *ud;
     uint64_t min_free;                  /* free bytes to keep on the destination (0: 512 MiB) */
-    const uint8_t *key;                 /* 32-byte key if the destination is encrypted (crypt.h), or NULL */
+    /* 32-byte key if the destination is encrypted (crypt.h), or NULL. bk_snapshot asks the destination itself before it
+     * writes anything: without the key of its encryption.json, or when that can't be read, it doesn't run */
+    const uint8_t *key;
     /* Reads a machine.json (text, len bytes): *backup = 0 for "backup": false, name (n bytes) its
      * "name". Returns 0, or -1 if it is not a valid machine.json (the machine is then backed up).
      * NULL: every machine is backed up and named after its folder (backup.c passes bk_vm_meta). */

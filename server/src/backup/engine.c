@@ -998,6 +998,13 @@ int bk_snapshot(BkRun *r, time_t now) {
     }
     if (mkdir_p(r->machine, 0700)) { lerr_set(r->error, sizeof r->error, "backup.createFailed", "path", r->machine, "errno", lerr_errno(errno), NULL); return -1; }
 
+    /* the last word on writing in the clear, whatever the caller believes */
+    uint8_t salt[BKC_SALT], chk[16], mine[16];
+    int info = bkc_info_read(r->machine, salt, chk);
+    if (r->key) bkc_check(r->key, mine);
+    const char *no = info < 0 || (info > 0 && r->key) ? "backup.encUnreadable" : !info && (!r->key || memcmp(mine, chk, sizeof mine)) ? "backup.locked" : NULL;
+    if (no) { lerr_set(r->error, sizeof r->error, no, NULL); return -1; }
+
     static char ids[BK_MAX_SNAPS][BK_ID_LEN];
     int n = bk_list(r->machine, ids, BK_MAX_SNAPS);
     w.ids = ids;

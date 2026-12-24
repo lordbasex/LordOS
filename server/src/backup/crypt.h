@@ -36,8 +36,11 @@ int  bkc_random(uint8_t *buf, size_t n);
 
 /* <machine>/encryption.json: write (new salt + key check) or read. 0 ok. */
 int  bkc_info_write(const char *machine, const uint8_t salt[BKC_SALT], const uint8_t check[16]);
-int  bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]);   /* -1: not encrypted */
-/* Derives the key and checks it against encryption.json: 0 ok (key filled), -1 wrong passphrase, -2 no file. */
+int  bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]);
+/* read: 0 encrypted; 1 there is no such file, so not encrypted; -1 it can't be told (it can't be read, or isn't what we
+ * write). -1 is never "not encrypted": what was once encrypted is never written in the clear, and in any doubt nothing is
+ * written (docs/SYSTEM.md, "Encryption") */
+/* Derives the key and checks it against encryption.json: 0 ok (key filled), -1 wrong passphrase, -2 no file, -3 it can't be read. */
 int  bkc_unlock(const char *machine, const char *pass, uint8_t key[BKC_KEY]);
 /* Sets up encryption for a new destination: 0 ok. */
 int  bkc_setup(const char *machine, const char *pass, uint8_t key[BKC_KEY]);

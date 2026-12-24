@@ -548,6 +548,17 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
 - **Battery:** with "Pause on battery" (on by default), if a battery is discharging and no power
   source is connected (`/sys/class/power_supply`), the backup does not start, or pauses between
   files, and checks again every 60 s. While copying, the battery is read every 2 s.
+- **The desktop's thread never waits for the backup disk** (docs/MAIN-THREAD.md, "Backups and a slow disk"): everything
+  `lord.backup` and the terminal's channel ask is answered from memory. The disk is read by *looks*, short threads of
+  their own (`look_main`: whether it is there, its room, its encryption, its list of backups; `check_main`: a destination
+  just chosen; `ls_main`: a folder of a backup), and the event says when there is an answer. There is a look when the
+  session starts, before and after every backup, every 10 s while one copies, after a restore, a deletion or an unlock,
+  and when somebody asks for the status and what is known is over 5 s old. The mutex guards memory only: nobody holds it
+  while reading a disk, `/sys` or writing the log. A disk that never answers holds its own look (at most 8 such
+  threads), and another destination can be chosen meanwhile.
+- **Another destination chosen while a backup copies** stops that backup, and what it did is not told as the new
+  one's. A backup keeps its own copy of the key: locking encrypted backups halfway doesn't change the key of the files
+  still to be copied.
 - **The status is pushed to JS:** an `eventfd` in the main loop (`backup_fd`/`backup_dispatch`)
   calls `__lordBackup(status)` when something changes (at most twice a second with progress). The
   app never polls.
@@ -556,9 +567,10 @@ In the **Backups** tab: snapshots by day, the tree of each one (with real sizes)
   and locked.
 - **Configuration:** `~/.config/lordos/backup.json` (`dest`, `interval`:
   `hourly|daily|weekly|manual`, `pauseOnBattery`, `encrypt`, `exclude`). Only
-  `lord.backup.configure` writes it, and it validates the destination (real path, inside the
+  `lord.backup.configure` writes it (through `bgsave.c`), and a new destination is checked (real path, inside the
   `lord.fs` roots, writable, not in a folder other computers have open: `bk_dest_shared`, asked again before every
-  copy and every restore). It is on the `fsops_protected` list: it decides where the data goes,
+  copy and every restore) on a thread of its own before it is taken: `status().choice` says how it went. The other
+  settings take effect at once. It is on the `fsops_protected` list: it decides where the data goes,
   so an app cannot change it with `lord.fs.write`.
 - Errors that reach the UI as codes (`wrong-passphrase`, `not-encrypted`, `plain-backups-exist`,
   `setup-failed`, `no-destination`, `locked`, `interrupted`) are translated by the app
@@ -582,6 +594,13 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Hard links still work:** an encrypted file's size is computed from the original's, so
   unchanged files are still linked.
 - **Not encrypted:** file and folder names, symlink targets, approximate sizes and dates.
+- **What was once encrypted is never written in the clear, and in any doubt no backup is made.** `bkc_info_read` tells "there
+  is no `encryption.json`" from "it can't be read, or isn't ours"; with the second nothing is backed up, restored or set up
+  again, and the page says why (`backup.encUnreadable`, `status().encryptionUnreadable`). A destination seen encrypted
+  is saved as such (`encrypt`), so an `encryption.json` that disappears leaves the backups locked, not unencrypted, until
+  the person says "Don't Encrypt". Whether a backup may start (`may_write`) and its copy of the key are decided with one
+  hold of the mutex, and `bk_snapshot` asks the destination itself again before it writes: without the key that
+  `encryption.json` names, it doesn't run.
 - It can only be turned on for a destination without backups (encrypted and unencrypted backups
   are never mixed). If the passphrase is lost, the backups cannot be recovered.
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
@@ -610,11 +629,12 @@ above (`backupStatus`); nothing new is asked of lord-server.
 
 | Call | |
 |---|---|
-| `status()` / `useBackup()` | `{ state: idle\|running\|paused\|nodest\|restoring\|deleting\|locked\|unlocking, battery, userPause, dest, destAvailable, destFree, next, lastOk, progress: { files, totalFiles, bytes, totalBytes, file }, last: { ok, files, copied, linked, bytes, errors, secs, error }, restore: {…}, encrypted, destEncrypted, locked, unlock: {…} }` |
-| `config()` / `configure(obj)` | read and save the configuration (validated in C) |
+| `status()` / `useBackup()` | `{ state: idle\|running\|paused\|nodest\|restoring\|deleting\|locked\|unlocking, battery, userPause, dest, destAvailable, destFree, destTotal, checking, reads, choice: { pending, done, ok, error }, next, lastOk, progress: { files, totalFiles, bytes, totalBytes, file }, last: { ok, files, copied, linked, bytes, errors, secs, error }, restore: {…}, encrypted, destEncrypted, locked, unlock: {…} }` |
+| | `destAvailable` is `null`, and `checking` true, until the disk has answered: a slow disk is never "not connected". `reads` goes up when `list()` or an `ls()` that was asked for has news |
+| `config()` / `configure(obj)` | read and save the configuration (validated in C). A new `dest` is checked meanwhile, and `config()` already shows it: `choice.pending`, then `choice.ok` or `choice.error` with the destination there was before |
 | `runNow()`, `pause(on)`, `cancel()` | |
-| `list()` | `[{ id, time }]` |
-| `ls(id, rel)` | `[{ name, dir, link, size, mtime }]` (sizes already decrypted) |
+| `list()` | `[{ id, time }]`; `null` before the first look has ended |
+| `ls(id, rel)` | `[{ name, dir, link, size, mtime }]` (sizes already decrypted); `null` while it is being read: call it again when `status().reads` changes |
 | `restore(id, rel, { replace, suffix, to })` | empty `rel`: everything. `rel` may be a list of 1 to 64 files and folders (#231): checked whole first (`bk_restore_list_valid`: each a safe relative path, "everything" only alone), then each restored by `bk_restore` with all its checks, one after the other (`bk_restore_list`); an item inside another listed folder comes with it once. `status().restore` adds `count`, `index`, `current` while it runs and `failed: [{ rel, error }]` (at most 8; `failedCount` all) |
 | `remove(id)`, `path(id)` | delete a snapshot; its real path for Files |
 | `unlock(passphrase, create)`, `lock()` | encryption |
@@ -653,7 +673,9 @@ lord-server's uid and not be sandboxed (no Flatpak app, nothing in another root 
 request line per connection: a closed set of verbs whose TAB-separated fields are checked as `lord.backup` checks them
 (the snapshot id format, safe relative paths, absolute paths without control characters, the suffix), then handled on
 the main thread by the same `backup_*` calls, with every check they make (the destination's rules, including the
-refusal of the home folder itself, `fsops_allowed` for a restore's target). One answer line: a digit and JSON or an
+refusal of the home folder itself, `fsops_allowed` for a restore's target). What only the disk knows (`list`, `ls`, a new
+`dest`, the first `status`) leaves the peer waiting for its look, at most 50 s (2 s for `status`, which then says
+"Checking the disk…"), without holding the desktop. One answer line: a digit and JSON or an
 error code line. Without a session, `status`, `list`, `ls` and `exclude list` read `~/.config/lordos/backup.json` and
 the destination read-only; every other command says no LordOS session is running.
 
@@ -675,6 +697,17 @@ discards a tampered backup).
 `build/backup-safes-test` (`server/tests/backup_safes_test.c`, ASan and UBSan): holes, open safes, sharing blocks, a full disk, and a copy and a
 restore killed at each of their steps, with every `fsync` and `rename` of the engine watched. With a real kernel, in a throwaway virtual machine:
 `tests/backup_safes_e2e.sh` and `tests/backup_powercut.sh`.
+
+`build/backup-disk-test` (`server/tests/backup_disk_test.c`): the real `backup.c` with a disk that doesn't answer, at the
+start, while a backup starts and copies, during a restore, unplugged, and with another destination chosen meanwhile. It
+fails if an answer takes 50 ms, if the interface's thread makes any call that reads a disk, or if any thread makes one with
+the mutex held (every such call is wrapped). `tests/backup_slowdisk_vm.sh` does it with a whole session and a real slow
+device (dm-delay), in a virtual machine.
+
+`build/backup-enc-test` (`server/tests/backup_enc_test.c`): Lock, other settings, another destination, the disk unplugged, and
+`encryption.json` unreadable, empty, of another kind or gone, each put at every point where a thread of `backup.c` lets go of the
+mutex during a backup (33 points). After each one the destination is searched for the text of the home's files, and a
+backup that says it is done is restored with its key.
 
 `build/bkcli-test` (`server/tests/bkcli_test.c`, ASan and UBSan): every verb of the command's channel and each field's
 limits, the formatter against the parser, answers, the id and path rules against the engine's own on 200,000 random

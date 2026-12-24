@@ -320,10 +320,33 @@ catalog), or, when the main thread must keep deciding it itself, read once first
 the main thread finds the kernel's caches full. Never an `fsync` on the main thread for something the end of the
 session already waits for.
 
+## Backups and a slow disk (in development, after 0.8.10.4)
+
+The maintainer's desktop stood still for 15.8 s and 27.7 s right after signing in: `stall: 27660.2 ms call backup.status`,
+the first call of the session. Backups go to a mechanical disk with 39 snapshots of about 587,000 hard-linked files, and
+other programs were reading it. Two things together:
+
+- the backup thread held its mutex while it read that disk (`encryption.json`, then the list of snapshots, one `lstat`
+  each), at nice 19 and with idle I/O, so everybody else's reads went first; `backup_status_json`, on the main thread,
+  waited for the mutex: a priority inversion on the thread that draws the desktop;
+- `backup_status_json` itself called `stat` and `statvfs` on the destination, and so did the list, a folder's listing, a
+  new destination and a restore's target: a sleeping disk or a dead mount holds those as long as it likes.
+
+`sdk/backup.js` asks for the status while the theme loads, so with a destination chosen it could happen at any sign-in
+since the first release (0.8.0). Now nothing of Backups reads a disk on the main thread and the mutex is never held across
+one (docs/SYSTEM.md, "Scheduling, priority and battery"); until the disk answers, Backups says "Checking the disk…".
+
+@@TABLE@@
+
+The rule it leaves: **a mutex the main thread takes guards memory, and nobody holds it while waiting** for a disk, a bus, the
+network or the log. A lowest-priority thread makes it worse: whoever it keeps waiting inherits its place in the queue.
+`tests/backup_disk_test.c` checks that rule on every call instead of measuring time, and can be copied for another module.
+
 ## What remains
 
 - Opening the Store builds its first page (about 1000 nodes) in one run of about 200 ms.
-- The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above).
+- The first `media.hwDecode` of a boot (~65 ms, once, at the session's start; "Other apps" above; 305 ms on the
+  maintainer's PC, in three sign-ins of December 2026).
 - Monitor redraws its charts in JavaScript four times a second while it has the focus (about 10 % of the main
   thread with the Overview tab shown).
 - Components that read `settings.get()` while rendering and rely on a parent's re-render to see a change keep

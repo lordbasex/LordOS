@@ -126,6 +126,7 @@ static int dest_gen = 1;                    /* one more each time the destinatio
 static struct {
     int gen, known;                         /* known: 1 whether it is there and its room, 2 everything */
     int avail, usable;                      /* a folder; one that can be written, where backups may go */
+    int doubt;                              /* encryption.json is there but can't be read: dest_enc is what was known before */
     const char *why;                        /* usable, but no backup goes there: the reason (a code) */
     double freeb, totalb, at;
     long seq;                               /* the look_want this answers */
@@ -435,16 +436,26 @@ static void *look_main(void *arg) {
         if (news) emit();
         pthread_mutex_unlock(&mu);
         uint8_t salt[BKC_SALT], chk[16];
-        int enc = avail && named && !bkc_info_read(machine, salt, chk), n = 0;
+        int enc = avail && named ? bkc_info_read(machine, salt, chk) : 1, n = 0;    /* 0 encrypted, 1 not, -1 in doubt */
         char (*ids)[BK_ID_LEN] = avail && named ? list_of(machine, &n) : NULL;
         if (n && !realpath(machine, real)) real[0] = 0;
         pthread_mutex_lock(&mu);
         if (gen != dest_gen) { free(ids); break; }
         if (seq < look_min) { free(ids); continue; }        /* the thread changed the disk meanwhile: once more */
-        news = disk.known < 2 || dest_enc != enc;
+        /* only an answer changes what is known: a disk that isn't there, or can't be read, doesn't make its backups
+         * unencrypted. Once seen encrypted it is saved (encrypt), so that it isn't forgotten either */
+        int was = dest_enc, doubt = enc < 0, save = 0;
+        if (avail && enc >= 0) dest_enc = !enc;
+        if (dest_enc && !cfg.encrypt) cfg.encrypt = save = 1;
+        if (avail && !enc && have_key) {
+            uint8_t mine[16];
+            bkc_check(key, mine);
+            if (memcmp(mine, chk, sizeof mine)) { bkc_wipe(key, sizeof key); have_key = 0; }     /* another disk in its place */
+        }
+        news = disk.known < 2 || dest_enc != was || disk.doubt != doubt || save;
         if (disk.known < 2) reads++;
         disk.known = 2;
-        dest_enc = enc;
+        disk.doubt = doubt;
         snprintf(disk.real, sizeof disk.real, "%s", real);
         news |= put_list(ids, n);
         if (!last_ok && n) last_ok = bk_id_time(disk.ids[n - 1]);
@@ -453,6 +464,11 @@ static void *look_main(void *arg) {
         if (look_tell && seq >= look_tell) { look_tell = 0; news = 1; }
         if (news) emit();
         wake();
+        if (save) {
+            pthread_mutex_unlock(&mu);
+            save_config();
+            pthread_mutex_lock(&mu);
+        }
     }
     if (looking_gen == gen) looking_gen = 0;
     nlooks--;
@@ -578,11 +594,20 @@ static void relisted(int gen, char (*ids)[BK_ID_LEN], int n) {
     look_min = look();
 }
 
-/* the copy of the key this run uses (with mu held); NULL when the backups there aren't encrypted */
-static const uint8_t *take_key(int enc) {
-    if (!enc || !have_key) return NULL;
+/* the copy of the key this run uses (with mu held); NULL: there is none */
+static const uint8_t *take_key(void) {
+    if (!have_key) return NULL;
     memcpy(run_key, key, sizeof run_key);
     return run_key;
+}
+
+/* with mu held: may a backup be written there? What was once encrypted is never written in the clear: either the disk said
+ * that it isn't encrypted and nobody asked for it to be, or it is and the key is here. Asked with the same hold of mu that
+ * takes the key; bk_snapshot asks the disk once more */
+enum { RUN_PLAIN, RUN_ENCRYPTED, RUN_LOCKED };
+static int may_write(void) {
+    if (disk_known() == 2 && !disk.doubt && !dest_enc && !cfg.encrypt) return RUN_PLAIN;
+    return disk_known() == 2 && !disk.doubt && dest_enc && have_key ? RUN_ENCRYPTED : RUN_LOCKED;
 }
 
 /* with the mutex held, right after a look (run_look) */
@@ -595,20 +620,22 @@ static void do_snapshot(void) {
         emit();
         return;
     }
-    if (disk.why) {
+    if (disk.why || disk.doubt) {
         last.ok = 0;
         last.when = last_try = time(NULL);
-        snprintf(last_error, sizeof last_error, "%s", disk.why);
+        snprintf(last_error, sizeof last_error, "%s", disk.why ? disk.why : "backup.encUnreadable");
         emit();
         return;
     }
+    int how = may_write();
+    if (how == RUN_LOCKED) { state = S_LOCKED; want_run = 1; emit(); return; }      /* it waits for the passphrase */
     memset(&run, 0, sizeof run);
     run.home = home;
     run.machine = machine;
     for (int i = 0; default_excl[i]; i++) run.excl[run.nexcl++] = default_excl[i];
     for (int i = 0; i < c.nexcl && run.nexcl < BK_MAX_EXCL; i++) run.excl[run.nexcl++] = c.excl[i];
     run.cancel = &cancel_flag;
-    run.key = take_key(dest_enc);
+    run.key = how == RUN_ENCRYPTED ? take_key() : NULL;
     run.checkpoint = checkpoint;
     run.hold = hold_running_machine;
     run.in_use = open_safe;
@@ -638,6 +665,7 @@ static void do_snapshot(void) {
     relisted(gen, ids, n);
     state = S_IDLE;
     cur_file[0] = 0;
+    if (r < 0 && gen != dest_gen) r = 1;                /* what failed there says nothing about the destination chosen meanwhile */
     if (r == 0) {
         last.ok = 1;
         last_error[0] = 0;
@@ -710,7 +738,8 @@ static void do_restore(void) {
     rres.count = n;
     state = S_RESTORING;
     cancel_flag = 0;
-    const uint8_t *k = take_key(1);
+    const uint8_t *k = take_key();
+    int was_enc = dest_enc;
     emit();
     pthread_mutex_unlock(&mu);
     /* everything that asks a disk is asked here, where nobody waits: backup_restore_list only checked the words */
@@ -720,7 +749,13 @@ static void do_restore(void) {
     const char *no = !items ? "backup.restoreStartFailed" : !same || machine_dir(&c, machine, sizeof machine) ? "backup.noDestination" :
                      bk_dest_shared(c.dest) ? "fileshare.placeShared" : NULL;
     if (!no && to[0] && (!realpath(to, real) || !fsops_allowed(real) || fsops_protected(real))) no = "backup.destNotAllowed";
-    if (!no && (enc = !bkc_info_read(machine, salt, chk)) && !k) no = "backup.locked";
+    if (!no) {
+        int info = bkc_info_read(machine, salt, chk);
+        enc = !info;
+        /* encrypted files are never put back as if they were the person's own */
+        if (info < 0 || (info > 0 && was_enc)) no = "backup.encUnreadable";
+        else if (enc && !k) no = "backup.locked";
+    }
     BkRestore o = { .cancel = &cancel_flag, .key = enc ? k : NULL };
     int r = no ? -1 : bk_restore_list(machine, id, (const char *const *)rels, n, to[0] ? real : home, replace, suffix, &o, items, restore_step, rels);
     if (no) snprintf(o.error, sizeof o.error, "%s", no);
@@ -793,9 +828,13 @@ static void do_unlock(void) {
     emit();
     pthread_mutex_unlock(&mu);
     uint8_t salt[BKC_SALT], chk[16], k[BKC_KEY];
-    int enc = !bkc_info_read(machine, salt, chk), r;
+    int info = bkc_info_read(machine, salt, chk), r, save = 0;
     static char ids[4][BK_ID_LEN];
-    if (enc) r = bkc_unlock(machine, pass, k);
+    DIR *md = info > 0 && create ? opendir(machine) : NULL;
+    int unseen = info > 0 && create && !md && errno != ENOENT;
+    if (md) closedir(md);
+    if (info < 0 || unseen) r = -6;                       /* never a new encryption.json over one that can't be read */
+    else if (!info) { r = bkc_unlock(machine, pass, k); if (r == -3) r = -6; }
     else if (!create) r = -2;
     else if (bk_list(machine, ids, 4) > 0) r = -3;           /* unencrypted backups already exist here */
     else {
@@ -810,13 +849,18 @@ static void do_unlock(void) {
     if (gen != dest_gen) r = -5;             /* the key of a destination that isn't it any more */
     ures.done = 1;
     ures.ok = r == 0;
-    if (r == 0) { memcpy(key, k, sizeof key); have_key = 1; dest_enc = 1; look_min = look(); }
+    if (r == 0) { memcpy(key, k, sizeof key); have_key = 1; dest_enc = 1; save = !cfg.encrypt; cfg.encrypt = 1; look_min = look(); }
     else snprintf(ures.error, sizeof ures.error, "%s", r == -1 ? "backup.wrongPassphrase" : r == -2 ? "backup.notEncrypted" :
-                  r == -3 ? "backup.plainBackupsExist" : r == -5 ? "backup.interrupted" : "backup.setupFailed");   /* code lines: the UI translates them */
+                  r == -3 ? "backup.plainBackupsExist" : r == -5 ? "backup.interrupted" : r == -6 ? "backup.encUnreadable" : "backup.setupFailed");   /* code lines: the UI translates them */
     bkc_wipe(k, sizeof k);
     state = before == S_UNLOCKING ? S_IDLE : before;
     if (state == S_LOCKED || gen != dest_gen) state = S_IDLE;
     emit();
+    if (save) {
+        pthread_mutex_unlock(&mu);
+        save_config();
+        pthread_mutex_lock(&mu);
+    }
 }
 
 static void *thread_main(void *arg) {
@@ -869,8 +913,9 @@ static void *thread_main(void *arg) {
             }
             if (disk.seq < run_look) { wait_for(seen, starved ? now + BATTERY_RECHECK : 0); continue; }
             /* the key was for encrypted backups that aren't there any more: nothing is copied unencrypted instead */
-            if (cfg.encrypt && disk.usable && !dest_enc && have_key) { bkc_wipe(key, sizeof key); have_key = 0; }
-            if ((dest_enc || cfg.encrypt) && !have_key) {
+            if (disk.usable && !disk.doubt && !dest_enc && have_key) { bkc_wipe(key, sizeof key); have_key = 0; }
+            /* (a disk that isn't there, or can't be told encrypted or not, is do_snapshot's to say) */
+            if (disk.usable && !disk.why && !disk.doubt && may_write() == RUN_LOCKED) {
                 /* encrypted and no passphrase: wait for the user to enter it (never copy unencrypted) */
                 run_look = 0;
                 state = S_LOCKED;
@@ -1020,7 +1065,7 @@ static char *status_text(void) {
              "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
              "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
-             "\"encryption\":true,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
+             "\"encryption\":true,\"encryptionUnreadable\":%s,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
              state_names[state], on_batt_pause ? "true" : "false", user_pause ? "true" : "false", qd, avail, freeb, totalb,
              checking ? "true" : "false", reads, choice.pending ? "true" : "false", choice.done ? "true" : "false", choice.ok ? "true" : "false", choice.error,
              (long long)next_due, (long long)last_ok,
@@ -1032,7 +1077,7 @@ static char *status_text(void) {
              rres.done ? "true" : "false", rres.ok ? "true" : "false", rres.id, (unsigned long long)rres.files, (unsigned long long)rres.kept,
              (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, qr,
              rres.count, rres.index, qc, rres.nfailed, qfail,
-             dest_enc ? "true" : "false", dest_enc || cfg.encrypt ? "true" : "false", (dest_enc || cfg.encrypt) && !have_key ? "true" : "false",
+             known == 2 && disk.doubt ? "true" : "false", dest_enc ? "true" : "false", dest_enc || cfg.encrypt ? "true" : "false", (dest_enc || cfg.encrypt) && !have_key ? "true" : "false",
              ures.done ? "true" : "false", ures.ok ? "true" : "false", ures.error);
     pthread_mutex_unlock(&mu);
     return s;
@@ -1074,6 +1119,7 @@ int backup_configure(const char *json, char *err, size_t n) {
     }
     /* everything but the destination, at once */
     snprintf(c.dest, sizeof c.dest, "%s", cfg.dest);
+    if (dest_enc) c.encrypt = 1;            /* backups that are encrypted stay so */
     cfg = c;
     wake();
     emit();
@@ -1356,6 +1402,7 @@ void backup_lock(void) {
     pthread_mutex_lock(&mu);
     bkc_wipe(key, sizeof key);
     have_key = 0;
+    wake();                                 /* a backup about to start asks again */
     emit();
     pthread_mutex_unlock(&mu);
 }

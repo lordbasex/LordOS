@@ -197,7 +197,7 @@ int bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]
     char p[4200], buf[512];
     if ((size_t)snprintf(p, sizeof p, "%s/" BKC_FILE, machine) >= sizeof p) return -1;
     int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0) return -1;
+    if (fd < 0) return errno == ENOENT ? 1 : -1;
     ssize_t n = read(fd, buf, sizeof buf - 1);
     close(fd);
     if (n <= 0) return -1;
@@ -209,7 +209,8 @@ int bkc_info_read(const char *machine, uint8_t salt[BKC_SALT], uint8_t check[16]
 
 int bkc_unlock(const char *machine, const char *pass, uint8_t key[BKC_KEY]) {
     uint8_t salt[BKC_SALT], check[16], got[16];
-    if (bkc_info_read(machine, salt, check)) return -2;
+    int info = bkc_info_read(machine, salt, check);
+    if (info) return info > 0 ? -2 : -3;
     if (bkc_derive(pass, salt, key)) return -1;
     bkc_check(key, got);
     if (crypto_verify16(got, check)) { crypto_wipe(key, BKC_KEY); return -1; }
