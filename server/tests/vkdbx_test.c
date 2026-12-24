@@ -471,6 +471,8 @@ static void test_unreadable(void) {
     vault_lock(l);
 }
 
+static int committing;
+static int lose_commit(const char *w) { if (strstr(w, "\"commit\"")) committing = 1; return committing && !strcmp(w, "no-answer"); }
 static void test_rules(void) {
     test_unreadable();
     snprintf(ctx, sizeof ctx, "rules");
@@ -506,9 +508,28 @@ static void test_rules(void) {
     ok(bad_(unlock_old(), "changed-now") && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "with the password of now neither: there is nothing to type again");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
     ok(good_(unlock_old()) && kd_proved(V), "the password does");
-    V->k->proved = 0; plugged = 1; vkdbx_test_since(65);
+    vkdbx_test_since(64);
+    ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))), "one more than it can remember");
+    V->k->proved = 0; plugged = 1;
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
-    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && !kd_proved(V) && good_(unlock_old()) && kd_proved(V), "with more added than it can remember, no key proves it and the password does");
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && !kd_proved(V) && good_(unlock_old()) && kd_proved(V), "then no key proves it and the password does");
+    V->k->proved = 0; vkdbx_test_since(0); kd_not_first();
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(bad_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}"), "new-key") && !kd_proved(V), "started again in the same session: a key that was always there neither");
+    ask("{\"op\":\"prepare\",\"what\":\"change\"}");
+    ok(touch(1) && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "nor touched to keep it");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(unlock_old()) && kd_proved(V), "the password does");
+    /* a key added whose answer never came, and that did get to the file */
+    vault_up(); unlock_old(); p_prove();
+    committing = 0; vkdbx_step = lose_commit;
+    ok(bad_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF)), "unconfirmed"), "a key added, and nobody says whether it is in");
+    vkdbx_step = NULL;
+    ok(who_file(P(FILE_), NULL, 0, NULL, NULL) & FILE_K, "it is");
+    vault_lock(V);
+    ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF))), "it opens the vault");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "new-key") && !kd_proved(V), "and proves nothing");
     vault_up(); unlock_old(); p_prove();
     find_slot(1);
     ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "prepare"), "when one is taken off too");

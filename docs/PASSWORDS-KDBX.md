@@ -187,7 +187,10 @@ password, more work per try, and converting all go through one function each sid
 
 1. The person shows who they are: the password, or a touch of a key the vault already had. A key added in this session
    doesn't count, also after locking the vault and opening it with that key, so somebody who finds the vault open can't add
-   theirs and go on from there. It counts from the next session (`lord-vault` remembers it while it runs). Typing the password
+   theirs and go on from there. It counts from the next session. `lord-vault` remembers those keys while it runs, from before the
+   change is written, so one whose save wasn't confirmed is among them. If it ends and another one starts in the same session
+   (`lord-server` tells it), what the first one knew is lost: then no key counts, and only what the file itself opens with
+   does: the password, or the recovery key when there is no password. Typing the password
    another program put on the file counts only if the file has really stopped opening with the one it had.
 2. If something is taken away, each security key they want to keep is touched. The ones that aren't at hand are dropped,
    and the sheet says which before going on. There is always a new recovery key.
@@ -315,6 +318,12 @@ somebody could fill with names like the vault's.
   isn't opened. The app's own Open dialog can't reach what is in there.
 - **Loose in the home folder:** refused as a place. The home can't be closed to an app that keeps its own data inside it. If a
   vault were recorded there all the same, no Flatpak app starts.
+- **A folder that is moved** isn't followed. LordOS knows where the vault is by its path, and an app can't move the folder that is
+  closed to it, nor one in the home, which is read-only to Flatpak apps. But one that can write in a folder *above* that one
+  (the vault in `Documents/Work/Keys` and the app allowed to write in Documents, or on another disk) can move `Work`, and the next
+  time an app starts it sees the vault's file there. It is encrypted, and Passwords says at once that it isn't where it was.
+  `~/Passwords`, the suggested folder, isn't in this case. Not starting apps when the folder is missing would also stop them
+  when the person renames it or unplugs the disk.
 - What an app sees is made when it starts. One that was open when the vault was put in a folder sees that folder until it is closed.
   So does any app if the same disk is also mounted somewhere else.
 - **An app from the Store that synchronises that folder can't read it, so it doesn't synchronise the vault.** The service's own

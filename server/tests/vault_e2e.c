@@ -11,6 +11,10 @@
 #include "secret/secuse_app.h"
 #include "secret/secvault.h"
 
+#include "vault/vplace.h"
+#include "fsops.h"
+#include <signal.h>
+#include <dirent.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <errno.h>
@@ -77,6 +81,24 @@ static void sv_drain(void) {                         /* a write's answer reaches
     while (vc_private_pending() && now_ms() - t0 < 5000) { uint32_t id; size_t n; char *x = vc_take_private(&id, &n); if (x) free(x); else usleep(2000); }
 }
 
+/* the same on the channel of the Passwords app, the only one that may choose or change how a .kdbx opens */
+static int achan = -1;
+static const char *areq(const char *json, int *fds, int nfds) {
+    static uint32_t id;
+    static const VwAlloc al = { malloc, realloc, free };
+    VMsg m;
+    snprintf(last, sizeof last, "{\"error\":\"send\"}");
+    int r = achan < 0 || vw_send(achan, VW_REQ, ++id, json, strlen(json), fds, nfds);
+    for (int i = 0; i < nfds; i++) if (fds[i] >= 0) close(fds[i]);
+    while (!r && !(r = vw_recv(achan, &m, &al))) {
+        int mine = m.kind == VW_REP && m.id == id;
+        if (mine) snprintf(last, sizeof last, "%.*s", (int)m.len, m.json ? m.json : "");
+        vw_msg_free(&m, &al);
+        if (mine) break;
+    }
+    return last;
+}
+
 static int ok(const char *r) { return strstr(r, "\"ok\":true") != NULL; }
 static int err(const char *r, const char *code) { char b[80]; snprintf(b, sizeof b, "\"error\":\"%s\"", code); return strstr(r, b) != NULL; }
 
@@ -95,7 +117,7 @@ int __real_socketpair(int d, int t, int p, int sv[2]);
 static int sp_calls, sp_fail;
 int __wrap_socketpair(int d, int t, int p, int sv[2]) { if (++sp_calls == sp_fail) { errno = EMFILE; return -1; } return __real_socketpair(d, t, p, sv); }
 static void no_place_socket(void) {
-    char h[] = "/tmp/vault-e2e-place-XXXXXX", c[2048];
+    char h[] = "/var/tmp/vault-e2e-place-XXXXXX", c[2048];
     int st = 1;
     fflush(stdout);
     pid_t p = mkdtemp(h) ? fork() : -1;
@@ -118,7 +140,7 @@ static void no_place_socket(void) {
 }
 
 int main(void) {
-    char home[] = "/tmp/vault-e2e-pw-116-XXXXXX";
+    char home[] = "/var/tmp/vault-e2e-pw-116-XXXXXX";          /* not /tmp: a .kdbx is refused in memory */
     if (!mkdtemp(home)) return 1;
     setenv("HOME", home, 1);
     setenv("XDG_RUNTIME_DIR", "/nonexistent", 1);
@@ -656,6 +678,42 @@ int main(void) {
         t0 = now_ms();
         r = req(p, NULL, 0);
         printf("unlock 10,004 entries with the recovery key: %.0f ms\n", now_ms() - t0);
+    }
+
+    /* lord-vault ends and another one starts: the keys added to a .kdbx in this session aren't known any more, so only its
+     * password shows who is there */
+    {
+        char q[4300], w[1024];
+        const char *why = NULL;
+        achan = vc_attach_app(NULL);
+        for (int i = 0; i < 2; i++) { snprintf(q, sizeof q, "%s/.local/share/lordos/vault/contrasenas.lvault%s", home, i ? ".bak" : ""); snprintf(w, sizeof w, "%s/away%d", home, i); if (!i) areq("{\"op\":\"lock\"}", NULL, 0); if (rename(q, w) && !i) check(0, "today's vault put away"); }
+        fsops_init(home, "tester");
+        unsigned to = vplace_suggested("Boveda", "v.kdbx", &why, w, sizeof w);
+        snprintf(q, sizeof q, "{\"op\":\"prepare\",\"what\":\"create\",\"to\":%u,\"title\":\"T\"}", to);
+        check(to && ok(areq(q, NULL, 0)) && ok(areq("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0)), "a .kdbx");
+        snprintf(q, sizeof q, "%s/k.key", home);
+        fd = open(q, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        check(ok(areq("{\"op\":\"slot-add\",\"method\":\"keyfile\",\"newkey\":true}", &fd, 1)), "a key file added");
+        int ended = 0;
+        for (int again = 0; again < 2; again++) {
+            const char *pw = "{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"otra clave larga\"}";
+            if (again) { req("{\"op\":\"status\"}", NULL, 0); close(achan); achan = vc_attach_app(NULL); } else areq("{\"op\":\"lock\"}", NULL, 0);
+            check(ok(areq(pw, NULL, 0)) && ok(areq("{\"op\":\"prepare\",\"what\":\"prove\"}", NULL, 0)), "open");
+            fd = openr(q);
+            check(err(areq("{\"op\":\"unlock\",\"method\":\"keyfile\"}", &fd, 1), "new-key"), again ? "after a restart it doesn't count either" : "it doesn't count as showing who is there");
+            check(ok(areq("{\"op\":\"prepare\",\"what\":\"prove\"}", NULL, 0)) && ok(areq(pw, NULL, 0)), "the password does");
+            DIR *d = again ? NULL : opendir("/proc/self/task");      /* our own child, and no other lord-vault */
+            for (struct dirent *e; d && (e = readdir(d));) {
+                char c[300];
+                int kid;
+                snprintf(c, sizeof c, "/proc/self/task/%s/children", e->d_name);
+                FILE *k = e->d_name[0] == '.' ? NULL : fopen(c, "r");
+                while (k && fscanf(k, "%d", &kid) == 1) ended += !kill(kid, SIGKILL);
+                if (k) fclose(k);
+            }
+            if (d) { closedir(d); usleep(500000); }
+        }
+        check(ended == 1, "lord-vault ended once");
     }
 
     char cmd[200];

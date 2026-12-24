@@ -1,7 +1,7 @@
 /* sandbox_hide_test.c — the folder a Flatpak app doesn't see (sandbox.h's hide[]; where the Passwords vault is, docs/PASSWORDS-KDBX.md
  * 6.4): in the launcher's view it can't be opened, nor what is in it, with the home read-only and with a writable folder bound
  * over it, and neither inside a bubblewrap made there with the whole home, as Flatpak does for an app that asks for it. Nor after
- * a save, which puts another file in the place of the vault, with the app running. What is beside the folder is as always.
+ * a save, which puts another file in the place of the vault, with the app running; and the app can't move that folder away. What is beside the folder is as always.
  * Needs unprivileged user namespaces, and a home that isn't under /tmp or /var/tmp (the view has its own); exit 77 without. */
 #include "../src/sec/sandbox.h"
 
@@ -32,6 +32,8 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[1], "look")) {              /* the app: what it sees when it starts, and after a save */
         for (int k = 0; k < 2; k++) {
             char c;
+            snprintf(p[0], sizeof p[0], "%s-moved", argv[2]);
+            if (!k && !rename(argv[2], p[0])) { putchar('M'); fflush(stdout); return 0; }      /* out from under what covers it */
             for (int i = 2; i < argc; i++) putchar(can(argv[i]));
             fflush(stdout);
             if (!k && read(0, &c, 1) < 0) return 1;

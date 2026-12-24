@@ -263,7 +263,11 @@ int vc_start(void) {
     /* the folder; the session's bus, if there is one; and that socket. It is told how many, and ends if it gets fewer */
     int fds[3] = { dfd, connect_bus(), -1 }, nf = fds[1] >= 0 ? 2 : 1;
     fds[nf++] = ps[1];
-    const char *init = nf == 3 ? "{\"op\":\"init\",\"bus\":true,\"place\":true}" : "{\"op\":\"init\",\"bus\":false,\"place\":true}";
+    /* and whether it is the first of this session: what the ones before knew (the keys added to the vault, vkdbx.c) died with them */
+    static int before;
+    char init[96];
+    snprintf(init, sizeof init, "{\"op\":\"init\",\"bus\":%s,\"place\":true,\"first\":%s}", nf == 3 ? "true" : "false", before ? "false" : "true");
+    before = 1;
     int sr = vw_send(sv[0], VW_CTL, 0, init, strlen(init), fds, nf);
     for (int i = 0; i < nf; i++) close(fds[i]);
     if (sr) { close(sv[0]); close(ps[0]); return -1; }

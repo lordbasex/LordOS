@@ -1879,11 +1879,12 @@ int main(void) {
     vault_dirfd = m.fds[0];
     m.fds[0] = -1;
     int busfd = -1;
-    /* {"op":"init","bus":…,"place":…}: the session's bus, and the socket for the vault's own file (vkdbx.h), in that order. "place":
+    /* {"op":"init","bus":…,"place":…,"first":…}: the session's bus, and the socket for the vault's own file (vkdbx.h), in that order. "place":
      * false: this lord-server keeps every vault in the folder. Fewer than it says (too many files open), or neither said: we
      * don't know where the vault is, and end; the next request starts another */
     int bus = m.json && strstr(m.json, "\"bus\":true"), place = m.json && strstr(m.json, "\"place\":true");
     vault_no_place = m.json && strstr(m.json, "\"place\":false");
+    if (!m.json || !strstr(m.json, "\"first\":true")) kd_not_first();        /* another one ran in this session, or nobody says */
     if (m.nfds != 1 + bus + place || (!place && !vault_no_place)) { fprintf(stderr, "lord-vault: started without all it needs\n"); return 1; }
     if (place) { vault_place_fd = m.fds[1 + bus]; m.fds[1 + bus] = -1; }
     if (bus) { busfd = m.fds[1]; m.fds[1] = -1; }

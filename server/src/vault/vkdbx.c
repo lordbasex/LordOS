@@ -1571,14 +1571,16 @@ fail:
 /* Every change of how it opens asks who is there: the vault may have been left open. The person opened it again a moment ago
  * (VA_PROVE), touched one of its keys to keep it, or old is its password. A way added here isn't proof: whoever finds it open
  * could add one of theirs, and then prove with it; also after locking it and opening it with that key, so they are remembered
- * by this process, that is, until the session ends. With no room to remember one more, no way proves it: the password does. */
+ * by this process, that is, until the session ends. When that can't be known (this isn't the first lord-vault of the session,
+ * and what the one before remembered is lost; or there is no room for one more) no way proves it: the file's own key does. */
 static uint8_t since[64][8];
-static int nsince;
+static int nsince, since_lost;
+void kd_not_first(void) { since_lost = 1; }
 #ifdef VKDBX_TEST
-void vkdbx_test_since(int n) { nsince = n; }              /* another session; or a full one */
+void vkdbx_test_since(int n) { nsince = n; since_lost = 0; }              /* another session; or a full one */
 #endif
-static int is_since(const uint8_t salt[32]) { for (int i = 0; i < nsince && nsince <= 64; i++) if (!memcmp(since[i], salt, 8)) return 1; return nsince > 64; }
-static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[nsince], salt, 8); if (nsince <= 64) nsince++; }
+static int is_since(const uint8_t salt[32]) { for (int i = 0; i < nsince; i++) if (!memcmp(since[i], salt, 8)) return 1; return since_lost; }
+static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[nsince++], salt, 8); else since_lost = 1; }
 /* these factors open comp with what the file's key is made from, or with a way that was there before */
 static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32]) {
     KWays w = *all;
@@ -1722,11 +1724,12 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     }
     VjB b;
     if (answer_room(&b)) goto no;
+    /* the key added, or the new recovery key. Before: a change that fails, or isn't confirmed, may be in the file all the same */
+    if (add) since_add(g->salt); else if (o->main != KM_RECOVERY) since_add(g[ng - 1].salt);
     int r = change_keys(v, o, !add, g, ng, err, sizeof err);
     o = NULL;
     k->lost_ways = lost && (r || add);
     if (r) { vb_free(&b); goto no; }
-    if (add) since_add(g->salt); else if (k->o->main != KM_RECOVERY) since_add(g[ng - 1].salt);     /* the key added, or the new recovery key */
     if (!add) va_disarm();
     vb_open(&b, '{');
     vb_kb(&b, "ok", 1);

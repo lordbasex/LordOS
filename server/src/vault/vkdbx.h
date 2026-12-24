@@ -44,6 +44,7 @@ int  kd_export(Vault *v, int fd);                          /* a copy of the .kdb
 int  kd_handle(Chan *c, uint32_t id, const char *op, const Vj *j, Vault *v);      /* 1 if it was one of its own */
 void kd_create(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f, const char *label, const VSlot *fido);
 void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFactors *f, const char *old, const char *label, const VSlot *fido, const char *slot_id);
+void kd_not_first(void);                                   /* another lord-vault ran in this session: the keys it saw added aren't known */
 int  kd_proved(Vault *v);                                  /* the person showed a moment ago who they are ("prove") */
 /* a way to keep, proved: of today's vault, for the new one (VA_CONVERT), or through a change of keys (VA_CHANGE) */
 void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f);
