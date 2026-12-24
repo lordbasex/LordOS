@@ -646,6 +646,7 @@ int main(void) {
     check(!safewait_is(in), "it goes on");
     freezes = 0; c = now_ms(); TICKS(4000); check(!freezes, "not again at once"); TICKS(3000); check(freezes == 1, "and again if it is still so");
     /* it was being made longer just then, which has the same lock: asked again at once, and not in five seconds */
+    for (double e_ = now_ms() + 6200; now_ms() < e_;) usleep(20000);      /* (nothing is stopped for six seconds after the sleeps above) */
     safe_admin_reply(freeze_id, "ERR", "safe.in-use"); freezes = 0; c = now_ms(); TICKS(300); check(freezes == 1, "%d", freezes);
     safe_admin_reply(freeze_id, "ERR", "safe.in-use"); freezes = 0; c = now_ms(); TICKS(300); check(freezes == 1, "and again: %d", freezes);
     /* the desktop itself was stuck: nothing is said, and it is asked for again */
