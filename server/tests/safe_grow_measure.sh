@@ -14,13 +14,15 @@ one() { # NAME COMMAND MB
     i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 1800 ]; do sleep 0.1; i=$((i + 1)); done
     grep -q '1 done' /tmp/m.out || { echo "$1: $(tail -1 /tmp/m.out)"; kill -9 $SP; return; }
     [ -z "${CAP:-}" ] || { q=/sys/class/bdi/$(mountpoint -d $M); echo 1 > $q/strict_limit; echo "$CAP" > $q/max_bytes; }
+    [ -z "${DIRECT:-}" ] || losetup --direct-io=on "$(losetup -nO NAME -j "$S" | head -1)" || echo "no direct I/O"
     t0=$(date +%s%N); su $U -s /bin/sh -c "$2" 2>/tmp/m.err; r=$?; sync -f $M; ms=$((($(date +%s%N) - t0) / 1000000))
     sleep 1; used=$(df -m --output=used $M | tail -1 | tr -d ' ') left=$(df -m --output=avail $M | tail -1 | tr -d ' ')
     : > /tmp/m.stop; wait $SP 2>/dev/null
-    [ $r = 0 ] || { echo "$1: FAILED with $left MB free: $(tail -1 /tmp/m.err)"; exit 1; }
+    [ $r = 0 ] || { echo "$1: FAILED with $left MB free: $(tail -1 /tmp/m.err)"; [ ! -e "$S" ] || unlink "$S"; exit 1; }
     say "$1" "$3" $(($3 * 1000 / (ms + 1))) whole $(($(stat -c %s "$S") / 1048576)) "$used" "$left" "$(grep -o 'grew.*' $ERR | tail -1)"
 }
-# WRITER=1: only the one that says how long it waits. PLAIN=1: the same file straight on the disk, without a safe. CAP=bytes: the kernel lets only so much of the safe's wait to be written
+# WRITER=1: only the one that says how long it waits. PLAIN=1: the same file straight on the disk, without a safe. CAP=bytes: the kernel lets only so much of the safe's wait to be written.
+# DIRECT=1: its loop device doesn't go through the cache
 if [ -n "${WRITER:-}" ]; then
     [ -z "${PLAIN:-}" ] || { python3 "$B/safe_grow_writer.py" "$W/plain" "$MB"; unlink "$W/plain"; exit 0; }
     one "one large file" "python3 $B/safe_grow_writer.py $M/a $MB > /tmp/m.writer" "$MB"; cat /tmp/m.writer
