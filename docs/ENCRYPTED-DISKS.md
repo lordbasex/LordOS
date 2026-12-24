@@ -838,7 +838,9 @@ agent's input at every level, by name (`hands_native_guard`) and again in the na
 
 On 2026-12-23, in throwaway virtual machines (Debian 13, kernel `6.12.122+deb13-amd64`, 4 virtual CPUs, 3 GB), deleted afterwards:
 
-- `tests/safe_e2e.sh`: 335 checks, 0 failed, with people who signed in and nobody else using safes there. Somebody with no session: `lord-sessiond` closed their safe 67 seconds after it was made (a minute after its first look), and left alone the one of a person with a session. Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
+- `tests/safe_e2e.sh`: 343 checks, 0 failed, with people who signed in and nobody else using safes there. The sessions themselves too, with a program of the person's in the place of
+  their session's socket: signed out with a file open, closed in 3 s, and signed in again in a session of their own; `lord-sessiond` restarted, the session and the open
+  safe still theirs; `lord-server` killed, still open for who was back in 3 seconds, and closed after 15 s for who wasn't. Somebody with no session: `lord-sessiond` closed their safe about 65 seconds after it was made (a minute after its first look), and left alone the one of a person with a session. Killed after each step, at closing and at each step of the certain close, the key counted in all the memory after
   each kind of close; all the refusals with root asked directly too (another person's file, a link, tmpfs, FUSE, NFS, a file inside another safe,
   wrong numbers, `/etc/passwd`, a block device), the ninth safe, `cryptsetup` both ways, safes on FAT32, exFAT, btrfs, xfs and NTFS, the ways to
   open, a removed password with a header from before, Passwords, the software security key with and without a PIN and plugged in late, closing by
