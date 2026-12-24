@@ -164,8 +164,10 @@ static int who_file(const char *path, char *title, size_t tn, uint8_t *block, si
 static char *who_s(int w) { static char b[4][80]; static int i; char *o = b[i++ & 3]; snprintf(o, 80, "%s%s%s%s%s%s%s%s", w & OLD_PW ? "old " : "", w & NEW_PW ? "new " : "", w & KEY_A ? "A " : "", w & KEY_B ? "B " : "", w & KEY_C ? "C " : "", w & REC_OLD ? "rec " : "", w & REC_NEW ? "rec' " : "", w & FILE_K ? "file " : ""); return o; }
 
 /* ---- a vault like anybody's: a password, two security keys, a recovery key, an item with an attachment ---- */
+void vkdbx_test_since(int n);
 static void vault_up(void) {
     vault_lock(V);
+    vkdbx_test_since(0);
     clear(P("Docs"));
     clear(P(".local"));
     sh("cp -a '%s/.' '%s/'", tpl, home);
@@ -488,15 +490,25 @@ static void test_rules(void) {
     ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))), "after showing who it is, a key file is added");
     V->k->proved = 0;
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
-    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "bad-key") && !kd_proved(V), "which proves nothing until the vault is opened again");
+    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "new-key") && !kd_proved(V), "which proves nothing");
     find_slot(3);
     for (int i = 0; i < V->k->o->w.n; i++) if (V->k->o->w.w[i].type == KW_KEYFILE) way_id(&V->k->o->w.w[i], slotA);
     askf("{\"op\":\"prepare\",\"what\":\"change\",\"slot\":\"\"}");
     ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))) && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "nor kept as one of its keys");
     vault_lock(V);
-    unlock_old();
+    ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF))) && !kd_proved(V), "locked, and opened with it");
     ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
-    ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF))) && kd_proved(V), "then it does");
+    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "new-key") && !kd_proved(V), "nor after that");
+    /* "type the password another program put" isn't another way to prove it, with a file that opens as it did */
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(bad_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF)), "changed-now") && !kd_proved(V), "nor asked for as the file's new password");
+    ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+    ok(bad_(unlock_old(), "changed-now") && !kd_proved(V) && bad_(ask("{\"op\":\"recovery-new\"}"), "prove"), "with the password of now neither: there is nothing to type again");
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(good_(unlock_old()) && kd_proved(V), "the password does");
+    V->k->proved = 0; plugged = 1; vkdbx_test_since(65);
+    ask("{\"op\":\"prepare\",\"what\":\"prove\"}");
+    ok(!good_(ask("{\"op\":\"unlock\",\"method\":\"fido\"}")) && !kd_proved(V) && good_(unlock_old()) && kd_proved(V), "with more added than it can remember, no key proves it and the password does");
     vault_up(); unlock_old(); p_prove();
     find_slot(1);
     ok(bad_(askf("{\"op\":\"slot-del\",\"slot\":\"%s\"}", slotA), "prepare"), "when one is taken off too");
@@ -963,8 +975,35 @@ static void test_attack(void) {
     rec_new[0] = 0;
 }
 
+/* the password really changed elsewhere (another computer with this vault), and what is typed here is a key: it counts as
+ * showing who it is only if it was there before this session */
+static void test_rekey_proof(void) {
+    snprintf(ctx, sizeof ctx, "the new password, with a key");
+    static char n[PATH_MAX + 64], docs[PATH_MAX + 64], loc[PATH_MAX + 64];
+    snprintf(n, sizeof n, "%s/elsewhere.kdbx", root); snprintf(docs, sizeof docs, "%s/was-docs", root); snprintf(loc, sizeof loc, "%s/was-local", root);
+    for (int mine = 0; mine < 2; mine++) {
+        vault_up(); unlock_old(); p_prove();
+        ok(good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))), "a key file added");
+        clear(docs); clear(loc);
+        sh("cp -a '%s' '%s'; cp -a '%s' '%s'", P("Docs"), docs, P(".local"), loc);
+        ok(good_(ask("{\"op\":\"prepare\",\"what\":\"change\"}")) && good_(ask_fd("{\"op\":\"slot-add\",\"method\":\"keyfile\"}", file_fd(KF))) && good_(ask("{\"op\":\"password-change\",\"old\":\"old\",\"password\":\"new\"}")), "elsewhere: another password, the key file kept");
+        sh("cp '%s' '%s'", P(FILE_), n);
+        vault_lock(V);
+        clear(P("Docs")); clear(P(".local"));
+        sh("cp -a '%s/.' '%s/'; cp -a '%s/.' '%s/'", docs, P("Docs"), loc, P(".local"));
+        ok(good_(unlock_old()) && !kd_proved(V), "here, as it was");
+        sh("cp '%s' '%s'", n, P(FILE_));
+        if (!mine) vkdbx_test_since(0);                  /* a key file of another day */
+        ask("{\"op\":\"prepare\",\"what\":\"rekey\"}");
+        ok(good_(ask_fd("{\"op\":\"unlock\",\"method\":\"keyfile\"}", file_fd(KF))), "it opens the file");
+        ok(kd_proved(V) == !mine, mine ? "and proves nothing: it was added here" : "and proves it");
+    }
+    vault_up();
+}
+
 static void test_outside(void) {
     test_attack();
+    test_rekey_proof();
     test_over();
     vkdbx_step = NULL; vplace_step = NULL;
     snprintf(ctx, sizeof ctx, "another program changes the password");

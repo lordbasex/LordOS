@@ -68,7 +68,6 @@ typedef struct Kd {
     int unmerged;                               /* changes of this vault kept here that couldn't be opened, or joined yet: how many */
     int ro; const char *why_ro;
     double proved;                              /* the person showed again who they are, to change how it opens */
-    uint8_t since[KWAYS_MAX][8]; int nsince;    /* ways added since it was opened: they don't prove it */
     int leftover;                               /* copies here that a key taken away still opens, and couldn't be removed */
     KConflict *cf; int ncf;
     KdbxReady *ready; pthread_t th; int th_on;
@@ -1222,7 +1221,7 @@ int kd_unlock(Vault *v, int fd, int type, const VFactors *f, char *err, size_t e
         }
         if (!k->ro) copy_write(k);
         if (k->lost_ways && !k->waiting) renew(v);       /* if not now, the next time it opens */
-        if (k->stale) k->proved = mono();                /* they have just typed the file's new password */
+        if (k->stale && main >= 0) k->proved = mono();   /* they have just typed the file's new password */
         if (!k->th_on) ready_start(k);
     }
     if (armed == VA_OPEN || armed == VA_COPY) va_disarm();
@@ -1570,10 +1569,28 @@ fail:
 }
 
 /* Every change of how it opens asks who is there: the vault may have been left open. The person opened it again a moment ago
- * (VA_PROVE), touched one of its keys to keep it, or old is its password. A way added since it was opened isn't proof: whoever
- * finds it open could add one of theirs, and then prove with it. */
-static int is_since(const Kd *k, const uint8_t salt[32]) { for (int i = 0; i < k->nsince; i++) if (!memcmp(k->since[i], salt, 8)) return 1; return 0; }
-static void since_add(Kd *k, const uint8_t salt[32]) { if (k->nsince < KWAYS_MAX) memcpy(k->since[k->nsince++], salt, 8); }
+ * (VA_PROVE), touched one of its keys to keep it, or old is its password. A way added here isn't proof: whoever finds it open
+ * could add one of theirs, and then prove with it; also after locking it and opening it with that key, so they are remembered
+ * by this process, that is, until the session ends. With no room to remember one more, no way proves it: the password does. */
+static uint8_t since[64][8];
+static int nsince;
+#ifdef VKDBX_TEST
+void vkdbx_test_since(int n) { nsince = n; }              /* another session; or a full one */
+#endif
+static int is_since(const uint8_t salt[32]) { for (int i = 0; i < nsince && nsince <= 64; i++) if (!memcmp(since[i], salt, 8)) return 1; return nsince > 64; }
+static void since_add(const uint8_t salt[32]) { if (nsince < 64) memcpy(since[nsince], salt, 8); if (nsince <= 64) nsince++; }
+/* these factors open comp with what the file's key is made from, or with a way that was there before */
+static int proves(const KWays *all, int type, const VFactors *f, const uint8_t comp[32]) {
+    KWays w = *all;
+    Tries t;
+    int main, ok = 0;
+    w.n = 0;
+    for (int i = 0; i < all->n; i++) if (!is_since(all->w[i].salt)) w.w[w.n++] = all->w[i];
+    tries_of(&t, &w, type, f, &main);
+    for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], comp, 32);
+    sm_wipe(&t, sizeof t);
+    return ok;
+}
 int kd_proved(Vault *v) { return v->k && v->k->proved && mono() - v->k->proved < PROOF_MS; }
 /* A way to keep, proved: the key was touched, or its file given. In a conversion, by opening today's vault with it; in a
  * change of keys, by opening the ring key. */
@@ -1597,7 +1614,7 @@ void kd_gather(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
             memcpy(g.cred, w->w[i].cred, w->w[i].ncred);
             g.ncred = w->w[i].ncred;
             memcpy(sid, w->w[i].salt, 8);
-            if (strcmp((hexs(sid, 8, ids), ids), arm->slot) && !is_since(v->k, g.salt)) v->k->proved = mono();     /* one of its keys, touched: it is them */
+            if (strcmp((hexs(sid, 8, ids), ids), arm->slot) && !is_since(g.salt)) v->k->proved = mono();     /* one of its keys, touched: it is them */
         }
     } else {
         int s = -1;
@@ -1709,7 +1726,7 @@ void kd_slot(Chan *c, uint32_t id, Vault *v, const char *op, int type, const VFa
     o = NULL;
     k->lost_ways = lost && (r || add);
     if (r) { vb_free(&b); goto no; }
-    if (add) since_add(k, g->salt); else if (k->o->main != KM_RECOVERY) since_add(k, g[ng - 1].salt);     /* the key added, or the new recovery key */
+    if (add) since_add(g->salt); else if (k->o->main != KM_RECOVERY) since_add(g[ng - 1].salt);     /* the key added, or the new recovery key */
     if (!add) va_disarm();
     vb_open(&b, '{');
     vb_kb(&b, "ok", 1);
@@ -1900,6 +1917,10 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     if (b && kdbx) { ways_of_file(k->id, b, n, &w, &old); tries_of(&t, &w, type, f, &main); r = open_with(&nd, b, n, &t, comp, &main, err, sizeof err); sm_wipe(&t, sizeof t); }
     free(b);
     if (r) { reply_err(c, id, err); return; }
+    /* the file opens with the key it had: nothing to type again, and it isn't a way to prove who is there */
+    if (vc_equal(comp, k->o->comp, 32)) { kdbxw_free(&nd); sm_wipe(comp, sizeof comp); va_disarm(); reply_err(c, id, "changed-now"); return; }
+    const char *in = kdbxw_custom(kdbxw_meta(&nd), M_VAULT);
+    int shown = in && !strcmp(in, k->id) && proves(&w, type, f, comp);       /* this vault, with its new password or a way that isn't of this session */
     if (base_of_doc(&base, &nd)) { kdbxw_free(&nd); r = -1; }
     else if (k->dirty && take_in(k, &nd, &k->base, &k->d, &g)) { kdbxw_free(&nd); base_free(&base); r = -1; }
     else r = take_doc(v, &nd, comp, main >= 0 ? main : k->o->main, &base, k->dirty ? &g : NULL);
@@ -1911,22 +1932,22 @@ static void rekey(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
     va_disarm();
     if (k->dirty) kd_save(v); else { good(k); copy_write(k); ready_start(k); }
     if (!k->waiting) renew(v);
-    k->proved = mono();                                  /* they have just typed it */
+    if (shown) k->proved = mono();                       /* they have just typed it */
     reply_ok(c, id);                                     /* what is still waiting is in the status */
     vault_event("outside", V_MAIN);
 }
 
 /* VA_PROVE: the person opens the vault that is open, before changing its key */
 static void prove(Chan *c, uint32_t id, Vault *v, int type, const VFactors *f) {
-    Tries t;
-    int main = -1, ok = 0;
-    KWays w = { .n = 0 };
-    for (int i = 0; i < v->k->o->w.n; i++) if (!is_since(v->k, v->k->o->w.w[i].salt)) w.w[w.n++] = v->k->o->w.w[i];
-    memcpy(w.id, v->k->o->w.id, 16); memcpy(w.nonce, v->k->o->w.nonce, 24); memcpy(w.ct, v->k->o->w.ct, 32); memcpy(w.mac, v->k->o->w.mac, 16);
-    tries_of(&t, &w, type, f, &main);
-    for (int i = 0; i < t.n; i++) ok |= vc_equal(t.c[i], v->k->o->comp, 32);
-    sm_wipe(&t, sizeof t);
-    if (!ok) { reply_err(c, id, "bad-key"); return; }
+    if (!proves(&v->k->o->w, type, f, v->k->o->comp)) {
+        Tries t;                                         /* a key added here is right, and doesn't count: it is said */
+        int main, mine = 0;
+        tries_of(&t, &v->k->o->w, type, f, &main);
+        for (int i = 0; i < t.n; i++) mine |= vc_equal(t.c[i], v->k->o->comp, 32);
+        sm_wipe(&t, sizeof t);
+        reply_err(c, id, mine ? "new-key" : "bad-key");
+        return;
+    }
     v->k->proved = mono();
     va_disarm();
     reply_ok(c, id);
