@@ -124,7 +124,10 @@ static struct stat at(const char *p) { struct stat st; if (lstat(p, &st)) memset
 static long disk_mb(const char *p) { return (long)(at(p).st_blocks * 512 / MB); }
 
 static void data(const char *p, off_t where, size_t n, unsigned seed) {
-    usleep(5000);                            /* the kernel dates files by its ticks: two writes in one have the same date */
+    /* the kernel dates files by its ticks, and in a busy virtual machine one can last more than any fixed wait: two writes in one have the same date */
+    static struct timespec last;
+    struct timespec t;
+    while (!clock_gettime(CLOCK_REALTIME_COARSE, &t) && t.tv_sec == last.tv_sec && t.tv_nsec == last.tv_nsec) usleep(500);
     int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     unsigned char *b = malloc(n);
     unsigned x = seed * 2654435761u + 1;
@@ -132,6 +135,7 @@ static void data(const char *p, off_t where, size_t n, unsigned seed) {
     if (fd < 0 || __real_pwrite(fd, b, n, where) != (ssize_t)n) { perror(p); exit(2); }
     free(b);
     close(fd);
+    clock_gettime(CLOCK_REALTIME_COARSE, &last);
 }
 static void size_to(const char *p, off_t n) { int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0600); if (fd < 0 || ftruncate(fd, n)) { perror(p); exit(2); } close(fd); }
 
@@ -428,7 +432,9 @@ static void test_share(const char *dest, const char *what, int real) {
     data(in(H, SAFE), 100 * MB + 70, 5000, 92);
     CHECK(!snap(NULL) && same(in(H, SAFE), of(r.id, SAFE)), "%s: longer", what);
     /* a previous copy gone bad under the same date is put right when the file changes */
+    struct stat good = at(of(r.id, SAFE));
     data(of(r.id, SAFE), 16 * MB, 4096, 93);
+    utimensat(AT_FDCWD, of(r.id, SAFE), (struct timespec[2]){ good.st_atim, good.st_mtim }, 0);
     data(in(H, SAFE), 0, 100, 94);
     CHECK(!snap(NULL) && same(in(H, SAFE), of(r.id, SAFE)), "%s: a bad previous copy isn't carried", what);
     fake_clone = 0;
