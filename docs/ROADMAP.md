@@ -1714,7 +1714,8 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   opt-in. Google Play only on the person's decision, never hosted by us. Left:
   - [x] publish the two packages (the signed image first);
   - [ ] a run on real hardware (every check so far was on virtual machines without a graphics card);
-  - [ ] the graphics card for Android (`android-start` takes `gpu=`, nothing passes it yet);
+  - [ ] the graphics card for Android (in development, `docs/ANDROID-GPU.md`: the desktop passes `gpu=` and falls back to the
+        processor; left: a run on a real card);
   - [ ] the composer sometimes raises another Android app's window after repeated crashes of the one in front;
   - [ ] the camera and the location through LordOS's permissions (A3), apps built only for ARM (A2), arm64 (A4), the
         Monitor row.

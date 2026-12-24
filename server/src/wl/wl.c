@@ -119,6 +119,7 @@
 #include "../sec/broker.h"
 #include "wlregion.h"
 #include "wlfds.h"
+#include "droidbuf.h"
 #include "fifoshare.h"
 #include "wlshell.h"
 #include "urilist.h"
@@ -139,6 +140,8 @@ typedef struct Dmabuf {
     WlfdsPlanes *planes;                /* its planes stay counted against the app that sent them until it is freed */
     DmaImg *rd;                         /* off the GPU: its import on the CPU path's reader (dm_cpu_read), kept */
     int rd_bad;                         /* that import failed once: not tried again */
+    int droid;                          /* Android's composer sent it (droidbuf.h) */
+    uint64_t size;                      /* its first descriptor's bytes, 0 where the kernel can't tell */
 } Dmabuf;
 
 /* A commit's double-buffered state (Surf's p_* fields), moved out of the surface while the commit waits for its
@@ -944,7 +947,9 @@ static GpuTex *dm_tex(Dmabuf *d) {
     if (!gpu_active()) return NULL;
     if (d->tex && !gpu_tex_current(d->tex)) { gpu_tex_free(d->tex); d->tex = NULL; }
     if (!d->tex && d->no_import != gpu_generation()) {
-        d->tex = gpu_tex_dmabuf(&d->d);
+        GpuDmabuf g = d->d;
+        if (!d->droid || droidbuf_planes(&d->d, d->size, &g) >= 0) d->tex = gpu_tex_dmabuf(&g);
+        if (d->tex && droidbuf_opaque(g.fourcc)) gpu_tex_set_opaque(d->tex, 1);
         if (!d->tex) d->no_import = gpu_generation();
     }
     return d->tex;
@@ -1179,7 +1184,7 @@ static int dm_read_converted(Surf *s, Dmabuf *dm, const CcConv *cv) {
     s->w = w;
     s->h = h;
     s->tf_px = s->tf;
-    s->opaque = dm->d.fourcc == DRM_FORMAT_XRGB8888 || dm->d.fourcc == DRM_FORMAT_XBGR8888;
+    s->opaque = droidbuf_opaque(dm->d.fourcc);
     s->content = 1;
     s->tex_dirty = 1;
     s->dmg_full = 1;
@@ -1203,10 +1208,15 @@ static void take_buffer(Surf *s, struct wl_resource *buf, BufBox dmg, SobjPoint 
         rel->tl = NULL;
         s->w = dm->d.width;
         s->h = dm->d.height;
-        s->opaque = dm->d.fourcc == DRM_FORMAT_XRGB8888 || dm->d.fourcc == DRM_FORMAT_XBGR8888;
+        s->opaque = droidbuf_opaque(dm->d.fourcc);
         s->content = 1;
         free(s->px);
         s->px = NULL;
+    } else if (dm && dm->droid && dm->d.modifier == DRM_FORMAT_MOD_INVALID && dm_cpu_read(s, dm) == 0) {
+        /* off the GPU, Android's buffer in a layout it doesn't name: the driver's own, read through it before it is taken
+         * for linear (map_linear) */
+        color_convert(s, cv);
+        wl_buffer_send_release(buf);
     } else if (dm && map_linear(s, dm) == 0) {
         s->content = 1;
         s->tex_dirty = 1;
@@ -7967,13 +7977,30 @@ static void params_add(struct wl_client *c, struct wl_resource *r, int32_t fd, u
 
 /* Can we show it? On GPU, it must import as an EGLImage; on CPU, it must be linear and mappable. */
 static int gpu_format_known(const GpuDmabuf *g);
+static unsigned droid_refused;           /* Android's buffers this card's driver couldn't import, since lord-server started */
+unsigned wl_droid_refused(void) { return droid_refused; }
 static int dmabuf_usable(Dmabuf *d) {
     if (dm_tex(d)) return 1;
     /* no GPU, or a dmabuf EGL does not import (for example udmabuf with a driver that does not
      * accept it): if it is linear it is mapped and copied, as in the CPU path. Off the GPU, a
      * format the last GPU context imported is accepted too (an app may still be allocating with
      * the old feedback): it is held and imported once the GPU is back. */
-    return dm_linear(d) || (!gpu_active() && (dm_rd(d) || gpu_format_known(&d->d)));
+    if (dm_linear(d) || (!gpu_active() && (dm_rd(d) || gpu_format_known(&d->d)))) return 1;
+    /* Android's composer (droidbuf.h): a refusal ends its connection, and with it every Android window. A layer in another
+     * format than the four it is told of (a video, a 16-bit game) that can't be shown now stays empty instead: off the GPU
+     * it is held and shown once the GPU is back. Those four are refused as anyone's and counted (wl_droid_refused): Android
+     * can't be shown on this card at all, and the desktop starts it again on the processor (docs/ANDROID-GPU.md) */
+    if (!d->droid || droidbuf_rgb32(d->d.fourcc)) return 0;
+    static uint32_t told[8];
+    for (int i = 0; i < 8; i++) {
+        if (told[i] == d->d.fourcc) break;
+        if (told[i]) continue;
+        told[i] = d->d.fourcc;
+        fprintf(stderr, "wayland: an Android layer in format %08x (%dx%d, modifier %llx) can't be shown %s: left empty\n", d->d.fourcc, d->d.width,
+                d->d.height, (unsigned long long)d->d.modifier, gpu_active() ? "on this card" : "without the GPU");
+        break;
+    }
+    return 1;
 }
 
 /* A dmabuf refused because the desktop is composed on the CPU (#291): the app that made it on its GPU usually stops on
@@ -8043,9 +8070,18 @@ static void params_create_common(struct wl_client *c, struct wl_resource *r, uin
         p->set[i] = 0;                          /* now they belong to the Dmabuf */
     }
     d->refs = 1;
+    d->droid = droid_client(c);
+    off_t bytes = d->droid ? lseek(d->d.fd[0], 0, SEEK_END) : 0;
+    d->size = bytes > 0 ? (uint64_t)bytes : 0;
     d->planes = wlfds_dmabuf_keep(c);           /* counted since params_add, until dm_unref frees it */
     if (flags || !dmabuf_usable(d)) {
         if (!flags && !gpu_active()) import_refused_cpu(&d->d);
+        if (d->droid) {
+            /* only the card's own refusals count: off the GPU for a while says nothing about it */
+            if (gpu_active() && droid_refused < 1000000) droid_refused++;
+            fprintf(stderr, "wayland: Android's buffer refused %s: %dx%d format %08x modifier %llx stride %u (%u on the card so far)\n",
+                    gpu_active() ? "by this card's driver" : "without the GPU", w, h, format, (unsigned long long)d->d.modifier, d->d.stride[0], droid_refused);
+        }
         dm_unref(d);
         if (buffer_id) wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_WL_BUFFER, "could not import");
         else zwp_linux_buffer_params_v1_send_failed(r);
@@ -8236,7 +8272,7 @@ static void wl_gpu_changed(void) {
             const GpuDmabuf *g = &s->dmabuf->d;
             s->w = g->width;
             s->h = g->height;
-            s->opaque = g->fourcc == DRM_FORMAT_XRGB8888 || g->fourcc == DRM_FORMAT_XBGR8888;
+            s->opaque = droidbuf_opaque(g->fourcc);
             s->content = 1;
             free(s->px);
             s->px = NULL;

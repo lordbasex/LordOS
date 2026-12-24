@@ -175,4 +175,6 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [HANDWIRED_NOTES.md](HANDWIRED_NOTES.md) | Research notes on a related UI project |
 - [LORDBRIDGE.md](LORDBRIDGE.md) — LordBridge, the separate project for Windows (Wine), games (Proton) and Android apps: phases and what it needs from LordOS.
 - [LORDBRIDGE-ROADMAP.md](LORDBRIDGE-ROADMAP.md) — what comes next for Android in LordOS, in order: the graphics card, image b27, game controllers, ARM apps, virtual Bluetooth, Google Play.
+- [ANDROID-GPU.md](ANDROID-GPU.md) — Android on the graphics card: which card, the way back to the processor, the choice in Settings.
 - [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md) — the Android image as the APT package `lordos-android-image`: where it lives, install, upgrade, removal, disk space, what replaced the old download.
+- [ANDROID-ARM-TRANSLATION.md](ANDROID-ARM-TRANSLATION.md) — a lab: can Digitalis, an open ARM64 to x86_64 translator, run ARM apps in LordOS's Android; origin, security, fit, measurements, recommendation. Nothing ships.
