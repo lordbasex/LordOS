@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG kan nog niet op deze LordOS worden geïnstalleerd",
   "android.microgGapps": "microG kan niet worden gebruikt zolang Google Play in Android is geïnstalleerd",
   "fs.vaultLeftOut": "De map is gekopieerd zonder je kluis van Wachtwoorden. Gebruik Exporteer in Wachtwoorden om een kopie van de kluis te maken.",
-  "vm.shareVault": "In die map staat je kluis van Wachtwoorden. Een machine kan die niet zien: deel een map zonder de kluis."
+  "vm.shareVault": "In die map staat je kluis van Wachtwoorden. Een machine kan die niet zien: deel een map zonder de kluis.",
+  "apps.vaultFolder": "Dat staat in de map van je kluis van Wachtwoorden, die Flatpak-apps niet kunnen gebruiken: het is niet geopend"
 }

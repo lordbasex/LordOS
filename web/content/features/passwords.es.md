@@ -48,13 +48,13 @@ Varios métodos pueden convivir. Por defecto, la bóveda se cierra sola después
 
 ## Tu bóveda en un archivo tuyo (en desarrollo)
 
-La próxima versión puede guardar la bóveda en un archivo `.kdbx` estándar, en la carpeta que elijas, en lugar de la carpeta de LordOS. La última publicada, la 0.8.10.3, no lo tiene.
+La próxima versión puede guardar la bóveda en un archivo `.kdbx` estándar, en la carpeta que elijas, en lugar de la carpeta de LordOS. La última publicada, la 0.8.10.4, no lo tiene.
 
 - **Otros gestores de contraseñas lo abren** con tu contraseña. Una llave de seguridad, un archivo llave y la clave de recuperación lo siguen abriendo en LordOS.
 - **Los cambios de otro programa aparecen enseguida.** Los elementos distintos se juntan; si los dos lados cambiaron el mismo, elegís vos, y el otro queda en su historial.
 - **La bóveda de hoy sigue igual hasta que la conviertas.** El archivo nuevo se compara elemento por elemento antes de usarse, y podés volver atrás.
 - **Si el disco no está conectado**, te lo dice, y tus cambios esperan acá, cifrados.
-- **Ninguna otra app de LordOS puede tocar el archivo,** y las apps Flatpak no lo ven, así que una que sincroniza esa carpeta no lo incluye. Los demás programas de Linux que corrés pueden leerlo o borrarlo, como a cualquier archivo tuyo; sin tu contraseña no lo pueden abrir.
+- **Ninguna otra app de LordOS puede tocar el archivo,** y las apps Flatpak no pueden abrir la carpeta donde está, así que una que la sincroniza no lo incluye. Lo mejor es una carpeta solo para la bóveda. Los demás programas de Linux que corrés pueden leerlo o borrarlo, como a cualquier archivo tuyo; sin tu contraseña no lo pueden abrir.
 
 Las claves privadas de Correo quedan en una bóveda chica propia de LordOS, así que no están en el `.kdbx`.
 

@@ -145,7 +145,7 @@ int sandbox_exec_companion(const SandboxCompanionCfg *cfg);
  * privileges. Doesn't allocate (safe after fork). 0 applied, -1 not (kernel without Landlock:
  * the caller decides). */
 #define SANDBOX_FILES_MAX 48
-#define SANDBOX_HIDE_MAX 24
+#define SANDBOX_HIDE_MAX 2
 typedef struct {
     const char *home;
     const char *runtime_dir;
@@ -184,11 +184,9 @@ typedef struct {
      * read-only to the app. 0 / NULL: nothing is lent. */
     int lend_sock;
     const char *lend_dir;
-    /* Files and folders the app doesn't see: the Passwords vault where the person keeps it, for a Flatpak app, which may ask for
-     * the whole home or every disk (AGENTS.md "Passwords on a .kdbx", K3). Absolute paths, NULL-terminated. In its place there
-     * is something that can't be opened (EACCES), not an empty one: a program that synchronizes the folder must not take it for
-     * a file that was emptied or removed. A file covers only that file: once it is replaced (each save), the new one is seen by an
-     * app that was running; a folder covers whatever is put in it. */
+    /* Folders the app doesn't see: where the Passwords vault is, for a Flatpak app, which may ask for the whole home or every disk
+     * (docs/PASSWORDS-KDBX.md 6.4). Absolute paths, NULL-terminated. In its place there is one that can't be opened (EACCES),
+     * not an empty one: a program that synchronizes it must not take it for a folder that was emptied. */
     const char *hide[SANDBOX_HIDE_MAX + 1];
 } SandboxFilesCfg;
 

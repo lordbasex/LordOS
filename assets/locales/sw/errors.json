@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG bado haiwezi kusakinishwa kwenye LordOS hii",
   "android.microgGapps": "microG haiwezi kutumika wakati Google Play imesakinishwa kwenye Android",
   "fs.vaultLeftOut": "Folda imenakiliwa bila kasha lako la Manenosiri. Ili kutengeneza nakala ya kasha, tumia Hamisha katika Manenosiri.",
-  "vm.shareVault": "Folda hiyo ina kasha lako la Manenosiri. Mashine haiwezi kuliona: shiriki folda isiyo nalo."
+  "vm.shareVault": "Folda hiyo ina kasha lako la Manenosiri. Mashine haiwezi kuliona: shiriki folda isiyo nalo.",
+  "apps.vaultFolder": "Hiyo iko katika folda ya kasha lako la Manenosiri, ambayo programu za Flatpak haziwezi kuitumia: haikufunguliwa"
 }

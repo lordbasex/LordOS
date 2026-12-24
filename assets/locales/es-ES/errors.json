@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG todavía no se puede instalar en este LordOS",
   "android.microgGapps": "microG no se puede usar mientras Google Play está instalado en Android",
   "fs.vaultLeftOut": "La carpeta se copió sin tu bóveda de Contraseñas. Para hacer una copia de la bóveda, usa Exportar en Contraseñas.",
-  "vm.shareVault": "Esa carpeta tiene tu bóveda de Contraseñas. Una máquina no puede verla: comparte una carpeta sin ella."
+  "vm.shareVault": "Esa carpeta tiene tu bóveda de Contraseñas. Una máquina no puede verla: comparte una carpeta sin ella.",
+  "apps.vaultFolder": "Eso está en la carpeta de tu bóveda de Contraseñas, que las apps Flatpak no pueden usar: no se abrió"
 }

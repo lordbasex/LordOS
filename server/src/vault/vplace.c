@@ -282,6 +282,7 @@ const char *vplace_check(const char *path, int existing, char *real, size_t n, u
     if (stat(rdir, &st) || !S_ISDIR(st.st_mode)) return "nofolder";
     if (st.st_uid != geteuid() || (st.st_mode & S_IWOTH && strcmp(fs, "vfat") && strcmp(fs, "exfat") && strncmp(fs, "ntfs", 4) && strcmp(fs, "fuseblk"))) return "others";
     if (faccessat(AT_FDCWD, rdir, W_OK | X_OK, AT_EACCESS)) return "readonly";
+    if (!strcmp(rdir, g_home)) return "home";               /* the last one: vplace_suggested. Other apps can be kept out of a folder, not of the home (fsops_vault_cover) */
     if (warn) {
         char m1[128], m2[128];
         snprintf(m1, sizeof m1, "/media/%s", g_user);
@@ -360,7 +361,7 @@ unsigned vplace_suggested(const char *folder, const char *name, const char **why
         char probe[PATH_MAX];
         if (joined(probe, sizeof probe, g_home, name)) return 0;
         const char *e = vplace_check(probe, 0, real, sizeof real, &w);
-        if (e && strcmp(e, "exists")) { *why = e; return 0; }
+        if (e && strcmp(e, "exists") && strcmp(e, "home")) { *why = e; return 0; }
         snprintf(real, sizeof real, "%s", p);
     } else {
         const char *e = vplace_check(p, 0, real, sizeof real, &w);

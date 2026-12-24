@@ -1099,5 +1099,6 @@
   "android.microgUnavailable": "Na tym LordOS nie można jeszcze zainstalować microG",
   "android.microgGapps": "Nie można używać microG, gdy w Androidzie jest zainstalowane Google Play",
   "fs.vaultLeftOut": "Folder skopiowano bez Twojego sejfu Haseł. Aby zrobić kopię sejfu, użyj polecenia Eksportuj w Hasłach.",
-  "vm.shareVault": "W tym folderze jest Twój sejf Haseł. Maszyna nie może go widzieć: udostępnij folder bez niego."
+  "vm.shareVault": "W tym folderze jest Twój sejf Haseł. Maszyna nie może go widzieć: udostępnij folder bez niego.",
+  "apps.vaultFolder": "To jest w folderze Twojego sejfu Haseł, którego aplikacje Flatpak nie mogą używać: nie otwarto"
 }

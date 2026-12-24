@@ -1097,5 +1097,6 @@
   "android.microgUnavailable": "此 LordOS 暂时还无法安装 microG",
   "android.microgGapps": "Android 中安装了 Google Play 时无法使用 microG",
   "fs.vaultLeftOut": "文件夹已复制，但不包含你的“密码”保险库。要制作保险库的副本，请使用“密码”中的“导出”。",
-  "vm.shareVault": "该文件夹中有你的“密码”保险库。不能让机器看到它：请共享一个不含保险库的文件夹。"
+  "vm.shareVault": "该文件夹中有你的“密码”保险库。不能让机器看到它：请共享一个不含保险库的文件夹。",
+  "apps.vaultFolder": "该项目位于“密码”保险库的文件夹中，Flatpak 应用无法使用该文件夹：未打开"
 }

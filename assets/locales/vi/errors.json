@@ -1097,5 +1097,6 @@
   "android.microgUnavailable": "Chưa thể cài microG trên LordOS này",
   "android.microgGapps": "Không thể dùng microG khi Google Play đang được cài trong Android",
   "fs.vaultLeftOut": "Thư mục đã được sao chép nhưng không kèm kho Mật khẩu của bạn. Để tạo bản sao của kho, hãy dùng Xuất trong Mật khẩu.",
-  "vm.shareVault": "Thư mục đó có kho Mật khẩu của bạn. Không thể để máy ảo nhìn thấy kho: hãy chia sẻ một thư mục không có kho."
+  "vm.shareVault": "Thư mục đó có kho Mật khẩu của bạn. Không thể để máy ảo nhìn thấy kho: hãy chia sẻ một thư mục không có kho.",
+  "apps.vaultFolder": "Mục đó nằm trong thư mục của kho Mật khẩu, nơi ứng dụng Flatpak không dùng được: mục đó không được mở"
 }

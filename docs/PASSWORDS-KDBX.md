@@ -185,8 +185,10 @@ A new password, a way added or taken off, a new recovery key, the ways put right
 password, more work per try, and converting all go through one function each side of the same rule
 (`vault/vkdbx.c`, `change_keys` and `kd_create`): **everything or nothing**.
 
-1. The person shows who they are: the password, or a touch of a key the vault had when it was opened. A key added since
-   then doesn't count, so somebody who finds the vault open can't add theirs and go on from there.
+1. The person shows who they are: the password, or a touch of a key the vault already had. A key added in this session
+   doesn't count, also after locking the vault and opening it with that key, so somebody who finds the vault open can't add
+   theirs and go on from there. It counts from the next session (`lord-vault` remembers it while it runs). Typing the password
+   another program put on the file counts only if the file has really stopped opening with the one it had.
 2. If something is taken away, each security key they want to keep is touched. The ones that aren't at hand are dropped,
    and the sheet says which before going on. There is always a new recovery key.
 3. The new file is written beside, read back from the disk, opened with the new password and with each way, and
@@ -263,6 +265,7 @@ less than half a second do wait: a change is never answered as saved before it i
 | Inside a safe (`docs/ENCRYPTED-DISKS.md`) | Yes. Closing the safe locks Passwords first, and waits for the save. **Refused if that safe's password is kept in this vault**: neither would open |
 | LordOS's own cloud folders, network shares | Not in the first version. A save there is done later, by someone else, and can fail after it said yes. The sheet says why and suggests a synchronised folder |
 | `/tmp`, the Trash, folders of the system or of other people, folders shared with Android or the network, the Backups disk | Refused |
+| Loose in the home folder, outside any folder | Refused: a folder can be closed to other apps, and the home can't (6.4) |
 | A folder shared with a machine, running or not, to read only too; one inside it; a machine's or a group's Transfer folder | Refused, when it is chosen and again when it is used (`vm_dir_shared`). One that *holds* a shared folder is fine: a machine sees nothing above what it is given |
 
 ### 6.3 Missing
@@ -297,15 +300,25 @@ past it. Every way to a file asks it:
 | Copy | The file is refused. **A folder that holds it is copied without it, and Files says so.** Today a `.lvault` could be copied by hand; the way to have a copy is Passwords → Export |
 | The system's Open and Save dialog of another app, and a photo's or video's | Refused (`brokersrv_pick_path`) |
 | Folders lent to Flatpak apps | A folder that holds it isn't lent. One lent before stops being lent the next time the app starts |
-| A Flatpak app allowed to see the whole home folder, or other disks | The vault isn't in what it sees, nor is the one from before a conversion or a move, wherever they are (`fsops_vault_cover`, `sandbox.h`'s `hide`). A folder with nothing but the vault and its keys, as the suggested one, is closed whole. In a folder with other things only the vault's files are, and the rest is seen as always. What is closed gives "permission denied", so an app that synchronises doesn't take it for a file that was emptied or deleted |
+| A Flatpak app allowed to see the whole home folder, or other disks | The **folder** the vault is in isn't in what it sees, nor the one of the vault from before a conversion or a move, on any disk (`fsops_vault_cover`, `sandbox.h`'s `hide`). It gets "permission denied", so an app that synchronises doesn't take it for a folder that was emptied |
 | Folders shared with a machine | A folder that holds it isn't shared, not to read either. Looked at when it is shared and at every start |
 | Folders shared on the network | Not in LordOS yet. The question to ask is the same |
 | An AI agent (Hands) | Passwords is the person's alone, and choosing where the vault goes is refused on its input |
 
-Two limits with Flatpak apps. What an app sees is made when it starts: with the vault in a folder with other things, an app that
-was already open sees the new file after the next save, and so does one that was open when the vault was put there. And **an app
-from the Store that synchronises that folder can't read the vault, so it doesn't synchronise it**: the service's own package,
-outside Flatpak, does.
+**Why the folder and not the file.** Every save puts another file in the place of the vault, and what covers a file is lost with
+it: an app that was open would see the vault after the next save. The folder stays closed. Nor is there a list of files that
+somebody could fill with names like the vault's.
+
+- **A folder with other things in it** (Documents, say) is closed to Flatpak apps too, all of it. Passwords says it when that
+  folder is chosen, and suggests one for the vault alone. "Open with" gives such an app a copy of a file from there, the way
+  LordOS already lends files from folders the app can't write to; on another disk, where nothing is lent, it says why the file
+  isn't opened. The app's own Open dialog can't reach what is in there.
+- **Loose in the home folder:** refused as a place. The home can't be closed to an app that keeps its own data inside it. If a
+  vault were recorded there all the same, no Flatpak app starts.
+- What an app sees is made when it starts. One that was open when the vault was put in a folder sees that folder until it is closed.
+  So does any app if the same disk is also mounted somewhere else.
+- **An app from the Store that synchronises that folder can't read it, so it doesn't synchronise the vault.** The service's own
+  package, outside Flatpak, does.
 
 It doesn't stop any other Linux program the person runs. It can read the file, which is encrypted, and delete it, as anything
 of theirs. The kept versions are for that day.
@@ -558,7 +571,8 @@ The application, on 2026-12-23, in a throwaway Debian 13 machine with this branc
 | `build/vkdbx-test`: a failure, a lost answer, no memory, the disk gone, another program writing and both processes killed at every step of each change; today's vault under random sequences | every part passes; today's vault never changed by itself |
 | Merging hostile files (`build/kdbxmap-fuzz`), 6 processes, 25 minutes each | 585,000 cases, no failure |
 | The password changed by another program and somebody with an earlier copy and the old password (`build/vkdbx-test`, `attack`), before and after renewing the keys, locked and open | they get nothing from the file; the same test fails with the code from before |
-| A Flatpak app's view (`build/sandbox-hide-test`): the vault's file and folder, in the home and in a folder it can write to, and inside a bubblewrap made there | not to be opened; the file beside it, yes |
+| A Flatpak app's view (`build/sandbox-hide-test`): the vault's folder, in the home and in a folder the app can write to, and inside a bubblewrap made there; before and after a save | not to be opened; the file beside that folder, yes |
+| The same with Flatpak 1.16.6 and an app allowed the home and every disk, through LordOS's launcher, in a Debian 13 VM: the vault in a folder of its own, in Documents and on another disk (ext4) | the folder closed when the app starts and after a save; with no vault recorded the same app reads all of them |
 | AES-256-CBC (`build/aescbc-test`): the vectors of NIST SP 800-38A, and the instructions against the tables over 400 random lengths; the fuzzer writes each file one way and reads it the other | 7 of 7; the same on ARM under `qemu-aarch64`, not on a real one |
 
 **Observed in `keepassxc-cli` 2.7.10** (Debian 13): on a file whose cipher is ChaCha20, some of its own saves fail with "Cannot

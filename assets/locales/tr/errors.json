@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG bu LordOS'a henüz kurulamıyor",
   "android.microgGapps": "Android'de Google Play kuruluyken microG kullanılamaz",
   "fs.vaultLeftOut": "Klasör, Parolalar kasanız olmadan kopyalandı. Kasanın bir kopyasını oluşturmak için Parolalar’da Dışa aktar’ı kullanın.",
-  "vm.shareVault": "Bu klasörde Parolalar kasanız var. Bir makine onu göremez: onu içermeyen bir klasör paylaşın."
+  "vm.shareVault": "Bu klasörde Parolalar kasanız var. Bir makine onu göremez: onu içermeyen bir klasör paylaşın.",
+  "apps.vaultFolder": "Bu, Parolalar kasanızın klasöründe ve Flatpak uygulamaları o klasörü kullanamaz: açılmadı"
 }

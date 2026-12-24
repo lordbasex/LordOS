@@ -505,33 +505,17 @@ int fsops_vault_file_in(const char *real) {
     return hit;
 }
 
-/* what goes with a vault: another one, a key file, the recovery key as Passwords saves it, and what a disk or a desktop leaves */
-static int vault_company(const char *n) {
-    static const char *const ext[] = { ".kdbx", ".lvault", ".key", ".keyx", NULL };
-    size_t l = strlen(n);
-    for (int i = 0; ext[i]; i++) if (l > strlen(ext[i]) && !strcasecmp(n + l - strlen(ext[i]), ext[i])) return 1;
-    return n[0] == '.' || !strcmp(n, "recovery-key.txt") || !strcmp(n, "lost+found");
-}
-static int cover_add(char out[][4096], int n, int max, const char *p) {
-    for (int i = 0; i < n; i++) if (!strcmp(out[i], p)) return n;
-    return n < max && snprintf(out[n], 4096, "%s", p) < 4096 ? n + 1 : n;
-}
-int fsops_vault_cover(const char *h, const char *opened, char out[][4096], int max) {
+int fsops_vault_cover(const char *h, char out[2][4096]) {
     int n = 0;
     for (int k = 0; k < 2; k++) {
-        char dir[PATH_MAX], f[PATH_MAX + 300];
-        snprintf(dir, sizeof dir, "%s", PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT));
-        char *s = strrchr(dir, '/');
-        if (!s || s == dir) continue;
-        *s = 0;
-        int all = strcmp(dir, h) && !(opened && under(opened, dir));
-        struct dirent *e;
-        DIR *d = all ? opendir(dir) : NULL;
-        while (d && all && (e = readdir(d))) all = !strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || vault_company(e->d_name) || (snprintf(f, sizeof f, "%s/%s", dir, e->d_name) < PATH_MAX && fsops_vault(f));
-        if (d) closedir(d); else all = 0;
-        if (all) { n = cover_add(out, n, max, dir); continue; }
-        for (d = opendir(dir); d && (e = readdir(d));) if (snprintf(f, sizeof f, "%s/%s", dir, e->d_name) < PATH_MAX && strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && fsops_vault(f)) n = cover_add(out, n, max, f);
-        if (d) closedir(d);
+        const char *v = PFILE(k ? FSOPS_PF_VAULT_OLD : FSOPS_PF_VAULT), *s = strrchr(v, '/');
+        if (!v[0]) continue;
+        size_t l = s ? (size_t)(s - v) : 0;
+        if (v[0] != '/' || !l || l >= 4096) return -1;
+        memcpy(out[n], v, l);
+        out[n][l] = 0;
+        if (under(h, out[n])) return -1;                 /* the home, or what holds it: it can't be closed */
+        if (!n || strcmp(out[0], out[n])) n++;
     }
     return n;
 }

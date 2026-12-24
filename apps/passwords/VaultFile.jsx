@@ -27,7 +27,8 @@ function Err({ children }) { return children ? <Text style={{ fontSize: 12, colo
 // a place chosen: the file's name and its folder, and what to know about that disk
 function PlaceNotes({ place }) {
   if (!place) return null;
-  return <>{place.removable ? <Warning tone="orange">{t('passwords.file.removable')}</Warning> : null}{place.fat ? <Hint>{t('passwords.file.fat')}</Hint> : null}</>;
+  return <>{place.removable ? <Warning tone="orange">{t('passwords.file.removable')}</Warning> : null}{place.fat ? <Hint>{t('passwords.file.fat')}</Hint> : null}
+    {place.suggested ? null : <Hint>{t('passwords.file.flatpakHint')}</Hint>}</>;
 }
 
 export function PlaceChoice({ place, error, onPlace, onOpen }) {
@@ -75,7 +76,7 @@ function Bar({ tone = ORANGE, text, children }) {
 // chosen in the system's own window; the vault of now stays where it is
 function openAnother(leave, onSheet) {
   const p = askPlace('open');
-  if (p) onSheet('open', { prep: { what: 'open', to: p.token, leave, names: vaultNames() }, title: p.name, hint: p.folder });
+  if (p) onSheet('open', { prep: { what: 'open', to: p.token, leave, names: vaultNames() }, title: p.name, hint: `${p.folder}\n${t('passwords.file.flatpakHint')}` });
 }
 
 export function VaultBars({ onSheet }) {

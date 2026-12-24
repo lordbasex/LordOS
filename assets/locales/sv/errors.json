@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG kan inte installeras på det här LordOS ännu",
   "android.microgGapps": "microG kan inte användas medan Google Play är installerat i Android",
   "fs.vaultLeftOut": "Mappen kopierades utan ditt valv i Lösenord. Använd Exportera i Lösenord för att göra en kopia av valvet.",
-  "vm.shareVault": "Den mappen innehåller ditt valv i Lösenord. En maskin kan inte se det: dela en mapp utan valvet."
+  "vm.shareVault": "Den mappen innehåller ditt valv i Lösenord. En maskin kan inte se det: dela en mapp utan valvet.",
+  "apps.vaultFolder": "Det ligger i mappen för ditt valv i Lösenord, som Flatpak-appar inte kan använda: det öppnades inte"
 }

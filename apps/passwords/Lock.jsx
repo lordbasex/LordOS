@@ -184,7 +184,7 @@ export function UnlockView() {
 function Missing({ place, onOther }) {
   const [err, setErr] = useState('');
   const disk = place.state === 'no-disk';
-  const choose = () => { try { const p = askPlace('open'); if (p) onOther({ prep: { what: 'open', to: p.token, leave: true, names: vaultNames() }, name: p.name, folder: p.folder }); } catch (e) { setErr(errorText(e.code)); } };
+  const choose = () => { try { const p = askPlace('open'); if (p) onOther({ prep: { what: 'open', to: p.token, leave: true, names: vaultNames() }, name: p.name, folder: `${p.folder}\n${t('passwords.file.flatpakHint')}` }); } catch (e) { setErr(errorText(e.code)); } };
   return (
     <>
       <Head pic={<Padlock size={64} />} title={disk ? t('passwords.file.onDisk', { disk: place.disk }) : t('passwords.file.gone', { name: place.name })}
@@ -226,7 +226,7 @@ export function CreateView() {
   if (open) {
     return (
       <Shell>
-        <Head pic={<Padlock size={64} />} title={open.name} sub={open.folder} />
+        <Head pic={<Padlock size={64} />} title={open.name} sub={`${open.folder}\n${t('passwords.file.flatpakHint')}`} />
         <UnlockForm prep={{ what: 'open', to: open.token, leave: true, names: vaultNames() }} methods={['password', 'passkey', 'keyfile', 'fido', 'recovery']} button={t('passwords.file.open')} />
         <Button label={t('passwords.cancel')} onClick={() => setOpen(null)} />
       </Shell>

@@ -651,31 +651,29 @@ static void vault_placed(void) {
     CHECK(fsjob_start(v, b, 1, err, sizeof err) == -1 || exists("keep/in/v.kdbx"));
     path(a, "keep"); CHECK(fsjob_start(a, b, 1, err, sizeof err) == -1 && fstrash_put(a, err, sizeof err) == -1 && fstrash_put(v, err, sizeof err) == -1 && fsops_rename(a, b, err, sizeof err) == -1 && fsops_rename(v, b, err, sizeof err) == -1);
     CHECK(exists("keep/in/v.kdbx") && !exists("vmoved"));
-    /* what a Flatpak app doesn't see */
+    /* what a Flatpak app doesn't see: the folder, so nothing in it can push the vault out of what is closed */
     {
-        static char h[8][4096];
-        fsops_protect_file(FSOPS_PF_VAULT, v);               /* keep/in has other files: the vault's, one by one */
-        int n = fsops_vault_cover(H, NULL, h, 8), seen = 0;
-        path(b, "keep/in/v.kdbx.lordos-tmp");
-        for (int i = 0; i < n; i++) seen += !strcmp(h[i], v) + !strcmp(h[i], b);
-        CHECK(n == 2 && seen == 2 && fsops_vault_cover(H, NULL, h, 1) == 1);
-        path(a, "own"); mkdir(a, 0700);
-        put("own/p.kdbx", "vault"); put("own/p.kdbx.bak", "vault"); put("own/recovery-key.txt", "r"); put("own/house.KEY", "k"); put("own/.directory", "d");
-        path(b, "own/p.kdbx");
-        fsops_protect_file(FSOPS_PF_VAULT_OLD, v);
-        fsops_protect_file(FSOPS_PF_VAULT, b);               /* nothing there but the vault and its keys: the folder; and the one from before */
-        CHECK(fsops_vault_cover(H, NULL, h, 8) == 3 && !strcmp(h[0], a));
-        path(t, "own/recovery-key.txt");
-        n = fsops_vault_cover(H, t, h, 8);                   /* opened with the app: that file is left alone */
-        for (int i = 0; i < n; i++) CHECK(strcmp(h[i], t) && strcmp(h[i], a));
-        CHECK(n == 4);
-        CHECK(fsops_vault_cover(a, NULL, h, 8) == 4);        /* the home itself is never covered whole */
-        put("own/letter.txt", "l");
-        CHECK(fsops_vault_cover(H, NULL, h, 8) == 4);
+        static char h[2][4096];
+        char d[1024], o[1024], m[64];
+        path(d, "own"); mkdir(d, 0700); path(b, "own/p.kdbx");
+        for (int i = 0; i < 300; i++) { snprintf(m, sizeof m, i % 2 ? "own/p.kdbx.%d.kdbx" : "own/p.kdbx.lordos-tmp%d", i); put(m, "decoy"); }
+        put("own/letter.txt", "l"); put("own/p.kdbx", "vault");
+        fsops_protect_file(FSOPS_PF_VAULT, b);
+        CHECK(fsops_vault_cover(H, h) == 1 && !strcmp(h[0], d));
+        fsops_protect_file(FSOPS_PF_VAULT_OLD, v);           /* and the one from before */
+        path(o, "keep/in");
+        CHECK(fsops_vault_cover(H, h) == 2 && !strcmp(h[0], d) && !strcmp(h[1], o));
+        path(o, "own/old.lvault");
+        fsops_protect_file(FSOPS_PF_VAULT_OLD, o);
+        CHECK(fsops_vault_cover(H, h) == 1);                 /* both in one folder */
+        path(o, "loose.kdbx");
+        fsops_protect_file(FSOPS_PF_VAULT_OLD, o);
+        CHECK(fsops_vault_cover(H, h) == -1);                /* loose in the home: it can't be closed, so no app is started */
+        path(o, "own/home/of/somebody");
+        CHECK(fsops_vault_cover(o, h) == -1);                /* nor what holds the home */
         fsops_protect_file(FSOPS_PF_VAULT_OLD, "");
-        path(b, "gone/p.kdbx");
-        fsops_protect_file(FSOPS_PF_VAULT, b);               /* its disk isn't there */
-        CHECK(fsops_vault_cover(H, NULL, h, 8) == 0);
+        fsops_protect_file(FSOPS_PF_VAULT, "");
+        CHECK(fsops_vault_cover(H, h) == 0);
     }
     fsops_protect_file(FSOPS_PF_VAULT, "");
     CHECK(fsops_allowed(v) && !fsops_vault(v));

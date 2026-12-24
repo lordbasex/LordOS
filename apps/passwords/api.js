@@ -203,12 +203,13 @@ export function errorText(code) {
   if (code === 'ways-renew') return t('passwords.file.waysStale');
   const file = ['ways-stale', 'read-only', 'waiting', 'changed-now', 'unconfirmed', 'read-back', 'different', 'prove', 'that-key', 'cancelled', 'not-saved', 'changed-outside',
     'no-disk', 'missing', 'readonly', 'full', 'io', 'place-name', 'place-gone', 'place-notfile', 'place-nofolder', 'place-exists', 'place-network', 'place-cloud', 'place-temp',
-    'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared', 'place-others', 'place-readonly', 'place-restricted'];
+    'place-outside', 'place-trash', 'place-hidden', 'place-protected', 'place-shared', 'place-others', 'place-readonly', 'place-restricted', 'place-home'];
+  // in LordOS's own folder it is there and can't be read now; where the person keeps it, it is that disk
+  if (code === 'io' && (app.get().status?.main?.place?.state || 'none') === 'none') return t('passwords.unlock.unreadable');
   if (file.includes(code)) return t(`passwords.file.err.${code}`);
   const known = ['bad-key', 'locked', 'not-found', 'corrupt', 'truncated', 'not-a-vault', 'unsupported-version', 'no-device', 'keyfile-read',
     'keyfile-short', 'keyfile-write', 'unknown-format', 'bad-password', 'encrypted-export', 'unsupported-cipher', 'unsupported-kdf',
     'too-big', 'no-qr', 'not-an-image', 'last-slot', 'exists', 'busy', 'file', 'fido-timeout', 'fido-pin-required', 'fido-pin-invalid',
-    'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile'];
-  if (code === 'io') return t('passwords.unlock.unreadable');     // it is there and can't be read now
+    'fido-pin-blocked', 'fido-no-credential', 'fido-no-hmac', 'fido-denied', 'fido-restricted', 'unavailable', 'bad-keyfile', 'new-key'];
   return known.includes(code) ? t(`passwords.err.${code}`) : t('passwords.err.other', { code: String(code || '?') });
 }

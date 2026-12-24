@@ -1097,5 +1097,6 @@
   "android.microgUnavailable": "這台 LordOS 目前還無法安裝 microG",
   "android.microgGapps": "Android 中已安裝 Google Play 時無法使用 microG",
   "fs.vaultLeftOut": "已拷貝資料夾，但不包含你的「密碼」保險庫。若要製作保險庫的拷貝，請使用「密碼」中的「匯出」。",
-  "vm.shareVault": "該資料夾中有你的「密碼」保險庫。不能讓機器看到它：請共享不含保險庫的資料夾。"
+  "vm.shareVault": "該資料夾中有你的「密碼」保險庫。不能讓機器看到它：請共享不含保險庫的資料夾。",
+  "apps.vaultFolder": "該項目位於「密碼」保險庫的資料夾中，Flatpak App 無法使用該資料夾：未開啟"
 }

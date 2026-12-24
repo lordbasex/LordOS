@@ -1098,5 +1098,6 @@
   "android.microgUnavailable": "microG ne peut pas encore être installé sur ce LordOS",
   "android.microgGapps": "microG ne peut pas être utilisé tant que Google Play est installé dans Android",
   "fs.vaultLeftOut": "Le dossier a été copié sans votre coffre Mots de passe. Pour faire une copie du coffre, utilisez Exporter dans Mots de passe.",
-  "vm.shareVault": "Ce dossier contient votre coffre Mots de passe. Une machine ne peut pas le voir : partagez un dossier qui ne le contient pas."
+  "vm.shareVault": "Ce dossier contient votre coffre Mots de passe. Une machine ne peut pas le voir : partagez un dossier qui ne le contient pas.",
+  "apps.vaultFolder": "Cela se trouve dans le dossier de votre coffre Mots de passe, que les apps Flatpak ne peuvent pas utiliser : rien n’a été ouvert"
 }

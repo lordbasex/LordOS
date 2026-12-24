@@ -91,12 +91,13 @@ static void test_places(void) {
     const char *w;
     char j[9000];
     ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), ""), "a folder of the person's");
-    ok(!strcmp(why_of(P("a.kdbx"), 0), ""), "the home");
     ok(!strcmp(why_of("/tmp/a.kdbx", 0), "temp") || !strcmp(why_of("/tmp/a.kdbx", 0), "outside"), "/tmp");
     ok(!strcmp(why_of("/etc/a.kdbx", 0), "outside"), "the system's");
     ok(!strcmp(why_of(P("none/a.kdbx"), 0), "nofolder") && !strcmp(why_of(P("Docs/.a"), 0), "name") && !strcmp(why_of("rel", 0), "name") && !strcmp(why_of(P("Docs/a\nb"), 0), "name"), "names");
     mkdir(P(".hidden"), 0700); mkdir(P(".local/share/Trash"), 0700); mkdir(P(".local/share/Trash/files"), 0700); mkdir(P("Cloud"), 0755); mkdir(P("Cloud/acc"), 0755); mkdir(P("Android"), 0755);
     ok(!strcmp(why_of(P(".hidden/a.kdbx"), 0), "hidden") && !strcmp(why_of(P(".local/share/Trash/files/a.kdbx"), 0), "trash"), "hidden folders and the Trash");
+    put(P("loose.kdbx"), "x");
+    ok(!strcmp(why_of(P("a.kdbx"), 0), "home") && !strcmp(why_of(P("loose.kdbx"), 1), "home"), "loose in the home: other apps can't be kept out of it");
     ok(!strcmp(why_of(P("Cloud/acc/a.kdbx"), 0), "cloud") && !strcmp(why_of(P("Android/a.kdbx"), 0), "shared"), "Cloud and Android");
     static const char *const fs[][2] = { { "nfs4", "network" }, { "cifs", "network" }, { "fuse.sshfs", "network" }, { "fuse.rclone", "cloud" }, { "tmpfs", "temp" }, { "9p", "network" }, { "ext4", "" }, { "vfat", "" }, { "exfat", "" }, { "fuseblk", "" } };
     for (size_t i = 0; i < sizeof fs / sizeof *fs; i++) { vplace_test_fs = fs[i][0]; ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), fs[i][1]), fs[i][0]); }
@@ -112,7 +113,7 @@ static void test_places(void) {
     ok(!symlink("/etc", P("etc")) && !strcmp(why_of(P("etc/a.kdbx"), 0), "outside"), "a link out of the home");
     /* a folder a virtual machine has: refused when it is chosen, and again when it is used */
     vplace_set_shared(in_docs);
-    ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), "shared") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "shared") && !strcmp(why_of(P("a.kdbx"), 0), ""), "a folder a machine has");
+    ok(!strcmp(why_of(P("Docs/a.kdbx"), 0), "shared") && !strcmp(why_of(P("Docs/there.kdbx"), 1), "shared"), "a folder a machine has");
     vplace_set_shared(NULL);
     unsigned c1 = vplace_candidate(P("Docs/there.kdbx"), 1, &w, j, sizeof j), c2 = vplace_candidate(P("Docs/new.kdbx"), 0, &w, j, sizeof j), c3 = vplace_candidate(P("Docs/new2.kdbx"), 0, &w, j, sizeof j);
     ok(c1 && c2 && c3 && good(with("new", c2, body(1, "n"))) && good(check_new(c2)), "chosen, and one made");
@@ -327,14 +328,15 @@ static void test_move(void) {
     ok(has(P("Docs/m.lvault"), body(0, "lv")) && !there(P(".local/share/lordos/vault/contrasenas.lvault")) && !there(P(".local/share/lordos/vault/contrasenas.lvault.bak")), "it is there and not here");
     /* again, to another folder */
     ok(good(ask("{\"op\":\"read\"}")) && out_is(body(0, "lv")), "read");
-    t = cand(P("n.lvault"), 0);
-    ok(good(with("new", t, body(0, "lv"))) && good(use(t, "lvault", "drop")) && has(P("n.lvault"), body(0, "lv")) && !there(P("Docs/m.lvault")), "moved again");
+    mkdir(P("Two"), 0755);
+    t = cand(P("Two/n.lvault"), 0);
+    ok(good(with("new", t, body(0, "lv"))) && good(use(t, "lvault", "drop")) && has(P("Two/n.lvault"), body(0, "lv")) && !there(P("Docs/m.lvault")), "moved again");
     /* the one there changed meanwhile: it isn't deleted */
     ok(good(ask("{\"op\":\"read\"}")), "read");
     t = cand(P("Docs/o.lvault"), 0);
     ok(good(with("new", t, body(0, "lv"))), "new");
-    put(P("n.lvault"), body(0, "changed"));
-    ok(strstr(use(t, "lvault", "drop"), "\"left\":true") && has(P("n.lvault"), body(0, "changed")), "one that changed meanwhile stays");
+    put(P("Two/n.lvault"), body(0, "changed"));
+    ok(strstr(use(t, "lvault", "drop"), "\"left\":true") && has(P("Two/n.lvault"), body(0, "changed")), "one that changed meanwhile stays");
     ok(!vplace_init(home, "tester", note) && strstr(ask("{\"op\":\"where\"}"), "\"name\":\"o.lvault\""), "it is remembered");
 }
 

@@ -1099,5 +1099,6 @@
   "android.microgUnavailable": "microG nu poate fi instalat încă pe acest LordOS",
   "android.microgGapps": "microG nu poate fi folosit cât timp Google Play este instalat în Android",
   "fs.vaultLeftOut": "Dosarul a fost copiat fără seiful Parole. Pentru a face o copie a seifului, folosiți Exportă în Parole.",
-  "vm.shareVault": "Acel dosar conține seiful Parole. O mașină nu îl poate vedea: partajați un dosar fără el."
+  "vm.shareVault": "Acel dosar conține seiful Parole. O mașină nu îl poate vedea: partajați un dosar fără el.",
+  "apps.vaultFolder": "Se află în dosarul seifului Parole, pe care aplicațiile Flatpak nu îl pot folosi: nu a fost deschis"
 }
