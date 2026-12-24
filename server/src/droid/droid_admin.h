@@ -145,6 +145,10 @@ int  droida_ready_parse(const char *state, size_t len);
 const char *droida_busy_parse(const char *state, size_t len, char *out, size_t n);
 /* shared, ready and busy from one read of the person's state file (all empty / 0 when there is none) */
 void droida_state(uid_t uid, char *shared, size_t sn, int *ready, char *busy, size_t bn);
+/* The render node the running Android draws on, from the state file's render= line: "renderD<n>" (droida_render_ok), or
+ * "" when it draws with the processor, isn't running, or the line is anything else. */
+const char *droida_render_parse(const char *state, size_t len, char out[16]);
+const char *droida_render(uid_t uid, char out[16]);
 /* The app whose launch failed, from the state file's launch_failed= line (LordOS-bridge docs/ANDROID.md, C-1:
  * lord-droid-wm launch saw the launched app's process die within 3 s of its window; cleared by the next launch):
  * exactly "<package> <unix seconds>", the package by droidicon_pkg_ok and at most DROIDA_APP_PKG_MAX bytes, the time 1 to
