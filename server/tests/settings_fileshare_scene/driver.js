@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_fileshare_scene (GitHub #528): Settings →
 // Sharing → Folder sharing over a made-up root side: turning it on asks for what is missing in order (Samba, the folder,
-// the password), then the page with it on, a folder changed, and removing it. SCENE_SIZE=1440x3400; run it in es, ar and
+// the password), then the page with it on, a folder changed, and removing it. SCENE_SIZE=1440x2400; run it in es, ar and
 // de too. Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');

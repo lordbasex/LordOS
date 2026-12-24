@@ -72,7 +72,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     there too. A Wi-Fi's name is not enough to be recognised: it takes a personal password (WPA2 or WPA3), the exact name
     and the same router. On a Wi-Fi without a password it can't be turned on.
   - **A password of its own.** The sharing password is never the one for signing in (refused if equal), is typed in a
-    secret field and never reaches the desktop's JavaScript. Ten wrong tries from the network block that person for five
+    secret field that the desktop's JavaScript never reads (with no keyboard of this computer, or over the remote desktop,
+    in an ordinary password field, as every other password). Ten wrong tries from the network block that person for five
     minutes.
   - **What can't be shared:** the home folder itself, hidden folders, the Machines library, anything of LordOS's own or
     that holds it, somebody else's folders, network and cloud folders. Checked by root when shared and at every start.
