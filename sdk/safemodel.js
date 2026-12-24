@@ -44,6 +44,7 @@ export const LOW_SPACE = GB;                // the disk under it with less than 
 export const FAT_MAX = 4 * GB - 1;          // the largest file FAT32 holds
 const SIZES = [1 * GB, 2 * GB, 5 * GB, 10 * GB, 20 * GB, 50 * GB, 100 * GB, 200 * GB, 500 * GB, 1 * TB, 2 * TB];
 const USUAL = 20 * GB;
+export const isLarge = (size, free) => size > USUAL && size > (Number(free) || 0) / 2;       // more than half of what its disk has left: said in New Safe
 
 const within = (path, dir) => path === dir || dir === '/' || path.startsWith(`${dir}/`);
 const NETWORK_FS = ['cifs', 'smb3', 'nfs', 'nfs4', 'fuse.sshfs', 'fuse.curlftpfs', 'fuse.davfs', 'davfs', '9p', 'virtiofs'];
@@ -81,6 +82,41 @@ export function usualSize(free, place = {}) {
   const half = c.filter((s) => s <= Math.min(USUAL, (Number(free) || 0) / 2));
   return half.length ? half[half.length - 1] : c[0];
 }
+
+// ---- how much of it is used (section 9.1) ----
+
+// One shape for every bar and text, whoever has the numbers (Files looks at the disk, Passwords is given them):
+//   { open, used, max, free, part, nearly, below }     bytes; null: there is nothing to say
+// open: used is what is inside, max what fits, both of its own file system. Closed: used is what the FILE takes on its disk, which is not how full it is.
+// free: how much more can be put in it now: never more than the disk that holds its file has room for (one of 100 GB on a disk with 20 left takes 20).
+// part: 0 to 1 for the bar, or null when it would be invented: a closed one whose file takes its whole size from the start (FAT32, exFAT) says nothing of the inside.
+// nearly: open, and under a tenth of it is left. below: that disk is what stops it.
+const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+export function spaceOf({ open = false, size, disk, total, inside, hostFree } = {}) {
+  const file = num(size), takes = num(disk), host = num(hostFree);
+  if (open) {
+    const max = num(total), left = num(inside);
+    if (!max || left === null || left > max) return null;
+    const used = max - left;
+    // what the file already has on its disk and isn't used inside needs no room there
+    const room = host === null ? left : Math.min(left, host + Math.max(0, (takes || 0) - used));
+    return spaceFrom({ open: true, used, max, free: room });
+  }
+  if (!file || takes === null) return null;
+  const used = Math.min(file, takes);
+  return spaceFrom({ open: false, used, max: file, free: host === null ? null : Math.min(file - used, host) });
+}
+// the same from the numbers alone, as Passwords gets them (a list of rows)
+export function spaceFrom({ open = false, used, max, free } = {}) {
+  const u = num(used), m = num(max), f = num(free);
+  if (u === null || !m || u > m) return null;
+  const whole = !open && u >= m;
+  return { open: !!open, used: u, max: m, free: whole ? null : f, part: whole ? null : u / m, nearly: !!open && f !== null && f < m / 10,
+    below: !whole && f !== null && f < (m - u) * 0.98 };
+}
+export const samePlaces = (a, b, text) => (!a || !b ? a === b : a.open === b.open && a.nearly === b.nearly && a.below === b.below && ['used', 'max', 'free'].every((k) => (a[k] === null || b[k] === null ? a[k] === b[k] : text(a[k]) === text(b[k]))));
+// what a file's row and its order by size go by: for a safe, what it takes
+export const shownSize = (e) => (isSafeEntry(e) && num(e.disk) !== null && e.disk < e.size ? e.disk : e?.size);
 
 // ---- a safe's states ----
 //

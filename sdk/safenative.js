@@ -59,8 +59,9 @@
 // key of a safe goes through the app (AGENTS.md S5: "the desktop's own safe prompt … No app gets the device"). Two calls
 // cross the broker (APP_CALLS), for the `passwords` system app only, and nothing above does:
 //
-//   lord.safe.rows()              → a string, the JSON list the desktop last published: [{ path, name, where, state }]
-//                                   (where: the folder as shown, "~/Documents"; state: safemodel.js STATES)
+//   lord.safe.rows()              → a string, the JSON list the desktop last published: [{ path, name, where, state, used, max, free }]
+//                                   (where: the folder as shown, "~/Documents"; state: safemodel.js STATES; used, max and free: bytes,
+//                                   safemodel.js spaceOf's, when they are known. Numbers only, never anything from inside)
 //   lord.safe.ask(kind, path)     → bool: the desktop was asked. kind: 'new' (path ''), 'open', 'close', 'show', 'ways' or
 //                                   'closing'; path: one of rows(). Person-only: refused while an agent owns the input, and a
 //                                   path that isn't in the list is refused by the desktop again (askSafe)

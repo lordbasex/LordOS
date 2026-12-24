@@ -9,7 +9,8 @@ import { notify, dismissNotification } from './notify.js';
 import { t } from './i18n.js';
 import { refuseAgentInput } from './handsdeny.js';
 import * as fs from './fs.js';
-import { safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { formatBytes } from './system.js';
+import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -166,6 +167,44 @@ export const safes = {
 };
 export const useSafes = () => useStore(safesState);
 
+// ---- how much of each is used (docs/ENCRYPTED-DISKS.md section 9.1): the disk's own numbers, in memory only ----
+export const safeSpaces = createStore({});           // path → safemodel.js spaceOf
+const asking = new Map();                             // path → when: one that never answers is asked again after a while
+const keepSpace = (path, s) => safeSpaces.set((m) => {
+  if (samePlaces(m[path] || null, s, formatBytes)) return m;
+  const out = { ...m };
+  if (s) out[path] = s; else delete out[path];
+  return out;
+});
+// off the interface's thread. A disk that doesn't answer now (a stick that is going, a safe that waits for room) leaves what was known
+export function measureSafe(path) {
+  if (!safesAvailable() || Date.now() - (asking.get(path) || 0) < 30000) return Promise.resolve();
+  const at = Date.now();
+  asking.set(path, at);
+  const state = safesState.get()[path], mount = isOpenState(state) ? state.mount : '';
+  const none = () => null;
+  return Promise.all([fs.statAsync(path).catch(none), mount ? fs.freeAsync(mount).catch(none) : null, fs.freeAsync(fs.parent(path)).catch(none)]).then(([st, inside, host]) => {
+    if (asking.get(path) !== at) return;                // too late: it was asked again
+    asking.delete(path);
+    if ((safesState.get()[path]?.mount || '') !== (state?.mount || '')) { measureSafe(path); return; }       // it opened or closed meanwhile
+    if (!st || (mount && !inside)) return;
+    keepSpace(path, spaceOf({ open: !!mount, size: st.size, disk: st.disk, total: inside?.total, inside: inside?.free, hostFree: host?.free }));
+  });
+}
+const EVERY = 10000;
+// path: a safe on screen, looked at when it is shown, when it opens or closes and, open, every ten seconds
+export function useSafeSpace(path) {
+  const mount = useStore(safesState, (m) => (path && isOpenState(m[path]) ? m[path].mount || '' : ''));
+  useEffect(() => {
+    if (!path) return undefined;
+    measureSafe(path);
+    if (!mount) return undefined;
+    const id = setInterval(() => measureSafe(path), EVERY);
+    return () => clearInterval(id);
+  }, [path, mount]);
+  return useStore(safeSpaces, (m) => (path && m[path]) || null);
+}
+
 // ---- the known ones (settings.json "safes": { known: [paths] }), only paths ----
 export const knownSafes = () => cleanKnown(settings.get().safes?.known);
 export function useKnownSafes() { const [s] = useSettings(); return cleanKnown(s.safes?.known); }
@@ -178,12 +217,12 @@ export const safeMoved = (from, to) => { if (safesAvailable()) setKnown(knownMov
 // ---- the list, for Passwords ----
 const isFile = (p) => { try { return !fs.stat(p).dir; } catch (e) { return false; } };
 const shown = (p) => { const h = fs.home(), d = fs.parent(p); return d === h ? '~' : d.startsWith(`${h}/`) ? `~${d.slice(h.length)}` : d; };
-const rowsNow = () => sidebarSafes(knownSafes(), safesState.get(), isFile).map((r) => ({ path: r.path, name: r.name, where: shown(r.path), state: r.state }));
+const rowsNow = () => sidebarSafes(knownSafes(), safesState.get(), isFile).map((r) => { const s = safeSpaces.get()[r.path]; return { path: r.path, name: r.name, where: shown(r.path), state: r.state, ...(s && s.open === r.open ? { used: s.used, max: s.max, free: s.free } : null) }; });
 
 export const safesListed = () => { try { return !!safeAppApi() || safesAvailable(); } catch (e) { return false; } };
-const cleanRows = (json) => { try { return JSON.parse(json).filter((r) => r && typeof r.path === 'string' && typeof r.name === 'string').map((r) => ({ path: r.path, name: r.name, where: String(r.where || ''), state: String(r.state || 'closed') })); } catch (e) { return []; } };
+const cleanRows = (json) => { try { return JSON.parse(json).filter((r) => r && typeof r.path === 'string' && typeof r.name === 'string').map((r) => ({ path: r.path, name: r.name, where: String(r.where || ''), state: String(r.state || 'closed'), space: spaceFrom({ open: isOpenState(r), used: r.used, max: r.max, free: r.free }) })); } catch (e) { return []; } };
 const rowsStore = createStore([]);
-const read = () => { const a = safeAppApi(); let next = []; try { next = a ? cleanRows(a.rows()) : safesAvailable() ? rowsNow() : []; } catch (e) { next = []; } if (JSON.stringify(next) !== JSON.stringify(rowsStore.get())) rowsStore.set(next); };
+const read = () => { const a = safeAppApi(); let next = []; try { next = a ? cleanRows(a.rows()) : safesAvailable() ? cleanRows(JSON.stringify(rowsNow())) : []; } catch (e) { next = []; } if (JSON.stringify(next) !== JSON.stringify(rowsStore.get())) rowsStore.set(next); };
 globalThis.__lordSafeRows = (json) => { if (safeAppApi()) rowsStore.set(cleanRows(json)); };
 export function useSafeRows() {
   useEffect(() => { read(); }, []);
@@ -194,7 +233,7 @@ let told = '';
 function publish() {
   if (!safesAvailable()) return;
   read();
-  const json = JSON.stringify(rowsStore.get());
+  const json = JSON.stringify(rowsNow());
   if (json === told) return;
   told = json;
   try { safeApi().publish(json); } catch (e) { /* the app keeps the list it had */ }
@@ -206,8 +245,20 @@ export function startSafes() {                        // startShell, once
   safes.refresh();
   publish();
   safesState.subscribe(publish);
+  safeSpaces.subscribe(publish);
+  // the numbers Passwords shows: at the start, when a safe opens or closes, and every ten seconds while one is open
+  const measureAll = () => { for (const p of new Set([...knownSafes(), ...Object.keys(safesState.get())])) measureSafe(p); };
+  let ticking = null;
+  const follow = () => {
+    measureAll();
+    const any = Object.values(safesState.get()).some(isOpenState);
+    if (any && !ticking) ticking = setInterval(() => { for (const [p, s] of Object.entries(safesState.get())) if (isOpenState(s)) measureSafe(p); }, EVERY);
+    if (!any && ticking) { clearInterval(ticking); ticking = null; }
+  };
+  safesState.subscribe(follow);
+  follow();
   let known = settings.get().safes;
-  settings.subscribe(() => { if (settings.get().safes !== known) { known = settings.get().safes; publish(); } });
+  settings.subscribe(() => { if (settings.get().safes !== known) { known = settings.get().safes; measureAll(); publish(); } });
 }
 
 // What Passwords asks for: drawn by the desktop (safesheets.jsx SafePrompt). From the app it goes through lord-server and

@@ -23,6 +23,7 @@ import { settings } from './settings.js';
 import { useThumb } from './media.js';
 import { kindOf } from './filekinds.js';
 import { formatBytes } from './system.js';
+import { shownSize } from './safemodel.js';
 import { EntryIcon, DriveGlyph, NewFolderGlyph, PlaceIcon } from './fileglyphs.jsx';
 import { SideItem, SideTitle, PathCrumbs, listRowStyle, listHeaderCell, listCell, when, useWidth, userDirs, ZoomControl } from './fileparts.jsx';
 import { localDisks, startFolder, locationPlaces, pathCrumbs, fitCrumbs, sortRows, stepRow, rangeOf, validName, primaryAction, enterAction, canMakeFolder, freeFolderName,
@@ -362,7 +363,7 @@ export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = 
                       <Text style={{ flex: 1, fontSize: 13, lineHeight: 16, color: on ? '#fff' : th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name}</Text>
                     </View>
                     {showDate && <Text style={listCell(th, on, DATE_W, 'start')}>{when(e.mtime)}</Text>}
-                    <Text style={listCell(th, on, SIZE_W, 'end')}>{e.dir ? '—' : formatBytes(e.size)}</Text>
+                    <Text style={listCell(th, on, SIZE_W, 'end')}>{e.dir ? '—' : formatBytes(shownSize(e))}</Text>
                   </View>
                 );
               })}

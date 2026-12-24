@@ -1,6 +1,6 @@
 /* brokersafe.c — safes for the isolated Passwords app (brokersafe.h; AGENTS.md "2026-12-23, Safes": S5 and "Passwords").
  *
- *   BOP_SAFE   "rows"                 → the list the desktop last published (sdk/safenative.js: path, name, where, state)
+ *   BOP_SAFE   "rows"                 → the list the desktop last published (sdk/safenative.js: path, name, where, state, used, max, free)
  *              "ask\0kind\0path"      → "1" the desktop was asked, "0" not. kind: new, open, close, show, ways, closing. path: one of
  *                                       the list's, "" for new
  *   event "safes"                     the list changed

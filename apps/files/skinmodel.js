@@ -5,6 +5,7 @@
 // protected folders of lord.fs, the confirmations, the Trash instead of deleting). Node-tested by
 // server/tests/appskin_test.mjs; Files with every region replaced by a stub: server/tests/files_skin_scene.mjs.
 import { kindOf, extOf } from '../../sdk/filekinds.js';
+import { shownSize } from '../../sdk/safemodel.js';
 
 // The places a skin can offer ("Other Places" in a task pane, a drop-down in an address bar), by id: Files navigates.
 export const SKIN_PLACES = ['home', 'desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'computer', 'network', 'recent', 'trash'];
@@ -16,7 +17,7 @@ export function skinItem(e, s) {
     name: e.name,
     label: s.shownName ? s.shownName(e) : e.name,
     dir: !!e.dir,
-    size: typeof e.size === 'number' ? e.size : 0,
+    size: typeof e.size === 'number' ? shownSize(e) : 0,         // a safe: what its file takes, not its maximum
     mtime: typeof e.mtime === 'number' ? e.mtime : 0,      // milliseconds (lord.fs), as new Date(mtime) takes it
     kind: e.app ? 'app' : kindOf(e),
     folder: e.dir && s.folderKindOf ? s.folderKindOf(e.path) || null : null,     // a special folder's kind (#303), else null

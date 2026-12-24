@@ -203,6 +203,7 @@ static void list_cb(void *ud, const FsEntry *e) {
     /* a folder this user can't open (shown with a lock in This computer) */
     if (e->locked) JS_SetPropertyStr(c, o, "locked", JS_TRUE);
     JS_SetPropertyStr(c, o, "size", JS_NewFloat64(c, e->size));
+    if (!e->dir) JS_SetPropertyStr(c, o, "disk", JS_NewFloat64(c, e->disk));
     JS_SetPropertyStr(c, o, "mtime", JS_NewFloat64(c, e->mtime));
     JS_SetPropertyUint32(c, a->arr, a->n++, o);
 }
@@ -1615,6 +1616,7 @@ static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueC
     snprintf(mode, sizeof mode, "%04o", s.mode);
     JS_SetPropertyStr(c, o, "mode", JS_NewString(c, mode));
     JS_SetPropertyStr(c, o, "size", JS_NewFloat64(c, s.size));
+    if (!s.dir) JS_SetPropertyStr(c, o, "disk", JS_NewFloat64(c, s.disk));      /* what it takes on its disk (AGENTS.md 2026-12-24) */
     JS_SetPropertyStr(c, o, "user", JS_NewString(c, s.user));
     JS_SetPropertyStr(c, o, "group", JS_NewString(c, s.group));
     JS_SetPropertyStr(c, o, "mtime", JS_NewFloat64(c, s.mtime));
