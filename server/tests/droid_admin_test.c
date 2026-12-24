@@ -343,6 +343,20 @@ int main(void) {
         sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
         CHECK(!droida_launchfail(1000, lp, sizeof lp, &lt), "launch_failed: a link is never followed");
     }
+    /* ---- render=renderD<n>: the card the running Android draws on; exactly that, else the processor ---- */
+    {
+        char rn[16];
+        CHECK(!strcmp(droida_render_parse("pid=9\nrender=renderD129\nshared=on\n", 38, rn), "renderD129"), "render taken");
+        CHECK(!strcmp(droida_render_parse("render=renderD128", 17, rn), "renderD128"), "render, no final newline");
+        static const char *const none[] = { "pid=9\nrender=\nshared=on\n", "pid=9\n", "render=card0\n", "render=renderD12\n",
+            "render=renderD0128\n", "render=renderD128 \n", "render=renderD300\n", "render=/dev/dri/renderD128\n", "xrender=renderD128\n", "", NULL };
+        for (int i = 0; none[i]; i++) CHECK(!droida_render_parse(none[i], strlen(none[i]), rn)[0], "render not taken: %s", none[i]);
+        CHECK(!droida_render_parse("render=rend\0rD128\n", 18, rn)[0], "render: a NUL inside");
+        sh("rm -f " D "/run/1000/state && printf 'pid=9\\nrender=renderD129\\n' > " D "/run/1000/state");
+        CHECK(!strcmp(droida_render(1000, rn), "renderD129") && !droida_render(1001, rn)[0], "render from the state file");
+        sh("rm -f " D "/run/1000/state && ln -s /etc/passwd " D "/run/1000/state");
+        CHECK(!droida_render(1000, rn)[0], "render: a link is never followed");
+    }
     int rdy = 1;
     sh("rm -f " D "/run/1000/state && printf 'pid=9\\nlauncher_s=12.50\\nshared=on\\nbusy=install\\n' > " D "/run/1000/state");
     droida_state(1000, sh_, sizeof sh_, &rdy, bz, sizeof bz);

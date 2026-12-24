@@ -329,6 +329,7 @@ EOF
     if have node; then run "settings-region-status-test (QA Round 15 TZ-1: Language & Region's admin replies translated, every language)" node tests/settings_region_status_test.mjs; fi
     if have node; then run "theme-stack-model-test (sdk/themestackmodel.js: the windows' order across a theme switch)" node tests/theme_stack_model_test.mjs; fi
     if have node; then run "android-sys-model-test (sdk/androidsysmodel.js: the Android lifecycle)" node tests/android_sys_model_test.mjs; fi
+    if have node; then run "android-gpu-model-test (sdk/androidgpumodel.js: the graphics card for Android, its start judged)" node tests/android_gpu_model_test.mjs; fi
     if have node; then run "android-microg-model-test (sdk/microgmodel.js: microG's switch, M2–M6)" node tests/android_microg_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
     if have node; then run "root-guard-test (runtime: an error in the shell mounts it again, never a black desktop)" node tests/root_guard_test.mjs; fi
@@ -1674,8 +1675,10 @@ EOF
         run "android-mic-hands-scene (apps/settings/Android.jsx, sdk/androidsys.js setAndroidMic: never an agent's, nothing saved)" node tests/menubar_test.mjs android_mic_hands_scene.mjs
         # (0.8.10.3) removing Android leaves ~/Android (it holds the protected From LordOS): never moved, and the question says so
         run "android-remove-scene (apps/settings/Android.jsx: ~/Android stays, nothing shown or logged as an error)" node tests/menubar_test.mjs android_remove_scene.mjs
+        # Android on the graphics card, and once without it when it doesn't finish starting (docs/ANDROID-GPU.md)
+        run "android-gpu-scene (sdk/androidsys.js, apps/settings/Android.jsx: the card, the way back, what is remembered)" node tests/menubar_test.mjs android_gpu_scene.mjs
         run "mail-accounts-esc-scene (apps/mail/Setup.jsx: Escape closes the accounts sheet)" node tests/menubar_test.mjs mail_accounts_esc_scene.mjs
-    else skip "android-mic-hands-scene, android-remove-scene" "node and the repository's node_modules (npm install)"; fi
+    else skip "android-mic-hands-scene, android-remove-scene, android-gpu-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Store with its pages' list and toolbar stubbed: only listed pages open, installs stay the Store's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "store-skin-scene (apps/store regions, sdk/appskins.jsx)" node tests/menubar_test.mjs store_skin_scene.mjs

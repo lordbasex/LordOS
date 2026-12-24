@@ -43,6 +43,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Refused: a network, cloud or FUSE mount, a file inside another safe, another person's file, a link, more than 8 open at once,
     and files with other settings (512-byte sectors, another cipher, over 512 MiB of Argon2 memory).
 
+- **Android on the graphics card** (docs/ANDROID-GPU.md). Android drew with the processor on every computer, because LordOS never
+  told it which card to use. Now it starts on the card the desktop itself renders on. *Not tried on a real card yet.*
+  - **Which cards:** AMD (`amdgpu`), Intel (`i915`, `xe`) and a virtio-gpu with 3D, the ones Android's image has a driver for. Not
+    NVIDIA. With no such card, or a desktop drawn by the processor, Android uses the processor as before.
+  - **If it doesn't work:** when Android doesn't finish starting with the card, it is started once more without it, a notification
+    says so, and that card isn't tried again until Android is updated or the person asks. The same after two starts that hung
+    the computer.
+  - **The choice:** Settings → Android → Graphics has the graphics card (the default) or the processor, and shows which one is in use.
+  - Nothing new for root: `android-start` already took the card's name, and `lord-droid` checks it as before.
+
 ### Android apps are available (two packages, no new LordOS version)
 
 - **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
