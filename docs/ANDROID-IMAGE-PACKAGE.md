@@ -1,5 +1,24 @@
 # The Android image as an APT package
 
+## Status
+
+Published, as a beta, apart from any LordOS version: `lordos-android-image` 17.0+b26 (Android 17, based on LineageOS 24.0, the
+signed release build 26) and `lordos-bridge-android` 0.0.3. They work on LordOS 0.8.10.3 and later, on x86-64 PCs.
+
+- **Turning it on:** with 0.8.10.3 or later (Store → Updates), Settings → Android → "Turn on Android apps", then the Store's
+  Android apps. The switch appears after LordOS's next check for updates (once a day); Check for updates in Store → Updates
+  does it at once.
+- **Size:** about 0.6 GB to download and 2.6 GB installed. The exact numbers below ("Install, upgrade, removal") are build
+  b25b's, measured before build 26.
+- **Limits:**
+  - x86-64 PCs only: nothing for arm64 or the Raspberry Pi.
+  - Android draws with the processor. LordOS doesn't pass it the graphics card, so games and heavy 3D aren't for it.
+  - Apps built only for ARM don't install. The camera and the location don't reach Android.
+  - Tested on virtual machines only, not yet on a real computer with a graphics card.
+  - If an app crashes several times in a row, the window of another Android app can sometimes come to the front.
+
+## The decision
+
 Decided by the maintainer on 2026-12-21 for 0.8.10.3. The Android 17 image used to be a download of its own: two files
 from `https://lordos.org/android/<series>/`, checked against a `SHA256SUMS` signed with the release key (`admin.c`
 `android-image-get`, AGENTS.md X11), or copied from the person's `~/.cache/lordos/android/images` (`android-image-install`,

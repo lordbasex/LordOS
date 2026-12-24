@@ -418,10 +418,24 @@ The paper names 0.8.10.4 Beta as the latest release and says that it is packages
 | 4.2 | Loading the theme is linear in its number of variables | Test (`build/qjs-scale-test`: 40,000 variables at most 8 times the processor time of 10,000 and under 5 s; 18 times and 9.0 s without the patch) | Holds |
 | 4.2 | Settings → Session shows what opens at login and how long the desktop took | Test (`tests/login_items_model_test.mjs`); the page itself by hand with `tests/app_scene_headless.sh settings_session_scene` (headless, English and Arabic, the startup numbers stubbed) | Partly tested |
 
+## Android apps available: the two packages, after 0.8.10.4
+
+`lordos-android-image` 17.0+b26 and `lordos-bridge-android` 0.0.3 were published in the APT repository with no new LordOS
+version. The abstract, §5.1, §10.1, §10.2 and §10.3 stopped saying "not available yet". The rows of the next section still say what was
+checked and how.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 0, 10.3 | Android apps can be turned on, on x86-64 PCs with 0.8.10.3 or later, once the repository carries both packages; the switch and the Store's section appear after a check for updates, "Soon" until then | Test (`tests/android_offer_scene.mjs`, `tests/android_sys_model_test.mjs`); on a system: `apt-cache policy lordos-android-image lordos-bridge-android` | Holds from the packages' publication |
+| 10.3 | About 0.6 GB to download and 2.6 GB installed | Measured on build b25b (`docs/ANDROID-IMAGE-PACKAGE.md`: `.deb` 630,506,048 bytes, `Installed-Size` 2,605,004 KiB); the switch shows the engine's plan for the published build | Measured on b25b; b26's numbers to confirm |
+| 10.2, 10.3 | Android draws with the processor, apps built only for ARM don't install, the camera and the location don't reach it | Code (`sdk/androidsysmodel.js` `startArgOf` passes no `gpu=`; the Store's ABI check, `build/astore-test`, `build/acomm-test`) | Holds (code) |
+| 10.3 | After several crashes in a row, another Android app's window can sometimes come to the front | LordBridge's `boot-check.sh`, "crash three times with another app open": failed in one run of build 26 and passed in the repeats, and in 2 of 12 repeats of b25b (LordBridge's `docs/ANDROID-IMAGE.md`) | Known problem, open |
+| 10.3 | Tested on virtual machines only | By hand and `boot-check.sh`, on virtual machines without a graphics card | **Untested** on real hardware |
+
 ## 0.8.10.3 (first in the paper's edition of 2026-12-07, in development): Android apps
 
 0.8.10.3 Beta (2026-12-23) carries LordOS's side of it, on x86-64 PCs only. The packages `lordos-android-image` and
-`lordos-bridge-android` are not published yet, so nobody can turn it on. §10.3 was written again for that edition: what is
+`lordos-bridge-android` were not published with it, so nobody could turn it on then (published later: the section above). §10.3 was written again for that edition: what is
 ready, what is missing, and a paragraph on what was tried and what was not. The rows below keep the dates and states of the time each part was written; the one that answers for all of them
 is the first. Nothing here was tried on real hardware by the project.
 

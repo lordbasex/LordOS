@@ -10,6 +10,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Android apps are available (two packages, no new LordOS version)
+
+- **Android apps can be turned on, as a beta, on 64-bit PCs (x86-64) with LordOS 0.8.10.3 or later.** Their two packages are
+  in LordOS's signed APT repository: `lordos-android-image` 17.0+b26 (LordOS's own Android 17, based on LineageOS 24.0, build
+  26, the first signed release build) and `lordos-bridge-android` 0.0.3 (its launcher, made in LordBridge, a separate project). LordOS
+  itself doesn't change: 0.8.10.4-beta is still the latest release, and what its notes and 0.8.10.3-beta's say about Android
+  not being available was true until these packages came out.
+  - *Turning them on:* update to 0.8.10.3 or later (Store → Updates), then Settings → Android → "Turn on Android apps". It
+    needs an administrator, downloads about 0.6 GB and takes about 2.6 GB on the disk; the switch shows the exact sizes. The
+    switch and the Store's Android apps appear by themselves after LordOS's next check for updates, once a day; if Settings
+    still says "Soon", press Check for updates in Store → Updates. New images and launchers arrive there too. "Remove Android
+    Completely" takes it all away and leaves `~/Android`.
+  - *Its limits:* x86-64 PCs only, not arm64 nor the Raspberry Pi. Android draws with the processor, because LordOS doesn't pass
+    it the graphics card, so games and heavy 3D aren't for it. Apps built only for ARM don't install. The camera and the
+    location don't reach it. If an app crashes several times in a row, the window of another Android app can sometimes come
+    to the front.
+  - *What was tested:* virtual machines only. The project hasn't tried it on a real computer with a graphics card yet.
+- **README, the site and the paper say so:** the FAQ's two questions on Android, the Desktops and Private by design pages, the
+  licenses page, the paper (abstract, §5.1, §10.1, §10.2 and §10.3), `docs/PAPER-VALIDATION.md`, `docs/ROADMAP.md`,
+  `docs/LORDBRIDGE.md` and `docs/ANDROID-IMAGE-PACKAGE.md`.
+
 ## [0.8.10.4-beta] - 2026-12-24
 
 An update of fixes for 0.8.10.3-beta, for 64-bit PCs. **Mail's private keys were not saved in Passwords**, and were lost: see

@@ -5,12 +5,13 @@ isolated place for it, and launches it with the right engine: Wine for Windows p
 Windows games, and LordOS's own unprivileged Android container for Android apps. Engine versions sit side by side and
 switch like `nvm` (`lordos-bridge runtime use wine 9.0`, a per-app pin). macOS apps are research only.
 
-Status (0.8.10.3, 2026-12-23): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
-Android's first stage is in LordOS 0.8.10.3 (x86-64 PCs). Its two packages are **not published yet**: when LordOS's APT
-repository carries them, Settings → Android offers the switch by itself, without a new LordOS version. The Windows stages follow.
+Status (after 0.8.10.4, December 2026): stage 0 (`lordos-bridge detect`, `doctor`, the runtime layout) is done, and LordOS's side of
+Android's first stage is in LordOS 0.8.10.3 and later (x86-64 PCs). Its two packages, `lordos-android-image` 17.0+b26 and
+`lordos-bridge-android` 0.0.3, are in LordOS's APT repository, published apart from any LordOS version, so Settings → Android
+offers the switch. The Windows stages follow.
 Nothing in LordOS needs LordBridge until the person turns on Android apps.
 
-## Android (ready in LordOS 0.8.10.3, not available yet)
+## Android (beta, for LordOS 0.8.10.3 and later)
 
 Direction approved on 2026-12-06, replacing the 2026-11-22/24 decision that left Android containers out of LordOS
 (and Waydroid's root LXC container, the earlier plan for phase 4):
@@ -30,7 +31,8 @@ Direction approved on 2026-12-06, replacing the 2026-11-22/24 decision that left
 - **Prototype, not in a release:** the camera lent through a proxy that LordOS's permissions control; sensors.
 - **Google Play** is installed only on the person's decision, from its publisher; LordOS never hosts or ships it.
 
-Every check so far was on virtual machines without a graphics card: nothing has been tried on real hardware yet, and
+How to turn it on, its sizes and its limits: [ANDROID-IMAGE-PACKAGE.md](ANDROID-IMAGE-PACKAGE.md), "Status". Every check so
+far was on virtual machines without a graphics card: nothing has been tried on real hardware yet, and
 Android draws with the processor (LordOS passes it no graphics card). The stages, hook tables and estimates are in
 LordBridge's `docs/PHASES.md`; what is left on LordOS's side is the row "Android apps" in `docs/ROADMAP.md`.
 
