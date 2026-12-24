@@ -177,7 +177,7 @@ actions, Debian's packages installed with port 445 staying closed, changes and r
 crashed or connected, folders swapped for links, networks plugged in and out, Wi-Fi with a copied name, accounts removed,
 and the machine compared before and after.
 
-Again on 2026-12-24 on a virtual machine of another host (Debian's cloud image with kernel 6.12.122): 237 checks passed.
+Again on 2026-12-24 on a virtual machine of another host (Debian's cloud image with kernel 6.12.122): 257 checks passed, the Passwords vault's folder and open safes among them.
 Also there, by hand: sharing back by itself after a restart, the `lordos` package's trigger after a Samba update, and its
 removal with Samba installed (section 13).
 
