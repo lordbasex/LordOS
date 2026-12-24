@@ -107,6 +107,8 @@
   "smaller.done": "„{name}“ ist fertig",
   "smaller.keep": "„{name}“ ist noch, wie er war. Sieh dir den neuen an und lösche den alten selbst, wenn du sicher bist.",
   "smaller.name": "{name} (kleiner)",
+  "smaller.offer": "„{name}“ könnte {size} kleiner sein",
+  "smaller.offerWhy": "So viel Platz ist in der Datei frei. Du kannst daneben eine kleinere Kopie machen; dieser bleibt unberührt.",
   "err.wrong": "Damit öffnet sich dieser Tresor nicht. Prüfe die Eingabe und versuche es erneut.",
   "err.other-key": "Dieser Sicherheitsschlüssel öffnet diesen Tresor nicht.",
   "err.pin": "Die PIN des Sicherheitsschlüssels ist falsch.",

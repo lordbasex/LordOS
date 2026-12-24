@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” is ready",
   "smaller.keep": "“{name}” is still as it was. Look at the new one, and when you are sure, delete the old one yourself.",
   "smaller.name": "{name} (smaller)",
+  "smaller.offer": "“{name}” could be {size} smaller",
+  "smaller.offerWhy": "There is that much free space in its file. You can make a smaller copy beside it; this one isn't touched.",
   "err.wrong": "That doesn't open this safe. Check it and try again.",
   "err.other-key": "This security key doesn't open this safe.",
   "err.pin": "The security key's PIN is wrong.",

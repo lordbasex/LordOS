@@ -107,6 +107,8 @@
   "smaller.done": "„{name}” jest gotowy",
   "smaller.keep": "„{name}” jest taki jak był. Obejrzyj nowy, a gdy będziesz mieć pewność, usuń stary samodzielnie.",
   "smaller.name": "{name} (mniejszy)",
+  "smaller.offer": "„{name}” może być mniejszy o {size}",
+  "smaller.offerWhy": "Tyle miejsca jest wolne w jego pliku. Możesz utworzyć obok mniejszą kopię; ten pozostanie nietknięty.",
   "err.wrong": "To nie otwiera tego sejfu. Sprawdź i spróbuj ponownie.",
   "err.other-key": "Ten klucz bezpieczeństwa nie otwiera tego sejfu.",
   "err.pin": "PIN klucza bezpieczeństwa jest nieprawidłowy.",

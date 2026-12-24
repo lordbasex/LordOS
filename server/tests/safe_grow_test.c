@@ -90,19 +90,21 @@ int main(void) {
     unsigned seed = 7;
 #define RND(n) ((((uint64_t)rand_r(&seed) << 31) ^ (uint64_t)rand_r(&seed)) % (n))
     for (int i = 0; i < 400000; i++) {
-        uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB);
-        int h = (int)RND(3), ex = !RND(4);
-        uint64_t rate = RND(3) ? 0 : RND(4 * GB);
-        uint64_t to = safegrow_target(len, max, av, fi, want, rate, h, ex);
+        uint64_t max = (RND(16384) + 1) * 64 * MB, len = (RND(max / 4096) + 1) * 4096, us = RND(len + 1), av = RND(len - us + 1), fi = RND(3) ? 1000000 : RND(9000), want = RND(3) ? 0 : RND(200 * GB), rush = RND(2) ? 0 : RND(6 * GB);
+        int ex = !RND(4);
+        uint64_t to = safegrow_target(len, max, us, av, fi, want, rush, ex), most = us / 8 < 768 * MB ? 768 * MB : us / 8 < 2 * GB ? us / 8 : 2 * GB;
         if (to < len || to > max || to % 4096) { check(0, "len %llu max %llu -> %llu", (unsigned long long)len, (unsigned long long)max, (unsigned long long)to); break; }
         if (to < max && av + (to - len) < want + (ex ? 32 * MB : 128 * MB)) { check(0, "not enough: %llu + %llu, %llu wanted", (unsigned long long)av, (unsigned long long)(to - len), (unsigned long long)want); break; }
+        if (to > len && fi >= 4096 && av + (to - len) > want + most + 16 * MB) { check(0, "more than it may keep: %llu", (unsigned long long)(av + (to - len)) / MB); break; }
         if (to < max && fi < 4096 && to < len + 256 * MB) { check(0, "no room for more files"); break; }
     }
     total++;
-    check(safegrow_target(128 * MB, 100 * GB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 368 * MB, "a new one: %llu", (unsigned long long)safegrow_target(128 * MB, 100 * GB, 92 * MB, 30000, 0, 0, SAFE_HOLES, 0) / MB);
-    check(safegrow_target(368 * MB, 100 * GB, 200 * MB, 30000, 0, 0, SAFE_HOLES, 0) == 368 * MB, "and nothing while there is some");
-    check(safegrow_target(368 * MB, 100 * GB, 200 * MB, 30000, 0, 1, SAFE_HOLES, 0) >= 368 * MB + 800 * MB, "more while it is being filled");
-    check(safegrow_target(20 * GB, 500 * GB, 5 * GB, 1000000, 0, 600 * MB, SAFE_HOLES, 0) >= 22 * GB && safegrow_target(20 * GB, 500 * GB, 5 * GB, 1000000, 0, 0, SAFE_HOLES, 0) == 20 * GB, "filled fast: twelve seconds of it ahead");
+#define T_(len, used, avail, rush) safegrow_target(len, 500 * GB, used, avail, 1000000, 0, rush, 0)
+    check(T_(128 * MB, 36 * MB, 92 * MB, 0) == 368 * MB, "a new one: %llu", (unsigned long long)T_(128 * MB, 36 * MB, 92 * MB, 0) / MB);
+    check(T_(368 * MB, 100 * MB, 200 * MB, 0) == 368 * MB, "and nothing while there is some");
+    check(T_(368 * MB, 100 * MB, 200 * MB, 200 * MB) == 368 * MB + 528 * MB, "filled fast: twice what goes in during one growth: %llu", (unsigned long long)(T_(368 * MB, 100 * MB, 200 * MB, 200 * MB) - 368 * MB) / MB);
+    check(T_(4 * GB, 3 * GB, 500 * MB, 4 * GB) <= 4 * GB + 300 * MB, "and never more than 768 MB, however fast");
+    check(T_(20 * GB, 16 * GB, GB, 9 * GB) == 21 * GB, "or an eighth of what is in it: %llu", (unsigned long long)T_(20 * GB, 16 * GB, GB, 9 * GB) / GB);
 
     char dir[] = "/var/tmp/lordos-safegrow-XXXXXX";
     if (!mkdtemp(dir)) return 1;
@@ -144,8 +146,8 @@ int main(void) {
     pump(400);
     check(asked == n, "with room nothing is asked: %d", asked - n);
     used = inside_len - 100 * MB;
-    UNTIL(inside_len >= 600 * MB);
-    check(inside_len >= 600 * MB && file_len() == OFF + inside_len, "again when little is left");
+    UNTIL(inside_len >= 500 * MB);
+    check(inside_len >= 500 * MB && file_len() == OFF + inside_len, "again when little is left");
     files = 100; uint64_t l = inside_len; used = 40 * MB;
     UNTIL(inside_len > l);
     check(inside_len > l, "and when it is the list of files that fills");

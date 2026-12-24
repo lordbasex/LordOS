@@ -2,7 +2,7 @@
  * that is small and grows", G1 and G2).
  *
  *   safe-grow    <major.minor.inode>
- *                LOG frozen         little room is left inside: who writes in it waits until it has grown
+ *                LOG frozen         little room is left inside: who writes in it waits until its file is longer (LOG thawed)
  *                OK <bytes>         how much room its file system has below it now
  *                ERR safe.<word>
  *
@@ -263,6 +263,7 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
         SAFE_STEP(42);
     } else to = was;
     if (waits && (e = thaw(top, h))) { step = "thawing it"; waits = 2; goto out; }
+    if (waits) admin_say("LOG", "thawed");                     /* i18n-ok */
     waits = 0;
     if (asked && to == was) { e = -EAGAIN; step = "waiting for a longer file"; goto out; }
     /* 3 also when nothing was longer: an earlier one may have been cut here. The same size is no change for the kernel */

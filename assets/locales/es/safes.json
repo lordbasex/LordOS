@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” está lista",
   "smaller.keep": "“{name}” sigue como estaba. Mirá la nueva y, cuando estés seguro, borrá vos la vieja.",
   "smaller.name": "{name} (más chica)",
+  "smaller.offer": "“{name}” podría pesar {size} menos",
+  "smaller.offerWhy": "Ese espacio está libre dentro de su archivo. Podés crear una copia más chica al lado; esta no se toca.",
   "err.wrong": "Eso no abre esta caja fuerte. Revisalo y probá de nuevo.",
   "err.other-key": "Esta llave de seguridad no abre esta caja fuerte.",
   "err.pin": "El PIN de la llave de seguridad no es correcto.",

@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” đã sẵn sàng",
   "smaller.keep": "“{name}” vẫn như cũ. Hãy xem két mới, và khi chắc chắn, hãy tự xóa két cũ.",
   "smaller.name": "{name} (nhỏ hơn)",
+  "smaller.offer": "“{name}” có thể nhỏ hơn {size}",
+  "smaller.offerWhy": "Đó là chỗ trống trong tệp của két. Bạn có thể tạo một bản sao nhỏ hơn bên cạnh; két này không bị đụng tới.",
   "err.wrong": "Cách này không mở được két. Hãy kiểm tra và thử lại.",
   "err.other-key": "Khóa bảo mật này không mở được két này.",
   "err.pin": "Mã PIN của khóa bảo mật không đúng.",

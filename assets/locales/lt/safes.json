@@ -107,6 +107,8 @@
   "smaller.done": "„{name}“ paruoštas",
   "smaller.keep": "„{name}“ liko toks, koks buvo. Peržiūrėkite naująjį ir, kai būsite tikri, patys ištrinkite senąjį.",
   "smaller.name": "{name} (mažesnis)",
+  "smaller.offer": "„{name}“ galėtų būti {size} mažesnis",
+  "smaller.offerWhy": "Tiek vietos laisva jo faile. Galite šalia sukurti mažesnę kopiją; šis nekeičiamas.",
   "err.wrong": "Tai šio seifo neatidaro. Patikrinkite ir bandykite dar kartą.",
   "err.other-key": "Šis saugos raktas šio seifo neatidaro.",
   "err.pin": "Saugos rakto PIN neteisingas.",

@@ -82,6 +82,7 @@ typedef struct {
                                              * file. SAFE_CLOSE asked by path: the open one last seen at that path */
     Answer ans;
     double used_bytes;
+    double spare;                           /* closing one that grows: the free space that stays in its file */
     char mount[PATH_MAX];
     char code[16];                          /* why it ended badly, by itself: the text that goes to the desktop has names of the person's in it */
     char to[PATH_MAX];                      /* shrink: the new file, as it was asked for */
@@ -554,6 +555,8 @@ static void do_close(Op *o) {
     else {
         o->sid = s->id;
         safegrow_hold(&s->id);
+        struct statvfs v;
+        o->spare = s->grows && s->mount[0] && !statvfs(s->mount, &v) ? (double)v.f_bfree * (double)v.f_frsize : 0;
         close_arg(arg, sizeof arg, s);
         why = ask_root(o, "safe-close", arg, -1, NULL, 0);
         if (why) safegrow_go(&s->id);
@@ -859,6 +862,7 @@ static char *done_json(const Op *o) {
         put(&b, ",\"mount\":%s,\"readOnly\":false", m ? m : "\"\"");
         free(m);
     }
+    if (o->what == SAFE_CLOSE && o->spare > 0) put(&b, ",\"spare\":%.0f", o->spare);
     put(&b, "}");
     if (b.p && b.p[1] == ',') memmove(b.p + 1, b.p + 2, strlen(b.p + 2) + 1);
     return b.p;

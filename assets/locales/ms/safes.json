@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” sudah sedia",
   "smaller.keep": "“{name}” masih seperti asal. Lihat yang baharu, dan apabila pasti, padam sendiri yang lama.",
   "smaller.name": "{name} (lebih kecil)",
+  "smaller.offer": "“{name}” boleh jadi {size} lebih kecil",
+  "smaller.offerWhy": "Sebanyak itu ruang kosong dalam failnya. Anda boleh membuat salinan lebih kecil di sebelahnya; yang ini tidak disentuh.",
   "err.wrong": "Itu tidak membuka peti besi ini. Semak dan cuba lagi.",
   "err.other-key": "Kunci keselamatan ini tidak membuka peti besi ini.",
   "err.pin": "PIN kunci keselamatan salah.",

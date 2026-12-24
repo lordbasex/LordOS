@@ -15,7 +15,7 @@
 
 /* With less than this inside, who writes waits while it grows: on a disk that keeps holes, on one that takes the space (exFAT), and on one where every byte ahead is really
  * written (FAT32) */
-static inline uint64_t saferoom_grow_low(int kind) { return (kind == 2 ? 512ull : kind == 1 ? 384 : 256) << 20; }      /* (safedm.h SAFE_HOLES, SAFE_TAKEN, SAFE_WRITTEN) */
+static inline uint64_t saferoom_grow_low(int kind) { return (kind == 2 ? 192ull : 256) << 20; }      /* (safedm.h SAFE_HOLES…) */
 /* and it waits until this much more is there, not for the first piece of it: a program at full speed fills a small one before the next.
  * On FAT32 the most: there the file gets longer slower than it is filled, and ext4 takes a while to grow after the pause */
 static inline uint64_t saferoom_grow_step(int kind) { return (kind == 2 ? 512ull : kind == 1 ? 384 : 512) << 20; }

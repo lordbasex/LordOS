@@ -148,6 +148,7 @@ for (const lang of readdirSync(`${root}assets/locales`)) {
   same('and on a disk with less room', r(S({ size: 3 * G, disk: 2 * G, hostFree: 20 * G, grows: 100 * G })).below, true);
   same('on a stick its file takes all its length, and that isn\'t full', r(S({ size: 3 * G, disk: 3 * G, hostFree: 9 * G, grows: 8 * G })).part, 38);
   same('worth a smaller copy', [M.worthSmaller(100 * G, 7 * G), M.worthSmaller(8 * G, 7 * G), M.worthSmaller(3 * G, 2.5 * G), M.worthSmaller(4 * G, 4 * G), M.worthSmaller(undefined, 1)], [true, false, false, false, false]);
+  same('worth telling when it closes', [M.worthOffering(5 * G, 9 * G), M.worthOffering(0.6 * G, 6 * G), M.worthOffering(1.2 * G, 30 * G), M.worthOffering(0.9 * G, G), M.worthOffering(undefined, G)], [true, false, false, false, false]);
   const names = new Set(['/h/P (smaller).safe', '/h/P (smaller) 2.safe']);
   same('the smaller copy\'s name', [M.smallerFile('/h/P.safe', 'P (smaller)', () => false), M.smallerFile('/h/P.safe', 'P (smaller)', (f) => names.has(f)), M.smallerFile('/h/P.safe', 'P', () => true)], ['/h/P (smaller).safe', '/h/P (smaller) 3.safe', '']);
   same('its row and its order in Files', [{ name: 'a.safe', size: 100, disk: 7 }, { name: 'a.safe', size: 100 }, { name: 'a.safe', size: 100, disk: 104 }, { name: 'disk.qcow2', size: 100, disk: 7 }].map(M.shownSize), [7, 100, 100, 100]);

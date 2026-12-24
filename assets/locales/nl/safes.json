@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” is klaar",
   "smaller.keep": "“{name}” is nog zoals hij was. Bekijk de nieuwe en verwijder de oude zelf als je zeker bent.",
   "smaller.name": "{name} (kleiner)",
+  "smaller.offer": "“{name}” kan {size} kleiner",
+  "smaller.offerWhy": "Zoveel ruimte is vrij in het bestand. Je kunt er een kleinere kopie naast maken; deze blijft onaangeroerd.",
   "err.wrong": "Hiermee gaat deze kluis niet open. Controleer het en probeer het opnieuw.",
   "err.other-key": "Deze beveiligingssleutel opent deze kluis niet.",
   "err.pin": "De pincode van de beveiligingssleutel is onjuist.",

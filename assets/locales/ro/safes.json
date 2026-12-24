@@ -107,6 +107,8 @@
   "smaller.done": "„{name}” este gata",
   "smaller.keep": "„{name}” a rămas cum era. Uitați-vă la cel nou și, când sunteți sigur, ștergeți-l chiar dvs. pe cel vechi.",
   "smaller.name": "{name} (mai mic)",
+  "smaller.offer": "„{name}” ar putea fi cu {size} mai mic",
+  "smaller.offerWhy": "Atât spațiu este liber în fișierul său. Puteți face alături o copie mai mică; acesta nu este atins.",
   "err.wrong": "Aceasta nu deschide seiful. Verificați și încercați din nou.",
   "err.other-key": "Această cheie de securitate nu deschide acest seif.",
   "err.pin": "PIN-ul cheii de securitate este greșit.",

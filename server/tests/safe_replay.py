@@ -104,6 +104,15 @@ def check(gone, again, want, saved, rec):
             sh({'ext4': f'e2fsck -p {lo}', 'exfat': f'fsck.exfat -y {lo}', 'vfat': f'fsck.vfat -a {lo}'}[KIND], ok=True)
             if sh(f'mount -o {OPT} {lo} {DISK}', ok=True) is None: return 'the disk doesn\'t mount'
         o = e2e(f'open|{S}|recovery|{rec}', 'die')
+        if '"mount"' not in o and KIND != 'ext4' and '"place"' in o:
+            # the stick's own file system doesn't show the file until it is repaired, as Windows and every other system would ask to
+            sh(f'umount {DISK}')
+            out = subprocess.run({'exfat': f'fsck.exfat -y {lo}', 'vfat': f'fsck.vfat -a -w {lo}'}[KIND], shell=True, capture_output=True, text=True)
+            if sh(f'mount -o {OPT} {lo} {DISK}', ok=True) is None: return 'the disk doesn\'t mount, repaired'
+            o = e2e(f'open|{S}|recovery|{rec}', 'die')
+            global REPAIRED
+            REPAIRED += 1
+            if '"mount"' not in o: return 'it doesn\'t open, and the disk was repaired: ' + o.replace('\n', ' ')[-90:] + ' | ' + out.stdout.replace('\n', ' ')[-200:]
         if '"mount"' not in o: return 'it doesn\'t open: ' + o.replace('\n', ' ')[-120:]
         bad = []
         for name in want:
@@ -118,7 +127,7 @@ def check(gone, again, want, saved, rec):
         subprocess.run([f'{B}/safe-e2e', 'end', U, 'certain'], capture_output=True)
         sh(f'umount {DISK} || umount -l {DISK}', ok=True); sh('dmsetup remove --retry try', ok=True); sh(f'losetup -d {ro}; losetup -d {cow}', ok=True)
 
-LOG = None
+LOG, REPAIRED = None, 0
 def put(x, to):
     sector, n, flags, at, _ = x
     if flags & DISCARD or not n: return                                     # what a discard leaves can be anything: it stays as it was
@@ -167,7 +176,7 @@ def main():
             bad += 1; print(f'FAIL after write {i} ({on}), {len(want)} files saved: {why}', flush=True)
             if bad >= 10: break
         if done % 100 == 0: print(f'  {done} points, {bad} bad, {time.time() - t0:.0f} s', flush=True)
-    print(f'safe-replay {KIND}: {done} points ({kinds["grow"]} while it was used and grew, {kinds["close"]} while it closed; {lost} with writes lost), {len(saved)} files, seed {SEED}: {bad} failed')
+    print(f'safe-replay {KIND}: {done} points ({kinds["grow"]} while it was used and grew, {kinds["close"]} while it closed; {lost} with writes lost; {REPAIRED} needed the stick\'s own repair first), {len(saved)} files, seed {SEED}: {bad} failed')
     return bad != 0
 
 sys.exit(main())

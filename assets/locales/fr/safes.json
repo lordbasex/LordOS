@@ -107,6 +107,8 @@
   "smaller.done": "« {name} » est prêt",
   "smaller.keep": "« {name} » est resté tel quel. Regardez le nouveau et, quand vous êtes sûr, supprimez vous-même l’ancien.",
   "smaller.name": "{name} (réduit)",
+  "smaller.offer": "« {name} » pourrait faire {size} de moins",
+  "smaller.offerWhy": "Cet espace est libre dans son fichier. Vous pouvez créer une copie plus petite à côté ; celui-ci n’est pas modifié.",
   "err.wrong": "Cela n’ouvre pas ce coffre. Vérifiez et réessayez.",
   "err.other-key": "Cette clé de sécurité n’ouvre pas ce coffre.",
   "err.pin": "Le code PIN de la clé de sécurité est incorrect.",

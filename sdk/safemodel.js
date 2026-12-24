@@ -121,6 +121,8 @@ export const shownSize = (e) => (isSafeEntry(e) && num(e.disk) !== null && e.dis
 
 // Is a smaller copy worth offering? Its file is much longer than what it takes, or, on a disk that can't tell, than half of what it could be
 export const worthSmaller = (size, disk) => num(size) !== null && num(disk) !== null && size - disk > 2 * GB && size > disk * 1.5;
+// And when one closes, is what stays free in its file worth telling? A gigabyte, and a fifth of what it takes with it: less is what every safe keeps ahead
+export const worthOffering = (spare, size) => num(spare) !== null && num(size) !== null && spare >= GB && spare >= size / 5;
 // the name of the smaller copy: like the safe's, said to be smaller, and with a number while somebody has it
 export function smallerFile(path, named, taken) {
   for (let n = 1; n < 100; n++) {

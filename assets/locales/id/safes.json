@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” sudah siap",
   "smaller.keep": "“{name}” masih seperti semula. Lihat yang baru, dan bila sudah yakin, hapus sendiri yang lama.",
   "smaller.name": "{name} (lebih kecil)",
+  "smaller.offer": "“{name}” bisa lebih kecil {size}",
+  "smaller.offerWhy": "Sebanyak itu ruang kosong di berkasnya. Anda bisa membuat salinan yang lebih kecil di sebelahnya; yang ini tidak disentuh.",
   "err.wrong": "Itu tidak membuka brankas ini. Periksa dan coba lagi.",
   "err.other-key": "Kunci keamanan ini tidak membuka brankas ini.",
   "err.pin": "PIN kunci keamanan salah.",

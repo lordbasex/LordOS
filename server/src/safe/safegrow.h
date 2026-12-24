@@ -36,9 +36,9 @@ int    safegrow_open_file(const SafeOpen *s);
 /* how long a new one begins, in bytes of its data */
 #define SAFEGROW_FIRST (128ull << 20)
 
-/* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rate: how many
- * a second it has been filling by */
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact);
+/* pure, for the tests: how long the data should be, or len when it is fine. avail and files: what is left inside; want: bytes about to be written; rush: how much
+ * goes in while it grows once */
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int exact);
 
 #ifdef SAFE_TEST
 extern int (*safegrow_inside)(const char *mount, uint64_t *used, uint64_t *avail, uint64_t *files);

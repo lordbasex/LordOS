@@ -99,7 +99,7 @@ export function createSafeStandin({ say, secret, files, root, timer = setTimeout
         if (way === 'key' && !s.keys.length) stop('other-key');
       }, (c) => { const go = () => c.done({ mount: enter(path) }); if (way === 'key') key(c, go); else go(); });
     },
-    close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done({}); } }),
+    close: (path) => run(null, () => { if (!open.has(path)) stop('missing'); }, (c) => { const by = k.busy[path]; if (by?.length) c.fail('busy', by); else { leave(path); c.done(k.spare ? { spare: k.spare } : {}); } }),
     cancel: (id) => { const j = running.get(id); if (!j) return false; j.cancel(); return true; },
     addWay: (path, json, fields) => {
       const a = JSON.parse(json);

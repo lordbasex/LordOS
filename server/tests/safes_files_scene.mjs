@@ -212,6 +212,17 @@ check('it closed by itself: the window leaves the folder that is gone', !shown()
   check('and is known, closed', S.knownSafes().includes(made) && !S.safesState.get()[made]);
   agent = true; check('an agent can\'t ask for it', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, {})) === 'refused'); agent = false;
   check('nor with a password as a text', await code(S.safes.shrink(DOC, { way: 'password', to: `${HOME}/x.safe` }, { password: 'secreto 123' })) === 'TypeError');
+  // closed with a lot of free space in its file: said once for that safe, and its button opens the sheet
+  const GB = 1024 ** 3, before = lord.fs, off = notifications.subscribe(() => {});
+  const told = () => notifications.get().filter((n) => n.title.startsWith('safes.smaller.offer'));
+  lord.fs = new Proxy(before, { get: (o, k) => (k === 'statAsync' ? (p) => { const req = 7e8 + Math.floor(Math.random() * 1e6); setImmediate(() => globalThis.__lordFsReply(req, { stat: { ...o.stat(p), size: 9 * GB, disk: 4 * GB } })); return req; } : o[k]) });
+  const cycle = async (spare) => { control.set({ spare }); await S.safes.open(DOC, { way: 'password' }, { password: field(12) }); await S.safes.close(DOC); await flush(); await flush(); };
+  await cycle(0.4 * GB); check('a little: nothing is said', !told().length);
+  await cycle(5 * GB); check('a lot: said', told().length === 1, JSON.stringify(notifications.get().map((n) => n.title)));
+  agent = true; told()[0].actions[0].run(); check('its button isn\'t for an agent', S.safeAsked.get() === null); agent = false;
+  told()[0].actions[0].run(); check('its button opens the sheet, and nothing is done yet', S.safeAsked.get()?.kind === 'smaller' && S.safeAsked.get().path === DOC); S.safeAsked.set(null);
+  await cycle(5 * GB); check('once, whatever they did', told().length === 1);
+  control.set({ spare: 0 }); lord.fs = before; if (typeof off === 'function') off();
   settings.set({ safes: { known: [DOC] } }); files.delete(made);
   mount(h('view', { style: {} })); await flush();
 }

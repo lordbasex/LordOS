@@ -33,6 +33,8 @@ typedef struct {
     int ask, req, ok;                   /* what root was asked */
     int ready;                          /* looked at once, and with room ahead if there can be */
     int exact;
+    int pauses; double paused, longest, since;     /* how often and how long who writes waited for it, in ms; since: it waits now */
+    int grown;
     int kind, full, tight;              /* full: the disk below had no room for more. kind: what a longer file costs there */
     SafeOpen s;
     uint64_t len, avail, want;
@@ -46,15 +48,13 @@ static void (*wake)(void);
 
 /* ---- how much ---- */
 
-uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t avail, uint64_t files, uint64_t want, uint64_t rate, int kind, int exact) {
-    const int holes = kind == SAFE_HOLES;
-    /* Room ahead. What is there when it closes stays in its file, so it is little while nothing much goes in; and more while it is being filled (rate), when it is used up in a moment.
-     * exFAT takes the space of a longer file at once, FAT32 writes every byte of it */
-    uint64_t ahead = 320 * MB, low = 128 * MB;
-    if (rate) ahead = kind == SAFE_WRITTEN ? 832 * MB : GB, low = kind == SAFE_WRITTEN ? 352 * MB : 640 * MB;
-    /* ext4 can take ten seconds to grow while somebody writes in it at full speed on a slow disk (measured): room for that. No more, because it puts new folders anywhere
-     * in the space it has. For a sudden one there is the pause (saferoom_grow_low) */
-    if (holes && rate * 12 > ahead) ahead = rate * 12 < 8 * GB ? rate * 12 : 8 * GB, low = ahead * 3 / 4;
+uint64_t safegrow_target(uint64_t len, uint64_t max, uint64_t used, uint64_t avail, uint64_t files, uint64_t want, uint64_t rush, int exact) {
+    /* Room ahead. What is there when it closes stays in its file, so it is what is needed and no more: a little, and while it is being filled what goes in it during one growth (rush: how
+     * fast it is filled, times how long the last ones took), twice. Never more than an eighth of what is inside, or 768 MB while that is less, or 2 GB: when that isn't enough, who writes
+     * waits (saferoom_grow_low) */
+    const uint64_t most = used / 8 < 768 * MB ? 768 * MB : used / 8 < 2 * GB ? used / 8 : 2 * GB;
+    uint64_t low = 128 * MB + rush, ahead = 2 * low + 64 * MB;
+    if (ahead > most) ahead = most, low = most / 4 * 3 < low ? most / 4 * 3 : low;
     if (exact) ahead = 64 * MB, low = 32 * MB;
     if (len >= max || (avail >= want + low && files >= FILES_LOW)) return len;
     uint64_t to = avail < want + low ? len + (want + ahead - avail) : len;
@@ -155,7 +155,8 @@ static void *follow(void *arg) {
     Grow *x = arg;
     uint64_t io = 0, was = 0;
     double again = 0, written = 0, at = 0;
-    uint64_t before = 0, rate = 0, last = 0, most = UINT64_MAX - MB;
+    uint64_t before = 0, rate = 0, last = 0, most = UINT64_MAX - 4 * MB, burst = 0;
+    double looked = 0, took = 400;                             /* how long one growth takes, from here to root's answer: the last ones, the longest more */
     double filled = -1e9;                                      /* when it last had something more in it */
     pthread_mutex_lock(&mu);
     while (!x->gone) {
@@ -169,8 +170,8 @@ static void *follow(void *arg) {
         if (known) {
             /* second by second; what it has kept up in the last two whole ones */
             const double t = clock_ms(), ms = t - at;
-            if (used > most + MB) filled = t;
-            most = used;
+            if (used > most + 4 * MB && looked > 0 && t - looked >= 10) { uint64_t b = (uint64_t)((double)(used - most) * 1000 / (t - looked)); filled = t; if (b < 4 * GB && b > burst) burst = b; }
+            most = used; looked = t;
             if (!at) at = t, before = used;
             else if (ms >= 1000) {
                 uint64_t r = used > before ? (uint64_t)((double)(used - before) * 1000 / ms) : 0;
@@ -178,7 +179,11 @@ static void *follow(void *arg) {
                 last = r; at = t; before = used;
             }
         }
-        uint64_t to = known ? safegrow_target(len, s.max, avail, files, want, rate ? rate : clock_ms() - filled < 3000, x->kind, x->exact) : len, room = 0;
+        /* how much goes in while it grows once. It has only begun: as if it were the first second */
+        const double now = clock_ms();
+        if (now - filled > 5000) burst = 0;
+        const uint64_t speed = rate > burst ? rate : burst, rush = speed && now - filled < 5000 ? (uint64_t)((double)speed * (took * 1.5 + 100) / 1000) : 0;
+        uint64_t to = known ? safegrow_target(len, s.max, used, avail, files, want, rush, x->exact) : len, room = 0;
         if (to > len && x->kind != SAFE_HOLES && (room = below_room(s.file)) < to - len) to = len + room / (16 * MB) * (16 * MB);
         pthread_mutex_lock(&mu);
         if (known) {
@@ -191,6 +196,7 @@ static void *follow(void *arg) {
         if (x->gone || x->holding || to <= len) { if (!x->gone) nap(clock_ms() - written < 2000 ? BUSY_MS : QUIET_MS); continue; }
         /* where it isn't at once, root is asked as soon as little is left (stopped), so that who writes waits; and again when it is done */
         x->longer = 1;
+        const double began = clock_ms();
         pthread_mutex_unlock(&mu);
         int e = lengthen(x, &s, to, x->kind);
         pthread_mutex_lock(&mu);
@@ -199,10 +205,12 @@ static void *follow(void *arg) {
         if (x->ask != A_NONE) answer(x);
         int ok = 0;
         if (!e && !x->gone && !x->holding) { ask(x); ok = answer(x); }
+        if (ok) { const double ms = clock_ms() - began; took = ms > took ? ms : (took * 3 + ms) / 4; x->grown++; }
         if (e) { fprintf(stderr, "safes: one couldn't be made longer: %s\n", strerror(-e)); if (e == -ENOSPC || e == -EFBIG) x->full = 1; }
         if (!ok && !x->gone) again = clock_ms() + (e ? 5000 : 300);
         pthread_cond_broadcast(&cv);
     }
+    if (x->grown) fprintf(stderr, "safes: it grew %d times, and who wrote waited %d times for it: %.0f ms, the longest %.0f. %.0f MB free at its end\n", x->grown, x->pauses, x->paused, x->longest, (double)x->avail / (double)MB);
     x->used = 0;
     pthread_cond_broadcast(&cv);
     pthread_mutex_unlock(&mu);
@@ -284,7 +292,12 @@ int safegrow_reply(int id, const char *kind, const char *text) {
         if (!x->used || x->req != id) continue;
         mine = 1;
         const int ok = !strcmp(kind, "OK");
-        if (!ok && strcmp(kind, "ERR")) break;                   /* LOG frozen: who writes waits */
+        if (!ok && strcmp(kind, "ERR")) {                         /* LOG: frozen, who writes waits; thawed */
+            const double t = clock_ms();
+            if (!strcmp(text, "frozen")) x->since = t, x->pauses++;
+            else if (!strcmp(text, "thawed") && x->since > 0) { const double ms = t - x->since; x->paused += ms; if (ms > x->longest) x->longest = ms; x->since = 0; }
+            break;
+        }
         uint64_t n;
         const char *e = ok ? safedm_num(text, SAFE_GROW_MAX, &n) : NULL;
         x->req = 0;

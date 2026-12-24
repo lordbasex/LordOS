@@ -107,6 +107,8 @@
   "smaller.done": "A(z) „{name}” elkészült",
   "smaller.keep": "A(z) „{name}” olyan, amilyen volt. Nézd meg az újat, és ha biztos vagy benne, töröld te a régit.",
   "smaller.name": "{name} (kisebb)",
+  "smaller.offer": "A(z) „{name}” kisebb lehetne ennyivel: {size}",
+  "smaller.offerWhy": "Ennyi hely szabad a fájljában. Készíthetsz mellé egy kisebb másolatot; ez nem változik.",
   "err.wrong": "Ez nem nyitja a széfet. Ellenőrizd, és próbáld újra.",
   "err.other-key": "Ez a biztonsági kulcs nem nyitja ezt a széfet.",
   "err.pin": "A biztonsági kulcs PIN-kódja hibás.",

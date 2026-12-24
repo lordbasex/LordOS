@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” hazırdır",
   "smaller.keep": "“{name}” olduğu kimi qalıb. Yenisinə baxın və əmin olanda köhnəsini özünüz silin.",
   "smaller.name": "{name} (kiçik)",
+  "smaller.offer": "“{name}” {size} daha kiçik ola bilər",
+  "smaller.offerWhy": "Faylında bu qədər boş yer var. Yanında daha kiçik kopya yarada bilərsiniz; buna toxunulmur.",
   "err.wrong": "Bu, seyfi açmır. Yoxlayın və yenidən cəhd edin.",
   "err.other-key": "Bu təhlükəsizlik açarı bu seyfi açmır.",
   "err.pin": "Təhlükəsizlik açarının PIN-i yanlışdır.",

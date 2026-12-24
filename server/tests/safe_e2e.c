@@ -8,7 +8,7 @@
  *     add|path|new password|proof way|text     add-key|path|new pin|proof way|text     remove|path|id|proof way|text
  *     recovery|path|proof way|text        closing|path|sleep|lock|idle
  *     shrink|path|new file|way[|text]     cancel  the last one asked
- *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        settle  until none is running
+ *     moment|lock|sleep                   begin|<any of the above>  without waiting      wait|ms        until|file  it is there        settle  until none is running
  *     vault|JSON                          a request to lord-vault as lord-server's own code (Passwords' vault)
  *     root|<safe-open's argument>         rootclose|<safe-close's>      straight to the root helper
  *     rootact|<action>|<argument>         any other of its actions: safe-freeze, safe-thaw
@@ -174,6 +174,7 @@ static int run(char *cmd) {
     else if (!strcmp(a[0], "closing")) printf("closing %d\n", safe_set_closing(a[1], atoi(a[2]), atoi(a[3]), atof(a[4])));
     else if (!strcmp(a[0], "moment")) printf("moment %s %d\n", a[1], safe_moment(a[1]));
     else if (!strcmp(a[0], "wait")) for (double e = now_ms() + atof(a[1]); now_ms() < e;) turn();
+    else if (!strcmp(a[0], "until")) while (access(a[1], F_OK)) turn();
     else if (!strcmp(a[0], "settle")) { for (double e = now_ms() + 60000; safe_closing() && now_ms() < e;) turn(); }
     else if (!strcmp(a[0], "vault")) { char *rep = NULL; size_t l; printf("vault %s\n", vc_request_wait(a[1], strlen(a[1]), &rep, &l, 60000) ? "-" : rep); free(rep); }
     else if (!strcmp(a[0], "root") || !strcmp(a[0], "rootclose")) {     /* root by itself: its raw argument, "~" for a line end, with a key that is noise */

@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” 준비됨",
   "smaller.keep": "“{name}”은(는) 그대로입니다. 새 금고를 확인하고 확신이 들면 이전 것을 직접 삭제하세요.",
   "smaller.name": "{name}(축소)",
+  "smaller.offer": "“{name}”을(를) {size} 줄일 수 있습니다",
+  "smaller.offerWhy": "파일 안에 그만큼 빈 공간이 있습니다. 옆에 더 작은 사본을 만들 수 있으며, 이 금고는 건드리지 않습니다.",
   "err.wrong": "이것으로는 이 금고를 열 수 없습니다. 확인하고 다시 시도하십시오.",
   "err.other-key": "이 보안 키로는 이 금고를 열 수 없습니다.",
   "err.pin": "보안 키의 PIN이 올바르지 않습니다.",

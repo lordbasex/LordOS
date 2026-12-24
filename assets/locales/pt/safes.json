@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” está pronto",
   "smaller.keep": "“{name}” continua como estava. Veja o novo e, quando tiver certeza, apague você mesmo o antigo.",
   "smaller.name": "{name} (menor)",
+  "smaller.offer": "“{name}” poderia ter {size} a menos",
+  "smaller.offerWhy": "Esse espaço está livre dentro do arquivo. Você pode criar uma cópia menor ao lado; esta não é alterada.",
   "err.wrong": "Isso não abre este cofre. Confira e tente de novo.",
   "err.other-key": "Esta chave de segurança não abre este cofre.",
   "err.pin": "O PIN da chave de segurança está errado.",

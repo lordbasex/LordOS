@@ -25,7 +25,7 @@
 //                                       done: { recovery, mount }: made, and open
 //   open(path, json, fields)      → id; json { way: 'password' | 'key' | 'recovery' | 'passwords' }; fields password,
 //                                       recovery, pin; done: { mount, readOnly }
-//   close(path)                   → id; done: {}; error 'busy' carries by: [{ app, file }]. Never forced
+//   close(path)                   → id; done: { spare }: how much free space stays in its file, for one that grows; error 'busy' carries by: [{ app, file }]. Never forced
 //   cancel(id)                    → bool; stops waiting for a security key, or for a password being tried
 //   addWay(path, json, fields)    → id; json { kind: 'password' | 'key', label, proof }; fields password, repeat, pin
 //                                       and the proof's; done: { ways }

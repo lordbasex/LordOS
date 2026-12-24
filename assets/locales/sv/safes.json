@@ -107,6 +107,8 @@
   "smaller.done": "”{name}” är klart",
   "smaller.keep": "”{name}” är som det var. Titta på det nya och ta själv bort det gamla när du är säker.",
   "smaller.name": "{name} (mindre)",
+  "smaller.offer": "”{name}” kan bli {size} mindre",
+  "smaller.offerWhy": "Så mycket utrymme är ledigt i filen. Du kan göra en mindre kopia bredvid; det här rörs inte.",
   "err.wrong": "Det öppnar inte det här kassaskåpet. Kontrollera och försök igen.",
   "err.other-key": "Den här säkerhetsnyckeln öppnar inte det här kassaskåpet.",
   "err.pin": "Säkerhetsnyckelns PIN är fel.",

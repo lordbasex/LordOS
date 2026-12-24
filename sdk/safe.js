@@ -11,7 +11,7 @@ import { refuseAgentInput } from './handsdeny.js';
 import { windows } from './windows.js';
 import * as fs from './fs.js';
 import { formatBytes } from './system.js';
-import { spaceOf, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
+import { spaceOf, worthOffering, spaceFrom, samePlaces, safeNext, safeAt, sidebarSafes, isOpenState, safeName, errorCode, SILENT, cleanKnown, knownWith, knownWithout, knownMoved, waysOf, closingOf, leftOpenNotice, roomNotice, usersOf } from './safemodel.js';
 import { addKind } from './filekinds.js';
 import { userDirs } from './fileparts.jsx';
 import { namesSafe } from './insafe.js';
@@ -98,6 +98,18 @@ function tellRoom(what, path) {
   if (n) roomTold.set(path, notify({ app: 'files', title: t(`safes.room.${n.text}.title`, { name: safeName(path) }), body: t(`safes.room.${n.text}.body`, { name: safeName(path) }), sticky: n.stays }));
 }
 
+// Closed by the person, and a lot of free space stays in its file: said once for each safe, with how much it is, and a way to give it back. Never again for that one, whatever they do
+export const offered = () => cleanKnown(settings.get().safes?.offered);
+function offerSmaller(path, spare) {
+  if (!spare || offered().includes(path)) return;
+  fs.statAsync(path).then((st) => {
+    if (!worthOffering(spare, st?.size) || offered().includes(path)) return;
+    settings.set({ safes: { ...(settings.get().safes || {}), offered: knownWith(offered(), path) } });
+    notify({ app: 'files', title: t('safes.smaller.offer', { name: safeName(path), size: formatBytes(spare) }), body: t('safes.smaller.offerWhy'), timeout: 15000,
+      actions: [{ id: 'smaller', label: t('safes.menu.smaller'), primary: true, run: () => { if (mine() && !safeAsked.get() && !isOpenState(safesState.get()[path])) safeAsked.set({ kind: 'smaller', path }); } }] });
+  }, () => { /* it isn't there any more */ });
+}
+
 // the native's answer as a promise with .cancel(); step(what) as it goes
 function ask(name, path, { args, fields, step } = {}) {
   let id = 0;
@@ -145,7 +157,7 @@ export const safes = {
   },
   close: (path) => {
     move(path, { type: 'close' });
-    return chain(ask('close', path), () => { move(path, { type: 'closed' }); }, (e) => {
+    return chain(ask('close', path), (r) => { move(path, { type: 'closed' }); offerSmaller(path, Number(r.spare) || 0); }, (e) => {
       move(path, e.code === 'busy' ? { type: 'busy', by: e.by } : { type: 'failed', code: e.code });
       throw e;
     });

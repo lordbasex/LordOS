@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” iko tayari",
   "smaller.keep": "“{name}” iko kama ilivyokuwa. Tazama mpya, na ukiwa na hakika, futa ya zamani mwenyewe.",
   "smaller.name": "{name} (ndogo)",
+  "smaller.offer": "“{name}” inaweza kuwa ndogo kwa {size}",
+  "smaller.offerWhy": "Nafasi hiyo iko wazi ndani ya faili yake. Unaweza kutengeneza nakala ndogo kando yake; hii haiguswi.",
   "err.wrong": "Hiyo haifungui sefu hii. Ikague kisha ujaribu tena.",
   "err.other-key": "Ufunguo huu wa usalama haufungui sefu hii.",
   "err.pin": "PIN ya ufunguo wa usalama si sahihi.",

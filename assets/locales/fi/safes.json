@@ -107,6 +107,8 @@
   "smaller.done": "”{name}” on valmis",
   "smaller.keep": "”{name}” on ennallaan. Katso uutta ja poista vanha itse, kun olet varma.",
   "smaller.name": "{name} (pienempi)",
+  "smaller.offer": "”{name}” voisi olla {size} pienempi",
+  "smaller.offerWhy": "Tiedostossa on niin paljon vapaata tilaa. Voit tehdä viereen pienemmän kopion; tähän ei kosketa.",
   "err.wrong": "Tämä ei avaa kassakaappia. Tarkista ja yritä uudelleen.",
   "err.other-key": "Tämä suojausavain ei avaa tätä kassakaappia.",
   "err.pin": "Suojausavaimen PIN on väärä.",

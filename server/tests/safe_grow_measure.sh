@@ -1,0 +1,24 @@
+#!/bin/sh
+# safe_grow_measure.sh — what a growing safe costs who writes in it: for how long it waits, and how much free space is left at the end of its file (docs/ENCRYPTED-DISKS.md 18.9).
+# AS ROOT, IN A THROWAWAY VIRTUAL MACHINE ONLY.   sudo sh safe_grow_measure.sh --yes-this-is-a-throwaway-vm FOLDER PLACE MB [slow]
+#   PLACE: a folder of the user ana's on the disk that is measured.  MB: how much is written.  Prints one line for each way of writing
+set -u
+[ "$(id -u)" = 0 ] && [ "${1:-}" = --yes-this-is-a-throwaway-vm ] || { sed -n 2,5p "$0"; exit 2; }
+B=$2 W=$3 MB=$4 U=ana P='correct horse battery' ERR=/tmp/safe-measure.err S="$3/Measure.safe" M=/media/ana/Measure
+mkdir -p /run/lordos
+say() { printf '%-26s %6s MB  %5s MB/s  %-9s file %6s MB, inside %6s MB, free end %5s MB   %s\n' "$@"; }
+one() { # NAME COMMAND
+    [ -e "$S" ] && unlink "$S"; [ -e /tmp/m.stop ] && unlink /tmp/m.stop; : > $ERR
+    "$B/safe-e2e" $U "create|$S|$((12 * 1073741824))|$P" "until|/tmp/m.stop" "close|$S" "wait|400" >/tmp/m.out 2>>$ERR & SP=$!
+    i=0; while ! grep -q '1 done\|1 error' /tmp/m.out && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+    grep -q '1 done' /tmp/m.out || { echo "$1: $(tail -1 /tmp/m.out)"; kill -9 $SP; return; }
+    t0=$(date +%s%N); su $U -s /bin/sh -c "$2" 2>/tmp/m.err; r=$?; sync -f $M; ms=$((($(date +%s%N) - t0) / 1000000))
+    sleep 1; used=$(df -m --output=used $M | tail -1 | tr -d ' ') left=$(df -m --output=avail $M | tail -1 | tr -d ' ')
+    : > /tmp/m.stop; wait $SP 2>/dev/null
+    say "$1" "$MB" $((MB * 1000 / (ms + 1))) "$([ $r = 0 ] && echo "whole" || echo "FAILED")" $(($(stat -c %s "$S") / 1048576)) "$used" "$left" "$(grep -o 'grew.*' $ERR | tail -1)"
+}
+one "one large file" "head -c $((MB * 1048576)) /dev/zero > $M/a"
+one "the same, a copy (cp)" "head -c $((MB * 1048576)) /dev/zero | dd of=$M/a bs=128k 2>/dev/null"
+one "in bursts, 100 MB a second" "i=0; while [ \$i -lt $((MB / 100)) ]; do head -c 104857600 /dev/zero > $M/a\$i || exit 1; sleep 1; i=\$((i + 1)); done"
+one "many small files" "i=0; while [ \$i -lt $((MB * 2)) ]; do head -c 40000 /dev/zero > $M/a\$i || exit 1; i=\$((i + 1)); done"
+unlink "$S"

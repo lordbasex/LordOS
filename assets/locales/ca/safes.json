@@ -107,6 +107,8 @@
   "smaller.done": "«{name}» és a punt",
   "smaller.keep": "«{name}» continua com estava. Mireu la nova i, quan n’estigueu segurs, suprimiu vosaltres l’antiga.",
   "smaller.name": "{name} (més petita)",
+  "smaller.offer": "«{name}» podria pesar {size} menys",
+  "smaller.offerWhy": "Aquest espai és lliure dins del seu fitxer. Podeu crear-ne una còpia més petita al costat; aquesta no es toca.",
   "err.wrong": "Això no obre aquesta caixa forta. Comprova-ho i torna-ho a provar.",
   "err.other-key": "Aquesta clau de seguretat no obre aquesta caixa forta.",
   "err.pin": "El PIN de la clau de seguretat no és correcte.",

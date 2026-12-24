@@ -107,6 +107,8 @@
   "smaller.done": "「{name}」已準備好",
   "smaller.keep": "「{name}」仍保持原樣。請查看新的，確定後再自行刪除舊的。",
   "smaller.name": "{name}（縮小）",
+  "smaller.offer": "「{name}」可以縮小 {size}",
+  "smaller.offerWhy": "它的檔案裡有這麼多可用空間。你可以在旁邊建立一個較小的副本；這個不會被更動。",
   "err.wrong": "這無法開啟此保險箱。請檢查後再試一次。",
   "err.other-key": "此安全金鑰無法開啟此保險箱。",
   "err.pin": "安全金鑰的 PIN 不正確。",

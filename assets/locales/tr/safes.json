@@ -107,6 +107,8 @@
   "smaller.done": "“{name}” hazır",
   "smaller.keep": "“{name}” olduğu gibi duruyor. Yenisine bakın ve emin olduğunuzda eskisini kendiniz silin.",
   "smaller.name": "{name} (küçük)",
+  "smaller.offer": "“{name}” {size} daha küçük olabilir",
+  "smaller.offerWhy": "Dosyasında bu kadar boş yer var. Yanına daha küçük bir kopya oluşturabilirsiniz; buna dokunulmaz.",
   "err.wrong": "Bu, kasayı açmıyor. Kontrol edip yeniden deneyin.",
   "err.other-key": "Bu güvenlik anahtarı bu kasayı açmıyor.",
   "err.pin": "Güvenlik anahtarının PIN’i yanlış.",
