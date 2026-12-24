@@ -67,18 +67,21 @@ source. We have not rebuilt it. LordOS's own Android 17 tree already contains Go
 
 ### 3.2 Findings
 
-1. **A browser's own sandbox stops working, silently.** When a translated app asks the kernel for a seccomp filter on
-   itself with `seccomp()`, Digitalis answers "done" and installs nothing (`kernel_api/arm64/syscall_emulation.cc`).
-   The source explains why: an ARM filter would kill the translator. Chromium and Firefox protect their page processes
-   this way. Android's own filter for apps and our container stay in place, but a hostile page has one wall less.
+1. **An app's own seccomp filter is silently ignored.** When a translated app asks the kernel for a filter on itself
+   with `seccomp()`, Digitalis answers "done" and installs nothing (`kernel_api/arm64/syscall_emulation.cc`; measured
+   in section 5). The source says why: an ARM filter would kill the translator, and Chromium's page processes use one.
+   Android's own filter for apps and our container stay in place, but such an app has one wall less and isn't told.
+   Firefox (Fennec 162) loses nothing here: its native version showed only Android's filter too. We did not test
+   Chromium.
 2. **No memory that is writable and executable at the same address.** Generated code lives in a memory file mapped
    twice, once to write and once to run (Google's design). A process that can write the first can change the second.
    ARM code itself is never mapped as executable for the PC's processor.
 3. **The translator is not a wall.** ARM code shares the process with it and can reach the same system calls as any
    native app. Containment is Android's per-app user and our container, as today.
-4. **Debug switches.** The translator reads `berberis.tracing` and `berberis.flags`, and the names without `ro.` win.
-   Tracing can write to a file of the app or to a port on localhost. Our container has no SELinux, so whether an app
-   can set these for another app has to be tested.
+4. **Any app can change the debug switches for all apps (measured).** The translator reads `berberis.tracing` and
+   `berberis.flags`, and the names without `ro.` win. Our container has no SELinux to refuse it: our test app set both.
+   An app could slow every translated app down, and by reading the code it could also send another app's trace to a port
+   on localhost (we did not try that part). A build of ours has to remove both switches.
 5. **It unpacks libraries** from some APKs into the app's cache folder and loads them from there. That folder is
    writable by the app itself, not by others.
 6. **Network and telemetry.** The only network call we found is that localhost trace. We found no telemetry.
