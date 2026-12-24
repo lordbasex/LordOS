@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { codeError } from './errors.js';
 import { remoteOf } from './mountmodel.js';
+import { createDragPlan } from './dragmodel.js';
 import { compareNames } from './collate.js';
 
 export const home = () => lord.fs.home();
@@ -39,7 +40,7 @@ export const mkdir = (path) => lord.fs.mkdir(path);
 export const rename = (from, to) => lord.fs.rename(from, to);
 
 // Copy and move in the background (a server thread): they return the job id; the
-// progress is read with jobs() → [{ id, src, dst, move, done, failed, error, bytes, total, files }].
+// progress is read with jobs() → [{ id, src, dst, move, done, failed, cancelling, flushing, error, bytes, total, files }].
 // Recursive, keeps permissions and dates, doesn't overwrite and copies links as links.
 export const copy = (from, to) => lord.fs.copy(from, to, false);
 export const move = (from, to) => lord.fs.copy(from, to, true);
@@ -88,6 +89,8 @@ export function recentCached(limit = 60, days = 30) {
   const cut = Date.now() / 1000 - days * 86400;
   return (recentList || []).filter((f) => !(f.mtime < cut)).slice(0, limit);
 }
+// what a drag onto a folder does, copy or move (dragmodel.js): one for each drag
+export const dragPlan = (onKnown) => createDragPlan({ mounts: () => (typeof lord.fs.mounts === 'function' ? lord.fs.mounts() : []), isRemote, statAsync, onKnown });
 export const volumes = () => lord.fs.volumes();                // [{ path, name, fs, total, free }]
 
 // ---- off the interface's thread (server/src/fsasync.c, 0.8.8.7) ----

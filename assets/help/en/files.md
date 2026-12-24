@@ -24,6 +24,8 @@ The file manager.
 
 - **Copy, cut and paste** (❖C, ❖X, Ctrl+V) and **drag** to another folder, the sidebar or a tab.
   Large copies run in the background, with progress at the bottom.
+- **Dragging** moves on the same disk and copies onto another one (a USB stick, a network folder, the cloud): the + by the
+  pointer means it copies. Hold ⌥ to copy, or Shift to move.
 - **Rename:** Enter. **New folder:** ❖⇧N. **Duplicate:** ❖D.
 - **Trash:** ❖⌫ or Delete. From the Trash you restore or delete for good.
 - **Archives:** double-clicking a `.zip`, `.tar.gz`, `.7z`… opens it like a folder; right-click

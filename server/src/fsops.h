@@ -67,8 +67,18 @@ typedef struct {
     int try_rename;                 /* a move on a slow mount: the rename is tried on the job's thread, not the caller's */
     int check;                      /* on a slow mount: the source's and the destination's lstat on the job's thread too */
     char src[4096], dst[4096];
-    volatile uint64_t bytes, total, files;
-    char error[256];
+    volatile uint64_t bytes, total, files;      /* bytes, total: what is written, so a sparse file's holes don't count where they stay holes */
+    int src_remote, dst_remote;     /* on a Cloud account or a network share */
+    /* the disk it goes to, looked at on the job's thread: it keeps holes; it is FAT32; it is a plugged-in one (its writes
+     * are kept close behind, fsops.c SLOW_AHEAD); its room can be checked; and that check was passed */
+    int holes, fat32, slow, room, counted;
+    int cloud;                      /* through rclone's cache, on the home folder's disk: that is the one filled and looked at */
+    int fuse;                       /* a FUSE file system on a local disk */
+    int flushing;                   /* a move: all is copied, and it waits for the disk to have it before it deletes the original */
+    int made;                       /* it made something at dst: only then is a half copy removed */
+    dev_t dev;
+    uint64_t loose;
+    char error[1024];
 } FsJob;
 int  fsjob_start(const char *src, const char *dst, int move, char *err, size_t errlen);   /* id > 0 */
 const FsJob *fsjob_get(int i);                 /* i = 0..FSJOB_MAX-1, for listing */

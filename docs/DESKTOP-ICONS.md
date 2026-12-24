@@ -266,8 +266,8 @@ All of it uses the existing protocols; nothing in C changes.
 | From → to | How | Default action |
 |---|---|---|
 | Desktop → desktop (empty cell) | the model moves the icon to the cell (manual mode) or does nothing (kept arranged; the drag snaps back) | reposition, no file change |
-| Desktop → a folder icon on the desktop | `transfer` | move (⌥ copies) |
-| Desktop → Files (a folder, a tab, the sidebar) | the desktop's drag carries the same `dropPath` contract: it reads the target's `dropPath` | move (⌥ copies), same disk; copy across disks, as Files |
+| Desktop → a folder icon, Home, a disk or a network place on the desktop | `transfer`, as `sdk/dragmodel.js` says | the same disk moves, another one copies; ⌥ copies, Shift moves |
+| Desktop → Files (a folder, a tab, the sidebar) | the desktop's drag carries the same `dropPath` contract: it reads the target's `dropPath` | the same (`docs/FILES.md`, "Drag and drop") |
 | Files → desktop | the desktop's empty space carries `dropPath = <Desktop folder>`, a folder icon its own path: Files' existing code moves or copies there | as Files |
 | Desktop or Files → the Dock's Trash / the Trash icon | `dropTrash` (as Files) | trash |
 | Desktop → a LordOS app that takes files (Terminal, Editor, Notes, Photos…) | the target's `onFilesDrop` / `onFilesOver` (`sdk/filedrop.js`) | as from Files |

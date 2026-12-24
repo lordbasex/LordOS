@@ -24,6 +24,8 @@ El explorador de archivos.
 
 - **Copiar, cortar y pegar** (❖C, ❖X, Ctrl+V) y **arrastrar** a otra carpeta, a la barra lateral
   o a una pestaña. Las copias grandes van en segundo plano, con progreso abajo.
+- **Arrastrar** mueve en el mismo disco y copia a otro (un pendrive, una carpeta de red, la nube): el + junto al puntero
+  quiere decir que copia. Con ⌥ copia siempre y con Mayús mueve.
 - **Renombrar:** Enter. **Carpeta nueva:** ❖⇧N. **Duplicar:** ❖D.
 - **Papelera:** ❖⌫ o Supr. Desde la Papelera se restaura o se borra definitivamente.
 - **Comprimidos:** doble clic en un `.zip`, `.tar.gz`, `.7z`… lo abre como una carpeta; con el
