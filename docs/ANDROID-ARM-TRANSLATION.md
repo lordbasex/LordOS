@@ -1,7 +1,7 @@
 # Running ARM apps in LordOS's Android: a lab with Digitalis
 
-Status 2026-12-24: **lab, in progress.** Nothing here ships, and nothing was added to the Android image or to
-LordOS's code. Sections 5 and 6 (running it, measuring it) wait for free memory on the test host.
+Status 2026-12-24: **lab, in progress (wip).** Nothing here ships, and nothing was added to the Android image or to
+LordOS's code. Sections 5 and 6 are not finished.
 
 The question: can LordOS use **Digitalis**, an open translator that runs ARM64 Android apps on PCs, in its own
 Android 17 image? It is built on Google's open-source **Berberis**.
@@ -119,8 +119,54 @@ Facts so far:
 
 ## 6. Measurements
 
-Not finished. The runs of apps, start times and speed wait for the test host to have memory free. The first timings
-of our program were taken on a busy host and are not reported.
+Work in progress: this section is not final.
+
+### 6.1 Our own test app, the same code for both processors
+
+In one boot of b26 with Digitalis, 2026-12-24 15:21-15:27, order native, translated, translated, native. The memory
+guard stopped the VM during the last native run, so there is one complete native run and two translated ones. Each time is
+the best of three passes inside the app. The host (16 threads, Xeon Silver 4108) had a load of about 3 to 6 and was 64 to 91 % idle.
+Every whole-number result was identical.
+
+| Work | Native x86_64 | Translated ARM64 (two runs) | Times slower |
+|---|---|---|---|
+| Sorting | 142.5 ms | 443.4 / 575.5 ms | 3.1-4.0 |
+| Hashing | 133.3 ms | 474.4 / 480.5 ms | 3.6 |
+| Mandelbrot (floating point) | 101.9 ms | 259.7 / 263.9 ms | 2.6 |
+| Matrices (vector instructions) | 34.8 ms | 175.2 / 183.2 ms | 5.0-5.3 |
+| Virtual calls | 561.7 ms | 1354.3 / 1442.6 ms | 2.4-2.6 |
+| Copying memory | 205.2 ms | 210.0 / 221.8 ms | 1.0-1.1 |
+| Maths library | 98.6 ms | 364.4 / 373.1 ms | 3.7-3.8 |
+| Hashing on 4 threads | 257.0 ms | 532.8 / 568.2 ms | 2.1-2.2 |
+| Java calling native code, 5 million times | 358 ms | 26,032 / 29,698 ms | 73-83 |
+| Native code calling Java, 300,000 times | 50.6 ms | 471.9 / 516.2 ms | 9-10 |
+| OpenGL ES by software, 100 frames | 3,071 ms | 2,581 / 2,945 ms | same |
+| Sound, 3 s (AAudio) | 122 callbacks, 0 gaps | 121 / 120 callbacks, 0 gaps | same |
+| App start, three starts | 855, 797, 730 ms | 1516, 4762, 1174 / 1229, 1078, 1176 ms | about 1.5 |
+| Memory of the app (PSS) | 125 MB | 152 / 154 MB | +28 MB |
+
+Threads, locks, atomics, exceptions in both directions between Java and native code, caught crashes and rewritten
+code all passed. The only failure is the seccomp filter of 3.2.
+
+### 6.2 Free apps from F-Droid, first round
+
+2026-12-24, three starts each and one screenshot after 30 s. "Start" is Android's own `TotalTime` for starts 2 and 3. The
+host's load was 3 to 14, so the start times are rough.
+
+| App | ARM64 translated | Start, translated | Start, native | Memory, translated / native |
+|---|---|---|---|---|
+| TIC-80 1.0 | draws its console | 1.9, 1.9 s | 1.3, 1.6 s | 133 / 94 MB |
+| Shattered Pixel Dungeon | draws its title | 1.2, 1.4 s | 1.3, 1.3 s | 177 / 155 MB |
+| SuperTuxKart 1.4 | draws its menu, pixel for pixel like the native one | 1.5, 1.4 s | 1.4, 1.3 s | 450 / 354 MB |
+| Ball2Box (Godot, ARM only) | draws the game | 3.6, 3.2 s | no build | 457 MB |
+| VLC 3.7.2 | welcome screen only | 1.2, 1.5 s | 0.9, 0.9 s | 197 / 159 MB |
+| FinalBenchmark 2 | welcome screen only | 2.2, 2.2 s | 1.9, 1.9 s | 153 / 151 MB |
+| Freedoom (ARM only) | its launcher only, not the game yet | 2.9, 3.0 s | no build | 108 MB |
+| Wesnoth (ARM only) | "Tap to Start" only | 1.3, 1.4 s | no build | 97 MB |
+| MuPDF (ARM only) | file chooser only, no PDF yet | not valid | no build | - |
+| Luanti 5.18.1 | empty screen, **and the same natively**: says nothing about the translator | 1.6, 1.6 s | 1.5, 1.4 s | 83 / 70 MB |
+
+No app crashed in this round.
 
 **The project's own claims** (Android Emulator, not our container, not checked by us): translated code is 1.3 to 6.4
 times slower than native in its benchmarks, and Geekbench 6 gives 18 % of native on one core. It lists commercial
