@@ -485,7 +485,13 @@ function Browser({ st }) {
     setSlow(false);
   }, [sel, rel, reads]);
   const busy = st && st.state !== 'idle' && st.state !== 'nodest';
-  const restore = (r) => { if (r == null) return; setErr(''); try { backup.restore(sel, r, { replace }); } catch (e) { setErr(String(e.message || e)); } };
+  const lastRestored = useRef('');               // what was asked for: Recover looks in the same (after opening the window again, in everything)
+  const restore = (r, recover = false) => {
+    if (r == null) return;
+    setErr('');
+    lastRestored.current = r;
+    try { backup.restore(sel, r, recover ? { recover: true } : { replace }); } catch (e) { setErr(String(e.message || e)); }
+  };
   const picked = pick.selected;
   const target = restoreTarget(rel, picked);
   // grouped by day
@@ -586,10 +592,27 @@ function Browser({ st }) {
         <View style={{ paddingHorizontal: spacing.l, paddingVertical: spacing.m, gap: spacing.s }}>
           <Hairline edge="top" />
           {wrongIn(st?.check, sel).map((l) => <Label key={l.key} size={typeScale.callout} style={{ color: '#e5534b' }}>{tr(l.key, { count: formatNumber(l.count, 0) })}</Label>)}
-          {rr && rr.done && rr.id === sel && rr.emptyKey > 0 ? <Label size={typeScale.callout} dim>{tr('backup.check.empty', { count: formatNumber(rr.emptyKey, 0) })}</Label> : null}
+          {/* files that weren't protected in the encrypted backup: never put back by themselves; the person may have them apart */}
+          {rr && rr.done && rr.id === sel && rr.emptyKey > 0 ? (
+            <Row style={{ gap: spacing.s }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{tr('backup.unprotected', { count: formatNumber(rr.emptyKey, 0) })}</Label>
+                <Label dim size={typeScale.caption} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(rr.unprotected || []).join(' · ')}</Label>
+              </View>
+              {/* only asks: the Confirm's button is the final one */}
+              <Button small final={false} label={tr('backup.recover')} disabled={busy} onClick={() => setAsk('recover')} />
+            </Row>
+          ) : null}
+          {rr && rr.done && rr.id === sel && rr.links > 0 ? <Label dim size={typeScale.callout}>{tr('backup.linksOut', { count: formatNumber(rr.links, 0) })}</Label> : null}
+          {rr && rr.done && rr.id === sel && rr.recover && rr.folder ? (
+            <Row style={{ gap: spacing.s }}>
+              <Label size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.recovered', { count: formatNumber(rr.files, 0), folder: baseName(rr.folder) })}</Label>
+              <Button small label={tr('backup.openFiles')} onClick={() => wm.open('files', { new: true, args: { path: rr.folder } })} />
+            </Row>
+          ) : null}
           {restoring ? <Label size={typeScale.callout} dim style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {tr('backup.restoringItem', { index: rr.index, count: rr.count, name: baseName(rr.current) })}</Label> : null}
-          {rr && rr.done && rr.id === sel ? (
+          {rr && rr.done && rr.id === sel && !(rr.recover && rr.folder) ? (
             <Label size={typeScale.callout} dim>{rr.ok ? tr('backup.restoredInfo', { count: rr.files, both: rr.keptBoth, replaced: rr.replaced })
               : (rr.failed || []).length ? tr('backup.restoredInfo', { count: rr.files, both: rr.keptBoth, replaced: rr.replaced })
                 : tr('backup.restoreFailed', { error: errText(rr.error) || tr('backup.restoreErrors', { count: rr.errors }) })}</Label>
@@ -626,6 +649,10 @@ function Browser({ st }) {
         <Confirm title={tr('backup.restoreAllTitle')} ok={tr('backup.restoreAll')}
           body={replace ? tr('backup.restoreAllReplace', { when: whenSel() }) : tr('backup.restoreAllKeep', { when: whenSel() })}
           onCancel={() => setAsk(null)} onOk={() => { setAsk(null); restore(''); }} />
+      ) : null}
+      {ask === 'recover' ? (
+        <Confirm title={tr('backup.recoverTitle')} ok={tr('backup.recoverOk')} body={tr('backup.recoverBody')}
+          onCancel={() => setAsk(null)} onOk={() => { setAsk(null); restore(lastRestored.current, true); }} />
       ) : null}
       {ask === 'delete' ? (
         <Confirm danger title={tr('backup.deleteTitle')} ok={tr('backup.delete')} body={tr('backup.deleteBody', { when: whenSel() })}

@@ -108,6 +108,13 @@
   "deleteTitle": "Bu ehtiyat nüsxə silinsin?",
   "deleteBody": "{when} tarixli ehtiyat nüsxə silinəcək. Digərlərinə təsir etmir.",
   "restoredSuffix": " (bərpa edilib)",
+  "unprotected": "Nüsxədə qorunmadığı üçün bərpa edilmədi: {count}",
+  "linksOut": "Ev qovluğundan kənara keçidlər, bərpa edilmədi: {count}",
+  "recover": "Geri qaytar…",
+  "recoverTitle": "Qorunmayan fayllar geri qaytarılsın?",
+  "recoverBody": "LordOS-un köhnə xətası bu faylları şifrələnmiş nüsxədə qorunmasız qoyub. LordOS onları kiminsə dəyişib-dəyişmədiyini bilə bilmir. Onlar yeni qovluğa gedir, heç vaxt öz yerlərinə yox: istifadə etməzdən əvvəl baxın.",
+  "recoverOk": "Yeni qovluğa geri qaytar",
+  "recovered": "Geri qaytarıldı: {count}. Onlar {folder} qovluğundadır. Köçürməzdən əvvəl baxın.",
   "notify.open": "Aç",
   "notify.doneTitle": "Ehtiyat nüsxə tamamlandı",
   "notify.doneBody": {

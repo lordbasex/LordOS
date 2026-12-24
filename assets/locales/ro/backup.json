@@ -112,6 +112,13 @@
   "deleteTitle": "Ștergeți această copie de rezervă?",
   "deleteBody": "Copia de rezervă din {when} va fi ștearsă. Celelalte nu sunt afectate.",
   "restoredSuffix": " (restaurat)",
+  "unprotected": "Nerestaurate, deoarece nu erau protejate în copie: {count}",
+  "linksOut": "Legături către locuri din afara dosarului personal, nerestaurate: {count}",
+  "recover": "Recuperează…",
+  "recoverTitle": "Recuperați fișierele care nu erau protejate?",
+  "recoverBody": "O defecțiune veche a LordOS a lăsat aceste fișiere neprotejate în copia criptată. LordOS nu poate ști dacă cineva le-a modificat. Ajung într-un dosar nou, niciodată la locul lor: verificați-le înainte de a le folosi.",
+  "recoverOk": "Recuperează într-un dosar nou",
+  "recovered": "Recuperate: {count}. Sunt în {folder}. Verificați-le înainte de a le muta.",
   "notify.open": "Deschide",
   "notify.doneTitle": "Copie de rezervă finalizată",
   "notify.doneBody": {

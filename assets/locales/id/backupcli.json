@@ -7,6 +7,8 @@
   "help.stop": "hentikan pencadangan atau pemulihan yang sedang berjalan (pencadangan berlanjut dari situ lain kali)",
   "help.pause": "jeda pencadangan yang sedang berjalan, atau biarkan berlanjut",
   "help.restore": "kembalikan berkas dan folder seperti semula (hingga 64); berkas yang berubah disimpan berdampingan, kecuali dengan --replace",
+  "help.recover": "hanya file yang tidak terlindungi dalam cadangan terenkripsi, ke folder barunya sendiri; tidak pernah ke tempatnya",
+  "recoverHint": "Untuk mendapatkannya di folder tersendiri, ulangi perintah dengan --recover.",
   "help.delete": "hapus sebuah cadangan (bertanya dulu; --yes agar tidak bertanya)",
   "help.dest": "tempat cadangan disimpan: disk atau folder di luar folder rumah Anda; --clear untuk berhenti mencadangkan",
   "help.interval": "seberapa sering cadangan dibuat dengan sendirinya",

@@ -7,6 +7,8 @@
   "help.stop": "pysäytä käynnissä oleva varmuuskopiointi tai palautus (varmuuskopiointi jatkuu siitä ensi kerralla)",
   "help.pause": "keskeytä käynnissä oleva varmuuskopiointi tai anna sen jatkua",
   "help.restore": "palauta tiedostot ja kansiot ennalleen (enintään 64); muuttunut tiedosto säilytetään rinnalla, ellei käytetä --replace",
+  "help.recover": "vain tiedostot, joita ei ollut suojattu salatussa varmuuskopiossa, omaan uuteen kansioonsa; ei koskaan paikoilleen",
+  "recoverHint": "Saat ne omaan kansioonsa toistamalla komennon valitsimella --recover.",
   "help.delete": "poista varmuuskopio (kysyy ensin; --yes ei kysy)",
   "help.dest": "minne varmuuskopiot menevät: levy tai kansio kotikansiosi ulkopuolella; --clear lopettaa varmuuskopioinnin",
   "help.interval": "kuinka usein varmuuskopio tehdään itsestään",

@@ -97,7 +97,7 @@ static void test_restore(void) {
           !strcmp(r.path, "/home/x/Restored"), "restore everything, replace, to");
     bad("restore\t2026-11-29-101500\t0\t (restored)\t\t\tPictures\n");      /* everything only alone */
     bad("restore\t2026-11-29-101500\t0\t (restored)\t\n");                  /* no item */
-    bad("restore\t2026-11-29-101500\t2\t (restored)\t\ta\n");
+    bad("restore\t2026-11-29-101500\t3\t (restored)\t\ta\n");
     bad("restore\t2026-11-29-101500\tyes\t (restored)\t\ta\n");
     bad("restore\t2026-11-29-101500\t0\t\t\ta\n");                          /* empty suffix */
     bad("restore\t2026-11-29-101500\t0\t/x\t\ta\n");                        /* '/' in the suffix */
@@ -187,6 +187,8 @@ static void test_settings(void) {
         snprintf(s, sizeof s, "exclude-add\t%s\n", e);
         bad(s);
     }
+    CHECK(!parse("restore\t2026-11-29-101500\t2\t (r)\t\tDocs\n", &r) && r.flag == 2 && r.nrels == 1, "a recovery");
+    CHECK(parse("restore\t2026-11-29-101500\t2\t (r)\t/home/x/Out\tDocs\n", &r) && parse("restore\t2026-11-29-101500\t21\t (r)\t\tDocs\n", &r), "a recovery to a folder of the caller's: refused");
     CHECK(!parse("battery\ton\n", &r) && r.verb == BKCLI_BATTERY && r.flag == 1, "battery on");
     CHECK(!parse("battery\toff\n", &r) && r.flag == 0, "battery off");
     bad("battery\t1\n");

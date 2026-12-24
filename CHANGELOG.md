@@ -133,7 +133,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     protected, press Back Up Now: the new backup has right copies of everything you still have. Then restore from the named
     backups any old file you need, and delete them. Until then, whoever has that disk can read those files. Backups that
     were never encrypted aren't affected.
-  - Files encrypted with the empty key can be restored again. They never replace a file you have: they are kept alongside.
+  - **Files encrypted with the empty key can be recovered**, but not by a normal restore: that key is no secret, so LordOS can't tell
+    whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
+    (`lordos-backup restore … --recover`), which puts them in a new folder of their own, never at their places and with
+    nothing there that opens by itself. Look at them before you use them.
+  - A restore from an encrypted backup leaves out links to places outside your home folder and the system, for links
+    aren't encrypted, and restores nothing when the disk's `encryption.json` is missing.
 - **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
   that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but
   that its parent had not collected yet (a zombie, more likely on a busy computer) still has its name, so the machine was

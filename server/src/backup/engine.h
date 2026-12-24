@@ -103,17 +103,28 @@ void bk_retention(const time_t *t, int n, time_t now, long tz_off, int *keep);
 int  bk_prune(const char *machine, time_t now, uint64_t need);
 int  bk_delete(const char *machine, const char *id);
 
+#define BK_NAMED 16                     /* files named in a restore's answer */
 /* Restores rel ("" = everything) from a snapshot into base/rel (base: normally home).
  * replace = 0: if the target exists and differs, the restored copy goes next to it as
  * "name<suffix>" (suffix comes from the UI, no '/'); replace = 1: it is replaced. Never writes
  * where lord.fs refuses to (fsops_protected) nor outside its roots (fsops_allowed). */
 typedef struct {
     uint64_t files, bytes, kept_both, replaced, skipped, errors;
-    uint64_t empty;                     /* of files: the ones only the empty key opened (crypt.h bkc_rescue_fd); none replaced anything */
+    uint64_t empty;                     /* NOT restored (in errors too): only the empty key opens them (crypt.h), so anybody could
+                                         * have written them. bk_recover can put them apart, if the person asks */
+    uint64_t links;                     /* NOT restored: links of an encrypted backup to somewhere outside the home and the system.
+                                         * Links aren't encrypted, so nothing says who made them */
+    char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
     char error[256];
 } BkRestore;
+/* The files that only the empty key opens, among rels, into a new folder of their own (folder: its path): <home>/LordOS-Recovered-<id>,
+ * 0700, made for this. Never at their places: files are 0600, links and everything else are left out, and the names say nothing to
+ * anybody: a leading dot becomes "_." and what LordOS opens or lists by itself (.desktop, .lordvm…) ends in ".recovered".
+ * Files that the real key opens aren't here: those are bk_restore's. */
+int  bk_recover(const char *machine, const char *id, const char *const *rels, int n, const char *home, BkRestore *out,
+                char *folder, size_t fn);
 int  bk_restore(const char *machine, const char *id, const char *rel, const char *base,
                 int replace, const char *suffix, BkRestore *out);
 

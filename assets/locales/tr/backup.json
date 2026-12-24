@@ -108,6 +108,13 @@
   "deleteTitle": "Bu yedek silinsin mi?",
   "deleteBody": "{when} tarihli yedek silinecek. Diğerleri etkilenmez.",
   "restoredSuffix": " (geri yüklendi)",
+  "unprotected": "Yedekte korunmadıkları için geri yüklenmedi: {count}",
+  "linksOut": "Ev klasörünüzün dışındaki yerlere bağlantılar, geri yüklenmedi: {count}",
+  "recover": "Kurtar…",
+  "recoverTitle": "Korunmayan dosyalar kurtarılsın mı?",
+  "recoverBody": "LordOS’taki eski bir hata bu dosyaları şifreli yedekte korumasız bıraktı. LordOS birinin onları değiştirip değiştirmediğini bilemez. Yeni bir klasöre konurlar, asla yerlerine değil: kullanmadan önce inceleyin.",
+  "recoverOk": "Yeni Klasöre Kurtar",
+  "recovered": "Kurtarıldı: {count}. {folder} içindeler. Taşımadan önce inceleyin.",
   "notify.open": "Aç",
   "notify.doneTitle": "Yedekleme tamamlandı",
   "notify.doneBody": {

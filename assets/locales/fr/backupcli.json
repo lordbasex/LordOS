@@ -7,6 +7,8 @@
   "help.stop": "arrêter la sauvegarde ou la restauration en cours (une sauvegarde reprend de là la prochaine fois)",
   "help.pause": "suspendre la sauvegarde en cours, ou la laisser reprendre",
   "help.restore": "remettre des fichiers et dossiers tels qu’ils étaient (jusqu’à 64) ; un fichier modifié est conservé à côté, sauf avec --replace",
+  "help.recover": "seulement les fichiers qui n’étaient pas protégés dans une sauvegarde chiffrée, dans un nouveau dossier à eux ; jamais à leur place",
+  "recoverHint": "Pour les avoir dans un dossier à part, répétez la commande avec --recover.",
   "help.delete": "supprimer une sauvegarde (demande d’abord ; --yes pour ne pas demander)",
   "help.dest": "où vont les sauvegardes : un disque ou un dossier hors de votre dossier personnel ; --clear pour arrêter de sauvegarder",
   "help.interval": "à quelle fréquence une sauvegarde se fait d’elle-même",

@@ -7,6 +7,8 @@
   "help.stop": "ferma il backup o il ripristino in corso (un backup riprende da lì la prossima volta)",
   "help.pause": "mette in pausa il backup in corso, o lo lascia continuare",
   "help.restore": "riporta file e cartelle com’erano (fino a 64); un file cambiato viene conservato accanto, salvo con --replace",
+  "help.recover": "solo i file che non erano protetti in un backup cifrato, in una nuova cartella tutta loro; mai al loro posto",
+  "recoverHint": "Per averli in una cartella a parte, ripeti il comando con --recover.",
   "help.delete": "elimina un backup (chiede prima; --yes per non chiedere)",
   "help.dest": "dove vanno i backup: un disco o una cartella fuori dalla tua cartella home; --clear per smettere di fare backup",
   "help.interval": "ogni quanto viene fatto un backup da solo",

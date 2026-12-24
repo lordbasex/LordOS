@@ -7,6 +7,8 @@
   "help.stop": "hentikan sandaran atau pemulihan yang sedang berjalan (sandaran bersambung dari situ lain kali)",
   "help.pause": "jeda sandaran yang sedang berjalan, atau biarkan ia bersambung",
   "help.restore": "kembalikan fail dan folder seperti asalnya (hingga 64); fail yang berubah disimpan bersebelahan, kecuali dengan --replace",
+  "help.recover": "hanya fail yang tidak dilindungi dalam sandaran yang disulitkan, ke folder baharunya sendiri; tidak pernah ke tempatnya",
+  "recoverHint": "Untuk mendapatkannya dalam folder tersendiri, ulang arahan dengan --recover.",
   "help.delete": "padam sesuatu sandaran (bertanya dahulu; --yes supaya tidak bertanya)",
   "help.dest": "tempat sandaran pergi: cakera atau folder di luar folder rumah anda; --clear untuk berhenti membuat sandaran",
   "help.interval": "berapa kerap sandaran dibuat dengan sendirinya",

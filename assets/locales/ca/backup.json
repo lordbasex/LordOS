@@ -108,6 +108,13 @@
   "deleteTitle": "Vols eliminar aquesta còpia?",
   "deleteBody": "S’eliminarà la còpia del {when}. Les altres no es veuen afectades.",
   "restoredSuffix": " (restaurat)",
+  "unprotected": "No s’han restaurat perquè no estaven protegits a la còpia: {count}",
+  "linksOut": "Enllaços a llocs fora de la carpeta personal, sense restaurar: {count}",
+  "recover": "Recupera…",
+  "recoverTitle": "Vols recuperar els fitxers que no estaven protegits?",
+  "recoverBody": "Un error antic de LordOS va deixar aquests fitxers sense protecció a la còpia xifrada. LordOS no pot saber si algú els ha canviat. Van a una carpeta nova, mai al seu lloc: mira’ls abans de fer-los servir.",
+  "recoverOk": "Recupera en una carpeta nova",
+  "recovered": "Recuperats: {count}. Són a {folder}. Mira’ls abans de moure’ls.",
   "notify.open": "Obre",
   "notify.doneTitle": "Còpia completada",
   "notify.doneBody": {

@@ -108,6 +108,13 @@
   "deleteTitle": "Delete this backup?",
   "deleteBody": "The backup from {when} will be deleted. The others are not affected.",
   "restoredSuffix": " (restored)",
+  "unprotected": "Not restored, because they weren’t protected in the backup: {count}",
+  "linksOut": "Links to places outside your home folder, not restored: {count}",
+  "recover": "Recover…",
+  "recoverTitle": "Recover the files that weren’t protected?",
+  "recoverBody": "An old fault in LordOS left these files unprotected in the encrypted backup. LordOS can’t tell whether somebody changed them. They go to a new folder, never to their places: look at them before you use them.",
+  "recoverOk": "Recover to a New Folder",
+  "recovered": "Recovered: {count}. They are in {folder}. Look at them before you move them.",
   "notify.open": "Open",
   "notify.doneTitle": "Backup complete",
   "notify.doneBody": {

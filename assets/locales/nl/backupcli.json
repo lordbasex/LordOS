@@ -7,6 +7,8 @@
   "help.stop": "stop de lopende reservekopie of het lopende herstel (een reservekopie gaat de volgende keer vanaf daar verder)",
   "help.pause": "pauzeer de lopende reservekopie, of laat hem verdergaan",
   "help.restore": "zet bestanden en mappen terug zoals ze waren (tot 64); een gewijzigd bestand blijft ernaast bewaard, behalve met --replace",
+  "help.recover": "alleen de bestanden die niet beschermd waren in een versleutelde reservekopie, in een eigen nieuwe map; nooit op hun plek",
+  "recoverHint": "Herhaal de opdracht met --recover om ze in een eigen map te krijgen.",
   "help.delete": "verwijder een reservekopie (vraagt eerst; --yes om niet te vragen)",
   "help.dest": "waar reservekopieën heen gaan: een schijf of een map buiten je thuismap; --clear om te stoppen met reservekopieën",
   "help.interval": "hoe vaak er vanzelf een reservekopie wordt gemaakt",

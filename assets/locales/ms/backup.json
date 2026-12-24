@@ -104,6 +104,13 @@
   "deleteTitle": "Padam sandaran ini?",
   "deleteBody": "Sandaran dari {when} akan dipadam. Yang lain tidak terjejas.",
   "restoredSuffix": " (dipulihkan)",
+  "unprotected": "Tidak dipulihkan kerana tidak dilindungi dalam sandaran: {count}",
+  "linksOut": "Pautan ke tempat di luar folder rumah, tidak dipulihkan: {count}",
+  "recover": "Selamatkan…",
+  "recoverTitle": "Selamatkan fail yang tidak dilindungi?",
+  "recoverBody": "Kerosakan lama LordOS meninggalkan fail ini tanpa perlindungan dalam sandaran yang disulitkan. LordOS tidak dapat mengetahui sama ada seseorang mengubahnya. Fail pergi ke folder baharu, tidak pernah ke tempatnya: periksa sebelum menggunakannya.",
+  "recoverOk": "Selamatkan ke Folder Baharu",
+  "recovered": "Diselamatkan: {count}. Fail berada dalam {folder}. Periksa sebelum memindahkannya.",
   "notify.open": "Buka",
   "notify.doneTitle": "Sandaran selesai",
   "notify.doneBody": {

@@ -883,6 +883,20 @@ static int wait_restore(const char *id) {
             char a[32], b[32], c[32], x[32];
             puts(say("restored", "files", num_text(json_num(rs, "files", 0), a, sizeof a), "both", num_text(json_num(rs, "keptBoth", 0), b, sizeof b),
                      "replaced", num_text(json_num(rs, "replaced", 0), c, sizeof c), "errors", num_text(json_num(rs, "errors", 0), x, sizeof x), NULL));
+            const char *folder = json_str(rs, "folder");
+            if (json_bool(rs, "recover", 0) && folder && folder[0])
+                puts(say_app("recovered", "count", num_text(json_num(rs, "files", 0), a, sizeof a), "folder", folder, NULL));
+            double un = json_num(rs, "emptyKey", 0), ln = json_num(rs, "links", 0);
+            if (un > 0) {
+                fprintf(stderr, "lordos-backup: %s\n", say_app("unprotected", "count", num_text(un, a, sizeof a), NULL));
+                const JVal *ul = json_get(rs, "unprotected");
+                int shown = 0;
+                for (const JVal *u = ul && ul->type == J_ARR ? ul->kid : NULL; u; u = u->next)
+                    if (u->type == J_STR) { fputs("  ", stderr); tputs_clean(u->str, stderr); fputc('\n', stderr); shown++; }
+                if (un > shown) fputs("  …\n", stderr);
+                fprintf(stderr, "%s\n%s\n", TB("recoverBody"), T("recoverHint"));
+            }
+            if (ln > 0) fprintf(stderr, "lordos-backup: %s\n", say_app("linksOut", "count", num_text(ln, a, sizeof a), NULL));
             const JVal *fl = json_get(rs, "failed");
             for (const JVal *f = fl && fl->type == J_ARR ? fl->kid : NULL; f; f = f->next) {
                 fputs("lordos-backup: ", stderr);
@@ -912,11 +926,12 @@ static int wait_restore(const char *id) {
 static int cmd_restore(int argc, char **argv) {
     const char *snap = NULL, *to = NULL;
     const char *paths[BKCLI_RELS + 1];
-    int np = 0, replace = 0, wait = 0, dashdash = 0;
+    int np = 0, replace = 0, recover = 0, wait = 0, dashdash = 0;
     for (int i = 0; i < argc; i++) {
         const char *a = argv[i];
         if (!dashdash && !strcmp(a, "--")) { dashdash = 1; continue; }
         if (!dashdash && !strcmp(a, "--replace")) { replace = 1; continue; }
+        if (!dashdash && !strcmp(a, "--recover")) { recover = 1; continue; }
         if (!dashdash && !strcmp(a, "--wait")) { wait = 1; continue; }
         if (!dashdash && !strcmp(a, "--to")) { if (++i >= argc) return usage_err(say("missing", "what", "DIR", NULL)); to = argv[i]; continue; }
         if (!dashdash && a[0] == '-' && a[1]) return usage_err(say("unknown", "arg", a, NULL));
@@ -926,12 +941,13 @@ static int cmd_restore(int argc, char **argv) {
     }
     if (!snap) return usage_err(say("missing", "what", "BACKUP", NULL));
     if (!np) return usage_err(say("missing", "what", "PATH", NULL));
+    if (recover && (replace || to)) return usage_err(say("unknown", "arg", replace ? "--replace" : "--to", NULL));      /* it has its own folder */
     char id[BKCLI_ID_LEN];
     int session = 0;
     if (resolve(snap, id, &session)) return BKCLI_FAILED;
     if (!session) return no_session();
     static char rels[BKCLI_RELS][BKCLI_REL_MAX];
-    BkCliReq q = { .verb = BKCLI_RESTORE, .flag = replace, .nrels = np };
+    BkCliReq q = { .verb = BKCLI_RESTORE, .flag = recover ? 2 : replace, .nrels = np };
     memcpy(q.id, id, sizeof id);
     for (int i = 0; i < np; i++) {
         if (home_rel(paths[i], rels[i], sizeof rels[i])) return fail_msg(BKCLI_USAGE, say("outsideHome", "path", paths[i], NULL));
@@ -1268,7 +1284,8 @@ static int cmd_help(void) {
     static const char *const C[][2] = {
         { "status [--json]", "help.status" }, { "list [--json]", "help.list" }, { "ls BACKUP [PATH] [--json]", "help.ls" },
         { "now [--wait]", "help.now" }, { "stop", "help.stop" }, { "pause | resume", "help.pause" },
-        { "restore BACKUP PATH... [--to DIR] [--replace] [--wait]", "help.restore" }, { "delete BACKUP [--yes]", "help.delete" },
+        { "restore BACKUP PATH... [--to DIR] [--replace] [--wait]", "help.restore" },
+        { "restore BACKUP PATH... --recover [--wait]", "help.recover" }, { "delete BACKUP [--yes]", "help.delete" },
         { "dest PATH | dest --clear", "help.dest" }, { "interval hourly|daily|weekly|manual", "help.interval" },
         { "exclude add|remove PATH | exclude list", "help.exclude" }, { "battery on|off", "help.battery" },
         { "unlock [--create] [--passphrase-stdin]", "help.unlock" }, { "lock", "help.lock" },

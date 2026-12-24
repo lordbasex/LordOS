@@ -108,6 +108,13 @@
   "deleteTitle": "Futa hifadhi rudufu hii?",
   "deleteBody": "Hifadhi rudufu ya {when} itafutwa. Nyingine haziathiriwi.",
   "restoredSuffix": " (imerejeshwa)",
+  "unprotected": "Hazikurejeshwa kwa sababu hazikulindwa kwenye nakala: {count}",
+  "linksOut": "Viungo vya mahali nje ya folda yako ya nyumbani, havikurejeshwa: {count}",
+  "recover": "Okoa…",
+  "recoverTitle": "Okoa faili ambazo hazikulindwa?",
+  "recoverBody": "Hitilafu ya zamani ya LordOS iliacha faili hizi bila ulinzi kwenye nakala iliyosimbwa. LordOS haiwezi kujua kama kuna mtu alizibadilisha. Zinaenda kwenye folda mpya, kamwe si mahali pake: ziangalie kabla ya kuzitumia.",
+  "recoverOk": "Okoa kwenye Folda Mpya",
+  "recovered": "Zimeokolewa: {count}. Ziko kwenye {folder}. Ziangalie kabla ya kuzihamisha.",
   "notify.open": "Fungua",
   "notify.doneTitle": "Hifadhi rudufu imekamilika",
   "notify.doneBody": {

@@ -108,6 +108,13 @@
   "deleteTitle": "Eliminare questo backup?",
   "deleteBody": "Il backup del {when} verrà eliminato. Gli altri non vengono toccati.",
   "restoredSuffix": " (ripristinato)",
+  "unprotected": "Non ripristinati perché non erano protetti nel backup: {count}",
+  "linksOut": "Collegamenti a posizioni fuori dalla cartella Home, non ripristinati: {count}",
+  "recover": "Recupera…",
+  "recoverTitle": "Recuperare i file che non erano protetti?",
+  "recoverBody": "Un vecchio difetto di LordOS ha lasciato questi file senza protezione nel backup cifrato. LordOS non può sapere se qualcuno li ha modificati. Vanno in una nuova cartella, mai al loro posto: controllali prima di usarli.",
+  "recoverOk": "Recupera in una nuova cartella",
+  "recovered": "Recuperati: {count}. Sono in {folder}. Controllali prima di spostarli.",
   "notify.open": "Apri",
   "notify.doneTitle": "Backup completato",
   "notify.doneBody": {

@@ -112,6 +112,13 @@
   "deleteTitle": "Ištrinti šią atsarginę kopiją?",
   "deleteBody": "Atsarginė kopija, sukurta {when}, bus ištrinta. Kitoms tai neturės įtakos.",
   "restoredSuffix": " (atkurta)",
+  "unprotected": "Neatkurta, nes kopijoje nebuvo apsaugota: {count}",
+  "linksOut": "Nuorodos į vietas už namų aplanko, neatkurtos: {count}",
+  "recover": "Išgelbėti…",
+  "recoverTitle": "Išgelbėti neapsaugotus failus?",
+  "recoverBody": "Sena LordOS klaida paliko šiuos failus neapsaugotus užšifruotoje kopijoje. LordOS negali žinoti, ar kas nors juos pakeitė. Jie dedami į naują aplanką, niekada į savo vietas: peržiūrėkite juos prieš naudodami.",
+  "recoverOk": "Išgelbėti į naują aplanką",
+  "recovered": "Išgelbėta: {count}. Jie yra {folder}. Peržiūrėkite juos prieš perkeldami.",
   "notify.open": "Atidaryti",
   "notify.doneTitle": "Atsarginė kopija sukurta",
   "notify.doneBody": {

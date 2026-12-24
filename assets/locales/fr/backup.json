@@ -108,6 +108,13 @@
   "deleteTitle": "Supprimer cette sauvegarde ?",
   "deleteBody": "La sauvegarde ({when}) sera supprimée. Les autres ne sont pas affectées.",
   "restoredSuffix": " (restauré)",
+  "unprotected": "Non restaurés, car ils n’étaient pas protégés dans la sauvegarde : {count}",
+  "linksOut": "Liens vers des emplacements hors du dossier personnel, non restaurés : {count}",
+  "recover": "Récupérer…",
+  "recoverTitle": "Récupérer les fichiers qui n’étaient pas protégés ?",
+  "recoverBody": "Un ancien défaut de LordOS a laissé ces fichiers sans protection dans la sauvegarde chiffrée. LordOS ne peut pas savoir si quelqu’un les a modifiés. Ils vont dans un nouveau dossier, jamais à leur place : examinez-les avant de les utiliser.",
+  "recoverOk": "Récupérer dans un nouveau dossier",
+  "recovered": "Récupérés : {count}. Ils sont dans {folder}. Examinez-les avant de les déplacer.",
   "notify.open": "Ouvrir",
   "notify.doneTitle": "Sauvegarde terminée",
   "notify.doneBody": {
