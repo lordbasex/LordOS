@@ -2,6 +2,7 @@
  * that is small and grows", G1 and G2).
  *
  *   safe-grow    <major.minor.inode>
+ *                LOG frozen         little room is left inside: who writes in it waits until it has grown
  *                OK <bytes>         how much room its file system has below it now
  *                ERR safe.<word>
  *
@@ -17,6 +18,9 @@
 #endif
 #include "safe_admin.h"
 #include "safe_end.h"
+#include "safemap.h"
+#include "fstool.h"
+#include "saferoom.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -29,6 +33,8 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/vfs.h>
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
@@ -112,7 +118,7 @@ static int g_inner(const char *name, uint64_t *sectors) {
     *sectors = t->length;
     return 0;
 }
-int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin) {
+int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj, unsigned lmin, int ro) {
     struct { struct dm_ioctl d; struct dm_target_spec t; char p[64]; struct dm_target_spec e; char q[8]; } b;
     memset(&b, 0, sizeof b);
     if (!len || len > max) return -EINVAL;
@@ -125,17 +131,59 @@ int safe_load_inner(const char *name, uint64_t len, uint64_t max, unsigned lmaj,
     b.e.length = max - len;
     b.e.next = (uint32_t)(sizeof b.e + sizeof b.q);
     snprintf(b.e.target_type, sizeof b.e.target_type, "error");
-    return safe_dm_call(DM_TABLE_LOAD, name, NULL, 0, &b, sizeof b);
+    return safe_dm_call(DM_TABLE_LOAD, name, NULL, ro ? DM_READONLY_FLAG : 0, &b, sizeof b);
 }
+/* The size in ext4's superblock (block count and block size, nothing else of it), against how much of the file there is. The mapping of a safe that grows
+ * is as long as its maximum, so neither the kernel nor e2fsck would notice a copy that was cut short */
+int safe_super(int dev, uint64_t *n, uint64_t *free_) {
+    uint8_t b[4096] __attribute__((aligned(4096)));
+#define LE32(o) ((uint32_t)b[1024 + (o)] | (uint32_t)b[1025 + (o)] << 8 | (uint32_t)b[1026 + (o)] << 16 | (uint32_t)b[1027 + (o)] << 24)
+    if (pread(dev, b, sizeof b, 0) != (ssize_t)sizeof b) return -EIO;
+    if (b[1024 + 0x38] != 0x53 || b[1024 + 0x39] != 0xef) return -ENOENT;
+    uint32_t log = LE32(0x18);
+    uint64_t blocks = LE32(4) | (LE32(0x60) & 0x80 ? (uint64_t)LE32(0x150) << 32 : 0);
+    if (log > 6 || blocks > UINT64_MAX >> (10 + log)) return -EUCLEAN;
+    if (n) *n = blocks << (10 + log);
+    if (free_) *free_ = (LE32(0x0c) | (LE32(0x60) & 0x80 ? (uint64_t)LE32(0x158) << 32 : 0)) << (10 + log);
+#undef LE32
+    return 0;
+}
+
 static int g_resize(int top, uint64_t blocks) { return ioctl(top, EXT4_IOC_RESIZE_FS, &blocks) ? -errno : 0; }
+static int g_inside(int top, uint64_t *avail, uint64_t *free_) {
+    struct statvfs v;
+    if (fstatvfs(top, &v)) return -errno;
+    *avail = (uint64_t)v.f_bavail * v.f_frsize;
+    *free_ = (uint64_t)v.f_bfree * v.f_frsize;
+    return 0;
+}
+static int g_holes(unsigned mi, const SafeId *id) {
+    struct statfs s;
+    int fd = safe_room_sys->below(mi, id), r = fd >= 0 && !fstatfs(fd, &s) && safedm_holes((unsigned long)s.f_type);
+    if (fd >= 0) close(fd);
+    return r;
+}
+static int g_end(int top, uint64_t *n) { return safemap_end(top, n); }
+static int g_fs_free(int dev, uint64_t *n) { return safe_super(dev, NULL, n); }
+/* the mapping's own, which goes down to the file */
+static int g_sync(int dev) { return fsync(dev) ? -errno : 0; }
 
 #ifndef SAFE_TEST
 static
 #endif
-const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize };
+const SafeGrowSys safe_grow_kernel = { g_loop, g_file, g_capacity, g_loop_size, g_numbers, g_inner, safe_load_inner, g_resize, g_inside, g_holes, g_end, g_fs_free, g_sync };
 const SafeGrowSys *safe_grow_sys = &safe_grow_kernel;
 
 /* ---- the action ---- */
+
+#define GROW_LOOK_MS 20
+#define GROW_WAIT_MS 60000                  /* 256 MB on a slow FAT32 stick */
+static int thaw(int top, int h) {
+    int e = 0;
+    for (int t = 0; (e = safe_end_sys->freeze(top, 0)) && t < 20; t++) safe_end_sys->nap(100);
+    if (!e) safe_end_sys->mark(h, 0);
+    return e;
+}
 
 void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     const SafeGrowSys *g = safe_grow_sys;
@@ -146,7 +194,9 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     SafeMap m;
     uint64_t off = 0, size = 0, have = 0, was = 0, to = 0;
     unsigned lmaj = 0, lmin = 0;
-    int loop = -1, h = -1, top = -1, frozen = 0, e = 0;
+    uint64_t avail = 0, all = 0;
+    int loop = -1, h = -1, top = -1, frozen = 0, e = 0, waits = 0, asked = 0;
+    const SafeRoomSys *k = safe_room_sys;
     const char *step = NULL;
     if (len > 80 || safedm_id(arg, &id)) { no("numbers"); return; }
     if (safe_live((unsigned)r->uid, &id, &m) || s->mounts(m.minor, r->user, dir, sizeof dir) <= 0) { no("missing"); return; }
@@ -161,6 +211,20 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     safedm_in_name(&id, m.gen, inner, sizeof inner);
     DO("its inner mapping", g->inner(inner, &was));
     DO("the loop device's size", g->loop_size(loop, &have));
+    /* 0 little room is left inside: who writes waits until there is more (FIFREEZE, as in safe_room.c, with the same mark and the same lock). lord-server is
+     * making the file longer at the same time, which on a stick without holes takes a while */
+    if (have / 512 < m.sectors && !g->inside(top, &avail, &all) && avail < (g->holes(m.minor, &id) ? SAFE_GROW_LOW : SAFE_GROW_LOW_FULL)) {
+        k->signals();
+        s->mark(h, r->uid);
+        if ((e = s->freeze(top, 1))) { s->mark(h, 0); step = "freezing it"; goto out; }        /* (its keeper, if there was one, had this lock) */
+        waits = 1;
+        SAFE_STEP(44);
+        admin_say("LOG", "frozen");                              /* i18n-ok */
+        for (int t = 0, stuck = 0; size <= off + have; t += GROW_LOOK_MS) {
+            if (t >= GROW_WAIT_MS || k->wait(GROW_LOOK_MS) || k->orphan() || (stuck = k->stuck() ? stuck + 1 : 0) * GROW_LOOK_MS >= 1000) { asked = 1; break; }
+            if ((e = g->file(m.minor, &id, &size))) { step = "its file"; goto out; }
+        }
+    }
     /* 1 only ever longer: a file that somebody made shorter is not followed */
     if (size > off && size - off > have) {
         DO("the loop device's new size", g->capacity(loop));
@@ -171,19 +235,64 @@ void safe_act_grow(const AdminReq *r, const char *arg, size_t len) {
     if (to > m.sectors) to = m.sectors;                          /* the maximum: the cipher's table */
     /* 2 */
     if (to > was) {
-        DO("the longer mapping", g->load_inner(inner, to, m.sectors, lmaj, lmin));
+        DO("the longer mapping", g->load_inner(inner, to, m.sectors, lmaj, lmin, 0));
         SAFE_STEP(41);
         DO("the longer mapping's swap", s->dm_resume(inner, 1));
         SAFE_STEP(42);
     } else to = was;
+    if (waits && (e = thaw(top, h))) { step = "thawing it"; waits = 2; goto out; }
+    waits = 0;
+    if (asked && to == was) { e = -EAGAIN; step = "waiting for a longer file"; goto out; }
     /* 3 also when nothing was longer: an earlier one may have been cut here. The same size is no change for the kernel */
     DO("the file system", g->resize(top, to / (SAFE_SECTOR_SIZE / 512)));
     SAFE_STEP(43);
 out:
 #undef DO
+    if (waits == 1 && thaw(top, h)) safe_failed("thawing it", -EIO);    /* the mark stays: whoever looks next goes on trying (safe_thaw) */
     if (top >= 0) s->close(top);                                 /* before the lock: who waits for it unmounts next */
     if (loop >= 0) s->close(loop);
     s->let_go(h, m.name, 0);
     if (step) { safe_failed(step, e); no(e == -EOPNOTSUPP ? "fixed" : e == -EBUSY ? "in-use" : "failed"); }
     else admin_say("OK", "%llu", (unsigned long long)to * 512);  /* i18n-ok */
 }
+
+/* ---- the cut at closing (safe_end.c safe_end_to; SAFE_CUT_ON) ---- */
+
+/* The number comes from lord-server, so it is anybody's. It is taken only if nothing that the file system uses is past it, by the kernel's own word; if it isn't more
+ * than the file has; and if what it gives back is worth it. After the unmount the free space has to be what it was here: if something was
+ * written in between, it isn't cut this time. Nothing that is in use is ever moved */
+static uint64_t free_before;
+static int cut_before(const SafeMap *m, int top, uint64_t cut) {
+    const SafeGrowSys *g = safe_grow_sys;
+    char inner[96];
+    uint64_t have = 0, end = 0, avail, fs = 0;
+    int dev, e;
+    if (!SAFE_CUT_ON) return -1;
+    safedm_in_name(&m->id, m->gen, inner, sizeof inner);
+    if (cut % SAFE_SECTOR_SIZE || cut < (1u << 20) || g->inner(inner, &have) || cut > have * 512) return -1;
+    if ((e = g->inside(top, &avail, &free_before)) || (e = g->end(top, &end))) { safe_failed("asking where it ends", e); return -1; }
+    if (end > cut) return -1;
+    if ((dev = safe_sys->dm_open(m->minor, 0)) < 0) return -1;
+    if (safe_sys->fs_bytes(dev, &fs) || fs < cut + SAFE_CUT_LEAST) { safe_end_sys->close(dev); return -1; }
+    return dev;
+}
+static int cut_after(const SafeMap *m, int dev, uint64_t cut) {
+    uint64_t now = 0, fs = 0;
+    char dm[24], blocks[24];
+    int e;
+    SAFE_STEP(50);
+    if (safe_grow_sys->fs_free(dev, &now) || now != free_before) return 0;
+    snprintf(dm, sizeof dm, "dm-%u", m->minor);
+    snprintf(blocks, sizeof blocks, "%llu", (unsigned long long)(cut / 4096));
+    const char *const ck[] = { "-p", "-f", FSTOOL_FD_PATH, NULL }, *const rs[] = { FSTOOL_FD_PATH, blocks, NULL };
+    e = safe_sys->tool("/usr/sbin/e2fsck", ck, dm);
+    if (e != 0 && e != 1) { fprintf(stderr, "safe: e2fsck before the cut: %d\n", e); return 0; }
+    SAFE_STEP(51);
+    if ((e = safe_sys->tool("/usr/sbin/resize2fs", rs, dm))) { fprintf(stderr, "safe: resize2fs: %d\n", e); return 0; }
+    SAFE_STEP(52);
+    /* said only when it is so, and when it is on the disk: the file is made shorter next */
+    if (safe_sys->fs_bytes(dev, &fs) || fs > cut || (e = safe_grow_sys->sync(dev))) { fprintf(stderr, "safe: it wasn't cut\n"); return 0; }
+    SAFE_STEP(53);
+    return 1;
+}
+const SafeCut safe_grow_cut = { cut_before, cut_after };

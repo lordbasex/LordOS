@@ -11,6 +11,19 @@
 #define SAFE_ROOM_MIN (512ull << 20)
 #define SAFE_ROOM_MORE (512ull << 20)       /* thawed only with this much over the limit: not on and off all the time */
 
+/* ---- a safe whose file grows (docs/ENCRYPTED-DISKS.md section 18) ---- */
+
+/* THE SWITCH of the cut at closing: resize2fs on the person's only file, to take off the free space at its end. It stays 0 in anything that is shipped until
+ * 20 real power cuts in the middle of it have been tried (AGENTS.md "Safes: a file that is small and grows"). Off, lord-server doesn't ask for it and
+ * root refuses the number. The tests build it with 1 */
+#ifndef SAFE_CUT_ON
+#define SAFE_CUT_ON 0
+#endif
+/* With less than this inside, who writes waits while it grows: on a disk that keeps holes, and on one where every byte ahead is really written (sticks) */
+#define SAFE_GROW_LOW (768ull << 20)
+#define SAFE_GROW_LOW_FULL (192ull << 20)
+#define SAFE_CUT_LEAST (64ull << 20)        /* less than this isn't worth a check and a cut */
+
 /* a line of /proc/meminfo, in bytes; -1 it isn't there */
 static inline int64_t saferoom_meminfo(const char *text, const char *name) {
     size_t n = strlen(name);

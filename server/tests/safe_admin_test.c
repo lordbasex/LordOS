@@ -58,7 +58,9 @@ static struct {
     int made_fs;
     uint64_t fs, fs_after, inner_len, inner_next, inner_max, loop_size, resized;   /* a safe that grows: its ext4; the inner table; the loop device */
     char mk_args[512];
-    int in_open, in_of;
+    int in_open, in_of, ro;
+    uint64_t avail, all, end, free_later, grows_to; int looks_to_grow, no_holes, end_fails, rs, sync_no;    /* room inside; where what is used ends; free after the unmount */
+    char tool[64], tool_args[256];
 } K;
 static const uint8_t KEY[64] = "0123456789abcdef0123456789abcdef-the-volume-key-of-this-test-xx";
 
@@ -83,7 +85,7 @@ static void settle(void) {
     if (!K.loop_fd && !keys) K.loop = 0;             /* autoclear */
 }
 
-static int o_open(const AdminReq *r, const char *p) { (void)r; (void)p; if (fail("open")) return -EIO; if (K.missing) return -ENOENT; if (K.link) return -ELOOP; K.file_open = 1; return F_SAFEFILE; }
+static int o_open(const AdminReq *r, const char *p, int ro) { (void)r; (void)p; K.ro = ro; if (fail("open")) return -EIO; if (K.missing) return -ENOENT; if (K.link) return -ELOOP; K.file_open = 1; return F_SAFEFILE; }
 static int o_stat(int fd, unsigned *a, unsigned *b, uint64_t *i, uint64_t *s, unsigned *u, int *reg) {
     (void)fd; if (fail("stat")) return -EIO;
     *a = K.maj; *b = K.min; *i = K.ino; *s = K.size; *u = K.uid; *reg = K.regular; return 0;
@@ -104,7 +106,7 @@ static int o_list(unsigned uid, SafeMap *o, int max) {
     }
     return n;
 }
-static int o_loop(int fd, uint64_t off, uint64_t len, unsigned *a, unsigned *b) { (void)fd; if (fail("loop")) return -EBUSY; K.loop = K.loop_fd = 1; K.loop_off = off; K.loop_len = len; K.loop_size = len ? len : K.size - off; *a = 7; *b = 3; return F_LOOP; }
+static int o_loop(int fd, uint64_t off, uint64_t len, int ro, unsigned *a, unsigned *b) { (void)fd; check(ro == K.ro, "ro"); if (fail("loop")) return -EBUSY; K.loop = K.loop_fd = 1; K.loop_off = off; K.loop_len = len; K.loop_size = len ? len : K.size - off; *a = 7; *b = 3; return F_LOOP; }
 static int o_create(const char *name, const char *uuid, unsigned *ma, unsigned *mi) {
     if (fail("create")) return -EIO;
     *ma = 254;
@@ -117,7 +119,8 @@ static int o_create(const char *name, const char *uuid, unsigned *ma, unsigned *
     if (!strncmp(name, "lordos-safein-", 14)) { static char up[96]; snprintf(up, sizeof up, "lordos-safe-%s", name + 14); map[i].under = up; }
     return 0;
 }
-static int o_load(const char *name, uint64_t sect, const char *p) {
+static int o_load(const char *name, uint64_t sect, const char *p, int ro) {
+    check(ro == K.ro, "ro");
     (void)sect;
     if (fail("load")) return -EINVAL;
     Map *m = find(name);
@@ -136,7 +139,8 @@ static int o_error(const char *name, uint64_t sect) {
     return 0;
 }
 static int o_dopen(unsigned mi, int inner) { if (fail("dev")) return -ENODEV; Map *m = of(mi); check(m && (m->table || m->next), "/dev/dm-N is there only with a table"); check(!!inner == !strncmp(m->name, "lordos-safein-", 14), "which"); if (inner) { K.in_open = 1; K.in_of = (int)(m - map); settle(); return F_INNER; } K.dev_open = 1; K.dev_of = (int)(m - map); settle(); return F_DEV; }
-static int o_load_in(const char *name, uint64_t len, uint64_t max, unsigned a, unsigned b) {
+static int o_load_in(const char *name, uint64_t len, uint64_t max, unsigned a, unsigned b, int ro) {
+    check(ro == K.ro, "ro");
     if (fail("inner")) return -EINVAL;
     Map *m = find(name);
     check(m && m->deferred && m->opened, "its removal is promised before it holds the loop device");
@@ -177,14 +181,22 @@ static int o_tool(const char *prog, const char *const a[], const char *dev) {
     check(sscanf(dev, "dm-%u", &mi) == 1 && of(mi) && of(mi)->table == T_CRYPT, "a tool runs on the resumed mapping");
     check(!K.key_in_ring, "no key in the keyring while a tool runs");
     while (a[last]) last++;
+    snprintf(K.tool, sizeof K.tool, "%s", strrchr(prog, '/') + 1); K.tool_args[0] = 0; for (int i = 0; i < last; i++) { strcat(K.tool_args, a[i]); strcat(K.tool_args, " "); }
     if (mk) { K.mk_args[0] = 0; for (int i = 0; i < last; i++) { strcat(K.mk_args, a[i]); strcat(K.mk_args, " "); } }
+    if (!strcmp(K.tool, "resize2fs")) {
+        check(last == 2 && !strcmp(a[0], FSTOOL_FD_PATH) && !of(mi)->mounted, "resize2fs is given a descriptor and a number, after the unmount: %s", K.tool_args);
+        if (fail("resize2fs")) return 1;
+        if (!K.rs) K.fs = strtoull(a[1], NULL, 10) * 4096;
+        return K.rs;
+    }
     check(!strcmp(a[last - (mk && want_max ? 2 : 1)], FSTOOL_FD_PATH), "the tool is given a descriptor");
     if (fail(mk ? "mkfs" : "e2fsck")) return mk ? 1 : -1;
     if (mk) { K.made_fs = 1; check(!K.mk, "made once"); K.mk = 1; return 0; }
     return K.e2;
 }
 static int o_mkpoint(const AdminReq *r, const char *leaf, char *dir, size_t n) { if (fail("mkpoint")) return -EPERM; snprintf(dir, n, "/media/%s/%s", r->user, leaf); snprintf(K.point, sizeof K.point, "%s", dir); return 0; }
-static int o_mount(const char *dev, const char *dir) {
+static int o_mount(const char *dev, const char *dir, int ro) {
+    check(ro == K.ro, "ro");
     unsigned mi = 0;
     check(sscanf(dev, "/dev/dm-%u", &mi) == 1, "%s", dev);
     if (fail("mount")) return -EINVAL;
@@ -236,25 +248,30 @@ static int r_room(int fd, uint64_t *l, uint64_t *m) { check(fd == F_BELOW, "room
 static int r_stuck(void) { return K.stuck_from && K.looks >= K.stuck_from; }
 static int r_orphan(void) { return K.orphan_at && K.looks >= K.orphan_at; }
 static int cover_at;
-static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check(map[0].frozen && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 100 || (K.asked_at && K.looks >= K.asked_at); }
+static int r_wait(int ms) { if (cover_at && K.looks == cover_at) map[0].cover = 1; check((map[0].frozen || map[1].frozen) && ms <= 1000, "looked at once a second at least"); K.looks++; return K.looks > 100 || (K.asked_at && K.looks >= K.asked_at); }
 static void r_signals(void) { note_("signals"); }
 static const SafeRoomSys fake_room = { r_below, r_room, r_stuck, r_orphan, r_wait, r_signals };
 
 /* growing: the loop device, the file and the file system below an open one */
 static int g_loop(unsigned mi, const SafeId *id, uint64_t *off) { check(of(mi) && id->ino == 4242, "loop"); if (fail("loop")) return -EIO; if (!K.inner_max) return -EOPNOTSUPP; K.loop_fd = 1; *off = 16777216; return F_LOOP; }
-static int g_file(unsigned mi, const SafeId *id, uint64_t *n) { (void)mi; (void)id; if (fail("file")) return -ESTALE; *n = K.size; return 0; }
+static int g_file(unsigned mi, const SafeId *id, uint64_t *n) { (void)mi; (void)id; if (fail("file")) return -ESTALE; if (K.grows_to && K.looks >= K.looks_to_grow) K.size = K.grows_to; *n = K.size; return 0; }
 static int g_cap(int l) { check(l == F_LOOP, "cap"); if (fail("capacity")) return -EIO; check(K.size - 16777216 > K.loop_size, "never shorter"); K.loop_size = K.size - 16777216; return 0; }
 static int g_lsize(int l, uint64_t *n) { check(l == F_LOOP, "size"); if (fail("size")) return -EIO; *n = K.loop_size; return 0; }
 static int g_nums(int l, unsigned *a, unsigned *b) { check(l == F_LOOP, "nums"); if (fail("numbers")) return -EIO; *a = 7; *b = 3; return 0; }
-static int g_inner(const char *name, uint64_t *n) { Map *m = find(name); if (fail("asked")) return -EIO; check(m && m->table == T_LINEAR, "%s", name); *n = K.inner_len; return 0; }
-static int g_load(const char *name, uint64_t len, uint64_t max, unsigned a, unsigned b) { uint64_t was = K.inner_len; int e = o_load_in(name, len, max, a, b); if (!e) check(len > was, "only longer"); return e; }
-static int g_resize(int fd, uint64_t blocks) { check(top(fd) == &map[1], "the safe's own top folder"); if (fail("resize")) return -ENOSPC; check(map[0].table == T_LINEAR && !map[0].next && blocks * 8 <= K.inner_len, "inside the mapping that is at work: %llu", (unsigned long long)blocks); check(blocks * 4096 >= K.fs, "never smaller"); K.fs = blocks * 4096; K.resized++; return 0; }
-static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize };
+static int g_inner(const char *name, uint64_t *n) { Map *m = find(name); if (fail("asked")) return -EIO; if (!m) return -ENXIO; check(m && m->table == T_LINEAR, "%s", name); *n = K.inner_len; return 0; }
+static int g_load(const char *name, uint64_t len, uint64_t max, unsigned a, unsigned b, int ro) { uint64_t was = K.inner_len; int e = o_load_in(name, len, max, a, b, ro); if (!e) check(len > was, "only longer"); return e; }
+static int g_resize(int fd, uint64_t blocks) { check(top(fd) == &map[1] && !map[1].frozen, "the safe's own top folder, and not frozen: ext4 couldn't"); if (fail("resize")) return -ENOSPC; check(map[0].table == T_LINEAR && !map[0].next && blocks * 8 <= K.inner_len, "inside the mapping that is at work: %llu", (unsigned long long)blocks); check(blocks * 4096 >= K.fs, "never smaller"); K.fs = blocks * 4096; K.resized++; return 0; }
+static int g_inside(int fd, uint64_t *a, uint64_t *f) { top(fd); *a = K.avail; *f = K.all; return 0; }
+static int g_holes(unsigned mi, const SafeId *id) { (void)mi; (void)id; return !K.no_holes; }
+static int g_end(int fd, uint64_t *n) { top(fd); if (K.end_fails) return -ENOTTY; *n = K.end; return 0; }
+static int g_free(int dev, uint64_t *n) { check(dev == F_DEV && !map[1].mounted, "after the unmount"); *n = K.free_later ? K.free_later : K.all; return 0; }
+static int g_sync(int dev) { check(dev == F_DEV, "sync"); note_("fsync"); return K.sync_no ? -EIO : 0; }
+static const SafeGrowSys fake_grow = { g_loop, g_file, g_cap, g_lsize, g_nums, g_inner, g_load, g_resize, g_inside, g_holes, g_end, g_free, g_sync };
 
 static void reset(void) {
     want_max = 0;
     memset(&K, 0, sizeof K); memset(map, 0, sizeof map); all_said[0] = 0;
-    K.maj = 8; K.min = 1; K.uid = 1000; K.ino = 4242; K.size = 1ull << 30; K.regular = K.local = 1;
+    K.maj = 8; K.min = 1; K.uid = 1000; K.ino = 4242; K.size = 1ull << 30; K.regular = K.local = 1; K.avail = K.all = 2ull << 30;
 }
 static const AdminReq me = { .user = "ana", .home = "/home/ana", .uid = 1000, .gid = 1000 };
 #define LEN "1056964608"        /* 1 GiB - 16 MiB */
@@ -450,6 +467,85 @@ int main(void) {
     reset(); ask(OLD); check(!strcmp(GROW_("8.1.4242"), "ERR safe.fixed") && !K.resized && !K.hold, "one of today's: %s", said);
     static const char *const badg[] = { "", "8.1", "/home/ana/Papers.safe", "8.1.4242\n107374182400", "*" };
     for (size_t i = 0; i < sizeof badg / sizeof *badg; i++) { reset(); check(!strcmp(GROW_(badg[i]), "ERR safe.numbers") && !K.calls, "%zu: %s", i, said); }
+    /* little room left inside: who writes waits until the file is longer and the mapping has it, and not while the file system grows */
+#define TIGHT GROW; ask(GOLD); K.avail = 100ull << 20; K.log[0] = all_said[0] = 0; K.looks = 0
+    TIGHT; K.grows_to = 3ull << 30; K.looks_to_grow = 4;
+    check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && strstr(all_said, "LOG frozen") && K.looks == 4 && !map[1].frozen && !K.mark && !K.hold, "%s: %s", said, K.log);
+    { const char *f = strstr(K.log, "freeze "), *in = strstr(K.log, "inner "), *t = strstr(K.log, "thaw "), *z = strstr(K.log, "resize ");
+      check(strstr(K.log, "signals ") < f && f < in && in < t && t < z, "frozen, longer, goes on, and then the file system: %s", K.log); }
+    TIGHT; K.size = 3ull << 30; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !K.looks && !map[1].frozen, "the file is longer already: %s", said);
+    GROW; ask(GOLD); K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "with room it never waits: %s", K.log);
+    GROW; ask(GOLD); K.avail = 300ull << 20; K.no_holes = 1; K.size = 3ull << 30; K.log[0] = 0; check(!strcmp(GROW_("8.1.4242"), "OK 3204448256") && !strstr(K.log, "freeze"), "a stick: with less is enough: %s", K.log);
+    TIGHT; K.asked_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark && !K.hold && !K.resized, "asked to let go (⏏, a sleep, a sign-out): %s", said);
+    TIGHT; K.orphan_at = 3; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && !K.mark, "who asked died: %s", said);
+    TIGHT; K.stuck_from = 1; check(!strcmp(GROW_("8.1.4242"), "ERR safe.failed") && !map[1].frozen && K.looks <= 52, "the desktop itself waited for it: %d", K.looks);
+    for (int i = 1; i < 30; i++) {
+        TIGHT; K.grows_to = 3ull << 30; K.fail_at = K.calls + i;
+        const char *a = GROW_("8.1.4242");
+        if (K.calls < K.fail_at) { check(!strncmp(a, "OK", 2) && i > 9, "%d: %s", i, a); break; }
+        check(!strncmp(a, "ERR safe.", 9) && !map[1].frozen && !K.mark && !K.hold && !map[1].tops, "%d (%s): never left frozen: %s", i, K.log, a);
+    }
+    /* killed while it waits: its mark says so, and whoever comes thaws, as with the other keeper */
+    safe_test_step = killer; kill_at = 44;
+    TIGHT;
+    if (!setjmp(dead)) { GROW_("8.1.4242"); check(0, "44 was not reached"); }
+    die(); kill_at = 0; safe_test_step = NULL;
+    check(map[1].frozen && K.mark == 1000, "left frozen");
+    check(!strcmp(GROW_("8.1.4242"), "ERR safe.in-use") && K.mark == 1000, "%s", said);
+    check(!strcmp(thaw_("8.1.4242"), "OK thawed") && !map[1].frozen && !K.mark, "%s", said);
+
+    /* only to be read: everything is, and the check changes nothing */
+#define GRO "ro\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"
+    reset(); check(!strcmp(ask(GRO), "OK /media/ana/Papers") && K.ro && !strcmp(K.tool_args, "-n -f " FSTOOL_FD_PATH " ") && !K.made_fs, "%s: %s", said, K.tool_args);
+    check(!strcmp(K.params, "aes-xts-plain64 :64:logon:lordsafe:lordos-safe-8.1.4242 0 7:3 0 1 sector_size:4096"), "nothing is given back either: %s", K.params);
+    check(!strcmp(shut("8.1.4242"), "OK closed") && nothing_left(), "%s", said);
+    reset(); K.e2 = 1; check(!strcmp(ask(GRO), "ERR safe.check") && nothing_left(), "one that would have to be repaired isn't opened so: %s", said);
+    GROW; check(!strcmp(ask("ro\n16777216\n" LEN "\n" MAXI "\n8.1.4242\n/home/ana/Papers.safe"), "OK /media/ana/Papers") && K.ro, "one that grows too: %s", said);
+    reset(); check(!strcmp(ask("rw\n16777216\n" LEN "\n0\n8.1.4242\n/home/ana/Papers.safe"), "ERR safe.numbers"), "%s", said);
+
+    /* ---- the cut at closing (this test is built with SAFE_CUT_ON 1) ---- */
+#define CUTS GROW; ask(GOLD); K.end = 300ull << 20; K.log[0] = 0
+#define CUT_N "314572800"           /* 300 MiB */
+    CUTS;
+    check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed " CUT_N) && K.fs == 314572800 && nothing_left(), "%s: %s", said, K.log);
+    check(!strcmp(K.log, "lock hold trim asked dev bytes umount e2fsck resize2fs bytes fsync "), "unmounted, checked, cut, and on the disk before it is said: %s", K.log);
+    CUTS; check(!strcmp(shut("8.1.4242"), "OK closed") && !strstr(K.log, "resize2fs"), "not asked for: %s", said);
+    CUTS; K.end++; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs") && nothing_left(), "below what it uses: closed, and not cut: %s", said);
+    CUTS; check(!strcmp(shut("8.1.4242\n1056968704"), "OK closed") && !strstr(K.log, "resize2fs"), "above what the file has: %s", said);
+    CUTS; check(!strcmp(shut("8.1.4242\n1048576000"), "OK closed") && !strstr(K.log, "resize2fs"), "not worth it: %s", said);
+    CUTS; K.end_fails = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "where it ends can't be known: %s", said);
+    CUTS; K.free_later = K.all - 4096; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "e2fsck") && nothing_left(), "written to in between: %s", said);
+    CUTS; K.e2 = 4; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "its check found something: left alone: %s", said);
+    CUTS; K.rs = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && nothing_left(), "resize2fs said no: the file isn't touched: %s", said);
+    CUTS; K.sync_no = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed"), "not on the disk: not said: %s", said);
+    CUTS; K.busy = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "ERR safe.busy") && !strstr(K.log, "e2fsck") && map[1].mounted && !K.dev_open, "in use: %s", said);
+    CUTS; map[1].cover = 1; check(!strcmp(shut("8.1.4242\n" CUT_N), "ERR safe.busy") && !strstr(K.log, "resize2fs"), "covered: %s", said);
+    reset(); ask(OLD); check(!strcmp(shut("8.1.4242\n" CUT_N), "OK closed") && !strstr(K.log, "resize2fs"), "one of today's is never cut: %s", said);
+    static const char *const badcut[] = { "8.1.4242\n", "8.1.4242\n0", "8.1.4242\n4095", "8.1.4242\n-4096", "8.1.4242\n" CUT_N "\n", "8.1.4242\n0x1000", "8.1.4242\n99999999999999999999", "8.1.4242\n70368744181760" };
+    for (size_t i = 0; i < sizeof badcut / sizeof *badcut; i++) { CUTS; check(!strcmp(shut(badcut[i]), "ERR safe.numbers") && map[1].mounted, "%zu: %s", i, said); }
+    /* a sign-out closes for certain, and that one never cuts */
+    CUTS; K.busy = 1; { uint64_t c = 314572800; check(!safe_end_to(1000, "ana", &ID, SAFE_CERTAIN, &c) && !c && !strstr(K.log, "resize2fs"), "%s", K.log); }
+    for (int i = 1; i < 12; i++) {
+        CUTS; K.fail_at = K.calls + i;
+        shut("8.1.4242\n" CUT_N);
+        if (K.calls < K.fail_at) { check(!strcmp(said, "OK closed " CUT_N) && i > 5, "%d: %s", i, said); break; }
+        check(strcmp(said, "OK closed " CUT_N), "%d (%s): it wasn't cut and it says so: %s", i, K.log, said);
+        K.fail_at = 0;
+        if (map[1].mounted) shut("8.1.4242");
+        check(nothing_left(), "%d: %s", i, said);
+    }
+    /* killed in the middle: the mapping, the key and the loop device go, and nothing has been said, so the file stays as long as it is */
+    safe_test_step = killer;
+    for (static int k = 50; k <= 53; k++) {
+        CUTS; said[0] = 0; kill_at = k;
+        if (!setjmp(dead)) { shut("8.1.4242\n" CUT_N); check(0, "%d was not reached", k); }
+        die(); kill_at = 0;
+        check(!map[0].used && !map[1].used && !K.loop && !said[0] && K.fs <= 1056964608, "%d: %s", k, said);
+        K.point[0] = 0;
+        check(!strcmp(ask(GOLD), "OK /media/ana/Papers"), "%d: it opens again: %s", k, said);
+    }
+    safe_test_step = NULL;
+
     /* a file that was cut: what is inside goes past its end, before or after its journal is read */
     GROW; K.fs += 4096; check(!strcmp(ask(GOLD), "ERR safe.check") && !strstr(K.log, "e2fsck") && nothing_left(), "%s: %s", said, K.log);
     GROW; K.fs_after = K.fs + 4096; check(!strcmp(ask(GOLD), "ERR safe.check") && nothing_left(), "%s", said);

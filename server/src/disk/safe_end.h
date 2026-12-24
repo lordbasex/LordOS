@@ -42,6 +42,11 @@ extern const SafeEndSys *safe_end_sys;
  * lazy unmount. NULL closed, or why not: "missing", "busy", "held" (unmounted, a program with a view of its own has it), "failed" */
 enum { SAFE_PLAIN, SAFE_CERTAIN };
 const char *safe_end(unsigned uid, const char *user, const SafeId *id, int how);
+/* The same, and the free space at the end of a file that grows is cut off, down to *cut bytes of its data; *cut comes back 0 when it wasn't. Whoever
+ * links safe_grow.c has the two steps (lord-sessiond doesn't, and never cuts): before the unmount, a descriptor of the mapping or -1; after it, 1 cut */
+const char *safe_end_to(unsigned uid, const char *user, const SafeId *id, int how, uint64_t *cut);
+typedef struct { int (*before)(const SafeMap *m, int top, uint64_t cut); int (*after)(const SafeMap *m, int dev, uint64_t cut); } SafeCut;
+extern const SafeCut *safe_cut;
 /* every safe of that user: how many are still open */
 int  safe_end_all(unsigned uid, const char *user, int how);
 /* thaws it if it was left frozen and nobody keeps it so. ask: a keeper that is there is told to let go. 0 it isn't frozen now; -ENXIO that
@@ -62,7 +67,7 @@ int  safe_live(unsigned uid, const SafeId *id, SafeMap *m);
 
 /* shared with safe_admin.c: one device-mapper ioctl; buf begins with struct dm_ioctl */
 int  safe_dm_call(unsigned long req, const char *name, const char *uuid, uint32_t flags, void *buf, size_t n);
-int  safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, int secret);
+int  safe_dm_load(const char *name, uint64_t sectors, const char *type, const char *params, uint32_t flags);
 int  safe_in_safe(unsigned maj, unsigned min);
 int  safe_sysline(const char *path, char *out, size_t n);
 int  safe_mono_ms(void);

@@ -1,9 +1,9 @@
 # Safes (docs/ENCRYPTED-DISKS.md part A): the two root actions, lord-vault's requests, lord-server's side.
 # safe-open and safe-close over a pretend kernel: the order, every step failing, killed at every step, refusals
 SAFE_ROOT_SRC := src/disk/safe_admin.c src/disk/safe_end.c src/disk/safe_room.c src/disk/safe_grow.c
-build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safedm.h src/disk/fstool.h src/admin.h
+build/safe-admin-test: tests/safe_admin_test.c $(SAFE_ROOT_SRC) src/disk/safe_admin.h src/disk/safe_end.h src/disk/saferoom.h src/disk/safemap.h src/disk/safedm.h src/disk/fstool.h src/adminjs.h src/admin.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -DSAFE_TEST -DSAFE_CUT_ON=1 -DSAFE_KEY_MS=300 -DSAFE_LOCK_MS=300 -DSAFE_LOCK_DIR='"/tmp"' -o $@ tests/safe_admin_test.c $(SAFE_ROOT_SRC)
 	./$@ || { rm -f $@; exit 1; }
 test: build/safe-admin-test
 # a safe's requests against the real lord-vault, with the software security key at the other end of a socket

@@ -36,7 +36,7 @@ int fstool_allowed(const char *prog) {
 }
 
 /* dm-N is taken only when it is the mapping of an open safe (safe_admin.c makes it, its uuid says so), and only to make its file
- * system or to check it; making one is for nothing else */
+ * system, to check it or to cut its free end (safe_grow.c); making one is for nothing else */
 static int safe_mapping(const char *part) {
     char p[64], u[160];
     snprintf(p, sizeof p, "/sys/block/%s/dm/uuid", part);
@@ -52,7 +52,7 @@ static int safe_mapping(const char *part) {
 }
 static int device_ok(const char *prog, const char *part) {
     int mk = !strcmp(prog, MKFS_EXT4);
-    if (part && safedm_devname(part)) return (mk || !strcmp(prog, "/usr/sbin/e2fsck")) && safe_mapping(part);
+    if (part && safedm_devname(part)) return (mk || !strcmp(prog, "/usr/sbin/e2fsck") || !strcmp(prog, "/usr/sbin/resize2fs")) && safe_mapping(part);
     return !mk && disk_valid_name(part);
 }
 
@@ -112,6 +112,8 @@ int fstool_run(const char *prog, const char *const args[], const char *part, con
     struct stat bs;
     if (bin < 0 || fstat(bin, &bs) || !S_ISREG(bs.st_mode) || bs.st_uid != 0 || (bs.st_mode & 022)) { if (bin >= 0) close(bin); return -1; }
     int pfd = open(dev, O_RDWR | O_CLOEXEC);
+    /* a safe opened only to be read: its mapping can't be written, and e2fsck -n doesn't need to */
+    if (pfd < 0 && (errno == EACCES || errno == EROFS || errno == EPERM) && safedm_devname(part) && !strcmp(prog, "/usr/sbin/e2fsck")) pfd = open(dev, O_RDONLY | O_CLOEXEC);
     int dfd = open(dev, O_PATH | O_NOFOLLOW | O_CLOEXEC);
     struct stat a, b;
     if (pfd < 0 || dfd < 0 || fstat(pfd, &a) || fstat(dfd, &b) || !S_ISBLK(a.st_mode) || !S_ISBLK(b.st_mode) || a.st_rdev != b.st_rdev) {
