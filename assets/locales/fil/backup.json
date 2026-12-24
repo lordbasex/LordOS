@@ -109,7 +109,7 @@
   "deleteBody": "Buburahin ang backup mula {when}. Hindi maaapektuhan ang iba.",
   "restoredSuffix": " (na-restore)",
   "unprotected": "Hindi na-restore dahil hindi protektado sa backup: {count}",
-  "linksOut": "Mga link sa labas ng iyong home folder, hindi na-restore: {count}",
+  "linksLeft": "Mga link na hindi na-restore, dahil hindi pinoprotektahan ng naka-encrypt na backup ang mga ito: {count}",
   "recover": "Bawiin…",
   "recoverTitle": "Bawiin ang mga file na hindi protektado?",
   "recoverBody": "Isang lumang depekto sa LordOS ang nag-iwan sa mga file na ito na walang proteksyon sa naka-encrypt na backup. Hindi malaman ng LordOS kung may nagbago sa mga ito. Pupunta ang mga ito sa bagong folder, hindi kailanman sa dating lugar: tingnan muna bago gamitin.",

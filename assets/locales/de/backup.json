@@ -109,7 +109,7 @@
   "deleteBody": "Das Backup vom {when} wird gelöscht. Die anderen sind nicht betroffen.",
   "restoredSuffix": " (wiederhergestellt)",
   "unprotected": "Nicht wiederhergestellt, weil sie im Backup nicht geschützt waren: {count}",
-  "linksOut": "Links zu Orten außerhalb des Benutzerordners, nicht wiederhergestellt: {count}",
+  "linksLeft": "Nicht wiederhergestellte Links, weil ein verschlüsseltes Backup sie nicht schützt: {count}",
   "recover": "Retten …",
   "recoverTitle": "Die ungeschützten Dateien retten?",
   "recoverBody": "Ein alter Fehler in LordOS hat diese Dateien im verschlüsselten Backup ungeschützt gelassen. LordOS kann nicht feststellen, ob jemand sie verändert hat. Sie kommen in einen neuen Ordner, nie an ihren Platz: Sieh sie dir an, bevor du sie benutzt.",

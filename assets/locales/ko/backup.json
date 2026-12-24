@@ -105,7 +105,7 @@
   "deleteBody": "{when}의 백업이 삭제됩니다. 다른 백업에는 영향이 없습니다.",
   "restoredSuffix": " (복원됨)",
   "unprotected": "백업에서 보호되지 않아 복원하지 않은 파일: {count}",
-  "linksOut": "홈 폴더 밖을 가리키는 링크, 복원하지 않음: {count}",
+  "linksLeft": "암호화된 백업이 보호하지 않아 복원하지 않은 링크: {count}",
   "recover": "꺼내기…",
   "recoverTitle": "보호되지 않은 파일을 꺼낼까요?",
   "recoverBody": "LordOS의 예전 결함으로 이 파일들이 암호화된 백업에서 보호되지 않은 채 남았습니다. 누군가 바꾸었는지 LordOS는 알 수 없습니다. 원래 자리가 아니라 항상 새 폴더에 들어갑니다. 사용하기 전에 확인하세요.",

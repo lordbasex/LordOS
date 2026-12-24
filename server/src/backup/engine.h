@@ -112,14 +112,16 @@ typedef struct {
     uint64_t files, bytes, kept_both, replaced, skipped, errors;
     uint64_t empty;                     /* NOT restored (in errors too): only the empty key opens them (crypt.h), so anybody could
                                          * have written them. bk_recover can put them apart, if the person asks */
-    uint64_t links;                     /* NOT restored: links of an encrypted backup to somewhere outside the home and the system.
-                                         * Links aren't encrypted, so nothing says who made them */
+    uint64_t links;                     /* NOT restored: links of an encrypted backup. They aren't encrypted, so nothing says who made
+                                         * them: only a link that is plainly among the person's files is made (engine.c link_put) */
+    struct { char name[256], to[256]; } left[BK_NAMED];     /* the first of those */
+    struct BkLink **later;              /* bk_restore_list's: the links wait for the files of every item */
     char names[BK_NAMED][256];          /* the first of the empty ones, relative to what was restored */
     volatile int *cancel;
     const uint8_t *key;                 /* to decrypt (encrypted destination), or NULL */
     char error[256];
 } BkRestore;
-/* The files that only the empty key opens, among rels, into a new folder of their own (folder: its path): <home>/LordOS-Recovered-<id>,
+/* The files that only the empty key opens, among rels, into a new folder of their own (folder: its path): <home>/LordOS-Recovered-<id>-<random>,
  * 0700, made for this. Never at their places: files are 0600, links and everything else are left out, and the names say nothing to
  * anybody: a leading dot becomes "_." and what LordOS opens or lists by itself (.desktop, .lordvm…) ends in ".recovered".
  * Files that the real key opens aren't here: those are bk_restore's. */

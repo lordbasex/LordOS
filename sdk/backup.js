@@ -13,7 +13,7 @@
 //                                     [{ id, clear, empty, unknown }] }: files of encrypted backups that aren't encrypted as they
 //                                     should be (docs/SYSTEM.md)
 //                                     restore.emptyKey: files NOT restored because they weren't protected in the encrypted backup
-//                                     (unprotected: the first 16), restore.links: links to other places, not restored either
+//                                     (unprotected: the first 16), restore.links: links not restored (leftLinks: [{ name, to }])
 //   backup.config() / backup.configure({ dest, interval, pauseOnBattery, exclude })
 //                                     a new dest is checked meanwhile: status.choice { pending, done, ok, error }
 //   backup.runNow() / pause(on) / cancel()

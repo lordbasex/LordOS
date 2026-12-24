@@ -109,7 +109,7 @@
   "deleteBody": "The backup from {when} will be deleted. The others are not affected.",
   "restoredSuffix": " (restored)",
   "unprotected": "Not restored, because they weren’t protected in the backup: {count}",
-  "linksOut": "Links to places outside your home folder, not restored: {count}",
+  "linksLeft": "Links not restored, because an encrypted backup doesn’t protect them: {count}",
   "recover": "Recover…",
   "recoverTitle": "Recover the files that weren’t protected?",
   "recoverBody": "An old fault in LordOS left these files unprotected in the encrypted backup. LordOS can’t tell whether somebody changed them. They go to a new folder, never to their places: look at them before you use them.",

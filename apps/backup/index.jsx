@@ -603,7 +603,12 @@ function Browser({ st }) {
               <Button small final={false} label={tr('backup.recover')} disabled={busy} onClick={() => setAsk('recover')} />
             </Row>
           ) : null}
-          {rr && rr.done && rr.id === sel && rr.links > 0 ? <Label dim size={typeScale.callout}>{tr('backup.linksOut', { count: formatNumber(rr.links, 0) })}</Label> : null}
+          {rr && rr.done && rr.id === sel && rr.links > 0 ? (
+            <View>
+              <Label dim size={typeScale.callout}>{tr('backup.linksLeft', { count: formatNumber(rr.links, 0) })}</Label>
+              <Label dim size={typeScale.caption} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(rr.leftLinks || []).map((l) => `${l.name} → ${l.to}`).join(' · ')}</Label>
+            </View>
+          ) : null}
           {rr && rr.done && rr.id === sel && rr.recover && rr.folder ? (
             <Row style={{ gap: spacing.s }}>
               <Label size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.recovered', { count: formatNumber(rr.files, 0), folder: baseName(rr.folder) })}</Label>

@@ -105,7 +105,7 @@
   "deleteBody": "Sandaran dari {when} akan dipadam. Yang lain tidak terjejas.",
   "restoredSuffix": " (dipulihkan)",
   "unprotected": "Tidak dipulihkan kerana tidak dilindungi dalam sandaran: {count}",
-  "linksOut": "Pautan ke tempat di luar folder rumah, tidak dipulihkan: {count}",
+  "linksLeft": "Pautan yang tidak dipulihkan, kerana sandaran yang disulitkan tidak melindunginya: {count}",
   "recover": "Selamatkan…",
   "recoverTitle": "Selamatkan fail yang tidak dilindungi?",
   "recoverBody": "Kerosakan lama LordOS meninggalkan fail ini tanpa perlindungan dalam sandaran yang disulitkan. LordOS tidak dapat mengetahui sama ada seseorang mengubahnya. Fail pergi ke folder baharu, tidak pernah ke tempatnya: periksa sebelum menggunakannya.",

@@ -138,11 +138,11 @@ check('Restore restores that file', JSON.stringify(restored) === `[["s1","${LONG
   const before = status, rest = { done: true, ok: false, id: 's1', files: 3, keptBoth: 0, replaced: 0, errors: 2, error: 'backup.unprotectedFile', count: 1, index: 1, current: '', failedCount: 0, failed: [] };
   await clickText(label, () => restored.length > 0);
   restored.length = 0;
-  status = { ...before, restore: { ...rest, emptyKey: 2, links: 1, recover: false, folder: '', unprotected: ['.bashrc', 'Docs/a.txt'] } };
+  status = { ...before, restore: { ...rest, emptyKey: 2, links: 1, leftLinks: [{ name: 'Docs/up', to: '../../x' }], recover: false, folder: '', unprotected: ['.bashrc', 'Docs/a.txt'] } };
   globalThis.__lordBackup(status);
   await flush();
   check('not restored: how many, and which', shown(backupEn.unprotected.replace('{count}', 2)) && shown('.bashrc · Docs/a.txt'));
-  check('…and the links', shown(backupEn.linksOut.replace('{count}', 1)));
+  check('…and the links, with where they led', shown(backupEn.linksLeft.replace('{count}', 1)) && shown('Docs/up → ../../x'));
   await clickText(backupEn.recover, () => shown(backupEn.recoverBody));
   check('Recover asks first, and does nothing by itself', shown(backupEn.recoverBody) && restored.length === 0);
   await clickText(backupEn.cancel, () => !shown(backupEn.recoverBody));

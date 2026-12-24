@@ -109,7 +109,7 @@
   "deleteBody": "A(z) {when} időpontú mentés törlődik. A többit ez nem érinti.",
   "restoredSuffix": " (visszaállítva)",
   "unprotected": "Nem lett visszaállítva, mert nem volt védve a mentésben: {count}",
-  "linksOut": "A saját mappán kívülre mutató hivatkozások, nem lettek visszaállítva: {count}",
+  "linksLeft": "Vissza nem állított hivatkozások, mert a titkosított mentés nem védi őket: {count}",
   "recover": "Kimentés…",
   "recoverTitle": "Kimenti a nem védett fájlokat?",
   "recoverBody": "A LordOS egy régi hibája védelem nélkül hagyta ezeket a fájlokat a titkosított mentésben. A LordOS nem tudja megállapítani, hogy valaki módosította-e őket. Új mappába kerülnek, soha nem a helyükre: nézze át őket használat előtt.",

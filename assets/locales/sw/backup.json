@@ -109,7 +109,7 @@
   "deleteBody": "Hifadhi rudufu ya {when} itafutwa. Nyingine haziathiriwi.",
   "restoredSuffix": " (imerejeshwa)",
   "unprotected": "Hazikurejeshwa kwa sababu hazikulindwa kwenye nakala: {count}",
-  "linksOut": "Viungo vya mahali nje ya folda yako ya nyumbani, havikurejeshwa: {count}",
+  "linksLeft": "Viungo visivyorejeshwa, kwa sababu nakala iliyosimbwa haivilindi: {count}",
   "recover": "Okoa…",
   "recoverTitle": "Okoa faili ambazo hazikulindwa?",
   "recoverBody": "Hitilafu ya zamani ya LordOS iliacha faili hizi bila ulinzi kwenye nakala iliyosimbwa. LordOS haiwezi kujua kama kuna mtu alizibadilisha. Zinaenda kwenye folda mpya, kamwe si mahali pake: ziangalie kabla ya kuzitumia.",

@@ -119,7 +119,7 @@ static struct {
     int done, ok, count, index, nfailed;
     uint64_t files, kept, replaced, skipped, errors, empty, links;
     int recover;                        /* BACKUP_RECOVER: into folder */
-    char folder[PATH_MAX], names[BK_NAMED][256];
+    char folder[PATH_MAX], names[BK_NAMED][256], left[BK_NAMED][2][256];
     char error[256], id[BK_ID_LEN], cur[PATH_MAX / 2];
     struct { char rel[PATH_MAX / 2], error[256]; } failed[RRES_FAILED];
 } rres;
@@ -877,6 +877,8 @@ static void do_restore(void) {
     rres.empty = o.empty;
     rres.links = o.links;
     memcpy(rres.names, o.names, sizeof rres.names);
+    _Static_assert(sizeof o.left == sizeof rres.left, "a link's name and target");
+    memcpy(rres.left, o.left, sizeof rres.left);
     snprintf(rres.folder, sizeof rres.folder, "%s", folder);
     rres.cur[0] = 0;
     for (int i = 0; i < n && r >= 0 && !rres.recover; i++) {
@@ -897,7 +899,7 @@ static void do_restore(void) {
     if (o.errors || nfailed)
         snprintf(rerrs, sizeof rerrs, ", %llu errors, %d item(s) failed", (unsigned long long)o.errors, nfailed);
     if (o.empty || o.links)
-        fprintf(stderr, "backup: not restored of %s: %llu files that aren't protected in it, %llu links to other places\n", id, (unsigned long long)o.empty, (unsigned long long)o.links);
+        fprintf(stderr, "backup: not restored of %s: %llu files that aren't protected in it, %llu links\n", id, (unsigned long long)o.empty, (unsigned long long)o.links);
     if (no) fprintf(stderr, "backup: nothing restored of %s: %s\n", id, no);
     else if (replace == BACKUP_RECOVER) fprintf(stderr, "backup: recovered %llu unprotected files of %s into a folder of their own\n", (unsigned long long)o.files, id);
     else fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced%s\n",
@@ -1184,7 +1186,21 @@ static char *status_text(void) {
         qun[o++] = ']';
         qun[o] = 0;
     }
-    size_t cap = 2048 + strlen(qfo) + strlen(qun) + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
+    static char qll[BK_NAMED * 3200 + 4];
+    {
+        size_t o = 0;
+        qll[o++] = '[';
+        for (uint64_t i = 0; i < rres.links && i < BK_NAMED; i++) {
+            o += (size_t)snprintf(qll + o, sizeof qll - o, "%s{\"name\":", i ? "," : "");
+            o += json_quote(qll + o, sizeof qll - o - 2, rres.left[i][0]);
+            o += (size_t)snprintf(qll + o, sizeof qll - o, ",\"to\":");
+            o += json_quote(qll + o, sizeof qll - o - 2, rres.left[i][1]);
+            qll[o++] = '}';
+        }
+        qll[o++] = ']';
+        qll[o] = 0;
+    }
+    size_t cap = 2048 + strlen(qfo) + strlen(qll) + strlen(qun) + strlen(qk) + strlen(qf) + strlen(qe) + strlen(qd) + strlen(qr) + strlen(qn) + strlen(qs) + strlen(qc) + strlen(qfail);
     char *s = malloc(cap);
     if (!s) { pthread_mutex_unlock(&mu); return NULL; }
     /* what the disk last said: null and "checking" until it answers, never "it isn't there" */
@@ -1199,7 +1215,7 @@ static char *status_text(void) {
              "\"progress\":{\"files\":%llu,\"totalFiles\":%llu,\"bytes\":%llu,\"totalBytes\":%llu,\"copied\":%llu,\"linked\":%llu,\"file\":%s},"
              "\"last\":{\"when\":%lld,\"ok\":%d,\"id\":\"%s\",\"files\":%llu,\"copied\":%llu,\"linked\":%llu,\"bytes\":%llu,\"errors\":%llu,\"secs\":%.1f,\"error\":%s,"
              "\"machinesBusy\":%llu,\"machinesBusyNames\":%s,\"machinesLeftOut\":%llu,\"safesOpen\":%s},"
-             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"links\":%llu,\"recover\":%s,\"folder\":%s,\"unprotected\":%s,\"error\":%s,"
+             "\"restore\":{\"done\":%s,\"ok\":%s,\"id\":\"%s\",\"files\":%llu,\"keptBoth\":%llu,\"replaced\":%llu,\"skipped\":%llu,\"errors\":%llu,\"emptyKey\":%llu,\"links\":%llu,\"recover\":%s,\"folder\":%s,\"unprotected\":%s,\"leftLinks\":%s,\"error\":%s,"
              "\"count\":%d,\"index\":%d,\"current\":%s,\"failedCount\":%d,\"failed\":%s},"
              "\"check\":{\"state\":\"%s\",\"files\":%llu,\"clear\":%llu,\"empty\":%llu,\"unknown\":%llu,\"errors\":%llu,\"count\":%d,\"backups\":%s},"
              "\"encryption\":true,\"encryptionUnreadable\":%s,\"destEncrypted\":%s,\"encrypted\":%s,\"locked\":%s,\"unlock\":{\"done\":%s,\"ok\":%s,\"error\":\"%s\"}}",
@@ -1213,7 +1229,7 @@ static char *status_text(void) {
              (unsigned long long)last.vm_busy, qn, (unsigned long long)last.vm_left_out, qs,
              rres.done ? "true" : "false", rres.ok ? "true" : "false", rres.id, (unsigned long long)rres.files, (unsigned long long)rres.kept,
              (unsigned long long)rres.replaced, (unsigned long long)rres.skipped, (unsigned long long)rres.errors, (unsigned long long)rres.empty,
-             (unsigned long long)rres.links, rres.recover ? "true" : "false", qfo, qun, qr,
+             (unsigned long long)rres.links, rres.recover ? "true" : "false", qfo, qun, qll, qr,
              rres.count, rres.index, qc, rres.nfailed, qfail,
              chk.st == CHK_RUNNING ? "running" : chk.st == CHK_DONE ? "done" : "none", (unsigned long long)chk.files,
              found ? (unsigned long long)chk.r.clear : 0, found ? (unsigned long long)chk.r.empty : 0, found ? (unsigned long long)chk.r.unknown : 0,

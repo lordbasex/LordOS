@@ -105,7 +105,7 @@
   "deleteBody": "Cadangan dari {when} akan dihapus. Cadangan lain tidak terpengaruh.",
   "restoredSuffix": " (dipulihkan)",
   "unprotected": "Tidak dipulihkan karena tidak terlindungi dalam cadangan: {count}",
-  "linksOut": "Tautan ke tempat di luar folder beranda, tidak dipulihkan: {count}",
+  "linksLeft": "Tautan yang tidak dipulihkan, karena cadangan terenkripsi tidak melindunginya: {count}",
   "recover": "Selamatkan…",
   "recoverTitle": "Selamatkan file yang tidak terlindungi?",
   "recoverBody": "Kesalahan lama LordOS membiarkan file ini tanpa perlindungan dalam cadangan terenkripsi. LordOS tidak dapat mengetahui apakah seseorang mengubahnya. File masuk ke folder baru, tidak pernah ke tempatnya: periksa sebelum digunakan.",

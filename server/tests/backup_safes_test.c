@@ -351,7 +351,9 @@ static void test_open_more(void) {
     keep(id);
     data(in(H, SAFE), 100 * MB, 4096, 9);
     set_open(in(H, SAFE));
-    CHECK(!snap(key) && r.safes_open == 1 && at(of(r.id, SAFE)).st_ino == at(of(id, SAFE)).st_ino, "encrypted: an open one keeps its copy");
+    int kept = snap(key);
+    CHECK(!kept && r.safes_open == 1 && at(of(r.id, SAFE)).st_ino == at(of(id, SAFE)).st_ino, "encrypted: an open one keeps its copy (%d %s, %llu open, %llu linked, %llu copied, inodes %lu %lu)", kept, r.error,
+          (unsigned long long)r.safes_open, (unsigned long long)r.linked, (unsigned long long)r.copied, (unsigned long)at(of(r.id, SAFE)).st_ino, (unsigned long)at(of(id, SAFE)).st_ino);
     CHECK(rest(r.id, SAFE, 0, key).files == 1 && at(in(B, SAFE)).st_size == SAFE_SIZE, "encrypted: which restores");
 
     /* a destination without hard links: the copy is copied, holes and date included */

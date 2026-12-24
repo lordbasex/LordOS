@@ -175,7 +175,8 @@ int main(void) {
     /* with the person's yes: apart */
     CHECK(!backup_restore_list(s2, two, 2, BACKUP_RECOVER, " (r)", NULL, err, sizeof err) && until("\"restore\":{\"done\":true,\"ok\":true", 10000), "recover: %.600s", strstr(want, "\"restore\""));
     char got[1500];
-    snprintf(got, sizeof got, "%s/LordOS-Recovered-%s/%s", H, s2, name(k));
+    const char *box = strstr(want, "/LordOS-Recovered-");
+    snprintf(got, sizeof got, "%s%.*s/%s", H, box ? (int)strcspn(box, "\"") : 0, box ? box : "", name(k));
     CHECK(strstr(want, "\"files\":2") && strstr(want, "LordOS-Recovered-") && same(got, q) && access(p, F_OK), "the lost one is there, the same bytes, and not in its place");
     snprintf(p, sizeof p, "%s/%s", H, name(k2));
     f = fopen(p, "r");

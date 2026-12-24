@@ -105,7 +105,7 @@
   "deleteBody": "{when} 的备份将被删除。其他备份不受影响。",
   "restoredSuffix": "（已恢复）",
   "unprotected": "因在备份中未受保护而未恢复：{count}",
-  "linksOut": "指向主文件夹以外位置的链接，未恢复：{count}",
+  "linksLeft": "未恢复的链接（加密备份不保护链接）：{count}",
   "recover": "取出…",
   "recoverTitle": "要取出未受保护的文件吗？",
   "recoverBody": "LordOS 的一个旧缺陷使这些文件在加密备份中未受保护。LordOS 无法判断是否有人改动过它们。它们会放入一个新文件夹，绝不会放回原处：使用前请先查看。",

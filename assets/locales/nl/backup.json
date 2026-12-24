@@ -109,7 +109,7 @@
   "deleteBody": "De reservekopie van {when} wordt verwijderd. De andere worden niet beïnvloed.",
   "restoredSuffix": " (hersteld)",
   "unprotected": "Niet teruggezet, omdat ze in de reservekopie niet beschermd waren: {count}",
-  "linksOut": "Koppelingen naar plekken buiten je thuismap, niet teruggezet: {count}",
+  "linksLeft": "Niet-teruggezette koppelingen, omdat een versleutelde reservekopie ze niet beschermt: {count}",
   "recover": "Redden…",
   "recoverTitle": "De onbeschermde bestanden redden?",
   "recoverBody": "Een oude fout in LordOS heeft deze bestanden onbeschermd gelaten in de versleutelde reservekopie. LordOS kan niet weten of iemand ze heeft gewijzigd. Ze gaan naar een nieuwe map, nooit naar hun plek: bekijk ze voordat je ze gebruikt.",

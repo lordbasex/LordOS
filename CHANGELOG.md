@@ -137,8 +137,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     whether somebody with the disk changed them. A restore leaves them out, says how many and which, and offers Recover…
     (`lordos-backup restore … --recover`), which puts them in a new folder of their own, never at their places and with
     nothing there that opens by itself. Look at them before you use them.
-  - A restore from an encrypted backup leaves out links to places outside your home folder and the system, for links
-    aren't encrypted, and restores nothing when the disk's `encryption.json` is missing.
+  - Links aren't encrypted, so a restore from an encrypted backup makes only the plain ones between your own files. It leaves out, and names,
+    the ones to other places, through other links, or among hidden files and settings. It restores nothing when the disk's
+    `encryption.json` is missing.
 - **A machine whose `lord-vm` ended abruptly could stay "running" in the list and in the Dock.** lord-server is told once
   that the process ended, and looked at that moment whether it was still there by its name alone: a process that ended but
   that its parent had not collected yet (a zombie, more likely on a busy computer) still has its name, so the machine was

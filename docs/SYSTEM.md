@@ -606,11 +606,23 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
   the options, and counted. When the empty key opens it, it may be one of the person's own, left like that by an old fault
   ("Backups made wrong before 0.8.10.5"): the answer says how many and which (`restore.emptyKey`, `unprotected`), and Backups offers to
   recover them. LordOS can't tell the two apart, so only with that yes (`{ recover: true }`, `lordos-backup restore … --recover`), and only into
-  a new folder of their own, `~/LordOS-Recovered-<backup>` (0700, `bk_recover`): never at their places, files 0600, no links, a leading
+  a new folder of their own, `~/LordOS-Recovered-<backup>-<random>` (0700, `bk_recover`): never at their places, files 0600, no links, names without control characters or direction marks, a leading
   dot becomes `_.`, and `.desktop`, `.lordvm`, `.lordgroup`, `.lpk`, `.deb`, `.safe` and `.appimage` end in `.recovered`.
-- **Links aren't encrypted**, so nothing says who made them: from an encrypted backup only the ones that stay inside the home or lead to
-  the system (`/usr`, `/etc`, `/opt`…) are restored; the others are counted (`restore.links`). Names, permissions and which file is
-  where aren't protected either: somebody with the disk could swap two of the person's own files, or add a link between them.
+- **Links aren't encrypted**, so nothing says who made them. From an encrypted backup they wait until every file is in its place, and
+  then one is made only if all of this holds (`link_put`); the others are left out, counted and named with where they led
+  (`restore.links`, `leftLinks`):
+  - what it says has no `..` after a name, and from the link's own folder it stays inside the home (so not `/usr` or another disk);
+  - its folder and its target are there, and no other link is on the way to either, nor is the target one (`openat2` with
+    `RESOLVE_NO_SYMLINKS` and `RESOLVE_BENEATH`): a chain keeps only its first link;
+  - neither of them is where something is read by itself: any name with a leading dot (the shell's files, `.config`, `.local`, `.ssh`…) or
+    what `lord.fs` never writes (`fsprotect.h`);
+  - neither is in a recovery's folder, whose name also ends in 16 random digits.
+  It never takes the place of a file, not even with Replace. Links of backups that aren't encrypted are restored as before.
+- **What the format doesn't protect: names, permissions, and which file is where.** Each file is sealed by itself, and nothing ties it to
+  its path or its backup, so somebody with the disk can swap two of the person's own files (an old `.bashrc` in place of the new
+  one, a note in place of `.ssh/config`), or bring back one from an older backup. They can't write anything new that way. **This is the
+  reason for a next format**, where the path, the kind, the permissions and a link's target are sealed with the file, and
+  a sealed list of the whole backup says what must be there. Until then a restore with Replace doesn't ask about such places.
 - **`encryption.json` missing** where backups are encrypted (`encrypt`): nothing is restored, as if they weren't, until the person
   says "Don't Encrypt".
 - It can only be turned on for a destination without backups (encrypted and unencrypted backups
@@ -745,7 +757,8 @@ device (dm-delay), in a virtual machine.
 
 `build/backup-forged-test` (`server/tests/backup_forged_test.c`): a `.bashrc`, an autostart entry, a program, launchers, links and paths
 with `..` put in an encrypted backup by somebody without the passphrase. None reaches the home; recovered, they are only in
-their folder. Thirteen changes to the code that each take one guard away are all noticed.
+their folder. With them, a link with `..` after another link, links to a recovery folder before there is one, and a chain of three.
+Twenty-one changes to the code, each taking one guard away, are tried against it.
 
 `build/backup-check-test` (`server/tests/backup_check_test.c`): backups made wrong the way 0.8.10.4 made them, then found,
 restored, and right in the next backup, with the old ones untouched.

@@ -109,7 +109,7 @@
   "deleteBody": "Varmuuskopio ajalta {when} poistetaan. Muihin se ei vaikuta.",
   "restoredSuffix": " (palautettu)",
   "unprotected": "Ei palautettu, koska niitä ei ollut suojattu varmuuskopiossa: {count}",
-  "linksOut": "Linkit kotikansion ulkopuolelle, ei palautettu: {count}",
+  "linksLeft": "Palauttamatta jääneet linkit, koska salattu varmuuskopio ei suojaa niitä: {count}",
   "recover": "Pelasta…",
   "recoverTitle": "Pelastetaanko suojaamattomat tiedostot?",
   "recoverBody": "LordOS:n vanha vika jätti nämä tiedostot suojaamatta salattuun varmuuskopioon. LordOS ei voi tietää, onko joku muuttanut niitä. Ne menevät uuteen kansioon, eivät koskaan paikoilleen: katso ne läpi ennen käyttöä.",

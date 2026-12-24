@@ -896,7 +896,16 @@ static int wait_restore(const char *id) {
                 if (un > shown) fputs("  …\n", stderr);
                 fprintf(stderr, "%s\n%s\n", TB("recoverBody"), T("recoverHint"));
             }
-            if (ln > 0) fprintf(stderr, "lordos-backup: %s\n", say_app("linksOut", "count", num_text(ln, a, sizeof a), NULL));
+            if (ln > 0) {
+                fprintf(stderr, "lordos-backup: %s\n", say_app("linksLeft", "count", num_text(ln, a, sizeof a), NULL));
+                const JVal *ll = json_get(rs, "leftLinks");
+                int shown = 0;
+                for (const JVal *u = ll && ll->type == J_ARR ? ll->kid : NULL; u; u = u->next, shown++) {
+                    fputs("  ", stderr); tputs_clean(json_str(u, "name") ? json_str(u, "name") : "", stderr);
+                    fputs(" -> ", stderr); tputs_clean(json_str(u, "to") ? json_str(u, "to") : "", stderr); fputc('\n', stderr);
+                }
+                if (ln > shown) fputs("  …\n", stderr);
+            }
             const JVal *fl = json_get(rs, "failed");
             for (const JVal *f = fl && fl->type == J_ARR ? fl->kid : NULL; f; f = f->next) {
                 fputs("lordos-backup: ", stderr);

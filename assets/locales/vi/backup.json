@@ -105,7 +105,7 @@
   "deleteBody": "Bản sao lưu từ {when} sẽ bị xóa. Các bản khác không bị ảnh hưởng.",
   "restoredSuffix": " (đã khôi phục)",
   "unprotected": "Không khôi phục vì không được bảo vệ trong bản sao lưu: {count}",
-  "linksOut": "Liên kết đến nơi ngoài thư mục cá nhân, không khôi phục: {count}",
+  "linksLeft": "Liên kết không được khôi phục, vì bản sao lưu đã mã hóa không bảo vệ chúng: {count}",
   "recover": "Lấy lại…",
   "recoverTitle": "Lấy lại các tệp không được bảo vệ?",
   "recoverBody": "Một lỗi cũ của LordOS đã để các tệp này không được bảo vệ trong bản sao lưu đã mã hóa. LordOS không thể biết có ai đã thay đổi chúng hay không. Chúng được đưa vào một thư mục mới, không bao giờ về chỗ cũ: hãy xem kỹ trước khi dùng.",

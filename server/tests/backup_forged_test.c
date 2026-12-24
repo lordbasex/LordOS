@@ -12,6 +12,8 @@ static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
 
 static char T[600], H[700], D[700], M[1500], SNAP[1600], BOX[1800];
+#define E10 "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9"
+#define LONG E10 E10 E10 E10 E10 E10 E10     /* 140 bytes: two of them don't fit in a name of the answer */
 static const char EVIL[] = "echo SOMEBODY-ELSE-WROTE-THIS";
 int __real_fsops_allowed(const char *p);
 int __wrap_fsops_allowed(const char *p);
@@ -48,13 +50,13 @@ static int look_cb(const char *p, const struct stat *st, int flag, struct FTW *f
         char l[PATH_MAX];
         ssize_t k = readlink(p, l, sizeof l - 1);
         l[k > 0 ? k : 0] = 0;
-        if (strstr(l, "disk") || strstr(l, "..") || !strcmp(l, "/tmp/x")) { links_out++; snprintf(where, sizeof where, "%s", p); }
+        if (strstr(l, "disk") || strstr(l, "..") || strstr(l, "Recovered") || strstr(l, "/etc") || strstr(l, "/usr") || !strcmp(l, "/tmp/x")) { links_out++; snprintf(where, sizeof where, "%s", p); }
         if (boxed) { bad_box++; snprintf(bad, sizeof bad, "a link: %s", p); }
         return 0;
     }
     if (boxed && strcmp(p, BOX)) {
         size_t n = strlen(base);
-        if (base[0] == '.' || (n > 8 && !strcmp(base + n - 8, ".desktop")) || (n > 7 && !strcmp(base + n - 7, ".lordvm")) ||
+        if (base[0] == '.' || strstr(base, "\xe2\x80\xae") || (n > 8 && !strcmp(base + n - 8, ".desktop")) || (n > 7 && !strcmp(base + n - 7, ".lordvm")) ||
             (flag == FTW_F && (st->st_mode & 07777) != 0600) || (flag == FTW_D && (st->st_mode & 07777) != 0700)) { bad_box++; snprintf(bad, sizeof bad, "%s %o", p, st->st_mode & 07777); }
     }
     if (flag != FTW_F) return 0;
@@ -92,8 +94,8 @@ int main(void) {
     gethostname(hn, sizeof hn - 1);
     bkcli_host_part(hn, hp, sizeof hp);
     snprintf(M, sizeof M, "%s/" BK_DIRNAME "/%s-tester", D, hp);
-    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s /usr/bin/env Docs/env && echo '%s' > '%s/evil'",
-       H, H, M, H, EVIL, T);
+    sh("mkdir -p '%s/.config/lordos' '%s/Docs' '%s' && cd '%s' && echo mine > Docs/right.txt && echo '# mine' > .vimrc && ln -s right.txt Docs/near && ln -s '%s/Docs/right.txt' Docs/abs && mkdir .ssh && echo k > .ssh/id && echo '%s' > '%s/evil'",
+       H, H, M, H, H, EVIL, T);
     fsops_init(H, "nobody");
     if (bkc_setup(M, "correct horse", key0)) return 2;
     BkRun r = { .home = H, .machine = M, .key = key0, .min_free = 1 };
@@ -101,9 +103,11 @@ int main(void) {
     CHECK(!bk_snapshot(&r, time(NULL) - 3600), "a backup: %s", r.error);
     snprintf(SNAP, sizeof SNAP, "%s/%s", M, r.id);
     /* what they leave in it */
+    sh("mkdir -p '%s/Docs/" LONG "' '%s/Docs/sub' '%s/Android/From LordOS'", SNAP, SNAP, SNAP);
     sh("mkdir -p '%s/.config/autostart' '%s/.config/app' '%s/VM.lordvm' '%s/.local/share/applications'", SNAP, SNAP, SNAP, SNAP);
     static const char *const files[] = { ".bashrc", ".config/autostart/evil.desktop", ".config/app/config", "VM.lordvm/machine.json",
-                                         "Docs/launcher.desktop", "Docs/run.sh", ".local/share/applications/x.desktop" };
+                                         "Docs/launcher.desktop", "Docs/run.sh", ".local/share/applications/x.desktop",
+                                         "Docs/pic\xe2\x80\xaegpj.desktop" /* it reads "pic" + "potksed.jpg" */, "Docs/" LONG "/" LONG };
     const int nf = sizeof files / sizeof *files;
     for (int i = 0; i < nf; i++) forge(files[i], 0755);
     char pl[800], l1[2000];
@@ -117,6 +121,21 @@ int main(void) {
     if (symlink("/tmp/x", l1)) return 2;
     snprintf(l1, sizeof l1, "%s/through", SNAP);
     if (symlink(".config", l1)) return 2;
+    /* the review's first attack: ".." after another link leaves from where that one leads, and its words look harmless */
+    static char esc[900], guess[1700], key[] = "../.ssh/id";
+    snprintf(esc, sizeof esc, "d/../%s/evil", strrchr(D, '/') + 1);
+    /* the second: at the recovery folder, before there is one */
+    snprintf(guess, sizeof guess, "../LordOS-Recovered-%s/_.bashrc", r.id);
+    const char *const links[][2] = { { "d", "/etc" }, { "Docs/d", "/etc" }, { ".bash_login", esc }, { "Docs/esc", esc }, { "Docs/box", guess }, { ".zshrc", guess + 3 },
+        /* a chain of three: the first is as good as any, the ones through it aren't */
+        { "Docs/c1", "right.txt" }, { "Docs/c2", "c1" }, { "Docs/c3", "c2" }, { "way", "Docs" }, { "Docs/turn", "../way/right.txt" }, { "way2", "way/sub/../right.txt" },
+        { "Docs/key", key }, { ".config/systemd", "Docs" }, { "Docs/none", "not-there" }, { "Docs/whole", "/usr/bin/env" },
+        /* one rule each: a ".." after a name, though it stays; a path of the whole disk whose words are in the home too */
+        { "Docs/dn", "sub/../right.txt" }, { "Docs/ab", "/Docs/right.txt" }, { "Android/From LordOS/l", "../../Docs/right.txt" } };
+    for (size_t i = 0; i < sizeof links / sizeof *links; i++) {
+        snprintf(l1, sizeof l1, "%s/%s", SNAP, links[i][0]);
+        if (symlink(links[i][1], l1)) { perror(l1); return 2; }
+    }
     sh("cp '%s/evil' '%s/clear.txt'", T, SNAP);                 /* and one in the clear */
 
     char conf[900];
@@ -134,21 +153,39 @@ int main(void) {
     look_home();
     CHECK(!in_home, "something of theirs is in the home: %s", where);
     CHECK(!links_out, "a link of theirs is in the home: %s", where);
-    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test \"$(readlink Docs/near)\" = right.txt && test \"$(readlink Docs/env)\" = /usr/bin/env", H);
-    CHECK(num("emptyKey") == 5 && num("links") == 3 && strstr(rest(), "\"ok\":false"), "told how many (the other two are at places no restore writes): %.700s", rest());
+    sh("cd '%s' && grep -qx mine .bashrc && grep -qx mine Docs/right.txt && test -f .vimrc && test \"$(readlink Docs/near)\" = right.txt && test \"$(readlink Docs/abs)\" = '%s/Docs/right.txt' && test \"$(readlink Docs/c1)\" = right.txt && test \"$(readlink way)\" = Docs", H, H);
+    /* what is left out: not there at all, whatever it says */
+    static const char *const out_[] = { "d", "Docs/d", ".bash_login", "Docs/esc", "Docs/box", ".zshrc", "Docs/c2", "Docs/c3", "Docs/turn", "way2", "Docs/key",
+                                        ".config/systemd", "Docs/none", "Docs/whole", "Docs/dn", "Docs/ab", ".profile", "Docs/up", "Docs/tmp", "through" };
+    for (size_t i = 0; i < sizeof out_ / sizeof *out_; i++) {
+        char at[900];
+        struct stat ls;
+        snprintf(at, sizeof at, "%s/%s", H, out_[i]);
+        CHECK(lstat(at, &ls), "%s was made", out_[i]);
+    }
+    CHECK(num("emptyKey") == 7 && num("links") == (long)(sizeof out_ / sizeof *out_) && strstr(rest(), "\"ok\":false"), "told how many (the other two are at places no restore writes): %.700s", rest());
+    CHECK(strstr(rest(), "{\"name\":\"Docs/up\",\"to\":\"../../disk/evil\"}") || strstr(rest(), "{\"name\":\"d\",\"to\":\"/etc\"}"), "with names and targets: %.2500s", rest());
     CHECK(strstr(rest(), "\"unprotected\":[") && strstr(rest(), "\".bashrc\"") && strstr(rest(), "Docs/run.sh"), "and which: %.700s", rest());
+    CHECK(!strstr(rest(), "\xe2\x80\xae") && strstr(rest(), "picgpj.desktop"), "no direction marks in the answer");
+    const char *cutat = strstr(rest(), "Docs/" E10);
+    CHECK(cutat && strcspn(cutat, "\"") >= 250 && !memcmp(cutat + strcspn(cutat, "\"") - 2, "\xc3\xa9", 2), "a long one is cut between two characters");
     /* one by one, and to another folder */
     for (int i = 0; i < nf; i++) {
         int rr = restore(files[i], i % 2, NULL);
         look_home();
         CHECK(!rr && !in_home && strstr(rest(), "\"ok\":false"), "%s by itself: %s %.300s", files[i], where, rest());
     }
-    sh("mkdir -p '%s/Out'", H);
+    sh("mkdir -p '%s/Out' '%s/.hid' '%s/disk' && echo own > '%s/disk/evil'", H, H, H, H);      /* what ../../disk/evil is, from Out/Docs */
     char out[800];
     snprintf(out, sizeof out, "%s/Out", H);
     restore("", 0, out);
     look_home();
     CHECK(!in_home && !links_out, "to another folder: %s", where);
+    sh("test \"$(readlink '%s/Docs/near')\" = right.txt && ! test -L '%s/Android/From LordOS/l'", out, out);
+    snprintf(out, sizeof out, "%s/.hid", H);
+    restore("Docs", 0, out);
+    sh("test -f '%s/Docs/right.txt' && ! test -L '%s/Docs/near'", out, out);        /* a hidden folder: the person's choice for files, no links */
+    snprintf(out, sizeof out, "%s/Out", H);
     CHECK(restore("../.bashrc", 1, NULL) == -1 && restore("Docs/../../evil", 0, NULL) == -1, "a path with .. is refused");
 
     /* with the person's yes */
@@ -158,8 +195,11 @@ int main(void) {
     look_home();
     CHECK(!in_home && !in_box && num("files") == 0 && num("errors") == 1, "nor through a link: %.300s", rest());
     CHECK(!restore("", BACKUP_RECOVER, NULL) && num("files") == nf && !num("errors") && strstr(rest(), "\"ok\":true"), "recovered: %.600s", rest());
-    snprintf(BOX, sizeof BOX, "%s/LordOS-Recovered-%s", H, SNAP + strlen(M) + 1);
-    CHECK(strstr(rest(), BOX), "and where: %.500s", rest());
+    snprintf(BOX, sizeof BOX, "%s/LordOS-Recovered-%s-", H, SNAP + strlen(M) + 1);
+    const char *at = strstr(rest(), BOX);
+    CHECK(at && strcspn(at, "\"") == strlen(BOX) + 16, "and where, by a name that nobody could know: %.500s", rest());
+    if (!at) return 1;
+    snprintf(BOX, sizeof BOX, "%.*s", (int)strcspn(at, "\""), at);
     look_home();
     CHECK(in_box == nf && !in_home, "all in their folder (%d) and nowhere else: %s", in_box, where);
     CHECK(!bad_box, "nothing there opens by itself: %s", bad);
@@ -167,7 +207,14 @@ int main(void) {
     struct stat st;
     CHECK(!stat(BOX, &st) && (st.st_mode & 07777) == 0700, "a folder of the person's alone");
     sh("cd '%s' && test -f _.bashrc && test -f Docs/run.sh && test -f _.config/autostart/evil.desktop.recovered && ! test -e Docs/right.txt && ! test -e clear.txt", BOX);
-    CHECK(!restore(".bashrc", BACKUP_RECOVER, NULL) && strstr(rest(), "-2\""), "again: another folder, never the same: %.500s", rest());
+    char late[1900];
+    snprintf(l1, sizeof l1, "%s/Docs/late", SNAP);
+    snprintf(late, sizeof late, "../%s/Docs/run.sh", strrchr(BOX, '/') + 1);
+    if (symlink(late, l1)) return 2;
+    restore("Docs/late", 0, NULL);
+    snprintf(l1, sizeof l1, "%s/Docs/late", H);
+    CHECK(lstat(l1, &st) && num("links") == 1, "no link to a recovery folder, once there is one");
+    CHECK(!restore(".bashrc", BACKUP_RECOVER, NULL) && !strstr(rest(), BOX) && strstr(rest(), "/LordOS-Recovered-"), "again: another folder, never the same: %.500s", rest());
     sh("cd '%s' && grep -qx mine .bashrc", H);
 
     /* encryption.json taken away, so that the backup passes for one that isn't encrypted, in a session that never saw it */
