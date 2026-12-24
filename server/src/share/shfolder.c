@@ -1,6 +1,7 @@
 /* shfolder.c — the check of a folder to share (see shfolder.h). libc only. */
 #include "shfolder.h"
 #include "shconf.h"
+#include "shserved.h"
 #include "../fsprotect.h"
 #include "../sec/json.h"
 #include "../disk/safedm.h"
@@ -57,20 +58,7 @@ static int in_safe(dev_t dev) {
     return !safedm_parse(u, &uid, &id, NULL);
 }
 
-/* file is the vault's: is it below real, or does its path go through it? Its folders are compared by what they are too: a bind
- * mount gives one another path */
-static int holds_file(const char *real, const char *file) {
-    char q[PATH_MAX];
-    struct stat a, b;
-    if (fsprotect_under(file, real) || fsprotect_walk(file, fsprotect_in, real) || fsprotect_resolve(file, q, sizeof q) || stat(real, &a)) return 1;
-    for (char *s; (s = strrchr(q, '/'));) {
-        *s = 0;
-        if (!stat(*q ? q : "/", &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) return 1;
-    }
-    return 0;
-}
-
-int shf_vault_hit(const char *home, const char *real) {
+int shf_vault_hit(const char *home, const char *shared) {
     static const char head[] = "lordos-vault-place 1\n";
     char p[PATH_MAX + 64];
     int n = snprintf(p, sizeof p, "%s%s/place", home, VAULT_DIR);
@@ -92,7 +80,7 @@ int shf_vault_hit(const char *home, const char *real) {
             for (char *s = b, *e; !hit && (e = strchr(s, '\n')); s = e + 1) {
                 *e = 0;
                 const char *f = !strncmp(s, "path /", 6) ? s + 5 : !strncmp(s, "old-path /", 10) ? s + 9 : NULL;
-                hit = f && holds_file(real, f);
+                hit = f && sh_path_in(shared, f);
             }
         }
     }
@@ -105,11 +93,12 @@ int shf_vault_hit(const char *home, const char *real) {
  * The rule (docs/FOLDER-SHARING.md section 7): a folder that has one of these isn't shared, so none is ever changed from
  * outside and believed afterwards. Where they are is in the person's own files, read with their own rights; a path "/…",
  * "~/…" or below the home. */
-static int place_hit(const char *home, const char *real, const char *path, const char *more) {
+static int place_hit(const char *home, const char *shared, const char *path, const char *in) {   /* in: that folder in it, whole */
     char p[2 * PATH_MAX];
+    const char *more = in ? in : "";
     if (!path || !path[0]) return 0;
     int n = path[0] == '/' ? snprintf(p, sizeof p, "%s%s", path, more) : snprintf(p, sizeof p, "%s/%s%s", home, path + (path[0] == '~' && path[1] == '/' ? 2 : 0), more);
-    return n < 0 || n >= PATH_MAX || fsprotect_hit(real, p) || fsprotect_walk(p, fsprotect_in, real);
+    return n < 0 || n >= PATH_MAX || (in ? sh_tree_in(shared, p, 1) : sh_path_in(shared, p));
 }
 /* one of those files: 0 and it is parsed, 1 it isn't there or isn't one (the session finds no place in it either), -1 it can't be told */
 static int own_json(const char *home, const char *file, JDoc *d) {
@@ -130,28 +119,35 @@ static int own_json(const char *home, const char *file, JDoc *d) {
     free(buf);
     return n;
 }
-static int kept_hit(const char *home, const char *real) {
+static int kept_hit(const char *home, const char *shared) {
     JDoc d;
     int r, hit = 0;
     /* the Terminal's configuration (termconf.c): it can type commands */
     if ((r = own_json(home, "settings.json", &d)) < 0) return 1;
-    if (!r) { hit = place_hit(home, real, json_str(d.root, "terminalConfigPath"), ""); json_free(&d); }
+    if (!r) { hit = place_hit(home, shared, json_str(d.root, "terminalConfigPath"), NULL); json_free(&d); }
     /* the folder of the backups (backup/engine.h BK_DIRNAME): a copy of the home, which a restore believes */
     if (!hit && (r = own_json(home, "backup.json", &d)) < 0) return 1;
-    if (!hit && !r) { hit = place_hit(home, real, json_str(d.root, "dest"), "/LordOS-Backups"); json_free(&d); }
+    if (!hit && !r) { hit = place_hit(home, shared, json_str(d.root, "dest"), "/LordOS-Backups"); json_free(&d); }
     /* the certificate authorities of Databases' favorites (sql/sqlc.c): they decide which server is believed */
     if (!hit && (r = own_json(home, "databases/favorites.json", &d)) < 0) return 1;
     if (!hit && !r) {
         const JVal *fs = json_get(d.root, "favorites");
-        for (const JVal *f = fs && fs->type == J_ARR ? fs->kid : NULL; f && !hit; f = f->next) hit = place_hit(home, real, json_str(json_get(f, "tls"), "ca"), "");
+        for (const JVal *f = fs && fs->type == J_ARR ? fs->kid : NULL; f && !hit; f = f->next) hit = place_hit(home, shared, json_str(json_get(f, "tls"), "ca"), NULL);
         json_free(&d);
     }
     return hit;
 }
 
+/* LordOS's own places (fsprotect_paths) and the Machines library: is one of them there, whole or in part, or does it lead through it? */
+static int own_hit(const char *home, const char *shared) {
+    char p[PATH_MAX + 128];
+    for (int i = 0; fsprotect_paths[i]; i++) if (snprintf(p, sizeof p, "%s%s", home, fsprotect_paths[i]) >= PATH_MAX || sh_tree_in(shared, p, 0)) return 1;
+    return snprintf(p, sizeof p, "%s/Machines", home) >= PATH_MAX || sh_tree_in(shared, p, 0);
+}
+
 ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     *out = -1;
-    char h[PATH_MAX], lib[PATH_MAX + 16], back[PATH_MAX], self[40];
+    char h[PATH_MAX], *shared = NULL, back[PATH_MAX], self[40];
     if (!sh_path_ok(path) || !home || home[0] != '/' || !realpath(home, h)) return SHF_HOME;
     if (!sh_path_in_home(path, h)) return SHF_HOME;
     struct open_how how = { .flags = O_PATH | O_DIRECTORY | O_CLOEXEC, .resolve = RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS };
@@ -164,11 +160,12 @@ ShFolder shf_check(const char *path, const char *home, uid_t uid, int *out) {
     if (fstat(fd, &st) || !S_ISDIR(st.st_mode)) r = SHF_GONE;
     else if (!fs_ok(fd) || in_safe(st.st_dev)) r = SHF_FS;
     else if (st.st_uid != uid) r = SHF_OWNER;
-    else if (snprintf(lib, sizeof lib, "%s/Machines", h) >= (int)sizeof lib || fsprotect_home_hit(h, path) || fsprotect_hit(path, lib) ||
-             kept_hit(h, path)) r = SHF_PROTECTED;
-    else if (shf_vault_hit(h, path)) r = SHF_VAULT;
+    else if (!(shared = sh_if_shared(path))) r = SHF_FAILED;
+    else if (own_hit(h, shared) || kept_hit(h, shared)) r = SHF_PROTECTED;
+    else if (shf_vault_hit(h, shared)) r = SHF_VAULT;
     /* the checks above read names; the descriptor must still be what those names mean */
     else if ((n = readlink(self, back, sizeof back - 1)) < 0 || (back[n] = 0, strcmp(back, path))) r = SHF_GONE;
+    free(shared);
     if (r != SHF_OK) { close(fd); return r; }
     *out = fd;
     return SHF_OK;

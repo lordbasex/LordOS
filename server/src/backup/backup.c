@@ -11,7 +11,6 @@
  *   - a user pause waits on the same condition variable (no polling).
  * The time of the last good backup is the newest snapshot on the destination: there is no other
  * state file. The first scheduled backup waits 5 minutes after the session starts. */
-#include "../share/shserved.h"
 #include "backup.h"
 #include "bkcli.h"
 #include "../errcode.h"
@@ -152,9 +151,6 @@ static int machine_dir(const Config *c, char *out, size_t n) {
     int r = snprintf(out, n, "%s/" BK_DIRNAME "/%s-%s", c->dest, host, user);
     return r < 0 || (size_t)r >= n ? -1 : 0;
 }
-
-/* other computers have the destination open, or this computer's folder in it by whatever links lead there */
-static int dest_open(const Config *c) { char m[PATH_MAX]; return bk_dest_shared(c->dest) || machine_dir(c, m, sizeof m) || sh_file_served(m); }
 
 static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en) {
     char r[PATH_MAX];
@@ -368,7 +364,7 @@ static void do_snapshot(void) {
         emit();
         return;
     }
-    if (dest_open(&c)) {
+    if (bk_dest_shared(c.dest)) {
         last.ok = 0;
         last.when = last_try = time(NULL);
         snprintf(last_error, sizeof last_error, "fileshare.placeShared");
@@ -477,7 +473,7 @@ static void do_restore(void) {
     snprintf(rres.id, sizeof rres.id, "%s", id);
     rres.count = n;
     BkItem *items = calloc((size_t)(n > 0 ? n : 1), sizeof *items);
-    const char *no = !items ? "backup.restoreStartFailed" : machine_dir(&c, machine, sizeof machine) ? "backup.noDestination" : dest_open(&c) ? "fileshare.placeShared" : NULL;
+    const char *no = !items ? "backup.restoreStartFailed" : machine_dir(&c, machine, sizeof machine) ? "backup.noDestination" : bk_dest_shared(c.dest) ? "fileshare.placeShared" : NULL;
     if (no) {
         rres.done = 1;
         snprintf(rres.error, sizeof rres.error, "%s", no);
@@ -928,7 +924,7 @@ int backup_restore_list(const char *id, const char *const *rels, int nrels, int 
     pthread_mutex_lock(&mu);
     Config now = cfg;
     pthread_mutex_unlock(&mu);
-    if (now.dest[0] && dest_open(&now)) { lerr_set(err, n, "fileshare.placeShared", NULL); return -1; }
+    if (now.dest[0] && bk_dest_shared(now.dest)) { lerr_set(err, n, "fileshare.placeShared", NULL); return -1; }
     char *copy[BK_RESTORE_MAX] = { 0 };
     for (int i = 0; i < nrels; i++)
         if (!(copy[i] = strdup(rels[i]))) { for (int k = 0; k < i; k++) free(copy[k]); lerr_set(err, n, "backup.restoreStartFailed", NULL); return -1; }

@@ -2,9 +2,9 @@
 # unit without root and linked by nothing here:
 #  - the helper's closed fileshare-* actions (src/share/fileshare_admin.c) and lord.fileshare (src/ui/js_fileshare.c);
 #  - lord-sharemount (src/share/sharemount.c): root, libc only, started only by lordos-fileshare.service.
-SHARE_PURE := src/share/shconf.c src/share/shfile.c src/share/shfolder.c
+SHARE_PURE := src/share/shconf.c src/share/shfile.c src/share/shserved.c src/share/shfolder.c
 SHARE_HDR := $(wildcard src/share/*.h) src/fsprotect.h src/sec/json.h src/disk/safedm.h
-SHARE_SRV_OBJ := $(SHARE_PURE:src/%.c=build/obj/%.o) build/obj/share/shnet.o build/obj/share/shserved.o build/obj/share/fileshare_admin.o build/obj/ui/js_fileshare.o
+SHARE_SRV_OBJ := $(SHARE_PURE:src/%.c=build/obj/%.o) build/obj/share/shnet.o build/obj/share/fileshare_admin.o build/obj/ui/js_fileshare.o
 build/lord-server: $(SHARE_SRV_OBJ)
 $(SHARE_SRV_OBJ): $(SHARE_HDR) src/admin.h src/errcode.h src/users/users_admin.h src/ui/js_fileshare.h
 build/obj/ui/js.o: src/ui/js_fileshare.h
@@ -38,7 +38,7 @@ build/sharenet-test-asan: tests/sharenet_test.c $(SHARENET_SRC) src/share/shnet.
 
 # what the root side accepts, the shares file, smb.conf and the folder's checks; fuzzed (tests/fileshare_test.c)
 test: build/fileshare-test
-FILESHARE_TEST_SRC := tests/fileshare_test.c src/share/shserved.c $(SHARE_PURE) src/sec/json.c
+FILESHARE_TEST_SRC := tests/fileshare_test.c $(SHARE_PURE) src/sec/json.c
 build/fileshare-test: $(FILESHARE_TEST_SRC) $(SHARE_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(FILESHARE_TEST_SRC)
@@ -49,7 +49,7 @@ build/fileshare-test-asan: $(FILESHARE_TEST_SRC) $(SHARE_HDR)
 	./$@ 200000
 
 # the actions on a test machine (tests/fileshare_vm.sh): as root, with a real systemd and a real Samba. Not in make test
-build/fileshare-cli: tests/fileshare_cli.c src/share/shserved.c src/share/fileshare_admin.c $(SHARENET_SRC) $(SHARE_PURE) src/sec/json.c src/users/users_admin.c src/users/verify_limit.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c $(SHARE_HDR)
+build/fileshare-cli: tests/fileshare_cli.c src/share/fileshare_admin.c $(SHARENET_SRC) $(SHARE_PURE) src/sec/json.c src/users/users_admin.c src/users/verify_limit.c src/users/admin_rescue.c src/users/admingroups.c src/users/homedirs.c $(SHARE_HDR)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(filter %.c,$^) -lcrypt
 

@@ -12,8 +12,14 @@
 int sh_dir_served(const char *dir);                             /* dir, as realpath gives it, is one of them or is in one */
 int sh_file_served(const char *path);                           /* any folder this path goes through is, its links followed one by one */
 int sh_fd_served(int fd);                                       /* what this descriptor is, or the folder it is in */
-int sh_tree_served(const char *dir);                            /* sh_file_served, or it holds one */
-int sh_served_in(const char *mountinfo, const char *dir);       /* sh_dir_served, from that file's text */
+int sh_tree_served(const char *dir, int links);                 /* sh_file_served, or it holds one; links: those directly in it are followed too */
+/* The same questions of a text like that file's. Root asks them before it shares a folder, with sh_if_shared's: what the file
+ * would say with that folder shared and no other (malloc; NULL: it can't be told, and then every answer is 1). So both sides
+ * have one answer, and it goes by where things are on their disk and not by the names that lead there */
+char *sh_if_shared(const char *real);
+int sh_path_in(const char *mountinfo, const char *path);
+int sh_tree_in(const char *mountinfo, const char *dir, int links);
+int sh_served_in(const char *mountinfo, const char *dir);       /* sh_dir_served's */
 int sh_served_below(const char *mountinfo, const char *dir);    /* one of them is dir or is in it, on any disk mounted there */
 extern const char *sh_mountinfo;                                /* "/proc/self/mountinfo"; the tests have their own */
 

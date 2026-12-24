@@ -309,7 +309,15 @@ static void test_dest_shared(void) {
     snprintf(in, sizeof in, "%s/Far2", H);
     serve(in);
     CHECK(!bk_dest_shared(d), "beside it");
-    unlink(bk); rmdir(far); rmdir(d);
+    /* and a link in it, this computer's folder */
+    unlink(bk); mkdir(bk, 0700);
+    char host[PATH_MAX];
+    snprintf(host, sizeof host, "%s/pc-ana", bk);
+    if (symlink(far, host)) perror("symlink");
+    snprintf(in, sizeof in, "%s/Far", H);
+    serve(in);
+    CHECK(bk_dest_shared(d), "this computer's folder is a link to a shared one");
+    unlink(host); rmdir(bk); rmdir(far); rmdir(d);
     serve(NULL);
 }
 /* the destination check (backup.c valid_dest, do_snapshot): the home itself or a folder of it on its disk is refused */

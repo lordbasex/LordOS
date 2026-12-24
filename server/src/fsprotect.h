@@ -106,23 +106,11 @@ static inline int fsprotect_walk(const char *path, int (*at)(const char *real, c
         if (to[0] == '/') done[0] = 0; else if (s) *s = 0;
     }
 }
-static inline int fsprotect_in(const char *real, const void *folder) { return fsprotect_under(real, folder); }
 
 static inline int fsprotect_hit(const char *real, const char *p) {
     char q[PATH_MAX];
     if (fsprotect_resolve(p, q, sizeof q)) return 1;   /* can't tell where it is: treated as a hit */
     return fsprotect_under(real, q) || (strcmp(q, real) && fsprotect_under(q, real));
-}
-
-/* real (resolved) is, lies under or holds one of the listed paths of this home, each resolved first */
-static inline int fsprotect_home_hit(const char *home, const char *real) {
-    for (int i = 0; fsprotect_paths[i]; i++) {
-        char p[PATH_MAX + 128];
-        int n = snprintf(p, sizeof p, "%s%s", home, fsprotect_paths[i]);
-        if (n < 0 || (size_t)n >= sizeof p) return 1;
-        if (fsprotect_under(real, p) || fsprotect_under(p, real) || fsprotect_hit(real, p) || fsprotect_walk(p, fsprotect_in, real)) return 1;
-    }
-    return 0;
 }
 
 #endif

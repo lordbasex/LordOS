@@ -195,6 +195,25 @@ unlike "and it isn't served" "$(smb //$H/Vaulted -U "$AN" -c 'get v.kdbx -')" "d
 like "the others are" "$(smb //$H/Photos -U "$AN" -c 'get bob644 -')" public
 F ana 'remove\nVaulted' >/dev/null; U ana 'rm -r .local/share/lordos/vault Vaulted Keys'
 
+part "the rest of what LordOS trusts (docs/FOLDER-SHARING.md 7.1)"
+try() { F ana "set\\nTry\\n/home/ana/$1\\nrw\\n\\n0"; }
+U ana 'mkdir -p .config/lordos/databases Kept/in Far/bk/deep Dest/LordOS-Backups Twin; ln -s /home/ana/Far/bk Dest/LordOS-Backups/pc-ana'
+U ana 'echo "{\"terminalConfigPath\":\"~/Kept/t.json\"}" > .config/lordos/settings.json'
+yes "the Terminal's configuration" "$(try Kept)" "ERR fileshare.folderProtected"
+U ana 'echo "{}" > .config/lordos/settings.json; echo "{\"dest\":\"/home/ana/Dest\"}" > .config/lordos/backup.json'
+yes "the folder of the backups" "$(try Dest)" "ERR fileshare.folderProtected"
+yes "where a link in it leads, above and below" "$(try Far) $(try Far/bk/deep)" "ERR fileshare.folderProtected ERR fileshare.folderProtected"
+U ana 'rm .config/lordos/backup.json'
+mount --bind /home/ana/Kept /home/ana/Twin
+U ana 'echo "{\"version\":1,\"favorites\":[{\"tls\":{\"ca\":\"~/Twin/in/ca.pem\"}}]}" > .config/lordos/databases/favorites.json'
+yes "a certificate authority, by the other name of its folder" "$(try Kept) $(try Twin/in)" "ERR fileshare.folderProtected ERR fileshare.folderProtected"
+yes "a folder beside them" "$(try Far)" "OK fileshare.saved"
+# saved after the folder was shared: left out at the next start
+U ana 'echo "{\"version\":1,\"favorites\":[{\"tls\":{\"ca\":\"Far/ca.pem\"}}]}" > .config/lordos/databases/favorites.json'
+again; like "one put there afterwards: left out at the next start" "$(A ana fileshare-status | grep Try)" '"state":"protected"'
+F ana 'remove\nTry' >/dev/null; umount /home/ana/Twin; U ana 'rm -r .config/lordos Kept Far Dest Twin'
+for _ in 1 2 3 4 5 6; do systemctl is-active -q lordos-fileshare && break; sleep 0.5; done
+
 part "safes"
 U ana 'truncate -s 32M Photos/s.safe; cp Photos/bob644 Photos/T.SAFE; mkdir -p Bound'
 unlike "a safe's file isn't seen from outside" "$(smb //$H/Photos -U "$AN" -c ls)" ".safe"

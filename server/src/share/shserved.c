@@ -3,14 +3,20 @@
 #include "shconf.h"
 #include "../fsprotect.h"
 
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 const char *sh_mountinfo = "/proc/self/mountinfo";
 
-typedef struct { char dev[32], root[PATH_MAX], at[PATH_MAX]; } Mount;
+#define FIELD (4 * PATH_MAX)                                    /* a path with each character escaped */
+_Static_assert(FIELD == 16384, "the widths in line()");
+typedef struct { char dev[32], root[FIELD], at[FIELD]; } Mount;
 
 static void unescape(char *s) {                                 /* \040 and friends */
     char *o = s;
@@ -25,13 +31,13 @@ static void unescape(char *s) {                                 /* \040 and frie
 /* the line at p; its end. bad: it isn't one, or it doesn't fit */
 static const char *line(const char *p, Mount *m, int *bad) {
     const char *e = strchrnul(p, '\n');
-    char b[2 * PATH_MAX + 128];
+    char b[2 * FIELD + 128];
     size_t n = (size_t)(e - p);
     *bad = 1;
     if (n < sizeof b) {
         memcpy(b, p, n);
         b[n] = 0;
-        if (sscanf(b, "%*u %*u %31s %4095s %4095s", m->dev, m->root, m->at) == 3 && strlen(m->root) < PATH_MAX - 1 && strlen(m->at) < PATH_MAX - 1) {
+        if (sscanf(b, "%*u %*u %31s %16383s %16383s", m->dev, m->root, m->at) == 3) {
             unescape(m->root);
             unescape(m->at);
             *bad = 0;
@@ -42,38 +48,46 @@ static const char *line(const char *p, Mount *m, int *bad) {
 
 static int inside(const char *p, const char *root) { return !strcmp(root, "/") || fsprotect_under(p, root); }
 
-/* below: a share in dir counts too */
-static int look(const char *t, const char *dir, int below) {
-    Mount *m = malloc(sizeof *m), *on = malloc(sizeof *on), *o = malloc(sizeof *o);     /* on: the mount dir is in, the last one of those with the longest path */
-    char *in = malloc(2 * PATH_MAX);
+/* Where dir is in its own file system: the disk, and the path from its top. The same folder has one such place, whatever paths,
+ * bind mounts or disks mounted twice lead to it. 0, or -1 */
+static int place(const char *t, const char *dir, char dev[32], char *in, size_t cap) {
+    Mount *m = malloc(sizeof *m);
     size_t best = 0;
-    int hit = 1, bad, found = 0, any = 0;
-    if (!m || !on || !o || !in || !dir || dir[0] != '/') goto out;
-    for (const char *p = t; *p;) {
+    int bad, r = -1;
+    for (const char *p = t; m && dir && dir[0] == '/' && *p;) {
         p = line(p, m, &bad);
-        if (bad) continue;
-        if (fsprotect_under(m->at, SH_MOUNTS)) { any = 1; continue; }
-        if (!inside(dir, m->at)) continue;
+        if (bad || fsprotect_under(m->at, SH_MOUNTS) || !inside(dir, m->at)) continue;
         size_t l = strlen(m->at);
-        if (l >= best) { best = l; *on = *m; found = 1; }
+        if (l < best) continue;             /* the last one of those with the longest path is the one dir is on */
+        best = l;
+        const char *rest = strcmp(m->at, "/") ? dir + l : dir;
+        int n = snprintf(in, cap, "%s%s", strcmp(m->root, "/") ? m->root : "", strcmp(rest, "/") ? rest : "");
+        if (n == 0) n = snprintf(in, cap, "/");
+        r = n < 0 || (size_t)n >= cap ? -1 : 0;
+        memcpy(dev, m->dev, 32);
     }
-    if (!any) { hit = 0; goto out; }
-    if (!found) goto out;
-    /* where dir is in its own file system: the same folder has one such place, whatever paths lead to it */
-    snprintf(in, 2 * PATH_MAX, "%s%s", strcmp(on->root, "/") ? on->root : "", strcmp(on->at, "/") ? dir + strlen(on->at) : dir);
-    if (!in[0]) strcpy(in, "/");
-    hit = 0;
-    for (const char *p = t; *p && !hit;) {
+    free(m);
+    return r;
+}
+
+/* below: a share in dir counts too, also on a disk mounted somewhere in it */
+static int look(const char *t, const char *dir, int below) {
+    Mount *m = malloc(sizeof *m), *o = malloc(sizeof *o);
+    char *in = malloc(2 * PATH_MAX), dev[32];
+    int hit = 1, bad, known = -1;           /* -1: where dir is hasn't been needed yet */
+    for (const char *p = t; m && o && in && *p;) {
         p = line(p, m, &bad);
         if (bad || !fsprotect_under(m->at, SH_MOUNTS)) continue;
-        if (!strcmp(m->dev, on->dev)) hit = inside(in, m->root) || (below && inside(m->root, in));
-        for (const char *q = t; below && *q && !hit;) {         /* and the disks mounted somewhere in dir */
+        if (known < 0 && (known = !place(t, dir, dev, in, 2 * PATH_MAX)) == 0) goto out;
+        if (!strcmp(m->dev, dev) && (inside(in, m->root) || (below && inside(m->root, in)))) goto out;
+        for (const char *q = t; below && *q;) {
             q = line(q, o, &bad);
-            if (!bad && !fsprotect_under(o->at, SH_MOUNTS) && fsprotect_under(o->at, dir) && !strcmp(o->dev, m->dev)) hit = inside(m->root, o->root) || inside(o->root, m->root);
+            if (!bad && !fsprotect_under(o->at, SH_MOUNTS) && fsprotect_under(o->at, dir) && !strcmp(o->dev, m->dev) && (inside(m->root, o->root) || inside(o->root, m->root))) goto out;
         }
     }
+    hit = !m || !o || !in;
 out:
-    free(m); free(on); free(o); free(in);
+    free(m); free(o); free(in);
     return hit;
 }
 int sh_served_in(const char *t, const char *dir) { return look(t, dir, 0); }
@@ -89,6 +103,44 @@ static char *mounts(void) {
 }
 static int at_served(const char *real, const void *text) { return sh_served_in(text, real); }
 
+char *sh_if_shared(const char *real) {
+    char *t = mounts(), *in = malloc(2 * PATH_MAX), dev[32], *o = NULL;
+    size_t n = t ? strlen(t) : 0, k = 0;
+    if (t && in && !place(t, real, dev, in, 2 * PATH_MAX) && (o = malloc(n + 8 * PATH_MAX + 128))) {
+        for (const char *p = t, *e; *p; p = e) {                /* the others' shares aren't what is asked */
+            e = strchrnul(p, '\n');
+            if (*e) e++;
+            const char *s = strstr(p, " " SH_MOUNTS "/");
+            if (s && s < e) continue;
+            memcpy(o + k, p, (size_t)(e - p));
+            k += (size_t)(e - p);
+        }
+        k += (size_t)sprintf(o + k, "%s1 1 %s ", k && o[k - 1] != '\n' ? "\n" : "", dev);
+        for (const char *c = in; *c; c++) k += (size_t)sprintf(o + k, strchr(" \t\n\\#", *c) ? "\\%03o" : "%c", *c);
+        sprintf(o + k, " " SH_MOUNTS "/1 rw - x x rw\n");
+    }
+    free(t);
+    free(in);
+    return o;
+}
+int sh_path_in(const char *t, const char *path) { return !t || (strstr(t, SH_MOUNTS "/") && fsprotect_walk(path, at_served, t)); }    /* nothing is shared: nothing to follow */
+int sh_tree_in(const char *t, const char *dir, int links) {
+    char q[PATH_MAX], p[PATH_MAX + NAME_MAX + 2];
+    if (!t) return 1;
+    if (!strstr(t, SH_MOUNTS "/")) return 0;
+    if (sh_path_in(t, dir) || fsprotect_resolve(dir, q, sizeof q) || sh_served_below(t, q)) return 1;
+    DIR *d = links ? opendir(q) : NULL;
+    int hit = links && !d && errno != ENOENT && errno != ENOTDIR;
+    for (struct dirent *e; d && !hit && (e = readdir(d));) {
+        struct stat st;
+        if (fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) || !S_ISLNK(st.st_mode)) continue;
+        snprintf(p, sizeof p, "%s/%s", q, e->d_name);
+        hit = sh_tree_in(t, p, 0);
+    }
+    if (d) closedir(d);
+    return hit;
+}
+
 int sh_dir_served(const char *dir) {
     char *t = mounts();
     int hit = !t || sh_served_in(t, dir);
@@ -97,13 +149,13 @@ int sh_dir_served(const char *dir) {
 }
 int sh_file_served(const char *path) {
     char *t = mounts();
-    int hit = !t || (strstr(t, SH_MOUNTS "/") && fsprotect_walk(path, at_served, t));   /* nothing is shared: nothing to follow */
+    int hit = sh_path_in(t, path);
     free(t);
     return hit;
 }
-int sh_tree_served(const char *dir) {
-    char q[PATH_MAX], *t = mounts();
-    int hit = !t || (strstr(t, SH_MOUNTS "/") && (fsprotect_walk(dir, at_served, t) || fsprotect_resolve(dir, q, sizeof q) || sh_served_below(t, q)));
+int sh_tree_served(const char *dir, int links) {
+    char *t = mounts();
+    int hit = sh_tree_in(t, dir, links);
     free(t);
     return hit;
 }

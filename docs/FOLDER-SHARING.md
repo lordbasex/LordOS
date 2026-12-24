@@ -493,8 +493,12 @@ program isn't seen until then.
 | The Backups folder, what holds it, or one inside it | chosen, before every copy and every restore | nothing is copied or restored, and the app says why |
 | A certificate authority | saved in a favorite, every connection | not saved; no connection |
 
-The list of shares is root's, so lord-server goes by what is being served: the mounts it can see in
-`/proc/self/mountinfo`.
+**One answer for both sides, by where things are and not by their names** (`share/shserved.c`). A bind mount, a disk mounted
+twice or a link gives one folder several paths, so a path is turned into its disk and its place on that disk, from
+`/proc/self/mountinfo`. lord-server can't read the list of shares, which is root's, and looks for the mounts being served
+there. Root asks the same functions of the same text as it would be with the folder shared (`sh_if_shared`). Links are
+followed one by one, and so are the ones directly in the folder of the backups, where this computer's own folder may be one.
+Links further in aren't: somebody would have to put them by hand inside a backup.
 
 **A safe always closes:** nothing of sharing is on it. The service's own view gets the unmount from the system's, also
 when the safe was open before the service started. Tried on a machine, the forced close of a sign-out too.

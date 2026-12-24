@@ -307,12 +307,54 @@ static void served(void) {
     sh_mountinfo = mi;
     CHECK(sh_file_served(at("/w1/Open/x")) && sh_file_served(at("/w1/Open/none/x")) && sh_file_served(at("/w1/Open/out/x")) && sh_file_served(at("/w1/twice/x")));
     CHECK(!sh_file_served(at("/w1/Mine/x")) && !sh_file_served(at("/w1/fine/x")) && sh_file_served(at("/w1/loop/x")) && sh_file_served("relative") && !sh_file_served(at("/w1/Mine/../Mine/x")) && sh_file_served(at("/w1/Mine/../Open")));
-    CHECK(sh_tree_served(at("/w1")) && sh_tree_served(at("/w1/Open")) && !sh_tree_served(at("/w1/Mine")) && !sh_tree_served(at("/w1/fine")));
+    CHECK(sh_tree_served(at("/w1"), 0) && sh_tree_served(at("/w1/Open"), 0) && !sh_tree_served(at("/w1/Mine"), 0) && !sh_tree_served(at("/w1/fine"), 0));
     int fd = open(at("/w1/Open"), O_RDONLY | O_DIRECTORY | O_CLOEXEC), fd2 = open(at("/w1/Mine"), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     CHECK(fd >= 0 && fd2 >= 0 && sh_fd_served(fd) && !sh_fd_served(fd2) && sh_fd_served(-1));
     close(fd); close(fd2);
     sh_mountinfo = "/there/is/none";
-    CHECK(sh_dir_served("/usr") && sh_file_served("/usr/x") && sh_tree_served("/usr"));      /* it can't be told */
+    CHECK(sh_dir_served("/usr") && sh_file_served("/usr/x") && sh_tree_served("/usr", 0));      /* it can't be told */
+    sh_mountinfo = "/proc/self/mountinfo";
+}
+
+#define FAV(ca) "{\"id\":\"f\",\"tls\":{\"ca\":\"" ca "\"}}"
+/* one folder with two names: a bind mount (or a disk mounted twice). What counts is where it is on its disk */
+static void bound(void) {
+    char m[4 * PATH_MAX], mi[PATH_MAX], s[PATH_MAX + 64], real[PATH_MAX];
+    home_at("/b1");
+    dir("/b1/.config"); dir("/b1/.config/lordos"); dir("/b1/.config/lordos/databases"); dir("/b1/My Disk"); dir("/b1/My Disk/sub"); dir("/b1/My Disk/sub/in"); dir("/b1/My Disk/other"); dir("/b1/Bound"); dir("/b1/Bound/in");
+    dir("/b1/.local"); dir("/b1/.local/share"); dir("/b1/.local/share/lordos"); dir("/b1/.local/share/lordos/vault");
+    snprintf(real, sizeof real, "%s", at("/b1/My Disk/sub"));
+    size_t k = (size_t)snprintf(m, sizeof m, "1 0 9:9 / / rw - ext4 x rw\n2 1 9:9 ");
+    for (const char *c = real; *c; c++) k += (size_t)snprintf(m + k, sizeof m - k, *c == ' ' ? "\\040" : "%c", *c);
+    snprintf(m + k, sizeof m - k, " %s rw - ext4 x rw\n", at("/b1/Bound"));                  /* Bound is "My Disk/sub" */
+    put("/b1/mountinfo", m);
+    snprintf(mi, sizeof mi, "%s", at("/b1/mountinfo"));
+    sh_mountinfo = mi;
+    CHECK(ask("/b1", "/Bound") == SHF_OK && ask("/b1", "/My Disk") == SHF_OK && ask("/b1", "/My Disk/sub/in") == SHF_OK);
+    /* kept by one name, shared by the other */
+    put("/b1/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[" FAV("~/Bound/ca.pem") "]}");
+    CHECK(ask("/b1", "/My Disk") == SHF_PROTECTED && ask("/b1", "/My Disk/sub") == SHF_PROTECTED && ask("/b1", "/Bound") == SHF_PROTECTED);
+    CHECK(ask("/b1", "/My Disk/other") == SHF_OK && ask("/b1", "/My Disk/sub/in") == SHF_OK && ask("/b1", "/Bound/in") == SHF_OK);
+    put("/b1/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[" FAV("~/My Disk/sub/in/ca.pem") "]}");
+    CHECK(ask("/b1", "/Bound") == SHF_PROTECTED && ask("/b1", "/Bound/in") == SHF_PROTECTED && ask("/b1", "/Photos") == SHF_OK);
+    put("/b1/.config/lordos/databases/favorites.json", "{}");
+    /* a folder, the other way too: the backups hold what is shared by its other name */
+    snprintf(s, sizeof s, "{\"dest\":\"%s\"}", at("/b1/My Disk"));
+    put("/b1/.config/lordos/backup.json", s);
+    dir("/b1/My Disk/LordOS-Backups");
+    CHECK(ask("/b1", "/Bound") == SHF_OK && ask("/b1", "/My Disk") == SHF_PROTECTED);
+    snprintf(s, sizeof s, "{\"dest\":\"%s\"}", at("/b1/My Disk/links"));
+    put("/b1/.config/lordos/backup.json", s);
+    dir("/b1/My Disk/links"); sym("..", "/b1/My Disk/links/LordOS-Backups");
+    CHECK(ask("/b1", "/Bound") == SHF_PROTECTED && ask("/b1", "/Bound/in") == SHF_PROTECTED && ask("/b1", "/Photos") == SHF_OK);
+    put("/b1/.config/lordos/backup.json", "{}");
+    /* and the vault */
+    snprintf(s, sizeof s, "lordos-vault-place 1\nkind kdbx\npath %s\n", at("/b1/Bound/v.kdbx"));
+    put("/b1/.local/share/lordos/vault/place", s);
+    CHECK(ask("/b1", "/My Disk") == SHF_VAULT && ask("/b1", "/My Disk/sub") == SHF_VAULT && ask("/b1", "/My Disk/other") == SHF_OK);
+    put("/b1/.local/share/lordos/vault/place", "lordos-vault-place 1\n");
+    sh_mountinfo = "/there/is/none";
+    CHECK(ask("/b1", "/Photos") == SHF_FAILED);                 /* it can't be told */
     sh_mountinfo = "/proc/self/mountinfo";
 }
 
@@ -362,11 +404,16 @@ static void folders(void) {
     CHECK(ask("/h6", "/Docs/term/Beside") == SHF_OK);           /* the backups aren't seen from it */
     put("/h6/.config/lordos/backup.json", "{\"dest\":\"\"}");
     CHECK(ask("/h6", "/Docs") == SHF_OK);
+    /* a link in the folder of the backups, this computer's folder say: where it leads has backups too */
+    home_at("/h8");
+    dir("/h8/.config"); dir("/h8/.config/lordos"); dir("/h8/Docs/LordOS-Backups"); dir("/h8/Photos/bk"); dir("/h8/Photos/bk/deep");
+    sym("../../Photos/bk", "/h8/Docs/LordOS-Backups/pc-ana");
+    put("/h8/.config/lordos/backup.json", "{\"dest\":\"~/Docs\"}");
+    CHECK(ask("/h8", "/Photos") == SHF_PROTECTED && ask("/h8", "/Photos/bk") == SHF_PROTECTED && ask("/h8", "/Photos/bk/deep") == SHF_PROTECTED && ask("/h8", "/Photos/in") == SHF_OK);
     /* a certificate authority of a favorite of Databases: absolute, from the home, and behind a link that is in the folder */
     home_at("/h7");
     dir("/h7/.config"); dir("/h7/.config/lordos"); dir("/h7/.config/lordos/databases"); dir("/h7/Docs/links"); dir("/h7/Certs"); dir("/h7/Certs2");
     sym("../../Certs", "/h7/Docs/links/way");
-#define FAV(ca) "{\"id\":\"f\",\"tls\":{\"ca\":\"" ca "\"}}"
     put("/h7/.config/lordos/databases/favorites.json", "{\"version\":1,\"favorites\":[{\"id\":\"a\"}," FAV("Docs/term/ca.pem") "," FAV("~/Certs2/ca.pem") "]}");
     CHECK(ask("/h7", "/Docs/term") == SHF_PROTECTED && ask("/h7", "/Docs") == SHF_PROTECTED && ask("/h7", "/Certs2") == SHF_PROTECTED);
     CHECK(ask("/h7", "/Docs/links") == SHF_OK && ask("/h7", "/Certs") == SHF_OK);
@@ -463,7 +510,7 @@ int main(int argc, char **argv) {
     args();
     conf();
     if (scratch()) { bad++; printf("FAIL no scratch folder of this user's in /tmp\n"); }
-    else { file(); folders(); vaults(); safes(); served(); }
+    else { file(); folders(); vaults(); safes(); served(); bound(); }
     fuzz(argc > 1 ? atol(argv[1]) : 40000);
     printf("fileshare: %d checks passed, %d failed\n", checks - bad, bad);
     return bad != 0;

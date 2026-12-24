@@ -112,10 +112,10 @@ yes('the vault is not put in a folder other computers have open', /static int va
 
 // ---- what LordOS trusts and the person keeps where they like isn't put where other computers write (share/shserved.h)
 const backup = src('server/src/backup/backup.c');
-yes('Backups asks when the folder is chosen and before every copy', /if \(bk_dest_shared\(r\)\)/.test(backup) && /if \(dest_open\(&c\)\)/.test(backup));
+yes('Backups asks when the folder is chosen and before every copy', /if \(bk_dest_shared\(r\)\)/.test(backup) && /if \(bk_dest_shared\(c\.dest\)\)/.test(backup));
 const body = (name) => backup.slice(backup.indexOf(name), backup.indexOf('\n}\n', backup.indexOf(name)));
-yes('and before every restore, when it is asked for and when it begins', /if \(now\.dest\[0\] && dest_open\(&now\)\)/.test(body('int backup_restore_list(')) &&
-  body('static void do_restore(void)').indexOf('dest_open(&c) ? "fileshare.placeShared"') > 0 && body('static void do_restore(void)').indexOf('dest_open(&c)') < body('static void do_restore(void)').indexOf('bk_restore_list('));
+yes('and before every restore, when it is asked for and when it begins', /if \(now\.dest\[0\] && bk_dest_shared\(now\.dest\)\)/.test(body('int backup_restore_list(')) &&
+  body('static void do_restore(void)').indexOf('bk_dest_shared(c.dest) ? "fileshare.placeShared"') > 0 && body('static void do_restore(void)').indexOf('bk_dest_shared(c.dest)') < body('static void do_restore(void)').indexOf('bk_restore_list('));
 yes('Databases asks at every connection', /sql_open_ca\(paths\[i\], &e\)/.test(src('server/src/sql/sqlc.c')));
 yes('the folder of the backups has one name', /BK_DIRNAME "LordOS-Backups"/.test(src('server/src/backup/engine.h')) && /"\/LordOS-Backups"/.test(src('server/src/share/shfolder.c')));
 

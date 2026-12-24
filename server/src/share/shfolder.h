@@ -27,9 +27,9 @@ const char *shf_word(ShFolder r);       /* "ok", "gone", "link", "home", "owner"
 ShFolder shf_open(const char *path, const char *home, const char *user, uid_t uid, gid_t gid, int *fd, uint64_t *ino);
 
 /* The Passwords vault may be a .kdbx in any folder of the person's (docs/PASSWORDS-KDBX.md 6.4, vault/vplace.c's record). 1:
- * real is a folder that holds it, or the one from before a conversion, by its path or by what the folder is; or the record
- * can't be read. A folder inside the vault's is not one: from a share nothing above it can be seen. With this process's rights */
-int shf_vault_hit(const char *home, const char *real);
+ * the folder of shared (sh_if_shared) holds it, or the one from before a conversion; or the record can't be read. A folder
+ * inside the vault's is not one: from a share nothing above it can be seen. With this process's rights */
+int shf_vault_hit(const char *home, const char *shared);
 extern const char *shf_sys;             /* "/sys"; the tests have their own */
 
 /* the same check in this process, with its own rights (the child's body; tests) */
