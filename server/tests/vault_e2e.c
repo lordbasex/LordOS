@@ -528,6 +528,50 @@ int main(void) {
     check(strstr(r, "\"main\":{\"exists\":true,\"unreadable\":false,\"unlocked\":false") && strstr(r, "\"login\":{\"exists\":true,\"unreadable\":false,\"unlocked\":true"),
           "locking the screen locks Passwords but not the keyring");
 
+    /* a vault that is there and can't be read now isn't "there is none": Mail sends unsigned only for that, and a first run would
+     * offer to make another (2026-12-23) */
+    {
+        char f[1024], away[1040];
+        snprintf(f, sizeof f, "%s/.local/share/lordos/vault/contrasenas.lvault", getenv("HOME"));
+        snprintf(away, sizeof away, "%s.away", f);
+        const char *list = "{\"op\":\"mailkey-list\"}";
+        char *rep = NULL;
+        size_t rl = 0;
+        check(chmod(f, 0) == 0 && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":false,\"unreadable\":true,\"unlocked\":false") != NULL, "one that can't be opened is told as such");
+        check(!vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "vault-unreadable"), "and Mail isn't told that there is none");
+        free(rep); rep = NULL;
+        check(err(req("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "exists"), "nor is another made");
+        check(err(req("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "io"), "nor is it called missing when opening it");
+        chmod(f, 0600);
+        check(!vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "locked"), "readable again: locked");
+        free(rep); rep = NULL;
+        check(!rename(f, away) && !vc_request_wait("{\"op\":\"mailkey-list\"}", strlen(list), &rep, &rl, 10000) && rep, "asked without the file");
+        free(rep); rep = NULL;
+        check(strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":false,\"unreadable\":false") != NULL && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "no-vault"), "really gone: that is \"none\"");
+        free(rep);
+        rep = NULL;
+        check(!symlink("/nonexistent/disk/contrasenas.lvault", f) && !vc_request_wait(list, strlen(list), &rep, &rl, 10000) && rep && err(rep, "vault-unreadable"), "a link to a disk that isn't there: not \"none\" either");
+        free(rep);
+        check(err(req("{\"op\":\"create\",\"method\":\"password\",\"password\":\"otra clave larga\"}", NULL, 0), "exists") && !unlink(f), "nor is one made in its place");
+        check(!rename(away, f) && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"main\":{\"exists\":true") != NULL, "back");
+    }
+
+    /* the same for the keyring: one that can't be opened isn't made again over the one there */
+    {
+        char f[1024];
+        struct stat was, is;
+        snprintf(f, sizeof f, "%s/.local/share/lordos/vault/login.lvault", getenv("HOME"));
+        check(ok(req("{\"op\":\"lock\",\"v\":\"login\"}", NULL, 0)) && !stat(f, &was) && !chmod(f, 0), "the keyring locked, and not to be read");
+        vc_session_password("clave de la sesión");
+        usleep(1500000);
+        check(!stat(f, &is) && is.st_size == was.st_size && is.st_ino == was.st_ino && strstr(req("{\"op\":\"status\"}", NULL, 0), "\"login\":{\"exists\":false,\"unreadable\":true") != NULL, "isn't made again");
+        check(err(req("{\"op\":\"kr-set\",\"owner\":\"mail\",\"service\":\"imap.example.com\",\"account\":\"ana\",\"secret\":\"s\"}", NULL, 0), "locked"), "nor is an app told that there is none");
+        chmod(f, 0600);
+        vc_session_password("clave de la sesión");
+        usleep(1500000);
+        check(ok(req("{\"op\":\"kr-get\",\"owner\":\"mail\",\"service\":\"imap.example.com\",\"account\":\"ana\"}", NULL, 0)), "the same one, later");
+    }
+
     /* protected process memory */
     {
         FILE *ps = popen("pgrep -n -x lord-vault", "r");

@@ -11,7 +11,7 @@ Todos los números de cada imagen están en [Requisitos del sistema](/es/require
 
 ## 1. Descargala y comprobala
 
-Descargá `lordos-<versión>-amd64.ova`, `SHA256SUMS` y `SHA256SUMS.sig` de la [última versión](https://github.com/lordbasex/LordOS/releases). En la carpeta con los archivos:
+Descargá `lordos-<versión>-amd64.ova`, `SHA256SUMS` y `SHA256SUMS.sig` de la [versión](https://github.com/lordbasex/LordOS/releases) más nueva que tenga el `.ova`, los tres de la misma (una actualización de arreglos puede venir sin imágenes). En la carpeta con los archivos:
 
 ```sh
 shasum -a 256 -c SHA256SUMS --ignore-missing

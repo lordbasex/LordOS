@@ -102,6 +102,8 @@ if (typeof globalThis !== 'undefined') {
     else if (kind === 'launch' && data.app === 'mail' && data.args && typeof data.args === 'object' && 'guidePage' in data.args) {
       const url = guidePageUrl(data.args.guidePage);      // only the guide's own fixed pages; the window doesn't open
       if (url) openUrl(url);
+    } else if (kind === 'launch' && data.app === 'passwords') {      // from Mail: the window, with nothing chosen in it
+      if (getApp('passwords')) wm.open('passwords');
     } else if (kind === 'launch' && SYSTEM_APPS.includes(data.app) && getApp(data.app)) {
       const args = data.args && typeof data.args === 'object' ? data.args : {};
       wm.open(data.app, data.new ? { new: true, args } : { args });

@@ -637,3 +637,11 @@ Passwords app imports a key file, exports an encrypted backup and revokes (`mail
 `mailkey-revoke`), each through a `lord-mailpriv` job the vault asks lord-server for on its system channel
 (`{"ev":"mailpriv-job"}` with the descriptors), answered by `VW_CTL mailpriv-done`. The vault never parses or builds a key
 format.
+
+**The backup is made before its file is chosen** (0.8.10.4): `mailkey-backup {eid,pass}` has it made and keeps the encrypted
+copy (one, for the window that asked, ten minutes); `mailkey-backup {eid,made:true}` with the file writes it. Choosing a file
+to save creates it or empties it, so an export that can't be made must fail before that.
+
+**Keys without their private part.** LordOS 0.8.10-beta to 0.8.10.3-beta wrote the vault without it. `vm_mailkey_lost` marks
+them: `list` says `keyLost` to Passwords and `mailkey-list` says `lost` to Mail, and nothing chooses such a key, offers it or
+sends its public part.

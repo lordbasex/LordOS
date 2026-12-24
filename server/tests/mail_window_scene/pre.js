@@ -150,7 +150,9 @@
     if (op === 'outbox-send-now') { const i = outbox.findIndex((x) => x.id === a.id); if (i >= 0) outbox.splice(i, 1); events.push({ ev: 'outbox-changed' }); return { ok: true }; }
     if (op === 'outbox-reschedule') { const x = outbox.find((y) => y.id === a.id); if (x) x.sendAt = a.sendAt; events.push({ ev: 'outbox-changed' }); return { ok: true }; }
     if (op === 'outbox-open') { const x = outbox.find((y) => y.id === a.id); return x ? { src: x.src || null, env: { subject: x.subject, to: x.to.map((email) => ({ email })), cc: [], bcc: [] }, atts: [] } : { error: 'not-found' }; }
-    if (op === 'crypto-keys') return { keys: [...cryptoKeys] };
+    // the recipients' public keys: fail.knows lists the addresses that have one; fail.lookup, fail.keys: what fails, and how
+    if (op === 'crypto-lookup') return fail.lookup ? { error: fail.lookup } : { has: (a.emails || []).map((e) => ((fail.knows || []).includes(e) ? '1' : '0')).join('') };
+    if (op === 'crypto-keys') { const w = () => (fail.keys ? { error: fail.keys } : { keys: [...cryptoKeys] }); return (fail.hold || []).includes(op) ? { held: w } : w(); }
     if (op === 'crypto-create') {
       const acc = cfg.accounts.find((x) => x.id === a.acct);
       const n = cryptoKeys.length + 1;

@@ -12,7 +12,7 @@ import {
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
   accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, tEnglish, writingReady, locale, useUnsavedWork, takeCarried,
 } from '@lordos/sdk';
-import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest, sendErrorKey } from './cryptomodel.js';
+import { accountKeys, cryptoAsked, cryptoSettled, keyStates, missingKeys, withBrand, legendText, cryptoRequest, sendErrorKey } from './cryptomodel.js';
 import { cryptoError } from './Reading.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
@@ -391,21 +391,44 @@ export function Compose({ draft: given }) {
   const account = accounts.find((a) => a.id === d.acct);
   // signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the account's keys (public parts), this message's choice, and
   // which recipients have a public key
-  const [own, setOwn] = useState({ pgp: null, smime: null });
-  const [cr, setCr] = useState({ kind: null, sign: false, encrypt: false });
+  const [own, setOwn] = useState({ pgp: null, smime: null, lost: false });
+  const [cr, setCr] = useState(() => cryptoAsked(prefs));
   const [ks, setKs] = useState({});
   const [keysKnown, setKeysKnown] = useState(false);     // the keys were read: "no key" is then a fact, not a failure
-  useEffect(() => {
+  const [keysErr, setKeysErr] = useState(null);          // why they couldn't be (Passwords locks by itself after some minutes)
+  const holdKeys = !keysKnown && (cr.sign || cr.encrypt); // asked to be signed or encrypted, and nobody knows yet with what
+  const heldText = useRef('');                           // what Send said when it held the message: gone when the keys are known
+  const readKeys = () => {
     let live = true;
     mailRequest('crypto-keys', {}).then((r) => {
       if (!live) return;
       const o = accountKeys(r.keys || [], account?.email);
       setOwn(o);
-      setCr(cryptoDefaults(prefs, o));
+      setCr((c) => cryptoSettled(c, prefs, o));
       setKeysKnown(true);
-    }).catch(() => { if (live) { setOwn({ pgp: null, smime: null }); setCr({ kind: null, sign: false, encrypt: false }); setKeysKnown(false); } });
+      setKeysErr(null);
+      const said = heldText.current;
+      heldText.current = '';
+      if (said) setErr((x) => (x === said ? '' : x));
+    }).catch((e) => {
+      if (!live) return;
+      // no Passwords set up: there never was a key, and nothing to wait for
+      if (e?.code === 'no-vault') setCr({ kind: null, sign: false, encrypt: false }); else setKeysErr(e || new Error('?'));
+    });
     return () => { live = false; };
+  };
+  useEffect(() => {
+    setOwn({ pgp: null, smime: null, lost: false }); setCr(cryptoAsked(prefs)); setKeysKnown(false); setKeysErr(null);
+    return readKeys();
   }, [d.acct]);
+  // while they can't be read and the message needs them, asked again every few seconds, as Settings → Security does: it clears
+  // by itself when Passwords is unlocked
+  useEffect(() => {
+    if (!holdKeys || !keysErr) return undefined;
+    let stop = null;
+    const id = setInterval(() => { stop?.(); stop = readKeys(); }, 3000);
+    return () => { clearInterval(id); stop?.(); };
+  }, [holdKeys, !!keysErr, d.acct]);
   const rcptKey = [...d.to, ...d.cc, ...d.bcc].map((a) => a.email.toLowerCase()).join(',');
   useEffect(() => {
     let live = true;
@@ -414,7 +437,12 @@ export function Compose({ draft: given }) {
     mailRequest('crypto-lookup', { acct: d.acct, kind: cr.kind, emails }).then((r) => { if (live) setKs(keyStates(emails, r.has)); }).catch(() => {});
     return () => { live = false; };
   }, [rcptKey, cr.kind, d.acct]);
-  const missing = cr.encrypt ? missingKeys([...d.to, ...d.cc, ...d.bcc], ks) : [];
+  const crOn = !!cr.kind && cr.encrypt;                   // with a kind: a lost key leaves the choice on with nothing to do it
+  // Signed or Encrypted, pressed. With a lost key the choice can only be taken off (the message then goes without it, and
+  // that is the person's own decision); without a key the press leads to where one is made
+  const flip = (k) => { if (cr.kind) setCr((c) => ({ ...c, [k]: !c[k] })); else if (cr[k]) setCr((c) => ({ ...c, [k]: false })); else wm.open('mail', { new: true, args: { settings: 'security' } }); };
+  const lostBlock = own.lost && (cr.sign || cr.encrypt);  // asked to be signed or encrypted, and the key that did it is gone
+  const missing = crOn ? missingKeys([...d.to, ...d.cc, ...d.bcc], ks) : [];
 
   useEffect(() => { wm.setTitle(wid, d.subject || t('mail.compose.newMessage')); }, [d.subject]);
   const atts = useRef(d.attachments);
@@ -600,6 +628,10 @@ export function Compose({ draft: given }) {
     if (chk.error === 'noRecipients') { setErr(t('mail.compose.noRecipients')); return; }
     if (chk.error) { setErr(t('mail.compose.badAddress', { addr: chk.addr })); return; }
     if (!skipSpell && prefs.warnSpelling && misspelled() > 0) { setSheet({ spell: sendAt || 0 }); return; }
+    // never in clear because the keys can't be read, or aren't known yet. It doesn't go by itself afterwards: a message leaves
+    // on the person's own press, and lord-server looks at whose press it is while the request is made (mail_send_gate)
+    if (holdKeys) { heldText.current = cryptoError(keysErr || { code: 'no-grant' }); setErr(heldText.current); return; }
+    if (lostBlock) { setErr(t('mail.crypto.err.key-lost')); return; }
     if (cr.encrypt && missingKeys([...dd.to, ...dd.cc, ...dd.bcc], ks).length) { setErr(t('mail.crypto.missingBlock')); return; }
     if (sendIn && !translated) {
       const o = ownPart();
@@ -792,6 +824,8 @@ export function Compose({ draft: given }) {
     if (!all.length) throw new Error(t('mail.compose.noRecipients'));
     const bad = all.find((a) => !emailOk(a.email));
     if (bad) throw new Error(t('mail.compose.badAddress', { addr: bad.email }));
+    if (holdKeys) throw new Error(cryptoError(keysErr || { code: 'no-grant' }));
+    if (lostBlock) throw new Error(t('mail.crypto.err.key-lost'));
     const p = payload(x);
     const crc = typeof opts.encrypt === 'boolean' ? { ...cr, encrypt: opts.encrypt } : cr;
     const crypto = cryptoRequest(crc, prefs, legendText(t, tEnglish, locale.get().lang));
@@ -819,8 +853,8 @@ export function Compose({ draft: given }) {
     fail: (text) => setErr(text || ''),
     focus: () => ed.current?.focus?.(),
     view: { preview, togglePreview: () => setPreview((v) => !v) },
-    crypto: { kind: cr.kind, sign: cr.sign, encrypt: cr.encrypt, hasKey: !!cr.kind,
-      toggleSign: () => setCr((c) => ({ ...c, sign: !c.sign })), toggleEncrypt: () => setCr((c) => ({ ...c, encrypt: !c.encrypt })),
+    crypto: { kind: cr.kind, sign: cr.sign, encrypt: cr.encrypt, hasKey: !!cr.kind || own.lost || holdKeys,
+      toggleSign: () => flip('sign'), toggleEncrypt: () => flip('encrypt'),
       openSecurity: () => openSettings('security') },
     actions: {
       attach: () => pick('attach'), picture: () => pick('picture'),
@@ -873,11 +907,20 @@ export function Compose({ draft: given }) {
       {cr.kind ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12 }}>
           <Pill th={th} on={cr.sign} color="#0a6fd8" label={t('mail.crypto.signedPill', { proto: cr.kind === 'smime' ? 'S/MIME' : 'OpenPGP' })}
-            onClick={() => setCr((c) => ({ ...c, sign: !c.sign }))} />
-          <Pill th={th} on={cr.encrypt} color="#30a46c" label={`🔒 ${t('mail.crypto.encryptedPill')}`} onClick={() => setCr((c) => ({ ...c, encrypt: !c.encrypt }))} />
+            onClick={() => flip('sign')} />
+          <Pill th={th} on={cr.encrypt} color="#30a46c" label={`🔒 ${t('mail.crypto.encryptedPill')}`} onClick={() => flip('encrypt')} />
           {own.pgp && own.smime ? (
             <Segmented small options={[['pgp', 'OpenPGP'], ['smime', 'S/MIME']]} value={cr.kind} onChange={(kind) => setCr((c) => ({ ...c, kind }))} />
           ) : null}
+        </View>
+      ) : account && ((keysKnown && own.lost) || (holdKeys && keysErr)) ? (
+        /* the account's key lost its private part, or the keys can't be read (Passwords is locked): said here, before anything is
+           written. A choice that was on stays on and holds the message back until the person takes it off */
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Pill th={th} on={cr.sign} color="#ff9f0a" label={t('mail.crypto.signedPill', { proto: 'OpenPGP' })} onClick={() => flip('sign')} />
+          <Pill th={th} on={cr.encrypt} color="#ff9f0a" label={`🔒 ${t('mail.crypto.encryptedPill')}`} onClick={() => flip('encrypt')} />
+          <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#ff9f0a', textAlign: 'start' }}>{own.lost ? t('mail.crypto.err.key-lost') : cryptoError(keysErr)}</Text>
+          {!ccShown && !bccShown ? <View style={{ width: 60 }} /> : null}{/* Cc/Bcc is drawn over this end of the row */}
         </View>
       ) : keysKnown && account ? (
         /* no key for this account yet: the same pills, dimmed, lead to Settings → Security where one is made */
@@ -902,9 +945,9 @@ export function Compose({ draft: given }) {
           </View>
         </View>
       ) : null}
-      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} typed={typed.to} onTyped={(v) => setTyped('to', v)} autoFocus={!d.to.length} locks={cr.encrypt ? ks : null} />
-      {ccShown ? <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} typed={typed.cc} onTyped={(v) => setTyped('cc', v)} locks={cr.encrypt ? ks : null} /> : null}
-      {bccShown ? <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} typed={typed.bcc} onTyped={(v) => setTyped('bcc', v)} locks={cr.encrypt ? ks : null} /> : null}
+      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} typed={typed.to} onTyped={(v) => setTyped('to', v)} autoFocus={!d.to.length} locks={crOn ? ks : null} />
+      {ccShown ? <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} typed={typed.cc} onTyped={(v) => setTyped('cc', v)} locks={crOn ? ks : null} /> : null}
+      {bccShown ? <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} typed={typed.bcc} onTyped={(v) => setTyped('bcc', v)} locks={crOn ? ks : null} /> : null}
       {!ccShown && !bccShown ? (
         <Text onClick={() => { setShowCc(true); if (show.cc != null || show.bcc != null) set({ options: { ...normOptions(d.options), show: { ...show, cc: true, bcc: true } } }); }}
           style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: fromShown ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>

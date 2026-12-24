@@ -26,16 +26,16 @@ function keyError(code) {
 // what Mail's key shows besides its fields: expiry, the private key's line, and its actions
 // A key without its private part: LordOS 0.8.10-beta to 0.8.10.3-beta wrote the vault without it (vault/vmodel.c). What it can
 // still do is said, and nothing that needs the private part is offered: no dots, no copy to export, and no revocation, which
-// is a signature made with it.
-function LostPanel({ m, pub, onGone }) {
+// is a signature made with it. Nor its public key: whoever got it would write what nobody can open.
+function LostPanel({ m, trash, onGone }) {
   const [imp, setImp] = useState(false);
+  if (trash) return <Warning>{t('passwords.mailkeys.lost')}</Warning>;
   return (
     <View style={{ gap: 12 }}>
       <Warning>{t('passwords.mailkeys.lost')}</Warning>
       <Hint>{t(m.kind === 'smime' ? 'passwords.mailkeys.lostFixSmime' : 'passwords.mailkeys.lostFix')}</Hint>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Button small primary handsDeny label={t('passwords.mailkeys.import')} onClick={() => setImp(true)} />
-        <Button small label={t('passwords.mailkeys.copyPublic')} disabled={!pub} onClick={() => copyText(pub, t('passwords.mailkeys.public'))} />
       </View>
       {m.kind === 'smime' ? null : <Hint>{t('passwords.mailkeys.lostRevoke')}</Hint>}
       {imp ? <MailKeyImportSheet kind={m.kind} onClose={() => setImp(false)} onDone={onGone} /> : null}
@@ -50,7 +50,7 @@ export function MailKeyPanel({ e, onChanged, onGone }) {
   const now = Date.now() / 1000;
   const left = m.expires ? Math.floor((m.expires - now) / DAY) : null;
   const pub = e.f.find((f) => f.k === 'public_key')?.v || '';
-  if (e.f.find((f) => f.k === 'private_key')?.has === false && !e.trash) return <LostPanel m={m} pub={pub} onGone={onGone} />;
+  if (e.f.find((f) => f.k === 'private_key')?.has === false) return <LostPanel m={m} trash={!!e.trash} onGone={onGone} />;
   return (
     <View style={{ gap: 12 }}>
       {m.revoked ? <Warning>{t('passwords.mailkeys.revokedNote')}</Warning> : null}
@@ -84,26 +84,37 @@ function BackupSheet({ e, kind, onClose }) {
   const [err, setErr] = useState('');
   const same = samePasswords(p1, p2);
   const ok = p1.chars >= 8 && same;
-  const go = async (path) => {
-    setPicking(false); setBusy(true); setErr('');
+  // the copy is made first and its file chosen after: choosing a file creates it, or empties the copy that was there, so a
+  // backup that can't be made must fail before
+  const fail = (x) => { setErr(x.code === 'mismatch' ? t('passwords.mailkeys.passDiffer') : keyError(x.code)); p1.clear(); p2.clear(); setBusy(false); };
+  const make = async () => {
+    setBusy(true); setErr('');
     try {
-      if (p1.native) await reqSecret('vault.mailkey-backup', { pass: p1.take(), repeat: p2.take() }, { eid: e.id }, fileReq([path, 'w']));
-      else await req('mailkey-backup', { eid: e.id, pass: p1.text }, fileReq([path, 'w']));
-      toast(t('passwords.mailkeys.backupDone')); onClose();
-    } catch (x) { setErr(x.code === 'mismatch' ? t('passwords.mailkeys.passDiffer') : keyError(x.code)); p1.clear(); p2.clear(); }
-    setBusy(false);
+      if (p1.native) await reqSecret('vault.mailkey-backup', { pass: p1.take(), repeat: p2.take() }, { eid: e.id });
+      else await req('mailkey-backup', { eid: e.id, pass: p1.text });
+      setPicking(true);
+    } catch (x) { fail(x); }
   };
+  const go = async (path) => {
+    setPicking(false);
+    try {
+      await req('mailkey-backup', { eid: e.id, made: true }, fileReq([path, 'w']));
+      toast(t('passwords.mailkeys.backupDone')); onClose();
+    } catch (x) { fail(x); }
+  };
+  // no file chosen: nothing was written, and the passphrase is asked for again
+  const none = () => { setPicking(false); p1.clear(); p2.clear(); setBusy(false); };
   return (
     <Sheet title={t('passwords.mailkeys.backup')} onClose={onClose} width={480} footer={[
       <Button key="c" label={t('passwords.cancel')} onClick={onClose} />,
-      <Button key="g" primary final disabled={!ok || busy} label={t('passwords.mailkeys.backupButton')} onClick={() => setPicking(true)} />]}>
+      <Button key="g" primary final disabled={!ok || busy} label={t('passwords.mailkeys.backupButton')} onClick={make} />]}>
       <Hint>{t('passwords.mailkeys.backupSheetHint')}</Hint>
       <PasswordField field={p1} autoFocus placeholder={t('passwords.mailkeys.newPass')} />
       <PasswordField field={p2} placeholder={t('passwords.mailkeys.repeatPass')} />
       {p1.filled && p1.chars < 8 ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passShort')}</Text> : null}
       {p2.filled && !same ? <Text style={{ fontSize: 12, color: RED }}>{t('passwords.mailkeys.passDiffer')}</Text> : null}
       {err ? <Text style={{ fontSize: 12, color: RED }}>{err}</Text> : null}
-      {picking && <FilePicker save suggest={kind === 'smime' ? 'mail-key-backup.p12' : 'mail-key-backup.asc'} title={t('passwords.mailkeys.backup')} onClose={() => setPicking(false)} onPick={go} />}
+      {picking && <FilePicker save suggest={kind === 'smime' ? 'mail-key-backup.p12' : 'mail-key-backup.asc'} title={t('passwords.mailkeys.backup')} onClose={none} onPick={go} />}
     </Sheet>
   );
 }
