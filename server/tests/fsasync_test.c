@@ -14,6 +14,7 @@
 #include "fsops.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -259,6 +260,29 @@ int main(void) {
     int late = 0;                                     /* all of them, or the next ones may still find it full */
     for (int i = 0; i < n; i++) late += !wait_for(ids[i], 5000);
     CHECK(!late);
+
+    /* 2a. what a file takes on its disk is not its size: one with holes (a safe, a machine's disk) takes less */
+    {
+        char h[512], err[256] = "";
+        snprintf(h, sizeof h, "%s/sparse", H); mkdir(h, 0755);
+        put("sparse/full", "sixteen letters.");
+        snprintf(h, sizeof h, "%s/sparse/holes", H);
+        int fd = open(h, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        CHECK(fd >= 0 && !ftruncate(fd, 100 << 20));
+        if (fd >= 0) close(fd);
+        const char *s = wait_for(submit(FSA_STAT, "sparse/holes"), 5000);
+        CHECK(has(s, "\"size\":104857600,\"disk\":0,"));
+        struct stat st;
+        snprintf(h, sizeof h, "%s/sparse/full", H);
+        char want[64];
+        CHECK(!stat(h, &st)); snprintf(want, sizeof want, "\"size\":16,\"disk\":%lld,", (long long)st.st_blocks * 512);
+        CHECK(st.st_blocks > 0 && has(wait_for(submit(FSA_STAT, "sparse/full"), 5000), want));
+        snprintf(h, sizeof h, "%s/sparse", H);
+        for (int how = 0; how < 3; how++) {
+            const char *l = wait_for(how ? fsasync_submit_list(h, 1, how == 2, err, sizeof err) : submit(FSA_LIST, "sparse"), 5000);
+            CHECK(has(l, "\"size\":104857600,\"disk\":0,") && has(l, want));
+        }
+    }
 
     /* 2b. a big folder (0.8.10.x: Files showed 5000 entries in readdir's order, with no word, of a folder that had more):
      * listAsync(path) still lists FSA_LIST_MAX and says "truncated"; listAsync(path, { all: true }) lists it whole; a
